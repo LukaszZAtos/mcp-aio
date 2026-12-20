@@ -921,3 +921,22 @@ W katalogu `console/` test `node --import tsx tests/resource-notification-target
 sprawdza przypisanie, zmianę uruchomienia i ponowne kliknięcie. Test
 `node tests/notification-refresh-browser.mjs` wymaga `CHROMIUM_PATH` i sprawdza,
 czy przycisk jest dostępny wyłącznie przy rzeczywistym alercie.
+
+### Etap 9. Historia Dojo i przypisywanie wyników skilli
+
+Starszy symulator zapisywał zakończone przebiegi Dojo. Rozpoznajemy je po
+łącznej zgodności sesji, tytułu, wyniku i dwóch kroków narzędziowych. Historia
+Dojo zachowuje te wpisy z oznaczeniem symulacji. Lista do pomiarów pomija je
+przed ograniczeniem liczby wyników. Rejestr aktywności na potrzeby limitów
+pozostaje bez zmian. W odczycie produkcyjnym z 20 grudnia filtr dopasował
+8 z 13 wpisów, łącznie 3380 symulowanych tokenów.
+
+Macierz pokazuje liczbę udanych wykonań skilla na podstawie ostatnich
+80 przebiegów pomiarowych. Wymaga jednoznacznego powiązania z agentem przez
+identyfikator rozliczeniowy lub ostatnie uruchomienie zadania. Samo przypisanie
+skilla do zadania nie nadaje poziomu kompetencji. Zmiana nie przelicza dawnych
+zapisanych ocen ani nie potwierdza historycznych szkoleń.
+
+Regresje sprawdza `node --import tsx tests/swarm-analytics.test.ts` z katalogu
+`console/`. Test zawiera rzeczywisty wynik z takim samym tytułem jak symulacja,
+odczyty różnych właścicieli i dwa odświeżenia macierzy.

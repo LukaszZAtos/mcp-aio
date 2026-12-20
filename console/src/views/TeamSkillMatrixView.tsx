@@ -720,6 +720,9 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   <span className="text-sm font-bold text-ink">
                     {inspectedProficiency?.assignedVersion ?? __t('brak-vgti7p')} ·{' '}
                     {inspectedProficiency?.verifiedRunsCount ?? 0} {__t('runow-1zrl0k')}{' '}</span>
+                  <span className="block text-xs text-muted-ink">
+                    {__t('skills.table.successful')} · {inspectedAgent.recentSuccessfulRuns?.[inspectedSkill.slug] ?? 0}
+                  </span>
                 </div>
               </div>
 

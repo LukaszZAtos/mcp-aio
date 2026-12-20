@@ -1,3 +1,5 @@
+import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
+import { TeamSkillMatrixStore } from '../agent-env-mcp-server/src/store/team-skill-matrix.js'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -6,6 +8,39 @@ import { AgentCoordinationAndEnvHubStore } from '../agent-env-mcp-server/src/sto
 
 const home = await mkdtemp(join(tmpdir(), 'swarm-analytics-'))
 try {
+  const runsFile = join(home, 'runs.json')
+  const runs = new RunStore(runsFile)
+  const simulated = {
+    id: 'legacy', sessionId: 'ses_swarm_project_agent', title: '[Autonomous Swarm Wave #1] worker',
+    finalOutput: 'Autonomiczny artefakt Wave #1 (worker)', skillSlug: 'audit-test', status: 'succeeded',
+    steps: [{ tool: 'orchestrator_sync' }, { tool: 'orchestrator_checkpoint_workstream' }],
+    createdAt: '2026-01-03T00:00:00Z', accountingAgentId: 'worker', tokenId: 'owner',
+  }
+  const real = { ...simulated, id: 'real', finalOutput: 'checked', createdAt: '2026-01-02T00:00:00Z' }
+  const unknown = { ...real, id: 'unknown', accountingAgentId: undefined, tokenId: 'other', createdAt: '2026-01-01T00:00:00Z' }
+  await writeFile(runsFile, JSON.stringify({ version: 1, runs: [simulated, real, unknown] }))
+  assert.deepEqual((await runs.list(1)).map(r => r.id), ['real'])
+  assert.deepEqual((await runs.list(10, { ownerId: 'owner' }, 'history')).map(r => r.id), ['legacy', 'real'])
+  assert.equal(await runs.get('legacy', { ownerId: 'other' }), null)
+  assert.equal((await runs.listForActivity()).records.length, 3)
+  const matrix = new TeamSkillMatrixStore(join(home, 'matrix.json'))
+  const matrixDeps = {
+    runs, skills: { list: async () => [] },
+    orchestrator: { listProjects: async () => [{ workstreams: [{
+      id: 'assigned', agentId: 'worker', agentName: 'Worker', allowedToolGroups: [],
+      skillSlug: 'assigned-only', lastRunId: 'real', role: 'test',
+    }] }] },
+  } as unknown as Parameters<typeof matrix.evaluateMatrix>[0]
+  for (let read = 0; read < 2; read++) {
+    const report = await matrix.evaluateMatrix(matrixDeps)
+    const worker = report.agents.find(a => a.agentId === 'worker')!
+    assert.deepEqual(worker.recentSuccessfulRuns, { 'audit-test': 1 })
+    assert.deepEqual(worker.skillProficiencies, {})
+    assert.ok(report.agents.every(a => !a.skillProficiencies['audit-test']))
+    assert.ok(report.agents.filter(a => a.agentId !== 'worker').every(a => !a.recentSuccessfulRuns?.['audit-test']))
+  }
+  console.log('PASS legacy history, owner isolation, measured pagination and skill attribution')
+
   const path = join(home, 'hub.json')
   const hub = new AgentCoordinationAndEnvHubStore(path)
   const deps = {

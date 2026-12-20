@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import { isLegacySwarmSimulation } from './agent-env-mcp-server/src/store/runs.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
@@ -3345,7 +3346,8 @@ export async function createMcpAioApp(
 
   // --- Dojo & Agent Runs + Direct MCP Tool Tester ---
   app.get('/api/runs', requireScope('traces:read'), async (req, res) => {
-    const runs = await stores.runs.list(60, ownerAccessFor(req))
+    const history = await stores.runs.list(60, ownerAccessFor(req), 'history')
+    const runs = history.map(run => isLegacySwarmSimulation(run) ? { ...run, metricSource: 'simulation' } : run)
     sendRedactedJson(res, 200, { runs })
   })
 
@@ -3366,7 +3368,10 @@ export async function createMcpAioApp(
     ])
     const snapshots = allSnapshots.filter((s) => s.runId === run.id || s.sessionId === run.sessionId)
     const evalRuns = allEvalResults.filter((er) => er.runId === run.id || er.sessionId === run.sessionId)
-    sendRedactedJson(res, 200, { run, traces, approvals, snapshots, reflections, evalRuns, artifacts })
+    sendRedactedJson(res, 200, {
+      run: isLegacySwarmSimulation(run) ? { ...run, metricSource: 'simulation' } : run,
+      traces, approvals, snapshots, reflections, evalRuns, artifacts,
+    })
   })
 
   app.post('/api/runs', requireScope('admin'), async (req, res) => {

@@ -4622,7 +4622,7 @@ export function DojoRunsView({
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-xs font-semibold line-clamp-1">{run.title}</p>
                           <span className="text-xs font-mono tabular-nums shrink-0 text-muted-ink">
-                            {run.status}
+                            {run.metricSource === 'simulation' ? __t('learning.sim.badge') : run.status}
                           </span>
                         </div>
                         <p className="text-xs text-muted-ink font-mono tabular-nums mt-1 truncate">
@@ -4673,6 +4673,7 @@ export function DojoRunsView({
                   <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
                     <div className="space-y-1.5 min-w-0">
                       <h2 className="text-base font-semibold break-words">{selectedDetail.run.title}</h2>
+                      {selectedDetail.run.metricSource === 'simulation' && <p className="text-sm text-warn">{__t('learning.sim.badge')}</p>}
                       <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-muted-ink">
                         <span className="break-all">ID: {selectedDetail.run.id}</span>
                         <button

@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 373 |
-| Source lines scanned | 189313 |
+| Source lines scanned | 189319 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 120 |
 | `shell: false` occurrences | 28 |
@@ -80,7 +80,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/ui-density.mts:21` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/verify-generated.mts:21` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/verify-sandbox-container.ts:29` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `server.ts:3` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `server.ts:4` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | dependency-install-script | `node_modules/@google/genai` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/esbuild` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/fsevents` | Package runs an install lifecycle script; review or allowlist it. |

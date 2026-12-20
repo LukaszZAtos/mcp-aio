@@ -100,6 +100,16 @@ export interface AgentRunRecord {
   finishedAt: string | null
 }
 
+// Earlier swarm simulations wrote successful Dojo runs with two scripted
+// tool steps. Require the complete signature so an ordinary title is harmless.
+export function isLegacySwarmSimulation(run: AgentRunRecord): boolean {
+  return run.status === 'succeeded' && run.sessionId?.startsWith('ses_swarm_') &&
+    run.title?.startsWith('[Autonomous Swarm Wave #') &&
+    run.finalOutput?.startsWith('Autonomiczny artefakt Wave #') === true &&
+    run.steps?.[0]?.tool === 'orchestrator_sync' &&
+    run.steps?.[1]?.tool === 'orchestrator_checkpoint_workstream'
+}
+
 interface RunsFile {
   evicted?: DailyUsage
   version: 1
@@ -153,9 +163,12 @@ export class RunStore {
     return { records: runs, evicted }
   }
 
-  async list(limit = 50, access?: OwnerAccess): Promise<AgentRunRecord[]> {
+  // Exclude synthetic evidence before pagination. Raw audit and quota history
+  // remain available through get(), listForActivity() and explicit history reads.
+  async list(limit = 50, access?: OwnerAccess, mode: 'measured' | 'history' = 'measured'): Promise<AgentRunRecord[]> {
     await this.init()
-    const all = (await this.loadState()).runs.filter((r) => canAccessOwner(r.tokenId, access))
+    const all = (await this.loadState()).runs.filter((r) =>
+      canAccessOwner(r.tokenId, access) && (mode === 'history' || !isLegacySwarmSimulation(r)))
     return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, Math.max(1, Math.min(limit, 200)))
   }
 

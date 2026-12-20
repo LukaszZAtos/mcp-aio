@@ -93,6 +93,7 @@ export interface AgentRunStep {
 }
 
 export interface AgentRunRecord {
+  metricSource?: 'simulation'
   id: string
   idempotencyKey: string | null
   sessionId: string
@@ -3434,6 +3435,7 @@ export interface AgentSkillProficiency {
 }
 
 export interface TeamAgentProfile {
+  recentSuccessfulRuns?: Record<string, number>
   agentId: string
   agentName: string
   role: string

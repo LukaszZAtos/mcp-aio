@@ -79,7 +79,7 @@ export async function listTimelineSessions(
   access?: OwnerAccess,
 ): Promise<TimelineSessionSummary[]> {
   const [runs, traces, allReflections] = await Promise.all([
-    stores.runs.list(80, access),
+    stores.runs.list(80, access, 'history'),
     stores.traces.read({ limit: 2500, access }),
     stores.reflections.list(),
   ])
@@ -180,7 +180,7 @@ export async function buildAgentTimelineDetail(
 ): Promise<AgentTimelineSessionDetail | null> {
   // Accept either a Dojo runId (run_...) or a sessionId
   const directRun = await stores.runs.get(sessionOrRunId, access)
-  const allRuns = directRun ? [directRun] : await stores.runs.list(120, access)
+  const allRuns = directRun ? [directRun] : await stores.runs.list(120, access, 'history')
   const matchedRun = directRun ?? allRuns.find((r) => r.sessionId === sessionOrRunId) ?? null
   const sessionId = matchedRun?.sessionId ?? sessionOrRunId
 

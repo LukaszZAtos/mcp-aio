@@ -23,6 +23,7 @@ export interface AgentSkillProficiency {
 }
 
 export interface TeamAgentProfile {
+  recentSuccessfulRuns?: Record<string, number>
   agentId: string
   agentName: string
   role: string
@@ -412,38 +413,23 @@ export class TeamSkillMatrixStore {
           } else {
             agent.activeWorkstreamId = ws.id
           }
-          if (ws.skillSlug && !agent.skillProficiencies[ws.skillSlug]) {
-            agent.skillProficiencies[ws.skillSlug] = {
-              skillSlug: ws.skillSlug,
-              proficiencyLevel: 'competent',
-              proficiencyScore: 78,
-              verifiedRunsCount: 1,
-              lastTrainedAt: now,
-              trainingCheckpointId: null,
-              assignedVersion: 'v1',
-            }
-            stateChanged = true
-          }
         }
       }
 
-      // 2. Factor in succeeded Dojo runs per skill
+      // Skill assignment is not evidence of proficiency. Report observed usage
+      // separately from trained scores, without writing on every dashboard read.
+      const observed = new Map<string, Map<string, number>>()
       for (const run of recentRuns) {
-        if (run.status === 'succeeded' && run.skillSlug) {
-          const targetAgent = state.agents[0]
-          if (targetAgent && !targetAgent.skillProficiencies[run.skillSlug]) {
-            targetAgent.skillProficiencies[run.skillSlug] = {
-              skillSlug: run.skillSlug,
-              proficiencyLevel: 'competent',
-              proficiencyScore: 84,
-              verifiedRunsCount: 1,
-              lastTrainedAt: run.finishedAt ?? run.updatedAt,
-              trainingCheckpointId: null,
-              assignedVersion: run.skillVersion ?? 'v1',
-            }
-            stateChanged = true
-          }
-        }
+        if (run.status !== 'succeeded' || !run.skillSlug) continue
+        const owners = new Set(orchestratorProjects.flatMap(project => project.workstreams
+          .filter(ws => ws.lastRunId === run.id).map(ws => ws.agentId)))
+        if (run.accountingAgentId) owners.add(run.accountingAgentId)
+        if (owners.size !== 1) continue
+        const [agentId] = owners
+        if (!agentId) continue
+        const counts = observed.get(agentId) ?? new Map<string, number>()
+        counts.set(run.skillSlug, (counts.get(run.skillSlug) ?? 0) + 1)
+        observed.set(agentId, counts)
       }
 
       if (stateChanged) {
@@ -576,7 +562,9 @@ export class TeamSkillMatrixStore {
           teamCoveragePct,
           completedTrainingsCount: state.recentTrainings.length,
         },
-        agents: state.agents,
+        agents: state.agents.map(agent => ({
+          ...agent, recentSuccessfulRuns: Object.fromEntries(observed.get(agent.agentId) ?? []),
+        })),
         skillsCatalog,
         requirements: state.requirements,
         knowledgeGaps,
