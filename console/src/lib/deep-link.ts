@@ -66,3 +66,13 @@ export function withDeepLinkParams(
   if ('group' in next) out = withParam(out, GROUP_PARAM, next.group ?? null)
   return out
 }
+
+/** Share only console navigation fields. Search may still be waiting for its URL timer. */
+export function routeDeepLinkUrl(location: Pick<Location, 'origin' | 'pathname' | 'search'>, query: string): string {
+  const params = new URLSearchParams(location.search)
+  let search = ''
+  for (const key of ['view', 'tab', 'lang', TOOL_PARAM, PROFILE_PARAM, GROUP_PARAM]) {
+    search = withParam(search, key, params.get(key))
+  }
+  return location.origin + location.pathname + withParam(search, 'q', query)
+}

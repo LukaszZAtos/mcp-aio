@@ -113,6 +113,31 @@ async function audit(page: Page, axeSource: string, details: Record<string, unkn
   return { ...base, axe: violations, details }
 }
 
+async function checkRouteSearch(page: Page, base: string, token: string) {
+  await openWithLogin(page, base + '/?lang=en&view=overview&q=before&extra=omit#private', token)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const box = page.locator('header input[type=search]')
+  await box.fill('latest filter')
+  await page.locator('[data-copy-link=route]').evaluate((el: HTMLElement) => el.click())
+  const copied = new URL(await page.evaluate(() => navigator.clipboard.readText()))
+  await page.evaluate(() => {
+    history.pushState(null, '', '?view=overview&q=temporary')
+  })
+  await box.fill('transient')
+  await page.goBack()
+  await page.waitForTimeout(450)
+  const restored = new URL(page.url()).searchParams.get('q')
+  const visible = await box.inputValue()
+  await box.fill('wrong route')
+  await page.locator('[data-nav-id="mcp-catalog"]').first().evaluate((el: HTMLElement) => el.click())
+  await page.waitForTimeout(450)
+  const next = new URL(page.url()).searchParams
+  if (copied.searchParams.get('q') !== 'latest filter' || copied.searchParams.has('extra') || copied.hash ||
+      restored !== visible || next.get('view') !== 'mcp-catalog' || next.has('q')) {
+    throw new Error(JSON.stringify({ copied: copied.search, hash: copied.hash, restored, visible, next: next.toString() }))
+  }
+}
+
 async function main(): Promise<void> {
   mkdirSync(outDir, { recursive: true })
   const token = `r352-${Math.random().toString(36).slice(2, 10)}`
@@ -135,6 +160,8 @@ async function main(): Promise<void> {
     browser = await chromium.launch({ executablePath: findChromium(), args: ['--no-sandbox'] })
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' })
     const page = await context.newPage()
+
+    await checkRouteSearch(page, base, token)
 
     // Pick a real tool from the demo catalog for the deep link.
     await openWithLogin(page, `${base}/?lang=en&view=mcp-catalog`, token)

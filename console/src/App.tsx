@@ -53,7 +53,7 @@ import { applyLang, langLabel, readLang, saveLang, setLang, t, type CatalogKey, 
 import { applyTheme, readTheme, saveTheme, type ThemeId, themeName } from './lib/theme'
 import { ViewSearchProvider } from './lib/view-state'
 import { composeViewUrl, parseViewUrl } from './lib/view-url'
-import { readDeepLink, withDeepLinkParams } from './lib/deep-link'
+import { readDeepLink, routeDeepLinkUrl, withDeepLinkParams } from './lib/deep-link'
 import { resolvePaletteTarget, type PaletteCall, type PaletteOption, type PaletteSetting, type PaletteTool } from './lib/palette-search'
 import { usePaletteShortcut } from './lib/use-palette-shortcut'
 
@@ -499,19 +499,28 @@ export default function App() {
     }
   }
 
+  function cancelSearchWrite() {
+    if (searchTimerRef.current !== null) clearTimeout(searchTimerRef.current)
+    searchTimerRef.current = null
+  }
+
   function changeSearch(text: string, immediate = false) {
     setQuery(text)
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+    cancelSearchWrite()
     if (immediate) {
       writeUrl({ q: text }, 'replace')
       return
     }
-    searchTimerRef.current = setTimeout(() => writeUrl({ q: text }, 'replace'), 250)
+    searchTimerRef.current = setTimeout(() => {
+      searchTimerRef.current = null
+      writeUrl({ q: text }, 'replace')
+    }, 250)
   }
 
   // Back and Forward bring the previous route and its search back.
   useEffect(() => {
     const onPop = () => {
+      cancelSearchWrite()
       const next = readViewState()
       const deep = readDeepLink(window.location.search)
       setSection(next.view as NavSection)
@@ -749,6 +758,7 @@ export default function App() {
       // Clear local memory state regardless
     }
     streamCleanupRef.current?.()
+    cancelSearchWrite()
     setMemoryBearerToken(null)
     setSession(null)
     setOverview(null)
@@ -762,6 +772,7 @@ export default function App() {
     draft?: DojoRunPrefillDraft,
     deep?: { tool?: string | null; profile?: string | null; group?: string | null },
   ) {
+    cancelSearchWrite()
     // The route lives in the URL, so a link opens the same screen. A new route
     // starts without the old search, tab, tool or filter.
     const nextTool = deep && 'tool' in deep ? deep.tool ?? null : nextSection === 'mcp-catalog' ? entityId ?? null : null
@@ -1075,7 +1086,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
-                void copyTextSafe(window.location.href).then((ok) => {
+                void copyTextSafe(routeDeepLinkUrl(window.location, query)).then((ok) => {
                   if (!ok) return
                   setLinkCopied(true)
                   window.setTimeout(() => setLinkCopied(false), 2000)

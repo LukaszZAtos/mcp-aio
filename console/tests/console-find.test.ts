@@ -22,7 +22,7 @@ import {
   type PaletteSetting,
   type PaletteTool,
 } from '../src/lib/palette-search'
-import { readDeepLink, toolDeepLink } from '../src/lib/deep-link'
+import { readDeepLink, routeDeepLinkUrl, toolDeepLink } from '../src/lib/deep-link'
 import { parseViewUrl } from '../src/lib/view-url'
 
 const ROUTES: PaletteRoute[] = [
@@ -124,6 +124,17 @@ assert.equal(withRecentQuery.groups[0]?.source, 'recent', 'recent matches stay o
 assert.ok(withRecentQuery.groups[0]?.options.some((option) => option.kind === 'route' && option.id === 'costs'))
 
 // --- deep links ---------------------------------------------------------------
+const current = new URL('https://example.org/ui/?view=mcp-catalog&tab=tools&lang=pl&tool=memory_get&group=memory&profile=full&q=old&extra=omit#private')
+const shared = new URL(routeDeepLinkUrl(current, 'ważne + nowe'))
+assert.equal(shared.pathname, '/ui/')
+assert.equal(shared.hash, '')
+assert.equal(shared.searchParams.get('q'), 'ważne + nowe')
+assert.equal(shared.searchParams.has('extra'), false)
+for (const key of ['view', 'tab', 'lang', 'tool', 'group', 'profile']) {
+  assert.equal(shared.searchParams.get(key), current.searchParams.get(key))
+}
+assert.equal(new URL(routeDeepLinkUrl(current, '')).searchParams.has('q'), false)
+
 const link = toolDeepLink('cost_report')
 assert.equal(link, '?view=mcp-catalog&tool=cost_report', 'a tool link is stable and readable')
 assert.equal(readDeepLink(link).tool, 'cost_report')
