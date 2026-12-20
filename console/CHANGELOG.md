@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Automatic update rollback (R395)
+
+- Watch a new build for a short window after the `current` switch: a health check plus one real `task_list` tool call. A failure restores the previous build, restarts it, logs one line with the reason, and marks the failed commit so it is not retried in a loop.
+- Add `mcp-aio update --status` (current version, previous version, last attempt result and why) and `mcp-aio update --rollback` (back to the last good build, with atomic state and symlink writes).
+- Extend the loopback dry run with a sixth case: a build that answers health but fails a tool call after the switch ends with the old build serving and the failed version not retried. Proof: `console/docs/proof/r395-auto-update-rollback.md`.
+
 ## 0.1.75 - 2026-12-20
 
 ### Training evidence

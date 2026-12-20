@@ -1,4 +1,4 @@
-# Automatyczne aktualizacje z GitHuba (R148, R382)
+# Automatyczne aktualizacje z GitHuba (R148, R382, R395)
 
 Konsola MCP-AIO i serwer `/mcp` sprawdzają gałąź `main` w stałym repozytorium
 `LukaszZAtos/mcp-aio` co 12 godzin. Funkcja jest **domyślnie włączona**: po
@@ -72,12 +72,22 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
    katalogu `AGENT_ENV_HOME`, usuwanego także po błędzie. Musi odpowiedzieć `{"ok": true}` na
    `GET /api/health`. Proces testowy jest potem zamykany. Błąd kończy cykl
    odmową `health failed: ...; old version kept`; `current` się nie zmienia.
-8. **Przełączenie i restart.** Dopiero po sukcesie symlink `current` jest
-   podmieniany atomowo (tymczasowy symlink + `rename`), zapis stanu
-   `pendingSha` trafia do `state.json`, a proces dostaje polecenie kontrolowanego
-   restartu: zamyka nasłuch, czeka na trwające żądania (do 10 s), zatrzymuje
-   zadania w tle i wychodzi kodem `75`.
-9. **Start nowej wersji.** `bin/entrypoint.mjs` (Docker) uruchamia ponownie
+8. **Przełączenie i obserwacja (R395).** Po sukcesie symlink `current` jest
+   podmieniany atomowo (tymczasowy symlink + `rename`), a stan `pendingSha`
+   trafia do `state.json`. Od tej chwili `current` wskazuje nową wersję.
+   Aktualizator uruchamia ją na tymczasowym porcie z osobnym katalogiem
+   `AGENT_ENV_HOME` i tymczasowym tokenem `mcp:call` i przez krótkie okno
+   (domyślnie 10 s) wymaga `GET /api/health` z `{"ok": true}` oraz jednego
+   prawdziwego wywołania narzędzia `task_list` przez `/mcp`. Gdy to zawiedzie,
+   `current` wraca na poprzednią wersję, poprzednia wersja jest restartowana,
+   a `state.json` zapisuje `lastResult: rollback`, powód
+   `watch failed: ...; rolled back to <sha>; old version kept` i `failedSha` z
+   `failedAttempts: 3`. Ten SHA nie jest potem ponawiany (`attempt_limit_reached`),
+   dopóki GitHub nie poda innego SHA.
+9. **Restart.** Dopiero po udanym teście zdrowia i wywołaniu narzędzia proces
+   dostaje polecenie kontrolowanego restartu: zamyka nasłuch, czeka na trwające
+   żądania (do 10 s), zatrzymuje zadania w tle i wychodzi kodem `75`.
+10. **Start nowej wersji.** `bin/entrypoint.mjs` (Docker) uruchamia ponownie
    serwer z katalogu wskazanego przez `current`. Nowy proces po starcie zapisuje
    sukces (`markBooted`). Bez entrypointu serwer sam uruchamia nowy proces z
    `current/console/dist-server/server.mjs` i kończy stary.
@@ -93,6 +103,9 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
   zapisywany w połowie.
 - Błąd pobrania, podpisu, budowy albo testu zdrowia nie zmienia `current`;
   proces nie restartuje się na zły kod.
+- Jeśli nowa wersja odpowie na `/api/health`, ale zawiedzie wywołanie narzędzia
+  po przełączeniu `current`, aktualizator sam wraca do poprzedniej wersji,
+  restartuje ją i zapisuje jedną linię z powodem (patrz krok 8).
 - Jeśli nowa wersja nie wstanie po przełączeniu, `bin/entrypoint.mjs` wykrywa
   wyjście z błędem przy `pendingSha`, przełącza `current` z powrotem na
   `previousSha` i uruchamia poprzednią wersję. Zapis stanu jest wtedy również
@@ -123,15 +136,40 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
   test zdrowia działa jak wcześniej.
 - Endpoint statusu wymaga `admin`.
 
-## Dry run (R382)
+## Ręczne polecenia (R395)
 
-`cd console && npx tsx scripts/r382-auto-update-dry-run.mts` uruchamia pięć
+```sh
+mcp-aio update --status
+mcp-aio update --rollback
+```
+
+`--status` wypisuje cztery linie: `current version`, `previous version`,
+`last attempt result` i `why` (bieżący SHA z symlinku `current` albo
+`state.json`, poprzedni SHA, `lastResult` i `reason`). `--rollback` przełącza
+`current` atomowo na ostatnią dobrą wersję (`previousSha`, a gdy jej nie ma,
+`lastSuccessSha`), jeśli katalog `versions/<sha>` istnieje. Zapisuje wtedy
+`lastResult: rollback`, powód `manual rollback to <sha>; old version kept`,
+`failedSha` z `failedAttempts: 3` dla wersji, z której wraca, i nowy
+`nextCheckAt`. Gdy nie ma poprzedniej dobrej wersji, kończy się kodem 1 z
+`rollback refused: no previous good build is available`. Oba polecenia działają
+w kontenerze (`docker run ... update --status`) i w lokalnym CLI
+(`node dist-server/stdio.mjs update --rollback`).
+
+## Dry run (R382, R395)
+
+`cd console && npx tsx scripts/r382-auto-update-dry-run.mts` uruchamia sześć
 scenariuszy na jednym `AutoUpdateManager` z domyślnym środowiskiem (bez zmian
 `AGENT_ENV_AUTO_UPDATE`) i lokalnym serwerem loopback, który podaje commit,
 tarball, manifest i podpis. Używa prawdziwego `tar`, prawdziwego weryfikatora
 manifestu, prawdziwego zapisu stanu i symlinku, prawdziwego procesu
-`/api/health`; tylko `npm` (budowa) i restart są podstawione. Wynik i pięć
-przebiegów są w `console/docs/proof/r382-auto-update-dry-run.md`.
+`/api/health` i prawdziwego procesu z wywołaniem `task_list`; tylko `npm`
+(budowa) i restart są podstawione. Przebieg 6 sprawdza nową wersję, która
+odpowiada na `/api/health`, ale zwraca błąd JSON-RPC na `task_list` po
+przełączeniu `current`: wynik to `rollback`, `current` wraca na poprzednią
+wersję, poprzednia wersja jest restartowana, a kolejne sprawdzenie tego samego
+SHA kończy się `attempt_limit_reached` bez budowy i restartu. Wyniki są w
+`console/docs/proof/r382-auto-update-dry-run.md` i
+`console/docs/proof/r395-auto-update-rollback.md`.
 
 ## Ograniczenia
 

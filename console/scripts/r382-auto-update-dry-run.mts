@@ -30,6 +30,7 @@ const SHA_A = createHash('sha1').update('r382-update-a').digest('hex')
 const SHA_B = createHash('sha1').update('r382-bad-signature-b').digest('hex')
 const SHA_C = createHash('sha1').update('r382-half-download-c').digest('hex')
 const SHA_D = createHash('sha1').update('r382-health-fail-d').digest('hex')
+const SHA_E = createHash('sha1').update('r395-tool-call-fail-e').digest('hex')
 
 interface BuildFixture {
   sha: string
@@ -38,7 +39,7 @@ interface BuildFixture {
   signature: string
 }
 
-function serverScript(mode: 'ok' | 'fail'): string {
+function serverScript(mode: 'ok' | 'fail' | 'tool-fail'): string {
   return `import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 assert.equal(process.env.AGENT_ENV_BIND_HOST, '127.0.0.1')
@@ -46,15 +47,40 @@ assert.equal(process.env.AGENT_ENV_HOME, process.env.AGENT_ENV_WORKSPACE_DIR)
 assert.equal(process.env.AGENT_ENV_HOME, process.env.HOME)
 assert.equal(process.env.AGENT_ENV_MEMORY_DIR, undefined)
 assert.equal(process.env.AGENT_ENV_UI_TOKEN, undefined)
+const healthOk = ${JSON.stringify(mode !== 'fail')}
+const toolOk = ${JSON.stringify(mode !== 'tool-fail')}
 const server = createServer((req, res) => {
   if (req.url === '/api/health') {
-    if (${JSON.stringify(mode === 'ok')}) {
+    if (healthOk) {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ ok: true }))
     } else {
       res.writeHead(500, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ ok: false }))
     }
+    return
+  }
+  if (String(req.url).startsWith('/mcp')) {
+    const auth = String(req.headers.authorization ?? '')
+    if (!auth.startsWith('Bearer aenv_')) {
+      res.writeHead(401, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized' } }))
+      return
+    }
+    if (!toolOk) {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'task_list failed after switch' } }))
+      return
+    }
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        content: [{ type: 'text', text: JSON.stringify({ counts: {}, count: 0, returned: 0 }) }],
+        structuredContent: { counts: {}, count: 0, returned: 0 },
+      },
+    }))
     return
   }
   res.writeHead(404)
@@ -121,14 +147,14 @@ try {
     { keyId: releaseKeyIdFor(publicKeyPem), publicKeyPem, status: 'active' },
   ]
   const builds = new Map<string, BuildFixture>()
-  for (const sha of [SHA_A, SHA_B, SHA_C, SHA_D]) {
+  for (const sha of [SHA_A, SHA_B, SHA_C, SHA_D, SHA_E]) {
     builds.set(sha, await createBuild(sha, privateKeyPem))
   }
 
   let advertisedSha = SHA_A
   let tamperSha: string | null = null
   let truncateSha: string | null = null
-  let serverMode: 'ok' | 'fail' = 'ok'
+  let serverMode: 'ok' | 'fail' | 'tool-fail' = 'ok'
   let loopbackBase = ''
 
   server = createServer(async (req, res) => {
@@ -312,9 +338,56 @@ try {
   assert.ok(Number(fifth.buildsRun) > buildsAfterFirst, 'health failure happens after the new build runs')
   assert.equal(fifth.restarts, 1, 'failed health check must not restart')
 
+  // 6. R395: a build that answers health but fails a tool call after the switch
+  // is rolled back; the previous build is restarted and the failed SHA is not retried.
+  const sixth = await run('6 tool call fails after switch rolls back', () => {
+    advertisedSha = SHA_E
+    truncateSha = null
+    serverMode = 'tool-fail'
+  })
+  assert.equal(sixth.lastResult, 'rollback')
+  assert.match(
+    String(sixth.reason),
+    new RegExp(`^watch failed: tool call task_list failed: task_list failed after switch; rolled back to ${SHA_A}; old version kept$`),
+  )
+  assert.equal(sixth.currentSha, SHA_A)
+  assert.equal(sixth.link, `versions/${SHA_A}`)
+  assert.ok(Number(sixth.buildsRun) > Number(fifth.buildsRun), 'post-switch failure happens after the new build runs')
+  assert.ok(Number(sixth.restarts) > Number(fifth.restarts), 'previous build is restarted after the rollback')
+  assert.ok((sixth.log as string[]).some((line) => line.includes('watch failed: tool call task_list failed')))
+  let sixthState = JSON.parse(await readStateRaw()) as Record<string, unknown>
+  assert.equal(sixthState.failedSha, SHA_E)
+  assert.equal(sixthState.failedAttempts, 3)
+  assert.equal(sixthState.pendingSha, null)
+  assert.equal(sixthState.previousSha, null)
+  const buildsAfterSixth = sixth.buildsRun
+  const restartsAfterSixth = sixth.restarts
+  nowMs += 12 * 3_600_000
+  const retry = await manager.checkOnce()
+  assert.equal(retry.lastResult, 'failure')
+  assert.equal(retry.reason, 'attempt_limit_reached')
+  assert.equal(retry.currentSha, SHA_A)
+  assert.equal(retry.failedSha, SHA_E)
+  assert.equal(await readlink(linkPath), `versions/${SHA_A}`)
+  assert.equal(buildsRun, buildsAfterSixth, 'failed version must not be rebuilt')
+  assert.equal(restarts.length, restartsAfterSixth, 'failed version must not be restarted')
+  assert.ok(!logs.slice(-1)[0]?.includes('scheduler error'))
+  sixth.notRetried = {
+    lastResult: retry.lastResult,
+    reason: retry.reason,
+    currentSha: retry.currentSha,
+    failedSha: retry.failedSha,
+    failedAttempts: retry.failedAttempts,
+    link: await readlink(linkPath),
+    buildsRun,
+    restarts: restarts.length,
+  }
+
   const finalState = JSON.parse(await readStateRaw()) as Record<string, unknown>
   assert.equal(finalState.pendingSha, null)
   assert.equal(finalState.currentSha, SHA_A)
+  assert.equal(finalState.failedSha, SHA_E)
+  assert.equal(finalState.failedAttempts, 3)
 
   process.stdout.write(`${JSON.stringify({ defaults: { enabled: manager.config.enabled, intervalHours: manager.config.intervalHours, branch: manager.config.branch }, results }, null, 2)}\n`)
 } finally {

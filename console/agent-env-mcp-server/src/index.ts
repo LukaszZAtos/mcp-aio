@@ -8,6 +8,7 @@ import { CONFIG_PROFILES, hostListText, renderConfigSnippet, type ConfigSnippetO
 import { formatDoctorJson, formatDoctorReport, runDoctor } from './doctor.js'
 import { formatContainerDoctorJson, formatContainerDoctorReport, runContainerDoctor } from './container-doctor.js'
 import { runStateCommand } from './store/state-archive.js'
+import { runUpdateCommand } from './update-cli.js'
 import { checkToolchain } from './env/toolchain.js'
 import { renderHostConfig } from './hostconfig.js'
 import { createUnifiedStores } from './runtime.js'
@@ -273,6 +274,7 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts state import <file> [--force]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state verify <file>\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state restore <backupDir|archiveFile> [--dry-run]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts update --status|--rollback   Auto-update status or roll back\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts events deliveries [--subscriptionId <id>] [--outcome <outcome|delivered|failed>] [--limit <n>] [--cursor <cursor>]\n`,
     )
     return
@@ -318,6 +320,11 @@ async function main(): Promise<void> {
 
   if (args[0] === 'state') {
     process.exitCode = await runStateCommand(args.slice(1), config.home)
+    return
+  }
+
+  if (args[0] === 'update') {
+    process.exitCode = await runUpdateCommand(args.slice(1), { home: config.home })
     return
   }
 

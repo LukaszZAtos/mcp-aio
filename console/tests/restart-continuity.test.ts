@@ -23,7 +23,8 @@ import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { canonicalJson } from '../agent-env-mcp-server/src/lib/canonical.js'
-import { AutoUpdateManager, updateCommandError, type AutoUpdateDeps } from '../src/server/auto-update.js'
+import { AUTO_UPDATE_MAX_ATTEMPTS, AutoUpdateManager, updateCommandError, type AutoUpdateDeps } from '../src/server/auto-update.js'
+import { runUpdateCommand } from '../agent-env-mcp-server/src/update-cli.js'
 import { releaseKeyIdFor, type TrustedReleaseKey } from '../src/server/release-manifest.js'
 import { UpstreamStore } from '../agent-env-mcp-server/src/federation/store.js'
 import type { RawPinnedResponse, SsrfOptions } from '../agent-env-mcp-server/src/lib/ssrf.js'
@@ -840,7 +841,7 @@ async function runAutoUpdateTests(): Promise<void> {
     type Counters = { fetch: string[]; extract: number; build: number; restart: number; health: number }
     function harness(name: string, shaRef: () => string, overrides: HarnessOverrides = {}) {
       const {
-        enabled, failBuild, failHealth, rawEnv, manifestReply, manifestFor, tarFor, extractError, ...managerOverrides
+        enabled, failBuild, failHealth, rawEnv, manifestReply, manifestFor, tarFor, extractError, watch, ...managerOverrides
       } = overrides
       const dir = join(root, name)
       const counters: Counters = { fetch: [], extract: 0, build: 0, restart: 0, health: 0 }
@@ -905,6 +906,7 @@ async function runAutoUpdateTests(): Promise<void> {
           counters.health += 1
           if (failHealth) throw new Error('health endpoint returned 500')
         },
+        watch: watch ?? (async () => undefined),
         restart: async ({ sha }) => {
           counters.restart += 1
           restarts.push(sha)
@@ -1162,6 +1164,97 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(h.counters.restart, 1, 'failed health check never restarts onto the new build')
       assert.ok(h.logs.some((line) => line.includes('health failed')))
       await assertCleanState(h.dir, h.logs.join('\n'))
+    }
+
+    // 2g. R395: a build that passes health but fails a tool call after the switch\n    // rolls back, restarts the previous build and blocks the failed SHA.
+    {
+      let sha = SHA_A
+      const h = harness('post-switch-watch-fail', () => sha, {
+        manifest: { trustedKeys: trustedReleaseKeys },
+        manifestFor: (candidate) => buildManifest(candidate),
+        watch: async ({ sha: candidate }) => {
+          if (candidate === SHA_B) throw new Error('tool call task_list failed: task_list failed after switch')
+        },
+      })
+      assert.equal((await h.manager.checkOnce()).lastResult, 'success')
+      sha = SHA_B
+      const failed = await h.manager.checkOnce()
+      assert.equal(failed.lastResult, 'rollback')
+      assert.match(
+        String(failed.reason),
+        new RegExp(`^watch failed: tool call task_list failed: task_list failed after switch; rolled back to ${SHA_A}; old version kept$`),
+      )
+      assert.equal(failed.currentSha, SHA_A)
+      assert.equal(failed.pendingSha, null)
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
+      assert.equal(failed.failedSha, SHA_B)
+      assert.equal(failed.failedAttempts, AUTO_UPDATE_MAX_ATTEMPTS)
+      assert.deepEqual(h.restarts, [SHA_A, SHA_A], 'new build does not restart; previous build restarts on rollback')
+      assert.ok(h.logs.some((line) => line.includes('watch failed: tool call task_list failed')))
+      const buildsAfter = h.counters.build
+      const extractsAfter = h.counters.extract
+      const again = await h.manager.checkOnce()
+      assert.equal(again.reason, 'attempt_limit_reached', 'failed version is not retried in a loop')
+      assert.equal(again.failedAttempts, AUTO_UPDATE_MAX_ATTEMPTS)
+      assert.equal(h.counters.build, buildsAfter)
+      assert.equal(h.counters.extract, extractsAfter)
+      assert.equal(h.counters.restart, 2)
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
+      await assertCleanState(h.dir, h.logs.join('\n'))
+    }
+
+    // 2h. R395: update --status and update --rollback work on the saved state.
+    {
+      let sha = SHA_A
+      const h = harness('manual-update-command', () => sha)
+      assert.equal((await h.manager.checkOnce()).lastResult, 'success')
+      sha = SHA_B
+      assert.equal((await h.manager.checkOnce()).lastResult, 'success')
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_B}`)
+      let out = ''
+      let errText = ''
+      const runCli = (args: string[]) => runUpdateCommand(args, {
+        env: { AGENT_ENV_AUTO_UPDATE_DIR: h.dir },
+        home: h.dir,
+        stdout: (text) => { out += text },
+        stderr: (text) => { errText += text },
+      })
+      assert.equal(await runCli(['--status']), 0)
+      assert.match(out, new RegExp(`current version: ${SHA_B}`))
+      assert.match(out, new RegExp(`previous version: ${SHA_A}`))
+      assert.match(out, /last attempt result: success/)
+      assert.match(out, /why: updated/)
+      out = ''
+      assert.equal(await runCli(['--rollback']), 0)
+      assert.match(out, new RegExp(`rollback: current ${SHA_B} -> ${SHA_A}`))
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
+      const after = await readState(h.dir)
+      assert.equal(after.currentSha, SHA_A)
+      assert.equal(after.previousSha, SHA_B)
+      assert.equal(after.lastResult, 'rollback')
+      assert.match(String(after.reason), /manual rollback/)
+      assert.equal(after.failedSha, SHA_B)
+      assert.equal(after.failedAttempts, AUTO_UPDATE_MAX_ATTEMPTS)
+      assert.equal(after.lastSuccessSha, SHA_A)
+      assert.equal(errText, '')
+      await assertCleanState(h.dir)
+      out = ''
+      assert.equal(await runCli(['--status']), 0)
+      assert.match(out, new RegExp(`current version: ${SHA_A}`))
+      assert.match(out, new RegExp(`previous version: ${SHA_B}`))
+      assert.match(out, /last attempt result: rollback/)
+      assert.match(out, /why: manual rollback/)
+      out = ''
+      errText = ''
+      const empty = harness('manual-empty', () => SHA_A)
+      assert.equal(await runUpdateCommand(['--rollback'], {
+        env: { AGENT_ENV_AUTO_UPDATE_DIR: empty.dir },
+        home: empty.dir,
+        stdout: (text) => { out += text },
+        stderr: (text) => { errText += text },
+      }), 1)
+      assert.match(errText, /rollback refused: no previous good build is available/)
+      assert.equal(out, '')
     }
 
     // A failed third release must leave both healthy asset directories addressable.

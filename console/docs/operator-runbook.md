@@ -3734,7 +3734,7 @@ poziom `warning` i również tylko `tokenRef`, narzędzie oraz wynik.
   odrzucone przez limiter nie tworzy pokwitowania i nie zapisuje danych, więc
   budżet płatny zostaje bez zmian.
 
-## 48. Automatyczne aktualizacje z GitHuba co 12 h (R148, R382)
+## 48. Automatyczne aktualizacje z GitHuba co 12 h (R148, R382, R395)
 
 Konsola i serwer `/mcp` aktualizują się z gałęzi `main` repozytorium
 `LukaszZAtos/mcp-aio` co 12 h. Funkcja jest **domyślnie włączona** (R382); po
@@ -3754,9 +3754,20 @@ rozmiaru i kompletności, rozpakowywany do `versions/<sha>/`, a gdy istnieje
 manifest wydania, weryfikowany jest podpis Ed25519, klucz, SHA-256 plików i
 wersja. Potem następuje budowa (`npm ci` i `npm run build` w root i `console/`),
 test zdrowia na tymczasowym porcie przez `GET /api/health`, atomowa podmiana
-symlinku `current` i łagodny restart (nasłuch zamknięty, trwające żądania
-dokończone, wyjście kodem `75` dla `bin/entrypoint.mjs`, który startuje z
-`current`).
+symlinku `current` i krótkie okno obserwacji (R395): health check plus jedno
+prawdziwe wywołanie `task_list` na nowej wersji. Gdy nowa wersja zawiedzie po
+przełączeniu, aktualizator przywraca poprzednią wersję, restartuje ją i
+zapisuje `lastResult: rollback` z powodem `watch failed: ...; rolled back to
+<sha>; old version kept` oraz `failedSha` z `failedAttempts: 3`, więc ten SHA
+nie jest ponawiany. Po udanym oknie następuje łagodny restart (nasłuch
+zamknięty, trwające żądania dokończone, wyjście kodem `75` dla
+`bin/entrypoint.mjs`, który startuje z `current`).
+
+Ręcznie: `mcp-aio update --status` wypisuje bieżącą i poprzednią wersję, wynik
+ostatniej próby i powód; `mcp-aio update --rollback` atomowo przełącza
+`current` na ostatnią dobrą wersję i oznacza wersję, z której wraca, jako
+nieponawianą. Oba polecenia działają w kontenerze i w lokalnym CLI
+(`node dist-server/stdio.mjs update ...`).
 
 Każda odmowa (błąd pobrania, podpisu, budowy lub testu zdrowia) zostawia
 poprzednią wersję, zapisuje jednoliniowy powód w `state.json` (bez sekretów i
@@ -3779,7 +3790,9 @@ kluczy (`release-public-keys.json`) oznacza, że manifest obecny w sieci jest
 odrzucany z `MANIFEST_KEY_UNKNOWN`; gdy manifestu nie ma, działa HTTPS + test
 zdrowia. Pełny opis: `console/docs/auto-update.md`, dowód:
 `console/docs/proof/r382-auto-update-dry-run.md` (pięć przebiegów, w tym zły
-podpis i niekompletne pobranie).
+podpis i niekompletne pobranie) oraz
+`console/docs/proof/r395-auto-update-rollback.md` (szósty przebieg: błąd
+tool call po przełączeniu i automatyczny rollback).
 
 ## 49. Elicitation URL mode i płatne wyzwania (R150, luka L4)
 
