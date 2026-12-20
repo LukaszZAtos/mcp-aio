@@ -1,4 +1,5 @@
-# Events (R89 poll, R92 push, R94 webhook, R97 log/replay/list_changed, R100 summary/CLI, R184 draft webhooks)
+# Events (R89 poll, R92 push, R94 webhook, R97 log/replay/list_changed, R100 summary/CLI, R184 draft webhooks, R406 approval delivery)
+
 
 R89 closes gap L2 from the round 11 research
 (`docs/research/round11-2026-12.md`): the server records lightweight events and
@@ -152,6 +153,15 @@ Signing follows Standard Webhooks:
 - Body: `{ id, type, timestamp, description, data, cursor, subscriptionId }` —
   the same light event, redacted, with no message, file/artifact content or
   secrets. `type` is the event type and `arguments` filters it as in poll.
+  Approval events carry only the schema fields (`approval.requested`:
+  `approvalId`, `tool`, `status`, `requestedBy`, `expiresAt`;
+  `approval.decided`: `approvalId`, `tool`, `status`, `decidedAt`); arguments,
+  memory keys/values and decision notes never enter the body.
+- A rejected or failed delivery ends with one subscription `lastStatus: "failed"`
+  and a clear `lastError` (for example `HTTP 410`), while each retry attempt is
+  recorded separately in the delivery log with `outcome`, `httpStatus` and
+  `error`. Each subscription has its own queue, so a failing or slow endpoint
+  does not block other subscriptions.
 
 Delivery, retry and SSRF:
 
@@ -411,6 +421,20 @@ switch is on.
   `approval.requested` and `approval.decided` come from a real OOB request and
   decision, carry no arguments, digest, note or secret, and stay hidden from
   another token;
+- R406 end-to-end approval delivery in the same Events suite: real OOB
+  `approval.requested` and `approval.decided` events arrive as live
+  `events/stream` frames and signed webhook deliveries, filtered by `tool` and
+  `status` (approved and rejected); approval-only subscribers get no feedback
+  or other event types, and a filter that matches nothing gets no frame and no
+  webhook; stream `data` and webhook bodies have only the approval schema
+  fields; a canary in the deleted memory key/value and in the decision note
+  never appears in a stream frame or webhook body; approval stream reconnect
+  resumes backlog then live via `cursor` and `Last-Event-ID`; an unread slow
+  stream cannot block a healthy stream, and reconnecting past the trimmed
+  buffer reports `truncated: true` with only the retained tail and later live
+  events; a receiver that answers 410 ends in one failed subscription state
+  with `lastError: "HTTP 410"` and three logged `http_error` attempts while the
+  healthy approval subscription still receives the signed event;
 
 - `server/discover` and `/server-card` advertise the extension; gateway five
   tools, full 382 tools, no `events/*` in `tools/list`;

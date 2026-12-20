@@ -127,11 +127,23 @@ async function main(): Promise<void> {
   await writeFile(join(workspace, 'big.txt'), `BIG_START\n${'q'.repeat(6000)}\nBIG_END\n`, 'utf8')
 
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stores, stopBackground } = await createMcpAioApp({
-    ...homeConfig(home),
-    workspaceDir: workspace,
-    sandboxDir: join(home, 'sandbox'),
-  } as Config, { disableScheduler: true })
+  const previousMaxEntries = process.env.AGENT_ENV_EVENTS_MAX_ENTRIES
+  process.env.AGENT_ENV_EVENTS_MAX_ENTRIES = '64'
+  let created: Awaited<ReturnType<typeof createMcpAioApp>>
+  try {
+    created = await createMcpAioApp({
+      ...homeConfig(home),
+      workspaceDir: workspace,
+      sandboxDir: join(home, 'sandbox'),
+      irreversibleGuard: true,
+      approvalsOutOfBandEnabled: true,
+      approvalsOutOfBandTtlMs: 60_000,
+    } as Config, { disableScheduler: true })
+  } finally {
+    if (previousMaxEntries === undefined) delete process.env.AGENT_ENV_EVENTS_MAX_ENTRIES
+    else process.env.AGENT_ENV_EVENTS_MAX_ENTRIES = previousMaxEntries
+  }
+  const { app, stores, stopBackground } = created
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -159,6 +171,7 @@ async function main(): Promise<void> {
     const adminToken = await mint('r89-admin', 'admin', ['mcp:call', 'mcp:write', 'traces:read', 'admin'])
     const agentA = await mint('r89-agent-a', 'agent', ['mcp:call', 'mcp:write'])
     const agentB = await mint('r89-agent-b', 'agent', ['mcp:call'])
+    const approvalAgent = await mint('r406-approval-agent', 'agent', ['mcp:call', 'mcp:write', 'memory:read', 'memory:write'])
 
     interface RpcReply { status: number; result: Record<string, any>; error: Record<string, any> | undefined }
     const rpc = async (
@@ -809,6 +822,11 @@ async function main(): Promise<void> {
           res.end('fail')
           return
         }
+        if (path === '/r406-reject') {
+          res.writeHead(410, { 'Content-Type': 'text/plain' })
+          res.end('gone')
+          return
+        }
         res.writeHead(200, { 'Content-Type': 'application/json' })
         res.end('{"ok":true}')
       })
@@ -1434,6 +1452,369 @@ async function main(): Promise<void> {
       assert.equal(removeB.result.removed, true)
       const removeBAgain = await rpc(adminToken, 'profile=full', 'events/unsubscribe', selector(draftArgs))
       assert.equal(removeBAgain.result.removed, false)
+
+      // 9c. T134 / R406: approval events over events/stream and signed webhooks.
+      // Real OOB requests/decisions; filters, exact payload fields, no canary or
+      // note leakage, reconnect/resume, overflow on a slow reader and a rejected
+      // webhook that reports one clear final failure without blocking others.
+      const CANARY = 'CANARY_R406_TOOL_ARGUMENT_7f3a9c'
+      const canaryValue = `VALUE_${CANARY}`
+      const approvalNote = `APPROVAL_NOTE_${CANARY}`
+      const rejectNote = `REJECT_NOTE_${CANARY}`
+      const approvalTokenRecord = (await stores.tokens.list()).find((token) => token.label === 'r406-approval-agent')
+      assert.ok(approvalTokenRecord, 'approval token record must exist')
+      const approvalTokenId = approvalTokenRecord!.id
+      const seedMemory = async (key: string, value: string): Promise<void> => {
+        const seeded = await callTool(approvalAgent, 'profile=full', 'memory_set', { key, value })
+        assert.notEqual(seeded.isError, true, `memory_set failed: ${JSON.stringify(seeded)}`)
+      }
+      const requestApprovalFor = async (key: string, value = canaryValue): Promise<string> => {
+        await seedMemory(key, value)
+        const pending = await callTool(approvalAgent, 'profile=full', 'memory_delete', { key })
+        assert.equal(pending.isError, true, 'a pending out-of-band approval must not run the delete')
+        const denial = pending.structuredContent as Record<string, any> | undefined
+        assert.equal(denial?.code, 'APPROVAL_PENDING', `missing APPROVAL_PENDING: ${JSON.stringify(pending)}`)
+        assert.match(String(denial?.approvalId), /^oob_/)
+        return String(denial!.approvalId)
+      }
+      const decideApproval = async (approvalId: string, decision: 'approved' | 'rejected', note: string): Promise<void> => {
+        const response = await fetch(`${base}/api/consents/oob/${approvalId}/decide`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          body: JSON.stringify({ decision, note }),
+        })
+        const text = await response.text()
+        assert.equal(response.status, 200, `decision failed: ${text}`)
+      }
+      const assertNoCanary = (value: unknown, label: string): void => {
+        const text = JSON.stringify(value)
+        for (const leaked of [CANARY, canaryValue, approvalNote, rejectNote]) {
+          assert.equal(text.includes(leaked), false, `${label} must not contain ${leaked}`)
+        }
+      }
+      const legacyKeys = ['cursor', 'data', 'description', 'id', 'subscriptionId', 'timestamp', 'type']
+      const requestedDataKeys = ['approvalId', 'expiresAt', 'requestedBy', 'status', 'tool']
+      const decidedDataKeys = ['approvalId', 'decidedAt', 'status', 'tool']
+      const approvalEvents: Array<{ eventId: string; approvalId: string; tool: string; status: string }> = []
+
+      const whRequest = await subscribeWebhook(approvalAgent, {
+        name: 'approval.requested', arguments: { tool: 'memory_delete', status: 'pending' }, url: `${receiverBase}/r406-request`, ttlMs: 30_000,
+      })
+      const whDecided = await subscribeWebhook(approvalAgent, {
+        name: 'approval.decided', arguments: { tool: 'memory_delete', status: 'approved' }, url: `${receiverBase}/r406-decided`, ttlMs: 30_000,
+      })
+      const whRejected = await subscribeWebhook(adminToken, {
+        name: 'approval.decided', arguments: { tool: 'memory_delete', status: 'rejected' }, url: `${receiverBase}/r406-rejected`, ttlMs: 30_000,
+      })
+      const whUnmatched = await subscribeWebhook(adminToken, {
+        name: 'approval.requested', arguments: { tool: 'fs_read', status: 'pending' }, url: `${receiverBase}/r406-unmatched`, ttlMs: 30_000,
+      })
+      for (const [label, sub] of [['request', whRequest], ['decided', whDecided], ['rejected', whRejected], ['unmatched', whUnmatched]] as const) {
+        assert.equal(sub.error, undefined, `${label} approval webhook subscribe failed: ${JSON.stringify(sub.error)}`)
+      }
+      const whRequestId = whRequest.result.subscription.id as string
+      const whRequestSecret = whRequest.result.secret as string
+      const whDecidedId = whDecided.result.subscription.id as string
+      const whDecidedSecret = whDecided.result.secret as string
+      const whRejectedId = whRejected.result.subscription.id as string
+      const whRejectedSecret = whRejected.result.secret as string
+      const whUnmatchedId = whUnmatched.result.subscription.id as string
+
+      const requestedStream = await openStream(approvalAgent, {
+        name: 'approval.requested', arguments: { tool: 'memory_delete', status: 'pending' }, cursor: null, maxAgeMs: 15_000,
+      })
+      const decidedStream = await openStream(approvalAgent, {
+        name: 'approval.decided', arguments: { tool: 'memory_delete', status: 'approved' }, cursor: null, maxAgeMs: 15_000,
+      })
+      const rejectedStream = await openStream(adminToken, {
+        name: 'approval.decided', arguments: { tool: 'memory_delete', status: 'rejected' }, cursor: null, maxAgeMs: 15_000,
+      })
+      const unmatchedStream = await openStream(adminToken, {
+        name: 'approval.decided', arguments: { tool: 'fs_read', status: 'approved' }, cursor: null, maxAgeMs: 15_000,
+      })
+      const approvalStreams: StreamHandle[] = [requestedStream, decidedStream, rejectedStream, unmatchedStream]
+      let resumeCursorForLive = ''
+      try {
+        for (const stream of approvalStreams) await stream.waitFor(isNotification('notifications/events/active'))
+
+        // A non-approval event while approval-only streams and webhooks are open.
+        const noiseReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+          type: 'bug', message: 'r406 approval-only noise', tool: 'fs_read',
+        })
+        const noiseId = JSON.parse((noiseReply.content?.[0]?.text ?? '{}') as string).id as string
+
+        // approval.requested: live stream frame and signed webhook, exact fields.
+        const approvalId = await requestApprovalFor(`r406/request-${stamp}`)
+        const requestedFrame = await requestedStream.waitFor((message) =>
+          message.method === 'notifications/events/event' && message.params?.data?.approvalId === approvalId,
+        )
+        assert.equal(requestedFrame.params.name, 'approval.requested')
+        assert.deepEqual(Object.keys(requestedFrame.params.data).sort(), requestedDataKeys, 'approval.requested stream frame must carry only the schema fields')
+        assert.equal(requestedFrame.params.data.tool, 'memory_delete')
+        assert.equal(requestedFrame.params.data.status, 'pending')
+        assert.equal(typeof requestedFrame.params.cursor, 'string')
+        const requestedWebhook = await waitForReceived((entry) => entry.path === '/r406-request' && entry.body.includes(approvalId))
+        assert.equal(verifySignature(whRequestSecret, requestedWebhook.headers, requestedWebhook.body), true, 'approval.requested webhook signature must verify')
+        assert.equal(requestedWebhook.headers['webhook-id'].startsWith(`msg_${whRequestId}_`), true)
+        assert.equal(requestedWebhook.headers['webhook-attempt'], '1')
+        const requestedPayload = JSON.parse(requestedWebhook.body) as Record<string, any>
+        assert.deepEqual(Object.keys(requestedPayload).sort(), legacyKeys)
+        assert.equal(requestedPayload.type, 'approval.requested')
+        assert.equal(requestedPayload.subscriptionId, whRequestId)
+        assert.deepEqual(Object.keys(requestedPayload.data).sort(), requestedDataKeys, 'approval.requested webhook must carry only the schema fields')
+        assert.equal(requestedPayload.data.tool, 'memory_delete')
+        assert.equal(requestedPayload.data.status, 'pending')
+        assertNoCanary(requestedPayload, 'approval.requested webhook')
+        approvalEvents.push({ eventId: requestedPayload.id, approvalId, tool: 'memory_delete', status: 'pending' })
+
+        // approval.decided approved: tool/status filter, stream frame and signed webhook.
+        await decideApproval(approvalId, 'approved', approvalNote)
+        const decidedFrame = await decidedStream.waitFor((message) =>
+          message.method === 'notifications/events/event' && message.params?.data?.approvalId === approvalId,
+        )
+        assert.equal(decidedFrame.params.name, 'approval.decided')
+        assert.deepEqual(Object.keys(decidedFrame.params.data).sort(), decidedDataKeys, 'approval.decided stream frame must carry only the schema fields')
+        assert.equal(decidedFrame.params.data.tool, 'memory_delete')
+        assert.equal(decidedFrame.params.data.status, 'approved')
+        const decidedWebhook = await waitForReceived((entry) => entry.path === '/r406-decided' && entry.body.includes(approvalId))
+        assert.equal(verifySignature(whDecidedSecret, decidedWebhook.headers, decidedWebhook.body), true, 'approval.decided webhook signature must verify')
+        assert.equal(decidedWebhook.headers['webhook-attempt'], '1')
+        const decidedPayload = JSON.parse(decidedWebhook.body) as Record<string, any>
+        assert.deepEqual(Object.keys(decidedPayload).sort(), legacyKeys)
+        assert.equal(decidedPayload.type, 'approval.decided')
+        assert.equal(decidedPayload.subscriptionId, whDecidedId)
+        assert.deepEqual(Object.keys(decidedPayload.data).sort(), decidedDataKeys, 'approval.decided webhook must carry only the schema fields')
+        assert.equal(decidedPayload.data.tool, 'memory_delete')
+        assert.equal(decidedPayload.data.status, 'approved')
+        assertNoCanary(decidedPayload, 'approval.decided webhook')
+        approvalEvents.push({ eventId: decidedPayload.id, approvalId, tool: 'memory_delete', status: 'approved' })
+
+        // approval.decided rejected: status filter, rejection carries no note or secret.
+        const rejectKey = `r406/reject-${stamp}`
+        const rejectId = await requestApprovalFor(rejectKey, `REJECT_VALUE_${CANARY}`)
+        await requestedStream.waitFor((message) =>
+          message.method === 'notifications/events/event' && message.params?.data?.approvalId === rejectId,
+        )
+        await waitForReceived((entry) => entry.path === '/r406-request' && entry.body.includes(rejectId))
+        await decideApproval(rejectId, 'rejected', rejectNote)
+        const rejectedFrame = await rejectedStream.waitFor((message) =>
+          message.method === 'notifications/events/event' && message.params?.data?.approvalId === rejectId,
+        )
+        assert.deepEqual(Object.keys(rejectedFrame.params.data).sort(), decidedDataKeys, 'rejection stream frame must carry only the schema fields')
+        assert.equal(rejectedFrame.params.data.tool, 'memory_delete')
+        assert.equal(rejectedFrame.params.data.status, 'rejected')
+        const rejectedWebhook = await waitForReceived((entry) => entry.path === '/r406-rejected' && entry.body.includes(rejectId))
+        assert.equal(verifySignature(whRejectedSecret, rejectedWebhook.headers, rejectedWebhook.body), true, 'rejection webhook signature must verify')
+        const rejectedPayload = JSON.parse(rejectedWebhook.body) as Record<string, any>
+        assert.deepEqual(Object.keys(rejectedPayload).sort(), legacyKeys)
+        assert.equal(rejectedPayload.type, 'approval.decided')
+        assert.equal(rejectedPayload.subscriptionId, whRejectedId)
+        assert.deepEqual(Object.keys(rejectedPayload.data).sort(), decidedDataKeys, 'rejection webhook must carry only the schema fields')
+        assert.equal(rejectedPayload.data.status, 'rejected')
+        assertNoCanary(rejectedPayload, 'approval.decided rejection webhook')
+        approvalEvents.push({ eventId: rejectedPayload.id, approvalId: rejectId, tool: 'memory_delete', status: 'rejected' })
+        assert.equal(new Set(approvalEvents.map((entry) => entry.eventId)).size, approvalEvents.length, 'approval lifecycle events must have distinct ids')
+
+        // Another non-approval event after the approvals, then a bounded quiet check.
+        await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+          type: 'bug', message: 'r406 approval-only noise after', tool: 'fs_read',
+        })
+        await new Promise((resolveWait) => setTimeout(resolveWait, 250))
+
+        const allStreamMessages = JSON.stringify(approvalStreams.flatMap((stream) => stream.messages))
+        assertNoCanary(allStreamMessages, 'approval streams')
+        assert.equal(
+          requestedStream.messages.some((message) => message.method === 'notifications/events/event' && message.params?.name !== 'approval.requested'),
+          false,
+          'approval.requested stream must receive only approval.requested events',
+        )
+        assert.equal(
+          decidedStream.messages.some((message) => message.method === 'notifications/events/event' && (message.params?.data?.approvalId === rejectId || message.params?.name !== 'approval.decided')),
+          false,
+          'approved status filter must exclude rejections and non-approval events',
+        )
+        assert.equal(
+          rejectedStream.messages.some((message) => message.method === 'notifications/events/event' && (message.params?.data?.approvalId === approvalId || message.params?.data?.approvalId === rejectId) && message.params?.data?.status !== 'rejected'),
+          false,
+          'rejected status filter must exclude approvals',
+        )
+        assert.equal(
+          unmatchedStream.messages.some((message) => message.method === 'notifications/events/event'),
+          false,
+          'a stream filter that matches nothing must deliver nothing',
+        )
+        const r406Paths = ['/r406-request', '/r406-decided', '/r406-rejected', '/r406-unmatched']
+        const r406Received = received.filter((entry) => r406Paths.includes(entry.path))
+        assert.equal(JSON.stringify(r406Received).includes(noiseId), false, 'approval-only webhooks must not receive non-approval events')
+        assertNoCanary(r406Received, 'approval webhooks')
+        assert.equal(received.some((entry) => entry.path === '/r406-unmatched'), false, 'a webhook filter that matches nothing must deliver nothing')
+        assert.equal(received.some((entry) => entry.path === '/r406-decided' && entry.body.includes(rejectId)), false, 'approved webhook filter must exclude the rejection')
+        assert.equal(received.some((entry) => entry.path === '/r406-rejected' && entry.body.includes(approvalId)), false, 'rejected webhook filter must exclude the approval')
+
+        // Reconnect/resume for approval streams: cursor backlog, then live; Last-Event-ID too.
+        const lastRequestedFrame = [...requestedStream.messages].reverse().find((message) =>
+          message.method === 'notifications/events/event' && message.params?.data?.approvalId === rejectId,
+        )
+        assert.ok(lastRequestedFrame?.params?.cursor, 'the last approval.requested frame must carry a cursor')
+        requestedStream.close()
+        await waitUntil(() => stores.events.activeStreamCount() <= approvalStreams.length - 1, 2_000)
+        const resumeKey = `r406/resume-${stamp}`
+        const resumeId = await requestApprovalFor(resumeKey, 'resume value')
+        const resumedStream = await openStream(approvalAgent, {
+          name: 'approval.requested', arguments: { tool: 'memory_delete', status: 'pending' }, cursor: lastRequestedFrame!.params.cursor as string, maxAgeMs: 15_000,
+        })
+        try {
+          const active = await resumedStream.waitFor(isNotification('notifications/events/active'))
+          assert.equal(active.params.cursor, lastRequestedFrame!.params.cursor)
+          assert.equal(active.params.truncated, false)
+          const backlogFrame = await resumedStream.waitFor((message) =>
+            message.method === 'notifications/events/event' && message.params?.data?.approvalId === resumeId,
+          )
+          assert.equal(backlogFrame.params.name, 'approval.requested')
+          assert.deepEqual(Object.keys(backlogFrame.params.data).sort(), requestedDataKeys)
+          const liveResumeId = await requestApprovalFor(`r406/live-resume-${stamp}`, 'live resume value')
+          const liveFrame = await resumedStream.waitFor((message) =>
+            message.method === 'notifications/events/event' && message.params?.data?.approvalId === liveResumeId,
+          )
+          assert.equal(liveFrame.params.name, 'approval.requested')
+          assert.ok(liveFrame.params.cursor)
+          resumeCursorForLive = liveFrame.params.cursor as string
+          resumedStream.close()
+          await waitUntil(() => stores.events.activeStreamCount() <= approvalStreams.length - 1, 2_000)
+          const headerId = await requestApprovalFor(`r406/header-resume-${stamp}`, 'header resume value')
+          const headerStream = await openStream(approvalAgent, {
+            name: 'approval.requested', arguments: { tool: 'memory_delete', status: 'pending' }, maxAgeMs: 15_000,
+          }, { headers: { 'Last-Event-ID': resumeCursorForLive } })
+          try {
+            const headerActive = await headerStream.waitFor(isNotification('notifications/events/active'))
+            assert.equal(headerActive.params.cursor, resumeCursorForLive)
+            const headerBacklog = await headerStream.waitFor((message) =>
+              message.method === 'notifications/events/event' && message.params?.data?.approvalId === headerId,
+            )
+            assert.equal(headerBacklog.params.name, 'approval.requested')
+            assertNoCanary(headerStream.messages, 'Last-Event-ID approval stream')
+          } finally {
+            headerStream.close()
+          }
+        } finally {
+          resumedStream.close()
+        }
+        await waitUntil(() => stores.events.activeStreamCount() <= approvalStreams.length - 1, 2_000)
+      } finally {
+        for (const stream of approvalStreams) stream.close()
+      }
+      await waitUntil(() => stores.events.activeStreamCount() === 0, 3_000)
+
+      // Rejected webhook delivery: one final failed state with a clear reason,
+      // no retry blocking the healthy subscription for the same event.
+      for (const id of [whUnmatchedId, whRejectedId]) {
+        const off = await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id })
+        assert.equal(off.error, undefined, JSON.stringify(off.error))
+      }
+      const rejectDeliverySub = await subscribeWebhook(adminToken, {
+        name: 'approval.decided', arguments: { tool: 'memory_delete', status: 'approved' }, url: `${receiverBase}/r406-reject`, ttlMs: 30_000,
+      })
+      assert.equal(rejectDeliverySub.error, undefined, JSON.stringify(rejectDeliverySub.error))
+      const rejectDeliveryId = rejectDeliverySub.result.subscription.id as string
+      const rejectDeliverySecret = rejectDeliverySub.result.secret as string
+      const failingApprovalId = await requestApprovalFor(`r406/failing-${stamp}`)
+      await decideApproval(failingApprovalId, 'approved', approvalNote)
+      const healthyDelivery = await waitForReceived((entry) => entry.path === '/r406-decided' && entry.body.includes(failingApprovalId))
+      assert.equal(verifySignature(whDecidedSecret, healthyDelivery.headers, healthyDelivery.body), true, 'the healthy approval webhook must still get the event')
+      await waitUntil(async () => {
+        const reply = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+        const sub = (reply.result.subscriptions as Array<Record<string, any>>).find((item) => item.id === rejectDeliveryId)
+        return sub?.lastStatus === 'failed'
+      }, 5_000)
+      const subsAfterFailure = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+      const failedSubs = (subsAfterFailure.result.subscriptions as Array<Record<string, any>>).filter((item) => item.id === rejectDeliveryId)
+      assert.equal(failedSubs.length, 1, 'a rejected endpoint must be reported on one subscription record')
+      assert.equal(failedSubs[0]!.lastStatus, 'failed')
+      assert.match(String(failedSubs[0]!.lastError), /HTTP 410/, 'the failure reason must say the HTTP status')
+      const rejectedAttempts = received.filter((entry) => entry.path === '/r406-reject' && entry.body.includes(failingApprovalId))
+      assert.equal(rejectedAttempts.length, 3, 'the rejected endpoint gets the configured three attempts')
+      assert.deepEqual(rejectedAttempts.map((entry) => entry.headers['webhook-attempt']).sort(), ['1', '2', '3'])
+      for (const attempt of rejectedAttempts) assert.equal(verifySignature(rejectDeliverySecret, attempt.headers, attempt.body), true)
+      const rejectedLog = await rpc(adminToken, 'profile=full', 'events/deliveries', { subscriptionId: rejectDeliveryId })
+      const rejectedEntries = rejectedLog.result.deliveries as Array<Record<string, any>>
+      assert.equal(rejectedEntries.length, 3)
+      assert.ok(rejectedEntries.every((entry) => entry.outcome === 'http_error' && entry.httpStatus === 410 && entry.error === 'HTTP 410'))
+      assert.equal(rejectedLog.result.summary.attempts, 3)
+      assert.equal(rejectedLog.result.summary.failed, 3)
+      assert.equal(rejectedLog.result.summary.delivered, 0)
+      assert.equal(rejectedLog.result.summary.byResult.http_error, 3)
+      await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: rejectDeliveryId })
+      for (const id of [whRequestId, whDecidedId]) {
+        const off = await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id })
+        assert.equal(off.error, undefined, JSON.stringify(off.error))
+      }
+
+      // Slow subscriber + buffer overflow: an unread stream cannot block a
+      // healthy subscriber; a reconnect past the trim window reports truncated
+      // and delivers only the retained tail and later live approvals.
+      const floodStart = await start(adminToken, 'approval.requested', { tool: 'memory_delete', status: 'pending' })
+      const slowController = new AbortController()
+      const slowResponse = await fetch(`${base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${approvalAgent}`,
+          'MCP-Protocol-Version': MODERN,
+          'Mcp-Method': 'events/stream',
+          'Mcp-Name': 'approval.requested',
+        },
+        signal: slowController.signal,
+        body: JSON.stringify({
+          jsonrpc: '2.0', id: 1, method: 'events/stream',
+          params: {
+            name: 'approval.requested', arguments: { tool: 'memory_delete', status: 'pending' },
+            cursor: floodStart, heartbeatMs: 5_000, maxAgeMs: 15_000,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'events-extension-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      assert.equal(slowResponse.status, 200, 'slow events/stream must open')
+      await waitUntil(() => stores.events.activeStreamCount() >= 1, 2_000)
+      void slowResponse.body
+      for (let index = 0; index < 80; index += 1) {
+        await stores.events.record({
+          name: 'approval.requested', ownerId: approvalTokenId,
+          data: { approvalId: `oob_flood_${index}`, tool: 'memory_delete', status: 'pending' },
+        })
+      }
+      const fastStream = await openStream(adminToken, {
+        name: 'approval.requested', arguments: { tool: 'memory_delete', status: 'pending' }, cursor: floodStart, maxAgeMs: 15_000,
+      })
+      try {
+        const fastActive = await fastStream.waitFor(isNotification('notifications/events/active'))
+        assert.equal(fastActive.params.truncated, true, 'a cursor older than the trimmed buffer must report truncated')
+        await fastStream.waitFor((message) =>
+          message.method === 'notifications/events/event' && message.params?.data?.approvalId === 'oob_flood_79',
+        )
+        assert.equal(
+          fastStream.messages.some((message) => message.method === 'notifications/events/event' && message.params?.data?.approvalId === 'oob_flood_0'),
+          false,
+          'the trimmed oldest event must not be delivered',
+        )
+        await stores.events.record({
+          name: 'approval.requested', ownerId: approvalTokenId,
+          data: { approvalId: 'oob_flood_live', tool: 'memory_delete', status: 'pending' },
+        })
+        const liveFloodFrame = await fastStream.waitFor((message) =>
+          message.method === 'notifications/events/event' && message.params?.data?.approvalId === 'oob_flood_live',
+        )
+        assert.ok(liveFloodFrame.params.cursor)
+        assert.ok(stores.events.activeStreamCount() >= 2, 'the slow unread stream must not block the healthy stream')
+      } finally {
+        fastStream.close()
+        slowController.abort()
+      }
+      await waitUntil(() => stores.events.activeStreamCount() === 0, 3_000)
     } finally {
       await new Promise<void>((done) => receiver.close(() => done()))
       await new Promise<void>((done) => redirectTarget.close(() => done()))
