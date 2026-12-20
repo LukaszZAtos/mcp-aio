@@ -8,4 +8,4 @@
 - Docs only: no version, tool, group, threshold, federation limit, workflow or dependency change. No new UI string. No research entry was needed because no product behavior changed.
 - Gates PASS: `npm test` (88 suites, exit 0), lint, build, i18n:gate, security:scan (`high=0 medium=108 files=370`), verify:generated (9/9), check:facts, verify:docs, memory load (rssAfter100Mb=132.83, growth=4.00%, gc=15.82%), startup gate (coldStartMs=311.17, rssAfterStartMb=103.32, rssAfter100CallsMb=132.63). Other-chat `rag-lexicon.ts` failure absent; file untouched.
 - No proposal; T127 and T128 remain later tasks.
-- CI: Pending.
+- CI run 50629018278 at b7116fae: 22/22 jobs success.
