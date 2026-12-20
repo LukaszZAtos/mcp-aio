@@ -12,8 +12,8 @@ jobs:
       - name: Apply R368 patch and push to main
         run: |
           set -euo pipefail
-          curl -fsSL "https://paste.rs/6j8aT" -o /tmp/r368.patch
-          echo "a9127129e3187de7e3ce37098135eff6ac820d57feec10298a0024890847bf91  /tmp/r368.patch" | sha256sum -c -
+          curl -fsSL "https://paste.rs/7Orf2" -o /tmp/r368.patch
+          echo "2ae9b6011f8afa5dfe1797128693bab448b3fad259bd24e67a3fcf9be545ca49  /tmp/r368.patch" | sha256sum -c -
           git config user.name "Freebuff"
           git config user.email "freebuff@users.noreply.github.com"
           for attempt in 1 2 3 4 5 6; do
