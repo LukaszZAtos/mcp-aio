@@ -399,7 +399,7 @@
   "najczesciej-wywolywane-narzedzia-na-serwerze-jz1zug": "Найчастіше викликані інструменти на сервері (",
   "najczestsze-bledy-narzedzi-3zgdbo": "Найчастіші помилки інструментів",
   "najczestsze-przejscia-w-lancuchu-krokow-k88h7n": "Найчастіші переходи в ланцюжку кроків агента",
-  "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Наведіть курсор на точку даних на діаграмі D3, щоб прочитати точний TTFT, ток/с і профіль згенерованого вікна токенів.",
+  "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Наведіть курсор на точку, щоб переглянути деталі. TTFT потребує вимірювання часу до першого токена. Пропускна здатність враховує повний час відповіді. Якщо постачальник надає лише загальну кількість токенів, їх розподіл оцінюється приблизно.",
   "najnowsza-aktywna-uxvbbr": "Найновіша активна",
   "najnowsza-xkqylm": "Остання (",
   "najpierw-wywolaj-orchestrator-sync-projectid-xpide0": "Спочатку викличте orchestrator_sync(projectId=\"{0}\", agentId=\"{1}\").",

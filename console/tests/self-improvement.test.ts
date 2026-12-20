@@ -1839,6 +1839,8 @@ async function runTests(): Promise<void> {
         emptyProbe = false
         const measured = await probe()
         assert.equal(measured.report.totals.totalSamples, 4)
+        assert.equal(measured.report.endpoints[0].avgTtftMs, null)
+        assert.equal(measured.samples[0].ttftMs, null, 'non-streaming probe cannot measure first-token latency')
         assert.equal(measured.report.endpoints.length, 1)
         assert.equal(measured.report.demo, undefined)
         assert.ok((await readFile(latencyPath, 'utf8')).includes('lat_seed_fixture'))

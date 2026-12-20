@@ -19,7 +19,8 @@ export interface InferenceLatencySample {
   endpointKey: string
   tokensPerSec: number
   latencyMs: number
-  ttftMs: number
+  ttftMs: number | null
+  ttftMeasured?: boolean
   promptTokens: number
   completionTokens: number
   totalTokens: number
@@ -45,7 +46,7 @@ export interface EndpointLatencySeriesSummary {
   avgLatencyMs: number
   p50LatencyMs: number
   p95LatencyMs: number
-  avgTtftMs: number
+  avgTtftMs: number | null
   lastSampleAt: string | null
   samples: InferenceLatencySample[]
 }
@@ -82,6 +83,10 @@ const ENDPOINT_PALETTE: string[] = [
   'var(--chart-4)', // warning
   'var(--chart-3)', // success
 ]
+
+function throughput(tokens: number, durationMs: number): number {
+  return durationMs > 0 && Number.isFinite(tokens) && tokens > 0 ? Math.round(tokens * 10000 / durationMs) / 10 : 0
+}
 
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0
@@ -219,16 +224,16 @@ export class InferenceLatencyMonitorStore {
     await this.ensureSeeded()
     return withLock(this.lockDir, 'inference-latency', async () => {
       const all = await this.loadRaw()
-      const durationMs = Math.max(15, Math.round(input.durationMs))
+      const durationMs = Number.isFinite(input.durationMs) ? Math.max(0, Math.round(input.durationMs)) : 0
       const count = (value?: number) => value != null && Number.isSafeInteger(value) && value >= 0 ? value : undefined
       const prompt = count(input.promptTokens)
       const completion = count(input.completionTokens)
       const totalTokens = count(input.totalTokens) ?? (prompt ?? 0) + (completion ?? 0)
       const completionTokens = completion ?? (prompt == null ? Math.round(totalTokens * 0.55) : Math.max(0, totalTokens - prompt))
       const promptTokens = prompt ?? Math.max(0, totalTokens - completionTokens)
-      const ttftMs = input.ttftMs ?? Math.round(durationMs * 0.28)
-      const genWindowSec = Math.max(0.05, (durationMs - ttftMs * 0.5) / 1000)
-      const tokensPerSec = input.status === 'ok' ? Math.round((completionTokens / genWindowSec) * 10) / 10 : 0
+      const ttftMs = input.status === 'ok' && input.ttftMs != null && input.ttftMs >= 0 && input.ttftMs <= durationMs
+        ? input.ttftMs : null
+      const tokensPerSec = input.status === 'ok' ? throughput(completionTokens, durationMs) : 0
 
       const sample: InferenceLatencySample = {
         id: `lat_${randomUUID().slice(0, 8)}`,
@@ -240,6 +245,7 @@ export class InferenceLatencyMonitorStore {
         endpointKey: `${input.providerId}::${input.model}`,
         tokensPerSec,
         latencyMs: durationMs,
+        ttftMeasured: ttftMs !== null,
         ttftMs,
         promptTokens,
         completionTokens,
@@ -323,7 +329,14 @@ export class InferenceLatencyMonitorStore {
   }
 
   async getMonitorReport(limitPerEndpoint = 25): Promise<InferenceLatencyMonitorResponse> {
-    const allSamples = await this.ensureSeeded()
+    // Older releases stored 28% of elapsed time as TTFT without provenance.
+    const allSamples = (await this.ensureSeeded()).map(sample => {
+      if (sample.source === 'baseline_telemetry' || sample.ttftMeasured !== undefined) return sample
+      return {
+        ...sample, ttftMs: null, ttftMeasured: false,
+        tokensPerSec: sample.status === 'ok' ? throughput(sample.completionTokens, sample.latencyMs) : 0,
+      }
+    })
     const { providers } = await this.stores.inference.list()
     const providerMap = new Map(providers.map((p) => [p.id, p]))
 
@@ -353,10 +366,10 @@ export class InferenceLatencyMonitorStore {
       const peakTok = tokValues.length > 0 ? tokValues[tokValues.length - 1]! : 0
       const avgLat =
         latValues.length > 0 ? Math.round(latValues.reduce((a, b) => a + b, 0) / latValues.length) : 0
-      const avgTtft =
-        sortedByTime.length > 0
-          ? Math.round(sortedByTime.reduce((a, b) => a + b.ttftMs, 0) / sortedByTime.length)
-          : 0
+      const firstTokens = sortedByTime.flatMap(s => s.status === 'ok' && s.ttftMs != null ? [s.ttftMs] : [])
+      const avgTtft = firstTokens.length
+        ? Math.round(firstTokens.reduce((sum, value) => sum + value, 0) / firstTokens.length)
+        : null
       const successRate =
         sortedByTime.length > 0
           ? Math.round((sortedByTime.filter(s => s.status === 'ok').length / sortedByTime.length) * 1000) / 10

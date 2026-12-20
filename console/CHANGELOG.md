@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Inference monitoring and translations
+
+- Show missing first-token measurements as unavailable. Historical estimates
+  are omitted from TTFT averages. Throughput uses the full response duration.
+- Restore 29 translation keys in the generator inputs for all six languages.
+
 ### Search overhead
 
 - Separate search costs and next-step warnings by caller and stable session.

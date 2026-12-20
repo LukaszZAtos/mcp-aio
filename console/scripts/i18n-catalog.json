@@ -8789,7 +8789,7 @@
  },
  {
   "key": "najedz-kursorem-na-punkt-pomiarowy-ud8euf",
-  "pl": "Najedź kursorem na punkt pomiarowy na wykresie D3, aby odczytać dokładny profil TTFT, tok/s i rozmiar wygenerowanego okna tokenów."
+  "pl": "Najedź na punkt, aby zobaczyć szczegóły. TTFT wymaga pomiaru pierwszego tokenu. Przepustowość obejmuje cały czas odpowiedzi. Jeśli dostawca podaje tylko sumę tokenów, ich podział jest szacowany."
  },
  {
   "key": "najnowsza-aktywna-uxvbbr",

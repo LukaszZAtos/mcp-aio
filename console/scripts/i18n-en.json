@@ -2196,7 +2196,7 @@
  "najczesciej-wywolywane-narzedzia-na-serwerze-jz1zug": "Most invoked tools on the server (",
  "najczestsze-bledy-narzedzi-3zgdbo": "Most frequent tool errors",
  "najczestsze-przejscia-w-lancuchu-krokow-k88h7n": "Most frequent transitions in the agent step chain",
- "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Hover over a data point on the D3 chart to read the exact TTFT, tok/s and generated token-window profile.",
+ "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Hover over a point for details. TTFT requires a first-token measurement. Throughput uses the full response time. Token counts are split by estimate when the provider reports only a total.",
  "najnowsza-aktywna-uxvbbr": "Newest active",
  "najnowsza-xkqylm": "Latest (",
  "najpierw-wywolaj-orchestrator-sync-projectid-xpide0": "Call orchestrator_sync(projectId=\"{0}\", agentId=\"{1}\") first.",

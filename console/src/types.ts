@@ -2096,7 +2096,7 @@ export interface InferenceLatencySample {
   endpointKey: string
   tokensPerSec: number
   latencyMs: number
-  ttftMs: number
+  ttftMs: number | null
   promptTokens: number
   completionTokens: number
   totalTokens: number
@@ -2122,7 +2122,7 @@ export interface EndpointLatencySeriesSummary {
   avgLatencyMs: number
   p50LatencyMs: number
   p95LatencyMs: number
-  avgTtftMs: number
+  avgTtftMs: number | null
   lastSampleAt: string | null
   samples: InferenceLatencySample[]
 }

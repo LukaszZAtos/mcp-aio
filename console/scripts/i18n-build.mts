@@ -1,4 +1,4 @@
-// Builds the four catalogs from the inputs:
+// Builds the six catalogs from the inputs:
 //
 //   scripts/i18n-base.json      hand-written keys (shell, settings, login, panels)
 //   scripts/i18n-catalog.json   every extracted string, in key order
@@ -134,26 +134,34 @@ const esBody = entries.map((entry) => `  ${quote(entry.key)}: ${quote(spanish[en
 const ukBody = entries.map((entry) => `  ${quote(entry.key)}: ${quote(ukrainian[entry.key]!)},`).join('\n')
 const frBody = entries.map((entry) => `  ${quote(entry.key)}: ${quote(french[entry.key]!)},`).join('\n')
 
-await writeFile(join(root, 'src/lib/locales/pl.ts'), `${header}\nexport const pl = {\n${plBody}\n} as const\n`)
-await writeFile(
+async function emitCatalog(path: string, content: string): Promise<void> {
+  if (!process.argv.includes('--check')) return writeFile(path, content)
+  const current = await readFile(path, 'utf8')
+  if (current.replace(/\r\n/g, '\n') !== content) {
+    throw new Error(`Stale translation catalog ${path}. Update the JSON sources and run npx tsx scripts/i18n-build.mts`)
+  }
+}
+
+await emitCatalog(join(root, 'src/lib/locales/pl.ts'), `${header}\nexport const pl = {\n${plBody}\n} as const\n`)
+await emitCatalog(
   join(root, 'src/lib/locales/en.ts'),
   `${header}import type { pl } from './pl'\n\n// Every key of the Polish catalog, and nothing else.\nexport const en: Record<keyof typeof pl, string> = {\n${enBody}\n}\n`,
 )
-await writeFile(
+await emitCatalog(
   join(root, 'src/lib/locales/de.ts'),
   `${header}import type { pl } from './pl'\n\n// Every key of the Polish catalog, in German. German plural rules need \`one\`\n// and \`other\`; \`.few\` and \`.many\` carry the plural form as well.\nexport const de: Record<keyof typeof pl, string> = {\n${deBody}\n}\n`,
 )
-await writeFile(
+await emitCatalog(
   join(root, 'src/lib/locales/es.ts'),
   `${header}import type { pl } from './pl'\n\n// Every key of the Polish catalog, in Spanish. Spanish plural rules need \`one\`\n// and \`other\`; \`.few\` and \`.many\` carry the plural form as well.\nexport const es: Record<keyof typeof pl, string> = {\n${esBody}\n}\n`,
 )
 
-await writeFile(
+await emitCatalog(
   join(root, 'src/lib/locales/uk.ts'),
   `${header}import type { pl } from './pl'\n\n// Every key of the Polish catalog, in Ukrainian. Ukrainian plural rules need \`one\`,\n// \`few\`, \`many\` and \`other\`.\nexport const uk: Record<keyof typeof pl, string> = {\n${ukBody}\n}\n`,
 )
 
-await writeFile(
+await emitCatalog(
   join(root, 'src/lib/locales/fr.ts'),
   `${header}import type { pl } from './pl'\n\n// Every key of the Polish catalog, in French. French plural rules need \`one\`\n// and \`other\`; \`.few\` and \`.many\` carry the plural form as well.\nexport const fr: Record<keyof typeof pl, string> = {\n${frBody}\n}\n`,
 )

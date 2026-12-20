@@ -38,6 +38,10 @@ interface InferenceProvidersViewProps {
   onNavigate: (section: NavSection, entityId?: string) => void
 }
 
+function formatTtft(ms: number | null) {
+  return ms == null ? '—' : `${ms} ms`
+}
+
 type LatencyChartMetric = 'tokensPerSec' | 'latencyMs' | 'ttftMs'
 
 export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceProvidersViewProps) {
@@ -219,6 +223,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             : chartMetric === 'latencyMs'
               ? s.latencyMs
               : s.ttftMs
+        if (rawVal == null) continue
         allPoints.push({
           endpoint: ep,
           sample: s,
@@ -259,18 +264,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       .curve(d3.curveMonotoneX)
 
     const series = visibleEndpoints.map((ep, idx) => {
-      const pts = ep.samples
-        .map((s) => {
-          const date = new Date(s.ts)
-          const value =
-            chartMetric === 'tokensPerSec'
-              ? s.tokensPerSec
-              : chartMetric === 'latencyMs'
-                ? s.latencyMs
-                : s.ttftMs
-          return { sample: s, date, value: Math.max(0, value) }
-        })
-        .filter((p) => !Number.isNaN(p.date.getTime()))
+      const pts = allPoints.filter(point => point.endpoint === ep)
         .sort((a, b) => a.date.getTime() - b.date.getTime())
 
       return {
@@ -914,7 +908,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                             }
                           >
                             <title>
-                              {`${s.endpoint.providerName} (${s.endpoint.model}) — ${pt.sample.tokensPerSec} tok/s | ${pt.sample.latencyMs} ms | TTFT ${pt.sample.ttftMs} ms`}
+                              {`${s.endpoint.providerName} (${s.endpoint.model}) — ${pt.sample.tokensPerSec} tok/s | ${pt.sample.latencyMs} ms | TTFT ${formatTtft(pt.sample.ttftMs)}`}
                             </title>
                           </circle>
                         )
@@ -942,7 +936,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                         <span className="text-muted-ink">·</span>
                         <span>{__t('latencja-vtg3y3')}{' '}{hoveredSample.sample.latencyMs} ms</span>
                         <span className="text-muted-ink">·</span>
-                        <span>TTFT: {hoveredSample.sample.ttftMs} ms</span>
+                        <span>TTFT: {formatTtft(hoveredSample.sample.ttftMs)}</span>
                         <span className="text-muted-ink">·</span>
                         <span>
                           {__t('tokeny-i0bp01')}{' '}{hoveredSample.sample.promptTokens} in / {hoveredSample.sample.completionTokens} out
@@ -960,7 +954,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               </div>
             ) : (
               <p className="text-xs text-muted-ink py-8 text-center">
-                {__t('brak-widocznych-serii-na-wykresie-2setvo')}</p>
+                {chartMetric === 'ttftMs' ? `TTFT — ${__t('callHealth.noData')}` : __t('brak-widocznych-serii-na-wykresie-2setvo')}</p>
             )}
           </div>
 
@@ -1005,7 +999,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                         {ep.p50LatencyMs} ms / {ep.p95LatencyMs} ms
                       </td>
                       <td className="py-2.5 px-3 text-right tabular-nums text-muted-ink">
-                        {ep.avgTtftMs} ms
+                        {formatTtft(ep.avgTtftMs)}
                       </td>
                       <td className="py-2.5 px-3 text-right tabular-nums">
                         <span className={ep.successRatePct >= 95 ? 'text-ok' : 'text-warn'}>

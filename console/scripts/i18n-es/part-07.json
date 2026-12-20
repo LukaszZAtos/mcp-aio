@@ -317,7 +317,7 @@
   "najczesciej-wywolywane-narzedzia-na-serwerze-jz1zug": "Herramientas más invocadas en el servidor (",
   "najczestsze-bledy-narzedzi-3zgdbo": "Errores más frecuentes de herramientas",
   "najczestsze-przejscia-w-lancuchu-krokow-k88h7n": "Transiciones más frecuentes en la cadena de pasos del agente",
-  "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Pase el cursor sobre un punto de datos del gráfico D3 para leer el TTFT exacto, los tok/s y el perfil de ventana de tokens generados.",
+  "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Pasa el cursor sobre un punto para ver los detalles. TTFT requiere medir el primer token. El rendimiento incluye todo el tiempo de respuesta. Si el proveedor solo informa del total de tokens, se estima el reparto.",
   "najnowsza-aktywna-uxvbbr": "Más reciente activa",
   "najnowsza-xkqylm": "Más reciente (",
   "najpierw-wywolaj-orchestrator-sync-projectid-xpide0": "Llame primero a orchestrator_sync(projectId=\"{0}\", agentId=\"{1}\").",

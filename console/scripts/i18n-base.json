@@ -8073,5 +8073,150 @@
     "key": "federation.actionFailed",
     "pl": "Akcja federacji nie powiodła się.",
     "en": "The federation action failed."
+  },
+  {
+    "key": "skills.history.title",
+    "pl": "Ostatnie próby ({count})",
+    "en": "Recent runs ({count})"
+  },
+  {
+    "key": "skills.history.success",
+    "pl": "Sukces",
+    "en": "Succeeded"
+  },
+  {
+    "key": "skills.history.failed",
+    "pl": "Niepowodzenie",
+    "en": "Failed"
+  },
+  {
+    "key": "skills.history.noCalls",
+    "pl": "Bez wywołań narzędzi",
+    "en": "No tool calls"
+  },
+  {
+    "key": "skills.history.toolError",
+    "pl": "Błąd narzędzia",
+    "en": "Tool error"
+  },
+  {
+    "key": "skills.history.runError",
+    "pl": "Błąd wykonania",
+    "en": "Run error"
+  },
+  {
+    "key": "skills.history.steps",
+    "pl": "Limit kroków",
+    "en": "Step limit"
+  },
+  {
+    "key": "skills.history.duration",
+    "pl": "Limit czasu",
+    "en": "Time limit"
+  },
+  {
+    "key": "skills.history.cancelled",
+    "pl": "Anulowano przez użytkownika",
+    "en": "Cancelled by user"
+  },
+  {
+    "key": "skills.history.tokens",
+    "pl": "Limit tokenów",
+    "en": "Token limit"
+  },
+  {
+    "key": "skills.untracked",
+    "pl": "Zainstalowane skille poza rejestrem ({count})",
+    "en": "Installed skills outside the registry ({count})"
+  },
+  {
+    "key": "skills.untrackedHint",
+    "pl": "Automatyczny wybór wymaga zatwierdzenia. Po sprawdzeniu instrukcji wybierz skilla ręcznie w Dojo. Pierwszy zapisany wynik rozpocznie ocenę.",
+    "en": "Automatic selection requires approval. Review the instructions and select a skill manually in Dojo. The first recorded result starts its evaluation."
+  },
+  {
+    "key": "skills.damagedRegistry",
+    "pl": "Uszkodzone wpisy w rejestrze blokują automatyczny wybór poniższych skilli. Sprawdź ich treść i zarejestruj je ponownie. Do zatwierdzenia liczą się tylko nowe wyniki.",
+    "en": "Damaged registry entries prevent automatic selection of these skills. Review their contents and register them again. Only new runs count toward approval."
+  },
+  {
+    "key": "search.results.filtered",
+    "pl": "Narzędzia poniżej progu {threshold} pkt ({count})",
+    "en": "Tools below the {threshold} point threshold ({count})"
+  },
+  {
+    "key": "reflections.targetChanged",
+    "pl": "Cel zmiany został usunięty lub zmodyfikowany. Sprawdź go przed ponowieniem.",
+    "en": "The target was deleted or changed. Review it before retrying."
+  },
+  {
+    "key": "tasks.revisionConflict",
+    "pl": "Zadanie zostało zmienione. Sprawdź jego aktualną treść przed ponowieniem.",
+    "en": "The task has changed. Review the current task before trying again."
+  },
+  {
+    "key": "reflections.decisionConflict",
+    "pl": "Dla tej propozycji zapisano już inną decyzję.",
+    "en": "A different decision has already been saved for this proposal."
+  },
+  {
+    "key": "runQuota.label",
+    "pl": "Limit dzienny agenta",
+    "en": "Daily agent quota"
+  },
+  {
+    "key": "runQuota.none",
+    "pl": "Bez wskazania agenta",
+    "en": "No agent selected"
+  },
+  {
+    "key": "runQuota.help",
+    "pl": "Zadanie wliczy się do limitu wybranego agenta. Uprawnienia i sesja pozostaną bez zmian.",
+    "en": "This run counts toward the selected agent’s quota. Permissions and session stay the same."
+  },
+  {
+    "key": "runQuota.unavailable",
+    "pl": "Nie udało się pobrać listy agentów.",
+    "en": "Could not load agents."
+  },
+  {
+    "key": "catalog.schedule.auto",
+    "pl": "Co 6 godzin",
+    "en": "Every 6 hours"
+  },
+  {
+    "key": "catalog.schedule.registry",
+    "pl": "Ręcznie · rejestr MCP",
+    "en": "Manual refresh · MCP registry"
+  },
+  {
+    "key": "catalog.schedule.custom",
+    "pl": "Ręcznie · własne źródło",
+    "en": "Manual refresh · custom source"
+  },
+  {
+    "key": "catalog.schedule.disabled",
+    "pl": "Automatyczne odświeżanie wyłączone",
+    "en": "Automatic refresh disabled"
+  },
+  {
+    "key": "catalog.lastSuccess",
+    "pl": "Ostatni sukces {0}",
+    "en": "Last success {0}"
+  },
+  {
+    "key": "catalog.syncError",
+    "pl": "Ostatnie odświeżenie nie powiodło się",
+    "en": "Last refresh failed"
+  },
+  {
+    "key": "ai-skill-approval-changed",
+    "pl": "Zmienił się status zatwierdzenia automatycznie wybranego skilla. Uruchom zadanie ponownie.",
+    "en": "Approval changed for the automatically selected skill. Submit the run again."
+  },
+  {
+    "key": "inference.noProbeTargets",
+    "pl": "Brak aktywnych zewnętrznych dostawców z kluczem API. Dla Gemini użyj testu połączenia.",
+    "en": "No enabled external providers have an API key. For Gemini, use the connection test."
   }
 ]

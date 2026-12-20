@@ -80,7 +80,7 @@
   "najczesciej-wywolywane-narzedzia-na-serwerze-jz1zug": "Die häufigsten Werkzeuge auf dem Server (",
   "najczestsze-bledy-narzedzi-3zgdbo": "Häufigste Werkzeugfehler",
   "najczestsze-przejscia-w-lancuchu-krokow-k88h7n": "Häufigste Übergänge in der Schrittkette des Agenten",
-  "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Fahren Sie mit dem Zeiger über einen Datenpunkt im D3-Diagramm, um TTFT, Tok./s und das Profil des erzeugten Token-Fensters genau zu lesen.",
+  "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Für Details auf einen Punkt zeigen. TTFT erfordert eine Messung des ersten Tokens. Der Durchsatz bezieht sich auf die gesamte Antwortzeit. Meldet der Anbieter nur die Gesamtzahl der Tokens, wird die Aufteilung geschätzt.",
   "najnowsza-aktywna-uxvbbr": "Neueste aktive",
   "najnowsza-xkqylm": "Neueste (",
   "najpierw-wywolaj-orchestrator-sync-projectid-xpide0": "Rufen Sie zuerst orchestrator_sync(projectId=\"{0}\", agentId=\"{1}\") auf.",

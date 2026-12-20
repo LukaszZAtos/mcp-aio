@@ -305,7 +305,7 @@
   "najczesciej-wywolywane-narzedzia-na-serwerze-jz1zug": "Outils les plus invoqués sur le serveur (",
   "najczestsze-bledy-narzedzi-3zgdbo": "Erreurs d’outils les plus fréquentes",
   "najczestsze-przejscia-w-lancuchu-krokow-k88h7n": "Transitions les plus fréquentes dans la chaîne d’étapes de l’agent",
-  "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Survolez un point de données du graphique D3 pour lire le TTFT exact, les jet/s et le profil de fenêtre de jetons générés.",
+  "najedz-kursorem-na-punkt-pomiarowy-ud8euf": "Survolez un point pour afficher les détails. Le TTFT exige une mesure du premier jeton. Le débit couvre toute la durée de réponse. Si le fournisseur indique uniquement le total de jetons, la répartition est estimée.",
   "najnowsza-aktywna-uxvbbr": "Dernière active",
   "najnowsza-xkqylm": "Dernière (",
   "najpierw-wywolaj-orchestrator-sync-projectid-xpide0": "Appelez d’abord orchestrator_sync(projectId=\"{0}\", agentId=\"{1}\").",
