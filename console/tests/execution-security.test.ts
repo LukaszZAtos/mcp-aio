@@ -2282,6 +2282,18 @@ async function testR155AgentLimitsHttp(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  for (const limit of [1024 * 1024, 5 * 1024 * 1024]) {
+    await assert.rejects(fetchGuarded('https://docs.example.com/mcp', {
+      maxBytes: limit === 1024 * 1024 ? limit : limit * 2, timeoutMs: 1000,
+    }, {
+      registryProbe: true,
+      resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+      transport: async (_url, _address, init) => {
+        assert.equal(init.maxBytes, limit)
+        return { status: 200, statusText: 'OK', headers: {}, body: Buffer.alloc(limit + 1) }
+      },
+    }), { code: 'RESPONSE_TOO_LARGE' })
+  }
   const invalid = ['', 'bad.name', 'a/b', 'x'.repeat(65), 'a\n', 42, null, {}]
   const [names] = resolveUpstreamNames([{ name: 'external', tools: [
     ...invalid.map(name => ({ name })), { name: 'X'.repeat(64) },

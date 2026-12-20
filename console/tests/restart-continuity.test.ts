@@ -367,6 +367,19 @@ async function runFederationUpstreamRestartTests(): Promise<void> {
     assert.equal(probe.auth?.envVar, ENV_VAR)
     assert.equal(JSON.stringify(loaded).includes(CANARY), false, 'loaded records carry no secret value')
     assert.equal(loaded.find((record) => record.name === 'updisabled')?.status, 'disabled')
+    // Independent instances share a file lock, but each has already loaded
+    // the same original state. A later write must not resurrect a deletion.
+    await first.remove(disabled.record.id)
+    const added = await second.upsert({
+      name: 'newdocs', url: 'https://93.184.216.34/mcp', transport: 'streamable-http',
+    })
+    const reopened = new UpstreamStore(cfg, { resolveHost: noDns })
+    assert.equal(await reopened.get(disabled.record.id), null, 'a stale writer resurrected a removed upstream')
+    assert.equal((await first.get(added.record.id))?.name, 'newdocs')
+    await Promise.all(['docsone', 'docstwo'].map((name, index) =>
+      (index ? second : first).upsert({ name, url: 'https://93.184.216.34/mcp', transport: 'streamable-http' })))
+    assert.deepEqual((await reopened.list()).map(record => record.name).sort(),
+      ['docsone', 'docstwo', 'newdocs', 'uprestart'])
     console.log('PASS federation upstream restart: records load from disk without blocking start or network')
   } finally {
     if (previousEnv === undefined) delete process.env[ENV_VAR]

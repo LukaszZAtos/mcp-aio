@@ -169,6 +169,7 @@ import { nodeRef, type GraphEntityKind, type GraphRelation } from './agent-env-m
 import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.js'
 import { TASK_STATUSES, TaskConflictError, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
+import { readyUsage } from './agent-env-mcp-server/src/federation/budget.js'
 import { publicUpstreamRecord } from './agent-env-mcp-server/src/federation/store.js'
 import { UPSTREAM_LIMIT, UpstreamError } from './agent-env-mcp-server/src/federation/validation.js'
 import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
@@ -8413,7 +8414,7 @@ export async function createMcpAioApp(
   })
 
   // --- Federation upstream admin (R358 / T112, path A step 1) ---
-  // Records only: no probe, no calls and no tools/list entry. All routes use
+  // Admin probes do not expose tools via tools/list. All routes use
   // the same admin scope, Host/Origin guard (CSRF) and redaction as the rest
   // of the console. GET returns auth metadata only, never a secret value.
   const sendUpstreamError = (res: Response, error: unknown): void => {
@@ -8436,11 +8437,27 @@ export async function createMcpAioApp(
     }
   })
 
+  app.post('/upstream/:id/probe', requireScope('admin'), async (req, res) => {
+    try {
+      const body = req.body ?? {}
+      if (typeof body !== 'object' || Array.isArray(body) ||
+          Object.keys(body).some(key => key !== 'approveDigest') ||
+          (body.approveDigest !== undefined && typeof body.approveDigest !== 'string')) {
+        throw new UpstreamError('UPSTREAM_INVALID_BODY', 'Invalid probe options.')
+      }
+      const upstream = await stores.upstreams.probe(req.params.id!, body.approveDigest)
+      sendRedactedJson(res, 200, { upstream })
+    } catch (error) {
+      sendUpstreamError(res, error)
+    }
+  })
+
   app.get('/upstream', requireScope('admin'), async (_req, res) => {
     try {
-      const upstreams = await stores.upstreams.list()
+      const upstreams = (await stores.upstreams.list()).map(publicUpstreamRecord)
       sendRedactedJson(res, 200, {
-        upstreams: upstreams.map(publicUpstreamRecord),
+        upstreams,
+        totals: readyUsage(upstreams),
         count: upstreams.length,
         limit: UPSTREAM_LIMIT,
       })
@@ -15287,6 +15304,7 @@ async function startServer() {
 
   httpServer.listen(port, '0.0.0.0', () => {
     startupDiag('listening')
+    void stores.upstreams.reprobeEnabled().catch(() => console.warn('[federation] unable to load upstream records'))
     // R317: NODE_COMPILE_CACHE is off by default. When an operator opts in by
     // setting that environment variable, persist the V8 compile cache after the
     // startup modules are compiled; a long-running server does not exit on

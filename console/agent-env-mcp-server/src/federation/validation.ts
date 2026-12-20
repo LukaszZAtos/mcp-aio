@@ -30,6 +30,9 @@ export type UpstreamErrorCode =
   | 'UPSTREAM_LIMIT_REACHED'
   | 'UPSTREAM_NOT_FOUND'
   | 'UPSTREAM_STORE_ERROR'
+  | 'PROBE_IN_PROGRESS'
+  | 'UPSTREAM_DISABLED'
+  | 'UPSTREAM_CHANGED'
 
 export class UpstreamError extends Error {
   constructor(

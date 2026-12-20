@@ -8,8 +8,12 @@
  * keeps only the env-var name, header and prefix metadata.
  */
 import { randomBytes } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { dirname, join } from 'node:path'
 
+import { readyUsage, UPSTREAM_BUDGET } from './budget.js'
+import type { ProbeOptions } from './probe.js'
+import type { prepareUpstreamSnapshot } from './snapshot.js'
 import type { Config } from '../config.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
@@ -43,10 +47,19 @@ export interface UpstreamRecord {
   status: UpstreamStatus
   createdAt: string
   updatedAt: string
+  pin?: string
+  pendingDigest?: string
+  failure?: string
+  probeLease?: { nonce: string; until: number }
+  snapshot?: Extract<Awaited<ReturnType<typeof prepareUpstreamSnapshot>>, { status: 'ready' }>
 }
 
 /** The only shape returned to an admin caller; no secret field exists here. */
-export type PublicUpstreamRecord = UpstreamRecord
+export type PublicUpstreamRecord = Omit<UpstreamRecord, 'snapshot' | 'probeLease'> & {
+  toolCount: number
+  catalogTokens: number
+  driftDetected: boolean
+}
 
 export interface UpstreamStoreOptions {
   /** Test hook: replaces DNS resolution during create/update URL validation. */
@@ -55,6 +68,7 @@ export interface UpstreamStoreOptions {
   now?: () => Date
   /** Test hook for deterministic IDs. */
   generateId?: () => string
+  probe?: Pick<ProbeOptions, 'transport' | 'env' | 'timeoutMs'>
 }
 
 interface UpstreamFile {
@@ -69,13 +83,25 @@ function isAuthMetadata(value: unknown): value is UpstreamAuth {
     (auth.header === 'Authorization' || auth.header === 'X-API-Key') &&
     typeof auth.envVar === 'string' &&
     UPSTREAM_ENV_VAR_PATTERN.test(auth.envVar) &&
-    typeof auth.prefix === 'string'
+    auth.prefix === (auth.header === 'Authorization' ? 'Bearer ' : '')
   )
 }
 
 function isStoredUpstream(value: unknown): value is UpstreamRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
+  const record = value as Partial<UpstreamRecord>
+  const snapshot = record.snapshot
+  if (record.status === 'ready') {
+    if (!record.enabled || !record.pin || !snapshot || snapshot.digest !== record.pin ||
+        !Array.isArray(snapshot.tools) || snapshot.toolCount !== snapshot.tools.length ||
+        snapshot.toolCount > UPSTREAM_BUDGET.serverTools ||
+        snapshot.tools.some(tool => !tool || !Number.isSafeInteger(tool.promptTokens) ||
+          tool.promptTokens < 1 || tool.promptTokens > UPSTREAM_BUDGET.toolTokens ||
+          typeof tool.payload !== 'string' || typeof tool.resolvedName !== 'string' ||
+          typeof tool.originalName !== 'string') ||
+        snapshot.catalogTokens !== snapshot.tools.reduce((sum, tool) => sum + tool.promptTokens, 0) ||
+        snapshot.catalogTokens > UPSTREAM_BUDGET.serverTokens) return false
+  } else if (snapshot !== undefined) return false
   return (
     typeof record.id === 'string' &&
     /^up_[a-z0-9]+$/.test(record.id) &&
@@ -88,6 +114,11 @@ function isStoredUpstream(value: unknown): value is UpstreamRecord {
     (record.auth === null || isAuthMetadata(record.auth)) &&
     typeof record.enabled === 'boolean' &&
     isUpstreamStatus(record.status) &&
+    (record.pin === undefined || (typeof record.pin === 'string' && /^[a-f0-9]{64}$/.test(record.pin))) &&
+    (record.pendingDigest === undefined || (typeof record.pendingDigest === 'string' && /^[a-f0-9]{64}$/.test(record.pendingDigest))) &&
+    (record.failure === undefined || (typeof record.failure === 'string' && /^[a-z_]{1,64}$/.test(record.failure))) &&
+    (record.probeLease === undefined || (!!record.probeLease && Number.isSafeInteger(record.probeLease.until) &&
+      typeof record.probeLease.nonce === 'string' && /^[a-f0-9]{32}$/.test(record.probeLease.nonce))) &&
     typeof record.createdAt === 'string' &&
     typeof record.updatedAt === 'string'
   )
@@ -112,19 +143,28 @@ function copyRecord(record: UpstreamRecord): UpstreamRecord {
     status: record.status,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
+    ...(record.pin && { pin: record.pin }),
+    ...(record.pendingDigest && { pendingDigest: record.pendingDigest }),
+    ...(record.failure && { failure: record.failure }),
+    ...(record.probeLease && { probeLease: record.probeLease }),
+    ...(record.snapshot && { snapshot: record.snapshot }),
   }
 }
 
 export function publicUpstreamRecord(record: UpstreamRecord): PublicUpstreamRecord {
-  return copyRecord(record)
+  const { snapshot, probeLease: _lease, ...metadata } = copyRecord(record)
+  return {
+    ...metadata,
+    toolCount: snapshot?.toolCount ?? 0,
+    catalogTokens: snapshot?.catalogTokens ?? 0,
+    driftDetected: Boolean(record.pendingDigest),
+  }
 }
 
 export class UpstreamStore {
   private readonly filePath: string
   private readonly lockDir: string
-  private records: UpstreamRecord[] = []
   private loadPromise: Promise<void> | null = null
-  private loadError: Error | null = null
 
   constructor(
     config: Pick<Config, 'home'>,
@@ -139,38 +179,40 @@ export class UpstreamStore {
    * the local JSON file: no DNS lookup, no HTTP request and no probe.
    */
   start(): void {
-    if (!this.loadPromise) this.loadPromise = this.loadFromDisk()
-  }
-
-  private async loadFromDisk(): Promise<void> {
-    try {
-      const read = await readJsonStateFile(this.filePath, {
-        store: 'federation-upstreams',
-        validate: isUpstreamFile,
-      })
-      if (!read.ok) throw read.error
-      if (read.missing) {
-        this.records = []
-        return
-      }
-      const parsed = read.value as UpstreamFile
-      this.records = parsed.upstreams.map((record) => copyRecord(record))
-    } catch (error) {
-      this.loadError = error instanceof Error ? error : new Error('The upstream store could not be read.')
+    if (!this.loadPromise) {
+      this.loadPromise = this.readRecords().then(() => undefined)
+      // Startup stays non-blocking. Surface any failure on the first operation.
+      void this.loadPromise.catch(() => undefined)
     }
   }
 
-  private async ensureLoaded(): Promise<void> {
-    if (!this.loadPromise) this.start()
-    await this.loadPromise
-    if (this.loadError) throw this.loadError
+  private async readRecords(): Promise<UpstreamRecord[]> {
+    const read = await readJsonStateFile(this.filePath, {
+      store: 'federation-upstreams',
+      validate: isUpstreamFile,
+    })
+    if (!read.ok) throw read.error
+    return read.missing ? [] : (read.value as UpstreamFile).upstreams.map(copyRecord)
+  }
+
+  private async latest(): Promise<UpstreamRecord[]> {
+    const startup = this.loadPromise
+    if (startup) {
+      try {
+        await startup
+      } finally {
+        if (this.loadPromise === startup) this.loadPromise = null
+      }
+    }
+    // Other processes can change the file between operations. Writers call
+    // this inside the lock. Readers see one whole atomic file replacement.
+    return this.readRecords()
   }
 
   private async save(records: UpstreamRecord[]): Promise<void> {
     await ensureDir(dirname(this.filePath))
     const payload: UpstreamFile = { version: 1, upstreams: records.map(copyRecord) }
     await writeFileAtomic(this.filePath, `${JSON.stringify(payload, null, 2)}\n`)
-    this.records = records.map(copyRecord)
   }
 
   private allocateId(records: UpstreamRecord[]): string {
@@ -182,13 +224,11 @@ export class UpstreamStore {
   }
 
   async list(): Promise<UpstreamRecord[]> {
-    await this.ensureLoaded()
-    return this.records.map(copyRecord)
+    return this.latest()
   }
 
   async get(id: string): Promise<UpstreamRecord | null> {
-    await this.ensureLoaded()
-    const found = this.records.find((record) => record.id === id)
+    const found = (await this.latest()).find((record) => record.id === id)
     return found ? copyRecord(found) : null
   }
 
@@ -200,8 +240,7 @@ export class UpstreamStore {
   async upsert(rawInput: unknown): Promise<{ record: UpstreamRecord; created: boolean }> {
     const input = await validateUpstreamInput(rawInput, { resolveHost: this.options.resolveHost })
     return withLock(this.lockDir, 'federation-upstreams', async () => {
-      await this.ensureLoaded()
-      const records = this.records.map(copyRecord)
+      const records = await this.latest()
       const index = records.findIndex((record) => record.name === input.name)
       const now = (this.options.now ? this.options.now() : new Date()).toISOString()
       if (index >= 0) {
@@ -215,6 +254,10 @@ export class UpstreamStore {
           status: upstreamStatusAfterUpdate(input.enabled),
           updatedAt: now,
         }
+        delete updated.snapshot
+        delete updated.probeLease
+        delete updated.pendingDigest
+        delete updated.failure
         records[index] = updated
         await this.save(records)
         return { record: copyRecord(updated), created: false }
@@ -239,14 +282,86 @@ export class UpstreamStore {
     })
   }
 
+  /** Revalidate after listen. No cached ready state is trusted across boots. */
+  async reprobeEnabled(): Promise<void> {
+    const records = await this.latest()
+    await Promise.allSettled(records.filter(record => record.enabled).map(async record => {
+      // A killed worker can leave an in-flight marker. Give a live worker
+      // time to commit, then recover only if that exact marker still exists.
+      if (record.probeLease) {
+        const wait = Math.max(0, Math.min(35_000, record.probeLease.until - Date.now()))
+        if (wait) await delay(wait, undefined, { ref: false })
+        const latest = await this.get(record.id)
+        if (latest?.probeLease?.nonce !== record.probeLease.nonce) return
+      }
+      await this.probe(record.id)
+    }))
+  }
+
+  async probe(id: string, approveDigest?: string): Promise<PublicUpstreamRecord> {
+    if (approveDigest !== undefined && !/^[a-f0-9]{64}$/.test(approveDigest)) {
+      throw new UpstreamError('UPSTREAM_INVALID_BODY', 'Expected a SHA-256 digest.')
+    }
+    const nonce = randomBytes(16).toString('hex')
+    const record = await withLock(this.lockDir, 'federation-upstreams', async () => {
+      const records = await this.latest()
+      const current = records.find(item => item.id === id)
+      if (!current) throw new UpstreamError('UPSTREAM_NOT_FOUND', 'No upstream record was found for that ID.', 404)
+      if (!current.enabled) throw new UpstreamError('UPSTREAM_DISABLED', 'Upstream disabled.', 409)
+      if (current.probeLease && current.probeLease.until > Date.now()) {
+        throw new UpstreamError('PROBE_IN_PROGRESS', 'Probe in progress.', 409)
+      }
+      current.probeLease = { nonce, until: Date.now() + 35_000 }
+      current.status = 'probing'
+      delete current.snapshot
+      delete current.failure
+      delete current.pendingDigest
+      await this.save(records)
+      return current
+    })
+
+    // Never hold the file lock during DNS, HTTP or tokenization. Recheck global
+    // limits at commit so simultaneous probes cannot both claim the same space.
+    const result = await import('./probe.js')
+      .then(({ probeUpstream }) => probeUpstream(record, [], {
+        ...this.options.probe, resolveHost: this.options.resolveHost, approveDigest,
+      }))
+      .catch(() => ({ status: 'degraded', reason: 'probe_failed' } as const))
+    return withLock(this.lockDir, 'federation-upstreams', async () => {
+      const records = await this.latest()
+      const current = records.find(item => item.id === id)
+      if (!current || current.probeLease?.nonce !== nonce) {
+        throw new UpstreamError('UPSTREAM_CHANGED', 'Upstream changed during probe.', 409)
+      }
+      delete current.probeLease
+      current.status = 'degraded'
+      if (result.status === 'ready') {
+        const usage = readyUsage(records.map(publicUpstreamRecord))
+        if (usage.toolCount + result.toolCount > UPSTREAM_BUDGET.globalTools) current.failure = 'global_tool_limit'
+        else if (usage.catalogTokens + result.catalogTokens > UPSTREAM_BUDGET.globalTokens) current.failure = 'global_budget_exceeded'
+        else {
+          current.status = 'ready'
+          current.pin = result.digest
+          current.snapshot = result
+        }
+      } else {
+        current.failure = result.reason
+        if ('digest' in result && typeof result.digest === 'string') current.pendingDigest = result.digest
+      }
+      current.updatedAt = (this.options.now?.() ?? new Date()).toISOString()
+      await this.save(records)
+      return publicUpstreamRecord(current)
+    })
+  }
+
   async remove(id: string): Promise<{ deleted: true; id: string }> {
     const cleanId = typeof id === 'string' ? id.trim() : ''
     return withLock(this.lockDir, 'federation-upstreams', async () => {
-      await this.ensureLoaded()
-      if (!this.records.some((record) => record.id === cleanId)) {
+      const records = await this.latest()
+      if (!records.some((record) => record.id === cleanId)) {
         throw new UpstreamError('UPSTREAM_NOT_FOUND', 'No upstream record was found for that ID.', 404)
       }
-      const next = this.records.filter((record) => record.id !== cleanId).map(copyRecord)
+      const next = records.filter((record) => record.id !== cleanId).map(copyRecord)
       await this.save(next)
       return { deleted: true, id: cleanId }
     })

@@ -339,3 +339,26 @@ regenerate and the command for it. The non-blocking `Context cost live
 measurement` job runs `npx tsx scripts/context-cost-ci.mts --live`; it probes
 `CONTEXT_COST_LIVE_URL` when that repository variable is set, warns and exits 0
 when the server is unreachable, and reports drift without blocking a push.
+
+## Federation catalog budgets (T117)
+
+A probe resolves the upstream namespace, removes untrusted instructions,
+and builds the same description, input schema and example call used for
+discovery. It measures the canonical JSON with `r50k_base` and stores that
+payload with its token count. A failed measurement cannot admit the catalog.
+
+Each tool may use up to 600 tokens. A server may contribute at most 15 upstream tools
+and 4,000 tokens. All ready servers combined may contribute at most 30 upstream tools
+and 8,000 tokens. The store checks both totals under the write lock. The
+admin endpoint `GET /upstream` reports per-server counts and `totals`.
+A rejected catalog contributes zero. The server keeps already admitted
+catalogs from other upstreams.
+
+The CI fixture measures a 600-token description and rejects its 601-token
+variant. The reference discovery step costs 5,956 tokens, including the
+measured gateway prefix of 2,525, an allowance of 281 for search, five
+600-token descriptions and 150 for wrapping. This projection stays within
+the 10,000-token reference window. Search and wrapper sizes are assumptions
+from the [federation brief](research/federation-brief.md), pending live
+discovery integration. All seven static profile hashes remain independently
+checked by `scripts/context-cost-ci.mts --recorded`.

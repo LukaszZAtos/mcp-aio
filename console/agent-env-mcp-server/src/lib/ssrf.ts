@@ -29,8 +29,10 @@ export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
 export class ResponseTooLargeError extends Error {
   readonly code = 'RESPONSE_TOO_LARGE'
-  constructor() {
-    super(`RESPONSE_TOO_LARGE: response body exceeds the 5 MiB (${MAX_RESPONSE_BYTES} bytes) limit.`)
+  constructor(limit = MAX_RESPONSE_BYTES) {
+    super(limit === MAX_RESPONSE_BYTES
+      ? `RESPONSE_TOO_LARGE: response body exceeds the 5 MiB (${MAX_RESPONSE_BYTES} bytes) limit.`
+      : `RESPONSE_TOO_LARGE: response body exceeds the ${limit} byte limit.`)
     this.name = 'ResponseTooLargeError'
   }
 }
@@ -134,7 +136,7 @@ export interface SsrfOptions {
   transport?: (
     url: URL,
     pinnedAddress: string,
-    init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal },
+    init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal; maxBytes?: number },
   ) => Promise<RawPinnedResponse>
 }
 
@@ -233,7 +235,7 @@ export interface RawPinnedResponse {
  * TLS SNI and certificate check), but node's DNS lookup is replaced by a
  * constant answer, so the connection cannot be re-routed by a second query.
  */
-function requestPinned(url: URL, pinnedAddress: string, init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal }): Promise<RawPinnedResponse> {
+function requestPinned(url: URL, pinnedAddress: string, init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal; maxBytes?: number }): Promise<RawPinnedResponse> {
   return new Promise((resolve, reject) => {
     const family = isIP(pinnedAddress) === 6 ? 6 : 4
     const lookupPinned = (hostname: string, options: unknown, callback: (...args: unknown[]) => void): void => {
@@ -270,11 +272,11 @@ function requestPinned(url: URL, pinnedAddress: string, init: { method: string; 
           if (settled) return
           const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
           total += buffer.length
-          if (total > MAX_RESPONSE_BYTES) {
+          if (total > (init.maxBytes ?? MAX_RESPONSE_BYTES)) {
             settled = true
             res.destroy()
             req.destroy()
-            reject(new ResponseTooLargeError())
+            reject(new ResponseTooLargeError(init.maxBytes))
             return
           }
           chunks.push(buffer)
@@ -310,10 +312,12 @@ function requestPinned(url: URL, pinnedAddress: string, init: { method: string; 
  */
 export async function fetchGuarded(
   rawUrl: string,
-  init: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs: number; maxRedirects?: number },
+  init: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs: number; maxRedirects?: number; maxBytes?: number },
   opts: SsrfOptions = {},
 ): Promise<GuardedFetchResult> {
   const maxRedirects = init.maxRedirects ?? 5
+  const maxBytes = init.maxBytes === undefined ? MAX_RESPONSE_BYTES : Math.min(MAX_RESPONSE_BYTES, init.maxBytes)
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError('Invalid response byte limit')
   let currentUrl = rawUrl
   let method = (init.method ?? 'GET').toUpperCase()
   let body = init.body
@@ -321,6 +325,7 @@ export async function fetchGuarded(
     const checked = await validateOutboundUrl(currentUrl, opts)
     const pinnedAddress = checked.addresses[0]!
     const signal = combineWithBudgetSignal(init.timeoutMs)
+    signal.throwIfAborted()
     const transport = opts.transport ?? requestPinned
     let raw: RawPinnedResponse
     try {
@@ -329,10 +334,15 @@ export async function fetchGuarded(
         headers: init.headers,
         body: method === 'GET' || method === 'HEAD' ? undefined : body,
         signal,
+        maxBytes,
       })
     } catch (error) {
       if (opts.registryProbe) throw registryTransportFailure(error)
       throw error
+    }
+    if (raw.body.length > maxBytes) throw new ResponseTooLargeError(maxBytes)
+    if (maxRedirects === 0 && raw.status >= 300 && raw.status < 400) {
+      throw new SsrfBlockedError('redirects are disabled.')
     }
     if (REDIRECT_STATUS.has(raw.status)) {
       const location = raw.headers.location

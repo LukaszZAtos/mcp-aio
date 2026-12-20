@@ -862,6 +862,19 @@ async function runFakeRegistryRetry(
 }
 
 async function main(): Promise<void> {
+  const probeUrl = 'https://docs.example.com/mcp'
+  for (const status of [301, 302, 303, 304, 307, 308]) {
+    let calls = 0
+    await assert.rejects(fetchGuarded(probeUrl, { timeoutMs: 1000, maxRedirects: 0 }, {
+      registryProbe: true,
+      resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+      transport: async () => {
+        calls++
+        return { status, statusText: '', headers: { location: 'https://other.example.com/' }, body: Buffer.alloc(0) }
+      },
+    }), SsrfBlockedError)
+    assert.equal(calls, 1)
+  }
   const pkg = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
   const schema = JSON.parse(
     await readFile(join(process.cwd(), 'tests', 'fixtures', 'server-card.schema.json'), 'utf8'),

@@ -149,7 +149,7 @@
     {
       "round": 34,
       "planned": 6,
-      "landed": 2,
+      "landed": 4,
       "tasks": [
         {
           "taskIds": ["T112"],
@@ -167,7 +167,7 @@
           "r": "R353",
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
+          "status": "landed",
           "summary": "Path A SSRF-safe probe: POST /upstream/:id/probe with registryProbe guard (HTTPS, port 443, no query/fragment, private networks and DNS rebinding blocked), redirect refusal, timeout, 5 MiB cap, pinned snapshot and degraded state; no live network in tests",
           "tests": ["fake-upstream probe", "SSRF matrix and redirect refusal", "DNS pinning", "oversized/timeout/TLS failure", "broken upstream degraded", "digest drift quarantine", "restart re-probe"],
           "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
@@ -207,14 +207,14 @@
           "r": "R357",
           "class": "process/CI",
           "planned": true,
-          "status": "planned",
+          "status": "landed",
           "summary": "Path A context-cost accounting and cap guard: count upstream describe payloads with r50k_base, enforce 600 tokens per upstream tool, 15 upstream tools per server/4,000 tokens, 30 upstream tools total/8,000 tokens, keep one-step discovery under 10,000 tokens and 7 static prefix hashes unchanged; extend CI/check",
           "tests": ["r50k token counting matches describe payload", "600/4,000/8,000 token caps", "15/30 count caps", "10,000-token worst case", "over-cap degraded", "static 2,525 gateway prefix and 7 hashes unchanged", "context-cost-check --check and --live"],
           "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
         }
       ],
       "fixes": [],
-      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). R354/T114 adds offline name resolution and a serializable map. R353 and R355-R357 stay planned. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
+      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). R354/T114 adds offline name resolution and a serializable map. R353/T113 probes, pins and quarantines upstream catalogs. R357/T117 enforces admission budgets and exposes ready totals. R355/T115 and R356/T116 remain planned. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
     }
   ]
 }
