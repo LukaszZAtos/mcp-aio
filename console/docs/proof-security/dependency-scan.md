@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 111 |
+| Medium findings | 112 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 374 |
-| Source lines scanned | 189627 |
+| Source files scanned | 375 |
+| Source lines scanned | 190427 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 122 |
 | `shell: false` occurrences | 28 |
-| Files importing `node:child_process` | 50 |
+| Files importing `node:child_process` | 51 |
 
 ## High findings
 
@@ -52,6 +52,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/auth-extension-evidence.mts:17` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/axe-scan.mts:11` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/bench-server.mts:36,37` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/clean-machine.mjs:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/code-mode-eval.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/coldstart-profile.mts:48` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/context-cost-ci.mts:25` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |

@@ -612,6 +612,11 @@ jobs:
           docker image inspect mcp-aio-console:ci --format 'image {{.Id}} {{.Size}} bytes'
       - name: Run the clean install matrix
         run: node console/scripts/install-matrix.mjs
+      - name: Prove the zero-config clean home
+        shell: bash
+        run: |
+          set -euo pipefail
+          node console/scripts/clean-machine.mjs --json | tee /tmp/r400-clean-machine.json
 
   agent-ux-eval:
     name: Agent UX evaluation
