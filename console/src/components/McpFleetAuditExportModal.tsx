@@ -12,9 +12,10 @@ import {
   Terminal,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { useModalFocus } from '../lib/modal-focus'
 import type {
   McpFleetAuditExportReceipt,
   McpFleetAuditReport,
@@ -73,6 +74,8 @@ export function McpFleetAuditExportModal({
   const [report, setReport] = useState<McpFleetAuditReport | null>(null)
   const [history, setHistory] = useState<McpFleetAuditExportReceipt[]>([])
   const [copiedBanner, setCopiedBanner] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useModalFocus(isOpen, onClose, dialogRef)
 
   useEffect(() => {
     if (isOpen) {
@@ -132,6 +135,7 @@ export function McpFleetAuditExportModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={__t('fleet-audit-export-aria-q3v7wd')}

@@ -12,9 +12,10 @@ import {
   Terminal,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { useModalFocus } from '../lib/modal-focus'
 import type {
   McpToolJsonRpcTelemetryReport,
   McpToolJsonRpcTraceFrame,
@@ -49,6 +50,8 @@ export function McpJsonRpcTelemetryDrawer({
   )
   const [simulateErrorToggle, setSimulateErrorToggle] = useState<boolean>(false)
   const [copiedTarget, setCopiedTarget] = useState<'request' | 'response' | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useModalFocus(isOpen, onClose, dialogRef)
 
   const activeToolName = toolName || availableTools[0]?.toolName || 'memory_search'
 
@@ -170,6 +173,7 @@ export function McpJsonRpcTelemetryDrawer({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex justify-end bg-raised/60 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"

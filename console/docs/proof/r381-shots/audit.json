@@ -1,0 +1,717 @@
+{
+  "generatedAt": "2026-12-20T11:39:42.227Z",
+  "routes": [
+    "overview",
+    "mcp-catalog",
+    "skills",
+    "memory-fusion",
+    "workspace",
+    "dojo",
+    "costs",
+    "consents",
+    "agent-panel",
+    "orchestrator",
+    "approvals",
+    "skills-evals",
+    "graph",
+    "cost-attribution",
+    "agent-efficiency",
+    "mcp-fleet",
+    "skill-matrix",
+    "cloudflare",
+    "deliveries",
+    "discovery",
+    "feedback"
+  ],
+  "touchedViews": [
+    "consents",
+    "deliveries",
+    "discovery",
+    "feedback"
+  ],
+  "themes": {
+    "phosphor": 0,
+    "paper": 0,
+    "graphite": 0,
+    "sand": 0,
+    "nord": 0,
+    "contrast": 0,
+    "solarized": 0,
+    "pastel": 0
+  },
+  "perTheme": {
+    "phosphor": "axe-phosphor.json",
+    "paper": "axe-paper.json",
+    "graphite": "axe-graphite.json",
+    "sand": "axe-sand.json",
+    "nord": "axe-nord.json",
+    "contrast": "axe-contrast.json",
+    "solarized": "axe-solarized.json",
+    "pastel": "axe-pastel.json"
+  },
+  "screenshots": [
+    "shot-phosphor-consents.png",
+    "shot-phosphor-deliveries.png",
+    "shot-phosphor-discovery.png",
+    "shot-phosphor-feedback.png",
+    "shot-paper-consents.png",
+    "shot-paper-deliveries.png",
+    "shot-paper-discovery.png",
+    "shot-paper-feedback.png",
+    "shot-graphite-consents.png",
+    "shot-graphite-deliveries.png",
+    "shot-graphite-discovery.png",
+    "shot-graphite-feedback.png",
+    "shot-sand-consents.png",
+    "shot-sand-deliveries.png",
+    "shot-sand-discovery.png",
+    "shot-sand-feedback.png",
+    "shot-nord-consents.png",
+    "shot-nord-deliveries.png",
+    "shot-nord-discovery.png",
+    "shot-nord-feedback.png",
+    "shot-contrast-consents.png",
+    "shot-contrast-deliveries.png",
+    "shot-contrast-discovery.png",
+    "shot-contrast-feedback.png",
+    "shot-solarized-consents.png",
+    "shot-solarized-deliveries.png",
+    "shot-solarized-discovery.png",
+    "shot-solarized-feedback.png",
+    "shot-pastel-consents.png",
+    "shot-pastel-deliveries.png",
+    "shot-pastel-discovery.png",
+    "shot-pastel-feedback.png",
+    "shot-phosphor-settings-focus.png"
+  ],
+  "linkFindings": [
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "overview"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "mcp-catalog"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "skills"
+    },
+    {
+      "href": "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/skills.md",
+      "text": "Skills documentation",
+      "ariaLabel": "Skills documentation — opens in a new tab",
+      "target": "_blank",
+      "external": true,
+      "hasVisibleText": true,
+      "hasAriaLabel": true,
+      "saysNewTab": true,
+      "route": "skills"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "memory-fusion"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "workspace"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "dojo"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "costs"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "consents"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "agent-panel"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "orchestrator"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "approvals"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "skills-evals"
+    },
+    {
+      "href": "?view=workspace&tab=sources",
+      "text": "Browse the catalogue · skills.sh / Anthropic",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "skills-evals"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "graph"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "cost-attribution"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "agent-efficiency"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "mcp-fleet"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "skill-matrix"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "cloudflare"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "deliveries"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "discovery"
+    },
+    {
+      "href": "#main",
+      "text": "Skip to main content",
+      "ariaLabel": null,
+      "target": null,
+      "external": false,
+      "hasVisibleText": true,
+      "hasAriaLabel": false,
+      "saysNewTab": true,
+      "route": "feedback"
+    }
+  ],
+  "linkLanguages": {
+    "en": [
+      {
+        "href": "#main",
+        "text": "Skip to main content",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/skills.md",
+        "text": "Skills documentation",
+        "ariaLabel": "Skills documentation — opens in a new tab",
+        "target": "_blank",
+        "external": true,
+        "hasVisibleText": true,
+        "hasAriaLabel": true,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "#main",
+        "text": "Skip to main content",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "cloudflare"
+      }
+    ],
+    "pl": [
+      {
+        "href": "#main",
+        "text": "Przejdź do treści",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/skills.md",
+        "text": "Dokumentacja skilli",
+        "ariaLabel": "Dokumentacja skilli — otwiera się w nowej karcie",
+        "target": "_blank",
+        "external": true,
+        "hasVisibleText": true,
+        "hasAriaLabel": true,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "#main",
+        "text": "Przejdź do treści",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "cloudflare"
+      }
+    ],
+    "de": [
+      {
+        "href": "#main",
+        "text": "Zum Hauptinhalt springen",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/skills.md",
+        "text": "Dokumentation der Fähigkeiten",
+        "ariaLabel": "Dokumentation der Fähigkeiten — öffnet sich in einem neuen Tab",
+        "target": "_blank",
+        "external": true,
+        "hasVisibleText": true,
+        "hasAriaLabel": true,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "#main",
+        "text": "Zum Hauptinhalt springen",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "cloudflare"
+      }
+    ],
+    "es": [
+      {
+        "href": "#main",
+        "text": "Saltar al contenido principal",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/skills.md",
+        "text": "Documentación de habilidades",
+        "ariaLabel": "Documentación de habilidades — se abre en una pestaña nueva",
+        "target": "_blank",
+        "external": true,
+        "hasVisibleText": true,
+        "hasAriaLabel": true,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "#main",
+        "text": "Saltar al contenido principal",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "cloudflare"
+      }
+    ],
+    "fr": [
+      {
+        "href": "#main",
+        "text": "Aller au contenu principal",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/skills.md",
+        "text": "Documentation des compétences",
+        "ariaLabel": "Documentation des compétences — s'ouvre dans un nouvel onglet",
+        "target": "_blank",
+        "external": true,
+        "hasVisibleText": true,
+        "hasAriaLabel": true,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "#main",
+        "text": "Aller au contenu principal",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "cloudflare"
+      }
+    ],
+    "uk": [
+      {
+        "href": "#main",
+        "text": "Перейти до основного вмісту",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/skills.md",
+        "text": "Документація навичок",
+        "ariaLabel": "Документація навичок — відкривається в новій вкладці",
+        "target": "_blank",
+        "external": true,
+        "hasVisibleText": true,
+        "hasAriaLabel": true,
+        "saysNewTab": true,
+        "route": "skills"
+      },
+      {
+        "href": "#main",
+        "text": "Перейти до основного вмісту",
+        "ariaLabel": null,
+        "target": null,
+        "external": false,
+        "hasVisibleText": true,
+        "hasAriaLabel": false,
+        "saysNewTab": true,
+        "route": "cloudflare"
+      }
+    ]
+  },
+  "keyboard": {
+    "tables": {
+      "overview": {
+        "tables": 2,
+        "rows": 26,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "mcp-catalog": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "skills": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "memory-fusion": {
+        "tables": 1,
+        "rows": 1,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "workspace": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "dojo": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "costs": {
+        "tables": 3,
+        "rows": 3,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "consents": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "agent-panel": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "orchestrator": {
+        "tables": 1,
+        "rows": 2,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "approvals": {
+        "tables": 1,
+        "rows": 16,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "skills-evals": {
+        "tables": 1,
+        "rows": 4,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "graph": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "cost-attribution": {
+        "tables": 2,
+        "rows": 5,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "agent-efficiency": {
+        "tables": 1,
+        "rows": 10,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "mcp-fleet": {
+        "tables": 2,
+        "rows": 4,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "skill-matrix": {
+        "tables": 2,
+        "rows": 4,
+        "movedDown": true,
+        "movedUp": true,
+        "focusedRow": 0
+      },
+      "cloudflare": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "deliveries": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "discovery": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      },
+      "feedback": {
+        "tables": 0,
+        "rows": 0,
+        "movedDown": false,
+        "movedUp": false,
+        "focusedRow": null
+      }
+    },
+    "settings": {
+      "open": {
+        "hasDialog": true,
+        "focusInside": true
+      },
+      "tabStayedInside": true,
+      "shiftTabInside": true,
+      "dialogClosed": true,
+      "focusReturned": true,
+      "activeLabel": "Console settings"
+    }
+  },
+  "failures": []
+}

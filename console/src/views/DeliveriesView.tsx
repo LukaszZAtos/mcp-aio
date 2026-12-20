@@ -2,6 +2,7 @@ import { RefreshCw, ShieldCheck, Webhook } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { useModalFocus } from '../lib/modal-focus'
 import { __t, formatNumber } from '../lib/i18n'
 import {
   classifyDeliveriesError,
@@ -272,6 +273,9 @@ function SummarySection({ page, subscriptions }: { page: DeliveriesPageView; sub
   )
 }
 
+// ListState exception: this view owns distinct loading, replay-disabled, filtered-empty and error sections,
+// each with its own heading, help text and action. ListState is a single list card and cannot preserve
+// those separate states; the local role="status"/role="alert" sections keep the retry action.
 export function DeliveriesView({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const [filters, setFilters] = useState<DeliveryFilters>(() =>
     parseDeliveriesFilters(typeof window !== 'undefined' ? window.location.search : ''),
@@ -290,6 +294,7 @@ export function DeliveriesView({ refreshSignal = 0 }: { refreshSignal?: number }
   const requestSeq = useRef(0)
   const confirmRef = useRef<HTMLButtonElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const noticeRef = useRef<HTMLHeadingElement | null>(null)
 
   useEffect(() => {
@@ -438,6 +443,8 @@ export function DeliveriesView({ refreshSignal = 0 }: { refreshSignal?: number }
     const trigger = triggerRef.current
     setTimeout(() => trigger?.focus(), 0)
   }
+
+  useModalFocus(Boolean(replayTarget), closeReplay, dialogRef, confirmRef)
 
   async function confirmReplay() {
     if (!replayTarget || replaying || !replayTarget.webhookId) return
@@ -731,6 +738,7 @@ export function DeliveriesView({ refreshSignal = 0 }: { refreshSignal?: number }
           }}
         >
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="deliveries-replay-title"

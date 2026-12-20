@@ -1897,6 +1897,33 @@ it with `cd console && npx tsx scripts/ui-density.mts` (add `--before` for the o
 type tokens on the same build) and `npx tsx scripts/axe-scan.mts` for the full
 accessibility scan. Since 0.1.46 axe reports zero violations on all 38 routes.
 
+### Keyboard and axe status (R381)
+
+- **Keyboard:** modal dialogs opened through `console/src/components/SettingsModal.tsx`,
+  `CommandPalette.tsx` and the shared `useModalFocus` hook keep focus inside on
+  `Tab`/`Shift+Tab`, close on `Escape` and return focus to the opener. The hook is
+  used by the skill builder, cost estimator, MCP JSON-RPC telemetry drawer, session
+  and fleet audit export modals, technical evidence modal, agent state sync drawer
+  and the Consents, Deliveries and Feedback decision dialogs. Every `<table>` row
+  set is installed by `installTableKeyboard()` in `App.tsx`: one roving `Tab` stop
+  per row set, `ArrowUp`/`ArrowDown`/`Home`/`End` move between rows, and
+  `Enter`/`Space` on a focused row activate its first action control; buttons and
+  links inside rows keep their native `Tab`/`Enter`/`Space` behavior.
+- **ListState:** 47 of 51 views use `ListState`. The four intentional local-section
+  views (`ConsentsView`, `DeliveriesView`, `DiscoveryView`, `FeedbackView`) keep
+  documented `ListState exception:` comments and their local `role="status"` /
+  `role="alert"` sections with retry actions; the guard in
+  `tests/console-views.test.ts` stays in place and checks the reason comments.
+- **Axe:** `npx tsx scripts/r381-a11y-check.mts` scans 21 routes (the four touched
+  views plus the earlier proof views) in all eight themes with the console open and
+  records zero axe violations in every theme. Per-theme JSON, `audit.json` and
+  screenshots are in `docs/proof/r381-shots/`. Every link has visible text or an
+  `aria-label`; external links carry the localized "opens in a new tab" phrase;
+  link audits pass in six languages.
+- **Widths:** `npx tsx scripts/i18n-widths.mts` runs 50 routes at 375, 768, 1024
+  and 1440 px in six languages; the R381 run reports zero overflow measurements
+  and zero layout findings. The R381 proof is `docs/proof/r381-console-access.md`.
+
 Full guide: `docs/i18n.md`.
 
 ## 27. Accessibility scan and release deploy (0.1.46)

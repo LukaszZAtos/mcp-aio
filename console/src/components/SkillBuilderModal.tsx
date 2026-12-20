@@ -19,9 +19,10 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { useModalFocus } from '../lib/modal-focus'
 import type {
   SkillBuilderOverviewReport,
   SkillBuilderParamSpec,
@@ -77,6 +78,8 @@ export function SkillBuilderModal({
   const [committing, setCommitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useModalFocus(isOpen, onClose, dialogRef)
 
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1)
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('')
@@ -271,6 +274,7 @@ export function SkillBuilderModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-raised/75 p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"

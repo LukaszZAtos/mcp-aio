@@ -1655,6 +1655,7 @@ export const es: Record<keyof typeof pl, string> = {
   'coordination.unavailableSkills': 'Sin instrucciones en el registro para {skills}',
   'coordination.installedSkills': 'Habilidades instaladas: {skills}',
   'coordination.recordFailure': 'Registrar fallo',
+  'a11y.externalNewTab': 'se abre en una pestaña nueva',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objetivo: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} líneas, {3} caracteres)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} llamadas, p95 {3} ms, errores {4}%',

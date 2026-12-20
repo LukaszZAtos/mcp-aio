@@ -2,6 +2,7 @@ import { AlertTriangle, MessageSquareText, RefreshCw, ShieldCheck } from 'lucide
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { useModalFocus } from '../lib/modal-focus'
 import { __t, formatNumber } from '../lib/i18n'
 import {
   classifyFeedbackError,
@@ -352,6 +353,9 @@ interface ReviewNotice {
   status: FeedbackReviewStatus
 }
 
+// ListState exception: this view owns distinct loading, review-disabled, filtered-empty and error sections,
+// each with its own heading, help text and action. ListState is a single list card and cannot preserve
+// those separate states; the local role="status"/role="alert" sections keep the retry action.
 export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const [filters, setFilters] = useState<FeedbackFilters>(() =>
     parseFeedbackFilters(typeof window !== 'undefined' ? window.location.search : ''),
@@ -371,6 +375,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
   const requestSeq = useRef(0)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const confirmRef = useRef<HTMLButtonElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const noticeRef = useRef<HTMLHeadingElement | null>(null)
 
   useEffect(() => {
@@ -527,6 +532,8 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
     const trigger = triggerRef.current
     setTimeout(() => trigger?.focus(), 0)
   }
+
+  useModalFocus(Boolean(quarantineTarget), closeQuarantine, dialogRef, confirmRef)
 
   async function confirmQuarantine() {
     if (!quarantineTarget || reviewing) return
@@ -823,6 +830,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
           }}
         >
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="feedback-quarantine-title"

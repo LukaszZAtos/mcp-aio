@@ -1655,6 +1655,7 @@ export const de: Record<keyof typeof pl, string> = {
   'coordination.unavailableSkills': 'Keine Anweisungen im Register für {skills}',
   'coordination.installedSkills': 'Installierte Skills: {skills}',
   'coordination.recordFailure': 'Fehlschlag erfassen',
+  'a11y.externalNewTab': 'öffnet sich in einem neuen Tab',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> Ziel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} Zeilen, {3} Zeichen)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} Aufrufe, p95 {3} ms, Fehler {4} %',

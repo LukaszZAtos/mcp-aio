@@ -2,6 +2,7 @@ import { RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { useModalFocus } from '../lib/modal-focus'
 import { __t, formatNumber } from '../lib/i18n'
 import {
   classifyConsentDecisionError,
@@ -205,6 +206,9 @@ interface ConsentNotice {
   status: OobApprovalStatus
 }
 
+// ListState exception: this view owns distinct loading, disabled, filtered-empty and error sections,
+// each with its own heading, help text and action. ListState is a single list card and cannot preserve
+// those separate states; the local role="status"/role="alert" sections keep the retry action.
 export function ConsentsView({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const [filters, setFilters] = useState<ConsentsFilters>(DEFAULT_CONSENTS_FILTERS)
   const [page, setPage] = useState<OobApprovalsPageView | null>(null)
@@ -218,6 +222,7 @@ export function ConsentsView({ refreshSignal = 0 }: { refreshSignal?: number }) 
   const requestSeq = useRef(0)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const confirmRef = useRef<HTMLButtonElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const noticeRef = useRef<HTMLHeadingElement | null>(null)
 
   useEffect(() => {
@@ -281,6 +286,7 @@ export function ConsentsView({ refreshSignal = 0 }: { refreshSignal?: number }) 
     const trigger = triggerRef.current
     setTimeout(() => trigger?.focus(), 0)
   }, [submitting])
+  useModalFocus(Boolean(decisionTarget), closeDecision, dialogRef, confirmRef)
 
   async function confirmDecision() {
     const target = decisionTarget
@@ -558,6 +564,7 @@ export function ConsentsView({ refreshSignal = 0 }: { refreshSignal?: number }) 
           }}
         >
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="consents-dialog-title"

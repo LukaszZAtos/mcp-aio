@@ -124,6 +124,9 @@ function ExtensionsList({ extensions }: { extensions: DiscoveryExtensionView[] }
   )
 }
 
+// ListState exception: this view owns distinct loading, error, empty and raw-json sections with their own
+// headings, help text and actions. ListState is a single list card and cannot preserve those separate
+// states; the local role="status"/role="alert" sections keep the retry action.
 export function DiscoveryView({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const [view, setView] = useState<DiscoveryView | null>(null)
   const [loading, setLoading] = useState(true)

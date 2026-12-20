@@ -56,6 +56,7 @@ import { composeViewUrl, parseViewUrl } from './lib/view-url'
 import { readDeepLink, routeDeepLinkUrl, withDeepLinkParams } from './lib/deep-link'
 import { resolvePaletteTarget, type PaletteCall, type PaletteOption, type PaletteSetting, type PaletteTool } from './lib/palette-search'
 import { usePaletteShortcut } from './lib/use-palette-shortcut'
+import { installTableKeyboard } from './lib/table-keyboard'
 
 import { AuthGate } from './components/AuthGate'
 import {
@@ -443,6 +444,8 @@ export default function App() {
     applyTheme(theme)
     saveTheme(theme)
   }, [theme])
+
+  useEffect(() => installTableKeyboard(), [])
 
   useEffect(() => {
     applyLang(lang)

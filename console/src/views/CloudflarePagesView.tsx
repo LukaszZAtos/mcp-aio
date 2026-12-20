@@ -687,6 +687,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                           href={safeHttpsHref(selectedProject.productionUrl)!}
                           target="_blank"
                           rel="noopener noreferrer"
+                          aria-label={`${selectedProject.productionUrl} — ${__t('a11y.externalNewTab')}`}
                           className="inline-flex items-center gap-1 font-mono text-accent hover:underline break-all"
                         >
                           {selectedProject.productionUrl}
@@ -810,6 +811,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                                       href={depHref}
                                       target="_blank"
                                       rel="noopener noreferrer"
+                                      aria-label={`${depHref} — ${__t('a11y.externalNewTab')}`}
                                       className="text-accent hover:underline truncate"
                                     >
                                       {depHref}
@@ -956,6 +958,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={`${__t('otworz-o0dqqk')} — ${__t('a11y.externalNewTab')}`}
                             className="inline-flex items-center gap-1 font-mono text-accent hover:underline shrink-0"
                           >
                             {__t('otworz-o0dqqk')}{' '}<ExternalLink className="w-3.5 h-3.5" />

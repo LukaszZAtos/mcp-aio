@@ -283,7 +283,8 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
           <a
             href="https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/skills.md"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
+            aria-label={`${__t('skills.docs')} — ${__t('a11y.externalNewTab')}`}
             className="inline-flex min-h-8 items-center gap-1.5 border-2 border-line px-3 py-1.5 text-body text-ink hover:bg-raised"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

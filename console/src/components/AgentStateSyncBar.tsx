@@ -11,7 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import {
@@ -24,6 +24,7 @@ import {
 } from '../lib/agent-state-sync'
 import { apiRequest, copyTextSafe, formatRelativeSeconds, formatTimestamp } from '../lib/api'
 import { plural, t, type CatalogKey } from '../lib/i18n'
+import { useModalFocus } from '../lib/modal-focus'
 import type {
   AgentStateSyncBroadcastFrame,
   AgentStateSyncDomain,
@@ -88,6 +89,8 @@ export function AgentStateSyncBar({
   const [recentBusFrames, setRecentBusFrames] = useState<AgentStateSyncBroadcastFrame[]>([])
   const [lastLiveAlert, setLastLiveAlert] = useState<AgentStateSyncBroadcastFrame | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useModalFocus(drawerOpen, () => setDrawerOpen(false), dialogRef)
   const [syncing, setSyncing] = useState(false)
   const [copiedHash, setCopiedHash] = useState(false)
 
@@ -295,6 +298,7 @@ export function AgentStateSyncBar({
       {drawerOpen && (
         <div className="fixed inset-0 z-50 bg-bg/60 flex items-center justify-end p-0 sm:p-4">
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={t('sync.dialogLabel')}

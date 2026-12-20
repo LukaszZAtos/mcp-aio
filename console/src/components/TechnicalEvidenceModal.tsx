@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useModalFocus } from '../lib/modal-focus'
 
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type { ArtifactGrepResult, ArtifactReadResult, ArtifactRecord, TraceEvent } from '../types'
@@ -57,6 +58,7 @@ export function extractArtifactIdsFromText(...texts: Array<string | null | undef
 
 export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: TechnicalEvidenceModalProps) {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const [fetchedTrace, setFetchedTrace] = useState<TraceEvent | null>(null)
   const [sessionArtifacts, setSessionArtifacts] = useState<ArtifactRecord[]>([])
   const [loadingTrace, setLoadingTrace] = useState(false)
@@ -256,10 +258,13 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
     return Array.from(byId.values())
   }, [subject, effectiveArgs, effectiveError, sessionArtifacts])
 
+  useModalFocus(Boolean(subject), onClose, dialogRef, closeButtonRef)
+
   if (!subject) return null
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 bg-bg/60 flex items-center justify-center p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"

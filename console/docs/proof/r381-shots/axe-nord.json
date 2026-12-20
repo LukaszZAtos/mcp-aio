@@ -1,0 +1,27 @@
+{
+  "theme": "nord",
+  "violations": {
+    "overview": [],
+    "mcp-catalog": [],
+    "skills": [],
+    "memory-fusion": [],
+    "workspace": [],
+    "dojo": [],
+    "costs": [],
+    "consents": [],
+    "agent-panel": [],
+    "orchestrator": [],
+    "approvals": [],
+    "skills-evals": [],
+    "graph": [],
+    "cost-attribution": [],
+    "agent-efficiency": [],
+    "mcp-fleet": [],
+    "skill-matrix": [],
+    "cloudflare": [],
+    "deliveries": [],
+    "discovery": [],
+    "feedback": []
+  },
+  "nodes": 0
+}

@@ -15,9 +15,10 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { useModalFocus } from '../lib/modal-focus'
 import type {
   AgentProfilerReport,
   NavSection,
@@ -80,6 +81,7 @@ export function AgentProfiler({
   onNavigate,
 }: AgentProfilerProps) {
   const [scopedRunId, setScopedRunId] = useState<string>(initialRunId ?? '')
+  const estimatorRef = useRef<HTMLDivElement>(null)
   const [report, setReport] = useState<AgentProfilerReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -92,6 +94,7 @@ export function AgentProfiler({
 
   // Cost Estimator Overlay state
   const [estimatorOpen, setEstimatorOpen] = useState(false)
+  useModalFocus(estimatorOpen, () => setEstimatorOpen(false), estimatorRef)
   const [estSkills, setEstSkills] = useState<SkillMeta[]>([])
   const [estToolGroups, setEstToolGroups] = useState<Array<{ group: string; tools: string[] }>>([])
   const [estPrompt, setEstPrompt] = useState(
@@ -563,6 +566,7 @@ export function AgentProfiler({
           onClick={() => setEstimatorOpen(false)}
         >
           <div
+            ref={estimatorRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="cost-estimator-title"

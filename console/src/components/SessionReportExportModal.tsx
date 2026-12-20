@@ -13,9 +13,10 @@ import {
   Terminal,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
+import { useModalFocus } from '../lib/modal-focus'
 import type {
   AgentRunRecord,
   DojoSessionAuditReport,
@@ -67,6 +68,8 @@ export function SessionReportExportModal({
   const [activeTab, setActiveTab] = useState<'structured' | 'markdown' | 'pdf_meta'>('structured')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [downloadedNotice, setDownloadedNotice] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useModalFocus(open, onClose, dialogRef)
 
   useEffect(() => {
     if (selectedRunId) {
@@ -145,6 +148,7 @@ export function SessionReportExportModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="session-report-export-modal-title"
@@ -594,7 +598,7 @@ export function SessionReportExportModal({
                         <a
                           href={`/api/dojo/session-report/download/${encodeURIComponent(report.runId)}?format=pdf`}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="text-accent underline"
                         >
                           /api/dojo/session-report/download/{report.runId}?format=pdf

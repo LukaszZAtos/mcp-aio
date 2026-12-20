@@ -8253,5 +8253,10 @@
     "key": "coordination.recordFailure",
     "pl": "Zapisz niepowodzenie",
     "en": "Record failure"
+  },
+  {
+    "key": "a11y.externalNewTab",
+    "pl": "otwiera się w nowej karcie",
+    "en": "opens in a new tab"
   }
 ]
