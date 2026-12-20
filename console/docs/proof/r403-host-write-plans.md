@@ -169,7 +169,21 @@ Local gates (2026-12-20):
   `tests/site-start-data.test.ts`, and the clean-machine script (12/12 checks,
   exit 0).
 
-CI dispatch and check-run results are recorded in the follow-up commit after
-this commit is pushed. The two known site checks (`Page against the repository`,
-`Deploy production site`) stay red on the missing deploy credential and were
-left alone.
+CI (2026-12-20): R403 commit `1560b8e9` was pushed to `main`; after upstream
+fixes landed on `main` (Windsurf project path test, R405 screenshot gate, handover
+overview fixtures), `ci.yml` was dispatched by hand on `main` at `396424b4`.
+Run
+[50659741022](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50659741022)
+completed **success** with **23/23 jobs success** (including Host install matrix,
+Node 20/22/24, Operator console, Root site, Dependency and surface scan, Official
+client interoperability, Server memory load and startup/memory limits). The
+final local `npm test` on the same tree also exited 0.
+
+Check-runs for `396424b4` at the time of the proof update: **76 total — 65
+success, 3 failure, 8 in progress** (push-triggered workflows from other commits
+were still running). The three failed site checks were left alone: `Deploy
+production site` is BLOCKED on the missing Freebuff Sites deploy credential
+(`GITHUB_TOKEN cannot authenticate to Freebuff Sites`), and `Page against the
+repository` plus `Scores against the budget` received HTTP 429 from the live
+site during the check (both re-check the deployed site). No deploy workflow,
+credential, threshold or site code was changed.
