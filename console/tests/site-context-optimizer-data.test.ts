@@ -11,7 +11,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_MEASUREMENT } from '../../src/context-optimizer-data.ts'
-import { evaluateReleaseSync, parseChangelog } from '../../scripts/lib/release-history.mjs'
+import { evaluateReleaseSync, parseChangelog, parseCheckFactsCounts } from '../../scripts/lib/release-history.mjs'
+import { buildToolsCatalog, parseToolGroups, toolsCatalogSource } from '../../scripts/lib/tools-catalog.mjs'
 import { COST_PROFILES } from '../../src/cost-data.ts'
 import { FACTS, MEASURED } from '../../src/facts.ts'
 import {
@@ -472,13 +473,19 @@ async function main(): Promise<void> {
   const productSourceText = await read('src/product.ts')
   const factsVersion = factsSourceText.match(/version:\s*'([^']+)'/)?.[1]
   const productVersion = productSourceText.match(/version:\s*'([^']+)'/)?.[1]
+  const toolsCatalogText = await read('src/tools-catalog.generated.json')
+  const toolsCatalog = JSON.parse(toolsCatalogText)
+  const factsOutput = `ok   tools      page=${FACTS.tools} repo=${FACTS.tools}\nok   groups     page=${FACTS.groups} repo=${FACTS.groups}\nfacts match: 0.1.73 with ${FACTS.tools} tools in ${FACTS.groups} groups, 88 test suites, 7 client profiles`
   const base = {
     changelog: changelogSource,
     history: releaseHistory,
     factsVersion,
     productVersion,
-    checkFacts: { ok: true, exitCode: 0, command: 'check:facts', output: '' },
+    checkFacts: { ok: true, exitCode: 0, command: 'check:facts', output: factsOutput },
+    toolsCatalog,
+    toolsCatalogFresh: true,
   }
+  assert.deepEqual(parseCheckFactsCounts(factsOutput), { tools: FACTS.tools, groups: FACTS.groups }, 'gate reads tool and group counts from check:facts output')
   assert.equal(evaluateReleaseSync(base).ok, true, 'current tree passes Site release sync')
   const bumped = evaluateReleaseSync({
     ...base,
@@ -495,10 +502,96 @@ async function main(): Promise<void> {
   assert.ok(missingLastTwo.failures.some((line: string) => line.includes('0.1.72')))
   const wrongFacts = evaluateReleaseSync({
     ...base,
-    checkFacts: { ok: false, exitCode: 1, command: 'check:facts', output: 'FAIL tools page=383 repo=382' },
+    checkFacts: { ok: false, exitCode: 1, command: 'check:facts', output: `FAIL tools page=${FACTS.tools} repo=${FACTS.tools + 1}\nok   groups     page=${FACTS.groups} repo=${FACTS.groups}` },
   })
   assert.equal(wrongFacts.ok, false, 'a tool count or context cost difference from check:facts fails the gate')
   assert.ok(wrongFacts.failures.some((line: string) => line.includes('tool count or context cost differs from check:facts')))
+
+  // R385: whole tool catalogue generated from the server registry + tools/list snapshot.
+  const registrySource = await read('console/agent-env-mcp-server/src/tools/env.ts')
+  const toolsSnapshot = JSON.parse(await read('console/docs/proof-agent-ux/tools-snapshot.json'))
+  const rebuiltCatalog = buildToolsCatalog({ registry: registrySource, snapshot: toolsSnapshot })
+  assert.equal(toolsCatalogSource(rebuiltCatalog), toolsCatalogText, 'src/tools-catalog.generated.json is fresh from env.ts and tools-snapshot.json')
+  assert.deepEqual(toolsCatalog.counts, { tools: FACTS.tools, groups: FACTS.groups, entries: 385 }, 'generated catalogue counts match facts (382 tools in 52 groups, 385 group entries)')
+  assert.equal(toolsCatalog.groups.length, FACTS.groups)
+  const manifestGroups = parseToolGroups(registrySource)
+  assert.deepEqual(toolsCatalog.groups.map((group: any) => group.id), manifestGroups.map((group: any) => group.group), 'generated groups follow TOOL_GROUPS order')
+  const snapshotTitles = new Map(toolsSnapshot.profiles.full.tools.map((tool: any) => [tool.name, String(tool.title ?? '').replace(/\s+/g, ' ').trim()]))
+  for (const manifestGroup of manifestGroups) {
+    const generatedGroup = toolsCatalog.groups.find((group: any) => group.id === manifestGroup.group)
+    assert.ok(generatedGroup, `generated catalogue contains group ${manifestGroup.group}`)
+    assert.deepEqual(generatedGroup.tools.map((tool: any) => tool.name), manifestGroup.tools, `generated group ${manifestGroup.group} has the manifest names in order`)
+    for (const tool of generatedGroup.tools) {
+      assert.ok(tool.summary.length > 0 && !/[\r\n]/.test(tool.summary), `${tool.name} has a one-line summary`)
+      assert.equal(tool.summary, snapshotTitles.get(tool.name), `${tool.name} summary equals the server title`)
+    }
+  }
+  assert.equal(new Set(toolsCatalog.groups.flatMap((group: any) => group.tools.map((tool: any) => tool.name))).size, FACTS.tools, 'generated catalogue has 382 distinct tools')
+  const toolsHomeSource = await read('src/pages/Home.tsx')
+  const toolsLayoutsSource = await read('src/sections/layouts.ts')
+  const toolsSection = await read('src/sections/Tools.tsx')
+  assert.ok(toolsLayoutsSource.includes("'tool-catalog'") && toolsLayoutsSource.includes("'Tools'"), 'section order and metadata include tool-catalog')
+  assert.ok(toolsHomeSource.includes("const LazyTools = deferred('tool-catalog'") && toolsHomeSource.includes("'tool-catalog': LazyTools"), 'Home renders Tools in a lazy chunk')
+  assert.ok(toolsSection.includes("from '../tools-catalog.generated.json'"), 'Tools reads the generated catalogue')
+  assert.ok(toolsSection.includes('aria-labelledby="tool-catalog-title"') && toolsSection.includes('data-tool-group'), 'Tools renders accessible group rows from generated data')
+  assert.ok(toolsSection.includes('useLazyCopy') && toolsSection.includes('copy.empty'), 'Tools uses six-language lazy copy and a plain empty state')
+  assert.ok(toolsSection.includes('new Set(shown.flatMap('), 'Tools counter uses distinct tools, not the 385 shared group entries')
+  assert.ok(!toolsSection.includes('env_overview') && !toolsSection.includes('memory_search'), 'Tools has no hand-kept tool names')
+
+  const toolsCopies: Record<string, any> = {}
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const lazy = await federationCopy(code)
+    toolsCopies[code] = lazy.tools
+    const copy = toolsCopies[code]
+    assert.ok(copy, `${code} lazy copy has a tools block`)
+    assert.deepEqual(shape(copy), shape(toolsCopies.en), `${code} tools copy has the same key shape as EN`)
+    assert.ok(copy.title.includes(String(FACTS.tools)) && copy.title.includes(String(FACTS.groups)), `${code} tools heading carries 382 and 52`)
+    assert.ok(typeof copy.eyebrow === 'string' && copy.eyebrow.length > 0 && typeof copy.sub === 'string' && copy.sub.length > 0, `${code} tools headings are present`)
+    assert.ok(typeof copy.searchLabel === 'string' && copy.searchLabel.length > 0, `${code} tools search label is present`)
+    assert.ok(copy.searchPlaceholder.includes(String(FACTS.tools)) && copy.searchPlaceholder.includes(String(FACTS.groups)), `${code} tools placeholder carries the counts`)
+    assert.ok(copy.groupCount(2).includes('2') && copy.toolCount(2).includes('2'), `${code} tools count labels format numbers`)
+    assert.ok(copy.empty('zzzz').includes('zzzz'), `${code} tools empty state names the query`)
+    if (code !== 'en') {
+      for (const key of ['eyebrow', 'title', 'sub', 'searchLabel', 'searchPlaceholder']) {
+        assert.notEqual(copy[key], toolsCopies.en[key], `${code} tools ${key} is translated, not English`)
+      }
+      assert.notEqual(copy.empty('zzzz'), toolsCopies.en.empty('zzzz'), `${code} tools empty state is translated`)
+      const serialized = JSON.stringify(copy)
+      if (code !== 'pl') assert.equal(POLISH_ONLY.test(serialized), false, `${code} tools copy has no Polish-only diacritics`)
+    }
+    const top = await import(`../../src/i18n/${code}.ts`)
+    const labels = new Set(((top as Record<string, any>)[code]).catalogue.groups.map((group: any) => group.id))
+    for (const group of toolsCatalog.groups) assert.ok(labels.has(group.id), `${code} catalogue has the group label for ${group.id}`)
+    const copySource = await read(`src/i18n/copy/lazy-${code}.ts`)
+    assert.ok(copySource.includes('  tools: {'), `${code} lazy copy source has the tools block (no preview-only key)`)
+  }
+
+  // R385: a fake added tool changes the generated file and the gate catches the count mismatch.
+  const fakeRegistry = registrySource.replace(
+    "{ group: 'environment', tools: ['env_overview', 'env_check', 'time_convert'] }",
+    "{ group: 'environment', tools: ['env_overview', 'env_check', 'time_convert', 'fake_r385_tool'] }",
+  )
+  assert.notEqual(fakeRegistry, registrySource, 'fake tool injection changed the registry source')
+  const fakeSnapshot = structuredClone(toolsSnapshot)
+  fakeSnapshot.profiles.full.tools.push({ name: 'fake_r385_tool', title: 'Fake tool added by the R385 test', description: 'Fake.' })
+  fakeSnapshot.profiles.full.count = fakeSnapshot.profiles.full.tools.length
+  const fakeCatalog = buildToolsCatalog({ registry: fakeRegistry, snapshot: fakeSnapshot })
+  const fakeSource = toolsCatalogSource(fakeCatalog)
+  assert.notEqual(fakeSource, toolsCatalogText, 'a fake added tool changes the generated file')
+  assert.equal(fakeCatalog.counts.tools, FACTS.tools + 1, 'fake generated file counts 383 tools')
+  assert.equal(fakeCatalog.counts.groups, FACTS.groups, 'fake generated file keeps 52 groups')
+  assert.ok(fakeSource.includes('fake_r385_tool') && fakeSource.includes('Fake tool added by the R385 test'), 'fake generated file carries the fake tool and summary')
+  const fakeMismatch = evaluateReleaseSync({
+    ...base,
+    toolsCatalog: fakeCatalog,
+    toolsCatalogFresh: true,
+    checkFacts: { ok: true, exitCode: 0, command: 'check:facts', output: factsOutput },
+  })
+  assert.equal(fakeMismatch.ok, false, 'gate catches the fake tool count mismatch')
+  assert.ok(fakeMismatch.failures.some((line: string) => line.includes('tools catalogue') && line.includes(String(FACTS.tools + 1)) && line.includes(`check:facts counted ${FACTS.tools}`) && line.includes('tool count differs from check:facts')), `gate names the fake count mismatch: ${fakeMismatch.failures.join('; ')}`)
+  const staleCatalog = evaluateReleaseSync({ ...base, toolsCatalogFresh: false })
+  assert.equal(staleCatalog.ok, false, 'a stale generated tool catalogue fails the gate')
+  assert.ok(staleCatalog.failures.some((line: string) => line.includes('tools catalogue file is stale')))
   const gateRun = spawnSync(process.execPath, [join(root, 'scripts', 'check-release-sync.mjs')], {
     cwd: root,
     encoding: 'utf8',
@@ -509,7 +602,10 @@ async function main(): Promise<void> {
   assert.match(gateRun.stdout, /Site release sync: PASS/)
 
   console.log(
-    'site release sync tests: generated history matches CHANGELOG.md, last two entries present in six languages, gate red on newer version/missing history/check:facts drift and green on the current tree',
+    'site release sync tests: generated history matches CHANGELOG.md, last two entries present in six languages, gate red on newer version/missing history/check:facts drift, fake tool count mismatch and stale tools catalogue, and green on the current tree',
+  )
+  console.log(
+    'site tools catalogue tests: generated from TOOL_GROUPS + tools/list snapshot (382 tools, 52 groups, 385 entries), lazy Tools section in six languages, fake added tool changes the file and fails the gate on the count mismatch',
   )
   const fedShape = shape(fedCopies.en)
   const fedTerms = [

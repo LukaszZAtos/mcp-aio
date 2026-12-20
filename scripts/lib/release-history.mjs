@@ -166,11 +166,29 @@ export function releaseHistorySource(releases) {
 }
 
 /**
+ * Read the tool and group counts from a check:facts run, whether it passed or
+ * failed. The final `facts match:` line is preferred; the per-check lines are
+ * the fallback. Returns null when the output has neither count pair.
+ */
+export function parseCheckFactsCounts(output) {
+  const text = String(output ?? '')
+  const summary = text.match(/facts match:.*?\bwith\s+(\d+)\s+tools\s+in\s+(\d+)\s+groups\b/i)
+  if (summary) return { tools: Number(summary[1]), groups: Number(summary[2]) }
+  const tools = text.match(/^(?:ok|FAIL)\s+tools\s+page=\d+\s+repo=(\d+)/mi)
+  const groups = text.match(/^(?:ok|FAIL)\s+groups\s+page=\d+\s+repo=(\d+)/mi)
+  if (tools && groups) return { tools: Number(tools[1]), groups: Number(groups[1]) }
+  return null
+}
+
+/**
  * Evaluate the Site release sync rules. `checkFacts` is the result of running
  * scripts/check-facts.mjs against the local checkout:
  *   { ok: boolean, exitCode: number|null, output: string, command: string }
+ * `toolsCatalog` is the parsed generated catalogue when the gate checks it;
+ * `undefined` keeps the R377 caller shape without that check.
  */
-export function evaluateReleaseSync({ changelog, history, factsVersion, productVersion, checkFacts }) {
+export function evaluateReleaseSync(args) {
+  const { changelog, history, factsVersion, productVersion, checkFacts, toolsCatalog, toolsCatalogFresh, toolsCatalogError = '' } = args ?? {}
   const releases = parseChangelog(changelog)
   const failures = []
   const details = []
@@ -226,6 +244,62 @@ export function evaluateReleaseSync({ changelog, history, factsVersion, productV
         .filter((line) => /^FAIL |^Error|disagree|stale/i.test(line))
         .slice(-8)
       details.push(...lines.map((line) => `check-facts: ${line}`))
+    }
+  }
+
+  if (toolsCatalog !== undefined) {
+    if (!toolsCatalog || !Array.isArray(toolsCatalog.groups)) {
+      failures.push('tools catalogue file is missing or invalid; run `node scripts/tools-catalog.mjs`')
+    } else {
+      const names = new Set()
+      let entries = 0
+      let malformed = false
+      for (const group of toolsCatalog.groups) {
+        if (!group || typeof group.id !== 'string' || !group.id || !Array.isArray(group.tools)) {
+          malformed = true
+          continue
+        }
+        for (const tool of group.tools) {
+          if (!tool || typeof tool.name !== 'string' || !tool.name || typeof tool.summary !== 'string' || !tool.summary.trim()) {
+            malformed = true
+            continue
+          }
+          names.add(tool.name)
+          entries += 1
+        }
+      }
+      const actualTools = names.size
+      const actualGroups = toolsCatalog.groups.length
+      if (malformed) {
+        failures.push('tools catalogue has a malformed group or tool entry; run `node scripts/tools-catalog.mjs`')
+      }
+      const declared = toolsCatalog.counts
+      if (
+        declared &&
+        (declared.tools !== actualTools || declared.groups !== actualGroups || declared.entries !== entries)
+      ) {
+        failures.push(
+          `tools catalogue counts field is stale: declared ${declared.tools} tools/${declared.groups} groups/${declared.entries} entries, file has ${actualTools}/${actualGroups}/${entries}; run \`node scripts/tools-catalog.mjs\``,
+        )
+      }
+      const expected = parseCheckFactsCounts(checkFacts?.output)
+      if (!expected) {
+        failures.push('cannot read tool and group counts from check:facts output for the tools catalogue check')
+      } else {
+        if (actualTools !== expected.tools) {
+          failures.push(`tools catalogue has ${actualTools} tools but check:facts counted ${expected.tools} (tool count differs from check:facts)`)
+        }
+        if (actualGroups !== expected.groups) {
+          failures.push(`tools catalogue has ${actualGroups} groups but check:facts counted ${expected.groups} (group count differs from check:facts)`)
+        }
+        if (actualTools === expected.tools && actualGroups === expected.groups) {
+          details.push(`tools catalogue matches check:facts: ${actualTools} tools in ${actualGroups} groups (${entries} group entries)`)
+        }
+      }
+    }
+    if (toolsCatalogError) failures.push(`tools catalogue check failed: ${toolsCatalogError}`)
+    if (toolsCatalogFresh === false) {
+      failures.push('tools catalogue file is stale against the tool registry and tools snapshot; run `node scripts/tools-catalog.mjs`')
     }
   }
 

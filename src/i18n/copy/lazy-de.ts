@@ -1252,6 +1252,16 @@ export const lazyDe: LazyCopy = {
     primaryLabel: 'Auf GitHub ansehen',
     secondaryLabel: 'Die Docs lesen',
   },
+  tools: {
+    eyebrow: 'Der vollständige Katalog',
+    title: `${FACTS.tools} Werkzeuge in ${FACTS.groups} Gruppen`,
+    sub: 'Alle Werkzeuge, die der Server registriert, genau so gruppiert wie im Register. Öffnen Sie eine Gruppe, um Werkzeuge und einzeilige Zusammenfassungen zu lesen, oder tippen Sie zum Filtern.',
+    searchLabel: 'Gruppen, Werkzeuge und Zusammenfassungen durchsuchen',
+    searchPlaceholder: `${FACTS.groups} Gruppen und ${FACTS.tools} Werkzeuge durchsuchen`,
+    groupCount: (n: number) => `${n} ${n === 1 ? 'Gruppe' : 'Gruppen'}`,
+    toolCount: (n: number) => `${n} ${n === 1 ? 'Werkzeug' : 'Werkzeuge'}`,
+    empty: (query: string) => `Keine Gruppe und kein Werkzeug passt zu „${query}“. Versuchen Sie: Gedächtnis, Dateien, Git oder Deployment.`,
+  },
   groupBodies: {
     "environment": "Wo bin ich, was habe ich, wo liegen die Grenzen: Toolchains, Versionen, fehlende Werkzeuge mit Installationshinweisen.",
     "memory": "Dauerhafte Notizen mit Tags, rangierte Suche, Anhänge-Modus und Zuordnung je Schreibvorgang, geteilt von jedem Agenten im Ordner.",

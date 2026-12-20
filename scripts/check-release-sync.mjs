@@ -7,7 +7,10 @@
   - the generated site release history does not contain the last two
     CHANGELOG entries (or is stale against CHANGELOG.md);
   - the site tool count or context cost differs from check:facts
-    (scripts/check-facts.mjs run against the local checkout).
+    (scripts/check-facts.mjs run against the local checkout);
+  - the generated site tool catalogue is missing, stale against the tool
+    registry and tools/list snapshot, or its tool/group counts differ from
+    check:facts.
 
   node scripts/check-release-sync.mjs
 */
@@ -17,6 +20,13 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { evaluateReleaseSync } from './lib/release-history.mjs'
+import {
+  REGISTRY_PATH,
+  SNAPSHOT_PATH,
+  TOOLS_CATALOG_PATH,
+  buildToolsCatalog,
+  toolsCatalogSource,
+} from './lib/tools-catalog.mjs'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const root = resolve(process.env.MCP_AIO_DIR || process.cwd())
@@ -24,14 +34,21 @@ const factsPath = join(root, 'src/facts.ts')
 const productPath = join(root, 'src/product.ts')
 const historyPath = join(root, 'src/release-history.generated.json')
 const changelogPath = join(root, 'console/CHANGELOG.md')
+const toolsCatalogPath = join(root, TOOLS_CATALOG_PATH)
+const registryPath = join(root, REGISTRY_PATH)
+const snapshotPath = join(root, SNAPSHOT_PATH)
 const factsScript = join(scriptDir, 'check-facts.mjs')
 
-const [changelog, historyText, factsSource, productSource] = await Promise.all([
-  readFile(changelogPath, 'utf8'),
-  readFile(historyPath, 'utf8').catch(() => ''),
-  readFile(factsPath, 'utf8'),
-  readFile(productPath, 'utf8').catch(() => ''),
-])
+const [changelog, historyText, factsSource, productSource, toolsCatalogText, registrySource, snapshotText] =
+  await Promise.all([
+    readFile(changelogPath, 'utf8'),
+    readFile(historyPath, 'utf8').catch(() => ''),
+    readFile(factsPath, 'utf8'),
+    readFile(productPath, 'utf8').catch(() => ''),
+    readFile(toolsCatalogPath, 'utf8').catch(() => ''),
+    readFile(registryPath, 'utf8').catch(() => ''),
+    readFile(snapshotPath, 'utf8').catch(() => ''),
+  ])
 
 let history = null
 try {
@@ -41,6 +58,22 @@ try {
 }
 const factsVersion = factsSource.match(/version:\s*'([^']+)'/)?.[1]
 const productVersion = productSource.match(/version:\s*'([^']+)'/)?.[1]
+
+let toolsCatalog = null
+try {
+  toolsCatalog = toolsCatalogText ? JSON.parse(toolsCatalogText) : null
+} catch {
+  toolsCatalog = null
+}
+let toolsCatalogFresh = false
+let toolsCatalogError = ''
+try {
+  const snapshot = JSON.parse(snapshotText)
+  const expected = buildToolsCatalog({ registry: registrySource, snapshot })
+  toolsCatalogFresh = toolsCatalogText === toolsCatalogSource(expected)
+} catch (error) {
+  toolsCatalogError = error instanceof Error ? error.message : String(error)
+}
 
 const factsRun = spawnSync(process.execPath, [factsScript], {
   cwd: root,
@@ -62,6 +95,9 @@ const result = evaluateReleaseSync({
   factsVersion,
   productVersion,
   checkFacts,
+  toolsCatalog,
+  toolsCatalogFresh,
+  toolsCatalogError,
 })
 
 if (result.ok) {
@@ -69,6 +105,9 @@ if (result.ok) {
   for (const line of result.details) console.log(`ok   ${line}`)
   if (!result.details.some((line) => line.includes('last two CHANGELOG entries'))) {
     console.log('ok   history contains last two CHANGELOG entries')
+  }
+  if (!result.details.some((line) => line.includes('tools catalogue matches check:facts'))) {
+    console.log(`ok   tools catalogue ${TOOLS_CATALOG_PATH} is fresh and matches check:facts`)
   }
   console.log(`ok   site tool count and context cost match check:facts (${result.changelogCount} releases from CHANGELOG.md)`)
   console.log('Site release sync: PASS')

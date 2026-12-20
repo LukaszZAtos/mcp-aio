@@ -1254,6 +1254,16 @@ export const lazyFr: LazyCopy = {
     primaryLabel: 'Voir sur GitHub',
     secondaryLabel: 'Lire la documentation',
   },
+  tools: {
+    eyebrow: 'Le catalogue complet',
+    title: `${FACTS.tools} outils dans ${FACTS.groups} groupes`,
+    sub: 'Tous les outils enregistrés par le serveur, regroupés exactement comme dans le registre. Ouvrez un groupe pour lire ses outils et ses résumés d’une ligne, ou saisissez du texte pour filtrer.',
+    searchLabel: 'Rechercher dans les groupes, outils et résumés',
+    searchPlaceholder: `Rechercher parmi ${FACTS.groups} groupes et ${FACTS.tools} outils`,
+    groupCount: (n: number) => `${fmt(n)} ${plural(n, { one: 'groupe', other: 'groupes' })}`,
+    toolCount: (n: number) => `${fmt(n)} ${plural(n, { one: 'outil', other: 'outils' })}`,
+    empty: (query: string) => `Aucun groupe ni outil ne correspond à « ${query} ». Essayez mémoire, fichiers, git ou déploiement.`,
+  },
   groupBodies: {
     "environment": "Où suis-je, qu’ai-je, quelles sont les limites\\u00A0: chaînes d’outils, versions, outils manquants avec conseils d’installation.",
     "memory": "Notes durables avec étiquettes, recherche classée, mode ajout et attribution par écriture, partagées par chaque agent du dossier.",

@@ -1,0 +1,1812 @@
+{
+  "generatedBy": "scripts/tools-catalog.mjs",
+  "source": "console/agent-env-mcp-server/src/tools/env.ts",
+  "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
+  "counts": {
+    "tools": 382,
+    "groups": 52,
+    "entries": 385
+  },
+  "groups": [
+    {
+      "id": "environment",
+      "tools": [
+        {
+          "name": "env_overview",
+          "summary": "Inspect the agent environment overview"
+        },
+        {
+          "name": "env_check",
+          "summary": "Check available CLI runtimes and headless browser"
+        },
+        {
+          "name": "time_convert",
+          "summary": "Convert time between IANA time zones"
+        }
+      ]
+    },
+    {
+      "id": "discovery",
+      "tools": [
+        {
+          "name": "capability_lookup",
+          "summary": "Look up whether the server can do a task"
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "tools": [
+        {
+          "name": "memory_set",
+          "summary": "Save a persistent memory note"
+        },
+        {
+          "name": "memory_get",
+          "summary": "Read a memory note by key"
+        },
+        {
+          "name": "memory_search",
+          "summary": "Search memory notes"
+        },
+        {
+          "name": "memory_list",
+          "summary": "List memory notes"
+        },
+        {
+          "name": "memory_delete",
+          "summary": "Delete a memory note"
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "tools": [
+        {
+          "name": "skill_create",
+          "summary": "Create or update a versioned skill"
+        },
+        {
+          "name": "skill_list",
+          "summary": "List available skills"
+        },
+        {
+          "name": "skill_read",
+          "summary": "Read a skill"
+        },
+        {
+          "name": "skill_delete",
+          "summary": "Delete a skill"
+        },
+        {
+          "name": "skill_semantic_search",
+          "summary": "Discover reusable skills by intent using vector cosine similarity"
+        }
+      ]
+    },
+    {
+      "id": "evolution",
+      "tools": [
+        {
+          "name": "skill_versions",
+          "summary": "List immutable versions of a skill"
+        },
+        {
+          "name": "skill_diff",
+          "summary": "Compare two versions of a skill"
+        },
+        {
+          "name": "skill_rollback",
+          "summary": "Restore a previous version of a skill"
+        },
+        {
+          "name": "reflection_propose",
+          "summary": "Record a structured post-session reflection with trace evidence"
+        },
+        {
+          "name": "reflection_list",
+          "summary": "List reflection reports and candidate lessons learned"
+        },
+        {
+          "name": "eval_suite_save",
+          "summary": "Create or update an agent skill benchmark suite"
+        },
+        {
+          "name": "eval_suite_list",
+          "summary": "List evaluation suites and recent benchmark runs"
+        },
+        {
+          "name": "profiler_analyze",
+          "summary": "Profile agent execution patterns and propose optimizations or skill refactorings"
+        },
+        {
+          "name": "profiler_estimate_cost",
+          "summary": "Estimate AI inference tokens and API USD cost for a proposed task before execution"
+        },
+        {
+          "name": "trace_optimize_prompt",
+          "summary": "Analyze collected traces and optimize a future task prompt to reduce token usage and latency"
+        },
+        {
+          "name": "memory_cross_pollinate",
+          "summary": "Cross-pollinate a memory node from one agent namespace into another agent namespace"
+        },
+        {
+          "name": "snapshot_create",
+          "summary": "Create a cryptographically signed Ed25519 checkpoint of memory, graph, and skills"
+        },
+        {
+          "name": "snapshot_list",
+          "summary": "List cryptographically signed Auto-Snapshot checkpoints"
+        },
+        {
+          "name": "snapshot_verify",
+          "summary": "Verify Ed25519 digital signature and SHA-256 state digests of a checkpoint"
+        },
+        {
+          "name": "snapshot_restore",
+          "summary": "Restore workspace memory graph and skills from a verified signed snapshot"
+        }
+      ]
+    },
+    {
+      "id": "graph",
+      "tools": [
+        {
+          "name": "graph_link",
+          "summary": "Create a provenance or knowledge edge between entities"
+        },
+        {
+          "name": "graph_neighbors",
+          "summary": "Traverse connected knowledge and provenance nodes"
+        },
+        {
+          "name": "knowledge_context",
+          "summary": "Retrieve cross-store context for a topic (memories, skills, reflections, graph)"
+        }
+      ]
+    },
+    {
+      "id": "governance",
+      "tools": [
+        {
+          "name": "policy_status",
+          "summary": "Inspect active security policies and pending approvals"
+        },
+        {
+          "name": "policy_simulate",
+          "summary": "Simulate what-if safety policy rules against test tool calls and historical traces"
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "tools": [
+        {
+          "name": "audit_bundle",
+          "summary": "Build, sign and export one audit bundle"
+        },
+        {
+          "name": "audit_verify",
+          "summary": "Verify an audit bundle offline"
+        }
+      ]
+    },
+    {
+      "id": "feedback",
+      "tools": [
+        {
+          "name": "submit_feedback",
+          "summary": "Submit agent feedback"
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "tools": [
+        {
+          "name": "product_metrics",
+          "summary": "Product metrics, SLO and alerts from the stored data"
+        }
+      ]
+    },
+    {
+      "id": "sources",
+      "tools": [
+        {
+          "name": "source_list",
+          "summary": "List configured skill/MCP sources"
+        },
+        {
+          "name": "source_add",
+          "summary": "Add a skill or registry source"
+        },
+        {
+          "name": "source_remove",
+          "summary": "Remove a custom source"
+        },
+        {
+          "name": "skill_browse",
+          "summary": "Browse skills from a source"
+        },
+        {
+          "name": "skill_import",
+          "summary": "Import a skill from a catalog source"
+        },
+        {
+          "name": "skill_sync",
+          "summary": "Refresh cached skill catalogs"
+        },
+        {
+          "name": "tool_search",
+          "summary": "Find tools by natural-language query"
+        }
+      ]
+    },
+    {
+      "id": "tasks",
+      "tools": [
+        {
+          "name": "task_add",
+          "summary": "Add a task to the shared plan"
+        },
+        {
+          "name": "task_update",
+          "summary": "Update a task status or note"
+        },
+        {
+          "name": "task_list",
+          "summary": "List shared tasks"
+        },
+        {
+          "name": "task_remove",
+          "summary": "Remove a task"
+        },
+        {
+          "name": "planning_notebook",
+          "summary": "Keep short planning notes linked to a task and hypothesis"
+        }
+      ]
+    },
+    {
+      "id": "agent_self",
+      "tools": [
+        {
+          "name": "agent_inbox",
+          "summary": "Read the command inbox of the calling agent"
+        },
+        {
+          "name": "agent_command_ack",
+          "summary": "Acknowledge a command"
+        },
+        {
+          "name": "agent_command_result",
+          "summary": "Return the result of a command"
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "tools": [
+        {
+          "name": "agent_create",
+          "summary": "Register an agent with its own token"
+        },
+        {
+          "name": "agent_list",
+          "summary": "List registered agents"
+        },
+        {
+          "name": "agent_get",
+          "summary": "Read one agent with its full change history"
+        },
+        {
+          "name": "agent_update",
+          "summary": "Update an agent record"
+        },
+        {
+          "name": "agent_disable",
+          "summary": "Disable an agent"
+        },
+        {
+          "name": "agent_enable",
+          "summary": "Enable a disabled agent"
+        },
+        {
+          "name": "agent_rotate_token",
+          "summary": "Rotate the token of an agent"
+        },
+        {
+          "name": "agent_revoke_token",
+          "summary": "Revoke the token of an agent"
+        },
+        {
+          "name": "agent_activity",
+          "summary": "Recent activity of one agent or the whole fleet"
+        },
+        {
+          "name": "agent_stats",
+          "summary": "Fleet statistics for the agent control center"
+        },
+        {
+          "name": "agent_command_send",
+          "summary": "Send a command to an agent inbox"
+        },
+        {
+          "name": "agent_inbox",
+          "summary": "Read the command inbox of the calling agent"
+        },
+        {
+          "name": "agent_command_ack",
+          "summary": "Acknowledge a command"
+        },
+        {
+          "name": "agent_command_result",
+          "summary": "Return the result of a command"
+        },
+        {
+          "name": "agent_state",
+          "summary": "Read agent states used by the control center"
+        },
+        {
+          "name": "swarm_create",
+          "summary": "Create a swarm of agents"
+        },
+        {
+          "name": "swarm_list",
+          "summary": "List swarms"
+        },
+        {
+          "name": "swarm_run",
+          "summary": "Run a swarm task"
+        },
+        {
+          "name": "swarm_status",
+          "summary": "Read the swarm board"
+        }
+      ]
+    },
+    {
+      "id": "secrets",
+      "tools": [
+        {
+          "name": "secret_set",
+          "summary": "Store an encrypted secret"
+        },
+        {
+          "name": "secret_list",
+          "summary": "List stored secret names"
+        },
+        {
+          "name": "secret_remove",
+          "summary": "Remove a secret"
+        }
+      ]
+    },
+    {
+      "id": "http",
+      "tools": [
+        {
+          "name": "http_request",
+          "summary": "Perform an HTTP API request"
+        }
+      ]
+    },
+    {
+      "id": "web",
+      "tools": [
+        {
+          "name": "web_fetch",
+          "summary": "Fetch and extract readable text from a web page"
+        }
+      ]
+    },
+    {
+      "id": "files",
+      "tools": [
+        {
+          "name": "fs_list",
+          "summary": "List workspace or sandbox files"
+        },
+        {
+          "name": "fs_read",
+          "summary": "Read a file inside workspace or sandbox"
+        },
+        {
+          "name": "fs_write",
+          "summary": "Write a file inside workspace or sandbox"
+        },
+        {
+          "name": "fs_edit",
+          "summary": "Edit a file by exact string replacement"
+        },
+        {
+          "name": "fs_grep",
+          "summary": "Search text across files"
+        },
+        {
+          "name": "fs_delete",
+          "summary": "Delete a file or directory"
+        },
+        {
+          "name": "doc_to_markdown",
+          "summary": "Convert a local document to Markdown"
+        },
+        {
+          "name": "archive_read",
+          "summary": "List or read entries in a local archive"
+        },
+        {
+          "name": "symbol_search",
+          "summary": "Search symbol definitions and usages in source files"
+        }
+      ]
+    },
+    {
+      "id": "git",
+      "tools": [
+        {
+          "name": "git_status",
+          "summary": "Inspect Git repository status"
+        },
+        {
+          "name": "git_diff",
+          "summary": "Inspect Git diff for workspace or file"
+        },
+        {
+          "name": "git_log",
+          "summary": "List recent Git commits"
+        },
+        {
+          "name": "git_branch",
+          "summary": "List or manage Git branches"
+        },
+        {
+          "name": "git_commit",
+          "summary": "Stage files and create a Git commit"
+        }
+      ]
+    },
+    {
+      "id": "pr",
+      "tools": [
+        {
+          "name": "pr_prepare",
+          "summary": "Prepare a pull request from the current branch"
+        },
+        {
+          "name": "pr_create",
+          "summary": "Commit, push the branch and open a pull request"
+        },
+        {
+          "name": "pr_status",
+          "summary": "Inspect a pull request: state, reviews, conflicts"
+        },
+        {
+          "name": "pr_checks",
+          "summary": "Inspect pull request checks: green or red"
+        }
+      ]
+    },
+    {
+      "id": "deploy",
+      "tools": [
+        {
+          "name": "deploy_plan",
+          "summary": "Plan a console deploy (read only)"
+        },
+        {
+          "name": "deploy_run",
+          "summary": "Build and deploy the console to Cloudflare"
+        },
+        {
+          "name": "deploy_status",
+          "summary": "Read the deploy history and the live version"
+        }
+      ]
+    },
+    {
+      "id": "test",
+      "tools": [
+        {
+          "name": "test_detect",
+          "summary": "Detect the test runner of a project"
+        },
+        {
+          "name": "test_run",
+          "summary": "Run a project test suite and return a structured report"
+        },
+        {
+          "name": "test_failures",
+          "summary": "Read the failures of the last test run"
+        },
+        {
+          "name": "test_rerun_failed",
+          "summary": "Re-run only the tests that failed last time"
+        }
+      ]
+    },
+    {
+      "id": "outcomes",
+      "tools": [
+        {
+          "name": "outcome_record",
+          "summary": "Record the outcome of a piece of work"
+        },
+        {
+          "name": "outcome_query",
+          "summary": "Read the outcome ledger with filters"
+        },
+        {
+          "name": "outcome_summary",
+          "summary": "Summarise the outcome ledger as a trend"
+        }
+      ]
+    },
+    {
+      "id": "reflections",
+      "tools": [
+        {
+          "name": "reflection_grounded_save",
+          "summary": "Save a reflection only if a real record backs it"
+        },
+        {
+          "name": "reflection_grounded_list",
+          "summary": "List grounded and rejected reflections"
+        },
+        {
+          "name": "reflection_verify",
+          "summary": "Re-check a stored reflection against the stores"
+        },
+        {
+          "name": "reflection_evidence",
+          "summary": "Show the evidence behind a reflection"
+        }
+      ]
+    },
+    {
+      "id": "promotion",
+      "tools": [
+        {
+          "name": "skill_promote",
+          "summary": "Promote a skill version only when the runs and an eval say it is better"
+        },
+        {
+          "name": "skill_demote",
+          "summary": "Put a skill back to the version that was there before, in one call"
+        },
+        {
+          "name": "skill_compare",
+          "summary": "Compare two skill versions on the runs they have, without promoting"
+        },
+        {
+          "name": "skill_gate_report",
+          "summary": "Read candidate and promoted skills with their gate numbers"
+        }
+      ]
+    },
+    {
+      "id": "trajectory",
+      "tools": [
+        {
+          "name": "trace_mine",
+          "summary": "Find repeated successful tool paths in the trace log"
+        },
+        {
+          "name": "skill_candidate",
+          "summary": "Turn a repeated trajectory into a skill candidate with its evidence"
+        },
+        {
+          "name": "skill_candidate_list",
+          "summary": "List skill candidates with the decision each one got"
+        },
+        {
+          "name": "skill_candidate_accept",
+          "summary": "Activate a skill candidate through the promotion gate"
+        },
+        {
+          "name": "skill_usage",
+          "summary": "Count how often a skill ran and with what result, from the ledger"
+        }
+      ]
+    },
+    {
+      "id": "evaluation",
+      "tools": [
+        {
+          "name": "golden_task_list",
+          "summary": "List the golden tasks the evaluation runs"
+        },
+        {
+          "name": "golden_task_save",
+          "summary": "Add or change one golden task"
+        },
+        {
+          "name": "eval_run",
+          "summary": "Run the golden tasks for one scope and record the result"
+        },
+        {
+          "name": "eval_compare",
+          "summary": "Show two versions of a skill side by side, and block a regression"
+        },
+        {
+          "name": "eval_schedule",
+          "summary": "Schedule the nightly golden run"
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "tools": [
+        {
+          "name": "model_price_list",
+          "summary": "Show the model price list the receipts are costed with"
+        },
+        {
+          "name": "model_price_save",
+          "summary": "Set the unit price of one model"
+        },
+        {
+          "name": "model_route",
+          "summary": "Pick a model from measured cost and measured success"
+        },
+        {
+          "name": "route_receipt",
+          "summary": "Write the receipt for one finished call"
+        },
+        {
+          "name": "route_report",
+          "summary": "Measure the saving the router really made"
+        }
+      ]
+    },
+    {
+      "id": "budget",
+      "tools": [
+        {
+          "name": "budget_set",
+          "summary": "Set the budget envelope for a task or an agent"
+        },
+        {
+          "name": "budget_status",
+          "summary": "Show one envelope with its spend and state"
+        },
+        {
+          "name": "budget_forecast",
+          "summary": "Forecast the cost of a task before it starts"
+        },
+        {
+          "name": "budget_check",
+          "summary": "Refuse a call that would pass the budget stop"
+        },
+        {
+          "name": "budget_report",
+          "summary": "Settle a budget: spend, state and the refusals"
+        }
+      ]
+    },
+    {
+      "id": "optimization_advice",
+      "tools": [
+        {
+          "name": "optimization_advice",
+          "summary": "Say whether optimizing this task is worth the overhead"
+        },
+        {
+          "name": "optimization_advice_history",
+          "summary": "Read the past optimization decisions"
+        },
+        {
+          "name": "context_optimizer",
+          "summary": "Build a cited, budgeted context pack from prompt history, handovers, traces and workspace knowledge"
+        }
+      ]
+    },
+    {
+      "id": "sqlite",
+      "tools": [
+        {
+          "name": "db_list",
+          "summary": "List local SQLite databases"
+        },
+        {
+          "name": "db_schema",
+          "summary": "Inspect SQLite database schema"
+        },
+        {
+          "name": "db_query",
+          "summary": "Run read-only parameterized SQLite query"
+        },
+        {
+          "name": "db_execute",
+          "summary": "Execute parameterized SQLite write/DDL statement"
+        }
+      ]
+    },
+    {
+      "id": "mcp_bridge",
+      "tools": [
+        {
+          "name": "mcp_bridge_list",
+          "summary": "List connected external MCP servers and bridged tools"
+        },
+        {
+          "name": "mcp_bridge_add",
+          "summary": "Register an external MCP server in the bridge"
+        },
+        {
+          "name": "mcp_bridge_sync",
+          "summary": "Refresh tool catalog from a bridged MCP server"
+        },
+        {
+          "name": "mcp_bridge_call",
+          "summary": "Invoke a tool on a bridged external MCP server"
+        },
+        {
+          "name": "mcp_bridge_toggle",
+          "summary": "Enable/disable a bridged MCP server or native tool mounting"
+        },
+        {
+          "name": "mcp_bridge_repin",
+          "summary": "Approve and re-pin SHA-256 tool hashes for a quarantined bridged MCP server"
+        },
+        {
+          "name": "mcp_bridge_remove",
+          "summary": "Remove an external MCP server from the bridge"
+        }
+      ]
+    },
+    {
+      "id": "inference",
+      "tools": [
+        {
+          "name": "ai_provider_list",
+          "summary": "List configured AI inference providers"
+        },
+        {
+          "name": "ai_provider_models",
+          "summary": "Fetch available models for an AI inference provider"
+        },
+        {
+          "name": "ai_provider_test",
+          "summary": "Test connectivity to an AI inference provider"
+        },
+        {
+          "name": "ai_complete",
+          "summary": "Run a prompt completion on a configured AI inference provider"
+        }
+      ]
+    },
+    {
+      "id": "automations",
+      "tools": [
+        {
+          "name": "cron_list",
+          "summary": "List scheduled cron jobs and recent automation executions"
+        },
+        {
+          "name": "cron_create",
+          "summary": "Create a scheduled cron automation job"
+        },
+        {
+          "name": "cron_toggle",
+          "summary": "Enable or pause a scheduled cron job"
+        },
+        {
+          "name": "cron_delete",
+          "summary": "Delete a scheduled cron job"
+        },
+        {
+          "name": "webhook_list",
+          "summary": "List incoming webhook triggers"
+        },
+        {
+          "name": "webhook_create",
+          "summary": "Create an incoming webhook trigger"
+        },
+        {
+          "name": "webhook_delete",
+          "summary": "Delete an incoming webhook trigger"
+        }
+      ]
+    },
+    {
+      "id": "sandbox",
+      "tools": [
+        {
+          "name": "sandbox_exec",
+          "summary": "Execute a shell command in the sandbox or workspace"
+        },
+        {
+          "name": "sandbox_info",
+          "summary": "Inspect sandbox directory and shell settings"
+        },
+        {
+          "name": "sandbox_policy",
+          "summary": "Show the sandbox backend, egress allowlist and limits"
+        },
+        {
+          "name": "sandbox_reset",
+          "summary": "Clean and recreate the sandbox directory"
+        },
+        {
+          "name": "sandbox_create",
+          "summary": "Create an isolated security sandbox cell"
+        },
+        {
+          "name": "sandbox_list",
+          "summary": "List isolated security sandbox cells and recent executions"
+        },
+        {
+          "name": "sandbox_run",
+          "summary": "Execute a program with separated arguments inside an isolated sandbox cell"
+        },
+        {
+          "name": "sandbox_vm_eval",
+          "summary": "Evaluate untrusted JavaScript inside a zero-I/O node:vm sandbox"
+        },
+        {
+          "name": "sandbox_destroy",
+          "summary": "Destroy an isolated sandbox cell and wipe its files"
+        }
+      ]
+    },
+    {
+      "id": "traces",
+      "tools": [
+        {
+          "name": "trace_record",
+          "summary": "Record a custom trace event"
+        },
+        {
+          "name": "trace_query",
+          "summary": "Query recorded trace events"
+        },
+        {
+          "name": "trace_analyze",
+          "summary": "Analyze trace latency, errors, and duplicate loops"
+        },
+        {
+          "name": "usage_report",
+          "summary": "Summarize token and tool usage"
+        },
+        {
+          "name": "token_savings_report",
+          "summary": "Report token cost and savings"
+        },
+        {
+          "name": "interaction_log_query",
+          "summary": "Query multi-agent dialogue and task partitioning interaction logs"
+        },
+        {
+          "name": "usage_learning_report",
+          "summary": "Show where tokens are wasted and what the server learned"
+        }
+      ]
+    },
+    {
+      "id": "handovers",
+      "tools": [
+        {
+          "name": "handover_save",
+          "summary": "Save a session handover note"
+        },
+        {
+          "name": "handover_list",
+          "summary": "List recent session handovers"
+        },
+        {
+          "name": "handover_read",
+          "summary": "Read a handover by ID or session ID"
+        }
+      ]
+    },
+    {
+      "id": "tokens",
+      "tools": [
+        {
+          "name": "token_create",
+          "summary": "Create a scoped agent API token"
+        },
+        {
+          "name": "token_list",
+          "summary": "List API tokens"
+        },
+        {
+          "name": "token_revoke",
+          "summary": "Revoke an API token"
+        }
+      ]
+    },
+    {
+      "id": "apps",
+      "tools": [
+        {
+          "name": "app_deploy",
+          "summary": "Deploy a local Docker container or compose app"
+        },
+        {
+          "name": "app_list",
+          "summary": "List deployed Docker apps and engine status"
+        },
+        {
+          "name": "app_logs",
+          "summary": "Fetch container logs for a deployed app"
+        },
+        {
+          "name": "app_control",
+          "summary": "Start, stop, or restart a deployed app"
+        },
+        {
+          "name": "app_remove",
+          "summary": "Remove a deployed app"
+        }
+      ]
+    },
+    {
+      "id": "cloudflare",
+      "tools": [
+        {
+          "name": "pages_status",
+          "summary": "Check Cloudflare Pages credentials and projects"
+        },
+        {
+          "name": "pages_deploy",
+          "summary": "Build and deploy a static app to Cloudflare Pages"
+        },
+        {
+          "name": "pages_deployments",
+          "summary": "List Cloudflare Pages deployments and logs"
+        },
+        {
+          "name": "pages_delete",
+          "summary": "Delete a Cloudflare Pages deployment or project"
+        }
+      ]
+    },
+    {
+      "id": "browser",
+      "tools": [
+        {
+          "name": "browser_open",
+          "summary": "Open a page in a headless browser"
+        },
+        {
+          "name": "browser_screenshot",
+          "summary": "Screenshot a page"
+        },
+        {
+          "name": "browser_sessions_list",
+          "summary": "List active interactive CDP browser sessions"
+        },
+        {
+          "name": "browser_session_start",
+          "summary": "Start a persistent interactive headless browser session"
+        },
+        {
+          "name": "browser_navigate",
+          "summary": "Navigate an active browser session to a URL"
+        },
+        {
+          "name": "browser_click",
+          "summary": "Click an element in an interactive browser session"
+        },
+        {
+          "name": "browser_type",
+          "summary": "Type text into a form input in an interactive browser session"
+        },
+        {
+          "name": "browser_inspect",
+          "summary": "Inspect DOM text and interactive elements of a browser session"
+        },
+        {
+          "name": "browser_session_close",
+          "summary": "Close an interactive browser session"
+        }
+      ]
+    },
+    {
+      "id": "rag",
+      "tools": [
+        {
+          "name": "rag_collections",
+          "summary": "List local RAG knowledge collections and indexed documents"
+        },
+        {
+          "name": "rag_ingest_text",
+          "summary": "Ingest a text or markdown document into the local RAG index"
+        },
+        {
+          "name": "rag_index_workspace",
+          "summary": "Index workspace files into the local RAG knowledge base"
+        },
+        {
+          "name": "rag_search",
+          "summary": "Search the local RAG knowledge base"
+        },
+        {
+          "name": "rag_delete_document",
+          "summary": "Delete a document from the local RAG index"
+        }
+      ]
+    },
+    {
+      "id": "workflows",
+      "tools": [
+        {
+          "name": "workflow_list",
+          "summary": "List multi-step MCP/AI workflows"
+        },
+        {
+          "name": "workflow_get",
+          "summary": "Inspect a workflow definition"
+        },
+        {
+          "name": "workflow_save",
+          "summary": "Create or update a multi-step MCP/AI workflow"
+        },
+        {
+          "name": "workflow_run",
+          "summary": "Execute a saved multi-step workflow"
+        },
+        {
+          "name": "workflow_runs",
+          "summary": "List recent workflow execution runs"
+        },
+        {
+          "name": "workflow_delete",
+          "summary": "Delete a saved workflow"
+        }
+      ]
+    },
+    {
+      "id": "prompts",
+      "tools": [
+        {
+          "name": "prompt_list",
+          "summary": "List reusable MCP prompt templates"
+        },
+        {
+          "name": "prompt_get",
+          "summary": "Read a prompt template by slug"
+        },
+        {
+          "name": "prompt_save",
+          "summary": "Create or update a reusable MCP prompt template"
+        },
+        {
+          "name": "prompt_render",
+          "summary": "Render a prompt template with arguments"
+        },
+        {
+          "name": "prompt_delete",
+          "summary": "Delete a custom prompt template"
+        }
+      ]
+    },
+    {
+      "id": "processes",
+      "tools": [
+        {
+          "name": "process_list",
+          "summary": "List managed background processes"
+        },
+        {
+          "name": "process_start",
+          "summary": "Start a managed background process"
+        },
+        {
+          "name": "process_logs",
+          "summary": "Read recent stdout/stderr logs of a background process"
+        },
+        {
+          "name": "process_stop",
+          "summary": "Stop a running background process"
+        }
+      ]
+    },
+    {
+      "id": "orchestrator",
+      "tools": [
+        {
+          "name": "orchestrator_sync",
+          "summary": "Sync multi-agent project boundaries, contracts, and handoffs"
+        },
+        {
+          "name": "orchestrator_claim_paths",
+          "summary": "Claim or release exclusive write-path leases"
+        },
+        {
+          "name": "orchestrator_publish_contract",
+          "summary": "Publish an interface contract for peer agents"
+        },
+        {
+          "name": "orchestrator_handoff",
+          "summary": "Send a handoff, path-access request, or blocker to peer agents"
+        },
+        {
+          "name": "orchestrator_checkpoint_workstream",
+          "summary": "Update workstream progress or release finished write locks"
+        },
+        {
+          "name": "orchestrator_status",
+          "summary": "Inspect all orchestration projects, path overlaps, dependency bottlenecks, and blocked collisions"
+        },
+        {
+          "name": "orchestrator_submit_task_plan",
+          "summary": "Submit a proposed task plan for multi-agent Peer Review with pre-execution Dojo conflict detection"
+        },
+        {
+          "name": "orchestrator_peer_review_signoff",
+          "summary": "Sign off on a peer agent’s proposed task plan in the Project Orchestrator"
+        },
+        {
+          "name": "orchestrator_list_task_plans",
+          "summary": "List all proposed task plans, Dojo conflict analyses, and Peer Review sign-offs for a project"
+        },
+        {
+          "name": "orchestrator_resource_status",
+          "summary": "Inspect live project memory, token usage, governor pressure, and task dependencies"
+        }
+      ]
+    },
+    {
+      "id": "dojo_scheduler",
+      "tools": [
+        {
+          "name": "dojo_schedule_list",
+          "summary": "List persistent Dojo background scheduled tasks and execution history"
+        },
+        {
+          "name": "dojo_schedule_create",
+          "summary": "Register a persistent recurring Dojo background task"
+        },
+        {
+          "name": "dojo_schedule_toggle",
+          "summary": "Enable or pause a persistent Dojo scheduled task"
+        },
+        {
+          "name": "dojo_schedule_run_now",
+          "summary": "Trigger a Dojo scheduled task immediately"
+        },
+        {
+          "name": "dojo_schedule_delete",
+          "summary": "Delete a persistent Dojo scheduled task"
+        }
+      ]
+    },
+    {
+      "id": "gateway",
+      "tools": [
+        {
+          "name": "tool_dispatch",
+          "summary": "Dynamically invoke any permitted MCP tool by name"
+        },
+        {
+          "name": "code_mode_exec",
+          "summary": "Execute multi-step MCP logic inside a Zero-I/O JS Code Mode sandbox"
+        },
+        {
+          "name": "tool_describe",
+          "summary": "Describe tools and show example calls"
+        }
+      ]
+    },
+    {
+      "id": "goals",
+      "tools": [
+        {
+          "name": "goal_create",
+          "summary": "Define a verifiable goal with acceptance criteria"
+        },
+        {
+          "name": "goal_list",
+          "summary": "List defined goals and progress metrics"
+        },
+        {
+          "name": "goal_get",
+          "summary": "Inspect a single goal with criteria and checkpoints"
+        },
+        {
+          "name": "goal_verify",
+          "summary": "Deterministically verify goal acceptance criteria against live state"
+        },
+        {
+          "name": "goal_update",
+          "summary": "Update goal status, criteria, or linked artifacts"
+        },
+        {
+          "name": "goal_log_progress",
+          "summary": "Record a progress checkpoint, decision, or blocker on a goal"
+        },
+        {
+          "name": "goal_resume_brief",
+          "summary": "Build a one-call token-budgeted execution brief for a goal"
+        },
+        {
+          "name": "goal_delete",
+          "summary": "Delete a goal permanently"
+        }
+      ]
+    },
+    {
+      "id": "optimization_journal",
+      "tools": [
+        {
+          "name": "optimization_journal_list",
+          "summary": "List recorded skill optimizations with before-after impact metrics"
+        },
+        {
+          "name": "optimization_journal_record",
+          "summary": "Record a skill optimization refactoring with metrics impact"
+        },
+        {
+          "name": "continuous_improvement_cycle",
+          "summary": "Run the Continuous Improvement cycle and propose 1-3 experiments"
+        },
+        {
+          "name": "continuous_improvement_experiment",
+          "summary": "Record, measure, decide or list Continuous Improvement experiments"
+        },
+        {
+          "name": "continuous_improvement_report",
+          "summary": "Build the Continuous Improvement KPI report with trend and export JSON or Markdown"
+        },
+        {
+          "name": "agent_insight_engine_analyze",
+          "summary": "Run Agent Insight Engine background analysis on execution traces"
+        },
+        {
+          "name": "skill_prune_analyze",
+          "summary": "Analyze skills for duplicate tool logic across agent namespaces"
+        },
+        {
+          "name": "skill_prune_consolidate",
+          "summary": "Consolidate duplicate tool logic into a shared MCP library skill"
+        },
+        {
+          "name": "resource_governor_status",
+          "summary": "Inspect Global Resource Governor and System Load Balancer telemetry"
+        },
+        {
+          "name": "pattern_analyzer_scan",
+          "summary": "Scan historical Dojo execution logs for inefficient tool-calling sequences"
+        },
+        {
+          "name": "pattern_analyzer_promote_macro",
+          "summary": "Promote a detected tool-calling pattern into an active MCP Macro-Tool"
+        },
+        {
+          "name": "macro_tool_execute",
+          "summary": "Execute a registered MCP Macro-Tool in a single low-latency batch"
+        },
+        {
+          "name": "roi_cache_lookup",
+          "summary": "Look up a cached tool result in Cross-Agent Semantic Tool Cache"
+        },
+        {
+          "name": "roi_cache_store",
+          "summary": "Store a high-value tool output in Cross-Agent Semantic Tool Cache"
+        },
+        {
+          "name": "roi_cache_invalidate",
+          "summary": "Invalidate stale entries in Cross-Agent Semantic Tool Cache"
+        },
+        {
+          "name": "roi_budget_guard",
+          "summary": "Pre-flight agent task cost estimator and optimization advisor"
+        },
+        {
+          "name": "roi_business_case_report",
+          "summary": "Generate Executive FinOps ROI & Purchase Justification Report"
+        },
+        {
+          "name": "skill_matrix_evaluate",
+          "summary": "Evaluate Team Skill Matrix and detect agent knowledge gaps"
+        },
+        {
+          "name": "skill_matrix_add_requirement",
+          "summary": "Add an incoming project skill requirement to the Team Skill Matrix"
+        },
+        {
+          "name": "skill_matrix_auto_assign_training",
+          "summary": "Auto-assign and execute a training session for an agent lacking a required skill"
+        },
+        {
+          "name": "mcp_booster_report",
+          "summary": "Inspect all 10 MCP Agent Value Pillars"
+        },
+        {
+          "name": "mcp_booster_heal_docstring",
+          "summary": "Auto-heal an MCP tool docstring to remove LLM invocation smells"
+        },
+        {
+          "name": "mcp_booster_diagnose_error",
+          "summary": "Generate a deterministic self-healing recovery playbook for a failed MCP tool call"
+        },
+        {
+          "name": "mcp_booster_tx_begin",
+          "summary": "Begin an atomic workspace file transaction with pre-image SHA-256 snapshots"
+        },
+        {
+          "name": "mcp_booster_tx_commit",
+          "summary": "Commit an active workspace file transaction and record post-image SHA-256 hashes"
+        },
+        {
+          "name": "mcp_booster_tx_rollback",
+          "summary": "Atomically roll back all workspace files in a transaction to their pre-transaction state"
+        },
+        {
+          "name": "mcp_booster_compact_session",
+          "summary": "Compact noisy session history into a structured high-signal continuation packet"
+        },
+        {
+          "name": "mcp_booster_scan_injection",
+          "summary": "Scan untrusted external tool payloads for Indirect Prompt Injection and Lethal-Trifecta exfiltration"
+        },
+        {
+          "name": "mcp_booster_blast_radius",
+          "summary": "Analyze pre-mutation blast radius, reverse import dependencies, and workstream lease collisions"
+        },
+        {
+          "name": "mcp_booster_semantic_route",
+          "summary": "Route a task semantically to the optimal model tier and least-privilege MCP profile"
+        },
+        {
+          "name": "mcp_booster_watchdog_scan",
+          "summary": "Scan multi-agent orchestrator projects for circular wait-for deadlocks and stalled leases"
+        },
+        {
+          "name": "mcp_booster_verify_contracts",
+          "summary": "Verify live SHA-256 external MCP tool pins, orchestrator contracts, and goal criteria against workspace files"
+        },
+        {
+          "name": "cost_attribution_report",
+          "summary": "Generate Agent Cost Attribution report mapping inference costs to agents, projects, and workflows"
+        },
+        {
+          "name": "cost_attribution_record",
+          "summary": "Record an agent inference cost attribution entry for a project and workflow"
+        },
+        {
+          "name": "cost_attribution_set_budget",
+          "summary": "Update USD resource budget allocation and justification for an agent or project"
+        },
+        {
+          "name": "cost_predictor_forecast",
+          "summary": "Run Future Cost Predictor using historical execution patterns and planned Dojo tasks"
+        },
+        {
+          "name": "cost_predictor_configure_alert",
+          "summary": "Configure Future Cost Predictor budget alert threshold or register a planned Dojo task"
+        },
+        {
+          "name": "knowledge_vault_commit",
+          "summary": "Commit a verified knowledge chunk to the immutable, versioned Knowledge Vault"
+        },
+        {
+          "name": "knowledge_vault_list",
+          "summary": "List immutable versioned entries in the Knowledge Vault"
+        },
+        {
+          "name": "knowledge_vault_get",
+          "summary": "Retrieve a specific Knowledge Vault entry and its immutable SHA-256 version history"
+        },
+        {
+          "name": "knowledge_vault_search",
+          "summary": "Search the immutable Knowledge Vault across agent runs"
+        },
+        {
+          "name": "knowledge_vault_verify",
+          "summary": "Verify cryptographic SHA-256 hashes and version chains across all Knowledge Vault entries"
+        },
+        {
+          "name": "resource_notification_poll",
+          "summary": "Poll the Resource Notification Service for ≥80% token or memory budget toast alerts"
+        },
+        {
+          "name": "resource_notification_pause_task",
+          "summary": "Pause an agent task or workstream directly from a Resource Notification toast alert"
+        },
+        {
+          "name": "agent_setup_list_profiles",
+          "summary": "List Agent Setup Assistant presets, configured profiles, and MCP catalog metrics"
+        },
+        {
+          "name": "agent_setup_apply_profile",
+          "summary": "Apply an Agent Setup Assistant configuration (env vars, MCP tools, and primary safety rules)"
+        },
+        {
+          "name": "dojo_template_list",
+          "summary": "List reusable multi-step JSON execution templates in the Dojo Runs Template Library"
+        },
+        {
+          "name": "dojo_template_save",
+          "summary": "Save or update a complex multi-step Dojo execution workflow as a reusable JSON template"
+        },
+        {
+          "name": "dojo_template_deploy",
+          "summary": "Deploy a Dojo Template Library workflow and synthesize its multi-step execution draft"
+        },
+        {
+          "name": "agent_executive_summary",
+          "summary": "Generate the Agent Executive Summary aggregating top 3 efficiency wins and 3 immediate skill opportunities"
+        },
+        {
+          "name": "dojo_compare_runs",
+          "summary": "Compare two historical Dojo agent runs side-by-side (token usage, latency, memory consumption)"
+        },
+        {
+          "name": "agent_health_guardian_scan",
+          "summary": "Scan Dojo agent execution logs for repeating error sequences and stuck agent processes"
+        },
+        {
+          "name": "agent_health_guardian_reset_retry",
+          "summary": "Trigger Agent Health Guardian reset-and-retry workflow with updated prompt parameters for a stuck run"
+        },
+        {
+          "name": "agent_health_guardian_logs",
+          "summary": "Retrieve Agent Health Guardian aggregated auto-reset/retry logs, recovery cycles, and recovery efficacy scores"
+        },
+        {
+          "name": "agent_efficiency_audit_report",
+          "summary": "Get comprehensive Agent Efficiency Audit & 10 Active Pillars telemetry report"
+        },
+        {
+          "name": "agent_efficiency_fuzzy_patch",
+          "summary": "Apply whitespace-tolerant Fuzzy AST/Line Patch Anchor with automatic indentation healing (#1)"
+        },
+        {
+          "name": "agent_efficiency_symbol_skeleton",
+          "summary": "Extract compact Symbol & Signature Skeleton of a source file with ~90% token reduction (#2)"
+        },
+        {
+          "name": "agent_efficiency_dry_run_simulate",
+          "summary": "Simulate multi-step execution plan against Policy Gates, Orchestrator Leases, and filesystem (#3)"
+        },
+        {
+          "name": "agent_efficiency_hypothesis_ledger",
+          "summary": "Manage Structured Scratchpad & Hypothesis Ledger to separate observations from confirmed findings (#4)"
+        },
+        {
+          "name": "agent_efficiency_context_pack",
+          "summary": "Assemble a Token-Budgeted Smart Context Pack across Vault, Goals, Skills, and Memory (#5)"
+        },
+        {
+          "name": "agent_efficiency_verify_grounding",
+          "summary": "Verify file paths, MCP tool names, and memory keys against hallucinations (#6)"
+        },
+        {
+          "name": "agent_efficiency_model_tier_route",
+          "summary": "Classify task complexity and route to optimal Model Tier with automatic failover (#7)"
+        },
+        {
+          "name": "agent_efficiency_json_repair",
+          "summary": "Deterministically repair malformed JSON tool arguments or LLM output (#8)"
+        },
+        {
+          "name": "agent_efficiency_checkpoint_cursor",
+          "summary": "Manage Resumable Sub-Goal Checkpoint & Batch Cursor Queue across interrupted sessions (#9)"
+        },
+        {
+          "name": "agent_efficiency_idempotency_guard",
+          "summary": "Enforce Idempotency Guard & Side-Effect Deduplication across retries and handoffs (#10)"
+        },
+        {
+          "name": "dojo_intake_grounder_commit",
+          "summary": "Commit a Multi-Modal Context Grounder (image, PDF, or code snippet) from upload, camera, or clipboard into the Dojo"
+        },
+        {
+          "name": "dojo_intake_grounder_list",
+          "summary": "List Multi-Modal Context Grounders available in the Dojo"
+        },
+        {
+          "name": "dojo_intake_grounder_inject",
+          "summary": "Compile and inject pinned Multi-Modal Context Grounders into a Dojo task prompt"
+        },
+        {
+          "name": "dojo_drift_detector_analyze",
+          "summary": "Analyze real-time Dojo session inputs against initial system instructions to detect hallucination or task focus drift"
+        },
+        {
+          "name": "dojo_drift_detector_report",
+          "summary": "Get Dojo Agent Drift Detector overview and recent drift reports"
+        },
+        {
+          "name": "dojo_drift_detector_reanchor",
+          "summary": "Apply corrective re-anchoring directive for a flagged Dojo drift report"
+        },
+        {
+          "name": "ephemeral_memory_sweeper_scan",
+          "summary": "Scan Workspace graph memory nodes for utility scores and idle-period archive candidates"
+        },
+        {
+          "name": "ephemeral_memory_sweeper_sweep",
+          "summary": "Archive low-utility knowledge nodes from active graph memory during idle periods"
+        },
+        {
+          "name": "ephemeral_memory_sweeper_restore",
+          "summary": "Restore an archived knowledge node back into active graph memory"
+        },
+        {
+          "name": "dojo_task_prioritizer_evaluate",
+          "summary": "Evaluate and rank Project Orchestrator workstreams and Dojo tasks using RL bottleneck-resolution feedback"
+        },
+        {
+          "name": "dojo_task_prioritizer_record_rl_feedback",
+          "summary": "Record Reinforcement Learning episode feedback from a Dojo run to update bottleneck-resolution Q-values"
+        },
+        {
+          "name": "dojo_task_prioritizer_apply",
+          "summary": "Apply RL high-priority tags and elevate bottleneck-resolving tasks in Project Orchestrator"
+        },
+        {
+          "name": "auto_compliance_auditor_scan",
+          "summary": "Run Dojo Auto-Compliance Auditor scan for security misconfigurations and outdated API usage patterns"
+        },
+        {
+          "name": "auto_compliance_auditor_remediate",
+          "summary": "Auto-remediate a security misconfiguration or outdated API compliance finding"
+        },
+        {
+          "name": "auto_compliance_auditor_status",
+          "summary": "Get Dojo Auto-Compliance Auditor daemon status, compliance score, and highlighted policy rule IDs"
+        },
+        {
+          "name": "agent_brainstorming_list_boards",
+          "summary": "List Agent Brainstorming free-form strategy canvas boards"
+        },
+        {
+          "name": "agent_brainstorming_upsert_board",
+          "summary": "Create or update an Agent Brainstorming canvas board with sticky notes and connecting arrows"
+        },
+        {
+          "name": "agent_brainstorming_serialize_to_orchestrator",
+          "summary": "Serialize an Agent Brainstorming sticky-note & arrow canvas into a task queue for the Project Orchestrator"
+        },
+        {
+          "name": "agent_shared_env_bootstrap",
+          "summary": "Bootstrap unified shared MCP environment manifest, readiness checks, active Blackboard facts, and Role Bundles"
+        },
+        {
+          "name": "agent_blackboard_upsert",
+          "summary": "Publish or update a shared fact, contract, or hypothesis on the Multi-Agent Blackboard"
+        },
+        {
+          "name": "agent_blackboard_query",
+          "summary": "Query shared facts, verified contracts, and active hypotheses from the Multi-Agent Blackboard"
+        },
+        {
+          "name": "agent_semantic_lock_acquire",
+          "summary": "Acquire a distributed semantic intent lock on a code symbol, API contract, or database schema"
+        },
+        {
+          "name": "agent_semantic_lock_release",
+          "summary": "Release a distributed semantic intent lock and promote the next waiting agent"
+        },
+        {
+          "name": "agent_consensus_propose",
+          "summary": "Open a multi-agent Consensus RFC proposal for architectural or contract arbitration"
+        },
+        {
+          "name": "agent_consensus_vote",
+          "summary": "Cast a weighted agent vote on a multi-agent Consensus RFC proposal"
+        },
+        {
+          "name": "agent_bundle_list",
+          "summary": "List curated Role-Based Tool & Skill Capability Bundles for rapid agent onboarding"
+        },
+        {
+          "name": "agent_bundle_assemble",
+          "summary": "Assemble or update a Role-Based Tool & Skill Capability Bundle"
+        },
+        {
+          "name": "agent_bundle_match_task",
+          "summary": "Match a task objective to the optimal Role-Based Tool & Skill Capability Bundle"
+        },
+        {
+          "name": "agent_presence_heartbeat",
+          "summary": "Register or update live agent presence, mounted tools/skills, and context window load in the shared environment"
+        },
+        {
+          "name": "agent_task_auction_delegate",
+          "summary": "Run a capability-scored multi-agent task auction and auto-delegate to the best available agent"
+        },
+        {
+          "name": "agent_playbook_list",
+          "summary": "List shared composite Tool-Skill Playbooks for multi-step agent execution"
+        },
+        {
+          "name": "agent_playbook_compose",
+          "summary": "Compose or update a shared composite Tool-Skill Playbook for the multi-agent team"
+        },
+        {
+          "name": "agent_handoff_capsule_create",
+          "summary": "Create a SHA-256 Zero-Loss Context Handoff Capsule between agents with automatic semantic lock transfer"
+        },
+        {
+          "name": "agent_env_dependency_doctor",
+          "summary": "Audit shared environment Role Bundles and Playbooks for missing skills/dependencies and optionally auto-provision them"
+        },
+        {
+          "name": "mcp_universal_registry_register",
+          "summary": "Register or update a global skill or tool definition in the MCP Universal Registry with automatic versioning and DAG dependency tracking"
+        },
+        {
+          "name": "mcp_universal_registry_query",
+          "summary": "Query and rank global skills in the MCP Universal Registry by usage-based effectiveness score"
+        },
+        {
+          "name": "mcp_universal_registry_resolve_deps",
+          "summary": "Resolve the transitive DAG dependency tree of a skill in the MCP Universal Registry and optionally auto-install all required skills"
+        },
+        {
+          "name": "mcp_universal_registry_record_usage",
+          "summary": "Record skill execution telemetry in the MCP Universal Registry to update usage-based effectiveness ranking"
+        },
+        {
+          "name": "mcp_universal_registry_pull",
+          "summary": "Pull a verified skill or tool definition and its transitive DAG dependencies from the MCP Universal Registry into a team agent profile"
+        },
+        {
+          "name": "mcp_universal_registry_verify",
+          "summary": "Peer-verify or promote a skill/tool in the MCP Universal Registry to Gold Standard"
+        },
+        {
+          "name": "agent_shared_env_pack_assemble",
+          "summary": "Assemble a Shared Team Environment Pack bundling verified Universal Registry skills, transitive DAG dependencies, MCP tool groups, and Blackboard keys for a multi-agent team"
+        },
+        {
+          "name": "agent_shared_env_pack_list",
+          "summary": "List all assembled Shared Team Environment Packs for multi-agent teams"
+        },
+        {
+          "name": "agent_swarm_help_request",
+          "summary": "Broadcast a Cross-Agent Swarm Help or Peer-Review Request with automatic specialist matching"
+        },
+        {
+          "name": "agent_swarm_help_resolve",
+          "summary": "Resolve a Cross-Agent Swarm Help Request and publish the verified unblock artifact to the Shared Blackboard"
+        },
+        {
+          "name": "agent_swarm_toolbelt_federate",
+          "summary": "Federate and synchronize verified skills, DAG dependencies, and MCP tool groups across all squad agents"
+        },
+        {
+          "name": "dojo_skill_suggestion_analyze",
+          "summary": "Analyze Dojo task description and suggest relevant unutilized MCP tools and skills from Universal Registry"
+        },
+        {
+          "name": "dojo_skill_suggestion_apply",
+          "summary": "Adopt and pull suggested Universal Registry skills and unutilized MCP tools into the Dojo task and agent profile"
+        },
+        {
+          "name": "agent_state_sync_status",
+          "summary": "Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector"
+        },
+        {
+          "name": "agent_state_sync_broadcast",
+          "summary": "Broadcast a policy, skill, or shared MCP memory mutation across all active agent sessions and browser tabs via Agent State Sync"
+        },
+        {
+          "name": "agent_state_sync_session_reconcile",
+          "summary": "Reconcile an active agent session or browser tab instance with the latest shared MCP policies, skills, and memory state vector"
+        },
+        {
+          "name": "persona_modeler_list",
+          "summary": "List Agent Persona Modeler YAML behavioral archetypes and Dojo system-prompt injection telemetry"
+        },
+        {
+          "name": "persona_modeler_upsert_yaml",
+          "summary": "Define or update an Agent Persona behavioral archetype from a YAML template and compile its Dojo system-prompt modifier"
+        },
+        {
+          "name": "mcp_plugin_scaffold_templates",
+          "summary": "List standardized TypeScript MCP Plugin Scaffolder templates for creating new team MCP servers"
+        },
+        {
+          "name": "mcp_plugin_scaffold_generate",
+          "summary": "Generate standardized TypeScript boilerplate for a new MCP server plugin based on a selected template"
+        },
+        {
+          "name": "dojo_export_session_report",
+          "summary": "Compile and export a Dojo session audit report (execution logs, memory graphs, and skill evolution checkpoints) as Markdown and PDF"
+        },
+        {
+          "name": "mcp_fleet_overview_report",
+          "summary": "Get MCP Fleet Overview aggregating active server connections, tool call success rates, and average latency per tool across all registered MCP servers"
+        },
+        {
+          "name": "mcp_fleet_health_probe",
+          "summary": "Execute a live connectivity and latency health probe across all registered MCP servers in the fleet"
+        },
+        {
+          "name": "mcp_fleet_heartbeat_poll",
+          "summary": "Execute a real-time heartbeat latency poll across all registered MCP servers and evaluate disconnect alerts"
+        },
+        {
+          "name": "mcp_fleet_disconnect_alerts",
+          "summary": "List, simulate, acknowledge, or resolve MCP server disconnect and heartbeat latency alerts"
+        },
+        {
+          "name": "workflow_dojo_routing_flowchart",
+          "summary": "Inspect or step-by-step advance the real-time Workflow & Dojo Agent Routing Flowchart"
+        },
+        {
+          "name": "skill_builder_sandbox_validate",
+          "summary": "Validate and test new MCP tool parameters and skills against live sandbox environments"
+        },
+        {
+          "name": "orchestrator_autonomous_swarm",
+          "summary": "Inspect or execute Project Orchestrator Autonomous Swarm Mode negotiation and parallel jobs"
+        },
+        {
+          "name": "brainstorming_routing_animate",
+          "summary": "Inspect or trigger real-time message routing paths and node connection animations on an Agent Brainstorming board"
+        },
+        {
+          "name": "autonomous_swarm_analytics_report",
+          "summary": "Aggregate Autonomous Swarm Analytics negotiation success rates and parallel throughput metrics across active tasks"
+        },
+        {
+          "name": "skills_eval_benchmark_suite",
+          "summary": "Run standardized AI evaluation datasets against registered agents to score accuracy and token efficiency"
+        },
+        {
+          "name": "mcp_tool_jsonrpc_telemetry",
+          "summary": "Trace raw JSON-RPC 2.0 inputs and outputs for any selected MCP tool in real time"
+        },
+        {
+          "name": "mcp_fleet_server_analytics",
+          "summary": "Real-time analytics breakdown of tool invocation frequency and error rates per MCP server"
+        },
+        {
+          "name": "mcp_fleet_export_audit_report",
+          "summary": "Compile raw JSON-RPC 2.0 traces and MCP server health metrics into a downloadable PDF and Markdown audit report"
+        },
+        {
+          "name": "agent_behavior_audit_module",
+          "summary": "Automated Agent Behavior Audit module for static compliance checks on active agent prompts and tool permissions"
+        }
+      ]
+    },
+    {
+      "id": "mcp_apps",
+      "tools": [
+        {
+          "name": "mcp_apps_status",
+          "summary": "Show MCP-AIO server status and OOB approvals in an interactive view"
+        },
+        {
+          "name": "mcp_apps_diff",
+          "summary": "Preview a workspace diff in an interactive view"
+        },
+        {
+          "name": "mcp_apps_budget",
+          "summary": "Show budget, token cost and forecast in an interactive view"
+        }
+      ]
+    },
+    {
+      "id": "artifacts",
+      "tools": [
+        {
+          "name": "artifact_list",
+          "summary": "List spilled tool output artifacts and saved context stats"
+        },
+        {
+          "name": "artifact_read",
+          "summary": "Read a paginated line slice from a spilled output artifact"
+        },
+        {
+          "name": "artifact_grep",
+          "summary": "Search inside a spilled output artifact without loading it all"
+        },
+        {
+          "name": "artifact_delete",
+          "summary": "Delete a spilled artifact from storage"
+        }
+      ]
+    }
+  ]
+}

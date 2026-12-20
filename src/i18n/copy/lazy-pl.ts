@@ -1260,6 +1260,16 @@ export const lazyPl: LazyCopy = {
     primaryLabel: 'Zobacz na GitHubie',
     secondaryLabel: 'Przeczytaj dokumentację',
   },
+  tools: {
+    eyebrow: 'Pełny katalog',
+    title: `${fmt(FACTS.tools)} narzędzi w ${fmt(FACTS.groups)} grupach`,
+    sub: 'Wszystkie narzędzia zarejestrowane przez serwer, pogrupowane dokładnie tak jak w rejestrze. Otwórz grupę, aby zobaczyć jej narzędzia i jednozdaniowe opisy, albo wpisz tekst, aby filtrować.',
+    searchLabel: 'Szukaj grup, narzędzi i opisów',
+    searchPlaceholder: `Szukaj w ${fmt(FACTS.groups)} grupach i ${fmt(FACTS.tools)} narzędziach`,
+    groupCount: (n: number) => `${fmt(n)} ${plural(n, { one: 'grupa', few: 'grupy', many: 'grup' })}`,
+    toolCount: (n: number) => `${fmt(n)} ${plural(n, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })}`,
+    empty: (query: string) => `Brak grupy lub narzędzia pasującego do „${query}”. Spróbuj: pamięć, pliki, git lub wdrożenia.`,
+  },
   groupBodies: {
     "environment": "Gdzie jestem, co mam, jakie są limity: łańcuchy narzędzi, wersje, brakujące narzędzia z podpowiedziami instalacji.",
     "memory": "Trwałe notatki z tagami, wyszukiwanie ważone, tryb dopisywania i przypisanie każdego zapisu, wspólne dla każdego agenta w folderze.",

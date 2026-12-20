@@ -16,6 +16,7 @@ const fmt = (value: number, digits = 0) =>
 
 export type LazyCopy = {
   releases: (typeof lazyEn)['releases']
+  tools: (typeof lazyEn)['tools']
   ai: (typeof lazyEn)['ai']
   hosting: (typeof lazyEn)['hosting']
   security: (typeof lazyEn)['security']
@@ -1280,6 +1281,16 @@ export const lazyEn = {
     sub: 'MIT licensed, runs on your machine, and keeps its state in one folder you can read, diff, back up or delete with normal tools. No seats, no subscription, no vendor in the loop.',
     primaryLabel: 'View on GitHub',
     secondaryLabel: 'Read the docs',
+  },
+  tools: {
+    eyebrow: 'The complete catalogue',
+    title: `${FACTS.tools} tools in ${FACTS.groups} groups`,
+    sub: 'Every tool the server registers, grouped exactly as the registry groups it. Open a group to read its tools and one-line summaries, or type to filter.',
+    searchLabel: 'Search groups, tools and summaries',
+    searchPlaceholder: `Search ${FACTS.groups} groups and ${FACTS.tools} tools`,
+    groupCount: (n: number) => `${n} ${n === 1 ? 'group' : 'groups'}`,
+    toolCount: (n: number) => `${n} ${n === 1 ? 'tool' : 'tools'}`,
+    empty: (query: string) => `No group or tool matches “${query}”. Try memory, files, git or deploy.`,
   },
   groupBodies: {
     "environment": "Where am I, what do I have, what are the limits: toolchains, versions, missing tools with install hints.",

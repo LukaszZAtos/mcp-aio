@@ -32,6 +32,11 @@ const LazyConnect = deferred('connect', 'scroll-mt-24 band-page rhythm-short', (
 const LazyReleases = deferred('whats-new', 'scroll-mt-24 band-page rhythm-short', () =>
   import('../sections/Releases').then((m) => ({ default: m.Releases })),
 )
+/* The full generated tool catalogue lives in its own lazy chunk, imported only
+   when the Tools section approaches the viewport. */
+const LazyTools = deferred('tool-catalog', 'scroll-mt-24 band-panel rhythm-tall', () =>
+  import('../sections/Tools').then((m) => ({ default: m.Tools })),
+)
 const LazyAi = deferred('ai', 'scroll-mt-24 band-page rhythm-short', () =>
   import('../sections/Ai').then((m) => ({ default: m.Ai })),
 )
@@ -97,6 +102,7 @@ const RENDER: Record<string, () => ReactElement> = {
   hero: Hero,
   savings: Cost,
   tools: Catalogue,
+  'tool-catalog': LazyTools,
   'catalog-search': CatalogSearch,
   knowledge: LazyKnowledge,
   ai: LazyAi,

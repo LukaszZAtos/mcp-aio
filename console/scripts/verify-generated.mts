@@ -88,6 +88,7 @@ const checks: ArtifactCheck[] = [
     cwd: consoleRoot,
   },
   { id: 'site-release-history', artifact: 'src/release-history.generated.json', fix: 'node scripts/release-history.mjs', command: 'node scripts/release-history.mjs --check', args: [join(repoRoot, 'scripts', 'release-history.mjs'), '--check'], cwd: repoRoot },
+  { id: 'site-tools-catalog', artifact: 'src/tools-catalog.generated.json', fix: 'node scripts/tools-catalog.mjs', command: 'node scripts/tools-catalog.mjs --check', args: [join(repoRoot, 'scripts', 'tools-catalog.mjs'), '--check'], cwd: repoRoot },
   {
     id: 'site-build-id',
     artifact: 'src/build-id.ts',

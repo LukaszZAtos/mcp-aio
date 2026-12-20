@@ -1257,6 +1257,16 @@ export const lazyEs: LazyCopy = {
     primaryLabel: 'Ver en GitHub',
     secondaryLabel: 'Leer la documentación',
   },
+  tools: {
+    eyebrow: 'El catálogo completo',
+    title: `${FACTS.tools} herramientas en ${FACTS.groups} grupos`,
+    sub: 'Todas las herramientas que registra el servidor, agrupadas exactamente como en el registro. Abre un grupo para leer sus herramientas y resúmenes de una línea, o escribe para filtrar.',
+    searchLabel: 'Buscar grupos, herramientas y resúmenes',
+    searchPlaceholder: `Buscar en ${FACTS.groups} grupos y ${FACTS.tools} herramientas`,
+    groupCount: (n: number) => `${n} ${n === 1 ? 'grupo' : 'grupos'}`,
+    toolCount: (n: number) => `${n} ${n === 1 ? 'herramienta' : 'herramientas'}`,
+    empty: (query: string) => `Ningún grupo ni herramienta coincide con «${query}». Prueba con memoria, archivos, git o despliegue.`,
+  },
   groupBodies: {
     "environment": "Dónde estoy, qué tengo, cuáles son los límites: cadenas de herramientas, versiones, herramientas ausentes con pistas de instalación.",
     "memory": "Notas duraderas con etiquetas, búsqueda clasificada, modo de adición y atribución por escritura, compartidas por cada agente de la carpeta.",
