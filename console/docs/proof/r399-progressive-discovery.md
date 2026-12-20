@@ -62,4 +62,10 @@ Command: `cd console && npx tsx scripts/progressive-discovery-check.mts`
   unchanged.
 - No new UI string; no new suite file; no threshold, baseline, site workflow or
   dependency change. Other chats' commits were not reverted.
-- CI URL: PENDING.
+- CI manual dispatch run 50640677321 at 7648ec84: **22/22 jobs success** —
+  https://github.com/LukaszZAtos/mcp-aio/actions/runs/50640677321 .
+  The push-triggered CI run 50640663997 also completed with **22/22 jobs
+  success**. Check-runs on the commit: **49/51 success**. The two failures are
+  the expected Site version deploy checks (`Deploy production site` blocked on
+  the deploy credential and `Page against the repository`); the site workflow
+  and deploy path were not touched.
