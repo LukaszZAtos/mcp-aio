@@ -529,6 +529,8 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             classKey: usageQueryClass(query),
             matches: result.matches.map(match => match.name),
           })
+        } else {
+          deps.usage?.interruptSearch(ctx.sessionId)
         }
         return {
           total: result.count,

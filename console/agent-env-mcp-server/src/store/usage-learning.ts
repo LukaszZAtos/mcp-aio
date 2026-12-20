@@ -966,6 +966,26 @@ export class UsageLearningStore {
     return createHash('sha256').update(JSON.stringify([caller, session])).digest('hex')
   }
 
+  /** An excluded search supersedes the last one without teaching picks or rejections. */
+  interruptSearch(sessionId?: string | null): void {
+    if (!this.settings.enabled) return
+    const scope = this.searchScope(sessionId)
+    const now = this.now()
+    const matchesScope = (item: PendingSearch) => item.scopeKey === scope
+    const close = () => {
+      this.pruneExpired(now)
+      for (const item of this.state.pending) {
+        if (matchesScope(item)) this.resolvePending(item, 'none', null, now, false)
+      }
+      this.touch()
+    }
+    if (this.state.pending.some(matchesScope)) close()
+    const caller = this.resolveCallerKey()
+    if (caller && this.callerSpaces.get(caller)?.state.pending.some(matchesScope)) {
+      this.withCallerSpace(caller, close, now)
+    }
+  }
+
   /** Record one tool_search query and its ordered matches (best first). */
   recordSearch(input: {
     query: string

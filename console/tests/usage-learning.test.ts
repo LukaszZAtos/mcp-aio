@@ -407,6 +407,19 @@ async function testInterleavedSearches(): Promise<void> {
       caller = 'private-second-caller'
       search(a, 'gamma_read')
       assert.equal(store.snapshot().pending.length, 3, 'independent searches must not supersede each other')
+      store.interruptSearch(a)
+      assert.equal(store.snapshot().pending.length, 2, 'only this caller and session are interrupted')
+      assert.deepEqual(store.snapshot().queries.general.toolWeights, {}, 'no rejections on interruption')
+      assert.equal(store.report().totals.none, 1)
+      if (scope === 'caller') {
+        await store.flush()
+        const { spaces } = JSON.parse(await readFile(store.callerFilePath, 'utf8'))
+        const personal = spaces[createHash('sha256').update(caller).digest('hex')].state
+        assert.equal(personal.pending.length, 0)
+        assert.deepEqual(personal.queries.general.toolWeights, {})
+        assert.equal(personal.queries.general.none, 1)
+      }
+      search(a, 'gamma_read')
       store.recordToolCall({ sessionId: b, tool: 'beta_read', isError: true })
       assert.equal(store.snapshot().pending.length, 3, 'unrelated errors must not close searches')
       await store.close()
@@ -419,7 +432,7 @@ async function testInterleavedSearches(): Promise<void> {
         restored.recordToolCall({ sessionId: b, tool: 'beta_read' })
         restored.recordToolCall({ sessionId: a, tool: 'alpha_read' })
         assert.equal(restored.report().totals.top1, 3)
-        assert.equal(restored.report().totals.none, 0)
+        assert.equal(restored.report().totals.none, 1)
         assert.equal(restored.snapshot().pending.length, 0)
       } finally {
         await restored.close()
@@ -1098,15 +1111,19 @@ async function testServerWiring(): Promise<void> {
 
     const skipped = await call('gateway', 'code_mode_exec', {
       code: `
+        mcp.search('save a memory note')
         mcp.search('memory search https://fixture:sample-password@example.invalid/')
+        await mcp.call('memory_set', { key: 'r54/after-private', value: 'sample' })
         mcp.search('x'.repeat(501))
         return true
       `,
     })
     assert.equal(skipped.isError, false, skipped.text)
     const afterSkipped = await call('full', 'usage_learning_report', { limit: 10 })
-    assert.equal(afterSkipped.json.totals.queries, next.queries,
+    assert.equal(afterSkipped.json.totals.queries, next.queries + 1,
       'redacted or oversized code searches must not enter the learning store')
+    assert.equal(afterSkipped.json.recentQueries[0].chosen, null,
+      'a call after an excluded search must not train the previous search')
     assert.doesNotMatch(JSON.stringify(afterSkipped.json), /sample-password/)
 
     // R69: errors with hints and failure counters. Run after the never-used
