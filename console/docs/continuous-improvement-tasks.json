@@ -349,7 +349,7 @@
     {
       "round": 36,
       "planned": 7,
-      "landed": 2,
+      "landed": 3,
       "tasks": [
         {
           "taskIds": ["T130"],
@@ -396,10 +396,10 @@
           "r": "R406",
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
-          "summary": "Approval events over events/stream and signed webhook delivery with tool/status filters and no note or secret leakage",
-          "tests": ["live approval.requested frame on events/stream", "live approval.decided frame with tool/status filter", "signed webhook delivery verifies", "rejection event carries no note or secret"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "status": "landed",
+          "summary": "Approval events over events/stream and signed webhook delivery with tool/status filters, exact schema fields, no note/argument/secret leakage, reconnect/resume, slow-stream overflow and failed-webhook reporting; shipped in round 36 third delivery",
+          "tests": ["real OOB approval.requested and approval.decided arrive as live events/stream frames and signed webhooks", "tool/status filters separate approved and rejected decisions; unmatched filters deliver nothing on stream and webhook", "stream data and webhook bodies carry only approval schema fields; canary in memory key/value and decision note never leaks", "approval stream reconnect resumes backlog then live via cursor and Last-Event-ID", "unread slow stream does not block a healthy stream; reconnect past the trimmed buffer reports truncated and skips the oldest event", "410 receiver ends in one failed subscription state with HTTP 410, three logged http_error attempts, while the healthy approval webhook receives the event"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
         },
         {
           "taskIds": ["T135"],
@@ -456,7 +456,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 36 is planned from console/docs/research/round36-2026-12.md after round 35 closed. 10 tasks T130-T139 (R402-R411): 7 planned build-queue tasks T130-T136 and 3 owner-decision tasks T137-T139 (D4/D10/D29/D30/D33 publish, D6 file uploads, D36/D37 per-user OAuth/connectors) kept out of the build queue with planned=false and status owner_decision. T130/R402 landed in the round 36 first delivery (approval.requested and approval.decided Events). Classes: 4 guard/test (T130-T132, T134), 1 metadata/adopt (T133), 1 evidence/docs (T135), 1 process/CI (T136); evidence/docs + process/CI total 2, within the cap. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+      "notes": "Round 36 is planned from console/docs/research/round36-2026-12.md after round 35 closed. 10 tasks T130-T139 (R402-R411): 7 planned build-queue tasks T130-T136 and 3 owner-decision tasks T137-T139 (D4/D10/D29/D30/D33 publish, D6 file uploads, D36/D37 per-user OAuth/connectors) kept out of the build queue with planned=false and status owner_decision. T130/R402 landed in the round 36 first delivery (approval.requested and approval.decided Events), T131/R403 in the second delivery (upstream discovery neutralization), and T134/R406 in the third delivery (end-to-end approval event delivery over stream and signed webhooks). Classes: 4 guard/test (T130-T132, T134), 1 metadata/adopt (T133), 1 evidence/docs (T135), 1 process/CI (T136); evidence/docs + process/CI total 2, within the cap. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }
