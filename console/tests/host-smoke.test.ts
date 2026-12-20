@@ -40,7 +40,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -404,6 +404,71 @@ async function main(): Promise<void> {
     }
     assert.equal(row![6], 'unknown', `${host}: sampling capability stays unknown without a dated source`)
     assert.match(row![7]!, /mcpclients\.dev 2026-12-14|no source/, `${host}: capability row needs a dated source or an explicit no-source note`)
+  }
+  // R407 (T135): the addendum carries the date of its supporting sources, and
+  // this check fails when that date is older than the newest dated supporting
+  // source already in the repository.
+  const capabilitySourceDate = /^Source date: \*\*(\d{4}-\d{2}-\d{2})\*\*\.$/m.exec(capabilityDoc)
+  assert.ok(capabilitySourceDate, 'host-capabilities.md must carry a Source date: **YYYY-MM-DD**. marker')
+  const capabilityDate = capabilitySourceDate![1]!
+  const supportingDates: string[] = []
+  const collectDates = (text: string, pattern: RegExp): void => {
+    for (const match of text.matchAll(pattern)) supportingDates.push(match[1]!)
+  }
+  const round36 = await readFile(join(process.cwd(), 'docs', 'research', 'round36-2026-12.md'), 'utf8')
+  collectDates(round36, /\*\*Date:\*\* (\d{4}-\d{2}-\d{2})/g)
+  for (const name of ['mcp-apps.md', 'host-matrix.md']) {
+    const text = await readFile(join(process.cwd(), 'docs', name), 'utf8')
+    collectDates(text, /\bread (\d{4}-\d{2}-\d{2})/g)
+    collectDates(text, /\b(?:Checked on|rechecked on) \*\*(\d{4}-\d{2}-\d{2})\*\*/g)
+  }
+  for (const name of await readdir(join(process.cwd(), 'docs', 'hosts'))) {
+    if (!name.endsWith('.md')) continue
+    const text = await readFile(join(process.cwd(), 'docs', 'hosts', name), 'utf8')
+    collectDates(text, /\bread (\d{4}-\d{2}-\d{2})/g)
+  }
+  const matrixSource = await readFile(
+    join(process.cwd(), 'agent-env-mcp-server', 'src', 'lib', 'host-matrix.ts'),
+    'utf8',
+  )
+  collectDates(matrixSource, /HOST_MATRIX_CHECKED = '(\d{4}-\d{2}-\d{2})'/g)
+  collectDates(matrixSource, /checkedAt: '(\d{4}-\d{2}-\d{2})'/g)
+  assert.ok(supportingDates.length > 0, 'R407: supporting source dates must be discoverable')
+  const newestSupportingDate = supportingDates.sort().at(-1)!
+  assert.ok(
+    capabilityDate >= newestSupportingDate,
+    `R407: host-capabilities.md source date ${capabilityDate} is older than newest supporting source ${newestSupportingDate}`,
+  )
+  // R407 (T135): per-host detail table covers all 20 hosts with the December
+  // capabilities, keeps undocumented cells explicit, and cites Goose,
+  // VS Code #349603 and Cursor. The 20-host list and setup defaults stay.
+  assert.match(capabilityDoc, /Goose v1\.64\.0/, 'host-capabilities.md must cite Goose v1.64.0')
+  assert.match(capabilityDoc, /#349603/, 'host-capabilities.md must cite VS Code issue #349603')
+  assert.match(capabilityDoc, /Cursor IDE 3\.31/, 'host-capabilities.md must cite Cursor release notes')
+  assert.match(capabilityDoc, /_meta\.ui\.visibility/, 'host-capabilities.md must cover _meta.ui.visibility')
+  assert.match(capabilityDoc, /App-origin marker/, 'host-capabilities.md must cover the app-origin marker')
+  assert.match(capabilityDoc, /Structured output/, 'host-capabilities.md must cover structured output')
+  assert.match(capabilityDoc, /undocumented/, 'host-capabilities.md must mark undocumented capabilities')
+  assert.match(capabilityDoc, /ext-apps\/issues\/738/, 'host-capabilities.md must cite ext-apps issue #738')
+  const detailHeader = capabilityDoc.split('\n').find((line) => line.startsWith('| Host id |'))
+  assert.ok(detailHeader, 'host-capabilities.md must have a per-host detail table')
+  assert.equal(detailHeader!.split('|').slice(1, -1).length, 10, 'detail table must have 10 columns')
+  const detailRows = new Map<string, string[]>()
+  for (const line of capabilityDoc.split('\n')) {
+    const match = /^\|\s*`([a-z0-9-]+)`\s*\|/.exec(line)
+    if (!match) continue
+    detailRows.set(match[1]!, line.split('|').slice(1, -1).map((cell) => cell.trim()))
+  }
+  assert.equal(detailRows.size, 20, 'detail table must have one row for each of the 20 hosts')
+  const detailValues = new Set(['yes', 'partial', 'no', 'undocumented'])
+  for (const host of SETUP_HOSTS) {
+    const row = detailRows.get(host)
+    assert.ok(row, `detail table must have a row for ${host}`)
+    assert.equal(row!.length, 10, `${host}: detail row must have 10 columns`)
+    for (const value of row!.slice(1, 8)) {
+      assert.ok(detailValues.has(value), `${host}: invalid detail value ${value}`)
+    }
+    assert.match(row![9]!, /2026-\d{2}-\d{2}/, `${host}: detail row needs a dated source`)
   }
   const startedAt = performance.now()
   const previousHome = process.env.AGENT_ENV_HOME

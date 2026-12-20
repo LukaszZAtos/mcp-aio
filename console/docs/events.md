@@ -413,6 +413,19 @@ switch is on.
 - There is no double delivery to a client that waits on `tasks/get`: an event
   is triage only; the full task result still comes from `tasks/get`.
 
+## Host Events coverage (R407)
+
+Host-side Events support is kept in [host-matrix.md](host-matrix.md) and the
+dated harness addendum in [host-capabilities.md](host-capabilities.md). Claude
+Code 2.1.349+ adds MCP event subscriptions as an opt-in public beta
+(`CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, 2026-07-28 HTTP/stdio only, not
+claude.ai connectors); it stays off by default and does not change this
+server's Events extension, the event types, the 382 tools in 52 groups or the
+five-tool gateway. Host-side Events rows stay in `host-matrix.md`: Inspector
+2.20.0, Postman 12.39.0+ and OpenCode support Events; OpenClaw supports
+webhook delivery only; VS Code, Cursor, Codex, Goose, Claude Desktop, Copilot
+CLI and the other tracked hosts have no dated Events support.
+
 ## Tests
 
 `console/tests/events-extension.test.ts` checks:

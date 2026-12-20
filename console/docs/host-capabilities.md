@@ -1,12 +1,18 @@
 # Host capability addendum (harness features)
 
-Checked on **2026-12-19** (R279 / T68). Source data: the
+Source date: **2026-12-20**.
+
+First checked on **2026-12-19** (R279 / T68); refreshed on **2026-12-20**
+(R407 / T135). Source data: the
 [mcpclients.dev client board](https://mcpclients.dev/) — 46 clients, feature
-pages last updated **2026-12-14** — and the
-[official MCP extension client matrix](https://modelcontextprotocol.io/extensions/client-matrix).
-This page is a dated addendum to [host-matrix.md](host-matrix.md). It does not
-change `host-matrix.ts`, the 20-host list, host ids, setup defaults, the
-catalogue or any decision.
+pages last updated **2026-12-14** — the
+[official MCP extension client matrix](https://modelcontextprotocol.io/extensions/client-matrix),
+and the dated host sources listed below (December 2026 releases, docs and
+host issues). This page is a dated addendum to [host-matrix.md](host-matrix.md).
+It does not change `host-matrix.ts`, the 20-host list, host ids, setup defaults,
+the catalogue or any decision. The header `Source date` is checked by
+`console/tests/host-smoke.test.ts`: the check fails when this date is older than
+the newest dated supporting source already in the repository.
 
 ## Why this page exists
 
@@ -19,9 +25,12 @@ cell or an explicit reason for `unknown`.
 
 The 20 hosts and their ids are the same as in `host-matrix.md` and the host
 smoke test. The official extension client matrix has no columns for these six
-capabilities, so mcpclients.dev is the only dated per-client source used here.
-mcpclients.dev does not list all 20 hosts and has no Sampling feature page;
-those cells are `unknown` with the reason in [Unknown cells and reasons](#unknown-cells-and-reasons).
+capabilities, so mcpclients.dev is the baseline dated per-client source; the
+2026-12-20 refresh adds dated host release notes, docs and issues for the
+December changes. mcpclients.dev does not list all 20 hosts and has no Sampling
+feature page; those cells are `unknown` with the reason in
+[Unknown cells and reasons](#unknown-cells-and-reasons), and the detail table
+uses `undocumented` for capabilities no dated source names.
 
 ## Values
 
@@ -34,18 +43,18 @@ those cells are `unknown` with the reason in [Unknown cells and reasons](#unknow
 - **unknown** — no dated source exists for this host and capability; the reason
   is recorded below. `unknown` is not a claim that the host lacks the feature.
 
-## Capability table (data 2026-12-14, checked 2026-12-19)
+## Capability table (data 2026-12-14, checked 2026-12-19, refreshed 2026-12-20)
 
 | Host | Elicitation | Tool search | Code mode | Admin policy | Live tool lists | Sampling | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code (`claude-code`) | yes | yes | partial | yes | yes | unknown | mcpclients.dev 2026-12-14 |
-| Codex (`codex`) | yes | yes | partial | yes | partial | unknown | mcpclients.dev 2026-12-14 |
-| Cursor (`cursor`) | partial | yes | no | yes | partial | unknown | mcpclients.dev 2026-12-14 |
-| VS Code GitHub Copilot (`vscode`) | yes | yes | no | yes | yes | unknown | mcpclients.dev 2026-12-14 |
-| MCP Inspector (`inspector`) | unknown | unknown | unknown | unknown | unknown | unknown | no source |
+| Claude Code (`claude-code`) | yes | yes | partial | yes | yes | unknown | mcpclients.dev 2026-12-14; Claude Code 2.1.353 2026-12-18 |
+| Codex (`codex`) | yes | yes | partial | yes | partial | unknown | mcpclients.dev 2026-12-14; Codex changelog 2026-12-17 |
+| Cursor (`cursor`) | partial | yes | no | yes | partial | unknown | mcpclients.dev 2026-12-14; Cursor 3.31 2026-11-20 |
+| VS Code GitHub Copilot (`vscode`) | yes | yes | no | yes | partial | unknown | mcpclients.dev 2026-12-14; VS Code #349603 2026-11-21 |
+| MCP Inspector (`inspector`) | partial | unknown | unknown | unknown | partial | unknown | no source; Inspector docs 2026-12-20 |
 | Kiro (`kiro`) | yes | yes | no | yes | partial | unknown | mcpclients.dev 2026-12-14 |
 | Claude Desktop (`claude-desktop`) | partial | yes | partial | yes | no | unknown | mcpclients.dev 2026-12-14 |
-| Goose (`goose`) | partial | yes | yes | partial | partial | unknown | mcpclients.dev 2026-12-14 |
+| Goose (`goose`) | partial | yes | yes | partial | partial | unknown | mcpclients.dev 2026-12-14; Goose v1.64.0 2026-12-17 |
 | Hermes Agent (`hermes`) | partial | yes | no | no | yes | unknown | mcpclients.dev 2026-12-14 |
 | Devin Desktop (`windsurf`) | partial | yes | no | yes | no | unknown | mcpclients.dev 2026-12-14 |
 | Gemini CLI (`gemini-cli`) | unknown | unknown | unknown | unknown | unknown | unknown | no source |
@@ -94,16 +103,105 @@ MCP Apps as App-only for Antigravity.
   OpenClaw (policy reports drift but does not block at runtime) and Postman
   (Agent Mode only); `no` for Hermes Agent, Zed and Continue.
 - **Live tool lists** — the client re-lists tools after a list-changed notice
-  without a restart. `yes` for Claude Code, VS Code, Hermes Agent, Copilot CLI,
-  Zed, OpenClaw, OpenCode and Antigravity; `partial` for Codex (behind the
-  `mcp_tool_list_changed` flag), Cursor (2025-11-25 sessions only), Kiro
-  (IDE ignore issue closed for CLI 2.14.0, IDE version not confirmed), Goose
-  (2025-11-25 fallback only, no `subscriptions/listen` on 2026-07-28) and
-  Postman (marks lists as updated for a manual reload); `no` for Claude
-  Desktop (stale cached list, open issue #45), Devin Desktop, Continue and
-  Grok Build.
+  without a restart. `yes` for Claude Code, Hermes Agent, Copilot CLI, Zed,
+  OpenClaw, OpenCode and Antigravity; `partial` for VS Code (server side
+  refreshes, but the open Configure Tools picker keeps a stale list until it is
+  reopened, open issue #349603), Codex (behind the `mcp_tool_list_changed`
+  flag; lazy stdio startup uses cached lists), Cursor (2025-11-25 sessions
+  only), Kiro (IDE ignore issue closed for CLI 2.14.0, IDE version not
+  confirmed), Goose (2025-11-25 fallback only, no `subscriptions/listen` on
+  2026-07-28; v1.64.0 does not change that), Inspector (default only flags
+  the list indicator; `autoRefreshOnListChanged` is opt-in) and Postman (marks
+  lists as updated for a manual reload); `no` for Claude Desktop (stale cached
+  list, open issue #45), Devin Desktop, Continue and Grok Build.
 - **Sampling** — client-side `sampling/createMessage` support. No dated source
   exists for any host (see below).
+
+## December 2026 host changes (read 2026-12-20)
+
+These dated changes are reflected in the detail table below. The main table
+keeps the 20 hosts and 8 columns; its cells change only where a newer dated
+source supersedes the 2026-12-14 board.
+
+- **Claude Code 2.1.353 (2026-12-18)**: app-only tools marked
+  `_meta.ui.visibility: ["app"]` stay hidden from the model, and the local Mods
+  `$.mcp.call` API takes `{ asApp: true }` to call them. The release also fixes
+  missed tool-list changes during tool calls. [Claude Code MCP docs](https://code.claude.com/docs/en/mcp)
+  (read 2026-12-20) describe form and URL elicitation, resources, prompts and
+  interactive `list_changed` refresh. Events are an opt-in public beta from
+  v2.1.349 with `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1` on 2026-07-28 HTTP and
+  stdio connections only (not claude.ai connectors); they stay off by default.
+- **Inspector security advisory GHSA-6977-jcvm-w66h (published 2026-12-11)**:
+  patched in Inspector 2.19.0 / 1.0.9. An app host must reject an app
+  `tools/call` when the tool visibility excludes `"app"`; absent visibility
+  defaults to `["model", "app"]` and explicit `["model"]` or `[]` is refused.
+  [Inspector release 2.19.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.19.0).
+  [Inspector configuration docs](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/configuration)
+  (read 2026-12-20) document elicitation capability selection, resources,
+  prompts and the opt-in `autoRefreshOnListChanged` setting. The model-side
+  hide of `["app"]` tools is `undocumented` in Inspector.
+- **Goose v1.64.0 (2026-12-17)**: preserves `CallToolResult._meta` for MCP App
+  tool results over ACP (PR #14150), sanitizes Unicode tags in MCP tool
+  definitions at discovery (PR #14059) and retries the legacy stdio handshake
+  after disconnect (PR #13956). It does not add `subscriptions/listen` for
+  2026-07-28: the [mcpclients.dev Goose probe](https://mcpclients.dev/clients/goose/)
+  (checked 2026-12-08) still finds live tool lists partial (2025-11-25 fallback
+  only), elicitation form-only, MCP Apps Desktop-only and Sampling untracked.
+- **VS Code issue #349603 (opened 2026-11-21, still open 2026-12-20)**: the
+  open Configure Tools picker keeps a stale tool list after a server sends
+  `notifications/tools/list_changed`; closing and reopening it shows the
+  current rows. The server side is cleared (the notification and fresh
+  `tools/list` work). VS Code therefore stays `partial` for live tool lists.
+- **Cursor IDE 3.31 (2026-11-20)**: tool search matches words in tool
+  descriptions, not only names; MCP Apps in agent chat can call tools on their
+  own server without an approval prompt, while "tools their server hides from
+  apps stay off-limits". This is visibility gating at the app-call boundary;
+  the field name and model-side hiding stay `undocumented`. Cursor also
+  documents Tools, Prompts, Resources, Roots, Elicitation (form only) and Apps,
+  with live tool lists partial (2025-11-25 sessions only).
+- **Codex changelog (2026-12-17)**: lazy stdio MCP startup with cached tool
+  lists, shared MCP connections and retry of transient MCP HTTP startup
+  failures on later turns (#67948). Live tool lists stay `partial` behind the
+  `mcp_tool_list_changed` flag; Streamable HTTP stays on the 2025-06-18 legacy
+  era.
+
+The proposed host-attested app-origin marker in
+[ext-apps issue #738](https://github.com/modelcontextprotocol/ext-apps/issues/738)
+(`_meta["io.modelcontextprotocol/ui"] = { "initiator": "app" }`) is still open
+on 2026-12-20. No host documents it, so every App-origin marker cell below is
+`undocumented`; Claude Code's `{ asApp: true }` is a local Mods API option, not
+a documented wire marker. `undocumented` means no dated source names the
+feature; it is not a claim that the host lacks it.
+
+## Per-host detail table (read 2026-12-20)
+
+Each row records the December capabilities with a dated source. `undocumented`
+replaces a guess. The main table keeps `unknown` for Sampling (it is the
+mcpclients.dev addendum column); the detail table marks Sampling `undocumented`
+for all 20 hosts because no dated per-host source tracks `sampling/createMessage`.
+
+| Host id | `_meta.ui.visibility` / `["app"]` | App-origin marker | Structured output | Elicitation | Sampling | Resources | Prompts | Not supported / limits | Dated source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `claude-code` | yes | undocumented | partial | yes | undocumented | yes | yes | No MCP Apps rendering; Events opt-in beta only (v2.1.349+, env flag, 2026-07-28 HTTP/stdio); non-interactive refresh refreshes tools only | Claude Code 2.1.353 (2026-12-18); Claude MCP docs read 2026-12-20 |
+| `codex` | undocumented | undocumented | undocumented | yes | undocumented | undocumented | undocumented | Live lists partial (`mcp_tool_list_changed` flag; cached stdio lists); Streamable HTTP stays 2025-06-18 legacy; Apps no | Codex changelog 2026-12-17; mcpclients.dev 2026-12-14 |
+| `cursor` | partial | undocumented | undocumented | partial | undocumented | yes | yes | Field name undocumented; form elicitation only; live lists only 2025-11-25 sessions; no Tasks/Events/Skills/CIMD/ID-JAG/code mode | Cursor IDE 3.31 (2026-11-20); mcpclients.dev 2026-12-14 |
+| `vscode` | undocumented | undocumented | undocumented | yes | undocumented | yes | yes | Open #349603: Configure Tools picker stale until reopened; Events no; code mode no | VS Code #349603 (2026-11-21); VS Code MCP docs read 2026-12-20; mcpclients.dev 2026-12-14 |
+| `inspector` | partial | undocumented | undocumented | partial | undocumented | yes | yes | Advisory 2.19.0/1.0.9 enforces app-call visibility; model-side hide undocumented; list refresh opt-in (`autoRefreshOnListChanged`); `elicitCapability` documented for `mcpdo` only | Inspector advisory GHSA-6977 (2026-12-11); Inspector docs read 2026-12-20 |
+| `kiro` | undocumented | undocumented | undocumented | yes | undocumented | undocumented | undocumented | Live lists partial (IDE version not confirmed); code mode no | mcpclients.dev 2026-12-14 |
+| `claude-desktop` | undocumented | undocumented | undocumented | partial | undocumented | undocumented | undocumented | Stale cached tool list (#45); Cowork lacks elicitation links; no Events; Apps and Tasks yes | mcpclients.dev 2026-12-14 |
+| `goose` | undocumented | undocumented | undocumented | partial | undocumented | undocumented | undocumented | Live lists partial (2025-11-25 fallback only; no `subscriptions/listen` on 2026-07-28); form elicitation only; Apps Desktop-only; no Skills/Tasks/Events | Goose v1.64.0 (2026-12-17); mcpclients.dev 2026-12-14 |
+| `hermes` | undocumented | undocumented | undocumented | partial | undocumented | undocumented | undocumented | Form elicitation only (URL declined); code mode no; Admin policy no | mcpclients.dev 2026-12-14 |
+| `windsurf` | undocumented | undocumented | undocumented | partial | undocumented | undocumented | undocumented | Live lists no (manual refresh); Apps removed in 3000.16.16; no Events | mcpclients.dev 2026-12-14; Devin Desktop page 2026-12-19 |
+| `gemini-cli` | undocumented | undocumented | undocumented | undocumented | undocumented | yes | yes | Tools, resources and prompts only; no Apps/Tasks/Events/Skills; open issues #30500, #30522, #30745 | Gemini CLI 0.74.1 (2026-12-17); host-matrix 2026-12-18 |
+| `copilot-cli` | undocumented | undocumented | undocumented | yes | undocumented | undocumented | undocumented | Apps no; Skills and Tasks experimental; no Events | mcpclients.dev 2026-12-14 |
+| `zed` | undocumented | undocumented | undocumented | no | undocumented | undocumented | undocumented | Tool search, code mode and Admin policy no; live lists yes | mcpclients.dev 2026-12-14 |
+| `continue` | undocumented | undocumented | undocumented | no | undocumented | undocumented | undocumented | Tool search, code mode, Admin policy and live lists no | mcpclients.dev 2026-12-14 |
+| `openclaw` | undocumented | undocumented | undocumented | partial | undocumented | undocumented | undocumented | Apps opt-in (`mcp.apps.enabled`); both elicitation modes only with the opt-in Apps host; Admin policy reports drift only | mcpclients.dev 2026-12-14 |
+| `opencode` | undocumented | undocumented | undocumented | yes | undocumented | undocumented | undocumented | MCP Apps not rendered by the CLI | mcpclients.dev 2026-12-14 |
+| `antigravity` | undocumented | undocumented | undocumented | yes | undocumented | undocumented | undocumented | MCP Apps renders in the App only (2.34.0+), not the CLI; code mode no | mcpclients.dev 2026-12-14 |
+| `grok-build` | undocumented | undocumented | undocumented | yes | undocumented | undocumented | undocumented | No app bridge; live lists no; Events/Tasks/Skills no | mcpclients.dev 2026-12-14 |
+| `postman` | undocumented | undocumented | yes | yes | undocumented | undocumented | undocumented | Apps partial (Preview renders UI but does not declare `io.modelcontextprotocol/ui`); tool search and code mode no; Tasks/EMA/Client Credentials no | Postman docs read 2026-12-20; mcpclients.dev 2026-12-14 |
+| `microsoft-365-copilot` | undocumented | undocumented | undocumented | undocumented | undocumented | undocumented | undocumented | Apps yes (preview) only; no dated source for these capabilities; protocol era unknown | Microsoft Learn read 2026-12-20; host-matrix 2026-12-18 |
 
 ## Sampling stays off by default
 
@@ -119,10 +217,12 @@ sampling support. This page does not present sampling as a capability to adopt.
 
 ## Unknown cells and reasons
 
-- **MCP Inspector (`inspector`)** — all five capability cells and Sampling are
-  `unknown`: Inspector is not one of the 46 clients on the mcpclients.dev board
-  (checked 2026-12-14), and the official extension client matrix has no columns
-  for these capabilities. No dated source exists.
+- **MCP Inspector (`inspector`)** — Inspector is not one of the 46 clients on
+  the mcpclients.dev board (checked 2026-12-14). On 2026-12-20 the Inspector
+  configuration docs give Elicitation (`elicitCapability`), Live tool lists
+  (`autoRefreshOnListChanged`) and Resources/Prompts, and advisory
+  GHSA-6977-jcvm-w66h covers app-call visibility. Tool search, Code mode,
+  Admin policy and Sampling stay `unknown` (no dated source).
 - **Gemini CLI (`gemini-cli`)** — all five capability cells and Sampling are
   `unknown`: Gemini CLI left the mcpclients.dev board on 2026-11-27 (last row
   C tier, rechecked 2026-11-23 for the older spec era), so there is no current
@@ -147,8 +247,27 @@ sampling support. This page does not present sampling as a capability to adopt.
 - These are client-side harness capabilities. They do not change what the MCP
   server offers or how `doctor`/`setup` behave, and they do not add host rows.
 
-## Sources (checked 2026-12-19)
+## Sources (checked 2026-12-19, refreshed 2026-12-20)
 
+- [Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)
+  (2026-12-18) and [Claude Code MCP docs](https://code.claude.com/docs/en/mcp)
+  (read 2026-12-20)
+- [Inspector advisory GHSA-6977-jcvm-w66h](https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-6977-jcvm-w66h)
+  (2026-12-11; patched 2.19.0 / 1.0.9) and
+  [Inspector configuration docs](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/configuration)
+  (read 2026-12-20)
+- [Goose v1.64.0](https://github.com/aaif-goose/goose/releases/tag/v1.64.0)
+  (2026-12-17) and [mcpclients.dev Goose probe](https://mcpclients.dev/clients/goose/)
+  (checked 2026-12-08)
+- [VS Code issue #349603](https://github.com/microsoft/vscode/issues/349603)
+  (opened 2026-11-21, open 2026-12-20) and
+  [VS Code MCP docs](https://code.visualstudio.com/docs/copilot/customization/mcp-servers)
+  (read 2026-12-20)
+- [Cursor IDE 3.31 release notes](https://cursor.com/docs/release-notes/ide)
+  (2026-11-20)
+- [Codex changelog](https://developers.openai.com/codex/changelog) (2026-12-17)
+- [ext-apps issue #738](https://github.com/modelcontextprotocol/ext-apps/issues/738)
+  (open 2026-12-20)
 - [mcpclients.dev scorecard](https://mcpclients.dev/) (46 clients, board last
   updated 2026-12-14)
 - [Elicitation](https://mcpclients.dev/features/elicitation/) (17 full / 8
