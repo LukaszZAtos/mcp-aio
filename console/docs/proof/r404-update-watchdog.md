@@ -200,4 +200,20 @@ network call (its `fetch` override throws) and does not wait 12 hours. Output:
 
 ## CI
 
-CI URL: pending hand dispatch of `ci.yml` on this commit.
+- R404 implementation commit: `024e94a5` (`R404: add update watchdog and
+  readable auto-update state`), pushed to `main`.
+- Final `main` commit with the R404 commit and the upstream test fix
+  `396424b4` (`Exercise handover snapshots in partial overview recovery
+  fixtures`): `396424b45126158c387b075b544e80fc009a67e5`.
+- Manual `ci.yml` dispatch run: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50660213413
+  — completed **success**, 23/23 jobs passed.
+- Push `ci.yml` run on the final commit: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50659100622
+  — completed **success**.
+- Check-runs on `396424b4`: **76 total, 73 success, 3 failure**. The failures
+  are site-side checks, not R404 code: `Page against the repository` and
+  `Deploy production site` (deploy credential), and `Scores against the budget`
+  (Lighthouse, site URL answered HTTP 429 / `ERRORED_DOCUMENT_REQUEST`).
+- The first push run on `024e94a5` failed `Operator console` because upstream
+  `env_overview` started reading handovers while the recovery test stub had no
+  `overview` reader. Upstream fixed the same test in `396424b4`; the test passes
+  on the final tree.
