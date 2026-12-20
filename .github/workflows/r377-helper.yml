@@ -19,10 +19,14 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          page="$(curl -fsSL 'https://tmpfiles.org/wZAss64inpXT/r377-bundle2.txt')"
-          url="$(printf '%s' "$page" | grep -oE 'https://tmpfiles\.org/dl/[^"]+/wZAss64inpXT/r377-bundle2\.txt' | head -n 1)"
-          test -n "$url"
-          curl -fsSL "$url" -o /tmp/r377.bundle
+          ok=0
+          for url in \
+            'https://temp.sh/OZfmV/r377.bundle' \
+            'https://temp.sh/OZfmV/r377.bundle?download=1'
+          do
+            if curl -fsSL --retry 2 --max-time 60 "$url" -o /tmp/r377.bundle; then ok=1; break; fi
+          done
+          test "$ok" = 1
           ls -lh /tmp/r377.bundle
           git fetch origin main
           git checkout main
