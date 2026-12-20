@@ -417,3 +417,19 @@ wcześniejszych trafień. Oba warianty błędnie zasugerowały narzędzie w 2/20
 przypadków. Zysk 2,5 p.p. jest poniżej progu 5 p.p. W zestawie podstawowym
 pozostało 181/182 trafień na pierwszym miejscu, 182/182 w pierwszej trójce
 oraz 0/24 błędnych sugestii.
+
+### Etap 6. Przekazywanie pracy w trybie sekwencyjnym
+
+W `console/tests/agent-control-suite.ts` testy 77–79 sprawdzają kolejność
+dostaw, ponowienie wyniku, ponowne otwarcie magazynu, zmianę zadania przy
+starcie i odczyt tablicy po zapisie przez inną sesję. Uruchamia je
+`node --import tsx tests/self-improvement.test.ts` w katalogu `console`.
+Osobno `npm run eval:handoff` sprawdza awarię procesu i przejęcie zadania.
+
+W trybie `sequential` magazyn zapisuje polecenia oczekujące poza skrzynkami
+agentów. Wynik poprzedniego etapu i wydanie następnego polecenia trafiają
+do jednego zapisu pod blokadą. Powtórzenie wyniku dla tego samego identyfikatora
+zwraca zapisany wynik. Nie rozsyła pracy ponownie. Tablica zespołu pokazuje
+do 500 poleceń tego zespołu, także po 501 nowszych poleceniach innych agentów.
+Zgłoszony błąd zatrzymuje sekwencję. Brak odpowiedzi pozostawia ją w toku.
+Odzyskanie po utracie agenta wymaga odrębnej decyzji o przejęciu pracy.

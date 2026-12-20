@@ -138,7 +138,63 @@ export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void
     { name: 'Sequential pair', task: 'Ship the fix', leadAgentId: alpha.id, memberIds: [beta.id], mode: 'sequential' },
     'operator',
   )
-  assert.equal((await store.startSwarm(sequential.id, () => ({ text: 'Ship the fix' }))).memberRuns.length, 1)
+  const first = await store.startSwarm(sequential.id, member => ({
+    text: 'Ship the fix for ' + member.name, requiresApproval: member.id === beta.id,
+  }))
+  assert.equal(first.memberRuns.length, 1)
+  assert.equal((await store.takeInbox(beta.id)).commands.length, 0)
+  const firstId = first.memberRuns[0]!.commandId!
+  const reopened = new AgentControlStore(join(home, 'agents.json'))
+  await reopened.init()
+  await Promise.all([store, reopened].map(client =>
+    client.finishCommand(firstId, { outcome: 'done', resultSummary: 'tests passed' })))
+  const next = (await reopened.getSwarm(sequential.id))!
+  assert.equal(next.status, 'running')
+  assert.equal(next.memberRuns.length, 2)
+  const delivery = (await reopened.takeInbox(beta.id)).commands
+  assert.equal(delivery.length, 1)
+  assert.equal(delivery[0]!.text, 'Ship the fix for Beta')
+  assert.equal(delivery[0]!.requiresApproval, true)
+  assert.equal(next.memberRuns[1]!.commandId, delivery[0]!.id)
+  await reopened.acknowledgeCommand(delivery[0]!.id, 'Beta')
+  assert.equal((await store.getSwarm(sequential.id))!.memberRuns[1]!.status, 'running')
+  await store.finishCommand(delivery[0]!.id, { outcome: 'done', resultSummary: 'approved' })
+  const completed = (await store.getSwarm(sequential.id))!
+  assert.equal(completed.status, 'completed')
+  assert.deepEqual(completed.memberRuns.map(run => run.outputSummary), ['tests passed', 'approved'])
+
+  const retry = await store.startSwarm(sequential.id, () => ({ text: 'Second pass' }))
+  await store.finishCommand(firstId, { outcome: 'failed', error: 'late result' })
+  assert.deepEqual(await store.getSwarm(sequential.id), retry)
+  await store.finishCommand(retry.memberRuns[0]!.commandId!, { outcome: 'failed', error: 'blocked' })
+  assert.equal((await store.getSwarm(sequential.id))!.status, 'failed')
+  assert.equal((await store.takeInbox(beta.id)).commands.length, 0)
+
+  const three = await store.createSwarm({
+    name: 'Sequential trio', task: 'Review', leadAgentId: alpha.id,
+    memberIds: ['Alpha', beta.id, 'Beta', 'Legacy'], mode: 'sequential',
+  }, 'operator')
+  assert.deepEqual(three.memberIds, [alpha.id, beta.id, adopted[0]!.id])
+  const review = await store.startSwarm(three.id, member => ({ text: 'Review ' + member.name }))
+  await store.finishCommand(review.memberRuns[0]!.commandId!, { outcome: 'done' })
+  assert.equal((await store.takeInbox(adopted[0]!.id)).commands.some(c => c.swarmId === three.id), false)
+  const middle = (await reopened.takeInbox(beta.id)).commands[0]!
+  await reopened.finishCommand(middle.id, { outcome: 'done' })
+  const last = (await store.takeInbox(adopted[0]!.id)).commands.filter(c => c.swarmId === three.id)
+  assert.equal(last.length, 1)
+  await store.finishCommand(last[0]!.id, { outcome: 'done' })
+  assert.equal((await store.getSwarmBoard(three.id))!.swarm.status, 'completed')
+
+  const unavailable = await store.startSwarm(three.id, () => ({ text: 'Another pass' }))
+  await store.setEnabled(beta.id, false, 'operator')
+  await store.finishCommand(unavailable.memberRuns[0]!.commandId!, { outcome: 'done' })
+  const stopped = await reopened.getSwarm(three.id)
+  assert.equal(stopped!.status, 'partial')
+  assert.equal(stopped!.memberRuns[1]!.status, 'failed')
+  await assert.rejects(store.startSwarm(three.id, () => ({ text: 'Retry' })), /disabled/)
+  await store.setEnabled(beta.id, true, 'operator')
+  assert.equal((await store.takeInbox(beta.id)).commands.length, 0)
+  assert.equal((await store.takeInbox(adopted[0]!.id)).commands.some(c => c.swarmId === three.id), false)
 
   const led = await store.createSwarm(
     { name: 'Lead decides', task: 'Plan the release', leadAgentId: alpha.id, memberIds: [beta.id], mode: 'lead_decides' },
@@ -258,6 +314,16 @@ export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void
     ['queued', 'sent', 'ack'].includes(command.status),
   ).length
   assert.equal(fleet.agents.find((entry) => entry.agentName === 'Alpha')!.openCommands, alphaOpen)
+
+  // The board limit applies after selecting this swarm, even on a busy host.
+  const busyFile = join(home, 'busy.json')
+  const busy = migrateAgentStoreDocument(JSON.parse(await readFile(join(home, 'agents.json'), 'utf8')))
+  busy.commands.unshift(...Array.from({ length: 501 }, (_, n) => ({
+    ...queued, id: 'cmd_other' + n, createdAt: '2099-01-01T00:00:00.000Z',
+  })))
+  await writeFile(busyFile, JSON.stringify(busy))
+  const busyBoard = await new AgentControlStore(busyFile).getSwarmBoard(parallel.id)
+  assert.equal(busyBoard!.commands.length, 2)
 
   // 77f. A token keeps the agent link and never the secret; disk holds a hash only.
   const tokens = new TokenStore(join(home, 'tokens.json'))
@@ -406,6 +472,25 @@ export async function runAgentControlToolsSuite(tempRoot: string, configFor: Con
     const board = await call('swarm_status', { swarmId })
     assert.equal(board.json.commands.length, 2)
     assert.equal(board.json.swarm.status, 'running')
+
+    const sequence = await call('swarm_create', {
+      name: 'Sequential release', task: 'Original task', leadAgentId: agentId, memberIds: [builderId], mode: 'sequential',
+    })
+    const sequenceId = sequence.json.swarm.id
+    const sequenceRun = await call('swarm_run', { swarmId: sequenceId, task: 'Updated task' })
+    const leadId = sequenceRun.json.swarm.memberRuns[0].commandId
+    const status = () => call('swarm_status', { swarmId: sequenceId })
+    assert.equal((await status()).json.commands.length, 1)
+    await stores.agentControl.finishCommand(leadId, { outcome: 'done' })
+    const updatedBoard = await status()
+    assert.equal(updatedBoard.json.commands.length, 2)
+    const secondId = updatedBoard.json.swarm.memberRuns[1].commandId
+    const followup = updatedBoard.json.commands.find((item: { id: string }) => item.id === secondId)
+    assert.equal(followup.agentId, builderId)
+    assert.match(followup.text, /Updated task/)
+    assert.doesNotMatch(followup.text, /run first/)
+    await call('agent_command_result', { commandId: secondId, outcome: 'done' })
+    assert.equal((await status()).json.swarm.status, 'completed')
 
     // 78f. Disable is behind the gate; after consent the inbox is empty.
     const disableArgs = { agentId, reason: 'pause' }
@@ -631,6 +716,31 @@ export async function runAgentControlRestSuite(tempRoot: string, configFor: Conf
     assert.equal(runBody.swarm.memberRuns.length, 1)
     const swarmList = await fetch(`${base}/api/swarms`, { headers })
     assert.equal(((await swarmList.json()) as Record<string, any>).count, 1)
+
+    const post = async (path: string, body: object, expected = 200) => {
+      const response = await fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) })
+      assert.equal(response.status, expected, path)
+      return await response.json() as Record<string, any>
+    }
+    const reviewer = await post('/api/agents', { name: 'Rest Reviewer', role: 'reviewer' }, 201)
+    const chain = await post('/api/swarms', {
+      name: 'Rest review', task: 'Original task', mode: 'sequential',
+      leadAgentId: agentId, memberIds: [reviewer.agent.id],
+    }, 201)
+    const path = '/api/swarms/' + chain.swarm.id
+    const started = await post(path + '/run', { task: 'Review the changelog' })
+    const leadCommand = started.swarm.memberRuns[0].commandId
+    const complete = (id: string) => post('/api/agent-commands/' + id + '/result', { outcome: 'done' })
+    await Promise.all([complete(leadCommand), complete(leadCommand)])
+    const readBoard = async () => await (await fetch(base + path, { headers })).json() as Record<string, any>
+    const board = await readBoard()
+    assert.equal(board.swarm.status, 'running')
+    assert.equal(board.commands.length, 2)
+    const review = board.commands.find((cmd: { agentId: string }) => cmd.agentId === reviewer.agent.id)
+    assert.match(review.text, /Review the changelog/)
+    assert.doesNotMatch(review.text, /run first/)
+    await complete(review.id)
+    assert.equal((await readBoard()).swarm.status, 'completed')
 
     // 79h. A token without agents:read is refused.
     const narrow = await fetch(`${base}/api/tokens`, {

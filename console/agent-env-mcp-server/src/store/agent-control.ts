@@ -198,11 +198,21 @@ export interface SwarmRecord {
   memberRuns: SwarmMemberRun[]
 }
 
+export function sequentialCommand(task: string, first: boolean) {
+  const role = first ? 'You run first in this sequential swarm.'
+    : 'Your predecessor finished. Check the swarm board for prior results if available.'
+  return {
+    text: `${task}\n\n${role} Finish your part, then return the result with agent_command_result.`,
+    priority: 'high' as const,
+  }
+}
+
 export interface AgentStoreFile {
   version: number
   schemaVersion: number
   agents: AgentRecord[]
   commands: AgentCommandRecord[]
+  deferredCommands: AgentCommandRecord[]
   swarms: SwarmRecord[]
 }
 
@@ -408,7 +418,7 @@ function normalizeSwarm(raw: Record<string, unknown>): SwarmRecord | null {
  */
 export function migrateAgentStoreDocument(input: unknown): AgentStoreFile {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { version: AGENT_STORE_VERSION, schemaVersion: AGENT_STORE_SCHEMA_VERSION, agents: [], commands: [], swarms: [] }
+    return { version: AGENT_STORE_VERSION, schemaVersion: AGENT_STORE_SCHEMA_VERSION, agents: [], commands: [], deferredCommands: [], swarms: [] }
   }
   const document = input as Record<string, unknown>
   const foundVersion = typeof document.version === 'number' ? document.version : 0
@@ -423,19 +433,21 @@ export function migrateAgentStoreDocument(input: unknown): AgentStoreFile {
         .map(normalizeAgent)
         .filter((entry): entry is AgentRecord => entry !== null)
     : []
-  const commands = Array.isArray(document.commands)
-    ? (document.commands as unknown[])
+  const readCommands = (entries: unknown) => Array.isArray(entries)
+    ? entries
         .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
         .map(normalizeCommand)
         .filter((entry): entry is AgentCommandRecord => entry !== null)
     : []
+  const commands = readCommands(document.commands)
+  const deferredCommands = readCommands(document.deferredCommands)
   const swarms = Array.isArray(document.swarms)
     ? (document.swarms as unknown[])
         .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
         .map(normalizeSwarm)
         .filter((entry): entry is SwarmRecord => entry !== null)
     : []
-  return { version: AGENT_STORE_VERSION, schemaVersion: AGENT_STORE_SCHEMA_VERSION, agents, commands, swarms }
+  return { version: AGENT_STORE_VERSION, schemaVersion: AGENT_STORE_SCHEMA_VERSION, agents, commands, deferredCommands, swarms }
 }
 
 function median(values: number[]): number | null {
@@ -958,6 +970,9 @@ export class AgentControlStore {
       command.status = 'ack'
       command.ackAt = nowIso()
       if (!command.sentAt) command.sentAt = command.ackAt
+      const swarm = document.swarms.find(item => item.id === command.swarmId)
+      const member = swarm?.memberRuns.find(run => run.commandId === id)
+      if (member?.status === 'queued') member.status = 'running'
       await this.save(document)
       void actor
       return command
@@ -986,17 +1001,45 @@ export class AgentControlStore {
           member.status = input.outcome === 'done' ? 'done' : 'failed'
           member.outputSummary = command.resultSummary ?? command.error
           member.finishedAt = command.finishedAt
-          const pending = swarm.memberRuns.filter((run) => run.status === 'queued' || run.status === 'running')
-          const failed = swarm.memberRuns.filter((run) => run.status === 'failed')
-          if (pending.length === 0) {
-            swarm.status = failed.length === 0 ? 'completed' : failed.length === swarm.memberRuns.length ? 'failed' : 'partial'
-            swarm.finishedAt = command.finishedAt
-          }
+          this.advanceSwarm(document, swarm, member)
         }
       }
       await this.save(document)
       return command
     })
+  }
+
+  // Deferred commands stay outside every inbox until the preceding result
+  // and the next delivery can be committed in one locked document write.
+  private dispatchMember(document: AgentStoreFile, swarm: SwarmRecord, command: AgentCommandRecord, at: string): void {
+    const agent = document.agents.find(item => item.id === command.agentId)
+    const available = agent && agent.status !== 'disabled'
+    swarm.memberRuns.push({
+      agentId: command.agentId, agentName: agent?.name ?? command.agentId,
+      status: available ? 'queued' : 'failed', commandId: available ? command.id : null,
+      runId: null, outputSummary: available ? null : 'Agent unavailable at dispatch',
+      startedAt: at, finishedAt: available ? null : at,
+    })
+    if (available) {
+      command.createdAt = at
+      document.commands.unshift(command)
+    }
+  }
+
+  private advanceSwarm(document: AgentStoreFile, swarm: SwarmRecord, member: SwarmMemberRun): void {
+    const at = member.finishedAt!
+    if (swarm.mode === 'sequential') {
+      const index = document.deferredCommands.findIndex(command => command.swarmId === swarm.id)
+      if (member.status === 'done' && index >= 0) {
+        const [next] = document.deferredCommands.splice(index, 1)
+        this.dispatchMember(document, swarm, next!, at)
+      }
+    }
+    if (swarm.memberRuns.some(run => run.status === 'queued' || run.status === 'running')) return
+    document.deferredCommands = document.deferredCommands.filter(command => command.swarmId !== swarm.id)
+    const failed = swarm.memberRuns.filter(run => run.status === 'failed').length
+    swarm.status = failed === 0 ? 'completed' : failed === swarm.memberRuns.length ? 'failed' : 'partial'
+    swarm.finishedAt = at
   }
 
   async createSwarm(
@@ -1015,10 +1058,12 @@ export class AgentControlStore {
       if (name.length < 2) throw new Error('A swarm name needs at least 2 characters.')
       const lead = this.findInDocument(document, input.leadAgentId)
       if (!lead) throw new Error(`Lead agent "${input.leadAgentId}" was not found.`)
-      const ids = Array.from(new Set([lead.id, ...input.memberIds.map((member) => member.trim()).filter(Boolean)]))
-      for (const id of ids) {
+      if (lead.status === 'disabled') throw new Error(`Lead agent "${lead.name}" is disabled.`)
+      const ids = new Set([lead.id])
+      for (const id of input.memberIds.map(member => member.trim()).filter(Boolean)) {
         const agent = this.findInDocument(document, id)
         if (!agent) throw new Error(`Swarm member "${id}" was not found.`)
+        ids.add(agent.id)
         if (agent.status === 'disabled') throw new Error(`Swarm member "${agent.name}" is disabled.`)
       }
       const swarm: SwarmRecord = {
@@ -1027,7 +1072,7 @@ export class AgentControlStore {
         mode: input.mode,
         task: input.task.trim(),
         leadAgentId: lead.id,
-        memberIds: ids,
+        memberIds: [...ids],
         status: 'draft',
         createdBy: actor,
         createdAt: nowIso(),
@@ -1051,6 +1096,15 @@ export class AgentControlStore {
     return document.swarms.find((swarm) => swarm.id === id) ?? null
   }
 
+  async getSwarmBoard(id: string): Promise<{ swarm: SwarmRecord; commands: AgentCommandRecord[] } | null> {
+    const document = await this.load()
+    const swarm = document.swarms.find(item => item.id === id)
+    if (!swarm) return null
+    const commands = document.commands.filter(command => command.swarmId === id)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 500)
+    return { swarm, commands }
+  }
+
   async startSwarm(
     id: string,
     buildCommand: (member: AgentRecord, mode: SwarmMode) => { text: string; priority?: 'low' | 'normal' | 'high'; requiresApproval?: boolean },
@@ -1062,34 +1116,20 @@ export class AgentControlStore {
       if (swarm.status === 'running') throw new Error(`Swarm "${swarm.name}" is already running.`)
       const lead = this.findInDocument(document, swarm.leadAgentId)
       if (!lead) throw new Error(`Lead agent of swarm "${swarm.name}" was not found.`)
-      const ordered = [
-        lead,
-        ...swarm.memberIds
-          .filter((memberId) => memberId !== lead.id)
-          .map((memberId) => this.findInDocument(document, memberId))
-          .filter((member): member is AgentRecord => member !== null),
-      ]
-      const members =
-        swarm.mode === 'sequential'
-          ? [lead]
-          : swarm.mode === 'lead_decides'
-            ? [lead]
-            : ordered
+      if (lead.status === 'disabled') throw new Error(`Lead agent "${lead.name}" is disabled.`)
+      const members = new Map([[lead.id, lead]])
+      for (const memberId of swarm.memberIds) {
+        const member = this.findInDocument(document, memberId)
+        if (!member || member.status === 'disabled') throw new Error(`Swarm member "${memberId}" is missing or disabled.`)
+        if (swarm.mode !== 'lead_decides') members.set(member.id, member)
+      }
       const now = nowIso()
       swarm.status = 'running'
       swarm.startedAt = now
       swarm.finishedAt = null
-      swarm.memberRuns = members.map((member) => ({
-        agentId: member.id,
-        agentName: member.name,
-        status: 'queued',
-        commandId: null,
-        runId: null,
-        outputSummary: null,
-        startedAt: now,
-        finishedAt: null,
-      }))
-      for (const member of members) {
+      swarm.memberRuns = []
+      document.deferredCommands = document.deferredCommands.filter(command => command.swarmId !== swarm.id)
+      for (const member of members.values()) {
         const built = buildCommand(member, swarm.mode)
         const command: AgentCommandRecord = {
           id: newId('cmd'),
@@ -1107,12 +1147,8 @@ export class AgentControlStore {
           resultSummary: null,
           error: null,
         }
-        document.commands.unshift(command)
-        const memberRun = swarm.memberRuns.find((run) => run.agentId === member.id && run.commandId === null)
-        if (memberRun) {
-          memberRun.commandId = command.id
-          memberRun.status = 'queued'
-        }
+        if (swarm.mode === 'sequential' && member.id !== lead.id) document.deferredCommands.push(command)
+        else this.dispatchMember(document, swarm, command, now)
       }
       await this.save(document)
       return swarm
@@ -1130,14 +1166,17 @@ export class AgentControlStore {
       if (!swarm) return null
       const member = swarm.memberRuns.find((run) => run.agentId === agentId)
       if (!member) return swarm
+      if (member.status === 'done' || member.status === 'failed') return swarm
       Object.assign(member, patch)
-      if (patch.status === 'done' || patch.status === 'failed') member.finishedAt = nowIso()
-      const pending = swarm.memberRuns.filter((run) => run.status === 'queued' || run.status === 'running')
-      if (pending.length === 0) {
-        const failed = swarm.memberRuns.filter((run) => run.status === 'failed')
-        swarm.status =
-          failed.length === 0 ? 'completed' : failed.length === swarm.memberRuns.length ? 'failed' : 'partial'
-        swarm.finishedAt = nowIso()
+      if (patch.status === 'done' || patch.status === 'failed') {
+        member.finishedAt = nowIso()
+        const command = document.commands.find(item => item.id === member.commandId)
+        if (command) {
+          command.status = patch.status
+          command.finishedAt = member.finishedAt
+          command.resultSummary = member.outputSummary
+        }
+        this.advanceSwarm(document, swarm, member)
       }
       await this.save(document)
       return swarm

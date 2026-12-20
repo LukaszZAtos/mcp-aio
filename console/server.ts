@@ -132,6 +132,7 @@ import {
   agentLimitState,
   collectAgentActivity,
   collectFleetReport,
+  sequentialCommand,
   SWARM_MODES,
   type AgentActivitySources,
 } from './agent-env-mcp-server/src/store/agent-control.js'
@@ -7840,15 +7841,12 @@ export async function createMcpAioApp(
 
   app.get('/api/swarms/:id', requireScope('agents:read'), async (req, res) => {
     try {
-      const swarm = await stores.agentControl.getSwarm(req.params.id!)
-      if (!swarm) {
+      const board = await stores.agentControl.getSwarmBoard(req.params.id!)
+      if (!board) {
         sendRedactedJson(res, 404, { error: 'Swarm not found.' })
         return
       }
-      const commands = (await stores.agentControl.listCommands({ limit: 500 })).filter(
-        (command) => command.swarmId === swarm.id,
-      )
-      sendRedactedJson(res, 200, { swarm, commands })
+      sendRedactedJson(res, 200, board)
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
@@ -7871,12 +7869,7 @@ export async function createMcpAioApp(
             priority: 'high' as const,
           }
         }
-        if (mode === 'sequential') {
-          return {
-            text: `${task}\n\nYou run first in this sequential swarm. Finish your part, then return the result with agent_command_result.`,
-            priority: 'high' as const,
-          }
-        }
+        if (mode === 'sequential') return sequentialCommand(task, member.id === existing.leadAgentId)
         return {
           text: `${task}\n\nYou are one member of a parallel swarm led by ${lead?.name ?? existing.leadAgentId}. Work on your part and return the result with agent_command_result.`,
         }

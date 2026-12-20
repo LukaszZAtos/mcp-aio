@@ -1333,9 +1333,13 @@ nieodwracalnych.
 `swarm_create` (nazwa, lead, członkowie, tryb `parallel` / `sequential` /
 `lead_decides`, wspólne zadanie), `swarm_run` (rozdziela zadanie na skrzynki
 członków), `swarm_status` (tablica „kto co zrobił”). Wynik członka wraca przez
-`agent_command_result` i aktualizuje tablicę roju w tym samym zapisie. Tryb
-`sequential` daje na start polecenie tylko leadowi; `lead_decides` również, z
-instrukcją rozdzielenia pracy.
+`agent_command_result` i aktualizuje tablicę roju w tym samym zapisie. W trybie
+`sequential` pierwsze polecenie dostaje lider. Po wyniku `done` serwer
+przekazuje pracę następnemu członkowi w kolejności z rejestracji roju.
+Ponowienie wyniku dla tego samego polecenia nie uruchamia kolejnego etapu.
+Wynik `failed` zatrzymuje sekwencję. Jeśli następny agent jest wyłączony,
+tablica pokazuje nieudany etap i częściowe wykonanie. Stan etapów oczekujących
+zostaje na dysku po restarcie. W trybie `lead_decides` lider sam rozdziela pracę.
 
 ### Zgody i zakresy
 

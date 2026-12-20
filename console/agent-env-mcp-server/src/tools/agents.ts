@@ -11,6 +11,7 @@ import {
   type AgentActivitySources,
   collectAgentActivity,
   collectFleetReport,
+  sequentialCommand,
   SWARM_MODES,
 } from '../store/agent-control.js'
 import type { TokenStore } from '../store/tokens.js'
@@ -571,12 +572,7 @@ export function registerAgentControlTools(
               priority: 'high' as const,
             }
           }
-          if (mode === 'sequential') {
-            return {
-              text: `${task}\n\nYou run first in this sequential swarm. Finish your part, then return the result with agent_command_result.`,
-              priority: 'high' as const,
-            }
-          }
+          if (mode === 'sequential') return sequentialCommand(task, member.id === existing.leadAgentId)
           return {
             text: `${task}\n\nYou are one member of a parallel swarm led by ${lead?.name ?? existing.leadAgentId}. Work on your part and return the result with agent_command_result.`,
           }
@@ -601,10 +597,9 @@ export function registerAgentControlTools(
     },
     async (args) => {
       try {
-        const swarm = await deps.agents.getSwarm(args.swarmId)
-        if (!swarm) return fail(`Swarm "${args.swarmId}" was not found.`)
-        const commands = (await deps.agents.listCommands({ limit: 500 })).filter((command) => command.swarmId === swarm.id)
-        return okJson({ swarm, commands })
+        const board = await deps.agents.getSwarmBoard(args.swarmId)
+        if (!board) return fail(`Swarm "${args.swarmId}" was not found.`, 'Call swarm_list to read the swarm ids.')
+        return okJson(board)
       } catch (error) {
         return fail(describeError(error))
       }

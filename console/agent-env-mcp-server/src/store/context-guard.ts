@@ -122,6 +122,8 @@ const CACHE_EXEMPT_TOOLS = new Set([
   // A peer can change shared work without invalidating this session's cache.
   'task_list',
   'handover_list',
+  'swarm_status',
+  'swarm_list',
   'tool_search',
   'tool_dispatch',
   'code_mode_exec',
