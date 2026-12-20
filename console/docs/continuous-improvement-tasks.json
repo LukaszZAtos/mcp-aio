@@ -2,7 +2,7 @@
   "schema": "continuous-improvement-tasks/v1",
   "purpose": "One place for task classes, R-number keys and task IDs for the Continuous Improvement loop (R326).",
   "classes": ["defect-fix", "guard/test", "evidence/docs", "process/CI", "metadata/adopt"],
-  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main.",
+  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109).",
   "legacyProofLabels": [
     {
       "r": "R309",
@@ -140,11 +140,80 @@
         { "taskIds": ["T106"], "r": "R345", "class": "defect-fix", "planned": true, "status": "landed", "summary": "Third gateway self-use findings: drive /mcp?profile=gateway with official client, fix reproduced output/logging findings with before/after; proof r345-gateway-self-use-3.md" },
         { "taskIds": ["T107"], "r": "R347", "class": "metadata/adopt", "planned": true, "status": "open", "summary": "SDK 2.6.1 upgrade blocked on npm (only 2.6.0 published); reopen when 2.6.1 exists, add delayed async extension setup client test, upgrade both packages and rerun prefix hashes, recall gate, cold start and p95; blocker proof r347-sdk-2-6-1.md exists" },
         { "taskIds": ["T108"], "r": "R348", "class": "guard/test", "planned": true, "status": "landed", "summary": "Registry v1.8.40/v1.8.41 offline rules and dated ledger: add v1.8.41 known-malware website-reference manual-review refusal test and update discovery-readiness ledger; proof r348-registry-v1-8-41.md" },
-        { "taskIds": ["T109"], "r": "R349", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Federation decision brief: other remote MCP servers behind one URL with per-user OAuth; needs Lukasz decision D36 on OAuth provider and keys; brief only, proof r349-federation-decision.md" },
+        { "taskIds": ["T109"], "r": "R349", "alsoR": ["R351"], "brief": "console/docs/research/federation-brief.md", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Federation decision brief: other remote MCP servers behind one URL. R349 covers per-user OAuth (D36). R351 adds the full decision brief at research/federation-brief.md: path A first (one owner, env-var secrets, no per-user OAuth), path B later (D36), model, security, KPI limits and six planned tasks R352-R357/T112-T117. Briefs only; proofs r349-federation-decision.md and r351-federation-brief.md" },
         { "taskIds": ["T110"], "r": "R350", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Per-user app connectors decision brief (Composio/Arcade/Pipedream/Zapier); needs Lukasz decision D37 on provider, keys, scopes and retention; brief only, proof r350-app-connectors-decision.md" }
       ],
       "fixes": ["R345"],
-      "notes": "Round 33 planned 5 tasks (T106-T110), landed 4 (T106 gateway fixes, T108 offline guard, T109 and T110 decision briefs only). R-number reconciliation: R346 is this research (no task row); R345 records the third gateway self-use findings; R347 is already owned by the parallel blocker proof r347-sdk-2-6-1.md on main and stays open pending npm 2.6.1; R344 is not present on measured main c13d021b (no commit, proof or row) and is not claimed; T108 uses R348 as assigned in round 33. The unrelated site sync at 77102713 also used R348 and has a separate proof r348-site-sync.md. Task IDs continue at T106. Classes: 1 defect-fix, 1 guard/test, 3 metadata/adopt, 0 evidence/docs or process/CI. R349/R350 briefs landed. Implementation waits on Lukasz D36/D37 (OAuth provider, keys, provider choice, scopes, retention); no implementation. Codex commits 80ee4ca0 and cfae6ae4 have no R-number row."
+      "notes": "Round 33 planned 5 tasks (T106-T110), landed 4 (T106 gateway fixes, T108 offline guard, T109 and T110 decision briefs only). R-number reconciliation: R346 is this research (no task row); R345 records the third gateway self-use findings; R347 is already owned by the parallel blocker proof r347-sdk-2-6-1.md on main and stays open pending npm 2.6.1; R344 is not present on measured main c13d021b (no commit, proof or row) and is not claimed; T108 uses R348 as assigned in round 33. The unrelated site sync at 77102713 also used R348 and has a separate proof r348-site-sync.md. Task IDs continue at T106. Classes: 1 defect-fix, 1 guard/test, 3 metadata/adopt, 0 evidence/docs or process/CI. R349/R350 briefs landed. Implementation waits on Lukasz D36/D37 (OAuth provider, keys, provider choice, scopes, retention); no implementation. R351 is a follow-up under T109 (alsoR) for the federation decision brief at console/docs/research/federation-brief.md; T109 stays keyed by R349 while alsoR covers R351. Codex commits 80ee4ca0 and cfae6ae4 have no R-number row."
+    },
+    {
+      "round": 34,
+      "planned": 6,
+      "landed": 0,
+      "tasks": [
+        {
+          "taskIds": ["T112"],
+          "r": "R352",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Path A upstream store and admin API: POST /upstream, GET /upstream, DELETE /upstream/:id, optional env-backed auth header, lifecycle probing/ready/degraded/disabled, validation and persistence across restart; no MCP tool or raw secret",
+          "tests": ["create/update/list/delete contract", "env-only auth and no secret echo", "lifecycle and disabled transitions", "record cap", "restart persistence"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T113"],
+          "r": "R353",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Path A SSRF-safe probe: POST /upstream/:id/probe with registryProbe guard (HTTPS, port 443, no query/fragment, private networks and DNS rebinding blocked), redirect refusal, timeout, 5 MiB cap, pinned snapshot and degraded state; no live network in tests",
+          "tests": ["fake-upstream probe", "SSRF matrix and redirect refusal", "DNS pinning", "oversized/timeout/TLS failure", "broken upstream degraded", "digest drift quarantine", "restart re-probe"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T114"],
+          "r": "R354",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Path A name resolver: upstream tools get name__ prefix, reserved-set collision check against 382 built-ins and prior upstreams, collisions become name__2/name__3, invalid or oversized names skipped, deterministic restart-stable map; no TOOL_GROUPS change",
+          "tests": ["name__ prefix", "built-in collision becomes name__2", "duplicate upstream tool collision", "invalid/oversized name skipped", "restart stability"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T115"],
+          "r": "R355",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Path A gateway discovery: tool_search indexes ready upstream tools in virtual group upstream, tool_describe returns capped sanitized schemas, static tools/list and 7 prefix hashes unchanged, hostile descriptions data-only, token policy ceiling applies",
+          "tests": ["tool_search finds ready upstream tool", "group upstream and describe cap", "probing/degraded/disabled hidden", "hostile description sanitized", "policy denial", "static prefix and 7 hashes unchanged", "frozen sets unchanged with no upstream"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T116"],
+          "r": "R356",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Path A upstream calls: tool_dispatch and Code Mode route resolved names with header allowlist, env-only auth, timeout/result caps, untrusted response boundary, prompt-injection neutralization and secret redaction; broken/disabled upstream fails closed and keeps local tools working",
+          "tests": ["call routing and recorded headers", "canary secret redacted", "prompt-injection response untrusted", "oversized/timeout/broken/disabled fail safely", "local tools stay available", "approval and policy gates"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T117"],
+          "r": "R357",
+          "class": "process/CI",
+          "planned": true,
+          "status": "planned",
+          "summary": "Path A context-cost accounting and cap guard: count upstream describe payloads with r50k_base, enforce 600 tokens per upstream tool, 15 upstream tools per server/4,000 tokens, 30 upstream tools total/8,000 tokens, keep one-step discovery under 10,000 tokens and 7 static prefix hashes unchanged; extend CI/check",
+          "tests": ["r50k token counting matches describe payload", "600/4,000/8,000 token caps", "15/30 count caps", "10,000-token worst case", "over-cap degraded", "static 2,525 gateway prefix and 7 hashes unchanged", "context-cost-check --check and --live"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        }
+      ],
+      "fixes": [],
+      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). All six tasks are planned, not started, and wait for Lukasz to approve path A. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
     }
   ]
 }
