@@ -834,6 +834,7 @@ export const de: Record<keyof typeof pl, string> = {
   'search.results.title': 'Treffer für „{query}“',
   'search.results.count': 'Angezeigt: {count}',
   'search.results.lang': 'Sprache: {lang}',
+  'search.results.filtered': 'Tools unter dem Schwellenwert von {threshold} Punkten ({count})',
   'search.results.score': '{score} Pkt.',
   'search.action.matched': 'Aktion passt zur Absicht „{intent}“',
   'search.action.mismatch': 'Aktion passt nicht zur Absicht „{intent}“',

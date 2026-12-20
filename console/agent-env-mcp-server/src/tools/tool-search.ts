@@ -82,6 +82,11 @@ export interface ToolSearchNearestCategory {
   tools: string[]
 }
 
+export interface SearchCutoffTrace {
+  threshold: number
+  candidates: Array<{ name: string; score: number; kept: boolean }>
+}
+
 export interface ToolSearchResult {
   query: string
   count: number
@@ -3247,6 +3252,8 @@ export function searchToolCatalog(
     usage?: UsageRankingProvider | null
     /** Only offline comparisons should opt out of protecting the strongest semantic match. */
     protectLeader?: boolean
+    /** Local measurement only. Never include discarded tools in the MCP payload. */
+    onCutoff?: (trace: SearchCutoffTrace) => void
     /** R65: attach the read-only score trace to each hit; default output is unchanged. */
     explain?: boolean
   },
@@ -3504,6 +3511,12 @@ export function searchToolCatalog(
       !isWeakRelativeMatch(item.staticScore, leaderScore) ||
       !isWeakRelativeMatch(item.score, leaderScore),
   )
+  options.onCutoff?.({
+    threshold: leaderScore * RELATIVE_MATCH_CUTOFF,
+    candidates: topCandidates.map(item => ({
+      name: item.tool.entry.name, score: item.score, kept: kept.includes(item),
+    })),
+  })
   const dropped = topCandidates.length - kept.length
   const matches = kept.map((item) => {
     const hit = renderCompactHit(item.tool)

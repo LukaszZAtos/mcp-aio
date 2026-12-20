@@ -69,13 +69,21 @@ if (challenge) {
 
 function evaluate(usage: UsageRankingProvider | null, protectLeader?: boolean) {
   const hits = new Set<string>()
+  let top3BeforeCutoff = 0, lostToCutoff = 0, gainedFromCutoff = 0
   let top3 = 0, tasks = 0, falseSuggestions = 0, responseBytes = 0
   const outcomes = new Map<string, { rank: number | null; predicted: string[] }>()
   for (const { query, expected, alternatives = [] } of heldOut) {
-    const result = searchToolCatalog(catalog, { query, limit: 8, usage, protectLeader })
+    const correct = (name: string) => expected.includes(name) || alternatives.includes(name)
+    let before = false
+    const result = searchToolCatalog(catalog, {
+      query, limit: 8, usage, protectLeader,
+      onCutoff({ candidates }) {
+        before = candidates.slice(0, 3).some(item => correct(item.name))
+      },
+    })
     responseBytes += Buffer.byteLength(JSON.stringify(result))
     const predicted = result.matches.map(m => m.name)
-    const rank = predicted.findIndex(name => expected.includes(name) || alternatives.includes(name))
+    const rank = predicted.findIndex(correct)
     outcomes.set(query, { rank: rank < 0 ? null : rank + 1, predicted: predicted.slice(0, 3) })
     if (!expected.length) {
       if (result.matches.length) falseSuggestions++
@@ -83,9 +91,14 @@ function evaluate(usage: UsageRankingProvider | null, protectLeader?: boolean) {
     }
     tasks++
     if (rank === 0) hits.add(query)
-    if (rank >= 0 && rank < 3) top3++
+    const after = rank >= 0 && rank < 3
+    if (after) top3++
+    if (before) top3BeforeCutoff++
+    if (before && !after) lostToCutoff++
+    if (!before && after) gainedFromCutoff++
   }
-  return { hits, outcomes, counts: { tasks, top1: hits.size, top3, noTool: heldOut.length - tasks, falseSuggestions, responseBytes } }
+  assert.equal(top3, top3BeforeCutoff - lostToCutoff + gainedFromCutoff)
+  return { hits, outcomes, counts: { tasks, top1: hits.size, top3, top3BeforeCutoff, lostToCutoff, gainedFromCutoff, noTool: heldOut.length - tasks, falseSuggestions, responseBytes } }
 }
 
 // Compare individual requests so gains elsewhere cannot mask a regression.

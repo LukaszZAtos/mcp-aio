@@ -47,6 +47,10 @@ export interface ToolSearchProbeResponse {
   rejected: boolean
   matches: ProbeMatch[]
   nearestTools: string[]
+  cutoff?: {
+    threshold: number
+    removed: Array<{ name: string; score: number }>
+  }
 }
 
 export function isProbeLang(value: unknown): value is ProbeLang {

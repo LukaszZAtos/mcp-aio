@@ -834,6 +834,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'search.results.title': 'Результати для «{query}»',
   'search.results.count': 'Показано: {count}',
   'search.results.lang': 'мова: {lang}',
+  'search.results.filtered': 'Інструменти нижче порога в {threshold} балів ({count})',
   'search.results.score': '{score} балів',
   'search.action.matched': 'Дія відповідає наміру «{intent}»',
   'search.action.mismatch': 'Дія не відповідає наміру «{intent}»',

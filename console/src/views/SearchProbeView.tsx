@@ -320,6 +320,24 @@ export function SearchProbeView() {
               )
             })}
           </ol>
+          {result.cutoff && (
+            <details key={result.query} className="border border-line bg-surface p-3 text-sm text-ink">
+              <summary className="cursor-pointer">
+                {__t('search.results.filtered', {
+                  count: formatNumber(result.cutoff.removed.length),
+                  threshold: formatNumber(result.cutoff.threshold, { maximumFractionDigits: 3 }),
+                })}
+              </summary>
+              <ul className="mt-2 space-y-1 font-mono text-xs">
+                {result.cutoff.removed.map(item => (
+                  <li key={item.name} className="flex flex-wrap justify-between gap-2">
+                    <span className="min-w-0 break-all">{item.name}</span>
+                    <span>{__t('search.results.score', { score: formatNumber(item.score, { maximumFractionDigits: 3 }) })}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
       )}
     </div>

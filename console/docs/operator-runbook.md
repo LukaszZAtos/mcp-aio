@@ -4629,3 +4629,18 @@ manifestu, SBOM CycloneDX, provenance npm), zgłoszenie i rotacja
 poświadczeń. Każdy krok wskazuje istniejącą komendę, endpoint albo dokument;
 strona zawiera też cztery ćwiczenia z grudnia 2026 (Zotero, mcp-atlassian,
 Okta, CopilotKit).
+
+### Sprawdzanie odrzuconych wyników wyszukiwania
+
+W widoku `?view=search` wpisz zapytanie, na przykład `git`. Jeśli filtr
+usunął wyniki, pod listą dopasowań rozwiń sekcję narzędzi poniżej progu.
+Pokazuje próg punktowy, nazwy odrzuconych narzędzi i ich wyniki. Próg
+wynosi 75% punktacji najlepszego kandydata. Porównanie odbywa się przed
+zaokrągleniem wartości na ekranie. Widok obejmuje do ośmiu kandydatów.
+
+Sonda używa rankingu bez historii użytkownika. Nie uruchamia narzędzi
+i nie dopisuje zdarzeń do historii uczenia. Odpowiedź
+`POST /api/tool-search-probe` zawiera opcjonalne `cutoff.threshold` oraz
+`cutoff.removed`. Brak tej sekcji oznacza, że próg nie odrzucił żadnego
+kandydata lub zapytanie odpadło wcześniej. Zwykłe `tool_search` nadal
+zwraca jedynie liczbę odrzuconych wyników w polu `dropped`.

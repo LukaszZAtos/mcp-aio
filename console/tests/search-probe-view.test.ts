@@ -76,6 +76,13 @@ const offDomain = probeToolSearch(catalog, 'zamow pizze z ananasem', 'pl')
 assert.equal(offDomain.rejected, true)
 assert.equal(offDomain.count, 0)
 assert.equal(offDomain.matches.length, 0)
+assert.equal(offDomain.cutoff, undefined)
+const gitProbe = probeToolSearch(catalog, 'git', 'en')
+assert.ok(gitProbe.cutoff)
+assert.ok(gitProbe.cutoff.removed.some(item => item.name === 'env_check'))
+assert.ok(gitProbe.cutoff.removed.every(item => item.score < gitProbe.cutoff!.threshold))
+assert.ok(gitProbe.cutoff.removed.every(item => !gitProbe.matches.some(hit => hit.name === item.name)))
+assert.ok(gitProbe.cutoff.removed.length + gitProbe.count <= 8)
 assert.ok(offDomain.nearestTools.length > 0, 'off-domain result lists nearest catalog tools as hints')
 
 assert.equal(isProbeLang('pl'), true)
@@ -176,6 +183,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
           lang: 'pl',
           count: 1,
           rejected: false,
+          cutoff: { threshold: 155.775, removed: [{ name: 'memory_list', score: 32.5 }] },
           matches: [
             {
               name: 'memory_set',
@@ -254,6 +262,11 @@ try {
   assert.deepEqual(calls[0]!.body, { query: 'zapisz notatke w pamieci', lang: 'pl' })
   assert.ok(text.includes('memory_set'), 'top tool name is shown')
   assert.ok(text.includes('207.7 pts'), 'score is shown')
+  const filtered = win.document.querySelector('details')
+  assert.ok(filtered && !filtered.open)
+  assert.ok(filtered.textContent?.includes('155.775'))
+  assert.ok(filtered.textContent?.includes('memory_list'))
+  assert.ok(filtered.textContent?.includes('32.5 pts'))
   assert.ok(text.includes('Action matches the “save” intent'), 'action-match reason is localized')
   assert.ok(text.includes('Word “zapisz”: tool name (+6.4)'), 'word match reason is localized')
   assert.ok(text.includes('action match bonus (×1.35)'), 'score event reason is localized')
@@ -269,6 +282,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 30))
   })
   text = win.document.body.textContent ?? ''
+  assert.equal(win.document.querySelector('details'), null)
   assert.ok(text.includes('Outside the tool domain'), 'off-domain heading is visible')
   assert.ok(text.includes('This query would be rejected.'), 'off-domain explanation is visible')
   assert.ok(text.includes('tool_search'), 'nearest tools are shown as hints')

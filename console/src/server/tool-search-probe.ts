@@ -40,12 +40,20 @@ export function probeToolSearch(
   lang: ProbeLang = 'en',
 ): ToolSearchProbeResponse {
   const cleanQuery = query.trim()
-  const result = searchToolCatalog(catalog, { query: cleanQuery, limit: PROBE_LIMIT, explain: true })
+  let cutoff: ToolSearchProbeResponse['cutoff']
+  const result = searchToolCatalog(catalog, {
+    query: cleanQuery, limit: PROBE_LIMIT, explain: true,
+    onCutoff({ threshold, candidates }) {
+      const removed = candidates.filter(item => !item.kept).map(({ name, score }) => ({ name, score }))
+      if (removed.length) cutoff = { threshold, removed }
+    },
+  })
   const groupByTool = new Map(catalog.map((entry) => [entry.name, entry.group]))
   return {
     query: cleanQuery,
     lang,
     count: result.count,
+    ...(cutoff ? { cutoff } : {}),
     rejected: result.count === 0,
     matches: result.matches.map((match) => ({
       name: match.name,

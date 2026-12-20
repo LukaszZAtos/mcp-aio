@@ -831,6 +831,7 @@ export const pl = {
   'search.results.title': 'Wyniki dla „{query}”',
   'search.results.count': 'Pokazano: {count}',
   'search.results.lang': 'język: {lang}',
+  'search.results.filtered': 'Narzędzia poniżej progu {threshold} pkt ({count})',
   'search.results.score': '{score} pkt',
   'search.action.matched': 'Akcja pasuje do intencji „{intent}”',
   'search.action.mismatch': 'Akcja nie pasuje do intencji „{intent}”',

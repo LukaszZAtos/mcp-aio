@@ -470,3 +470,23 @@ pozwalają operatorowi sprawdzić otwarte rezerwacje i zapisać zweryfikowany
 wynik dostawcy. Rezerwacja pozostaje w budżecie do czasu rozliczenia.
 Testy w `console/tests/token-budget.test.ts` obejmują działający proces,
 wpis bez PID, równoczesne potwierdzenia oraz sprzeczne decyzje.
+
+### Etap 4. Wpływ filtrowania na trafność pierwszej trójki
+
+Oba pomiary `npm run --silent eval:usage-ranking` i
+`npm run --silent eval:usage-ambiguous` porównują teraz tę samą listę
+przed zastosowaniem progu i po nim. Pole `top3BeforeCutoff` podaje liczbę
+trafień przed filtrowaniem. `lostToCutoff` i `gainedFromCutoff` liczą osobno
+straty i zyski dla poszczególnych zapytań. Pomiar nie zmienia odpowiedzi MCP.
+
+| Zestaw na katalogu 382 narzędzi z 03a9d379 | Przed progiem | Straty | Zyski | Po progu |
+| --- | ---: | ---: | ---: | ---: |
+| Kontrolny z historią | 182/182 | 0 | 0 | 182/182 |
+| Niejednoznaczny bez historii | 55/80 | 3 | 0 | 52/80 |
+| Niejednoznaczny z historią | 57/80 | 3 | 0 | 54/80 |
+
+Zysk z historii wynosi 2,5 punktu procentowego przy celu 5 punktów.
+Próba zachowania dodatkowych narzędzi odczytu dla zapytań wielowyrazowych
+zwiększyła rozmiar odpowiedzi na zestawie niejednoznacznym z 37 709 do
+38 425 bajtów bez poprawy trafności. Reguła nie weszła do produkcji.
+Kolejne warianty należy opracowywać na odrębnych przykładach treningowych.
