@@ -29,7 +29,8 @@ export function registerMemoryTools(
     'memory_set',
     {
       title: 'Save a persistent memory note',
-      description: 'Store or append a durable note under a key with optional tags.',
+      description:
+        'Store or append a durable note under a key with optional tags. A near-identical fact is deduplicated against the existing note and returns action "duplicate" with the existing id and updated updatedAt. A contradicting fact is stored as a new note and the older note is marked supersededBy it.',
       inputSchema: z.object({
         key: z.string().min(1).max(200).describe('Hierarchical key, e.g. architecture/overview'),
         value: z.string().min(1).max(100_000).describe('Note content'),
@@ -41,11 +42,19 @@ export function registerMemoryTools(
     },
     async (args) => {
       try {
-        const record = await memory.set(args.key, args.value, args.tags, args.mode, {
+        const result = await memory.save(args.key, args.value, args.tags, args.mode, {
           author: context.agent,
           sessionId: context.sessionId,
         })
-        return okJson({ record })
+        return okJson({
+          id: result.record.key,
+          record: result.record,
+          action: result.action,
+          duplicate: result.duplicate,
+          duplicateOf: result.duplicateOf,
+          superseded: result.superseded,
+          message: result.message,
+        })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -86,10 +95,16 @@ export function registerMemoryTools(
     'memory_search',
     {
       title: 'Search memory notes',
-      description: 'Search stored memory notes by keywords and optional tag.',
+      description:
+        'Search stored memory notes by keywords and optional tag. Superseded notes are hidden by default; set includeSuperseded to true to read them too.',
       inputSchema: z.object({
         query: z.string().max(400).default(''),
         tag: z.string().max(60).optional(),
+        includeSuperseded: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe('Include notes marked supersededBy a newer fact; off by default.'),
         limit: limitField,
         offset: offsetField,
         cursor: cursorField,
@@ -106,12 +121,24 @@ export function registerMemoryTools(
         )
         if (pageArgs.error) return pageArgs.error
         const detail = resolveDetail(args.detail)
-        const res = await memory.search({ query: args.query, tag: args.tag, limit: 1_000_000, offset: 0 })
+        const res = await memory.search({
+          query: args.query,
+          tag: args.tag,
+          includeSuperseded: args.includeSuperseded,
+          limit: 1_000_000,
+          offset: 0,
+        })
         const page = paginateItems(res.hits, pageArgs.window)
         const hits =
           detail === 'full'
             ? page.items
-            : page.items.map((hit) => ({ id: hit.key, key: hit.key, title: hit.key, score: hit.score }))
+            : page.items.map((hit) => ({
+                id: hit.key,
+                key: hit.key,
+                title: hit.key,
+                score: hit.score,
+                supersededBy: hit.supersededBy,
+              }))
         return okJson({
           hits,
           total: page.total,
@@ -162,6 +189,7 @@ export function registerMemoryTools(
                 tags: item.tags,
                 updatedAt: item.updatedAt,
                 chars: item.value.length,
+                supersededBy: item.supersededBy,
               }))
             : page.items.map((item) => ({ id: item.key, key: item.key, title: item.key }))
         return okJson({

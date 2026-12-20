@@ -60,3 +60,40 @@ suite.
    fix the cause or revert the change, and run `--gate` again on the same
    frozen set.
 5. Record the before/after result in the task proof and CHANGELOG.
+
+## Memory save dedupe and superseded facts (R344)
+
+`memory_set` keeps the saved facts clean offline, with no model and no network:
+
+- **Duplicate on save**: a new fact whose content tokens are at or above the
+  duplicate threshold (`DUPLICATE_JACCARD_THRESHOLD = 0.85`, multiset Jaccard
+  over lowercase word/number tokens without general grammar stopwords) is not
+  created as a second entry. Punctuation, casing and sentence order do not
+  change the token multiset. The reply returns `action: "duplicate"`,
+  `duplicate: true`, `duplicateOf` and `id` set to the existing note key,
+  updates the existing note's `updatedAt`, and keeps one entry.
+- **Contradiction on save**: a new fact with the same leading frame and a
+  different content-only value tail (for example a different single value,
+  numeric value or name) creates the new note and marks each older
+  contradicting note with `supersededBy: <new key>`. The old note stays on disk
+  and readable with `memory_get` and `memory_list`; it is never deleted. The
+  reply has `action: "created"`, `duplicate: false`, `superseded: [old keys]`
+  and a message naming what happened. If the new fact is saved under the same
+  key as the contradicting old fact, the new fact gets a derived key
+  (`<key>~2`, then `~3`, ...) and the old note stays at its original key with
+  `supersededBy` set to the new key, so the old note is still readable.
+- **Search flag**: `memory_search` hides notes with `supersededBy` set by
+  default and returns the new note. Pass `includeSuperseded: true` in the
+  request to include superseded notes too; the flag is in the tool input
+  schema and defaults to `false`. Compact and full hits carry the note's
+  `supersededBy` value, and `memory_list` full rows include it as well.
+
+The rules use general token overlap and general grammar frames (copulas,
+scalar verbs and prepositions), not rules keyed on specific text, ids or tool
+names. Pairs that share only a topic (for example different attributes,
+compatible verbs such as `uses`/`has`, or an added value word) stay separate
+and active. The frame boundaries are general constants next to the duplicate
+threshold: one subject content token before a copula or scalar verb, and two
+content tokens before a prepositional frame. Boundary tests live in
+`console/tests/state.test.ts` and use artificial values, no wall-clock timing
+and no network.

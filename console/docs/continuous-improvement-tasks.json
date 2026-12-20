@@ -126,10 +126,11 @@
         { "taskIds": ["T103"], "r": "R337", "class": "process/CI", "planned": false, "status": "landed", "summary": "Site deploy follows main and Page waits for deploy; proof r337-site-deploy-follows-main.md" },
         { "taskIds": ["T104"], "r": "R338", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Second round of gateway self-use findings; proof r338-gateway-self-use-2.md" },
         { "taskIds": ["T105"], "r": "R339", "class": "process/CI", "planned": false, "status": "landed", "summary": "Fixed memory recall regression gate (RAG recall@1/@5 and latency thresholds) in CI; proof r339-memory-recall-gate.md" },
-        { "taskIds": [], "r": "R343", "class": "guard/test", "planned": false, "status": "landed", "summary": "Close registry contract U2 and U3 offline (13 verified, 1 unverified U1 D30); fixes HTTP 425 retry and registry transport guard; proof r343-registry-contract-u2-u3.md" }
+        { "taskIds": [], "r": "R343", "class": "guard/test", "planned": false, "status": "landed", "summary": "Close registry contract U2 and U3 offline (13 verified, 1 unverified U1 D30); fixes HTTP 425 retry and registry transport guard; proof r343-registry-contract-u2-u3.md" },
+        { "taskIds": ["T111"], "r": "R344", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Memory save dedupe and contradiction supersede with memory_search includeSuperseded flag; proof r344-memory-dedupe-conflict.md" }
       ],
       "fixes": ["R331", "R335", "R336", "R338", "R340", "R343"],
-      "notes": "Round 32 completes 5/5: T95/R335, T96/R336, T97/R340, T98/R341 and T99/R342 all landed with proofs. Parallel T100-T105 and unplanned R343 are landed too. T99/R342 delivered a hash-chain registry ledger, not the dated v1.8.37-v1.8.41 release ledger; R348 carries that gap. R347 (parallel blocker proof r347-sdk-2-6-1.md) and Codex commits 80ee4ca0/cfae6ae4 have no round 32 task row; R344 is absent and unclaimed."
+      "notes": "Round 32 completes 5/5: T95/R335, T96/R336, T97/R340, T98/R341 and T99/R342 all landed with proofs. Parallel T100-T105 and unplanned R343 are landed too. T99/R342 delivered a hash-chain registry ledger, not the dated v1.8.37-v1.8.41 release ledger; R348 carries that gap. R347 (parallel blocker proof r347-sdk-2-6-1.md) and Codex commits 80ee4ca0/cfae6ae4 have no round 32 task row; R344/T111 (memory save dedupe and contradiction supersede, proof r344-memory-dedupe-conflict.md) is landed unplanned too."
     },
     {
       "round": 33,

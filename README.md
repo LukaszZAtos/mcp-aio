@@ -88,12 +88,12 @@ Every connection picks a profile. Start with `gateway` and widen only when a tas
 | Profile | Best for | Size | Schema tokens (`tools/list`) |
 | --- | --- | --- | --- |
 | `gateway` | General work through `tool_search` and `tool_dispatch` (includes `submit_feedback`) | 5 entries | 2,525 |
-| `minimal` | The smallest useful core set | 21 entries | 11,360 |
-| `coding` | Files, tests and sandboxes | 40 entries | 20,293 |
-| `orchestrator` | Multi-agent work | 57 entries | 32,406 |
-| `research` | Search, RAG and sources | 180 entries | 87,378 |
-| `ops` | Operations and hosting | 227 entries | 110,947 |
-| `full` | Everything in the registry | 382 entries | 186,796 |
+| `minimal` | The smallest useful core set | 21 entries | 11,626 |
+| `coding` | Files, tests and sandboxes | 40 entries | 20,559 |
+| `orchestrator` | Multi-agent work | 57 entries | 32,672 |
+| `research` | Search, RAG and sources | 180 entries | 87,644 |
+| `ops` | Operations and hosting | 227 entries | 111,213 |
+| `full` | Everything in the registry | 382 entries | 187,062 |
 
 Choose the profile with `?profile=<id>` on the URL or `X-MCP-Profile: <id>`. A token locked to a profile or group list cannot be widened. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md) and [console/docs/tool-search-quality.md](console/docs/tool-search-quality.md).
 

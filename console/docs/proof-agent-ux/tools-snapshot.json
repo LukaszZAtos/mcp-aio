@@ -373,7 +373,7 @@
     },
     "minimal": {
       "count": 21,
-      "hash": "8b44960bbcfb1f7dd3931cc1e2387f8a683ed25e2be0e2f8117a71cf6b563d91",
+      "hash": "8de5201befbaf24124e660445fbfa6bad39abf0742cf6e67ff3c23c65e97f312",
       "tools": [
         {
           "name": "capability_lookup",
@@ -787,6 +787,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -808,7 +815,8 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
                   }
@@ -1084,6 +1092,11 @@
                 ],
                 "type": "string"
               },
+              "includeSuperseded": {
+                "default": false,
+                "description": "Include notes marked supersededBy a newer fact; off by default.",
+                "type": "boolean"
+              },
               "limit": {
                 "description": "Minimum value: 1. Maximum value: 500.",
                 "maximum": 500,
@@ -1306,6 +1319,34 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "action": {
+                    "description": "What the save did.",
+                    "enum": [
+                      "created",
+                      "updated",
+                      "duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "duplicate": {
+                    "description": "True when an existing near-identical note was kept.",
+                    "type": "boolean"
+                  },
+                  "duplicateOf": {
+                    "description": "Existing note key for a duplicate; otherwise null.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "Key of the saved note, or the existing note when duplicate.",
+                    "type": "string"
+                  },
+                  "message": {
+                    "description": "Human-readable summary of what the save did.",
+                    "type": "string"
+                  },
                   "record": {
                     "additionalProperties": false,
                     "properties": {
@@ -1333,6 +1374,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -1354,13 +1402,27 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
+                  },
+                  "superseded": {
+                    "description": "Older contradicting note keys marked supersededBy this note.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
-                  "record"
+                  "id",
+                  "record",
+                  "action",
+                  "duplicate",
+                  "duplicateOf",
+                  "superseded",
+                  "message"
                 ],
                 "type": "object"
               },
@@ -2713,7 +2775,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "f75d1ecb10b49dc0fd237351282614ed1df521f552c622663f7c0ccb7ba5458c",
+      "hash": "70a83a926861c107d774027e41c31cfa58821c6394fabc16c9d4b3cb454578e8",
       "tools": [
         {
           "name": "artifact_delete",
@@ -4083,6 +4145,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -4104,7 +4173,8 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
                   }
@@ -4380,6 +4450,11 @@
                 ],
                 "type": "string"
               },
+              "includeSuperseded": {
+                "default": false,
+                "description": "Include notes marked supersededBy a newer fact; off by default.",
+                "type": "boolean"
+              },
               "limit": {
                 "description": "Minimum value: 1. Maximum value: 500.",
                 "maximum": 500,
@@ -4602,6 +4677,34 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "action": {
+                    "description": "What the save did.",
+                    "enum": [
+                      "created",
+                      "updated",
+                      "duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "duplicate": {
+                    "description": "True when an existing near-identical note was kept.",
+                    "type": "boolean"
+                  },
+                  "duplicateOf": {
+                    "description": "Existing note key for a duplicate; otherwise null.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "Key of the saved note, or the existing note when duplicate.",
+                    "type": "string"
+                  },
+                  "message": {
+                    "description": "Human-readable summary of what the save did.",
+                    "type": "string"
+                  },
                   "record": {
                     "additionalProperties": false,
                     "properties": {
@@ -4629,6 +4732,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -4650,13 +4760,27 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
+                  },
+                  "superseded": {
+                    "description": "Older contradicting note keys marked supersededBy this note.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
-                  "record"
+                  "id",
+                  "record",
+                  "action",
+                  "duplicate",
+                  "duplicateOf",
+                  "superseded",
+                  "message"
                 ],
                 "type": "object"
               },
@@ -6222,7 +6346,7 @@
     },
     "orchestrator": {
       "count": 57,
-      "hash": "4f2861fac5acedbafc05327fe2abd16dd1c5ed9fecd3fc6149bed6806550b487",
+      "hash": "39c81be66bd6e66dab102231e3d5679557a7cb7d6546a42233975ca27a2e315a",
       "tools": [
         {
           "name": "archive_read",
@@ -9192,6 +9316,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -9213,7 +9344,8 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
                   }
@@ -9489,6 +9621,11 @@
                 ],
                 "type": "string"
               },
+              "includeSuperseded": {
+                "default": false,
+                "description": "Include notes marked supersededBy a newer fact; off by default.",
+                "type": "boolean"
+              },
               "limit": {
                 "description": "Minimum value: 1. Maximum value: 500.",
                 "maximum": 500,
@@ -9711,6 +9848,34 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "action": {
+                    "description": "What the save did.",
+                    "enum": [
+                      "created",
+                      "updated",
+                      "duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "duplicate": {
+                    "description": "True when an existing near-identical note was kept.",
+                    "type": "boolean"
+                  },
+                  "duplicateOf": {
+                    "description": "Existing note key for a duplicate; otherwise null.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "Key of the saved note, or the existing note when duplicate.",
+                    "type": "string"
+                  },
+                  "message": {
+                    "description": "Human-readable summary of what the save did.",
+                    "type": "string"
+                  },
                   "record": {
                     "additionalProperties": false,
                     "properties": {
@@ -9738,6 +9903,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -9759,13 +9931,27 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
+                  },
+                  "superseded": {
+                    "description": "Older contradicting note keys marked supersededBy this note.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
-                  "record"
+                  "id",
+                  "record",
+                  "action",
+                  "duplicate",
+                  "duplicateOf",
+                  "superseded",
+                  "message"
                 ],
                 "type": "object"
               },
@@ -12483,7 +12669,7 @@
     },
     "research": {
       "count": 180,
-      "hash": "1ea15aef8b836c0a7a0af4351fd4ca4c8713eeaaf3572d8fd423adad6acefe8f",
+      "hash": "8f56615f131f00e8565917e61e8a1595e8013535d8262b3e7cc4aa02d2dcf811",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -20882,6 +21068,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -20903,7 +21096,8 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
                   }
@@ -21179,6 +21373,11 @@
                 ],
                 "type": "string"
               },
+              "includeSuperseded": {
+                "default": false,
+                "description": "Include notes marked supersededBy a newer fact; off by default.",
+                "type": "boolean"
+              },
               "limit": {
                 "description": "Minimum value: 1. Maximum value: 500.",
                 "maximum": 500,
@@ -21401,6 +21600,34 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "action": {
+                    "description": "What the save did.",
+                    "enum": [
+                      "created",
+                      "updated",
+                      "duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "duplicate": {
+                    "description": "True when an existing near-identical note was kept.",
+                    "type": "boolean"
+                  },
+                  "duplicateOf": {
+                    "description": "Existing note key for a duplicate; otherwise null.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "Key of the saved note, or the existing note when duplicate.",
+                    "type": "string"
+                  },
+                  "message": {
+                    "description": "Human-readable summary of what the save did.",
+                    "type": "string"
+                  },
                   "record": {
                     "additionalProperties": false,
                     "properties": {
@@ -21428,6 +21655,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -21449,13 +21683,27 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
+                  },
+                  "superseded": {
+                    "description": "Older contradicting note keys marked supersededBy this note.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
-                  "record"
+                  "id",
+                  "record",
+                  "action",
+                  "duplicate",
+                  "duplicateOf",
+                  "superseded",
+                  "message"
                 ],
                 "type": "object"
               },
@@ -25316,7 +25564,7 @@
     },
     "ops": {
       "count": 227,
-      "hash": "685e6414a0f3f655cd8342eb4c86a88707c65b5b676b98f5bf4b73d20ceac58d",
+      "hash": "0b200e16e6eb67990b432e7d166c3e2c432bee59b65e3f12e8b33a810007e391",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -35369,6 +35617,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -35390,7 +35645,8 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
                   }
@@ -35666,6 +35922,11 @@
                 ],
                 "type": "string"
               },
+              "includeSuperseded": {
+                "default": false,
+                "description": "Include notes marked supersededBy a newer fact; off by default.",
+                "type": "boolean"
+              },
               "limit": {
                 "description": "Minimum value: 1. Maximum value: 500.",
                 "maximum": 500,
@@ -35888,6 +36149,34 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "action": {
+                    "description": "What the save did.",
+                    "enum": [
+                      "created",
+                      "updated",
+                      "duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "duplicate": {
+                    "description": "True when an existing near-identical note was kept.",
+                    "type": "boolean"
+                  },
+                  "duplicateOf": {
+                    "description": "Existing note key for a duplicate; otherwise null.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "Key of the saved note, or the existing note when duplicate.",
+                    "type": "string"
+                  },
+                  "message": {
+                    "description": "Human-readable summary of what the save did.",
+                    "type": "string"
+                  },
                   "record": {
                     "additionalProperties": false,
                     "properties": {
@@ -35915,6 +36204,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -35936,13 +36232,27 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
+                  },
+                  "superseded": {
+                    "description": "Older contradicting note keys marked supersededBy this note.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
-                  "record"
+                  "id",
+                  "record",
+                  "action",
+                  "duplicate",
+                  "duplicateOf",
+                  "superseded",
+                  "message"
                 ],
                 "type": "object"
               },
@@ -41462,7 +41772,7 @@
     },
     "full": {
       "count": 382,
-      "hash": "40b61a23b8c0b7f8f33b5394cf5a992e92ef744656fc7b349b9215280b14716a",
+      "hash": "4a2996e0682a4c75ad73ee0f9b9d82fd74263913264721dc69571e1a0b4f0666",
       "tools": [
         {
           "name": "agent_activity",
@@ -57661,6 +57971,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -57682,7 +57999,8 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
                   }
@@ -57958,6 +58276,11 @@
                 ],
                 "type": "string"
               },
+              "includeSuperseded": {
+                "default": false,
+                "description": "Include notes marked supersededBy a newer fact; off by default.",
+                "type": "boolean"
+              },
               "limit": {
                 "description": "Minimum value: 1. Maximum value: 500.",
                 "maximum": 500,
@@ -58180,6 +58503,34 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "action": {
+                    "description": "What the save did.",
+                    "enum": [
+                      "created",
+                      "updated",
+                      "duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "duplicate": {
+                    "description": "True when an existing near-identical note was kept.",
+                    "type": "boolean"
+                  },
+                  "duplicateOf": {
+                    "description": "Existing note key for a duplicate; otherwise null.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "Key of the saved note, or the existing note when duplicate.",
+                    "type": "string"
+                  },
+                  "message": {
+                    "description": "Human-readable summary of what the save did.",
+                    "type": "string"
+                  },
                   "record": {
                     "additionalProperties": false,
                     "properties": {
@@ -58207,6 +58558,13 @@
                           "null"
                         ]
                       },
+                      "supersededBy": {
+                        "description": "Key of the newer contradicting note that superseded this one; null while active.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "tags": {
                         "items": {
                           "type": "string"
@@ -58228,13 +58586,27 @@
                       "authors",
                       "sessionId",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "supersededBy"
                     ],
                     "type": "object"
+                  },
+                  "superseded": {
+                    "description": "Older contradicting note keys marked supersededBy this note.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
-                  "record"
+                  "id",
+                  "record",
+                  "action",
+                  "duplicate",
+                  "duplicateOf",
+                  "superseded",
+                  "message"
                 ],
                 "type": "object"
               },

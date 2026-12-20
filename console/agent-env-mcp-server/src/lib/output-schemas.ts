@@ -29,6 +29,7 @@ const memoryRecord = z.object({
   sessionId: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  supersededBy: z.string().nullable().describe('Key of the newer contradicting note that superseded this one; null while active.'),
 })
 
 const corruptSummary = z.object({
@@ -184,7 +185,15 @@ export const readOnlyResultSchema = z
 
 /** The tool name -> the fields of its result. One entry per structured tool. */
 export const OUTPUT_SHAPES = {
-  memory_set: { record: memoryRecord },
+  memory_set: {
+    id: z.string().describe('Key of the saved note, or the existing note when duplicate.'),
+    record: memoryRecord,
+    action: z.enum(['created', 'updated', 'duplicate']).describe('What the save did.'),
+    duplicate: z.boolean().describe('True when an existing near-identical note was kept.'),
+    duplicateOf: z.string().nullable().describe('Existing note key for a duplicate; otherwise null.'),
+    superseded: z.array(z.string()).describe('Older contradicting note keys marked supersededBy this note.'),
+    message: z.string().describe('Human-readable summary of what the save did.'),
+  },
   memory_get: { record: memoryRecord },
   memory_search: { hits: z.array(memoryHit), total: z.number(), corrupt: corruptSummary },
   memory_list: {

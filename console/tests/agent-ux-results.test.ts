@@ -207,7 +207,7 @@ async function main(): Promise<void> {
     const full = await call('memory_list', { prefix: 'r3/', limit: 2, detail: 'full' })
     assert.equal(full.result.isError, undefined, full.text)
     assert.equal(full.json.detail, 'full')
-    assert.deepEqual(Object.keys(full.json.items[0]).sort(), ['chars', 'id', 'key', 'tags', 'title', 'updatedAt'])
+    assert.deepEqual(Object.keys(full.json.items[0]).sort(), ['chars', 'id', 'key', 'supersededBy', 'tags', 'title', 'updatedAt'])
 
     // 2. Pagination walks the whole list without duplicates or gaps.
     const seen: string[] = []
@@ -238,7 +238,7 @@ async function main(): Promise<void> {
     const compactSearch = await call('memory_search', { query: 'Representative', limit: 2 })
     assert.equal(compactSearch.result.isError, undefined, compactSearch.text)
     assert.equal(compactSearch.json.detail, 'compact')
-    assert.deepEqual(Object.keys(compactSearch.json.hits[0]).sort(), ['id', 'key', 'score', 'title'])
+    assert.deepEqual(Object.keys(compactSearch.json.hits[0]).sort(), ['id', 'key', 'score', 'supersededBy', 'title'])
     const fullSearch = await call('memory_search', { query: 'Representative', limit: 1, detail: 'full' })
     assert.ok(typeof fullSearch.json.hits[0].excerpt === 'string')
     assert.ok(Array.isArray(fullSearch.json.hits[0].tags))

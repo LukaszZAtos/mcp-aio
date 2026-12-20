@@ -10,6 +10,12 @@ import {
   quarantineFile,
   type CorruptSummary,
 } from './quarantine.js'
+import {
+  DUPLICATE_JACCARD_THRESHOLD,
+  areDuplicateFacts,
+  factJaccard,
+  isContradictingFact,
+} from './memory-facts.js'
 
 export interface MemoryRecord {
   key: string
@@ -20,6 +26,8 @@ export interface MemoryRecord {
   sessionId: string | null
   createdAt: string
   updatedAt: string
+  /** Key of the newer fact that superseded this note, or null while active. */
+  supersededBy: string | null
 }
 
 export interface MemorySearchHit {
@@ -28,6 +36,28 @@ export interface MemorySearchHit {
   score: number
   excerpt: string
   updatedAt: string
+  supersededBy: string | null
+}
+
+export type MemorySaveAction = 'created' | 'updated' | 'duplicate'
+
+export interface MemorySaveResult {
+  record: MemoryRecord
+  action: MemorySaveAction
+  duplicate: boolean
+  duplicateOf: string | null
+  superseded: string[]
+  message: string
+}
+
+function nextTimestamp(previous?: string): string {
+  const now = Date.now()
+  const prev = previous ? Date.parse(previous) : Number.NaN
+  return new Date(Number.isFinite(prev) && now <= prev ? prev + 1 : now).toISOString()
+}
+
+function unionStrings(left: string[], right: string[]): string[] {
+  return Array.from(new Set([...left, ...right]))
 }
 
 function keyToFileName(key: string): string {
@@ -67,6 +97,7 @@ function normalizeMemoryRecord(parsed: unknown): MemoryRecord | null {
     sessionId: typeof obj.sessionId === 'string' && obj.sessionId.trim() ? obj.sessionId.trim() : null,
     createdAt: typeof obj.createdAt === 'string' && obj.createdAt ? obj.createdAt : now,
     updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt ? obj.updatedAt : now,
+    supersededBy: typeof obj.supersededBy === 'string' && obj.supersededBy.trim() ? obj.supersededBy.trim() : null,
   }
 }
 
@@ -135,40 +166,163 @@ export class MemoryStore {
     mode: 'overwrite' | 'append' = 'overwrite',
     meta?: { author?: string | null; sessionId?: string | null },
   ): Promise<MemoryRecord> {
+    return (await this.save(key, value, tags, mode, meta)).record
+  }
+
+  /**
+   * Save with offline dedupe and contradiction handling.
+   *
+   * - A near-identical value returns the existing note, updates its updatedAt
+   *   and writes no second entry (action "duplicate").
+   * - A contradicting value creates the new note and marks each older
+   *   contradicting note with supersededBy; the old notes stay on disk. For the
+   *   same key, the new fact is saved under a derived key so the old note remains
+   *   readable at its original key.
+   * - Non-contradicting same-key overwrites keep their update semantics (append still appends).
+   */
+  async save(
+    key: string,
+    value: string,
+    tags: string[] | unknown = [],
+    mode: 'overwrite' | 'append' = 'overwrite',
+    meta?: { author?: string | null; sessionId?: string | null },
+  ): Promise<MemorySaveResult> {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
 
     return withLock(this.lockDir, `memory-${keyToFileName(normalized)}`, async () => {
       const existing = await this.get(normalized)
-      const now = new Date().toISOString()
+      const all = await this.list()
+      const active = all.filter((record) => !record.supersededBy && record.key !== normalized)
       const author = meta?.author ?? existing?.author ?? null
-      const authorsSet = new Set<string>(existing?.authors ?? [])
-      if (author) authorsSet.add(author)
-
       const incomingTags = normalizeStringList(tags, true)
+
+      if (mode === 'overwrite' && existing && areDuplicateFacts(existing.value, value)) {
+        const record: MemoryRecord = {
+          ...existing,
+          tags: unionStrings(existing.tags, incomingTags),
+          author,
+          authors: author ? unionStrings(existing.authors, [author]) : existing.authors,
+          sessionId: meta?.sessionId ?? existing.sessionId,
+          updatedAt: nextTimestamp(existing.updatedAt),
+        }
+        await writeFileAtomic(filePath, JSON.stringify(record, null, 2))
+        return {
+          record,
+          action: 'duplicate',
+          duplicate: true,
+          duplicateOf: existing.key,
+          superseded: [],
+          message: `Duplicate fact: kept existing memory note "${existing.key}" and updated its updatedAt; no new entry was created.`,
+        }
+      }
+
+      if (mode === 'overwrite') {
+        const duplicate = active
+          .map((record) => ({ record, similarity: factJaccard(record.value, value) }))
+          .filter((item) => item.similarity >= DUPLICATE_JACCARD_THRESHOLD)
+          .sort((a, b) => b.similarity - a.similarity || b.record.updatedAt.localeCompare(a.record.updatedAt))[0]
+        if (duplicate) {
+          const target = duplicate.record
+          const updated: MemoryRecord = {
+            ...target,
+            tags: unionStrings(target.tags, incomingTags),
+            author: target.author ?? author,
+            authors: author ? unionStrings(target.authors, [author]) : target.authors,
+            sessionId: target.sessionId ?? meta?.sessionId ?? null,
+            updatedAt: nextTimestamp(target.updatedAt),
+          }
+          await writeFileAtomic(join(this.dir, keyToFileName(target.key)), JSON.stringify(updated, null, 2))
+          return {
+            record: updated,
+            action: 'duplicate',
+            duplicate: true,
+            duplicateOf: target.key,
+            superseded: [],
+            message: `Duplicate fact: kept existing memory note "${target.key}" and updated its updatedAt; no new entry for "${normalized}" was created.`,
+          }
+        }
+      }
+
+      const now = nextTimestamp(existing?.updatedAt)
+      const sameKeyContradiction =
+        mode === 'overwrite' && existing !== null && isContradictingFact(existing.value, value)
+      let targetKey = normalized
+      let targetFilePath = filePath
+      if (sameKeyContradiction) {
+        targetKey = this.deriveSupersedingKey(normalized, all)
+        targetFilePath = join(this.dir, keyToFileName(targetKey))
+      }
+      const replacedExisting = mode === 'append' ? existing : sameKeyContradiction ? null : existing
+      const authorsSet = new Set<string>(replacedExisting?.authors ?? [])
+      if (author) authorsSet.add(author)
       const mergedTags = Array.from(
-        new Set(mode === 'append' ? [...(existing?.tags ?? []), ...incomingTags] : incomingTags),
+        new Set(mode === 'append' ? [...(replacedExisting?.tags ?? []), ...incomingTags] : incomingTags),
       )
-
       const nextValue =
-        mode === 'append' && existing
-          ? `${existing.value.trimEnd()}\n\n${value}`
-          : value
-
+        mode === 'append' && replacedExisting ? `${replacedExisting.value.trimEnd()}\n\n${value}` : value
       const record: MemoryRecord = {
-        key: normalized,
+        key: targetKey,
         value: nextValue,
         tags: mergedTags,
         author,
         authors: Array.from(authorsSet),
-        sessionId: meta?.sessionId ?? existing?.sessionId ?? null,
-        createdAt: existing?.createdAt ?? now,
+        sessionId: meta?.sessionId ?? replacedExisting?.sessionId ?? null,
+        createdAt: replacedExisting?.createdAt ?? now,
         updatedAt: now,
+        supersededBy: mode === 'append' ? replacedExisting?.supersededBy ?? null : null,
       }
 
-      await writeFileAtomic(filePath, JSON.stringify(record, null, 2))
-      return record
+      const superseded: string[] = []
+      if (sameKeyContradiction && existing) superseded.push(existing.key)
+      if (mode === 'overwrite') {
+        for (const old of active) {
+          if (!isContradictingFact(old.value, value)) continue
+          superseded.push(old.key)
+        }
+      }
+
+      await writeFileAtomic(targetFilePath, JSON.stringify(record, null, 2))
+      for (const oldKey of superseded) {
+        const old = all.find((item) => item.key === oldKey)
+        if (!old) continue
+        const updatedOld: MemoryRecord = { ...old, supersededBy: targetKey }
+        await writeFileAtomic(join(this.dir, keyToFileName(oldKey)), JSON.stringify(updatedOld, null, 2))
+      }
+
+      if (superseded.length > 0) {
+        return {
+          record,
+          action: 'created',
+          duplicate: false,
+          duplicateOf: null,
+          superseded,
+          message: sameKeyContradiction && existing
+            ? `Saved contradicting fact as new memory note "${targetKey}" and marked "${existing.key}" as superseded (supersededBy: "${targetKey}"); the old note stays readable.`
+            : `Saved new memory note "${targetKey}" and marked ${superseded.length} contradicting older note(s) as superseded: ${superseded.join(', ')}.`,
+        }
+      }
+      return {
+        record,
+        action: existing ? 'updated' : 'created',
+        duplicate: false,
+        duplicateOf: null,
+        superseded: [],
+        message: existing ? `Updated memory note "${normalized}".` : `Saved new memory note "${normalized}".`,
+      }
     })
+  }
+
+  private deriveSupersedingKey(normalized: string, all: MemoryRecord[]): string {
+    const base = normalized.length > 180 ? normalized.slice(0, 180) : normalized
+    const taken = new Set(all.map((record) => record.key))
+    let counter = 2
+    let candidate = `${base}~${counter}`
+    while (candidate === normalized || taken.has(candidate)) {
+      counter += 1
+      candidate = `${base}~${counter}`
+    }
+    return candidate
   }
 
   async list(options?: { prefix?: string; tag?: string }): Promise<MemoryRecord[]> {
@@ -213,13 +367,15 @@ export class MemoryStore {
     tag?: string
     limit?: number
     offset?: number
+    includeSuperseded?: boolean
   }): Promise<{ hits: MemorySearchHit[]; total: number }> {
     const all = await this.list({ tag: options.tag })
+    const visible = options.includeSuperseded ? all : all.filter((record) => !record.supersededBy)
     const query = options.query.trim().toLowerCase()
     const terms = query.split(/\s+/).filter(Boolean)
 
     const scored: MemorySearchHit[] = []
-    for (const record of all) {
+    for (const record of visible) {
       const keyLower = record.key.toLowerCase()
       const valLower = record.value.toLowerCase()
       const tagsLower = record.tags.join(' ').toLowerCase()
@@ -248,6 +404,7 @@ export class MemoryStore {
           score,
           excerpt,
           updatedAt: record.updatedAt,
+          supersededBy: record.supersededBy,
         })
       }
     }

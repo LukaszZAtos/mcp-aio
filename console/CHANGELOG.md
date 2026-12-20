@@ -5,6 +5,28 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Memory save dedupe and contradiction supersede (R344 / T111)
+
+`memory_set` now deduplicates near-identical facts offline and supersedes
+contradicting ones, with no model and no network. A duplicate returns the
+existing note id, updates its `updatedAt`, reports `action: "duplicate"` and
+`duplicate: true`, and creates no second entry. A contradicting fact for the
+same leading frame with a different value stores the new note and marks each
+older contradicting note with `supersededBy`; old notes stay readable and are
+never deleted. For the same key, the new fact gets a derived key (`<key>~2`,
+`~3`, ...) and the old note stays at its key with `supersededBy` set.
+`memory_search` hides superseded notes by default and takes
+`includeSuperseded: true` to include them; compact and full hits carry
+`supersededBy`. General threshold rules live in
+`console/agent-env-mcp-server/src/store/memory-facts.ts` (duplicate multiset
+Jaccard 0.85, copula/preposition frame boundaries) with no rules keyed on
+specific text, ids or tool names. Tests in the existing `state` suite (88
+suites stay 88) cover duplicates, punctuation/casing/order, contradictions,
+same-key contradictions, different related facts, topic-only negative pairs
+and exact threshold boundaries. Tool names and count stay the same; docs are
+in `console/docs/memory-recall.md`. No version bump, publish, tag or threshold
+relaxation. Proof: `console/docs/proof/r344-memory-dedupe-conflict.md`.
+
 ### Gateway call limits and log visibility (R345)
 
 Code Mode counts concurrent requests against the same call limit and

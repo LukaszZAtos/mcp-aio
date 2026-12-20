@@ -17,6 +17,8 @@ import { PriceStore, RouteStore, ReceiptStore } from '../agent-env-mcp-server/sr
 import { UsageLearningStore } from '../agent-env-mcp-server/src/store/usage-learning.js'
 import { SandboxStore } from '../agent-env-mcp-server/src/store/sandboxes.js'
 import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
+import { MemoryStore } from '../agent-env-mcp-server/src/store/memory.js'
+import { registerMemoryTools } from '../agent-env-mcp-server/src/tools/memory.js'
 import { WorkflowStore } from '../agent-env-mcp-server/src/store/workflows.js'
 import { CorruptStateFileError, readJsonStateFile } from '../agent-env-mcp-server/src/lib/json-store.js'
 import { readTextFileCapped, FileTooLargeError } from '../agent-env-mcp-server/src/lib/bounded-read.js'
@@ -1824,6 +1826,168 @@ let sourceHome = ''
   await writeFile(cappedReflections.filePath, '', 'utf8')
   await truncate(cappedReflections.filePath, 4096)
   await assert.rejects(() => cappedReflections.list({}), /AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES/)
+}
+
+// R344: memory save dedupes near-identical facts and supersedes contradicting
+// facts instead of returning both as current. Offline, no model or network.
+{
+  const memory = new MemoryStore(join(root, 'memory-r344'))
+  await memory.init()
+  type ToolReply = { content: Array<{ type: string; text: string }>; structuredContent?: Record<string, unknown> }
+  const handlers = new Map<string, (args: Record<string, any>) => Promise<ToolReply>>()
+  const fakeServer = {
+    registerTool(
+      name: string,
+      _definition: unknown,
+      handler: (args: Record<string, any>) => Promise<ToolReply>,
+    ): void {
+      handlers.set(name, handler)
+    },
+  }
+  registerMemoryTools(fakeServer as never, memory, {} as never, {
+    agent: 'r344-agent',
+    sessionId: 'r344-session',
+  } as never)
+  const call = async (name: string, args: Record<string, any>): Promise<Record<string, any>> => {
+    const handler = handlers.get(name)
+    assert.ok(handler, `missing tool handler ${name}`)
+    const reply = await handler!(args)
+    return JSON.parse(reply.content[0]!.text) as Record<string, any>
+  }
+
+  // Same fact twice, second key: one entry, the second reply says duplicate.
+  const first = await call('memory_set', {
+    key: 'r344/same-a',
+    value: 'The release train departs at 09:30 UTC.',
+    tags: ['r344'],
+  })
+  assert.equal(first.record.key, 'r344/same-a')
+  const firstBefore = await memory.get('r344/same-a')
+  const sameAgain = await call('memory_set', {
+    key: 'r344/same-b',
+    value: 'The release train departs at 09:30 UTC.',
+  })
+  assert.equal(sameAgain.action, 'duplicate')
+  assert.equal(sameAgain.duplicate, true)
+  assert.equal(sameAgain.id, 'r344/same-a')
+  assert.equal(sameAgain.record.key, 'r344/same-a')
+  assert.match(String(sameAgain.message), /duplicate/i)
+  assert.ok(
+    Date.parse(String(sameAgain.record.updatedAt)) > Date.parse(String(firstBefore!.updatedAt)),
+    'duplicate save must update updatedAt',
+  )
+  assert.equal((await memory.list()).length, 1, 'same fact twice must leave one entry')
+
+  // Near-identical fact: punctuation, casing and sentence order are duplicate.
+  const nearPunctuation = await call('memory_set', {
+    key: 'r344/near-punct',
+    value: 'the release train departs at 09:30 utc',
+  })
+  assert.equal(nearPunctuation.action, 'duplicate')
+  assert.equal(nearPunctuation.record.key, 'r344/same-a')
+  assert.equal((await memory.list()).length, 1)
+  await call('memory_set', {
+    key: 'r344/order-a',
+    value: 'The office is in Paris and the team is small.',
+  })
+  const nearOrder = await call('memory_set', {
+    key: 'r344/order-b',
+    value: 'The team is small, and the office is in Paris!',
+  })
+  assert.equal(nearOrder.action, 'duplicate')
+  assert.equal(nearOrder.record.key, 'r344/order-a')
+  assert.equal((await memory.list()).length, 2)
+
+  // Contradiction: new entry, old marked supersededBy, default search hides old.
+  await call('memory_set', { key: 'r344/city-old', value: 'The office city is Paris.' })
+  const cityNew = await call('memory_set', { key: 'r344/city-new', value: 'The office city is London.' })
+  assert.equal(cityNew.action, 'created')
+  assert.equal(cityNew.duplicate, false)
+  assert.deepEqual(cityNew.superseded, ['r344/city-old'])
+  assert.match(String(cityNew.message), /superseded/i)
+  const cityOldRecord = await memory.get('r344/city-old') as Record<string, any> | null
+  assert.equal(cityOldRecord?.supersededBy, 'r344/city-new')
+  const citySearch = await call('memory_search', { query: 'office city' })
+  const cityDefaultKeys = (citySearch.hits as Array<{ key: string }>).map((hit) => hit.key)
+  assert.ok(cityDefaultKeys.includes('r344/city-new'))
+  assert.ok(!cityDefaultKeys.includes('r344/city-old'), 'default search must hide superseded entry')
+  const citySearchAll = await call('memory_search', { query: 'office city', includeSuperseded: true })
+  const cityAllKeys = (citySearchAll.hits as Array<{ key: string }>).map((hit) => hit.key)
+  assert.ok(cityAllKeys.includes('r344/city-new'))
+  assert.ok(cityAllKeys.includes('r344/city-old'), 'includeSuperseded must return the old entry')
+  assert.equal((await memory.get('r344/city-old'))?.value, 'The office city is Paris.', 'old entry stays readable')
+
+  // Price, name and lives-in contradictions use the same general rule.
+  await call('memory_set', { key: 'r344/price-old', value: 'The subscription price is 10 USD.' })
+  const priceNew = await call('memory_set', { key: 'r344/price-new', value: 'The subscription price is 25 USD.' })
+  assert.deepEqual(priceNew.superseded, ['r344/price-old'])
+  await call('memory_set', { key: 'r344/name-old', value: 'The project name is Orion.' })
+  const nameNew = await call('memory_set', { key: 'r344/name-new', value: 'The project name is Vega.' })
+  assert.deepEqual(nameNew.superseded, ['r344/name-old'])
+  await call('memory_set', { key: 'r344/lives-old', value: 'Alice lives in Paris.' })
+  const livesNew = await call('memory_set', { key: 'r344/lives-new', value: 'Alice lives in London.' })
+  assert.deepEqual(livesNew.superseded, ['r344/lives-old'])
+
+  // Same-key contradiction keeps the old note at its key and saves the new fact under a derived key.
+  await call('memory_set', { key: 'r344/same-key', value: 'The office city is Rome.' })
+  const sameKeyNew = await call('memory_set', { key: 'r344/same-key', value: 'The office city is Milan.' })
+  assert.equal(sameKeyNew.action, 'created')
+  assert.equal(sameKeyNew.record.key, 'r344/same-key~2')
+  assert.deepEqual(sameKeyNew.superseded, ['r344/same-key'])
+  assert.equal((await memory.get('r344/same-key'))?.value, 'The office city is Rome.', 'old same-key note stays readable')
+  assert.equal((await memory.get('r344/same-key'))?.supersededBy, 'r344/same-key~2')
+  const sameKeyDefault = await call('memory_search', { query: 'office city Rome Milan' })
+  const sameKeyDefaultKeys = (sameKeyDefault.hits as Array<{ key: string }>).map((hit) => hit.key)
+  assert.ok(sameKeyDefaultKeys.includes('r344/same-key~2'))
+  assert.ok(!sameKeyDefaultKeys.includes('r344/same-key'), 'default search hides superseded same-key note')
+  const sameKeyAll = await call('memory_search', { query: 'office city Rome Milan', includeSuperseded: true })
+  const sameKeyAllKeys = (sameKeyAll.hits as Array<{ key: string }>).map((hit) => hit.key)
+  assert.ok(sameKeyAllKeys.includes('r344/same-key'))
+
+  // Different but related fact stays separate and active.
+  await call('memory_set', { key: 'r344/warehouse-city', value: 'The warehouse city is Berlin.' })
+  const related = await call('memory_set', {
+    key: 'r344/warehouse-desks',
+    value: 'The warehouse has 24 desks.',
+  })
+  assert.equal(related.action, 'created')
+  assert.deepEqual(related.superseded, [])
+  assert.equal((await memory.get('r344/warehouse-city'))?.supersededBy, null)
+  assert.equal((await memory.get('r344/warehouse-desks'))?.supersededBy, null)
+
+  // Negative: pairs that share only a topic must not become contradictions.
+  const topicPairs: Array<[string, string, string]> = [
+    ['api-oauth', 'The API uses OAuth.', 'The API uses rate limiting.'],
+    ['server-resources', 'The server has 8 GB RAM.', 'The server has 4 CPU cores.'],
+    ['service-docker', 'The service runs on port 8080.', 'The service runs in Docker.'],
+    ['backup-city', 'The office city is Paris.', 'The backup city is Lyon.'],
+    ['region-value', 'The deploy region is eu-west-1.', 'The backup region is eu-west-1.'],
+    ['team-docker', 'The team uses Docker.', 'The team supports Docker.'],
+    ['server-location', 'The server is in Paris.', 'The server is fast.'],
+  ]
+  for (const [id, oldValue, newValue] of topicPairs) {
+    await call('memory_set', { key: `r344/topic-${id}-a`, value: oldValue })
+    const second = await call('memory_set', { key: `r344/topic-${id}-b`, value: newValue })
+    assert.equal(second.action, 'created', `${id}: related fact must stay separate`)
+    assert.equal(second.duplicate, false, `${id}: related fact must not dedupe`)
+    assert.deepEqual(second.superseded, [], `${id}: shared topic must not contradict`)
+    assert.equal((await memory.get(`r344/topic-${id}-a`))?.supersededBy, null, `${id}: old stays active`)
+    assert.equal((await memory.get(`r344/topic-${id}-b`))?.supersededBy, null, `${id}: new stays active`)
+  }
+
+  // Boundary tests on the general thresholds (no timing, no text rules).
+  const facts = await import('../agent-env-mcp-server/src/store/memory-facts.js')
+  assert.equal(facts.DUPLICATE_JACCARD_THRESHOLD, 0.85)
+  const shared = Array.from({ length: 17 }, (_, index) => `term${index}`).join(' ')
+  assert.equal(facts.areDuplicateFacts(shared, `${shared} extra1 extra2 extra3`), true, '17/20 = 0.85 is duplicate')
+  assert.equal(facts.areDuplicateFacts(shared, `${shared} extra1 extra2 extra3 extra4`), false, '17/21 is below 0.85')
+  assert.equal(facts.isContradictingFact('alpha beta live in Paris.', 'alpha beta live in London.'), true)
+  assert.equal(facts.isContradictingFact('alpha in Paris.', 'alpha in London.'), false, 'one content token before in is below frame bound')
+  assert.equal(facts.isContradictingFact('owner is Alice.', 'owner is Bob.'), true, 'one subject token plus copula is at the frame bound')
+  assert.equal(facts.isContradictingFact('is Alice.', 'is Bob.'), false, 'no subject content before copula')
+  assert.equal(facts.isContradictingFact('The city is New York.', 'The city is New York City.'), false, 'an added tail word is not a contradiction')
+
+  console.log('PASS R344 memory save dedupe, contradiction supersede, search flag, topic negatives and threshold boundaries')
 }
 
 await rm(root, { recursive: true, force: true })
