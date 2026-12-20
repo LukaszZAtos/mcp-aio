@@ -37,12 +37,14 @@ interface SkillGateRow {
 }
 
 interface ReportInfo {
+  damagedSkillSlugs: string[]
   rows: SkillGateRow[] | null
   counts: Record<SkillStatus, number> & { total: number }
   generatedAt: string | null
 }
 
 interface SkillsData {
+  untracked: string[] | null
   report: ReportInfo | null
 }
 
@@ -131,15 +133,23 @@ function parseReport(value: unknown): ReportInfo | null {
     }
   }
   return {
+    damagedSkillSlugs: Array.isArray(value.damagedSkillSlugs)
+      ? value.damagedSkillSlugs.filter((slug): slug is string => typeof slug === 'string' && slug.length > 0)
+      : [],
     rows: sawList ? rows : null,
     counts,
     generatedAt: strOrNull(value.generatedAt),
   }
 }
 
-function parseSkills(raw: unknown): SkillsData {
+function parseSkills(raw: unknown, catalog: unknown): SkillsData {
   const root = isRecord(raw) ? raw : {}
-  return { report: parseReport(root.report) }
+  const report = parseReport(root.report)
+  if (!report?.rows || !isRecord(catalog) || !Array.isArray(catalog.skills)) return { report, untracked: null }
+  const tracked = new Set([...report.rows.map(row => row.slug), ...report.damagedSkillSlugs])
+  const untracked = catalog.skills.flatMap(item =>
+    isRecord(item) && typeof item.slug === 'string' && !tracked.has(item.slug) ? [item.slug] : [])
+  return { report, untracked }
 }
 
 function sortRows(rows: SkillGateRow[], key: SortKey, dir: SortDir): SkillGateRow[] {
@@ -180,8 +190,12 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
     inFlightRef.current = true
     setLoading(true)
     try {
-      const raw = await apiRequest<unknown>('/api/skills/gate')
-      setData(parseSkills(raw))
+      // A caller with trace access may lack permission to list installed skills.
+      const [raw, catalog] = await Promise.all([
+        apiRequest<unknown>('/api/skills/gate'),
+        apiRequest<unknown>('/api/skills').catch(() => null),
+      ])
+      setData(parseSkills(raw, catalog))
       setError(null)
       setLastReadAt(new Date().toISOString())
     } catch (err) {
@@ -305,6 +319,27 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
   return (
     <div className="space-y-6">
       {banner}
+
+      {data.untracked && data.untracked.length > 0 && (
+        <details className="space-y-2 border border-line p-3.5 text-body text-ink">
+          <summary className="cursor-pointer font-medium">
+            {__t('skills.untracked', { count: formatNumber(data.untracked.length) })}
+          </summary>
+          <p>{__t('skills.untrackedHint')}</p>
+          <ul className="list-inside list-disc break-all font-mono">
+            {data.untracked.map(slug => <li key={slug}>{slug}</li>)}
+          </ul>
+        </details>
+      )}
+
+      {report && report.damagedSkillSlugs.length > 0 && (
+        <div role="alert" className="space-y-2 border-2 border-warn/60 bg-warn/20 p-3.5 text-body text-ink">
+          <p>{__t('skills.damagedRegistry')}</p>
+          <ul className="list-inside list-disc break-all font-mono">
+            {report.damagedSkillSlugs.map(slug => <li key={slug}>{slug}</li>)}
+          </ul>
+        </div>
+      )}
 
       {error && (
         <ListState

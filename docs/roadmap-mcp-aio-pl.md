@@ -525,3 +525,16 @@ unieważnia wcześniejsze zatwierdzenie przy odczycie rejestru.
 Testy w katalogu `console` uruchamiają polecenia
 `node --import tsx tests/skill-gate.test.ts` i
 `node --import tsx tests/skill-routing.test.ts`.
+
+### Etap 2. Odtwarzanie wyników po uszkodzeniu wpisu oceny
+
+Raport odczytuje także historię wykonań. Przy uszkodzonym ostatnim wpisie
+z rozpoznanym identyfikatorem skilla pięć wcześniejszych sukcesów wystarczało
+do ponownego zatwierdzenia po samym odczycie raportu. Testy `skill-gate`
+i `console-views` sprawdzają teraz powtarzane odczyty przez MCP i HTTP.
+Raport wskazuje uszkodzone wpisy w `damagedSkillSlugs`. Dopiero ponowna
+rejestracja rozpoczyna ocenę od zera. Wyniki sprzed naprawy są pomijane.
+
+Widok oceny rozróżnia takie wpisy i skille zainstalowane poza rejestrem.
+Lista instalacji wymaga dostępu do katalogu skilli. Brak tego uprawnienia
+nie blokuje odczytu samego raportu przez użytkownika z dostępem do śladów.

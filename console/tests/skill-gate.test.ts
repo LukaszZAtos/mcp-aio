@@ -278,6 +278,42 @@ async function main(): Promise<void> {
       }
     }
 
+    // A report replays stored traces. A damaged latest record must not let
+    // old successes publish the same skill again, including after repair.
+    {
+      const home = join(root, 'damaged-replay')
+      const sessionId = 'damaged-replay'
+      const server = await openServer(home, sessionId, {}, baselineSeed(sessionId))
+      try {
+        await createSkill(server, 'recover-me')
+        await createSkill(server, 'unaffected')
+        for (let i = 0; i < 5; i++) await recordRun(server, 'recover-me', 'old-' + i)
+        const { skillGate } = server.stores
+        const original = (await skillGate.report()).promoted.find(item => item.slug === 'recover-me')
+        assert.ok(original)
+        await appendFile(skillGate.filePath, JSON.stringify({
+          slug: original.slug, skill: original.skill, registeredAt: original.registeredAt, status: 'demoted',
+        }) + '\n')
+        for (let i = 0; i < 2; i++) {
+          const report = await skillGate.report()
+          assert.equal(report.counts.promoted, 0)
+          assert.equal(report.sync.ingestedRuns, 0)
+          assert.deepEqual(report.damagedSkillSlugs, [original.slug])
+          assert.ok(report.candidates.some(item => item.slug === 'unaffected'))
+        }
+        assert.deepEqual((await gateReport(server, { skill: 'unaffected' })).damagedSkillSlugs, [])
+        assert.deepEqual((await gateReport(server, { skill: original.slug })).damagedSkillSlugs, [original.slug])
+        await skillGate.registerCandidate(original.skill, original.slug)
+        const repaired = await skillGate.report()
+        assert.deepEqual(repaired.damagedSkillSlugs, [])
+        assert.equal(repaired.candidates.find(item => item.slug === original.slug)?.runs.total, 0)
+        await recordRun(server, 'recover-me', 'new-1')
+        assert.equal((await skillGate.report()).candidates.find(item => item.slug === original.slug)?.runs.total, 1)
+      } finally {
+        await server.close()
+      }
+    }
+
     // 1. Promotion after five good runs, with all checks passing and a trace transition.
     {
       const home = join(root, 'promote')

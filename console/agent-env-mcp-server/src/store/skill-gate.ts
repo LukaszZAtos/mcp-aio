@@ -58,6 +58,7 @@ export interface SkillGateEntry {
   version: 1
   skillVersion?: string
   skillUpdatedAt?: string
+  recoveredAt?: string
   skill: string
   slug: string
   status: SkillGateStatus
@@ -244,14 +245,15 @@ export class SkillGateStore {
     return { stored: !error, ...(error ? { error } : {}) }
   }
 
-  private async parseAll(): Promise<{ entries: SkillGateEntry[]; skippedLines: number }> {
+  private async parseAll() {
+    const damaged = new Set<string>()
     await this.writeQueue.catch(() => undefined)
     let raw = ''
     try {
       raw = await readFile(this.filePath, 'utf8')
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      return { entries: [], skippedLines: 0 }
+      return { entries: [], skippedLines: 0, damaged }
     }
     const bySkill = new Map<string, SkillGateEntry>()
     let skippedLines = 0
@@ -262,22 +264,27 @@ export class SkillGateStore {
         const parsed = JSON.parse(trimmed) as Partial<SkillGateEntry>
         if (typeof parsed.skill !== 'string' || typeof parsed.slug !== 'string' ||
             typeof parsed.registeredAt !== 'string' || !Number.isFinite(Date.parse(parsed.registeredAt)) ||
+            (parsed.recoveredAt !== undefined && !Number.isFinite(Date.parse(parsed.recoveredAt))) ||
             !['candidate', 'promoted', 'demoted', 'rejected'].includes(parsed.status ?? '') ||
             !Array.isArray(parsed.seenRunIds) || !Array.isArray(parsed.recent) ||
             !Number.isFinite(parsed.baseline?.averageCostTokens) ||
             !Number.isFinite(parsed.thresholds?.minSuccessfulRuns) ||
             !Number.isFinite(parsed.runs?.total) || !Number.isFinite(parsed.runs?.successful)) {
           // A damaged demotion must not expose the preceding promoted snapshot.
-          if (typeof parsed.slug === 'string') bySkill.delete(parsed.slug)
+          if (typeof parsed.slug === 'string') {
+            bySkill.delete(parsed.slug)
+            damaged.add(parsed.slug)
+          }
           skippedLines += 1
           continue
         }
+        damaged.delete(parsed.slug)
         bySkill.set(parsed.slug, { version: 1, ...parsed } as SkillGateEntry)
       } catch {
         skippedLines += 1
       }
     }
-    return { entries: [...bySkill.values()], skippedLines }
+    return { entries: [...bySkill.values()], skippedLines, damaged }
   }
 
   async get(slugOrName: string): Promise<SkillGateEntry | null> {
@@ -288,10 +295,10 @@ export class SkillGateStore {
     )
   }
 
-  async list(): Promise<{ entries: SkillGateEntry[]; skippedLines: number; file: string }> {
-    const { entries, skippedLines } = await this.parseAll()
+  async list() {
+    const { entries, skippedLines, damaged } = await this.parseAll()
     entries.sort((a, b) => a.skill.localeCompare(b.skill))
-    return { entries, skippedLines, file: this.filePath }
+    return { entries, skippedLines, damaged, file: this.filePath }
   }
 }
 
@@ -319,6 +326,7 @@ export interface SkillGateReport {
     transitions: Array<{ skill: string; action: 'promoted' | 'demoted' | 'rejected'; reasons: string[] }>
   }
   skippedLines: number
+  damagedSkillSlugs: string[]
   file: string
   gateTraceTool: 'skill_gate'
 }
@@ -338,7 +346,7 @@ function toReportItem(entry: SkillGateEntry, nowMs: number): SkillGateReportItem
   }
 }
 
-type GateBatch = { entries: SkillGateEntry[]; promoted: string[] }
+type GateBatch = { entries: SkillGateEntry[]; promoted: string[]; damaged: Set<string> }
 
 function lookup(batch: GateBatch, key: string): SkillGateEntry | undefined {
   const wanted = key.toLowerCase()
@@ -404,8 +412,8 @@ export class SkillGateService {
     const promoted: string[] = []
     try {
       return await withLock(dirname(this.filePath), basename(this.filePath), async () => {
-        const { entries } = await this.store.list()
-        return run({ entries, promoted })
+        const { entries, damaged } = await this.store.list()
+        return run({ entries, damaged, promoted })
       })
     } finally {
       // Event consumers may query the gate themselves. Release the lock first.
@@ -456,6 +464,8 @@ export class SkillGateService {
         : await this.baselineFromTrace()
     const entry: SkillGateEntry = {
       version: 1,
+      // Repair starts a fresh evidence window even if the skill itself did not change.
+      ...(batch.damaged.has(slug) ? { recoveredAt: this.now().toISOString() } : {}),
       ...(record?.latestVersion ? { skillVersion: record.latestVersion, skillUpdatedAt: record.updatedAt } : {}),
       skill: name,
       slug,
@@ -573,6 +583,9 @@ export class SkillGateService {
           slug = record.slug
         }
       }
+      // Reports replay historical events. Only explicit registration can
+      // repair an invalidated snapshot, never a trace of an earlier success.
+      if (batch.damaged.has(slugify(slug, 'skill'))) return null
       entry = await this.registerInBatch(batch, skillName, slug)
     }
 
@@ -584,6 +597,10 @@ export class SkillGateService {
 
     // Reports replay the trace. Ignore old events and late completions of pinned versions.
     const at = typeof meta.skillRunAt === 'string' ? meta.skillRunAt : event.ts
+    if (entry.recoveredAt) {
+      const cutoff = Date.parse(entry.recoveredAt)
+      if (!(Date.parse(event.ts) > cutoff && Date.parse(at) > cutoff)) return null
+    }
     if (entry.skillVersion && meta.skillVersion != null && meta.skillVersion !== entry.skillVersion) return null
     if (entry.skillUpdatedAt && !(Date.parse(at) >= Date.parse(entry.skillUpdatedAt))) return null
 
@@ -719,7 +736,10 @@ export class SkillGateService {
 
   async report(filter: { status?: SkillGateStatus; skill?: string } = {}): Promise<SkillGateReport> {
     const sync = await this.syncFromTrace()
-    const { entries, skippedLines, file } = await this.store.list()
+    const { entries, skippedLines, damaged, file } = await this.store.list()
+    const damagedSkillSlugs = filter.status ? [] : [...damaged]
+      .filter(slug => /^[a-z0-9._-]{1,120}$/.test(slug) && (!filter.skill || slug === slugify(filter.skill, 'skill')))
+      .sort()
     const nowMs = this.now().getTime()
     const items = entries
       .filter((entry) => {
@@ -748,6 +768,7 @@ export class SkillGateService {
       rejected: items.filter((item) => item.status === 'rejected'),
       sync,
       skippedLines,
+      damagedSkillSlugs,
       file,
       gateTraceTool: 'skill_gate',
     }

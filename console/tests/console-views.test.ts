@@ -14,7 +14,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cp, mkdir, readFile, rm } from 'node:fs/promises'
+import { appendFile, cp, mkdir, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 
@@ -428,6 +428,22 @@ async function main(): Promise<void> {
     const draft = fromApi.find((item) => item.skill === 'draft-skill')
     assert.equal(draft?.status, 'candidate', 'two good runs keep the skill a candidate')
     assert.ok((draft?.missing.length ?? 0) > 0, 'candidate lists the missing conditions')
+
+    const invalidSnapshot = JSON.stringify({
+      skill: 'release-check', slug: 'release-check', status: 'demoted', registeredAt: promoted.registeredAt,
+    }) + '\n'
+    // The HTTP server and the in-memory MCP instance use independent copies.
+    await Promise.all([
+      appendFile(stores.skillGate.filePath, invalidSnapshot),
+      appendFile(testConfig(consoleHome).skillGateFile, invalidSnapshot),
+    ])
+    const damaged = (await getJson('/api/skills/gate')).report
+    assert.deepEqual(damaged.damagedSkillSlugs, ['release-check'])
+    assert.equal(damaged.promoted.some((item: AnyRecord) => item.slug === 'release-check'), false)
+    const replay = await callTool('skill_gate_report', {})
+    assert.deepEqual(replay.damagedSkillSlugs, damaged.damagedSkillSlugs)
+    assert.equal(replay.sync.ingestedRuns, 0)
+    assert.equal(replay.candidates.some((item: AnyRecord) => item.slug === 'draft-skill'), true)
 
     // --- SkillsView uses only the endpoint fields for its table ---
     const skillsSource = await readFile(join(process.cwd(), 'src', 'views', 'SkillsGateView.tsx'), 'utf8')
