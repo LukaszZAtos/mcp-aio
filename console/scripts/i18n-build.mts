@@ -15,8 +15,9 @@
 // plural rules, so a `.few` or `.many` key that only Polish uses is copied from
 // the `.other` form.
 
-import { readdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, normalize, relative, resolve } from 'node:path'
 
 interface Entry {
   key: string
@@ -135,7 +136,10 @@ const ukBody = entries.map((entry) => `  ${quote(entry.key)}: ${quote(ukrainian[
 const frBody = entries.map((entry) => `  ${quote(entry.key)}: ${quote(french[entry.key]!)},`).join('\n')
 
 async function emitCatalog(path: string, content: string): Promise<void> {
-  if (!process.argv.includes('--check')) return writeFile(path, content)
+  if (!process.argv.includes('--check')) {
+    await mkdir(dirname(path), { recursive: true })
+    return writeFile(path, content)
+  }
   const current = await readFile(path, 'utf8')
   if (current.replace(/\r\n/g, '\n') !== content) {
     throw new Error(`Stale translation catalog ${path}. Update the JSON sources and run npx tsx scripts/i18n-build.mts`)
@@ -166,6 +170,173 @@ await emitCatalog(
   `${header}import type { pl } from './pl'\n\n// Every key of the Polish catalog, in French. French plural rules need \`one\`\n// and \`other\`; \`.few\` and \`.many\` carry the plural form as well.\nexport const fr: Record<keyof typeof pl, string> = {\n${frBody}\n}\n`,
 )
 
+// R407: split the Polish catalog so the default route loads only the words its
+// first paint needs. The shell, the overview screen and every key the client
+// sources do not reference stay in `pl.core.ts`; each view route gets its own
+// generated chunk under `pl-split/`, loaded with that route. The full
+// `locales/pl.ts` above is still generated for the server locale tables, tests
+// and tools that need every key at once.
+const keySet = new Set(entries.map((entry) => entry.key))
+const entryByKey = new Map(entries.map((entry) => [entry.key, entry]))
+
+const clientFiles: string[] = []
+function walkClient(dir: string): void {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name)
+    const rel = relative(root, full).replace(/\\/g, '/')
+    if (rel === 'src/lib/locales' || rel === 'src/server') continue
+    if (statSync(full).isDirectory()) walkClient(full)
+    else if (/\.(ts|tsx)$/.test(name)) clientFiles.push(full)
+  }
+}
+walkClient(join(root, 'src'))
+
+function resolveSrc(specifier: string, from: string): string | null {
+  const basePath = normalize(resolve(dirname(from), specifier))
+  for (const candidate of [basePath, `${basePath}.ts`, `${basePath}.tsx`, join(basePath, 'index.ts'), join(basePath, 'index.tsx')]) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
+  }
+  return null
+}
+
+function staticImports(file: string): string[] {
+  const source = readFileSync(file, 'utf8')
+  const out: string[] = []
+  for (const match of source.matchAll(/(?:\bfrom|\bimport)\s*['"](\.[^'"]+)['"]/g)) {
+    const target = resolveSrc(match[1]!, file)
+    if (target) out.push(target)
+  }
+  return out
+}
+
+function allImports(file: string): string[] {
+  const source = readFileSync(file, 'utf8')
+  const out: string[] = []
+  for (const match of source.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
+    const target = resolveSrc(match[1]!, file)
+    if (target) out.push(target)
+  }
+  return out
+}
+
+const keysByFile = new Map<string, Set<string>>()
+for (const file of clientFiles) {
+  const source = readFileSync(file, 'utf8')
+  const keys = new Set<string>()
+  // Key-shaped quoted literals only. A broad quote pairing breaks on an
+  // apostrophe in JSX text; catalog keys themselves are ASCII slugs and dots.
+  for (const match of source.matchAll(/(['"])([A-Za-z0-9_.-]+)\1/g)) {
+    const value = match[2]
+    if (value && keySet.has(value)) keys.add(value)
+  }
+  for (const match of source.matchAll(/`([^`$]*)\$\{/g)) {
+    const prefix = match[1] ?? ''
+    if (prefix.length < 3) continue
+    for (const key of keySet) if (key.startsWith(prefix)) keys.add(key)
+  }
+  for (const match of source.matchAll(/\bplural\(\s*'([^']+)'/g)) {
+    const prefix = `${match[1]}.`
+    for (const key of keySet) if (key.startsWith(prefix)) keys.add(key)
+  }
+  keysByFile.set(file, keys)
+}
+
+const appFile = join(root, 'src', 'App.tsx')
+const appSource = readFileSync(appFile, 'utf8')
+const lazyViews = new Map<string, string>()
+for (const match of appSource.matchAll(/const (\w+) = lazy\(\(\) =>\s*import\('([^']+)'\)/g)) {
+  const target = resolveSrc(match[2]!, appFile)
+  if (target) lazyViews.set(match[1]!, target)
+}
+const staticViews = new Map<string, string>()
+for (const match of appSource.matchAll(/import \{ (\w+) \} from '(\.\/views\/[^']+)'/g)) {
+  const target = resolveSrc(match[2]!, appFile)
+  if (target) staticViews.set(match[1]!, target)
+}
+const routeIds = [...appSource.matchAll(/\{ id: '([^']+)', labelKey:/g)].map((match) => match[1]!)
+const sectionComponents = new Map<string, string>()
+for (const match of appSource.matchAll(/section === '([^']+)' &&\s*\(?\s*<(\w+)/g)) sectionComponents.set(match[1]!, match[2]!)
+
+// The shell is everything statically reachable from the entry and App.tsx
+// (including the default OverviewView). Lazy view routes are separate.
+const shellFiles = new Set<string>()
+const shellStack = [join(root, 'src', 'main.tsx'), appFile]
+while (shellStack.length > 0) {
+  const file = shellStack.pop()!
+  if (shellFiles.has(file)) continue
+  shellFiles.add(file)
+  for (const next of staticImports(file)) shellStack.push(next)
+}
+const coreKeys = new Set<string>()
+for (const file of shellFiles) for (const key of keysByFile.get(file) ?? []) coreKeys.add(key)
+
+// One chunk per view module; two routes that share a view share its chunk.
+const viewChunks = new Map<string, Set<string>>()
+for (const viewFile of [...lazyViews.values(), ...staticViews.values()]) {
+  if (shellFiles.has(viewFile)) continue
+  const closure = new Set<string>()
+  const stack = [viewFile]
+  while (stack.length > 0) {
+    const file = stack.pop()!
+    if (closure.has(file)) continue
+    closure.add(file)
+    for (const next of allImports(file)) stack.push(next)
+  }
+  const chunkKeys = new Set<string>()
+  for (const file of closure) {
+    for (const key of keysByFile.get(file) ?? []) if (!coreKeys.has(key)) chunkKeys.add(key)
+  }
+  viewChunks.set(viewFile, chunkKeys)
+}
+
+const routeChunk = new Map<string, string | null>()
+for (const route of routeIds) {
+  const component = sectionComponents.get(route)
+  if (!component) throw new Error(`i18n-build: no section condition for route ${route}`)
+  const viewFile = lazyViews.get(component) ?? staticViews.get(component)
+  if (!viewFile) throw new Error(`i18n-build: no import for ${component} (route ${route})`)
+  if (shellFiles.has(viewFile)) {
+    routeChunk.set(route, null)
+    continue
+  }
+  const chunkName = relative(join(root, 'src', 'views'), viewFile).replace(/\\/g, '/').replace(/\.tsx?$/, '').replace(/[^A-Za-z0-9_-]/g, '-')
+  routeChunk.set(route, chunkName)
+}
+
+const assignedKeys = new Set<string>([...coreKeys])
+for (const keys of viewChunks.values()) for (const key of keys) assignedKeys.add(key)
+const restKeys = new Set(entries.map((entry) => entry.key).filter((key) => !assignedKeys.has(key)))
+
+const partialBody = (keys: Set<string>) =>
+  [...keys]
+    .sort()
+    .map((key) => `  ${quote(key)}: ${quote(entryByKey.get(key)!.pl)},`)
+    .join('\n')
+const partialHeader =
+  `${header}import type { pl } from './pl'\n\nexport const plPartial: Partial<Record<keyof typeof pl, string>> = {\n`
+
+await emitCatalog(join(root, 'src/lib/locales/pl.core.ts'), `${partialHeader}${partialBody(coreKeys)}\n}\n`)
+await emitCatalog(join(root, 'src/lib/locales/pl.rest.ts'), `${partialHeader}${partialBody(restKeys)}\n}\n`)
+const chunkFiles = new Map<string, string>()
+for (const [viewFile, keys] of viewChunks) {
+  const chunkName = relative(join(root, 'src', 'views'), viewFile).replace(/\\/g, '/').replace(/\.tsx?$/, '').replace(/[^A-Za-z0-9_-]/g, '-')
+  const target = join(root, 'src/lib/locales/pl-split', `${chunkName}.ts`)
+  chunkFiles.set(chunkName, target)
+  const body = `${header}import type { pl } from '../pl'\n\nexport const plViewKeys: Partial<Record<keyof typeof pl, string>> = {\n${partialBody(keys)}\n}\n`
+  await emitCatalog(target, body)
+}
+const sectionEntries = routeIds.map((route) => {
+  const chunk = routeChunk.get(route)
+  if (!chunk) return `  '${route}': undefined,`
+  return `  '${route}': () => import('./pl-split/${chunk}').then((module) => module.plViewKeys),`
+})
+const sectionsSource = `${header}import type { pl } from './pl'\n\nexport type PlSectionLoader = () => Promise<Partial<Record<keyof typeof pl, string>>>\n\n// Generated from the route table in src/App.tsx: one lazy Polish catalog chunk\n// per view. Routes that share a view share the chunk; the default route keeps\n// its words in pl.core.ts and has no loader here.\nexport const plSectionLoaders: Record<string, PlSectionLoader | undefined> = {\n${sectionEntries.join('\n')}\n}\n`
+await emitCatalog(join(root, 'src/lib/locales/pl.sections.ts'), sectionsSource)
+await emitCatalog(
+  join(root, 'src/lib/locales/pl.rest-loader.ts'),
+  `${header}export const loadPlRest = () => import('./pl.rest').then((module) => module.plPartial)\n`,
+)
+
 process.stdout.write(
-  `i18n build: ${entries.length} keys (${base.length} hand-written, ${extracted.length} extracted), de ${Object.keys(german).length}/${entries.length}, es ${spanishKeys.size}/${entries.length}, uk ${ukrainianKeys.size}/${entries.length}, fr ${frenchKeys.size}/${entries.length}, 0 gaps\n`,
+  `i18n build: ${entries.length} keys (${base.length} hand-written, ${extracted.length} extracted), de ${Object.keys(german).length}/${entries.length}, es ${spanishKeys.size}/${entries.length}, uk ${ukrainianKeys.size}/${entries.length}, fr ${frenchKeys.size}/${entries.length}, 0 gaps; pl split: core ${coreKeys.size}, ${chunkFiles.size} view chunks, rest ${restKeys.size}\n`,
 )

@@ -70,6 +70,10 @@ import { CandidateStore } from '../agent-env-mcp-server/src/store/candidates.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 import { walk } from '../agent-env-mcp-server/src/lib/fsx.js'
 
+// R407: the browser loads the Polish catalog per route; this suite imports view
+// modules directly, so load every Polish key before any component runs.
+await loadLang('pl')
+
 function testConfig(homeDir: string): Config {
   return {
     ...config,

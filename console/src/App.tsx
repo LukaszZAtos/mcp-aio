@@ -46,10 +46,22 @@ import {
   X,
 } from 'lucide-react'
 import { ViewBoundary } from './components/ViewBoundary'
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { SettingsModal } from './components/SettingsModal'
-import { applyLang, getLang, langLabel, loadLang, saveLang, setLang, t, type CatalogKey, type Lang } from './lib/i18n'
+import {
+  applyLang,
+  getLang,
+  isSectionLangLoaded,
+  langLabel,
+  loadLangForSection,
+  loadSectionLang,
+  saveLang,
+  setLang,
+  t,
+  type CatalogKey,
+  type Lang,
+} from './lib/i18n'
 import { applyTheme, readTheme, saveTheme, type ThemeId, themeName } from './lib/theme'
 import { ViewSearchProvider } from './lib/view-state'
 import { composeViewUrl, parseViewUrl } from './lib/view-url'
@@ -356,6 +368,41 @@ function readPhosphor(): Phosphor {
   } catch {
     return 'orange'
   }
+}
+
+// R407: a non-default route waits for its own Polish catalog chunk before it
+// renders, in parallel with the lazy view import. The default overview route
+// keeps its words in the core catalog, so it renders on the first paint.
+function RouteLangGate({ route, lang, children }: { route: NavSection; lang: Lang; children: ReactNode }) {
+  const [ready, setReady] = useState(() => isSectionLangLoaded(route, lang))
+
+  useEffect(() => {
+    if (isSectionLangLoaded(route, lang)) {
+      setReady(true)
+      return
+    }
+    let alive = true
+    setReady(false)
+    loadSectionLang(route, lang)
+      .then(() => {
+        if (alive) setReady(true)
+      })
+      .catch(() => {
+        if (alive) setReady(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [route, lang])
+
+  if (!ready) {
+    return (
+      <p className="p-4 text-ph-dim" role="status">
+        {t('app.connecting')}
+      </p>
+    )
+  }
+  return <>{children}</>
 }
 
 export default function App() {
@@ -808,7 +855,7 @@ export default function App() {
     if (next === lang) return
     const request = ++langRequestRef.current
     try {
-      await loadLang(next)
+      await loadLangForSection(next, section)
     } catch {
       return
     }
@@ -1144,6 +1191,7 @@ export default function App() {
         <main id="main" tabIndex={-1} key={`${theme}:${lang}`} className="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-3 pt-2 focus:outline-none sm:px-4 sm:pb-4 sm:pt-3">
           <ViewSearchProvider query={query} setQuery={changeSearch}>
           <ViewBoundary key={section} message={t('app.viewFailed')} reload={t('app.reloadPage')}>
+          <RouteLangGate route={section} lang={lang}>
           <Suspense
             fallback={
               <p className="p-4 text-ph-dim" role="status">
@@ -1336,6 +1384,7 @@ export default function App() {
             />
           )}
           </Suspense>
+          </RouteLangGate>
           </ViewBoundary>
           </ViewSearchProvider>
         </main>

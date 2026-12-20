@@ -1,0 +1,268 @@
+{
+  "generatedBy": "cd console && node scripts/chunk-report.mjs --write-budgets",
+  "defaultRoute": "overview",
+  "defaultRouteBaselineJsGzip": 317702,
+  "maxGrowthPercent": 5,
+  "routes": [
+    {
+      "route": "overview",
+      "baselineJsGzip": 317702,
+      "limitJsGzip": 333587
+    },
+    {
+      "route": "product",
+      "baselineJsGzip": 132255,
+      "limitJsGzip": 138867
+    },
+    {
+      "route": "agent-efficiency",
+      "baselineJsGzip": 139043,
+      "limitJsGzip": 145995
+    },
+    {
+      "route": "agent-setup",
+      "baselineJsGzip": 138840,
+      "limitJsGzip": 145782
+    },
+    {
+      "route": "agents",
+      "baselineJsGzip": 139049,
+      "limitJsGzip": 146001
+    },
+    {
+      "route": "inference",
+      "baselineJsGzip": 176940,
+      "limitJsGzip": 185787
+    },
+    {
+      "route": "workflows",
+      "baselineJsGzip": 142131,
+      "limitJsGzip": 149237
+    },
+    {
+      "route": "prompts",
+      "baselineJsGzip": 133564,
+      "limitJsGzip": 140242
+    },
+    {
+      "route": "mcp-catalog",
+      "baselineJsGzip": 163934,
+      "limitJsGzip": 172130
+    },
+    {
+      "route": "mcp-fleet",
+      "baselineJsGzip": 145943,
+      "limitJsGzip": 153240
+    },
+    {
+      "route": "dojo",
+      "baselineJsGzip": 193578,
+      "limitJsGzip": 203256
+    },
+    {
+      "route": "brainstorming",
+      "baselineJsGzip": 139082,
+      "limitJsGzip": 146036
+    },
+    {
+      "route": "coordination-hub",
+      "baselineJsGzip": 153505,
+      "limitJsGzip": 161180
+    },
+    {
+      "route": "orchestrator",
+      "baselineJsGzip": 198573,
+      "limitJsGzip": 208501
+    },
+    {
+      "route": "collaboration",
+      "baselineJsGzip": 135528,
+      "limitJsGzip": 142304
+    },
+    {
+      "route": "interaction-log",
+      "baselineJsGzip": 134062,
+      "limitJsGzip": 140765
+    },
+    {
+      "route": "dojo-scheduler",
+      "baselineJsGzip": 134703,
+      "limitJsGzip": 141438
+    },
+    {
+      "route": "timeline",
+      "baselineJsGzip": 137652,
+      "limitJsGzip": 144534
+    },
+    {
+      "route": "batches",
+      "baselineJsGzip": 183504,
+      "limitJsGzip": 192679
+    },
+    {
+      "route": "approvals",
+      "baselineJsGzip": 143742,
+      "limitJsGzip": 150929
+    },
+    {
+      "route": "sandboxes",
+      "baselineJsGzip": 137080,
+      "limitJsGzip": 143934
+    },
+    {
+      "route": "git",
+      "baselineJsGzip": 132897,
+      "limitJsGzip": 139541
+    },
+    {
+      "route": "database",
+      "baselineJsGzip": 133152,
+      "limitJsGzip": 139809
+    },
+    {
+      "route": "automations",
+      "baselineJsGzip": 135224,
+      "limitJsGzip": 141985
+    },
+    {
+      "route": "skills-evals",
+      "baselineJsGzip": 146720,
+      "limitJsGzip": 154056
+    },
+    {
+      "route": "skill-matrix",
+      "baselineJsGzip": 135917,
+      "limitJsGzip": 142712
+    },
+    {
+      "route": "training",
+      "baselineJsGzip": 175361,
+      "limitJsGzip": 184129
+    },
+    {
+      "route": "agent-ux-eval",
+      "baselineJsGzip": 133256,
+      "limitJsGzip": 139918
+    },
+    {
+      "route": "quality",
+      "baselineJsGzip": 131484,
+      "limitJsGzip": 138058
+    },
+    {
+      "route": "learning",
+      "baselineJsGzip": 134983,
+      "limitJsGzip": 141732
+    },
+    {
+      "route": "search",
+      "baselineJsGzip": 131976,
+      "limitJsGzip": 138574
+    },
+    {
+      "route": "feedback",
+      "baselineJsGzip": 135494,
+      "limitJsGzip": 142268
+    },
+    {
+      "route": "consents",
+      "baselineJsGzip": 133584,
+      "limitJsGzip": 140263
+    },
+    {
+      "route": "discovery",
+      "baselineJsGzip": 133306,
+      "limitJsGzip": 139971
+    },
+    {
+      "route": "deliveries",
+      "baselineJsGzip": 135424,
+      "limitJsGzip": 142195
+    },
+    {
+      "route": "call-health",
+      "baselineJsGzip": 133142,
+      "limitJsGzip": 139799
+    },
+    {
+      "route": "costs",
+      "baselineJsGzip": 134963,
+      "limitJsGzip": 141711
+    },
+    {
+      "route": "skills",
+      "baselineJsGzip": 133409,
+      "limitJsGzip": 140079
+    },
+    {
+      "route": "audit",
+      "baselineJsGzip": 133980,
+      "limitJsGzip": 140679
+    },
+    {
+      "route": "heatmap",
+      "baselineJsGzip": 173829,
+      "limitJsGzip": 182520
+    },
+    {
+      "route": "health",
+      "baselineJsGzip": 173939,
+      "limitJsGzip": 182635
+    },
+    {
+      "route": "reflections",
+      "baselineJsGzip": 143203,
+      "limitJsGzip": 150363
+    },
+    {
+      "route": "graph",
+      "baselineJsGzip": 194362,
+      "limitJsGzip": 204080
+    },
+    {
+      "route": "memory-fusion",
+      "baselineJsGzip": 174472,
+      "limitJsGzip": 183195
+    },
+    {
+      "route": "workspace",
+      "baselineJsGzip": 145876,
+      "limitJsGzip": 153169
+    },
+    {
+      "route": "cloudflare",
+      "baselineJsGzip": 136156,
+      "limitJsGzip": 142963
+    },
+    {
+      "route": "access",
+      "baselineJsGzip": 134527,
+      "limitJsGzip": 141253
+    },
+    {
+      "route": "agent-panel",
+      "baselineJsGzip": 139063,
+      "limitJsGzip": 146016
+    },
+    {
+      "route": "mcp-apps",
+      "baselineJsGzip": 147668,
+      "limitJsGzip": 155051
+    },
+    {
+      "route": "optimization-journal",
+      "baselineJsGzip": 138341,
+      "limitJsGzip": 145258
+    },
+    {
+      "route": "cost-attribution",
+      "baselineJsGzip": 144126,
+      "limitJsGzip": 151332
+    },
+    {
+      "route": "knowledge-vault",
+      "baselineJsGzip": 144126,
+      "limitJsGzip": 151332
+    }
+  ]
+}

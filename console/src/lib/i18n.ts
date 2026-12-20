@@ -16,12 +16,16 @@
 // whole tree on a switch (App keys <main> by theme and language), so no view
 // has to subscribe on its own.
 
-import { pl } from './locales/pl'
+import type { pl as PlCatalog } from './locales/pl'
+import { plPartial as plCore } from './locales/pl.core'
+import { plSectionLoaders } from './locales/pl.sections'
+import { loadPlRest } from './locales/pl.rest-loader'
 
 export type Lang = 'pl' | 'en' | 'de' | 'es' | 'uk' | 'fr'
 
-export type CatalogKey = keyof typeof pl
+export type CatalogKey = keyof typeof PlCatalog
 export type Catalog = Record<CatalogKey, string>
+type PartialCatalog = Partial<Record<CatalogKey, string>>
 
 // The name of a language is a catalog string (`language.pl`), so the switch reads
 // the same source as the rest of the interface, in every language.
@@ -31,13 +35,14 @@ export const DEFAULT_LANG: Lang = 'pl'
 
 const STORAGE_KEY = 'console.lang'
 
-// R391: only Polish is in the main entry chunk. The other five catalogs are
-// loaded on demand when the boot language or the language switch asks for
-// them, so a route does not download five other languages it will not show.
-const loadedCatalogs = new Map<Lang, Catalog>([['pl', pl]])
+// R391/R407: only the Polish core catalog is in the main entry chunk. The
+// other five languages load on demand, and the keys used by each lazy view
+// route load with that route in their own Polish chunk, so a route does not
+// download words for screens that are not open.
+const plCatalog: PartialCatalog = { ...plCore }
+const loadedCatalogs = new Map<Lang, PartialCatalog>([['pl', plCatalog]])
 const loadingCatalogs = new Map<Lang, Promise<void>>()
-const catalogLoaders: Record<Lang, () => Promise<Catalog>> = {
-  pl: () => Promise.resolve(pl),
+const catalogLoaders: Record<Exclude<Lang, 'pl'>, () => Promise<Catalog>> = {
   en: () => import('./locales/en').then((module) => module.en),
   de: () => import('./locales/de').then((module) => module.de),
   es: () => import('./locales/es').then((module) => module.es),
@@ -45,13 +50,68 @@ const catalogLoaders: Record<Lang, () => Promise<Catalog>> = {
   fr: () => import('./locales/fr').then((module) => module.fr),
 }
 
+const loadedPlSections = new Set<string>()
+const loadingPlSections = new Map<string, Promise<void>>()
+let plFullLoaded = false
+let plFullLoading: Promise<void> | null = null
+
+function mergePl(part: PartialCatalog): void {
+  Object.assign(plCatalog, part)
+}
+
+/** Load the Polish keys of one route. Other languages already hold every key. */
+export async function loadSectionLang(section: string, lang: Lang = currentLang): Promise<void> {
+  if (lang !== 'pl') return
+  const loader = plSectionLoaders[section]
+  if (!loader || plFullLoaded || loadedPlSections.has(section)) return
+  let pending = loadingPlSections.get(section)
+  if (!pending) {
+    pending = loader()
+      .then((part) => {
+        mergePl(part)
+        loadedPlSections.add(section)
+      })
+      .finally(() => {
+        loadingPlSections.delete(section)
+      })
+    loadingPlSections.set(section, pending)
+  }
+  await pending
+}
+
+export function isSectionLangLoaded(section: string, lang: Lang = currentLang): boolean {
+  if (lang !== 'pl') return true
+  if (!plSectionLoaders[section] || plFullLoaded || loadedPlSections.has(section)) return true
+  return false
+}
+
+async function loadFullPl(): Promise<void> {
+  if (plFullLoaded) return
+  if (!plFullLoading) {
+    plFullLoading = (async () => {
+      const loaders = [...new Set(Object.values(plSectionLoaders).filter((loader): loader is NonNullable<typeof loader> => Boolean(loader)))]
+      const parts = await Promise.all([loadPlRest(), ...loaders.map((loader) => loader())])
+      for (const part of parts) mergePl(part)
+      plFullLoaded = true
+      for (const section of Object.keys(plSectionLoaders)) loadedPlSections.add(section)
+    })().finally(() => {
+      plFullLoading = null
+    })
+  }
+  await plFullLoading
+}
+
 function loadedCatalog(lang: Lang): Catalog {
   const catalog = loadedCatalogs.get(lang)
   if (!catalog) throw new Error(`Language catalog ${lang} is not loaded; await loadLang('${lang}') first`)
-  return catalog
+  return catalog as Catalog
 }
 
 export async function loadLang(lang: Lang): Promise<void> {
+  if (lang === 'pl') {
+    await loadFullPl()
+    return
+  }
   if (loadedCatalogs.has(lang)) return
   let pending = loadingCatalogs.get(lang)
   if (!pending) {
@@ -65,6 +125,21 @@ export async function loadLang(lang: Lang): Promise<void> {
     loadingCatalogs.set(lang, pending)
   }
   await pending
+}
+
+/** Boot waits only for the words the first screen needs. */
+export async function loadBootLang(lang: Lang): Promise<void> {
+  if (lang === 'pl') return
+  await loadLang(lang)
+}
+
+/** Language switch on a route: Polish loads the core plus that route's words. */
+export async function loadLangForSection(lang: Lang, section: string): Promise<void> {
+  if (lang === 'pl') {
+    await loadSectionLang(section, 'pl')
+    return
+  }
+  await loadLang(lang)
 }
 
 export const CATALOGS: Record<Lang, Catalog> = {
@@ -241,5 +316,5 @@ export function langLabel(id: Lang): string {
 
 /** Every key of both catalogs, for the audit and the suite. */
 export function catalogKeys(): CatalogKey[] {
-  return Object.keys(pl) as CatalogKey[]
+  return Object.keys(loadedCatalog('pl')) as CatalogKey[]
 }

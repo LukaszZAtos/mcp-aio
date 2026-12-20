@@ -836,10 +836,11 @@ jobs:
 
   console-chunk-budget:
     name: Console chunk budget
-    # R391: the default console route must not grow past the measured JS gzip
-    # size plus 5 percent. The job prints the full per-route table and fails on
-    # a larger download, so a new shared import cannot silently make the first
-    # paint heavier.
+    # R391/R407: the default console route keeps its 317,702 B + 5 percent
+    # budget, and every other route must stay under its generated entry in
+    # console/scripts/chunk-budgets.json (measured JS gzip plus 5 percent). The
+    # job prints the full per-route table and fails with the route name and
+    # both numbers, so a new heavy import cannot land quietly on any route.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -855,7 +856,7 @@ jobs:
           cache-dependency-path: console/package-lock.json
       - name: Install exactly what the lockfile records
         run: npm ci
-      - name: Report per-route chunks and enforce the default-route budget
+      - name: Report per-route chunks and enforce every route budget
         run: node scripts/chunk-report.mjs --check-budget
 
   security-scan:
