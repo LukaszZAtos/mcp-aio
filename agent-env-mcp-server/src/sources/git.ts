@@ -1,46 +1,49 @@
 import { join } from 'node:path'
 
 import type { Config } from '../config.js'
-import { runCommand } from '../lib/exec.js'
+import { runExecutable } from '../lib/cmdline.js'
 import { ensureDir, pathExists, readTextFile, removeTree, walk } from '../lib/fsx.js'
+import { validateGitArgv, validateGitRemoteUrl } from '../lib/git-remote.js'
+import { redactText } from '../lib/redact.js'
 import { splitFrontmatter } from '../store/skills.js'
 import type { CatalogEntry, RemoteSkill, SourceRecord } from './types.js'
 
-/** Single-quote for the shell, so a repository URL can never become a command. */
-function quote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`
-}
-
-const ALLOWED = /^(https?:\/\/|git@|ssh:\/\/|git:\/\/|file:\/\/)/
 const SKIP_DIRS = /(^|\/)(node_modules|\.git|dist|build|out|vendor)(\/|$)/
+const GIT_CONFIG_EMPTY = process.platform === 'win32' ? 'NUL' : '/dev/null'
+const GIT_ASKPASS_EMPTY = process.platform === 'win32' ? 'NUL' : '/bin/true'
 
 export function assertGitTarget(target: string): string {
-  const cleaned = target.trim()
-  if (!ALLOWED.test(cleaned) || /\s/.test(cleaned)) {
-    throw new Error(
-      `"${target}" is not a git URL. Use https://, git@host:owner/repo, ssh://, git:// or file:// — the clone runs as a plain git command.`,
-    )
-  }
-  return cleaned
+  return validateGitRemoteUrl(target)
 }
 
-async function git(args: string, cwd: string, config: Config): Promise<void> {
-  const outcome = await runCommand({
-    command: `git ${args}`,
+function safeGitEnv(cwd: string): Record<string, string> {
+  return {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: cwd,
+    LANG: process.env.LANG ?? 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: GIT_CONFIG_EMPTY,
+    GIT_ATTR_NOSYSTEM: '1',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_ASKPASS: GIT_ASKPASS_EMPTY,
+    GIT_ALLOW_PROTOCOL: 'https:ssh',
+  }
+}
+
+async function git(args: string[], cwd: string, config: Config): Promise<void> {
+  validateGitArgv(args)
+  const outcome = await runExecutable(['git', ...args], {
     cwd,
-    shell: config.shell,
     timeoutMs: Math.min(config.fetchTimeoutMs * 3, 180_000),
-    env: {
-      PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
-      HOME: cwd,
-      GIT_TERMINAL_PROMPT: '0',
-      GIT_ASKPASS: 'echo',
-      ...(process.env.GIT_SSH_COMMAND ? { GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND } : {}),
-    },
-    bufferLimit: 200_000,
+    env: safeGitEnv(cwd),
+    outputCap: 200_000,
   })
-  if (outcome.exitCode !== 0) {
-    throw new Error(`git ${args.split(' ')[0]} failed (${outcome.exitCode ?? 'no exit code'}): ${(outcome.stderr || outcome.stdout).trim().slice(0, 600)}`)
+  if (outcome.code !== 0) {
+    const detail = redactText((outcome.stderr || outcome.stdout || outcome.spawnError || '').trim()).slice(0, 600)
+    throw new Error(
+      `git ${args[0] ?? 'command'} failed (${outcome.code ?? 'no exit code'}): ${detail}`,
+    )
   }
 }
 
@@ -56,30 +59,33 @@ export async function syncGitRepo(source: SourceRecord, config: Config, workDir:
   const cloned = await pathExists(join(repoDir, '.git'))
   if (!cloned) {
     await removeTree(repoDir)
-    await git(`clone --depth 1 --single-branch ${quote(target)} ${quote(repoDir)}`, workDir, config)
+    await git(['clone', '--depth', '1', '--single-branch', '--', target, repoDir], workDir, config)
   } else {
     try {
-      await git(`-C ${quote(repoDir)} fetch --depth 1 origin HEAD`, repoDir, config)
-      await git(`-C ${quote(repoDir)} reset --hard FETCH_HEAD`, repoDir, config)
-    } catch (error) {
+      await git(['-C', repoDir, 'fetch', '--depth', '1', '--', 'origin', 'HEAD'], repoDir, config)
+      await git(['-C', repoDir, 'reset', '--hard', 'FETCH_HEAD'], repoDir, config)
+    } catch {
       await removeTree(repoDir)
-      await git(`clone --depth 1 --single-branch ${quote(target)} ${quote(repoDir)}`, workDir, config)
-      void error
+      await git(['clone', '--depth', '1', '--single-branch', '--', target, repoDir], workDir, config)
     }
   }
   return repoDir
 }
 
-export async function gitHead(repoDir: string, config: Config): Promise<string | null> {
-  const outcome = await runCommand({
-    command: `git -C ${quote(repoDir)} rev-parse --short HEAD`,
+export async function gitHead(repoDir: string, _config: Config): Promise<string | null> {
+  const args = ['-C', repoDir, 'rev-parse', '--short', 'HEAD']
+  try {
+    validateGitArgv(args)
+  } catch {
+    return null
+  }
+  const outcome = await runExecutable(['git', ...args], {
     cwd: repoDir,
-    shell: config.shell,
     timeoutMs: 15_000,
-    env: { PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: repoDir, GIT_TERMINAL_PROMPT: '0' },
-    bufferLimit: 4_000,
+    env: safeGitEnv(repoDir),
+    outputCap: 4_000,
   })
-  return outcome.exitCode === 0 ? outcome.stdout.trim() || null : null
+  return outcome.code === 0 ? outcome.stdout.trim() || null : null
 }
 
 export async function gitCatalog(source: SourceRecord, config: Config, repoDir: string): Promise<CatalogEntry[]> {

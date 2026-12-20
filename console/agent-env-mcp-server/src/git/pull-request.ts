@@ -4,6 +4,7 @@ import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { Config } from '../config.js'
+import { GitRemoteError, validateGitArgv, validateGitRemoteUrl } from '../lib/git-remote.js'
 import { redactText } from '../lib/redact.js'
 import { buildLocalGitSafetyArgs, buildSafeGitEnv, type GitService, type GitStatusView } from './service.js'
 
@@ -144,7 +145,9 @@ export interface PrChecksResult {
 interface RemoteInfo {
   owner: string
   repo: string
+  /** Sanitised URL for reading; rawUrl never leaves this module. */
   url: string
+  rawUrl: string
   isHttp: boolean
 }
 
@@ -184,24 +187,22 @@ const MESSAGES = {
 }
 
 
-function isHttpGitUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
 function isLocalGitUrl(url: string): boolean {
   return (
     url.startsWith('/') ||
     url.startsWith('./') ||
     url.startsWith('../') ||
     url.startsWith('~') ||
-    url.startsWith('file://') ||
     /^[A-Za-z]:[\\/]/.test(url)
   )
+}
+
+function assertSafeGitRef(ref: string): string {
+  const value = ref.trim()
+  if (!value || value.length > 200 || value.startsWith('-') || /[\u0000-\u001f\u007f]/.test(value)) {
+    throw new PullRequestError('INVALID_REF', 'The base branch or ref is not valid.')
+  }
+  return value
 }
 
 function humanizeBranch(branch: string): string {
@@ -234,6 +235,7 @@ export class PullRequestService {
     timeoutMs = 30_000,
     extraEnv: Record<string, string> = {},
   ): Promise<{ stdout: string; stderr: string }> {
+    validateGitArgv(args)
     try {
       const safetyArgs = await buildLocalGitSafetyArgs(this.workspace)
       const { stdout, stderr } = await execFileAsync('git', [...safetyArgs, ...args], {
@@ -241,6 +243,7 @@ export class PullRequestService {
         env: buildSafeGitEnv(extraEnv),
         timeout: timeoutMs,
         maxBuffer: 8 * 1024 * 1024,
+        shell: false,
         windowsHide: true,
       })
       return { stdout: String(stdout ?? ''), stderr: String(stderr ?? '') }
@@ -252,7 +255,7 @@ export class PullRequestService {
 
   private async hasRef(ref: string): Promise<boolean> {
     try {
-      await this.run(['rev-parse', '--verify', '--quiet', ref], 8_000)
+      await this.run(['rev-parse', '--verify', '--quiet', assertSafeGitRef(ref)], 8_000)
       return true
     } catch {
       return false
@@ -260,7 +263,7 @@ export class PullRequestService {
   }
 
   private async baseBranch(preferred?: string): Promise<string> {
-    if (preferred?.trim()) return preferred.trim()
+    if (preferred?.trim()) return assertSafeGitRef(preferred)
     if (await this.hasRef('refs/remotes/origin/main')) return 'origin/main'
     if (await this.hasRef('refs/heads/main')) return 'main'
     if (await this.hasRef('refs/remotes/origin/master')) return 'origin/master'
@@ -273,7 +276,7 @@ export class PullRequestService {
     let url = ''
     // The configured URL, not `remote get-url`: a `url.<x>.insteadOf` rewrite
     // (a test fixture, a mirror) would hide the GitHub host the API needs.
-    for (const args of [['config', '--get', 'remote.origin.url'], ['remote', 'get-url', 'origin']]) {
+    for (const args of [['config', '--get', 'remote.origin.url'], ['remote', 'get-url', '--', 'origin']]) {
       try {
         const res = await this.run(args, 8_000)
         url = res.stdout.trim()
@@ -283,31 +286,36 @@ export class PullRequestService {
       if (url) break
     }
     if (!url) throw new PullRequestError('NO_REMOTE', MESSAGES.noRemote, MESSAGES.noRemoteHint)
-    // R336: refuse ext::, ssh://, git:// and other non-http(s), non-file remotes.
-    if (!isHttpGitUrl(url) && !isLocalGitUrl(url)) {
-      throw new PullRequestError(
-        'UNSUPPORTED_REMOTE',
-        'The "origin" remote uses an unsupported URL scheme. Only http(s) and local file remotes are allowed.',
-        'Set origin to an https:// GitHub repository URL, or a local path for a test remote.',
-      )
+    // R367: only https, ssh with an explicit host and git+https pass the
+    // validator. A local path stays available for the repository test remotes.
+    try {
+      validateGitRemoteUrl(url)
+    } catch (error) {
+      if (!(error instanceof GitRemoteError) || !isLocalGitUrl(url) || url.startsWith('file://')) {
+        throw new PullRequestError(
+          'UNSUPPORTED_REMOTE',
+          `The "origin" remote URL is refused (${error instanceof GitRemoteError ? error.code : 'GIT_REMOTE_INVALID'}). Only https, ssh with an explicit host and git+https are allowed.`,
+          'Set origin to an https:// GitHub repository URL. A local path is kept only for test remotes.',
+        )
+      }
     }
     const httpsMatch = /^https?:\/\/(?:[^@/]+@)?([^/]+)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(url)
     if (httpsMatch) {
-      return { owner: httpsMatch[2]!, repo: httpsMatch[3]!, url, isHttp: true }
+      return { owner: httpsMatch[2]!, repo: httpsMatch[3]!, url: redactText(url), rawUrl: url, isHttp: true }
     }
     const sshMatch = /^(?:ssh:\/\/)?git@([^:]+):([^/]+)\/(.+?)(?:\.git)?$/.exec(url)
     if (sshMatch) {
-      return { owner: sshMatch[2]!, repo: sshMatch[3]!, url, isHttp: false }
+      return { owner: sshMatch[2]!, repo: sshMatch[3]!, url: redactText(url), rawUrl: url, isHttp: false }
     }
     // A local path remote is still a remote; it cannot open a pull request, but
     // a test repository can be pushed to it.
-    return { owner: '', repo: '', url, isHttp: false }
+    return { owner: '', repo: '', url: redactText(url), rawUrl: url, isHttp: false }
   }
 
   /** The push URL after repository url.*.insteadOf, pushInsteadOf and pushurl. */
   private async effectivePushUrl(): Promise<string> {
     try {
-      const res = await this.run(['remote', 'get-url', '--push', 'origin'], 8_000)
+      const res = await this.run(['remote', 'get-url', '--push', '--', 'origin'], 8_000)
       return res.stdout.trim()
     } catch {
       return ''
@@ -636,28 +644,35 @@ export class PullRequestService {
     }
     const remote = await this.remote()
     const token = this.requireToken()
-    const base = (input.base ?? 'main').trim()
+    const base = assertSafeGitRef(input.base ?? 'main')
 
-    // R336: repository config must not redirect the push (or its token) to a
-    // different remote. A rewrite to a local path is allowed (test remotes);
-    // a different http(s) URL or a non-file scheme is refused.
+    // R336/R367: repository config must not redirect the push (or its token)
+    // to another remote. A rewrite to a local path is allowed (test remotes);
+    // any other scheme, flag or rewritten URL is refused.
     const effectiveUrl = await this.effectivePushUrl()
     if (!effectiveUrl) throw new PullRequestError('NO_REMOTE', MESSAGES.noRemote, MESSAGES.noRemoteHint)
-    if (!isHttpGitUrl(effectiveUrl) && !isLocalGitUrl(effectiveUrl)) {
+    let effectiveAllowed = false
+    try {
+      validateGitRemoteUrl(effectiveUrl)
+      effectiveAllowed = true
+    } catch {
+      effectiveAllowed = false
+    }
+    if (!effectiveAllowed && !isLocalGitUrl(effectiveUrl)) {
       throw new PullRequestError(
         'UNSUPPORTED_REMOTE',
-        'The "origin" push URL uses an unsupported URL scheme. Only http(s) and local file remotes are allowed.',
+        'The "origin" push URL uses an unsupported URL scheme. Only https, ssh with an explicit host and git+https are allowed.',
         'Remove the repository url.* / remote.* push rewrite and use an https:// GitHub remote.',
       )
     }
-    if (isHttpGitUrl(effectiveUrl) && effectiveUrl !== remote.url) {
+    if (effectiveAllowed && effectiveUrl !== remote.rawUrl) {
       throw new PullRequestError(
         'REMOTE_REWRITTEN',
         'The "origin" push URL is rewritten by repository config to another URL, so the push was refused.',
         'Remove the repository url.*.insteadOf / pushInsteadOf / pushurl setting that changes origin.',
       )
     }
-    if (isLocalGitUrl(remote.url) && effectiveUrl !== remote.url) {
+    if (isLocalGitUrl(remote.rawUrl) && effectiveUrl !== remote.rawUrl) {
       throw new PullRequestError(
         'REMOTE_REWRITTEN',
         'The "origin" push URL is redirected by repository config, so the push was refused.',
@@ -707,6 +722,7 @@ export class PullRequestService {
     // token reaches git through its environment and a credential helper, so it
     // is never part of the command line, the trace or an error message.
     try {
+      const localPush = isLocalGitUrl(effectiveUrl) || isLocalGitUrl(remote.rawUrl)
       await this.run(
         [
           '-c',
@@ -714,11 +730,16 @@ export class PullRequestService {
           'push',
           '--receive-pack=git-receive-pack',
           '--set-upstream',
+          '--',
           'origin',
           `HEAD:refs/heads/${branch}`,
         ],
         90_000,
-        { GITHUB_TOKEN: token },
+        {
+          GITHUB_TOKEN: token,
+          // Local test remotes need the file transport; network stays https/ssh.
+          ...(localPush ? { GIT_ALLOW_PROTOCOL: 'https:ssh:file' } : {}),
+        },
       )
     } catch (error) {
       throw new PullRequestError(

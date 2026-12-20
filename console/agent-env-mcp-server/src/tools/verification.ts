@@ -11,6 +11,7 @@ import type { Config } from '../config.js'
 import { hostEnv } from '../lib/cmdline.js'
 import { PathError, resolveInsideReal } from '../lib/fsx.js'
 import { buildLocalGitSafetyArgs, buildSafeGitEnv } from '../git/service.js'
+import { validateGitArgv } from '../lib/git-remote.js'
 import {
   matchProfessionalWorkflows,
   PROFESSIONAL_WORKFLOW_CATALOG,
@@ -792,10 +793,16 @@ export async function runDiffReviewVerification(workspaceDir: string): Promise<D
     // R336: repository config must not run a command through this git path.
     const safetyArgs = await buildLocalGitSafetyArgs(workspaceDir)
     const gitEnv = buildSafeGitEnv()
+    const gitCalls = [
+      ['rev-parse', '--abbrev-ref', 'HEAD'],
+      ['status', '--porcelain'],
+      ['diff', '--stat', '--no-ext-diff', '--no-textconv', '--no-color'],
+    ]
+    for (const args of gitCalls) validateGitArgv(args)
     const [branchRes, statusRes, diffStatRes] = await Promise.all([
-      execFileAsync('git', [...safetyArgs, 'rev-parse', '--abbrev-ref', 'HEAD'], { cwd: workspaceDir, env: gitEnv, timeout: 8_000 }),
-      execFileAsync('git', [...safetyArgs, 'status', '--porcelain'], { cwd: workspaceDir, env: gitEnv, timeout: 8_000 }),
-      execFileAsync('git', [...safetyArgs, 'diff', '--stat', '--no-ext-diff', '--no-textconv', '--no-color'], { cwd: workspaceDir, env: gitEnv, timeout: 8_000 }),
+      execFileAsync('git', [...safetyArgs, ...gitCalls[0]!], { cwd: workspaceDir, env: gitEnv, timeout: 8_000, shell: false }),
+      execFileAsync('git', [...safetyArgs, ...gitCalls[1]!], { cwd: workspaceDir, env: gitEnv, timeout: 8_000, shell: false }),
+      execFileAsync('git', [...safetyArgs, ...gitCalls[2]!], { cwd: workspaceDir, env: gitEnv, timeout: 8_000, shell: false }),
     ])
 
     const lines = String(statusRes.stdout ?? '').split('\n').filter(Boolean)
@@ -1327,11 +1334,13 @@ export async function runRepoSecretsAndHygieneAudit(
     // R336: repository config must not run a command through this git path.
     const gitSafetyArgs = await buildLocalGitSafetyArgs(workspaceDir)
     const gitEnv = buildSafeGitEnv()
+    validateGitArgv(['ls-files'])
     const trackedRes = await execFileAsync('git', [...gitSafetyArgs, 'ls-files'], {
       cwd: workspaceDir,
       env: gitEnv,
       timeout: 8_000,
       maxBuffer: 4 * 1024 * 1024,
+      shell: false,
     })
     isGitRepo = true
     const tracked = String(trackedRes.stdout ?? '').split('\n').filter(Boolean)
@@ -1345,18 +1354,22 @@ export async function runRepoSecretsAndHygieneAudit(
       }
     }
 
+    validateGitArgv(['rev-list', '--all', '--max-count=80'])
     const commitListRes = await execFileAsync('git', [...gitSafetyArgs, 'rev-list', '--all', '--max-count=80'], {
       cwd: workspaceDir,
       env: gitEnv,
       timeout: 8_000,
+      shell: false,
     })
     const commits = String(commitListRes.stdout ?? '').split('\n').filter(Boolean)
     scannedGitCommits = commits.length
 
+    validateGitArgv(['log', '--all', '--max-count=120', '--format=%ae'])
     const authorRes = await execFileAsync('git', [...gitSafetyArgs, 'log', '--all', '--max-count=120', '--format=%ae'], {
       cwd: workspaceDir,
       env: gitEnv,
       timeout: 8_000,
+      shell: false,
     })
     const uniqueEmails = [...new Set(String(authorRes.stdout ?? '').split('\n').map((s) => s.trim()).filter(Boolean))]
     for (const email of uniqueEmails.slice(0, 20)) {
@@ -1368,14 +1381,17 @@ export async function runRepoSecretsAndHygieneAudit(
       const historyPattern =
         '(AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9_-]{20,}|sk-ant-[A-Za-z0-9_-]{15,}|ghp_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|aenv_[0-9a-f]{24,})'
       try {
+        const grepArgs = ['grep', '-nIE', historyPattern, ...commits.slice(0, 30), '--', ':!bun.lock', ':!package-lock.json']
+        validateGitArgv(grepArgs)
         const grepRes = await execFileAsync(
           'git',
-          [...gitSafetyArgs, 'grep', '-nIE', historyPattern, ...commits.slice(0, 30), '--', ':!bun.lock', ':!package-lock.json'],
+          [...gitSafetyArgs, ...grepArgs],
           {
             cwd: workspaceDir,
             env: gitEnv,
             timeout: 15_000,
             maxBuffer: 4 * 1024 * 1024,
+            shell: false,
           },
         )
         const lines = String(grepRes.stdout ?? '').split('\n').filter(Boolean)

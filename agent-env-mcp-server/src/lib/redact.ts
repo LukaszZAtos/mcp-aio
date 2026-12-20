@@ -64,11 +64,43 @@ export function redactionSecretNames(): string[] {
   return known.map((entry) => entry.name).sort()
 }
 
-export function redactText(text: string): string {
-  if (patterns.length === 0 || !text) return text
+/** R367: URL credentials, query tokens, header values and env secrets are removed too. */
+const SENSITIVE_ENV_NAME = /(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIAL)/i
+
+function sensitiveEnvValues(): string[] {
+  const values: string[] = []
+  for (const [name, value] of Object.entries(process.env)) {
+    if (!value || value.length < 6 || !SENSITIVE_ENV_NAME.test(name)) continue
+    if (/^(?:true|false|undefined|null|development|production|test)$/i.test(value)) continue
+    values.push(value)
+  }
+  return values
+}
+
+const SANITIZE_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
+  { pattern: /((?:https|git\+https):\/\/)([^/\s@]+)@/gi, replacement: '$1[REDACTED]@' },
+  { pattern: /([a-z][a-z0-9+.-]*:\/\/[^/\s:@]+):([^/\s@]+)@/gi, replacement: '$1:[REDACTED]@' },
+  {
+    pattern: /([?&](?:access_token|token|auth|authorization|api[_-]?key|apikey|key|secret|password|passwd|sig|signature|credential|x-amz-signature|private_token)=)([^&#\s"'\\]+)/gi,
+    replacement: '$1[REDACTED]',
+  },
+  {
+    pattern: /((?:authorization|proxy-authorization|private-token|x-auth-token|x-api-key|api-key|cookie|set-cookie|x-access-token)\s*[:=]\s*(?:\\?["'])?)(?:(?:Bearer|Basic|Token)\s+)?[^\s"',;}\\\]]+/gi,
+    replacement: '$1[REDACTED]',
+  },
+]
+
+export function redactText(text: string, extraSecrets: string[] = []): string {
+  if (!text) return text
   let out = text
+  for (const secret of [...extraSecrets, ...sensitiveEnvValues()]) {
+    if (secret && secret.length >= 6 && out.includes(secret)) out = out.split(secret).join('[REDACTED]')
+  }
   for (const pattern of patterns) {
     if (out.includes(pattern.needle)) out = out.split(pattern.needle).join(pattern.replacement)
+  }
+  for (const { pattern, replacement } of SANITIZE_PATTERNS) {
+    out = out.replace(pattern, replacement)
   }
   return out
 }
@@ -91,7 +123,6 @@ export interface RedactableResult {
  * rebuilt instead.
  */
 export function redactMessage<T>(value: T): T {
-  if (patterns.length === 0) return value
   if (typeof value === 'string') return redactText(value) as unknown as T
   if (Array.isArray(value)) return value.map((item) => redactMessage(item)) as unknown as T
   if (value !== null && typeof value === 'object') {

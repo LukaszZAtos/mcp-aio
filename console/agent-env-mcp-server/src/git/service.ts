@@ -5,6 +5,8 @@ import { promisify } from 'node:util'
 
 import type { Config } from '../config.js'
 import { resolveInsideReal, toPosix } from '../lib/fsx.js'
+import { validateGitArgv } from '../lib/git-remote.js'
+import { redactText } from '../lib/redact.js'
 import { capText } from '../lib/result.js'
 
 const execFileAsync = promisify(execFile)
@@ -64,6 +66,7 @@ function validateBranchName(raw: string): string {
 }
 
 const GIT_CONFIG_EMPTY = process.platform === 'win32' ? 'NUL' : '/dev/null'
+const GIT_ASKPASS_EMPTY = process.platform === 'win32' ? 'NUL' : '/bin/true'
 
 /**
  * R287 / T75: fixed environment for every local git call. User and system git
@@ -78,7 +81,9 @@ export function buildSafeGitEnv(extraEnv: Record<string, string> = {}): NodeJS.P
     HOME: process.env.HOME ?? '/tmp',
     LANG: process.env.LANG ?? 'C.UTF-8',
     GIT_TERMINAL_PROMPT: '0',
-    GIT_ASKPASS: 'echo',
+    // R367: an empty askpass program, never a prompt; only https and ssh.
+    GIT_ASKPASS: GIT_ASKPASS_EMPTY,
+    GIT_ALLOW_PROTOCOL: 'https:ssh',
     LC_ALL: 'C.UTF-8',
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: GIT_CONFIG_EMPTY,
@@ -112,13 +117,15 @@ export const LOCAL_GIT_SAFETY_ARGS: readonly string[] = [
   '-c',
   'protocol.ext.allow=never',
   '-c',
-  'protocol.http.allow=always',
+  'protocol.http.allow=never',
   '-c',
   'protocol.https.allow=always',
   '-c',
   'protocol.file.allow=always',
   '-c',
   'remote.origin.uploadpack=git-upload-pack',
+  '-c',
+  'remote.origin.receivepack=git-receive-pack',
 ]
 
 function collectFilterNamesFromText(text: string, names: Set<string>): void {
@@ -192,6 +199,7 @@ export class GitService {
   constructor(private readonly config: Config) {}
 
   private async runGit(args: string[], timeoutMs = 20_000): Promise<{ stdout: string; stderr: string }> {
+    validateGitArgv(args)
     try {
       const safetyArgs = await buildLocalGitSafetyArgs(this.config.workspaceDir)
       const { stdout, stderr } = await execFileAsync('git', [...safetyArgs, ...args], {
@@ -199,6 +207,7 @@ export class GitService {
         env: buildSafeGitEnv(),
         timeout: timeoutMs,
         maxBuffer: 4 * 1024 * 1024,
+        shell: false,
         windowsHide: true,
       })
       return { stdout: String(stdout ?? ''), stderr: String(stderr ?? '') }
@@ -209,7 +218,7 @@ export class GitService {
         message?: string
         code?: string | number
       }
-      const detail = (err.stderr || err.stdout || err.message || 'Unknown git command error').trim()
+      const detail = redactText((err.stderr || err.stdout || err.message || 'Unknown git command error').trim())
       throw new Error(`Git: ${detail}`)
     }
   }
@@ -442,7 +451,7 @@ export class GitService {
     }
     const branch = validateBranchName(input.name)
     if (input.action === 'create') {
-      const args = ['checkout', '-b', branch]
+      const args = ['switch', '-c', branch]
       if (input.from?.trim()) {
         args.push(validateBranchName(input.from))
       }
@@ -454,7 +463,7 @@ export class GitService {
       }
     }
     if (input.action === 'checkout') {
-      const res = await this.runGit(['checkout', branch])
+      const res = await this.runGit(['switch', '--', branch])
       return {
         action: 'checkout',
         branch,
@@ -462,7 +471,7 @@ export class GitService {
       }
     }
     const flag = input.force ? '-D' : '-d'
-    const res = await this.runGit(['branch', flag, branch])
+    const res = await this.runGit(['branch', flag, '--', branch])
     return {
       action: 'delete',
       branch,

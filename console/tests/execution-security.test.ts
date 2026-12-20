@@ -25,6 +25,12 @@ import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/vali
 import type { UpstreamRecord } from '../agent-env-mcp-server/src/federation/store.js'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { GitRemoteError, GIT_REMOTE_MAX_LENGTH, sanitizeGitSecrets, validateGitArgv, validateGitRemoteUrl } from '../agent-env-mcp-server/src/lib/git-remote.js'
+import { GitRemoteError as RootGitRemoteError, sanitizeGitSecrets as sanitizeRootGitSecrets, validateGitArgv as validateRootGitArgv, validateGitRemoteUrl as validateRootGitRemoteUrl } from '../../agent-env-mcp-server/src/lib/git-remote.js'
+import { redactText as redactRootText } from '../../agent-env-mcp-server/src/lib/redact.js'
+import { syncGitRepo as syncRootGitRepo } from '../../agent-env-mcp-server/src/sources/git.js'
+import { formatSafeError } from '../agent-env-mcp-server/src/lib/safe-log.js'
+import { fail } from '../agent-env-mcp-server/src/lib/result.js'
 import { createServer, type ServerResponse } from 'node:http'
 import { appendFile, chmod, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -2763,6 +2769,7 @@ async function main(): Promise<void> {
   await testR287GitConfinement()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
+  await testR367GitExtNegative()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 
@@ -3665,6 +3672,168 @@ async function testR336GitHostileConfigPaths(): Promise<void> {
   } finally {
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
   }
+}
+
+async function testR367GitExtNegative(): Promise<void> {
+  const bad: Array<[string, string, string]> = [
+    ['empty', '', 'GIT_REMOTE_EMPTY'],
+    ['blank', '   ', 'GIT_REMOTE_SPACE'],
+    ['too long', `https://github.com/octo/${'a'.repeat(GIT_REMOTE_MAX_LENGTH)}`, 'GIT_REMOTE_TOO_LONG'],
+    ['ext helper', 'ext::sh -c id', 'GIT_REMOTE_EXT'],
+    ['ext empty', 'ext::', 'GIT_REMOTE_EXT'],
+    ['upper ext', 'EXT::/bin/sh', 'GIT_REMOTE_EXT'],
+    ['fd helper', 'fd::3', 'GIT_REMOTE_SCHEME_MARKER'],
+    ['double colon scheme', 'https::example.com/repo.git', 'GIT_REMOTE_SCHEME_MARKER'],
+    ['file url', 'file:///etc/passwd', 'GIT_REMOTE_SCHEME'],
+    ['file single slash', 'file:/etc/passwd', 'GIT_REMOTE_SCHEME'],
+    ['git protocol', 'git://example.com/repo.git', 'GIT_REMOTE_SCHEME'],
+    ['http url', 'http://example.com/repo.git', 'GIT_REMOTE_SCHEME'],
+    ['ftp url', 'ftp://example.com/repo.git', 'GIT_REMOTE_SCHEME'],
+    ['dash c', '-c core.sshCommand=id', 'GIT_REMOTE_FLAG'],
+    ['upload pack', '--upload-pack=evil', 'GIT_REMOTE_FLAG'],
+    ['receive pack', '--receive-pack=evil', 'GIT_REMOTE_FLAG'],
+    ['config flag', '--config=core.fsmonitor=evil', 'GIT_REMOTE_FLAG'],
+    ['dash u', '-u evil', 'GIT_REMOTE_FLAG'],
+    ['long flag', '--help', 'GIT_REMOTE_FLAG'],
+    ['newline', 'https://example.com/repo\n', 'GIT_REMOTE_CONTROL'],
+    ['carriage return', 'https://example.com/repo\r', 'GIT_REMOTE_CONTROL'],
+    ['tab', 'https://example.com/repo\t', 'GIT_REMOTE_CONTROL'],
+    ['nul', 'https://example.com/repo\0', 'GIT_REMOTE_CONTROL'],
+    ['encoded lf lower', 'https://example.com/repo%0a', 'GIT_REMOTE_ENCODED_NEWLINE'],
+    ['encoded lf upper', 'https://example.com/repo%0Afoo', 'GIT_REMOTE_ENCODED_NEWLINE'],
+    ['encoded cr', 'https://example.com/repo%0dfoo', 'GIT_REMOTE_ENCODED_NEWLINE'],
+    ['space', 'https://example.com/repo name', 'GIT_REMOTE_SPACE'],
+    ['backslash', 'https://example.com/repo\\evil', 'GIT_REMOTE_BACKSLASH'],
+    ['windows path', 'C:\\repo', 'GIT_REMOTE_BACKSLASH'],
+    ['semicolon', 'https://example.com/repo;id', 'GIT_REMOTE_SHELL'],
+    ['dollar paren', 'https://example.com/repo$(id)', 'GIT_REMOTE_SHELL'],
+    ['pipe', 'https://example.com/repo|cat', 'GIT_REMOTE_SHELL'],
+    ['backtick', 'https://example.com/repo`id`', 'GIT_REMOTE_SHELL'],
+    ['single quote', "https://example.com/repo'", 'GIT_REMOTE_SHELL'],
+    ['double quote', 'https://example.com/repo"', 'GIT_REMOTE_SHELL'],
+    ['angle', 'https://example.com/repo<id', 'GIT_REMOTE_SHELL'],
+    ['ampersand outside query', 'https://example.com/repo&id', 'GIT_REMOTE_SHELL'],
+    ['ssh empty', 'ssh://', 'GIT_REMOTE_SSH_HOST'],
+    ['ssh missing host', 'ssh://git@/repo.git', 'GIT_REMOTE_SSH_HOST'],
+    ['scp missing host', 'git@:repo.git', 'GIT_REMOTE_SSH_HOST'],
+    ['scp missing path', 'git@github.com:', 'GIT_REMOTE_SSH_HOST'],
+    ['scp dash host', 'git@-host:repo.git', 'GIT_REMOTE_SSH_HOST'],
+    ['https no host', 'https://', 'GIT_REMOTE_HOST'],
+    ['https empty host', 'https:///repo.git', 'GIT_REMOTE_HOST'],
+    ['https user only host', 'https://user@:443/repo.git', 'GIT_REMOTE_HOST'],
+    ['bad port', 'https://example.com:bad/repo.git', 'GIT_REMOTE_INVALID'],
+    ['relative path', '../../../etc/passwd', 'GIT_REMOTE_SCHEME'],
+    ['missing scheme', 'github.com/octo/demo.git', 'GIT_REMOTE_SCHEME'],
+  ]
+  const good = [
+    'https://github.com/octocat/hello-world.git',
+    'https://github.com:443/octocat/hello-world.git',
+    'https://user:token@github.com/octocat/hello-world.git',
+    'git+https://github.com/octocat/hello-world.git',
+    'ssh://git@github.com/octocat/hello-world.git',
+    'ssh://github.com/octocat/hello-world.git',
+    'ssh://git@github.com:2222/octocat/hello-world.git',
+    'git@github.com:octocat/hello-world.git',
+    'https://github.com/octocat/hello-world.git?token=abc&ref=main',
+  ]
+
+  for (const [label, input, code] of bad) {
+    for (const [name, validate] of [
+      ['console', validateGitRemoteUrl],
+      ['standalone', validateRootGitRemoteUrl],
+    ] as const) {
+      assert.throws(
+        () => validate(input),
+        (error: unknown) => error instanceof Error && (error as { code?: string }).code === code,
+        `${name} validator must reject ${label} with ${code}`,
+      )
+    }
+    assert.throws(
+      () => validateGitArgv(['clone', input]),
+      (error: unknown) => (error as { code?: string }).code === code,
+      `console argv validator must reject ${label} with ${code}`,
+    )
+    assert.throws(
+      () => validateRootGitArgv(['clone', input]),
+      (error: unknown) => (error as { code?: string }).code === code,
+      `standalone argv validator must reject ${label} with ${code}`,
+    )
+  }
+  for (const input of good) {
+    assert.equal(validateGitRemoteUrl(input), input)
+    assert.equal(validateRootGitRemoteUrl(input), input)
+    validateGitArgv(['clone', input])
+    validateRootGitArgv(['clone', input])
+  }
+
+  // A fake git on PATH proves the refusal happens before any external command.
+  const root = join('/tmp', `r367-git-${Date.now()}`)
+  const bin = join(root, 'bin')
+  const marker = join(root, 'fake-git-called')
+  await mkdir(bin, { recursive: true })
+  const fakeGit = join(bin, 'git')
+  await writeFile(fakeGit, `#!/bin/sh\necho called >> '${marker}'\nexit 0\n`, 'utf8')
+  await chmod(fakeGit, 0o755)
+  const previousPath = process.env.PATH
+  process.env.PATH = `${bin}:${previousPath ?? ''}`
+  try {
+    const source = {
+      id: 'r367', kind: 'git', label: 'r367', target: 'ext::sh -c id', path: '', ref: '',
+      builtin: false, addedAt: new Date().toISOString(), addedBy: null, lastSyncAt: null, lastError: null,
+    } as unknown as Parameters<typeof syncRootGitRepo>[0]
+    const rootConfig = { fetchTimeoutMs: 1_000, shell: '/bin/sh', sourcesCacheDir: join(root, 'cache') } as unknown as Parameters<typeof syncRootGitRepo>[1]
+    await assert.rejects(
+      () => syncRootGitRepo(source, rootConfig, join(root, 'work')),
+      (error: unknown) => error instanceof RootGitRemoteError && error.code === 'GIT_REMOTE_EXT',
+      'syncGitRepo must reject ext:: with GIT_REMOTE_EXT',
+    )
+    assert.equal(await stat(marker).catch(() => null), null, 'bad remote URL must not spawn fake git')
+  } finally {
+    if (previousPath === undefined) delete process.env.PATH
+    else process.env.PATH = previousPath
+  }
+
+  // URL credentials, query token, header token and env token are removed from answers and logs.
+  const urlSecret = 'r367-url-secret-1234'
+  const querySecret = 'r367-query-secret-5678'
+  const headerSecret = 'r367-header-secret-9012'
+  const envSecret = 'r367-env-secret-3456'
+  const urlWithCreds = `https://user:${urlSecret}@github.com/octo/demo.git`
+  const queryUrl = `https://github.com/octo/demo.git?token=${querySecret}&ref=main`
+  const headerLine = `Authorization: Bearer ${headerSecret}`
+  const combined = `${urlWithCreds}\n${queryUrl}\n${headerLine}\n${envSecret}`
+  const previousGithub = process.env.GITHUB_TOKEN
+  process.env.GITHUB_TOKEN = envSecret
+  try {
+    const safe = sanitizeGitSecrets(combined)
+    const rootSafe = sanitizeRootGitSecrets(combined)
+    for (const secret of [urlSecret, querySecret, headerSecret, envSecret]) {
+      assert.ok(!safe.includes(secret), `console sanitizer must remove ${secret}`)
+      assert.ok(!rootSafe.includes(secret), `standalone sanitizer must remove ${secret}`)
+    }
+    assert.match(safe, /\[REDACTED/)
+    const response = fail(`git failed: ${combined}`)
+    const responseText = response.content.map((entry) => entry.text).join('\n')
+    for (const secret of [urlSecret, querySecret, headerSecret, envSecret]) {
+      assert.ok(!responseText.includes(secret), `tool response must remove ${secret}`)
+    }
+    assert.match(responseText, /\[REDACTED/)
+    const logLine = formatSafeError(new Error(combined), { includeMessage: true })
+    for (const secret of [urlSecret, querySecret, headerSecret, envSecret]) {
+      assert.ok(!logLine.includes(secret), `log line must remove ${secret}`)
+    }
+    assert.match(logLine, /\[REDACTED/)
+    const rootLog = redactRootText(combined)
+    for (const secret of [urlSecret, querySecret, headerSecret, envSecret]) {
+      assert.ok(!rootLog.includes(secret), `standalone log text must remove ${secret}`)
+    }
+    assert.match(rootLog, /redacted/i)
+  } finally {
+    if (previousGithub === undefined) delete process.env.GITHUB_TOKEN
+    else process.env.GITHUB_TOKEN = previousGithub
+  }
+  await rm(root, { recursive: true, force: true })
+  console.log(`PASS R367 git ext negative path: ${bad.length} bad inputs rejected, ${good.length} good inputs accepted, no fake git call, URL/query/header/env secrets sanitized in response and log`)
 }
 
 async function testR329AdvisoryClasses(): Promise<void> {

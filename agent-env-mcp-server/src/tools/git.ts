@@ -5,6 +5,8 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { hostEnv, runExecutable } from '../lib/cmdline.js'
 import { PathError, resolveInsideReal } from '../lib/fsx.js'
+import { validateGitArgv } from '../lib/git-remote.js'
+import { redactText } from '../lib/redact.js'
 import { capText, describeError, fail, okJson, type ToolResult } from '../lib/result.js'
 
 /**
@@ -26,18 +28,28 @@ interface GitResult {
 }
 
 export async function runGit(cwd: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): Promise<GitResult> {
+  validateGitArgv(args)
   const result = await runExecutable(['git', '--no-pager', ...args], {
     cwd,
-    // No editor, no prompt, no lazy index refresh, and C collation so the output
-    // parses the same on every host. Tokens in the environment are not passed.
-    env: { ...hostEnv(), GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_PAGER: 'cat', LC_ALL: 'C' },
+    // R367: safe git env, no shell, no prompt and no credential helper.
+    env: {
+      ...hostEnv(),
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_ASKPASS: process.platform === 'win32' ? 'NUL' : '/bin/true',
+      GIT_ALLOW_PROTOCOL: 'https:ssh',
+      GIT_OPTIONAL_LOCKS: '0',
+      GIT_PAGER: 'cat',
+      LC_ALL: 'C',
+    },
     timeoutMs,
     outputCap: 2_000_000,
   })
   return {
     code: result.code,
     stdout: result.stdout,
-    stderr: result.stderr,
+    stderr: redactText(result.stderr),
     missing: result.spawnError === 'not found',
     timedOut: result.timedOut,
   }

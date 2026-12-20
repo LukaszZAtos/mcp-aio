@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
 import { browserInfo, type BrowserInfo } from '../browser/engine.js'
+import { validateGitArgv } from '../lib/git-remote.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -33,7 +34,27 @@ const DEFAULT_PROBES: Array<{ name: string; bin: string; args: string[] }> = [
 
 async function probeBinary(bin: string, args: string[]): Promise<string | null> {
   try {
-    const res = await execFileAsync(bin, args, { timeout: 4_000, maxBuffer: 256 * 1024 })
+    if (bin === 'git') {
+      validateGitArgv(args)
+      const res = await execFileAsync(bin, args, {
+        timeout: 4_000,
+        maxBuffer: 256 * 1024,
+        shell: false,
+        env: {
+          PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+          HOME: process.env.HOME ?? '/tmp',
+          LANG: process.env.LANG ?? 'C.UTF-8',
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+          GIT_TERMINAL_PROMPT: '0',
+          GIT_ASKPASS: process.platform === 'win32' ? 'NUL' : '/bin/true',
+          GIT_ALLOW_PROTOCOL: 'https:ssh',
+        },
+      })
+      const line = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().split(/\r?\n/)[0] ?? ''
+      return line || 'available'
+    }
+    const res = await execFileAsync(bin, args, { timeout: 4_000, maxBuffer: 256 * 1024, shell: false })
     const line = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().split(/\r?\n/)[0] ?? ''
     return line || 'available'
   } catch {

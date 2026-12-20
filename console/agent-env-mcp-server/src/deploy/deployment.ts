@@ -4,6 +4,8 @@ import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { Config } from '../config.js'
+import { buildSafeGitEnv } from '../git/service.js'
+import { validateGitArgv } from '../lib/git-remote.js'
 import { redactText } from '../lib/redact.js'
 import type { GitService } from '../git/service.js'
 
@@ -287,6 +289,7 @@ export class DeploymentService {
         },
         timeout: options.timeoutMs,
         maxBuffer: 16 * 1024 * 1024,
+        shell: false,
         windowsHide: true,
       })
       return { stdout: String(stdout ?? ''), stderr: String(stderr ?? ''), code: 0 }
@@ -314,9 +317,10 @@ export class DeploymentService {
   }
 
   private async gitText(args: string[]): Promise<string> {
-    const result = await this.runCommand('git', args, { cwd: this.root, timeoutMs: 20_000 })
+    validateGitArgv(args)
+    const result = await this.runCommand('git', args, { cwd: this.root, timeoutMs: 20_000, env: buildSafeGitEnv() })
     if (result.code !== 0) return ''
-    return result.stdout.trim()
+    return redactText(result.stdout.trim())
   }
 
   private async versions(): Promise<DeployPlanResult['versions']> {

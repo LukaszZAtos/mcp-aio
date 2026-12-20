@@ -123,6 +123,7 @@ export function runExecutable(argv: string[], options: RunOptions): Promise<Exec
       ...(options.cwd ? { cwd: options.cwd } : {}),
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
+      shell: false,
       windowsHide: true,
       // Own process group on POSIX, so a timeout can take a whole browser tree down.
       detached: !isWindows,

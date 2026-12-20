@@ -1,4 +1,27 @@
+/** R367: URL credentials, query tokens, header values and env secrets are removed as well. */
+const SENSITIVE_ENV_NAME = /(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIAL)/i
+
+function sensitiveEnvValues(): string[] {
+  const values: string[] = []
+  for (const [name, value] of Object.entries(process.env)) {
+    if (!value || value.length < 6 || !SENSITIVE_ENV_NAME.test(name)) continue
+    if (/^(?:true|false|undefined|null|development|production|test)$/i.test(value)) continue
+    values.push(value)
+  }
+  return values
+}
+
 const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
+  { pattern: /((?:https|git\+https):\/\/)([^/\s@]+)@/gi, replacement: '$1[REDACTED]@' },
+  { pattern: /([a-z][a-z0-9+.-]*:\/\/[^/\s:@]+):([^/\s@]+)@/gi, replacement: '$1:[REDACTED]@' },
+  {
+    pattern: /([?&](?:access_token|token|auth|authorization|api[_-]?key|apikey|key|secret|password|passwd|sig|signature|credential|x-amz-signature|private_token)=)([^&#\s"'\\]+)/gi,
+    replacement: '$1[REDACTED]',
+  },
+  {
+    pattern: /((?:authorization|proxy-authorization|private-token|x-auth-token|x-api-key|api-key|cookie|set-cookie|x-access-token)\s*[:=]\s*(?:\\?["'])?)(?:(?:Bearer|Basic|Token)\s+)?[^\s"',;}\\\]]+/gi,
+    replacement: '$1[REDACTED]',
+  },
   { pattern: /\baenv_[A-Za-z0-9_-]{12,}\b/g, replacement: '[REDACTED:aenv_token]' },
   { pattern: /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi, replacement: '$1[REDACTED]' },
   { pattern: /\bsk-(?:proj-|or-v1-|ant-api\d+-)?[A-Za-z0-9_-]{16,}\b/g, replacement: '[REDACTED:api_key]' },
@@ -16,7 +39,7 @@ const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
 export function redactText(text: string, extraSecrets: string[] = []): string {
   if (!text) return text
   let out = text
-  for (const secret of extraSecrets) {
+  for (const secret of [...extraSecrets, ...sensitiveEnvValues()]) {
     if (secret && secret.length >= 6 && out.includes(secret)) {
       out = out.split(secret).join('[REDACTED]')
     }

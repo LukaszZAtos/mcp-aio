@@ -1,5 +1,6 @@
 import { browserInfo, type BrowserInfo } from '../browser/engine.js'
 import { firstLine, hostEnv, parseCommandLine, runExecutable } from '../lib/cmdline.js'
+import { validateGitArgv } from '../lib/git-remote.js'
 
 /**
  * What this machine can actually run. `env_check` answers "can I build, test,
@@ -83,9 +84,21 @@ function specFor(name: string): ToolSpec {
 
 async function probeTool(name: string, timeoutMs: number): Promise<ToolAvailability> {
   const spec = specFor(name)
-  const outcome = await runExecutable([...parseCommandLine(spec.name), ...spec.args], {
+  const binary = spec.name
+  if (binary === 'git') validateGitArgv(spec.args)
+  const outcome = await runExecutable([...parseCommandLine(binary), ...spec.args], {
     timeoutMs,
-    env: hostEnv(),
+    env:
+      binary === 'git'
+        ? {
+            ...hostEnv(),
+            GIT_CONFIG_NOSYSTEM: '1',
+            GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+            GIT_TERMINAL_PROMPT: '0',
+            GIT_ASKPASS: process.platform === 'win32' ? 'NUL' : '/bin/true',
+            GIT_ALLOW_PROTOCOL: 'https:ssh',
+          }
+        : hostEnv(),
     outputCap: 8_000,
   })
   const output = firstLine(outcome.stdout, '') || firstLine(outcome.stderr, '')

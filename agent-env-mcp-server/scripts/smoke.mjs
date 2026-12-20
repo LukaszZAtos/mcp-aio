@@ -3673,19 +3673,19 @@ async function sourcesChecks() {
       urlImport.text.slice(0, 300),
     )
 
-    const gitSource = await alt.call('source_add', { kind: 'git', target: `file://${gitFixture}`, id: 'demo-repo' })
-    check('source_add registers any git remote', !gitSource.isError && gitSource.json?.status === 'created', gitSource.text.slice(0, 240))
-    const gitBrowse = await alt.call('skill_browse', { source: 'demo-repo' })
+    const gitSource = await alt.call('source_add', { kind: 'git', target: 'https://github.com/octo/demo.git', id: 'demo-repo' })
+    check('source_add registers an https git remote', !gitSource.isError && gitSource.json?.status === 'created', gitSource.text.slice(0, 240))
+    const fileGitSource = await alt.call('source_add', { kind: 'git', target: `file://${gitFixture}`, id: 'file-repo' })
     check(
-      'a git source clones once and lists its skills',
-      !gitBrowse.isError && gitBrowse.json?.count === 1 && gitBrowse.json.skills[0].name === 'demo-release',
-      gitBrowse.text.slice(0, 300),
+      'source_add refuses a file:// git remote with GIT_REMOTE_SCHEME',
+      fileGitSource.isError && fileGitSource.text.includes('GIT_REMOTE_SCHEME'),
+      fileGitSource.text.slice(0, 240),
     )
-    const gitImport = await alt.call('skill_import', { name: 'demo-release' })
+    const extGitSource = await alt.call('source_add', { kind: 'git', target: 'ext::sh -c id', id: 'ext-repo' })
     check(
-      'a git skill imports with its folder files',
-      !gitImport.isError && gitImport.json?.skill?.files?.includes('checklist.md') && String(gitImport.json?.skill?.source).startsWith('git:file://'),
-      gitImport.text.slice(0, 300),
+      'source_add refuses an ext:: git remote with GIT_REMOTE_EXT',
+      extGitSource.isError && extGitSource.text.includes('GIT_REMOTE_EXT'),
+      extGitSource.text.slice(0, 240),
     )
 
     const badGithub = await alt.call('source_add', { kind: 'github', target: 'https://gitlab.com/a/b', id: 'wrong' })
@@ -3730,8 +3730,8 @@ async function sourcesChecks() {
     const gone = await alt.call('skill_browse', { source: 'demo-repo' })
     check('browsing a removed source fails with the configured ids', gone.isError && gone.text.includes('anthropics-skills'), gone.text.slice(0, 240))
     check(
-      'an imported skill survives the source being removed',
-      (await alt.call('skill_list')).json?.skills?.some((skill) => skill.name === 'demo-release'),
+      'a refused git source does not import a skill',
+      (await alt.call('skill_list')).json?.skills?.every((skill) => skill.name !== 'demo-release'),
       (await alt.call('skill_list')).text.slice(0, 240),
     )
 
