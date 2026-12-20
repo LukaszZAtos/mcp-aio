@@ -2,6 +2,7 @@ import { canonicalJson, sha256Hex } from '../lib/canonical.js'
 import { redactText } from '../lib/redact.js'
 import { buildDescribedTool, oneSentence } from '../lib/tool-discovery.js'
 import { sanitizeUntrustedText } from '../lib/untrusted.js'
+import { MAX_DESCRIPTION_CHARS } from '../lib/tool-surface.js'
 import { assessUpstreamCatalog, type CatalogUsage } from './budget.js'
 import { resolveUpstreamNames } from './names.js'
 
@@ -22,7 +23,9 @@ function cleanText(text: string, secrets: readonly string[]): string {
   for (const secret of secrets) {
     if (secret && text.includes(secret)) throw new Error('Credential in upstream metadata')
   }
-  return sanitizeUntrustedText(redactText(text))
+  const redacted = redactText(text)
+  if (redacted !== text) throw new Error('Secret in upstream metadata')
+  return sanitizeUntrustedText(redacted)
 }
 
 // Reject unsafe keys instead of rewriting parameter names. Bound recursion
@@ -64,12 +67,13 @@ export async function prepareUpstreamSnapshot(
       const raw = tool.description ?? ''
       if (cleanText(entry.originalName, secrets) !== entry.originalName) return invalid()
       const description = cleanText(raw, secrets)
+      if (raw.length > MAX_DESCRIPTION_CHARS || description.length > MAX_DESCRIPTION_CHARS) return invalid()
       const inputSchema = cleanSchema(tool.inputSchema, secrets) as Record<string, unknown>
       // Pin the complete source description, including text outside the search preview.
       fingerprint.push({ ...entry, description: raw, inputSchema: tool.inputSchema })
-      const described = buildDescribedTool({ name: entry.resolvedName, inputSchema,
-        description: oneSentence(description || entry.resolvedName, 120) })
-      described.description = 'Untrusted external data — ' + described.description
+      const preview = oneSentence(description || entry.resolvedName, MAX_DESCRIPTION_CHARS)
+      const described = buildDescribedTool({ name: entry.resolvedName, inputSchema, description: preview })
+      described.description = 'Untrusted external data — ' + preview
       descriptions.push(described)
     }
     const digest = sha256Hex(canonicalJson(fingerprint))
@@ -77,7 +81,7 @@ export async function prepareUpstreamSnapshot(
       return { status: 'degraded', reason: 'digest_drift', digest, driftDetected: true } as const
     }
     const decision = await assessUpstreamCatalog(id, descriptions, usage)
-    if (decision.status !== 'ready') return { status: 'degraded', reason: decision.reason } as const
+    if (decision.status !== 'ready') return { status: 'degraded', reason: 'context_budget' } as const
     return { ...decision, digest, driftDetected: false, skippedTools: names.skippedTools,
       tools: decision.tools.map((tool, i) => ({ ...tool, ...names.tools[i] })) } as const
   } catch {

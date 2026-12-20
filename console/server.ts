@@ -8425,12 +8425,34 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 500, { code: 'UPSTREAM_STORE_ERROR', error: 'The upstream store operation failed.' })
   }
 
+  const recordUpstreamAudit = async (
+    req: Request, action: string, record: { id: string; pin?: string; pendingDigest?: string }, digest?: string | null,
+  ): Promise<void> => {
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const actor = caller?.label || (caller?.role ?? 'admin')
+    const at = new Date().toISOString()
+    const recordedDigest = digest !== undefined ? digest : (record.pin ?? record.pendingDigest ?? null)
+    try {
+      stores.traces.record({
+        ts: at, sessionId: 'federation-audit', agent: actor, kind: 'tool',
+        tool: `federation_upstream_${action}`, status: 'ok',
+        meta: { audit: true, group: 'federation', action, actor, at, recordId: record.id, digest: recordedDigest },
+      })
+      await stores.traces.waitForPending()
+    } catch {
+      // Audit failures must not hide a completed admin change.
+    }
+  }
+
   app.post('/upstream', requireScope('admin'), async (req, res) => {
     try {
       const result = await stores.upstreams.upsert(req.body)
+      const upstream = publicUpstreamRecord(result.record)
+      await recordUpstreamAudit(req, result.action, result.record)
       sendRedactedJson(res, result.created ? 201 : 200, {
-        upstream: publicUpstreamRecord(result.record),
+        upstream,
         created: result.created,
+        action: result.action,
       })
     } catch (error) {
       sendUpstreamError(res, error)
@@ -8446,6 +8468,48 @@ export async function createMcpAioApp(
         throw new UpstreamError('UPSTREAM_INVALID_BODY', 'Invalid probe options.')
       }
       const upstream = await stores.upstreams.probe(req.params.id!, body.approveDigest)
+      const action = body.approveDigest === undefined ? 'probe' : 'approveDigest'
+      await recordUpstreamAudit(req, action, upstream)
+      sendRedactedJson(res, 200, { upstream })
+    } catch (error) {
+      sendUpstreamError(res, error)
+    }
+  })
+
+  app.post('/upstream/:id/suspect', requireScope('admin'), async (req, res) => {
+    try {
+      const upstream = await stores.upstreams.markSuspect(req.params.id!)
+      await recordUpstreamAudit(req, 'suspect', upstream)
+      sendRedactedJson(res, 200, { upstream })
+    } catch (error) {
+      sendUpstreamError(res, error)
+    }
+  })
+
+  app.post('/upstream/:id/quarantine', requireScope('admin'), async (req, res) => {
+    try {
+      const upstream = await stores.upstreams.markSuspect(req.params.id!)
+      await recordUpstreamAudit(req, 'quarantine', upstream)
+      sendRedactedJson(res, 200, { upstream })
+    } catch (error) {
+      sendUpstreamError(res, error)
+    }
+  })
+
+  app.post('/upstream/:id/approve', requireScope('admin'), async (req, res) => {
+    try {
+      const upstream = await stores.upstreams.approveSuspect(req.params.id!)
+      await recordUpstreamAudit(req, 'approve', upstream)
+      sendRedactedJson(res, 200, { upstream })
+    } catch (error) {
+      sendUpstreamError(res, error)
+    }
+  })
+
+  app.post('/upstream/:id/pin', requireScope('admin'), async (req, res) => {
+    try {
+      const upstream = await stores.upstreams.pin(req.params.id!)
+      await recordUpstreamAudit(req, 'pin', upstream, upstream.pin ?? null)
       sendRedactedJson(res, 200, { upstream })
     } catch (error) {
       sendUpstreamError(res, error)
@@ -8468,7 +8532,9 @@ export async function createMcpAioApp(
 
   app.delete('/upstream/:id', requireScope('admin'), async (req, res) => {
     try {
+      const previous = await stores.upstreams.get(req.params.id!)
       const outcome = await stores.upstreams.remove(req.params.id!)
+      if (previous) await recordUpstreamAudit(req, 'delete', previous)
       sendRedactedJson(res, 200, outcome)
     } catch (error) {
       sendUpstreamError(res, error)

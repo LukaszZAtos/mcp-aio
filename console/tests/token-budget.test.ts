@@ -14,7 +14,9 @@
  *   npx tsx tests/token-budget.test.ts
  */
 import assert from 'node:assert/strict'
-import { assessUpstreamCatalog, readyUsage, type CatalogUsage } from '../agent-env-mcp-server/src/federation/budget.js'
+import { assessUpstreamCatalog, FEDERATION_CONTEXT_LIMITS, measureFederationContextCost, readyUsage, type CatalogUsage } from '../agent-env-mcp-server/src/federation/budget.js'
+import { UpstreamStore } from '../agent-env-mcp-server/src/federation/store.js'
+import { prepareUpstreamSnapshot } from '../agent-env-mcp-server/src/federation/snapshot.js'
 import { canonicalJson } from '../agent-env-mcp-server/src/lib/canonical.js'
 import { measureTokens } from '../agent-env-mcp-server/src/lib/token-count.js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
@@ -236,8 +238,80 @@ async function testFederationBudget(): Promise<void> {
   assert.deepEqual(readyUsage(records), { toolCount: 30, catalogTokens: 8000 })
 }
 
+async function testFederationContextProfiles(): Promise<void> {
+  assert.deepEqual(FEDERATION_CONTEXT_LIMITS, { gateway: 600, tool_search: 4_000, full: 8_000, worstCase: 10_000 })
+  const tools = Array.from({ length: 15 }, (_, index) => ({
+    name: `find_${index}`,
+    description: `Find issue number ${index}.`,
+    inputSchema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
+  }))
+  const json = (payload: unknown): { status: number; statusText: string; headers: Record<string, string>; body: Buffer } => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(payload)),
+  })
+  const transport = async (_url: URL, _pinned: string, init: { body?: string }) => {
+    const parsed = JSON.parse(init.body || '{}') as { id?: number; method?: string }
+    if (parsed.method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (parsed.method === 'initialize') return json({ jsonrpc: '2.0', id: parsed.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'r365', version: '1' } } })
+    return json({ jsonrpc: '2.0', id: parsed.id, result: { tools } })
+  }
+  const home = join('/tmp', `r365-context-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  try {
+    let nextId = 0
+    const store = new UpstreamStore({ home }, {
+      resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+      generateId: () => `up_u${nextId++}`,
+      probe: { env: {}, transport: transport as never },
+    })
+    const results: Array<{ id: string; status: string; failure?: string; toolCount: number; catalogTokens: number }> = []
+    for (let i = 0; i < 10; i += 1) {
+      const saved = await store.upsert({ name: `u${i}`, url: `https://mcp.r365.test/u${i}`, transport: 'streamable-http' })
+      results.push(await store.probe(saved.record.id))
+    }
+    const ready = results.filter(result => result.status === 'ready')
+    const degraded = results.filter(result => result.status === 'degraded')
+    assert.equal(ready.length, 2, '30-tool global cap admits two 15-tool servers')
+    assert.equal(ready.reduce((sum, result) => sum + result.toolCount, 0), 30)
+    assert.equal(degraded.length, 8)
+    assert.ok(degraded.every(result => result.failure === 'context_budget'), JSON.stringify(degraded))
+    assert.equal((await store.discoveryTools()).length, 30)
+    const catalog = await store.publicCatalog()
+    assert.equal(readyUsage(catalog).toolCount, 30)
+    const tokenLists = await Promise.all(ready.map(async result => (await store.get(result.id))?.snapshot?.tools.map(tool => tool.promptTokens) ?? []))
+    const cost = await measureFederationContextCost({
+      records: catalog,
+      toolTokens: tokenLists.flat(),
+      searchResponse: { matches: Array.from({ length: 8 }, (_, i) => ({ name: `u0__find_${i}`, description: 'Untrusted external data — Find issue number.', whenToUse: 'Use when: find issue.' })) },
+    })
+    assert.equal(cost.gateway.limit, 600)
+    assert.equal(cost.tool_search.limit, 4_000)
+    assert.equal(cost.full.limit, 8_000)
+    assert.equal(cost.worstCase.limit, 10_000)
+    assert.equal(cost.gateway.within, true)
+    assert.equal(cost.tool_search.within, true)
+    assert.equal(cost.full.within, true)
+    assert.equal(cost.worstCase.within, true)
+    assert.equal(cost.readyTools, 30)
+    assert.ok(cost.full.tokens > 0 && cost.full.tokens <= 8_000)
+    assert.ok(cost.worstCase.tokens <= 10_000 && cost.worstCase.tokens > 0, JSON.stringify(cost.worstCase))
+
+    // Over-budget catalog: degraded context_budget, no payload is returned or truncated.
+    const huge = await prepareUpstreamSnapshot({ id: 'up_x', name: 'huge', tools: [{
+      name: 'huge', description: 'Large schema', inputSchema: { type: 'object', description: 'word '.repeat(700) },
+    }] }, [])
+    assert.deepEqual(huge, { status: 'degraded', reason: 'context_budget' })
+    const overlong = await prepareUpstreamSnapshot({ id: 'up_y', name: 'long', tools: [{
+      name: 'long', description: 'x'.repeat(400), inputSchema: { type: 'object' },
+    }] }, [])
+    assert.deepEqual(overlong, { status: 'degraded', reason: 'invalid_catalog' })
+    console.log(`PASS R365 context profiles: 10x15 tools, ready=2 degraded=8, gateway=${cost.gateway.tokens}/600 search=${cost.tool_search.tokens}/4000 full=${cost.full.tokens}/8000 worstCase=${cost.worstCase.tokens}/10000`)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 async function main(): Promise<void> {
   await testFederationBudget()
+  await testFederationContextProfiles()
   const root = join('/tmp', `token-budget-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   await mkdir(root, { recursive: true })
   try {

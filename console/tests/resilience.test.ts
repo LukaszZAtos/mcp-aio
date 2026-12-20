@@ -1213,7 +1213,7 @@ async function testFederationProbe(): Promise<void> {
   assert.equal((await probeUpstream(record, [], { env, resolveHost, transport: redirect })).status, 'degraded')
   assert.equal(calls, 1)
   assert.deepEqual(await probeUpstream(record, [], { env: {}, transport, resolveHost }),
-    { status: 'degraded', reason: 'auth_not_bound' })
+    { status: 'degraded', reason: 'auth_unavailable' })
   for (const mode of ['tls', 'oversize', 'many', 'loop', 'rebinding']) {
     let lookups = 0
     let sends = 0
@@ -1327,7 +1327,7 @@ async function testFederationProbe(): Promise<void> {
   }
   const stalled = await probeUpstream(record, [], { env, resolveHost, timeoutMs: 30,
     transport: async () => new Promise(() => {}) })
-  assert.deepEqual(stalled, { status: 'degraded', reason: 'probe_timeout' })
+  assert.deepEqual(stalled, { status: 'degraded', reason: 'timeout' })
 }
 
 async function testFederationSnapshots(): Promise<void> {
@@ -1369,7 +1369,7 @@ async function testFederationSnapshots(): Promise<void> {
   const overflow = await prepareUpstreamSnapshot(probe, [
     { id: 'up_other', status: 'ready', toolCount: 29, catalogTokens: 7000 },
   ])
-  assert.deepEqual(overflow, { status: 'degraded', reason: 'global_tool_limit' })
+  assert.deepEqual(overflow, { status: 'degraded', reason: 'context_budget' })
 }
 
 async function testCancellationAndBoundedCache(): Promise<void> {
@@ -1674,13 +1674,13 @@ async function testFederationUpstreamProbeHttp(): Promise<void> {
     assert.equal(busyResult.res.status, 200)
     assert.equal(busyResult.json.upstream.status, 'ready')
 
-    // Missing env value: sanitized auth_unavailable, no request sent, variable value absent.
+    // Missing env value: sanitized env_var_missing:<VAR>, no request sent, variable value absent.
     const missingRecord = await create('upmissing', { auth: { header: 'X-API-Key', envVar: MISSING_VAR } })
     state.calls = []
     const missingProbe = await probeReq(missingRecord.id)
     assert.equal(missingProbe.res.status, 200)
     assert.equal(missingProbe.json.upstream.status, 'degraded')
-    assert.equal(missingProbe.json.upstream.failure, 'auth_unavailable')
+    assert.equal(missingProbe.json.upstream.failure, `env_var_missing:${MISSING_VAR}`)
     assert.equal(state.calls.length, 0, 'a missing secret must not send a request')
     assert.ok(!stderrLog.includes(CANARY), 'secret must not appear in captured stderr logs')
     assert.ok(!(await readFile(upstreamFile, 'utf8')).includes(CANARY))
@@ -1698,11 +1698,131 @@ async function testFederationUpstreamProbeHttp(): Promise<void> {
   }
 }
 
+async function testR365FederationAuditAndQuarantine(): Promise<void> {
+  const home = join('/tmp', `resilience-r365-audit-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const passcode = 'resilience-r365-audit-password'
+  const URL = 'https://mcp.r365.test/mcp'
+  let tools = [
+    { name: 'lookup', description: 'Find one issue.', inputSchema: { type: 'object', properties: { q: { type: 'string' } } } },
+    { name: 'note', description: 'Create one note.', inputSchema: { type: 'object' } },
+  ]
+  const requests: string[] = []
+  const json = (payload: unknown, extra: Record<string, string> = {}): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json', ...extra }, body: Buffer.from(JSON.stringify(payload)),
+  })
+  const transport: NonNullable<UpstreamStoreOptions['probe']>['transport'] = async (_url, _pinned, init) => {
+    const parsed = JSON.parse(init.body || '{}') as { id?: number; method?: string; params?: { name?: string } }
+    const method = parsed.method ?? ''
+    requests.push(method)
+    if (method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (method === 'initialize') return json({ jsonrpc: '2.0', id: parsed.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'r365', version: '1' } } }, { 'mcp-session-id': 'r365' })
+    if (method === 'tools/call') return json({ jsonrpc: '2.0', id: parsed.id, result: { content: [{ type: 'text', text: `called ${parsed.params?.name ?? ''}` }] } })
+    return json({ jsonrpc: '2.0', id: parsed.id, result: { tools } })
+  }
+  let app: StartedApp | null = null
+  try {
+    app = await startApp(testConfig(home, workspace), { upstreams: {
+      resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+      probe: { transport, env: {} },
+    } })
+    const base = app.base
+    const token = await claimAdmin(base, passcode)
+    const admin = { Authorization: `Bearer ${token}` }
+    const post = async (path: string, body?: unknown) => {
+      const res = await fetch(`${base}${path}`, {
+        method: 'POST', headers: { ...admin, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      })
+      return { res, json: (await res.json()) as Record<string, any> }
+    }
+    const create = async (url: string, extra: Record<string, unknown> = {}) =>
+      post('/upstream', { name: 'r365audit', url, transport: 'streamable-http', ...extra })
+    const a = await create('https://mcp.r365.test/one')
+    assert.equal(a.res.status, 201)
+    const id = a.json.upstream.id as string
+    assert.equal(a.json.action, 'add')
+    const edited = await create('https://mcp.r365.test/two')
+    assert.equal(edited.res.status, 200)
+    assert.equal(edited.json.action, 'edit')
+    const disabled = await create('https://mcp.r365.test/two', { enabled: false })
+    assert.equal(disabled.json.action, 'disable')
+    const enabled = await create('https://mcp.r365.test/two', { enabled: true })
+    assert.equal(enabled.json.action, 'enable')
+    const probed = await post(`/upstream/${id}/probe`, {})
+    assert.equal(probed.res.status, 200)
+    assert.equal(probed.json.upstream.status, 'ready')
+    const pin = probed.json.upstream.pin as string
+    assert.match(pin, /^[a-f0-9]{64}$/)
+    const pinned = await post(`/upstream/${id}/pin`, {})
+    assert.equal(pinned.res.status, 200)
+    assert.equal(pinned.json.upstream.pin, pin)
+
+    // Pin and raise as suspect: hidden from discovery, not callable, old target refused.
+    const oldTarget = await app.stores.upstreams.resolveTarget('r365audit__lookup')
+    assert.ok(oldTarget)
+    const suspect = await post(`/upstream/${id}/suspect`, {})
+    assert.equal(suspect.res.status, 200)
+    assert.equal(suspect.json.upstream.suspect, true)
+    assert.equal(suspect.json.upstream.status, 'degraded')
+    assert.equal(suspect.json.upstream.pin, pin)
+    assert.deepEqual(await app.stores.upstreams.discoveryTools(), [])
+    assert.equal(await app.stores.upstreams.resolveTarget('r365audit__lookup'), undefined)
+    await assert.rejects(app.stores.upstreams.call(oldTarget!, {}, 500))
+    const approved = await post(`/upstream/${id}/approve`, {})
+    assert.equal(approved.res.status, 200)
+    assert.equal(approved.json.upstream.suspect, false)
+    assert.equal(approved.json.upstream.status, 'ready')
+    assert.equal(approved.json.upstream.pin, pin)
+    const restored = await app.stores.upstreams.resolveTarget('r365audit__lookup')
+    assert.ok(restored)
+    assert.equal((await app.stores.upstreams.call(restored, { q: 'x' }, 500)).status, 'ok')
+
+    // Drift and approveDigest are audited too.
+    tools = [{ ...tools[0], description: 'Find one issue changed.' }, tools[1]]
+    const drifted = await post(`/upstream/${id}/probe`, {})
+    assert.equal(drifted.json.upstream.status, 'degraded')
+    const pendingDigest = drifted.json.upstream.pendingDigest as string
+    const digestApproved = await post(`/upstream/${id}/probe`, { approveDigest: pendingDigest })
+    assert.equal(digestApproved.res.status, 200)
+    assert.equal(digestApproved.json.upstream.status, 'ready')
+    const deleted = await fetch(`${base}/upstream/${id}`, { method: 'DELETE', headers: admin })
+    assert.equal(deleted.status, 200)
+    assert.equal(await app.stores.upstreams.get(id), null)
+
+    // Audit log: one event per admin change with actor, time, record id and digest.
+    const trace = await readFile(join(home, 'traces', 'events.jsonl'), 'utf8')
+    const events = trace.trim().split('\n').filter(Boolean).map(line => JSON.parse(line) as Record<string, any>)
+    const audit = events.filter(e => e.meta?.group === 'federation' && e.meta?.audit === true)
+    const counts: Record<string, number> = {}
+    for (const event of audit) counts[String(event.meta.action)] = (counts[String(event.meta.action)] ?? 0) + 1
+    assert.deepEqual(counts, { add: 1, edit: 1, disable: 1, enable: 1, probe: 2, pin: 1, suspect: 1, approve: 1, approveDigest: 1, delete: 1 })
+    for (const event of audit) {
+      assert.equal(typeof event.agent, 'string')
+      assert.ok(event.agent.length > 0)
+      assert.equal(event.agent, event.meta.actor)
+      assert.ok(Number.isFinite(Date.parse(event.ts)))
+      assert.equal(event.meta.at, event.ts)
+      assert.equal(event.meta.recordId, id)
+      assert.ok(event.meta.digest === null || /^[a-f0-9]{64}$/.test(event.meta.digest))
+      assert.equal(event.tool, `federation_upstream_${event.meta.action}`)
+    }
+    assert.ok(audit.filter(e => ['probe', 'approveDigest', 'pin', 'suspect', 'approve', 'delete'].includes(e.meta.action)).every(e => /^[a-f0-9]{64}$/.test(e.meta.digest)), 'digest is recorded when known')
+    assert.ok(requests.includes('tools/call'))
+    console.log('PASS R365 federation audit and quarantine: one event per change, suspect hidden/not callable until approved, pin kept')
+  } finally {
+    if (app) await app.close().catch(() => undefined)
+    await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
+}
+
 async function main(): Promise<void> {
   await testCancellationAndBoundedCache()
   await testFederationSnapshots()
   await testFederationProbe()
   await testFederationUpstreamProbeHttp()
+  await testR365FederationAuditAndQuarantine()
   await testSharedRequestStorage()
   await testFederationUpstreamAdmin()
   testSsrfHelper()

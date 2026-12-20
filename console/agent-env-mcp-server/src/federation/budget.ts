@@ -8,11 +8,76 @@ export const UPSTREAM_BUDGET = Object.freeze({
   globalTools: 30, globalTokens: 8_000, discoveryTokens: 10_000,
 })
 
+export const FEDERATION_CONTEXT_LIMITS = Object.freeze({
+  gateway: 600, tool_search: 4_000, full: 8_000, worstCase: 10_000,
+})
+
 export interface CatalogUsage {
   id: string
   status: UpstreamStatus
   toolCount: number
   catalogTokens: number
+  name?: string
+}
+
+export interface FederationContextProfileCost {
+  tokens: number
+  limit: number
+  within: boolean
+}
+
+export interface FederationContextCost {
+  gateway: FederationContextProfileCost & { records: number }
+  tool_search: FederationContextProfileCost & { matches: number }
+  full: FederationContextProfileCost & { readyTools: number; readyUpstreams: number }
+  worstCase: FederationContextProfileCost & { components: { gateway: number; tool_search: number; full: number } }
+  readyTools: number
+  readyUpstreams: number
+}
+
+export interface FederationContextInput {
+  records: readonly CatalogUsage[]
+  /** Measured per-tool prompt tokens; when absent, ready catalogTokens are used. */
+  toolTokens?: readonly number[]
+  /** Actual `tool_search` result payload to measure; defaults to compact previews of ready servers. */
+  searchResponse?: unknown
+}
+
+async function measuredTokens(value: unknown): Promise<number> {
+  const result = await measureTokens(canonicalJson(value))
+  if (!result.measured) throw new Error('Federation context token measurement unavailable')
+  return result.tokens
+}
+
+export async function measureFederationContextCost(input: FederationContextInput): Promise<FederationContextCost> {
+  const limits = FEDERATION_CONTEXT_LIMITS
+  const ready = input.records.filter(record => record.status === 'ready')
+  const usage = readyUsage(input.records)
+  const gatewayPayload = ready.map(record => ({
+    id: record.id, name: record.name ?? record.id, toolCount: record.toolCount, catalogTokens: record.catalogTokens,
+  }))
+  const gatewayTokens = await measuredTokens(gatewayPayload)
+  const fullTokens = input.toolTokens && input.toolTokens.length > 0
+    ? input.toolTokens.reduce((sum, tokens) => sum + tokens, 0)
+    : usage.catalogTokens
+  const searchPayload = input.searchResponse ?? ready.slice(0, 8).map(record => ({
+    name: record.name ?? record.id, toolCount: record.toolCount,
+  }))
+  const searchTokens = await measuredTokens(searchPayload)
+  const matches = Array.isArray(searchPayload) ? searchPayload.length : 0
+  const worstTokens = gatewayTokens + fullTokens + searchTokens
+  const profile = (tokens: number, limit: number) => ({ tokens, limit, within: tokens <= limit })
+  return {
+    gateway: { ...profile(gatewayTokens, limits.gateway), records: ready.length },
+    tool_search: { ...profile(searchTokens, limits.tool_search), matches },
+    full: { ...profile(fullTokens, limits.full), readyTools: usage.toolCount, readyUpstreams: ready.length },
+    worstCase: {
+      ...profile(worstTokens, limits.worstCase),
+      components: { gateway: gatewayTokens, tool_search: searchTokens, full: fullTokens },
+    },
+    readyTools: usage.toolCount,
+    readyUpstreams: ready.length,
+  }
 }
 
 type Rejection = 'too_many_tools' | 'tool_too_large' | 'server_budget_exceeded'

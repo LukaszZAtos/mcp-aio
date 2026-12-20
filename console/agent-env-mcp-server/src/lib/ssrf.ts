@@ -16,9 +16,11 @@ import { combineWithBudgetSignal } from './resilience.js'
  * address (DNS rebinding protection).
  */
 
+export type SsrfBlockReason = 'url' | 'scheme' | 'port' | 'host' | 'dns' | 'private_ip' | 'redirect' | 'blocked'
+
 export class SsrfBlockedError extends Error {
   readonly code = 'SSRF_BLOCKED'
-  constructor(message: string) {
+  constructor(message: string, readonly reason: SsrfBlockReason = 'blocked', readonly status?: number) {
     super(`SSRF_BLOCKED: ${message}`)
     this.name = 'SsrfBlockedError'
   }
@@ -142,25 +144,26 @@ export interface SsrfOptions {
 
 export class RegistryTransportError extends Error {
   readonly code = 'REGISTRY_TRANSPORT_ERROR'
-  constructor(message: string) {
+  constructor(message: string, readonly reason: 'tls' | 'connection' = 'connection') {
     super(message)
     this.name = 'RegistryTransportError'
   }
 }
 
 function registryTransportFailure(error: unknown): RegistryTransportError {
+  if (error instanceof ResponseTooLargeError) return new RegistryTransportError('Registry probe response exceeded its size limit.', 'connection')
   const name = error instanceof Error ? error.name : ''
   const text = error instanceof Error ? error.message : ''
   if (/tls|ssl|cert|handshake|self[- ]signed|verify|eproto/i.test(`${name} ${text}`)) {
-    return new RegistryTransportError('Registry probe TLS handshake failed; certificate details were omitted.')
+    return new RegistryTransportError('Registry probe TLS handshake failed; certificate details were omitted.', 'tls')
   }
-  return new RegistryTransportError('Registry probe connection failed; transport details were omitted.')
+  return new RegistryTransportError('Registry probe connection failed; transport details were omitted.', 'connection')
 }
 
 function checkAddress(address: string, host: string, opts: SsrfOptions): void {
   if (opts.allowLocal) return
   if (isPrivateOrReservedIp(address)) {
-    throw new SsrfBlockedError(`host "${host}" resolves to a private, loopback, link-local or reserved address (${address}).`)
+    throw new SsrfBlockedError(`host "${host}" resolves to a private, loopback, link-local or reserved address (${address}).`, 'private_ip')
   }
 }
 
@@ -169,27 +172,29 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
   try {
     url = new URL(rawUrl)
   } catch {
-    throw new SsrfBlockedError('the URL is not valid.')
+    throw new SsrfBlockedError('the URL is not valid.', 'url')
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new SsrfBlockedError('only http:// and https:// URLs are allowed.')
+    throw new SsrfBlockedError('only http:// and https:// URLs are allowed.', 'scheme')
   }
   if (opts.registryProbe) {
-    if (url.protocol !== 'https:') {
-      throw new SsrfBlockedError('a registry probe requires an https:// URL.')
-    }
-    if (url.port && url.port !== '443') {
-      throw new SsrfBlockedError('a registry probe requires port 443; custom ports are not allowed by the contract.')
+    if (!(opts.allowLocal && url.hostname === '127.0.0.1')) {
+      if (url.protocol !== 'https:') {
+        throw new SsrfBlockedError('a registry probe requires an https:// URL.', 'scheme')
+      }
+      if (url.port && url.port !== '443') {
+        throw new SsrfBlockedError('a registry probe requires port 443; custom ports are not allowed by the contract.', 'port')
+      }
     }
     if (url.search || url.hash) {
-      throw new SsrfBlockedError('a registry probe URL must not contain a query string or fragment.')
+      throw new SsrfBlockedError('a registry probe URL must not contain a query string or fragment.', 'url')
     }
   }
   if (url.username || url.password) {
-    throw new SsrfBlockedError('credentials in the URL are not allowed; use headers or {{secret:name}} placeholders.')
+    throw new SsrfBlockedError('credentials in the URL are not allowed; use headers or {{secret:name}} placeholders.', 'url')
   }
   const host = url.hostname.replace(/^\[|\]$/g, '')
-  if (!host) throw new SsrfBlockedError('the URL has no host.')
+  if (!host) throw new SsrfBlockedError('the URL has no host.', 'host')
   const literalFamily = isIP(host)
   if (literalFamily !== 0) {
     checkAddress(host, url.hostname, opts)
@@ -197,7 +202,7 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
   }
   const lowered = host.toLowerCase()
   if (!opts.allowLocal && (lowered === 'localhost' || lowered.endsWith('.localhost') || lowered.endsWith('.local') || lowered.endsWith('.internal'))) {
-    throw new SsrfBlockedError(`host "${host}" is a local or internal name.`)
+    throw new SsrfBlockedError(`host "${host}" is a local or internal name.`, 'host')
   }
   let results: Array<{ address: string; family: number }>
   try {
@@ -205,10 +210,10 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
       ? await opts.resolveHost(host)
       : await lookup(host, { all: true, verbatim: true })
   } catch {
-    throw new SsrfBlockedError(`host "${host}" could not be resolved.`)
+    throw new SsrfBlockedError(`host "${host}" could not be resolved.`, 'dns')
   }
   const addresses = results.map((entry) => entry.address)
-  if (addresses.length === 0) throw new SsrfBlockedError(`host "${host}" has no addresses.`)
+  if (addresses.length === 0) throw new SsrfBlockedError(`host "${host}" has no addresses.`, 'dns')
   for (const address of addresses) checkAddress(address, host, opts)
   return { url, addresses }
 }
@@ -337,17 +342,18 @@ export async function fetchGuarded(
         maxBytes,
       })
     } catch (error) {
+      if (error instanceof ResponseTooLargeError) throw error
       if (opts.registryProbe) throw registryTransportFailure(error)
       throw error
     }
     if (raw.body.length > maxBytes) throw new ResponseTooLargeError(maxBytes)
     if (maxRedirects === 0 && raw.status >= 300 && raw.status < 400) {
-      throw new SsrfBlockedError('redirects are disabled.')
+      throw new SsrfBlockedError('redirects are disabled.', 'redirect', raw.status)
     }
     if (REDIRECT_STATUS.has(raw.status)) {
       const location = raw.headers.location
-      if (!location) throw new SsrfBlockedError('redirect response has no Location header.')
-      if (hop === maxRedirects) throw new SsrfBlockedError('too many redirects.')
+      if (!location) throw new SsrfBlockedError('redirect response has no Location header.', 'redirect', raw.status)
+      if (hop === maxRedirects) throw new SsrfBlockedError('too many redirects.', 'redirect', raw.status)
       const next = new URL(location, currentUrl).toString()
       if (raw.status === 303 || ((raw.status === 301 || raw.status === 302) && method === 'POST')) {
         method = 'GET'
@@ -363,5 +369,5 @@ export async function fetchGuarded(
     })
     return { response, finalUrl: currentUrl, headers: raw.headers, body: raw.body }
   }
-  throw new SsrfBlockedError('too many redirects.')
+  throw new SsrfBlockedError('too many redirects.', 'redirect')
 }

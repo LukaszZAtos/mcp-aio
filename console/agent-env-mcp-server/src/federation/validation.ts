@@ -137,7 +137,7 @@ function validateUpstreamName(raw: unknown): string {
 /** Validate a URL with the registry-probe SSRF contract; never uses the network on load. */
 export async function validateUpstreamUrl(
   rawUrl: unknown,
-  options: { resolveHost?: SsrfOptions['resolveHost'] } = {},
+  options: { resolveHost?: SsrfOptions['resolveHost']; allowLocal?: boolean } = {},
 ): Promise<string> {
   const invalid = (): UpstreamError =>
     new UpstreamError(
@@ -148,7 +148,8 @@ export async function validateUpstreamUrl(
   const raw = rawUrl.trim()
   if (!raw || raw !== rawUrl || raw.length > 2048) throw invalid()
   if (raw.includes('?') || raw.includes('#')) throw invalid()
-  const afterScheme = raw.slice('https://'.length)
+  if (!raw.startsWith('https://') && !(options.allowLocal && raw.startsWith('http://127.0.0.1:'))) throw invalid()
+  const afterScheme = raw.slice(raw.indexOf('://') + 3)
   const authority = afterScheme.split(/[/?#]/, 1)[0] ?? ''
   if (authority.includes('@')) throw invalid()
   let parsed: URL
@@ -157,13 +158,17 @@ export async function validateUpstreamUrl(
   } catch {
     throw invalid()
   }
-  if (parsed.protocol !== 'https:') throw invalid()
-  if (parsed.port !== '' && parsed.port !== '443') throw invalid()
+  if (parsed.protocol === 'https:') {
+    if (parsed.port !== '' && parsed.port !== '443') throw invalid()
+  } else if (!(options.allowLocal && parsed.protocol === 'http:' && parsed.hostname === '127.0.0.1')) {
+    throw invalid()
+  }
   if (parsed.username || parsed.password) throw invalid()
   if (parsed.search || parsed.hash) throw invalid()
   try {
     const checked = await validateOutboundUrl(parsed.toString(), {
       registryProbe: true,
+      ...(options.allowLocal ? { allowLocal: true } : {}),
       ...(options.resolveHost ? { resolveHost: options.resolveHost } : {}),
     })
     return checked.url.toString()
@@ -218,7 +223,7 @@ function validateUpstreamAuth(rawAuth: unknown): UpstreamAuth | null {
 
 export async function validateUpstreamInput(
   rawBody: unknown,
-  options: { resolveHost?: SsrfOptions['resolveHost'] } = {},
+  options: { resolveHost?: SsrfOptions['resolveHost']; allowLocal?: boolean } = {},
 ): Promise<ValidatedUpstreamInput> {
   assertNoRawSecret(rawBody)
   if (!isPlainObject(rawBody)) {
