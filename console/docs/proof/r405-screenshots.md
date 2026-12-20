@@ -7,9 +7,11 @@ round remote `main` advanced to `32817988` (including console UI changes), so
 and checks were rerun on `32817988`. Before commit remote `main` advanced
 again through `f7a16410` and `90385c10` to `d0d0a001` without console UI
 changes, so the tree was rebased onto `d0d0a001`, the security report was
-refreshed, and the gates and tests were rerun; another
-`git pull --rebase origin main` runs before the final proof push. Version
-stays **0.1.75**
+refreshed, and the gates and tests were rerun. After the R405 commits, another
+chat changed the Dojo UI (`c402f1e5`), which the gate correctly rejected as
+stale; `c6ef4626` then reran `scripts/capture-hero.mjs` and refreshed all six
+captures and the build ID, and the final tree and proof were checked again.
+Version stays **0.1.75**
 (no bump, publish, tag or force push). The
 **102,400 B** page/Javascript limit, deploy workflow, `Site version` workflow,
 release keys, console UI, RAG code and auto-update code were not changed.
@@ -35,21 +37,26 @@ the current live local console by `scripts/capture-hero.mjs`. The script:
 - writes `public/images/hero/console-overview-<lang>.png` (predictable path)
   and `src/hero.generated.json`.
 
-The old hero files were captured at 14:23 UTC before the latest console UI
-commit `32817988` (16:20 UTC), so they were stale. The new shots come from
-`328179888c7d15d6d5194e25a70a9a7493038d01`, which is after that UI change.
-The manifest now records top-level `commit` and `consoleUiCommit`, and every
-shot carries `lang`, `file`, `path`, `route`, `viewport`, `theme`, `commit`,
-`sha256`, `bytes`, `width` and `height`.
+The old hero files were captured at 14:23 UTC before the console UI commit
+`32817988` (16:20 UTC), so they were stale. The first R405 refresh captured
+from `328179888c7d15d6d5194e25a70a9a7493038d01`, after that UI change. A later
+Dojo UI change (`c402f1e5`) made those shots stale, and `c6ef4626` reran
+`scripts/capture-hero.mjs` to refresh all six files from
+`2aa3ef1feb7d8169395aff43e67a1db27edf6345` (after that UI change; the run
+recorded `consoleUiCommit` `c402f1e5ad7cf09fb7717cd2e7f701f2224efac1`). The
+manifest now records top-level `commit` and `consoleUiCommit`, and every shot
+carries `lang`, `file`, `path`, `route`, `viewport`, `theme`, `commit`,
+`sha256`, `bytes`, `width` and `height`. The table below is the final manifest
+on `main`:
 
 | Language | Route | Viewport | Theme | Path | SHA-256 | Commit | Bytes |
 | --- | --- | --- | --- | --- | --- | --- | ---: |
-| en | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-en.png` | `aaa88a7f998ec697532319940219146251509fb0e0774a7e1080a50892e4802f` | `328179888c7d` | 827,515 |
-| pl | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-pl.png` | `b49bf77407bcc7c440d7630b568150d021e1c12228e3dc04b315e343c29a0b4b` | `328179888c7d` | 845,242 |
-| de | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-de.png` | `0c27eadf6d212e24001fac00dbbead0e7014523ae7658f158a38bc7db79b9772` | `328179888c7d` | 858,314 |
-| es | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-es.png` | `fda0ea628fd9b9ca5af77e6de2f5abb65fb311bc0d1f2c1a510fffa94d7b13d1` | `328179888c7d` | 851,990 |
-| fr | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-fr.png` | `ae2e654f69175ad5d00082c7b5aadb8265a66d53d90086b737428418559dd232` | `328179888c7d` | 857,518 |
-| uk | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-uk.png` | `e55b69df60b4b768dd39688d3d6389ddb8b855b563dbd86a387f908d3f37a1d8` | `328179888c7d` | 808,127 |
+| en | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-en.png` | `ef21ccb7a8872bc94c0253ab25257f297ddf7ff50e43c2895fff66892476d50b` | `2aa3ef1feb7d` | 810,145 |
+| pl | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-pl.png` | `299feb49fcea52559222b565172a2679bfa11ad172db746b7ae1b195a79c5c30` | `2aa3ef1feb7d` | 831,340 |
+| de | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-de.png` | `c6fe2d70323838ce3a8ab164d8cff99415796fa13161c8e08455682f0386104d` | `2aa3ef1feb7d` | 837,066 |
+| es | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-es.png` | `e8cd0f4ba3a23826ff845b71f2906324e186cac12fecc293033d4534557d8266` | `2aa3ef1feb7d` | 849,350 |
+| fr | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-fr.png` | `3e48098c3759f193e0d29793e195f9b1e266c2840dca01ca5c63addec976bac7` | `2aa3ef1feb7d` | 843,753 |
+| uk | overview | 1440x900 @2 | phosphor | `public/images/hero/console-overview-uk.png` | `0eddd027a6b03529145bb1a31bf6779a1a807553f999f05ee6e1b006e9a327dc` | `2aa3ef1feb7d` | 808,674 |
 
 Capture counts per language: **en 1, pl 1, de 1, es 1, fr 1, uk 1** (6 total).
 No hand-made or reused image is used; every language has its own capture and
@@ -78,7 +85,7 @@ Pass output:
 
 ```text
 $ node scripts/check-screenshots.mjs --check
-check-screenshots: PASS — 6 localized screenshots match page languages, disk SHA-256 hashes and console UI history (shots from 328179888c7d; last console UI change 32817988 Preserve the preferred locale and use active API language during catalog outages)
+check-screenshots: PASS — 6 localized screenshots match page languages, disk SHA-256 hashes and console UI history (shots from 2aa3ef1feb7d; last console UI change c402f1e5 Keep Dojo usable on malformed skill suggestions and protect the draft)
 ```
 
 Negative test — manifest entry pointed at the wrong language:
@@ -97,13 +104,13 @@ Other negative checks from the same gate:
 ```text
 $ node scripts/check-screenshots.mjs --check --manifest <wrong-hash.json>
 check-screenshots: 1 screenshot problem(s)
-  screenshot console-overview-en.png: file hash does not match the file on disk (manifest 0000000000000000000000000000000000000000000000000000000000000000, disk aaa88a7f998ec697532319940219146251509fb0e0774a7e1080a50892e4802f)
+  screenshot console-overview-en.png: file hash does not match the file on disk (manifest 0000000000000000000000000000000000000000000000000000000000000000, disk ef21ccb7a8872bc94c0253ab25257f297ddf7ff50e43c2895fff66892476d50b)
 check-screenshots: FAIL — screenshots do not match page languages, disk hashes or console UI history
 exit 1
 
 $ node scripts/check-screenshots.mjs --check --manifest <older-commit.json>
 check-screenshots: 1 screenshot problem(s)
-  screenshot console-overview-en.png: commit a1e9bdd0564c is older than the last console UI change 32817988 (Preserve the preferred locale and use active API language during catalog outages)
+  screenshot console-overview-en.png: commit a1e9bdd0564c is older than the last console UI change c402f1e5 (Keep Dojo usable on malformed skill suggestions and protect the draft)
 check-screenshots: FAIL — screenshots do not match page languages, disk hashes or console UI history
 exit 1
 ```
@@ -232,21 +239,21 @@ Real Chromium (`chromium_headless_shell` 1194) against the built preview
 
 | Measure | Before (R401 baseline on main) | After R405 | Limit |
 | --- | ---: | ---: | ---: |
-| Initial entry chunk | `index-CHuTJVxJ.js` | `index-yBAEGg6V.js` | — |
-| Initial JS gzip level 9 | 90,086 B | **90,089 B** | **102,400 B** |
-| Headroom | 12,314 B | **12,311 B** | — |
+| Initial entry chunk | `index-CHuTJVxJ.js` | `index-BvF7Xg7Q.js` | — |
+| Initial JS gzip level 9 | 90,086 B | **90,088 B** | **102,400 B** |
+| Headroom | 12,314 B | **12,312 B** | — |
 
 `npm run build` reports `check-budget: main JS 88 kB gzip of 100 kB`,
 `check-budget: EN page 100.5 kB gzip of 120 kB` and `check-budget: within
 budget`. R405 adds no console UI or initial page JavaScript; the slight byte
 change is the refreshed site build identity (`src/build-id.ts` =
-`b24af1241aec041c`) and assets from the new hero sources.
+`bca6fcd11cf07a66`) and assets from the new hero sources.
 
 ## Local gate results
 
 | Check | Result |
 | --- | --- |
-| Root `npm run build` | PASS — includes `node scripts/check-screenshots.mjs --check`, `check-images` (6 hero, 186 gallery), `check-budget: within budget`; initial JS 90,089 B gzip |
+| Root `npm run build` | PASS — includes `node scripts/check-screenshots.mjs --check`, `check-images` (6 hero, 186 gallery), `check-budget: within budget`; initial JS 90,088 B gzip |
 | Root `npm run typecheck` | PASS — `tsc --noEmit` |
 | `cd console && npm run lint` | PASS — `tsc --noEmit` |
 | `cd console && npm run typecheck` | PASS — `tsc --noEmit` |
@@ -259,44 +266,41 @@ change is the refreshed site build identity (`src/build-id.ts` =
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS — 29 files, every link, anchor and number matches (run after this proof update) |
 | `cd console && npm test` | PASS — exit 0, `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` (full 88-suite run on the rebased base; `site-gallery-data.test.ts` and `site-start-data.test.ts` rerun on the final tree) |
 | Chromium 375 px QA + axe | PASS — 12 cases, 0 axe violations, 0 overflow, 0 console errors, 0 page errors, Hermes commands identical |
-| `git pull --rebase origin main` before commit | PASS — rebased onto `d0d0a001`, then the gate-fix commit `40cfbc66` rebased onto latest `main`; security report refreshed; no other chat commits reverted |
+| `git pull --rebase origin main` before commit | PASS — rebased onto `d0d0a001`, gate fix at `40cfbc66`, final capture refresh at `c6ef4626` after Dojo UI change `c402f1e5`; security report refreshed; no other chat commits reverted |
 
 ## CI
 
-CI URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50654406536
-(manual `workflow_dispatch` of `ci.yml`, head
-`40cfbc66dbfc6b00b77d5e528737fbf0a3a4faa7`, run 912).
+CI URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50656681734
+(push-triggered `ci.yml` on the final commit
+`c6ef46263aae0d2431111dfa03a0f0159409d5c8`, run 915). `ci.yml` was also
+dispatched by hand: run `50654406536` on `40cfbc66` completed with **20 CI
+jobs succeeded** including `Root site` and `Dependency and surface scan`; its
+only CI failures were `Node 20`, `Node 22`, `Node 24`, caused by another
+chat's R403 commit `1560b8e9` breaking `doctor-config.test.mjs` (fixed by
+`2aa3ef1f`). Run `50656928849` on `c6ef4626` was cancelled after 3m9s by the
+concurrent CI workflow for the same commit (concurrency group).
 
-- **First dispatch:** run `50653345697` on `6a1eb545` failed in
-  `Dependency and surface scan` at `verify:generated` because the fresh
-  depth-1 checkout did not contain capture commit `32817988` or the console
-  UI history. Fixed in `40cfbc66`: the gate now runs
-  `git fetch --unshallow --filter=blob:none` in a shallow clone before reading
-  commit and UI history. The harness reproduced the same depth-1 failure
-  locally, then passed on a depth-1 clone with the fix (including the
-  wrong-language negative case).
-- **Final dispatch:** run `50654406536` has **20 CI jobs succeeded**, including
-  `Dependency and surface scan` (`verify:generated` 11/11 fresh in the shallow
-  checkout), `Root site`, `Operator console`, `Console widths`, `Real Chromium`,
-  `Packed tarball`, `Site release sync`, `Documentation claims`,
-  `MCP Registry entry`, `Identity and sweep preflight`, `Real Docker`,
-  `Host install matrix`, `Agent UX evaluation`, `Context cost claims`,
-  `Context cost live measurement`, `Server speed and memory`,
-  `Server memory load`, `Console chunk budget`, `Console container image` and
-  `Official client interoperability`.
-- **Check-runs on `40cfbc66`:** 23 total — **20 success, 3 failure**
-  (`Node 20`, `Node 22`, `Node 24`). The three Node checks failed in
-  `agent-env-mcp-server` at `Build and run the end-to-end suite`:
-  `scripts/doctor-config.test.mjs:643` expects `null` but gets
-  `.devin/mcp_config.json`, a regression introduced by another chat's R403
-  commit `1560b8e9` (reproduced in a clean worktree on `40cfbc66`; R405 does
-  not touch `agent-env-mcp-server`).
-- **Site deploy checks:** `Deploy production site` and `Page against the
-  repository` remain red on `Site version` pushes because the repository has
-  no Freebuff Sites deploy credential; the `Site version` workflow is not
-  edited. The helper-workflow push uses the Actions token, so GitHub did not
-  create a push run for `40cfbc66`; its 23 check-runs are the hand-dispatched
-  `ci.yml` run above.
+- **Final CI on `c6ef4626`:** run `50656681734` — **23/23 checks succeeded**:
+  `Node 20`, `Node 22`, `Node 24`, `Documentation claims`, `MCP Registry entry`,
+  `Identity and sweep preflight`, `Real Docker`, `Real Chromium`,
+  `Console widths`, `Packed tarball`, `Host install matrix`,
+  `Agent UX evaluation`, `Context cost claims`, `Context cost live measurement`,
+  `Server speed and memory`, `Server memory load`, `Operator console`,
+  `Console chunk budget`, `Dependency and surface scan`,
+  `Console container image`, `Root site`, `Site release sync` and
+  `Official client interoperability`. In the fresh shallow checkout
+  `verify:generated` is 11/11 fresh, and the gate's
+  `git fetch --unshallow --filter=blob:none` makes its commit and UI history
+  checks pass (the same depth-1 failure was reproduced locally and fixed).
+- **Site deploy checks:** on `c6ef4626`, `Deploy production site` and `Page
+  against the repository` (run `50656681877`, `Site version`) are red because
+  the repository has no Freebuff Sites deploy credential; the `Site version`
+  workflow is not edited. `Distribution` (`npm tarball`, `Composite action`,
+  `Container image`), `Every image in the build` and `Server startup and memory
+  gate` succeeded. A concurrent manual CI dispatch (`50657282086`) had
+  `Official client interoperability` fail, and Lighthouse `Scores against the
+  budget` (run `50656681709`) failed on the live page; the final CI run above
+  passed all 23 checks.
 
 ## Files
 
