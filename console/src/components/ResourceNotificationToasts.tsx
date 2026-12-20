@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -37,7 +37,9 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
     const interval = next?.config?.pollingIntervalMs
     if (!Number.isFinite(interval) || interval <= 0 || interval > 2_147_483_647) return
     if (!Array.isArray(next.notifications) || next.notifications.some(item => !item || typeof item.status !== 'string')) return
-    setLastReport(next)
+    const evaluated = Date.parse(next.evaluatedAt)
+    if (!Number.isFinite(evaluated)) return
+    setLastReport(prev => prev && Date.parse(prev.evaluatedAt) > evaluated ? prev : next)
   }, [])
   const [pausingIds, setPausingIds] = useState<Record<string, boolean>>({})
   const [dismissingIds, setDismissingIds] = useState<Record<string, boolean>>({})
@@ -51,17 +53,43 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
   const [showConfigPopover, setShowConfigPopover] = useState(false)
   const [simulating, setSimulating] = useState(false)
 
-  const pollNotifications = useCallback(async () => {
+  const activePoll = useRef<AbortController | null>(null)
+  const refreshPending = useRef(false)
+  const pollNotifications = useCallback(async (fromEvent = false) => {
+    if (activePoll.current) {
+      // Remember events during a read, but skip redundant timer ticks.
+      if (fromEvent) refreshPending.current = true
+      return
+    }
+    const controller = new AbortController()
+    activePoll.current = controller
     try {
-      const data = await apiFetch<ResourceNotificationPollReport>('/api/resource-notifications/poll')
-      setReport(data)
-    } catch {
-      // Non-intrusive background polling
+      do {
+        refreshPending.current = false
+        const timeout = window.setTimeout(() => controller.abort(), 30_000)
+        try {
+          const data = await apiFetch<ResourceNotificationPollReport>('/api/resource-notifications/poll', {
+            signal: controller.signal,
+          })
+          if (!controller.signal.aborted) setReport(data)
+        } catch {
+          // Keep the last valid report until the next successful poll.
+        } finally {
+          window.clearTimeout(timeout)
+        }
+      } while (!controller.signal.aborted && refreshPending.current)
+    } finally {
+      if (activePoll.current === controller) activePoll.current = null
     }
   }, [setReport])
 
+  useEffect(() => () => {
+    activePoll.current?.abort()
+    activePoll.current = null
+  }, [])
+
   useEffect(() => {
-    void pollNotifications()
+    void pollNotifications(true)
   }, [pollNotifications, refreshTick])
 
   useEffect(() => {

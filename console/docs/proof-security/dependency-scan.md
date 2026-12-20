@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 372 |
-| Source lines scanned | 189230 |
+| Source lines scanned | 189236 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 120 |
 | `shell: false` occurrences | 28 |
@@ -131,7 +131,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/r352-check.mts:147` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r373-federation-shots.mts:220` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r381-a11y-check.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/r382-auto-update-dry-run.mts:130,174` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r382-auto-update-dry-run.mts:136,180` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/real-model-eval.mts:137,186` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/store-quarantine-audit.mts:18` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/sweep-identity-preflight.mts:242` | Plain HTTP URL literal in source; check localhost-only use. |
