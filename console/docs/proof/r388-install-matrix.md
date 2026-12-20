@@ -126,7 +126,27 @@ with Node 22:
 The job does not build a container image, so the Docker rows print `SKIP` with
 the reason and exit 0. The npx rows and the 20 config rows run.
 
-CI job URL and check-runs: to be filled after the manual `ci.yml` dispatch.
+Manual dispatch on `main` (head `0d3491c5`): run
+https://github.com/LukaszZAtos/mcp-aio/actions/runs/50628325134.
+
+- Job `Host install matrix`:
+  https://github.com/LukaszZAtos/mcp-aio/actions/runs/50628325134/job/156224427492
+  — completed **success**.
+- Step `Run the clean install matrix` printed `SUMMARY passed=22 failed=0
+  temp=removed` with the same 20 host `OK` lines and docs-table `OK` line.
+- CI rows: the requested public npx row printed `SKIP ... public npm
+  answered E404 (package is not published)`; the local tarball npx fallback
+  printed `OK`; the Docker row printed `SKIP ... image mcp-aio-console:ci was
+  not built in this job` (Docker ran no image in this job and exited 0).
+
+Dispatch run result: overall **success**; all 22 CI jobs completed success,
+including `Operator console` (the memory recall gate was green on this
+upstream head) and `Host install matrix`. Check-runs for head `0d3491c5`: 52
+total, 50 success, 2 failure. The two failures are the known site checks
+`Page against the repository` and `Deploy production site` (deploy credential),
+in the push `Site version` run. The matching push CI run `50628295968` also
+completed success, including `Host install matrix`
+(https://github.com/LukaszZAtos/mcp-aio/actions/runs/50628295968/job/156221135820).
 
 ## 3. Gates
 
@@ -139,10 +159,10 @@ Local gates for R388:
 - `MCP_AIO_DIR=. npm run check:facts` (root): exit 0, 0.1.73 with 382 tools in
   52 groups, 88 suites, 7 profiles
 - `npm run verify:generated` (console): exit 0, 8/8 artifacts fresh
-- `npm run security:scan` (console): exit 0, high=0 medium=109 files=371
+- `npm run security:scan` (console): exit 0, high=0 medium=111 files=372
   packages=391 surfacePin=match surfaceManifest=match
 - `npm run i18n:gate` (console): exit 0
 
-Known unrelated red on `main`: `Operator console` fails at `Memory recall gate`
-(RAG index over 6000 chunks); that file and gate were left untouched. The two
-site checks stay red on the deploy credential.
+The RAG code and memory recall gate were not touched. The two known site
+checks (`Page against the repository`, `Deploy production site`) stay red on
+the missing deploy credential; they were left alone.
