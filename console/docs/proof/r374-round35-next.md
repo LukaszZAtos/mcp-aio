@@ -50,4 +50,12 @@ No owner-decision task was encountered, so no owner-decision item was skipped or
 
 ## 4. Final CI after push
 
-Pending.
+Commit **`fc578e61`** (proof path fix on top of code commit **`eda79458`**, "Add offline federation end-to-end guard (R374 / T120)") was pushed to `main` after rebasing onto `54572f4f`.
+
+The first CI run on `eda79458` failed only on the proof text path (`verify:docs` treated the untracked local timing file path as a cited repository file); the path was removed in `fc578e61`, and local `verify:docs` passed before the push.
+
+CI started automatically (`ci.yml`, run `50605180263`) on `fc578e61`; no manual dispatch was needed. Check-runs for `fc578e61` were queried after all 27 completed:
+
+- **25 succeeded.** This includes `Operator console`, `Root site`, `Console widths`, `Console container image`, `Node 20/22/24`, `Documentation claims`, `Server start-up and memory gate`, `Server memory load`, `Real Chromium`, `Real Docker`, `Agent UX evaluation`, `Context cost claims`, `Context cost live measurement`, `Dependency and surface scan`, `Packed tarball`, `npm tarball`, `MCP Registry entry`, `Scores against the budget` and all other CI jobs.
+- **2 failed, both unrelated to R374:** `Page against the repository` and `Deploy production site` failed in the Site version run on the same commit. These are the same two site-workflow failures seen on earlier pushes; they wait for the Freebuff Sites deploy credential and were left alone.
+- **No R374-related failure.** The proof file is updated in a follow-up docs commit after this CI result.
