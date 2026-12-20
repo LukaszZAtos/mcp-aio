@@ -63,13 +63,18 @@ try {
   console.log('PASS collaboration 502, navigation and explicit reload')
   // Settings accepts older servers and distinguishes access denial from a gateway failure.
   let updateResponse
-  await page.route('**/api/system/auto-update', route => route.fulfill(updateResponse))
+  const settingsDelay = Promise.withResolvers()
+  await page.route('**/api/system/auto-update', async route => {
+    const response = updateResponse
+    if (response.json?.state?.currentSha) await settingsDelay.promise
+    await route.fulfill(response)
+  })
   const settings = page.locator('button[title="Console settings"]').first()
   const dialog = page.getByRole('dialog')
   const update = { enabled: true, intervalHours: 1, branch: 'main', state: { lastResult: 'idle' } }
   for (const [status, expected] of [
     ['low', 'Low disk space'], ['critical', 'Critically low disk space'],
-    ['unknown', 'Measurement unavailable'], ['ok', '50 GB'], ['legacy', 'Enabled'],
+    ['unknown', 'Measurement unavailable'], ['ok', '50 GB'], ['legacy', 'abcdef123456'],
     [403, 'Viewing update status requires administrator permission.'],
     [502, 'Could not read the update status.'],
   ]) {
@@ -77,7 +82,26 @@ try {
     updateResponse = typeof status === 'number'
       ? { status, json: { error: status === 403 ? 'Denied' : 'admin upstream unavailable' } }
       : { json: { ...update, storage: status === 'legacy' ? undefined : { status, availableBytes, totalBytes: 100e9 } } }
+    if (status === 'legacy') {
+      updateResponse.json.state = { currentSha: 'abcdef123456' }
+      await page.evaluate(() => {
+        // React focuses the close button on mount, before passive effects run.
+        window.staleStorage = null
+        function checkFirstFocus(event) {
+          const modal = event.target.closest('[role=dialog]')
+          if (!modal) return
+          window.staleStorage = modal.textContent.includes('Free space on the MCP disk')
+          document.removeEventListener('focusin', checkFirstFocus)
+        }
+        document.addEventListener('focusin', checkFirstFocus)
+      })
+    }
     await settings.click()
+    if (status === 'legacy') {
+      await dialog.getByText('Checking update status…').waitFor()
+      assert.equal(await page.evaluate(() => window.staleStorage), false)
+      settingsDelay.resolve()
+    }
     await dialog.getByText(expected, { exact: false }).first().waitFor()
     if (status === 'low') assert.match(await dialog.innerText(), /4 GB · 4%/)
     if (status === 'critical') assert.match(await dialog.innerText(), /0 MB · 0%/)

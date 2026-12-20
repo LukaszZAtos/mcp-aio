@@ -96,21 +96,24 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
   }, [open])
 
   useEffect(() => {
-    if (!open) return
-    let cancelled = false
-    setAutoUpdate(null)
-    setAutoUpdateError(null)
-    apiRequest<AutoUpdateStatus>('/api/system/auto-update')
+    if (!open) {
+      // Clear admin data while hidden, before the next dialog can receive focus.
+      setAutoUpdate(null)
+      setAutoUpdateError(null)
+      return
+    }
+    const controller = new AbortController()
+    apiRequest<AutoUpdateStatus>('/api/system/auto-update', { signal: controller.signal })
       .then((status) => {
-        if (!cancelled) setAutoUpdate(status)
+        if (!controller.signal.aborted) setAutoUpdate(status)
       })
       .catch((error: unknown) => {
-        if (cancelled) return
+        if (controller.signal.aborted) return
         const denied = error instanceof ApiRequestError && (error.status === 401 || error.status === 403)
         setAutoUpdateError(denied ? 'forbidden' : 'unavailable')
       })
     return () => {
-      cancelled = true
+      controller.abort()
     }
   }, [open])
 
