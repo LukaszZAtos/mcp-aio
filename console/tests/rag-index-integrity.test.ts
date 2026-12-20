@@ -87,6 +87,15 @@ try {
   assert.ok(excerpt.includes('21 dni') && policy.includes(excerpt))
   assert.doesNotMatch(excerpt, /^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/)
   assert.deepEqual((await store.search({ collection: 'retry', query: 'archiwizacji raportów' })).hits, [])
+  await store.ingestText({ collection: 'questions', title: 'policy.md',
+    content: 'Jaka jest procedura archiwizacji? This guide explains what this does. Jest runs the tests.' })
+  const questions = (query: string) => store.search({ collection: 'questions', query })
+  for (const query of ['Jaka jest temperatura Neptuna?', 'Does this telescope detect quasars?', 'Czy jest tam krater?']) {
+    assert.deepEqual((await questions(query)).hits, [], query)
+  }
+  for (const query of ['Jaka jest procedura archiwizacji?', 'Jest', 'Jak uruchomić Jest?', 'How does Jest work?', 'What does this guide explain?']) {
+    assert.equal((await questions(query)).hits[0]?.title, 'policy.md', query)
+  }
   console.log('PASS RAG bilingual evidence excerpts, collection boundaries and unsupported question')
 
   // R332 / T101: the cached index must refresh after a workspace file changes.

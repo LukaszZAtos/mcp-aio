@@ -123,5 +123,5 @@ export const RAG_QUERY_STOPWORDS: ReadonlySet<string> = new Set([
   'no', 'not', 'of', 'on', 'or', 'our', 'shall', 'should', 'than', 'that', 'the',
   'their', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'to', 'was',
   'we', 'were', 'what', 'when', 'where', 'which', 'who', 'whom', 'whose', 'why',
-  'will', 'with', 'would', 'you', 'your',
+  'will', 'with', 'would', 'you', 'your', 'whether', 'się', 'sie',
 ])

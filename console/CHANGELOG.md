@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### RAG question matching
+
+- Filter question words before normalization and after translation, keeping
+  direct Jest searches available. Added bilingual no-match regressions.
+
 ### Concurrent benchmarks
 
 - Share overlapping manual probes for the same provider revision and model

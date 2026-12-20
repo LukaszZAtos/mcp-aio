@@ -184,9 +184,16 @@ function rawTokenParts(text: string): string[] {
 function tokenizeQuery(text: string): string[] {
   const out: string[] = []
   for (const raw of rawTokenParts(text)) {
-    const [base] = tokenize(raw)
-    if (QUERY_STOPWORDS.has(base ?? raw)) continue
-    for (const term of ragQueryTermVariants(raw)) out.push(term)
+    // Check both sides of translation, before plural normalization turns
+    // "does" into "doe" or a Polish question word contributes "what".
+    if (QUERY_STOPWORDS.has(raw)) continue
+    if (raw === 'jest' && (text.toLowerCase() === raw || /\bJest\b/.test(text))) {
+      out.push(raw)
+      continue
+    }
+    const variants = ragQueryTermVariants(raw)
+    if (QUERY_STOPWORDS.has(variants[0] ?? raw)) continue
+    for (const term of variants) out.push(term)
   }
   return out
 }

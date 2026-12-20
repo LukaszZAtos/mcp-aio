@@ -1119,8 +1119,10 @@ async function main(): Promise<void> {
         const sessionId = 'paid-rate-limit'
         process.env.AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED = '1'
         process.env.AGENT_ENV_TOOLS_RATE_LIMIT_BURST = '1'
-        process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE = '120'
-        process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE = '120'
+        // A 500 ms refill can expire while the first call writes its receipt
+        // and the test reads the ledger. Keep a single slot for the full minute.
+        process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE = '1'
+        process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE = '1'
         resetProcessToolRateLimiter()
         const server = await openServer(home, sessionId, 'full', testConfig(home, paidConfig))
         try {
