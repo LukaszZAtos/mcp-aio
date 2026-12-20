@@ -1170,3 +1170,16 @@ Zmiana sygnatury błędu lub stanu procesu nadal aktualizuje zapis.
 Testy w katalogu `console` obejmują zmianę wywołującego na jednym serwerze
 (`tests/console-views.test.ts`), odmowy HTTP (`tests/self-improvement.test.ts`)
 i czas modyfikacji pliku (`tests/swarm-analytics.test.ts`).
+
+### Etap 5 — przekazania sesji w podsumowaniu
+
+`/api/overview` liczy przekazania ze wszystkich czytelnych rekordów
+widocznych dla wywołującego. Filtr sesji działa przed liczeniem.
+Konsolowe `env_overview` podaje pełną liczbę i pięć najnowszych wpisów
+z jednego odczytu katalogu. Podczas skanowania przechowuje identyfikatory
+sesji i maksymalnie pięć pełnych rekordów w wyniku. Samodzielny serwer
+również pobiera historię raz dla obu pól. Odczyt po identyfikatorze sesji
+obejmuje wpisy starsze niż 500 najnowszych.
+
+Testy w `console/tests/console-views.test.ts` i
+`agent-env-mcp-server/scripts/storage-index.test.mjs` korzystają z 501 wpisów.

@@ -85,7 +85,7 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
         const memories = await memory.list()
         const skillList = await skills.list()
         const traceSummary = await traces.summary()
-        const handoverList = await handovers.list(5)
+        const handoverList = await handovers.list(Number.POSITIVE_INFINITY)
         const hosted = await apps.list()
         const sourceList = await sources.list()
         const sourceInfo = await sources.catalogInfo()
@@ -154,8 +154,8 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
           },
           traces: { events: traceSummary.events, sessions: traceSummary.sessions, errors: traceSummary.errors, lastAt: traceSummary.lastAt },
           handovers: {
-            count: (await handovers.list(500)).length,
-            latest: handoverList.map((handover) => ({ id: handover.id, sessionId: handover.sessionId, title: handover.title, updatedAt: handover.updatedAt })),
+            count: handoverList.length,
+            latest: handoverList.slice(0, 5).map((handover) => ({ id: handover.id, sessionId: handover.sessionId, title: handover.title, updatedAt: handover.updatedAt })),
           },
           capabilities: {
             platform: { os: process.platform, arch: process.arch, node: process.version },

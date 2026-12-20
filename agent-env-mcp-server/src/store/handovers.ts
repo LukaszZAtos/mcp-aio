@@ -104,7 +104,7 @@ export class HandoverStore {
   async get(id: string): Promise<Handover | null> {
     const direct = await this.readFile(this.fileFor(id))
     if (direct && (direct.id === id || direct.sessionId === id)) return direct
-    const all = await this.list(500)
+    const all = await this.list(Number.POSITIVE_INFINITY)
     return all.find((record) => record.id === id || record.sessionId === id) ?? null
   }
 

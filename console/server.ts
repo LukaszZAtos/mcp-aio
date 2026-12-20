@@ -3212,7 +3212,7 @@ export async function createMcpAioApp(
         stores.skills.list(),
         operator ? stores.tasks.overview() : null,
         stores.traces.summary(access),
-        stores.handovers.list(20),
+        stores.handovers.overview(),
         stores.runs.overview(access),
         stores.policies.listApprovals({ status: 'pending' }),
         stores.reflections.list(),
@@ -3241,9 +3241,9 @@ export async function createMcpAioApp(
       // R198: a non-operator sees only sessions, tasks and handovers tied to
       // its own session ids; operator-wide counts (secrets, tokens, sources,
       // evals, handovers) are hidden, not just filtered.
-      const visibleHandovers = ownSessionIds
-        ? handovers.filter((h) => ownSessionIds.has(h.sessionId))
-        : handovers
+      const handoverCount = ownSessionIds
+        ? handovers.sessionIds.filter(id => ownSessionIds.has(id)).length
+        : handovers.sessionIds.length
       const { counts: visibleTaskCounts, openTasks } = operatorTasks ?? await stores.tasks.overview(ownSessionIds)
 
       const defaultProvider = inferenceState
@@ -3283,7 +3283,7 @@ export async function createMcpAioApp(
           skills: skills.length,
           tasks: visibleTaskCounts,
           traces: traceSummary,
-          handovers: operator ? handovers.length : visibleHandovers.length,
+          handovers: handoverCount,
           runs: runOverview.total,
           activeRuns: runOverview.active,
           pendingApprovals: pendingApprovals.length,

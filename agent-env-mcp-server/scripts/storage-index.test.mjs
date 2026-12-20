@@ -355,3 +355,19 @@ test('invalid skill attachments leave instructions and existing files unchanged'
     await rm(home, { recursive: true, force: true })
   }
 })
+
+test('handover lookup by session includes records beyond the first 500', async () => {
+  const { HandoverStore } = await import('../dist/store/handovers.js')
+  const home = await mkdtemp(join(tmpdir(), 'handover-history-'))
+  try {
+    const store = new HandoverStore(home)
+    for (let n = 0; n <= 500; n++) {
+      const row = { id: 'key-' + n, sessionId: 'session-' + n, title: 'Handover', updatedAt: new Date(n).toISOString() }
+      await writeFile(join(home, row.id + '.json'), JSON.stringify(row))
+    }
+    assert.equal((await store.list(5)).length, 5)
+    assert.equal((await store.get('session-0'))?.id, 'key-0')
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})

@@ -903,7 +903,7 @@ export function registerEnvTools(
         const [
           memories,
           skillList,
-          handoverList,
+          handoverOverview,
           traceSummary,
           sourceList,
           taskCounts,
@@ -913,7 +913,7 @@ export function registerEnvTools(
         ] = await Promise.all([
           section('memory', () => memory.list()),
           section('skills', () => skills.list()),
-          section('handovers', () => handovers.list(10)),
+          section('handovers', () => handovers.overview()),
           section('traces', () => traces.summary()),
           section('sources', () => sources.list()),
           section('tasks', () => tasks.counts()),
@@ -939,7 +939,7 @@ export function registerEnvTools(
           counts: {
             memory: memories?.length ?? null,
             skills: skillList?.length ?? null,
-            handovers: handoverList?.length ?? null,
+            handovers: handoverOverview?.sessionIds.length ?? null,
             traces: traceSummary?.events ?? null,
             sources: sourceList?.length ?? null,
             tasks: taskCounts,
@@ -954,7 +954,7 @@ export function registerEnvTools(
             name: s.name,
             description: s.description,
           })),
-          recentHandovers: (handoverList ?? []).slice(0, 5).map((h) => ({
+          recentHandovers: (handoverOverview?.recent ?? []).map((h) => ({
             id: h.id,
             sessionId: h.sessionId,
             title: h.title,

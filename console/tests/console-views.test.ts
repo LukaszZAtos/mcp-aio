@@ -14,7 +14,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { appendFile, cp, mkdir, readdir, readFile, rm } from 'node:fs/promises'
+import { appendFile, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 
@@ -280,6 +280,13 @@ async function main(): Promise<void> {
       outputChars: 480,
     })
     await stores.traces.waitForPending()
+    // Older releases stored minimal records. Exercise both former overview
+    // limits and a lookup beyond the 500 newest rows.
+    for (let i = 0; i <= 500; i++) {
+      const row = { id: 'key-' + i, sessionId: 'session-' + i, title: 'Handover', updatedAt: new Date(i).toISOString() }
+      await writeFile(join(home, 'handovers', row.id + '.json'), JSON.stringify(row))
+    }
+    assert.equal((await stores.handovers.read('session-0'))?.id, 'key-0')
     await cp(home, consoleHome, { recursive: true })
     const expectedLast = {
       tool: 'fs_read',
@@ -571,6 +578,13 @@ async function main(): Promise<void> {
         assert.ok(ratio >= minimum, `${id}: ${label} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`)
       }
     }
+
+    const httpOverview = await getJson('/api/overview')
+    const mcpOverview = await callTool('env_overview')
+    assert.equal(httpOverview.counts.handovers, 501)
+    assert.equal(mcpOverview.counts.handovers, 501)
+    const recent = await stores.handovers.list(5)
+    assert.deepEqual(mcpOverview.recentHandovers.map((h: { id: string }) => h.id), recent.map(h => h.id))
 
     // Reuse a single registration across callers without retaining operator access.
     for (const guardianOperator of [false, true, false]) {

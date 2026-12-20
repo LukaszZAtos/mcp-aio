@@ -147,10 +147,9 @@ export class HandoverStore {
     })
   }
 
-  async list(limit = 50): Promise<HandoverRecord[]> {
+  private async *records(): AsyncGenerator<HandoverRecord> {
     await ensureDir(this.dir)
     const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
-    const records: HandoverRecord[] = []
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
       const filePath = join(this.dir, entry.name)
@@ -169,14 +168,37 @@ export class HandoverStore {
         await this.quarantine(filePath, key, 'record does not match the schema')
         continue
       }
-      records.push(record)
+      yield record
     }
+  }
+
+  /** Count before pagination. Keep only the session keys and the five latest rows. */
+  async overview() {
+    const sessionIds: string[] = []
+    const recent: HandoverRecord[] = []
+    for await (const record of this.records()) {
+      sessionIds.push(record.sessionId)
+      if (recent.length === 5 && record.updatedAt.localeCompare(recent[4]!.updatedAt) <= 0) continue
+      recent.push(record)
+      recent.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      if (recent.length > 5) recent.pop()
+    }
+    return { sessionIds, recent }
+  }
+
+  async list(limit = 50): Promise<HandoverRecord[]> {
+    const records: HandoverRecord[] = []
+    for await (const record of this.records()) records.push(record)
     records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     return records.slice(0, limit)
   }
 
   async read(idOrSession: string): Promise<HandoverRecord | null> {
-    const all = await this.list(500)
-    return all.find((h) => h.id === idOrSession || h.sessionId === idOrSession) ?? null
+    let match: HandoverRecord | null = null
+    for await (const record of this.records()) {
+      if (record.id !== idOrSession && record.sessionId !== idOrSession) continue
+      if (!match || record.updatedAt.localeCompare(match.updatedAt) > 0) match = record
+    }
+    return match
   }
 }
