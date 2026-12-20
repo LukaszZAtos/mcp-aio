@@ -264,6 +264,8 @@ export interface CallerSpaceEntry {
 }
 
 export interface UsageRankingProvider {
+  /** Caller profiles fall back to the full global ranking when no candidate has relevant feedback. */
+  globalFallback?: () => UsageRankingProvider
   /** With a query class, require positive caller feedback for that class as well as warmup. */
   hasPersonalHistory?: (toolName: string, queryClass?: string) => boolean
   /** Small decaying bonus for a matching tool, negative for rejected ones. */
@@ -1335,6 +1337,16 @@ export class UsageLearningStore {
     const weight = Math.max(0, this.settings.rankingWeight)
     const caller = this.resolveCallerKey()
     const space = caller ? this.callerSpaces.get(caller) : undefined
+    // A provider can serve several searches within one request. Sort global
+    // pins at most once and only when this provider actually needs them.
+    let global: UsageRankingProvider | undefined
+    const globalRanking = (): UsageRankingProvider => {
+      global ??= {
+        pinned: options?.pin ? this.pinnedOn(this.state, now, Math.max(0, this.settings.pinLimit)) : [],
+        boost: (toolName, queryClass) => this.boostOn(this.state, toolName, queryClass, now, weight),
+      }
+      return global
+    }
     if (space) {
       this.runOnState(space.state, () => this.pruneExpired(now))
       const warmup = this.callerWarmupObservations
@@ -1344,9 +1356,10 @@ export class UsageLearningStore {
       )
       const pinned = !options?.pin ? [] : callerHasWarmTool
         ? this.pinnedOn(space.state, now, Math.min(MAX_CALLER_PINS, Math.max(0, this.settings.pinLimit)), warmup)
-        : this.pinnedTools(now)
+        : globalRanking().pinned
       return {
         pinned,
+        globalFallback: globalRanking,
         hasPersonalHistory: (toolName, queryClass) => {
           if (!callerWarm(toolName)) return false
           if (queryClass === undefined) return true
@@ -1357,11 +1370,7 @@ export class UsageLearningStore {
           this.boostOn(callerWarm(toolName) ? space.state : this.state, toolName, queryClass, now, weight),
       }
     }
-    return {
-      pinned: options?.pin ? this.pinnedTools(now) : [],
-      boost: (toolName: string, queryClass: string): number =>
-        this.boostOn(this.state, toolName, queryClass, now, weight),
-    }
+    return globalRanking()
   }
 
   private boostOn(

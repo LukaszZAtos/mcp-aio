@@ -5,7 +5,8 @@
  * Regression mode fails on individual top-1/top-3 losses or new false suggestions.
  * --caller compares two synthetic language-specific clients against the same global history.
  * --caller-warm replays the same training choices to reach the per-tool warmup threshold.
- * --class-ties tests a stricter tie-break offline. It does not change production ranking.
+ * --legacy-caller replays the previous tool-only warmup policy offline.
+ * --class-ties replays the older class tie-break without global fallback.
  * --ambiguous is a measurement only. Never tune on its queries or block on scores.
  */
 import assert from 'node:assert/strict'
@@ -116,8 +117,10 @@ function compare(result: ReturnType<typeof evaluate>, baselineHits: Set<string>)
 
 const warm = process.argv.includes('--caller-warm')
 const classTies = process.argv.includes('--class-ties')
+const legacyCaller = process.argv.includes('--legacy-caller')
 const callerMode = warm || process.argv.includes('--caller')
 assert(!classTies || callerMode, '--class-ties requires --caller or --caller-warm')
+assert(!legacyCaller || (callerMode && !classTies), '--legacy-caller requires caller mode without --class-ties')
 let callerId: string | null = null
 const home = await mkdtemp(join(tmpdir(), 'usage-ranking-eval-'))
 let clock = Date.UTC(2026, 0, 1)
@@ -215,17 +218,31 @@ try {
       return { lang, training: training.filter(t => t.lang === lang).length, warmTools }
     })
     callerId = null
+    const personalQueries = new Set<string>()
+    const fallbackQueries = new Set<string>()
     const personal = evaluate((lang, query) => {
       const match = providers.get(lang)
       assert(match)
-      if (!classTies) return match
-      const key = usageQueryClass(query)
-      return { ...match, hasPersonalHistory: name => match.hasPersonalHistory?.(name, key) ?? false }
+      if (legacyCaller || classTies) {
+        const key = classTies ? usageQueryClass(query) : undefined
+        return { ...match, globalFallback: undefined, hasPersonalHistory: name => match.hasPersonalHistory?.(name, key) ?? false }
+      }
+      const fallback = match.globalFallback
+      assert(fallback)
+      return {
+        ...match,
+        globalFallback: () => { fallbackQueries.add(query); return fallback() },
+        boost: (name, key) => { personalQueries.add(query); return match.boost(name, key) },
+      }
     })
     const changed = heldOut.filter(({ query }) =>
       ranked.outcomes.get(query)!.predicted.join() !== personal.outcomes.get(query)!.predicted.join())
     return {
-      clients, rounds, tiePolicy: classTies ? 'positive-class-feedback' : 'production', observations: rounds * training.length,
+      ...(!legacyCaller && !classTies ? { coverage: {
+        personal: personalQueries.size, global: fallbackQueries.size,
+        unranked: heldOut.length - personalQueries.size - fallbackQueries.size,
+      } } : {}),
+      clients, rounds, tiePolicy: legacyCaller ? 'legacy-tool-history' : classTies ? 'positive-class-feedback' : 'production', observations: rounds * training.length,
       coldMatchesGlobal: true, changedTop3: changed.length,
       lostTop1VsGlobal: heldOut.filter(({ query }) => ranked.hits.has(query) && !personal.hits.has(query)).map(t => t.id),
       lostTop3VsGlobal: changed.filter(({ query }) =>

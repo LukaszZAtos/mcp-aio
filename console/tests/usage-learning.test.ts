@@ -1425,8 +1425,19 @@ async function testCallerScope(): Promise<void> {
   const anotherQuery = 'read file'
   assert.notEqual(usageQueryClass(anotherQuery), cls)
   assert.equal(providerA.hasPersonalHistory?.('alpha_read', usageQueryClass(anotherQuery)), false)
-  assert.equal(providerA.hasPersonalHistory?.('alpha_read'), true, 'the experiment does not change standard warmup')
+  assert.equal(providerA.hasPersonalHistory?.('alpha_read'), true, 'tool-level warmup is independent of query class')
   assert.equal(searchToolCatalog(entries, { query: 'read report', usage: providerA }).matches[0]?.name, 'alpha_read')
+
+  const unrelated = searchToolCatalog(entries, { query: anotherQuery, usage: providerA })
+  const globalUnrelated = searchToolCatalog(entries, { query: anotherQuery, usage: globalStore.rankingProvider({ pin: true }) })
+  assert.ok(unrelated.matches.length > 1)
+  assert.deepEqual(unrelated.matches, globalUnrelated.matches, 'a different class uses global pins, scores and tie-breaking')
+  const absent = entries.filter(entry => entry.name !== 'alpha_read')
+  assert.deepEqual(
+    searchToolCatalog(absent, { query: 'read report', usage: providerA }).matches,
+    searchToolCatalog(absent, { query: 'read report', usage: globalStore.rankingProvider({ pin: true }) }).matches,
+    'feedback outside the candidate set must not activate personal ranking',
+  )
 
   // Token B with one call is below the warmup threshold: it uses the global ranking.
   activeToken = tokenB

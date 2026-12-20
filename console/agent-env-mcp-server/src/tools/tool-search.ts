@@ -3502,9 +3502,16 @@ export function searchToolCatalog(
         (item.score === best.score && byName(item, best) < 0) ? item : best)
     : null
   const queryClass = options.usage ? usageQueryClass(options.query) : ''
-  if (options.usage) {
+  // Unrelated personal activity must not reorder a new class of requests.
+  // Check only eligible candidates, never the entire tool registry.
+  let usage = options.usage
+  if (usage?.globalFallback && !scored.some(item =>
+    usage?.hasPersonalHistory?.(item.tool.entry.name, queryClass))) {
+    usage = usage.globalFallback()
+  }
+  if (usage) {
     for (const item of scored) {
-      const boost = options.usage.boost(item.tool.entry.name, queryClass)
+      const boost = usage.boost(item.tool.entry.name, queryClass)
       item.score += boost
       if (boost) item.trace?.events.push({ kind: 'usage_boost', op: 'add', value: boost })
     }
@@ -3514,8 +3521,8 @@ export function searchToolCatalog(
   // match (at least 70% of the best score) go to the front in usage order; a
   // weak keyword overlap never displaces a clearly better tool. The tool list
   // itself is unchanged.
-  if (options.usage && options.usage.pinned.length > 0 && scored.length > 0) {
-    const pinIndex = new Map(options.usage.pinned.map((name, index) => [name, index]))
+  if (usage && usage.pinned.length > 0 && scored.length > 0) {
+    const pinIndex = new Map(usage.pinned.map((name, index) => [name, index]))
     const bestScore = scored[0]!.score
     if (bestScore > 0) {
       scored.sort((a, b) => {
@@ -3531,11 +3538,11 @@ export function searchToolCatalog(
     }
   }
   // Global popularity can order alternatives, but not displace the static
-  // winner. Personal preferences can break a tie after caller warmup.
+  // winner. A personal tie also needs positive feedback for this class.
   if (leader && scored[0] !== leader) {
     const first = scored[0]!
     const personalTie = first.staticScore === bestOverall &&
-      options.usage?.hasPersonalHistory?.(first.tool.entry.name)
+      usage?.hasPersonalHistory?.(first.tool.entry.name, queryClass)
     if (!personalTie) scored.unshift(scored.splice(scored.indexOf(leader), 1)[0]!)
   }
   const topCandidates = scored.slice(0, limit)

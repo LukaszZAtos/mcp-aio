@@ -1030,7 +1030,8 @@ Nowy użytkownik musi dostać identyczne wyniki jak w rankingu globalnym.
 | Pięć przebiegów, osobisty | 180 | 182 | 52 |
 | Pięć przebiegów, osobisty z klasami | 181 | 182 | 51 |
 
-Test `npm run eval:usage-ranking -- --caller-warm` kończy się kodem 1
+Dawny wariant osobisty można odtworzyć poleceniem
+`npm run eval:usage-ranking -- --caller-warm --legacy-caller`. Kończy się kodem 1
 dla regresji c12-19. Wariant z klasami przywraca trafienie, ale traci jeszcze
 jedno na trudnych zadaniach. Pozostaje eksperymentem offline. Żaden wariant
 nie osiągnął celu +5 p.p. względem statycznego wyniku 52/80.
@@ -1220,3 +1221,29 @@ z wcześniejszego odczytu w toku.
 Test `console/tests/overview-recovery.test.ts` podmienia plik z wpisem
 pierwszego właściciela na równy rozmiarem plik drugiego. Sprawdza też
 podmianę przed dopisaniem oraz odczyt rozpoczęty podczas przycinania.
+
+### Etap 4 — zastosowanie preferencji do pasujących zapytań
+
+W trybie `caller` przypięcia i wagi osobiste działają, gdy wśród kandydatów
+jest narzędzie z wymaganą liczbą udanych wywołań i przewagą wyborów nad
+odrzuceniami w klasie bieżącego zapytania. W pozostałych przypadkach
+wyszukiwarka korzysta z globalnych wag i przypięć. Zmiana lidera przy
+remisie wymaga takiego potwierdzenia dla narzędzia wygrywającego remis.
+
+W katalogu `console` polecenia `npm run eval:usage-ranking -- --caller-warm`
+i `npm run eval:usage-ambiguous -- --caller-warm` mierzą pięć powtórzeń
+historii treningowej. Raport `caller.coverage` odróżnia zapytania ocenione
+osobiście, globalnie i zakończone przed nadaniem wag. Na wynik wpływa
+również statyczne dopasowanie narzędzi.
+
+| Zestaw | Osobiste | Globalne | Bez ważenia | Top 1 | Top 3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Podstawowy | 5 | 177 | 24 | 181/182 | 182/182 |
+| Niejednoznaczny | 1 | 73 | 26 | 41/80 | 53/80 |
+
+Na obu zestawach pierwsze trzy pozycje są zgodne z globalnymi. Regresja
+c12-19 zniknęła. Na trudnych zadaniach pozostaje utrata trafienia 37-en
+względem rankingu statycznego. Zysk netto wynosi 1,25 p.p. przy celu 5 p.p.
+Brakuje dowodu przewagi personalizacji nad rankingiem globalnym.
+`tests/usage-learning.test.ts` sprawdza osobno różne wybory dwóch użytkowników
+w tej samej klasie, zapytanie innej klasy oraz brak narzędzia wśród kandydatów.
