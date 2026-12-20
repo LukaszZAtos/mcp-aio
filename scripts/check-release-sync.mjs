@@ -10,6 +10,9 @@
     (scripts/check-facts.mjs run against the local checkout);
   - the generated site tool catalogue is missing, stale against the tool
     registry and tools/list snapshot, or its tool/group counts differ from
+    check:facts;
+  - the generated site host catalogue is missing, stale against the installer
+    host tables and console host config specs, or its host count differs from
     check:facts.
 
   node scripts/check-release-sync.mjs
@@ -27,6 +30,15 @@ import {
   buildToolsCatalog,
   toolsCatalogSource,
 } from './lib/tools-catalog.mjs'
+import {
+  CONFIG_HOSTS_PATH,
+  HOST_CONFIGS_PATH,
+  HOSTS_CATALOG_PATH,
+  LEGACY_HOSTS_PATH,
+  SETUP_HOSTS_PATH,
+  buildHostsCatalog,
+  hostsCatalogSource,
+} from './lib/hosts-catalog.mjs'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const root = resolve(process.env.MCP_AIO_DIR || process.cwd())
@@ -37,18 +49,40 @@ const changelogPath = join(root, 'console/CHANGELOG.md')
 const toolsCatalogPath = join(root, TOOLS_CATALOG_PATH)
 const registryPath = join(root, REGISTRY_PATH)
 const snapshotPath = join(root, SNAPSHOT_PATH)
+const hostsCatalogPath = join(root, HOSTS_CATALOG_PATH)
+const hostConfigsPath = join(root, HOST_CONFIGS_PATH)
+const setupInstallerPath = join(root, SETUP_HOSTS_PATH)
+const configSnippetsPath = join(root, CONFIG_HOSTS_PATH)
+const legacyHostsPath = join(root, LEGACY_HOSTS_PATH)
 const factsScript = join(scriptDir, 'check-facts.mjs')
 
-const [changelog, historyText, factsSource, productSource, toolsCatalogText, registrySource, snapshotText] =
-  await Promise.all([
-    readFile(changelogPath, 'utf8'),
-    readFile(historyPath, 'utf8').catch(() => ''),
-    readFile(factsPath, 'utf8'),
-    readFile(productPath, 'utf8').catch(() => ''),
-    readFile(toolsCatalogPath, 'utf8').catch(() => ''),
-    readFile(registryPath, 'utf8').catch(() => ''),
-    readFile(snapshotPath, 'utf8').catch(() => ''),
-  ])
+const [
+  changelog,
+  historyText,
+  factsSource,
+  productSource,
+  toolsCatalogText,
+  registrySource,
+  snapshotText,
+  hostsCatalogText,
+  hostConfigsSource,
+  setupInstallerSource,
+  configSnippetsSource,
+  legacyHostsSource,
+] = await Promise.all([
+  readFile(changelogPath, 'utf8'),
+  readFile(historyPath, 'utf8').catch(() => ''),
+  readFile(factsPath, 'utf8'),
+  readFile(productPath, 'utf8').catch(() => ''),
+  readFile(toolsCatalogPath, 'utf8').catch(() => ''),
+  readFile(registryPath, 'utf8').catch(() => ''),
+  readFile(snapshotPath, 'utf8').catch(() => ''),
+  readFile(hostsCatalogPath, 'utf8').catch(() => ''),
+  readFile(hostConfigsPath, 'utf8').catch(() => ''),
+  readFile(setupInstallerPath, 'utf8').catch(() => ''),
+  readFile(configSnippetsPath, 'utf8').catch(() => ''),
+  readFile(legacyHostsPath, 'utf8').catch(() => ''),
+])
 
 let history = null
 try {
@@ -75,6 +109,26 @@ try {
   toolsCatalogError = error instanceof Error ? error.message : String(error)
 }
 
+let hostsCatalog = null
+try {
+  hostsCatalog = hostsCatalogText ? JSON.parse(hostsCatalogText) : null
+} catch {
+  hostsCatalog = null
+}
+let hostsCatalogFresh = false
+let hostsCatalogError = ''
+try {
+  const expected = await buildHostsCatalog({
+    hostConfigsSource,
+    setupInstallerSource,
+    configSnippetsSource,
+    legacyHostsSource,
+  })
+  hostsCatalogFresh = hostsCatalogText === hostsCatalogSource(expected)
+} catch (error) {
+  hostsCatalogError = error instanceof Error ? error.message : String(error)
+}
+
 const factsRun = spawnSync(process.execPath, [factsScript], {
   cwd: root,
   encoding: 'utf8',
@@ -98,6 +152,9 @@ const result = evaluateReleaseSync({
   toolsCatalog,
   toolsCatalogFresh,
   toolsCatalogError,
+  hostsCatalog,
+  hostsCatalogFresh,
+  hostsCatalogError,
 })
 
 if (result.ok) {
@@ -108,6 +165,9 @@ if (result.ok) {
   }
   if (!result.details.some((line) => line.includes('tools catalogue matches check:facts'))) {
     console.log(`ok   tools catalogue ${TOOLS_CATALOG_PATH} is fresh and matches check:facts`)
+  }
+  if (!result.details.some((line) => line.includes('hosts catalogue matches check:facts'))) {
+    console.log(`ok   hosts catalogue ${HOSTS_CATALOG_PATH} is fresh and matches check:facts`)
   }
   console.log(`ok   site tool count and context cost match check:facts (${result.changelogCount} releases from CHANGELOG.md)`)
   console.log('Site release sync: PASS')

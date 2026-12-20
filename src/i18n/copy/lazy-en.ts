@@ -17,6 +17,7 @@ const fmt = (value: number, digits = 0) =>
 export type LazyCopy = {
   releases: (typeof lazyEn)['releases']
   tools: (typeof lazyEn)['tools']
+  hosts: (typeof lazyEn)['hosts']
   ai: (typeof lazyEn)['ai']
   hosting: (typeof lazyEn)['hosting']
   security: (typeof lazyEn)['security']
@@ -1291,6 +1292,44 @@ export const lazyEn = {
     groupCount: (n: number) => `${n} ${n === 1 ? 'group' : 'groups'}`,
     toolCount: (n: number) => `${n} ${n === 1 ? 'tool' : 'tools'}`,
     empty: (query: string) => `No group or tool matches “${query}”. Try memory, files, git or deploy.`,
+  },
+  hosts: {
+    eyebrow: 'Every supported host',
+    title: `${FACTS.hosts} hosts, one server`,
+    sub: 'Where the server runs and the exact config block for each host. OAuth is the default; no token is stored in the block.',
+    count: (n: number) => `${n} ${n === 1 ? 'host' : 'hosts'}`,
+    configPath: 'Config path',
+    copyLabel: 'Copy config',
+    copyAria: (action: string, name: string) => `${action} — ${name}`,
+    copied: 'Copied',
+    copyFailed: 'Copy failed',
+    copiedStatus: (name: string) => `${name} config copied to the clipboard.`,
+    failedStatus: (name: string) => `Could not copy the ${name} config.`,
+    empty: 'No hosts are listed in this build.',
+    descriptionFallback: 'Connection details follow.',
+    source: 'source',
+    descriptions: {
+      'claude-code': 'Anthropic’s terminal coding agent.',
+      'codex': 'OpenAI’s terminal coding agent.',
+      'cursor': 'AI code editor with MCP support.',
+      'vscode': 'Visual Studio Code with GitHub Copilot.',
+      'windsurf': 'Devin Desktop, the editor formerly called Windsurf.',
+      'gemini-cli': 'Google’s terminal agent for Gemini.',
+      'copilot-cli': 'GitHub Copilot in the terminal.',
+      'goose': 'Open-source local AI agent from Block.',
+      'inspector': 'MCP Inspector CLI for testing one endpoint.',
+      'claude-desktop': 'Anthropic’s desktop app with MCP servers.',
+      'zed': 'Fast collaborative code editor with MCP.',
+      'continue': 'Open-source IDE extension and CLI agent.',
+      'hermes': 'Hermes Agent from Nous Research.',
+      'kiro': 'AWS’s agentic IDE and CLI, successor to Amazon Q Developer CLI.',
+      'openclaw': 'OpenClaw agent app with an mcp.servers config namespace.',
+      'opencode': 'Open-source terminal coding agent with JSONC config.',
+      'antigravity': 'Google Antigravity App, IDE and CLI.',
+      'grok-build': 'xAI’s Grok Build terminal agent.',
+      'postman': 'Postman app and CLI for API and MCP requests.',
+      'microsoft-365-copilot': 'Microsoft 365 Copilot and Copilot Studio agents.',
+    },
   },
   groupBodies: {
     "environment": "Where am I, what do I have, what are the limits: toolchains, versions, missing tools with install hints.",

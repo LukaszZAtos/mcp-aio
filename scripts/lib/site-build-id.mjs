@@ -3,8 +3,11 @@
 
   The id is the first 16 hex characters of SHA-256 over the paths and bytes of
   every file that can change the built page. Build outputs and files rewritten
-  during `bun run build` (`src/product.ts`, `src/release-history.generated.json`,
-  `src/tools-catalog.generated.json`, `src/build-id.ts`, generated fonts,
+  during `bun run build` (`src/product.ts`,   `src/release-history.generated.json`,
+  `src/tools-catalog.generated.json`,
+  `src/hosts.generated.json`,
+  `src/hosts.generated.json`,
+  `src/build-id.ts`, generated fonts,
   responsive images, captured gallery PNGs and og-image) are excluded, so the
   same commit produces the same id before and after a build or capture run.
 

@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_MEASUREMENT } from '../../src/context-optimizer-data.ts'
 import { evaluateReleaseSync, parseChangelog, parseCheckFactsCounts } from '../../scripts/lib/release-history.mjs'
 import { buildToolsCatalog, parseToolGroups, toolsCatalogSource } from '../../scripts/lib/tools-catalog.mjs'
+import { buildHostsCatalog, hostsCatalogSource } from '../../scripts/lib/hosts-catalog.mjs'
 import { COST_PROFILES } from '../../src/cost-data.ts'
 import { FACTS, MEASURED } from '../../src/facts.ts'
 import {
@@ -475,7 +476,7 @@ async function main(): Promise<void> {
   const productVersion = productSourceText.match(/version:\s*'([^']+)'/)?.[1]
   const toolsCatalogText = await read('src/tools-catalog.generated.json')
   const toolsCatalog = JSON.parse(toolsCatalogText)
-  const factsOutput = `ok   tools      page=${FACTS.tools} repo=${FACTS.tools}\nok   groups     page=${FACTS.groups} repo=${FACTS.groups}\nfacts match: 0.1.73 with ${FACTS.tools} tools in ${FACTS.groups} groups, 88 test suites, 7 client profiles`
+  const factsOutput = `ok   tools      page=${FACTS.tools} repo=${FACTS.tools}\nok   groups     page=${FACTS.groups} repo=${FACTS.groups}\nok   hosts      page=${FACTS.hosts} repo=${FACTS.hosts}\nfacts match: 0.1.73 with ${FACTS.tools} tools in ${FACTS.groups} groups, ${FACTS.hosts} hosts, 88 test suites, 7 client profiles`
   const base = {
     changelog: changelogSource,
     history: releaseHistory,
@@ -485,7 +486,7 @@ async function main(): Promise<void> {
     toolsCatalog,
     toolsCatalogFresh: true,
   }
-  assert.deepEqual(parseCheckFactsCounts(factsOutput), { tools: FACTS.tools, groups: FACTS.groups }, 'gate reads tool and group counts from check:facts output')
+  assert.deepEqual(parseCheckFactsCounts(factsOutput), { tools: FACTS.tools, groups: FACTS.groups, hosts: FACTS.hosts }, 'gate reads tool, group and host counts from check:facts output')
   assert.equal(evaluateReleaseSync(base).ok, true, 'current tree passes Site release sync')
   const bumped = evaluateReleaseSync({
     ...base,
@@ -592,6 +593,120 @@ async function main(): Promise<void> {
   const staleCatalog = evaluateReleaseSync({ ...base, toolsCatalogFresh: false })
   assert.equal(staleCatalog.ok, false, 'a stale generated tool catalogue fails the gate')
   assert.ok(staleCatalog.failures.some((line: string) => line.includes('tools catalogue file is stale')))
+  // R390: host catalogue generated from the installer host tables and console HOST_CONFIGS.
+  const [
+    hostsCatalogText, panelSource, setupInstallerSource, configSnippetsSource, legacyHostsSource,
+    hostsHomeSource, hostsLayoutsSource, hostsSection,
+  ] = await Promise.all([
+    read('src/hosts.generated.json'),
+    read('console/src/lib/agent-panel.ts'),
+    read('console/agent-env-mcp-server/src/setup-installer.ts'),
+    read('console/agent-env-mcp-server/src/config-snippets.ts'),
+    read('console/agent-env-mcp-server/src/hostconfig.ts'),
+    read('src/pages/Home.tsx'),
+    read('src/sections/layouts.ts'),
+    read('src/sections/Hosts.tsx'),
+  ])
+  const hostsCatalog = JSON.parse(hostsCatalogText)
+  const rebuiltHosts = await buildHostsCatalog({
+    hostConfigsSource: panelSource,
+    setupInstallerSource,
+    configSnippetsSource,
+    legacyHostsSource,
+  })
+  assert.equal(hostsCatalogSource(rebuiltHosts), hostsCatalogText, 'src/hosts.generated.json is fresh from installer host tables and console HOST_CONFIGS')
+  assert.deepEqual(hostsCatalog.counts, { hosts: FACTS.hosts }, 'generated host catalogue counts match facts (20 hosts)')
+  assert.equal(hostsCatalog.hosts.length, FACTS.hosts)
+  const setupHosts = [...setupInstallerSource.match(/export const SETUP_HOSTS = \[([\s\S]*?)\] as const/)![1]!.matchAll(/'([^']+)'/g)].map((match) => match[1])
+  assert.deepEqual(hostsCatalog.hosts.map((host: any) => host.id), setupHosts, 'generated hosts follow SETUP_HOSTS order')
+  assert.equal(hostsCatalog.endpoint, 'https://mcp.zielu.uk/mcp?profile=gateway')
+  for (const host of hostsCatalog.hosts) {
+    assert.ok(host.name.length > 0 && host.configPath.length > 0 && host.docPath.startsWith('console/docs/hosts/'), `${host.id} has name, config path and doc path`)
+    assert.ok(host.config.includes('https://mcp.zielu.uk/mcp?profile=gateway'), `${host.id} config targets the default OAuth endpoint`)
+    assert.equal(host.config.includes('Authorization'), false, `${host.id} config has no token header`)
+  }
+  assert.ok(hostsLayoutsSource.indexOf("'hosts'") > hostsLayoutsSource.indexOf("'tool-catalog'"), 'hosts section sits after tool-catalog')
+  assert.ok(hostsHomeSource.includes("const LazyHosts = deferred('hosts'") && hostsHomeSource.includes('hosts: LazyHosts'), 'Home renders Hosts in a lazy chunk')
+  assert.ok(hostsSection.includes("from '../hosts.generated.json'") && hostsSection.includes('HOSTS.map'), 'Hosts renders generated hosts')
+  assert.ok(hostsSection.includes('data-host={host.id}') && hostsSection.includes('data-host-copy={host.id}') && hostsSection.includes('type="button"'), 'Hosts has keyboard-reachable native copy buttons')
+  assert.ok(hostsSection.includes('role="status"'), 'Hosts exposes copy status')
+  assert.ok(hostsSection.includes('copy.copied') && hostsSection.includes('copy.copyFailed') && hostsSection.includes('copy.empty'), 'Hosts uses copied, failure and empty states')
+  assert.ok(hostsSection.includes('descriptions[host.id] ?? copy.descriptionFallback'), 'Hosts renders localized host descriptions')
+  assert.ok(hostsSection.includes('useLazyCopy') && hostsSection.includes('copy.copyLabel') && hostsSection.includes('copy.configPath'), 'Hosts uses six-language lazy copy')
+  assert.ok(!hostsSection.includes("'claude-code'") && !hostsSection.includes("'microsoft-365-copilot'"), 'Hosts has no hand-kept host list')
+
+  const hostsCopies: Record<string, any> = {}
+  const hostIds = hostsCatalog.hosts.map((host: any) => host.id).sort()
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const lazy = await federationCopy(code)
+    hostsCopies[code] = lazy.hosts
+    const copy = hostsCopies[code]
+    assert.ok(copy, `${code} lazy copy has a hosts block`)
+    assert.deepEqual(shape(copy), shape(hostsCopies.en), `${code} hosts copy has the same key shape as EN`)
+    assert.ok(copy.title.includes(String(FACTS.hosts)), `${code} hosts heading carries 20`)
+    assert.ok(copy.eyebrow.length > 0 && copy.sub.length > 0, `${code} hosts headings are present`)
+    assert.ok(copy.count(1).includes('1') && copy.count(FACTS.hosts).includes(String(FACTS.hosts)), `${code} hosts count labels format numbers`)
+    assert.ok(copy.copyAria(copy.copyLabel, 'Claude Code').includes(copy.copyLabel) && copy.copyAria(copy.copyLabel, 'Claude Code').includes('Claude Code'), `${code} host copy aria label names the action and host`)
+    assert.deepEqual(Object.keys(copy.descriptions).sort(), hostIds, `${code} hosts copy describes every generated host`)
+    for (const id of hostIds) assert.ok(copy.descriptions[id].length > 0 && !/[\r\n]/.test(copy.descriptions[id]), `${code} describes ${id} in one line`)
+    for (const key of ['copyLabel', 'copied', 'copyFailed', 'empty', 'configPath', 'descriptionFallback', 'source']) {
+      assert.ok(typeof copy[key] === 'string' && copy[key].length > 0, `${code} hosts ${key} is present`)
+    }
+    if (code !== 'en') {
+      for (const key of ['eyebrow', 'title', 'sub', 'configPath', 'copyLabel', 'copied', 'copyFailed', 'empty', 'descriptionFallback', 'source']) {
+        assert.notEqual(copy[key], hostsCopies.en[key], `${code} hosts ${key} is translated, not English`)
+      }
+      assert.notEqual(copy.copyAria(copy.copyLabel, 'X'), hostsCopies.en.copyAria(hostsCopies.en.copyLabel, 'X'), `${code} hosts copy aria label is translated`)
+      assert.notEqual(copy.copiedStatus('X'), hostsCopies.en.copiedStatus('X'), `${code} hosts copied status is translated`)
+      assert.notEqual(copy.failedStatus('X'), hostsCopies.en.failedStatus('X'), `${code} hosts failed status is translated`)
+      for (const id of hostIds) assert.notEqual(copy.descriptions[id], hostsCopies.en.descriptions[id], `${code} describes ${id} in its language`)
+      const serialized = JSON.stringify(copy)
+      if (code !== 'pl') assert.equal(POLISH_ONLY.test(serialized), false, `${code} hosts copy has no Polish-only diacritics`)
+    }
+    const copySource = await read(`src/i18n/copy/lazy-${code}.ts`)
+    assert.ok(copySource.includes('  hosts: {'), `${code} lazy copy source has the hosts block`)
+  }
+
+  const fakePanel = panelSource.replace(
+    ']\n\nexport function hostConfigById',
+    "  {\n    id: 'fake-r390-host',\n    name: 'Fake R390 Host',\n    docPath: 'console/docs/hosts/fake-r390-host.md',\n    configPath: '.fake/mcp.json',\n    build: (endpoint: string) => json({ mcpServers: { 'mcp-aio': { type: 'http', url: endpoint } } }),\n  },\n]\n\nexport function hostConfigById",
+  )
+  assert.notEqual(fakePanel, panelSource, 'fake host injection changed the console HOST_CONFIGS source')
+  const addFakeHost = (source: string) => source.replace(/'microsoft-365-copilot',\n] as const/g, "'microsoft-365-copilot',\n  'fake-r390-host',\n] as const")
+  const fakeSetup = addFakeHost(setupInstallerSource)
+  const fakeSnippets = addFakeHost(configSnippetsSource)
+  const fakeLegacy = legacyHostsSource.replace("'microsoft-365-copilot',\n  'json',", "'microsoft-365-copilot',\n  'fake-r390-host',\n  'json',")
+  assert.notEqual(fakeSetup, setupInstallerSource, 'fake host injection changed SETUP_HOSTS')
+  assert.notEqual(fakeSnippets, configSnippetsSource, 'fake host injection changed CONFIG_HOSTS')
+  assert.notEqual(fakeLegacy, legacyHostsSource, 'fake host injection changed legacy HOSTS')
+  const fakeHostsCatalog = await buildHostsCatalog({
+    hostConfigsSource: fakePanel,
+    setupInstallerSource: fakeSetup,
+    configSnippetsSource: fakeSnippets,
+    legacyHostsSource: fakeLegacy,
+  })
+  const fakeHostsSource = hostsCatalogSource(fakeHostsCatalog)
+  assert.notEqual(fakeHostsSource, hostsCatalogText, 'a fake added host changes the generated hosts file')
+  assert.equal(fakeHostsCatalog.counts.hosts, FACTS.hosts + 1, 'fake generated file counts 21 hosts')
+  assert.ok(fakeHostsSource.includes('fake-r390-host') && fakeHostsSource.includes('Fake R390 Host'), 'fake generated file carries the fake host and config')
+  const fakeHostsMismatch = evaluateReleaseSync({
+    ...base,
+    hostsCatalog: fakeHostsCatalog,
+    hostsCatalogFresh: true,
+    checkFacts: { ok: true, exitCode: 0, command: 'check:facts', output: factsOutput },
+  })
+  assert.equal(fakeHostsMismatch.ok, false, 'gate catches the fake host count mismatch')
+  assert.ok(fakeHostsMismatch.failures.some((line: string) => line.includes('hosts catalogue') && line.includes(String(FACTS.hosts + 1)) && line.includes(`check:facts counted ${FACTS.hosts}`) && line.includes('host count differs from check:facts')), `gate names the fake host count mismatch: ${fakeHostsMismatch.failures.join('; ')}`)
+  const staleHosts = evaluateReleaseSync({ ...base, hostsCatalog, hostsCatalogFresh: false })
+  assert.equal(staleHosts.ok, false, 'a stale generated host catalogue fails the gate')
+  assert.ok(staleHosts.failures.some((line: string) => line.includes('hosts catalogue file is stale')))
+  assert.equal(evaluateReleaseSync({ ...base, hostsCatalog, hostsCatalogFresh: true }).ok, true, 'current host catalogue passes the gate')
+  await assert.rejects(
+    () => buildHostsCatalog({ hostConfigsSource: panelSource, setupInstallerSource: fakeSetup, configSnippetsSource, legacyHostsSource }),
+    /CONFIG_HOSTS differs from SETUP_HOSTS/,
+    'generator rejects a host added only to the installer host table',
+  )
+
   const gateRun = spawnSync(process.execPath, [join(root, 'scripts', 'check-release-sync.mjs')], {
     cwd: root,
     encoding: 'utf8',
@@ -600,12 +715,17 @@ async function main(): Promise<void> {
   })
   assert.equal(gateRun.status, 0, `Site release sync CLI passes: ${gateRun.stdout}${gateRun.stderr}`)
   assert.match(gateRun.stdout, /Site release sync: PASS/)
+  assert.match(gateRun.stdout, /hosts catalogue matches check:facts: 20 hosts/)
+  assert.match(gateRun.stdout, /tools catalogue matches check:facts: 382 tools in 52 groups \(385 group entries\)/)
 
   console.log(
     'site release sync tests: generated history matches CHANGELOG.md, last two entries present in six languages, gate red on newer version/missing history/check:facts drift, fake tool count mismatch and stale tools catalogue, and green on the current tree',
   )
   console.log(
     'site tools catalogue tests: generated from TOOL_GROUPS + tools/list snapshot (382 tools, 52 groups, 385 entries), lazy Tools section in six languages, fake added tool changes the file and fails the gate on the count mismatch',
+  )
+  console.log(
+    'site hosts catalogue tests: generated from installer SETUP_HOSTS + console HOST_CONFIGS (20 hosts), lazy Hosts section in six languages, fake added host changes the file and fails the gate on the count mismatch',
   )
   const fedShape = shape(fedCopies.en)
   const fedTerms = [

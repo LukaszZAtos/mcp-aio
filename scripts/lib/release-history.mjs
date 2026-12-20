@@ -172,11 +172,13 @@ export function releaseHistorySource(releases) {
  */
 export function parseCheckFactsCounts(output) {
   const text = String(output ?? '')
-  const summary = text.match(/facts match:.*?\bwith\s+(\d+)\s+tools\s+in\s+(\d+)\s+groups\b/i)
-  if (summary) return { tools: Number(summary[1]), groups: Number(summary[2]) }
+  const summary = text.match(/facts match:.*?\bwith\s+(\d+)\s+tools\s+in\s+(\d+)\s+groups(?:\s*,\s*(\d+)\s+hosts)?\b/i)
+  const hostsLine = text.match(/^(?:ok|FAIL)\s+hosts\s+page=\d+\s+repo=(\d+)/mi)
+  const hosts = summary?.[3] ? Number(summary[3]) : hostsLine ? Number(hostsLine[1]) : null
+  if (summary) return { tools: Number(summary[1]), groups: Number(summary[2]), hosts }
   const tools = text.match(/^(?:ok|FAIL)\s+tools\s+page=\d+\s+repo=(\d+)/mi)
   const groups = text.match(/^(?:ok|FAIL)\s+groups\s+page=\d+\s+repo=(\d+)/mi)
-  if (tools && groups) return { tools: Number(tools[1]), groups: Number(groups[1]) }
+  if (tools && groups) return { tools: Number(tools[1]), groups: Number(groups[1]), hosts }
   return null
 }
 
@@ -188,7 +190,19 @@ export function parseCheckFactsCounts(output) {
  * `undefined` keeps the R377 caller shape without that check.
  */
 export function evaluateReleaseSync(args) {
-  const { changelog, history, factsVersion, productVersion, checkFacts, toolsCatalog, toolsCatalogFresh, toolsCatalogError = '' } = args ?? {}
+  const {
+    changelog,
+    history,
+    factsVersion,
+    productVersion,
+    checkFacts,
+    toolsCatalog,
+    toolsCatalogFresh,
+    toolsCatalogError = '',
+    hostsCatalog,
+    hostsCatalogFresh,
+    hostsCatalogError = '',
+  } = args ?? {}
   const releases = parseChangelog(changelog)
   const failures = []
   const details = []
@@ -300,6 +314,57 @@ export function evaluateReleaseSync(args) {
     if (toolsCatalogError) failures.push(`tools catalogue check failed: ${toolsCatalogError}`)
     if (toolsCatalogFresh === false) {
       failures.push('tools catalogue file is stale against the tool registry and tools snapshot; run `node scripts/tools-catalog.mjs`')
+    }
+  }
+
+  if (hostsCatalog !== undefined) {
+    if (!hostsCatalog || !Array.isArray(hostsCatalog.hosts)) {
+      failures.push('hosts catalogue file is missing or invalid; run `node scripts/hosts-catalog.mjs`')
+    } else {
+      const ids = new Set()
+      let malformed = false
+      for (const host of hostsCatalog.hosts) {
+        if (
+          !host ||
+          typeof host.id !== 'string' ||
+          !host.id ||
+          typeof host.name !== 'string' ||
+          !host.name.trim() ||
+          typeof host.configPath !== 'string' ||
+          !host.configPath.trim() ||
+          typeof host.config !== 'string' ||
+          !host.config.trim() ||
+          ids.has(host.id)
+        ) {
+          malformed = true
+          continue
+        }
+        ids.add(host.id)
+      }
+      const actualHosts = hostsCatalog.hosts.length
+      if (malformed) {
+        failures.push('hosts catalogue has a malformed or duplicate host entry; run `node scripts/hosts-catalog.mjs`')
+      }
+      const declared = hostsCatalog.counts
+      if (declared && declared.hosts !== actualHosts) {
+        failures.push(
+          `hosts catalogue counts field is stale: declared ${declared.hosts} hosts, file has ${actualHosts}; run \`node scripts/hosts-catalog.mjs\``,
+        )
+      }
+      const expected = parseCheckFactsCounts(checkFacts?.output)
+      if (!expected || expected.hosts === null || expected.hosts === undefined) {
+        failures.push('cannot read host count from check:facts output for the hosts catalogue check')
+      } else {
+        if (actualHosts !== expected.hosts) {
+          failures.push(`hosts catalogue has ${actualHosts} hosts but check:facts counted ${expected.hosts} (host count differs from check:facts)`)
+        } else if (!malformed) {
+          details.push(`hosts catalogue matches check:facts: ${actualHosts} hosts`)
+        }
+      }
+    }
+    if (hostsCatalogError) failures.push(`hosts catalogue check failed: ${hostsCatalogError}`)
+    if (hostsCatalogFresh === false) {
+      failures.push('hosts catalogue file is stale against the host sources; run `node scripts/hosts-catalog.mjs`')
     }
   }
 

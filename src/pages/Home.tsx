@@ -37,6 +37,11 @@ const LazyReleases = deferred('whats-new', 'scroll-mt-24 band-page rhythm-short'
 const LazyTools = deferred('tool-catalog', 'scroll-mt-24 band-panel rhythm-tall', () =>
   import('../sections/Tools').then((m) => ({ default: m.Tools })),
 )
+/* The generated host catalogue and its config blocks live in their own lazy
+   chunk, imported only when the Hosts section approaches the viewport. */
+const LazyHosts = deferred('hosts', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Hosts').then((m) => ({ default: m.Hosts })),
+)
 const LazyAi = deferred('ai', 'scroll-mt-24 band-page rhythm-short', () =>
   import('../sections/Ai').then((m) => ({ default: m.Ai })),
 )
@@ -103,6 +108,7 @@ const RENDER: Record<string, () => ReactElement> = {
   savings: Cost,
   tools: Catalogue,
   'tool-catalog': LazyTools,
+  hosts: LazyHosts,
   'catalog-search': CatalogSearch,
   knowledge: LazyKnowledge,
   ai: LazyAi,

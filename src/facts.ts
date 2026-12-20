@@ -9,6 +9,7 @@ export const FACTS = {
   version: '0.1.73',
   tools: 382,
   groups: 52,
+  hosts: 20,
   suites: 88,
   profiles: 7,
 } as const

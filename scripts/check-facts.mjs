@@ -31,6 +31,7 @@ const WRITE = process.argv.includes('--write')
 const WARN_ONLY = process.argv.includes('--against-repo')
 
 const REGISTRY = 'console/agent-env-mcp-server/src/tools/env.ts'
+const HOST_SETUP = 'console/agent-env-mcp-server/src/setup-installer.ts'
 const TESTS = 'console/tests/self-improvement.test.ts'
 const PLAN = 'docs/all-in-one-plan.md'
 const CONFIG = 'console/agent-env-mcp-server/src/config.ts'
@@ -83,6 +84,11 @@ const groups = [...block.matchAll(/group:\s*'([^']+)',\s*tools:\s*\[([\s\S]*?)\]
 /* A tool can sit in two groups, so the total counts each name once. */
 const toolCount = new Set(groups.flatMap((g) => g.tools)).size
 const knownGroups = new Set(groups.map((g) => g.group))
+/* The installer's SETUP_HOSTS list is the host count the console and setup use. */
+const setupSource = await read(HOST_SETUP)
+const setupBlock = setupSource.match(/export const SETUP_HOSTS = \[([\s\S]*?)\] as const/)?.[1] ?? ''
+const repoHosts = [...setupBlock.matchAll(/'([^']+)'/g)].map((m) => m[1])
+const hostCount = new Set(repoHosts).size
 
 const suiteSources = await Promise.all([read(TESTS), read(PLAN).catch(() => '')])
 /* The test file prints `ALL <n> ... TEST SUITES PASSED`; older prose is a fallback. */
@@ -96,6 +102,7 @@ const facts = {
   version: factsSource.match(/version:\s*'([^']+)'/)?.[1],
   tools: Number(factsSource.match(/tools:\s*(\d+)/)?.[1]),
   groups: Number(factsSource.match(/groups:\s*(\d+)/)?.[1]),
+  hosts: Number(factsSource.match(/hosts:\s*(\d+)/)?.[1]),
   suites: Number(factsSource.match(/suites:\s*(\d+)/)?.[1]),
   profiles: Number(factsSource.match(/profiles:\s*(\d+)/)?.[1]),
 }
@@ -1667,6 +1674,7 @@ const unknownGroups = profiles.flatMap((p) => p.groups.filter((id) => !knownGrou
 const checks = [
   ['tools', facts.tools, toolCount],
   ['groups', facts.groups, groups.length],
+  ['hosts', facts.hosts, hostCount],
   ['suites', facts.suites, suiteCount],
   ['profiles', facts.profiles, profiles.length],
 ]
@@ -1768,6 +1776,7 @@ if (failed && WARN_ONLY) {
   if (behind) console.log(`the page is behind the repository: ${facts.version} -> ${consoleVersion}`)
   if (facts.tools !== toolCount) console.log(`tools: page ${facts.tools} · registry ${toolCount}`)
   if (facts.groups !== groups.length) console.log(`groups: page ${facts.groups} · registry ${groups.length}`)
+  if (facts.hosts !== hostCount) console.log(`hosts: page ${facts.hosts} · setup installer ${hostCount}`)
   if (facts.suites !== suiteCount) console.log(`suites: page ${facts.suites} · tests ${suiteCount}`)
   if (!productOk) console.log(`footer says product ${productVersion}, repository is at ${consoleVersion}`)
   if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh || !learningFresh || !learningOk || !nextStepOk || !failureOk || !calculatorEvidenceFresh) console.log('generated data is stale: run bun run check:facts --write')
@@ -1793,5 +1802,5 @@ if (failed) {
   process.exit(1)
 }
 console.log(
-  `\nfacts match: ${consoleVersion} with ${toolCount} tools in ${groups.length} groups, ${suiteCount} test suites, ${profiles.length} client profiles (${LOCAL ? 'local checkout' : `github ${REF}`})`,
+  `\nfacts match: ${consoleVersion} with ${toolCount} tools in ${groups.length} groups, ${hostCount} hosts, ${suiteCount} test suites, ${profiles.length} client profiles (${LOCAL ? 'local checkout' : `github ${REF}`})`,
 )

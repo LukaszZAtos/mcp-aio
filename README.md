@@ -154,6 +154,8 @@ bun run build
 
 The site's lazy `Tools` section is generated at build time from `TOOL_GROUPS` in the server registry and the `tools/list` snapshot, so all 382 tools in 52 groups stay in sync; `node scripts/check-release-sync.mjs` fails on a stale file or count mismatch.
 
+The site's lazy `Hosts` section is generated at build time from the installer `SETUP_HOSTS` list and console `HOST_CONFIGS` specs, so all 20 hosts and their exact config blocks stay in sync; `node scripts/check-release-sync.mjs` fails on a stale file or count mismatch.
+
 Console (`cd console`):
 
 ```bash
