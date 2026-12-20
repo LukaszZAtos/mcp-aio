@@ -11224,6 +11224,8 @@ async function runTests(): Promise<void> {
                   )
                   assert.equal(failVsSuccRes.status, 200)
                   const failVsSuccBody = (await failVsSuccRes.json()) as {
+                    runA: { id: string; status: string }
+                    runB: { id: string; status: string }
                     deltas: {
                       diffHighlightOverlay: {
                         failureVsSuccessVerdict: string
@@ -11249,7 +11251,10 @@ async function runTests(): Promise<void> {
                   }
                   const overlay = failVsSuccBody.deltas.diffHighlightOverlay
                   assert.ok(overlay, 'Expected diffHighlightOverlay in DojoComparisonDeltas')
-                  assert.ok(overlay.failureVsSuccessVerdict.includes('WHY A FAILED AND B SUCCEEDED'))
+                  assert.equal(failVsSuccBody.runA.status, 'cancelled')
+                  assert.ok(overlay.failureVsSuccessVerdict.includes(`Run A (${simStuckBody.stuckRun.id}) — cancelled`))
+                  assert.ok(overlay.failureVsSuccessVerdict.includes(`Run B (${resetRetryBody.retryRun.id}) — ${failVsSuccBody.runB.status}`))
+                  assert.equal(overlay.rootCauseCategory, 'unknown')
                   assert.equal(overlay.diffArtifacts.length, 4)
                   assert.ok(overlay.addedLinesCount > 0)
                   assert.ok(overlay.removedLinesCount > 0)

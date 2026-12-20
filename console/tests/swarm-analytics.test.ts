@@ -1,4 +1,4 @@
-import { AgentHealthGuardianStore } from '../agent-env-mcp-server/src/store/dojo-comparison-guardian.js'
+import { AgentHealthGuardianStore, DojoComparisonService } from '../agent-env-mcp-server/src/store/dojo-comparison-guardian.js'
 import { buildAgentExecutiveSummary } from '../agent-env-mcp-server/src/store/dojo-templates-executive.js'
 import { OptimizationJournalStore } from '../agent-env-mcp-server/src/store/optimization-journal.js'
 import { EvalStore } from '../agent-env-mcp-server/src/store/evals.js'
@@ -111,6 +111,74 @@ try {
       outputExcerpt: '{\n  "errors": 0, "timeout": 5000, "error": null\n}',
     })),
   }
+  const comparison = new DojoComparisonService()
+  const check = { ...healthy, status: 'succeeded', tokensUsed: 7, stepsUsed: 1, errorReason: null, steps: [
+    { index: 1, kind: 'tool_call', tool: 'env_check', title: 'Check error logs' },
+    { ...healthy.steps[0], index: 2, outputExcerpt: '{"errors":0,"timeout":5000,"example":"ERROR ENOENT"}' },
+  ] }
+  const interrupted = { ...check, id: 'interrupted', status: 'failed', steps: [
+    { index: 1, kind: 'error', tool: 'sandbox_list', title: 'Unavailable', outputExcerpt: 'Offline' },
+  ] }
+  const queued = { ...check, id: 'waiting', status: 'queued', tokensUsed: 0, stepsUsed: 0, startedAt: null, finishedAt: null, steps: [] }
+  await writeFile(join(home, 'guardian-runs.json'), JSON.stringify({ version: 1, runs: [check, interrupted, queued] }))
+  const diagnosticReport = await comparison.compareRuns(guardianRuns, undefined, { runAId: check.id, runBId: interrupted.id })
+  assert.equal(diagnosticReport.runA.id, check.id)
+  assert.equal(diagnosticReport.runA.errorStepCount, 0)
+  assert.equal(diagnosticReport.runA.tokensUsed, 7)
+  assert.equal(diagnosticReport.runA.toolCallCount, 1)
+  assert.equal(diagnosticReport.runA.toolBreakdown[0]?.calls, 1)
+  assert.equal(diagnosticReport.runA.stepsUsed, 1)
+  assert.equal(diagnosticReport.runA.toolBreakdown[0]?.errors, 0)
+  assert.equal(diagnosticReport.runB.errorStepCount, 1)
+  const overlay = diagnosticReport.deltas.diffHighlightOverlay
+  assert.equal(overlay.rootCauseCategory, 'unknown')
+  for (const artifact of overlay.diffArtifacts) {
+    assert.doesNotMatch(artifact.rawA, /FAILED:|THROW:|"hasUnresolvedError": true/)
+    assert.equal(artifact.impactOnOutcome, 'neutral')
+  }
+  const queuedReport = await comparison.compareRuns(guardianRuns, undefined, { runAId: interrupted.id, runBId: queued.id })
+  assert.equal(queuedReport.runB.tokensUsed, 0)
+  assert.equal(queuedReport.runB.totalLatencyMs, 0)
+  assert.equal(queuedReport.runB.stepsUsed, 0)
+  assert.equal(queuedReport.deltas.winnerRunId, '')
+  assert.equal(queuedReport.deltas.winnerLabel, 'Not ranked')
+  assert.equal(queuedReport.deltas.regressionAnalysis.hasPerformanceRegression, false)
+  assert.ok(queuedReport.deltas.metricComparisons.every(m => m.betterRun === 'tie'))
+  const baselineA = 'run_hist_baseline_v1_unoptimized'
+  const baselineB = 'run_hist_baseline_v2_optimized'
+  const mixed = await comparison.compareRuns(guardianRuns, undefined, { runAId: check.id, runBId: baselineA })
+  assert.equal(mixed.deltas.winnerRunId, '')
+  const baselines = await comparison.compareRuns(guardianRuns, undefined, { runAId: baselineA, runBId: baselineB })
+  assert.equal(baselines.deltas.winnerRunId, baselineB)
+  assert.equal(baselines.deltas.regressionAnalysis.hasPerformanceRegression, false)
+  assert.ok(baselines.deltas.memoryGraphMutations.runAMutations.totalMutationCount > 0)
+  assert.ok(baselines.deltas.memoryGraphMutations.runBMutations.totalMutationCount > 0)
+  const pendingOverlay = queuedReport.deltas.diffHighlightOverlay
+  assert.match(pendingOverlay.failureVsSuccessVerdict, /queued/)
+  assert.doesNotMatch(pendingOverlay.failureVsSuccessVerdict, /succeeded|workspace_read_file/i)
+  assert.doesNotMatch(pendingOverlay.diffArtifacts.find(a => a.category === 'code_payload')!.rawB, /succeeded/)
+  console.log('PASS Dojo uses recorded outcomes for diagnostics, failures and unfinished runs')
+  assert.equal(overlay.modifiedKeysCount, 0)
+  assert.equal(diagnosticReport.deltas.memoryGraphMutations.runAMutations.totalMutationCount, 0)
+  const writes = { ...check, id: 'writes', steps: [
+    { index: 1, kind: 'tool_call', tool: 'memory_get', argsSummary: '{"key":"read-only"}' },
+    { index: 2, kind: 'tool_result', tool: 'memory_get' },
+    { index: 3, kind: 'tool_call', tool: 'memory_set', argsSummary: '{"key":"failed"}' },
+    { index: 4, kind: 'error', tool: 'memory_set', title: 'Denied' },
+    { index: 5, kind: 'tool_call', tool: 'memory_set', argsSummary: '{"key":"saved","value":"truncated' },
+    { index: 6, kind: 'tool_result', tool: 'memory_set' },
+    { index: 7, kind: 'tool_call', tool: 'graph_link', argsSummary: '{"toId":"linked"}' },
+    { index: 8, kind: 'tool_result', tool: 'graph_link' },
+    { index: 9, kind: 'tool_call', tool: 'memory_set', argsSummary: '{"key":"unfinished"}' },
+  ] }
+  await writeFile(join(home, 'guardian-runs.json'), JSON.stringify({ version: 1, runs: [check, writes] }))
+  const changes = await comparison.compareRuns(guardianRuns, undefined, { runAId: check.id, runBId: writes.id })
+  const snapshot = changes.deltas.memoryGraphMutations.runBMutations
+  assert.deepEqual(snapshot.memoryKeysMutated, ['saved'])
+  assert.deepEqual(snapshot.graphNodesMutated, ['linked'])
+  assert.equal(snapshot.totalMutationCount, 2)
+  assert.equal(changes.deltas.diffHighlightOverlay.modifiedKeysCount, 2)
+  console.log('PASS Dojo counts completed writes without synthetic checkpoints, reads or failed calls')
   const diagnostics = { ...healthy, id: 'step-limit', status: 'failed', steps: [
     { kind: 'tool_call', tool: 'sandbox_list', title: 'List' },
     { kind: 'tool_result', tool: 'sandbox_list', outputExcerpt: '{"timeout":5000}' },

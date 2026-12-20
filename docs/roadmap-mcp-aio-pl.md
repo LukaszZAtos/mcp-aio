@@ -941,6 +941,26 @@ Regresje sprawdza `node --import tsx tests/swarm-analytics.test.ts` z katalogu
 `console/`. Test zawiera rzeczywisty wynik z takim samym tytułem jak symulacja,
 odczyty różnych właścicieli i dwa odświeżenia macierzy.
 
+#### Porównania przebiegów Dojo
+
+Porównanie uwzględnia typ kroku zapisany przez wykonawcę. Pole
+`"error": null` w udanym wyniku diagnostyki nie obniża oceny. Wywołanie
+narzędzia i jego odpowiedź liczą się jako jedno wywołanie. Raport nie dopisuje
+kosztu ani czasu oczekującemu zadaniu. Dane o RAM i cenie nadal są szacunkami.
+
+Ranking wymaga dwóch różnych udanych przebiegów. Nie porównujemy w rankingu
+wbudowanego przykładu z rzeczywistym przebiegiem ani dawnych symulacji roju.
+Gdy brak rozstrzygnięcia, `winnerSlot` ma wartość `tie`, a `winnerRunId`
+jest pusty. Etykieta `Not ranked` odróżnia pominięte porównanie od remisu.
+Pole `rootCauseCategory` przyjmuje `unknown`, gdy historia nie ustala przyczyny.
+
+Raport pokazuje rozpoznane zapisy pamięci, skarbca i grafu na podstawie
+pomyślnych odpowiedzi narzędzi. Odczyty, błędy i nieukończone wywołania nie
+tworzą wpisów. Historia przechowuje skrócone argumenty i wyniki, więc zapis
+bez widocznego identyfikatora może zostać pominięty. Raport nie potwierdza
+obecnej zawartości magazynu. Przypadki regresji obejmuje
+`node --import tsx tests/swarm-analytics.test.ts` z katalogu `console/`.
+
 ### Weryfikacja szkolenia na podstawie wyników
 
 `skill_matrix_auto_assign_training` rejestruje szkolenie w stanie `in_progress`.

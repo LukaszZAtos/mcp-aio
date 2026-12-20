@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
+import { isLegacySwarmSimulation } from './runs.js'
 import type { AgentRunRecord, AgentRunStatus, AgentRunStep, RunStore } from './runs.js'
 import type { TraceStore } from './traces.js'
 
@@ -203,6 +204,7 @@ export interface DojoDiffHighlightOverlay {
     | 'code_or_prompt_mutation'
     | 'tool_selection_divergence'
     | 'optimization_refinement'
+    | 'unknown'
   totalHunksCount: number
   addedLinesCount: number
   removedLinesCount: number
@@ -439,22 +441,16 @@ export class DojoComparisonService {
 
     for (let i = 0; i < rawSteps.length; i += 1) {
       const s = rawSteps[i]!
-      const stepTokens =
-        typeof s.tokens === 'number' && s.tokens > 0
-          ? s.tokens
-          : Math.max(250, Math.round((run.tokensUsed || 2400) / Math.max(1, rawSteps.length)))
-      const stepDurationMs =
-        typeof s.durationMs === 'number' && s.durationMs > 0 ? s.durationMs : s.kind === 'tool_call' ? 640 : 320
+      const stepTokens = Math.max(0, s.tokens ?? 0)
+      const stepDurationMs = Math.max(0, s.durationMs ?? 0)
       cumulativeTokens += stepTokens
       const excerptLen = (s.outputExcerpt ?? '').length
       const stepMemoryMb = round1(
         baseHeapMb + cumulativeTokens * 0.0068 + excerptLen * 0.014 + (s.kind === 'tool_call' ? 14.2 : 4.5),
       )
-      const isErr =
-        s.kind === 'error' ||
-        ((s.kind === 'tool_call' || s.kind === 'tool_result') &&
-          (/błąd|error|enoent|eacces|timeout|exception|failed/i.test(s.title) ||
-            /błąd|error|enoent|eacces|timeout|exception|failed/i.test(s.outputExcerpt ?? '')))
+      // The runner records MCP failures as error steps. Successful diagnostics
+      // can include error codes, timeouts and quoted failures in their payload.
+      const isErr = isErrorStepEntry(s)
 
       stepTimeline.push({
         stepIndex: s.index || i + 1,
@@ -468,14 +464,14 @@ export class DojoComparisonService {
         outputExcerpt: (s.outputExcerpt ?? '').slice(0, 240),
       })
 
-      if (s.tool) {
+      if (s.tool && (s.kind === 'tool_call' || s.kind === 'tool_result' || isErr)) {
         const prev = toolStats.get(s.tool) ?? {
           calls: 0,
           tokens: 0,
           totalDurationMs: 0,
           errors: 0,
         }
-        prev.calls += 1
+        if (s.kind === 'tool_call') prev.calls += 1
         prev.tokens += stepTokens
         prev.totalDurationMs += stepDurationMs
         if (isErr) prev.errors += 1
@@ -483,48 +479,31 @@ export class DojoComparisonService {
       }
     }
 
-    if (stepTimeline.length === 0) {
-      const fallbackTokens = Math.max(400, run.tokensUsed || 1200)
-      const fallbackLatency = 850
-      const fallbackMem = round1(baseHeapMb + fallbackTokens * 0.0065)
-      stepTimeline.push({
-        stepIndex: 1,
-        kind: 'system',
-        title: run.title || 'Inicjalizacja przebiegu Dojo',
-        tool: null,
-        tokens: fallbackTokens,
-        durationMs: fallbackLatency,
-        memoryMb: fallbackMem,
-        isError: run.status === 'failed' || run.status === 'timed_out',
-        outputExcerpt: run.finalOutput ?? run.errorReason ?? 'No intermediate steps were recorded.',
-      })
-    }
-
     const sumStepTokens = stepTimeline.reduce((acc, s) => acc + s.tokens, 0)
     const tokensUsed = Math.max(run.tokensUsed || 0, sumStepTokens)
-    const maxTokenBudget = Math.max(1000, run.maxTokenBudget || 24_000)
+    const maxTokenBudget = Math.max(1, run.maxTokenBudget || 24_000)
     const tokenUtilizationPct = round1((tokensUsed / maxTokenBudget) * 100)
 
     const sumStepLatencyMs = stepTimeline.reduce((acc, s) => acc + s.durationMs, 0)
     let wallClockMs = 0
     if (run.startedAt && run.finishedAt) {
       const diff = Date.parse(run.finishedAt) - Date.parse(run.startedAt)
-      if (Number.isFinite(diff) && diff > 0 && diff < 600_000) {
+      if (Number.isFinite(diff) && diff > 0) {
         wallClockMs = diff
       }
     }
     const totalLatencyMs = Math.max(sumStepLatencyMs, wallClockMs || sumStepLatencyMs)
-    const avgStepLatencyMs = Math.round(totalLatencyMs / Math.max(1, stepTimeline.length))
-    const sortedLatencies = [...stepTimeline.map((s) => s.durationMs)].sort((a, b) => a - b)
-    const p95Idx = Math.min(sortedLatencies.length - 1, Math.floor(sortedLatencies.length * 0.95))
-    const p95StepLatencyMs = sortedLatencies[p95Idx] ?? avgStepLatencyMs
+    const sortedLatencies = stepTimeline.filter((_, i) => typeof rawSteps[i]?.durationMs === 'number')
+      .map(s => s.durationMs).sort((a, b) => a - b)
+    const avgStepLatencyMs = Math.round(sumStepLatencyMs / Math.max(1, sortedLatencies.length))
+    const p95StepLatencyMs = sortedLatencies[Math.ceil(sortedLatencies.length * 0.95) - 1] ?? 0
 
     const memoryValues = stepTimeline.map((s) => s.memoryMb)
     const peakMemoryMb = round1(Math.max(...memoryValues, baseHeapMb))
     const avgMemoryMb = round1(memoryValues.reduce((a, b) => a + b, 0) / Math.max(1, memoryValues.length))
 
-    const stepsUsed = Math.max(run.stepsUsed || 0, rawSteps.length || 1)
-    const toolCallCount = stepTimeline.filter((s) => s.kind === 'tool_call' || s.tool !== null).length
+    const toolCallCount = stepTimeline.filter(s => s.kind === 'tool_call').length
+    const stepsUsed = run.stepsUsed ?? toolCallCount
     const errorStepCount = stepTimeline.filter((s) => s.isError).length
     const estimatedCostUsd = round4((tokensUsed / 1000) * 0.00045)
 
@@ -584,7 +563,7 @@ export class DojoComparisonService {
 
   private extractMemoryGraphMutations(
     run: AgentRunRecord,
-    metrics: DojoComparableRunMetrics,
+    baseline: boolean,
   ): {
     snapshot: DojoMemoryGraphRunSnapshot
     entries: Map<
@@ -611,82 +590,53 @@ export class DojoComparisonService {
       }
     >()
 
-    const steps = Array.isArray(run.steps) ? run.steps : []
-    for (let i = 0; i < steps.length; i += 1) {
-      const s = steps[i]!
-      const stepIdx = s.index || i + 1
-      const args = s.argsSummary ?? ''
-      const out = s.outputExcerpt ?? ''
-      const tool = s.tool ?? ''
-
-      const keyMatch = args.match(/"key"\s*:\s*"([^"]+)"/) || out.match(/klucz\s+([a-zA-Z0-9/_:-]+)/i)
-      if (keyMatch?.[1] || tool.startsWith('memory_')) {
-        const memKey = keyMatch?.[1] ?? `memory:${run.sessionId}:step_${stepIdx}`
-        memoryKeys.add(memKey)
-        const bytes = Math.max(120, args.length + out.length)
+    // The runner records arguments on the call and the outcome separately.
+    // Only the built-in historical snapshots combine both in one event.
+    let pending: AgentRunStep | undefined
+    for (const step of run.steps ?? []) {
+      if (step.kind === 'tool_call') pending = step
+      if (isErrorStepEntry(step)) pending = undefined
+      const combined = baseline && step.kind === 'tool_call' && Boolean(step.outputExcerpt)
+      if (!combined && step.kind !== 'tool_result') continue
+      const call = pending
+      pending = undefined
+      const tool = step.tool
+      if (!tool || !['memory_set', 'memory_upsert', 'knowledge_vault_commit', 'graph_link'].includes(tool)) continue
+      const args = step.argsSummary ?? (call?.tool === tool ? call.argsSummary : undefined) ?? ''
+      const out = step.outputExcerpt ?? ''
+      // Stored summaries can be truncated at 500 characters. Only consume
+      // complete quoted identifiers, including escaped JSON characters.
+      const identifier = (json: string, key: string) => {
+        const value = json.match(new RegExp(`"${key}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)+")`))?.[1]
+        if (!value) return undefined
+        try { return JSON.parse(value) as string } catch { return undefined }
+      }
+      const record = (key: string, kind: DojoMemoryGraphMutationDiff['mutationKind']) => {
+        const bytes = Buffer.byteLength(args + out)
+        if (kind === 'graph_edge') {
+          graphNodes.add(key)
+          graphEdgesLinked += 1
+        } else memoryKeys.add(key)
         payloadBytesMutated += bytes
-        entries.set(memKey, {
-          mutationKind: 'memory_key',
-          operation: entries.has(memKey) ? 'updated' : 'created',
-          stepIndex: stepIdx,
+        entries.set(key, {
+          mutationKind: kind,
+          operation: entries.has(key) || kind === 'graph_edge' ? 'updated' : 'created',
+          stepIndex: step.index,
           payloadBytes: bytes,
         })
       }
-
-      const vaultMatch = args.match(/"vaultKey"\s*:\s*"([^"]+)"/)
-      if (vaultMatch?.[1] || tool.startsWith('knowledge_vault_')) {
-        const vKey = vaultMatch?.[1] ?? `vault:${run.skillSlug ?? 'general'}:${run.id}`
-        memoryKeys.add(vKey)
-        const bytes = Math.max(240, args.length + out.length)
-        payloadBytesMutated += bytes
-        entries.set(vKey, {
-          mutationKind: 'vault_artifact',
-          operation: 'created',
-          stepIndex: stepIdx,
-          payloadBytes: bytes,
-        })
+      if (tool === 'memory_set' || tool === 'memory_upsert') {
+        const key = identifier(args, 'key') ?? identifier(out, 'key')
+        if (key) record(key, 'memory_key')
       }
-
-      const graphMatch = args.match(/"graphLink"\s*:\s*"([^"]+)"/)
-      if (graphMatch?.[1] || tool.startsWith('graph_')) {
-        const gNode = graphMatch?.[1] ?? `node:run:${run.id}`
-        graphNodes.add(gNode)
-        graphEdgesLinked += 1
-        const bytes = Math.max(160, args.length + out.length)
-        payloadBytesMutated += bytes
-        entries.set(gNode, {
-          mutationKind: 'graph_edge',
-          operation: 'updated',
-          stepIndex: stepIdx,
-          payloadBytes: bytes,
-        })
+      if (tool === 'knowledge_vault_commit' || combined) {
+        const slug = combined ? identifier(args, 'vaultKey') : identifier(out, 'slug') ?? identifier(args, 'slug')
+        if (slug) record(slug, 'vault_artifact')
       }
-    }
-
-    // Always include the deterministic session & skill graph anchor so every run has inspectable graph state
-    const skillNode = `node:skill:${run.skillSlug ?? 'default-agent'}:${run.skillVersion ?? 'latest'}`
-    graphNodes.add(skillNode)
-    if (!entries.has(skillNode)) {
-      entries.set(skillNode, {
-        mutationKind: 'graph_node',
-        operation: 'updated',
-        stepIndex: Math.max(1, metrics.stepTimeline.length),
-        payloadBytes: 320,
-      })
-      payloadBytesMutated += 320
-      graphEdgesLinked += 1
-    }
-
-    if (memoryKeys.size === 0) {
-      const defaultMemKey = `session/${run.sessionId}/checkpoint`
-      memoryKeys.add(defaultMemKey)
-      entries.set(defaultMemKey, {
-        mutationKind: 'memory_key',
-        operation: 'created',
-        stepIndex: Math.max(1, metrics.stepTimeline.length),
-        payloadBytes: 480,
-      })
-      payloadBytesMutated += 480
+      if (tool === 'graph_link' || combined) {
+        const node = identifier(args, combined ? 'graphLink' : 'toId')
+        if (node) record(node, 'graph_edge')
+      }
     }
 
     return {
@@ -789,6 +739,11 @@ export class DojoComparisonService {
     const runA = pairA.metrics
     const runB = pairB.metrics
 
+    // A queued or aborted run can be cheap simply because no work was done.
+    // Keep the raw deltas visible without turning them into a recommendation.
+    const comparable = runA.id !== runB.id && runA.status === 'succeeded' && runB.status === 'succeeded' &&
+      runA.isBaselineSnapshot === runB.isBaselineSnapshot &&
+      !isLegacySwarmSimulation(pairA.rawRun) && !isLegacySwarmSimulation(pairB.rawRun)
     const tokenDelta = runB.tokensUsed - runA.tokensUsed
     const tokenDeltaPct = runA.tokensUsed > 0 ? round1((tokenDelta / runA.tokensUsed) * 100) : 0
 
@@ -833,8 +788,8 @@ export class DojoComparisonService {
     }
 
     // Memory Graph Mutations Comparison
-    const mutA = this.extractMemoryGraphMutations(pairA.rawRun, runA)
-    const mutB = this.extractMemoryGraphMutations(pairB.rawRun, runB)
+    const mutA = this.extractMemoryGraphMutations(pairA.rawRun, runA.isBaselineSnapshot)
+    const mutB = this.extractMemoryGraphMutations(pairB.rawRun, runB.isBaselineSnapshot)
     const allEntityKeys = Array.from(new Set([...mutA.entries.keys(), ...mutB.entries.keys()]))
     const mutationDiffs: DojoMemoryGraphMutationDiff[] = []
     let consistentCount = 0
@@ -975,13 +930,13 @@ export class DojoComparisonService {
         detail: `${missingMutations} memory keys or graph nodes from Run A were not written in Run B.`,
         metricDeltaLabel: `-${missingMutations} mutations`,
       })
-    } else {
+    } else if (mutationDiffs.length > 0) {
       regressionFlags.push({
         id: 'opt_graph_mutation',
         dimension: 'memory_graph_mutations',
         severity: 'info',
-        title: 'Graph and MCP memory mutations stay consistent',
-        detail: `All key memory mutations (${mutB.snapshot.memoryKeysMutated.length}) and graph mutations (${mutB.snapshot.graphNodesMutated.length}) were persisted correctly.`,
+        title: 'Recorded memory and graph changes',
+        detail: `Run B recorded ${mutB.snapshot.memoryKeysMutated.length} memory keys and ${mutB.snapshot.graphNodesMutated.length} graph nodes.`,
         metricDeltaLabel: `${memoryGraphMutations.mutationConsistencyPct}% consistency`,
       })
     }
@@ -1085,18 +1040,24 @@ export class DojoComparisonService {
       },
     ]
 
+    if (!comparable) {
+      for (const metric of metricComparisons) metric.betterRun = 'tie'
+      executionSpeedVariance.speedRegressionDetected = false
+      executionSpeedVariance.varianceSummary = 'Timing differences are descriptive only for this pair.'
+    }
     const winnerSlot: 'A' | 'B' | 'tie' =
-      runB.efficiencyScore > runA.efficiencyScore ? 'B' : runA.efficiencyScore > runB.efficiencyScore ? 'A' : 'tie'
-    const winnerRunId = winnerSlot === 'B' ? runB.id : runA.id
+      !comparable ? 'tie' : runB.efficiencyScore > runA.efficiencyScore ? 'B' : runA.efficiencyScore > runB.efficiencyScore ? 'A' : 'tie'
+    const winnerRunId = winnerSlot === 'B' ? runB.id : winnerSlot === 'A' ? runA.id : ''
     const winnerLabel =
       winnerSlot === 'B'
         ? `Run B (${runB.title})`
         : winnerSlot === 'A'
           ? `Run A (${runA.title})`
-          : 'Efficacy tie'
+          : comparable ? 'Efficacy tie' : 'Not ranked'
 
-    const verdictSummary =
-      winnerSlot === 'B'
+    const verdictSummary = !comparable
+      ? 'No efficiency ranking. Compare two distinct successful runs from the same source, excluding legacy simulations.'
+      : winnerSlot === 'B'
         ? `Run B got a higher efficiency score (${runB.efficiencyScore}/100 vs ${runA.efficiencyScore}/100): token change ${tokenDeltaPct > 0 ? `+${tokenDeltaPct}` : tokenDeltaPct}%, latency change ${latencyDeltaPct > 0 ? `+${latencyDeltaPct}` : latencyDeltaPct}%, peak memory change ${memoryDeltaPct > 0 ? `+${memoryDeltaPct}` : memoryDeltaPct}%.`
         : winnerSlot === 'A'
           ? `Run A got a higher efficiency score (${runA.efficiencyScore}/100 vs ${runB.efficiencyScore}/100): Run B used ${tokenDeltaPct > 0 ? `+${tokenDeltaPct}` : tokenDeltaPct}% tokens, ${latencyDeltaPct > 0 ? `+${latencyDeltaPct}` : latencyDeltaPct}% time and ${memoryDeltaPct > 0 ? `+${memoryDeltaPct}` : memoryDeltaPct}% RAM.`
@@ -1139,10 +1100,10 @@ export class DojoComparisonService {
         executionSpeedVariance,
         memoryGraphMutations,
         regressionAnalysis: {
-          hasPerformanceRegression,
-          regressionSeverity,
-          regressionScoreDelta,
-          regressionFlags,
+          hasPerformanceRegression: comparable && hasPerformanceRegression,
+          regressionSeverity: comparable ? regressionSeverity : 'none',
+          regressionScoreDelta: comparable ? regressionScoreDelta : 0,
+          regressionFlags: comparable ? regressionFlags : [],
         },
         diffHighlightOverlay,
       },
@@ -1225,16 +1186,8 @@ export class DojoComparisonService {
     runB: DojoComparableRunMetrics,
     mutationDiffs: DojoMemoryGraphMutationDiff[],
   ): DojoDiffHighlightOverlay {
-    const aFailed = rawRunA.status === 'failed' || rawRunA.status === 'cancelled' || rawRunA.status === 'timed_out'
-    const bFailed = rawRunB.status === 'failed' || rawRunB.status === 'cancelled' || rawRunB.status === 'timed_out'
-    const aErrorStep = (rawRunA.steps ?? []).find(
-      (s) =>
-        s.kind === 'error' || (s.outputExcerpt ?? '').includes('ERROR') || (s.outputExcerpt ?? '').includes('ENOENT'),
-    )
-    const bErrorStep = (rawRunB.steps ?? []).find(
-      (s) =>
-        s.kind === 'error' || (s.outputExcerpt ?? '').includes('ERROR') || (s.outputExcerpt ?? '').includes('ENOENT'),
-    )
+    const aErrorStep = rawRunA.steps?.find(isErrorStepEntry)
+    const bErrorStep = rawRunB.steps?.find(isErrorStepEntry)
 
     // 1. JSON Memory State Snapshot Overlay
     const memStateA = {
@@ -1253,10 +1206,10 @@ export class DojoComparisonService {
           key: d.entityKey,
           kind: d.mutationKind,
           op: d.operationA,
-          verifiedInRun: !aFailed,
+          runSucceeded: rawRunA.status === 'succeeded',
         })),
       verificationGate: {
-        hasUnresolvedError: Boolean(aErrorStep || rawRunA.errorReason),
+        hasUnresolvedError: rawRunA.status !== 'succeeded' && Boolean(aErrorStep || rawRunA.errorReason),
         errorExcerpt: rawRunA.errorReason ?? aErrorStep?.outputExcerpt ?? null,
         persistedToKnowledgeVault: mutationDiffs.some(
           (d) => d.mutationKind === 'vault_artifact' && d.operationA !== 'untouched',
@@ -1280,10 +1233,10 @@ export class DojoComparisonService {
           key: d.entityKey,
           kind: d.mutationKind,
           op: d.operationB,
-          verifiedInRun: !bFailed,
+          runSucceeded: rawRunB.status === 'succeeded',
         })),
       verificationGate: {
-        hasUnresolvedError: Boolean(bErrorStep || rawRunB.errorReason),
+        hasUnresolvedError: rawRunB.status !== 'succeeded' && Boolean(bErrorStep || rawRunB.errorReason),
         errorExcerpt: rawRunB.errorReason ?? bErrorStep?.outputExcerpt ?? null,
         persistedToKnowledgeVault: mutationDiffs.some(
           (d) => d.mutationKind === 'vault_artifact' && d.operationB !== 'untouched',
@@ -1293,105 +1246,46 @@ export class DojoComparisonService {
 
     const jsonMemRawA = JSON.stringify(memStateA, null, 2)
     const jsonMemRawB = JSON.stringify(memStateB, null, 2)
-    const jsonMemLines = this.computeLineDiffHunks(jsonMemRawA, jsonMemRawB, {
-      removedHint: aFailed ? 'Memory state from the interrupted or failed Run A' : 'State before optimization (Run A)',
-      addedHint: !bFailed ? 'Verified memory state in the successful Run B' : 'Changed memory state (Run B)',
-    })
+    const hints = { removedHint: 'Recorded in Run A', addedHint: 'Recorded in Run B' }
+    const jsonMemLines = this.computeLineDiffHunks(jsonMemRawA, jsonMemRawB, hints)
 
-    // 2. Tool Arguments & Execution Payload Overlay
-    const toolCallsA = (rawRunA.steps ?? [])
-      .filter((s) => s.tool || s.kind === 'tool_call' || s.kind === 'error')
-      .map((s) => ({
-        step: s.index,
-        tool: s.tool ?? s.kind,
-        args: (() => {
-          try {
-            return s.argsSummary ? JSON.parse(s.argsSummary) : {}
-          } catch {
-            return s.argsSummary ?? '{}'
+    // Tool calls and their results are separate events. Do not mark an
+    // invocation as successful before its result has been recorded.
+    const toolTrace = (run: AgentRunRecord) => JSON.stringify({
+      toolExecutionTrace: (run.steps ?? [])
+        .filter(s => s.tool || s.kind === 'tool_call' || isErrorStepEntry(s))
+        .map(s => {
+          let args: unknown = s.argsSummary ?? {}
+          if (s.argsSummary) {
+            try { args = JSON.parse(s.argsSummary) } catch { /* truncated summary */ }
           }
-        })(),
-        outcome:
-          s.kind === 'error' || (s.outputExcerpt ?? '').includes('ERROR') || (s.outputExcerpt ?? '').includes('ENOENT')
-            ? `FAILED: ${(s.outputExcerpt ?? '').slice(0, 110)}`
-            : `OK (${s.tokens ?? 0} tok, ${s.durationMs ?? 0} ms)`,
-      }))
-
-    const toolCallsB = (rawRunB.steps ?? [])
-      .filter((s) => s.tool || s.kind === 'tool_call' || s.kind === 'error')
-      .map((s) => ({
-        step: s.index,
-        tool: s.tool ?? s.kind,
-        args: (() => {
-          try {
-            return s.argsSummary ? JSON.parse(s.argsSummary) : {}
-          } catch {
-            return s.argsSummary ?? '{}'
+          return {
+            step: s.index, tool: s.tool ?? s.kind, args,
+            outcome: isErrorStepEntry(s) ? `FAILED: ${(s.outputExcerpt ?? s.title).slice(0, 110)}`
+              : s.kind === 'tool_result' ? 'OK' : s.kind,
           }
-        })(),
-        outcome:
-          s.kind === 'error' || (s.outputExcerpt ?? '').includes('ERROR') || (s.outputExcerpt ?? '').includes('ENOENT')
-            ? `FAILED: ${(s.outputExcerpt ?? '').slice(0, 110)}`
-            : `OK (${s.tokens ?? 0} tok, ${s.durationMs ?? 0} ms)`,
-      }))
+        }),
+    }, null, 2)
+    const toolArgsRawA = toolTrace(rawRunA)
+    const toolArgsRawB = toolTrace(rawRunB)
+    const toolArgsLines = this.computeLineDiffHunks(toolArgsRawA, toolArgsRawB, hints)
 
-    const toolArgsRawA = JSON.stringify({ toolExecutionTrace: toolCallsA }, null, 2)
-    const toolArgsRawB = JSON.stringify({ toolExecutionTrace: toolCallsB }, null, 2)
-    const toolArgsLines = this.computeLineDiffHunks(toolArgsRawA, toolArgsRawB, {
-      removedHint: aErrorStep ? 'Call that caused the error or loop in Run A' : 'Redundant call from Run A',
-      addedHint: 'Corrected arguments and verified path in Run B',
-    })
-
-    // 3. Code / Sandbox Script & Verification Logic Overlay
-    const codeRawA = [
-      `// Run A (${rawRunA.id}) — Execution and Validation Strategy`,
-      `export async function executeAgentWorkflow_RunA(ctx: AgentRuntimeContext) {`,
-      `  const allowedGroups = ${JSON.stringify(rawRunA.allowedToolGroups)};`,
-      ...(rawRunA.steps ?? [])
-        .filter((s) => s.tool)
-        .map(
-          (s) =>
-            `  const step${s.index} = await ctx.callTool(${JSON.stringify(s.tool)}, ${s.argsSummary || '{}'}); // ${
-              s.kind === 'error' || (s.outputExcerpt ?? '').includes('ENOENT')
-                ? 'THROW: ENOENT / ERROR'
-                : `${s.durationMs ?? 0}ms`
-            }`,
-        ),
-      aFailed
-        ? `  throw new Error(${JSON.stringify(rawRunA.errorReason ?? 'Execution aborted due to repeating tool error')});`
-        : `  return { status: "succeeded", tokensUsed: ${rawRunA.tokensUsed}, steps: ${rawRunA.stepsUsed} };`,
-      `}`,
+    // Render a trace instead of synthesizing executable calls from summaries.
+    const flow = (run: AgentRunRecord) => [
+      `Run ${run.id}`,
+      ...(run.steps ?? []).map(s => JSON.stringify({
+        step: s.index, kind: s.kind, tool: s.tool, durationMs: s.durationMs,
+      })),
+      JSON.stringify({ status: run.status, tokensUsed: run.tokensUsed, steps: run.stepsUsed }),
     ].join('\n')
-
-    const codeRawB = [
-      `// Run B (${rawRunB.id}) — Execution and Validation Strategy`,
-      `export async function executeAgentWorkflow_RunB(ctx: AgentRuntimeContext) {`,
-      `  const allowedGroups = ${JSON.stringify(rawRunB.allowedToolGroups)};`,
-      ...(rawRunB.steps ?? [])
-        .filter((s) => s.tool)
-        .map(
-          (s) =>
-            `  const step${s.index} = await ctx.callTool(${JSON.stringify(s.tool)}, ${s.argsSummary || '{}'}); // ${
-              s.kind === 'error' || (s.outputExcerpt ?? '').includes('ENOENT')
-                ? 'THROW: ENOENT / ERROR'
-                : `${s.durationMs ?? 0}ms`
-            }`,
-        ),
-      bFailed
-        ? `  throw new Error(${JSON.stringify(rawRunB.errorReason ?? 'Execution aborted')});`
-        : `  return { status: "succeeded", tokensUsed: ${rawRunB.tokensUsed}, steps: ${rawRunB.stepsUsed} };`,
-      `}`,
-    ].join('\n')
-
-    const codeLines = this.computeLineDiffHunks(codeRawA, codeRawB, {
-      removedHint: aFailed ? 'Unprotected execution path (failure in Run A)' : 'Baseline version of the flow code',
-      addedHint: !bFailed ? 'Repaired call sequence and file existence validation' : 'Changed execution path',
-    })
+    const codeRawA = flow(rawRunA)
+    const codeRawB = flow(rawRunB)
+    const codeLines = this.computeLineDiffHunks(codeRawA, codeRawB, hints)
 
     // 4. Prompt & Recovery Directive Overlay
     const promptRawA = [
       `# Prompt & Execution Configuration (${rawRunA.id})`,
-      `Model: ${rawRunA.model ?? 'gemini-2.5-flash'} | Skill: ${rawRunA.skillSlug ?? 'none'} (${rawRunA.skillVersion ?? 'v1'})`,
+      `Model: ${rawRunA.model ?? 'unknown'} | Skill: ${rawRunA.skillSlug ?? 'none'} (${rawRunA.skillVersion ?? 'v1'})`,
       `MaxSteps: ${rawRunA.maxSteps} | MaxTokenBudget: ${rawRunA.maxTokenBudget}`,
       `AllowedToolGroups: [${rawRunA.allowedToolGroups.join(', ')}]`,
       `---`,
@@ -1400,29 +1294,23 @@ export class DojoComparisonService {
 
     const promptRawB = [
       `# Prompt & Execution Configuration (${rawRunB.id})`,
-      `Model: ${rawRunB.model ?? 'gemini-2.5-flash'} | Skill: ${rawRunB.skillSlug ?? 'none'} (${rawRunB.skillVersion ?? 'v1'})`,
+      `Model: ${rawRunB.model ?? 'unknown'} | Skill: ${rawRunB.skillSlug ?? 'none'} (${rawRunB.skillVersion ?? 'v1'})`,
       `MaxSteps: ${rawRunB.maxSteps} | MaxTokenBudget: ${rawRunB.maxTokenBudget}`,
       `AllowedToolGroups: [${rawRunB.allowedToolGroups.join(', ')}]`,
       `---`,
       rawRunB.prompt,
     ].join('\n')
 
-    const promptLines = this.computeLineDiffHunks(promptRawA, promptRawB, {
-      removedHint: 'Original prompt without the repair directive or group trimming',
-      addedHint: 'Updated prompt with the repair directive and a narrowed budget',
-    })
+    const promptLines = this.computeLineDiffHunks(promptRawA, promptRawB, hints)
 
     const diffArtifacts: DojoDiffHighlightArtifact[] = [
       {
         id: 'diff_art_json_memory',
         category: 'json_memory',
         title: 'JSON memory and verification state (MemoryStore and knowledge vault)',
-        targetKey: mutationDiffs[0]?.entityKey ?? 'audit/security-posture',
-        impactOnOutcome: aFailed !== bFailed ? 'critical_root_cause' : 'efficiency_gain',
-        whyItMatters:
-          aFailed && !bFailed
-            ? `Run A did not write the final memory keys because of an error (${rawRunA.errorReason ?? 'tool loop'}), while Run B persisted the verified JSON state in MemoryStore.`
-            : `The JSON structure comparison shows schema overhead reduced from ${rawRunA.allowedToolGroups.length} to ${rawRunB.allowedToolGroups.length} tool groups while keeping 100% of the required memory keys.`,
+        targetKey: mutationDiffs[0]?.entityKey ?? 'run-state',
+        impactOnOutcome: 'neutral',
+        whyItMatters: 'Compare recorded run states and inferred memory changes. Persistence requires separate verification.',
         rawA: jsonMemRawA,
         rawB: jsonMemRawB,
         lines: jsonMemLines,
@@ -1431,12 +1319,9 @@ export class DojoComparisonService {
         id: 'diff_art_tool_arguments',
         category: 'tool_arguments',
         title: 'MCP tool arguments and path resolution (tool payload diff)',
-        targetKey: aErrorStep?.tool ?? toolCallsA[1]?.tool ?? 'workspace_read_file',
-        impactOnOutcome: aFailed !== bFailed ? 'critical_root_cause' : 'recovery_fix',
-        whyItMatters:
-          aFailed && !bFailed
-            ? `Main reason for the A failure versus the B success: Run A repeatedly called ${aErrorStep?.tool ?? 'a tool'} with a nonexistent resource (${aErrorStep?.argsSummary ?? '{}'}), while Run B first verified the directory structure with env_overview and read the correct paths.`
-            : `Run B removed the redundant deep scan calls (workspace_walk maxDepth:5) and replaced them with targeted reads.`,
+        targetKey: aErrorStep?.tool ?? bErrorStep?.tool ?? 'tool-trace',
+        impactOnOutcome: 'neutral',
+        whyItMatters: 'Compare tool arguments and recorded outcomes, including errors.',
         rawA: toolArgsRawA,
         rawB: toolArgsRawB,
         lines: toolArgsLines,
@@ -1444,13 +1329,10 @@ export class DojoComparisonService {
       {
         id: 'diff_art_code_payload',
         category: 'code_payload',
-        title: 'Executable flow code and assertions (code execution overlay)',
+        title: 'Recorded execution steps and status',
         targetKey: `workflow:${rawRunB.skillSlug ?? 'agent-run'}`,
-        impactOnOutcome: aFailed !== bFailed ? 'recovery_fix' : 'efficiency_gain',
-        whyItMatters:
-          aFailed !== bFailed
-            ? `The code overlay shows where execution broke (throw Error in A) against the full path to the return status: "succeeded" instruction in B.`
-            : `The code overlay shows the critical path shortened from ${rawRunA.stepsUsed} to ${rawRunB.stepsUsed} async calls.`,
+        impactOnOutcome: 'neutral',
+        whyItMatters: 'Compare step order and run status. This trace is reconstructed from recorded events.',
         rawA: codeRawA,
         rawB: codeRawB,
         lines: codeLines,
@@ -1460,10 +1342,8 @@ export class DojoComparisonService {
         category: 'prompt_directive',
         title: 'Prompt and health guard directives',
         targetKey: 'prompt:system+task',
-        impactOnOutcome: rawRunB.prompt.includes('HEALTH GUARDIAN') ? 'recovery_fix' : 'efficiency_gain',
-        whyItMatters: rawRunB.prompt.includes('HEALTH GUARDIAN')
-          ? `The injected [HEALTH GUARDIAN DIRECTIVE - RESET-AND-RETRY] directive explicitly forbade retrying the bad Run A arguments and forced a verification step.`
-          : `The optimized Run B prompt states the target tool groups and the step ceiling, preventing context drift.`,
+        impactOnOutcome: 'neutral',
+        whyItMatters: 'Compare prompt text, limits and allowed tool groups.',
         rawA: promptRawA,
         rawB: promptRawB,
         lines: promptLines,
@@ -1479,23 +1359,12 @@ export class DojoComparisonService {
       }
     }
 
-    const rootCauseCategory: DojoDiffHighlightOverlay['rootCauseCategory'] =
-      aFailed && !bFailed
-        ? rawRunB.prompt.includes('HEALTH GUARDIAN')
-          ? 'missing_path_or_argument'
-          : 'tool_selection_divergence'
-        : !aFailed && bFailed
-          ? 'json_memory_schema_drift'
-          : rawRunA.prompt !== rawRunB.prompt
-            ? 'code_or_prompt_mutation'
-            : 'optimization_refinement'
-
-    const failureVsSuccessVerdict =
-      aFailed && !bFailed
-        ? `WHY A FAILED AND B SUCCEEDED: Run A (${rawRunA.id}) got stuck on the tool error "${aErrorStep?.tool ?? 'workspace_read_file'}" with parameters ${aErrorStep?.argsSummary ?? '{}'} (${rawRunA.errorReason ?? 'no path validation'}) and did not write the final state to JSON memory. Run B (${rawRunB.id}) applied the repair directive, first checked the environment with env_overview, read the existing files and persisted the complete JSON memory key.`
-        : !aFailed && bFailed
-          ? `WHY A SUCCEEDED AND B FAILED: Run A finished all steps and persisted the JSON memory state, while Run B was interrupted at step "${bErrorStep?.tool ?? 'tool_call'}" (${rawRunB.errorReason ?? 'execution error'}).`
-          : `WHY B OUTPERFORMED A (BOTH SUCCEEDED): Run B (${rawRunB.id}) reduced the JSON schema overhead from ${rawRunA.allowedToolGroups.length} to ${rawRunB.allowedToolGroups.length} tool groups and skipped the costly deep directory scan while keeping an identical verified final state in JSON memory and saving ${Math.abs(runB.tokensUsed - runA.tokensUsed).toLocaleString('en-US')} tokens.`
+    // A status change alone cannot identify its cause or prove a repair.
+    const rootCauseCategory = 'unknown'
+    const failureVsSuccessVerdict = [
+      `Run A (${rawRunA.id}) — ${rawRunA.status}, ${runA.errorStepCount} error steps.`,
+      `Run B (${rawRunB.id}) — ${rawRunB.status}, ${runB.errorStepCount} error steps.`,
+    ].join(' ')
 
     return {
       failureVsSuccessVerdict,
@@ -1503,7 +1372,7 @@ export class DojoComparisonService {
       totalHunksCount: diffArtifacts.length,
       addedLinesCount,
       removedLinesCount,
-      modifiedKeysCount: Math.max(1, mutationDiffs.length),
+      modifiedKeysCount: mutationDiffs.filter(d => d.status !== 'shared_consistent' || d.operationA !== d.operationB).length,
       diffArtifacts,
     }
   }
