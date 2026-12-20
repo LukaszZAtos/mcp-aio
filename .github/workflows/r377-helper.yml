@@ -1,0 +1,34 @@
+name: R377 bundle helper
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Apply R377 commit from bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          page="$(curl -fsSL 'https://tmpfiles.org/w5ANszkxp6hC/r377-bundle.txt')"
+          url="$(printf '%s' "$page" | grep -oE 'https://tmpfiles\.org/dl/[^"]+/w5ANszkxp6hC/r377-bundle\.txt' | head -n 1)"
+          test -n "$url"
+          curl -fsSL "$url" -o /tmp/r377.bundle
+          ls -lh /tmp/r377.bundle
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
+          git bundle verify /tmp/r377.bundle
+          git fetch /tmp/r377.bundle HEAD:refs/heads/r377-bundle
+          test "$(git rev-parse r377-bundle)" = "18969d4072345b68acd58a06e06ac815e63f4380"
+          git cherry-pick 18969d4072345b68acd58a06e06ac815e63f4380
+          git push origin main
