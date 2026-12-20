@@ -368,18 +368,61 @@ export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void
   const busyCommands = await new AgentControlStore(busyFile).commandOverview(20, alpha.id)
   assert.equal(busyCommands.recent.length, 20)
   assert.equal(busyCommands.counts.get(alpha.id), alphaOpen + 501)
-  const retained = await collectAgentActivity(alpha, {
-    ...sources,
-    runs: {
-      list: async () => { throw new Error('must not paginate before attribution') },
-      listForActivity: async () => [
-        ...Array.from({ length: 205 }, () => ({ sessionId: overlap.sessionId, personaName: alpha.name, createdAt: iso(1) })),
-        { sessionId: alpha.sessionId, createdAt: iso(2) },
-      ],
-    },
-  } as never, { now })
-  assert.equal(retained.todayTasks, 1)
+  // Detailed histories rotate independently. Reopening must preserve the
+  // current UTC day's usage without attributing another session's label.
+  const { RunStore } = await import('../agent-env-mcp-server/src/store/runs.js')
+  const { AgentCostAttributionStore } = await import('../agent-env-mcp-server/src/store/cost-attribution-vault.js')
+  const historyHome = join(home, 'history')
+  await mkdir(historyHome)
+  const runFile = join(historyHome, 'runs.json')
+  const stamp = new Date().toISOString()
+  const runs = Array.from({ length: 300 }, (_, n) => ({
+    id: 'run_' + n, status: 'succeeded', createdAt: stamp, personaName: alpha.name,
+    sessionId: n < 3 ? alpha.sessionId : overlap.sessionId,
+  }))
+  const ledger = runs.map(run => ({
+    agentId: run.sessionId, agentName: alpha.name, recordedAt: stamp, costUsd: 0.25, totalTokens: 1,
+  })).reverse()
+  await writeFile(runFile, JSON.stringify({ version: 1, runs }))
+  await writeFile(join(historyHome, 'cost-attribution.json'), JSON.stringify({ version: 1, ledger, budgets: [] }))
+  const reopen = () => ({
+    ...sources, runs: new RunStore(runFile),
+    costLedger: () => new AgentCostAttributionStore(historyHome).activityHistory(),
+  })
+  for (let i = 0; i < 4; i++) {
+    await new RunStore(runFile).create({ sessionId: overlap.sessionId, title: 'other', prompt: 'other' })
+    await new AgentCostAttributionStore(historyHome).recordAttribution({
+      agentId: overlap.id, projectId: 'test', workflowName: 'other', promptTokens: 1, completionTokens: 1,
+    })
+    const retained = await collectAgentActivity(alpha, reopen() as never)
+    assert.equal(retained.todayTasks, 3)
+    assert.equal(retained.todayCostUsd, 0.75)
+    assert.equal((await reopen().runs.listForActivity()).records.length, 300)
+    assert.equal((await reopen().costLedger()).records.length, 300)
+  }
+  const tomorrow = await collectAgentActivity(alpha, reopen() as never, { now: Date.parse(stamp) + 86_400_000 })
+  assert.equal(tomorrow.todayTasks, 0)
+  assert.equal(tomorrow.todayCostUsd, 0)
 
+  const concurrent = await Promise.all(Array.from({ length: 5 }, (_, i) =>
+    new AgentCostAttributionStore(historyHome).recordAttribution({
+      agentId: alpha.id, projectId: 'test', workflowName: 'parallel-' + i, promptTokens: 10000, completionTokens: 500,
+    })))
+  const savedIds = new Set((await reopen().costLedger()).records.map(row => row.id))
+  assert.equal(concurrent.filter(row => savedIds.has(row.id)).length, 5)
+
+  const historyPath = join(historyHome, 'cost-attribution.json')
+  await writeFile(historyPath, '{"version":1,"ledger":')
+  await assert.rejects(new AgentCostAttributionStore(historyHome).recordAttribution({
+    agentId: alpha.id, projectId: 'test', workflowName: 'broken', promptTokens: 1, completionTokens: 1,
+  }))
+  assert.equal(await readFile(historyPath, 'utf8'), '{"version":1,"ledger":')
+
+  await writeFile(runFile, '{"version":1,"runs":null}')
+  await assert.rejects(new RunStore(runFile).create({
+    sessionId: alpha.sessionId, title: 'broken', prompt: 'broken',
+  }), /Invalid runs store/)
+  assert.equal(await readFile(runFile, 'utf8'), '{"version":1,"runs":null}')
 
   // 77f. A token keeps the agent link and never the secret; disk holds a hash only.
   const tokens = new TokenStore(join(home, 'tokens.json'))

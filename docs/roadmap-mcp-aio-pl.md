@@ -433,3 +433,13 @@ zwraca zapisany wynik. Nie rozsyła pracy ponownie. Tablica zespołu pokazuje
 do 500 poleceń tego zespołu, także po 501 nowszych poleceniach innych agentów.
 Zgłoszony błąd zatrzymuje sekwencję. Brak odpowiedzi pozostawia ją w toku.
 Odzyskanie po utracie agenta wymaga odrębnej decyzji o przejęciu pracy.
+
+### Etap 6. Dzienne limity agentów po rotacji historii
+
+W teście z 300 wpisami cztery kolejne zapisy innego agenta usuwają
+szczegóły trzech zadań i trzech kosztów. Po każdym otwarciu magazynów
+liczniki nadal pokazują 3 zadania i 0,75 USD. Następnego dnia UTC oba
+wracają do zera. Test w `console/tests/agent-control-suite.ts` sprawdza też
+zachowanie pięciu równoczesnych zapisów kosztów. Test R155 sprawdza odmowę
+wykonania narzędzia przy nieczytelnym pliku kosztów i powrót po jego naprawie.
+Kontrola przed wywołaniem nie rezerwuje budżetu dla równoległych operacji.

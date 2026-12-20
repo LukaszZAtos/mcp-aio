@@ -129,7 +129,7 @@ import { createSkillsExtension } from './lib/skills-extension.js'
 import { bridgeToolInputs, collectPublishedSkillTexts, scanSurface } from './lib/surface-scan.js'
 import { createEventsExtension } from './lib/events-extension.js'
 import { ProcessManager } from './runtime/processes.js'
-import { AgentControlStore, collectAgentActivity } from './store/agent-control.js'
+import { AgentControlStore, checkDailyLimits } from './store/agent-control.js'
 import { AppStore } from './store/apps.js'
 import { ArtifactSpillStore } from './store/artifacts.js'
 import { AutomationStore } from './store/automations.js'
@@ -3033,7 +3033,7 @@ export function buildMcpServerInstance(
     traces: stores.traces,
     runs: stores.runs,
     outcomes: outcomeStore,
-    costLedger: () => stores.costAttribution.listLedger({ limit: 300 }),
+    costLedger: () => stores.costAttribution.activityHistory(),
   }
 
   const traceProfile = options?.profile ?? options?.mrtr?.profileId ?? 'stdio'
@@ -4099,9 +4099,16 @@ export function buildMcpServerInstance(
           limitAgent && (limitAgent.limits.maxCostUsd !== null || limitAgent.limits.maxTasksPerDay !== null),
         )
         if (limitAgent && hasLimit) {
-          const activity = await collectAgentActivity(limitAgent, agentSources, { limit: 1 }).catch(() => null)
-          const limitStatus = activity?.limitStatus ?? null
-          if (limitStatus && !limitStatus.allowed) {
+          const limitStatus = await checkDailyLimits(limitAgent, agentSources).catch(() => null)
+          if (!limitStatus) {
+            writeLog({ level: 'warning', msg: 'AGENT_USAGE_UNAVAILABLE', method: 'tools/call', tool: name })
+            return failCode(
+              'AGENT_USAGE_UNAVAILABLE',
+              'Daily agent usage could not be verified. The tool was not run.',
+              'Check the configured usage stores and retry.',
+            )
+          }
+          if (!limitStatus.allowed) {
             const kind = limitStatus.reason === 'cost_limit' ? 'cost_usd' : 'tasks_per_day'
             const limitValue = kind === 'cost_usd' ? (limitAgent.limits.maxCostUsd ?? 0) : (limitAgent.limits.maxTasksPerDay ?? 0)
             const usedValue = kind === 'cost_usd' ? limitStatus.used.costUsd : limitStatus.used.tasks

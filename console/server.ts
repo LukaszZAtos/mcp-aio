@@ -7309,7 +7309,7 @@ export async function createMcpAioApp(
     traces: stores.traces,
     runs: stores.runs,
     outcomes: agentOutcomeStore,
-    costLedger: () => stores.costAttribution.listLedger({ limit: 300 }),
+    costLedger: () => stores.costAttribution.activityHistory(),
   }
   const agentTokenScopes: Scope[] = [
     'memory:read',

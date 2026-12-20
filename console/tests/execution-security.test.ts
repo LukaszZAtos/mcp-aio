@@ -2302,6 +2302,21 @@ async function testR155AgentLimitsHttp(): Promise<void> {
     const costDetailBody = (await costDetail.json()) as Record<string, any>
     assert.equal(costDetailBody.stats.limitStatus.allowed, false)
     assert.equal(costDetailBody.stats.limitStatus.reason, 'cost_limit')
+
+    const capped = await createAgent({
+      name: 'Usage check', role: 'reader', allowedGroups: ['memory'], maxCostUsd: 99,
+    })
+    const callCapped = rpcCall(app.base, capped.token as string, 'full')
+    const ledgerFile = join(home, 'cost-attribution.json')
+    const saved = await readFile(ledgerFile, 'utf8')
+    await writeFile(ledgerFile, '{')
+    const unavailable = await callCapped('tools/call', { name: 'memory_list', arguments: {} }, 'memory_list')
+    assert.equal((unavailable.payload.result as any).isError, true)
+    assert.match(JSON.stringify(unavailable.payload.result), /AGENT_USAGE_UNAVAILABLE/)
+    await writeFile(ledgerFile, saved)
+    const recovered = await callCapped('tools/call', { name: 'memory_list', arguments: {} }, 'memory_list')
+    assert.ok(recovered.payload.result)
+    assert.notEqual((recovered.payload.result as any).isError, true)
   } finally {
     await app.close()
     await rm(home, { recursive: true, force: true })

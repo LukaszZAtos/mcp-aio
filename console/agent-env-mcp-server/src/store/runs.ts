@@ -1,3 +1,4 @@
+import { includeEvictions, type DailyUsage, type ActivityHistory } from './daily-usage.js'
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
@@ -83,6 +84,7 @@ export interface AgentRunRecord {
 }
 
 interface RunsFile {
+  evicted?: DailyUsage
   version: 1
   runs: AgentRunRecord[]
 }
@@ -105,34 +107,40 @@ export class RunStore {
     await ensureDir(dirname(this.file))
   }
 
-  private async loadAll(): Promise<AgentRunRecord[]> {
+  private async loadState(): Promise<RunsFile> {
     const read = await readJsonStateFile(this.file, { store: 'runs', requireObject: true })
     if (!read.ok) throw read.error
-    if (read.missing) return []
+    if (read.missing) return { version: 1, runs: [] }
     const parsed = read.value as Partial<RunsFile>
-    if (!Array.isArray(parsed.runs)) return []
-    return parsed.runs.filter((r): r is AgentRunRecord => typeof r?.id === 'string' && typeof r?.status === 'string')
+    if (!Array.isArray(parsed.runs)) throw new Error('Invalid runs store')
+    const runs = parsed.runs.filter((r): r is AgentRunRecord => typeof r?.id === 'string' && typeof r?.status === 'string')
+    return { version: 1, runs, evicted: parsed.evicted }
   }
 
-  private async saveAll(runs: AgentRunRecord[]): Promise<void> {
+  private async saveAll({ runs, evicted }: RunsFile): Promise<void> {
     await this.init()
-    const payload: RunsFile = { version: 1, runs: runs.slice(-300) }
+    const payload: RunsFile = {
+      version: 1, runs: runs.slice(-300),
+      evicted: includeEvictions(evicted, runs.slice(0, -300), run =>
+        [run.createdAt ?? run.updatedAt, run.sessionId, run.personaName ?? '', 1]),
+    }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
   /** Internal activity accounting includes all retained runs, independent of UI pagination. */
-  async listForActivity(): Promise<AgentRunRecord[]> {
-    return this.loadAll()
+  async listForActivity(): Promise<ActivityHistory<AgentRunRecord>> {
+    const { runs, evicted } = await this.loadState()
+    return { records: runs, evicted }
   }
 
   async list(limit = 50, access?: OwnerAccess): Promise<AgentRunRecord[]> {
     await this.init()
-    const all = (await this.loadAll()).filter((r) => canAccessOwner(r.tokenId, access))
+    const all = (await this.loadState()).runs.filter((r) => canAccessOwner(r.tokenId, access))
     return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, Math.max(1, Math.min(limit, 200)))
   }
 
   async get(id: string, access?: OwnerAccess): Promise<AgentRunRecord | null> {
-    const all = await this.loadAll()
+    const all = (await this.loadState()).runs
     const run = all.find((r) => r.id === id) ?? null
     return run && canAccessOwner(run.tokenId, access) ? run : null
   }
@@ -157,7 +165,8 @@ export class RunStore {
     maxTokenBudget?: number
   }): Promise<{ created: boolean; run: AgentRunRecord }> {
     return withLock(this.lockDir, 'runs', async () => {
-      const all = await this.loadAll()
+      const state = await this.loadState()
+      const all = state.runs
       const idem = input.idempotencyKey?.trim() || null
       const ownerTokenId = input.tokenId ?? null
       if (idem) {
@@ -200,7 +209,7 @@ export class RunStore {
         finishedAt: null,
       }
       all.push(run)
-      await this.saveAll(all)
+      await this.saveAll(state)
       return { created: true, run }
     })
   }
@@ -218,7 +227,8 @@ export class RunStore {
     },
   ): Promise<AgentRunRecord> {
     return withLock(this.lockDir, 'runs', async () => {
-      const all = await this.loadAll()
+      const state = await this.loadState()
+      const all = state.runs
       const run = all.find((r) => r.id === id)
       if (!run) throw new Error(`No execution process ${id} found.`)
       if (!isValidRunTransition(run.status, nextStatus)) {
@@ -242,14 +252,15 @@ export class RunStore {
       if (patch?.errorReason !== undefined) run.errorReason = patch.errorReason ? redactText(patch.errorReason) : null
       if (patch?.budgetExceeded !== undefined) run.budgetExceeded = patch.budgetExceeded
       run.updatedAt = now
-      await this.saveAll(all)
+      await this.saveAll(state)
       return run
     })
   }
 
   async appendStep(id: string, step: Omit<AgentRunStep, 'index' | 'ts'>): Promise<AgentRunRecord> {
     return withLock(this.lockDir, 'runs', async () => {
-      const all = await this.loadAll()
+      const state = await this.loadState()
+      const all = state.runs
       const run = all.find((r) => r.id === id)
       if (!run) throw new Error(`No execution process ${id} found.`)
       const now = new Date().toISOString()
@@ -279,7 +290,7 @@ export class RunStore {
       if (step.kind === 'tool_call') run.stepsUsed += 1
       if (typeof step.tokens === 'number' && step.tokens > 0) run.tokensUsed += step.tokens
       run.updatedAt = now
-      await this.saveAll(all)
+      await this.saveAll(state)
       return run
     })
   }

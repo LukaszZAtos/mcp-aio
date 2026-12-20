@@ -1,5 +1,8 @@
+import { includeEvictions, type DailyUsage, type ActivityHistory } from './daily-usage.js'
 import { createHash } from 'node:crypto'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { withLock } from '../lib/lock.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 
 import { readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import type { CollaborationStore } from './collaborations.js'
@@ -918,6 +921,7 @@ export interface AgentCostAttributionReport {
 interface CostAttributionStoreFile {
   version: 1
   budgets: AgentBudgetAllocation[]
+  evicted?: DailyUsage
   ledger: CostAttributionLedgerRecord[]
   plannedTasks?: PlannedProjectDojoTask[]
   alertConfigs?: ProjectBudgetAlertThresholdConfig[]
@@ -1241,12 +1245,23 @@ export class AgentCostAttributionStore {
     this.filePath = join(homeDir, 'cost-attribution.json')
   }
 
-  private async load(): Promise<CostAttributionStoreFile> {
-    const data = await readJsonFile<CostAttributionStoreFile>(this.filePath)
-    if (!data || data.version !== 1 || !Array.isArray(data.ledger) || !Array.isArray(data.budgets)) {
+  private withLedgerLock<T>(fn: () => Promise<T>): Promise<T> {
+    return withLock(join(dirname(this.filePath), '.locks'), 'cost-attribution', fn)
+  }
+
+  private async load(locked = false): Promise<CostAttributionStoreFile> {
+    const read = await readJsonStateFile(this.filePath, { store: 'cost-attribution', requireObject: true })
+    if (!read.ok) throw read.error
+    if (read.missing) {
+      // Check again under the writer lock before initializing an empty home.
+      if (!locked) return this.withLedgerLock(() => this.load(true))
       const seeded = buildSeedCostAttributionFile()
       await writeJsonAtomic(this.filePath, seeded)
       return seeded
+    }
+    const data = read.value as CostAttributionStoreFile
+    if (data.version !== 1 || !Array.isArray(data.ledger) || !Array.isArray(data.budgets)) {
+      throw new Error('Invalid cost attribution store')
     }
     if (!Array.isArray(data.plannedTasks)) {
       const seed = buildSeedCostAttributionFile()
@@ -1265,8 +1280,13 @@ export class AgentCostAttributionStore {
     return data
   }
 
-  private async save(data: CostAttributionStoreFile): Promise<void> {
-    await writeJsonAtomic(this.filePath, data)
+  private update<T>(change: (data: CostAttributionStoreFile) => T): Promise<T> {
+    return this.withLedgerLock(async () => {
+      const data = await this.load(true)
+      const result = change(data)
+      await writeJsonAtomic(this.filePath, data)
+      return result
+    })
   }
 
   /** The ledger as stored, so other views attribute cost from one source. */
@@ -1279,6 +1299,11 @@ export class AgentCostAttributionStore {
       )
       .slice(0, filter.limit ?? 300)
       .map((record) => ({ ...record }))
+  }
+
+  async activityHistory(): Promise<ActivityHistory<CostAttributionLedgerRecord>> {
+    const { ledger, evicted } = await this.load()
+    return { records: ledger, evicted }
   }
 
   async recordAttribution(input: {
@@ -1296,45 +1321,47 @@ export class AgentCostAttributionStore {
     verifiedOutcome?: boolean
     note?: string | null
   }): Promise<CostAttributionLedgerRecord> {
-    const data = await this.load()
-    const promptTokens = Math.max(0, Math.round(input.promptTokens))
-    const completionTokens = Math.max(0, Math.round(input.completionTokens))
-    const toolResultTokens = Math.max(0, Math.round(input.toolResultTokens ?? 0))
-    const totalTokens = promptTokens + completionTokens + toolResultTokens
-    const model = (input.model ?? 'gemini-2.5-flash').trim() || 'gemini-2.5-flash'
-    const costUsd = computeInferenceCostUsd({
-      model,
-      promptTokens,
-      completionTokens,
-      toolResultTokens,
+    return this.update(data => {
+      const promptTokens = Math.max(0, Math.round(input.promptTokens))
+      const completionTokens = Math.max(0, Math.round(input.completionTokens))
+      const toolResultTokens = Math.max(0, Math.round(input.toolResultTokens ?? 0))
+      const totalTokens = promptTokens + completionTokens + toolResultTokens
+      const model = (input.model ?? 'gemini-2.5-flash').trim() || 'gemini-2.5-flash'
+      const costUsd = computeInferenceCostUsd({
+        model,
+        promptTokens,
+        completionTokens,
+        toolResultTokens,
+      })
+
+      const record: CostAttributionLedgerRecord = {
+        id: `cattr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        agentId: input.agentId.trim(),
+        agentName: (input.agentName ?? input.agentId).trim(),
+        projectId: input.projectId.trim(),
+        projectName: (input.projectName ?? input.projectId).trim(),
+        workflowId: (input.workflowId ?? `wf_${Date.now().toString(36)}`).trim(),
+        workflowName: input.workflowName.trim(),
+        workflowKind: input.workflowKind ?? 'dojo_run',
+        model,
+        promptTokens,
+        completionTokens,
+        toolResultTokens,
+        totalTokens,
+        costUsd,
+        verifiedOutcome: input.verifiedOutcome ?? true,
+        note: input.note ?? null,
+        recordedAt: new Date().toISOString(),
+      }
+
+      data.ledger.unshift(record)
+      data.evicted = includeEvictions(data.evicted, data.ledger.slice(300), entry =>
+        [entry.recordedAt, entry.agentId, entry.agentName, entry.costUsd])
+      if (data.ledger.length > 300) {
+        data.ledger = data.ledger.slice(0, 300)
+      }
+      return { ...record }
     })
-
-    const record: CostAttributionLedgerRecord = {
-      id: `cattr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-      agentId: input.agentId.trim(),
-      agentName: (input.agentName ?? input.agentId).trim(),
-      projectId: input.projectId.trim(),
-      projectName: (input.projectName ?? input.projectId).trim(),
-      workflowId: (input.workflowId ?? `wf_${Date.now().toString(36)}`).trim(),
-      workflowName: input.workflowName.trim(),
-      workflowKind: input.workflowKind ?? 'dojo_run',
-      model,
-      promptTokens,
-      completionTokens,
-      toolResultTokens,
-      totalTokens,
-      costUsd,
-      verifiedOutcome: input.verifiedOutcome ?? true,
-      note: input.note ?? null,
-      recordedAt: new Date().toISOString(),
-    }
-
-    data.ledger.unshift(record)
-    if (data.ledger.length > 300) {
-      data.ledger = data.ledger.slice(0, 300)
-    }
-    await this.save(data)
-    return { ...record }
   }
 
   async setBudgetAllocation(input: {
@@ -1343,31 +1370,30 @@ export class AgentCostAttributionStore {
     allocatedBudgetUsd: number
     justificationNote?: string
   }): Promise<AgentBudgetAllocation> {
-    const data = await this.load()
-    const targetId = input.targetId.trim()
-    const now = new Date().toISOString()
-    const existing = data.budgets.find(
-      (b) => b.targetType === input.targetType && b.targetId.toLowerCase() === targetId.toLowerCase(),
-    )
-    if (existing) {
-      existing.allocatedBudgetUsd = Math.max(0.01, Math.round(input.allocatedBudgetUsd * 100) / 100)
-      if (input.justificationNote !== undefined) {
-        existing.justificationNote = input.justificationNote.trim()
+    return this.update(data => {
+      const targetId = input.targetId.trim()
+      const now = new Date().toISOString()
+      const existing = data.budgets.find(
+        (b) => b.targetType === input.targetType && b.targetId.toLowerCase() === targetId.toLowerCase(),
+      )
+      if (existing) {
+        existing.allocatedBudgetUsd = Math.max(0.01, Math.round(input.allocatedBudgetUsd * 100) / 100)
+        if (input.justificationNote !== undefined) {
+          existing.justificationNote = input.justificationNote.trim()
+        }
+        existing.updatedAt = now
+        return { ...existing }
       }
-      existing.updatedAt = now
-      await this.save(data)
-      return { ...existing }
-    }
-    const created: AgentBudgetAllocation = {
-      targetType: input.targetType,
-      targetId,
-      allocatedBudgetUsd: Math.max(0.01, Math.round(input.allocatedBudgetUsd * 100) / 100),
-      justificationNote: (input.justificationNote ?? 'Budget assigned by the FinOps operator.').trim(),
-      updatedAt: now,
-    }
-    data.budgets.push(created)
-    await this.save(data)
-    return { ...created }
+      const created: AgentBudgetAllocation = {
+        targetType: input.targetType,
+        targetId,
+        allocatedBudgetUsd: Math.max(0.01, Math.round(input.allocatedBudgetUsd * 100) / 100),
+        justificationNote: (input.justificationNote ?? 'Budget assigned by the FinOps operator.').trim(),
+        updatedAt: now,
+      }
+      data.budgets.push(created)
+      return { ...created }
+    })
   }
 
   async addPlannedDojoTask(input: {
@@ -1381,50 +1407,50 @@ export class AgentCostAttributionStore {
     estimatedTokensPerRun?: number
     complexityTier?: 'standard' | 'intensive' | 'deep_audit'
   }): Promise<PlannedProjectDojoTask> {
-    const data = await this.load()
-    const projectId = input.projectId.trim()
-    const projectName = (input.projectName ?? projectId).trim()
-    const model = (input.model ?? 'gemini-2.5-pro').trim() || 'gemini-2.5-pro'
-    const plannedRunsCount = Math.max(1, Math.min(500, Math.round(input.plannedRunsCount ?? 4)))
-    const estimatedTokensPerRun = Math.max(
-      1_000,
-      Math.min(2_000_000, Math.round(input.estimatedTokensPerRun ?? 60_000)),
-    )
-    const complexityTier = input.complexityTier ?? 'standard'
-    const tierMult = complexityTier === 'deep_audit' ? 1.6 : complexityTier === 'intensive' ? 1.28 : 1.0
-    const projectedAdditionalTokens = Math.round(plannedRunsCount * estimatedTokensPerRun * tierMult)
+    return this.update(data => {
+      const projectId = input.projectId.trim()
+      const projectName = (input.projectName ?? projectId).trim()
+      const model = (input.model ?? 'gemini-2.5-pro').trim() || 'gemini-2.5-pro'
+      const plannedRunsCount = Math.max(1, Math.min(500, Math.round(input.plannedRunsCount ?? 4)))
+      const estimatedTokensPerRun = Math.max(
+        1_000,
+        Math.min(2_000_000, Math.round(input.estimatedTokensPerRun ?? 60_000)),
+      )
+      const complexityTier = input.complexityTier ?? 'standard'
+      const tierMult = complexityTier === 'deep_audit' ? 1.6 : complexityTier === 'intensive' ? 1.28 : 1.0
+      const projectedAdditionalTokens = Math.round(plannedRunsCount * estimatedTokensPerRun * tierMult)
 
-    const promptTokens = Math.round(projectedAdditionalTokens * 0.52)
-    const completionTokens = Math.round(projectedAdditionalTokens * 0.24)
-    const toolResultTokens = Math.max(0, projectedAdditionalTokens - promptTokens - completionTokens)
-    const projectedAdditionalCostUsd = computeInferenceCostUsd({
-      model,
-      promptTokens,
-      completionTokens,
-      toolResultTokens,
+      const promptTokens = Math.round(projectedAdditionalTokens * 0.52)
+      const completionTokens = Math.round(projectedAdditionalTokens * 0.24)
+      const toolResultTokens = Math.max(0, projectedAdditionalTokens - promptTokens - completionTokens)
+      const projectedAdditionalCostUsd = computeInferenceCostUsd({
+        model,
+        promptTokens,
+        completionTokens,
+        toolResultTokens,
+      })
+
+      const created: PlannedProjectDojoTask = {
+        id: `ptask_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        projectId,
+        projectName,
+        agentId: (input.agentId ?? 'dojo-runner').trim() || 'dojo-runner',
+        taskTitle: input.taskTitle.trim(),
+        skillSlug: input.skillSlug ?? null,
+        model,
+        plannedRunsCount,
+        estimatedTokensPerRun,
+        complexityTier,
+        projectedAdditionalTokens,
+        projectedAdditionalCostUsd,
+        source: 'planned_project_task',
+        createdAt: new Date().toISOString(),
+      }
+
+      data.plannedTasks = [created, ...(data.plannedTasks ?? [])].slice(0, 150)
+      data.acknowledgedAlertIds = (data.acknowledgedAlertIds ?? []).filter((id) => !id.includes(projectId))
+      return { ...created }
     })
-
-    const created: PlannedProjectDojoTask = {
-      id: `ptask_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-      projectId,
-      projectName,
-      agentId: (input.agentId ?? 'dojo-runner').trim() || 'dojo-runner',
-      taskTitle: input.taskTitle.trim(),
-      skillSlug: input.skillSlug ?? null,
-      model,
-      plannedRunsCount,
-      estimatedTokensPerRun,
-      complexityTier,
-      projectedAdditionalTokens,
-      projectedAdditionalCostUsd,
-      source: 'planned_project_task',
-      createdAt: new Date().toISOString(),
-    }
-
-    data.plannedTasks = [created, ...(data.plannedTasks ?? [])].slice(0, 150)
-    data.acknowledgedAlertIds = (data.acknowledgedAlertIds ?? []).filter((id) => !id.includes(projectId))
-    await this.save(data)
-    return { ...created }
   }
 
   async configureProjectBudgetAlert(input: {
@@ -1434,77 +1460,77 @@ export class AgentCostAttributionStore {
     projectionHorizonDays?: number
     justificationNote?: string
   }): Promise<ProjectBudgetAlertThresholdConfig> {
-    const data = await this.load()
-    const projectId = input.projectId.trim()
-    const now = new Date().toISOString()
+    return this.update(data => {
+      const projectId = input.projectId.trim()
+      const now = new Date().toISOString()
 
-    if (typeof input.projectionHorizonDays === 'number' && Number.isFinite(input.projectionHorizonDays)) {
-      data.projectionHorizonDays = Math.max(1, Math.min(90, Math.round(input.projectionHorizonDays)))
-    }
-
-    const existingBudget = data.budgets.find(
-      (b) => b.targetType === 'project' && b.targetId.toLowerCase() === projectId.toLowerCase(),
-    )
-    const limitUsd =
-      input.definedLimitUsd !== undefined
-        ? Math.max(0.01, Math.round(input.definedLimitUsd * 100) / 100)
-        : (existingBudget?.allocatedBudgetUsd ?? 2.5)
-
-    if (existingBudget) {
-      existingBudget.allocatedBudgetUsd = limitUsd
-      if (input.justificationNote) {
-        existingBudget.justificationNote = input.justificationNote.trim()
+      if (typeof input.projectionHorizonDays === 'number' && Number.isFinite(input.projectionHorizonDays)) {
+        data.projectionHorizonDays = Math.max(1, Math.min(90, Math.round(input.projectionHorizonDays)))
       }
-      existingBudget.updatedAt = now
-    } else {
-      data.budgets.push({
-        targetType: 'project',
-        targetId: projectId,
-        allocatedBudgetUsd: limitUsd,
-        justificationNote: (input.justificationNote ?? 'Budget limit defined in the Future Cost Predictor.').trim(),
-        updatedAt: now,
-      })
-    }
 
-    const alertConfigs = data.alertConfigs ?? []
-    const existingCfg = alertConfigs.find((c) => c.projectId.toLowerCase() === projectId.toLowerCase())
-    const thresholdPct =
-      input.alertThresholdPct !== undefined
-        ? Math.max(10, Math.min(100, Math.round(input.alertThresholdPct)))
-        : (existingCfg?.alertThresholdPct ?? 85)
-    const horizonDays = data.projectionHorizonDays ?? 14
+      const existingBudget = data.budgets.find(
+        (b) => b.targetType === 'project' && b.targetId.toLowerCase() === projectId.toLowerCase(),
+      )
+      const limitUsd =
+        input.definedLimitUsd !== undefined
+          ? Math.max(0.01, Math.round(input.definedLimitUsd * 100) / 100)
+          : (existingBudget?.allocatedBudgetUsd ?? 2.5)
 
-    let savedCfg: ProjectBudgetAlertThresholdConfig
-    if (existingCfg) {
-      existingCfg.definedLimitUsd = limitUsd
-      existingCfg.alertThresholdPct = thresholdPct
-      existingCfg.projectionHorizonDays = horizonDays
-      existingCfg.updatedAt = now
-      savedCfg = { ...existingCfg }
-    } else {
-      savedCfg = {
-        projectId,
-        definedLimitUsd: limitUsd,
-        alertThresholdPct: thresholdPct,
-        projectionHorizonDays: horizonDays,
-        updatedAt: now,
+      if (existingBudget) {
+        existingBudget.allocatedBudgetUsd = limitUsd
+        if (input.justificationNote) {
+          existingBudget.justificationNote = input.justificationNote.trim()
+        }
+        existingBudget.updatedAt = now
+      } else {
+        data.budgets.push({
+          targetType: 'project',
+          targetId: projectId,
+          allocatedBudgetUsd: limitUsd,
+          justificationNote: (input.justificationNote ?? 'Budget limit defined in the Future Cost Predictor.').trim(),
+          updatedAt: now,
+        })
       }
-      alertConfigs.push(savedCfg)
-    }
-    data.alertConfigs = alertConfigs
-    data.acknowledgedAlertIds = (data.acknowledgedAlertIds ?? []).filter((id) => !id.includes(projectId))
-    await this.save(data)
-    return { ...savedCfg }
+
+      const alertConfigs = data.alertConfigs ?? []
+      const existingCfg = alertConfigs.find((c) => c.projectId.toLowerCase() === projectId.toLowerCase())
+      const thresholdPct =
+        input.alertThresholdPct !== undefined
+          ? Math.max(10, Math.min(100, Math.round(input.alertThresholdPct)))
+          : (existingCfg?.alertThresholdPct ?? 85)
+      const horizonDays = data.projectionHorizonDays ?? 14
+
+      let savedCfg: ProjectBudgetAlertThresholdConfig
+      if (existingCfg) {
+        existingCfg.definedLimitUsd = limitUsd
+        existingCfg.alertThresholdPct = thresholdPct
+        existingCfg.projectionHorizonDays = horizonDays
+        existingCfg.updatedAt = now
+        savedCfg = { ...existingCfg }
+      } else {
+        savedCfg = {
+          projectId,
+          definedLimitUsd: limitUsd,
+          alertThresholdPct: thresholdPct,
+          projectionHorizonDays: horizonDays,
+          updatedAt: now,
+        }
+        alertConfigs.push(savedCfg)
+      }
+      data.alertConfigs = alertConfigs
+      data.acknowledgedAlertIds = (data.acknowledgedAlertIds ?? []).filter((id) => !id.includes(projectId))
+      return { ...savedCfg }
+    })
   }
 
   async acknowledgeBudgetAlert(alertId: string): Promise<{ acknowledged: boolean; alertId: string }> {
-    const data = await this.load()
-    const cleanId = alertId.trim()
-    const ackSet = new Set(data.acknowledgedAlertIds ?? [])
-    ackSet.add(cleanId)
-    data.acknowledgedAlertIds = Array.from(ackSet)
-    await this.save(data)
-    return { acknowledged: true, alertId: cleanId }
+    return this.update(data => {
+      const cleanId = alertId.trim()
+      const ackSet = new Set(data.acknowledgedAlertIds ?? [])
+      ackSet.add(cleanId)
+      data.acknowledgedAlertIds = Array.from(ackSet)
+      return { acknowledged: true, alertId: cleanId }
+    })
   }
 
   async buildReport(deps: {

@@ -13,6 +13,7 @@
  * cost ledger that already exist, so a call is counted the same way the rest of
  * the product counts it.
  */
+import { evictedToday, type ActivityHistory } from './daily-usage.js'
 import { randomBytes } from 'node:crypto'
 import { dirname } from 'node:path'
 
@@ -249,11 +250,13 @@ export interface AgentActivityReport {
   limitStatus: AgentLimitStatus
 }
 
+type ActivityCost = { agentId: string; agentName: string; costUsd: number; totalTokens: number; recordedAt: string }
+
 export interface AgentActivitySources {
   traces: { read(filter?: { limit?: number }): Promise<TraceEvent[]> }
-  runs: { list(limit?: number): Promise<AgentRunRecord[]>; listForActivity?(): Promise<AgentRunRecord[]> }
+  runs: { list(limit?: number): Promise<AgentRunRecord[]>; listForActivity?(): Promise<ActivityHistory<AgentRunRecord>> }
   outcomes: { all(): Promise<{ records: OutcomeRecord[] }> }
-  costLedger: () => Promise<Array<{ agentId: string; agentName: string; costUsd: number; totalTokens: number; recordedAt: string }>>
+  costLedger: () => Promise<ActivityCost[] | ActivityHistory<ActivityCost>>
 }
 
 const AGENT_ID_PATTERN = /^agt_[0-9a-f]{10}$/
@@ -472,7 +475,33 @@ async function readActivity(sources: AgentActivitySources) {
     sources.outcomes.all().catch(() => ({ records: [] as OutcomeRecord[] })),
     sources.costLedger().catch(() => []),
   ])
-  return { traces, runs, outcomes, ledger }
+  return {
+    traces, outcomes,
+    runs: Array.isArray(runs) ? runs : runs.records,
+    ledger: Array.isArray(ledger) ? ledger : ledger.records,
+    pastTasks: Array.isArray(runs) ? undefined : runs.evicted,
+    pastCosts: Array.isArray(ledger) ? undefined : ledger.evicted,
+  }
+}
+
+// Enforcement must never interpret an unreadable required counter as zero.
+// Only open the stores relevant to this agent's configured limits.
+export async function checkDailyLimits(
+  agent: AgentRecord,
+  sources: {
+    runs: { listForActivity(): Promise<ActivityHistory<AgentRunRecord>> }
+    costLedger(): Promise<ActivityHistory<ActivityCost>>
+  },
+): Promise<AgentLimitStatus> {
+  const [tasks, costs] = await Promise.all([
+    agent.limits.maxTasksPerDay === null ? null : sources.runs.listForActivity(),
+    agent.limits.maxCostUsd === null ? null : sources.costLedger(),
+  ])
+  return summarizeActivity(agent, {
+    traces: [], outcomes: { records: [] },
+    runs: tasks?.records ?? [], pastTasks: tasks?.evicted,
+    ledger: costs?.records ?? [], pastCosts: costs?.evicted,
+  }, {}).limitStatus
 }
 
 export async function collectAgentActivity(
@@ -485,7 +514,7 @@ export async function collectAgentActivity(
 
 function summarizeActivity(
   agent: AgentRecord,
-  { traces, runs, outcomes, ledger }: Awaited<ReturnType<typeof readActivity>>,
+  { traces, runs, outcomes, ledger, pastTasks, pastCosts }: Awaited<ReturnType<typeof readActivity>>,
   options: ActivityOptions,
 ): AgentActivityReport {
   const limit = options.limit ?? 25
@@ -520,10 +549,11 @@ function summarizeActivity(
 
   const agentRuns = runs.filter(run => ownsSession(run.sessionId, run.personaName))
   const agentOutcomes = outcomes.records.filter((record) => belongs(record.agent))
-  const costRecords = ledger.filter(record => {
-    const id = record.agentId.trim().toLowerCase()
-    return AGENT_ID_PATTERN.test(id) ? id === agent.id.toLowerCase() : belongs(id) || belongs(record.agentName)
-  })
+  const ownsCost = (agentId: string, label: string) => {
+    const id = agentId?.trim().toLowerCase() ?? ''
+    return AGENT_ID_PATTERN.test(id) ? id === agent.id.toLowerCase() : belongs(id) || belongs(label)
+  }
+  const costRecords = ledger.filter(record => ownsCost(record.agentId, record.agentName))
   const costUsd = Math.round(costRecords.reduce((sum, record) => sum + record.costUsd, 0) * 10000) / 10000
   const tokens = tokensFromTraces + costRecords.reduce((sum, record) => sum + record.totalTokens, 0)
 
@@ -558,9 +588,10 @@ function summarizeActivity(
     return Number.isFinite(ms) && ms >= dayWindow.startMs && ms < dayWindow.endMs
   }
   const todayCostUsd = roundUsd(
+    evictedToday(pastCosts, now, ownsCost) +
     costRecords.filter((record) => inToday(record.recordedAt)).reduce((sum, record) => sum + record.costUsd, 0),
   )
-  const todayTasks = agentRuns.filter((run) => inToday(run.createdAt ?? run.updatedAt)).length
+  const todayTasks = evictedToday(pastTasks, now, ownsSession) + agentRuns.filter((run) => inToday(run.createdAt ?? run.updatedAt)).length
   const limitStatus = agentLimitState(agent, { todayCostUsd, todayTasks, now })
 
   const openCommands = options.openCommands ?? 0

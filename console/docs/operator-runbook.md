@@ -1383,8 +1383,15 @@ budżetu. Brak limitu (`null`) oznacza zachowanie bez zmian.
 - **Dzień UTC:** liczniki obejmują bieżący dzień od 00:00 UTC do następnego
   00:00 UTC (`resetsAt` w odpowiedzi). Nie ma drugiego licznika: koszt bierze się
   z ledgera kosztów (`recordedAt`), zadania z `runs` (`createdAt`/`updatedAt`) i
-  te same źródła co `agent_activity`/`agent_stats`. Po usunięciu starszych
-  wpisów przez mechanizm retencji dzienne zużycie może być zaniżone.
+  te same źródła co `agent_activity`/`agent_stats`. Każdy z obu magazynów
+  przechowuje 300 szczegółowych wpisów. Przy ich usuwaniu zapisuje też sumy
+  usuniętych kosztów lub zadań z bieżącego dnia UTC według identyfikatora
+  i nazwy. Sumy wliczają się do limitów do północy UTC. Aktualizacja nie
+  odtwarza wpisów usuniętych przed jej wdrożeniem.
+- Jeśli odczyt danych potrzebnych do sprawdzenia limitu zakończy się błędem,
+  MCP zwróci `AGENT_USAGE_UNAVAILABLE` przed wykonaniem narzędzia. Sprawdź
+  plik `runs.json` dla limitu zadań lub `cost-attribution.json` dla kosztu.
+  Po przywróceniu poprawnych danych ponów wywołanie.
 - **Próg:** `used >= limit` blokuje następne wywołanie (koszt równy limitowi albo
   liczba zadań równa limitowi). Oba limity ustawione → najpierw zgłaszany jest
   limit kosztu.
