@@ -166,6 +166,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
 
   // Sources catalog state
   // Overview refreshes can finish after a newer catalog browse.
+  // Catalog refreshes invalidate only sources. A newer workspace load supersedes the whole response.
+  const loadRevision = useRef(0)
   const sourceRevision = useRef(0)
   const [sources, setSources] = useState<SourceRecordView[]>([])
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null)
@@ -185,7 +187,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     }
   }, [initialSnapshotId])
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (taskConflict = false) => {
+    const request = ++loadRevision.current
     const revision = ++sourceRevision.current
     try {
       const [gRes, tRes, fRes, sRes, snapRes] = await Promise.all([
@@ -199,6 +202,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           snapshots: WorkspaceSnapshotSummary[]
         }>('/api/snapshots'),
       ])
+      if (request !== loadRevision.current) return
       setGoals(gRes.items)
       setSelectedGoalId((prev) => (prev && gRes.items.some((g) => g.id === prev) ? prev : gRes.items[0]?.id ?? null))
       setTasks(tRes.items)
@@ -208,16 +212,17 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       if (revision === sourceRevision.current) {
         setSources(sRes.sources)
         setSelectedSourceId(prev => sRes.sources.some(item => item.id === prev) ? prev : sRes.sources[0]?.id ?? null)
-        setError(null)
+        setError(taskConflict ? __t('tasks.revisionConflict') : null)
       }
       setSnapshots(snapRes.snapshots)
       setSnapshotConfig(snapRes.config)
       setSigningKeyInfo(snapRes.keyInfo)
       setSelectedSnapshotId((prev) => prev ?? snapRes.snapshots[0]?.id ?? null)
     } catch (err) {
+      if (request !== loadRevision.current) return
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-danych-85znzb'))
     } finally {
-      setLoading(false)
+      if (request === loadRevision.current) setLoading(false)
     }
   }, [])
 
@@ -280,8 +285,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       await loadAll()
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 409) {
-        await loadAll()
-        setError(__t('tasks.revisionConflict'))
+        await loadAll(true)
         return
       }
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaktualizowac-statusu-lbu7q5'))
@@ -296,8 +300,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       await loadAll()
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 409) {
-        await loadAll()
-        setError(__t('tasks.revisionConflict'))
+        await loadAll(true)
         return
       }
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-zadania-nwfjrq'))

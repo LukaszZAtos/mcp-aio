@@ -7,6 +7,9 @@ Notable changes to the operator console in `console/`. The format follows
 
 ### Shared task deletion
 
+A delayed workspace refresh can no longer replace a newer task list or clear
+the conflict notice after another agent changes a task.
+
 The console now checks the task revision before deleting a shared task.
 After a conflict it refreshes the list and asks the operator to review the
 new state. MCP clients can pass `expectedUpdatedAt` from `task_list` with
