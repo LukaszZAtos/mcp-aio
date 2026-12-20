@@ -290,6 +290,30 @@ try {
   assert.equal(isRagScoreAccepted(RAG_MIN_SCORE + 0.0001), true)
   console.log('PASS R359 stable ranking, section-boundary trimming, PL/EN and synonym matching, minimum score boundary')
 
+  // R392: the answer lives only in a late short section whose heading is its
+  // only match (heading weight 0.3), so BM25F scores that section low next to
+  // the long intro. The section chunk must still be returned in the top hits.
+  const noisyIntro = Array.from({ length: 4 }, (_, i) =>
+    `Quota note ${i}: ${'quota '.repeat(30).trimEnd()}`).join('\n')
+  const lowSection = await store.ingestText({ collection: 'lowsection', title: 'runbook.md', sourcePath: 'runbook.md',
+    content: ['# Runbook', '', noisyIntro, '', '## Recovery', '', 'Follow these steps after an outage.'].join('\n'),
+    chunkSize: 300 })
+  const lowQuery = await store.search({ collection: 'lowsection', query: 'quota recovery', limit: 5 })
+  const answerChunk = (await chunks()).find((chunk) =>
+    chunk.docId === lowSection.document.id && chunk.text.includes('## Recovery'))
+  assert.ok(answerChunk, 'the Recovery section must have its own chunk')
+  const answerHit = lowQuery.hits.find((hit) =>
+    hit.docId === lowSection.document.id && hit.excerpt.includes('## Recovery'))
+  assert.ok(answerHit, 'a query answered only in the low-scoring Recovery section must return that section chunk')
+  assert.ok(answerHit.score > RAG_MIN_SCORE, 'the low-scoring section hit must still clear the minimum score')
+
+  // R392: rag-lexicon.ts is agent-facing source and must stay ASCII. Polish
+  // diacritics belong in \\uXXXX escapes so no raw non-ASCII byte returns.
+  const lexiconBytes = await readFile(join(dirname(fileURLToPath(import.meta.url)), '..', 'agent-env-mcp-server', 'src', 'store', 'rag-lexicon.ts'))
+  const nonAsciiAt = [...lexiconBytes].findIndex((byte) => byte > 0x7f)
+  assert.equal(nonAsciiAt, -1, `rag-lexicon.ts must contain no non-ASCII byte (first at offset ${nonAsciiAt})`)
+  console.log('PASS R392 low-scoring section answer and ASCII-only rag-lexicon.ts')
+
   console.log('PASS RAG overlap, long lines, exact excerpts, tags, repeated indexing, distinct sources and single-file size limit')
   console.log('PASS R332 RAG natural-language identifier query and refresh after a workspace file change')
   console.log('PASS R339 memory recall gate: exact thresholds exit 0, each broken threshold prints its metric and exits 1')
