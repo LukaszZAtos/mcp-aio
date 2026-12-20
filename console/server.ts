@@ -6500,7 +6500,15 @@ export async function createMcpAioApp(
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.reflections.decideProposal(
         req.params.id!, req.params.proposalId!, parsed.data.decision === 'apply' ? 'applied' : 'rejected',
-        async (report, proposal) => {
+        async (report, proposal, prepare) => {
+          const prior = proposal.preparedWrite
+          const author = prior?.author ?? caller.label
+          const digest = (record: unknown) => createHash('sha256').update(JSON.stringify(record)).digest('hex')
+          const writeId = digest([report.id, proposal.id])
+          if (prior && proposal.kind === 'memory_rule' &&
+              (await stores.memory.get(prior.targetId))?.lastReflectionWrite === writeId) {
+            return { targetId: prior.targetId, versionId: prior.versionId, author }
+          }
           if (proposal.kind === 'skill_patch') {
             const existingSkill = await stores.skills.read(proposal.targetName)
             const saved = await stores.skills.save({
@@ -6508,20 +6516,30 @@ export async function createMcpAioApp(
               description: proposal.proposedDescription ?? existingSkill?.description ?? proposal.title,
               instructions: proposal.proposedContent,
               overwrite: true,
-              author: caller.label,
+              author,
               reason: `Zastosowano wnioski z refleksji ${report.id}: ${proposal.title}`,
               reflectionId: report.id,
+              recovery: prior,
+              prepareWrite: write => prepare({ ...write, author }),
             })
-            return { targetId: saved.record.slug, versionId: saved.version.versionId, author: caller.label }
+            return { targetId: saved.record.slug, versionId: saved.version.versionId, author }
           }
           const mem = await stores.memory.set(
             proposal.targetName,
             proposal.proposedContent,
             proposal.tags ?? ['reflection', 'lesson-learned'],
             'overwrite',
-            { author: caller.label, sessionId: report.sessionId },
+            {
+              author, sessionId: report.sessionId,
+              reflection: {
+                id: writeId,
+                prepare: (targetId, previous) => prepare({
+                  targetId, versionId: 'memory', author, before: digest(previous), contentHash: writeId,
+                }),
+              },
+            },
           )
-          return { targetId: mem.key, versionId: 'memory', author: caller.label }
+          return { targetId: mem.key, versionId: 'memory', author }
         },
         async (report, proposal, receipt) => {
           const skill = proposal.kind === 'skill_patch'

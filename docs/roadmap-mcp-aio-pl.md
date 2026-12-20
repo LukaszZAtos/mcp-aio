@@ -643,10 +643,24 @@ Po zapisaniu skilla lub wpisu pamięci raport przechowuje identyfikator celu,
 wersję i autora w `pendingEffects`. Do czasu ukończenia aktualizacji grafu
 i ewentualnej rejestracji kandydata konsola pozwala ponowić operację.
 Odrzucenie zwraca HTTP 409. Test wymusza błąd grafu dla obu typów propozycji
-i sprawdza, czy ponowienie zachowuje późniejsze edycje operatora. Pozostaje
-okno awarii między zapisem celu a utrwaleniem `pendingEffects`.
+i sprawdza, czy ponowienie zachowuje późniejsze edycje operatora.
 
 Przy limicie 500 raportów usuwany jest najstarszy raport bez oczekujących
 `pendingEffects`. Gdy wszystkie miejsca zajmują niedokończone zapisy,
 utworzenie raportu zwraca błąd i zachowuje dotychczasowe dane. Dokończenie
 jednej z operacji przywraca możliwość zapisania nowego raportu.
+
+Przed zmianą pliku magazyn pod blokadą zapisuje w raporcie `preparedWrite`.
+Po przerwaniu operacji ponowienie sprawdza zapisaną wersję skilla lub
+znacznik operacji we wpisie pamięci. Gdy brakuje pliku wersji, a `SKILL.md`
+jest zgodny z planowanym zapisem co do bajtu, ponowienie odtwarza wersję
+bez zmiany daty skilla. Zmiana celu bez potwierdzenia zapisu zatrzymuje
+ponowienie do ręcznej weryfikacji. Retencja chroni też `preparedWrite`.
+Test API symuluje utratę wyniku obu zapisów, brak pliku wersji, ręczne
+edycje i niedostępność grafu. Mechanizm nie rozpoznaje ręcznego usunięcia
+nowego pliku, gdy przed operacją również go nie było.
+
+
+W lokalnym teście trzech procesów pierwszy zakończył się po zapisie skilla,
+drugi po zapisie notatki. Trzeci odzyskał stan, zachował ręczne edycje obu
+celów, odrzucił sprzeczne decyzje kodem 409 i zwrócił wersje `v1` i `memory`.

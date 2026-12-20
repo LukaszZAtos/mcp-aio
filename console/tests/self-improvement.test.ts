@@ -1962,6 +1962,34 @@ async function runTests(): Promise<void> {
           const decide = (decision: string, index = 0) => fetch(`${base}/api/reflections/${patch.id}/proposals/${patch.proposals[index]!.id}/decide`, {
             method: 'POST', headers: authHeaders, body: JSON.stringify({ decision }),
           })
+          // Fail after the target commit, before the reflection store gets its result.
+          const saveSkill = inferenceStores.skills.save.bind(inferenceStores.skills)
+          const setMemory = inferenceStores.memory.set.bind(inferenceStores.memory)
+          try {
+            inferenceStores.skills.save = async (...args) => {
+              await saveSkill(...args)
+              throw new Error('lost skill result')
+            }
+            inferenceStores.memory.set = async (...args) => {
+              await setMemory(...args)
+              throw new Error('lost memory result')
+            }
+            assert.match(await (await decide('apply')).text(), /lost skill result/)
+            assert.match(await (await decide('apply', 1)).text(), /lost memory result/)
+          } finally {
+            inferenceStores.skills.save = saveSkill
+            inferenceStores.memory.set = setMemory
+          }
+          assert.equal((await decide('reject')).status, 409)
+          assert.equal((await decide('reject', 1)).status, 409)
+          // Simulate process loss between SKILL.md and its first immutable snapshot.
+          const versionFile = join(infHome, 'skills', '.versions', 'reflection-check', 'v0001.json')
+          const { unlink, readFile } = await import('node:fs/promises')
+          await unlink(versionFile)
+          const beforeSkill = await inferenceStores.skills.read('reflection-check')
+          assert.equal((await inferenceStores.memory.get('reflection-memory'))?.value, 'First note')
+          await inferenceStores.memory.set('reflection-memory', 'Operator note before graph')
+          const beforeMemory = await inferenceStores.memory.get('reflection-memory')
           const addEdge = inferenceStores.graph.addEdge
           try {
             inferenceStores.graph.addEdge = async () => { throw new Error('graph unavailable') }
@@ -1973,6 +2001,9 @@ async function runTests(): Promise<void> {
             inferenceStores.graph.addEdge = addEdge
           }
           assert.equal((await decide('reject')).status, 409)
+          assert.equal(JSON.parse(await readFile(versionFile, 'utf8')).reflectionId, patch.id)
+          assert.deepEqual(await inferenceStores.skills.read('reflection-check'), beforeSkill)
+          assert.deepEqual(await inferenceStores.memory.get('reflection-memory'), beforeMemory)
           const candidate = await inferenceStores.skillGate.report({ skill: 'reflection-check' })
           assert.equal(candidate.candidates[0]?.skillVersion, 'v1')
           assert.equal(candidate.candidates[0]?.runs.total, 0)
@@ -1990,7 +2021,7 @@ async function runTests(): Promise<void> {
           assert.equal((await inferenceStores.skills.read('reflection-check'))?.instructions.trim(), 'Keep this change.')
           assert.equal((await decide('reject')).status, 409)
 
-          assert.equal((await inferenceStores.memory.get('reflection-memory'))?.value, 'First note')
+          assert.equal((await inferenceStores.memory.get('reflection-memory'))?.value, 'Operator note before graph')
           await inferenceStores.memory.set('reflection-memory', 'Operator note')
           assert.equal((await decide('apply', 1)).status, 200)
           assert.equal((await inferenceStores.memory.get('reflection-memory'))?.value, 'Operator note')

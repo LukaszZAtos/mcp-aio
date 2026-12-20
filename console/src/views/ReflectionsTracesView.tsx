@@ -691,10 +691,10 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                                   onClick={() => handleProposalDecision(selectedReport.id, prop.id, 'apply')}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                                 >
-                                  <CheckCircle2 className="w-3.5 h-3.5" /> {prop.pendingEffects ? __t('ui.retry') : __t('zastosuj-zmiane-sj8f8c')}{' '}</button>
+                                  <CheckCircle2 className="w-3.5 h-3.5" /> {prop.pendingEffects || prop.preparedWrite ? __t('ui.retry') : __t('zastosuj-zmiane-sj8f8c')}{' '}</button>
                                 <button
                                   type="button"
-                                  disabled={busy || !!prop.pendingEffects}
+                                  disabled={busy || !!prop.pendingEffects || !!prop.preparedWrite}
                                   onClick={() => handleProposalDecision(selectedReport.id, prop.id, 'reject')}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                                 >

@@ -394,6 +394,8 @@ export class SkillStore {
     reason?: string | undefined
     /** Optional reflection report id that motivated this skill update. */
     reflectionId?: string | undefined
+    recovery?: { targetId: string; versionId: string; contentHash: string; after?: string } | undefined
+    prepareWrite?: (write: { targetId: string; before: string; after: string; versionId: string; contentHash: string }) => Promise<void>
   }, snapshotSlug?: string): Promise<{
     created: boolean
     record: SkillRecord
@@ -405,6 +407,12 @@ export class SkillStore {
     const author = input.author?.trim() || null
     return withLock(join(this.dir, '.locks'), `skill-${slug}`, async () => {
       const existing = await this.read(slug, true)
+      if (input.recovery && existing && input.recovery.targetId === slug) {
+        const recovery = input.recovery
+        const version = (await this.loadVersionFiles(slug)).find(v =>
+          v.versionId === recovery.versionId && v.contentHash === recovery.contentHash)
+        if (version) return { created: false, record: existing, version }
+      }
       // Compare under the write lock so simultaneous retries preserve the approval timestamp.
       if (existing && input.catalogImport && !input.files && !snapshotSlug &&
           existing.source === input.source && existing.sourceUrl === input.sourceUrl &&
@@ -441,8 +449,16 @@ export class SkillStore {
           throw new PathError('Skill file path conflicts with an existing entry.')
         }
       }
-      const priorVersions = existing ? await this.ensureBaselineSnapshot(existing) : await this.loadVersionFiles(slug)
-      const updated = new Date().toISOString()
+      const skillPath = join(dir, 'SKILL.md')
+      const digest = (raw: string | null) => createHash('sha256').update(JSON.stringify(raw)).digest('hex')
+      const before = input.prepareWrite ? digest(await readTextFile(skillPath)) : undefined
+      // Only a byte-identical file from this interrupted save may skip the
+      // baseline and resume at the missing immutable snapshot.
+      const resumeSnapshot = existing && before && before === input.recovery?.after
+      const priorVersions = existing && !resumeSnapshot
+        ? await this.ensureBaselineSnapshot(existing)
+        : await this.loadVersionFiles(slug)
+      const updated = resumeSnapshot ? existing.updatedAt : new Date().toISOString()
       const cleanInstructions = input.instructions.trim()
       const cleanDescription = oneLine(input.description)
       const authors = authorsFrom(existing?.authors.join(', '), author ?? existing?.author ?? null)
@@ -463,12 +479,16 @@ export class SkillStore {
         cleanInstructions,
         '',
       ].join('\n')
-      await writeFileAtomic(join(dir, 'SKILL.md'), frontmatter)
+      const nextHash = hashSkillContent(cleanDescription, cleanInstructions)
+      const lastSnap = priorVersions.at(-1)
+      const nextVersion = lastSnap?.contentHash === nextHash ? lastSnap.versionId : `v${(lastSnap?.version ?? 0) + 1}`
+      if (before && input.prepareWrite) {
+        await input.prepareWrite({ targetId: slug, before, after: digest(frontmatter), versionId: nextVersion, contentHash: nextHash })
+      }
+      if (!resumeSnapshot) await writeFileAtomic(skillPath, frontmatter)
 
       for (const [path, content] of attachments) await writeFileAtomic(path, content)
 
-      const nextHash = hashSkillContent(cleanDescription, cleanInstructions)
-      const lastSnap = priorVersions.at(-1)
       let activeSnap: SkillVersionRecord
       if (lastSnap && lastSnap.contentHash === nextHash) {
         activeSnap = lastSnap

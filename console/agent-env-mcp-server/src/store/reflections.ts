@@ -27,6 +27,12 @@ interface PendingEffects {
   author: string
 }
 
+interface PreparedWrite extends PendingEffects {
+  before: string
+  after?: string
+  contentHash: string
+}
+
 export interface CandidateRuleProposal {
   id: string
   kind: 'skill_patch' | 'memory_rule'
@@ -40,6 +46,7 @@ export interface CandidateRuleProposal {
   status: 'pending' | 'applied' | 'rejected'
   appliedAt: string | null
   appliedVersionId: string | null
+  preparedWrite?: PreparedWrite
   pendingEffects?: PendingEffects
 }
 
@@ -103,7 +110,7 @@ export class ReflectionStore {
     // Never return success for a newly created report that was dropped at capacity.
     let excess = reports.length - 500
     const retained = excess <= 0 ? reports : reports.filter((report, index) => {
-      if (!excess || index === reports.length - 1 || report.proposals?.some(p => p?.pendingEffects)) return true
+      if (!excess || index === reports.length - 1 || report.proposals?.some(p => p?.pendingEffects || p?.preparedWrite)) return true
       excess--
       return false
     })
@@ -208,7 +215,7 @@ export class ReflectionStore {
     reportId: string,
     proposalId: string,
     status: 'applied' | 'rejected',
-    apply: (report: ReflectionReport, proposal: CandidateRuleProposal) => Promise<string | null | PendingEffects>,
+    apply: (report: ReflectionReport, proposal: CandidateRuleProposal, prepare: (write: PreparedWrite) => Promise<void>) => Promise<string | null | PendingEffects>,
     finish?: (report: ReflectionReport, proposal: CandidateRuleProposal, receipt: PendingEffects) => Promise<void>,
   ) {
     return withLock(this.lockDir, 'reflections', async () => {
@@ -222,10 +229,27 @@ export class ReflectionStore {
 
       // A saved target cannot be rejected or written again while its graph
       // and gate updates are outstanding, even after reopening the store.
-      if (proposal.pendingEffects && (status === 'rejected' || !finish)) return { kind: 'conflict' } as const
-      const result = status === 'applied' ? proposal.pendingEffects ?? await apply(report, proposal) : null
+      if ((proposal.pendingEffects || proposal.preparedWrite) && (status === 'rejected' || !finish)) return { kind: 'conflict' } as const
+      // Called by the target store under its writer lock, before replacing the file.
+      const prepare = async (write: PreparedWrite) => {
+        const previous = proposal.preparedWrite
+        if (previous) {
+          if (previous.targetId !== write.targetId || (previous.before !== write.before && previous.after !== write.before) ||
+              previous.versionId !== write.versionId || previous.contentHash !== write.contentHash) {
+            throw new Error('Reflection target changed during recovery. Refusing to overwrite it.')
+          }
+          // A retry before the file replacement can generate a different
+          // timestamp. Persist the new expected bytes before this attempt.
+          if (previous.before !== write.before || previous.after === write.after) return
+        }
+        proposal.preparedWrite = write
+        report.updatedAt = new Date().toISOString()
+        await this.saveAll(all)
+      }
+      const result = status === 'applied' ? proposal.pendingEffects ?? await apply(report, proposal, prepare) : null
       if (result && typeof result === 'object') {
         if (!proposal.pendingEffects) {
+          delete proposal.preparedWrite
           proposal.pendingEffects = result
           report.updatedAt = new Date().toISOString()
           await this.saveAll(all)

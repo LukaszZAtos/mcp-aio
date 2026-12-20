@@ -18,7 +18,17 @@ import {
   isContradictingFact,
 } from './memory-facts.js'
 
+interface MemoryWriteMeta {
+  author?: string | null
+  sessionId?: string | null
+  reflection?: {
+    id: string
+    prepare: (target: string, previous: MemoryRecord | null) => Promise<void>
+  }
+}
+
 export interface MemoryRecord {
+  lastReflectionWrite?: string
   key: string
   value: string
   tags: string[]
@@ -90,6 +100,7 @@ function normalizeMemoryRecord(parsed: unknown): MemoryRecord | null {
   if (author && !authors.includes(author)) authors.push(author)
   const now = new Date(0).toISOString()
   return {
+    ...(typeof obj.lastReflectionWrite === 'string' ? { lastReflectionWrite: obj.lastReflectionWrite } : {}),
     key: obj.key.trim().replace(/^\/+|\/+$/g, ''),
     value,
     tags: normalizeStringList(obj.tags, true),
@@ -223,7 +234,7 @@ export class MemoryStore {
     value: string,
     tags: string[] | unknown = [],
     mode: 'overwrite' | 'append' = 'overwrite',
-    meta?: { author?: string | null; sessionId?: string | null },
+    meta?: MemoryWriteMeta,
   ): Promise<MemoryRecord> {
     return (await this.save(key, value, tags, mode, meta)).record
   }
@@ -244,7 +255,7 @@ export class MemoryStore {
     value: string,
     tags: string[] | unknown = [],
     mode: 'overwrite' | 'append' = 'overwrite',
-    meta?: { author?: string | null; sessionId?: string | null },
+    meta?: MemoryWriteMeta,
   ): Promise<MemorySaveResult> {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
@@ -257,6 +268,14 @@ export class MemoryStore {
       const active = all.filter((record) => !record.supersededBy && record.key !== normalized)
       const author = meta?.author ?? existing?.author ?? null
       const incomingTags = normalizeStringList(tags, true)
+      const prepare = async (record: MemoryRecord, previous: MemoryRecord | null) => {
+        if (meta?.reflection) {
+          await meta.reflection.prepare(record.key, previous)
+          record.lastReflectionWrite = meta.reflection.id
+        } else if (previous?.lastReflectionWrite) {
+          record.lastReflectionWrite = previous.lastReflectionWrite
+        }
+      }
 
       if (mode === 'overwrite' && existing && !existing.supersededBy && areDuplicateFacts(existing.value, value)) {
         const record: MemoryRecord = {
@@ -267,6 +286,7 @@ export class MemoryStore {
           sessionId: meta?.sessionId ?? existing.sessionId,
           updatedAt: nextTimestamp(existing.updatedAt),
         }
+        await prepare(record, existing)
         await writeFileAtomic(filePath, JSON.stringify(record, null, 2))
         return {
           record,
@@ -293,6 +313,7 @@ export class MemoryStore {
             sessionId: target.sessionId ?? meta?.sessionId ?? null,
             updatedAt: nextTimestamp(target.updatedAt),
           }
+          await prepare(updated, target)
           await writeFileAtomic(join(this.dir, keyToFileName(target.key)), JSON.stringify(updated, null, 2))
           return {
             record: updated,
@@ -346,6 +367,7 @@ export class MemoryStore {
         }
       }
 
+      await prepare(record, replacedExisting)
       if (superseded.length) {
         await writeFileAtomic(this.pendingPath, JSON.stringify({
           version: 1, key: targetKey, updatedAt: record.updatedAt, previous: superseded,

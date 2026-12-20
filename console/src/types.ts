@@ -705,6 +705,7 @@ export interface ReflectionEvidenceItem {
 }
 
 export interface CandidateRuleProposal {
+  preparedWrite?: { targetId: string; versionId: string; author: string; before: string; contentHash: string }
   pendingEffects?: { targetId: string; versionId: string; author: string }
   id: string
   kind: 'skill_patch' | 'memory_rule'
