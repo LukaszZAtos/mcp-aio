@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Catalog refresh
+
+- Keep resource and prompt errors visible across tool catalog refreshes. Retry the failed read and ignore late responses from superseded requests. The browser regression runs with `node tests/catalog-refresh-browser.mjs`.
+
 ### Skill failure history
 
 - Show a run error for legacy failed sessions when the trace includes the session start and every reported tool call succeeded. Keep explicit tool failures, incomplete traces, stored records and promotion decisions unchanged.

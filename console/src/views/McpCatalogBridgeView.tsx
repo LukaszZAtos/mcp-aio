@@ -22,7 +22,7 @@ import {
   Unplug,
   Wrench,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ContextGuardArtifactsPanel } from '../components/ContextGuardArtifactsPanel'
 import { McpPluginScaffolderPanel } from '../components/McpPluginScaffolderPanel'
@@ -227,12 +227,16 @@ export function McpCatalogBridgeView({
   } | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
+  const catalogRequest = useRef(0)
+  const [catalogError, setCatalogError] = useState<string | null>(null)
   const loadCatalog = useCallback(async () => {
+    const request = ++catalogRequest.current
     try {
       const [res, hubRes] = await Promise.all([
         apiRequest<CatalogResponse>('/api/tools/catalog'),
         apiRequest<AgentCoordinationHubOverview>('/api/coordination-hub').catch(() => null),
       ])
+      if (request !== catalogRequest.current) return
       setGroups(Array.isArray(res.groups) ? res.groups : [])
       setTools(Array.isArray(res.tools) ? res.tools : [])
       setBridgeServers(Array.isArray(res.bridgeServers) ? res.bridgeServers : [])
@@ -245,11 +249,12 @@ export function McpCatalogBridgeView({
         setUregPullReceipts(Array.isArray(hubRes.pullReceipts) ? hubRes.pullReceipts : [])
         setUregEnvPacks(Array.isArray(hubRes.sharedEnvPacks) ? hubRes.sharedEnvPacks : [])
       }
-      setError(null)
+      setCatalogError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaladowac-katalogu-mcuq4k'))
+      if (request !== catalogRequest.current) return
+      setCatalogError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaladowac-katalogu-mcuq4k'))
     } finally {
-      setLoading(false)
+      if (request === catalogRequest.current) setLoading(false)
     }
   }, [])
 
@@ -303,13 +308,17 @@ export function McpCatalogBridgeView({
     }
   }
 
+  const explorerRequest = useRef(0)
+  const [explorerError, setExplorerError] = useState<string | null>(null)
   const loadExplorer = useCallback(async () => {
     setExplorerLoading(true)
+    const request = ++explorerRequest.current
     try {
       const [resData, prmData] = await Promise.all([
         apiRequest<ResourcesResponse>('/api/mcp/resources'),
         apiRequest<PromptsResponse>('/api/mcp/prompts'),
       ])
+      if (request !== explorerRequest.current) return
       setResources(Array.isArray(resData.resources) ? resData.resources : [])
       setResourceTemplates(Array.isArray(resData.resourceTemplates) ? resData.resourceTemplates : [])
       const loadedPrompts = Array.isArray(prmData.prompts) ? prmData.prompts : []
@@ -319,11 +328,12 @@ export function McpCatalogBridgeView({
           loadedPrompts.some((p) => p.name === prev) ? prev : loadedPrompts[0]!.name,
         )
       }
-      setError(null)
+      setExplorerError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-zasobow-hpg8k0'))
+      if (request !== explorerRequest.current) return
+      setExplorerError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-zasobow-hpg8k0'))
     } finally {
-      setExplorerLoading(false)
+      if (request === explorerRequest.current) setExplorerLoading(false)
     }
   }, [])
 
@@ -912,9 +922,22 @@ export function McpCatalogBridgeView({
         </div>
 
       {error && (
+        <div role="alert" className="rounded-lg border border-danger bg-danger-soft px-4 py-3 text-body text-ink">
+          {safeErrorMessage(error, __t('r352.error.none'))}
+          <button type="button" className="ml-3 underline" onClick={() => setError(null)}>{__t('zamknij-0pdbt5')}</button>
+        </div>
+      )}
+      {tab === 'resources' && explorerError && (
         <ListState
           kind="error"
-          message={safeErrorMessage(error, __t('r352.error.none'))}
+          message={safeErrorMessage(explorerError, __t('r352.error.none'))}
+          onAction={() => void loadExplorer()}
+        />
+      )}
+      {catalogError && (
+        <ListState
+          kind="error"
+          message={safeErrorMessage(catalogError, __t('r352.error.none'))}
           onAction={() => void loadCatalog()}
         />
       )}
