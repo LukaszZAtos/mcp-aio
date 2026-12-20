@@ -1266,7 +1266,7 @@ async function main(): Promise<void> {
     assert.equal(first.querySelector('[aria-live="polite"]')?.textContent, COPIED[lang], `${lang}: aria-live reports copied`)
     first.focus()
     assert.equal(win.document.activeElement, first, `${lang}: copy button takes keyboard focus`)
-    rootEl.unmount()
+    await act(async () => { rootEl.unmount() })
     container.remove()
   }
 
@@ -1450,7 +1450,7 @@ async function main(): Promise<void> {
       assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(transportText), `${lang}: R129 card has no Polish text`)
       assert.ok(!transportText.includes(TRANSPORT_TITLES.pl), `${lang}: R129 card has no Polish title`)
     }
-    rootEl.unmount()
+    await act(async () => { rootEl.unmount() })
     container.remove()
   }
   console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
