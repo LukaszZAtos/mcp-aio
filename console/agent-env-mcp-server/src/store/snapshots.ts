@@ -515,7 +515,8 @@ export class SnapshotStore {
       deps.graph.listEdges(),
       deps.skills.list(),
     ])
-    const fullSkills = await Promise.all(skillMetas.map((s) => deps.skills.read(s.slug)))
+    const fullSkills = await Promise.all(skillMetas.map((s) => deps.skills.read(s.slug, true)))
+    if (fullSkills.some(skill => !skill)) throw new Error('incomplete_snapshot_skills')
     const skills: SnapshotSkillEntry[] = fullSkills
       .filter((s): s is SkillRecord => s !== null)
       .map((s) => ({
@@ -903,6 +904,13 @@ export class SnapshotStore {
     const record = await this.get(id)
     if (!record) throw new Error(`No checkpoint data "${id}" found.`)
 
+    const targetSlugs = new Set<string>()
+    for (const skill of record.payload.skills) {
+      await deps.skills.validateSnapshotSlug(skill.slug)
+      if (targetSlugs.has(skill.slug)) throw new Error('duplicate_snapshot_skill_slug')
+      targetSlugs.add(skill.slug)
+    }
+
     // 1. Create a signed safety backup before mutating live stores
     const backup = await this.createCheckpoint(deps, {
       label: `Backup copy before restoring ${record.id}`,
@@ -911,18 +919,12 @@ export class SnapshotStore {
       force: true,
     })
 
-    // 2. Restore memories & graph edges atomically
+    // 2. Memory and graph are separate restore steps.
     await deps.memory.replaceAll(record.payload.memories)
     await deps.graph.replaceAllEdges(record.payload.graphEdges)
 
     // 3. Synchronize skills (restore snapshot skills and remove skills created after snapshot)
     const currentSkills = await deps.skills.list()
-    const targetSlugs = new Set(record.payload.skills.map((s) => s.slug))
-    for (const liveSkill of currentSkills) {
-      if (!targetSlugs.has(liveSkill.slug)) {
-        await deps.skills.delete(liveSkill.slug)
-      }
-    }
     for (const snapSkill of record.payload.skills) {
       await deps.skills.save({
         name: snapSkill.name,
@@ -933,7 +935,11 @@ export class SnapshotStore {
         source: snapSkill.source ?? undefined,
         sourceUrl: snapSkill.sourceUrl ?? undefined,
         reason: `Restored from signed snapshot ${record.id}`,
-      })
+      }, snapSkill.slug)
+    }
+    // Never remove live skills before all target writes have succeeded.
+    for (const liveSkill of currentSkills) {
+      if (!targetSlugs.has(liveSkill.slug)) await deps.skills.archiveForRestore(liveSkill.slug, backup.snapshot.id)
     }
 
     return {

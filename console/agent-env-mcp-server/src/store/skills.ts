@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { lstat, readdir } from 'node:fs/promises'
+import { lstat, mkdir, readdir, rename } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
 import {
@@ -332,12 +332,21 @@ export class SkillStore {
     return skills.sort((a, b) => a.name.localeCompare(b.name))
   }
 
-  async read(name: string): Promise<SkillRecord | null> {
+  async validateSnapshotSlug(slug: string): Promise<void> {
+    if (!slug || slug.startsWith('.') || /[\\/\0]/.test(slug)) throw new PathError('invalid_snapshot_skill_slug')
+    const entry = await lstat(join(this.dir, slug)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+      return null
+    })
+    if (entry && !entry.isDirectory()) throw new PathError('invalid_snapshot_skill_directory')
+  }
+
+  async read(name: string, exactOnly = false): Promise<SkillRecord | null> {
     const slug = slugify(name, 'skill')
-    const candidates = [
-      { dirSlug: slug, file: join(this.dir, slug, 'SKILL.md') },
-      { dirSlug: name, file: join(this.dir, name, 'SKILL.md') },
-    ]
+    const exact = name && !name.startsWith('.') && !/[\\/\0]/.test(name)
+    const candidates = [...new Set(exact ? (exactOnly ? [name] : [name, slug]) : [slug])]
+      .filter(dirSlug => !dirSlug.startsWith('.'))
+      .map(dirSlug => ({ dirSlug, file: join(this.dir, dirSlug, 'SKILL.md') }))
     for (const candidate of candidates) {
       const raw = await readTextFile(candidate.file)
       if (raw === null) continue
@@ -383,16 +392,17 @@ export class SkillStore {
     reason?: string | undefined
     /** Optional reflection report id that motivated this skill update. */
     reflectionId?: string | undefined
-  }): Promise<{
+  }, snapshotSlug?: string): Promise<{
     created: boolean
     record: SkillRecord
     version: SkillVersionRecord
   }> {
     await this.init()
-    const slug = slugify(input.name, 'skill')
+    if (snapshotSlug !== undefined) await this.validateSnapshotSlug(snapshotSlug)
+    const slug = snapshotSlug ?? slugify(input.name, 'skill')
     const author = input.author?.trim() || null
     return withLock(join(this.dir, '.locks'), `skill-${slug}`, async () => {
-      const existing = await this.read(input.name)
+      const existing = await this.read(slug, true)
       if (existing && !input.overwrite) {
         throw new Error(`A skill named "${input.name}" already exists. Pass overwrite: true to replace it.`)
       }
@@ -424,8 +434,8 @@ export class SkillStore {
       const cleanInstructions = input.instructions.trim()
       const cleanDescription = oneLine(input.description)
       const authors = authorsFrom(existing?.authors.join(', '), author ?? existing?.author ?? null)
-      const source = input.source?.trim() || existing?.source || ''
-      const sourceUrl = input.sourceUrl?.trim() || existing?.sourceUrl || ''
+      const source = input.source?.trim() || (snapshotSlug ? '' : existing?.source) || ''
+      const sourceUrl = input.sourceUrl?.trim() || (snapshotSlug ? '' : existing?.sourceUrl) || ''
       const frontmatter = [
         '---',
         `schema_version: ${STORE_SCHEMA_VERSION}`,
@@ -473,7 +483,7 @@ export class SkillStore {
         await writeFileAtomic(join(vDir, fileName), `${JSON.stringify(activeSnap, null, 2)}\n`)
       }
 
-      const record = await this.read(input.name)
+      const record = await this.read(slug, true)
       if (!record) throw new Error(`Skill "${input.name}" could not be read back after writing.`)
       return { created: !existing, record, version: activeSnap }
     })
@@ -533,6 +543,25 @@ export class SkillStore {
       reason: `Restore version ${target.versionId}`,
     })
     return { record: saved.record, version: saved.version }
+  }
+
+  // Checkpoints contain the active instructions only. Keep the displaced
+  // directory and immutable versions outside discovery for manual recovery.
+  async archiveForRestore(slug: string, backupId: string): Promise<void> {
+    if (!/^snap_[a-z0-9_]+$/i.test(backupId)) throw new Error('invalid_snapshot_backup_id')
+    await this.validateSnapshotSlug(slug)
+    await withLock(join(this.dir, '.locks'), `skill-${slugify(slug, 'skill')}`, async () => {
+      const archive = await resolveInsideReal(this.dir, join('.restore-archive', backupId, slug))
+      await mkdir(archive, { recursive: true, mode: 0o700 })
+      await rename(join(this.dir, slug), join(archive, 'files'))
+      try {
+        await rename(this.versionsDirFor(slug), join(archive, 'versions'))
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+        await rename(join(archive, 'files'), join(this.dir, slug))
+        throw error
+      }
+    })
   }
 
   async delete(name: string): Promise<boolean> {

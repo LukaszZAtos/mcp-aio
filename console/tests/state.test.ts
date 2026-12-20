@@ -2059,4 +2059,5 @@ let sourceHome = ''
 }
 
 await rm(root, { recursive: true, force: true })
+await import('./snapshot-roundtrip.js')
 console.log('state.test.ts: all checks passed')

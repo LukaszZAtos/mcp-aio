@@ -287,3 +287,19 @@ plików i usuwanie starych notatek przy następnym dostępie. Test
 przed zatwierdzeniem, po przeniesieniu pierwszego pliku i podczas sprzątania.
 Gwarancja dotyczy notatek. Graf i skille mają odrębne etapy odtwarzania.
 Nie testowano zaniku zasilania.
+
+### Tożsamość skilli po odtworzeniu migawki
+
+Test `node --import tsx tests/snapshot-roundtrip.ts` w katalogu console
+odtwarza notatkę, relację grafu i skill, którego nazwa wyświetlana różni
+się od identyfikatora katalogu. Przywracanie używa zapisanego identyfikatora,
+odtwarza pola source i sourceUrl również dla wartości pustych i sprawdza,
+czy kopia bezpieczeństwa pozwala cofnąć zmianę.
+
+Skille nieobecne w migawce znikają z listy aktywnych dopiero po zapisie
+wszystkich docelowych instrukcji. Operator znajdzie ich katalogi i historię
+wersji w `skills/.restore-archive/<id kopii bezpieczeństwa>/<slug>/`
+w podkatalogach `files` i `versions`. Archiwum wymaga miejsca na dysku
+i pozostaje do ręcznego przeglądu oraz usunięcia. Załączniki nie są
+automatycznie odtwarzane z archiwum. Migawka nadal odnosi się do aktywnych
+instrukcji. Przywracanie trzech magazynów nie jest jedną transakcją.
