@@ -27,7 +27,8 @@ import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { isPrivateOrReservedIp, validateOutboundUrl, SsrfBlockedError, fetchGuarded } from '../agent-env-mcp-server/src/lib/ssrf.js'
-import { ResilienceService, resetResilienceService } from '../agent-env-mcp-server/src/lib/resilience.js'
+import { runWithRequestLang, currentRequestLang } from '../agent-env-mcp-server/src/lib/request-lang.js'
+import { ResilienceService, resetResilienceService, runWithExecutionSignal, runWithResilienceMeta } from '../agent-env-mcp-server/src/lib/resilience.js'
 
 const MODERN = '2026-07-28'
 
@@ -1121,7 +1122,33 @@ async function testFederationUpstreamAdmin(): Promise<void> {
   }
 }
 
+async function testSharedRequestStorage(): Promise<void> {
+  // Re-evaluate the module as a second bundle would, in the same realm.
+  const path = '../agent-env-mcp-server/src/lib/request-storage.ts'
+  const first = await import(path)
+  const second = await import(path + '?lazy-tools')
+  assert.notEqual(first, second)
+  const { requestStorage } = second as typeof import('../agent-env-mcp-server/src/lib/request-storage.js')
+  const controllers = [new AbortController(), new AbortController()]
+  await Promise.all((['pl', 'de'] as const).map((language, index) => {
+    const meta = { index }
+    return runWithRequestLang(language, () => runWithResilienceMeta(meta, () =>
+      runWithExecutionSignal(controllers[index].signal, async () => {
+        await new Promise<void>(resolve => setImmediate(resolve))
+        if (index === 0) controllers[0].abort()
+        assert.equal(requestStorage.signal.getStore(), controllers[index].signal)
+        assert.equal(requestStorage.signal.getStore()?.aborted, index === 0)
+        assert.equal(requestStorage.language.getStore(), language)
+        assert.equal(requestStorage.meta.getStore(), meta)
+      })))
+  }))
+  assert.equal(currentRequestLang(), 'en')
+  assert.equal(requestStorage.signal.getStore(), undefined)
+  assert.equal(requestStorage.meta.getStore(), undefined)
+}
+
 async function main(): Promise<void> {
+  await testSharedRequestStorage()
   await testFederationUpstreamAdmin()
   testSsrfHelper()
   const upstream = await startFakeUpstream()

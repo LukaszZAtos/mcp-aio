@@ -1,4 +1,4 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
+import { requestStorage } from './request-storage.js'
 import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
@@ -119,8 +119,8 @@ export interface ResilientCallOutcome {
   meta: Record<string, unknown>
 }
 
-const budgetSignalStorage = new AsyncLocalStorage<AbortSignal>()
-const resilienceMetaStorage = new AsyncLocalStorage<Record<string, unknown>>()
+const budgetSignalStorage = requestStorage.signal
+const resilienceMetaStorage = requestStorage.meta
 
 export function runWithExecutionSignal<T>(signal: AbortSignal, fn: () => Promise<T>): Promise<T> {
   return budgetSignalStorage.run(signal, fn)
