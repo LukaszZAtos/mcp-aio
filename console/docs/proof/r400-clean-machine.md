@@ -143,7 +143,46 @@ Not found / not claimed:
 
 ## 4. CI and gates
 
-CI URL and job log: to be filled after the manual `ci.yml` dispatch.
+Manual dispatch of `ci.yml` on `main` at `cb261ca58f9db9742a4771d4869819f7920a5a96`
+(run [50641732461](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50641732461),
+job `Host install matrix` [156268082877](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50641732461/job/156268082877)):
+the run completed with conclusion `success`, 22 of 22 jobs succeeded. In the
+`Host install matrix` job the steps `Build the console image in this job when
+Docker is available`, `Run the clean install matrix` and `Prove the zero-config
+clean home` all succeeded. The clean-home step needs no Docker and ran with
+Docker present in this job; the script has no Docker dependency. Its JSON was
+tee'd to `/tmp/r400-clean-machine.json` at the end of the job.
+
+Dispatch job log lines (timestamps removed):
+
+```text
+OK env: fresh HOME; no AGENT_ENV_* variables were inherited; runtime env has 0 AGENT_ENV_* variables; all paths under /tmp/mcp-aio-clean-machine-8sUP2K
+OK package: mcp-aio-console-0.1.75.tgz (78 files, 4698 kB) installed as mcp-aio-console@0.1.75 from the tarball; entry is inside the clean install folder
+OK hosts none present: setup detected no host; listed 20 candidates and wrote nothing
+OK mcp initialize: handshake completed: server=io.github.LukaszZAtos/agent-env version=0.1.75 protocol=2025-06-18
+OK tools/list: 382 tools
+OK tool groups: env_overview reports 52 groups; tools/list returns 382 tools in 52 groups
+OK memory write: memory_set saved key=clean-machine/zero-config
+OK memory search: memory_search found key=clean-machine/zero-config back (hits=1)
+OK state folder: .agent-env was created in the new HOME without a manual step (23 files, 1 memory file(s); env_overview roots.home matches)
+OK hosts fake configs: detected 14/14 config-file hosts; selected host=claude-code; no command-in-PATH detection
+OK host write report: 14 hosts have a write plan (10 direct file merge, 4 host-CLI plan); 6 report no writable config path; one reason per host
+  "ok": true,
+    "tools": 382,
+    "groups": 52,
+      "detectedCount": 14,
+  "passed": 11,
+  "failed": 0,
+  "temp": "removed"
+```
+
+The push run for the same head ([50641707451](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50641707451),
+job 156263136215) also passed `Prove the zero-config clean home` with the same
+numbers (`tools=382`, `groups=52`, `detectedCount=14`, `passed=11`, `failed=0`).
+
+Check-runs for head `cb261ca5`: **51 total, 49 success, 2 failure**. The two
+failures are the known site checks that stay red on the deploy credential:
+`Page against the repository` and `Deploy production site`.
 
 Local gates for R400:
 
