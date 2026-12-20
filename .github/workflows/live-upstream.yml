@@ -1,0 +1,44 @@
+name: Live upstream probe
+
+# R368: nightly optional live public HTTPS MCP probe. It is a separate
+# workflow so pull requests and normal CI stay offline and unchanged.
+# The job prints TLS/initialize handshake, tools/list, federation context
+# cost and probe time. Public MCP server used: DeepWiki
+# (https://mcp.deepwiki.com/mcp); override with repository variable
+# AGENT_ENV_LIVE_UPSTREAM_URL / secret AGENT_ENV_LIVE_UPSTREAM_TOKEN.
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: live-upstream-${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  live-upstream:
+    name: Live upstream probe (nightly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Probe public HTTPS MCP upstream
+        env:
+          AGENT_ENV_LIVE_UPSTREAM_TEST: '1'
+          AGENT_ENV_LIVE_UPSTREAM_URL: ${{ vars.AGENT_ENV_LIVE_UPSTREAM_URL }}
+          AGENT_ENV_LIVE_UPSTREAM_TOKEN: ${{ secrets.AGENT_ENV_LIVE_UPSTREAM_TOKEN }}
+        run: npx tsx tests/live-upstream.test.ts
