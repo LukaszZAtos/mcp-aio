@@ -867,7 +867,7 @@ export function registerEvolutionTools(
         const [traceAnalysis, profilerReport, allMemories, allSkills] = await Promise.all([
           traces.analyze({ limit: 800 }),
           analyzeAgentExecutionPatterns({ traces, runs, skills }, { limitRuns: 60 }),
-          memory.list(),
+          memory.list({ activeOnly: true }),
           skills.list(),
         ])
 

@@ -675,7 +675,7 @@ export class MemoryFusionStore {
     overview: MemoryFusionOverviewResponse
   }> {
     await this.init(stores)
-    const memories = await stores.memory.list()
+    const memories = await stores.memory.list({ activeOnly: true })
     const createdEvents: MemoryFusionEventRecord[] = []
 
     // Find high-value specialized memories not yet cross-pollinated into shared-core

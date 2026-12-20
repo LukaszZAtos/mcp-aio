@@ -1076,7 +1076,7 @@ export class AgentEfficiencyHubStore {
     }
 
     // 4. MemoryStore entries
-    const allMemories = await deps.memory.list()
+    const allMemories = await deps.memory.list({ activeOnly: true })
     for (const mem of allMemories.slice(0, 15)) {
       const rec = mem as unknown as Record<string, unknown>
       const memText = String(rec.value ?? rec.content ?? '')
@@ -1156,7 +1156,7 @@ export class AgentEfficiencyHubStore {
     const allRegisteredTools = TOOL_GROUPS.flatMap((g) => g.tools)
     const registeredToolSet = new Set(allRegisteredTools)
 
-    const memories = await deps.memory.list()
+    const memories = await deps.memory.list({ activeOnly: true })
     const vaultEntries = await deps.knowledgeVault.listEntries()
     const knownKeys = [...memories.map((m) => m.key), ...vaultEntries.map((v) => v.slug)]
     const knownKeySet = new Set(knownKeys)

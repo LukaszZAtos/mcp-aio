@@ -185,8 +185,8 @@ export function registerContextOptimizerTool(
             safe(deps.traces.read({ limit: 2000 }), []),
             safe(deps.memory.search({ query, limit: 12 }), { hits: [], total: 0 }),
             Promise.all([
-              safe(deps.memory.list({ tag: 'fact' }), []),
-              safe(deps.memory.list({ tag: 'verified' }), []),
+              safe(deps.memory.list({ activeOnly: true, tag: 'fact' }), []),
+              safe(deps.memory.list({ activeOnly: true, tag: 'verified' }), []),
             ]),
             safe(deps.reflections.list(), []),
             safe(deps.groundedReflections.list({ status: 'grounded', limit: 30 }), {

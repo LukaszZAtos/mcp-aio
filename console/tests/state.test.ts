@@ -1831,6 +1831,19 @@ let sourceHome = ''
 // R344: memory save dedupes near-identical facts and supersedes contradicting
 // facts instead of returning both as current. Offline, no model or network.
 {
+  const raceDir = join(root, 'memory-cross-key')
+  const writers = [new MemoryStore(raceDir), new MemoryStore(raceDir)]
+  await writers[0]!.init()
+  const concurrent = await Promise.all(writers.map((store, i) =>
+    store.save('team/' + i, 'The warehouse city is Tallinn.', ['fact'], 'overwrite', { author: 'agent-' + i })))
+  assert.deepEqual(concurrent.map(r => r.action).sort(), ['created', 'duplicate'])
+  const unique = await writers[0]!.list()
+  assert.equal(unique.length, 1)
+  assert.deepEqual(unique[0]!.authors.sort(), ['agent-0', 'agent-1'])
+  await Promise.all(writers.map((store, i) => store.save('site/' + i, 'The office city is ' + ['Rome', 'Milan'][i] + '.')))
+  assert.equal((await writers[0]!.search({ query: 'office' })).total, 1)
+  assert.equal((await writers[0]!.search({ query: 'office', includeSuperseded: true })).total, 2)
+
   const memory = new MemoryStore(join(root, 'memory-r344'))
   await memory.init()
   type ToolReply = { content: Array<{ type: string; text: string }>; structuredContent?: Record<string, unknown> }
@@ -1943,6 +1956,15 @@ let sourceHome = ''
   const sameKeyAll = await call('memory_search', { query: 'office city Rome Milan', includeSuperseded: true })
   const sameKeyAllKeys = (sameKeyAll.hits as Array<{ key: string }>).map((hit) => hit.key)
   assert.ok(sameKeyAllKeys.includes('r344/same-key'))
+
+  const returnToRome = await call('memory_set', { key: 'r344/same-key', value: 'The office city is Rome.' })
+  assert.equal(returnToRome.action, 'created')
+  assert.equal(returnToRome.record.key, 'r344/same-key~3')
+  assert.equal((await memory.get('r344/same-key'))?.supersededBy, 'r344/same-key~2')
+  assert.equal((await memory.get('r344/same-key~2'))?.supersededBy, 'r344/same-key~3')
+  assert.deepEqual((await memory.list({ prefix: 'r344/same-key', activeOnly: true })).map(r => r.key), ['r344/same-key~3'])
+  const replay = await call('memory_set', { key: 'r344/same-key', value: 'The office city is Rome.' })
+  assert.equal(replay.duplicateOf, 'r344/same-key~3')
 
   // Different but related fact stays separate and active.
   await call('memory_set', { key: 'r344/warehouse-city', value: 'The warehouse city is Berlin.' })

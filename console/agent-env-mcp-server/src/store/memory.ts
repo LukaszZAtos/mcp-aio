@@ -190,14 +190,16 @@ export class MemoryStore {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
 
-    return withLock(this.lockDir, `memory-${keyToFileName(normalized)}`, async () => {
+    // Duplicate merging and supersession can write keys other than the
+    // requested one. Serialize the entire read/modify/write across writers.
+    return withLock(this.lockDir, 'memory-write', async () => {
       const existing = await this.get(normalized)
       const all = await this.list()
       const active = all.filter((record) => !record.supersededBy && record.key !== normalized)
       const author = meta?.author ?? existing?.author ?? null
       const incomingTags = normalizeStringList(tags, true)
 
-      if (mode === 'overwrite' && existing && areDuplicateFacts(existing.value, value)) {
+      if (mode === 'overwrite' && existing && !existing.supersededBy && areDuplicateFacts(existing.value, value)) {
         const record: MemoryRecord = {
           ...existing,
           tags: unionStrings(existing.tags, incomingTags),
@@ -246,14 +248,17 @@ export class MemoryStore {
 
       const now = nextTimestamp(existing?.updatedAt)
       const sameKeyContradiction =
-        mode === 'overwrite' && existing !== null && isContradictingFact(existing.value, value)
+        mode === 'overwrite' && existing !== null && !existing.supersededBy && isContradictingFact(existing.value, value)
+      // Reasserting an archived value is a new revision. Preserve prior
+      // links (A -> B -> A') instead of refreshing the hidden original.
+      const newRevision = sameKeyContradiction || (mode === 'overwrite' && Boolean(existing?.supersededBy))
       let targetKey = normalized
       let targetFilePath = filePath
-      if (sameKeyContradiction) {
+      if (newRevision) {
         targetKey = this.deriveSupersedingKey(normalized, all)
         targetFilePath = join(this.dir, keyToFileName(targetKey))
       }
-      const replacedExisting = mode === 'append' ? existing : sameKeyContradiction ? null : existing
+      const replacedExisting = mode === 'append' ? existing : newRevision ? null : existing
       const authorsSet = new Set<string>(replacedExisting?.authors ?? [])
       if (author) authorsSet.add(author)
       const mergedTags = Array.from(
@@ -304,11 +309,11 @@ export class MemoryStore {
       }
       return {
         record,
-        action: existing ? 'updated' : 'created',
+        action: replacedExisting ? 'updated' : 'created',
         duplicate: false,
         duplicateOf: null,
         superseded: [],
-        message: existing ? `Updated memory note "${normalized}".` : `Saved new memory note "${normalized}".`,
+        message: replacedExisting ? `Updated memory note "${targetKey}".` : `Saved new memory note "${targetKey}".`,
       }
     })
   }
@@ -325,7 +330,7 @@ export class MemoryStore {
     return candidate
   }
 
-  async list(options?: { prefix?: string; tag?: string }): Promise<MemoryRecord[]> {
+  async list(options?: { prefix?: string; tag?: string; activeOnly?: boolean }): Promise<MemoryRecord[]> {
     await ensureDir(this.dir)
     const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
     const items: MemoryRecord[] = []
@@ -355,6 +360,7 @@ export class MemoryStore {
 
     return items
       .filter((item) => {
+        if (options?.activeOnly && item.supersededBy) return false
         if (prefix && !item.key.toLowerCase().startsWith(prefix)) return false
         if (tag && !item.tags.some((t) => t.toLowerCase() === tag)) return false
         return true
@@ -369,8 +375,7 @@ export class MemoryStore {
     offset?: number
     includeSuperseded?: boolean
   }): Promise<{ hits: MemorySearchHit[]; total: number }> {
-    const all = await this.list({ tag: options.tag })
-    const visible = options.includeSuperseded ? all : all.filter((record) => !record.supersededBy)
+    const visible = await this.list({ tag: options.tag, activeOnly: !options.includeSuperseded })
     const query = options.query.trim().toLowerCase()
     const terms = query.split(/\s+/).filter(Boolean)
 
@@ -421,7 +426,7 @@ export class MemoryStore {
   async delete(key: string): Promise<boolean> {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
-    return withLock(this.lockDir, `memory-${keyToFileName(normalized)}`, async () => {
+    return withLock(this.lockDir, 'memory-write', async () => {
       try {
         await unlink(filePath)
         return true
@@ -434,7 +439,7 @@ export class MemoryStore {
 
   async replaceAll(records: MemoryRecord[]): Promise<void> {
     await ensureDir(this.dir)
-    await withLock(this.lockDir, 'memory-replace-all', async () => {
+    await withLock(this.lockDir, 'memory-write', async () => {
       const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
       const targetFiles = new Set<string>()
       for (const rec of records) {

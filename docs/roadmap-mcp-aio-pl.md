@@ -237,3 +237,18 @@ porównano wersję 882e8b5a ze zmianą. Poprawne wybory dla obsługiwanych zada�
 wzrosły z 6 do 10 na 12. Błędne wybory w całej próbce spadły z 9 do 0.
 Bez wyboru pozostały nocna kopia i sprawdzenie sumy kontrolnej. To dane
 syntetyczne. Kolejne zmiany wymagają nowej próby do oceny generalizacji.
+
+### Aktualność faktów przy współpracy agentów
+
+Testy `node --import tsx tests/state.test.ts` oraz
+`node --import tsx tests/context-optimizer.test.ts` w katalogu console
+obejmują równoczesny zapis tej samej informacji pod różnymi kluczami,
+sprzeczne zapisy i powrót do wartości pierwotnej. Kolejne wersje A → B → A
+pozostają czytelne w historii. W pakiecie agenta pojawia się aktualna wersja.
+Tagi fact i verified nie przywracają wycofanych faktów.
+
+Wspólna blokada zapisów obejmuje scalanie, zmianę wskazań supersededBy,
+usuwanie i zastępowanie całego zbioru. Ogranicza przepustowość równoczesnych
+zapisów w jednym magazynie. Nie zapewnia transakcyjności wielu plików
+w razie nagłego zatrzymania procesu. Dodatkowy test na czterech lokalnych
+procesach z osobnymi kluczami zwrócił jeden wpis i zachował czterech autorów.

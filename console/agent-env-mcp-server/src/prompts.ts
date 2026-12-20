@@ -45,7 +45,7 @@ export function registerPrompts(
       }),
     },
     async (args) => {
-      const memories = await memory.list()
+      const memories = await memory.list({ activeOnly: true })
       const allSkills = await skills.list()
       const workspace = await walk(config.workspaceDir, {
         limit: 40,

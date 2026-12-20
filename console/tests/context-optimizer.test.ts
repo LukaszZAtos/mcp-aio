@@ -494,6 +494,17 @@ async function main(): Promise<void> {
     assert.deepEqual(degraded.rag, { status: 'unavailable', retrieved: null, included: 0 })
     assert.doesNotMatch(JSON.stringify(degraded), /confidential-index-error/)
 
+    const { MemoryStore } = await import('../agent-env-mcp-server/src/store/memory.js')
+    const facts = new MemoryStore(join(dir, 'facts'))
+    await facts.init()
+    await facts.save('old', 'The office city is Rome.', ['verified', 'fact'])
+    await facts.save('new', 'The office city is Milan.', ['fact'])
+    Object.assign(sources, { memory: facts })
+    const currentFacts = await queryPack('office city')
+    assert.match(currentFacts.package, /Milan/)
+    assert.doesNotMatch(JSON.stringify(currentFacts.items), /Rome/)
+    assert.equal((await facts.list()).length, 2, 'historical notes stay available for inspection')
+
     // R261 regression: a query also finds a match older than the newest 500 entries.
     const bulkLines = Array.from({ length: 600 }, (_, index) =>
       JSON.stringify({

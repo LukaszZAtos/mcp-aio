@@ -1027,7 +1027,7 @@ export class McpValueBoosterStore {
 
       const [traceEvents, memoryItems, goalsList, artifactItems] = await Promise.all([
         deps.traces.read({ limit: 80 }),
-        deps.memory.list(),
+        deps.memory.list({ activeOnly: true }),
         deps.goals.list(),
         deps.artifacts.list(),
       ])

@@ -170,7 +170,7 @@ export class TracePromptOptimizerStore {
         { traces: stores.traces, runs: stores.runs, skills: stores.skills },
         { limitRuns: 100 },
       ),
-      stores.memory.list(),
+      stores.memory.list({ activeOnly: true }),
       stores.skills.list(),
       stores.reflections.list(),
     ])
@@ -399,7 +399,7 @@ export class TracePromptOptimizerStore {
     }
 
     // 2. Discover relevant memories across namespaces to pre-inject as low-token anchors
-    const allMemories = await stores.memory.list()
+    const allMemories = await stores.memory.list({ activeOnly: true })
     const promptTerms = rawPrompt
       .toLowerCase()
       .split(/[^a-z0-9ąćęłńóśźż_-]+/i)
