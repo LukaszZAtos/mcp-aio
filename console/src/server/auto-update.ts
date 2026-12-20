@@ -210,6 +210,9 @@ export function updateCommandError(stderr: string): string {
   const lines = stderr.split(/\r?\n/).filter(line => line.trim() &&
     !/^npm (?:notice\b|(?:error|ERR!) A complete log of this run)/i.test(line))
   const codes = lines.filter(line => /^npm (?:error|ERR!) (?:code|errno|syscall) /i.test(line))
+  // The tail of a Node stack is often just closing braces and a version.
+  const causes = lines.filter(line => /^\s*(?:(?:\w*Error|Caused by)(?: \[\w+\])?:|code: ['"][A-Z_]+['"])/.test(line))
+  if (causes.length) return redactAutoUpdateText([...codes.slice(0, 3), ...causes.slice(0, 3)].join(' | '))
   const details = lines.filter(line => !codes.includes(line))
   return redactAutoUpdateText([...codes.slice(0, 3), ...details.slice(-3)].join(' | '))
 }
@@ -217,12 +220,12 @@ export function updateCommandError(stderr: string): string {
 async function defaultRunCommand(command: string, args: string[], cwd: string): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const env = command === 'npm' && args[0] === 'ci'
-      ? { ...process.env, npm_config_maxsockets: '8', npm_config_fetch_timeout: '30000', npm_config_update_notifier: 'false' }
+      ? { ...process.env, npm_config_maxsockets: '8', npm_config_fetch_timeout: '90000', npm_config_update_notifier: 'false' }
       : process.env
     const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'ignore', 'pipe'] })
     let stderr = ''
     child.stderr?.on('data', (chunk: Buffer) => {
-      stderr = (stderr + chunk.toString('utf8')).slice(-2000)
+      stderr = (stderr + chunk.toString('utf8')).slice(-16384)
     })
     child.once('error', (error) => reject(new Error(`${command} failed to start: ${error.message}`)))
     child.once('close', (code, signal) => {

@@ -158,6 +158,13 @@ async function main(): Promise<void> {
   assert.match(diagnostic, /errno -110/)
   assert.doesNotMatch(diagnostic, /notice|private-value|staging/)
   assert.equal(updateCommandError('one\ntwo\nthree\nfour\n'), 'two | three | four')
+  const buildFailure = updateCommandError([
+    'Error: Cannot find native binding', "  Error: Cannot find module 'test-binding'?token=private-value",
+    "  code: 'MODULE_NOT_FOUND',", '  }', '}', 'Node.js v22.23.4',
+  ].join('\n'))
+  assert.match(buildFailure, /Cannot find native binding/)
+  assert.match(buildFailure, /MODULE_NOT_FOUND/)
+  assert.doesNotMatch(buildFailure, /private-value|Node.js v/)
   const home = join('/tmp', `restart-continuity-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   await mkdir(home, { recursive: true })
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
