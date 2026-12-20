@@ -191,9 +191,74 @@ export function parseLfsPointer(text: string): LfsPointer | null {
 }
 
 /**
- * R379: resolve an LFS object from the local Git object store only. No network
- * fetch is attempted (GIT_NO_LAZY_FETCH=1). A missing/invalid object returns a
- * skipped reason so callers report it instead of treating the pointer as clean.
+ * R387: locate the local Git LFS object store directories. A normal SHA-1
+ * checkout keeps LFS objects under `.git/lfs/objects`, not in the Git object
+ * database. The common and per-worktree git dirs are checked, plus the direct
+ * `.git` path as a fallback when git rev-parse is unavailable.
+ */
+async function localLfsObjectDirs(workspaceDir: string): Promise<string[]> {
+  const root = resolve(workspaceDir)
+  const objectsDirs = new Set<string>([join(root, '.git', 'lfs', 'objects')])
+  try {
+    const { stdout } = await execFileAsync(
+      'git',
+      [...LOCAL_GIT_SAFETY_ARGS, 'rev-parse', '--git-common-dir', '--git-dir'],
+      {
+        cwd: root,
+        env: { ...buildSafeGitEnv(), GIT_NO_LAZY_FETCH: '1' },
+        timeout: 3_000,
+        encoding: 'utf8',
+        shell: false,
+      },
+    )
+    for (const line of String(stdout ?? '').split('\n').map((value) => value.trim()).filter(Boolean)) {
+      objectsDirs.add(join(resolve(root, line), 'lfs', 'objects'))
+    }
+  } catch {
+    // Not a Git repository or git rev-parse unavailable: the direct path stays.
+  }
+  return [...objectsDirs]
+}
+
+/**
+ * R387: read one local LFS object from `<objects dir>/aa/bb/<oid>` or the
+ * legacy flat `<objects dir>/<oid>` layout. No network and no symlink read.
+ */
+async function readLocalLfsStoreObject(
+  workspaceDir: string,
+  oid: string,
+  maxBytes: number,
+): Promise<{ ok: true; text: string; bytes: number } | { ok: false; reason: string }> {
+  for (const objectsDir of await localLfsObjectDirs(workspaceDir)) {
+    for (const candidate of [
+      join(objectsDir, oid.slice(0, 2), oid.slice(2, 4), oid),
+      join(objectsDir, oid),
+    ]) {
+      try {
+        const info = await lstat(candidate)
+        if (info.isSymbolicLink() || !info.isFile()) continue
+        if (info.size > maxBytes) {
+          return { ok: false, reason: `lfs_object_too_large: ${info.size} bytes exceeds ${maxBytes}` }
+        }
+        const buffer = await readFile(candidate)
+        if (buffer.length > maxBytes) {
+          return { ok: false, reason: `lfs_object_too_large: ${buffer.length} bytes exceeds ${maxBytes}` }
+        }
+        return { ok: true, text: buffer.toString('utf8'), bytes: buffer.length }
+      } catch {
+        // Try the next layout or directory.
+      }
+    }
+  }
+  return { ok: false, reason: 'lfs_object_missing_local' }
+}
+
+/**
+ * R379 / R387: resolve an LFS object locally only. Order: `git cat-file blob`
+ * first (Git object store), then the local `.git/lfs/objects` store (modern
+ * `aa/bb/<oid>` and legacy flat `<oid>`). No network fetch is attempted
+ * (`GIT_NO_LAZY_FETCH=1`). A missing/invalid object returns a skipped reason
+ * so callers report it instead of treating the pointer as clean.
  */
 export async function resolveLfsObjectText(
   workspaceDir: string,
@@ -224,10 +289,17 @@ export async function resolveLfsObjectText(
     }
     return { ok: true, text: buffer.toString('utf8'), bytes: buffer.length }
   } catch (error) {
-    const detail = error instanceof Error && /maxBuffer|ERR_CHILD_PROCESS_STDIO_MAXBUFFER/i.test(error.message)
-      ? `lfs_object_too_large: exceeds ${maxBytes}`
-      : 'lfs_object_missing_local: git cat-file failed without network'
-    return { ok: false, reason: detail }
+    if (error instanceof Error && /maxBuffer|ERR_CHILD_PROCESS_STDIO_MAXBUFFER/i.test(error.message)) {
+      return { ok: false, reason: `lfs_object_too_large: exceeds ${maxBytes}` }
+    }
+  }
+  const local = await readLocalLfsStoreObject(workspaceDir, pointer.oid, maxBytes)
+  if (local.ok) return local
+  return {
+    ok: false,
+    reason: local.reason === 'lfs_object_missing_local'
+      ? 'lfs_object_missing_local: git cat-file failed and no local object in .git/lfs/objects'
+      : local.reason,
   }
 }
 

@@ -171,6 +171,13 @@ the handshake result, `tools/list` entries, federation context cost and
 probe time. The separate nightly workflow `.github/workflows/live-upstream.yml`
 runs it on a schedule and by manual dispatch.
 
+R387 adds two `workflow_dispatch` inputs to `ci.yml`: `force_live_upstream`
+(boolean, default `false`) forces the live step on a manual dispatch, and the
+optional `live_upstream_url` string overrides the upstream URL (empty uses the
+public DeepWiki URL or `AGENT_ENV_LIVE_UPSTREAM_URL`) so a manual run can prove
+the network-miss SKIP path. The step name is `Probe one public upstream once
+(pull request or forced dispatch)`.
+
 R379 adds a bounded pull-request mode in the `security-scan` job of `ci.yml`.
 With `AGENT_ENV_LIVE_UPSTREAM_PR=1` the test tries one public upstream once,
 with a 5 s probe timeout, a hard 20 s step timeout (`timeout 20s`, exit 124

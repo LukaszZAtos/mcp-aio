@@ -404,12 +404,13 @@ What still runs and remaining limits:
 - A repository that uses an external filter to change content (for example
   Git LFS) now gets the raw bytes through `cat`: no external command runs, but
   the converted content is not applied. Commit and diff see the bytes stored
-  in the file. R379 adds a separate secret-scan path: when a tracked file starts
+  in the file. R379 / R387 adds a separate secret-scan path: when a tracked file starts
   with the Git LFS pointer header, the scanners resolve the object with
-  `git cat-file blob <oid>` from the local object store only (`GIT_NO_LAZY_FETCH=1`,
-  no network) and scan those bytes. A missing or oversized local object is
-  reported in `skippedFiles` with its reason and counts as a warning, not as
-  clean.
+  `git cat-file blob <oid>` first, then from the local `.git/lfs/objects`
+  store (`aa/bb/<oid>` and the legacy flat `<oid>` layout). This stays local
+  (`GIT_NO_LAZY_FETCH=1`, no network) and uses the same byte limit. A missing
+  or oversized local object is reported in `skippedFiles` with its reason and
+  counts as a warning, not as clean.
 - The rest of R287 stays unchanged: non-execution `.git/config` keys are still
   read; network access and the explicit `pr_create` credential helper handoff
   stay; `sandbox_exec` and test runners are separate tools with their own

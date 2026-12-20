@@ -3323,6 +3323,92 @@ async function testR379TrackedAttributesAndLfsAfter(): Promise<void> {
   }
 }
 
+async function testR387StandardSha1LfsStore(): Promise<void> {
+  const root = join('/tmp', `exec-sec-r387-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const gitEnv = {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: home,
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+  }
+  const runGit = promisify(execFile)
+  const git = async (cwd: string, args: string[]): Promise<string> => {
+    const result = await runGit('git', args, { cwd, env: gitEnv, maxBuffer: 8 * 1024 * 1024 })
+    return String(result.stdout ?? '').trim()
+  }
+  await mkdir(home, { recursive: true })
+  try {
+    const layouts = [
+      { name: 'modern', secret: 'sk-R387ModernLfsSecret0123456789abcdef', legacyFlat: false },
+      { name: 'legacy-flat', secret: 'sk-R387FlatLfsSecret0123456789abcdef', legacyFlat: true },
+    ]
+    for (const layout of layouts) {
+      const repo = join(root, layout.name)
+      await mkdir(join(repo, 'data'), { recursive: true })
+      await git(repo, ['init', '-b', 'main'])
+      const content = `${layout.secret}\nsecond line\n`
+      const oid = createHash('sha256').update(content, 'utf8').digest('hex')
+      const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${Buffer.byteLength(content)}\n`
+      await writeFile(join(repo, 'data', 'config.json'), pointer, 'utf8')
+      await git(repo, ['add', 'data/config.json'])
+      await git(repo, ['-c', 'user.name=R387 Test', '-c', 'user.email=r387@example.invalid', 'commit', '-m', 'R387 fixture'])
+      await assert.rejects(
+        () => git(repo, ['cat-file', '-e', oid]),
+        'a normal SHA-1 repo does not hold the SHA-256 LFS oid in the Git object store',
+      )
+      const objectFile = layout.legacyFlat
+        ? join(repo, '.git', 'lfs', 'objects', oid)
+        : join(repo, '.git', 'lfs', 'objects', oid.slice(0, 2), oid.slice(2, 4), oid)
+      await mkdir(layout.legacyFlat
+        ? join(repo, '.git', 'lfs', 'objects')
+        : join(repo, '.git', 'lfs', 'objects', oid.slice(0, 2), oid.slice(2, 4)), { recursive: true })
+      await writeFile(objectFile, content, 'utf8')
+
+      const resolved = await resolveLfsObjectText(repo, parseLfsPointer(pointer)!)
+      assert.equal(resolved.ok, true, `${layout.name}: local .git/lfs/objects fallback resolves the object`)
+      if (resolved.ok) assert.equal(resolved.text, content)
+      const audit = await runRepoSecretsAndHygieneAudit(repo, { scanGitHistory: false })
+      const finding = audit.secretFindings.find((entry) => entry.location === 'data/config.json' && entry.source === 'lfs_object')
+      assert.ok(finding, `${layout.name}: scanner reads the local LFS object bytes`)
+      assert.equal(finding.severity, 'critical')
+      assert.equal(audit.skippedFiles.length, 0)
+
+      if (!layout.legacyFlat) {
+        const tooLarge = await resolveLfsObjectText(repo, { oid, size: null }, { maxBytes: 5 })
+        assert.equal(tooLarge.ok, false)
+        if (!tooLarge.ok) assert.match(tooLarge.reason, /^lfs_object_too_large:/)
+      }
+    }
+
+    const missingRepo = join(root, 'missing')
+    await mkdir(join(missingRepo, 'data'), { recursive: true })
+    await git(missingRepo, ['init', '-b', 'main'])
+    await writeFile(join(missingRepo, '.gitignore'), '.env*\n.agent-env/\n*.pem\n*.key\n*.sqlite\n*.db\nnode_modules/\n', 'utf8')
+    const missingOid = 'e'.repeat(64)
+    await writeFile(
+      join(missingRepo, 'data', 'missing.json'),
+      `version https://git-lfs.github.com/spec/v1\noid sha256:${missingOid}\nsize 123\n`,
+      'utf8',
+    )
+    await git(missingRepo, ['add', '.gitignore', 'data/missing.json'])
+    await git(missingRepo, ['-c', 'user.name=R387 Test', '-c', 'user.email=r387@example.invalid', 'commit', '-m', 'R387 missing fixture'])
+    const missingAudit = await runRepoSecretsAndHygieneAudit(missingRepo, { scanGitHistory: false })
+    const skipped = missingAudit.skippedFiles.find((entry) => entry.path === 'data/missing.json')
+    assert.ok(skipped, `missing object in both stores must be skipped: ${JSON.stringify(missingAudit.skippedFiles)}`)
+    assert.match(skipped.reason, /lfs_object_missing_local: git cat-file failed and no local object in \.git\/lfs\/objects/)
+    assert.notEqual(missingAudit.verdict, 'CLEAN')
+
+    console.log(
+      'PASS R387 standard SHA-1 LFS store: aa/bb/<oid> and flat <oid> fallbacks scan secrets, local byte limit holds, missing object skipped and not clean',
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
 async function main(): Promise<void> {
   for (const limit of [1024 * 1024, 5 * 1024 * 1024]) {
     await assert.rejects(fetchGuarded('https://docs.example.com/mcp', {
@@ -3385,6 +3471,7 @@ async function main(): Promise<void> {
   await testR367GitExtNegative()
   await testR374FederationEndToEnd()
   await testR379TrackedAttributesAndLfsAfter()
+  await testR387StandardSha1LfsStore()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 
