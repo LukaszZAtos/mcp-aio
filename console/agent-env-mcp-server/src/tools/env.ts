@@ -912,7 +912,7 @@ export function registerEnvTools(
           appState,
         ] = await Promise.all([
           section('memory', () => memory.list()),
-          section('skills', () => skills.list()),
+          section('skills', () => skills.overview()),
           section('handovers', () => handovers.overview()),
           section('traces', () => traces.summary()),
           section('sources', () => sources.list()),

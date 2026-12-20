@@ -3,6 +3,7 @@ import { appendFile, open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
 import { tokenBudgetSnapshot, type TokenBudgetSettings, type TokenBudgetSnapshot } from '../lib/token-budget.js'
 import { resolveMcpProfileSelection } from '../tools/env.js'
 import { canAccessOwner, type OwnerAccess } from './access.js'
@@ -307,7 +308,7 @@ export class TraceStore {
       .then(async () => {
         await ensureDir(this.dir)
         const line = `${JSON.stringify(event)}\n`
-        await appendFile(this.filePath, line, 'utf8')
+        await withLock(join(this.dir, '.locks'), 'events', () => appendFile(this.filePath, line, 'utf8'))
         // Keep the bounded parsed cache in step with this append so the next
         // tool call does not re-read and re-parse the whole trace file.
         if (this.cache) {
@@ -317,7 +318,8 @@ export class TraceStore {
           this.cache.loadedAt = Date.now()
           if (
             this.cache.events.length > this.cacheOptions.maxEntries ||
-            this.cache.size > this.cacheOptions.maxBytes
+            this.cache.events.length > this.retention * 1.25 ||
+            this.cache.size > Math.min(this.cacheOptions.maxBytes, this.cacheOptions.maxReadBytes)
           ) {
             this.cache = null
           }
@@ -350,7 +352,8 @@ export class TraceStore {
    * request cannot exhaust the heap and kill the process behind the proxy.
    */
   private async readTail(filePath: string, size: number, bytes: number): Promise<string> {
-    const start = Math.max(0, size - bytes)
+    // Inspect the preceding byte so a complete first row is never discarded.
+    const start = Math.max(0, size - bytes - 1)
     const length = size - start
     const handle = await open(filePath, 'r')
     try {
@@ -362,7 +365,7 @@ export class TraceStore {
         offset += bytesRead
       }
       let text = buffer.subarray(0, offset).toString('utf8')
-      if (start > 0) {
+      if (size > bytes) {
         const firstBreak = text.indexOf('\n')
         text = firstBreak >= 0 ? text.slice(firstBreak + 1) : ''
       }
@@ -403,7 +406,13 @@ export class TraceStore {
     }
     if (truncated || events.length > this.retention * 1.25) {
       const kept = events.slice(-this.retention)
-      await writeFileAtomic(this.filePath, `${kept.map((e) => JSON.stringify(e)).join('\n')}\n`).catch(() => {})
+      // An append or another reader's compaction may have replaced our
+      // snapshot. Defer trimming to the next read if the file changed.
+      await withLock(join(this.dir, '.locks'), 'events', async () => {
+        const current = await stat(this.filePath)
+        if (current.ino !== info.ino || current.size !== info.size || current.mtimeMs !== info.mtimeMs) return
+        await writeFileAtomic(this.filePath, `${kept.map((e) => JSON.stringify(e)).join('\n')}\n`)
+      }).catch(() => {})
       this.cache = null
       return kept
     }
@@ -429,16 +438,28 @@ export class TraceStore {
     return filtered.slice(-limit).reverse()
   }
 
-  async summary(access?: OwnerAccess): Promise<TraceSummary> {
-    const all = (await this.loadAll()).filter((e) => canAccessOwner(e.tokenId, access))
-    const sessions = new Set(all.map((e) => e.sessionId))
-    const errors = all.filter((e) => e.status === 'error').length
-    return {
-      events: all.length,
-      sessions: sessions.size,
-      lastAt: all.length > 0 ? all[all.length - 1]!.ts : null,
-      errors,
+  /** Derive counts and visible session keys from one retained, owner-scoped snapshot. */
+  private async summarize(access?: OwnerAccess) {
+    const sessions = new Set<string>()
+    const summary: TraceSummary = { events: 0, sessions: 0, errors: 0, lastAt: null }
+    for (const event of await this.loadAll()) {
+      if (!canAccessOwner(event.tokenId, access)) continue
+      sessions.add(event.sessionId)
+      summary.events++
+      if (event.status === 'error') summary.errors++
+      summary.lastAt = event.ts
     }
+    summary.sessions = sessions.size
+    return { summary, sessions }
+  }
+
+  async overview(access: OwnerAccess) {
+    const { summary, sessions } = await this.summarize(access)
+    return { summary, sessionIds: access.operator ? [] : [...sessions] }
+  }
+
+  async summary(access?: OwnerAccess): Promise<TraceSummary> {
+    return (await this.summarize(access)).summary
   }
 
   /**

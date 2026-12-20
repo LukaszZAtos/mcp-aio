@@ -1,9 +1,12 @@
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { AppsManager } from '../agent-env-mcp-server/src/apps/manager.js'
 import { AppStore } from '../agent-env-mcp-server/src/store/apps.js'
+import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
+import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
+import { SchemaTooNewError } from '../agent-env-mcp-server/src/store/schema.js'
 import { TaskStore } from '../agent-env-mcp-server/src/store/tasks.js'
 import assert from 'node:assert/strict'
 import { registerEnvTools } from '../agent-env-mcp-server/src/tools/env.js'
@@ -21,7 +24,7 @@ const args = [
   } },
   { workspaceDir: process.cwd(), name: 'recovery' },
   { list: async () => [{ key: 'available' }] },
-  { list: read },
+  { overview: read },
   { summary: async () => ({ events: 3 }) },
   { overview: async () => ({ sessionIds: ['session-a'], recent: [{ id: 'key-a', sessionId: 'session-a' }] }) },
   { list: async () => ({ apps: [], engine: { available: false } }) },
@@ -49,6 +52,68 @@ assert.equal(recovered.counts.skills, 0)
 const dir = await mkdtemp(join(tmpdir(), 'dashboard-availability-'))
 const now = Date.now
 try {
+  const skillsDir = join(dir, 'skills')
+  const skills = new SkillStore(skillsDir)
+  for (const slug of ['a', 'b', 'empty', '.hidden']) await mkdir(join(skillsDir, slug), { recursive: true })
+  await writeFile(join(skillsDir, 'a', 'SKILL.md'), '---\nname: Zed\ndescription: Check\n---\nInstructions')
+  await writeFile(join(skillsDir, 'b', 'SKILL.md'), 'Legacy instructions')
+  await writeFile(join(skillsDir, '.hidden', 'SKILL.md'), 'Hidden')
+  const projected = (await skills.list()).map(({ slug, name, description }) => ({ slug, name, description }))
+  assert.equal(projected.length, 2)
+  assert.deepEqual(await skills.overview(), projected)
+  await writeFile(join(skillsDir, 'a', 'SKILL.md'), '---\nschema_version: 9999\n---\nFuture')
+  await assert.rejects(skills.overview(), SchemaTooNewError)
+
+  const traceDir = join(dir, 'traces')
+  const traces = new TraceStore(traceDir, 6000)
+  await traces.init()
+  const records = Array.from({ length: 5003 }, (_, i) => ({
+    sessionId: i === 0 ? 'first' : i > 5000 ? 'private' : 'recent',
+    tokenId: i === 5002 ? null : i === 5001 ? 'other' : 'mine',
+    ts: new Date(i).toISOString(), status: i === 0 ? 'error' : 'ok',
+  }))
+  await writeFile(join(traceDir, 'events.jsonl'), records.map(row => JSON.stringify(row)).join('\n') + '\n')
+  const scoped = await traces.overview({ ownerId: 'mine' })
+  assert.deepEqual(scoped.sessionIds, ['first', 'recent'])
+  assert.deepEqual(scoped.summary, { events: 5001, sessions: 2, errors: 1, lastAt: new Date(5000).toISOString() })
+  const operator = await traces.overview({ operator: true })
+  assert.equal(operator.summary.events, 5003)
+  assert.deepEqual(operator.sessionIds, [])
+  assert.deepEqual(operator.summary, await traces.summary())
+  assert.deepEqual((await traces.overview({})).summary, { events: 0, sessions: 0, errors: 0, lastAt: null })
+
+  const tail = records.slice(0, 3).map((row, i) => JSON.stringify({ ...row, id: 'id-' + i, agent: 'żółć' }) + '\n')
+  const lastTwo = Buffer.byteLength(tail.slice(1).join(''))
+  for (const [budget, expected] of [[lastTwo, ['id-2', 'id-1']], [lastTwo - 1, ['id-2']]] as const) {
+    await writeFile(join(traceDir, 'events.jsonl'), tail.join(''))
+    const limited = new TraceStore(traceDir, 10, { maxReadBytes: budget })
+    assert.deepEqual((await limited.read()).map(event => event.id), expected)
+    assert.deepEqual((await limited.read()).map(event => event.id), expected)
+  }
+
+  // Pause compaction after the tail read while a second instance appends.
+  await writeFile(join(traceDir, 'events.jsonl'), tail.join(''))
+  const trimming = new TraceStore(traceDir, 10, { maxReadBytes: lastTwo })
+  const writer = new TraceStore(traceDir)
+  const reader = trimming as unknown as { readTail: (path: string, size: number, bytes: number) => Promise<string> }
+  const originalRead = reader.readTail.bind(trimming)
+  reader.readTail = async (...args) => {
+    const snapshot = await originalRead(...args)
+    writer.record({ id: 'later', sessionId: 's', agent: 'test', kind: 'tool', status: 'ok' })
+    await writer.waitForPendingStrict()
+    return snapshot
+  }
+  await trimming.summary()
+  assert.equal((await writer.read())[0]?.id, 'later', 'trimming a stale snapshot must not erase a later append')
+
+  const cached = new TraceStore(join(dir, 'cached-traces'), 2)
+  for (let n = 0; n < 3; n++) {
+    cached.record({ id: String(n), sessionId: 's', agent: 'test', kind: 'tool', status: 'ok' })
+    await cached.waitForPendingStrict()
+    await cached.summary()
+  }
+  assert.deepEqual((await cached.read()).map(event => event.id), ['2', '1'])
+
   const taskFile = join(dir, 'tasks.json')
   const tasks = new TaskStore(taskFile)
   const rows = Array.from({ length: 103 }, (_, n) => ({

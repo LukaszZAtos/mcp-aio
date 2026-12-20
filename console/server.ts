@@ -3196,7 +3196,7 @@ export async function createMcpAioApp(
         memories,
         skills,
         operatorTasks,
-        traceSummary,
+        traceOverview,
         handovers,
         runOverview,
         allPendingApprovals,
@@ -3208,12 +3208,11 @@ export async function createMcpAioApp(
         sources,
         tokens,
         inferenceState,
-        ownTraceEvents,
       ] = await Promise.all([
         stores.memory.list(),
-        stores.skills.list(),
+        stores.skills.overview(),
         operator ? stores.tasks.overview() : null,
-        stores.traces.summary(access),
+        stores.traces.overview(access),
         stores.handovers.overview(),
         stores.runs.overview(access),
         stores.policies.listApprovals({ status: 'pending' }),
@@ -3225,14 +3224,13 @@ export async function createMcpAioApp(
         operator ? stores.sources.list() : [],
         operator ? stores.tokens.list() : [],
         operator ? stores.inference.listForAdmin() : null,
-        access.operator ? Promise.resolve([]) : stores.traces.read({ limit: 5000, access }),
       ])
       const ownSessionIds = access.operator
         ? null
         : new Set<string>([
             ...(caller.defaultSessionId ? [caller.defaultSessionId] : []),
             ...runOverview.sessionIds,
-            ...ownTraceEvents.map((e) => e.sessionId),
+            ...traceOverview.sessionIds,
           ])
       const pendingApprovals = ownSessionIds
         ? allPendingApprovals.filter((a) => ownSessionIds.has(a.sessionId))
@@ -3284,7 +3282,7 @@ export async function createMcpAioApp(
           memories: memories.length,
           skills: skills.length,
           tasks: visibleTaskCounts,
-          traces: traceSummary,
+          traces: traceOverview.summary,
           handovers: handoverCount,
           runs: runOverview.total,
           activeRuns: runOverview.active,

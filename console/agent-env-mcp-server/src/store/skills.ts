@@ -293,7 +293,7 @@ export class SkillStore {
     return [snap]
   }
 
-  async list(): Promise<SkillMeta[]> {
+  private async *headers() {
     await this.init()
     let names: string[]
     try {
@@ -301,14 +301,29 @@ export class SkillStore {
         .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
         .map((entry) => entry.name)
     } catch {
-      return []
+      return
     }
-    const skills: SkillMeta[] = []
     for (const slug of names) {
       const raw = await readTextFile(join(this.dir, slug, 'SKILL.md'))
       if (raw === null) continue
       assertSkillSchemaNotNewer(raw, join('skills', slug, 'SKILL.md'))
       const { data } = parseFrontmatter(raw)
+      yield { slug, data }
+    }
+  }
+
+  /** Dashboard summaries need no file tree or historical instructions. */
+  async overview(): Promise<Pick<SkillMeta, 'slug' | 'name' | 'description'>[]> {
+    const rows = []
+    for await (const { slug, data } of this.headers()) {
+      rows.push({ slug, name: data.name || slug, description: data.description || '' })
+    }
+    return rows.sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  async list(): Promise<SkillMeta[]> {
+    const skills: SkillMeta[] = []
+    for await (const { slug, data } of this.headers()) {
       const entries = await walk(join(this.dir, slug), {
         limit: 200,
         depth: 4,

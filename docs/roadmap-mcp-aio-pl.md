@@ -1183,3 +1183,26 @@ obejmuje wpisy starsze niż 500 najnowszych.
 
 Testy w `console/tests/console-views.test.ts` i
 `agent-env-mcp-server/scripts/storage-index.test.mjs` korzystają z 501 wpisów.
+
+### Etap 5 — koszt odczytu podsumowania i spójność zdarzeń
+
+Konsola i narzędzie `env_overview` czytają bieżące pliki `SKILL.md`
+z kontrolą wersji schematu. Pomijają przegląd podkatalogów i wczytywanie
+historii wersji. Na lokalnym zestawie 100 skilli po cztery zapisane wersje,
+w ośmiu naprzemiennych pomiarach, mediana czasu odczytu katalogu wyniosła
+5800 ms dla pełnej listy i 579 ms dla krótkiej listy. Powtórzenie dało
+odpowiednio 3292 ms i 500 ms. Pomiar obejmuje wyłącznie magazyn skilli
+na obciążonym serwerze. W katalogu `console` można go powtórzyć poleceniem
+`node --import tsx scripts/bench-skill-overview.mts`. Czas całego żądania
+`/api/overview` wymaga osobnego pomiaru po wdrożeniu.
+
+Liczby zdarzeń i klucze widocznych sesji pochodzą z tego samego odczytu
+historii po odfiltrowaniu rekordów innych właścicieli. Znika drugi odczyt
+z limitem 5000 zdarzeń. Podczas przycinania dziennika serwer sprawdza
+granicę wiersza przed początkiem okna bajtów. Dopisywanie i zamiana pliku
+korzystają z tej samej blokady. Jeśli plik zmienił się po odczycie,
+przycięcie zostaje odłożone, aby zachować nowe zdarzenia.
+
+Test `node --import tsx tests/overview-recovery.test.ts` w katalogu
+`console` sprawdza m.in. starsze skille, nowszy schemat, zakres widoczności
+5003 zdarzeń, granicę UTF-8, buforowanie i dopisanie z drugiego magazynu.
