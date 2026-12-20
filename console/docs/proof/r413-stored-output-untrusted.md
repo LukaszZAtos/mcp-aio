@@ -74,9 +74,8 @@ All commands ran locally from the repository checkout on 2026-12-20 (Node
 | `cd console && npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json` | exit 0 | rssAfter100Mb=133.32 (limit 450), growthFinalVs100Pct=4.40 (limit 15), rssAfterGcVsStartPct=15.38 (limit 20), 5 samples |
 | `cd console && npx tsx scripts/memory-recall-eval.mts --gate --no-json` | exit 0 | GATE PASS 4/4: rag recall@1=0.75 (>=0.65), recall@5=0.9 (>=0.85), median=27.245 ms (<=250), p95=30.13 ms (<=400); frozen_set_sha256=c625de1d6a2f10ca977195f543f52d9ea81966b86e968814947da6509435758c unchanged |
 
-The startup run created an untracked
-`console/docs/proof-agent-ux/timing-startup-gate.json`; it was removed and is
-not part of the change. The known three site checks that need a missing deploy
+The startup run generated a temporary timing report as described in
+[the benchmark script](../../scripts/bench-server.mts). The report was removed after the run. The known three site checks that need a missing deploy
 credential were not touched.
 
 ## 5. CI
