@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -106,6 +106,20 @@ try {
   await trimming.summary()
   assert.equal((await writer.read())[0]?.id, 'later', 'trimming a stale snapshot must not erase a later append')
 
+  // The next request must not join an old read after a local append.
+  await writeFile(join(traceDir, 'events.jsonl'), tail.join(''))
+  let afterAppend: Promise<string | undefined> | undefined
+  reader.readTail = async (...args) => {
+    reader.readTail = originalRead
+    const snapshot = await originalRead(...args)
+    trimming.record({ id: 'local', sessionId: 's', agent: 'test', kind: 'tool', status: 'ok' })
+    await trimming.waitForPendingStrict()
+    afterAppend = trimming.read().then(events => events[0]?.id)
+    return snapshot
+  }
+  await trimming.summary()
+  assert.equal(await afterAppend, 'local')
+
   const cached = new TraceStore(join(dir, 'cached-traces'), 2)
   for (let n = 0; n < 3; n++) {
     cached.record({ id: String(n), sessionId: 's', agent: 'test', kind: 'tool', status: 'ok' })
@@ -113,6 +127,24 @@ try {
     await cached.summary()
   }
   assert.deepEqual((await cached.read()).map(event => event.id), ['2', '1'])
+
+  // An atomic replacement can have exactly the same length and different owners.
+  const replaced = new TraceStore(traceDir)
+  const path = join(traceDir, 'events.jsonl')
+  const original = JSON.stringify({ id: 'old', tokenId: 'aa', sessionId: 'old', status: 'ok' }) + '\n'
+  const replacement = original.replaceAll('old', 'new').replace('aa', 'bb')
+  assert.equal(Buffer.byteLength(original), Buffer.byteLength(replacement))
+  await writeFile(path, original)
+  assert.deepEqual((await replaced.overview({ ownerId: 'aa' })).sessionIds, ['old'])
+  await writeFile(path + '.tmp', replacement)
+  await rename(path + '.tmp', path)
+  assert.equal((await replaced.overview({ ownerId: 'aa' })).summary.events, 0)
+  assert.deepEqual((await replaced.overview({ ownerId: 'bb' })).sessionIds, ['new'])
+  await writeFile(path + '.tmp', original)
+  await rename(path + '.tmp', path)
+  replaced.record({ id: 'extra', sessionId: 's', agent: 'test', kind: 'tool', status: 'ok' })
+  await replaced.waitForPendingStrict()
+  assert.deepEqual((await replaced.read()).map(event => event.id), ['extra', 'old'])
 
   const taskFile = join(dir, 'tasks.json')
   const tasks = new TaskStore(taskFile)

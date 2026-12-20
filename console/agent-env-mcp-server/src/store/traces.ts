@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import type { BigIntStats } from 'node:fs'
 import { appendFile, open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -246,8 +247,13 @@ export interface TraceCacheOptions {
 
 interface TraceCache {
   events: TraceEvent[]
-  size: number
+  file: BigIntStats
   loadedAt: number
+}
+
+function sameSnapshot(a: BigIntStats, b: BigIntStats): boolean {
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size &&
+    a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs
 }
 
 export class TraceStore {
@@ -303,27 +309,34 @@ export class TraceStore {
       ...(input.meta !== undefined ? { meta: input.meta } : {}),
     }
 
+    // A read started before this append cannot satisfy a later request.
+    this.loading = null
     this.writeQueue = this.writeQueue
       .catch(() => {})
       .then(async () => {
         await ensureDir(this.dir)
         const line = `${JSON.stringify(event)}\n`
-        await withLock(join(this.dir, '.locks'), 'events', () => appendFile(this.filePath, line, 'utf8'))
-        // Keep the bounded parsed cache in step with this append so the next
-        // tool call does not re-read and re-parse the whole trace file.
-        if (this.cache) {
-          this.cache.events.push(event)
-          const lineBytes = Buffer.byteLength(line, 'utf8')
-          this.cache.size += lineBytes
-          this.cache.loadedAt = Date.now()
-          if (
-            this.cache.events.length > this.cacheOptions.maxEntries ||
-            this.cache.events.length > this.retention * 1.25 ||
-            this.cache.size > Math.min(this.cacheOptions.maxBytes, this.cacheOptions.maxReadBytes)
-          ) {
+        await withLock(join(this.dir, '.locks'), 'events', async () => {
+          const cached = this.cache
+          const before = cached ? await stat(this.filePath, { bigint: true }).catch(() => null) : null
+          await appendFile(this.filePath, line, 'utf8')
+          if (!cached || !before || !sameSnapshot(cached.file, before) || this.cache !== cached) {
             this.cache = null
+            return
           }
-        }
+          // Carry a warm cache forward only when we appended to its exact snapshot.
+          const after = await stat(this.filePath, { bigint: true }).catch(() => null)
+          if (!after || after.ino !== before.ino || after.dev !== before.dev ||
+            after.size !== before.size + BigInt(Buffer.byteLength(line)) ||
+            cached.events.length + 1 > Math.min(this.cacheOptions.maxEntries, this.retention * 1.25) ||
+            after.size > Math.min(this.cacheOptions.maxBytes, this.cacheOptions.maxReadBytes)) {
+            this.cache = null
+            return
+          }
+          cached.events.push(event)
+          cached.file = after
+          cached.loadedAt = Date.now()
+        })
       })
 
     return event
@@ -340,10 +353,11 @@ export class TraceStore {
 
   private async loadAll(): Promise<TraceEvent[]> {
     if (this.loading) return (await this.loading).slice()
-    this.loading = this.loadAllUncached().finally(() => {
-      this.loading = null
+    const pending = this.loadAllUncached().finally(() => {
+      if (this.loading === pending) this.loading = null
     })
-    return (await this.loading).slice()
+    this.loading = pending
+    return (await pending).slice()
   }
 
   /**
@@ -377,18 +391,18 @@ export class TraceStore {
 
   private async loadAllUncached(): Promise<TraceEvent[]> {
     await this.waitForPending()
-    const info = await stat(this.filePath).catch(() => null)
+    const info = await stat(this.filePath, { bigint: true }).catch(() => null)
     if (!info) {
       this.cache = null
       return []
     }
     const now = Date.now()
-    if (this.cache && this.cache.size === info.size && now - this.cache.loadedAt <= this.cacheOptions.ttlMs) {
+    if (this.cache && sameSnapshot(this.cache.file, info) && now - this.cache.loadedAt <= this.cacheOptions.ttlMs) {
       return this.cache.events.slice()
     }
     const truncated = info.size > this.cacheOptions.maxReadBytes
     const raw = truncated
-      ? await this.readTail(this.filePath, info.size, this.cacheOptions.maxReadBytes)
+      ? await this.readTail(this.filePath, Number(info.size), this.cacheOptions.maxReadBytes)
       : await readTextFile(this.filePath)
     if (!raw) {
       this.cache = null
@@ -409,15 +423,15 @@ export class TraceStore {
       // An append or another reader's compaction may have replaced our
       // snapshot. Defer trimming to the next read if the file changed.
       await withLock(join(this.dir, '.locks'), 'events', async () => {
-        const current = await stat(this.filePath)
-        if (current.ino !== info.ino || current.size !== info.size || current.mtimeMs !== info.mtimeMs) return
+        const current = await stat(this.filePath, { bigint: true })
+        if (!sameSnapshot(current, info)) return
         await writeFileAtomic(this.filePath, `${kept.map((e) => JSON.stringify(e)).join('\n')}\n`)
       }).catch(() => {})
       this.cache = null
       return kept
     }
     if (info.size <= this.cacheOptions.maxBytes && events.length <= this.cacheOptions.maxEntries) {
-      this.cache = { events: events.slice(), size: info.size, loadedAt: now }
+      this.cache = { events: events.slice(), file: info, loadedAt: now }
     } else {
       this.cache = null
     }

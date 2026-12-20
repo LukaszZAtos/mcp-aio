@@ -1206,3 +1206,17 @@ przycięcie zostaje odłożone, aby zachować nowe zdarzenia.
 Test `node --import tsx tests/overview-recovery.test.ts` w katalogu
 `console` sprawdza m.in. starsze skille, nowszy schemat, zakres widoczności
 5003 zdarzeń, granicę UTF-8, buforowanie i dopisanie z drugiego magazynu.
+
+### Etap 5 — aktualność historii po wymianie dziennika
+
+Przed użyciem pamięci podręcznej magazyn zdarzeń porównuje urządzenie,
+numer i-węzła, rozmiar i znaczniki czasu pliku. Zastąpienie dziennika
+innym plikiem o tej samej długości unieważnia stary wynik. Dopisanie
+zdarzenia rozszerza zapisany wynik tylko wtedy, gdy pod blokadą potwierdzono
+zgodność pliku przed zapisem i oczekiwany przyrost rozmiaru po zapisie.
+Po zleceniu zapisu nowy odczyt czeka na kolejkę zapisów i nie korzysta
+z wcześniejszego odczytu w toku.
+
+Test `console/tests/overview-recovery.test.ts` podmienia plik z wpisem
+pierwszego właściciela na równy rozmiarem plik drugiego. Sprawdza też
+podmianę przed dopisaniem oraz odczyt rozpoczęty podczas przycinania.
