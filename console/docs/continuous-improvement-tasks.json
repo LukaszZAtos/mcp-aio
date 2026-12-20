@@ -349,7 +349,7 @@
     {
       "round": 36,
       "planned": 7,
-      "landed": 3,
+      "landed": 4,
       "tasks": [
         {
           "taskIds": ["T130"],
@@ -411,14 +411,20 @@
           "tests": ["20 host rows keep 8 columns", "dated sources cite Goose, VS Code #349603 and Cursor", "sampling stays off by default", "no host count or setup default change"],
           "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
         },
-        {
+                {
           "taskIds": ["T136"],
           "r": "R408",
           "class": "process/CI",
           "planned": true,
-          "status": "planned",
-          "summary": "Conformance requirement-set watch for SEP-3371 extension-point scenarios on main (36 requirements, 19 wire-testable) without changing the pinned 0.2.0 baseline or adding a workflow job",
-          "tests": ["parser reports SEP-3371 requirement counts", "pinned 0.2.0 baseline stays one entry", "no workflow job added while D15 is open"],
+          "status": "landed",
+          "summary": "Conformance requirement-set watch for SEP-3371 extension-point scenarios on main (36 requirements, 19 wire-testable) without changing the pinned 0.2.0 baseline or adding a workflow job; shipped in round 36 fourth delivery with a dated 36-row watchlist, machine-readable JSON and resolver check",
+          "tests": [
+            "parser reports SEP-3371 requirement counts (36 total, 19 tested, 11 not testable, 6 excluded by choice)",
+            "each requirement has state today, earliest binding date 2027-03-30, server areas, impact, action and dated linked sources",
+            "pinned 0.2.0 baseline stays one entry",
+            "no workflow job added while D15 is open",
+            "a row marked resolved without implementation and test evidence is rejected"
+          ],
           "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
         },
         {
@@ -456,7 +462,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 36 is planned from console/docs/research/round36-2026-12.md after round 35 closed. 10 tasks T130-T139 (R402-R411): 7 planned build-queue tasks T130-T136 and 3 owner-decision tasks T137-T139 (D4/D10/D29/D30/D33 publish, D6 file uploads, D36/D37 per-user OAuth/connectors) kept out of the build queue with planned=false and status owner_decision. T130/R402 landed in the round 36 first delivery (approval.requested and approval.decided Events), T131/R403 in the second delivery (upstream discovery neutralization), and T134/R406 in the third delivery (end-to-end approval event delivery over stream and signed webhooks). Classes: 4 guard/test (T130-T132, T134), 1 metadata/adopt (T133), 1 evidence/docs (T135), 1 process/CI (T136); evidence/docs + process/CI total 2, within the cap. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+      "notes": "Round 36 is planned from console/docs/research/round36-2026-12.md after round 35 closed. 10 tasks T130-T139 (R402-R411): 7 planned build-queue tasks T130-T136 and 3 owner-decision tasks T137-T139 (D4/D10/D29/D30/D33 publish, D6 file uploads, D36/D37 per-user OAuth/connectors) kept out of the build queue with planned=false and status owner_decision. T130/R402 landed in the round 36 first delivery (approval.requested and approval.decided Events), T131/R403 in the second delivery (upstream discovery neutralization), T134/R406 in the third delivery (end-to-end approval event delivery over stream and signed webhooks), and T136/R408 in the fourth delivery (dated SEP-3371 conformance requirement watchlist, JSON data and resolver check; PR #632 open, pinned 0.2.0 baseline unchanged, no workflow job). Classes: 4 guard/test (T130-T132, T134), 1 metadata/adopt (T133), 1 evidence/docs (T135), 1 process/CI (T136); evidence/docs + process/CI total 2, within the cap. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }

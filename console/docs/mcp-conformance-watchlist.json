@@ -1,0 +1,1154 @@
+{
+  "schemaVersion": 1,
+  "task": "T136 / R408",
+  "reviewDate": "2026-12-20",
+  "watch": {
+    "id": "sep-3371-extension-points",
+    "sep": 3371,
+    "title": "SEP-3371 consistent SDK extension points",
+    "sepState": "open",
+    "sepAccepted": "2026-11-28",
+    "sepPr": {
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+      "state": "open",
+      "merged": false,
+      "createdAt": "2026-09-18",
+      "updatedAt": "2026-12-16"
+    },
+    "conformancePr": {
+      "number": 632,
+      "url": "https://github.com/modelcontextprotocol/conformance/pull/632",
+      "title": "feat: add SEP-3371 extension point scenarios",
+      "state": "open",
+      "merged": false,
+      "mergeableState": "blocked",
+      "createdAt": "2026-12-15",
+      "updatedAt": "2026-12-18",
+      "head": "40edbdd81138d4c2d872584fd0e0a16b721a5aa3",
+      "changedFiles": 14
+    },
+    "pinnedBaseline": {
+      "package": "@modelcontextprotocol/conformance",
+      "version": "0.2.0",
+      "releasedAt": "2026-12-17",
+      "gitHead": "42652fa94e5797dab97380c765564ecb2d4ccbbe",
+      "baselinePath": "scripts/mcp-conformance-expected-failures.yaml",
+      "entries": 1,
+      "containsSep3371": false,
+      "unchanged": true
+    },
+    "earliestBinding": "2027-03-30",
+    "bindingRule": "Not required for 2026-07-28 (pinned 0.2.0). PR #632 states SEP-3371 takes effect with the first specification release after it is Final; TS SDK 2.6.0 failures are not required until the March 2027 specification. Earliest possible binding is the 2027-03-30 release, only if SEP-3371 is Final and included before the 2027-01-15 soft freeze; otherwise it moves later.",
+    "timeline": {
+      "softFreeze": "2027-01-15",
+      "sdkBeta": "2027-02-13",
+      "hardFreeze": "2027-02-28",
+      "targetRelease": "2027-03-30"
+    },
+    "nextReview": "2027-01-08",
+    "d15Open": true,
+    "liveSuiteManual": true,
+    "workflowJobAdded": false,
+    "sources": [
+      {
+        "label": "SEP-3371 pull request",
+        "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "state": "open",
+        "createdAt": "2026-09-18",
+        "updatedAt": "2026-12-16",
+        "accessedAt": "2026-12-20"
+      },
+      {
+        "label": "Conformance PR #632",
+        "url": "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "state": "open",
+        "createdAt": "2026-12-15",
+        "updatedAt": "2026-12-18",
+        "head": "40edbdd81138d4c2d872584fd0e0a16b721a5aa3",
+        "accessedAt": "2026-12-20"
+      },
+      {
+        "label": "PR #632 SEP-3371 requirements YAML",
+        "url": "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml",
+        "accessedAt": "2026-12-20"
+      },
+      {
+        "label": "PR #632 extension-point scenario checks",
+        "url": "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts",
+        "accessedAt": "2026-12-20"
+      },
+      {
+        "label": "Conformance 0.2.0 release",
+        "url": "https://github.com/modelcontextprotocol/conformance/releases/tag/v0.2.0",
+        "releasedAt": "2026-12-17",
+        "accessedAt": "2026-12-20"
+      },
+      {
+        "label": "2027-03-30 release timeline",
+        "url": "https://voting.modelcontextprotocol.io/p/releases/2027-03-30",
+        "accessedAt": "2026-12-20"
+      },
+      {
+        "label": "MCP release cycle",
+        "url": "https://blog.modelcontextprotocol.io/posts/mcp-release-cycle",
+        "accessedAt": "2026-12-20"
+      }
+    ]
+  },
+  "counts": {
+    "total": 36,
+    "tested": 19,
+    "notTestable": 11,
+    "excludedByChoice": 6,
+    "watched": 36,
+    "resolved": 0
+  },
+  "requirements": [
+    {
+      "index": 1,
+      "id": "sep-3371-multiple-extensions",
+      "checkId": "sep-3371-multiple-extensions",
+      "classification": "tested",
+      "category": "registration",
+      "text": "SDKs MUST let applications enable multiple independently packaged extensions on the same client or server",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery",
+        "events",
+        "tools"
+      ],
+      "serverImpact": "Our server ships fixed extensions (events, skills, opt-in tasks) in capabilities.extensions; it has no public API for independently packaged extensions.",
+      "action": "Track PR #632 and the TypeScript SDK. When SEP-3371 is binding, build two fixture extensions on the SDK public API in the local conformance adapter and check both entries coexist without adding product tools.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 2,
+      "id": "sep-3371-declare-capability",
+      "checkId": "sep-3371-declare-capability",
+      "classification": "tested",
+      "category": "registration",
+      "text": "An extension MUST be able to declare its entry and settings in that map as part of registration.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery"
+      ],
+      "serverImpact": "Extension capability entries are static in the discovery/capability map.",
+      "action": "When the SDK exposes extension registration, have a fixture extension declare its entry and settings and confirm capabilities.extensions still has the expected shape; keep events/list unchanged.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 3,
+      "id": "sep-3371-read-peer-capabilities",
+      "checkId": "sep-3371-read-peer-capabilities",
+      "classification": "tested",
+      "category": "registration",
+      "text": "Extension code MUST be able to read the peer's capabilities wherever the SDK already makes them available, such as discovery, initialization, or request context.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery",
+        "auth"
+      ],
+      "serverImpact": "Peer capabilities are read from the request context for extension guards and authorization.",
+      "action": "Add a fixture extension that reads the peer capabilities from the SDK context once available; keep current token-scope and extension guards.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 4,
+      "id": "sep-3371-custom-requests",
+      "checkId": "sep-3371-custom-requests",
+      "classification": "tested",
+      "category": "custom_methods",
+      "text": "SDKs MUST let extensions register handlers for custom requests and notifications, and send them",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "events"
+      ],
+      "serverImpact": "Custom methods already exist for events/*, skills/* and tasks/*; they are registered directly on the server.",
+      "action": "After the SDK adds extension APIs, route a fixture custom request through them and confirm existing custom methods still work; do not add a tool or group.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 5,
+      "id": "sep-3371-custom-notifications",
+      "checkId": "sep-3371-custom-notifications",
+      "classification": "tested",
+      "category": "custom_methods",
+      "text": "SDKs MUST let extensions register handlers for custom requests and notifications, and send them",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "events",
+        "resources"
+      ],
+      "serverImpact": "Custom notifications are used by events stream/list_changed and resource update hooks.",
+      "action": "Add a fixture custom notification through the SDK extension API when available and check delivery order; no product notification change before binding.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 6,
+      "id": "sep-3371-middleware-requests",
+      "checkId": "sep-3371-middleware-requests",
+      "classification": "tested",
+      "category": "middleware_reach",
+      "text": "SDKs MUST let applications and extensions add middleware that covers core and custom requests, responses, and notifications, in both directions.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events",
+        "discovery",
+        "auth"
+      ],
+      "serverImpact": "There is no generic middleware layer; runtime guards and handlers handle core and custom requests directly.",
+      "action": "When the TypeScript SDK adds request/result middleware, add a local fixture extension that observes both directions and confirm no product handler change or tool count change.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 7,
+      "id": "sep-3371-middleware-notifications",
+      "checkId": "sep-3371-middleware-notifications",
+      "classification": "tested",
+      "category": "middleware_reach",
+      "text": "SDKs MUST let applications and extensions add middleware that covers core and custom requests, responses, and notifications, in both directions.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "events",
+        "resources",
+        "tools"
+      ],
+      "serverImpact": "Notifications are emitted directly by events streams and resource/feedback hooks.",
+      "action": "Test SDK notification middleware with a fixture extension once available; keep list_changed and progress delivery unchanged.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 8,
+      "id": "sep-3371-middleware-early-return",
+      "checkId": "sep-3371-middleware-early-return",
+      "classification": "tested",
+      "category": "middleware_actions",
+      "text": "Act before and after downstream processing, or return early without calling it. / SDKs MUST provide each of these.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts"
+      ],
+      "serverImpact": "Early returns happen in explicit handler and policy branches, not in middleware.",
+      "action": "Add a fixture middleware early-return check after an SDK upgrade; keep the existing authorization and denial order.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 9,
+      "id": "sep-3371-middleware-modify-payload",
+      "checkId": "sep-3371-middleware-modify-payload",
+      "classification": "tested",
+      "category": "middleware_actions",
+      "text": "Modify or replace a payload, with any outcome the method contract allows, including supported intermediate results and follow-up exchanges. / SDKs MUST provide each of these.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events"
+      ],
+      "serverImpact": "Payload changes happen inside tool handlers and event redaction, not in middleware.",
+      "action": "Use a fixture extension to modify params and results once middleware exists; verify event redaction and schema fields stay intact.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 10,
+      "id": "sep-3371-middleware-intermediate-results",
+      "checkId": "sep-3371-middleware-intermediate-results",
+      "classification": "tested",
+      "category": "middleware_actions",
+      "text": "Modify or replace a payload, with any outcome the method contract allows, including supported intermediate results and follow-up exchanges. / SDKs MUST provide each of these.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "events"
+      ],
+      "serverImpact": "MRTR input_required results and events intermediate frames exist; no middleware can observe them yet.",
+      "action": "Test middleware handling of input_required and intermediate results in the local fixture; do not change tasks or MRTR behavior before binding.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 11,
+      "id": "sep-3371-middleware-edit-meta",
+      "checkId": "sep-3371-middleware-edit-meta",
+      "classification": "tested",
+      "category": "middleware_actions",
+      "text": "Add, update, and remove `_meta` entries, including on nested objects, within the protocol's rules for reserved keys. Changes MUST reach downstream middleware and the recipient",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events",
+        "auth",
+        "discovery"
+      ],
+      "serverImpact": "_meta passes through the request envelope and guards; reserved keys are validated.",
+      "action": "Fixture middleware adds, updates and removes nested _meta entries; verify reserved-key rules and that changes reach the recipient.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 12,
+      "id": "sep-3371-preserve-unknown-meta",
+      "checkId": "sep-3371-preserve-unknown-meta",
+      "classification": "tested",
+      "category": "middleware_actions",
+      "text": "the SDK MUST preserve `_meta` entries it does not recognise.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events",
+        "auth",
+        "discovery"
+      ],
+      "serverImpact": "Unknown _meta entries are passed through in our request envelope and event/resource metadata.",
+      "action": "Add a fixture assertion that unknown _meta survives middleware; keep envelope validation and redaction unchanged.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 13,
+      "id": "sep-3371-middleware-context",
+      "checkId": "sep-3371-middleware-context",
+      "classification": "tested",
+      "category": "middleware_actions",
+      "text": "Use the context the SDK already exposes, such as authentication, cancellation, or peer capabilities. / SDKs MUST provide each of these.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "auth",
+        "discovery",
+        "tools"
+      ],
+      "serverImpact": "Handlers read token authorization, cancellation signal and peer capabilities from the request context.",
+      "action": "Have fixture middleware read auth, cancellation and peer capabilities from SDK context once available; keep auth parity tests unchanged.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 14,
+      "id": "sep-3371-middleware-suppress-notification",
+      "checkId": "sep-3371-middleware-suppress-notification",
+      "classification": "tested",
+      "category": "middleware_actions",
+      "text": "Forward or suppress a notification, where the protocol permits, without ending the surrounding operation. / SDKs MUST provide each of these.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "events",
+        "resources"
+      ],
+      "serverImpact": "Notifications are emitted explicitly; there is no suppression hook.",
+      "action": "Have fixture middleware suppress one notification where the protocol permits and verify the surrounding operation still completes.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 15,
+      "id": "sep-3371-middleware-streams",
+      "checkId": "sep-3371-middleware-streams",
+      "classification": "tested",
+      "category": "streams_and_errors",
+      "text": "Middleware MUST be able to act on each message as it is produced or consumed, not only on a final result. Adding middleware MUST NOT change delivery order, cancellation, or error propagation, or force buffering of the whole stream.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "events",
+        "tools"
+      ],
+      "serverImpact": "events/stream sends ordered SSE frames; no middleware forces buffering.",
+      "action": "Fixture middleware observes stream messages as produced; verify ordered unbuffered delivery and keep the events stream tests green.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 16,
+      "id": "sep-3371-middleware-cancellation",
+      "checkId": "sep-3371-middleware-cancellation",
+      "classification": "tested",
+      "category": "streams_and_errors",
+      "text": "Adding middleware MUST NOT change delivery order, cancellation, or error propagation, or force buffering of the whole stream.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "events"
+      ],
+      "serverImpact": "Cancellation uses MCP abort signals for tool calls and stream disconnects.",
+      "action": "Fixture middleware checks cancellation pass-through; keep tool cancellation and stream cleanup tests unchanged.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 17,
+      "id": "sep-3371-middleware-error-propagation",
+      "checkId": "sep-3371-middleware-error-propagation",
+      "classification": "tested",
+      "category": "streams_and_errors",
+      "text": "Adding middleware MUST NOT change delivery order, cancellation, or error propagation, or force buffering of the whole stream.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events",
+        "discovery",
+        "auth"
+      ],
+      "serverImpact": "Errors are mapped through ProtocolError/WebhookError; there is no middleware layer.",
+      "action": "Fixture middleware sees an error unchanged; verify JSON-RPC code and data parity with current error mapping.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 18,
+      "id": "sep-3371-middleware-cleanup",
+      "checkId": "sep-3371-middleware-cleanup",
+      "classification": "tested",
+      "category": "streams_and_errors",
+      "text": "When processing completes, fails, is cancelled, or stops early, the SDK MUST end middleware through the language's normal cleanup mechanisms rather than detaching or leaking it.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "events"
+      ],
+      "serverImpact": "Cleanup uses finally blocks and abort handlers; no extension middleware lifecycle exists.",
+      "action": "Fixture cleanup logs after completion, failure, early return and cancellation; check no leaked subscriptions or timers.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 19,
+      "id": "sep-3371-middleware-order",
+      "checkId": "sep-3371-middleware-order",
+      "classification": "tested",
+      "category": "ordering",
+      "text": "Applications MUST have a way to determine the relative order of middleware from application code and from each extension. / The resulting order MUST be deterministic",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events",
+        "discovery",
+        "auth"
+      ],
+      "serverImpact": "Ordering is deterministic at handler and guard level; no user middleware order API exists.",
+      "action": "When middleware exists, add a fixture that checks deterministic order and reverse result order; document order only if the SDK requires it.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+      ]
+    },
+    {
+      "index": 20,
+      "id": "sep-3371-public-api",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "api_design",
+      "text": "External packages MUST be able to use the extension points through documented public APIs, without an SDK fork, an SDK-owned allowlist, or an organisation-managed namespace or publishing access.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [],
+      "serverImpact": "SDK public API rule; a peer cannot observe which API built a fixture. No server wire behavior.",
+      "action": "Track TypeScript SDK release notes; no server change. If extension packages are published later, verify documented public API access.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "A peer cannot tell which APIs a fixture was built on"
+    },
+    {
+      "index": 21,
+      "id": "sep-3371-list-registered-extensions",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "api_design",
+      "text": "Applications and extension setup code MUST be able to tell which extensions are registered before messages are processed.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery"
+      ],
+      "serverImpact": "Our capability map lists enabled extensions, but there is no external setup API to list them.",
+      "action": "When an SDK registration API exists, add a fixture check that registered extensions are listed before messages; keep the static capability map.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Property of the SDK API; not observable by a peer"
+    },
+    {
+      "index": 22,
+      "id": "sep-3371-registration-failure-atomic",
+      "checkId": null,
+      "classification": "excluded_by_choice",
+      "category": "setup_rules",
+      "text": "If an extension or any of its contributions cannot be registered, the SDK MUST report an error and MUST NOT process messages with that extension partially installed.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery"
+      ],
+      "serverImpact": "The extension map is built once at startup; there is no partial extension registration path.",
+      "action": "After an SDK upgrade, check that a failed registration leaves no partial extension active; keep startup and discovery tests.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Triggered by local setup that a peer cannot cause or see; a compliant SDK may refuse to compile or start"
+    },
+    {
+      "index": 23,
+      "id": "sep-3371-stability-policy",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "docs_and_versioning",
+      "text": "These extension points MUST follow the SDK's existing public API stability and versioning policies.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [],
+      "serverImpact": "SDK release policy; no server wire behavior.",
+      "action": "Read the SDK stability policy when upgrading; stay on the pinned server 2.6.0 until a later release is needed.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Release policy; not observable by a peer"
+    },
+    {
+      "index": 24,
+      "id": "sep-3371-setup-failure-inactive",
+      "checkId": null,
+      "classification": "excluded_by_choice",
+      "category": "setup_rules",
+      "text": "Setup failures MUST prevent the affected extension from becoming active.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery"
+      ],
+      "serverImpact": "Extension setup is static at boot; there is no dynamic setup-failure path.",
+      "action": "Add a local SDK fixture that a failed extension setup leaves no capability entry, if the SDK exposes extension setup.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Triggered by local setup that a peer cannot cause or see; a compliant SDK may refuse to compile or start"
+    },
+    {
+      "index": 25,
+      "id": "sep-3371-reject-duplicate-id",
+      "checkId": null,
+      "classification": "excluded_by_choice",
+      "category": "setup_rules",
+      "text": "[SDKs] MUST reject a duplicate extension identifier.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery"
+      ],
+      "serverImpact": "No public registration API exists; our extension IDs are fixed and unique strings.",
+      "action": "Track SDK duplicate-ID rejection and add a fixture or unit check when the SDK registration API is available.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Triggered by local setup that a peer cannot cause or see; a compliant SDK may refuse to compile or start"
+    },
+    {
+      "index": 26,
+      "id": "sep-3371-late-dependency",
+      "checkId": null,
+      "classification": "excluded_by_choice",
+      "category": "setup_rules",
+      "text": "A dependency MUST NOT be considered unmet only because it was registered or enabled after the extension that requires it.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery"
+      ],
+      "serverImpact": "Dependency order is fixed in server startup; there is no extension dependency graph.",
+      "action": "When an SDK adds dependencies, fixture-check that a dependency registered later still satisfies the requirement; no product change now.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Depends on local setup order, which a peer cannot cause or see"
+    },
+    {
+      "index": 27,
+      "id": "sep-3371-unmet-dependency-error",
+      "checkId": null,
+      "classification": "excluded_by_choice",
+      "category": "setup_rules",
+      "text": "If a dependency is unmet, the SDK MUST report an error that names the extension and the requirement, and MUST NOT run the extension.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery"
+      ],
+      "serverImpact": "There is no extension dependency API on the server.",
+      "action": "Add an SDK fixture for an unmet dependency error that names the extension and requirement, and confirm no partial activation.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Triggered by local setup that a peer cannot cause or see; a compliant SDK may refuse to compile or start"
+    },
+    {
+      "index": 28,
+      "id": "sep-3371-typed-validated-handlers",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "api_design",
+      "text": "SDKs MUST let extensions register handlers [...] with typed or validated parameters and results in whatever form fits the language.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events"
+      ],
+      "serverImpact": "Our handlers validate inputs with TypeScript types and schemas, but not through an SDK extension API.",
+      "action": "Future fixture extensions must use typed or validated SDK handlers; keep current tool and event schema validation unchanged.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Static types satisfy this, and a peer cannot observe them"
+    },
+    {
+      "index": 29,
+      "id": "sep-3371-reject-method-name-reuse",
+      "checkId": null,
+      "classification": "excluded_by_choice",
+      "category": "setup_rules",
+      "text": "SDKs MUST reject an extension's registration that reuses a registered method name, whether as a request or a notification, including core method names.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery",
+        "tools",
+        "events"
+      ],
+      "serverImpact": "Method names are fixed on the server; there is no extension method registration API.",
+      "action": "Track SDK rejection of reused method names and add a fixture or unit check on SDK upgrade; do not add a product method.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Triggered by local setup that a peer cannot cause or see; a compliant SDK may refuse to compile or start"
+    },
+    {
+      "index": 30,
+      "id": "sep-3371-no-method-type-change",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "api_design",
+      "text": "The extension points in this SEP MUST NOT let an extension change a registered method's types.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events"
+      ],
+      "serverImpact": "Registered method schemas are fixed; no extension can change them.",
+      "action": "Check SDK type safety in a fixture or upgrade test; keep the 382-tool count and tool schema hashes unchanged.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Property of the SDK API; not observable by a peer"
+    },
+    {
+      "index": 31,
+      "id": "sep-3371-order-documented",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "docs_and_versioning",
+      "text": "The resulting order MUST be [...] documented, including how ties are broken and where middleware runs relative to parsing, validation, dispatch, and serialization.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events",
+        "discovery",
+        "auth"
+      ],
+      "serverImpact": "Handler order is documented in code and tests, but no SDK middleware order exists.",
+      "action": "Document middleware order only if the SDK conventions apply; keep current handler order explicit in docs.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Documentation; not observable by a peer"
+    },
+    {
+      "index": 32,
+      "id": "sep-3371-no-remove-reorder-middleware",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "api_design",
+      "text": "An extension MUST NOT be able to remove or reorder another extension's or the application's middleware.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events",
+        "discovery",
+        "auth"
+      ],
+      "serverImpact": "There is no user middleware list to remove or reorder.",
+      "action": "Fixture-check that an extension cannot remove or reorder application middleware once an SDK API exists; no product change now.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Property of the SDK API; not observable by a peer"
+    },
+    {
+      "index": 33,
+      "id": "sep-3371-insertion-points",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "api_design",
+      "text": "Where an extension does [expose named insertion points], applications MUST be able to place middleware at those points.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "tools",
+        "resources",
+        "prompts",
+        "events"
+      ],
+      "serverImpact": "No named extension insertion points are exposed.",
+      "action": "Track named insertion points in SDK releases and add a fixture check only if they are exposed; no product change now.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Property of the SDK API; not observable by a peer"
+    },
+    {
+      "index": 34,
+      "id": "sep-3371-document-extension-points",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "docs_and_versioning",
+      "text": "SDKs MUST document each extension point, with the APIs that provide it and their ordering rules, in one place reachable from the SDK's main documentation.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [],
+      "serverImpact": "SDK docs rule; our docs cover the server protocol, not SDK extension-point APIs.",
+      "action": "Track TypeScript SDK docs; no repository docs change unless this project owns an SDK extension-point API.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Documentation; not observable by a peer"
+    },
+    {
+      "index": 35,
+      "id": "sep-3371-document-implemented-seps",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "docs_and_versioning",
+      "text": "SDKs MUST document which extension point SEPs they implement, by SEP number, for each role, client and server.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [
+        "discovery"
+      ],
+      "serverImpact": "We document supported MCP revisions and extensions, not an SDK SEP implementation list.",
+      "action": "If the SDK publishes an implemented-SEP list, record it there; keep our extension catalogue unchanged.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Documentation; not observable by a peer"
+    },
+    {
+      "index": 36,
+      "id": "sep-3371-document-packaging",
+      "checkId": null,
+      "classification": "not_testable",
+      "category": "docs_and_versioning",
+      "text": "SDKs SHOULD document how to package an extension, declare SDK compatibility, and enable it in an application.",
+      "status": "watched",
+      "stateToday": "watched: SEP-3371 PR open, conformance PR #632 open and unmerged, not in pinned 0.2.0",
+      "earliestBinding": "2027-03-30",
+      "areas": [],
+      "serverImpact": "SDK packaging docs rule; no server wire or packaging impact.",
+      "action": "Track SDK packaging guidance only if this project later publishes extension packages; none now.",
+      "resolution": {
+        "implemented": false,
+        "tested": false,
+        "implementationEvidence": [],
+        "testEvidence": []
+      },
+      "sources": [
+        "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+        "https://github.com/modelcontextprotocol/conformance/pull/632",
+        "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+      ],
+      "excludedReason": "Documentation; not observable by a peer"
+    }
+  ]
+}

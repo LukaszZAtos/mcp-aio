@@ -20,7 +20,8 @@
  *   9. Legacy stream resumption delivers missing events exactly once
  *   10. Legacy memory bounds, buffer expiry and hundreds of sessions
  *   11. Auth parity matrix on every HTTP path (R251 / T50)
- *   12. Readiness watchlist reflects the completed T52 audit (R261 / R254)
+ *   12. Readiness watchlist reflects the completed T52 audit (R261 / R254);
+ *       12c SEP-3371 requirement watchlist parser/checker (R408 / T136)
  *   13. Request-header trust matrix: Host, X-Forwarded-*, Forwarded,
  *       X-Devin-*, Origin, User-Agent (R269 / T64), plus SEP-3609
  *       request-security rows (R280 / T73)
@@ -48,6 +49,7 @@ import { SERVER_CARD_NAME } from '../agent-env-mcp-server/src/lib/server-identit
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
 import { startBuiltServer } from './interop/harness.js'
 import { buildConformanceSummary } from '../scripts/mcp-conformance-audit.mts'
+import { checkConformanceWatchlist, loadConformanceWatchlist } from '../scripts/mcp-conformance-watchlist.mts'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -1844,6 +1846,105 @@ async function main(): Promise<void> {
       )
       assert.equal(after.status, 1, 'summary-only exit check rejects a synthetic unexpected failure')
       await rm(fixtureRoot, { recursive: true, force: true })
+    })
+
+    // ---------------------------------------------------------------
+    // 12c. Conformance requirement-set watchlist for PR #632 (R408 / T136)
+    // ---------------------------------------------------------------
+    await section('12c. Conformance requirement-set watchlist for PR #632 (R408 / T136)', async () => {
+      const watchlist = loadConformanceWatchlist()
+      const result = checkConformanceWatchlist(watchlist)
+      assert.equal(result.ok, true, `watchlist must parse and pass: ${result.errors.join('; ')}`)
+      assert.deepEqual(result.counts, {
+        total: 36,
+        tested: 19,
+        notTestable: 11,
+        excludedByChoice: 6,
+        watched: 36,
+        resolved: 0,
+      })
+      assert.equal(result.baselineEntries, 1, 'pinned 0.2.0 baseline stays one entry')
+      assert.equal(watchlist.watch.pinnedBaseline.version, '0.2.0')
+      assert.equal(watchlist.watch.pinnedBaseline.unchanged, true)
+      assert.equal(result.conformanceWorkflowMatches.length, 0, 'no conformance workflow job added while D15 is open')
+      assert.equal(watchlist.watch.d15Open, true)
+      assert.equal(watchlist.watch.liveSuiteManual, true)
+      assert.equal(watchlist.watch.workflowJobAdded, false)
+      assert.equal(watchlist.requirements.length, 36)
+      assert.equal(watchlist.requirements.filter((r) => r.status === 'watched').length, 36)
+      assert.equal(new Set(watchlist.requirements.map((r) => r.id)).size, 36)
+
+      const watchlistDoc = await readFile(join(consoleRoot, 'docs', 'mcp-conformance-watchlist.md'), 'utf8')
+      assert.match(watchlistDoc, /conformance\/pull\/632/)
+      assert.match(watchlistDoc, /pull\/3371/)
+      assert.match(watchlistDoc, /2027-03-30/)
+      assert.match(watchlistDoc, /2027-01-08/)
+      assert.match(watchlistDoc, /0\.2\.0/)
+      assert.match(watchlistDoc, /19 tested, 11 not testable over the wire, 6 left out by choice/)
+
+      const tsxPath = join(consoleRoot, 'node_modules', '.bin', 'tsx')
+      const cli = spawnSync(tsxPath, [join(consoleRoot, 'scripts', 'mcp-conformance-watchlist.mts'), '--check'], {
+        cwd: consoleRoot,
+        encoding: 'utf8',
+      })
+      assert.equal(cli.status, 0, `watchlist CLI passes: ${cli.stderr}`)
+      assert.match(cli.stdout, /requirements=36 tested=19 notTestable=11 excludedByChoice=6 watched=36 resolved=0 baselineEntries=1 workflowJobs=0 ok=true/)
+
+      // A row marked resolved with no implementation or test behavior is rejected.
+      const falselyResolved = structuredClone(watchlist)
+      falselyResolved.requirements[0].status = 'resolved'
+      falselyResolved.counts.watched = 35
+      falselyResolved.counts.resolved = 1
+      const rejected = checkConformanceWatchlist(falselyResolved)
+      assert.equal(rejected.ok, false, 'resolved item without behavior is rejected')
+      assert.ok(rejected.errors.some((error) => error.includes('marked resolved but not implemented')))
+      assert.ok(rejected.errors.some((error) => error.includes('marked resolved but not tested')))
+      assert.ok(rejected.errors.some((error) => error.includes('missing implementation evidence')))
+      assert.ok(rejected.errors.some((error) => error.includes('missing test evidence')))
+
+      // Flags alone are not enough: evidence must exist and be under tests/ for tests.
+      const missingEvidence = structuredClone(watchlist)
+      missingEvidence.requirements[0].status = 'resolved'
+      missingEvidence.counts.watched = 35
+      missingEvidence.counts.resolved = 1
+      missingEvidence.requirements[0].resolution = {
+        implemented: true,
+        tested: true,
+        implementationEvidence: [],
+        testEvidence: [],
+      }
+      const rejectedEvidence = checkConformanceWatchlist(missingEvidence)
+      assert.equal(rejectedEvidence.ok, false, 'resolved item with empty evidence is rejected')
+      assert.ok(rejectedEvidence.errors.some((error) => error.includes('missing implementation evidence')))
+      assert.ok(rejectedEvidence.errors.some((error) => error.includes('missing test evidence')))
+
+      const missingText = structuredClone(watchlist)
+      missingText.requirements[0].status = 'resolved'
+      missingText.counts.watched = 35
+      missingText.counts.resolved = 1
+      missingText.requirements[0].resolution = {
+        implemented: true,
+        tested: true,
+        implementationEvidence: [{ path: 'agent-env-mcp-server/src/store/events.ts', contains: 'NOT-THE-EVENT-EXPORT' }],
+        testEvidence: [{ path: 'tests/events-extension.test.ts', contains: 'NOT-THE-ASSERT-IMPORT' }],
+      }
+      const rejectedText = checkConformanceWatchlist(missingText)
+      assert.equal(rejectedText.ok, false, 'resolved item whose evidence text is missing is rejected')
+      assert.ok(rejectedText.errors.some((error) => error.includes('does not contain')))
+
+      // A resolved row with real implementation and test evidence is accepted.
+      const resolved = structuredClone(watchlist)
+      resolved.requirements[0].status = 'resolved'
+      resolved.counts.watched = 35
+      resolved.counts.resolved = 1
+      resolved.requirements[0].resolution = {
+        implemented: true,
+        tested: true,
+        implementationEvidence: [{ path: 'agent-env-mcp-server/src/store/events.ts', contains: 'EVENT_NAMES' }],
+        testEvidence: [{ path: 'tests/events-extension.test.ts', contains: 'assert' }],
+      }
+      const accepted = checkConformanceWatchlist(resolved)
+      assert.equal(accepted.ok, true, `resolved item with evidence passes: ${accepted.errors.join('; ')}`)
     })
 
     // ---------------------------------------------------------------

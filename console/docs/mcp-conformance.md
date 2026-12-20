@@ -284,6 +284,27 @@ failures, auth metadata 2/2 on both revisions, baseline 1 matched, 0 unexpected,
 [`r396-conformance-summary.md`](research/r396-conformance-summary.md); proof:
 [`r396-round35-next.md`](proof/r396-round35-next.md).
 
+## SEP-3371 requirement watchlist (R408 / T136)
+
+The in-motion conformance requirement set from PR #632 is tracked separately in
+[`mcp-conformance-watchlist.md`](mcp-conformance-watchlist.md) and its
+machine-readable data [`mcp-conformance-watchlist.json`](mcp-conformance-watchlist.json).
+Review date 2026-12-20: PR #632 is open and blocked, SEP-3371 PR #3371 is open,
+and neither is in pinned 0.2.0. The watchlist has 36 requirements (19 tested,
+11 not testable over the wire, 6 excluded by choice), all currently `watched`,
+with earliest possible binding date 2027-03-30 and next review 2027-01-08.
+No workflow job was added; D15 remains open. From `console/`:
+
+```sh
+npx tsx scripts/mcp-conformance-watchlist.mts --check
+```
+
+The checker rejects a requirement marked `resolved` unless it has both
+implementation and test evidence, and it rejects count/ID drift, baseline drift
+from the one-entry 0.2.0 baseline, and any conformance workflow job while D15 is
+open. The existing suite tests it in section 12c of
+`tests/transport-conformance.test.ts`.
+
 ## Host-practice progressive discovery check (R399 / T128)
 
 Host practice recommends a gateway schema inside the 1%–5% share of the
