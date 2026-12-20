@@ -6850,8 +6850,8 @@ export interface AutonomousSwarmModeReport {
   swarmMetrics: {
     totalAutonomousRounds: number
     totalParallelJobsCompleted: number
-    avgNegotiationConsensusPct: number
-    zeroHumanInterventionRatePct: number
+    avgNegotiationConsensusPct: number | null
+    zeroHumanInterventionRatePct: number | null
     pathCollisionsAutoResolved: number
   }
   latestNegotiationRound: SwarmNegotiationRoundRecord | null

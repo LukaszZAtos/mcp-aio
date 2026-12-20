@@ -15,7 +15,7 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
@@ -71,32 +71,32 @@ export function AutonomousSwarmPanel({
   const [autoPeerReview, setAutoPeerReview] = useState<boolean>(true)
   const [activeSubTab, setActiveSubTab] = useState<'assignments' | 'parallel_jobs' | 'bids' | 'transcript'>('assignments')
 
-  const loadSwarmReport = useCallback(async () => {
-    if (!projectId) {
-      setReport(null)
-      return
-    }
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    if (!projectId) return
+    const controller = new AbortController()
+    const { signal } = controller
     setLoading(true)
-    try {
-      const res = await apiRequest<{ swarm: AutonomousSwarmModeReport }>(
-        `/api/orchestrator/projects/${encodeURIComponent(projectId)}/autonomous-swarm`,
-      )
+    void apiRequest<{ swarm: AutonomousSwarmModeReport }>(
+      `/api/orchestrator/projects/${encodeURIComponent(projectId)}/autonomous-swarm`,
+      { signal },
+    ).then(res => {
+      if (signal.aborted) return
       setReport(res.swarm)
       setStrategy(res.swarm.config.negotiationStrategy)
       setMaxParallelJobs(res.swarm.config.maxParallelJobs)
       setAutoResolveLeases(res.swarm.config.autoResolvePathLeases)
       setAutoPeerReview(res.swarm.config.autoPeerReviewQuorum)
       setError(null)
-    } catch (err) {
+    }).catch(err => {
+      if (signal.aborted) return
+      setReport(null)
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-stanu-igtwyi'))
-    } finally {
-      setLoading(false)
-    }
-  }, [projectId])
-
-  useEffect(() => {
-    void loadSwarmReport()
-  }, [loadSwarmReport, refreshSignal])
+    }).finally(() => {
+      if (!signal.aborted) setLoading(false)
+    })
+    return () => controller.abort()
+  }, [projectId, refreshSignal, revision])
 
   if (!projectId) return null
 
@@ -197,7 +197,7 @@ export function AutonomousSwarmPanel({
                     : 'border-line bg-raised text-ink'
                 }`}
               >
-                {isEnabled ? __t('swarm-autonomous-active-uj1qot') : __t('swarm-mode-standby-bdxdvh')}
+                {!report ? '—' : isEnabled ? __t('swarm-autonomous-active-uj1qot') : __t('swarm-mode-standby-bdxdvh')}
               </span>
             </div>
             <p className="text-xs text-muted-ink mt-0.5">
@@ -208,7 +208,7 @@ export function AutonomousSwarmPanel({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={toggling || loading}
+            disabled={!report || toggling || runningCycle || loading}
             onClick={() => void handleToggleAutonomousMode(!isEnabled)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
               isEnabled
@@ -222,7 +222,7 @@ export function AutonomousSwarmPanel({
 
           <button
             type="button"
-            disabled={runningCycle || loading}
+            disabled={!report || toggling || runningCycle || loading}
             onClick={() => void handleExecuteSwarmCycle('renegotiate_distribution')}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-accent/40 bg-accent/10 text-ink hover:bg-accent/20 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
           >
@@ -232,7 +232,7 @@ export function AutonomousSwarmPanel({
 
           <button
             type="button"
-            disabled={runningCycle || loading}
+            disabled={!report || toggling || runningCycle || loading}
             onClick={() => void handleExecuteSwarmCycle('run_autonomous_cycle')}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
           >
@@ -335,7 +335,7 @@ export function AutonomousSwarmPanel({
           <div className="p-2.5 rounded-lg border border-line bg-raised/50">
             <div className="text-micro uppercase tracking-wider text-muted-ink">{__t('konsensus-aukcji-ncr2xt')}</div>
             <div className="text-base font-semibold font-mono tabular-nums text-ok mt-0.5">
-              {report?.swarmMetrics.avgNegotiationConsensusPct ?? 94}%
+              {report?.swarmMetrics.avgNegotiationConsensusPct == null ? '—' : `${report.swarmMetrics.avgNegotiationConsensusPct}%`}
             </div>
             <div className="text-micro text-muted-ink font-mono">{__t('dopasowanie-rol-hwt5py')}</div>
           </div>
@@ -425,7 +425,8 @@ export function AutonomousSwarmPanel({
               <span>· {latestRound.totalSwarmTokens} tok</span>
               <button
                 type="button"
-                onClick={() => void loadSwarmReport()}
+                disabled={runningCycle || toggling || loading}
+                onClick={() => setRevision(n => n + 1)}
                 className="p-1 rounded hover:bg-raised cursor-pointer"
                 title={__t('odswiez-telemetrie-roju-ox5fmm')}
               >

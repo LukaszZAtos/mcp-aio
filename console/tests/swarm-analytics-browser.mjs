@@ -8,8 +8,10 @@ const bundle = await build({
     contents: `
       import { createRoot } from 'react-dom/client'
       import { AutonomousSwarmAnalyticsDashboard as Dashboard } from './src/components/AutonomousSwarmAnalyticsDashboard'
+      import { AutonomousSwarmPanel as Panel } from './src/components/AutonomousSwarmPanel'
       const root = createRoot(document.getElementById('root'))
       window.showProject = id => root.render(<Dashboard projectId={id} refreshSignal={0} onNavigate={() => {}} />)
+      window.showPanel = signal => root.render(<Panel projectId="current" refreshSignal={signal} />)
       window.showProject('old')
     `,
     loader: 'tsx', resolveDir: process.cwd(),
@@ -53,6 +55,27 @@ try {
   })
   assert.ok(await empty.isVisible())
   assert.doesNotMatch(await page.locator('body').innerText(), /123456|9400|42\.4/)
+  await page.evaluate(() => {
+    window.fetch = () => Promise.resolve(Response.json({ swarm: {
+      config: { enabled: false, negotiationStrategy: 'critical_path_first', maxParallelJobs: 2,
+        autoResolvePathLeases: true, autoPeerReviewQuorum: true },
+      swarmMetrics: { totalAutonomousRounds: 0, totalParallelJobsCompleted: 0, avgNegotiationConsensusPct: null },
+      recentRoundsHistory: [],
+    } }))
+    window.showPanel(0)
+  })
+  const actions = page.locator('button').first()
+  await page.waitForFunction(() => document.querySelectorAll('button:enabled').length >= 3 &&
+    document.body.innerText.includes('SELF_SIGNOFF_FORBIDDEN'))
+  assert.ok(await actions.isEnabled())
+  assert.doesNotMatch(await page.locator('body').innerText(), /94%|95%/)
+  await page.evaluate(() => {
+    window.fetch = () => Promise.resolve(Response.json({ error: 'PROJECT_NOT_FOUND' }, { status: 404 }))
+    window.showPanel(1)
+  })
+  await page.getByText(/PROJECT_NOT_FOUND/).first().waitFor()
+  assert.deepEqual(await page.locator('button').evaluateAll(nodes => nodes.slice(0, 3).map(n => n.disabled)),
+    [true, true, true])
   assert.deepEqual(errors, [])
   console.log('PASS empty project and late response from previous project')
 } finally {

@@ -1192,6 +1192,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
       {/* Autonomous Swarm Mode (Dynamic Task Negotiation & Parallel Jobs) */}
       <AutonomousSwarmPanel
+        key={selectedProject?.id}
         projectId={selectedProject?.id ?? null}
         refreshSignal={refreshSignal}
         onSwarmCycleCompleted={() => void loadData()}

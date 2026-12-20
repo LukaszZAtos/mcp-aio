@@ -10,6 +10,7 @@ import type { McpBridgeService } from './bridge.js'
 import type { BrainstormingArrowKind, ComplianceAndBrainstormingStore } from './compliance-brainstorming.js'
 import type { GraphStore } from './graph.js'
 import type { MemoryStore } from './memory.js'
+import { MESSAGE_CODES, MESSAGES } from '../lib/messages.js'
 import type { OrchestratorStore } from './orchestrator.js'
 import type { PolicyStore } from './policies.js'
 import type { ReflectionStore } from './reflections.js'
@@ -1451,8 +1452,8 @@ export interface AutonomousSwarmModeReport {
   swarmMetrics: {
     totalAutonomousRounds: number
     totalParallelJobsCompleted: number
-    avgNegotiationConsensusPct: number
-    zeroHumanInterventionRatePct: number
+    avgNegotiationConsensusPct: number | null
+    zeroHumanInterventionRatePct: number | null
     pathCollisionsAutoResolved: number
   }
   latestNegotiationRound: SwarmNegotiationRoundRecord | null
@@ -9922,6 +9923,18 @@ export class AgentCoordinationAndEnvHubStore {
   // 20. AUTONOMOUS SWARM MODE (DYNAMIC MULTI-AGENT NEGOTIATION & PARALLEL JOBS)
   // ==========================================================================
 
+  private async resolveSwarmProject(orchestrator: OrchestratorStore, projectId?: string | null) {
+    const projects = await orchestrator.listProjects()
+    if (projectId != null) {
+      const match = projects.find(p => p.id === projectId)
+      if (!match) throw new Error(`${MESSAGE_CODES.projectNotFound}: ${MESSAGES.projectNotFound(projectId)}`)
+      return match
+    }
+    const active = projects.find(p => p.status === 'active') ?? projects[0]
+    if (!active) throw new Error(`${MESSAGE_CODES.noActiveProject}: ${MESSAGES.noActiveProject}`)
+    return active
+  }
+
   async getAutonomousSwarmStatusReport(
     deps: {
       orchestrator: OrchestratorStore
@@ -9930,15 +9943,7 @@ export class AgentCoordinationAndEnvHubStore {
     },
     projectId?: string | null,
   ): Promise<AutonomousSwarmModeReport> {
-    const projects = await deps.orchestrator.listProjects()
-    const targetProject =
-      (projectId ? projects.find((p) => p.id === projectId) : null) ??
-      projects.find((p) => p.status === 'active') ??
-      projects[0]
-
-    if (!targetProject) {
-      throw new Error('No projects in the Orchestrator to start autonomous swarm mode.')
-    }
+    const targetProject = await this.resolveSwarmProject(deps.orchestrator, projectId)
 
     const state = await this.load()
     const nowIso = new Date().toISOString()
@@ -9962,16 +9967,12 @@ export class AgentCoordinationAndEnvHubStore {
     const totalAutonomousRounds = projectRounds.length
     const totalParallelJobsCompleted = projectRounds.reduce((sum, r) => sum + r.parallelJobsSucceededCount, 0)
     const pathCollisionsAutoResolved = projectRounds.reduce((sum, r) => sum + r.deconflictedPathCollisionsCount, 0)
-    const avgNegotiationConsensusPct =
-      projectRounds.length > 0
-        ? Math.round(
-            projectRounds.reduce((sum, r) => {
-              const avgBid =
-                r.bids.length > 0 ? r.bids.reduce((acc, b) => acc + b.compositeBidScore, 0) / r.bids.length : 94
-              return sum + avgBid
-            }, 0) / projectRounds.length,
-          )
-        : 95
+    const scoredRounds = projectRounds.filter(round => round.bids.length > 0)
+    const avgNegotiationConsensusPct = scoredRounds.length
+      ? Math.round(scoredRounds.reduce((sum, round) =>
+          sum + round.bids.reduce((total, bid) => total + bid.compositeBidScore, 0) / round.bids.length,
+        0) / scoredRounds.length)
+      : null
 
     return {
       generatedAt: nowIso,
@@ -9982,7 +9983,7 @@ export class AgentCoordinationAndEnvHubStore {
         totalAutonomousRounds,
         totalParallelJobsCompleted,
         avgNegotiationConsensusPct,
-        zeroHumanInterventionRatePct: 100,
+        zeroHumanInterventionRatePct: null,
         pathCollisionsAutoResolved,
       },
       latestNegotiationRound,
@@ -10009,15 +10010,7 @@ export class AgentCoordinationAndEnvHubStore {
       autoPeerSignOffOnQuorum?: boolean
     },
   ): Promise<AutonomousSwarmModeReport> {
-    const projects = await deps.orchestrator.listProjects()
-    let targetProject =
-      (input.projectId ? projects.find((p) => p.id === input.projectId) : null) ??
-      projects.find((p) => p.status === 'active') ??
-      projects[0]
-
-    if (!targetProject) {
-      throw new Error('No active project in the Orchestrator.')
-    }
+    let targetProject = await this.resolveSwarmProject(deps.orchestrator, input.projectId)
 
     const action = input.action ?? 'run_autonomous_cycle'
     const nowIso = new Date().toISOString()

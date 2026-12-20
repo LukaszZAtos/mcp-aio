@@ -4947,12 +4947,8 @@ export function registerOptimizationJournalTools(
       try {
         if (!deps.coordinationHub) return fail('AgentCoordinationAndEnvHubStore is not initialized.')
         const op = args.operation ?? 'status'
-        // The project id is optional: without one the call uses the active
-        // project, and with none it says so instead of writing into an empty id.
-        const projects = deps.orchestrator ? await deps.orchestrator.listProjects() : []
-        const projectId =
-          args.projectId ?? (projects.find((p) => p.status === 'active') ?? projects[0])?.id ?? undefined
-        if (!projectId) {
+        const projectId = args.projectId
+        if (!deps.orchestrator) {
           return failForProjectError(new Error(`${MESSAGE_CODES.noActiveProject}: ${MESSAGES.noActiveProject}`))!
         }
         const swarm =
@@ -5001,7 +4997,7 @@ export function registerOptimizationJournalTools(
           },
         })
       } catch (error) {
-        return fail(describeError(error))
+        return failForProjectError(error) ?? fail(describeError(error))
       }
     },
   )

@@ -19045,6 +19045,34 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
     }
     const swarmProjectId = createSwarmProjBody.project.id
 
+    // A stale selection must never read or change the current project.
+    const missingSwarm = `${base}/api/orchestrator/projects/missing-swarm-target/autonomous-swarm`
+    assert.equal((await fetch(missingSwarm, { headers: adminHeaders })).status, 404)
+    const missingToggle = await fetch(`${missingSwarm}/execute`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'toggle_autonomous_mode', enabled: true }),
+    })
+    assert.equal(missingToggle.status, 404)
+    for (const operation of ['status', 'toggle_autonomous_mode']) {
+      const result = await fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool: 'orchestrator_autonomous_swarm',
+          args: { operation, projectId: 'missing-swarm-target' },
+        }),
+      })
+      const refusal = await result.json() as { isError: boolean; output: string }
+      assert.equal(refusal.isError, true)
+      assert.match(refusal.output, /PROJECT_NOT_FOUND/)
+    }
+    const duplicateScope = await fetch(
+      `${base}/api/orchestrator/autonomous-swarm/analytics?projectId=a&projectId=b`,
+      { headers: adminHeaders },
+    )
+    assert.equal(duplicateScope.status, 400)
+
     // Execute Autonomous Swarm Cycle (run_autonomous_cycle)
     const runSwarmRes = await fetch(
       `${base}/api/orchestrator/projects/${encodeURIComponent(swarmProjectId)}/autonomous-swarm/execute`,
@@ -19068,7 +19096,7 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
         swarmMetrics: {
           totalAutonomousRounds: number
           totalParallelJobsCompleted: number
-          zeroHumanInterventionRatePct: number
+          zeroHumanInterventionRatePct: number | null
         }
         latestNegotiationRound: {
           roundId: string

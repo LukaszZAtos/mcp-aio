@@ -849,3 +849,21 @@ lista plików, produkcyjny limit i progi akceptacji pozostają bez zmian.
 Na 7d609aa3 z tą zmianą `node --import tsx scripts/memory-recall-eval.mts --gate --json`
 objął 447 plików i 5332 fragmenty. Dla 40 zamrożonych pytań trafność top 1
 wyniosła 75%, top 5 92,5%, mediana 74,385 ms i p95 85,155 ms.
+
+### Etap 8. Zakres projektu i pomiary cykli autonomicznych
+
+Raport analityczny bez filtra obejmuje wszystkie projekty. Z filtrem zwraca
+wyłącznie zapisane rundy wskazanego projektu. Pusty raport nie zawiera
+przykładowych zadań. Pole `metricSource: "simulation"` oznacza, że wykonawca
+cyklu nadal modeluje czas i tokeny. Wartości niemierzone, w tym odsetek
+interwencji człowieka i opóźnienie negocjacji, mają wartość `null`.
+
+Narzędzie `orchestrator_autonomous_swarm` może wybrać domyślny projekt tylko
+przy pominięciu identyfikatora. Jeśli projekt zniknął, odczyt i wszystkie
+trzy akcje zwracają `PROJECT_NOT_FOUND` przed zapisem. Odpowiadające im
+trasy REST zwracają HTTP 404. Powtórzony parametr filtra raportu daje HTTP 400.
+
+W katalogu `console/` test `node --import tsx tests/swarm-analytics.test.ts`
+porównuje zawartość pliku stanu po każdej odmowie. Test
+`node tests/swarm-analytics-browser.mjs` z ustawionym `CHROMIUM_PATH`
+sprawdza spóźnioną odpowiedź, pusty raport i blokadę przycisków po HTTP 404.

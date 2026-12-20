@@ -14833,7 +14833,8 @@ export async function createMcpAioApp(
       )
       sendRedactedJson(res, 200, { swarm })
     } catch (error) {
-      sendRedactedJson(res, 404, { error: describeError(error) })
+      const message = describeError(error)
+      sendRedactedJson(res, message.startsWith('PROJECT_NOT_FOUND:') ? 404 : 500, { error: message })
     }
   })
 
@@ -14884,7 +14885,8 @@ export async function createMcpAioApp(
       const projectStatus = await stores.orchestrator.getProject(req.params.id)
       sendRedactedJson(res, 200, { swarm, projectStatus })
     } catch (error) {
-      sendRedactedJson(res, 400, { error: describeError(error) })
+      const message = describeError(error)
+      sendRedactedJson(res, message.startsWith('PROJECT_NOT_FOUND:') ? 404 : 500, { error: message })
     }
   })
 
@@ -14966,7 +14968,12 @@ export async function createMcpAioApp(
   // ============================================================================
   app.get('/api/orchestrator/autonomous-swarm/analytics', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
-      const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined
+      const filter = z.string().trim().min(1).max(120).optional().safeParse(req.query.projectId)
+      if (!filter.success) {
+        sendRedactedJson(res, 400, { error: filter.error.issues[0].message, field: 'projectId' })
+        return
+      }
+      const projectId = filter.data
       const analytics = await stores.coordinationHub.getAutonomousSwarmAnalyticsReport(
         {
           orchestrator: stores.orchestrator,
