@@ -1205,6 +1205,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'consents.decision.error.forbidden': 'Немає дозволу: погодження й відхилення потребує admin (або console:*).',
   'consents.decision.error.notFound': 'Погодження не знайдено (404). Оновіть список.',
   'reflections.targetChanged': 'Ціль видалено або змінено. Перевірте її перед повторною спробою.',
+  'tasks.revisionConflict': 'Завдання змінилося. Перегляньте його перед повторною спробою.',
   'reflections.decisionConflict': 'Для цієї пропозиції вже збережено інше рішення.',
   'consents.decision.error.conflict': 'Погодження вже вирішено або його термін сплив (409). Оновіть список.',
   'consents.decision.error.invalid': 'Сервер відхилив запит (400). Перевірте ідентифікатор і рішення.',

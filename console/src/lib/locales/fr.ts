@@ -1205,6 +1205,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'consents.decision.error.forbidden': 'Autorisation manquante : approuver et refuser exige admin (ou console:*).',
   'consents.decision.error.notFound': 'Approbation introuvable (404). Actualisez la liste.',
   'reflections.targetChanged': 'La cible a été supprimée ou modifiée. Vérifiez-la avant de réessayer.',
+  'tasks.revisionConflict': 'La tâche a changé. Vérifiez son contenu avant de réessayer.',
   'reflections.decisionConflict': 'Une autre décision a déjà été enregistrée pour cette proposition.',
   'consents.decision.error.conflict': 'L’approbation est déjà décidée ou expirée (409). Actualisez la liste.',
   'consents.decision.error.invalid': 'Le serveur a rejeté la demande (400). Vérifiez l’identifiant et la décision.',

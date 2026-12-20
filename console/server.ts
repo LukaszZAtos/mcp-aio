@@ -6894,8 +6894,18 @@ export async function createMcpAioApp(
   })
 
   app.delete('/api/tasks/:id', requireScope('admin'), async (req, res) => {
-    const removed = await stores.tasks.remove(req.params.id!)
-    sendRedactedJson(res, removed ? 200 : 404, { removed })
+    const revision = z.string().datetime().optional().safeParse(req.query.expectedUpdatedAt)
+    if (!revision.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowa aktualizacja zadania.' })
+      return
+    }
+    try {
+      const removed = await stores.tasks.remove(req.params.id!, revision.data)
+      sendRedactedJson(res, removed ? 200 : 404, { removed })
+    } catch (error) {
+      if (!(error instanceof TaskConflictError)) throw error
+      sendRedactedJson(res, 409, { code: 'TASK_CONFLICT', error: error.message })
+    }
   })
 
   // --- Verifiable Goals & Execution Plans ---

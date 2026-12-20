@@ -1202,6 +1202,7 @@ export const pl = {
   'consents.decision.error.forbidden': 'Brak uprawnienia: zatwierdzanie i odrzucanie wymaga zakresu admin (albo console:*).',
   'consents.decision.error.notFound': 'Nie znaleziono zgody (404). Odśwież listę.',
   'reflections.targetChanged': 'Cel zmiany został usunięty lub zmodyfikowany. Sprawdź go przed ponowieniem.',
+  'tasks.revisionConflict': 'Zadanie zostało zmienione. Sprawdź jego aktualną treść przed ponowieniem.',
   'reflections.decisionConflict': 'Dla tej propozycji zapisano już inną decyzję.',
   'consents.decision.error.conflict': 'Zgoda jest już rozstrzygnięta lub wygasła (409). Odśwież listę.',
   'consents.decision.error.invalid': 'Serwer odrzucił żądanie (400). Sprawdź identyfikator i decyzję.',

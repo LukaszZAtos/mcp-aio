@@ -279,17 +279,27 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       })
       await loadAll()
     } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 409) await loadAll()
+      if (err instanceof ApiRequestError && err.status === 409) {
+        await loadAll()
+        setError(__t('tasks.revisionConflict'))
+        return
+      }
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaktualizowac-statusu-lbu7q5'))
     }
   }
 
-  async function handleTaskDelete(id: string) {
+  async function handleTaskDelete({ id, updatedAt }: TaskRecord) {
     setError(null)
     try {
-      await apiRequest(`/api/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      const query = new URLSearchParams({ expectedUpdatedAt: updatedAt })
+      await apiRequest(`/api/tasks/${encodeURIComponent(id)}?${query}`, { method: 'DELETE' })
       await loadAll()
     } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 409) {
+        await loadAll()
+        setError(__t('tasks.revisionConflict'))
+        return
+      }
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-zadania-nwfjrq'))
     }
   }
@@ -1304,7 +1314,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         </select>
                         <button
                           type="button"
-                          onClick={() => void handleTaskDelete(t.id)}
+                          onClick={() => void handleTaskDelete(t)}
                           aria-label={__t('usun-zadanie-0-boaaao', { 0: t.title })}
                           className="p-1.5 rounded text-muted-ink hover:text-danger cursor-pointer"
                         >

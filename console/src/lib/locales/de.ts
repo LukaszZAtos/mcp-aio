@@ -1205,6 +1205,7 @@ export const de: Record<keyof typeof pl, string> = {
   'consents.decision.error.forbidden': 'Fehlende Berechtigung: Genehmigen und Ablehnen benötigt admin (oder console:*).',
   'consents.decision.error.notFound': 'Zustimmung nicht gefunden (404). Aktualisiere die Liste.',
   'reflections.targetChanged': 'Das Ziel wurde gelöscht oder geändert. Prüfen Sie es vor einem erneuten Versuch.',
+  'tasks.revisionConflict': 'Die Aufgabe wurde geändert. Prüfen Sie sie vor einem erneuten Versuch.',
   'reflections.decisionConflict': 'Für diesen Vorschlag wurde bereits eine andere Entscheidung gespeichert.',
   'consents.decision.error.conflict': 'Die Zustimmung ist bereits entschieden oder abgelaufen (409). Aktualisiere die Liste.',
   'consents.decision.error.invalid': 'Der Server hat die Anfrage abgelehnt (400). Prüfe Kennung und Entscheidung.',

@@ -3,6 +3,16 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Shared task deletion
+
+The console now checks the task revision before deleting a shared task.
+After a conflict it refreshes the list and asks the operator to review the
+new state. MCP clients can pass `expectedUpdatedAt` from `task_list` with
+`detail: full` to `task_remove`. The REST endpoint accepts the same query
+parameter. Omitting it preserves legacy unconditional deletion.
+
 ## 0.1.73 - 2026-12-20
 
 ### Gateway self-use: grep paths, HTTP headers and test reports (R369)

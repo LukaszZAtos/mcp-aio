@@ -85,12 +85,13 @@ try {
     note: JSON.stringify({ ...handoff, reviewer: reviewer.name, decision: 'accepted', evidence: 'result.txt verified' }) }
   const accepted = await reviewer.call('task_update', decision)
   assert.equal(await reviewer.call('task_update', decision, true), null)
+  assert.equal(await other.call('task_remove', { id, expectedUpdatedAt: pending.updatedAt }, true), null)
   const final = (await other.call('task_list', { detail: 'full' })).tasks
   assert.equal(final.length, 1)
   assert.deepEqual(final[0], accepted.task)
   assert.equal(final[0].status, 'done')
   assert.equal(final[0].note, decision.note)
-  console.log(JSON.stringify({ claims: 2, winners: 1, takeovers: 1, accepted: 1, duplicateRejected: true }))
+  console.log(JSON.stringify({ claims: 2, winners: 1, takeovers: 1, accepted: 1, duplicateRejected: true, staleDeleteRejected: true }))
 } finally {
   await Promise.allSettled(clients.map(client => client.close()))
   await rm(home, { recursive: true, force: true })

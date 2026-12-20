@@ -180,12 +180,16 @@ export class TaskStore {
     }
   }
 
-  async remove(id: string): Promise<boolean> {
+  async remove(id: string, expectedUpdatedAt?: string): Promise<boolean> {
     return withLock(this.lockDir, 'tasks', async () => {
       const tasks = await this.load()
-      const next = tasks.filter((t) => t.id !== id)
-      if (next.length === tasks.length) return false
-      await this.persist(next)
+      const index = tasks.findIndex(task => task.id === id)
+      if (index < 0) return false
+      if (expectedUpdatedAt !== undefined && tasks[index]!.updatedAt !== expectedUpdatedAt) {
+        throw new TaskConflictError()
+      }
+      tasks.splice(index, 1)
+      await this.persist(tasks)
       return true
     })
   }

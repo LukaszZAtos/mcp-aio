@@ -40,7 +40,24 @@ try {
     assert.equal((await write({ title: '   ' }, id)).status, 400)
     assert.equal((await write({ expectedUpdatedAt: 'bad' }, id)).status, 400)
     assert.equal((await stores.tasks.list())[0].updatedAt, winner.task.updatedAt)
+    const remove = (revision?: string) => fetch(url + '/' + id +
+      (revision === undefined ? '' : '?expectedUpdatedAt=' + encodeURIComponent(revision)), {
+      method: 'DELETE', headers: { Authorization: 'Bearer ' + token },
+    })
+    const stale = await remove(expectedUpdatedAt)
+    assert.equal(stale.status, 409)
+    assert.equal((await stale.json()).code, 'TASK_CONFLICT')
+    assert.equal((await remove('bad')).status, 400)
+    assert.equal((await remove('')).status, 400)
+    assert.deepEqual((await stores.tasks.list())[0], winner.task)
     assert.equal((await write({ note: 'legacy client' }, id)).status, 200)
+    const current = (await stores.tasks.list())[0]
+    assert.equal((await remove(current.updatedAt)).status, 200)
+    assert.equal((await remove(current.updatedAt)).status, 404)
+    const legacy = await (await write({ title: 'Legacy delete' })).json()
+    assert.equal((await fetch(url + '/' + legacy.task.id, {
+      method: 'DELETE', headers: { Authorization: 'Bearer ' + token },
+    })).status, 200)
   } finally {
     server.close()
     await stopBackground()

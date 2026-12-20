@@ -159,13 +159,14 @@ export function registerTaskTools(
       description: 'Permanently remove a task by ID.',
       inputSchema: z.object({
         id: z.string().min(1).max(80),
+        expectedUpdatedAt: z.string().datetime().optional().describe('Pass updatedAt from task_list (detail: full) to reject stale deletes. On TASK_CONFLICT, reread the task.'),
       }),
       outputSchema: outputSchemaFor('task_remove'),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
-        const removed = await tasks.remove(args.id)
+        const removed = await tasks.remove(args.id, args.expectedUpdatedAt)
         return okJson({ id: args.id, removed })
       } catch (error) {
         return fail(describeError(error))

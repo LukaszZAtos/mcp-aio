@@ -726,3 +726,18 @@ W `npm run eval:skills` zachowano 48/48 trafień i 24/24 wstrzymań.
 skillu zarówno dobór przez serwer, jak i brak rekomendacji w wyniku
 `trace_optimize_prompt`. Test `tests/skill-routing.test.ts` sprawdza
 wyszukiwanie i wybór przy różnych zapisach numeru wersji.
+
+### Etap 6. Usuwanie zadania po przejęciu przez innego agenta
+
+W konsoli i wbudowanym serwerze MCP `task_remove` przyjmuje
+`expectedUpdatedAt` z `task_list` w trybie `detail: full`. W REST przekaż
+tę wartość jako parametr zapytania `DELETE /api/tasks/:id`. Konsola robi
+to automatycznie. Sprawdzenie i usunięcie odbywają się pod blokadą zadań.
+Konflikt zwraca `TASK_CONFLICT` (HTTP 409) i wymaga ponownego odczytu oraz
+decyzji. Starsi klienci bez tego pola nadal usuwają bezwarunkowo.
+
+Test `npm run eval:handoff` obejmuje próbę usunięcia zaakceptowanego wyniku
+na podstawie stanu sprzed recenzji. `node --import tsx tests/task-conflict.test.ts`
+sprawdza też błędny format, usunięcie aktualnej wersji, brak rekordu i starszy
+protokół. W pomiarze schematów zmiana dodaje 241 tokenów do profili `full`
+i `orchestrator`. Pozostałe pięć profili zachowuje dotychczasowe rozmiary.
