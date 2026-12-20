@@ -1,0 +1,15 @@
+[Unit]
+Description=Retain public MCP-AIO console chunks across restarts
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/mcp-aio/retain_assets.py
+ProtectSystem=strict
+ReadWritePaths=/srv/mcp-aio-static/live/assets
+ProtectHome=true
+PrivateNetwork=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+MemoryMax=192M
+TimeoutStartSec=30

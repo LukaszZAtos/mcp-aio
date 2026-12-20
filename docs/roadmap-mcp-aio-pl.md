@@ -146,3 +146,13 @@ W `console/` uruchom `npm run eval:handoff`. Dwa osobne procesy MCP przez stdio 
 `node --import tsx tests/task-conflict.test.ts` sprawdza konflikt przez lokalne API, walidację, brak nadpisania i zgodność z klientem bez kontroli wersji.
 
 Test powtarza odczyt `task_list` z identycznymi argumentami po konflikcie i odczyt `handover_list` po zapisie przez inną sesję. Obydwie listy omijają pamięć podręczną odpowiedzi sesji. Skrócona lista zadań nadal zawiera tylko identyfikator, tytuł i status.
+
+### Ciągłość konsoli po aktualizacji hosta
+
+Timer opisany w [scripts/host](../scripts/host/README.md) co minutę kopiuje
+publiczne moduły JS i CSS potwierdzonego wydania. Caddy obsługuje je także
+podczas restartu procesu konsoli. Pliki wycofane pozostają dostępne przez
+siedem dni od wykrycia zmiany. Przywrócenie wydania zeruje ten okres.
+Kontrola po przełączeniu hosta potwierdziła zgodność 113 plików przez HTTPS
+i import obu wersji AgentCollaborationView w Chromium. Testy lokalne obejmują
+też zmianę wydania, odmowę publikacji i powrót do wcześniejszej wersji.
