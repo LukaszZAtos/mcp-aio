@@ -36,7 +36,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
   const setReport = useCallback((next: ResourceNotificationPollReport) => {
     const interval = next?.config?.pollingIntervalMs
     if (!Number.isFinite(interval) || interval <= 0 || interval > 2_147_483_647) return
-    if (!Array.isArray(next.notifications) || next.notifications.some(item => !item || typeof item.status !== 'string')) return
+    if (!Array.isArray(next.notifications) || next.notifications.some(item => !item || typeof item.status !== 'string' || typeof item.fingerprint !== 'string')) return
     const evaluated = Date.parse(next.evaluatedAt)
     if (!Number.isFinite(evaluated)) return
     setLastReport(prev => prev && Date.parse(prev.evaluatedAt) > evaluated ? prev : next)
@@ -46,6 +46,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
   const [recentPauseFeedback, setRecentPauseFeedback] = useState<{
     id: string
     message: string
+    failed?: boolean
   } | null>(null)
   // The alert cards are tall, so they start collapsed and never cover the console
   // until the operator opens them.
@@ -122,6 +123,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
     } catch (err) {
       setRecentPauseFeedback({
         id: notif.id,
+        failed: true,
         message: err instanceof Error ? err.message : t('toasts.pauseFailed'),
       })
     } finally {
@@ -331,13 +333,13 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
       {/* Confirmation banner when a task was just paused directly from the toast */}
       {recentPauseFeedback && (
         <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-ok/40 bg-raised/95 p-3 text-xs text-ok shadow-2xl backdrop-blur"
+          role={recentPauseFeedback.failed ? 'alert' : 'status'}
+          className={`flex items-start gap-2.5 rounded-lg border bg-raised/95 p-3 text-xs shadow-2xl backdrop-blur ${recentPauseFeedback.failed ? 'border-danger text-danger' : 'border-ok/40 text-ok'}`}
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
+          {recentPauseFeedback.failed ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-ok">
-              {t('toasts.pausedHeading')}
+            <div className="font-semibold">
+              {recentPauseFeedback.failed ? t('toasts.pauseFailed') : t('toasts.pausedHeading')}
             </div>
             <p className="mt-0.5 text-xs leading-relaxed text-ink">
               {recentPauseFeedback.message}
@@ -356,6 +358,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
       {/* Active System-Level Toast Cards */}
       {!minimized &&
         activeToasts.slice(0, 3).map((notif) => {
+          const simulated = notif.fingerprint.startsWith('custom:')
           const isCritical = notif.severity === 'critical'
           const isPausing = Boolean(pausingIds[notif.id])
           const isDismissing = Boolean(dismissingIds[notif.id])
@@ -409,6 +412,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
 
               {/* Message */}
               <p className="mt-2 text-xs leading-relaxed text-ink">
+                {simulated && <strong>{t('learning.sim.badge')} · </strong>}
                 {notif.message}
               </p>
 
@@ -474,7 +478,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
 
               {/* Action Row: Shortcut Button to Pause Task Directly from Notification */}
               <div className="mt-3 flex items-center justify-between gap-2">
-                <button
+                {!simulated && (<button
                   type="button"
                   disabled={isPausing}
                   onClick={() => void handlePauseTask(notif)}
@@ -488,9 +492,9 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   <span>
                     {isPausing ? t('toasts.pausing') : t('toasts.pauseTask')}
                   </span>
-                </button>
+                </button>)}
 
-                {onNavigate && (
+                {!simulated && onNavigate && (
                   <button
                     type="button"
                     onClick={() =>

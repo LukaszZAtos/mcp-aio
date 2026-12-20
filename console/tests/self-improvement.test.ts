@@ -10333,12 +10333,8 @@ async function runTests(): Promise<void> {
               }>
             }
             assert.equal(pollBody.config.thresholdPct, 80)
-            assert.ok(
-              pollBody.summary.activeToastCount >= 2,
-              'Expected seeded >=80% token and memory budget notifications',
-            )
-            assert.ok(pollBody.notifications.some((n) => n.resourceType === 'token_budget' && n.utilizationPct >= 80))
-            assert.ok(pollBody.notifications.some((n) => n.resourceType === 'memory_budget' && n.utilizationPct >= 80))
+            assert.ok(!pollBody.notifications.some(n => ['rnotif_token_sec_auditor', 'rnotif_mem_rag_indexer'].includes(n.id)))
+            const projectsBeforeSimulation = await stores.orchestrator.listProjects()
 
             // 32b. Simulate a new ≥80% agent token/memory budget spike via POST /api/resource-notifications/simulate
             const simRes = await fetch(`${base}/api/resource-notifications/simulate`, {
@@ -10377,7 +10373,7 @@ async function runTests(): Promise<void> {
             assert.equal(simBody.notification.tokenUtilizationPct, 88)
             assert.equal(simBody.notification.status, 'active')
 
-            // 32c. Pause the task directly from the notification shortcut via POST /api/resource-notifications/:id/pause-task
+            // 32c. Reject real actions on a simulated alert via POST /api/resource-notifications/:id/pause-task
             const pauseRes = await fetch(
               `${base}/api/resource-notifications/${encodeURIComponent(simBody.notification.id)}/pause-task`,
               {
@@ -10385,23 +10381,9 @@ async function runTests(): Promise<void> {
                 headers: adminHeaders,
               },
             )
-            assert.equal(pauseRes.status, 200)
-            const pauseBody = (await pauseRes.json()) as {
-              paused: boolean
-              workstreamPaused: boolean
-              governorAction: string
-              confirmationMessage: string
-              notification: {
-                id: string
-                status: 'active' | 'paused' | 'dismissed'
-                pausedAt: string | null
-              }
-            }
-            assert.equal(pauseBody.paused, true)
-            assert.equal(pauseBody.governorAction, 'paused_by_governor')
-            assert.equal(pauseBody.notification.status, 'paused')
-            assert.ok(pauseBody.notification.pausedAt)
-            assert.ok(pauseBody.confirmationMessage.includes('Heavy Inference Worker'))
+            assert.equal(pauseRes.status, 409)
+            assert.match((await pauseRes.json()).error, /Simulation only/)
+            assert.deepEqual(await stores.orchestrator.listProjects(), projectsBeforeSimulation)
 
             // 32d. Fetch Agent Setup Assistant overview via GET /api/agent-setup
             const setupGetRes = await fetch(`${base}/api/agent-setup`, {

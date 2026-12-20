@@ -30,7 +30,11 @@ try {
     const response = (second, thresholdPct) => Response.json({
       evaluatedAt: new Date(second * 1000).toISOString(),
       config: { thresholdPct, pollingIntervalMs: 60000 },
-      notifications: [],
+      notifications: second === 5 ? ['custom:example', 'run:real:token_budget'].map(fingerprint => ({
+        id: fingerprint, fingerprint, status: 'active', utilizationPct: 95, thresholdPct, resourceType: 'token_budget',
+        agentName: fingerprint, tokensUsed: 950, maxTokenBudget: 1000, tokenUtilizationPct: 95,
+        memoryBytesUsed: 0, maxMemoryBytes: 1024, memoryUtilizationPct: 0,
+      })) : [],
     })
     window.fetch = async (url, options) => {
       if (options.method === 'PATCH') return Response.json({ report: await response(3, 90).json() })
@@ -63,6 +67,13 @@ try {
   assert.ok(await current.isVisible(), 'old poll must not undo the saved threshold')
   await finish(2, 4, 85)
   await page.getByText(/85%.*0 active/).waitFor()
+  await page.evaluate(() => window.refresh(5))
+  await finish(3, 5, 85)
+  await page.getByTitle('Expand the toast notifications').click()
+  const simulated = page.getByRole('alert').filter({ hasText: 'custom:example' })
+  await simulated.getByText(/Report simulation/).waitFor()
+  assert.equal(await simulated.getByRole('button', { name: 'Pause task' }).count(), 0)
+  await page.getByRole('alert').filter({ hasText: 'run:real' }).getByRole('button', { name: 'Pause task' }).waitFor()
   assert.deepEqual(errors, [])
   console.log('PASS notification poll coalescing and stale response handling')
 } finally {

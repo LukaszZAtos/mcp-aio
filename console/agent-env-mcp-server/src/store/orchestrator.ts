@@ -1695,6 +1695,7 @@ export class OrchestratorStore {
     projectId: string,
     updates: Array<{
       workstreamId: string
+      expectedOwner?: { agentId: string; lastRunId: string | null }
       nextStatus?: WorkstreamStatus
       nextPriority?: WorkstreamPriority
       governorAction: GovernorActionState
@@ -1714,6 +1715,10 @@ export class OrchestratorStore {
 
       for (const upd of updates) {
         const ws = project.workstreams.find((w) => w.id === upd.workstreamId)
+        if (upd.expectedOwner && (
+          !ws || ws.agentId !== upd.expectedOwner.agentId || ws.lastRunId !== upd.expectedOwner.lastRunId ||
+          ws.status === 'done' || ws.status === 'paused' || project.status === 'completed'
+        )) return null
         if (!ws) continue
         if (upd.nextStatus !== undefined) ws.status = upd.nextStatus
         if (upd.nextPriority !== undefined) ws.priority = upd.nextPriority

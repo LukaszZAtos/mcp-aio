@@ -11771,13 +11771,14 @@ export async function createMcpAioApp(
           runs: stores.runs,
           orchestrator: stores.orchestrator,
           onPauseRun: async (runId: string) => {
-            await runner.requestCancel(runId)
+            const run = await runner.requestCancel(runId)
+            return run.status === 'cancelled' || run.status === 'cancelling'
           },
         },
         caller.label || 'operator',
       )
       if (!result.paused || !result.notification) {
-        sendRedactedJson(res, 404, { error: result.confirmationMessage })
+        sendRedactedJson(res, result.notification ? 409 : 404, { error: result.confirmationMessage })
         return
       }
       const report = await stores.resourceNotifications.pollGovernorNotifications({
@@ -11794,7 +11795,7 @@ export async function createMcpAioApp(
         agentId: result.notification.agentId,
         taskId: result.notification.taskId,
       })
-      hub.publish('orchestrator_updated', {
+      if (result.workstreamPaused) hub.publish('orchestrator_updated', {
         projectId: result.notification.projectId,
         action: 'paused_from_resource_toast',
       })

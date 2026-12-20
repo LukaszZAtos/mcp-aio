@@ -213,79 +213,6 @@ function defaultResourceNotificationConfig(): ResourceNotificationServiceConfig 
   }
 }
 
-function createSeededNotifications(nowIso: string): ResourceGovernorNotification[] {
-  return [
-    {
-      id: 'rnotif_token_sec_auditor',
-      fingerprint: 'seed:agent-security-auditor:token_budget',
-      agentId: 'agent-security-auditor',
-      agentName: 'Security & Policy Auditor',
-      role: 'MCP security and secret redaction auditor',
-      taskId: 'ws_security_audit_01',
-      taskTitle: 'Deep audit of execution traces, PolicyGate rules and credential leaks in the RAG pipeline',
-      taskKind: 'orchestrator_workstream',
-      projectId: 'proj_mcp_core_v2',
-      projectName: 'MCP core development and autonomous Dojo',
-      workstreamId: 'ws_security_audit_01',
-      runId: null,
-      resourceType: 'token_budget',
-      utilizationPct: 86.4,
-      tokenUtilizationPct: 86.4,
-      memoryUtilizationPct: 64.2,
-      tokensUsed: 69_120,
-      maxTokenBudget: 80_000,
-      memoryBytesUsed: 328_704,
-      maxMemoryBytes: 512_000,
-      thresholdPct: 80,
-      severity: 'warning',
-      status: 'active',
-      message:
-        'Agent "Security & Policy Auditor" reached 86.4% of the token budget (69120 / 80000 tok.) in the PolicyGate audit task.',
-      recommendedAction:
-        'Pause the task straight from the notification or enable session compaction to avoid a hard budget cutoff.',
-      triggeredAt: nowIso,
-      updatedAt: nowIso,
-      pausedAt: null,
-      dismissedAt: null,
-      pauseConfirmationNote: null,
-    },
-    {
-      id: 'rnotif_mem_rag_indexer',
-      fingerprint: 'seed:agent-rag-synthesizer:memory_budget',
-      agentId: 'agent-rag-synthesizer',
-      agentName: 'RAG & Knowledge Vault Synthesizer',
-      role: 'Hybrid index and knowledge vault synthesiser',
-      taskId: 'ws_rag_vault_sync_02',
-      taskTitle: 'Vector indexing of documentation and SHA-256 chain verification in the knowledge vault',
-      taskKind: 'orchestrator_workstream',
-      projectId: 'proj_mcp_core_v2',
-      projectName: 'MCP core development and autonomous Dojo',
-      workstreamId: 'ws_rag_vault_sync_02',
-      runId: null,
-      resourceType: 'memory_budget',
-      utilizationPct: 91.5,
-      tokenUtilizationPct: 74.0,
-      memoryUtilizationPct: 91.5,
-      tokensUsed: 37_000,
-      maxTokenBudget: 50_000,
-      memoryBytesUsed: 468_480,
-      maxMemoryBytes: 512_000,
-      thresholdPct: 80,
-      severity: 'critical',
-      status: 'active',
-      message:
-        'Agent "RAG & Knowledge Vault Synthesizer" passed the 80% threshold and reached 91.5% of the working memory budget (457.5 KB / 500 KB).',
-      recommendedAction:
-        'Pause the task with one click from the notification or move large dumps to the ArtifactSpillStore.',
-      triggeredAt: nowIso,
-      updatedAt: nowIso,
-      pausedAt: null,
-      dismissedAt: null,
-      pauseConfirmationNote: null,
-    },
-  ]
-}
-
 function isResourceNotificationFile(value: unknown): boolean {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
     Array.isArray((value as Partial<PersistedResourceNotificationState>).notifications)
@@ -305,11 +232,10 @@ export class ResourceNotificationStore {
     const read = await readJsonStateFile(this.filePath, { store: 'resource-notifications', validate: isResourceNotificationFile })
     if (!read.ok) return
     if (read.missing) {
-      const now = new Date().toISOString()
       const initial: PersistedResourceNotificationState = {
         version: 1,
         config: defaultResourceNotificationConfig(),
-        notifications: createSeededNotifications(now),
+        notifications: [],
       }
       await writeFileAtomic(this.filePath, `${JSON.stringify(initial, null, 2)}\n`)
     }
@@ -320,11 +246,10 @@ export class ResourceNotificationStore {
     const read = await readJsonStateFile(this.filePath, { store: 'resource-notifications', validate: isResourceNotificationFile })
     if (!read.ok) throw read.error
     if (read.missing) {
-      const now = new Date().toISOString()
       return {
         version: 1,
         config: defaultResourceNotificationConfig(),
-        notifications: createSeededNotifications(now),
+        notifications: [],
       }
     }
     const parsed = read.value as Partial<PersistedResourceNotificationState>
@@ -334,7 +259,9 @@ export class ResourceNotificationStore {
         ...defaultResourceNotificationConfig(),
         ...(parsed.config ?? {}),
       },
-      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      notifications: Array.isArray(parsed.notifications)
+        ? parsed.notifications.filter(n => !n.fingerprint.startsWith('seed:'))
+        : [],
     }
   }
 
@@ -492,10 +419,12 @@ export class ResourceNotificationStore {
                 ? 'token_budget'
                 : 'memory_budget'
           const fp = `ws:${project.id}:${ws.id}:${resourceType}`
-          const existing = byFingerprint.get(fp)
+          // A button in an older tab must not become a control for a different assignment.
+          const prior = byFingerprint.get(fp)
+          const existing = prior && prior.agentId === ws.agentId && prior.runId === ws.lastRunId ? prior : undefined
 
           const isWorkstreamPaused =
-            ws.status === 'paused' || ws.governorAction === 'paused_by_governor' || existing?.status === 'paused'
+            ws.status === 'paused' || ws.governorAction === 'paused_by_governor'
           const effectiveStatus: ResourceNotificationStatus = isWorkstreamPaused
             ? 'paused'
             : existing?.status === 'dismissed'
@@ -542,7 +471,7 @@ export class ResourceNotificationStore {
         }
       }
 
-      // Sync seeded notifications with current thresholdPct
+      // Sync notifications with current thresholdPct
       for (const notif of byFingerprint.values()) {
         notif.thresholdPct = thresholdPct
       }
@@ -657,7 +586,7 @@ export class ResourceNotificationStore {
           input.resourceType === 'memory_budget'
             ? `Agent "${input.agentName || input.agentId}" reached ${memoryPct}% of the memory budget (${Math.round(memUsed / 1024)} KB / ${Math.round(maxMem / 1024)} KB).`
             : `Agent "${input.agentName || input.agentId}" reached ${tokenPct}% of the token budget (${input.tokensUsed.toLocaleString()} / ${maxTokens.toLocaleString()} tok.).`,
-        recommendedAction: 'Pause the task straight from the notification to prevent OOM overload or a budget overrun.',
+        recommendedAction: 'Simulation only. Dismiss this notification after reviewing it.',
         triggeredAt: now,
         updatedAt: now,
         pausedAt: null,
@@ -679,7 +608,7 @@ export class ResourceNotificationStore {
     deps: {
       runs: RunStore
       orchestrator: OrchestratorStore
-      onPauseRun?: (runId: string) => Promise<void>
+      onPauseRun?: (runId: string) => Promise<boolean>
     },
     actor = 'operator',
   ): Promise<{
@@ -687,100 +616,57 @@ export class ResourceNotificationStore {
     notification: ResourceGovernorNotification | null
     workstreamPaused: boolean
     runPaused: boolean
-    governorAction: 'paused_by_governor'
+    governorAction: 'paused_by_governor' | null
     confirmationMessage: string
   }> {
     return withLock(this.lockDir, 'resource-notifications', async () => {
       const state = await this.load()
       const notif = state.notifications.find((n) => n.id === notificationId)
-      if (!notif) {
-        return {
-          paused: false,
-          notification: null,
-          workstreamPaused: false,
-          runPaused: false,
-          governorAction: 'paused_by_governor',
-          confirmationMessage: `No resource notification with id "${notificationId}" found.`,
-        }
+      const refuse = (confirmationMessage: string) => ({
+        paused: false, notification: notif ?? null, workstreamPaused: false, runPaused: false,
+        governorAction: null, confirmationMessage,
+      })
+      if (!notif) return refuse('Resource notification not found.')
+      if (notif.fingerprint.startsWith('custom:')) return refuse('Simulation only. No live task was paused.')
+      if (notif.status !== 'active' || notif.utilizationPct < state.config.thresholdPct) {
+        return refuse('This alert is no longer active.')
       }
 
-      const now = new Date().toISOString()
       let workstreamPaused = false
       let runPaused = false
-
-      // 1. If there is a bound Dojo run, pause/cancel it
-      if (notif.runId) {
-        try {
-          if (deps.onPauseRun) {
-            await deps.onPauseRun(notif.runId)
-            runPaused = true
-          } else {
-            const run = await deps.runs.get(notif.runId)
-            if (run && (run.status === 'running' || run.status === 'queued' || run.status === 'awaiting_approval')) {
-              await deps.runs.appendStep(run.id, {
-                kind: 'system',
-                title: `Task paused from the resource notification service (${notif.utilizationPct}% of budget)`,
-                outputExcerpt: `Operator (${actor}) paused the task after the ${notif.thresholdPct}% budget threshold was passed (${notif.resourceType}).`,
-              })
-              await deps.runs.transition(run.id, 'cancelled', {
-                errorReason: `Paused by the resource notification service at ${notif.utilizationPct}% of budget.`,
-              })
-              runPaused = true
-            }
-          }
-        } catch {
-          // non-fatal if run already finished
+      if (notif.taskKind === 'dojo_run' && notif.runId && notif.taskId === notif.runId &&
+          notif.fingerprint === `run:${notif.runId}:token_budget`) {
+        const run = await deps.runs.get(notif.runId)
+        if (!run || !['running', 'queued', 'awaiting_approval'].includes(run.status)) {
+          return refuse('Run is no longer active.')
         }
-      }
-
-      // 2. If there is an Orchestrator project/workstream, pause the workstream via Global Resource Governor contract
-      try {
-        const projects = await deps.orchestrator.listProjects()
-        const targetProject =
-          projects.find((p) => p.id === notif.projectId) ?? projects.find((p) => p.status === 'active') ?? projects[0]
-        if (targetProject) {
-          const matchingWs =
-            targetProject.workstreams.find(
-              (w) =>
-                (notif.workstreamId && w.id === notif.workstreamId) ||
-                w.agentId === notif.agentId ||
-                w.agentName === notif.agentName,
-            ) ?? null
-
-          if (matchingWs) {
-            await deps.orchestrator.applyGovernorWorkstreamUpdates(targetProject.id, [
-              {
-                workstreamId: matchingWs.id,
-                nextStatus: 'paused',
-                governorAction: 'paused_by_governor',
-                governorNote: `Paused from the toast notification (${notif.utilizationPct}% of budget >= ${notif.thresholdPct}%) by ${actor}.`,
-                eventAction: 'paused_workstream',
-                reason: `Resource notification service: paused task "${notif.taskTitle}" of agent "${notif.agentName}" at ${notif.utilizationPct}% budget usage.`,
-                tokensUsedAtEvent: notif.tokensUsed,
-                memoryBytesAtEvent: notif.memoryBytesUsed,
-              },
-            ])
-            workstreamPaused = true
-          } else {
-            // Ensure the agent workstream is registered in paused state so Orchestrator reflects the pause
-            await deps.orchestrator.upsertWorkstream(targetProject.id, {
-              workstreamId: notif.workstreamId ?? undefined,
-              agentId: notif.agentId,
-              agentName: notif.agentName,
-              role: notif.role,
-              goal: notif.taskTitle,
-              status: 'paused',
-              governorAction: 'paused_by_governor',
-              governorNote: `Paused from the toast notification (${notif.utilizationPct}% of budget >= ${notif.thresholdPct}%) by ${actor}.`,
-              progressNote: `Task paused at ${notif.utilizationPct}% of the budget (${notif.resourceType}).`,
-            })
-            workstreamPaused = true
-          }
+        if (deps.onPauseRun) {
+          runPaused = await deps.onPauseRun(run.id)
+        } else {
+          const updated = await deps.runs.transition(run.id, 'cancelled', {
+            errorReason: `Stopped by the resource notification service at ${notif.utilizationPct}% of budget.`,
+          })
+          runPaused = updated.status === 'cancelled'
         }
-      } catch {
-        // non-fatal
+      } else if (notif.taskKind === 'orchestrator_workstream' && notif.projectId && notif.workstreamId &&
+                 notif.taskId === notif.workstreamId &&
+                 notif.fingerprint === `ws:${notif.projectId}:${notif.workstreamId}:${notif.resourceType}`) {
+        // lastRunId is attribution metadata, never a second cancellation target.
+        const updated = await deps.orchestrator.applyGovernorWorkstreamUpdates(notif.projectId, [{
+          workstreamId: notif.workstreamId,
+          expectedOwner: { agentId: notif.agentId, lastRunId: notif.runId },
+          nextStatus: 'paused',
+          governorAction: 'paused_by_governor',
+          governorNote: `Paused from the toast notification (${notif.utilizationPct}% of budget) by ${actor}.`,
+          eventAction: 'paused_workstream',
+          reason: `Resource notification service: paused task "${notif.taskTitle}" of agent "${notif.agentName}".`,
+          tokensUsedAtEvent: notif.tokensUsed,
+          memoryBytesAtEvent: notif.memoryBytesUsed,
+        }])
+        workstreamPaused = !!updated?.workstreams.some(w => w.id === notif.workstreamId && w.status === 'paused')
       }
-
+      if (!workstreamPaused && !runPaused) return refuse('The alert no longer matches an active task.')
+      const now = new Date().toISOString()
       notif.status = 'paused'
       notif.pausedAt = now
       notif.updatedAt = now

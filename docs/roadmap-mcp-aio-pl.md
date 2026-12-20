@@ -903,3 +903,21 @@ Użytkownik może przejść do dziennika interakcji bez przeładowania dokumentu
 Po powrocie i ręcznym przeładowaniu widok współpracy otwiera się poprawnie.
 Test sprawdza liczbę pobrań i brak nieobsłużonych wyjątków w przeglądarce.
 Przyczyna historycznego błędu 502 na produkcji pozostaje niepotwierdzona.
+
+### Etap 9. Izolacja alertów testowych od zadań
+
+Nowy magazyn powiadomień startuje pusty. Starsze przykładowe alerty `seed:`
+są odfiltrowywane. Symulacje `custom:` można zamknąć. Próba wstrzymania
+zadania z takiego alertu zwraca HTTP 409, a wynik MCP zawiera `paused: false`.
+Nie cofamy wcześniejszych operacji na projektach.
+
+Dla rzeczywistego alertu zadania sprawdzamy identyfikatory projektu,
+zadania, agenta i ostatniego uruchomienia pod blokadą projektu. Zmiana
+przypisania unieważnia stary przycisk. Alert zadania nie anuluje ostatniego
+uruchomienia. Osobna akcja dla alertu Dojo zleca anulowanie konkretnego
+uruchomienia, bez modyfikowania projektów.
+
+W katalogu `console/` test `node --import tsx tests/resource-notification-targets.test.ts`
+sprawdza przypisanie, zmianę uruchomienia i ponowne kliknięcie. Test
+`node tests/notification-refresh-browser.mjs` wymaga `CHROMIUM_PATH` i sprawdza,
+czy przycisk jest dostępny wyłącznie przy rzeczywistym alercie.
