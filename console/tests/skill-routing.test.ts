@@ -351,3 +351,32 @@ try {
 } finally {
   await rm(syncHome, { recursive: true, force: true })
 }
+
+const usageHome = await mkdtemp(join(tmpdir(), 'registry-usage-'))
+try {
+  const hub = new AgentCoordinationAndEnvHubStore(join(usageHome, 'hub.json'))
+  const slug = 'measurement-fixture'
+  const entry = await hub.registerUniversalSkill({}, {
+    name: slug, description: 'Measured outcomes', instructions: 'Fixture instructions',
+    authorAgentId: 'publisher', pinnedMcpTools: ['fixture_measurement'],
+  })
+  assert.deepEqual([entry.usageCount, entry.successCount, entry.failureCount, entry.pullCount], [0, 0, 0, 0])
+  assert.deepEqual(entry.pulledByAgents, [])
+  assert.equal(entry.effectivenessRankScore, 0)
+  const report = await hub.suggestDojoSkillsAndToolsFromRegistry({}, { taskDescription: 'measurement fixture', limit: 15 })
+  const suggestion = report.suggestedSkills.find(item => item.skillSlug === slug)
+  assert.equal(suggestion?.estimatedSuccessRateLiftPct, 0)
+  assert.equal(suggestion?.usageCount, 0)
+  const failed = await hub.recordUniversalSkillUsage({ slug, succeeded: false })
+  assert.equal(failed.successRatePct, 0)
+  assert.equal(failed.latencySamples, 0)
+  assert.equal(failed.tokensSavedSamples, 0)
+  await hub.recordUniversalSkillUsage({ slug, succeeded: true, latencyMs: 200 })
+  await hub.recordUniversalSkillUsage({ slug, succeeded: true, tokensSaved: 1200 })
+  const final = await hub.recordUniversalSkillUsage({ slug, succeeded: true, latencyMs: 0, tokensSaved: 400 })
+  assert.deepEqual([final.usageCount, final.failureCount, final.successRatePct], [4, 1, 75])
+  assert.deepEqual([final.avgLatencyMs, final.latencySamples], [100, 2])
+  assert.deepEqual([final.avgTokensSaved, final.tokensSavedSamples], [800, 2])
+} finally {
+  await rm(usageHome, { recursive: true, force: true })
+}

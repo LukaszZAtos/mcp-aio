@@ -4494,7 +4494,10 @@ export function DojoRunsView({
                           </div>
                           <div className="flex items-center justify-between gap-2 font-mono tabular-nums">
                             <span className="text-xs font-semibold text-ok block">
-                              +{toolSug.estimatedSuccessRateLiftPct}{__t('sukcesu-35jkct')}{' '}</span>
+                              {toolSug.estimatedSuccessRateLiftPct > 0
+                                ? <>+{toolSug.estimatedSuccessRateLiftPct}{__t('sukcesu-35jkct')}</>
+                                : '—'}
+                            </span>
                             <span className="text-micro text-muted-ink">
                               {__t('trafnosc-27ogcx')}{' '}{toolSug.relevanceScorePct}%
                             </span>
@@ -4508,7 +4511,9 @@ export function DojoRunsView({
 
                       <div className="pt-2 border-t border-line/80 flex items-center justify-between gap-2">
                         <span className="text-micro font-mono tabular-nums text-muted-ink">
-                          {__t('hist-skutecznosc-75ild7')}{' '}{toolSug.historicalSuccessRatePct}{__t('oszczednosc-7mdof0')}{toolSug.avgTokensSaved} tok
+                          {toolSug.usageCount === 0 ? '—' : (
+                            <>{__t('hist-skutecznosc-75ild7')}{' '}{toolSug.historicalSuccessRatePct}{__t('oszczednosc-7mdof0')}{toolSug.tokensSavedSamples === 0 ? '—' : toolSug.avgTokensSaved} tok</>
+                          )}
                         </span>
                         <button
                           type="button"

@@ -13742,7 +13742,7 @@ export async function createMcpAioApp(
         { skills: stores.skills, memory: stores.memory },
         {
           ...parsed.data,
-          authorAgentId: parsed.data.authorAgentId ?? caller?.label ?? 'operator',
+          authorAgentId: parsed.data.authorAgentId ?? caller?.agentId ?? caller?.label ?? 'operator',
         },
       )
       hub.publish('coordination_hub_updated', {

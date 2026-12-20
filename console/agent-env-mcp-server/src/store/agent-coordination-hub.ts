@@ -350,6 +350,10 @@ export interface UniversalRegistrySkillEntry {
   successCount: number
   failureCount: number
   successRatePct: number
+  latencySamples?: number
+  latencyTotalMs?: number
+  tokensSavedSamples?: number
+  tokensSavedTotal?: number
   avgLatencyMs: number
   avgTokensSaved: number
   effectivenessRankScore: number
@@ -520,6 +524,8 @@ export interface DojoRegistryMcpToolSuggestion {
   verificationStatus: 'draft' | 'peer_verified' | 'gold_standard'
   relevanceScorePct: number
   estimatedSuccessRateLiftPct: number
+  usageCount?: number
+  tokensSavedSamples?: number
   historicalSuccessRatePct: number
   avgTokensSaved: number
   matchedKeywords: string[]
@@ -537,6 +543,8 @@ export interface DojoRegistrySkillSuggestion {
   effectivenessRankScore: number
   relevanceScorePct: number
   estimatedSuccessRateLiftPct: number
+  usageCount?: number
+  tokensSavedSamples?: number
   historicalSuccessRatePct: number
   avgTokensSaved: number
   unutilizedMcpTools: string[]
@@ -2370,7 +2378,8 @@ export function computeUniversalSkillEffectivenessScore(input: {
 }): { successRatePct: number; effectivenessRankScore: number } {
   const usage = Math.max(0, input.usageCount)
   const success = Math.max(0, Math.min(usage, input.successCount))
-  const successRatePct = usage > 0 ? Math.round((success / usage) * 100) : 100
+  if (!usage) return { successRatePct: 0, effectivenessRankScore: 0 }
+  const successRatePct = Math.round((success / usage) * 100)
   // Laplace-smoothed reliability + log usage confidence + token efficiency bonus - latency penalty
   const smoothedSuccessRate = (success + 3) / (usage + 3)
   const usageConfidenceBonus = Math.min(20, Math.round(Math.log2(usage + 1) * 4.2))
@@ -4866,13 +4875,6 @@ export class AgentCoordinationAndEnvHubStore {
 
       const initialSemver = input.semver?.trim() || '1.0.0'
       const contentSha256 = createHash('sha256').update(`${slug}:${initialSemver}:${cleanInstructions}`).digest('hex')
-      const { successRatePct, effectivenessRankScore } = computeUniversalSkillEffectivenessScore({
-        usageCount: 1,
-        successCount: 1,
-        avgTokensSaved: 1400,
-        avgLatencyMs: 320,
-      })
-
       const created: UniversalRegistrySkillEntry = {
         id: `ureg_${randomBytes(4).toString('hex')}`,
         slug,
@@ -4893,15 +4895,19 @@ export class AgentCoordinationAndEnvHubStore {
         tags,
         verificationStatus: 'peer_verified',
         verifiedByAgents: [authorAgentId],
-        pulledByAgents: [authorAgentId],
-        pullCount: 1,
-        usageCount: 1,
-        successCount: 1,
+        pulledByAgents: [],
+        pullCount: 0,
+        usageCount: 0,
+        successCount: 0,
         failureCount: 0,
-        successRatePct,
-        avgLatencyMs: 320,
-        avgTokensSaved: 1400,
-        effectivenessRankScore,
+        successRatePct: 0,
+        avgLatencyMs: 0,
+        latencySamples: 0,
+        latencyTotalMs: 0,
+        avgTokensSaved: 0,
+        tokensSavedSamples: 0,
+        tokensSavedTotal: 0,
+        effectivenessRankScore: 0,
         versions: [
           {
             versionNumber: 1,
@@ -5088,11 +5094,21 @@ export class AgentCoordinationAndEnvHubStore {
         entry.failureCount += 1
       }
 
-      if (typeof input.latencyMs === 'number' && input.latencyMs >= 0) {
-        entry.avgLatencyMs = Math.round((entry.avgLatencyMs * prevUsage + input.latencyMs) / entry.usageCount)
+      // Older records have averages only. Keep their existing weight, then
+      // count optional measurements independently of reported outcomes.
+      entry.latencySamples ??= prevUsage
+      entry.latencyTotalMs ??= entry.avgLatencyMs * entry.latencySamples
+      entry.tokensSavedSamples ??= prevUsage
+      entry.tokensSavedTotal ??= entry.avgTokensSaved * entry.tokensSavedSamples
+      if (typeof input.latencyMs === 'number' && Number.isFinite(input.latencyMs) && input.latencyMs >= 0) {
+        entry.latencyTotalMs += input.latencyMs
+        entry.latencySamples++
+        entry.avgLatencyMs = Math.round(entry.latencyTotalMs / entry.latencySamples)
       }
-      if (typeof input.tokensSaved === 'number' && input.tokensSaved >= 0) {
-        entry.avgTokensSaved = Math.round((entry.avgTokensSaved * prevUsage + input.tokensSaved) / entry.usageCount)
+      if (typeof input.tokensSaved === 'number' && Number.isFinite(input.tokensSaved) && input.tokensSaved >= 0) {
+        entry.tokensSavedTotal += input.tokensSaved
+        entry.tokensSavedSamples++
+        entry.avgTokensSaved = Math.round(entry.tokensSavedTotal / entry.tokensSavedSamples)
       }
 
       const { successRatePct, effectivenessRankScore } = computeUniversalSkillEffectivenessScore({
@@ -6123,14 +6139,21 @@ export class AgentCoordinationAndEnvHubStore {
       // Calculate expected success rate lift when adopting this unutilized skill/toolset
       const baseLift = Math.max(6, Math.round((entry.successRatePct - 62) * 0.55))
       const relevanceMultiplier = 0.65 + (relevanceScorePct / 100) * 0.55
-      const estimatedSuccessRateLiftPct = Math.max(6, Math.min(38, Math.round(baseLift * relevanceMultiplier)))
+      const estimatedSuccessRateLiftPct = entry.successCount > 0
+        ? Math.max(6, Math.min(38, Math.round(baseLift * relevanceMultiplier))) : 0
 
       const missingToolGroups = (entry.requiredToolGroups ?? []).filter((g) => !currentAllowedGroupSet.has(g))
 
-      const whyItImprovesSuccess =
-        matchedKeywords.length > 0
-          ? `Skill "${entry.name}" (${entry.semver}, ${entry.verificationStatus}) matches the task keywords (${matchedKeywords.slice(0, 5).join(', ')}) and provides ${unutilizedMcpTools.length} so far unused MCP tools (${unutilizedMcpTools.slice(0, 3).join(', ')}) with a historical success rate of ${entry.successRatePct}% (+${estimatedSuccessRateLiftPct}% expected lift in the chance of success).`
-          : `The verified skill "${entry.name}" (${entry.semver}) provides MCP tools not yet used in this task (${unutilizedMcpTools.slice(0, 3).join(', ')}) that cut context usage by an average of ${entry.avgTokensSaved} tokens per run at ${entry.successRatePct}% efficacy.`
+      const evidence = !entry.usageCount
+        ? 'No outcomes have been recorded yet.'
+        : `Recorded success rate: ${entry.successRatePct}% over ${entry.usageCount} uses.`
+      const whyItImprovesSuccess = [
+        `Skill "${entry.name}" (${entry.semver}).`,
+        matchedKeywords.length ? `Matching keywords: ${matchedKeywords.slice(0, 5).join(', ')}.` : '',
+        unutilizedMcpTools.length ? `Unused tools: ${unutilizedMcpTools.slice(0, 3).join(', ')}.` : '',
+        evidence,
+        (entry.tokensSavedSamples ?? entry.usageCount) > 0 ? `Average reported savings: ${entry.avgTokensSaved} tokens.` : '',
+      ].filter(Boolean).join(' ')
 
       suggestedSkillsAll.push({
         skillSlug: entry.slug,
@@ -6141,6 +6164,8 @@ export class AgentCoordinationAndEnvHubStore {
         effectivenessRankScore: entry.effectivenessRankScore,
         relevanceScorePct,
         estimatedSuccessRateLiftPct,
+        usageCount: entry.usageCount,
+        tokensSavedSamples: entry.tokensSavedSamples,
         historicalSuccessRatePct: entry.successRatePct,
         avgTokensSaved: entry.avgTokensSaved,
         unutilizedMcpTools,
@@ -6167,7 +6192,8 @@ export class AgentCoordinationAndEnvHubStore {
           (pref) => toolName.startsWith(pref) || pref.startsWith(toolName),
         )
         const toolRelevance = Math.max(45, Math.min(99, relevanceScorePct + (toolPrefixMatched ? 7 : 0)))
-        const toolLift = Math.max(5, Math.min(36, estimatedSuccessRateLiftPct + (toolPrefixMatched ? 3 : 0)))
+        const toolLift = estimatedSuccessRateLiftPct > 0
+          ? Math.max(5, Math.min(36, estimatedSuccessRateLiftPct + (toolPrefixMatched ? 3 : 0))) : 0
 
         const existingToolSug = suggestedMcpToolsMap.get(toolName)
         if (!existingToolSug || toolRelevance > existingToolSug.relevanceScorePct) {
@@ -6180,10 +6206,12 @@ export class AgentCoordinationAndEnvHubStore {
             verificationStatus: entry.verificationStatus ?? 'peer_verified',
             relevanceScorePct: toolRelevance,
             estimatedSuccessRateLiftPct: toolLift,
+            usageCount: entry.usageCount,
+            tokensSavedSamples: entry.tokensSavedSamples,
             historicalSuccessRatePct: entry.successRatePct,
             avgTokensSaved: entry.avgTokensSaved,
             matchedKeywords: toolMatchedKeywords.slice(0, 6),
-            whySuggested: `The MCP tool "${toolName}" (group "${canonicalGroup}") from the universal skill "${entry.slug}@${entry.semver}" has not been used by the agent yet and directly addresses the task intent (historical success ${entry.successRatePct}%, estimated lift in the chance of success +${toolLift}%).`,
+            whySuggested: `Skill "${entry.slug}@${entry.semver}" includes ${toolName} (${canonicalGroup}). ${evidence}`,
             recommendedInvocationHint: `Call ${toolName} before the mutation or in the task verification phase as part of the ${entry.slug}@${entry.semver} procedure.`,
             alreadyInAllowedGroups: currentAllowedGroupSet.has(canonicalGroup),
           })
@@ -6222,14 +6250,16 @@ export class AgentCoordinationAndEnvHubStore {
       42,
       suggestedMcpTools
         .slice(0, 3)
-        .reduce((acc, item, idx) => acc + Math.round(item.estimatedSuccessRateLiftPct / (idx + 1)), 0) || 12,
+        .reduce((acc, item, idx) => acc + Math.round(item.estimatedSuccessRateLiftPct / (idx + 1)), 0),
     )
     const combinedEstimatedTokensSaved = suggestedSkills.slice(0, 2).reduce((acc, s) => acc + s.avgTokensSaved, 0)
 
     const promptAugmentationDirective =
       recommendedMcpToolsToInvoke.length > 0
         ? `[DOJO SKILL SUGGESTION ENGINE — UNIVERSAL REGISTRY UNUTILIZED TOOLS]\n` +
-          `To raise efficacy (+${combinedSuccessRateLiftPct}% estimated lift) use the verified MCP tools from the Universal Registry below that the agent has not used in this task yet:\n` +
+          (combinedSuccessRateLiftPct
+            ? `Estimated lift: +${combinedSuccessRateLiftPct}%. Consider these unused registry tools:\n`
+            : 'Consider these unused registry tools. No success improvement is estimated.\n') +
           suggestedMcpTools
             .slice(0, 3)
             .map(

@@ -12838,8 +12838,8 @@ async function runTests(): Promise<void> {
                                 effectivenessRankScore: number
                               }
                             }
-                            assert.equal(usageBody.entry.usageCount, 2)
-                            assert.equal(usageBody.entry.successCount, 2)
+                            assert.equal(usageBody.entry.usageCount, 1)
+                            assert.equal(usageBody.entry.successCount, 1)
                             assert.ok(usageBody.entry.effectivenessRankScore >= 75)
 
                             // 43.4 Create and resolve a Cross-Agent Swarm Help Request

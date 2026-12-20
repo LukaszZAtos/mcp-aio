@@ -255,7 +255,6 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   const [uregCat, setUregCat] = useState<UniversalSkillCategory>('coordination')
   const [uregDesc, setUregDesc] = useState('')
   const [uregInstructions, setUregInstructions] = useState(__t('ureg.defaultInstructions'))
-  const [uregAuthor, setUregAuthor] = useState('architect-alpha')
   const [uregChangelog, setUregChangelog] = useState(__t('rejestracja-nowej-wersji-skilla-w-egjzf3'))
   const [uregRequiresSkills, setUregRequiresSkills] = useState('multi-agent-orchestration, mcp-tool-verification')
   const [uregRequiresTools, setUregRequiresTools] = useState('agent_blackboard_query, agent_semantic_lock_acquire')
@@ -266,6 +265,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   const [resolvingSlug, setResolvingSlug] = useState<string | null>(null)
   const [pullTargetAgentId, setPullTargetAgentId] = useState('')
   const [pullingSlug, setPullingSlug] = useState<string | null>(null)
+  const [recordingSlug, setRecordingSlug] = useState<string | null>(null)
   const [verifyingSlug, setVerifyingSlug] = useState<string | null>(null)
 
   // Shared Team Environment Pack Assembler state
@@ -941,7 +941,6 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             category: uregCat,
             description: uregDesc.trim(),
             instructions: uregInstructions.trim(),
-            authorAgentId: uregAuthor.trim() || 'architect-alpha',
             changelog: uregChangelog.trim() || undefined,
             requiresSkills,
             requiresTools,
@@ -1008,6 +1007,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   }
 
   async function handleRecordSkillUsage(slug: string, succeeded: boolean) {
+    if (recordingSlug) return
+    setRecordingSlug(slug)
     setActionBanner(null)
     try {
       const res = await apiRequest<{ entry: UniversalRegistrySkillEntry }>(
@@ -1017,8 +1018,6 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           body: {
             slug,
             succeeded,
-            latencyMs: 280,
-            tokensSaved: 2200,
           },
         },
       )
@@ -1032,6 +1031,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
         kind: 'error',
         text: err instanceof Error ? err.message : __t('blad-zapisu-telemetrii-skilla-2gcq7i'),
       })
+    } finally {
+      setRecordingSlug(null)
     }
   }
 
@@ -3781,7 +3782,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <label className="space-y-1">
                     <span className="font-medium">{__t('nazwa-skilla-narzedzia-g6cs17')}</span>
-                    <input aria-label={__t('docelowy-agent-do-operacji-pull-wl3o6t')}
+                    <input
                       type="text"
                       required
                       value={uregName}
@@ -4068,16 +4069,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         <div className="p-2 rounded bg-surface border border-line/70">
                           <span className="text-muted-ink block">{__t('skutecznosc-4xhu35')}</span>
                           <span className="font-bold text-ok">
-                            {entry.successRatePct}% ({entry.successCount}/{entry.usageCount})
+                            {entry.usageCount ? `${entry.successRatePct}% (${entry.successCount}/${entry.usageCount})` : '—'}
                           </span>
                         </div>
                         <div className="p-2 rounded bg-surface border border-line/70">
                           <span className="text-muted-ink block">{__t('oszczednosc-xi2wj2')}</span>
-                          <span className="font-bold">~{entry.avgTokensSaved} tok.</span>
+                          <span className="font-bold">{(entry.tokensSavedSamples ?? entry.usageCount) ? `~${entry.avgTokensSaved} tok.` : '—'}</span>
                         </div>
                         <div className="p-2 rounded bg-surface border border-line/70">
                           <span className="text-muted-ink block">{__t('sr-opoznienie-0hatep')}</span>
-                          <span className="font-bold">{entry.avgLatencyMs} ms</span>
+                          <span className="font-bold">{(entry.latencySamples ?? entry.usageCount) ? `${entry.avgLatencyMs} ms` : '—'}</span>
                         </div>
                       </div>
                     </div>
@@ -4120,10 +4121,20 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         </button>
                         <button
                           type="button"
+                          disabled={recordingSlug !== null}
                           onClick={() => void handleRecordSkillUsage(entry.slug, true)}
                           className="px-2 py-1.5 rounded border border-ok/40 bg-ok/10 hover:bg-ok/20 text-ink text-xs font-medium cursor-pointer"
                         >
-                          {__t('1-uzycie-ud70ds')}</button>
+                          {__t('1-uzycie-ud70ds')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={recordingSlug !== null}
+                          onClick={() => void handleRecordSkillUsage(entry.slug, false)}
+                          className="px-2 py-1.5 rounded border border-danger/40 bg-danger/10 text-ink text-xs font-medium cursor-pointer"
+                        >
+                          {__t('coordination.recordFailure')}
+                        </button>
                       </div>
                       <span className="text-xs text-muted-ink font-mono">
                         {__t('wersji-se5p9j')}{' '}{entry.versions.length}

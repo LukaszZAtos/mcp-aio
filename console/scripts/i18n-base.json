@@ -8248,5 +8248,10 @@
     "key": "coordination.installedSkills",
     "pl": "Zainstalowano skille: {skills}",
     "en": "Installed skills: {skills}"
+  },
+  {
+    "key": "coordination.recordFailure",
+    "pl": "Zapisz niepowodzenie",
+    "en": "Record failure"
   }
 ]

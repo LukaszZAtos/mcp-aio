@@ -33,5 +33,6 @@
   "upstream-store-error": "Der Vorgang im Speicher für externe Server ist fehlgeschlagen.",
   "coordination.installMissing": "Fehlende Skills installieren ({count})",
   "coordination.unavailableSkills": "Keine Anweisungen im Register für {skills}",
-  "coordination.installedSkills": "Installierte Skills: {skills}"
+  "coordination.installedSkills": "Installierte Skills: {skills}",
+  "coordination.recordFailure": "Fehlschlag erfassen"
 }

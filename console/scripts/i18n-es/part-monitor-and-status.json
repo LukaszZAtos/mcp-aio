@@ -33,5 +33,6 @@
   "upstream-store-error": "Falló la operación en el almacén de servidores externos.",
   "coordination.installMissing": "Instalar habilidades faltantes ({count})",
   "coordination.unavailableSkills": "Sin instrucciones en el registro para {skills}",
-  "coordination.installedSkills": "Habilidades instaladas: {skills}"
+  "coordination.installedSkills": "Habilidades instaladas: {skills}",
+  "coordination.recordFailure": "Registrar fallo"
 }

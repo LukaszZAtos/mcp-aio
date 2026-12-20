@@ -46,9 +46,17 @@ try {
   page.on('pageerror', err => errors.push(err.message))
   const skills = new SkillStore(join(dir, 'skills'))
   const installFlags = []
+  const outcomes = []
   await page.route('http://localhost/**', async route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
+    if (path.endsWith('/record-usage')) {
+      const outcome = route.request().postDataJSON()
+      outcomes.push(outcome)
+      const entry = await store.recordUniversalSkillUsage(outcome)
+      data.universalRegistry = [entry]
+      return route.fulfill({ json: { entry } })
+    }
     if (path.endsWith('/resolve-deps')) {
       const args = route.request().postDataJSON()
       if (args.autoInstallToSkillStore) assert.match(args.expectedPlanId, /^[a-f0-9]{64}$/)
@@ -63,6 +71,17 @@ try {
   const pull = page.getByRole('button', { name: /^(Pull|Pobierz).*DAG/i })
   await pull.waitFor()
   assert.ok(await pull.isDisabled())
+  await page.getByRole('button', { name: 'Zapisz niepowodzenie' }).click()
+  await page.getByText('0% (0/1)', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Zapisz sukces' }).click()
+  await page.getByText('50% (1/2)', { exact: true }).waitFor()
+  assert.deepEqual(outcomes, [
+    { slug: 'review-test', succeeded: false },
+    { slug: 'review-test', succeeded: true },
+  ])
+  assert.equal(data.universalRegistry[0].latencySamples, 0)
+  assert.equal(data.universalRegistry[0].tokensSavedSamples, 0)
+  console.log('PASS manual outcomes without synthetic measurements')
   const map = page.getByRole('button', { name: 'Mapa DAG' })
   const install = page.getByRole('button', { name: /Zainstaluj brakujące skille/ })
   await map.click()
@@ -92,6 +111,14 @@ try {
   assert.deepEqual((await review).postDataJSON(), {
     slug: 'review-test', expectedVersionId: 'v1', status: 'gold_standard',
   })
+  await page.getByRole('button', { name: /Zarejestruj .*Zaktualizuj Skill/ }).click()
+  await page.getByLabel('Nazwa skilla / narzędzia').fill('Browser fixture')
+  await page.getByLabel('Opis zastosowania dla innych agentów').fill('Test description')
+  const publication = page.waitForRequest('**/universal-registry/register')
+  await page.getByRole('button', { name: /Opublikuj w Universal Registry/i }).click()
+  const published = (await publication).postDataJSON()
+  assert.equal(published.name, 'Browser fixture')
+  assert.ok(!('authorAgentId' in published))
   assert.deepEqual(errors, [])
   console.log('PASS hub explicit recipient and revision-bound review')
 } finally {

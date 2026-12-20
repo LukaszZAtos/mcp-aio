@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Registry usage measurements
+
+- Start new registry entries with zero pulls and outcomes. Manual reports now distinguish success from failure and send no invented timing or token measurements. Each optional metric has its own sample count.
+- Keep existing aggregates. For older records without sample counts, the existing average retains the weight of the previous usage count.
+- Resolve the console publisher from the signed-in caller and remove the default author from the form.
+
 ### Auto-update
 
 - Retry npm installation once after a connection reset, DNS lookup retry or network timeout. Reuse the cache and reduce parallel downloads on retry. Integrity and build errors still stop the update.

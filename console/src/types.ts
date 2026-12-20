@@ -5776,6 +5776,10 @@ export interface UniversalRegistrySkillEntry {
   successCount: number
   failureCount: number
   successRatePct: number
+  latencySamples?: number
+  latencyTotalMs?: number
+  tokensSavedSamples?: number
+  tokensSavedTotal?: number
   avgLatencyMs: number
   avgTokensSaved: number
   effectivenessRankScore: number
@@ -5898,6 +5902,8 @@ export interface DojoRegistryMcpToolSuggestion {
   verificationStatus: 'draft' | 'peer_verified' | 'gold_standard'
   relevanceScorePct: number
   estimatedSuccessRateLiftPct: number
+  usageCount?: number
+  tokensSavedSamples?: number
   historicalSuccessRatePct: number
   avgTokensSaved: number
   matchedKeywords: string[]
@@ -5915,6 +5921,8 @@ export interface DojoRegistrySkillSuggestion {
   effectivenessRankScore: number
   relevanceScorePct: number
   estimatedSuccessRateLiftPct: number
+  usageCount?: number
+  tokensSavedSamples?: number
   historicalSuccessRatePct: number
   avgTokensSaved: number
   unutilizedMcpTools: string[]
