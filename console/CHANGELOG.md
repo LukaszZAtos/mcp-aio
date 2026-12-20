@@ -5,6 +5,22 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.73 - 2026-12-20
 
+### Gateway self-use: grep paths, HTTP headers and test reports (R369)
+
+`fs_grep` now reports match paths relative to the workspace or sandbox root,
+so a subdirectory search returns `src/calc.mjs` (usable by `fs_read`/`fs_edit`)
+instead of `calc.mjs`; parent, subdirectory and sandbox searches are covered by
+boundary tests. `http_request` omits the repeated response `headers` on a 2xx
+response with a body unless `includeHeaders: true` is passed; headers remain on
+HEAD, empty bodies and non-2xx responses. `test_run` and `test_rerun_failed`
+omit `explanation`, TAP `output`, `outputChars`, `truncated` and
+`displayCommand` only on a structured passing run; failures, timeouts and
+unstructured script runs keep them. The 33-call gateway proof drops from 15,576
+to 12,643 characters (2,933 saved, 18.8%), including +105 characters for the
+corrected grep paths. Tool names and counts (382 / 52), 88 suites,
+`_untrustedContent` and gates are unchanged; no version bump, publish, tag or
+force push. Proof: `console/docs/proof/r369-gateway-self-use-4.md`.
+
 ### Skill selection
 
 - Dojo and `trace_optimize_prompt` now share approval checks and respect explicit version pins and opt-outs.

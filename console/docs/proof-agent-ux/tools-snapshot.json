@@ -12679,7 +12679,7 @@
     },
     "research": {
       "count": 180,
-      "hash": "ecf8c18eedea647d4ae5c702fb6eaa07a51f7490ae9798e487755996b6a6ba79",
+      "hash": "90cff3b13bb78aa58bb886b676bdca9903f22afec4b002c7a981b76b36b32e2f",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -19090,6 +19090,10 @@
                   "type": "string"
                 },
                 "type": "object"
+              },
+              "includeHeaders": {
+                "description": "Return response headers even on a successful response with a body",
+                "type": "boolean"
               },
               "method": {
                 "default": "GET",
@@ -41787,7 +41791,7 @@
     },
     "full": {
       "count": 382,
-      "hash": "2983a4474b65e9024b164f086748f3c30f01734b60599000221c1bb23dd64350",
+      "hash": "5fef71169f0a9140374dba9d909b2c2ecf754f7555667539133c2aba79083584",
       "tools": [
         {
           "name": "agent_activity",
@@ -54463,6 +54467,10 @@
                   "type": "string"
                 },
                 "type": "object"
+              },
+              "includeHeaders": {
+                "description": "Return response headers even on a successful response with a body",
+                "type": "boolean"
               },
               "method": {
                 "default": "GET",

@@ -91,9 +91,9 @@ Every connection picks a profile. Start with `gateway` and widen only when a tas
 | `minimal` | The smallest useful core set | 21 entries | 11,655 |
 | `coding` | Files, tests and sandboxes | 40 entries | 20,559 |
 | `orchestrator` | Multi-agent work | 57 entries | 32,672 |
-| `research` | Search, RAG and sources | 180 entries | 87,673 |
+| `research` | Search, RAG and sources | 180 entries | 87,696 |
 | `ops` | Operations and hosting | 227 entries | 111,213 |
-| `full` | Everything in the registry | 382 entries | 187,151 |
+| `full` | Everything in the registry | 382 entries | 187,174 |
 
 Choose the profile with `?profile=<id>` on the URL or `X-MCP-Profile: <id>`. A token locked to a profile or group list cannot be widened. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md) and [console/docs/tool-search-quality.md](console/docs/tool-search-quality.md).
 

@@ -7,7 +7,8 @@
  *   npx tsx tests/agent-ux-gateway.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -129,7 +130,9 @@ async function main(): Promise<void> {
   const home = join('/tmp', `agent-ux-gateway-test-${Date.now()}`)
   await mkdir(home, { recursive: true })
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stopBackground } = await createMcpAioApp(homeConfig(home), { disableScheduler: true })
+  const testConfig = homeConfig(home)
+  testConfig.ssrfAllowLocal = true
+  const { app, stopBackground } = await createMcpAioApp(testConfig, { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -990,6 +993,99 @@ async function main(): Promise<void> {
         assert.equal(nestedSearch.json.data?.matches?.length, git.json.matches.length)
       } finally {
         await rm(join(consoleRoot, rel), { force: true })
+      }
+    }
+
+    // R369: fourth round of gateway self-use. Boundary checks for the three fixes.
+    {
+      const grepDir = `r369-grep-${process.pid}`
+      const sandboxDir = join(home, 'sandbox')
+      const local = createServer((req, res) => {
+        if (req.url === '/json') {
+          res.writeHead(200, {
+            'content-type': 'application/json',
+            'content-security-policy': `default-src 'self' ${'x'.repeat(180)}`,
+            'x-custom': 'kept',
+          })
+          res.end('{"ok":true}')
+        } else if (req.url === '/empty') {
+          res.writeHead(204, { 'x-empty': 'yes' })
+          res.end()
+        } else {
+          res.writeHead(404, { 'content-type': 'application/json', 'retry-after': '30' })
+          res.end('{"error":"missing"}')
+        }
+      })
+      local.listen(0, '127.0.0.1')
+      await new Promise<void>((done) => local.once('listening', () => done()))
+      const localAddress = local.address()
+      if (!localAddress || typeof localAddress !== 'object') throw new Error('local test server did not bind')
+      const localBase = `http://127.0.0.1:${localAddress.port}`
+      try {
+        // 1. fs_grep returns workspace/sandbox-relative paths that fs_read accepts.
+        await mkdir(join(consoleRoot, grepDir, 'nested'), { recursive: true })
+        await writeFile(join(consoleRoot, grepDir, 'nested', 'marker.txt'), 'r369 grep marker\n')
+        await mkdir(join(sandboxDir, 'nested'), { recursive: true })
+        await writeFile(join(sandboxDir, 'nested', 'sandbox-marker.txt'), 'r369 sandbox marker\n')
+        const subGrep = await call('tool_dispatch', { tool: 'fs_grep', args: { pattern: 'r369 grep marker', path: `${grepDir}/nested` } })
+        assert.equal(subGrep.isError, false, subGrep.text)
+        const subPath = `${grepDir}/nested/marker.txt`
+        assert.equal(subGrep.json.matches[0]?.path, subPath, 'fs_grep in a subdirectory must report the root-relative path')
+        const subRead = await call('tool_dispatch', { tool: 'fs_read', args: { path: subGrep.json.matches[0]?.path } })
+        assert.equal(subRead.isError, false, subRead.text)
+        assert.match(String(subRead.json.content), /r369 grep marker/)
+        const parentGrep = await call('tool_dispatch', { tool: 'fs_grep', args: { pattern: 'r369 grep marker', path: grepDir } })
+        assert.equal(parentGrep.json.matches[0]?.path, subPath, 'parent and subdirectory search agree on the path')
+        const sandboxGrep = await call('tool_dispatch', { tool: 'fs_grep', args: { pattern: 'r369 sandbox marker', path: 'nested', scope: 'sandbox' } })
+        assert.equal(sandboxGrep.json.matches[0]?.path, 'nested/sandbox-marker.txt', 'sandbox search reports a sandbox-relative path')
+        const sandboxRead = await call('tool_dispatch', { tool: 'fs_read', args: { path: sandboxGrep.json.matches[0]?.path, scope: 'sandbox' } })
+        assert.equal(sandboxRead.isError, false, sandboxRead.text)
+        assert.match(String(sandboxRead.json.content), /r369 sandbox marker/)
+
+        // 2. http_request omits response headers on a normal successful body unless asked.
+        const plain = await call('tool_dispatch', { tool: 'http_request', args: { url: `${localBase}/json` } })
+        assert.equal(plain.isError, false, plain.text)
+        assert.equal(plain.json.status, 200)
+        assert.equal(plain.json.body, '{"ok":true}')
+        assert.equal('headers' in plain.json, false, 'normal successful body must omit repeated response headers')
+        const asked = await call('tool_dispatch', { tool: 'http_request', args: { url: `${localBase}/json`, includeHeaders: true } })
+        assert.equal(asked.isError, false, asked.text)
+        assert.equal(asked.json.headers?.['x-custom'], 'kept', 'includeHeaders keeps the response headers')
+        assert.match(String(asked.json.headers?.['content-security-policy']), /default-src/)
+        const empty = await call('tool_dispatch', { tool: 'http_request', args: { url: `${localBase}/empty` } })
+        assert.equal(empty.isError, false, empty.text)
+        assert.equal(empty.json.status, 204)
+        assert.equal(empty.json.headers?.['x-empty'], 'yes', 'an empty body keeps its headers')
+        const missing = await call('tool_dispatch', { tool: 'http_request', args: { url: `${localBase}/missing` } })
+        assert.equal(missing.isError, false, missing.text)
+        assert.equal(missing.json.status, 404)
+        assert.equal(missing.json.headers?.['retry-after'], '30', 'a non-2xx response keeps its headers')
+
+        // 3. test_run drops the repeated success report fields and keeps them on every other boundary.
+        const passRun = await call('tool_dispatch', { tool: 'test_run', args: { cwd: 'tests/fixtures/test-runner/node-pass' } })
+        assert.equal(passRun.isError, false, passRun.text)
+        assert.equal(passRun.json.ok, true)
+        assert.equal(passRun.json.summary?.passed, 2)
+        assert.equal('explanation' in passRun.json, false, 'a structured pass omits the repeated explanation')
+        assert.equal('displayCommand' in passRun.json, false, 'a structured pass omits displayCommand that repeats command')
+        assert.equal('output' in passRun.json, false, 'a structured pass omits runner output that repeats the summary')
+        assert.equal('outputChars' in passRun.json, false)
+        assert.equal('truncated' in passRun.json, false)
+        const failRun = await call('tool_dispatch', { tool: 'test_run', args: { cwd: 'tests/fixtures/test-runner/node-fail' } })
+        assert.equal(failRun.isError, false, failRun.text)
+        assert.equal(failRun.json.ok, false)
+        assert.match(String(failRun.json.explanation), /1 failed/)
+        assert.ok(typeof failRun.json.output === 'string' && failRun.json.output.includes('not ok'))
+        assert.equal(failRun.json.displayCommand, failRun.json.command.join(' '))
+        const scriptRun = await call('tool_dispatch', { tool: 'test_run', args: { cwd: 'tests/fixtures/test-runner/node-pass', runner: 'script' } })
+        assert.equal(scriptRun.isError, false, scriptRun.text)
+        assert.equal(scriptRun.json.summary, null)
+        assert.ok(typeof scriptRun.json.output === 'string' && scriptRun.json.output.length > 0, 'an unstructured script keeps its output')
+        assert.ok(typeof scriptRun.json.explanation === 'string' && scriptRun.json.explanation.length > 0)
+      } finally {
+        await new Promise<void>((done) => local.close(() => done()))
+        await rm(join(consoleRoot, grepDir), { recursive: true, force: true })
+        await rm(sandboxDir, { recursive: true, force: true })
       }
     }
 

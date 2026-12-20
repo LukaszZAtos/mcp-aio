@@ -37,6 +37,18 @@ async function requireDirectory(root: string, relative: string): Promise<string>
   return resolved
 }
 
+/** R369: a structured passing run repeats its counts in explanation and raw
+ * output, and displayCommand repeats command. Keep those fields on failures,
+ * timeouts and unstructured script runs where they carry the verdict. */
+function compactTestOutcome(run: TestRunOutcome): Record<string, unknown> {
+  const trimmed = run.summary !== null && run.ok
+  const { displayCommand, explanation, output, outputChars, truncated, ...rest } = run
+  return {
+    ...rest,
+    ...(trimmed ? {} : { displayCommand, explanation, output, outputChars, truncated }),
+  }
+}
+
 function outcomeStatus(run: TestRunOutcome): OutcomeStatus {
   if (run.timedOut) return 'failed'
   if (run.exitCode === null) return 'unknown'
@@ -171,7 +183,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
         const storedAt = await saveLastRun(runsDir, outcome)
         const ledger = await appendRunOutcome(outcomes, 'test_run', outcome, relative(config.workspaceDir, cwd))
         return okJson({
-          ...outcome,
+          ...compactTestOutcome(outcome),
           storedAt,
           ...ledger,
           failureCount: outcome.failures.length,
@@ -331,7 +343,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
           rerunOf: plan.names,
         })
         return okJson({
-          ...outcome,
+          ...compactTestOutcome(outcome),
           ...ledger,
           previousRunId: stored.runId,
           rerunOf: plan.names,

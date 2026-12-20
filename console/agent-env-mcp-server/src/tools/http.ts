@@ -19,6 +19,10 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
         headers: z.record(z.string(), z.string()).optional(),
         body: z.string().max(200_000).optional(),
         timeoutMs: z.number().int().min(500).max(120_000).optional(),
+        includeHeaders: z
+          .boolean()
+          .optional()
+          .describe('Return response headers even on a successful response with a body'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
@@ -66,6 +70,11 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
           ? await runWithSsrfLocalTest(sendRequest)
           : await sendRequest()
         const rawText = body.toString('utf8')
+        // R369: successful responses with a body usually need only the body and
+        // status. Headers stay on errors, empty bodies and HEAD, and can be
+        // requested explicitly with includeHeaders.
+        const keepHeaders =
+          args.includeHeaders === true || args.method === 'HEAD' || !response.ok || rawText.length === 0
 
         return withResultLimit(
           okJson(
@@ -75,7 +84,7 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
               statusText: response.statusText,
               durationMs: Date.now() - started,
               url: finalUrl,
-              headers: responseHeaders,
+              ...(keepHeaders ? { headers: responseHeaders } : {}),
               body: rawText,
               truncated: false,
               bytes: Buffer.byteLength(rawText, 'utf8'),
