@@ -1,3 +1,5 @@
+import { buildAgentExecutiveSummary } from '../agent-env-mcp-server/src/store/dojo-templates-executive.js'
+import { OptimizationJournalStore } from '../agent-env-mcp-server/src/store/optimization-journal.js'
 import { EvalStore } from '../agent-env-mcp-server/src/store/evals.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
@@ -10,6 +12,30 @@ import { AgentCoordinationAndEnvHubStore } from '../agent-env-mcp-server/src/sto
 
 const home = await mkdtemp(join(tmpdir(), 'swarm-analytics-'))
 try {
+  const journalFile = join(home, 'executive-journal.json')
+  const executiveDeps = {
+    journal: new OptimizationJournalStore(journalFile),
+    traces: { analyze: async () => ({ tools: [], duplicates: [] }) },
+    teamSkillMatrix: { evaluateMatrix: async () => ({ summary: { teamCoveragePct: 0 }, knowledgeGaps: [] }) },
+  } as unknown as Parameters<typeof buildAgentExecutiveSummary>[0]
+  const empty = await buildAgentExecutiveSummary(executiveDeps)
+  assert.deepEqual(empty.topEfficiencyWins, [])
+  assert.deepEqual(empty.immediateSkillOpportunities, [])
+  assert.ok(Object.values(empty.teamSummary).every(value => value === 0))
+  const optimizations = Array.from({ length: 51 }, (_, index) => ({
+    id: 'win-' + index, skillSlug: 'check', evidenceTraceIds: [],
+    beforeAfterComparison: {
+      costBeforeTokens: 100, costAfterTokens: 100 - index, costDeltaPct: -index,
+      latencyBeforeMs: 100, latencyAfterMs: index, latencyDeltaPct: index - 100, successRateDeltaPct: 0,
+    },
+  }))
+  await writeFile(journalFile, JSON.stringify({ version: 1, optimizations }))
+  const executive = await buildAgentExecutiveSummary(executiveDeps)
+  assert.equal(executive.teamSummary.totalOptimizationsRecorded, 51)
+  assert.deepEqual(executive.topEfficiencyWins.map(w => w.tokenSavingsPct), [49, 48, 47])
+  assert.equal(executive.teamSummary.estimatedTeamTokensSavedPer100Runs, 4800)
+  console.log('PASS empty executive report, zero readiness, real totals and ranking over 50 recent records')
+
   const runsFile = join(home, 'runs.json')
   const runs = new RunStore(runsFile)
   const simulated = {

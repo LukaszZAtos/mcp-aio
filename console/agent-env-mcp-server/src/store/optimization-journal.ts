@@ -96,6 +96,11 @@ export class OptimizationJournalStore {
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
+  async executiveWindow(): Promise<{ total: number; recent: SkillOptimizationRecord[] }> {
+    const records = await this.load()
+    return { total: records.length, recent: records.slice(0, 50) }
+  }
+
   async list(filter?: { skillSlug?: string; limit?: number }): Promise<SkillOptimizationRecord[]> {
     const all = await this.load()
     const filtered = all.filter((o) => {

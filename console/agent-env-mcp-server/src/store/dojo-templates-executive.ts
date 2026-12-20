@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { assertStateReadable } from '../lib/json-store.js'
-import type { OptimizationJournalStore, SkillOptimizationRecord, AgentInsightFinding } from './optimization-journal.js'
+import type { OptimizationJournalStore } from './optimization-journal.js'
 import type { TraceStore } from './traces.js'
 import type { SkillStore } from './skills.js'
 import type { RunStore } from './runs.js'
@@ -671,81 +671,6 @@ export class DojoTemplateLibraryStore {
   }
 }
 
-const BASELINE_EXECUTIVE_OPTIMIZATION_WINS: SkillOptimizationRecord[] = [
-  {
-    id: 'opt-exec-progressive-l1-l2',
-    skillSlug: 'repo-onboarding',
-    skillVersionBefore: 'v1.0',
-    skillVersionAfter: 'v2.0',
-    category: 'verb_reduction',
-    title: 'Replace full file reads with progressive L1/L2 scouting',
-    description: 'Added a mandatory symbol scouting step and line range limits in the repo-onboarding v2.0 skill.',
-    beforeAfterComparison: {
-      latencyBeforeMs: 3420,
-      latencyAfterMs: 1890,
-      latencyDeltaPct: -44.74,
-      costBeforeTokens: 4850,
-      costAfterTokens: 2180,
-      costDeltaPct: -55.05,
-      successRateBeforePct: 82,
-      successRateAfterPct: 96,
-      successRateDeltaPct: 14,
-    },
-    diffMarkdown: '+ Require progressive outline before fs_read\n- Full file reads >250 lines',
-    evidenceTraceIds: ['tr-exec-101', 'tr-exec-102', 'tr-exec-103'],
-    author: 'OptimizationEngine',
-    createdAt: '2026-03-27T10:15:00.000Z',
-  },
-  {
-    id: 'opt-exec-policy-dryrun-cache',
-    skillSlug: 'gateway-hardening',
-    skillVersionBefore: 'v1.0',
-    skillVersionAfter: 'v2.0',
-    category: 'cache_pattern',
-    title: 'PolicyGate pre-validation and canonical semantic cache for audit queries',
-    description: 'Added a deterministic policy_simulate step and canonical cache keys.',
-    beforeAfterComparison: {
-      latencyBeforeMs: 4150,
-      latencyAfterMs: 2190,
-      latencyDeltaPct: -47.23,
-      costBeforeTokens: 3920,
-      costAfterTokens: 2310,
-      costDeltaPct: -41.07,
-      successRateBeforePct: 85,
-      successRateAfterPct: 98,
-      successRateDeltaPct: 13,
-    },
-    diffMarkdown: '+ Pre-check policy_simulate and roi_cache_lookup',
-    evidenceTraceIds: ['tr-exec-201', 'tr-exec-202'],
-    author: 'SecOps Optimizer',
-    createdAt: '2026-03-28T14:40:00.000Z',
-  },
-  {
-    id: 'opt-exec-macro-tool-synthesis',
-    skillSlug: 'incident-triage',
-    skillVersionBefore: 'v2.0',
-    skillVersionAfter: 'v3.0',
-    category: 'step_reorder',
-    title: 'Compress the 4-step diagnostic sequence into one composite macro-tool',
-    description: 'Promoted the composite_incident_snapshot macro-tool in the incident-triage v3.0 skill.',
-    beforeAfterComparison: {
-      latencyBeforeMs: 4890,
-      latencyAfterMs: 2450,
-      latencyDeltaPct: -49.9,
-      costBeforeTokens: 5400,
-      costAfterTokens: 2890,
-      costDeltaPct: -46.48,
-      successRateBeforePct: 79,
-      successRateAfterPct: 95,
-      successRateDeltaPct: 16,
-    },
-    diffMarkdown: '+ Use macro_composite_incident_snapshot in step 1',
-    evidenceTraceIds: ['tr-exec-301', 'tr-exec-302', 'tr-exec-303'],
-    author: 'Agent Fleet Architect',
-    createdAt: '2026-03-29T09:20:00.000Z',
-  },
-]
-
 export async function buildAgentExecutiveSummary(deps: {
   journal: OptimizationJournalStore
   traces: TraceStore
@@ -754,7 +679,7 @@ export async function buildAgentExecutiveSummary(deps: {
   teamSkillMatrix: TeamSkillMatrixStore
 }): Promise<AgentExecutiveSummaryReport> {
   const [liveRecords, liveInsights, matrixReport] = await Promise.all([
-    deps.journal.list({ limit: 50 }),
+    deps.journal.executiveWindow(),
     deps.journal.analyzeTracesAndGenerateInsights(deps.traces),
     deps.teamSkillMatrix.evaluateMatrix({
       skills: deps.skills,
@@ -762,19 +687,7 @@ export async function buildAgentExecutiveSummary(deps: {
     }),
   ])
 
-  const combinedRecordsMap = new Map<string, SkillOptimizationRecord>()
-  for (const rec of liveRecords) {
-    combinedRecordsMap.set(rec.id, rec)
-  }
-  for (const fallback of BASELINE_EXECUTIVE_OPTIMIZATION_WINS) {
-    if (!combinedRecordsMap.has(fallback.id)) {
-      combinedRecordsMap.set(fallback.id, fallback)
-    }
-  }
-
-  const allRecords = Array.from(combinedRecordsMap.values())
-
-  const scoredWins = allRecords
+  const scoredWins = liveRecords.recent
     .map((rec) => {
       const cmp = rec.beforeAfterComparison
       const tokenSavingsPct = Math.max(0, Math.round(-cmp.costDeltaPct * 10) / 10)
@@ -793,7 +706,8 @@ export async function buildAgentExecutiveSummary(deps: {
         score,
       }
     })
-    .sort((a, b) => b.score - a.score)
+    .filter(item => item.score > 0)
+    .sort((a, b) => b.tokenSavingsPct - a.tokenSavingsPct || b.score - a.score || a.rec.id.localeCompare(b.rec.id))
     .slice(0, 3)
 
   const topEfficiencyWins: ExecutiveEfficiencyWin[] = scoredWins.map((item, idx) => ({
@@ -838,7 +752,7 @@ export async function buildAgentExecutiveSummary(deps: {
   }
 
   for (const gap of matrixReport.knowledgeGaps) {
-    if (!gap.isGap || opportunities.length >= 6) continue
+    if (!gap.isGap) continue
     opportunities.push({
       id: `opp-gap-${gap.id}`,
       skillSlug: gap.requiredSkillSlug,
@@ -848,9 +762,9 @@ export async function buildAgentExecutiveSummary(deps: {
       title: `Team competency gap in skill '${gap.requiredSkillName}' (deficit ${gap.scoreDeficit} pts)`,
       observation: gap.rationale,
       recommendedAction: `Run a calibration session in the Dojo for agent ${gap.recommendedAgentName} and add the tool groups: ${gap.requiredToolGroups.join(', ')}.`,
-      estimatedTokenSavingsPerRun: 950,
-      estimatedLatencySavingsMs: 780,
-      confidenceScore: 0.91,
+      estimatedTokenSavingsPerRun: 0,
+      estimatedLatencySavingsMs: 0,
+      confidenceScore: 0,
       dojoDraft: {
         title: `Skill Cross-Training: ${gap.requiredSkillName}`,
         prompt: `Run a calibration session for skill '${gap.requiredSkillSlug}' with agent ${gap.recommendedAgentName}, verifying test coverage and storing the patterns in the knowledge vault.`,
@@ -858,80 +772,6 @@ export async function buildAgentExecutiveSummary(deps: {
         allowedToolGroups: [...gap.requiredToolGroups],
       },
     })
-  }
-
-  const FALLBACK_OPPORTUNITIES: Omit<ExecutiveSkillOpportunity, 'rank'>[] = [
-    {
-      id: 'opp-fallback-progressive-guard',
-      skillSlug: 'repo-onboarding',
-      targetAgents: ['Systems architect (Alpha)', 'Backend and SQLite engineer (Beta)'],
-      category: 'context_compaction',
-      priority: 'critical',
-      title: 'Enforce the L1 outline gate before fully reading files above 250 lines',
-      observation:
-        'In 34% of runs the agents read large files in full before checking AST/L1 signatures, which inflates the context window cost.',
-      recommendedAction:
-        'Add a hard rule in the repo-onboarding skill that requires structure scouting before fs_read and cap the default excerpt at 180 lines.',
-      estimatedTokenSavingsPerRun: 1420,
-      estimatedLatencySavingsMs: 920,
-      confidenceScore: 0.94,
-      dojoDraft: {
-        title: 'Deploy the L1 outline gate in the repo-onboarding skill',
-        prompt:
-          'Update the repo-onboarding skill flow with a mandatory L1 scouting step before file reads and verify the token savings in a control run.',
-        skillSlug: 'repo-onboarding',
-        allowedToolGroups: ['environment', 'files', 'optimization_journal', 'memory'],
-      },
-    },
-    {
-      id: 'opp-fallback-hitl-precheck',
-      skillSlug: 'gateway-hardening',
-      targetAgents: ['Security auditor (SecOps)', 'End-to-end verifier and Dojo benchmark'],
-      category: 'error_elimination',
-      priority: 'high',
-      title: 'Eliminate PolicyGate rejections with dry-run pre-validation before resource mutation',
-      observation: 'Skipping policy_simulate before mutating tools causes repeated steps and HITL blocks.',
-      recommendedAction:
-        'Enable RBAC/PolicyGate permission pre-validation in the first step of the gateway-hardening skill and cache the verified decisions in session memory.',
-      estimatedTokenSavingsPerRun: 1150,
-      estimatedLatencySavingsMs: 1180,
-      confidenceScore: 0.92,
-      dojoDraft: {
-        title: 'PolicyGate Dry-Run pre-validation in gateway-hardening',
-        prompt:
-          'Test the updated gateway-hardening flow with a mandatory policy_simulate step before write operations.',
-        skillSlug: 'gateway-hardening',
-        allowedToolGroups: ['environment', 'governance', 'traces', 'optimization_journal'],
-      },
-    },
-    {
-      id: 'opp-fallback-vault-grounding',
-      skillSlug: 'incident-triage',
-      targetAgents: ['Security auditor (SecOps)', 'Systems architect (Alpha)'],
-      category: 'knowledge_reuse',
-      priority: 'high',
-      title: 'Automatic incident diagnosis anchoring in the immutable knowledge vault',
-      observation:
-        'During incident triage the agents reanalyse the same logs instead of querying verified SHA-256 chunks in the knowledge vault.',
-      recommendedAction:
-        'Add a knowledge_vault_search step at the start of the incident-triage skill and an automatic commit of the new repair patterns after the run.',
-      estimatedTokenSavingsPerRun: 1280,
-      estimatedLatencySavingsMs: 1040,
-      confidenceScore: 0.89,
-      dojoDraft: {
-        title: 'Knowledge Vault integration with the incident-triage skill',
-        prompt: 'Add knowledge vault querying to the first incident triage step and verify the shorter diagnosis time.',
-        skillSlug: 'incident-triage',
-        allowedToolGroups: ['environment', 'memory', 'traces', 'optimization_journal'],
-      },
-    },
-  ]
-
-  for (const fb of FALLBACK_OPPORTUNITIES) {
-    if (opportunities.length >= 3) break
-    if (!opportunities.some((o) => o.id === fb.id || o.title === fb.title)) {
-      opportunities.push(fb)
-    }
   }
 
   const priorityWeight: Record<'critical' | 'high' | 'medium', number> = {
@@ -986,20 +826,22 @@ export async function buildAgentExecutiveSummary(deps: {
         ) / 10
       : 0
 
-  const avgTokensSavedPerRun =
-    topEfficiencyWins.reduce((acc, w) => acc + w.tokensSavedPerRun, 0) +
-    immediateSkillOpportunities.reduce((acc, o) => acc + o.estimatedTokenSavingsPerRun, 0)
+  // Estimate 100 runs evenly distributed across recorded wins. Prospective
+  // improvements have no measured savings and must not enter this projection.
+  const projectedSavings = topEfficiencyWins.length
+    ? Math.round(100 * topEfficiencyWins.reduce((sum, win) => sum + win.tokensSavedPerRun, 0) / topEfficiencyWins.length)
+    : 0
 
   return {
     generatedAt: new Date().toISOString(),
     teamSummary: {
-      totalOptimizationsRecorded: allRecords.length,
+      totalOptimizationsRecorded: liveRecords.total,
       avgTokenReductionPct,
       avgLatencyReductionPct,
       avgSuccessRateLiftPct,
-      estimatedTeamTokensSavedPer100Runs: avgTokensSavedPerRun * 25,
-      openSkillOpportunitiesCount: Math.max(3, opportunities.length),
-      teamReadinessScorePct: matrixReport.summary.teamCoveragePct || 86,
+      estimatedTeamTokensSavedPer100Runs: projectedSavings,
+      openSkillOpportunitiesCount: opportunities.length,
+      teamReadinessScorePct: matrixReport.summary.teamCoveragePct,
     },
     topEfficiencyWins,
     immediateSkillOpportunities,

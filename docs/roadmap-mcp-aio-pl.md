@@ -955,3 +955,12 @@ benchmarków. Odczyt listy nie uruchamia modelu. Dopiero kliknięcie nazwy
 testu wysyła żądanie z identyfikatorem szkolenia i wersją umiejętności.
 Po uruchomieniu przejdź do Dojo przez odnośnik z identyfikatorem przebiegu.
 Po potwierdzeniu wyniku odnośnik pozostaje dostępny w historii szkolenia.
+
+### Etap 9. Wyniki zespołu w podsumowaniu
+
+Raport pokazuje do trzech wyników z 50 ostatnich wpisów dziennika.
+Najpierw porównuje procent oszczędzonych tokenów. Przy remisie uwzględnia
+opóźnienie i skuteczność. Licznik wpisów obejmuje cały dziennik. Prognoza
+na 100 uruchomień zakłada równy udział pokazanych wyników. Proponowane
+usprawnienia i luki kompetencyjne nie zwiększają tej prognozy. Pusty
+dziennik daje pustą listę wyników oraz zerową prognozę.

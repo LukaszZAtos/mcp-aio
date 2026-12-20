@@ -10714,6 +10714,20 @@ async function runTests(): Promise<void> {
             assert.equal(deployTplBody.prefillDraft.maxSteps, 7)
 
             // 33e. Fetch Agent Executive Summary via GET /api/overview/executive-summary
+            // Make token order conflict with latency order, independent of prior fixtures.
+            for (const [saving, latency] of [[60, 0], [50, 95], [40, 20], [30, 90]] as const) {
+              await stores.optimizationJournal.record({
+                skillSlug: 'executive-ranking', category: 'verb_reduction',
+                title: `Reduce tokens by ${saving}%`, description: 'Executive ranking fixture',
+                beforeAfterComparison: {
+                  latencyBeforeMs: 100, latencyAfterMs: 100 - latency, latencyDeltaPct: -latency,
+                  costBeforeTokens: 100, costAfterTokens: 100 - saving, costDeltaPct: -saving,
+                  successRateBeforePct: 90, successRateAfterPct: 90, successRateDeltaPct: 0,
+                },
+                diffMarkdown: '+ Shorter response',
+              })
+            }
+            const { recent: journalWindow, total: journalTotal } = await stores.optimizationJournal.executiveWindow()
             const execRes = await fetch(`${base}/api/overview/executive-summary`, {
               headers: adminHeaders,
             })
@@ -10744,14 +10758,14 @@ async function runTests(): Promise<void> {
               }>
             }
             assert.equal(execBody.topEfficiencyWins.length, 3, 'Expected exactly top 3 efficiency wins')
-            assert.equal(
-              execBody.immediateSkillOpportunities.length,
-              3,
-              'Expected exactly 3 immediate skill improvement opportunities',
-            )
+            assert.equal(execBody.teamSummary.totalOptimizationsRecorded, journalTotal)
+            assert.deepEqual(execBody.topEfficiencyWins.map(win => win.tokenSavingsPct), journalWindow
+              .map(rec => Math.round(-rec.beforeAfterComparison.costDeltaPct * 10) / 10)
+              .sort((a, b) => b - a).slice(0, 3))
+            assert.ok(execBody.topEfficiencyWins.every(win => journalWindow.some(rec => rec.id === win.id)))
             assert.ok(execBody.teamSummary.avgTokenReductionPct > 0)
-            assert.ok(execBody.topEfficiencyWins[0]!.tokenSavingsPct >= execBody.topEfficiencyWins[1]!.tokenSavingsPct)
-            assert.ok(execBody.immediateSkillOpportunities[0]!.dojoDraft.skillSlug.length > 0)
+            assert.equal(execBody.immediateSkillOpportunities.length, Math.min(3, execBody.teamSummary.openSkillOpportunitiesCount))
+            assert.ok(execBody.immediateSkillOpportunities.every(opp => opp.dojoDraft.skillSlug.length > 0 && !opp.id.startsWith('opp-fallback-')))
 
             // 33f. Verify MCP tools dojo_template_list, dojo_template_deploy, and agent_executive_summary
             const mcpTplListRes = await fetch(`${base}/api/tools/invoke`, {
