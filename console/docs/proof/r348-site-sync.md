@@ -1,12 +1,13 @@
 # R348 — product site sync with 0.1.72 (proof)
 
 Date: 2026-12-20. Base branch `main`; before the final commit the work is
-rebased onto `5b54cfae` (`git pull --rebase origin main`). That includes
+rebased onto `1e02ecd9` (`git pull --rebase origin main`). That includes
 `c13d021b` R342, `d52fd7cb`, `eb7c4441`, `73ebd1cc` R346 docs research, and
-the upstream commits `06a6b7d7`, `0362d832`, `ebf6233a`, `2c90fef9` and
+the upstream commits `06a6b7d7`, `0362d832`, `ebf6233a`, `2c90fef9`,
 `5b54cfae` (task conflict checks, shared task lists, measured task-schema and
-gateway cost refresh, T106/R345 concurrent Code Mode limits and log loss).
-All upstream work is kept. Product
+gateway cost refresh, T106/R345 concurrent Code Mode limits and log loss),
+`228721ba` (R349/R350 docs) and `1e02ecd9` (host asset retention). All upstream
+work is kept. Product
 version stays **0.1.72**; 382 tools in 52 groups, 88 suites, 7 client
 profiles. No version bump, no publish, no tag, no force push, no workflow
 change, no new dependency and no new component. `Retro terminal` stays the
@@ -156,7 +157,9 @@ the code, and the proof or doc named in the Source column. Verdicts:
 ## Method and captures
 
 Proof captures: a local production build of the pre-work base tree
-(`eb7c4441`) and the final tree on base `5b54cfae`, served over loopback.
+(`eb7c4441`) and the final tree (rebased on `1e02ecd9`; captures were built
+on `5b54cfae`, before the later docs and host-script commits), served over
+loopback.
 Playwright captured each section at 1440 and 768 px, English and Polish (12
 sections, 48 before + 48 after PNGs, palette-optimized), with the sticky
 header hidden as in R323. The base tree was built in a detached worktree
@@ -240,9 +243,10 @@ the repository`, both because no Freebuff Sites production credential exists
 (R337). Earlier base `c13d021b` had the same two red checks. This refresh fixes
 the stale generated artifacts in the site path (`src/build-id.ts` and
 `console/docs/proof-security/dependency-scan.md`) with the repository
-commands; no test was weakened. The final pushed commit is rebased on current
-`main` (`5b54cfae`); the two deploy checks are expected to stay red there
-until the Freebuff Sites production token exists.
+commands; no test was weakened. The final pushed tree includes the R348
+sync commit on upstream `1e02ecd9`; the temporary transfer workflow is
+removed, and the two deploy checks are expected to stay red there until the
+Freebuff Sites production token exists.
 
 ## Deploy
 
