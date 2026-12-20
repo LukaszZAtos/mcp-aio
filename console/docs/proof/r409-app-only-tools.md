@@ -145,4 +145,15 @@ Local gates (2026-12-20):
 
 ## 6. CI
 
-Pending dispatch after commit and push to `main`.
+Commit `df1af55e` was pushed to `main`; `ci.yml` was dispatched by hand on
+`main` at `df1af55e`.
+Run [50664154482](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50664154482)
+completed **success** with **23/23 jobs success** (including Node 20/22/24,
+Host install matrix, Operator console, Server memory load, Server speed and
+memory, Real Docker, Real Chromium, Official client interoperability,
+Dependency and surface scan, Root site and Console container image).
+
+Check-runs on commit `df1af55e`: **53 total, 50 success, 3 failure**. The three
+failures are the site checks, left red on the deploy credential as expected:
+`Page against the repository`, `Scores against the budget` and `Deploy
+production site`.
