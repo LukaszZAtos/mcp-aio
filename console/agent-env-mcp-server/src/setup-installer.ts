@@ -301,7 +301,7 @@ function candidatePaths(host: SetupHost, scope: SetupScope, cwd: string, env: No
       // DEVEN_CONFIG wins over WINDSURF_CONFIG when either is set.
       const override = env.DEVEN_CONFIG?.trim() || env.WINDSURF_CONFIG?.trim()
       if (override) return [override]
-      if (process.platform === 'win32' && apd) return [join(apd, 'devin', 'mcp_config.json')]
+      if (scope === 'user' && process.platform === 'win32' && apd) return [join(apd, 'devin', 'mcp_config.json')]
       const userConfig = join(env.XDG_CONFIG_HOME?.trim() || join(home, '.config'), 'devin', 'mcp_config.json')
       return scope === 'project'
         ? [join(project, '.devin', 'mcp_config.json'), join(project, '.devin', 'mcp_config.local.json')]

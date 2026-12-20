@@ -29,7 +29,7 @@ async function freePort() {
 
 function cleanEnv(home, extra = {}) {
   const env = { ...process.env, AGENT_ENV_HOME: home, AGENT_ENV_WORKSPACE_DIR: home, ...extra }
-  for (const key of ['AENV_TOKEN', 'AGENT_ENV_TOKEN', 'AGENT_ENV_READONLY', 'AGENT_ENV_MCP_URL', 'MCP_URL', 'WINDSURF_CONFIG', 'COPILOT_HOME', 'CODEX_HOME', 'XDG_CONFIG_HOME']) {
+  for (const key of ['AENV_TOKEN', 'AGENT_ENV_TOKEN', 'AGENT_ENV_READONLY', 'AGENT_ENV_MCP_URL', 'MCP_URL', 'WINDSURF_CONFIG', 'DEVEN_CONFIG', 'COPILOT_HOME', 'CODEX_HOME', 'XDG_CONFIG_HOME']) {
     if (!(key in extra)) delete env[key]
   }
   return env
@@ -640,7 +640,7 @@ test('setup dry-run changes nothing, apply merges without duplicates and keeps o
   }
 })
 
-test('setup validates URL and token use, detects hosts, uses CLI commands, and never guesses Windsurf', async () => {
+test('setup validates URL and token use, detects hosts, uses CLI commands, and isolates Windsurf project settings', async () => {
   const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-detect-'))
   const home = join(root, 'home')
   const project = join(root, 'project')
@@ -687,15 +687,19 @@ test('setup validates URL and token use, detects hosts, uses CLI commands, and n
     assert.match(called, /mcp add --transport http mcp-aio https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --scope project/)
     assert.ok(!/aenv_[0-9a-f]|Authorization/.test(called), 'CLI command carries no token')
 
-    // Windsurf path is never guessed: no path means print/plan, apply fails, nothing created.
-    const windsurf = run(['setup', '--host', 'windsurf', '--json'], cleanEnv(home, { HOME: home }), project)
+    const windsurfEnv = cleanEnv(home, { HOME: home, APPDATA: join(home, 'AppData') })
+    const config = join(project, '.devin', 'mcp_config.json')
+    const windsurf = run(['setup', '--host', 'windsurf', '--json'], windsurfEnv, project)
     assert.equal(windsurf.status, 0)
-    const windsurfPlan = JSON.parse(windsurf.stdout)
-    assert.equal(windsurfPlan.path, null)
-    assert.match(windsurfPlan.notes.join('\n'), /not defined|not guessed|--config/)
-    const windsurfApply = run(['setup', '--host', 'windsurf', '--apply', '--json'], cleanEnv(home, { HOME: home }), project)
-    assert.equal(windsurfApply.status, 1)
-    assert.ok(!existsSync(join(home, '.codeium')) && !existsSync(join(home, '.config', 'devin')), 'no guessed Windsurf path was created')
+    assert.equal(JSON.parse(windsurf.stdout).path, config)
+    assert.ok(!existsSync(config), 'dry-run did not create a project file')
+    const windsurfApply = run(['setup', '--host', 'windsurf', '--apply', '--json'], windsurfEnv, project)
+    assert.equal(windsurfApply.status, 0, windsurfApply.stdout + windsurfApply.stderr)
+    const projectDoc = JSON.parse(await readFile(config, 'utf8'))
+    assert.equal(projectDoc.mcpServers['mcp-aio'].serverUrl, 'https://mcp.zielu.uk/mcp?profile=gateway')
+    for (const dir of ['.codeium', '.config/devin', 'AppData/devin']) {
+      assert.ok(!existsSync(join(home, dir)), 'project setup left user settings untouched')
+    }
     const windsurfPath = join(root, 'windsurf-config.json')
     const windsurfExplicit = run(['setup', '--host', 'windsurf', '--apply', '--config', windsurfPath, '--json'], cleanEnv(home, { HOME: home }), project)
     assert.equal(windsurfExplicit.status, 0, windsurfExplicit.stdout + windsurfExplicit.stderr)
