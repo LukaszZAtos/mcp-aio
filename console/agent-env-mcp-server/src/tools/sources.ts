@@ -214,8 +214,8 @@ export function registerSourceTools(
           if (!source) continue
           try {
             const loaded = await loadCatalog({ source, store: sources, config, refresh: true })
-            results.push({ id: source.id, ok: !loaded.fromCache, count: loaded.catalog.entries.length,
-              ...(loaded.fromCache ? { error: 'Refresh failed. Showing cached catalog.' } : {}),
+            results.push({ id: source.id, ok: !loaded.refreshFailed, count: loaded.catalog.entries.length,
+              ...(loaded.refreshFailed ? { error: 'Refresh failed. Showing cached catalog.' } : {}),
             })
           } catch (error) {
             results.push({ id: source.id, ok: false, error: describeError(error) })

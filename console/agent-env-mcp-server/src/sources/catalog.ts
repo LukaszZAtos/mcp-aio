@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Config } from '../config.js'
 import type { CatalogEntry, CachedCatalog, SourceRecord, SourceStore } from '../store/sources.js'
 
@@ -155,13 +156,20 @@ export async function loadCatalog(options: {
     entries = await fetchCatalogEntries(source, config, query)
   } catch (error) {
     if (query) throw error
-    await store.completeSync(source, error instanceof Error ? error.message : String(error))
+    const newer = await store.completeSync(source, cached, error instanceof Error ? error.message : String(error))
+    if (newer) return { ...newer, fromCache: true }
     if (cached) return { catalog: cached, fromCache: true, refreshFailed: true }
     throw error
   }
-  const catalog = { sourceId: source.id, fetchedAt: new Date().toISOString(), entries }
-  if (query) await store.currentSource(source)
-  else await store.completeSync(source, catalog)
+  const catalog = { sourceId: source.id, fetchedAt: new Date().toISOString(), entries,
+    ...(query ? {} : { syncId: randomUUID() }),
+  }
+  if (query) {
+    await store.currentSource(source)
+  } else {
+    const newer = await store.completeSync(source, cached, catalog)
+    if (newer) return { ...newer, fromCache: true }
+  }
   return { catalog, fromCache: false, refreshFailed: false }
 }
 

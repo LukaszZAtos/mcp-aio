@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { defaultSources, SourceStore } from '../agent-env-mcp-server/src/store/sources.js'
 import { catalogSchedule, loadCatalog } from '../agent-env-mcp-server/src/sources/catalog.js'
+import { registerSourceTools } from '../agent-env-mcp-server/src/tools/sources.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { entryFor, importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
 
@@ -106,6 +107,54 @@ try {
     assert.deepEqual(fallback.catalog, JSON.parse(JSON.stringify(before.catalog)))
     assert.equal((await loadCatalog(manifest)).refreshFailed, true, 'cache hits retain the refresh warning')
   }
+
+  // The timer and manual refresh can use independent store instances.
+  const second = new SourceStore(join(dir, 'sources.json'), join(dir, 'cache'), defaultSources(cfg))
+  type Handler = (args: { sourceId: string }) => Promise<{ content: Array<{ text: string }> }>
+  let sync!: Handler
+  registerSourceTools({
+    registerTool(name: string, _schema: unknown, handler: Handler) {
+      if (name === 'skill_sync') sync = handler
+    },
+  } as never, store, skills, cfg, {} as never)
+  const syncManual = async () => JSON.parse((await sync({ sourceId: manual.id })).content[0]!.text).synced[0]
+  globalThis.fetch = async () => { throw new Error('offline') }
+  assert.equal((await syncManual()).ok, false)
+  for (const lateFailure of [false, true]) {
+    let notify!: () => void
+    let finish!: () => void
+    const inFlight = new Promise<void>(resolve => { notify = resolve })
+    const delayed = new Promise<void>(resolve => { finish = resolve })
+    globalThis.fetch = async () => {
+      notify()
+      await delayed
+      if (lateFailure) throw new Error('late failure')
+      return Response.json([{ name: 'obsolete' }])
+    }
+    const slow = syncManual()
+    await inFlight
+    const winner = lateFailure ? 'updated' : 'fresh'
+    globalThis.fetch = async () => Response.json([{ name: winner }])
+    await loadCatalog({ ...manifest, store: second, refresh: true })
+    finish()
+    assert.deepEqual(await slow, { id: manual.id, count: 1, ok: true })
+    assert.equal((await store.readCatalog(manual.id))?.entries[0]?.name, winner)
+    assert.equal((await store.get(manual.id))?.lastError, null)
+  }
+
+  const cachePath = join(dir, 'cache', manual.id + '.json')
+  for (const invalid of [
+    { ...before.catalog, fetchedAt: 'not-a-date' },
+    { ...before.catalog, entries: [null] },
+    { ...before.catalog, sourceId: 'other' },
+  ]) {
+    await writeFile(cachePath, JSON.stringify(invalid))
+    assert.equal(await store.readCatalog(manual.id), null)
+    const info = await store.catalogInfo()
+    assert.equal(info.has(manual.id), false)
+    assert.equal(info.has('other'), false)
+  }
+  await writeFile(cachePath, JSON.stringify(before.catalog))
 
   // A slow response must not be published under a reused source id,
   // even when the new owner registered the same URL.

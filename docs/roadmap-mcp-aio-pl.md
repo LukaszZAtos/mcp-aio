@@ -604,3 +604,16 @@ odpowiedziami, wspólny prefiks sekretów i zapis w tekście JSON.
 W osobnym serwerze sześć lokalnych par pomiarów dla syntetycznej odpowiedzi
 z 382 narzędziami dało medianę 1299 ms przed zmianą i 56 ms po zmianie.
 Mierzono samo maskowanie. Testy używają wyłącznie przykładowych wartości.
+
+### Etap 3. Równoczesne odświeżanie katalogu skilli
+
+Dwa procesy mogą pobrać tę samą wersję katalogu do odświeżenia.
+Pierwszy udany zapis zmienia identyfikator kopii. Spóźniona odpowiedź
+korzysta z aktualnej kopii i pozostawia jej status bez zmian.
+Starsze pliki bez identyfikatora pozostają czytelne. Lista źródeł
+i wyszukiwarka korzystają z tej samej walidacji kopii.
+
+Test `tests/external-catalog.test.ts` wykorzystuje dwie instancje magazynu
+i kontroluje kolejność odpowiedzi. Obejmuje spóźniony sukces i błąd,
+awarię bez równoległego sukcesu, status narzędzia `skill_sync`
+i niepoprawne metadane. Odświeżenie katalogu nie instaluje instrukcji.

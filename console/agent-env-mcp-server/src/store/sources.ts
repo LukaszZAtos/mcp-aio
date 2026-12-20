@@ -32,6 +32,7 @@ export interface CatalogEntry {
 }
 
 export interface CachedCatalog {
+  syncId?: string
   sourceId: string
   fetchedAt: string
   entries: CatalogEntry[]
@@ -182,18 +183,24 @@ export class SourceStore {
     return current
   }
 
-  async completeSync(source: SourceRecord, result: CachedCatalog | string): Promise<void> {
-    // Network I/O stays outside the lock. Commit only to the same registration.
-    await withLock(this.lockDir, 'sources', async () => {
+  async completeSync(source: SourceRecord, previous: CachedCatalog | null, result: CachedCatalog | string) {
+    // Network I/O stays outside the lock. The first successful refresh of a
+    // snapshot wins across workers. An older response cannot undo it.
+    return withLock(this.lockDir, 'sources', async () => {
       const sources = await this.load()
       const current = sources.find(item => item.id === source.id)
       this.assertCurrent(source, current)
+      const latest = await this.readCatalog(source.id)
+      if (latest && (!previous || latest.syncId !== previous.syncId || latest.fetchedAt !== previous.fetchedAt)) {
+        return { catalog: latest, refreshFailed: current.lastError !== null }
+      }
       if (typeof result !== 'string') {
         await writeFileAtomic(join(this.cacheDir, slugify(source.id) + '.json'), JSON.stringify(result, null, 2))
       }
       current.lastSyncAt = new Date().toISOString()
       current.lastError = typeof result === 'string' ? result : null
       await this.persist(sources)
+      return null
     })
   }
 
@@ -217,16 +224,10 @@ export class SourceStore {
     const entries = await readdir(this.cacheDir, { withFileTypes: true }).catch(() => [])
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-      const raw = await readTextFile(join(this.cacheDir, entry.name))
-      if (!raw) continue
-      try {
-        const parsed = JSON.parse(raw) as CachedCatalog
-        if (parsed.sourceId && Array.isArray(parsed.entries)) {
-          map.set(parsed.sourceId, { count: parsed.entries.length, fetchedAt: parsed.fetchedAt })
-        }
-      } catch {
-        // ignore
-      }
+      const id = entry.name.slice(0, -5)
+      if (id !== slugify(id)) continue
+      const catalog = await this.readCatalog(id)
+      if (catalog) map.set(id, { count: catalog.entries.length, fetchedAt: catalog.fetchedAt })
     }
     return map
   }
