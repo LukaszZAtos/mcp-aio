@@ -1,0 +1,28 @@
+name: R377 proof restore helper
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Restore R377 proof markdown from history
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
+          git show 5b85b3a9:console/docs/proof/r377-site-release-sync.md > console/docs/proof/r377-site-release-sync.md
+          git add -f console/docs/proof/r377-site-release-sync.md
+          git diff --cached --stat
+          git commit -m "docs: restore R377 proof markdown"
+          git push origin HEAD:main
