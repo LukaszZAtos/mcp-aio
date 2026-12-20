@@ -138,6 +138,7 @@ import { AppStore } from './store/apps.js'
 import { ArtifactSpillStore } from './store/artifacts.js'
 import { AutomationStore } from './store/automations.js'
 import { bridgedNativeToolName, buildBridgedToolZodSchema, McpBridgeService } from './store/bridge.js'
+import { UpstreamStore } from './federation/store.js'
 import { CloudflarePagesStore } from './store/cloudflare.js'
 import { CollaborationStore } from './store/collaborations.js'
 import { ContextGuardService, type McpToolRawResult } from './store/context-guard.js'
@@ -263,6 +264,8 @@ export interface UnifiedStores {
   git: GitService
   sqlite: SqliteStore
   bridge: McpBridgeService
+  /** R358 / T112: federation upstream records (path A step 1, admin store only). */
+  upstreams: UpstreamStore
   inference: InferenceProviderStore
   rag: RagStore
   workflows: WorkflowStore
@@ -1052,6 +1055,10 @@ export async function createUnifiedStores(
   const bridge = new McpBridgeService(cfg, secrets, {
     allowLoopback: options?.allowLocalBridge,
   })
+  const upstreams = new UpstreamStore(cfg)
+  // R358: read the upstream file in the background; startup never waits on it
+  // and this store opens no network connection.
+  upstreams.start()
   const inference = new InferenceProviderStore(cfg, secrets, {
     allowLoopback: options?.allowLocalInference,
   })
@@ -1207,6 +1214,7 @@ export async function createUnifiedStores(
     git,
     sqlite,
     bridge,
+    upstreams,
     inference,
     rag,
     workflows,

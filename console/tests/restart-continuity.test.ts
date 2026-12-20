@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { AutoUpdateManager, type AutoUpdateDeps } from '../src/server/auto-update.js'
+import { UpstreamStore } from '../agent-env-mcp-server/src/federation/store.js'
 
 function testConfig(home: string): Config {
   return {
@@ -307,7 +308,63 @@ async function main(): Promise<void> {
   }
 
   await runAutoUpdateTests()
+  await runFederationUpstreamRestartTests()
   process.stdout.write('RESTART CONTINUITY SUITE PASSED\n')
+}
+
+/** R358: upstream records load from disk without blocking server start or using the network. */
+async function runFederationUpstreamRestartTests(): Promise<void> {
+  const dir = join('/tmp', `federation-restart-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(dir, { recursive: true })
+  const ENV_VAR = 'UPSTREAM_RESTART_TOKEN'
+  const CANARY = 'sk-r358-restart-CANARY-4c2b'
+  const previousEnv = process.env[ENV_VAR]
+  process.env[ENV_VAR] = CANARY
+  try {
+    const cfg = testConfig(dir)
+    const noDns = async (): Promise<Array<{ address: string; family: number }>> => {
+      throw new Error('upstream load must not resolve DNS')
+    }
+    const first = new UpstreamStore(cfg, { resolveHost: noDns })
+    assert.equal(first.start(), undefined, 'store start() must not block server start')
+    const created = await first.upsert({
+      name: 'uprestart',
+      url: 'https://93.184.216.34/mcp',
+      transport: 'streamable-http',
+      auth: { header: 'Authorization', envVar: ENV_VAR, prefix: 'Bearer ' },
+    })
+    assert.equal(created.created, true)
+    assert.equal(created.record.status, 'probing')
+    const disabled = await first.upsert({
+      name: 'updisabled',
+      url: 'https://93.184.216.34:443/mcp',
+      transport: 'streamable-http',
+      enabled: false,
+    })
+    assert.equal(disabled.created, true)
+    assert.equal(disabled.record.status, 'disabled')
+    const disk = await readFile(join(dir, 'upstreams.json'), 'utf8')
+    assert.ok(!disk.includes(CANARY), 'the secret value must not reach disk')
+    assert.ok(disk.includes(ENV_VAR), 'the env var name is stored')
+
+    const second = new UpstreamStore(cfg, { resolveHost: noDns })
+    assert.equal(second.start(), undefined, 'restart start() must not block')
+    const loaded = await second.list()
+    assert.equal(loaded.length, 2, 'both records survive a restart')
+    const probe = loaded.find((record) => record.name === 'uprestart')
+    assert.ok(probe, 'enabled record is loaded')
+    assert.equal(probe.id, created.record.id)
+    assert.equal(probe.status, 'probing')
+    assert.equal(probe.createdAt, created.record.createdAt)
+    assert.equal(probe.auth?.envVar, ENV_VAR)
+    assert.equal(JSON.stringify(loaded).includes(CANARY), false, 'loaded records carry no secret value')
+    assert.equal(loaded.find((record) => record.name === 'updisabled')?.status, 'disabled')
+    console.log('PASS federation upstream restart: records load from disk without blocking start or network')
+  } finally {
+    if (previousEnv === undefined) delete process.env[ENV_VAR]
+    else process.env[ENV_VAR] = previousEnv
+    await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
 }
 
 /** R148: auto-update unit and process tests with a mocked GitHub and build. */

@@ -169,6 +169,8 @@ import { nodeRef, type GraphEntityKind, type GraphRelation } from './agent-env-m
 import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.js'
 import { TASK_STATUSES, TaskConflictError, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
+import { publicUpstreamRecord } from './agent-env-mcp-server/src/federation/store.js'
+import { UPSTREAM_LIMIT, UpstreamError } from './agent-env-mcp-server/src/federation/validation.js'
 import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
 import { tokenBudgetFromConfig } from './agent-env-mcp-server/src/lib/token-budget.js'
 import { shortTokenLabel } from './agent-env-mcp-server/src/lib/operator-alerts.js'
@@ -8407,6 +8409,52 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 200, outcome)
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Federation upstream admin (R358 / T112, path A step 1) ---
+  // Records only: no probe, no calls and no tools/list entry. All routes use
+  // the same admin scope, Host/Origin guard (CSRF) and redaction as the rest
+  // of the console. GET returns auth metadata only, never a secret value.
+  const sendUpstreamError = (res: Response, error: unknown): void => {
+    if (error instanceof UpstreamError) {
+      sendRedactedJson(res, error.status, { code: error.code, error: error.message })
+      return
+    }
+    sendRedactedJson(res, 500, { code: 'UPSTREAM_STORE_ERROR', error: 'The upstream store operation failed.' })
+  }
+
+  app.post('/upstream', requireScope('admin'), async (req, res) => {
+    try {
+      const result = await stores.upstreams.upsert(req.body)
+      sendRedactedJson(res, result.created ? 201 : 200, {
+        upstream: publicUpstreamRecord(result.record),
+        created: result.created,
+      })
+    } catch (error) {
+      sendUpstreamError(res, error)
+    }
+  })
+
+  app.get('/upstream', requireScope('admin'), async (_req, res) => {
+    try {
+      const upstreams = await stores.upstreams.list()
+      sendRedactedJson(res, 200, {
+        upstreams: upstreams.map(publicUpstreamRecord),
+        count: upstreams.length,
+        limit: UPSTREAM_LIMIT,
+      })
+    } catch (error) {
+      sendUpstreamError(res, error)
+    }
+  })
+
+  app.delete('/upstream/:id', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await stores.upstreams.remove(req.params.id!)
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendUpstreamError(res, error)
     }
   })
 

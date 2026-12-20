@@ -164,6 +164,17 @@ async function claimAdmin(base: string, passcode: string): Promise<string> {
   return sessionToken
 }
 
+async function loginAdmin(base: string, passcode: string): Promise<string> {
+  const login = await fetch(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential: passcode }),
+  })
+  assert.equal(login.status, 200, 'auth login must succeed after restart')
+  const { sessionToken } = (await login.json()) as { sessionToken: string }
+  return sessionToken
+}
+
 function rpcClient(base: string, token: string, profile = 'full') {
   return async (
     toolName: string,
@@ -801,7 +812,317 @@ async function testAppRestart(upstream: FakeUpstream): Promise<void> {
   }
 }
 
+async function testFederationUpstreamAdmin(): Promise<void> {
+  const home = join('/tmp', `resilience-federation-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const passcode = 'resilience-federation-password'
+  const CANARY = 'sk-r358-CANARY-9f3a7c1e5b'
+  const ENV_VAR = 'UPSTREAM_R358_TOKEN'
+  const previousEnv = process.env[ENV_VAR]
+  process.env[ENV_VAR] = CANARY
+  const upstreamFile = join(home, 'upstreams.json')
+  const originalStderrWrite = process.stderr.write
+  let stderrLog = ''
+  process.stderr.write = ((chunk: unknown) => {
+    stderrLog += String(chunk)
+    return true
+  }) as typeof process.stderr.write
+  let app1: StartedApp | null = null
+  let app2: StartedApp | null = null
+  try {
+    app1 = await startApp(testConfig(home, workspace))
+    const base = app1.base
+    const sessionToken = await claimAdmin(base, passcode)
+    const validBody = (name: string, extra: Record<string, unknown> = {}) => ({
+      name,
+      url: 'https://93.184.216.34/mcp',
+      transport: 'streamable-http',
+      ...extra,
+    })
+    const post = (body: unknown, headers: Record<string, string> = {}) =>
+      fetch(`${base}/upstream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}`, ...headers },
+        body: JSON.stringify(body),
+      })
+    const getList = async (token: string | null = sessionToken) => {
+      const res = await fetch(`${base}/upstream`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      const text = await res.text()
+      return { res, text, json: (text ? JSON.parse(text) : {}) as Record<string, any> }
+    }
+    const expectReject = async (label: string, body: unknown, expectedCode: string, expectedStatus = 400) => {
+      const res = await post(body)
+      const text = await res.text()
+      assert.equal(res.status, expectedStatus, `${label}: expected ${expectedStatus}, got ${res.status}: ${text}`)
+      assert.ok(!text.includes(CANARY), `${label}: response must not leak the canary`)
+      const parsed = (text ? JSON.parse(text) : {}) as { code?: string }
+      assert.equal(parsed.code, expectedCode, `${label}: expected code ${expectedCode}, got ${parsed.code}: ${text}`)
+      return text
+    }
+
+    // Auth: the same admin scope as the rest of the console, plus the Host/Origin guard (CSRF).
+    const unauthGet = await fetch(`${base}/upstream`)
+    assert.equal(unauthGet.status, 401, 'GET /upstream requires a token')
+    const unauthPost = await fetch(`${base}/upstream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(validBody('noauth')),
+    })
+    assert.equal(unauthPost.status, 401, 'POST /upstream requires a token')
+    const foreignPost = await post(validBody('foreign'), { Origin: 'https://evil.example' })
+    assert.equal(foreignPost.status, 403, 'POST /upstream must refuse a foreign Origin (CSRF guard)')
+
+    // Name validation.
+    for (const badName of ['', 'a', 'Aaa', '1abc', 'bad name', 'bad__name', 'abcdefghijklmnopq', 'bad.name', 'abc$def']) {
+      await expectReject(`bad name ${JSON.stringify(badName)}`, validBody(badName), 'UPSTREAM_INVALID_NAME')
+    }
+    await expectReject('non-string name', { ...validBody('validname'), name: 123 }, 'UPSTREAM_INVALID_NAME')
+
+    // URL validation: HTTPS only, port 443, no query/fragment/userinfo, SSRF guard.
+    for (const badUrl of [
+      'http://93.184.216.34/mcp',
+      'https://93.184.216.34:8443/mcp',
+      'https://93.184.216.34/mcp?x=1',
+      'https://93.184.216.34/mcp#frag',
+      'https://user:pass@93.184.216.34/mcp',
+      'https://127.0.0.1/mcp',
+      'https://10.0.0.5/mcp',
+      'https://localhost/mcp',
+      'https://example.internal/mcp',
+      'not-a-url',
+      '',
+      'ftp://93.184.216.34/mcp',
+    ]) {
+      await expectReject(`bad URL ${badUrl}`, validBody('validname', { url: badUrl }), 'UPSTREAM_INVALID_URL')
+    }
+    await expectReject('userinfo URL with canary', validBody('validname', { url: `https://${CANARY}:${CANARY}@93.184.216.34/mcp` }), 'UPSTREAM_INVALID_URL')
+    await expectReject('non-string URL', validBody('validname', { url: 123 }), 'UPSTREAM_INVALID_URL')
+
+    // Transport validation.
+    for (const badTransport of ['sse', 'stdio', 'websocket', '', null, 123]) {
+      await expectReject(`bad transport ${JSON.stringify(badTransport)}`, validBody('validname', { transport: badTransport }), 'UPSTREAM_TRANSPORT_UNSUPPORTED')
+    }
+    const missingTransport = validBody('validname') as Record<string, unknown>
+    delete missingTransport.transport
+    await expectReject('missing transport', missingTransport, 'UPSTREAM_TRANSPORT_UNSUPPORTED')
+
+    // Auth validation.
+    await expectReject('auth header not allowed', validBody('validname', { auth: { header: 'Cookie', envVar: ENV_VAR } }), 'UPSTREAM_AUTH_HEADER_NOT_ALLOWED')
+    await expectReject('auth header custom', validBody('validname', { auth: { header: 'X-Custom', envVar: ENV_VAR } }), 'UPSTREAM_AUTH_HEADER_NOT_ALLOWED')
+    for (const badEnvVar of ['lowercase', 'A', 'AB', '1ABC', 'BAD-NAME', 'A'.repeat(65), '']) {
+      await expectReject(`bad envVar ${badEnvVar}`, validBody('validname', { auth: { header: 'Authorization', envVar: badEnvVar } }), 'UPSTREAM_INVALID_ENV_VAR')
+    }
+    await expectReject('missing envVar', validBody('validname', { auth: { header: 'Authorization' } }), 'UPSTREAM_INVALID_ENV_VAR')
+    await expectReject('non-string envVar', validBody('validname', { auth: { header: 'Authorization', envVar: 7 } }), 'UPSTREAM_INVALID_ENV_VAR')
+    await expectReject('auth prefix Basic', validBody('validname', { auth: { header: 'Authorization', envVar: ENV_VAR, prefix: 'Basic ' } }), 'UPSTREAM_AUTH_PREFIX_INVALID')
+    await expectReject('auth prefix empty', validBody('validname', { auth: { header: 'Authorization', envVar: ENV_VAR, prefix: '' } }), 'UPSTREAM_AUTH_PREFIX_INVALID')
+    await expectReject('auth prefix Bearer without space', validBody('validname', { auth: { header: 'Authorization', envVar: ENV_VAR, prefix: 'Bearer' } }), 'UPSTREAM_AUTH_PREFIX_INVALID')
+    await expectReject('X-API-Key prefix refused', validBody('validname', { auth: { header: 'X-API-Key', envVar: ENV_VAR, prefix: 'Bearer ' } }), 'UPSTREAM_AUTH_PREFIX_INVALID')
+    await expectReject('X-API-Key empty prefix refused', validBody('validname', { auth: { header: 'X-API-Key', envVar: ENV_VAR, prefix: '' } }), 'UPSTREAM_AUTH_PREFIX_INVALID')
+    await expectReject('auth not object', validBody('validname', { auth: 42 }), 'UPSTREAM_INVALID_AUTH')
+    await expectReject('auth unknown field', validBody('validname', { auth: { header: 'Authorization', envVar: ENV_VAR, extra: 'x' } }), 'UPSTREAM_INVALID_AUTH')
+
+    // Enabled flag and body shape.
+    for (const badEnabled of ['yes', 1, null]) {
+      await expectReject(`bad enabled ${JSON.stringify(badEnabled)}`, validBody('validname', { enabled: badEnabled }), 'UPSTREAM_INVALID_ENABLED')
+    }
+    await expectReject('unknown top-level field', validBody('validname', { extra: true }), 'UPSTREAM_INVALID_BODY')
+    const notObject = await fetch(`${base}/upstream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify(['not', 'an', 'object']),
+    })
+    assert.equal(notObject.status, 400, 'POST /upstream rejects a non-object body')
+
+    // Raw secrets in the body are refused; the value never reaches a response, log or file.
+    const rawSecretBodies = [
+      validBody('validname', { secret: CANARY }),
+      validBody('validname', { token: CANARY }),
+      validBody('validname', { apiKey: CANARY }),
+      validBody('validname', { auth: CANARY }),
+      validBody('validname', { auth: { header: 'Authorization', envVar: ENV_VAR, value: CANARY } }),
+      validBody('validname', { auth: { header: 'Authorization', envVar: ENV_VAR, secret: CANARY } }),
+      validBody('validname', { auth: { header: 'Authorization', envVar: ENV_VAR, token: CANARY } }),
+      validBody('validname', { auth: { header: 'X-API-Key', envVar: ENV_VAR, apiKey: CANARY } }),
+      validBody('validname', { auth: { header: 'Authorization', envVar: ENV_VAR, credential: CANARY } }),
+      validBody('validname', { auth: { header: 'Authorization', envVar: ENV_VAR, prefix: `Bearer ${CANARY}` } }),
+      validBody('validname', { auth: { header: 'Authorization', envVar: CANARY } }),
+    ]
+    for (const [index, body] of rawSecretBodies.entries()) {
+      await expectReject(`raw secret case ${index + 1}`, body, 'SECRET_VALUE_NOT_ACCEPTED')
+    }
+    const emptyList = await getList()
+    assert.equal(emptyList.res.status, 200)
+    assert.equal(emptyList.json.upstreams.length, 0, 'rejected requests must not create records')
+
+    // Create, update, list and delete.
+    const createRes = await post(validBody('upalpha', { auth: { header: 'Authorization', envVar: ENV_VAR, prefix: 'Bearer ' } }))
+    const createText = await createRes.text()
+    assert.equal(createRes.status, 201, `create failed: ${createText}`)
+    assert.ok(!createText.includes(CANARY), 'create response must not contain the secret')
+    const created = JSON.parse(createText) as { created: boolean; upstream: Record<string, any> }
+    assert.equal(created.created, true)
+    assert.match(created.upstream.id, /^up_[a-z0-9]+$/, 'record ID must have the up_ prefix')
+    assert.equal(created.upstream.name, 'upalpha')
+    assert.equal(created.upstream.url, 'https://93.184.216.34/mcp')
+    assert.equal(created.upstream.transport, 'streamable-http')
+    assert.equal(created.upstream.enabled, true)
+    assert.equal(created.upstream.status, 'probing', 'a new enabled record starts in probing')
+    assert.deepEqual(created.upstream.auth, { header: 'Authorization', envVar: ENV_VAR, prefix: 'Bearer ' })
+    assert.equal(typeof created.upstream.createdAt, 'string')
+    assert.equal(created.upstream.updatedAt, created.upstream.createdAt)
+
+    const xApiKeyRes = await post(validBody('upxkey', { auth: { header: 'X-API-Key', envVar: ENV_VAR } }))
+    assert.equal(xApiKeyRes.status, 201)
+    const xApiKey = (await xApiKeyRes.json()) as { upstream: Record<string, any> }
+    assert.deepEqual(xApiKey.upstream.auth, { header: 'X-API-Key', envVar: ENV_VAR, prefix: '' })
+    assert.equal(xApiKey.upstream.status, 'probing')
+    const noAuthRes = await post(validBody('upnoauth'))
+    assert.equal(noAuthRes.status, 201)
+    const noAuth = (await noAuthRes.json()) as { upstream: Record<string, any> }
+    assert.equal(noAuth.upstream.auth, null)
+
+    const list1 = await getList()
+    assert.equal(list1.res.status, 200)
+    assert.ok(!list1.text.includes(CANARY), 'list response must not contain the secret')
+    assert.equal(list1.json.upstreams.length, 3)
+    assert.ok(list1.text.includes(ENV_VAR), 'list exposes the environment variable name, not its value')
+    const diskAfterCreate = await readFile(upstreamFile, 'utf8')
+    assert.ok(!diskAfterCreate.includes(CANARY), 'disk state must not contain the secret value')
+    assert.ok(diskAfterCreate.includes(ENV_VAR), 'disk state keeps the environment variable name')
+
+    // Update by name: same id and createdAt, new URL/auth, disabled status.
+    const updateRes = await post(
+      validBody('upalpha', {
+        url: 'https://93.184.216.34/mcp/v2',
+        auth: { header: 'X-API-Key', envVar: ENV_VAR },
+        enabled: false,
+      }),
+    )
+    const updateText = await updateRes.text()
+    assert.equal(updateRes.status, 200, `update failed: ${updateText}`)
+    assert.ok(!updateText.includes(CANARY))
+    const updated = JSON.parse(updateText) as { created: boolean; upstream: Record<string, any> }
+    assert.equal(updated.created, false)
+    assert.equal(updated.upstream.id, created.upstream.id, 'update must keep the record ID')
+    assert.equal(updated.upstream.createdAt, created.upstream.createdAt, 'update must keep createdAt')
+    assert.equal(updated.upstream.url, 'https://93.184.216.34/mcp/v2')
+    assert.equal(updated.upstream.enabled, false)
+    assert.equal(updated.upstream.status, 'disabled', 'enabled: false moves the record to disabled')
+    assert.deepEqual(updated.upstream.auth, { header: 'X-API-Key', envVar: ENV_VAR, prefix: '' })
+    assert.equal(typeof updated.upstream.updatedAt, 'string')
+    assert.ok(Date.parse(updated.upstream.updatedAt) >= Date.parse(created.upstream.createdAt))
+    assert.equal((await getList()).json.upstreams.length, 3, 'update must not add a record')
+
+    // Enabling again returns to probing; ready is reachable only after a probe (not in step 1).
+    const enableRes = await post(validBody('upalpha', { auth: { header: 'Authorization', envVar: ENV_VAR } }))
+    const enabled = (await enableRes.json()) as { upstream: Record<string, any> }
+    assert.equal(enableRes.status, 200)
+    assert.equal(enabled.upstream.status, 'probing', 'enabling a disabled record starts probing again')
+    assert.equal(enabled.upstream.enabled, true)
+    assert.deepEqual(enabled.upstream.auth, { header: 'Authorization', envVar: ENV_VAR, prefix: 'Bearer ' })
+
+    // Delete one record; deleting an unknown ID is 404.
+    const deleteRes = await fetch(`${base}/upstream/${created.upstream.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    })
+    assert.equal(deleteRes.status, 200)
+    assert.deepEqual(await deleteRes.json(), { deleted: true, id: created.upstream.id })
+    assert.equal((await getList()).json.upstreams.length, 2)
+    const deleteForeign = await fetch(`${base}/upstream/${xApiKey.upstream.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${sessionToken}`, Origin: 'https://evil.example' },
+    })
+    assert.equal(deleteForeign.status, 403, 'DELETE /upstream/:id must refuse a foreign Origin')
+    const deleteMissing = await fetch(`${base}/upstream/up_missing`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    })
+    assert.equal(deleteMissing.status, 404)
+    assert.equal(((await deleteMissing.json()) as { code?: string }).code, 'UPSTREAM_NOT_FOUND')
+
+    // Clear the two remaining records, then fill to the 10-record limit.
+    const remaining = (await getList()).json.upstreams as Array<{ id: string }>
+    for (const record of remaining) {
+      const res = await fetch(`${base}/upstream/${record.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      })
+      assert.equal(res.status, 200)
+    }
+    const createdIds: string[] = []
+    for (let i = 1; i <= 10; i += 1) {
+      const res = await post(
+        validBody(`uplimit${i}`, i % 2 === 0 ? { auth: { header: 'X-API-Key', envVar: ENV_VAR } } : {}),
+      )
+      const text = await res.text()
+      assert.equal(res.status, 201, `record ${i} failed: ${text}`)
+      const body = JSON.parse(text) as { upstream: { id: string; status: string } }
+      assert.equal(body.upstream.status, 'probing')
+      createdIds.push(body.upstream.id)
+    }
+    const fullList = await getList()
+    assert.equal(fullList.json.upstreams.length, 10)
+    const eleventh = await post(validBody('uplimit11'))
+    assert.equal(eleventh.status, 400, 'an 11th record must fail')
+    const eleventhBody = (await eleventh.json()) as { code?: string }
+    assert.equal(eleventhBody.code, 'UPSTREAM_LIMIT_REACHED')
+    assert.equal((await getList()).json.upstreams.length, 10)
+    const updateAtLimit = await post(validBody('uplimit1', { enabled: false }))
+    assert.equal(updateAtLimit.status, 200, 'updating an existing record is allowed at the record limit')
+    assert.equal(((await updateAtLimit.json()) as { upstream: { status: string } }).upstream.status, 'disabled')
+    const freed = await fetch(`${base}/upstream/${createdIds[0]}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    })
+    assert.equal(freed.status, 200)
+    const afterFree = await post(validBody('uplimit11'))
+    assert.equal(afterFree.status, 201, 'a new record fits after one is deleted')
+    const finalCreated = (await afterFree.json()) as { upstream: { id: string } }
+    const finalList = await getList()
+    assert.equal(finalList.json.upstreams.length, 10)
+    assert.ok(!finalList.text.includes(CANARY))
+
+    // One disabled record survives the restart with its status.
+    const disableTwo = await post(validBody('uplimit2', { enabled: false }))
+    assert.equal(disableTwo.status, 200)
+    assert.ok(!stderrLog.includes(CANARY), 'secret must not appear in captured stderr logs')
+
+    await app1.close()
+    app1 = null
+    app2 = await startApp(testConfig(home, workspace))
+    const token2 = await loginAdmin(app2.base, passcode)
+    const restartRes = await fetch(`${app2.base}/upstream`, { headers: { Authorization: `Bearer ${token2}` } })
+    const restartText = await restartRes.text()
+    assert.equal(restartRes.status, 200)
+    assert.ok(!restartText.includes(CANARY), 'restart list must not contain the secret')
+    const restarted = JSON.parse(restartText) as { upstreams: Array<Record<string, any>> }
+    assert.equal(restarted.upstreams.length, 10, 'records survive a restart')
+    const restartedEleven = restarted.upstreams.find((record) => record.name === 'uplimit11')
+    assert.equal(restartedEleven?.id, finalCreated.upstream.id, 'record ID survives a restart')
+    assert.equal(restartedEleven?.status, 'probing')
+    assert.equal(restarted.upstreams.find((record) => record.name === 'uplimit2')?.status, 'disabled')
+    assert.equal(restarted.upstreams.find((record) => record.name === 'uplimit1'), undefined)
+    const diskAfterRestart = await readFile(upstreamFile, 'utf8')
+    assert.ok(!diskAfterRestart.includes(CANARY), 'restart disk state must not contain the secret')
+    assert.ok(!stderrLog.includes(CANARY), 'secret must not appear in captured stderr logs')
+    console.log(
+      'PASS federation upstream admin: validation, transport/secret limits, 10-record cap, probing/disabled transitions, redacted GET, restart persistence',
+    )
+  } finally {
+    if (app1) await app1.close().catch(() => undefined)
+    if (app2) await app2.close().catch(() => undefined)
+    process.stderr.write = originalStderrWrite
+    if (previousEnv === undefined) delete process.env[ENV_VAR]
+    else process.env[ENV_VAR] = previousEnv
+    await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
+}
+
 async function main(): Promise<void> {
+  await testFederationUpstreamAdmin()
   testSsrfHelper()
   const upstream = await startFakeUpstream()
   try {

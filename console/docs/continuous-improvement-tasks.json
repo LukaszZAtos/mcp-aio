@@ -2,7 +2,7 @@
   "schema": "continuous-improvement-tasks/v1",
   "purpose": "One place for task classes, R-number keys and task IDs for the Continuous Improvement loop (R326).",
   "classes": ["defect-fix", "guard/test", "evidence/docs", "process/CI", "metadata/adopt"],
-  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109).",
+  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only).",
   "legacyProofLabels": [
     {
       "r": "R309",
@@ -149,17 +149,18 @@
     {
       "round": 34,
       "planned": 6,
-      "landed": 0,
+      "landed": 1,
       "tasks": [
         {
           "taskIds": ["T112"],
           "r": "R352",
+          "alsoR": ["R358"],
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
-          "summary": "Path A upstream store and admin API: POST /upstream, GET /upstream, DELETE /upstream/:id, optional env-backed auth header, lifecycle probing/ready/degraded/disabled, validation and persistence across restart; no MCP tool or raw secret",
-          "tests": ["create/update/list/delete contract", "env-only auth and no secret echo", "lifecycle and disabled transitions", "record cap", "restart persistence"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "status": "landed",
+          "summary": "Path A upstream store and admin API: POST /upstream, GET /upstream, DELETE /upstream/:id, optional env-backed auth header, lifecycle probing/ready/degraded/disabled, validation and persistence across restart; no MCP tool or raw secret; landed as R358 for step 1 (store and admin API only; probe, names, discovery and calls remain R353-R357)",
+          "tests": ["create/update/list/delete contract", "env-only auth and no secret echo", "validation of every field", "lifecycle and disabled transitions", "record cap", "raw secret refused", "no secret in responses or logs", "restart persistence"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
         },
         {
           "taskIds": ["T113"],
@@ -213,7 +214,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). All six tasks are planned, not started, and wait for Lukasz to approve path A. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
+      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). Tasks R353-R357 stay planned. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
     }
   ]
 }
