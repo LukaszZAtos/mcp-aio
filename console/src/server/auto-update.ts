@@ -550,10 +550,9 @@ export class AutoUpdateManager {
         this.logSafe('[auto-update]', `no signed manifest published for ${sha}; using the HTTPS archive and health check`)
       }
       onStage?.('build')
-      await this.installDependencies(staging, ['ci', '--no-audit', '--no-fund'])
-      await this.deps.runCommand('npm', ['run', 'build'], staging)
-      await this.installDependencies(join(staging, 'console'), ['ci', '--no-audit', '--no-fund'])
-      await this.deps.runCommand('npm', ['run', 'build'], join(staging, 'console'))
+      const consoleDir = join(staging, 'console')
+      await this.installDependencies(consoleDir, ['ci', '--include=dev', '--no-audit', '--no-fund'])
+      await this.deps.runCommand('npm', ['run', 'build'], consoleDir)
       if (!existsSync(join(staging, 'console', 'dist-server', 'server.mjs'))) {
         throw new Error('build finished without console/dist-server/server.mjs')
       }

@@ -989,7 +989,8 @@ async function runAutoUpdateTests(): Promise<void> {
       let builds = 0
       const h = harness('install-' + failure, () => SHA_A, {
         runCommand: async (_command, args, cwd) => {
-          if (!cwd.endsWith('console')) return
+          assert.ok(cwd.endsWith('console'))
+          if (args[0] === 'ci') assert.ok(args.includes('--include=dev'))
           if (args[0] === 'ci') {
             installs++
             if (failure === 'integrity') throw new Error('npm error code EINTEGRITY')
@@ -1022,7 +1023,7 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(state.currentSha, SHA_A)
       assert.equal(state.foundSha, SHA_A)
       assert.equal(h.counters.extract, 1)
-      assert.equal(h.counters.build, 4, 'root and console each run npm ci and npm run build')
+      assert.equal(h.counters.build, 2, 'only console runs npm ci and npm run build')
       assert.equal(h.counters.health, 1)
       assert.equal(h.counters.restart, 1)
       assert.deepEqual(h.restarts, [SHA_A])
@@ -1054,7 +1055,7 @@ async function runAutoUpdateTests(): Promise<void> {
       })
       const first = await h.manager.checkOnce()
       assert.equal(first.lastResult, 'success', 'valid signed manifest updates')
-      assert.equal(h.counters.build, 4)
+      assert.equal(h.counters.build, 2)
       assert.equal(h.counters.restart, 1)
       assert.ok(h.counters.fetch.some((url) => url.endsWith('/release-manifest.json')))
 
@@ -1068,7 +1069,7 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(refused.currentSha, SHA_A, 'bad signature keeps the old build current')
       assert.equal(refused.pendingSha, null)
       assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
-      assert.equal(h.counters.build, 4, 'bad signature refuses before npm runs')
+      assert.equal(h.counters.build, 2, 'bad signature refuses before npm runs')
       assert.equal(h.counters.restart, 1, 'bad signature never restarts')
       assert.ok(h.logs.some((line) => line.includes('MANIFEST_SIGNATURE_INVALID')))
       await assertCleanState(h.dir, h.logs.join('\n'))
@@ -1109,7 +1110,7 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(refused.currentSha, SHA_A)
       assert.equal(refused.pendingSha, null)
       assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
-      assert.equal(h.counters.build, 4, 'half download refuses before npm runs')
+      assert.equal(h.counters.build, 2, 'half download refuses before npm runs')
       assert.equal(h.counters.restart, 1)
       await assertCleanState(h.dir, h.logs.join('\n'))
     }

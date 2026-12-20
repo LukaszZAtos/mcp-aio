@@ -62,8 +62,8 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
    (HTTP 404), domyślna ścieżka działa dalej jak dotąd: HTTPS + budowa + test
    zdrowia, i zapisuje jedną linię w logu. Gdy manifest istnieje, a nie ma
    zaufanego klucza, cykl odmawia z `MANIFEST_KEY_UNKNOWN`.
-6. **Budowa.** `npm ci --no-audit --no-fund` i `npm run build` w katalogu
-   głównym oraz w `console/`. Brak `console/dist-server/server.mjs` oznacza
+6. **Budowa.** W `console/` aktualizator uruchamia `npm ci --include=dev --no-audit --no-fund`
+   i `npm run build`. Brak `console/dist-server/server.mjs` oznacza
    błąd. Gdy manifest był zweryfikowany, po budowie pliki z manifestu są
    sprawdzane ponownie (bez sprawdzania plików nieznanych, bo `node_modules` i
    `dist-server` to wynik budowy).
