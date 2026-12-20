@@ -416,7 +416,7 @@ async function main(): Promise<void> {
       assert.ok(shot.alt.includes(marker), `${shot.id}: alt names ${marker}`)
     }
     assert.match(shot.alt, /dialog|diálogo|dialogue|діалог/i, `${shot.id}: alt names the quarantine dialog`)
-    assert.ok(shot.alt.includes('0.1.72'), `${shot.id}: alt names the release version`)
+    assert.ok(shot.alt.includes(pkg.version), `${shot.id}: alt names the release version`)
   }
 
   for (const lang of LANGS) {
@@ -453,42 +453,26 @@ async function main(): Promise<void> {
   }
 
   // Every language copy carries its own new-view labels and descriptions.
+  const galleryCopy = {
+    en: (await import('../../src/i18n/copy/lazy-en.ts')).lazyEn.console.gallery,
+    pl: (await import('../../src/i18n/copy/lazy-pl.ts')).lazyPl.console.gallery,
+    de: (await import('../../src/i18n/copy/lazy-de.ts')).lazyDe.console.gallery,
+    es: (await import('../../src/i18n/copy/lazy-es.ts')).lazyEs.console.gallery,
+    fr: (await import('../../src/i18n/copy/lazy-fr.ts')).lazyFr.console.gallery,
+    uk: (await import('../../src/i18n/copy/lazy-uk.ts')).lazyUk.console.gallery,
+  }
   const copyValues: Record<string, Record<string, string>> = {}
   for (const code of LANGS) {
-    const copy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${code}.ts`), 'utf8')
-    const start = copy.indexOf('    gallery: {')
-    assert.ok(start >= 0, `${code} copy has the gallery block`)
-    const end = copy.indexOf('\n    },', start)
-    assert.ok(end > start, `${code} gallery block ends`)
-    const block = copy.slice(start, end)
-    const read = (pattern: RegExp, label: string): string => {
-      const value = block.match(pattern)?.[1]
-      assert.ok(value && value.trim(), `${code} copy has ${label}`)
-      return value!
-    }
-    const routeNamesStart = block.indexOf('routeNames: {')
-    const descriptionsStart = block.indexOf('newViewDescriptions: {')
-    const captionStart = block.indexOf('caption:')
-    assert.ok(routeNamesStart >= 0 && descriptionsStart > routeNamesStart && captionStart > descriptionsStart)
-    const routeBlock = block.slice(routeNamesStart, descriptionsStart)
-    const descriptionBlock = block.slice(descriptionsStart, captionStart)
+    // Read the rendered values so interpolated release facts are tested too.
+    const copy = galleryCopy[code]
+    const routes = ['quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries'] as const
     copyValues[code] = {
-      countLabel: read(/countLabel: '([^']+)'/, 'countLabel'),
-      group: read(/newViewsGroup: '([^']+)'/, 'newViewsGroup'),
-      quality: routeBlock.match(/quality: '([^']+)'/)?.[1] ?? '',
-      learning: routeBlock.match(/learning: '([^']+)'/)?.[1] ?? '',
-      search: routeBlock.match(/search: '([^']+)'/)?.[1] ?? '',
-      feedback: routeBlock.match(/feedback: '([^']+)'/)?.[1] ?? '',
-      feedbackReview: routeBlock.match(/feedbackReview: '([^']+)'/)?.[1] ?? '',
-      discovery: routeBlock.match(/discovery: '([^']+)'/)?.[1] ?? '',
-      deliveries: routeBlock.match(/deliveries: '([^']+)'/)?.[1] ?? '',
-      qualityDescription: descriptionBlock.match(/quality: '([^']+)'/)?.[1] ?? '',
-      learningDescription: descriptionBlock.match(/learning: '([^']+)'/)?.[1] ?? '',
-      searchDescription: descriptionBlock.match(/search: '([^']+)'/)?.[1] ?? '',
-      feedbackDescription: descriptionBlock.match(/feedback: '([^']+)'/)?.[1] ?? '',
-      feedbackReviewDescription: descriptionBlock.match(/feedbackReview: '([^']+)'/)?.[1] ?? '',
-      discoveryDescription: descriptionBlock.match(/discovery: '([^']+)'/)?.[1] ?? '',
-      deliveriesDescription: descriptionBlock.match(/deliveries: '([^']+)'/)?.[1] ?? '',
+      countLabel: copy.countLabel,
+      group: copy.newViewsGroup,
+      ...Object.fromEntries(routes.flatMap(route => [
+        [route, copy.routeNames[route]],
+        [route + 'Description', copy.newViewDescriptions[route]],
+      ])),
     }
     for (const [key, value] of Object.entries(copyValues[code]!)) {
       assert.ok(value.trim(), `${code} copy has non-empty ${key}`)
@@ -683,14 +667,6 @@ async function main(): Promise<void> {
     fr: (await import('../../src/i18n/fr.ts')).fr,
     uk: (await import('../../src/i18n/uk.ts')).uk,
   }
-  const galleryCopy = {
-    en: (await import('../../src/i18n/copy/lazy-en.ts')).lazyEn.console.gallery,
-    pl: (await import('../../src/i18n/copy/lazy-pl.ts')).lazyPl.console.gallery,
-    de: (await import('../../src/i18n/copy/lazy-de.ts')).lazyDe.console.gallery,
-    es: (await import('../../src/i18n/copy/lazy-es.ts')).lazyEs.console.gallery,
-    fr: (await import('../../src/i18n/copy/lazy-fr.ts')).lazyFr.console.gallery,
-    uk: (await import('../../src/i18n/copy/lazy-uk.ts')).lazyUk.console.gallery,
-  }
   for (const lang of LANGS) {
     const container = win.document.createElement('div')
     win.document.body.appendChild(container)
@@ -811,7 +787,7 @@ async function main(): Promise<void> {
         .join(' ')}`
       assert.ok(!/[ąćęłńśźż]/i.test(visible), `${lang}: rendered gallery contains no Polish diacritics`)
     }
-    rootEl.unmount()
+    await act(async () => { rootEl.unmount() })
     container.remove()
   }
 
@@ -820,7 +796,7 @@ async function main(): Promise<void> {
   const heroManifest = JSON.parse(await readFile(join(root, 'src', 'hero.generated.json'), 'utf8'))
   const consolePkg = JSON.parse(await readFile(join(root, 'console', 'package.json'), 'utf8'))
   assert.equal(heroManifest.version, consolePkg.version, 'hero manifest matches the console version')
-  assert.equal(heroManifest.version, '0.1.72', 'hero manifest stays on 0.1.72')
+  assert.equal(heroManifest.version, manifest.version, 'hero and gallery describe the same release')
   assert.equal(heroManifest.toolCount, 382, 'hero manifest keeps 382 distinct tools')
   assert.equal(heroManifest.groupCount, 52, 'hero manifest keeps 52 groups')
   assert.equal(heroManifest.theme, 'phosphor')

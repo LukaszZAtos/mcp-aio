@@ -3,7 +3,7 @@
   with the site:
 
   - hero          public/images/hero/console-overview-<lang>.png
-                  Overview (0.1.72, phosphor) in EN, PL, DE, ES, FR and UK
+                  Overview (phosphor) in EN, PL, DE, ES, FR and UK
 
   These six PNGs are inputs for scripts/responsive-images.mjs and
   scripts/og-image.mjs; postbuild removes every PNG from the build, so the

@@ -351,7 +351,7 @@ export const lazyEn = {
     },
   },
   agentUx: {
-    eyebrow: 'Agent experience · 0.1.73',
+    eyebrow: `Agent experience · ${FACTS.version}`,
     title: 'Playbooks on demand, a quality gate in CI',
     sub: `${PLAYBOOK_FACTS.count} ready playbooks the agent reads only when needed, next to the ${EVAL.scenarios}-scenario evaluation that holds the tool surface to a per-class contract on every push.`,
     playbooks: {
@@ -705,7 +705,7 @@ export const lazyEn = {
         search: 'A plain-language query, scored hits and the reasons behind each result from the local console.',
         feedback: 'Agent feedback from the real GET /api/feedback: type, tool and time-range filters, an active filter and counters that match the list.',
         feedbackReview: 'Agent feedback from the real GET /api/feedback with review status new, reviewed and quarantined, a suspicious marker, Mark as reviewed, Move to quarantine and Restore as new through POST /api/feedback/:id/review, a quarantine confirmation dialog, a status filter with counts per status from statusCounts before the status filter that stay visible on an empty result, one aria-live notice, a readable 401/403 error for missing traces:write, and quarantine that changes no ranking or approvals.',
-        discovery: 'The Server card & catalog view from the real GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, card version 0.1.72, catalog specVersion 0.9, remotes, Skills, Tasks and Events extensions, feedback endpoint media type application/json, ETag/304/406 probes and raw JSON with copy.',
+        discovery: `The Server card & catalog view from the real GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, card version ${FACTS.version}, catalog specVersion 0.9, remotes, Skills, Tasks and Events extensions, feedback endpoint media type application/json, ETag/304/406 probes and raw JSON with copy.`,
         deliveries: 'Event deliveries from the real GET /api/events/deliveries: attempts, delivered and failed summary with the byResult breakdown for the filtered set before the limit, outcome and subscription filters, limit and cursor pagination, a list without content, URLs, headers or secrets, manual replay with a confirmation dialog that creates a new msg_replay_… webhook-id and logs replay: true, and the disabled state with AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0.',
       },
       routeAlt: {

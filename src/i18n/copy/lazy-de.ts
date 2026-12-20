@@ -324,7 +324,7 @@ export const lazyDe: LazyCopy = {
     },
   },
   agentUx: {
-    eyebrow: 'Agent-Erfahrung · 0.1.73',
+    eyebrow: `Agent-Erfahrung · ${FACTS.version}`,
     title: 'Playbooks auf Anfrage, ein Qualitätsgate in CI',
     sub: `${PLAYBOOK_FACTS.count} fertige Playbooks, die der Agent nur bei Bedarf liest, neben der Evaluation mit ${EVAL.scenarios} Szenarien, die die Werkzeugfläche bei jedem Push an einen Vertrag je Fehlerklasse bindet.`,
     playbooks: {
@@ -678,7 +678,7 @@ export const lazyDe: LazyCopy = {
         search: 'Eine Frage in natürlicher Sprache, bewertete Treffer und die Gründe für jedes Ergebnis aus der lokalen Konsole.',
         feedback: 'Agent-Rückmeldungen aus dem echten GET /api/feedback: Filter für Typ, Werkzeug und Zeitraum, ein aktiver Filter und Zähler passend zur Liste.',
         feedbackReview: 'Agenten-Feedback aus dem echten GET /api/feedback mit Prüfstatus new, reviewed und quarantined, einer suspicious-Markierung, Als geprüft markieren, In Quarantäne verschieben und Als neu wiederherstellen über POST /api/feedback/:id/review, einem Quarantäne-Bestätigungsdialog, einem Statusfilter mit Zahlen je Status aus statusCounts vor dem Statusfilter, die auch bei leerem Ergebnis sichtbar bleiben, einer aria-live-Meldung, einem lesbaren 401/403-Fehler bei fehlendem traces:write und Quarantäne ohne Einfluss auf Ranking oder Zustimmungen.',
-        discovery: 'Die Ansicht Serverkarte & Katalog aus dem echten GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, Kartenversion 0.1.72, Katalog-specVersion 0.9, remotes, Erweiterungen Fähigkeiten, Aufgaben und Ereignisse, Medientyp des Feedback-Endpunkts application/json, ETag/304/406-Prüfungen und rohes JSON mit Kopieren.',
+        discovery: `Die Ansicht Serverkarte & Katalog aus dem echten GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, Kartenversion ${FACTS.version}, Katalog-specVersion 0.9, remotes, Erweiterungen Fähigkeiten, Aufgaben und Ereignisse, Medientyp des Feedback-Endpunkts application/json, ETag/304/406-Prüfungen und rohes JSON mit Kopieren.`,
         deliveries: 'Ereigniszustellungen aus dem echten GET /api/events/deliveries: Zusammenfassung der Versuche, zugestellten und fehlgeschlagenen mit der byResult-Verteilung für die gefilterte Menge vor dem Limit, Filter für Ergebnis und Abonnement, Limit und Cursor-Paginierung, eine Liste ohne Inhalt, URLs, Header oder Geheimnisse, manuelle Wiederholung mit Bestätigungsdialog, der eine neue webhook-id msg_replay_… erzeugt und replay: true protokolliert, sowie der deaktivierte Zustand mit AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0.',
       },
       routeAlt: {

@@ -329,7 +329,7 @@ export const lazyEs: LazyCopy = {
     },
   },
   agentUx: {
-    eyebrow: 'Experiencia del agente · 0.1.73',
+    eyebrow: `Experiencia del agente · ${FACTS.version}`,
     title: 'Guías a demanda, una puerta de calidad en CI',
     sub: `${PLAYBOOK_FACTS.count} guías listas que el agente lee solo cuando las necesita, junto a la evaluación de ${EVAL.scenarios} escenarios que somete la superficie de herramientas a un contrato por clase en cada push.`,
     playbooks: {
@@ -683,7 +683,7 @@ export const lazyEs: LazyCopy = {
         search: 'Una consulta en lenguaje natural, resultados puntuados y los motivos de cada resultado desde la consola local.',
         feedback: 'Comentarios de agentes del GET /api/feedback real: filtros de tipo, herramienta y rango de tiempo, un filtro activo y contadores que coinciden con la lista.',
         feedbackReview: 'Feedback de agentes del GET /api/feedback real con estados de revisión new, reviewed y quarantined, una marca suspicious, Marcar como revisado, Mover a cuarentena y Restaurar como nuevo mediante POST /api/feedback/:id/review, un diálogo de confirmación de cuarentena, un filtro de estado con recuentos por estado de statusCounts antes del filtro de estado que siguen visibles con un resultado vacío, un aviso aria-live, un error legible 401/403 si falta traces:write y cuarentena que no cambia ni el ranking ni las aprobaciones.',
-        discovery: 'La vista Tarjeta del servidor y catálogo del GET /api/discovery real: serverInfo io.github.LukaszZAtos/agent-env, versión de la tarjeta 0.1.72, specVersion del catálogo 0.9, remotes, extensiones Habilidades, Tareas y Eventos, tipo de medios del punto de comentarios application/json, pruebas ETag/304/406 y JSON sin procesar con copia.',
+        discovery: `La vista Tarjeta del servidor y catálogo del GET /api/discovery real: serverInfo io.github.LukaszZAtos/agent-env, versión de la tarjeta ${FACTS.version}, specVersion del catálogo 0.9, remotes, extensiones Habilidades, Tareas y Eventos, tipo de medios del punto de comentarios application/json, pruebas ETag/304/406 y JSON sin procesar con copia.`,
         deliveries: 'Entregas de eventos del GET /api/events/deliveries real: resumen de intentos, entregados y fallidos con el desglose byResult para el conjunto filtrado antes del límite, filtros de resultado y suscripción, límite y paginación por cursor, una lista sin contenido, URL, cabeceras ni secretos, repetición manual con diálogo de confirmación que crea un nuevo webhook-id msg_replay_… y registra replay: true, y el estado desactivado con AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0.',
       },
       routeAlt: {

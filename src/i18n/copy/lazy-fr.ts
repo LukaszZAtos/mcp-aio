@@ -326,7 +326,7 @@ export const lazyFr: LazyCopy = {
     },
   },
   agentUx: {
-    eyebrow: 'Expérience agent · 0.1.73',
+    eyebrow: `Expérience agent · ${FACTS.version}`,
     title: 'Guides pratiques à la demande, porte de qualité en CI',
     sub: `${fmt(PLAYBOOK_FACTS.count)} guides pratiques prêts que l’agent ne lit qu’au besoin, à côté de l’évaluation à ${fmt(EVAL.scenarios)} scénarios qui tient la surface d’outils à un contrat par classe à chaque push.`,
     playbooks: {
@@ -680,7 +680,7 @@ export const lazyFr: LazyCopy = {
         search: 'Une requête en langage naturel, des résultats notés et les raisons de chaque résultat depuis la console locale.',
         feedback: 'Retours d’agents issus du vrai GET /api/feedback : filtres de type, d’outil et de période, un filtre actif et des compteurs alignés sur la liste.',
         feedbackReview: 'Feedback des agents du vrai GET /api/feedback avec les statuts de révision new, reviewed et quarantined, un marqueur suspicious, Marquer comme vérifié, Mettre en quarantaine et Rétablir comme nouveau via POST /api/feedback/:id/review, une boîte de dialogue de confirmation de quarantaine, un filtre de statut avec les nombres par statut de statusCounts calculés avant le filtre de statut et visibles même sur un résultat vide, une annonce aria-live, une erreur lisible 401/403 sans traces:write et une quarantaine sans effet sur le classement ni les consentements.',
-        discovery: 'La vue Carte du serveur et catalogue du vrai GET /api/discovery : serverInfo io.github.LukaszZAtos/agent-env, version de la carte 0.1.72, specVersion du catalogue 0.9, remotes, extensions Compétences, Tâches et Événements, type de média du point de retours application/json, contrôles ETag/304/406 et JSON brut avec copie.',
+        discovery: `La vue Carte du serveur et catalogue du vrai GET /api/discovery : serverInfo io.github.LukaszZAtos/agent-env, version de la carte ${FACTS.version}, specVersion du catalogue 0.9, remotes, extensions Compétences, Tâches et Événements, type de média du point de retours application/json, contrôles ETag/304/406 et JSON brut avec copie.`,
         deliveries: 'Livraisons d’événements du vrai GET /api/events/deliveries : résumé des tentatives, livrées et échouées avec la répartition byResult pour l’ensemble filtré avant la limite, filtres de résultat et d’abonnement, limite et pagination par curseur, une liste sans contenu, URL, en-têtes ni secrets, rejeu manuel avec boîte de dialogue de confirmation qui crée un nouvel webhook-id msg_replay_… et journalise replay: true, et l’état désactivé avec AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0.',
       },
       routeAlt: {
