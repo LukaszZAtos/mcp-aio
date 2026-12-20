@@ -572,10 +572,6 @@
   "pl": "Agent Dependency Graph — Zależności, Cykle i Wąskie Gardła"
  },
  {
-  "key": "agent-health-guardian-wykryto-egyil6",
-  "pl": "Agent Health Guardian: Wykryto"
- },
- {
   "key": "agent-i-rola-kscz8r",
   "pl": "Agent i rola"
  },
@@ -14252,10 +14248,6 @@
   "pl": "powtórzeń"
  },
  {
-  "key": "powtorzenia-gpwck1",
-  "pl": "Powtórzenia:"
- },
- {
   "key": "powtorzony-odczyt-4ugfjb",
   "pl": "Powtórzony odczyt"
  },
@@ -18130,14 +18122,6 @@
  {
   "key": "sygnaly-0-qu2v56",
   "pl": "Sygnały: {0}"
- },
- {
-  "key": "sygnatura-petli-8rg86z",
-  "pl": "Sygnatura pętli ("
- },
- {
-  "key": "sygnatura-ywojqp",
-  "pl": "Sygnatura ("
  },
  {
   "key": "symbol-funkcja-code-symbol-xve72b",
@@ -22884,14 +22868,6 @@
   "pl": "x błąd"
  },
  {
-  "key": "x-blad-sw175r",
-  "pl": "x błąd):"
- },
- {
-  "key": "x-powtorzenie-92o5ki",
-  "pl": "x powtórzenie):"
- },
- {
   "key": "x-roi-uzasadnienie-zakupu-ng77wz",
   "pl": "x ROI · Uzasadnienie Zakupu)"
  },
@@ -24218,10 +24194,6 @@
  {
   "key": "zawartosc-pliku-z-glebokimi-wcieciami-yvo4yz",
   "pl": "Zawartość pliku (z głębokimi wcięciami 6 spacji)"
- },
- {
-  "key": "zawieszony-proces-z-powtarzajaca-sie-w5x5e0",
-  "pl": "zawieszony proces z powtarzającą się sekwencją błędów ("
  },
  {
   "key": "zawieszonych-3grdlo",

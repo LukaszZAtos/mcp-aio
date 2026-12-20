@@ -4563,6 +4563,7 @@ export interface DojoDiffHighlightOverlay {
     | 'code_or_prompt_mutation'
     | 'tool_selection_divergence'
     | 'optimization_refinement'
+    | 'unknown'
   totalHunksCount: number
   addedLinesCount: number
   removedLinesCount: number
