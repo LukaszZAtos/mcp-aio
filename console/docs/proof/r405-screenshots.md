@@ -259,12 +259,44 @@ change is the refreshed site build identity (`src/build-id.ts` =
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS — 29 files, every link, anchor and number matches (run after this proof update) |
 | `cd console && npm test` | PASS — exit 0, `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` (full 88-suite run on the rebased base; `site-gallery-data.test.ts` and `site-start-data.test.ts` rerun on the final tree) |
 | Chromium 375 px QA + axe | PASS — 12 cases, 0 axe violations, 0 overflow, 0 console errors, 0 page errors, Hermes commands identical |
-| `git pull --rebase origin main` before commit | PASS — rebased onto `d0d0a001`; security report refreshed; no other chat commits reverted |
+| `git pull --rebase origin main` before commit | PASS — rebased onto `d0d0a001`, then the gate-fix commit `40cfbc66` rebased onto latest `main`; security report refreshed; no other chat commits reverted |
 
 ## CI
 
-CI URL: PENDING — dispatched by hand on `main` after commit; check-runs will be
-recorded here after the run.
+CI URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50654406536
+(manual `workflow_dispatch` of `ci.yml`, head
+`40cfbc66dbfc6b00b77d5e528737fbf0a3a4faa7`, run 912).
+
+- **First dispatch:** run `50653345697` on `6a1eb545` failed in
+  `Dependency and surface scan` at `verify:generated` because the fresh
+  depth-1 checkout did not contain capture commit `32817988` or the console
+  UI history. Fixed in `40cfbc66`: the gate now runs
+  `git fetch --unshallow --filter=blob:none` in a shallow clone before reading
+  commit and UI history. The harness reproduced the same depth-1 failure
+  locally, then passed on a depth-1 clone with the fix (including the
+  wrong-language negative case).
+- **Final dispatch:** run `50654406536` has **20 CI jobs succeeded**, including
+  `Dependency and surface scan` (`verify:generated` 11/11 fresh in the shallow
+  checkout), `Root site`, `Operator console`, `Console widths`, `Real Chromium`,
+  `Packed tarball`, `Site release sync`, `Documentation claims`,
+  `MCP Registry entry`, `Identity and sweep preflight`, `Real Docker`,
+  `Host install matrix`, `Agent UX evaluation`, `Context cost claims`,
+  `Context cost live measurement`, `Server speed and memory`,
+  `Server memory load`, `Console chunk budget`, `Console container image` and
+  `Official client interoperability`.
+- **Check-runs on `40cfbc66`:** 23 total — **20 success, 3 failure**
+  (`Node 20`, `Node 22`, `Node 24`). The three Node checks failed in
+  `agent-env-mcp-server` at `Build and run the end-to-end suite`:
+  `scripts/doctor-config.test.mjs:643` expects `null` but gets
+  `.devin/mcp_config.json`, a regression introduced by another chat's R403
+  commit `1560b8e9` (reproduced in a clean worktree on `40cfbc66`; R405 does
+  not touch `agent-env-mcp-server`).
+- **Site deploy checks:** `Deploy production site` and `Page against the
+  repository` remain red on `Site version` pushes because the repository has
+  no Freebuff Sites deploy credential; the `Site version` workflow is not
+  edited. The helper-workflow push uses the Actions token, so GitHub did not
+  create a push run for `40cfbc66`; its 23 check-runs are the hand-dispatched
+  `ci.yml` run above.
 
 ## Files
 
