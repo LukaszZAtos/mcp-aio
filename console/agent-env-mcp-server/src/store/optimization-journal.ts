@@ -10,6 +10,7 @@ export type SkillOptimizationCategory =
   'verb_reduction' | 'step_reorder' | 'tool_group_prune' | 'memory_preinject' | 'cache_pattern'
 
 export interface SkillOptimizationRecord {
+  metricSource?: 'simulation' | 'estimate'
   id: string
   skillSlug: string
   skillVersionBefore: string
@@ -32,6 +33,27 @@ export interface SkillOptimizationRecord {
   evidenceTraceIds: string[]
   author: string
   createdAt: string
+}
+
+// Older writers populated comparisons with fixed numbers or heuristics.
+// Require the writer's metadata and comparison signature, never just a title.
+function classifyComparison(record: SkillOptimizationRecord): SkillOptimizationRecord {
+  const c = record.beforeAfterComparison
+  if (record.metricSource || !c || typeof record.title !== 'string' || typeof record.diffMarkdown !== 'string') return record
+  if (record.category === 'tool_group_prune' && record.title.startsWith('Auto-Assign Training: ') &&
+    record.diffMarkdown.startsWith('--- a/agent/') && c.latencyBeforeMs === 4800 && c.latencyAfterMs === 2650 &&
+    c.costBeforeTokens === 6200 && c.costAfterTokens === 3400) {
+    return { ...record, metricSource: 'simulation' }
+  }
+  if ((record.category === 'verb_reduction' && record.title.startsWith('Operational Docstring Auto-Heal: ') &&
+      record.diffMarkdown.startsWith('--- a/mcp/tools/') && c.costBeforeTokens === 2800 && c.costAfterTokens === 1650) ||
+    (record.category === 'cache_pattern' && record.skillVersionAfter === 'macro:v1' &&
+      record.diffMarkdown.startsWith('--- a/sequential-calls (') && c.successRateBeforePct === 91 && c.successRateAfterPct === 98) ||
+    (record.category === 'tool_group_prune' && record.title.startsWith('Consolidated duplicate tools into component "') &&
+      c.latencyBeforeMs === 1200 && c.latencyAfterMs === 940 && c.successRateBeforePct === 92 && c.successRateAfterPct === 96)) {
+    return { ...record, metricSource: 'estimate' }
+  }
+  return record
 }
 
 interface OptimizationJournalFile {
@@ -98,12 +120,13 @@ export class OptimizationJournalStore {
 
   async executiveWindow(): Promise<{ total: number; recent: SkillOptimizationRecord[] }> {
     const records = await this.load()
-    return { total: records.length, recent: records.slice(0, 50) }
+    return { total: records.length, recent: records.map(classifyComparison).filter(r => !r.metricSource).slice(0, 50) }
   }
 
-  async list(filter?: { skillSlug?: string; limit?: number }): Promise<SkillOptimizationRecord[]> {
+  async list(filter?: { skillSlug?: string; limit?: number; recordedOnly?: boolean }): Promise<SkillOptimizationRecord[]> {
     const all = await this.load()
-    const filtered = all.filter((o) => {
+    const filtered = all.map(classifyComparison).filter((o) => {
+      if (filter?.recordedOnly && o.metricSource) return false
       if (filter?.skillSlug && o.skillSlug !== filter.skillSlug) return false
       return true
     })
@@ -113,10 +136,12 @@ export class OptimizationJournalStore {
 
   async get(id: string): Promise<SkillOptimizationRecord | null> {
     const all = await this.load()
-    return all.find((o) => o.id === id) ?? null
+    const match = all.find((o) => o.id === id)
+    return match ? classifyComparison(match) : null
   }
 
   async record(input: {
+    metricSource?: 'estimate'
     skillSlug: string
     skillVersionBefore?: string
     skillVersionAfter?: string
@@ -133,6 +158,7 @@ export class OptimizationJournalStore {
       const now = new Date().toISOString()
       const record: SkillOptimizationRecord = {
         id: `opt_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`,
+        ...(input.metricSource ? { metricSource: input.metricSource } : {}),
         skillSlug: input.skillSlug.trim(),
         skillVersionBefore: input.skillVersionBefore?.trim() || 'v1.0',
         skillVersionAfter: input.skillVersionAfter?.trim() || 'v1.1',
@@ -147,7 +173,7 @@ export class OptimizationJournalStore {
       }
       const next = [record, ...all]
       await this.save(next)
-      return record
+      return classifyComparison(record)
     })
   }
 

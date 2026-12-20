@@ -445,11 +445,11 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       try {
         const records = await stores.optimizationJournal.list(parsed.data)
         const esc = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
-        const header = ['id', 'skillSlug', 'category', 'title', 'author', 'latencyBeforeMs', 'latencyAfterMs', 'latencyDeltaPct', 'createdAt']
+        const header = ['id', 'skillSlug', 'category', 'title', 'author', 'latencyBeforeMs', 'latencyAfterMs', 'latencyDeltaPct', 'createdAt', 'metricSource']
         const rows = records.map((r) => [
           r.id, r.skillSlug, r.category, r.title, r.author,
           r.beforeAfterComparison.latencyBeforeMs, r.beforeAfterComparison.latencyAfterMs,
-          r.beforeAfterComparison.latencyDeltaPct, r.createdAt,
+          r.beforeAfterComparison.latencyDeltaPct, r.createdAt, r.metricSource ?? 'recorded',
         ].map(esc).join(','))
         const csv = `\uFEFF${header.join(',')}\n${rows.join('\n')}\n`
         res.status(200).setHeader('Content-Type', 'text/csv; charset=utf-8').setHeader('Content-Disposition', 'attachment; filename="optimization-journal.csv"').setHeader('Cache-Control', 'no-store').send(csv)

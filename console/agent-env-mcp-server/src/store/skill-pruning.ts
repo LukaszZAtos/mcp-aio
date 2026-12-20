@@ -452,6 +452,7 @@ export class SkillPruningEngine {
           const tokensAfter = Math.max(30, tokensBefore - savedTokens)
           const deltaPct = Number((((tokensAfter - tokensBefore) / tokensBefore) * 100).toFixed(1))
           await optimizationJournal.record({
+            metricSource: 'estimate',
             skillSlug: existing.slug,
             skillVersionBefore: previousVersion,
             skillVersionAfter: updatedMember.version.versionId,

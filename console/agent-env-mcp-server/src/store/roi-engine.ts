@@ -600,7 +600,7 @@ export class RoiTelemetryAndCacheStore {
       deps.traces.summary(),
       deps.runs.list(100),
       deps.artifacts.list({ limit: 100 }),
-      deps.optimizationJournal.list({ limit: 100 }),
+      deps.optimizationJournal.list({ limit: 100, recordedOnly: true }),
       deps.patternAnalyzer.analyze(deps.traces, deps.runs),
       deps.goals.list(),
     ])

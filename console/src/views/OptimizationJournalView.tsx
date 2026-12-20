@@ -856,6 +856,11 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             </span>
                           </td>
                           <td className="px-4 py-3">
+                            {item.metricSource && (
+                              <span className="text-xs font-semibold text-warn">
+                                {item.metricSource === 'simulation' ? __t('learning.sim.badge') : __t('costs.budget.estimated')}
+                              </span>
+                            )}
                             <p className="font-medium text-ink truncate max-w-xs">{item.title}</p>
                             <span className="font-mono text-xs text-muted-ink">
                               {item.skillVersionBefore} → {item.skillVersionAfter}
@@ -905,6 +910,11 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     <span className="text-xs font-mono text-accent block">
                       {selectedOpt.skillSlug} · {selectedOpt.category}
                     </span>
+                    {selectedOpt.metricSource && (
+                      <span className="text-xs font-semibold text-warn">
+                        {selectedOpt.metricSource === 'simulation' ? __t('learning.sim.badge') : __t('costs.budget.estimated')}
+                      </span>
+                    )}
                     <h3 className="text-sm font-bold text-ink">{selectedOpt.title}</h3>
                   </div>
                   <span className="font-mono tabular-nums text-xs text-muted-ink whitespace-nowrap">

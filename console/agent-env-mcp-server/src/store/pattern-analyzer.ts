@@ -833,6 +833,7 @@ export class AgentPatternAnalyzerStore {
         const latDeltaPct = Number((((latencyAfterMs - latencyBeforeMs) / latencyBeforeMs) * 100).toFixed(1))
 
         await deps.optimizationJournal.record({
+          metricSource: 'estimate',
           skillSlug: normalizedName,
           skillVersionBefore: `seq:${input.sequence.length}-steps`,
           skillVersionAfter: 'macro:v1',

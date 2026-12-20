@@ -388,6 +388,7 @@ export type SkillOptimizationCategory =
   | 'cache_pattern'
 
 export interface SkillOptimizationRecord {
+  metricSource?: 'simulation' | 'estimate'
   id: string
   skillSlug: string
   skillVersionBefore: string

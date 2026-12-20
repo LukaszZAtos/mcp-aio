@@ -167,7 +167,7 @@ export async function collectCycleInput(deps: ContinuousImprovementDeps, now = n
   }
   let journal: CycleInput['journal'] = []
   try {
-    const records = await deps.journal.list({ limit: 100 })
+    const records = await deps.journal.list({ limit: 100, recordedOnly: true })
     journal = records.map((record) => ({
       id: record.id,
       skillSlug: record.skillSlug,

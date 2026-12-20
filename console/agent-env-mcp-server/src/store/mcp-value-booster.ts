@@ -706,6 +706,7 @@ export class McpValueBoosterStore {
 
       if (deps?.optimizationJournal) {
         await deps.optimizationJournal.record({
+          metricSource: 'estimate',
           skillSlug: `tool:${toolName}`,
           skillVersionBefore: `clarity-${beforeAudit.clarityScore}pct`,
           skillVersionAfter: 'clarity-96pct',

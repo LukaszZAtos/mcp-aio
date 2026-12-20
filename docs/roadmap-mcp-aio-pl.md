@@ -964,3 +964,10 @@ opóźnienie i skuteczność. Licznik wpisów obejmuje cały dziennik. Prognoza
 na 100 uruchomień zakłada równy udział pokazanych wyników. Proponowane
 usprawnienia i luki kompetencyjne nie zwiększają tej prognozy. Pusty
 dziennik daje pustą listę wyników oraz zerową prognozę.
+
+Historia dziennika zachowuje także dawne symulacje szkolenia i szacunki.
+Pole `metricSource` oznacza je jako `simulation` lub `estimate`. Ranking
+wybiera 50 ostatnich porównań po wyłączeniu tych wpisów. Ten sam filtr
+poprzedza limit 100 wpisów w ROI i cyklu doskonalenia. Odczyt historii
+nie zmienia zapisanych danych. Brak oznaczenia oznacza wpis w dzienniku,
+którego wiarygodność zależy od dostarczonych pomiarów.

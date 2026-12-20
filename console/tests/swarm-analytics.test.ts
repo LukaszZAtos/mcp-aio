@@ -36,6 +36,28 @@ try {
   assert.equal(executive.teamSummary.estimatedTeamTokensSavedPer100Runs, 4800)
   console.log('PASS empty executive report, zero readiness, real totals and ranking over 50 recent records')
 
+  const simulatedEntry = {
+    ...optimizations[0], id: 'legacy-training', title: 'Auto-Assign Training: QA → Audit',
+    category: 'tool_group_prune', diffMarkdown: '--- a/agent/qa/profile',
+    beforeAfterComparison: {
+      latencyBeforeMs: 4800, latencyAfterMs: 2650, latencyDeltaPct: -44.8,
+      costBeforeTokens: 6200, costAfterTokens: 3400, costDeltaPct: -45.2, successRateDeltaPct: 20,
+    },
+  }
+  const estimate = { ...optimizations[1], id: 'estimate', metricSource: 'estimate' }
+  const history = JSON.stringify({ version: 1, optimizations: [simulatedEntry, estimate] })
+  await writeFile(journalFile, history)
+  const journal = executiveDeps.journal
+  assert.deepEqual((await journal.list()).map(r => r.metricSource), ['simulation', 'estimate'])
+  assert.equal((await journal.get('legacy-training'))?.metricSource, 'simulation')
+  assert.deepEqual((await buildAgentExecutiveSummary(executiveDeps)).topEfficiencyWins, [])
+  assert.equal(await readFile(journalFile, 'utf8'), history)
+  const similar = { ...simulatedEntry, id: 'real', diffMarkdown: '--- a/measured' }
+  await writeFile(journalFile, JSON.stringify({ version: 1, optimizations: [simulatedEntry, estimate, similar] }))
+  assert.deepEqual((await journal.list({ recordedOnly: true, limit: 1 })).map(r => r.id), ['real'])
+  assert.deepEqual((await journal.executiveWindow()).recent.map(r => r.id), ['real'])
+  console.log('PASS historical training and estimates stay visible but cannot displace recorded comparisons')
+
   const runsFile = join(home, 'runs.json')
   const runs = new RunStore(runsFile)
   const simulated = {
