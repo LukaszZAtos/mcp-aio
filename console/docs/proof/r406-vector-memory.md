@@ -244,6 +244,22 @@ Run on the final tree unless noted:
 
 ## 9. CI
 
-Pending after push. The two site checks (`Page against the repository`,
-`Deploy production site`) are expected to stay red on the missing deploy
-credential.
+Code and proof commit `47ac4d57` on `main` (rebased on main `dd19956a`):
+53 check-runs, 50 success, 3 failure:
+
+- `Page against the repository`: expected, missing deploy credential.
+- `Deploy production site`: expected, missing deploy credential.
+- `Scores against the budget` (Lighthouse): failed because the deployed page
+  returned HTTP 429 and Lighthouse could not load it (`ERRORED_DOCUMENT_REQUEST`);
+  not a code failure of this change.
+
+The `CI` workflow push run `50679877536` is success (all jobs, including
+`Operator console`, `Server startup and memory gate` and the recall gate).
+The manual `ci.yml` dispatch run `50679907046` is also success.
+
+- Push CI run: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50679877536
+- Lighthouse run: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50679877614
+- Manual `ci.yml` dispatch run: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50679907046
+
+The two site checks (`Page against the repository`, `Deploy production site`)
+are expected to stay red on the missing deploy credential.
