@@ -1,3 +1,4 @@
+import { withCheckedSearch } from './search-learning.js'
 import { createHash } from 'node:crypto'
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 
@@ -196,7 +197,8 @@ export function wrapToolHandlerWithTracing(
     return runWithTrace(trace, async () => {
       const started = Date.now()
       const rawArgs = callArgs[0]
-      const extraSecrets = secrets ? await secrets.rawValues().catch(() => []) : []
+      const checkedSecrets = secrets ? await secrets.rawValues().catch(() => null) : []
+      const extraSecrets = checkedSecrets ?? []
       let rawArgsText = '{}'
       let argsText = '{}'
       try {
@@ -313,7 +315,8 @@ export function wrapToolHandlerWithTracing(
       }
 
       try {
-        const result = (await runWithResilienceMeta(resilienceMeta, async () => handler(...callArgs))) as
+        const invoke = () => runWithResilienceMeta(resilienceMeta, async () => handler(...callArgs))
+        const result = (await (name === 'tool_search' ? withCheckedSearch(rawArgs, checkedSecrets, invoke) : invoke())) as
           | { isError?: boolean; content?: Array<{ type?: string; text?: string }>; _meta?: Record<string, unknown>; structuredContent?: Record<string, unknown> }
           | undefined
         const durationMs = Date.now() - started

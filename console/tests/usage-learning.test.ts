@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { canLearnSearch, isCheckedSearch, withCheckedSearch } from '../agent-env-mcp-server/src/lib/search-learning.js'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -1186,7 +1187,8 @@ async function testServerWiring(): Promise<void> {
     assert.equal(withHints.json.failures.byKind.wrong_type, 2, 'report must count wrong type failures')
     assert.ok(
       withHints.json.failures.pairs.some(
-        (row: { tool: string; kind: string }) => row.tool === 'tool_search' && row.kind === 'wrong_type',
+        (row: { tool: string; kind: string; queryClass: string | null }) =>
+          row.tool === 'tool_search' && row.kind === 'wrong_type' && row.queryClass === usageQueryClass('memory note'),
       ),
       'report must list the tool_search validation pair',
     )
@@ -1205,6 +1207,28 @@ async function testServerWiring(): Promise<void> {
     assert.ok(apiBody.transitions.pairs.some((item: { from: string; to: string }) => item.from === 'memory_list' && item.to === 'task_list'), 'API must expose transitions')
     assert.ok(apiBody.transitions.hint.estimatedStepsSaved >= 1, 'API must expose estimated saved steps')
     assert.ok(apiBody.transitions.sources && typeof apiBody.transitions.sources.persisted === 'number', 'API must expose pair sources')
+
+    // Normal and invalid searches must share the Code Mode privacy boundary.
+    const marker = 'fixtureprivatevalue'
+    assert.equal(canLearnSearch('ordinary text', null), false, 'secret lookup failure must disable learning')
+    await Promise.all([true, false].map(allowed =>
+      withCheckedSearch({ query: marker }, allowed ? [] : [marker], async () => {
+        await new Promise(resolve => setImmediate(resolve))
+        assert.equal(isCheckedSearch(marker), allowed, 'concurrent checks are isolated')
+        assert.equal(isCheckedSearch('other text'), false)
+      }),
+    ))
+    assert.equal(isCheckedSearch(marker), false)
+    await stores.secrets.set({ name: 'test.search', value: marker })
+    const beforePrivate = stores.usageLearning.report().totals.queries
+    for (const query of ['memory ' + marker, 'memory https://fixture:sample-password@example.invalid/']) {
+      const result = await call('gateway', 'tool_search', { query })
+      assert.equal(result.isError, false, 'private searches still work')
+      const invalid = await call('gateway', 'tool_search', { query, limit: 'many' })
+      assert.equal(invalid.isError, true)
+    }
+    assert.equal(stores.usageLearning.report().totals.queries, beforePrivate)
+    assert.doesNotMatch(JSON.stringify(stores.usageLearning.snapshot()), /fixtureprivatevalue|sample-password/)
 
     // Two concurrent sessions share a token. Resolve them in the opposite order.
     const scopedCall = async (session: string, name: string, args: Record<string, unknown>) => {
@@ -1230,6 +1254,7 @@ async function testServerWiring(): Promise<void> {
     // The atomic write lands shortly after the calls (debounced).
     await new Promise((resolve) => setTimeout(resolve, 250))
     const saved = JSON.parse(await readFile(join(home, 'usage-learning.json'), 'utf8')) as { version: number; tools: Record<string, unknown> }
+    assert.doesNotMatch(JSON.stringify(saved), /fixtureprivatevalue|sample-password/)
     assert.equal(saved.version, 1)
     assert.ok(saved.tools.memory_set, 'usage file must persist in AGENT_ENV_HOME')
     console.log('PASS HTTP report tool, API endpoint, gateway list and file persistence')

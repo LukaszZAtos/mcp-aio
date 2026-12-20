@@ -1,3 +1,4 @@
+import { isCheckedSearch } from '../lib/search-learning.js'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
@@ -355,12 +356,16 @@ export function registerSourceTools(
         limit: args.limit,
         usage: ranking,
       })
-      usage?.recordSearch({
-        sessionId: context.sessionId,
-        query: args.query,
-        classKey: usageQueryClass(args.query),
-        matches: result.matches.map((match) => match.name),
-      })
+      if (isCheckedSearch(args.query)) {
+        usage?.recordSearch({
+          sessionId: context.sessionId,
+          query: args.query,
+          classKey: usageQueryClass(args.query),
+          matches: result.matches.map((match) => match.name),
+        })
+      } else {
+        usage?.interruptSearch(context.sessionId)
+      }
       return okJson(result)
     },
   )

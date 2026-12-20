@@ -1,3 +1,4 @@
+import { isCheckedSearch } from './lib/search-learning.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -1586,7 +1587,7 @@ function recordValidationFailure(
   let queryClass: string | null = null
   if (name === 'tool_search' && rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)) {
     const query = (rawInput as Record<string, unknown>).query
-    if (typeof query === 'string' && query.trim()) queryClass = usageQueryClass(query)
+    if (isCheckedSearch(query)) queryClass = usageQueryClass(query)
   }
   store.recordFailure({ kind, tool: name, queryClass, hinted })
 }

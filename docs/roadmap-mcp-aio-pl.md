@@ -1046,3 +1046,18 @@ Test w katalogu `console` uruchamia się przez
 liczby wyszukiwań i wyborów o jeden, wybraną funkcję oraz pomijanie
 danych wymagających maskowania. Poprawność rejestracji nie przesądza
 o zmianie trafności rankingu.
+
+### Etap 4 — filtrowanie historii wyszukiwania
+
+`tool_search` i `mcp.search()` stosują ten sam filtr przed zebraniem danych
+do uczenia. Przy błędzie pobierania listy sekretów albo zmianie zapytania
+przez filtr narzędzie wyszukuje dalej. Nie zapisuje wtedy treści ani klasy
+zapytania w magazynie uczenia. Przy błędzie walidacji licznik błędów nadal
+rośnie, ale klasa niezweryfikowanego zapytania pozostaje pusta.
+Filtr rozpoznaje wzorce obsługiwane przez `redactText` i dostępne wartości
+sekretów. Zwykłe zapytania mogą zawierać dane osobowe, których filtr
+nie rozpoznaje. Zmiana dotyczy nowych zapisów i nie czyści wcześniejszej historii.
+
+Test `node --import tsx tests/usage-learning.test.ts` sprawdza poprawne
+i błędne wywołania, rozdzielenie równoczesnych żądań oraz brak przykładowych
+sekretów w stanie pamięci i w zapisanym pliku.

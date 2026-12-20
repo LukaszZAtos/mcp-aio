@@ -1,3 +1,4 @@
+import { canLearnSearch } from '../lib/search-learning.js'
 import vm from 'node:vm'
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -416,7 +417,8 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
       const timeoutMs = Math.min(Math.max(args.timeoutMs ?? 8_000, 100), 15_000)
       const maxCalls = Math.min(Math.max(args.maxCalls ?? 12, 1), 20)
       const deadline = startedAt + timeoutMs
-      const extraSecrets = deps.secrets ? await deps.secrets.rawValues().catch(() => []) : []
+      const checkedSecrets = deps.secrets ? await deps.secrets.rawValues().catch(() => null) : []
+      const extraSecrets = checkedSecrets ?? []
 
       const logs: string[] = []
       const logLoss = { clipped: 0, dropped: 0, unserializable: 0 }
@@ -521,8 +523,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         )
         // Nested mcp.call already goes through tracing. Record its candidates
         // in the same session without copying script text into recent queries.
-        if (deps.usage?.enabled && typeof query === 'string' && query.length <= 500 && query.trim() &&
-            redactText(query, extraSecrets) === query) {
+        if (deps.usage?.enabled && canLearnSearch(query, checkedSecrets)) {
           deps.usage.recordSearch({
             sessionId: ctx.sessionId,
             query: '[mcp.search]',
