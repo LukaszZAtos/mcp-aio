@@ -5122,6 +5122,7 @@ export function registerOptimizationJournalTools(
           args.projectId,
         )
         return okJson({
+          metricSource: analytics.metricSource,
           generatedAt: analytics.generatedAt,
           summary: analytics.summary,
           strategyBreakdown: analytics.strategyBreakdown,

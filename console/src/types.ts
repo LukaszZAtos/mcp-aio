@@ -6960,7 +6960,7 @@ export interface AutonomousSwarmAnalyticsActiveTaskItem {
   negotiationStrategy: AutonomousSwarmNegotiationStrategy
   batchWave: number
   negotiationStatus: 'consensus_reached' | 'renegotiated' | 'in_progress'
-  executionStatus: 'queued' | 'running' | 'succeeded'
+  executionStatus: 'queued' | 'running' | 'succeeded' | 'failed'
   bidConsensusScorePct: number
   durationMs: number
   tokensUsed: number
@@ -6983,6 +6983,7 @@ export interface AutonomousSwarmAnalyticsTimelinePoint {
 }
 
 export interface AutonomousSwarmAnalyticsReport {
+  metricSource: 'simulation'
   generatedAt: string
   summary: {
     activeSwarmProjectsCount: number
@@ -6990,14 +6991,14 @@ export interface AutonomousSwarmAnalyticsReport {
     completedSwarmTasksCount: number
     totalNegotiationRoundsCount: number
     negotiationSuccessRatePct: number
-    firstRoundConsensusRatePct: number
+    firstRoundConsensusRatePct: number | null
     peerReviewAutoSignoffRatePct: number
-    selfSignoffViolationsBlockedCount: number
-    pathLeaseAutoDeconflictRatePct: number
+    selfSignoffViolationsBlockedCount: number | null
+    pathLeaseAutoDeconflictRatePct: number | null
     swarmThroughputTasksPerMin: number
     swarmThroughputTokensPerSec: number
     parallelSpeedupFactor: number
-    avgNegotiationLatencyMs: number
+    avgNegotiationLatencyMs: number | null
     avgWaveExecutionMs: number
   }
   strategyBreakdown: AutonomousSwarmAnalyticsStrategyMetric[]

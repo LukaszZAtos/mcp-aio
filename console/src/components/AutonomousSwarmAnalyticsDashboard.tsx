@@ -16,9 +16,9 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
-import { apiRequest, formatTimestamp } from '../lib/api'
+import { apiRequest } from '../lib/api'
 import type {
   AutonomousSwarmAnalyticsReport,
   AutonomousSwarmNegotiationStrategy,
@@ -44,7 +44,7 @@ export function AutonomousSwarmAnalyticsDashboard({
   onSwarmCycleTriggered,
   onNavigate,
 }: AutonomousSwarmAnalyticsDashboardProps) {
-  const [analytics, setAnalytics] = useState<AutonomousSwarmAnalyticsReport | null>(null)
+  const [report, setAnalytics] = useState<AutonomousSwarmAnalyticsReport | null>(null)
   const [loading, setLoading] = useState(false)
   const [runningBenchmark, setRunningBenchmark] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -57,32 +57,35 @@ export function AutonomousSwarmAnalyticsDashboard({
   >('all')
   const [searchQuery, setSearchQuery] = useState('')
 
-  const loadAnalytics = useCallback(async () => {
-    setLoading(true)
-    try {
-      const query =
-        scopeMode === 'selected_project' && projectId
-          ? `?projectId=${encodeURIComponent(projectId)}`
-          : ''
-      const res = await apiRequest<{ analytics: AutonomousSwarmAnalyticsReport }>(
-        `/api/orchestrator/autonomous-swarm/analytics${query}`,
-      )
-      setAnalytics(res.analytics)
-      setError(null)
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : __t('nie-udalo-sie-pobrac-raportu-wu87pj'),
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [projectId, scopeMode])
+  const [revision, setRevision] = useState(0)
+  const refresh = () => setRevision(n => n + 1)
+  const scope = scopeMode === 'selected_project' ? projectId : null
+  const [loadedScope, setLoadedScope] = useState<typeof scope>(null)
+  const analytics = loadedScope === scope ? report : null
 
   useEffect(() => {
-    void loadAnalytics()
-  }, [loadAnalytics, refreshSignal])
+    if (scopeMode === 'selected_project' && !scope) {
+      setScopeMode('all_projects')
+      return
+    }
+    const controller = new AbortController()
+    const { signal } = controller
+    const query = scope ? `?projectId=${encodeURIComponent(scope)}` : ''
+    setLoading(true)
+    setError(null)
+    void apiRequest<{ analytics: AutonomousSwarmAnalyticsReport }>(
+      `/api/orchestrator/autonomous-swarm/analytics${query}`, { signal },
+    ).then(res => {
+      if (signal.aborted) return
+      setLoadedScope(scope)
+      setAnalytics(res.analytics)
+    }).catch(err => {
+      if (!signal.aborted) setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-raportu-wu87pj'))
+    }).finally(() => {
+      if (!signal.aborted) setLoading(false)
+    })
+    return () => controller.abort()
+  }, [scope, scopeMode, refreshSignal, revision])
 
   async function handleRunSwarmThroughputBenchmark() {
     if (!projectId) return
@@ -104,7 +107,7 @@ export function AutonomousSwarmAnalyticsDashboard({
           },
         },
       )
-      await loadAnalytics()
+      refresh()
       onSwarmCycleTriggered?.()
     } catch (err) {
       setError(
@@ -135,7 +138,7 @@ export function AutonomousSwarmAnalyticsDashboard({
     })
   }, [analytics, strategyFilter, searchQuery])
 
-  const summary = analytics?.summary
+  const summary = analytics?.summary.totalNegotiationRoundsCount ? analytics.summary : null
 
   return (
     <section className="bg-surface border border-line rounded-lg overflow-hidden">
@@ -151,7 +154,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                 {__t('autonomous-swarm-analytics-skutecznosc-negocjacj-k7gv3s')}</h2>
               <span className="text-xs text-muted-ink">·</span>
               <span className="text-xs font-mono tabular-nums text-ok">
-                {__t('konsensus-1-rundy-0-8nd3f', { 0: summary?.firstRoundConsensusRatePct ?? 96 })}
+                {analytics?.metricSource === 'simulation' && __t('learning.sim.badge')}
               </span>
             </div>
             <p className="text-xs text-muted-ink mt-0.5">
@@ -170,7 +173,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                   : 'text-ink'
               }`}
             >
-              {__t('cala-flota-misji-wqkqmu')}{summary?.activeSwarmProjectsCount ?? 1})
+              {__t('cala-flota-misji-wqkqmu')}{analytics?.summary.activeSwarmProjectsCount ?? '—'})
             </button>
             <button
               type="button"
@@ -203,7 +206,7 @@ export function AutonomousSwarmAnalyticsDashboard({
 
           <button
             type="button"
-            onClick={() => void loadAnalytics()}
+            onClick={refresh}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-line hover:bg-raised cursor-pointer whitespace-nowrap shrink-0"
             title={__t('odswiez-analityke-roju-u1tyyq')}
           >
@@ -220,16 +223,18 @@ export function AutonomousSwarmAnalyticsDashboard({
         </div>
       )}
 
-      {/* Primary KPI Strip (5 Metrics with Tabular Numerals) */}
+      {!summary ? (
+        <p role="status" className="p-4 text-muted-ink">{loading ? __t('app.connecting') : __t('callHealth.noData')}</p>
+      ) : (
       <div className="p-4 border-b border-line grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="p-3 rounded-lg border border-line bg-raised/50">
           <div className="text-xs font-medium text-muted-ink">
             {__t('skutecznosc-negocjacji-a2a-kb296q')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ok mt-0.5">
-            {summary?.negotiationSuccessRatePct ?? 98}%
+            {summary?.negotiationSuccessRatePct ?? '—'}%
           </div>
           <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            {summary?.totalNegotiationRoundsCount ?? 1} {__t('rund-sr-j1cupq')}{' '}{summary?.avgNegotiationLatencyMs ?? 22} ms
+            {summary?.totalNegotiationRoundsCount ?? '—'} {__t('rund-sr-j1cupq')}{' '}{summary?.avgNegotiationLatencyMs ?? '—'} ms
           </div>
         </div>
 
@@ -237,20 +242,20 @@ export function AutonomousSwarmAnalyticsDashboard({
           <div className="text-xs font-medium text-muted-ink">
             {__t('przepustowosc-roju-throughput-os5f2w')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-accent mt-0.5">
-            {summary?.swarmThroughputTasksPerMin ?? 42.4} {__t('ui.tasksPerMin')}
+            {summary?.swarmThroughputTasksPerMin ?? '—'} {__t('ui.tasksPerMin')}
           </div>
           <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            {summary?.swarmThroughputTokensPerSec ?? 9400} tok./s · {summary?.completedSwarmTasksCount ?? 3} {__t('ukonczone-f3hu69')}{' '}</div>
+            {summary?.swarmThroughputTokensPerSec ?? '—'} tok./s · {summary?.completedSwarmTasksCount ?? '—'} {__t('ukonczone-f3hu69')}{' '}</div>
         </div>
 
         <div className="p-3 rounded-lg border border-line bg-raised/50">
           <div className="text-xs font-medium text-muted-ink">
             {__t('przyspieszenie-rownolegle-speedup-4c32sw')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ink mt-0.5">
-            {summary?.parallelSpeedupFactor ?? 2.5}× {__t('ui.faster')}
+            {summary?.parallelSpeedupFactor ?? '—'}× {__t('ui.faster')}
           </div>
           <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            {__t('vs-wykonanie-sekwencyjne-fala-pn3qvs')}{' '}{summary?.avgWaveExecutionMs ?? 68} ms
+            {__t('vs-wykonanie-sekwencyjne-fala-pn3qvs')}{' '}{summary?.avgWaveExecutionMs ?? '—'} ms
           </div>
         </div>
 
@@ -258,10 +263,10 @@ export function AutonomousSwarmAnalyticsDashboard({
           <div className="text-xs font-medium text-muted-ink">
             {__t('kworum-peer-review-zero-touch-1cn8a4')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ok mt-0.5">
-            {summary?.peerReviewAutoSignoffRatePct ?? 100}%
+            {summary?.peerReviewAutoSignoffRatePct ?? '—'}%
           </div>
           <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            {__t('odrzucone-self-signoff-u2erf3')}{' '}{summary?.selfSignoffViolationsBlockedCount ?? 2}
+            {__t('odrzucone-self-signoff-u2erf3')}{' '}{summary?.selfSignoffViolationsBlockedCount ?? '—'}
           </div>
         </div>
 
@@ -269,15 +274,15 @@ export function AutonomousSwarmAnalyticsDashboard({
           <div className="text-xs font-medium text-muted-ink">
             {__t('de-kolizja-lease-sciezek-zapisu-24a014')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-warn mt-0.5">
-            {summary?.pathLeaseAutoDeconflictRatePct ?? 100}%
+            {summary?.pathLeaseAutoDeconflictRatePct ?? '—'}%
           </div>
           <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            {__t('aktywne-zadania-w-puli-vi5h7f')}{' '}{summary?.activeTasksCount ?? 3}
+            {__t('aktywne-zadania-w-puli-vi5h7f')}{' '}{summary?.activeTasksCount ?? '—'}
           </div>
         </div>
       </div>
 
-      {/* SVG Swarm Throughput & Negotiation Consensus Timeline Chart */}
+      )}
       {analytics && analytics.throughputTimelineSeries.length > 0 && (
         <div className="p-4 border-b border-line bg-raised/30 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -306,10 +311,10 @@ export function AutonomousSwarmAnalyticsDashboard({
               {analytics.throughputTimelineSeries.slice(0, 8).map((pt, idx, arr) => {
                 const slotWidth = 780 / Math.max(1, arr.length)
                 const baseX = 56 + idx * slotWidth
-                const barHeight = Math.max(14, Math.min(72, Math.round((pt.throughputTasksPerMin / 140) * 72)))
+                const barHeight = Math.round((pt.throughputTasksPerMin / Math.max(1, ...arr.map(p => p.throughputTasksPerMin))) * 72)
                 const barY = 100 - barHeight
                 const consensusHeight = Math.max(
-                  14,
+                  0,
                   Math.min(72, Math.round((pt.negotiationSuccessPct / 100) * 72)),
                 )
                 const consensusY = 100 - consensusHeight
@@ -387,7 +392,7 @@ export function AutonomousSwarmAnalyticsDashboard({
               },
               {
                 id: 'strategies' as const,
-                label: __t('porownanie-strategii-negocjacji-0-4389kr', { 0: analytics?.strategyBreakdown.length ?? 3 }),
+                label: __t('porownanie-strategii-negocjacji-0-4389kr', { 0: analytics?.strategyBreakdown.length ?? 0 }),
                 icon: GitMerge,
               },
               {

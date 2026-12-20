@@ -19268,7 +19268,7 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
       analytics: {
         summary: {
           negotiationSuccessRatePct: number
-          firstRoundConsensusRatePct: number
+          firstRoundConsensusRatePct: number | null
           swarmThroughputTasksPerMin: number
           swarmThroughputTokensPerSec: number
           parallelSpeedupFactor: number
@@ -19330,6 +19330,7 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
     }
     assert.equal(mcpSwarmAnalyticsBody.isError, false)
     assert.ok(mcpSwarmAnalyticsBody.output.includes('strategyBreakdown'))
+    assert.ok(mcpSwarmAnalyticsBody.output.includes('simulation'))
   }
 
   // 54. Automated Benchmarking Suite (Standardized AI Eval Datasets vs Registered Agents) + Live JSON-RPC 2.0 Telemetry Drawer

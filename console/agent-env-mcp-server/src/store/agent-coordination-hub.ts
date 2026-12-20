@@ -1566,7 +1566,7 @@ export interface AutonomousSwarmAnalyticsActiveTaskItem {
   negotiationStrategy: AutonomousSwarmNegotiationStrategy
   batchWave: number
   negotiationStatus: 'consensus_reached' | 'renegotiated' | 'in_progress'
-  executionStatus: 'queued' | 'running' | 'succeeded'
+  executionStatus: 'queued' | 'running' | 'succeeded' | 'failed'
   bidConsensusScorePct: number
   durationMs: number
   tokensUsed: number
@@ -1589,6 +1589,7 @@ export interface AutonomousSwarmAnalyticsTimelinePoint {
 }
 
 export interface AutonomousSwarmAnalyticsReport {
+  metricSource: 'simulation'
   generatedAt: string
   summary: {
     activeSwarmProjectsCount: number
@@ -1596,14 +1597,14 @@ export interface AutonomousSwarmAnalyticsReport {
     completedSwarmTasksCount: number
     totalNegotiationRoundsCount: number
     negotiationSuccessRatePct: number
-    firstRoundConsensusRatePct: number
+    firstRoundConsensusRatePct: number | null
     peerReviewAutoSignoffRatePct: number
-    selfSignoffViolationsBlockedCount: number
-    pathLeaseAutoDeconflictRatePct: number
+    selfSignoffViolationsBlockedCount: number | null
+    pathLeaseAutoDeconflictRatePct: number | null
     swarmThroughputTasksPerMin: number
     swarmThroughputTokensPerSec: number
     parallelSpeedupFactor: number
-    avgNegotiationLatencyMs: number
+    avgNegotiationLatencyMs: number | null
     avgWaveExecutionMs: number
   }
   strategyBreakdown: AutonomousSwarmAnalyticsStrategyMetric[]
@@ -10711,8 +10712,7 @@ export class AgentCoordinationAndEnvHubStore {
     filterProjectId?: string | null,
   ): Promise<AutonomousSwarmAnalyticsReport> {
     const allProjects = await deps.orchestrator.listProjects()
-    const projects = filterProjectId ? allProjects.filter((p) => p.id === filterProjectId) : allProjects
-    const targetProjects = projects.length > 0 ? projects : allProjects
+    const targetProjects = filterProjectId == null ? allProjects : allProjects.filter(p => p.id === filterProjectId)
     const state = await this.load()
     const nowIso = new Date().toISOString()
 
@@ -10723,90 +10723,8 @@ export class AgentCoordinationAndEnvHubStore {
       allRounds.push(...projRounds)
     }
 
-    // If no rounds exist yet, synthesize a baseline telemetry snapshot from active project workstreams
-    const effectiveRounds: SwarmNegotiationRoundRecord[] =
-      allRounds.length > 0
-        ? allRounds
-        : targetProjects.slice(0, 2).map((proj, pIdx) => {
-            const wsList = proj.workstreams
-            const strategy: AutonomousSwarmNegotiationStrategy =
-              pIdx % 2 === 0 ? 'capability_auction_bid' : 'work_stealing_load_balance'
-            const assignments: SwarmTaskAssignmentItem[] = wsList.map((ws, idx) => {
-              const peerWs = wsList[(idx + 1) % Math.max(1, wsList.length)]
-              const peerReviewer = peerWs && peerWs.agentId !== ws.agentId ? peerWs.agentId : `auditor-peer-${idx + 1}`
-              return {
-                assignmentId: `swasg_seed_${pIdx + 1}_${idx + 1}`,
-                workstreamId: ws.id,
-                assignedAgentId: ws.agentId,
-                assignedAgentName: ws.agentName,
-                role: ws.role,
-                goal: ws.goal,
-                priority: ws.priority,
-                winningBidScore: 93.4 - idx * 1.8,
-                runnerUpAgentId: peerReviewer,
-                runnerUpBidScore: 81.2 - idx * 1.5,
-                negotiatedWritePaths: ws.ownedPaths.length > 0 ? ws.ownedPaths : [`src/${ws.agentId}/**`],
-                deconflictedPathsCount: idx === 0 ? 1 : 0,
-                peerReviewSignoffAgentId: peerReviewer,
-                peerReviewSignoffVerdict: 'approved',
-                executionBatchWave: (idx % 2) + 1,
-                linkedDojoRunId: ws.lastRunId ?? `run_swarm_seed_${pIdx + 1}_${idx + 1}`,
-              }
-            })
-            const parallelJobs: SwarmParallelJobExecution[] = assignments.map((asg, jIdx) => ({
-              jobId: `swjob_seed_${pIdx + 1}_${jIdx + 1}`,
-              workstreamId: asg.workstreamId,
-              agentId: asg.assignedAgentId,
-              agentName: asg.assignedAgentName,
-              dojoRunId: asg.linkedDojoRunId ?? `run_swarm_seed_${pIdx + 1}_${jIdx + 1}`,
-              batchWave: asg.executionBatchWave,
-              status: 'succeeded',
-              targetPaths: asg.negotiatedWritePaths,
-              tokensUsed: 410 + jIdx * 45,
-              durationMs: 42 + jIdx * 11,
-              verificationReceiptSha256: createHash('sha256').update(`${proj.id}:${asg.workstreamId}`).digest('hex'),
-              outputSummary: `Verified wave #${asg.executionBatchWave} for ${asg.assignedAgentId}`,
-              startedAt: nowIso,
-              completedAt: nowIso,
-            }))
-            const bids: SwarmAgentBidProposal[] = assignments.map((asg, bIdx) => ({
-              bidId: `swbid_seed_${pIdx + 1}_${bIdx + 1}`,
-              workstreamId: asg.workstreamId,
-              agentId: asg.assignedAgentId,
-              agentName: asg.assignedAgentName,
-              role: asg.role,
-              targetWorkstreamId: asg.workstreamId,
-              targetGoal: asg.goal,
-              capabilityMatchScorePct: 95,
-              pathOwnershipScorePct: 96,
-              dependencyReadinessPct: 100,
-              loadFactorPct: 5,
-              compositeBidScore: asg.winningBidScore,
-              proposedOwnedPaths: asg.negotiatedWritePaths,
-              rationale: 'Competency match with no path collisions.',
-            }))
-            return {
-              roundId: `swrnd_baseline_${proj.id.slice(0, 8)}`,
-              projectId: proj.id,
-              projectName: proj.name,
-              strategy,
-              status: 'completed',
-              totalWorkstreamsCount: assignments.length,
-              parallelWavesCount: Math.max(1, new Set(assignments.map((a) => a.executionBatchWave)).size),
-              deconflictedPathCollisionsCount: 1,
-              autoApprovedPeerReviewsCount: assignments.length,
-              parallelJobsLaunchedCount: parallelJobs.length,
-              parallelJobsSucceededCount: parallelJobs.length,
-              totalSwarmDurationMs: parallelJobs.reduce((s, j) => s + j.durationMs, 0) || 125,
-              totalSwarmTokens: parallelJobs.reduce((s, j) => s + j.tokensUsed, 0) || 1240,
-              bids,
-              assignments,
-              parallelJobs,
-              negotiationTranscript: [],
-              startedAt: nowIso,
-              completedAt: nowIso,
-            }
-          })
+    const effectiveRounds = allRounds.sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))
+    const perMinute = (count: number, ms: number) => ms > 0 ? Number((count * 60_000 / ms).toFixed(1)) : 0
 
     // 1. Aggregate strategy breakdown across all 3 negotiation strategies
     const strategies: Array<{
@@ -10827,48 +10745,42 @@ export class AgentCoordinationAndEnvHubStore {
       },
     ]
 
-    const strategyBreakdown: AutonomousSwarmAnalyticsStrategyMetric[] = strategies.map(({ strategy, label }, sIdx) => {
+    const strategyBreakdown: AutonomousSwarmAnalyticsStrategyMetric[] = strategies.map(({ strategy, label }) => {
       const matchingRounds = effectiveRounds.filter((r) => r.strategy === strategy)
       if (matchingRounds.length === 0) {
         return {
           strategy,
           label,
-          roundsCount: 1,
-          negotiationSuccessRatePct: 97 - sIdx,
-          avgConsensusScorePct: 93 - sIdx * 2,
-          avgParallelJobsPerRound: 3,
-          avgWaveLatencyMs: 54 + sIdx * 9,
-          throughputTasksPerMin: Number((41.5 - sIdx * 3.2).toFixed(1)),
+          roundsCount: 0,
+          negotiationSuccessRatePct: 0,
+          avgConsensusScorePct: 0,
+          avgParallelJobsPerRound: 0,
+          avgWaveLatencyMs: 0,
+          throughputTasksPerMin: 0,
         }
       }
       const totalJobs = matchingRounds.reduce((s, r) => s + r.parallelJobsLaunchedCount, 0)
       const succeededJobs = matchingRounds.reduce((s, r) => s + r.parallelJobsSucceededCount, 0)
-      const successRatePct = totalJobs > 0 ? Math.round((succeededJobs / totalJobs) * 100) : 100
+      const successRatePct = totalJobs > 0 ? Math.round((succeededJobs / totalJobs) * 100) : 0
       const avgConsensus = Math.round(
         matchingRounds.reduce((s, r) => {
           const avgScore =
             r.assignments.length > 0
               ? r.assignments.reduce((acc, a) => acc + a.winningBidScore, 0) / r.assignments.length
-              : 92
+              : 0
           return s + avgScore
         }, 0) / matchingRounds.length,
       )
       const avgParallelJobsPerRound = Number((totalJobs / matchingRounds.length).toFixed(1))
-      const avgWaveLatencyMs = Math.max(
-        25,
-        Math.round(matchingRounds.reduce((s, r) => s + r.totalSwarmDurationMs, 0) / matchingRounds.length),
-      )
-      const throughputTasksPerMin = Number(
-        Math.min(180, Math.max(18, (avgParallelJobsPerRound * 60_000) / Math.max(800, avgWaveLatencyMs * 18))).toFixed(
-          1,
-        ),
-      )
+      const duration = matchingRounds.reduce((sum, round) => sum + round.totalSwarmDurationMs, 0)
+      const avgWaveLatencyMs = Math.round(duration / matchingRounds.length)
+      const throughputTasksPerMin = perMinute(succeededJobs, duration)
       return {
         strategy,
         label,
         roundsCount: matchingRounds.length,
         negotiationSuccessRatePct: successRatePct,
-        avgConsensusScorePct: Math.min(100, Math.max(75, avgConsensus)),
+        avgConsensusScorePct: Math.min(100, Math.max(0, avgConsensus)),
         avgParallelJobsPerRound,
         avgWaveLatencyMs,
         throughputTasksPerMin,
@@ -10952,7 +10864,7 @@ export class AgentCoordinationAndEnvHubStore {
         const winRatePct = Math.min(100, Math.round((ag.bidsWonCount / totalBids) * 100))
         const avgBidScore = Number((ag.bidScoresSum / totalBids).toFixed(1))
         const totalJobs = Math.max(1, ag.parallelJobsSucceededCount + ag.parallelJobsFailedCount)
-        const avgTaskDurationMs = Math.max(22, Math.round(ag.totalDurationMs / totalJobs))
+        const avgTaskDurationMs = Math.round(ag.totalDurationMs / totalJobs)
         const throughputScorePct = Math.min(
           100,
           Math.max(
@@ -10989,7 +10901,7 @@ export class AgentCoordinationAndEnvHubStore {
       for (const asg of round.assignments) {
         const job = jobByWs.get(asg.workstreamId)
         const speedupVsSequentialRatio = Number(
-          Math.max(1.4, Math.min(3.8, round.assignments.length / Math.max(1, round.parallelWavesCount))).toFixed(2),
+          (round.assignments.length / Math.max(1, round.parallelWavesCount)).toFixed(2),
         )
         activeTaskThroughputItems.push({
           taskId: job?.jobId ?? `task_${asg.workstreamId}`,
@@ -11003,10 +10915,10 @@ export class AgentCoordinationAndEnvHubStore {
           negotiationStrategy: round.strategy,
           batchWave: asg.executionBatchWave,
           negotiationStatus: 'consensus_reached',
-          executionStatus: job?.status === 'succeeded' ? 'succeeded' : 'running',
+          executionStatus: job?.status ?? 'queued',
           bidConsensusScorePct: Math.min(100, Math.round(asg.winningBidScore)),
-          durationMs: job?.durationMs ?? 48,
-          tokensUsed: job?.tokensUsed ?? 420,
+          durationMs: job?.durationMs ?? 0,
+          tokensUsed: job?.tokensUsed ?? 0,
           speedupVsSequentialRatio,
           linkedDojoRunId: asg.linkedDojoRunId ?? job?.dojoRunId ?? null,
           updatedAt: round.completedAt || nowIso,
@@ -11018,15 +10930,13 @@ export class AgentCoordinationAndEnvHubStore {
     const throughputTimelineSeries: AutonomousSwarmAnalyticsTimelinePoint[] = effectiveRounds
       .slice(0, 10)
       .map((round, idx) => {
-        const tasksCompleted = round.parallelJobsSucceededCount || round.assignments.length
-        const durationMs = Math.max(35, round.totalSwarmDurationMs)
-        const throughputTasksPerMin = Number(
-          Math.min(180, Math.max(20, (tasksCompleted * 60_000) / Math.max(900, durationMs * 16))).toFixed(1),
-        )
+        const tasksCompleted = round.parallelJobsSucceededCount
+        const durationMs = round.totalSwarmDurationMs
+        const throughputTasksPerMin = perMinute(tasksCompleted, durationMs)
         const negotiationSuccessPct =
           round.totalWorkstreamsCount > 0
             ? Math.min(100, Math.round((round.autoApprovedPeerReviewsCount / round.totalWorkstreamsCount) * 100))
-            : 100
+            : 0
         return {
           bucketLabel: `Runda #${effectiveRounds.length - idx} (${round.roundId.slice(0, 10)})`,
           roundId: round.roundId,
@@ -11048,45 +10958,19 @@ export class AgentCoordinationAndEnvHubStore {
       0,
     )
     const negotiationSuccessRatePct =
-      totalLaunchedTasks > 0 ? Math.min(100, Math.round((completedSwarmTasksCount / totalLaunchedTasks) * 100)) : 98
-    const avgNegotiationLatencyMs =
-      effectiveRounds.length > 0
-        ? Math.max(
-            18,
-            Math.round(effectiveRounds.reduce((s, r) => s + r.totalSwarmDurationMs * 0.28, 0) / effectiveRounds.length),
-          )
-        : 24
-    const avgWaveExecutionMs =
-      effectiveRounds.length > 0
-        ? Math.max(
-            35,
-            Math.round(effectiveRounds.reduce((s, r) => s + r.totalSwarmDurationMs, 0) / effectiveRounds.length),
-          )
-        : 85
-    const totalTokensAcrossRounds = effectiveRounds.reduce((s, r) => s + r.totalSwarmTokens, 0)
-    const totalDurationSec = Math.max(0.5, effectiveRounds.reduce((s, r) => s + r.totalSwarmDurationMs, 0) / 1000)
-    const swarmThroughputTokensPerSec = Math.round(totalTokensAcrossRounds / totalDurationSec)
-    const swarmThroughputTasksPerMin =
-      throughputTimelineSeries.length > 0
-        ? Number(
-            (
-              throughputTimelineSeries.reduce((s, p) => s + p.throughputTasksPerMin, 0) /
-              throughputTimelineSeries.length
-            ).toFixed(1),
-          )
-        : 42.4
-    const parallelSpeedupFactor = Number(
-      Math.max(
-        1.6,
-        Math.min(
-          3.9,
-          effectiveRounds.reduce((s, r) => s + r.totalWorkstreamsCount / Math.max(1, r.parallelWavesCount), 0) /
-            Math.max(1, effectiveRounds.length),
-        ),
-      ).toFixed(2),
-    )
+      totalLaunchedTasks > 0 ? Math.min(100, Math.round((completedSwarmTasksCount / totalLaunchedTasks) * 100)) : 0
+    const totalMs = effectiveRounds.reduce((sum, r) => sum + r.totalSwarmDurationMs, 0)
+    const totalTokens = effectiveRounds.reduce((sum, r) => sum + r.totalSwarmTokens, 0)
+    const totalReviews = effectiveRounds.reduce((sum, r) => sum + r.autoApprovedPeerReviewsCount, 0)
+    const workstreams = effectiveRounds.reduce((sum, r) => sum + r.totalWorkstreamsCount, 0)
+    const waves = effectiveRounds.reduce((sum, r) => sum + r.parallelWavesCount, 0)
+    const avgWaveExecutionMs = waves ? Math.round(totalMs / waves) : 0
+    const swarmThroughputTokensPerSec = totalMs ? Math.round(totalTokens * 1000 / totalMs) : 0
+    const swarmThroughputTasksPerMin = perMinute(completedSwarmTasksCount, totalMs)
+    const parallelSpeedupFactor = waves ? Number((workstreams / waves).toFixed(2)) : 0
 
     return {
+      metricSource: 'simulation',
       generatedAt: nowIso,
       summary: {
         activeSwarmProjectsCount: targetProjects.length,
@@ -11094,14 +10978,15 @@ export class AgentCoordinationAndEnvHubStore {
         completedSwarmTasksCount,
         totalNegotiationRoundsCount,
         negotiationSuccessRatePct,
-        firstRoundConsensusRatePct: Math.max(92, negotiationSuccessRatePct - 2),
-        peerReviewAutoSignoffRatePct: 100,
-        selfSignoffViolationsBlockedCount: effectiveRounds.length * 2,
-        pathLeaseAutoDeconflictRatePct: 100,
+        // These counters are not captured by the cycle runner.
+        firstRoundConsensusRatePct: null,
+        peerReviewAutoSignoffRatePct: workstreams ? Math.round(totalReviews * 100 / workstreams) : 0,
+        selfSignoffViolationsBlockedCount: null,
+        pathLeaseAutoDeconflictRatePct: null,
         swarmThroughputTasksPerMin,
         swarmThroughputTokensPerSec,
         parallelSpeedupFactor,
-        avgNegotiationLatencyMs,
+        avgNegotiationLatencyMs: null,
         avgWaveExecutionMs,
       },
       strategyBreakdown,
