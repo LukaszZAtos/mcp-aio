@@ -3,8 +3,11 @@
 Microsoft 365 Copilot and Copilot Studio support MCP servers as agent/plugin
 connectors. MCP Apps is in preview in Copilot Studio (2026-12-09; declarative
 agent plugins since 2026-11-16). Transport is Streamable HTTP only. There is no
-`mcpServers` file: configure the server in the Copilot Studio portal or in an
-agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+).
+local `mcpServers` file: add the server by hand in Copilot Studio (**Tools** for
+your agent > **Add a tool** > **New tool** > **Model Context Protocol**), or in
+an agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+).
+`setup --host microsoft-365-copilot` has no write plan and prints this manual
+instruction.
 
 ## Connection
 
@@ -18,13 +21,19 @@ agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+).
 
 ## Steps
 
-1. Open Copilot Studio (or the Microsoft 365 agent manifest) and add a remote
-   MCP server with the URL above.
+1. Open [Copilot Studio](https://copilotstudio.microsoft.com/) (or the Microsoft 365 agent manifest), go to **Tools > Add a tool > New tool > Model Context Protocol**, and enter the URL above with the server name and description.
 2. Configure OAuth 2.1 or Entra ID SSO in the portal; never paste a token into
    a manifest.
-3. Run `node agent-env-mcp-server/dist/index.js setup --host
-   microsoft-365-copilot` for the portal notes and `doctor --host
-   microsoft-365-copilot --json` for the matrix row with all caveats.
+3. Manual action (one line, also in `env_overview.manualSetup`): Microsoft 365
+Copilot: add the server by hand in Copilot Studio (Tools > Add a tool > Model
+Context Protocol) —
+<https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent>.
+Run `node agent-env-mcp-server/dist/index.js setup --host
+microsoft-365-copilot` for the portal notes and `doctor --host
+microsoft-365-copilot --json` for the matrix row with all caveats.
+
+Sources (read 2026-12-20): [Connect your agent to an existing MCP server](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent)
+and [Configure plugin MCP servers](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/configure-plugin-mcp-servers).
 
 ## One-command config
 
@@ -41,7 +50,10 @@ Microsoft 365 Copilot has no `mcpServers` file. `config microsoft-365-copilot` p
 - Extensions: Apps yes (preview); Client Credentials no; EMA no; Skills no;
   Tasks no; Events no. All cells without a source are marked not supported.
 - Default protocol era: unknown (no source; the reason is stored in `unknownReason` in the matrix).
+- Config: no local `mcpServers` file; manual Copilot Studio portal or agent
+  manifest setup.
 - Sources: [M365 Copilot MCP Apps](https://learn.microsoft.com/en-us/microsoft-365-copilot/extensibility/plugin-mcp-apps),
   [Copilot Studio MCP Apps](https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/mcp-apps),
-  [Copilot Studio MCP server](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent),
+  [Copilot Studio MCP server](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent) (read 2026-12-20),
+  [Configure plugin MCP servers](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/configure-plugin-mcp-servers) (read 2026-12-20),
   [Copilot Studio update](https://www.microsoft.com/en-us/copilot/blog/copilot-studio/new-and-improved-mcp-apps-msagent-cli-and-other-powerful-agent-capabilities-in-microsoft-copilot-studio/).

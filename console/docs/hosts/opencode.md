@@ -2,9 +2,13 @@
 
 OpenCode 2.5.1 (2026-12-09) starts with `server/discover` on 2026-07-28 and
 falls back to `initialize` on 2025-11-25 (protocol `auto` since 2.4.0). The
-config is JSONC (`opencode.jsonc` or `opencode.json`); the V2 key is
-`mcp.servers`. `setup --host opencode` prints the snippet and does not rewrite
-JSONC files.
+config is JSON or JSONC: global `~/.config/opencode/opencode.json(c)`, or
+project `opencode.json(c)` / `.opencode/opencode.json(c)`. The V2 key is
+`mcp.servers`. OpenCode documents `opencode mcp add` for adding servers:
+`opencode mcp add mcp-aio --url <url>` writes the project config, and adding
+`--global` writes the global config. `setup --host opencode --scope user` plans
+`opencode mcp add mcp-aio --global --url <url>`; it does not rewrite JSONC
+files itself, so use the CLI or merge the snippet manually.
 
 ## Config (`opencode.jsonc`, V2 `mcp.servers`)
 
@@ -41,8 +45,10 @@ Fallback Bearer header (only on explicit request, never a literal token):
 
 ## Steps
 
-1. Add the `mcp.servers` entry to your OpenCode config (merge manually or use
-   `--config` with a JSON file).
+1. Run `setup --host opencode --scope user --apply` to run the documented
+   `opencode mcp add` command when `opencode` is installed, or add the
+   `mcp.servers` entry to your OpenCode config (merge manually; setup does not
+   rewrite JSONC). `--scope project` plans the command without `--global`.
 2. Auth uses OAuth with CIMD (`https://opencode.ai/oauth/opencode/client.json`);
    the Bearer header is a fallback.
 3. Events are supported since 2.4.0. Skills over MCP is partial (`skills/list`
@@ -65,7 +71,11 @@ The first form prints the `mcp.servers` JSON snippet with `type: "remote"`, the 
 - Extensions: Apps no; Client Credentials no; EMA no; Skills partial; Tasks
   no; Events yes.
 - Default protocol era: auto.
+- Config: `~/.config/opencode/opencode.json(c)` (global) or project
+  `opencode.json(c)` / `.opencode/opencode.json(c)`, V2 key `mcp.servers`;
+  setup host CLI plan (`opencode mcp add`, `--global` for user scope).
 - Sources: [OpenCode changelog](https://opencode.ai/changelog),
-  [MCP servers](https://opencode.ai/v2/docs/mcp-servers),
-  [config](https://opencode.ai/docs/config),
+  [MCP servers](https://opencode.ai/docs/mcp-servers),
+  [CLI commands](https://opencode.ai/docs/cli/commands),
+  [config](https://opencode.ai/docs/config) (read 2026-12-20),
   [mcpclients.dev](https://mcpclients.dev/clients/opencode/).

@@ -90,10 +90,22 @@ docker run --rm -v "$PWD:/work" -w /work mcp-aio-console:ci setup --host cursor 
 passed explicitly), `--url <https://...>`, `--config <path>`, `--print`,
 `--json`, `--dry-run` (default) and `--apply`/`--write`. It recognizes both
 `mcp-aio` and the older `agent-env` entry, keeps other servers, makes a 0600
-backup before writing, and never writes a token value. Devin Desktop (formerly Windsurf; host id `windsurf`, aliases `devin`,
-`devin-desktop`) config path is never guessed: pass `--config <path>` or set
-`DEVEN_CONFIG` (`WINDSURF_CONFIG` is still accepted); the documented locations
-are `~/.config/devin/mcp_config.json` and `.devin/mcp_config.json`.
+backup before writing, and never writes a token value. Devin Desktop (formerly
+Windsurf; host id `windsurf`, aliases `devin`, `devin-desktop`) merges the
+documented `~/.config/devin/mcp_config.json` (user) or `.devin/mcp_config.json`
+(project); `--config <path>` or `DEVEN_CONFIG` (`WINDSURF_CONFIG` is still
+accepted) overrides the path.
+
+R403 write-plan coverage (measured by `console/scripts/clean-machine.mjs`, proof
+in [../proof/r403-host-write-plans.md](../proof/r403-host-write-plans.md)): **18 of
+20** hosts have a write plan — **12 direct merge** (`codex`, `cursor`,
+`windsurf`, `goose`, `inspector`, `claude-desktop`, `zed`, `continue`, `hermes`,
+`kiro`, `antigravity`, `grok-build`) and **6 host CLI** (`claude-code`, `vscode`,
+`gemini-cli`, `copilot-cli`, `openclaw`, `opencode`). The remaining **2** have no
+local MCP config file and state a specific manual reason: `postman` (add an MCP
+request by hand in the Postman app) and `microsoft-365-copilot` (add the server
+by hand in Copilot Studio). `env_overview.manualSetup` prints one manual line for
+each of those two.
 
 New in R149: `setup` and `doctor --host` also cover Claude Desktop
 (`claude_desktop_config.json`, `mcpServers`), Zed (`settings.json`,
@@ -147,22 +159,22 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 | Codex | [codex.md](codex.md) | `~/.codex/config.toml` (`[mcp_servers.mcp-aio]`) | Streamable HTTP with OAuth; fallback `bearer_token_env_var = "AENV_TOKEN"`. | `config codex` |
 | Cursor | [cursor.md](cursor.md) | `.cursor/mcp.json` (`mcpServers`) | Remote entry uses `url`; OAuth first, `${env:AENV_TOKEN}` only in the fallback header. | `config cursor` |
 | VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; OAuth first, input variable in the fallback header. | `config vscode` |
-| Windsurf | [windsurf.md](windsurf.md) | `mcp_config.json` (`mcpServers`) | Uses `serverUrl`; path is vendor-dependent, pass it explicitly. | `config windsurf` |
+| Windsurf (Devin Desktop) | [windsurf.md](windsurf.md) | `~/.config/devin/mcp_config.json` or `.devin/mcp_config.json` (`mcpServers`) | Uses `serverUrl`; setup direct merge for user or project scope. | `config windsurf` |
 | Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; OAuth first, `${AENV_TOKEN}` fallback. | `config gemini-cli` |
 | GitHub Copilot CLI | [copilot-cli.md](copilot-cli.md) | `~/.copilot/mcp-config.json` or `.github/mcp.json` (`mcpServers`) | OAuth first; the entry needs `tools`. Headless `client_credentials` needs Copilot CLI 1.0.124+ and `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1`; secret stays in the Copilot keychain. | `config copilot-cli` (`--auth client-credentials` or `--headless`) |
 | Goose | [goose.md](goose.md) | `~/.config/goose/config.yaml` (`extensions`) | Remote extension `type: streamable_http`, OAuth first. | `config goose` |
-| MCP Inspector | [inspector.md](inspector.md) | no persistent config | CLI verifies a URL; not a persistent install. OAuth/DPoP/EMA, no `client_credentials` grant (2.19.0/2.20.0); default protocol era `legacy`. | `config inspector` |
+| MCP Inspector | [inspector.md](inspector.md) | `~/.mcp-inspector/mcp.json` (`mcpServers`, `streamable-http`) | Setup direct merge for user scope; `--config` is read-only. OAuth/DPoP/EMA, no `client_credentials` grant (2.19.0/2.20.0); default protocol era `legacy`. | `config inspector` |
 | Claude Desktop | [claude-desktop.md](claude-desktop.md) | `claude_desktop_config.json` (`mcpServers`; Linux `~/.config/Claude/`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config claude-desktop` |
 | Zed | [zed.md](zed.md) | Zed `settings.json` (`context_servers`; `~/.config/zed/`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config zed` |
 | Continue | [continue.md](continue.md) | `~/.continue/config.json` (`mcpServers`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config continue` |
 | Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry with `auth: oauth` (default); explicit token variant uses `headers.Authorization: "Bearer ${AENV_TOKEN}"`; `setup` merges YAML, `--config` for profiles. | `config hermes` (`--auth token` for the explicit token variant) |
 | Kiro | [kiro.md](kiro.md) | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` (`mcpServers`) | Remote entry `{ url, headers }`; OAuth first (browser sign-in), token variant uses `Authorization: "Bearer ${AENV_TOKEN}"` with the variable approved in Kiro; `setup` merges JSON, `--auth client-credentials` for Kiro CLI 3.10.1+ (secret entered in `/mcp`). | `config kiro` |
-| OpenClaw | [openclaw.md](openclaw.md) | `mcp.servers` JSON snippet (path not documented; `--config <path>` for a file merge) | Legacy 2025-11-25 runtime; OAuth first, fallback `Bearer ${AENV_TOKEN}`; `setup` prints the snippet and does not guess a path. | `config openclaw` (prints snippet) |
-| OpenCode | [opencode.md](opencode.md) | `opencode.jsonc` or `opencode.json`, V2 `mcp.servers` | Protocol `auto`; OAuth first, fallback `Bearer ${env:AENV_TOKEN}`; `setup` prints the snippet and does not rewrite JSONC. | `config opencode` (prints snippet) |
+| OpenClaw | [openclaw.md](openclaw.md) | `~/.openclaw/openclaw.json` or `OPENCLAW_CONFIG_PATH` (JSON5, `mcp.servers`) | Setup host CLI plan (`openclaw mcp add ... --transport streamable-http --auth oauth`); OAuth first, fallback `Bearer ${AENV_TOKEN}`. Legacy 2025-11-25 runtime. | `config openclaw` (prints snippet) |
+| OpenCode | [opencode.md](opencode.md) | `~/.config/opencode/opencode.json(c)` or project `opencode.json(c)`, V2 `mcp.servers` | Setup host CLI plan (`opencode mcp add`, `--global` for user); does not rewrite JSONC. Protocol `auto`; OAuth first, fallback `Bearer ${env:AENV_TOKEN}`. | `config opencode` (prints snippet) |
 | Google Antigravity | [antigravity.md](antigravity.md) | `~/.gemini/config/mcp_config.json` (`mcpServers`, `serverUrl`) | Protocol `auto`; OAuth first, fallback `Bearer ${AENV_TOKEN}`; MCP Apps renders in the App 2.34.0+. | `config antigravity` |
 | Grok Build | [grok-build.md](grok-build.md) | `.grok/config.toml` or `~/.grok/config.toml` (`[mcp_servers.mcp-aio]`) | Legacy 2025-11-25; OAuth uses CIMD on 2.0.9+, fallback `bearer_token_env_var = "AENV_TOKEN"`. | `config grok-build` |
-| Postman | [postman.md](postman.md) | No config file; add in the Postman app UI or CLI | Protocol `auto`; OAuth first (CIMD in the app, DCR in the CLI), Bearer fallback; no file merge. | `config postman` (prints connection) |
-| Microsoft 365 Copilot | [microsoft-365-copilot.md](microsoft-365-copilot.md) | No `mcpServers` file; Copilot Studio portal or agent/plugin manifest | Streamable HTTP only; OAuth 2.1 or Microsoft Entra ID SSO (not EMA); protocol era unknown, so stateless-era extensions are not promised. | `config microsoft-365-copilot` (prints portal notes) |
+| Postman | [postman.md](postman.md) | No local MCP config file; add an MCP request in the Postman app | Write plan: **none** (portal/app only). `postman mcp` CLI only inspects and stores OAuth sign-ins. Protocol `auto`; OAuth first (CIMD in the app, DCR in the CLI), Bearer fallback. | `config postman` (prints connection) |
+| Microsoft 365 Copilot | [microsoft-365-copilot.md](microsoft-365-copilot.md) | No local `mcpServers` file; Copilot Studio portal or agent/plugin manifest | Write plan: **none** (portal only). Add by hand in Copilot Studio (**Tools > Add a tool > New tool > Model Context Protocol**). Streamable HTTP only; OAuth 2.1 or Microsoft Entra ID SSO (not EMA); protocol era unknown, so stateless-era extensions are not promised. | `config microsoft-365-copilot` (prints portal notes) |
 
 Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix), the December 2026 host releases, host docs and the mcpclients.dev audit on 2026-12-18 (R209 filled the eight rows that had `unknown`). Claude Code, Codex and Devin Desktop were rechecked on 2026-12-19 (Claude Code 2.1.353 MCP skills GA and hook/sign-in defaults, Codex 0.179.0 MCP tools restored after a temporary HTTP startup failure, Devin identity-header connection note). The full table, protocol eras, unknown cells with reasons and known bugs are in [../host-matrix.md](../host-matrix.md); every host page below has a Host support section with the same row. Includes Kiro Client Credentials for Kiro CLI 3.10.1+ and Copilot CLI Client Credentials 1.0.124+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md).
 
@@ -224,13 +236,13 @@ the console with `node console/bin/entrypoint.mjs config <host> ...`, or via
 | Gemini CLI | `config gemini-cli` | `.gemini/settings.json` | `mcpServers` |
 | GitHub Copilot CLI | `config copilot-cli` | `.github/mcp.json` or `~/.copilot/mcp-config.json` | `mcpServers` |
 | Goose | `config goose` | `~/.config/goose/config.yaml` | `extensions` (YAML) |
-| MCP Inspector | `config inspector` | no file | CLI command (verification only) |
+| MCP Inspector | `config inspector` | `~/.mcp-inspector/mcp.json` (setup; `config` prints CLI command) | `mcpServers` |
 | Claude Desktop | `config claude-desktop` | `claude_desktop_config.json` | `mcpServers` |
 | Zed | `config zed` | Zed `settings.json` | `context_servers` |
 | Continue | `config continue` | `~/.continue/config.json` (`mcpServers`) | `mcpServers` |
 | Hermes Agent | `config hermes` (`--oauth --auth token` for token) | `~/.hermes/config.yaml` | `mcp_servers` (YAML, default `auth: oauth`) |
 | Kiro | `config kiro` | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` | `mcpServers` (remote `url`, fallback `headers`) |
-| OpenClaw | `config openclaw` | `mcp.servers` snippet (no verified config file path) | `mcp` |
+| OpenClaw | `config openclaw` | `~/.openclaw/openclaw.json` (setup plans `openclaw mcp add`; `config` prints `mcp.servers` snippet) | `mcp.servers` |
 | OpenCode | `config opencode` | `opencode.jsonc` / `opencode.json` (V2 `mcp.servers`) | `mcp.servers` |
 | Google Antigravity | `config antigravity` | `~/.gemini/config/mcp_config.json` | `mcpServers` (`serverUrl`) |
 | Grok Build | `config grok-build` | `~/.grok/config.toml` or `.grok/config.toml` | `mcp_servers` (TOML) |
@@ -242,9 +254,12 @@ R227 adds six 2026 hosts (`openclaw`, `opencode`, `antigravity`, `grok-build`,
 the docs and labels while keeping the `windsurf` host id. `setup` writes
 antigravity (`~/.gemini/config/mcp_config.json`, `mcpServers` with `serverUrl`)
 and grok-build (`.grok/config.toml` / `~/.grok/config.toml`, TOML
-`[mcp_servers.mcp-aio]`) files; openclaw, opencode, postman and
-microsoft-365-copilot print a snippet and notes because they use another
-config shape or no file. Every host has a page in `console/docs/hosts/` with a
+`[mcp_servers.mcp-aio]`) files. R403 adds direct merge for windsurf and
+inspector, and host CLI plans for openclaw (`openclaw mcp add`) and opencode
+(`opencode mcp add`); postman and microsoft-365-copilot stay manual with no
+local config file and specific one-line instructions in `env_overview`.
+Numbers: 18/20 hosts with a write plan, 2 without (proof
+[../proof/r403-host-write-plans.md](../proof/r403-host-write-plans.md)). Every host has a page in `console/docs/hosts/` with a
 `Host support (<checked date>)` section (Claude Code, Codex and Devin Desktop
 show 2026-12-19; all other rows show the global 2026-12-18 date). See
 [../host-matrix.md](../host-matrix.md).

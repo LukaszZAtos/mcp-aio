@@ -60,22 +60,25 @@ const HOSTS = [
   'postman',
   'microsoft-365-copilot',
 ]
-// Matrix hosts that read a config file or config folder. Windsurf, Inspector,
-// OpenClaw, OpenCode, Postman and Microsoft 365 Copilot have no guessed config
-// path in setup.
+// Matrix hosts that read a config file or config folder. Postman and
+// Microsoft 365 Copilot have no local MCP config file and stay manual.
 const CONFIG_HOSTS = [
   'claude-code',
   'codex',
   'cursor',
   'vscode',
+  'windsurf',
   'gemini-cli',
   'copilot-cli',
   'goose',
+  'inspector',
   'claude-desktop',
   'zed',
   'continue',
   'hermes',
   'kiro',
+  'openclaw',
+  'opencode',
   'antigravity',
   'grok-build',
 ]
@@ -84,20 +87,24 @@ const FAKE_CONFIGS = {
   codex: ['.codex/config.toml', ''],
   cursor: ['.cursor/mcp.json', '{"mcpServers":{}}\n'],
   vscode: ['.config/Code/User/mcp.json', '{"servers":{}}\n'],
+  windsurf: ['.config/devin/mcp_config.json', '{"mcpServers":{}}\n'],
   'gemini-cli': ['.gemini/settings.json', '{}\n'],
   'copilot-cli': ['.copilot/mcp-config.json', '{}\n'],
   goose: ['.config/goose/config.yaml', 'extensions:\n  other:\n    type: streamable_http\n    uri: "https://example.invalid/mcp"\n'],
+  inspector: ['.mcp-inspector/mcp.json', '{"mcpServers":{}}\n'],
   'claude-desktop': ['.config/Claude/claude_desktop_config.json', '{}\n'],
   zed: ['.config/zed/settings.json', '{}\n'],
   continue: ['.continue/config.json', '{}\n'],
   hermes: ['.hermes/config.yaml', 'mcp_servers:\n  other:\n    url: https://example.invalid/mcp\n'],
   kiro: ['.kiro/settings/mcp.json', '{"mcpServers":{}}\n'],
+  openclaw: ['.openclaw/openclaw.json', '{}\n'],
+  opencode: ['.config/opencode/opencode.json', '{}\n'],
   antigravity: ['.gemini/config/mcp_config.json', '{}\n'],
   'grok-build': ['.grok/config.toml', ''],
 }
-// These four setup plans use the host CLI command instead of a direct file
+// These six setup plans use the host CLI command instead of a direct file
 // merge; the clean home has no host CLIs, so the plan names the missing command.
-const CLI_PLAN_HOSTS = new Set(['claude-code', 'vscode', 'gemini-cli', 'copilot-cli'])
+const CLI_PLAN_HOSTS = new Set(['claude-code', 'vscode', 'gemini-cli', 'copilot-cli', 'openclaw', 'opencode'])
 const HOST_LOCATION_ENV = [
   'XDG_CONFIG_HOME',
   'CODEX_HOME',
@@ -105,6 +112,11 @@ const HOST_LOCATION_ENV = [
   'GROK_HOME',
   'DEVEN_CONFIG',
   'WINDSURF_CONFIG',
+  'MCP_CATALOG_PATH',
+  'OPENCLAW_CONFIG_PATH',
+  'OPENCLAW_HOME',
+  'OPENCLAW_STATE_DIR',
+  'OPENCLAW_PROFILE',
   'ANTIGRAVITY_CONFIG',
   'APPDATA',
   'LOCALAPPDATA',
@@ -570,6 +582,8 @@ async function main() {
     }
     const toolGroups = Array.isArray(overview?.toolGroups) ? overview.toolGroups : []
     const groupedTools = toolGroups.reduce((sum, entry) => sum + (Array.isArray(entry.tools) ? entry.tools.length : 0), 0)
+    const manualSetup = overview?.manualSetup && typeof overview.manualSetup === 'object' ? overview.manualSetup : {}
+    const manualSetupHosts = Object.keys(manualSetup).sort()
     const rootsHome = typeof overview?.roots?.home === 'string' ? resolve(overview.roots.home) : null
     const rootsWorkspace = typeof overview?.roots?.workspace === 'string' ? resolve(overview.roots.workspace) : null
     summary.mcp = {
@@ -580,6 +594,7 @@ async function main() {
       groups: toolGroups.length,
       groupedTools,
       fullProfileTools: tools.length,
+      manualSetupHosts,
     }
     if (tools.length === EXPECTED_TOOLS) {
       pass('tools/list', `${tools.length} tools`)
@@ -590,6 +605,15 @@ async function main() {
       pass('tool groups', `env_overview reports ${toolGroups.length} groups; tools/list returns ${EXPECTED_TOOLS} tools in ${EXPECTED_GROUPS} groups`)
     } else {
       fail('tool groups', `expected ${EXPECTED_GROUPS} groups, got ${toolGroups.length} groups`)
+    }
+    if (
+      manualSetupHosts.join(',') === 'microsoft-365-copilot,postman' &&
+      /^Postman: .*by hand/i.test(String(manualSetup.postman ?? '')) &&
+      /^Microsoft 365 Copilot: .*by hand/i.test(String(manualSetup['microsoft-365-copilot'] ?? ''))
+    ) {
+      pass('env_overview manual setup', `env_overview lists one manual line each for hosts with no write plan (${manualSetupHosts.join(', ')}); no new tool or group`)
+    } else {
+      fail('env_overview manual setup', `expected one-line manual setup for postman and microsoft-365-copilot; got ${JSON.stringify(manualSetup)}`)
     }
 
     const setResult = await client.request('tools/call', {
@@ -710,15 +734,21 @@ async function main() {
       const planNotes = Array.isArray(plan.notes) ? plan.notes : []
       const missingCommand = planNotes.find((note) => /command ".*" was not found in PATH/.test(note)) ?? null
       const noWriteReason =
-        planNotes.find((note) => /no writable|is not defined|no persistent host config|no config path|No config path/i.test(note)) ??
         plan.error ??
+        (plan.action === 'print' ? planNotes.at(-1) : planNotes.find((note) => /portal only|portal\/app only|no local MCP config|no writable|is not defined|no persistent host config|no config path|No config path|no documented writable|by hand/i.test(note))) ??
         planNotes.at(-1) ??
         (plan.action === 'print' ? 'setup printed a snippet only; no writable config path' : 'no write target')
-      const writeReason = canWrite
+      const writePlanKind = canWrite
         ? CLI_PLAN_HOSTS.has(host) || plan.method === 'cli'
+          ? 'host CLI'
+          : 'direct merge'
+        : 'none'
+      const writeReason = canWrite
+        ? writePlanKind === 'host CLI'
           ? missingCommand ?? `dry-run plan for ${target} (${plan.method})`
           : `dry-run would write ${target} (${plan.method})`
         : noWriteReason
+      const writePlanReason = writePlanKind === 'none' ? displayText(noWriteReason) : null
       if (result.status === 0 && plan.ok !== false) {
         if (canWrite && (!targetPath || !targetInsideHome)) {
           fail(`host ${host}`, `write target is outside the clean home: ${targetPath}`)
@@ -737,6 +767,8 @@ async function main() {
         detectionReason,
         canWrite,
         method: plan.method ?? null,
+        writePlanKind,
+        writePlanReason,
         target,
         targetInsideHome,
         action: plan.action ?? null,
@@ -745,9 +777,12 @@ async function main() {
         writeReason: displayText(writeReason),
       }
       hostEntries.push(entry)
-      line(
-        `HOST ${host}: detected=${detected ? 'yes' : 'no'}${detectionReason ? ` (${detectionReason})` : ''}; canWrite=${canWrite ? 'yes' : 'no'}${canWrite ? ` target=${target} method=${plan.method}` : ''}; reason=${reason}${canWrite && writeReason !== reason ? `; writePlan=${writeReason}` : ''}`,
-      )
+      const details = [
+        `HOST ${host}: detected=${detected ? 'yes' : 'no'}; writePlan=${writePlanKind}`,
+        `canWrite=${canWrite ? 'yes' : 'no'}`,
+        ...(canWrite ? [`target=${target}`, `method=${plan.method}`, `plan=${displayText(writeReason)}`] : [`reason=${reason}`]),
+      ]
+      line(details.join('; '))
     }
     const fakeSummary = {
       expectedDetected: CONFIG_HOSTS.length,
@@ -755,18 +790,44 @@ async function main() {
       detected: CONFIG_HOSTS.filter((host) => detectionReasons.has(host)),
       writable: hostEntries.filter((entry) => entry.canWrite).map((entry) => entry.host),
       notWritable: hostEntries.filter((entry) => !entry.canWrite).map((entry) => entry.host),
-      directFileWrite: hostEntries.filter((entry) => entry.canWrite && !CLI_PLAN_HOSTS.has(entry.host)).map((entry) => entry.host),
-      cliPlanOnly: hostEntries.filter((entry) => entry.canWrite && CLI_PLAN_HOSTS.has(entry.host)).map((entry) => entry.host),
+      directFileWrite: hostEntries.filter((entry) => entry.writePlanKind === 'direct merge').map((entry) => entry.host),
+      cliPlanOnly: hostEntries.filter((entry) => entry.writePlanKind === 'host CLI').map((entry) => entry.host),
+      writePlanKinds: {
+        'direct merge': hostEntries.filter((entry) => entry.writePlanKind === 'direct merge').map((entry) => entry.host),
+        'host CLI': hostEntries.filter((entry) => entry.writePlanKind === 'host CLI').map((entry) => entry.host),
+        none: hostEntries.filter((entry) => entry.writePlanKind === 'none').map((entry) => entry.host),
+      },
+      noneReasons: Object.fromEntries(
+        hostEntries.filter((entry) => entry.writePlanKind === 'none').map((entry) => [entry.host, entry.writePlanReason]),
+      ),
       selectedHost: seededDetect.host ?? null,
       entries: hostEntries,
     }
     summary.hosts.fakeConfigsPresent = fakeSummary
     const writableExpected = [...CONFIG_HOSTS].sort()
     const writableActual = [...fakeSummary.writable].sort()
-    if (writableActual.length === writableExpected.length && writableActual.every((host, index) => host === writableExpected[index]) && fakeSummary.notWritable.length === HOSTS.length - CONFIG_HOSTS.length) {
-      pass('host write report', `${fakeSummary.writable.length} hosts have a write plan (${fakeSummary.directFileWrite.length} direct file merge, ${fakeSummary.cliPlanOnly.length} host-CLI plan); ${fakeSummary.notWritable.length} report no writable config path; one reason per host`)
+    const noneHosts = hostEntries.filter((entry) => entry.writePlanKind === 'none').map((entry) => entry.host).sort()
+    const noneExpected = HOSTS.filter((host) => !CONFIG_HOSTS.includes(host)).sort()
+    const noneReasonsOk = noneHosts.every((host) => {
+      const reason = fakeSummary.noneReasons[host]
+      return typeof reason === 'string' && reason.length >= 40 && /by hand|portal only|portal\/app only|no local MCP/i.test(reason)
+    })
+    if (
+      writableActual.length === writableExpected.length &&
+      writableActual.every((host, index) => host === writableExpected[index]) &&
+      fakeSummary.notWritable.length === HOSTS.length - CONFIG_HOSTS.length &&
+      writableActual.every((host) => {
+        const entry = hostEntries.find((item) => item.host === host)
+        if (!entry) return false
+        if (entry.writePlanKind === 'host CLI') return CLI_PLAN_HOSTS.has(host)
+        return entry.writePlanKind === 'direct merge' && !CLI_PLAN_HOSTS.has(host)
+      }) &&
+      noneHosts.join(',') === noneExpected.join(',') &&
+      noneReasonsOk
+    ) {
+      pass('host write report', `${fakeSummary.writable.length} hosts have a write plan (${fakeSummary.directFileWrite.length} direct merge, ${fakeSummary.cliPlanOnly.length} host CLI); ${fakeSummary.notWritable.length} report none with a specific reason (${noneHosts.join(', ')}); full 20-host table in JSON`)
     } else {
-      fail('host write report', `expected write plans for ${writableExpected.join(',')}; got ${writableActual.join(',') || 'none'}; not writable=${fakeSummary.notWritable.join(',') || 'none'}`)
+      fail('host write report', `expected write plans for ${writableExpected.join(',')}; got ${writableActual.join(',') || 'none'}; none=${noneHosts.join(',') || 'none'}; noneReasonsOk=${noneReasonsOk}; reasons=${JSON.stringify(fakeSummary.noneReasons)}`)
     }
     summary.ok = failures.length === 0
   } catch (error) {

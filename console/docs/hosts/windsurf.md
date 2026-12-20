@@ -12,16 +12,20 @@
 }
 ```
 
-Windsurf's config path is vendor-dependent; pass it explicitly with
-`--config <path>` or `WINDSURF_CONFIG` to `setup`, which never guesses it. The
-header below is only the fallback when OAuth cannot be used.
+Windsurf Cascade (Devin Desktop) reads the Cortex-managed `mcp_config.json` at
+`~/.config/devin/mcp_config.json` (`$XDG_CONFIG_HOME/devin/mcp_config.json`
+when set; Windows: `%APPDATA%\devin\mcp_config.json`). Project and local
+overrides are `.devin/mcp_config.json` and `.devin/mcp_config.local.json`; the
+legacy `~/.codeium/windsurf/mcp_config.json` is a separate editor-discovery
+import source. Use **Cascade > MCP > Open MCP config file** to confirm the file
+your build reads. A remote HTTP server uses `serverUrl` (or `url`) and
+`headers`. `setup --host windsurf --scope user --apply` merges the user file,
+`--scope project` merges `.devin/mcp_config.json`, and `--config <path>` or
+`DEVEN_CONFIG` (legacy `WINDSURF_CONFIG`) overrides the path. The header below
+is only the fallback when OAuth cannot be used.
 
-
-Windsurf Cascade reads `mcp_config.json`. On current Windsurf docs the file is
-`~/.codeium/mcp_config.json`; newer builds (Devin Desktop) use
-`~/.config/devin/mcp_config.json` (Windows: `%APPDATA%\devin\mcp_config.json`).
-Use **Cascade > MCP > Open MCP config file** so you edit the file your build
-reads. A remote HTTP server uses `serverUrl` (or `url`) and `headers`.
+Sources (read 2026-12-20): [Windsurf Cascade MCP docs](https://docs.devin.ai/windsurf/plugins/cascade/mcp)
+and [Devin CLI MCP configuration](https://docs.devin.ai/cli/extensibility/mcp/configuration).
 
 ## Config (`mcp_config.json`)
 
@@ -52,7 +56,7 @@ reads. A remote HTTP server uses `serverUrl` (or `url`) and `headers`.
 Keep `${env:AENV_TOKEN}` in the header. If the variable is unset, Windsurf
 substitutes an empty string and the server answers 401.
 
-Source: <https://docs.windsurf.com/plugins/cascade/mcp>
+Source: <https://docs.devin.ai/windsurf/plugins/cascade/mcp> (read 2026-12-20)
 
 ## One-command config
 
@@ -75,11 +79,12 @@ The first form prints the `mcpServers` entry with `serverUrl` set to `https://mc
   Events no.
 - Default protocol era: auto (3000.16.16 opens with `server/discover` on
   2026-07-28; a legacy fallback is not documented).
-- Config: `~/.config/devin/mcp_config.json` (Windows
-  `%APPDATA%\devin\mcp_config.json`) or `.devin/mcp_config.json`, key
-  `mcpServers`; the legacy `~/.codeium/<channel>/mcp_config.json` is an import
-  source. Pass `--config <path>` or set `DEVEN_CONFIG` (`WINDSURF_CONFIG` is
-  still accepted).
+- Config: `~/.config/devin/mcp_config.json` (`$XDG_CONFIG_HOME/devin/mcp_config.json`;
+  Windows `%APPDATA%\devin\mcp_config.json`), `.devin/mcp_config.json` or
+  `.devin/mcp_config.local.json`, key `mcpServers`; the legacy
+  `~/.codeium/windsurf/mcp_config.json` is an editor discovery import source.
+  Setup write plan: direct merge (user or project file); `--config <path>` or
+  `DEVEN_CONFIG` (`WINDSURF_CONFIG` is still accepted) overrides the path.
 - Known limit: the tool list refreshes only with the manual refresh button.
 - Devin identity headers (connection note, 2026-12-17): the Devin cloud agent
   (separate from Devin Desktop 3.17.16) lets organization and enterprise
@@ -93,6 +98,7 @@ The first form prints the `mcpServers` entry with `serverUrl` set to `https://mc
 - Sources: [Devin Desktop changelog](https://docs.devin.ai/desktop/changelog),
   [Devin release notes](https://docs.devin.ai/release-notes/overview),
   [config file](https://docs.devin.ai/cli/reference/configuration/config-file),
+  [Devin CLI MCP config](https://docs.devin.ai/cli/extensibility/mcp/configuration),
   [Cascade MCP docs](https://docs.devin.ai/windsurf/plugins/cascade/mcp),
   [mcpclients.dev](https://mcpclients.dev/clients/windsurf/).
 

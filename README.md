@@ -44,7 +44,7 @@ Auth:     OAuth 2.1 (DCR or CIMD) or Authorization: Bearer <token>
 
 Point any MCP host at that URL and sign in. The server sends the first-connection instructions in `initialize`, and the `next_step` hints in errors tell the agent what to do when a token, profile or scope is missing. A token needs the `mcp:call` scope and can be created in the console or with `POST /api/tokens`. Never commit tokens; keep them in `AENV_TOKEN`.
 
-Ready-to-copy configurations for all 20 hosts (Claude Code, Cursor, VS Code, Codex, Devin Desktop, Gemini CLI, GitHub Copilot CLI, Goose, MCP Inspector, Claude Desktop, Zed, Continue, Hermes Agent, Kiro, OpenClaw, OpenCode, Google Antigravity, Grok Build, Postman and Microsoft 365 Copilot) are in [console/docs/hosts/README.md](console/docs/hosts/README.md) and the [host matrix](console/docs/host-matrix.md).
+Ready-to-copy configurations for all 20 hosts (Claude Code, Cursor, VS Code, Codex, Devin Desktop, Gemini CLI, GitHub Copilot CLI, Goose, MCP Inspector, Claude Desktop, Zed, Continue, Hermes Agent, Kiro, OpenClaw, OpenCode, Google Antigravity, Grok Build, Postman and Microsoft 365 Copilot) are in [console/docs/hosts/README.md](console/docs/hosts/README.md) and the [host matrix](console/docs/host-matrix.md). `setup` has a write plan for 18 of the 20 hosts (12 direct merge, 6 host CLI); Postman and Microsoft 365 Copilot have no local config file and state the manual portal/app step. Measurements and sources are in [console/docs/proof/r403-host-write-plans.md](console/docs/proof/r403-host-write-plans.md).
 
 ### 2. Or run the console locally
 

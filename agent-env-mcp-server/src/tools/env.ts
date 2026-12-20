@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { manualSetupByHost } from '../setup-installer.js'
+
 import type { AppsManager } from '../apps/manager.js'
 import { browserInfo } from '../browser/engine.js'
 import type { Config } from '../config.js'
@@ -185,6 +187,7 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             hint: 'AGENT_ENV_TOOL_GROUPS narrows the manifest; a tool that is not listed here is not registered at all.',
           },
           tool_groups: TOOL_GROUPS,
+          manual_setup: manualSetupByHost(),
         })
       } catch (error) {
         return fail(describeError(error))

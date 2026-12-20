@@ -698,16 +698,6 @@ async function checkHost(
     }
   }
   const missing = inspections.map((item) => `${item.note ?? 'not found'}${item.path ? ` (${item.path})` : ''}`).join('; ') || 'no config path'
-  if (host === 'windsurf' && !options.configPath && !process.env.DEVIN_CONFIG?.trim() && !process.env.WINDSURF_CONFIG?.trim()) {
-    return {
-      lines: [
-        line('warn', 'host', `windsurf: ${missing}. Pass --config <path> or set DEVEN_CONFIG (WINDSURF_CONFIG is still accepted); no path was guessed`),
-        ...supportLines,
-      ],
-      url: null,
-      matrix,
-    }
-  }
   return {
     lines: [line('warn', 'host', `${host}: no mcp-aio/agent-env entry found (${missing})`), ...supportLines],
     url: null,

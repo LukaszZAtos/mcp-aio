@@ -2,10 +2,14 @@
 
 OpenClaw 2026.12.15 embeds `@modelcontextprotocol/client` 2.4.0 in legacy mode
 (`initialize` on 2025-11-25); only the native Codex harness bridge tries
-2026-07-28. MCP servers live in the `mcp.servers` namespace of the host config;
-the exact config file path is not documented in the sources checked on
-2026-12-18, so `setup --host openclaw` prints the snippet and does not guess a
-path. Pass `--config <path>` to a JSON file if you want a file merge.
+2026-07-28. MCP servers live in `mcp.servers` in the JSON5 config at
+`~/.openclaw/openclaw.json` (or `OPENCLAW_CONFIG_PATH`; `openclaw config file`
+prints the active path). OpenClaw documents `openclaw mcp add` for saved server
+definitions. `setup --host openclaw --scope user` plans that CLI command:
+`openclaw mcp add mcp-aio --url <url> --transport streamable-http --auth oauth`,
+followed by `openclaw mcp login mcp-aio` when OAuth is needed. The snippet below
+is the equivalent manual merge; `setup` does not rewrite JSON5 comments or
+trailing commas itself.
 
 ## Config (`mcp.servers` snippet)
 
@@ -40,8 +44,10 @@ Fallback Bearer header (only on explicit request, never a literal token):
 
 ## Steps
 
-1. Merge the snippet into the OpenClaw config or use the OpenClaw CLI MCP
-   commands from the docs.
+1. Run `setup --host openclaw --scope user --apply` to run the documented
+   OpenClaw CLI command when `openclaw` is installed, or merge the snippet into
+   `~/.openclaw/openclaw.json` (`OPENCLAW_CONFIG_PATH`). The CLI writes
+   `mcp.servers` and can run `openclaw mcp login mcp-aio` for OAuth.
 2. Enable MCP Apps in the Control UI with `mcp.apps.enabled` if you want the
    rendered views; text and `structuredContent` work without it.
 3. Keep the `gateway` profile. The embedded runtime is legacy 2025-11-25, so
@@ -67,7 +73,13 @@ The first form prints the `mcp.servers` JSON snippet with the remote URL and OAu
   no; EMA no; Skills no; Tasks no; Events partial (webhook only).
 - Default protocol era: legacy (embedded runtime 2025-11-25; native Codex
   bridge auto).
+- Config: `~/.openclaw/openclaw.json` (or `OPENCLAW_CONFIG_PATH`; JSON5),
+  `mcp.servers.<name>` with `transport: "streamable-http"`; setup host CLI plan
+  (`openclaw mcp add`).
 - Sources: [OpenClaw CLI MCP](https://docs.openclaw.ai/cli/mcp),
+  [saved MCP servers](https://docs.openclaw.ai/cli/mcp/registry),
+  [connect MCP servers](https://docs.openclaw.ai/tools/mcp),
+  [config basics](https://docs.openclaw.ai/help/faq/config-basics) (read 2026-12-20),
   [MCP Apps](https://docs.openclaw.ai/cli/mcp/apps),
   [MCP Events](https://docs.openclaw.ai/automation/mcp-events),
   [v2026.12.15](https://github.com/openclaw/openclaw/releases/tag/v2026.12.15),

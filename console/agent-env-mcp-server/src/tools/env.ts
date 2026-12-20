@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { MEASURED_SCHEMA_TOKENS } from '../lib/schema-tokens.generated.js'
+import { manualSetupByHost } from '../setup-installer.js'
 
 import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
@@ -961,6 +962,8 @@ export function registerEnvTools(
           })),
           workspaceTopLevel: (topFiles ?? []).slice(0, 25).map((f) => f.path),
           toolGroups: TOOL_GROUPS,
+          // R403: one line per host that has no write plan, so a user knows what to do by hand.
+          manualSetup: manualSetupByHost(),
         })
       } catch (error) {
         return fail(describeError(error))

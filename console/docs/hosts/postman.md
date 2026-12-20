@@ -1,9 +1,13 @@
 # Postman
 
 Postman 12.40.2 (2026-12-09) defaults to protocol `Auto`: `server/discover` on
-2026-07-28 first with a legacy fallback. Postman has no MCP config file: add
-the remote server in the Postman app UI (an MCP request) or with the Postman
-CLI. Postman CLI 1.95.0 adds the same MCP support.
+2026-07-28 first with a legacy fallback. Postman has no local MCP config file
+for registering MCP servers. Add the remote server by hand as an MCP request in
+the Postman app (choose **MCP** in the sidebar, pick HTTP, enter the URL, then
+**Load capabilities**). The Postman CLI `postman mcp` is a client only: it
+inspects a server and stores OAuth sign-ins, and no `postman mcp` command edits
+project files. `setup --host postman` therefore has no write plan and prints
+this manual instruction.
 
 ## Connection
 
@@ -23,8 +27,15 @@ CLI. Postman CLI 1.95.0 adds the same MCP support.
   `io.modelcontextprotocol/skills` and calls `skills/list` and `skills/get`.
 - Tasks, EMA and Client Credentials: no source; marked not supported.
 
+Manual action (one line, also in `env_overview.manualSetup`): Postman: add the
+server by hand as an MCP request in the app —
+<https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/create/>.
 Run `node agent-env-mcp-server/dist/index.js setup --host postman` for the
 printed URL and notes and `doctor --host postman --json` for the matrix row.
+
+Sources (read 2026-12-20): [Create an MCP request](https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/create/)
+and [Postman CLI MCP commands](https://learning.postman.com/docs/postman-cli/postman-cli-mcp/postman-cli-mcp-overview)
+(no command edits project files).
 
 ## One-command config
 
@@ -41,6 +52,9 @@ Postman has no MCP config file. `config postman` prints the remote URL with the 
 - Extensions: Apps partial; Client Credentials no; EMA no; Skills partial;
   Tasks no; Events yes.
 - Default protocol era: auto.
+- Config: no local MCP config file; manual MCP request in the app. Postman CLI
+  only inspects servers and stores OAuth sign-ins.
 - Sources: [Postman MCP support](https://mcpclients.dev/clients/postman/),
   [Events and CLI testing](https://blog.postman.com/whats-new-in-postman-mcp-events-and-cli-testing/),
-  [MCP settings](https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/manage/).
+  [Create an MCP request](https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/create/) (read 2026-12-20),
+  [Postman CLI MCP commands](https://learning.postman.com/docs/postman-cli/postman-cli-mcp/postman-cli-mcp-overview) (read 2026-12-20).

@@ -43,6 +43,60 @@ export const SETUP_HOSTS = [
 
 export type SetupHost = (typeof SETUP_HOSTS)[number]
 export type SetupScope = 'project' | 'user'
+export type HostWritePlanKind = 'direct merge' | 'host CLI' | 'none'
+export interface HostWritePlanMeta {
+  kind: HostWritePlanKind
+  /** Specific reason for a host with no writable plan. */
+  reason?: string
+  /** One-line manual action for env_overview and setup output. */
+  manual?: string
+}
+
+/** R403: one write plan entry per matrix host; the 20-host count stays unchanged. */
+export const HOST_WRITE_PLANS: Record<SetupHost, HostWritePlanMeta> = {
+  'claude-code': { kind: 'host CLI' },
+  codex: { kind: 'direct merge' },
+  cursor: { kind: 'direct merge' },
+  vscode: { kind: 'host CLI' },
+  windsurf: { kind: 'direct merge' },
+  'gemini-cli': { kind: 'host CLI' },
+  'copilot-cli': { kind: 'host CLI' },
+  goose: { kind: 'direct merge' },
+  inspector: { kind: 'direct merge' },
+  'claude-desktop': { kind: 'direct merge' },
+  zed: { kind: 'direct merge' },
+  continue: { kind: 'direct merge' },
+  hermes: { kind: 'direct merge' },
+  kiro: { kind: 'direct merge' },
+  openclaw: { kind: 'host CLI' },
+  opencode: { kind: 'host CLI' },
+  antigravity: { kind: 'direct merge' },
+  'grok-build': { kind: 'direct merge' },
+  postman: {
+    kind: 'none',
+    reason:
+      'portal/app only, no local MCP config file: add the server by hand as an MCP request in the Postman app at https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/create/ (the Postman CLI only inspects a server and stores OAuth sign-ins; it does not edit project files)',
+    manual:
+      'Postman: add the server by hand as an MCP request in the app — https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/create/',
+  },
+  'microsoft-365-copilot': {
+    kind: 'none',
+    reason:
+      'portal only, no local MCP config file: add the server by hand in Copilot Studio (Tools > Add a tool > New tool > Model Context Protocol) at https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent or in the Microsoft 365 agent manifest',
+    manual:
+      'Microsoft 365 Copilot: add the server by hand in Copilot Studio (Tools > Add a tool > Model Context Protocol) — https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent',
+  },
+}
+
+export function manualSetupByHost(): Record<string, string> {
+  const result: Record<string, string> = {}
+  for (const host of SETUP_HOSTS) {
+    const plan = HOST_WRITE_PLANS[host]
+    if (plan.kind === 'none' && plan.manual) result[host] = plan.manual
+  }
+  return result
+}
+
 export type SetupAuth = 'oauth' | 'client-credentials' | 'token'
 export type SetupFormat = 'json' | 'toml' | 'yaml' | 'cli' | 'print'
 
@@ -119,6 +173,8 @@ const COMMAND_FOR_HOST: Partial<Record<SetupHost, string>> = {
   goose: 'goose',
   hermes: 'hermes',
   kiro: 'kiro-cli',
+  openclaw: 'openclaw',
+  opencode: 'opencode',
 }
 
 const HOST_ALIASES: Record<string, SetupHost> = {
@@ -240,12 +296,17 @@ function candidatePaths(host: SetupHost, scope: SetupScope, cwd: string, env: No
       return scope === 'project'
         ? [join(project, '.kiro', 'settings', 'mcp.json')]
         : [join(home, '.kiro', 'settings', 'mcp.json')]
-    case 'windsurf':
-      // Devin Desktop (formerly Windsurf): the legacy WINDSURF_CONFIG is kept,
-      // DEVEN_CONFIG wins when both are set. A missing path is never guessed.
-      return (env.DEVIN_CONFIG?.trim() || env.WINDSURF_CONFIG?.trim())
-        ? [(env.DEVIN_CONFIG?.trim() || env.WINDSURF_CONFIG?.trim()) as string]
-        : []
+    case 'windsurf': {
+      // Devin Desktop (formerly Windsurf): documented Cortex config path;
+      // DEVEN_CONFIG wins over WINDSURF_CONFIG when either is set.
+      const override = env.DEVEN_CONFIG?.trim() || env.WINDSURF_CONFIG?.trim()
+      if (override) return [override]
+      if (process.platform === 'win32' && apd) return [join(apd, 'devin', 'mcp_config.json')]
+      const userConfig = join(env.XDG_CONFIG_HOME?.trim() || join(home, '.config'), 'devin', 'mcp_config.json')
+      return scope === 'project'
+        ? [join(project, '.devin', 'mcp_config.json'), join(project, '.devin', 'mcp_config.local.json')]
+        : [userConfig]
+    }
     case 'antigravity':
       return env.ANTIGRAVITY_CONFIG?.trim()
         ? [env.ANTIGRAVITY_CONFIG.trim()]
@@ -255,12 +316,29 @@ function candidatePaths(host: SetupHost, scope: SetupScope, cwd: string, env: No
       return scope === 'project' ? [join(project, '.grok', 'config.toml')] : [join(grokHome, 'config.toml')]
     }
     case 'openclaw':
-    case 'opencode':
+      return [
+        env.OPENCLAW_CONFIG_PATH?.trim() || join(env.OPENCLAW_HOME?.trim() || home, '.openclaw', 'openclaw.json'),
+      ]
+    case 'opencode': {
+      const configHome = env.XDG_CONFIG_HOME?.trim() || join(home, '.config')
+      return scope === 'project'
+        ? [
+            join(project, 'opencode.json'),
+            join(project, 'opencode.jsonc'),
+            join(project, '.opencode', 'opencode.json'),
+            join(project, '.opencode', 'opencode.jsonc'),
+          ]
+        : [join(configHome, 'opencode', 'opencode.json'), join(configHome, 'opencode', 'opencode.jsonc')]
+    }
     case 'postman':
     case 'microsoft-365-copilot':
       return []
     case 'inspector':
-      return []
+      return env.MCP_CATALOG_PATH?.trim()
+        ? [env.MCP_CATALOG_PATH.trim()]
+        : scope === 'user'
+          ? [join(home, '.mcp-inspector', 'mcp.json')]
+          : []
   }
 }
 
@@ -278,10 +356,10 @@ export function setupTargetPath(
 }
 
 function formatForHost(host: SetupHost): SetupFormat {
-  if (host === 'inspector' || host === 'openclaw' || host === 'opencode' || host === 'postman' || host === 'microsoft-365-copilot') return 'print'
+  if (host === 'postman' || host === 'microsoft-365-copilot') return 'print'
   if (host === 'codex' || host === 'grok-build') return 'toml'
   if (host === 'goose' || host === 'hermes') return 'yaml'
-  if (host === 'cursor' || host === 'windsurf' || host === 'claude-desktop' || host === 'zed' || host === 'continue' || host === 'kiro' || host === 'antigravity') return 'json'
+  if (host === 'cursor' || host === 'windsurf' || host === 'inspector' || host === 'claude-desktop' || host === 'zed' || host === 'continue' || host === 'kiro' || host === 'antigravity') return 'json'
   return 'cli'
 }
 
@@ -425,6 +503,7 @@ function jsonEntryForHost(host: SetupHost, url: string, options: SetupOptions): 
   const headers = options.tokenEnv ? { Authorization: tokenReference(host, options.tokenEnv) } : undefined
   if (host === 'vscode') return { type: 'http', url, ...(headers ? { headers } : {}) }
   if (host === 'windsurf') return { serverUrl: url, ...(headers ? { headers } : {}) }
+  if (host === 'inspector') return { type: 'streamable-http', url, ...(headers ? { headers } : {}) }
   if (host === 'antigravity') return { serverUrl: url, ...(headers ? { headers } : {}) }
   if (host === 'gemini-cli') return { httpUrl: url, ...(headers ? { headers } : {}) }
   if (host === 'zed') return { url, ...(headers ? { headers } : {}) }
@@ -473,11 +552,15 @@ function cliArgv(host: SetupHost, url: string, options: SetupOptions): string[] 
     const entry = jsonEntryForHost('vscode', url, options)
     return ['code', '--add-mcp', JSON.stringify({ name: ENTRY_NAME, ...entry })]
   }
+  if (host === 'openclaw') {
+    return ['openclaw', 'mcp', 'add', ENTRY_NAME, '--url', url, '--transport', 'streamable-http', '--auth', 'oauth']
+  }
+  if (host === 'opencode') {
+    const argv = ['opencode', 'mcp', 'add', ENTRY_NAME, ...(options.scope === 'user' ? ['--global'] : []), '--url', url]
+    if (options.tokenEnv) argv.push('--header', `Authorization=Bearer {env:${options.tokenEnv}}`)
+    return argv
+  }
   return []
-}
-
-function inspectorCommand(url: string): string {
-  return `npx @modelcontextprotocol/inspector --cli --transport http --server-url ${quoteCli(url)} --method tools/list`
 }
 
 function hermesUsesToken(options: SetupOptions): boolean {
@@ -500,7 +583,6 @@ function hermesSnippet(url: string, options: SetupOptions): string {
 }
 
 function snippetForHost(host: SetupHost, url: string, options: SetupOptions): string {
-  if (host === 'inspector') return `${inspectorCommand(url)}\n`
   if (host === 'hermes') return hermesSnippet(url, options)
   if (host === 'codex' || host === 'grok-build') {
     return `[mcp_servers.${ENTRY_NAME}]\nurl = "${url}"\n${options.tokenEnv ? `bearer_token_env_var = "${options.tokenEnv}"\n` : ''}`
@@ -508,17 +590,17 @@ function snippetForHost(host: SetupHost, url: string, options: SetupOptions): st
   if (host === 'openclaw' || host === 'opencode') {
     const header = options.tokenEnv ? tokenReference(host, options.tokenEnv) : null
     const entry: Record<string, unknown> = {
-      ...(host === 'opencode' ? { type: 'remote' } : {}),
+      ...(host === 'opencode' ? { type: 'remote' } : { transport: 'streamable-http' }),
       url,
       ...(header ? { headers: { Authorization: header } } : {}),
     }
     return `${JSON.stringify({ mcp: { servers: { [ENTRY_NAME]: entry } } }, null, 2)}\n`
   }
   if (host === 'postman') {
-    return `Postman has no MCP config file.\nURL: ${url}\nAdd a remote MCP server in the Postman app (MCP request) or with the Postman CLI; auth: OAuth (CIMD in the app, DCR in the CLI) or a Bearer header.\n`
+    return `${HOST_WRITE_PLANS.postman.reason}\nURL: ${url}\nFallback auth: OAuth (CIMD in the app, DCR in the CLI) or a Bearer header.\n`
   }
   if (host === 'microsoft-365-copilot') {
-    return `Microsoft 365 Copilot has no mcpServers file.\nURL: ${url}\nConfigure the server in the Copilot Studio portal or in an agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+). Streamable HTTP only; auth: OAuth 2.1 or Microsoft Entra ID SSO.\n`
+    return `${HOST_WRITE_PLANS['microsoft-365-copilot'].reason}\nURL: ${url}\nStreamable HTTP only; auth: OAuth 2.1 or Microsoft Entra ID SSO.\n`
   }
   if (host === 'goose') {
     return `extensions:\n  ${ENTRY_NAME}:\n    type: streamable_http\n    uri: "${url}"\n    enabled: true\n    timeout: 300\n`
@@ -545,26 +627,32 @@ export function candidatesForSetup(options: SetupOptions): SetupCandidate[] {
       host,
       command: argv.length ? argvToString(argv) : null,
       snippet: snippetForHost(host, options.url, options),
-      why:
-        host === 'inspector'
-          ? 'verify a remote URL with the MCP Inspector CLI (no persistent host entry)'
-          : argv.length
-            ? `documented CLI command (${COMMAND_FOR_HOST[host]})`
-            : 'merge the snippet into the host configuration file',
+      why: argv.length
+        ? `documented CLI command (${COMMAND_FOR_HOST[host]})`
+        : 'merge the snippet into the host configuration file',
     }
   })
 }
 
-function jsonContainsEntry(parsed: unknown): { found: boolean; legacy: boolean } {
-  if (!parsed || typeof parsed !== 'object') return { found: false, legacy: false }
-  const record = parsed as Record<string, unknown>
+function jsonServerBlocks(parsed: unknown): Array<Record<string, any>> {
+  if (!parsed || typeof parsed !== 'object') return []
+  const record = parsed as Record<string, any>
+  const blocks: Array<Record<string, any>> = []
   for (const container of ['mcpServers', 'servers', 'extensions', 'context_servers']) {
     const block = record[container]
-    if (block && typeof block === 'object') {
-      const names = Object.keys(block as Record<string, unknown>)
-      if (names.includes(ENTRY_NAME)) return { found: true, legacy: false }
-      if (names.includes(LEGACY_ENTRY_NAME)) return { found: true, legacy: true }
-    }
+    if (block && typeof block === 'object' && !Array.isArray(block)) blocks.push(block)
+  }
+  // OpenClaw and OpenCode keep servers under mcp.servers.
+  const nested = record.mcp && typeof record.mcp === 'object' ? record.mcp.servers : undefined
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) blocks.push(nested)
+  return blocks
+}
+
+function jsonContainsEntry(parsed: unknown): { found: boolean; legacy: boolean } {
+  for (const block of jsonServerBlocks(parsed)) {
+    const names = Object.keys(block)
+    if (names.includes(ENTRY_NAME)) return { found: true, legacy: false }
+    if (names.includes(LEGACY_ENTRY_NAME)) return { found: true, legacy: true }
   }
   return { found: false, legacy: false }
 }
@@ -574,9 +662,7 @@ function inspectJsonText(text: string): { found: boolean; legacy: boolean; url: 
     const parsed = JSON.parse(text) as Record<string, any>
     const status = jsonContainsEntry(parsed)
     if (!status.found) return { found: false, legacy: false, url: null, headers: false }
-    for (const container of ['mcpServers', 'servers', 'extensions', 'context_servers']) {
-      const block = parsed?.[container]
-      if (!block || typeof block !== 'object') continue
+    for (const block of jsonServerBlocks(parsed)) {
       const entry = block[ENTRY_NAME] ?? block[LEGACY_ENTRY_NAME]
       if (entry && typeof entry === 'object') {
         const url = entry.url ?? entry.serverUrl ?? entry.httpUrl ?? entry.uri
@@ -813,13 +899,16 @@ function authNotesForHost(host: SetupHost, options: SetupOptions): string[] {
     }
   }
   if (host === 'windsurf') {
-    notes.push('Devin Desktop (formerly Windsurf) config: ~/.config/devin/mcp_config.json or .devin/mcp_config.json (mcpServers); the legacy ~/.codeium/<channel>/mcp_config.json is an import source. Pass --config <path> or set DEVEN_CONFIG (WINDSURF_CONFIG is still accepted).')
+    notes.push('Devin Desktop (formerly Windsurf) config: ~/.config/devin/mcp_config.json ($XDG_CONFIG_HOME/devin/mcp_config.json), .devin/mcp_config.json, or .devin/mcp_config.local.json (mcpServers); the legacy ~/.codeium/windsurf/mcp_config.json is an editor discovery import source. Pass --config <path> to override; DEVEN_CONFIG wins over WINDSURF_CONFIG.')
+  }
+  if (host === 'inspector') {
+    notes.push('MCP Inspector catalog: ~/.mcp-inspector/mcp.json (or MCP_CATALOG_PATH), key mcpServers with type "streamable-http" and url; setup merges this writable catalog. --config <path> stays read-only in Inspector.')
   }
   if (host === 'openclaw') {
-    notes.push('OpenClaw has no verified config file path: merge the printed mcp.servers JSON snippet or pass --config to a JSON file. MCP Apps needs mcp.apps.enabled in the Control UI; the embedded runtime is legacy 2025-11-25.')
+    notes.push('OpenClaw config: ~/.openclaw/openclaw.json (or OPENCLAW_CONFIG_PATH; JSON5) with mcp.servers.<name>; setup plans the documented CLI command openclaw mcp add mcp-aio --url ... --transport streamable-http --auth oauth, then openclaw mcp login mcp-aio. MCP Apps needs mcp.apps.enabled in the Control UI; the embedded runtime is legacy 2025-11-25.')
   }
   if (host === 'opencode') {
-    notes.push('OpenCode uses opencode.jsonc or opencode.json with the V2 key mcp.servers; setup prints the snippet and does not rewrite JSONC files. Add the snippet manually or pass --config to a JSON file.')
+    notes.push('OpenCode config: ~/.config/opencode/opencode.json(c) (global) or opencode.json(c) / .opencode/opencode.json(c) (project), V2 key mcp.servers; setup plans the documented CLI command opencode mcp add mcp-aio --url ... (--global for user scope). Setup does not rewrite JSONC files; use the CLI or merge the snippet.')
   }
   if (host === 'antigravity') {
     notes.push('Google Antigravity config: mcp_config.json shared at ~/.gemini/config/mcp_config.json (serverUrl). Pass --config <path> or set ANTIGRAVITY_CONFIG to override. MCP Apps renders in the App; the CLI runs the same tools as plain text.')
@@ -828,10 +917,10 @@ function authNotesForHost(host: SetupHost, options: SetupOptions): string[] {
     notes.push('Grok Build config: TOML .grok/config.toml (project) or ~/.grok/config.toml / $GROK_HOME/config.toml (user), section [mcp_servers.mcp-aio]. CIMD needs Grok Build 2.0.9+; the protocol era is legacy 2025-11-25.')
   }
   if (host === 'postman') {
-    notes.push('Postman has no MCP config file: add the remote URL in the Postman app or CLI. Events run on 2026-07-28; MCP Apps renders in Preview only (the ui extension is not declared).')
+    notes.push(HOST_WRITE_PLANS.postman.reason ?? 'Postman has no local MCP config file.')
   }
   if (host === 'microsoft-365-copilot') {
-    notes.push('Microsoft 365 Copilot / Copilot Studio has no MCP config file: configure the server in the portal or an agent manifest (Microsoft 365 Agents Toolkit 6.12.0+). MCP Apps is in preview; Streamable HTTP only; protocol era is unknown.')
+    notes.push(HOST_WRITE_PLANS['microsoft-365-copilot'].reason ?? 'Microsoft 365 Copilot has no local MCP config file.')
   }
   if (options.auth !== 'client-credentials') return notes
   const secretNote = 'The client secret stays in the host keychain/credential store, never in this file, an argument or a log.'
@@ -897,9 +986,8 @@ function detectHosts(options: SetupOptions): { host: SetupHost | null; candidate
       why.push(`${host}: command "${command}" found in PATH`)
     }
   }
-  // 2. Explicit config files in the project or user home. Windsurf is never guessed.
+  // 2. Explicit config files in the project or user home.
   for (const host of SETUP_HOSTS) {
-    if (host === 'windsurf' || host === 'inspector') continue
     for (const scope of ['project', 'user'] as const) {
       for (const path of candidatePaths(host, scope, options.cwd, options.env)) {
         const dirDetected = (host === 'claude-desktop' || host === 'zed' || host === 'continue' || host === 'hermes' || host === 'kiro') && existsSync(dirname(path))
@@ -1001,11 +1089,6 @@ export async function inspectFileForHost(host: SetupHost, path: string): Promise
 
 export function doctorHostCandidates(host: SetupHost, cwd: string, env: NodeJS.ProcessEnv = process.env, explicitPath?: string): string[] {
   if (explicitPath) return [resolve(cwd, explicitPath)]
-  if (host === 'windsurf') {
-    const configured = env.WINDSURF_CONFIG?.trim()
-    return configured ? [resolve(cwd, configured)] : []
-  }
-  if (host === 'inspector') return []
   const paths = new Set<string>()
   for (const scope of ['project', 'user'] as const) {
     const path = setupTargetPath(host, scope, cwd, env)
@@ -1024,9 +1107,6 @@ export function hostConfigCandidates(host: SetupHost, cwd: string, env?: NodeJS.
 }
 
 export async function inspectHostConfig(host: SetupHost, cwd = process.cwd(), env = process.env, explicitPath?: string): Promise<HostConfigInspection[]> {
-  if (host === 'inspector') {
-    return [{ host, path: null, exists: false, found: false, entryName: null, url: null, auth: null, note: 'MCP Inspector has no persistent host config' }]
-  }
   const paths = explicitPath ? [resolve(cwd, explicitPath)] : doctorHostCandidates(host, cwd, env)
   if (paths.length === 0) {
     return [{
@@ -1037,7 +1117,7 @@ export async function inspectHostConfig(host: SetupHost, cwd = process.cwd(), en
       entryName: null,
       url: null,
       auth: null,
-      note: 'config path is not defined by vendor docs; pass --config <path> or set DEVEN_CONFIG (WINDSURF_CONFIG is still accepted)',
+      note: HOST_WRITE_PLANS[host].reason ?? 'no documented config path; pass --config <path>',
     }]
   }
   const results: HostConfigInspection[] = []
@@ -1119,27 +1199,6 @@ export async function runSetup(args: string[], context: { cwd?: string; env?: No
     let command: string | null = null
     let targetPath: string | null = null
     let snippet = snippetForHost(host, options.url, options)
-
-    if (host === 'inspector') {
-      const plan: SetupPlan = {
-        host,
-        detectedHost,
-        method: 'print',
-        scope: options.scope,
-        mode: options.apply ? 'apply' : 'dry-run',
-        url: options.url,
-        profile: options.profile,
-        path: null,
-        command: inspectorCommand(options.url),
-        argv: ['npx', '@modelcontextprotocol/inspector', '--cli', '--transport', 'http', '--server-url', options.url, '--method', 'tools/list'],
-        snippet,
-        action: 'print',
-        wrote: false,
-        backup: null,
-        notes: [...notes, 'MCP Inspector has no persistent host config; use the printed command to verify the endpoint.'],
-      }
-      return { exitCode: 0, plan }
-    }
 
     const legacyInspection = await inspectCliConfig(host, options)
     const alreadyCurrent =
@@ -1294,12 +1353,7 @@ export async function runSetup(args: string[], context: { cwd?: string; env?: No
 
     targetPath = setupTargetPath(host, options.scope, cwd, env, options.configPath)
     if (!targetPath) {
-      const message =
-        host === 'windsurf'
-          ? 'Devin Desktop (formerly Windsurf) config path is not defined by vendor docs; pass --config <path> or set DEVEN_CONFIG (WINDSURF_CONFIG is still accepted). No path was guessed.'
-          : host === 'openclaw' || host === 'opencode' || host === 'postman' || host === 'microsoft-365-copilot'
-            ? `${host} has no writable mcp-aio config file handled by setup; use the printed snippet in the host app or pass --config <path>.`
-            : `No config path is known for ${host}.`
+      const message = HOST_WRITE_PLANS[host].reason ?? `No documented writable config path for ${host}; pass --config <path>.`
       return {
         exitCode: options.apply ? 1 : 0,
         plan: {

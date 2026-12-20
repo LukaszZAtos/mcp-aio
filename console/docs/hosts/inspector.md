@@ -1,17 +1,24 @@
 # MCP Inspector
 
-MCP Inspector has no persistent host registration. Use its CLI to verify that
-the remote endpoint answers (OAuth support in the CLI is not documented; use no
-token to test the initial 401/consent path, or `AENV_TOKEN` through the shell
-only in the fallback).
+MCP Inspector has a writable server catalog at `~/.mcp-inspector/mcp.json`
+(or `MCP_CATALOG_PATH` when set), and `--config <path>` is a read-only session
+file. The catalog uses the familiar `mcpServers` object; a remote server entry
+is `{ "type": "streamable-http", "url": "..." }` (the `http` type alias is
+written back as `streamable-http`). `setup --host inspector --scope user --apply`
+merges this catalog, so it is a direct-merge write plan. The documented CLI
+command below still verifies a remote endpoint without saving it:
 
 ```sh
 npx @modelcontextprotocol/inspector --cli --transport http \
   --server-url "https://mcp.zielu.uk/mcp?profile=gateway" --method tools/list
 ```
 
-`node agent-env-mcp-server/dist/index.js setup --host inspector --print --json`
-prints this command as the candidate; it never writes a host config.
+Use `--protocol-era auto` to probe `server/discover` or `--protocol-era modern`
+to pin 2026-07-28; without it the CLI and catalog default to `legacy`. OAuth
+support in the CLI is not documented; use no token to test the initial
+401/consent path, or `AENV_TOKEN` through the shell only in the fallback.
+
+Source (read 2026-12-20): [Inspector configuration and flags](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/configuration).
 
 ## Protocol era: default `legacy`
 
@@ -92,7 +99,7 @@ and [Inspector CLI](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspec
 node agent-env-mcp-server/dist/index.js config inspector --oauth
 ```
 
-`config inspector` prints the Inspector CLI command above for `https://mcp.zielu.uk/mcp?profile=gateway`; Inspector keeps no persistent config file. Pass `--profile <id>` to change the profile.
+`config inspector` prints the Inspector CLI command above for `https://mcp.zielu.uk/mcp?profile=gateway`. Setup writes the documented catalog instead: `setup --host inspector --scope user --apply` merges `~/.mcp-inspector/mcp.json` (or `MCP_CATALOG_PATH`) with a `streamable-http` entry. Pass `--profile <id>` to change the profile; listen on `--scope user`, because Inspector documents no project-level catalog path.
 
 ## Host support (2026-12-18)
 
@@ -101,8 +108,12 @@ node agent-env-mcp-server/dist/index.js config inspector --oauth
   yes; Tasks yes; Events yes.
 - Default protocol era: legacy (`initialize`, no probing). Pass
   `--protocol-era auto` or `--protocol-era modern` to probe `server/discover`.
+- Config: `~/.mcp-inspector/mcp.json` or `MCP_CATALOG_PATH`, `mcpServers`
+  (`streamable-http`); setup direct merge for user scope. `--config <path>` is
+  read-only in Inspector.
 - Sources: [Inspector 2.20.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0),
   [protocol eras](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/protocol-eras),
+  [configuration and flags](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/configuration) (read 2026-12-20),
   [PR #3655](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3655).
 
 Run `doctor --host inspector --json` for the same row and advice.

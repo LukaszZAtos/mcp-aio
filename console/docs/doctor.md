@@ -81,14 +81,22 @@ node console/bin/entrypoint.mjs setup --print --json               # from consol
 ```
 
 Without `--host`, detection checks the commands `claude`, `codex`, `gemini`,
-`copilot`, `goose`, `hermes`, `kiro-cli`, `code` and explicit config paths in
-the project and home directory. No result prints the candidates (exit 0 for dry-run/print, exit 1
-for `--apply`). Devin Desktop (formerly Windsurf) config path is never guessed: use
-`--config <path>` or `DEVEN_CONFIG` (`WINDSURF_CONFIG` is still accepted). Hosts with a documented CLI use only that CLI and check
-the command exists; Cursor, Windsurf, Goose (YAML) and other file hosts merge
-the config while keeping other servers and keys, rename or reuse an older
-`agent-env` entry, write atomically and keep a 0600 backup. No `sudo` and no
-system-wide config are used.
+`copilot`, `goose`, `hermes`, `kiro-cli`, `code`, `openclaw`, `opencode` and
+explicit config paths in the project and home directory. No result prints the
+candidates (exit 0 for dry-run/print, exit 1 for `--apply`). Devin Desktop
+(formerly Windsurf) uses the documented `~/.config/devin/mcp_config.json`
+(user) or `.devin/mcp_config.json` (project); `--config <path>` or `DEVEN_CONFIG`
+(`WINDSURF_CONFIG` is still accepted) overrides the path. MCP Inspector uses
+`~/.mcp-inspector/mcp.json` (or `MCP_CATALOG_PATH`) for user scope. Hosts with a
+documented CLI (`claude-code`, `vscode`, `gemini-cli`, `copilot-cli`, `openclaw`,
+`opencode`) plan that CLI and check the command exists; the other file hosts
+(direct merge) merge the config while keeping other servers and keys, rename or
+reuse an older `agent-env` entry, write atomically and keep a 0600 backup. No
+`sudo` and no system-wide config are used. R403 write-plan coverage: 18 of 20
+hosts (12 direct merge, 6 host CLI); `postman` and `microsoft-365-copilot` have
+no local config file and report a specific manual reason. `env_overview` prints
+one manual line for each of those two in `manualSetup` (no new tool or group).
+See [proof/r403-host-write-plans.md](proof/r403-host-write-plans.md).
 
 ## doctor
 
@@ -114,7 +122,7 @@ Every check is one line and starts with `ok`, `warn` or `fail`:
 | `state files` | Known JSON state files (`tokens.json`, `apps.json`, `tasks.json`, `resume.json`, `inbox.json`, `sources.json`, `secrets.json`, `oauth-clients.json`, `oauth-state.json`, `resilience.json`, `policies.json`, `approvals.json`) are read and parsed; missing files on a fresh home are `warn`, broken JSON or a `tokens.json` without a `tokens` array is `fail`. |
 | `schema` | One line per state file: its schema version and whether it is current, pending migration or refused. A file with a newer schema than this release supports is `fail` with an upgrade/restore instruction; no file is changed. |
 | `migration` | Result of the last migration from `.schema.json` (time, number of migrated files), or how many files are pending; refused files are `fail`. |
-| `host` | With `--host <id>`, checks the known config file for the canonical `mcp-aio` entry or the older `agent-env` entry and reports the stored URL and auth kind without printing header values or secrets. Unknown hosts are `fail`; a missing entry or unknown Windsurf path is `warn`. |
+| `host` | With `--host <id>`, checks the known config file for the canonical `mcp-aio` entry or the older `agent-env` entry and reports the stored URL and auth kind without printing header values or secrets. Unknown hosts are `fail`; a missing entry is `warn`. Hosts with no local config file (`postman`, `microsoft-365-copilot`) report the specific manual instruction. |
 | `host support` | With `--host <id>`, prints the versioned matrix row: minimal and verified version, Apps / Client Credentials / EMA / Skills / Tasks / Events support, default protocol era and the checked date. `host protocol` adds the era note (including the reason for every cell kept `unknown`) and `host advice` lists concrete actions such as `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1` for Kiro and Copilot CLI, `--protocol-era auto` and the missing Client Credentials warning for Inspector, the reconnect workaround for Kiro #12852 and Claude Desktop #45, the `--experimental` advice for Copilot CLI Skills/Tasks, the host-specific host notes added in R209, and the audit basis for hosts outside the official client matrix. The same data is in the `hostMatrix` field of `doctor --json` and in `setup` notes. See [host-matrix.md](host-matrix.md). |
 | `port` | The port of a local `/mcp` URL can be bound; in use is `warn`, an invalid or unbindable port is `fail`, remote hosts are skipped with `warn`. |
 | `token` | The token is present (missing is `warn`), has the `aenv_` shape, is active in `tokens.json`, and has the `mcp:call` (or `admin`) scope. |
