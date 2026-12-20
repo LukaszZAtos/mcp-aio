@@ -1245,7 +1245,16 @@ async function testFederationProbe(): Promise<void> {
     const disk = await readFile(join(home, 'upstreams.json'), 'utf8')
     assert.ok(!disk.includes(env.TEST_PROBE_AUTH))
     const restarted = new UpstreamStore({ home }, options)
+    assert.equal((await store.discoveryTools()).length, 2)
+    assert.deepEqual(await restarted.discoveryTools(), [])
     await restarted.reprobeEnabled()
+    assert.equal((await restarted.discoveryTools()).length, 2)
+    const settings = { name: record.name, url: record.url, transport: record.transport, auth: record.auth }
+    await store.upsert({ ...settings, enabled: false })
+    assert.deepEqual(await restarted.discoveryTools(), [])
+    await store.upsert({ ...settings, enabled: true })
+    await restarted.reprobeEnabled()
+    assert.equal((await restarted.discoveryTools()).length, 2)
     assert.equal((await restarted.get(id))?.status, 'ready')
     assert.equal((await restarted.get(id))?.pin, ready.pin)
     const changed = new UpstreamStore({ home }, { resolveHost, probe: { env,
@@ -1256,6 +1265,7 @@ async function testFederationProbe(): Promise<void> {
     } })
     const drift = await changed.probe(id)
     assert.equal(drift.status, 'degraded')
+    assert.deepEqual(await restarted.discoveryTools(), [])
     assert.equal(drift.driftDetected, true)
     assert.ok(drift.pendingDigest)
     assert.equal(drift.toolCount, 0)
@@ -1271,6 +1281,7 @@ async function testFederationProbe(): Promise<void> {
     const pending = slow.probe(id)
     await waiting
     try {
+      assert.deepEqual(await changed.discoveryTools(), [])
       await assert.rejects(store.probe(id), { code: 'PROBE_IN_PROGRESS' })
       await store.remove(id)
     } finally { resume() }
@@ -1297,7 +1308,7 @@ async function testFederationSnapshots(): Promise<void> {
   assert.deepEqual(first.skippedTools, [{ index: 2, reason: 'invalid_name' }])
   assert.equal(first.catalogTokens, first.tools.reduce((sum, t) => sum + t.promptTokens, 0))
   assert.doesNotMatch(JSON.stringify(first), /readOnlyHint|ignored|Second sentence/)
-  assert.match(first.tools[0].payload, /UNTRUSTED_CONTENT/)
+  assert.match(first.tools[0].payload, /Untrusted external data/)
   const pinned = { ...probe, pin: first.digest }
   assert.deepEqual(await prepareUpstreamSnapshot(pinned, []), first)
   for (const change of [{ description: 'Find docs. Changed beyond the preview.' },

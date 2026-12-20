@@ -10,7 +10,7 @@ import type { SecretStore } from '../store/secrets.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 import type { RegisteredToolCatalogEntry } from './sources.js'
 import { buildDescribedTool, oneSentence, whenToUseFor } from '../lib/tool-discovery.js'
-import { searchToolCatalog } from './tool-search.js'
+import { searchToolCatalog, upstreamSearchEntry } from './tool-search.js'
 
 const RECURSIVE_GATEWAY_TOOLS = new Set(['tool_dispatch', 'code_mode_exec'])
 
@@ -42,6 +42,7 @@ export interface GatewayDispatchResult {
 export interface GatewayToolsDeps {
   invokeGuardedTool: (tool: string, args: Record<string, unknown>, ctx?: ServerContext) => Promise<GatewayDispatchResult>
   isToolDispatchable: (tool: string) => boolean
+  getUpstreamTools?: () => Promise<import('../lib/tool-discovery.js').DescribedTool[]>
   listDispatchableCatalog: () => RegisteredToolCatalogEntry[]
   maxOutputChars: number
   secrets?: SecretStore
@@ -316,7 +317,9 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         }
         const catalog = deps.listDispatchableCatalog()
         const byName = new Map(catalog.map((entry) => [entry.name, entry]))
-        const unknown = names.filter((name) => !byName.has(name))
+        const remote = names.some(name => !byName.has(name)) ? await deps.getUpstreamTools?.() ?? [] : []
+        const upstream = new Map(remote.map(tool => [tool.name, tool]))
+        const unknown = names.filter((name) => !byName.has(name) && !upstream.has(name))
         if (unknown.length > 0) {
           const catalogue = catalog.map((entry) => ({
             name: entry.name,
@@ -343,7 +346,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             `Nearest matches: ${suggestions.join(', ')}. Call tool_search with a natural-language query, then pass exact names from its matches.`,
           )
         }
-        const tools = names.map((name) => buildDescribedTool(byName.get(name)!))
+        const tools = names.map(name => byName.has(name) ? buildDescribedTool(byName.get(name)!) : upstream.get(name)!)
         return okJson({ count: tools.length, tools })
       } catch (error) {
         return fail(describeError(error))
@@ -473,11 +476,12 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           return shapeCodeModeCallResult(outcome.isError, redactedText)
       }
 
+      const upstream = (await deps.getUpstreamTools?.() ?? []).map(upstreamSearchEntry)
       const runSearch = (query: unknown, opts: unknown) => {
         const limit = Math.min(Math.max(Number((opts as { limit?: number } | undefined)?.limit) || 8, 1), 8)
         const catalog = deps.listDispatchableCatalog()
         const result = searchToolCatalog(
-          catalog.map((entry) => ({
+          [...catalog.map((entry) => ({
             name: entry.name,
             title: entry.title,
             description: entry.description,
@@ -485,7 +489,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             source: 'builtin' as const,
             inputSchema: entry.inputSchema,
             outputSchema: entry.outputSchema,
-          })),
+          })), ...upstream],
           {
             query: typeof query === 'string' ? query : '',
             limit,

@@ -13,7 +13,7 @@ import type { SkillStore } from '../store/skills.js'
 import type { SourceStore } from '../store/sources.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 import { TOOL_GROUPS } from './env.js'
-import { searchToolCatalog, usageQueryClass, type SearchableTool } from './tool-search.js'
+import { upstreamSearchEntry, searchToolCatalog, usageQueryClass, type SearchableTool } from './tool-search.js'
 
 export interface RegisteredToolCatalogEntry {
   name: string
@@ -38,6 +38,7 @@ export function registerSourceTools(
   extra?: {
     skillGate?: SkillGateService
     bridge?: McpBridgeService
+    getUpstreamTools?: () => Promise<import('../lib/tool-discovery.js').DescribedTool[]>
     getToolCatalog?: () => RegisteredToolCatalogEntry[]
     /** R54: local usage counters, ranking bonus and gateway auto-pinning. */
     usage?: UsageLearningStore
@@ -269,6 +270,7 @@ export function registerSourceTools(
       const knownGroups = new Set(TOOL_GROUPS.map((group) => group.group))
       knownGroups.add('mcp_bridge')
       knownGroups.add('macro')
+      knownGroups.add('upstream')
       if (groupFilter && !knownGroups.has(groupFilter)) {
         return fail(
           `Unknown tool group "${groupFilter}".`,
@@ -337,6 +339,9 @@ export function registerSourceTools(
         }
       }
 
+      if (!groupFilter || groupFilter === 'upstream') {
+        entries.push(...(await extra?.getUpstreamTools?.() ?? []).map(upstreamSearchEntry))
+      }
       const usage = extra?.usage
       const ranking = usage?.rankingProvider({ pin: extra?.autoPin === true })
       const result = searchToolCatalog(entries, {

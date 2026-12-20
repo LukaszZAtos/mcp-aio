@@ -3203,7 +3203,15 @@ export function buildMcpServerInstance(
   }
   registerMemoryTools(server, stores.memory, stores.config, context)
   registerSkillTools(server, stores.skills, stores.config, context, stores.skillGate)
+  const getUpstreamTools = async () => {
+    if (readOnly || accessMode === 'read' ||
+        (options?.dispatchableGroups && !options.dispatchableGroups.includes('mcp_bridge')) ||
+        !handlerRegistry.has('mcp_bridge_call')) return []
+    const tools = await stores.upstreams.discoveryTools()
+    return tools.filter(tool => !options?.excludedTools?.includes(tool.name) && !handlerRegistry.has(tool.name))
+  }
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
+    getUpstreamTools,
     skillGate: stores.skillGate,
     bridge: stores.bridge,
     getToolCatalog: () => dispatchCatalogRegistry,
@@ -3211,6 +3219,7 @@ export function buildMcpServerInstance(
     autoPin: traceProfile === 'gateway',
   })
   registerGatewayTools(server, {
+    getUpstreamTools,
     invokeGuardedTool,
     isToolDispatchable: (tool) => handlerRegistry.has(tool),
     listDispatchableCatalog: () => dispatchCatalogRegistry,

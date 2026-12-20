@@ -15,6 +15,8 @@ import { readyUsage, UPSTREAM_BUDGET } from './budget.js'
 import type { ProbeOptions } from './probe.js'
 import type { prepareUpstreamSnapshot } from './snapshot.js'
 import type { Config } from '../config.js'
+import { sha256Hex } from '../lib/canonical.js'
+import type { DescribedTool } from '../lib/tool-discovery.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
@@ -162,6 +164,23 @@ export function publicUpstreamRecord(record: UpstreamRecord): PublicUpstreamReco
 }
 
 export class UpstreamStore {
+  // Disk snapshots are shared with other processes. Serve only versions this
+  // process verified, and recheck for revocation on every discovery request.
+  private readonly verified = new Map<string, string>()
+
+  async discoveryTools(): Promise<DescribedTool[]> {
+    if (!this.verified.size) return []
+    try {
+      return (await this.latest()).flatMap(record => {
+        if (!record.enabled || record.status !== 'ready' || !record.snapshot ||
+            this.verified.get(record.id) !== sha256Hex(JSON.stringify(record))) return []
+        return record.snapshot.tools.map(tool => JSON.parse(tool.payload))
+      })
+    } catch {
+      return [] // Invalid state must not break discovery of built-in tools.
+    }
+  }
+
   private readonly filePath: string
   private readonly lockDir: string
   private loadPromise: Promise<void> | null = null
@@ -260,6 +279,7 @@ export class UpstreamStore {
         delete updated.failure
         records[index] = updated
         await this.save(records)
+        this.verified.delete(updated.id)
         return { record: copyRecord(updated), created: false }
       }
       if (records.length >= UPSTREAM_LIMIT) {
@@ -317,6 +337,7 @@ export class UpstreamStore {
       delete current.failure
       delete current.pendingDigest
       await this.save(records)
+      this.verified.delete(id)
       return current
     })
 
@@ -350,6 +371,11 @@ export class UpstreamStore {
       }
       current.updatedAt = (this.options.now?.() ?? new Date()).toISOString()
       await this.save(records)
+      if (current.status === 'ready') {
+        const ids = new Set(records.map(item => item.id))
+        for (const key of this.verified.keys()) if (!ids.has(key)) this.verified.delete(key)
+        this.verified.set(id, sha256Hex(JSON.stringify(copyRecord(current))))
+      }
       return publicUpstreamRecord(current)
     })
   }
@@ -363,6 +389,7 @@ export class UpstreamStore {
       }
       const next = records.filter((record) => record.id !== cleanId).map(copyRecord)
       await this.save(next)
+      this.verified.delete(id)
       return { deleted: true, id: cleanId }
     })
   }

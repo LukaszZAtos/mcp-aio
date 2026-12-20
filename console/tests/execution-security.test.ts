@@ -154,18 +154,20 @@ function payloadOf(contentType: string, text: string): Record<string, unknown> {
 }
 
 interface StartedApp {
+  upstreams: import('../agent-env-mcp-server/src/federation/store.js').UpstreamStore
   base: string
   close: () => Promise<void>
 }
 
 async function startApp(appConfig: Config): Promise<StartedApp> {
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stopBackground } = await createMcpAioApp(appConfig, { disableScheduler: true })
+  const { app, stores, stopBackground } = await createMcpAioApp(appConfig, { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
   if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
   return {
+    upstreams: stores.upstreams,
     base: `http://127.0.0.1:${address.port}`,
     close: async () => {
       await stopBackground()
@@ -1807,6 +1809,24 @@ async function testR135FirstContactErrors(): Promise<void> {
     })
     assert.equal(scopedRes.status, 201)
     const scopedToken = ((await scopedRes.json()) as { token: string }).token
+    // A group-restricted token must never even read the upstream snapshot.
+    let reads = 0
+    const original = app.upstreams.discoveryTools
+    app.upstreams.discoveryTools = async () => { reads++; return [] }
+    try {
+      const scoped = rpcCall(app.base, scopedToken, 'gateway')
+      for (const [name, args] of [
+        ['tool_search', { query: 'docs__lookup' }],
+        ['tool_describe', { tools: ['docs__lookup'] }],
+        ['code_mode_exec', { code: "return mcp.search('docs__lookup')" }],
+      ] as const) {
+        const response = await scoped('tools/call', { name, arguments: args }, name)
+        assert.equal(response.status, 200)
+        assert.equal(reads, 0, name)
+      }
+    } finally {
+      app.upstreams.discoveryTools = original
+    }
     const dispatched = await post('/mcp?profile=gateway', scopedToken, {
       jsonrpc: '2.0',
       id: 139,

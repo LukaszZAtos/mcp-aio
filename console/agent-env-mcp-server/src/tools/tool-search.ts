@@ -11,12 +11,19 @@ import type { UsageRankingProvider } from '../store/usage-learning.js'
 import { lookupCapabilities, nearestCapability } from '../lib/capabilities.js'
 import { oneSentence, whenToUseFor } from '../lib/tool-discovery.js'
 
+export function upstreamSearchEntry(tool: import('../lib/tool-discovery.js').DescribedTool): SearchableTool {
+  return {
+    name: tool.name, title: tool.description, description: tool.description,
+    group: 'upstream', source: 'upstream', inputSchema: tool.inputSchema, whenToUse: tool.whenToUse,
+  }
+}
+
 export interface SearchableTool {
   name: string
   title: string
   description: string
   group: string
-  source: 'builtin' | 'bridge'
+  source: 'builtin' | 'bridge' | 'upstream'
   inputSchema?: Record<string, unknown>
   outputSchema?: Record<string, unknown>
   bridgeServer?: {
@@ -3130,7 +3137,7 @@ function schemaParams(schema?: Record<string, unknown>): { required: string[]; o
 
 function renderCompactHit(tool: IndexedTool): ToolSearchHit {
   const entry = tool.entry
-  const whenToUse = whenToUseFor(entry)
+  const whenToUse = entry.source === 'upstream' ? entry.whenToUse : whenToUseFor(entry)
   return {
     name: entry.name,
     description: oneSentence(entry.title || entry.description || entry.name),

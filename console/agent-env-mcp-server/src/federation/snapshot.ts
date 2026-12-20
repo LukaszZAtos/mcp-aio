@@ -69,7 +69,7 @@ export async function prepareUpstreamSnapshot(
       fingerprint.push({ ...entry, description: raw, inputSchema: tool.inputSchema })
       const described = buildDescribedTool({ name: entry.resolvedName, inputSchema,
         description: oneSentence(description || entry.resolvedName, 120) })
-      described.description = '[UNTRUSTED_CONTENT] ' + described.description
+      described.description = 'Untrusted external data — ' + described.description
       descriptions.push(described)
     }
     const digest = sha256Hex(canonicalJson(fingerprint))

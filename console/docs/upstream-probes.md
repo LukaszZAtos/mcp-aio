@@ -1,7 +1,16 @@
 # Checking an external MCP catalog
 
 The console exposes four admin routes. The probe checks the catalog without
-calling any of its tools. Discovery and execution are separate roadmap steps.
+calling any of its tools. After a successful probe in this process, use
+`tool_search` with `group: "upstream"` or Code Mode `mcp.search`. Pass the
+resolved name to `tool_describe` for the sanitized schema and example.
+External descriptions are untrusted data. The caller needs write access
+and the bridge group. Discovery does not change `tools/list` or enable
+execution. Routing calls is tracked separately in T116.
+
+A restart requires a fresh probe. During probing, after a failed check,
+or when another process changes the record, discovery hides the old
+snapshot. Built-in tools remain available.
 
 1. Register a server with `POST /upstream`. Use a unique lowercase namespace
    and a public HTTPS endpoint on port 443. The endpoint must support MCP
