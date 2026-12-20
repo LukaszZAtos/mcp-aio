@@ -4780,12 +4780,47 @@ export class AgentCoordinationAndEnvHubStore {
     const pinnedMcpTools = Array.from(new Set((input.pinnedMcpTools ?? []).map((t) => t.trim()).filter(Boolean)))
     const tags = Array.from(new Set((input.tags ?? ['universal-registry']).map((t) => t.trim()).filter(Boolean)))
 
-    const entry = await withLock(this.lockDir, 'coordination-hub', async () => {
+    const syncSkill = async (entry: UniversalRegistrySkillEntry, previous: UniversalRegistrySkillEntry | null) => {
+      if (input.syncToSkillStore === false || !deps.skills) return
+      await deps.skills.save({
+        name: entry.slug,
+        description: `[Universal Registry ${entry.semver}] ${entry.description}`,
+        instructions: entry.instructions,
+        overwrite: true,
+        registryBase: previous,
+        author: entry.authorAgentId,
+        reason: `Synced from MCP Universal Registry (${entry.latestVersionId} / ${entry.semver})`,
+      })
+    }
+
+    return withLock(this.lockDir, 'coordination-hub', async () => {
       const state = await this.load()
       const now = new Date().toISOString()
       const existing = state.universalRegistry.find((e) => e.slug.toLowerCase() === slug.toLowerCase())
 
       if (existing) {
+        const previous = cloneUniversalRegistryEntry(existing)
+        // Optional fields inherit their prior values. A transport retry must
+        // not bump the version, clear peer reviews or touch approval times.
+        const sameList = (next: string[], current: string[] = []) =>
+          next.length === current.length && next.every((value, index) => value === current[index])
+        const changelog = input.changelog?.trim()
+        const recorded = existing.versions[0]?.changelog
+        const unchanged = cleanName === existing.name && cleanDesc === existing.description &&
+          cleanInstructions === existing.instructions && authorAgentId === existing.authorAgentId &&
+          (!input.semver?.trim() || input.semver.trim() === existing.semver) &&
+          (!changelog || recorded === changelog || recorded?.startsWith(changelog + ' · [Verified by ')) &&
+          (!input.artifactKind || input.artifactKind === previous.artifactKind) &&
+          (!input.category || input.category === existing.category) &&
+          (!input.requiresSkills || sameList(requiresSkills, existing.requiresSkills)) &&
+          (!input.requiresTools || sameList(requiresTools, previous.requiresTools)) &&
+          (!input.requiredToolGroups || sameList(requiredToolGroups, existing.requiredToolGroups)) &&
+          (!input.pinnedMcpTools || sameList(pinnedMcpTools, existing.pinnedMcpTools)) &&
+          (!input.tags || sameList(tags, existing.tags))
+        if (unchanged) {
+          await syncSkill(existing, previous)
+          return previous
+        }
         const nextVersionNumber = existing.latestVersionNumber + 1
         const nextVersionId = `v${nextVersionNumber}`
         const nextSemver = input.semver?.trim() || this.bumpMinorSemver(existing.semver)
@@ -4824,6 +4859,7 @@ export class AgentCoordinationAndEnvHubStore {
         existing.updatedAt = now
 
         state.universalRegistry.sort((a, b) => b.effectivenessRankScore - a.effectivenessRankScore)
+        await syncSkill(existing, previous)
         await this.persist(state)
         return cloneUniversalRegistryEntry(existing)
       }
@@ -4880,24 +4916,12 @@ export class AgentCoordinationAndEnvHubStore {
         updatedAt: now,
       }
 
+      await syncSkill(created, null)
       state.universalRegistry.push(created)
       state.universalRegistry.sort((a, b) => b.effectivenessRankScore - a.effectivenessRankScore)
       await this.persist(state)
       return cloneUniversalRegistryEntry(created)
     })
-
-    if (input.syncToSkillStore !== false && deps.skills) {
-      await deps.skills.save({
-        name: entry.slug,
-        description: `[Universal Registry ${entry.semver}] ${entry.description}`,
-        instructions: entry.instructions,
-        overwrite: true,
-        author: entry.authorAgentId,
-        reason: `Synced from MCP Universal Registry (${entry.latestVersionId} / ${entry.semver})`,
-      })
-    }
-
-    return entry
   }
 
   async resolveUniversalSkillDependencies(

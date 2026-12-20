@@ -798,3 +798,17 @@ Testy w katalogu console obejmują zmianę planu i konflikt z lokalnym zapisem
 w `node --import tsx tests/skill-routing.test.ts` oraz oddzielne kliknięcia
 podglądu i instalacji w `node --import tsx tests/registry-review-browser.mjs`
 z Chromium.
+
+### Etap 3. Ponowienie publikacji i konflikt z lokalną edycją
+
+Powtórne zgłoszenie bieżącej definicji zachowuje wersję i recenzje. Przy
+włączonej synchronizacji zapis sprawdza pod blokadą skilla, czy lokalne
+instrukcje, opis, autor i historia nadal odpowiadają poprzedniej publikacji.
+Konflikt przerywa operację przed zmianą rejestru. W przypadku niezależnej
+lokalnej kopii można opublikować sam wpis z `syncToSkillStore: false`.
+
+Plik skilla i rejestr mają osobne zapisy atomowe. Po przerwaniu między
+nimi plik może zawierać nowsze instrukcje. Ponowienie tego samego zgłoszenia
+uzupełnia rejestr bez tworzenia kolejnej wersji lokalnej. Test
+`node --import tsx tests/skill-routing.test.ts` sprawdza przerwanie,
+równoczesne publikacje, powtórzenie po recenzji i konflikt nazw.

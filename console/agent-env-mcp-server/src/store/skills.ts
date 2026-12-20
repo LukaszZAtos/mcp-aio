@@ -387,6 +387,8 @@ export class SkillStore {
     files?: Record<string, string>
     overwrite: boolean
     catalogImport?: boolean
+    /** Last published content expected by a registry sync, checked under the skill lock. */
+    registryBase?: { description: string; instructions: string; semver: string; authorAgentId: string } | null
     author?: string
     /** Provenance of an imported skill; kept when an existing skill has one. */
     source?: string | undefined
@@ -414,6 +416,25 @@ export class SkillStore {
         const version = (await this.loadVersionFiles(slug)).find(v =>
           v.versionId === recovery.versionId && v.contentHash === recovery.contentHash)
         if (version) return { created: false, record: existing, version }
+      }
+      if (existing && input.registryBase !== undefined) {
+        const base = input.registryBase
+        const version = (await this.loadVersionFiles(slug)).at(-1)
+        const synced = version?.reason?.startsWith('Synced from MCP Universal Registry (')
+        const dependency = version?.reason?.startsWith('Auto-installed transitive dependency for ')
+        const managed = version && (synced || dependency) && !existing.source && !existing.sourceUrl &&
+          existing.name === input.name &&
+          version.contentHash === hashSkillContent(existing.description, existing.instructions.trim())
+        // A retry can arrive after the skill was written but before registry persistence.
+        if (managed && synced && existing.author === author && existing.description === oneLine(input.description) &&
+            existing.instructions.trim() === input.instructions.trim()) {
+          return { created: false, record: existing, version }
+        }
+        if (!managed || !base || existing.author !== base.authorAgentId ||
+            existing.instructions.trim() !== base.instructions.trim() ||
+            existing.description !== oneLine(dependency ? base.description : `[Universal Registry ${base.semver}] ${base.description}`)) {
+          throw new Error(`Registry sync conflict: local skill "${slug}" differs from the last published revision.`)
+        }
       }
       // Compare under the write lock so simultaneous retries preserve the approval timestamp.
       if (existing && input.catalogImport && !input.files && !snapshotSlug &&

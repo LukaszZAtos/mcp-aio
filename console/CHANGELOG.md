@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Publishing registry skills
+
+- Repeated publication of the current definition preserves reviews, version numbers and local approval timestamps. A conflicting local skill stops synchronization before the registry advances. A retry can finish an interrupted registry write without rewriting the same local revision.
+
 ### Dependency installation
 
 - Opening the dependency map now previews the graph without installing skills. The separate install action checks that the preview still matches the registry.

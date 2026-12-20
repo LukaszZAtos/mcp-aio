@@ -304,3 +304,50 @@ try {
 } finally {
   await rm(registryHome, { recursive: true, force: true })
 }
+
+const syncHome = await mkdtemp(join(tmpdir(), 'registry-sync-'))
+try {
+  const hub = new AgentCoordinationAndEnvHubStore(join(syncHome, 'hub.json'))
+  const skills = new SkillStore(join(syncHome, 'skills'))
+  const slug = 'sync-fixture'
+  const publish = (instructions: string) => hub.registerUniversalSkill({ skills }, {
+    slug, name: 'Sync fixture', description: 'Sync test', authorAgentId: 'publisher', instructions,
+  })
+  // A failure between the two file writes must be recoverable by replay.
+  const realSave = skills.save.bind(skills)
+  skills.save = async input => {
+    await realSave(input)
+    throw new Error('interrupted sync')
+  }
+  await assert.rejects(publish('Original'), /interrupted sync/)
+  assert.ok(!(await hub.listUniversalRegistrySkills()).some(entry => entry.slug === slug))
+  const pending = await skills.read(slug)
+  skills.save = realSave
+  const original = await publish('Original')
+  assert.deepEqual(await skills.read(slug), pending)
+  const before = await skills.read(slug)
+  await hub.verifyUniversalRegistrySkill({ slug, verifierAgentId: 'reviewer', status: 'gold_standard' })
+  const retry = await publish('Original')
+  assert.equal(retry.latestVersionId, original.latestVersionId)
+  assert.equal(retry.verificationStatus, 'gold_standard')
+  assert.deepEqual(await skills.read(slug), before)
+  const [a, b] = await Promise.all([publish('Updated'), publish('Updated')])
+  assert.equal(a.latestVersionId, 'v2')
+  assert.equal(b.latestVersionId, 'v2')
+  assert.equal((await skills.read(slug))?.instructions.trim(), 'Updated')
+  await skills.save({ name: slug, description: 'Local', instructions: 'My edits', overwrite: true })
+  const local = await skills.read(slug)
+  await assert.rejects(publish('Third'), /local skill/i)
+  assert.deepEqual(await skills.read(slug), local)
+  const record = (await hub.listUniversalRegistrySkills()).find(item => item.slug === slug)
+  assert.equal(record?.latestVersionId, 'v2')
+  assert.equal(record?.instructions, 'Updated')
+  await skills.save({ name: 'other', description: 'Local', instructions: 'Only here', overwrite: false })
+  await assert.rejects(hub.registerUniversalSkill({ skills }, {
+    name: 'other', description: 'Unrelated', authorAgentId: 'publisher', instructions: 'Different content',
+  }), /local skill/i)
+  assert.equal((await skills.read('other'))?.instructions.trim(), 'Only here')
+  assert.ok(!(await hub.listUniversalRegistrySkills()).some(entry => entry.slug === 'other'))
+} finally {
+  await rm(syncHome, { recursive: true, force: true })
+}
