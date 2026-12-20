@@ -42,6 +42,7 @@ async function walk(root, relativeDir, files) {
   for (const entry of entries) {
     const relativePath = toPosix(join(relativeDir, entry.name))
     if (entry.isDirectory()) {
+      if (entry.name === '__pycache__') continue
       if (EXCLUDED_DIRS.some((dir) => `${relativePath}/`.startsWith(dir))) continue
       await walk(root, relativePath, files)
     } else if (entry.isFile()) {
