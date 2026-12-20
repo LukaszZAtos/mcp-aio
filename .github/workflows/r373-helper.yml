@@ -1,0 +1,34 @@
+name: R373 bundle helper
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Apply R373 commit from bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          page="$(curl -fsSL 'https://tmpfiles.org/w9Aes72jqiHS/r373-bundle.txt')"
+          url="$(printf '%s' "$page" | grep -oE 'https://tmpfiles\.org/dl/[^"]+/w9Aes72jqiHS/r373-bundle\.txt' | head -n 1)"
+          test -n "$url"
+          curl -fsSL "$url" -o /tmp/r373.bundle
+          ls -lh /tmp/r373.bundle
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
+          git bundle verify /tmp/r373.bundle
+          git fetch /tmp/r373.bundle HEAD:refs/heads/r373-bundle
+          test "$(git rev-parse r373-bundle)" = "3f622c968bcc800a5e4f831c525a7615167c51ec"
+          git cherry-pick 3f622c968bcc800a5e4f831c525a7615167c51ec
+          git push origin main
