@@ -943,6 +943,14 @@ odczyty różnych właścicieli i dwa odświeżenia macierzy.
 
 #### Porównania przebiegów Dojo
 
+Lista porównań zawiera 100 najnowszych przebiegów pomiarowych i dwa przykłady.
+Jawnie wskazany starszy przebieg jest dołączany z tej samej historii, o ile
+wciąż jest przechowywany i spełnia warunki pomiaru. Gdy wybranego wpisu
+brakuje, `GET /api/dojo/compare` zwraca 404, a `dojo_compare_runs` zgłasza
+błąd. Powtórzenie parametru HTTP daje 400. Konsola zachowuje ostatni wybór
+również przy odwrotnej kolejności odpowiedzi. Sprawdza to test
+`node tests/view-recovery-browser.mjs` po zbudowaniu klienta w `console/`.
+
 Porównanie uwzględnia typ kroku zapisany przez wykonawcę. Pole
 `"error": null` w udanym wyniku diagnostyki nie obniża oceny. Wywołanie
 narzędzia i jego odpowiedź liczą się jako jedno wywołanie. Raport nie dopisuje
