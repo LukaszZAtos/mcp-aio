@@ -350,3 +350,35 @@ Test używa zastępczych odpowiedzi HTTP i sprawdza poprawne odświeżenie,
 awarię, zachowanie ostatniej kopii, filtrowanie lokalne i ponowną rejestrację.
 Opóźniona odpowiedź ze starego źródła nie może zmienić katalogu ani daty
 synchronizacji nowego źródła o tym samym identyfikatorze.
+
+### Etap 4. Polecenia z kilkoma możliwymi interpretacjami
+
+W katalogu `console` uruchom `npm run --silent eval:usage-ambiguous`.
+Zestaw `scripts/usage-ranking-ambiguous.json` zawiera 50 par PL/EN
+z jednym oczekiwanym narzędziem albo wartością `null`. W obu językach
+oceniamy te same zamiary, więc wyniki obejmują 50 niezależnych scenariuszy.
+Suma SHA-256 została ustalona przed pierwszym pomiarem. Skrypt odrzuca
+powtórzenia poleceń ze zbioru kontrolnego i treningowego po normalizacji.
+Do uczenia służą wyłącznie wcześniejsze 132 przykłady. Zestaw pomiarowy
+pozostaje poza strojeniem. CI sprawdza jego integralność i wykonanie pomiaru.
+
+Wyniki z 20 grudnia 2026 dla migawki 382 narzędzi na `c1189a66`
+
+| Język | Wariant | Pierwsze miejsce | Pierwsza trójka | Błędne sugestie |
+| --- | --- | --- | --- | --- |
+| PL | Statyczny | 15/40 | 24/40 | 5/10 |
+| PL | Z historią | 15/40 | 24/40 | 5/10 |
+| EN | Statyczny | 24/40 | 31/40 | 4/10 |
+| EN | Z historią | 24/40 | 31/40 | 4/10 |
+
+W obu wariantach trafność pierwszej trójki wyniosła 55/80 (68,75%).
+Historia pomogła w próbach 19-en i 24-pl. W 11-pl i 11-en narzędzie
+przywracania migawki spadło z drugiego na czwarte miejsce. Raport zawiera
+kolejność dla każdego przypadku. Na podstawowym zestawie regresyjnym
+`npm run eval:usage-ranking` zgłasza teraz błąd także po utracie trafienia
+w pierwszej trójce lub nowej błędnej sugestii, nawet przy poprawie średniej.
+
+Rozmiar odpowiedzi wyniósł 76 178 bajtów dla rankingu statycznego i 76 069
+dla rankingu z historią. Mierzymy zwracane propozycje bez wykonywania narzędzi.
+Wynik nie określa kosztu modelu ani powodzenia wykonania zadania. Zysk 0 p.p.
+nie spełnia progu 5 p.p. Ustawienia produkcyjne pozostają bez zmian.

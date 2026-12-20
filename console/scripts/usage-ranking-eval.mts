@@ -2,7 +2,8 @@
  * From console/: node --import tsx scripts/usage-ranking-eval.mts
  * Synthetic PL/EN retrieval only. No model, tool execution, production data or tuning.
  * Counts use separate denominators for supported tasks and no-tool requests.
- * Fail on lost baseline top-1 hits. The promotion threshold remains informational.
+ * Regression mode fails on individual top-1/top-3 losses or new false suggestions.
+ * --ambiguous is a measurement only. Never tune on its queries or block on scores.
  */
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -43,22 +44,48 @@ for (const { role, file, sha256 } of controlSets) {
 }
 assert(training.length && heldOut.length >= 100 && heldOut.filter(q => !q.expected.length).length >= 20)
 
+// A separate frozen measurement. Never feed these pairs into usage history.
+const challenge = process.argv.includes('--ambiguous')
+const challengeHash = 'c75abebb77f0aa536884864f22bd389d8c886eb7511f0dde133f020576abc22c'
+if (challenge) {
+  const file = join(root, 'scripts/usage-ranking-ambiguous.json')
+  await verifyControlFileChecksum(file, challengeHash)
+  const pairs: [string | null, string, string][] = JSON.parse(await readFile(file, 'utf8'))
+  heldOut.length = 0
+  duplicates = 0
+  for (const [index, [name, pl, en]] of pairs.entries()) {
+    if (name !== null) assert(catalog.some(tool => tool.name === name), name)
+    for (const [lang, query] of Object.entries({ pl, en })) {
+      const key = query.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ')
+      assert(key && !seen.has(key), query)
+      seen.add(key)
+      heldOut.push({ id: String(index + 1) + '-' + lang, lang, query,
+        kind: name ? 'task' : 'no_tool', expected: name ? [name] : [] })
+    }
+  }
+  assert.equal(heldOut.length, 100)
+  assert.equal(heldOut.filter(q => !q.expected.length).length, 20)
+}
+
 function evaluate(usage: UsageRankingProvider | null, protectLeader?: boolean) {
   const hits = new Set<string>()
   let top3 = 0, tasks = 0, falseSuggestions = 0, responseBytes = 0
+  const outcomes = new Map<string, { rank: number | null; predicted: string[] }>()
   for (const { query, expected, alternatives = [] } of heldOut) {
     const result = searchToolCatalog(catalog, { query, limit: 8, usage, protectLeader })
     responseBytes += Buffer.byteLength(JSON.stringify(result))
+    const predicted = result.matches.map(m => m.name)
+    const rank = predicted.findIndex(name => expected.includes(name) || alternatives.includes(name))
+    outcomes.set(query, { rank: rank < 0 ? null : rank + 1, predicted: predicted.slice(0, 3) })
     if (!expected.length) {
       if (result.matches.length) falseSuggestions++
       continue
     }
     tasks++
-    const rank = result.matches.findIndex(m => expected.includes(m.name) || alternatives.includes(m.name))
     if (rank === 0) hits.add(query)
     if (rank >= 0 && rank < 3) top3++
   }
-  return { hits, counts: { tasks, top1: hits.size, top3, noTool: heldOut.length - tasks, falseSuggestions, responseBytes } }
+  return { hits, outcomes, counts: { tasks, top1: hits.size, top3, noTool: heldOut.length - tasks, falseSuggestions, responseBytes } }
 }
 
 // Compare individual requests so gains elsewhere cannot mask a regression.
@@ -90,10 +117,27 @@ try {
   }
   const provider = store.rankingProvider({ pin: true })
   assert(provider)
-  const { counts: baseline, hits } = evaluate(null)
+  const { counts: baseline, hits, outcomes } = evaluate(null)
   const learnedWithoutPins = compare(evaluate({ ...provider, pinned: [] }, false), hits)
   const legacyLearned = compare(evaluate(provider, false), hits)
-  const learned = compare(evaluate(provider), hits)
+  const ranked = evaluate(provider)
+  const learned = compare(ranked, hits)
+  const cases = heldOut.map(({ id, lang, query, expected }) => ({
+    id, lang, expected, baseline: outcomes.get(query)!, learned: ranked.outcomes.get(query)!,
+  }))
+  const lostTop3 = cases.filter(c => c.baseline.rank && c.baseline.rank <= 3 && (c.learned.rank ?? Infinity) > 3)
+  const newFalseSuggestions = cases.filter(c => !c.expected.length && !c.baseline.predicted.length && c.learned.predicted.length)
+  const byLanguage = Object.fromEntries(['pl', 'en'].map(lang => {
+    const rows = cases.filter(c => c.lang === lang)
+    const tasks = rows.filter(c => c.expected.length)
+    const noTool = rows.filter(c => !c.expected.length)
+    const summary = (key: 'baseline' | 'learned') => ({
+      top1: tasks.filter(c => c[key].rank === 1).length,
+      top3: tasks.filter(c => (c[key].rank ?? Infinity) <= 3).length,
+      falseSuggestions: noTool.filter(c => c[key].predicted.length).length,
+    })
+    return [lang, { tasks: tasks.length, noTool: noTool.length, baseline: summary('baseline'), learned: summary('learned') }]
+  }))
   const preservesTop1 = learned.lostTop1 === 0
   assert(baseline.tasks > 0)
   assert(baseline.noTool > 0 && training.length > 0)
@@ -102,12 +146,15 @@ try {
   console.log(JSON.stringify({
     catalogSize: catalog.length, training: training.length, heldOut: heldOut.length, duplicates,
     baseline, learnedWithoutPins, legacyLearned, learned, preservesTop1,
+    lostTop3: lostTop3.map(c => c.id), newFalseSuggestions: newFalseSuggestions.map(c => c.id),
+    byLanguage,
+    ...(challenge ? { challengeHash, cases } : {}),
     top3GainPp: Number((100 * gain / baseline.tasks).toFixed(2)),
     top3TargetReachable: 100 * headroom >= 5 * baseline.tasks,
     meetsRetrievalTarget: 100 * gain >= 5 * baseline.tasks &&
-      preservesTop1 && learned.falseSuggestions <= baseline.falseSuggestions,
+      preservesTop1 && !newFalseSuggestions.length && !lostTop3.length,
   }, null, 2))
-  if (!preservesTop1) process.exitCode = 1
+  if (!challenge && (!preservesTop1 || newFalseSuggestions.length || lostTop3.length)) process.exitCode = 1
 } finally {
   try { await store.close() } finally { await rm(home, { recursive: true, force: true }) }
 }
