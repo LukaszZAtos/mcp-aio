@@ -35,10 +35,12 @@ Gates PASS on the final tree:
 - `npm run i18n:gate`: OK (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths).
 - `verify:docs`: 29 files, 171 relative and repository links, 59 anchors, every number matches the registry.
 - `check:facts`: pass: 0.1.75, 382 tools in 52 groups, 20 hosts, 88 suites, 7 client profiles.
-- `verify:generated`: PASS 11/11 artifacts fresh.
+- `verify:generated`: PASS 11/11 artifacts fresh before the final rebase. After the rebase, `52fd9b16` changed `console/src/views/DojoRunsView.tsx` without refreshing the six console-overview screenshots, so `check-screenshots` reports them older than that UI change; T134 did not change the UI or screenshots.
 - `security:scan`: `high=0 medium=113 files=381 packages=391 poisoningTools=382 poisoningSkills=6`, surface pin and manifest match; report regenerated.
 - Memory load: `rssAfter100Mb=133.50`, `growthFinalVs100Pct=4.93`, `rssAfterGcVsStartPct=15.28`; all checks pass, thresholds unchanged.
 - Startup gate: `coldStartMs=530.43`, `rssAfterStartMb=103.01`, `rssAfter100CallsMb=132.18`; all checks pass, thresholds unchanged.
+
+- CI run: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50668200248 (push on `4a0e8ed0`, 20/23 jobs success). The three failures come from `52fd9b16` from another chat, not from T134: `Operator console` stops at `console/tests/self-improvement.test.ts` with `no catalog entry is unused` for retired Guardian i18n keys after the `DojoRunsView` change; `Dependency and surface scan` and `Root site` stop at `check-screenshots` because the six `console-overview-*.png` screenshots are older than that same UI change. T134 changed no UI, no locale, no screenshot and no tool. `events-extension.test.ts: ok` on the rebased tree; the other 20 CI jobs passed.
 
 ## No new tools or suites
 
