@@ -1,4 +1,4 @@
-import type { Content, FunctionDeclaration, GoogleGenAI } from '@google/genai'
+import type { Content, FunctionDeclaration, GenerateContentParameters } from '@google/genai'
 
 import { redactText } from '../lib/redact.js'
 import {
@@ -139,16 +139,35 @@ function normalizeOpenAiParameters(rawSchema: unknown): Record<string, unknown> 
   }
 }
 
-async function createGeminiClient(apiKey: string): Promise<GoogleGenAI> {
+async function generateGemini(
+  input: { apiKey: string; timeoutMs?: number; signal?: AbortSignal },
+  request: GenerateContentParameters,
+) {
+  const deadline = AbortSignal.timeout(input.timeoutMs ?? 90_000)
+  const signal = input.signal ? AbortSignal.any([input.signal, deadline]) : deadline
+  signal.throwIfAborted()
   const { GoogleGenAI } = await import('@google/genai')
-  return new GoogleGenAI({
-    apiKey,
+  signal.throwIfAborted()
+  const ai = new GoogleGenAI({
+    apiKey: input.apiKey,
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
       },
     },
   })
+  try {
+    const response = await ai.models.generateContent({
+      ...request,
+      config: { ...request.config, abortSignal: signal },
+    })
+    signal.throwIfAborted()
+    return response
+  } catch (error) {
+    // The SDK forwards cancellation through its own controller, losing TimeoutError.
+    signal.throwIfAborted()
+    throw error
+  }
 }
 
 function safeParseJsonObject(raw: string): Record<string, unknown> {
@@ -222,8 +241,9 @@ async function runGeminiTurn(input: {
   systemInstruction: string
   messages: NormalizedChatMessage[]
   tools: NormalizedToolDef[]
+  timeoutMs: number
+  signal?: AbortSignal
 }): Promise<ChatTurnResult> {
-  const ai = await createGeminiClient(input.apiKey)
   const functionDeclarations: FunctionDeclaration[] = input.tools.map((tool) => ({
     name: tool.name,
     description: (tool.description || tool.name).slice(0, 1000),
@@ -257,7 +277,7 @@ async function runGeminiTurn(input: {
     }
   }
 
-  const response = await ai.models.generateContent({
+  const response = await generateGemini(input, {
     model: input.model,
     contents,
     config: {
@@ -553,6 +573,8 @@ export async function runInferenceChatTurn(input: {
       systemInstruction: input.systemInstruction,
       messages: input.messages,
       tools,
+      timeoutMs,
+      signal: input.signal,
     })
   }
   if (input.provider.apiFormat === 'anthropic') {
@@ -591,12 +613,12 @@ export async function generateStructuredJsonWithProvider<T>(input: {
   geminiResponseSchema?: Record<string, unknown>
   allowLoopback?: boolean
   timeoutMs?: number
+  signal?: AbortSignal
 }): Promise<T> {
   const model = input.model?.trim() || input.provider.defaultModel
 
   if (input.provider.apiFormat === 'gemini' && input.geminiResponseSchema) {
-    const ai = await createGeminiClient(input.apiKey)
-    const response = await ai.models.generateContent({
+    const response = await generateGemini(input, {
       model,
       contents: input.prompt,
       config: {
@@ -616,6 +638,7 @@ export async function generateStructuredJsonWithProvider<T>(input: {
     messages: [{ role: 'user', text: input.prompt }],
     allowLoopback: input.allowLoopback,
     timeoutMs: input.timeoutMs,
+    signal: input.signal,
     jsonMode: true,
   })
 

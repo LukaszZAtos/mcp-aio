@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Gemini request deadlines
+
+Gemini chat and structured JSON now honor the caller's timeout and cancellation
+signal. Already cancelled requests stop before the SDK sends a completion.
+
 ### Workspace previews
 
 Late file and snapshot responses no longer replace the current selection.

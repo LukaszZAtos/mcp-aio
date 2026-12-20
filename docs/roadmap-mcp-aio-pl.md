@@ -200,6 +200,13 @@ próbę bez response_format w ramach pierwotnego limitu czasu.
 Test potwierdza liczbę wywołań i odczyt zużycia tokenów z odpowiedzi
 serwera zastępczego. Nie mierzy rozliczeń zewnętrznego dostawcy.
 
+Ten sam test uruchamia SDK Gemini z lokalną atrapą funkcji `fetch`.
+Dla czatu oraz JSON ze schematem sprawdza anulowanie przed wysyłką
+(zero wywołań), anulowanie w toku, przekroczenie limitu czasu oraz
+HTTP 429 i 503 (po jednym wywołaniu). Sprawdza też poprawną odpowiedź
+i liczbę tokenów w czacie. Anulowanie zatrzymuje oczekiwanie klienta.
+Dostawca może nadal przetwarzać przyjęte żądanie.
+
 ### Etap 7. Źródła w pakiecie agenta
 
 Odpowiedź `context_optimizer` dla `action=pack` zawiera pole `rag`.

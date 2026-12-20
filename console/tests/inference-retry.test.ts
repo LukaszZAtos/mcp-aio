@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { runInferenceChatTurn } from '../agent-env-mcp-server/src/ai/router.js'
+import { generateStructuredJsonWithProvider, runInferenceChatTurn } from '../agent-env-mcp-server/src/ai/router.js'
 import { apiRequest, ApiRequestError } from '../src/lib/api.js'
 
 const originalFetch = globalThis.fetch
@@ -99,3 +99,64 @@ try {
   provider.closeAllConnections()
   provider.close()
 }
+
+// Exercise the installed Gemini SDK without sending credentials or traffic off host.
+const gemini = {
+  provider: {
+    id: 'fixture', name: 'fixture', presetId: null, apiFormat: 'gemini' as const,
+    baseUrl: 'https://example.invalid', defaultModel: 'gemini-fixture', models: [],
+    secretName: null, envVarName: null, extraHeaders: {}, enabled: true, builtin: false,
+    lastTestedAt: null, lastTestOk: null, lastTestError: null, createdAt: '', updatedAt: '',
+  },
+  apiKey: 'fixture', systemInstruction: 'test',
+}
+for (const structured of [false, true]) {
+  const request = (signal?: AbortSignal, timeoutMs = 5000) => structured
+    ? generateStructuredJsonWithProvider({
+      ...gemini, signal, timeoutMs, prompt: 'test', geminiResponseSchema: { type: 'OBJECT' },
+    })
+    : runInferenceChatTurn({
+      ...gemini, signal, timeoutMs, messages: [{ role: 'user', text: 'test' }],
+    })
+  const controller = new AbortController()
+  let calls = 0
+  try {
+    globalThis.fetch = async (_, options) => {
+      calls++
+      const signal = options?.signal
+      assert.ok(signal, 'Gemini transport must receive the request deadline')
+      if (calls === 1) controller.abort()
+      return new Promise<Response>((_, reject) => {
+        const timer = setTimeout(() => reject(new Error('Gemini ignored cancellation')), 2000)
+        const abort = () => { clearTimeout(timer); reject(signal.reason) }
+        if (signal.aborted) abort()
+        else signal.addEventListener('abort', abort, { once: true })
+      })
+    }
+    await assert.rejects(request(controller.signal), { name: 'AbortError' })
+    assert.equal(calls, 1)
+    await assert.rejects(request(controller.signal), { name: 'AbortError' })
+    assert.equal(calls, 1, 'already cancelled requests must not reach Gemini')
+    await assert.rejects(request(undefined, 150), { name: 'TimeoutError' })
+    assert.equal(calls, 2, 'a timeout must not replay a completion')
+    for (const status of [429, 503]) {
+      calls = 0
+      globalThis.fetch = async () => {
+        calls++
+        return Response.json({ error: { code: status, message: 'unavailable' } }, { status })
+      }
+      await assert.rejects(request(), { status })
+      assert.equal(calls, 1)
+    }
+    const content = { role: 'model', parts: [{ text: '{"ok":true}' }] }
+    globalThis.fetch = async () => Response.json({
+      candidates: [{ content }],
+      usageMetadata: { totalTokenCount: 17 },
+    })
+    const answer = await request()
+    assert.deepEqual(answer, structured ? { ok: true } : { text: '{"ok":true}', toolCalls: [], usageTokens: 17, geminiRawContent: content })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+}
+console.log('PASS Gemini chat and structured JSON respect cancellation and timeout without replay')
