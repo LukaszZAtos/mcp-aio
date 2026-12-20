@@ -7,7 +7,6 @@ import { analyzeAgentExecutionPatterns } from '../../agent-env-mcp-server/src/li
 import { redactText } from '../../agent-env-mcp-server/src/lib/redact.js'
 import { approvedVersion, recommendSkill } from '../../agent-env-mcp-server/src/lib/skill-vectors.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
-import type { SkillRecord } from '../../agent-env-mcp-server/src/store/skills.js'
 import { TOOL_GROUPS } from '../../agent-env-mcp-server/src/tools/env.js'
 
 export type OptimizationDirectiveCategory =
@@ -95,6 +94,8 @@ export interface TracePromptOptimizerReport {
 export interface OptimizePromptInput {
   prompt: string
   skillSlug?: string | null
+  skillVersion?: string | null
+  autoSelectSkill?: boolean
   allowedToolGroups?: string[]
   maxSteps?: number
   directiveIds?: string[]
@@ -108,6 +109,28 @@ export interface OptimizePromptResult {
   appliedDirectives: LearnedPromptDirective[]
   matchedMemories: Array<{ key: string; namespace: string; preview: string }>
   matchedSkill: { slug: string; name: string; version: string; similarityPct: number } | null
+}
+
+export async function resolvePromptSkill(
+  stores: Pick<UnifiedStores, 'skills' | 'skillGate'>,
+  input: OptimizePromptInput,
+  query: string,
+): Promise<OptimizePromptResult['matchedSkill']> {
+  if (input.skillSlug) {
+    const skill = await stores.skills.read(input.skillSlug)
+    if (!skill || skill.slug !== input.skillSlug) return null
+    const version = input.skillVersion
+      ? (await stores.skills.getVersion(skill.slug, input.skillVersion))?.versionId
+      : skill.latestVersion
+    return version ? { slug: skill.slug, name: skill.name, version, similarityPct: 100 } : null
+  }
+  if (input.autoSelectSkill === false || input.skillVersion) return null
+  // Use the same metadata and approval rules as the Dojo run endpoint.
+  const skills = (await stores.skills.list()).map(skill => ({ ...skill, instructions: '' }))
+  const hit = recommendSkill(skills, query)
+  if (!hit) return null
+  const version = approvedVersion(hit.skill, (await stores.skillGate.report()).promoted)
+  return version ? { slug: hit.skill.slug, name: hit.skill.name, version, similarityPct: hit.similarityPct } : null
 }
 
 interface PersistedOptimizerState {
@@ -369,34 +392,7 @@ export class TracePromptOptimizerStore {
         ? report.learnedDirectives.filter((d) => input.directiveIds!.includes(d.id))
         : report.learnedDirectives.filter((d) => d.autoApplyByDefault)
 
-    // 1. Discover matching skill by semantic vector cosine similarity if not explicitly pinned
-    const allSkillMetas = await stores.skills.list()
-    const loadedSkills = (
-      await Promise.all(allSkillMetas.map((s) => stores.skills.read(s.slug)))
-    ).filter((s): s is SkillRecord => s !== null)
-
-    let matchedSkill: OptimizePromptResult['matchedSkill'] = null
-    if (input.skillSlug) {
-      const explicit = loadedSkills.find((s) => s.slug === input.skillSlug)
-      if (explicit) {
-        matchedSkill = {
-          slug: explicit.slug,
-          name: explicit.name,
-          version: explicit.latestVersion ?? 'v1',
-          similarityPct: 100,
-        }
-      }
-    } else if (loadedSkills.length > 0) {
-      const hit = recommendSkill(loadedSkills, rawPrompt)
-      if (hit && approvedVersion(hit.skill, (await stores.skillGate.report()).promoted)) {
-        matchedSkill = {
-          slug: hit.skill.slug,
-          name: hit.skill.name,
-          version: hit.skill.latestVersion ?? 'v1',
-          similarityPct: hit.similarityPct,
-        }
-      }
-    }
+    const matchedSkill = await resolvePromptSkill(stores, input, rawPrompt)
 
     // 2. Discover relevant memories across namespaces to pre-inject as low-token anchors
     const allMemories = await stores.memory.list({ activeOnly: true })

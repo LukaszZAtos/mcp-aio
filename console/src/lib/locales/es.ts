@@ -1775,6 +1775,7 @@ export const es: Record<keyof typeof pl, string> = {
   'agregacja-z-dziennika-optymalizacji-i-aowdc1': 'Agregación del diario de optimización y la matriz de competencias',
   'agreguje-zdarzenia-automatycznego-resetu-i-l8lu5q': 'Agrega los eventos de reinicio automático y reintento, visualiza el ciclo de recuperación de 4 fases de los procesos colgados y calcula la tasa',
   'ai-active-skill': '\n\nPROCEDIMIENTO DE HABILIDAD ACTIVO ({0}):\n{1}',
+  'ai-skill-approval-changed': 'Ha cambiado la aprobación de la habilidad seleccionada automáticamente. Vuelve a ejecutar la tarea.',
   'ai-active-skill-version': '\n\nPROCEDIMIENTO DE HABILIDAD ACTIVO ({0} @ {1}):\n{2}',
   'ai-approval-cancelled': 'Cancelado mientras esperaba la aprobación de la operación.',
   'ai-approval-timeout': 'Se agotó el tiempo de espera de la aprobación de la solicitud {0}.',

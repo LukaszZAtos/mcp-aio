@@ -13,6 +13,7 @@
  * Run from console/:
  *   npx tsx tests/skill-gate.test.ts
  */
+import { resolvePromptSkill } from '../src/server/trace-prompt-optimizer.js'
 import assert from 'node:assert/strict'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -241,6 +242,9 @@ async function main(): Promise<void> {
       const server = await openServer(home, sessionId, {}, baselineSeed(sessionId))
       try {
         await createSkill(server, 'five-good')
+        const prompt = 'five-good'
+        const match = (options = {}) => resolvePromptSkill(server.stores, { prompt, ...options }, prompt)
+        assert.equal(await match(), null)
         const initial = await gateReport(server, { skill: 'five-good' })
         const candidate = itemFor(initial, 'five-good')
         assert.ok(candidate, 'new skill must appear as a candidate')
@@ -254,6 +258,10 @@ async function main(): Promise<void> {
         const promoted = itemFor(report, 'five-good')
         assert.ok(promoted, 'promoted skill must be listed')
         assert.equal(promoted.status, 'promoted')
+        assert.equal((await match())?.slug, 'five-good')
+        assert.equal(await match({ autoSelectSkill: false }), null)
+        assert.equal(await match({ skillSlug: 'five-good', skillVersion: 'v1oops' }), null)
+        assert.equal((await match({ autoSelectSkill: false, skillSlug: 'five-good', skillVersion: '1' }))?.version, 'v1')
         assert.equal(report.counts.promoted, 1)
         assert.equal(promoted.runs.successful, 5)
         assert.equal(promoted.runs.unsuccessful, 0)

@@ -508,14 +508,11 @@ export class SkillStore {
   }
 
   async getVersion(name: string, versionId: string): Promise<SkillVersionRecord | null> {
-    const versions = await this.listVersions(name)
-    const normalized = versionId.trim().toLowerCase()
-    const asNum = Number.parseInt(normalized.replace(/^v/, ''), 10)
-    return (
-      versions.find(
-        (v) => v.versionId.toLowerCase() === normalized || (Number.isFinite(asNum) && v.version === asNum),
-      ) ?? null
-    )
+    const match = /^v?([0-9]+)$/i.exec(versionId.trim())
+    if (!match) return null
+    const version = Number(match[1])
+    if (!Number.isSafeInteger(version) || version < 1) return null
+    return (await this.listVersions(name)).find(snapshot => snapshot.version === version) ?? null
   }
 
   async diffVersions(name: string, fromVersionId: string, toVersionId: string): Promise<SkillDiffResult | null> {

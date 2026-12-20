@@ -1774,6 +1774,7 @@ export const en: Record<keyof typeof pl, string> = {
   'agregacja-z-dziennika-optymalizacji-i-aowdc1': 'Aggregation from the Optimization Journal and the Competence Matrix',
   'agreguje-zdarzenia-automatycznego-resetu-i-l8lu5q': 'Aggregates the auto-reset and retry events, visualises the 4-phase recovery cycle of hung processes and computes the rate',
   'ai-active-skill': '\n\nACTIVE SKILL PROCEDURE ({0}):\n{1}',
+  'ai-skill-approval-changed': 'Approval changed for the automatically selected skill. Submit the run again.',
   'ai-active-skill-version': '\n\nACTIVE SKILL PROCEDURE ({0} @ {1}):\n{2}',
   'ai-approval-cancelled': 'Cancelled while waiting for approval of the operation.',
   'ai-approval-timeout': 'Waiting for approval of request {0} timed out.',

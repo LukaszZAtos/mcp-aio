@@ -1772,6 +1772,7 @@ export const pl = {
   'agregacja-z-dziennika-optymalizacji-i-aowdc1': 'Agregacja z Dziennika Optymalizacji i Macierzy Kompetencji',
   'agreguje-zdarzenia-automatycznego-resetu-i-l8lu5q': 'Agreguje zdarzenia automatycznego resetu i ponowienia (auto-reset & retry), wizualizuje 4-etapowy cykl odzyskiwania zawieszonych procesów i wylicza wskaźnik',
   'ai-active-skill': '\n\nAKTYWNA PROCEDURA SKILLA ({0}):\n{1}',
+  'ai-skill-approval-changed': 'Zmienił się status zatwierdzenia automatycznie wybranego skilla. Uruchom zadanie ponownie.',
   'ai-active-skill-version': '\n\nAKTYWNA PROCEDURA SKILLA ({0} @ {1}):\n{2}',
   'ai-approval-cancelled': 'Anulowano podczas oczekiwania na zatwierdzenie operacji.',
   'ai-approval-timeout': 'Upłynął czas oczekiwania na zatwierdzenie wniosku {0}.',

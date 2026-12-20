@@ -144,6 +144,15 @@ try {
   assert.equal(await store.read('new-skill'), null)
   const saved = await store.save({ ...input, instructions: 'updated', files: { 'notes/file.txt': 'ok' } })
   assert.equal(saved.version.versionId, 'v2')
+  for (const alias of ['1', 'v1', ' V0001 ']) {
+    assert.equal((await store.getVersion(input.name, alias))?.versionId, 'v1')
+  }
+  for (const invalid of ['v1junk', 'v1.2', '1e3', '+1', 'v 1', 'v0', '9007199254740993']) {
+    assert.equal(await store.getVersion(input.name, invalid), null, invalid)
+    assert.equal(await store.diffVersions(input.name, invalid, 'v2'), null)
+    await assert.rejects(store.rollback(input.name, invalid), /does not exist/)
+  }
+  assert.equal((await store.listVersions(input.name)).length, 2)
   await assert.rejects(store.save({ ...input, files: { 'notes/file.txt/nested': 'bad' } }))
   assert.equal((await store.read(input.name))?.instructions.trim(), 'updated')
 } finally {

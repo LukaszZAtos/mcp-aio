@@ -1775,6 +1775,7 @@ export const de: Record<keyof typeof pl, string> = {
   'agregacja-z-dziennika-optymalizacji-i-aowdc1': 'Auswertung aus dem Optimierungsjournal und der Kompetenzmatrix',
   'agreguje-zdarzenia-automatycznego-resetu-i-l8lu5q': 'Fasst die Ereignisse zu automatischem Reset und Wiederholung zusammen, zeigt den vierphasigen Erholungszyklus hängender Prozesse und berechnet die Quote',
   'ai-active-skill': ' |  | AKTIVE SKILL-PROZEDUR ({0}): | {1}',
+  'ai-skill-approval-changed': 'Die Freigabe für den automatisch ausgewählten Skill hat sich geändert. Starte die Aufgabe erneut.',
   'ai-active-skill-version': ' |  | AKTIVE SKILL-PROZEDUR ({0} @ {1}): | {2}',
   'ai-approval-cancelled': 'Abgebrochen, während auf die Freigabe der Operation gewartet wurde.',
   'ai-approval-timeout': 'Das Warten auf die Freigabe von Anfrage {0} ist abgelaufen.',

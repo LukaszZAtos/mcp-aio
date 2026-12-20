@@ -1,3 +1,4 @@
+import { approvedVersion } from '../../agent-env-mcp-server/src/lib/skill-vectors.js'
 import { EventEmitter } from 'node:events'
 import { stat } from 'node:fs/promises'
 import type { GoogleGenAI } from '@google/genai'
@@ -224,6 +225,7 @@ export class AgentRunnerManager {
     prompt: string
     skillSlug?: string | null
     skillVersion?: string | null
+    autoSelectedSkill?: boolean
     personaSlug?: string | null
     evalSuiteId?: string | null
     providerId?: string | null
@@ -544,6 +546,13 @@ export class AgentRunnerManager {
         const snap = initialRun.skillVersion
           ? await this.stores.skills.getVersion(initialRun.skillSlug, initialRun.skillVersion)
           : (await this.stores.skills.listVersions(initialRun.skillSlug))[0] ?? null
+        if (initialRun.autoSelectedSkill) {
+          const skill = await this.stores.skills.read(initialRun.skillSlug)
+          if (!snap || !skill || skill.slug !== initialRun.skillSlug ||
+              approvedVersion(skill, (await this.stores.skillGate.report()).promoted) !== snap.versionId) {
+            throw new Error(st(lang, 'ai-skill-approval-changed'))
+          }
+        }
         if (snap) {
           appliedSkillVersion = snap.versionId
           skillContextBlock = st(lang, 'ai-active-skill-version', {

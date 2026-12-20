@@ -1775,6 +1775,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'agregacja-z-dziennika-optymalizacji-i-aowdc1': 'Агрегація з журналу оптимізації та матриці компетентностей',
   'agreguje-zdarzenia-automatycznego-resetu-i-l8lu5q': 'Агрегує події автоматичного скидання й повторів, візуалізує 4-фазний цикл відновлення завислих процесів і обчислює частку',
   'ai-active-skill': '\n\nАКТИВНА ПРОЦЕДУРА НАВИЧКИ ({0}):\n{1}',
+  'ai-skill-approval-changed': 'Змінився статус схвалення автоматично вибраної навички. Запустіть завдання ще раз.',
   'ai-active-skill-version': '\n\nАКТИВНА ПРОЦЕДУРА НАВИЧКИ ({0} @ {1}):\n{2}',
   'ai-approval-cancelled': 'Скасовано під час очікування підтвердження операції.',
   'ai-approval-timeout': 'Час очікування підтвердження запиту {0} вичерпано.',

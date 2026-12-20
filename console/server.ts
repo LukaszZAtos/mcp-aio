@@ -3386,7 +3386,8 @@ export async function createMcpAioApp(
     }
     try {
       const { replayForkId, autoSelectSkill, ...runPayload } = parsed.data
-      if (autoSelectSkill && !runPayload.skillSlug && !runPayload.skillVersion) {
+      const automatic = autoSelectSkill && !runPayload.skillSlug && !runPayload.skillVersion
+      if (automatic) {
         const skills = (await stores.skills.list()).map(s => ({ ...s, instructions: '' }))
         const hit = recommendSkill(skills, runPayload.prompt)
         if (hit) {
@@ -3400,6 +3401,7 @@ export async function createMcpAioApp(
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await runner.startRun({
         ...runPayload,
+        autoSelectedSkill: Boolean(automatic && runPayload.skillSlug),
         tokenId: caller.tokenId ?? null,
         lang: resolveServerLang(req.query.lang, req.header('accept-language')),
       })
@@ -4860,6 +4862,12 @@ export async function createMcpAioApp(
   app.get('/api/skills', requireScope('memory:read'), async (req, res) => {
     const skills = await stores.skills.list()
     const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+    if (req.query.view === 'dojo') {
+      const { promoted } = await stores.skillGate.report()
+      const catalog = skills.map(skill => ({ ...skill, approvedVersion: approvedVersion(skill, promoted) }))
+      sendRedactedJson(res, 200, localizeSeed({ skills: catalog }, lang))
+      return
+    }
     sendRedactedJson(res, 200, localizeSeed({ skills }, lang))
   })
 
@@ -10517,6 +10525,8 @@ export async function createMcpAioApp(
     const schema = z.object({
       prompt: z.string().trim().min(4, 'Wpisz treść promptu do optymalizacji (min. 4 znaki).').max(15_000),
       skillSlug: z.string().max(120).nullable().optional(),
+      skillVersion: z.string().max(40).nullable().optional(),
+      autoSelectSkill: z.boolean().optional(),
       allowedToolGroups: z.array(z.string().max(40)).max(30).optional(),
       maxSteps: z.number().int().min(1).max(30).optional(),
       directiveIds: z.array(z.string().max(80)).max(15).optional(),

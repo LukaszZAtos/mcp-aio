@@ -75,6 +75,7 @@ export interface AgentRunRecord {
   prompt: string
   skillSlug: string | null
   skillVersion: string | null
+  autoSelectedSkill?: boolean
   personaSlug?: string | null
   personaName?: string | null
   injectedPersonaPrompt?: string | null
@@ -173,6 +174,7 @@ export class RunStore {
     prompt: string
     skillSlug?: string | null
     skillVersion?: string | null
+    autoSelectedSkill?: boolean
     personaSlug?: string | null
     personaName?: string | null
     injectedPersonaPrompt?: string | null
@@ -207,6 +209,7 @@ export class RunStore {
         prompt: redactText(input.prompt.trim()),
         skillSlug: input.skillSlug?.trim() || null,
         skillVersion: input.skillVersion?.trim() || null,
+        ...(input.autoSelectedSkill ? { autoSelectedSkill: true } : {}),
         personaSlug: input.personaSlug?.trim() || null,
         personaName: input.personaName?.trim() || null,
         injectedPersonaPrompt: input.injectedPersonaPrompt ? redactText(input.injectedPersonaPrompt.trim()) : null,

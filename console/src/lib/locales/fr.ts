@@ -1775,6 +1775,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'agregacja-z-dziennika-optymalizacji-i-aowdc1': 'Agrégation depuis le journal d’optimisation et la matrice de compétences',
   'agreguje-zdarzenia-automatycznego-resetu-i-l8lu5q': 'Agrège les événements de réinitialisation automatique et de nouvelle tentative, visualise le cycle de récupération en 4 phases des processus bloqués et calcule le taux',
   'ai-active-skill': '\n\nPROCÉDURE DE COMPÉTENCE ACTIVE ({0}) :\n{1}',
+  'ai-skill-approval-changed': 'La validation de la compétence sélectionnée automatiquement a changé. Relancez la tâche.',
   'ai-active-skill-version': '\n\nPROCÉDURE DE COMPÉTENCE ACTIVE ({0} @ {1}) :\n{2}',
   'ai-approval-cancelled': 'Annulé pendant l’attente de l’approbation de l’opération.',
   'ai-approval-timeout': 'L’attente de l’approbation de la demande {0} a expiré.',

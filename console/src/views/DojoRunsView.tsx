@@ -121,7 +121,7 @@ export function DojoRunsView({
   const [detailError, setDetailError] = useState<string | null>(null)
   const [evidenceSubject, setEvidenceSubject] = useState<TechnicalEvidenceSubject | null>(null)
   const [copiedIdKey, setCopiedIdKey] = useState<string | null>(null)
-  const [skills, setSkills] = useState<SkillMeta[]>([])
+  const [skills, setSkills] = useState<Array<SkillMeta & { approvedVersion?: string | null }>>([])
   const [skillVersions, setSkillVersions] = useState<SkillVersionRecord[]>([])
   const [toolGroups, setToolGroups] = useState<Array<{ group: string; tools: string[] }>>([])
   const [catalogTools, setCatalogTools] = useState<CatalogTool[]>([])
@@ -163,7 +163,8 @@ export function DojoRunsView({
   const [autoSelectSkill, setAutoSelectSkill] = useState(true)
   const suggestion = useMemo(() => {
     if (!autoSelectSkill || chosenSkill || !prompt.trim()) return null
-    return recommendSkill(skills.map(skill => ({ ...skill, dir: '', instructions: '' })), prompt)?.skill
+    const hit = recommendSkill(skills.map(skill => ({ ...skill, dir: '', instructions: '' })), prompt)?.skill
+    return hit?.approvedVersion && hit.approvedVersion === hit.latestVersion ? hit : null
   }, [autoSelectSkill, chosenSkill, prompt, skills])
   const [chosenVersion, setChosenVersion] = useState<string>('latest')
   const [selectedGroups, setSelectedGroups] = useState<string[]>([
@@ -189,8 +190,6 @@ export function DojoRunsView({
     previousPrompt: string
     previousGroups: string[]
     previousMaxSteps: number
-    previousSkill: string
-    previousVersion: string
   } | null>(null)
 
   // Dojo Skill Suggestion Engine (Universal Registry Unutilized Tools) state
@@ -335,7 +334,7 @@ export function DojoRunsView({
         personasRes,
       ] = await Promise.all([
         apiRequest<{ runs: AgentRunRecord[] }>('/api/runs'),
-        apiRequest<{ skills: SkillMeta[] }>('/api/skills'),
+        apiRequest<{ skills: Array<SkillMeta & { approvedVersion?: string | null }> }>('/api/skills?view=dojo'),
         apiRequest<{ groups: Array<{ group: string; tools: string[] }>; tools: CatalogTool[] }>('/api/tools/catalog'),
         apiRequest<InferenceProvidersResponse>('/api/inference/providers').catch(() => null),
         apiRequest<DojoAutoScaleResponse>('/api/dojo/auto-scale').catch(() => null),
@@ -865,8 +864,6 @@ export function DojoRunsView({
       previousPrompt: prompt,
       previousGroups: selectedGroups,
       previousMaxSteps: maxSteps,
-      previousSkill: chosenSkill,
-      previousVersion: chosenVersion,
     }
     try {
       const res = await apiRequest<OptimizePromptResult>('/api/traces/prompt-optimizer/optimize', {
@@ -874,6 +871,8 @@ export function DojoRunsView({
         body: {
           prompt: prompt.trim(),
           skillSlug: chosenSkill || null,
+          autoSelectSkill: autoSelectSkill && !chosenSkill,
+          skillVersion: !chosenSkill || chosenVersion === 'latest' ? null : chosenVersion,
           allowedToolGroups: selectedGroups.length > 0 ? selectedGroups : undefined,
           maxSteps,
           includeMemoryHints: true,
@@ -884,10 +883,7 @@ export function DojoRunsView({
         setSelectedGroups(res.optimization.recommendedToolGroups)
       }
       setMaxSteps(Math.min(20, Math.max(1, res.optimization.recommendedMaxSteps)))
-      if (autoSelectSkill && !chosenSkill && res.matchedSkill?.slug) {
-        setChosenSkill(res.matchedSkill.slug)
-        setChosenVersion(res.matchedSkill.version)
-      }
+      // Keep automatic selection live so submission checks the current approval.
       setInlineOptimization({
         result: res,
         ...prevSnapshot,
@@ -907,8 +903,6 @@ export function DojoRunsView({
     setPrompt(inlineOptimization.previousPrompt)
     setSelectedGroups(inlineOptimization.previousGroups)
     setMaxSteps(inlineOptimization.previousMaxSteps)
-    setChosenSkill(inlineOptimization.previousSkill)
-    setChosenVersion(inlineOptimization.previousVersion)
     setInlineOptimization(null)
   }
 
@@ -4065,7 +4059,7 @@ export function DojoRunsView({
                   </select>
                   {suggestion && (
                     <button type="button" className="mt-1 text-xs text-accent underline" title={suggestion.description}
-                      onClick={() => { setChosenSkill(suggestion.slug); setChosenVersion(suggestion.latestVersion ?? 'latest') }}>
+                      onClick={() => { setAutoSelectSkill(false); setChosenSkill(suggestion.slug); setChosenVersion(suggestion.approvedVersion ?? 'latest') }}>
                       {__t('r130.suggested', { value: suggestion.name })}
                     </button>
                   )}
