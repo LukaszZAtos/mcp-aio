@@ -504,3 +504,24 @@ sprawdza też prognozy budżetu i kosztów w sześciu językach, z dołączoną
 usługą pogodową i bez niej. Testy bramy MCP obejmują identyfikator
 `budget_forecast` i polskie pytanie o prognozę kosztów projektu.
 Wynik testu nazw nie mierzy trafności zapytań niejednoznacznych.
+
+### Etap 2. Wersje skilli i równoległe rozliczanie wyników
+
+Dojo i narzędzie `trace_optimize_prompt` stosują te same reguły doboru.
+Wyłączenie automatycznego wyboru zachowuje ręcznie wskazaną wersję.
+Przed użyciem automatycznie wybranego skilla zadanie ponownie sprawdza,
+czy wersja nadal ma zatwierdzenie. Podgląd wersji skilla wczytanego z dysku
+nie tworzy pliku migawki. Identyfikator `v1junk` nie wskazuje na `v1`.
+
+W teście równoległym dwie instancje usługi dostały te same pięć wyników.
+Przed poprawką obie zgłaszały przyjęcie wszystkich wyników. Po objęciu
+blokadą odczytu, aktualizacji liczników i zapisu rejestru test potwierdza
+pięć przyjętych wyników, pięć duplikatów i jedno zdarzenie zatwierdzenia.
+Odtworzenie historii wykorzystuje jeden odczyt rejestru dla całej serii.
+Po przerwaniu zapisu następny wpis zaczyna się od nowej linii, dzięki czemu
+pozostaje czytelny. Uszkodzony wpis z rozpoznanym identyfikatorem skilla
+unieważnia wcześniejsze zatwierdzenie przy odczycie rejestru.
+
+Testy w katalogu `console` uruchamiają polecenia
+`node --import tsx tests/skill-gate.test.ts` i
+`node --import tsx tests/skill-routing.test.ts`.

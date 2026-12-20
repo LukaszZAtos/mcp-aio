@@ -16,11 +16,12 @@
  * than the baseline. Promotions, rejections and demotions are recorded in the
  * trace as `skill_gate` events, so a demotion stays visible after a restart.
  */
-import { appendFile, readFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { open, readFile } from 'node:fs/promises'
+import { basename, dirname } from 'node:path'
 
 import type { Config } from '../config.js'
 import { ensureDir, slugify } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
 import { evaluateSkillRun, skillMarkerOf, type SkillRunTraceInput } from '../lib/skill-run.js'
 import { wilsonUpperBound } from './promotions.js'
 import type { SkillStore } from './skills.js'
@@ -223,7 +224,17 @@ export class SkillGateStore {
     let error: string | undefined
     this.writeQueue = this.writeQueue.catch(() => undefined).then(async () => {
       await ensureDir(dirname(this.filePath))
-      await appendFile(this.filePath, `${JSON.stringify(entry)}\n`, 'utf8')
+      const file = await open(this.filePath, 'a+')
+      try {
+        // Preserve a torn tail for diagnostics without merging it with the next row.
+        const { size } = await file.stat()
+        const last = Buffer.alloc(1)
+        if (size) await file.read(last, 0, 1, size - 1)
+        const separator = size && last[0] !== 10 ? '\n' : ''
+        await file.appendFile(`${separator}${JSON.stringify(entry)}\n`, 'utf8')
+      } finally {
+        await file.close()
+      }
     })
     try {
       await this.writeQueue
@@ -238,7 +249,8 @@ export class SkillGateStore {
     let raw = ''
     try {
       raw = await readFile(this.filePath, 'utf8')
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       return { entries: [], skippedLines: 0 }
     }
     const bySkill = new Map<string, SkillGateEntry>()
@@ -248,7 +260,15 @@ export class SkillGateStore {
       if (!trimmed) continue
       try {
         const parsed = JSON.parse(trimmed) as Partial<SkillGateEntry>
-        if (typeof parsed.skill !== 'string' || typeof parsed.slug !== 'string' || typeof parsed.registeredAt !== 'string') {
+        if (typeof parsed.skill !== 'string' || typeof parsed.slug !== 'string' ||
+            typeof parsed.registeredAt !== 'string' || !Number.isFinite(Date.parse(parsed.registeredAt)) ||
+            !['candidate', 'promoted', 'demoted', 'rejected'].includes(parsed.status ?? '') ||
+            !Array.isArray(parsed.seenRunIds) || !Array.isArray(parsed.recent) ||
+            !Number.isFinite(parsed.baseline?.averageCostTokens) ||
+            !Number.isFinite(parsed.thresholds?.minSuccessfulRuns) ||
+            !Number.isFinite(parsed.runs?.total) || !Number.isFinite(parsed.runs?.successful)) {
+          // A damaged demotion must not expose the preceding promoted snapshot.
+          if (typeof parsed.slug === 'string') bySkill.delete(parsed.slug)
           skippedLines += 1
           continue
         }
@@ -318,6 +338,14 @@ function toReportItem(entry: SkillGateEntry, nowMs: number): SkillGateReportItem
   }
 }
 
+type GateBatch = { entries: SkillGateEntry[]; promoted: string[] }
+
+function lookup(batch: GateBatch, key: string): SkillGateEntry | undefined {
+  const wanted = key.toLowerCase()
+  return batch.entries.find(entry => entry.slug.toLowerCase() === wanted)
+    ?? batch.entries.find(entry => entry.skill.toLowerCase() === wanted)
+}
+
 export class SkillGateService {
   private store: SkillGateStore
   private thresholds: SkillGateThresholds
@@ -370,13 +398,48 @@ export class SkillGateService {
     return { averageCostTokens: this.thresholds.baselineCostTokens, source: 'config_default' }
   }
 
+  // The write queue protects individual appends only. Serialize the entire
+  // read/modify/append cycle across MCP and HTTP, with one snapshot per replay.
+  private async withRegistry<T>(run: (batch: GateBatch) => Promise<T>): Promise<T> {
+    const promoted: string[] = []
+    try {
+      return await withLock(dirname(this.filePath), basename(this.filePath), async () => {
+        const { entries } = await this.store.list()
+        return run({ entries, promoted })
+      })
+    } finally {
+      // Event consumers may query the gate themselves. Release the lock first.
+      for (const slug of promoted) {
+        try {
+          await this.promotionHandler?.({ name: 'skill.promoted', ownerId: null, data: { slug } })
+        } catch {
+          // Event logging never changes a committed transition.
+        }
+      }
+    }
+  }
+
+  private async persist(entry: SkillGateEntry): Promise<void> {
+    const result = await this.store.append(entry)
+    if (!result.stored) throw new Error(result.error)
+  }
+
   async registerCandidate(
     name: string,
     slugInput?: string,
     options: { baselineAverageTokens?: number; at?: string } = {},
   ): Promise<SkillGateEntry> {
+    return this.withRegistry(batch => this.registerInBatch(batch, name, slugInput, options))
+  }
+
+  private async registerInBatch(
+    batch: GateBatch,
+    name: string,
+    slugInput?: string,
+    options: { baselineAverageTokens?: number; at?: string } = {},
+  ): Promise<SkillGateEntry> {
     const slug = slugify(slugInput ?? name, 'skill')
-    const existing = await this.store.get(slug) ?? (await this.store.get(name))
+    const existing = lookup(batch, slug) ?? lookup(batch, name)
     const record = await this.skills.read(slug, true)
     // An unchanged import keeps its gate. Changed instructions must earn their
     // own promotion, even when the previous candidate had four successful runs.
@@ -410,7 +473,10 @@ export class SkillGateService {
       recent: [],
       lastRun: null,
     }
-    await this.store.append(entry)
+    await this.persist(entry)
+    const index = batch.entries.findIndex(item => item.slug === entry.slug)
+    if (index < 0) batch.entries.push(entry)
+    else batch.entries[index] = entry
     return entry
   }
 
@@ -457,6 +523,7 @@ export class SkillGateService {
   }
 
   private async transition(
+    batch: GateBatch,
     entry: SkillGateEntry,
     status: SkillGateStatus,
     action: 'promoted' | 'demoted' | 'rejected',
@@ -471,19 +538,18 @@ export class SkillGateService {
     if (status === 'promoted') entry.promotedAt = nowIso
     if (status === 'demoted') entry.demotedAt = nowIso
     if (status === 'rejected') entry.rejectedAt = nowIso
-    await this.store.append(entry)
+    await this.persist(entry)
+    if (status === 'promoted') batch.promoted.push(entry.slug)
     await this.recordTransition(entry, action, reasons, sessionId)
-    if (status === 'promoted' && this.promotionHandler) {
-      try {
-        await this.promotionHandler({ name: 'skill.promoted', ownerId: null, data: { slug: entry.slug } })
-      } catch {
-        // Event logging never changes the gate transition.
-      }
-    }
   }
 
   /** Apply one trace event that names a skill. Returns null when it is not a skill run or is a duplicate. */
-  async observeTraceEvent(rawEvent: TraceEvent | SkillRunTraceInput): Promise<{
+  async observeTraceEvent(rawEvent: TraceEvent | SkillRunTraceInput) {
+    if (!skillMarkerOf(rawEvent)) return null
+    return this.withRegistry(batch => this.observeInBatch(batch, rawEvent))
+  }
+
+  private async observeInBatch(batch: GateBatch, rawEvent: TraceEvent | SkillRunTraceInput): Promise<{
     entry: SkillGateEntry
     applied: boolean
     duplicate: boolean
@@ -495,8 +561,8 @@ export class SkillGateService {
     const meta = (event.meta ?? {}) as Record<string, unknown>
 
     let entry: SkillGateEntry | null = null
-    if (marker.slug) entry = await this.store.get(marker.slug)
-    if (!entry && marker.name) entry = await this.store.get(marker.name)
+    if (marker.slug) entry = lookup(batch, marker.slug) ?? null
+    if (!entry && marker.name) entry = lookup(batch, marker.name) ?? null
     if (!entry) {
       let skillName = marker.name ?? marker.slug ?? 'skill'
       let slug = marker.slug ?? slugify(skillName, 'skill')
@@ -507,7 +573,7 @@ export class SkillGateService {
           slug = record.slug
         }
       }
-      entry = await this.registerCandidate(skillName, slug)
+      entry = await this.registerInBatch(batch, skillName, slug)
     }
 
     const runIdRaw = meta.skillRunId ?? meta.runId ?? event.id
@@ -562,10 +628,11 @@ export class SkillGateService {
     if (entry.status === 'candidate') {
       if (ageHours(entry.registeredAt, nowMs) > entry.thresholds.candidateMaxAgeHours) {
         transition = 'rejected'
-        await this.transition(entry, 'rejected', 'rejected', 'candidate_expired', ['candidate_expired'], event.sessionId)
+        await this.transition(batch, entry, 'rejected', 'rejected', 'candidate_expired', ['candidate_expired'], event.sessionId)
       } else if (entry.runs.consecutiveFailures >= entry.thresholds.maxConsecutiveFailures) {
         transition = 'rejected'
         await this.transition(
+          batch,
           entry,
           'rejected',
           'rejected',
@@ -578,15 +645,16 @@ export class SkillGateService {
         const missing = checks.filter((check) => !check.ok && check.missing).map((check) => check.missing as string)
         if (missing.length === 0) {
           transition = 'promoted'
-          await this.transition(entry, 'promoted', 'promoted', null, [], event.sessionId)
+          await this.transition(batch, entry, 'promoted', 'promoted', null, [], event.sessionId)
         } else {
-          await this.store.append(entry)
+          await this.persist(entry)
         }
       }
     } else if (entry.status === 'promoted') {
       if (entry.runs.consecutiveBadRuns >= entry.thresholds.demoteAfterBadRuns) {
         transition = 'demoted'
         await this.transition(
+          batch,
           entry,
           'demoted',
           'demoted',
@@ -597,10 +665,10 @@ export class SkillGateService {
           event.sessionId,
         )
       } else {
-        await this.store.append(entry)
+        await this.persist(entry)
       }
     } else {
-      await this.store.append(entry)
+      await this.persist(entry)
     }
 
     return { entry, applied: true, duplicate: false, transition }
@@ -608,12 +676,16 @@ export class SkillGateService {
 
   /** Read the trace, ingest new skill runs in time order, and expire old candidates. */
   async syncFromTrace(): Promise<SkillGateReport['sync']> {
+    return this.withRegistry(batch => this.syncInBatch(batch))
+  }
+
+  private async syncInBatch(batch: GateBatch): Promise<SkillGateReport['sync']> {
     const events = (await this.traces.read({ limit: 5000 })).slice().reverse()
     let ingestedRuns = 0
     let duplicateRuns = 0
     const transitions: SkillGateReport['sync']['transitions'] = []
     for (const event of events) {
-      const result = await this.observeTraceEvent(event)
+      const result = await this.observeInBatch(batch, event)
       if (!result) continue
       if (result.duplicate) duplicateRuns += 1
       else if (result.applied) {
@@ -629,11 +701,11 @@ export class SkillGateService {
     }
 
     const nowMs = this.now().getTime()
-    const { entries } = await this.store.list()
-    for (const entry of entries) {
+    for (const entry of batch.entries) {
       if (entry.status !== 'candidate') continue
       if (ageHours(entry.registeredAt, nowMs) <= entry.thresholds.candidateMaxAgeHours) continue
       await this.transition(
+        batch,
         entry,
         'rejected',
         'rejected',

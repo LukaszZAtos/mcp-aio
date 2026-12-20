@@ -15,9 +15,10 @@
  */
 import { resolvePromptSkill } from '../agent-env-mcp-server/src/lib/prompt-skill.js'
 import assert from 'node:assert/strict'
-import { mkdir, rm } from 'node:fs/promises'
+import { appendFile, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { SkillGateService, skillGateThresholdsFromConfig } from '../agent-env-mcp-server/src/store/skill-gate.js'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
@@ -235,6 +236,48 @@ async function main(): Promise<void> {
   const root = join('/tmp', `skill-gate-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   await mkdir(root, { recursive: true })
   try {
+    // Two instances can update the same registry from MCP and the console.
+    {
+      const home = join(root, 'concurrent')
+      const server = await openServer(home, 'concurrent')
+      try {
+        await createSkill(server, 'parallel')
+        const { skillGate, traces, skills } = server.stores
+        const other = new SkillGateService(skillGate.filePath, traces, skills, skillGateThresholdsFromConfig(testConfig(home)))
+        const promotions: string[] = []
+        for (const gate of [skillGate, other]) gate.setEventHandler(event => { promotions.push(event.data.slug) })
+        const events = Array.from({ length: 5 }, (_, i) => ({
+          id: 'run-' + i, ts: new Date().toISOString(), status: 'ok' as const, resultTokens: 1,
+          meta: { skillSlug: 'parallel', skillRunId: 'parallel-' + i, skillVersion: 'v1', calls: 1 },
+        }))
+        const results = await Promise.all(events.flatMap(event => [
+          skillGate.observeTraceEvent(event), other.observeTraceEvent(event),
+        ]))
+        assert.equal(results.filter(result => result?.applied).length, 5)
+        assert.equal(results.filter(result => result?.duplicate).length, 5)
+        const report = await skillGate.report()
+        assert.equal(report.promoted.find(item => item.slug === 'parallel')?.runs.total, 5)
+        assert.deepEqual(promotions, ['parallel'])
+        // A torn final write must not absorb the next committed snapshot.
+        await appendFile(skillGate.filePath, '{"slug":"partial"')
+        await other.observeTraceEvent({
+          ...events[0], id: 'after-crash', meta: { ...events[0].meta, skillRunId: 'after-crash' },
+        })
+        const recovered = await skillGate.report()
+        assert.equal(recovered.skippedLines, 1)
+        assert.equal(recovered.promoted.find(item => item.slug === 'parallel')?.runs.total, 6)
+        // Do not resurrect an earlier approval when the latest snapshot is malformed.
+        await appendFile(skillGate.filePath, JSON.stringify({
+          skill: 'parallel', slug: 'parallel', registeredAt: events[0].ts, status: 'demoted',
+        }) + '\n')
+        const damaged = await other.report()
+        assert.equal(damaged.skippedLines, 2)
+        assert.equal(damaged.counts.promoted, 0)
+      } finally {
+        await server.close()
+      }
+    }
+
     // 1. Promotion after five good runs, with all checks passing and a trace transition.
     {
       const home = join(root, 'promote')
