@@ -125,7 +125,9 @@ try {
   assert.equal(documents, before + 1)
   assert.deepEqual(errors, [])
   console.log('PASS overview and inference providers after two consecutive 502 responses each')
+  // A persistent overview outage must not block recovery of the provider editor.
   failures = 3
+  attempts.set('/api/overview', 0)
   attempts.set('/api/inference/providers', 0)
   await page.reload()
   await login()
@@ -136,6 +138,8 @@ try {
   await retry.click()
   await emptyList.waitFor()
   assert.equal(attempts.get('/api/inference/providers'), 4)
+  assert.equal(attempts.get('/api/overview'), 3)
+  assert.equal(documents, before + 2)
   assert.deepEqual(errors, [])
   console.log('PASS provider outage shows retry instead of an empty list')
   // The chosen language can differ from the active one during a catalog outage.
