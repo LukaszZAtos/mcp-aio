@@ -423,6 +423,9 @@ async function main(): Promise<void> {
       })
       if (!init.method && (path === '/api/overview' || path === '/api/inference/providers')) {
         const id = response.headers.get('x-mcp-request-id')
+        const timing = response.headers.get('server-timing')
+        if (response.status === 200) assert.match(timing ?? '', /^prehandler;dur=[0-9]+, handler;dur=[0-9]+$/, path)
+        if (response.status === 403) assert.equal(timing, null)
         if (response.status === 200) assert.match(id ?? '', /^[a-f0-9]{32}$/, path)
         if (response.status === 403) assert.equal(id, null, 'denied reads do not enter the dashboard handler')
       }

@@ -1139,6 +1139,14 @@ nie trafiają do tych wpisów.
 | `dashboard_read_failed` | Aplikacja zakończyła odpowiedź HTTP 5xx. |
 | `dashboard_read_interrupted` | Połączenie zamknięto przed zakończeniem odpowiedzi. Pusty status oznacza brak wysłanych nagłówków. |
 
+Nagłówek `Server-Timing` w odpowiedziach po autoryzacji podaje w milisekundach
+czas od pierwszego middleware Express do wejścia do funkcji obsługi
+(`prehandler`, w tym kontrola uprawnień) i czas przygotowania odpowiedzi
+do końca serializacji JSON (`handler`). Pomiar pomija oczekiwanie przed
+wejściem do Express oraz przesyłanie odpowiedzi. Porównuj sumę z czasem
+całego żądania w przeglądarce. Próg 5 sekund liczymy od wejścia do Express,
+ale obserwację włączamy dopiero po przyznaniu dostępu.
+
 W razie 502 porównaj czas i identyfikator z logami pośrednika i restartami
 usługi. Brak identyfikatora sam w sobie nie ustala przyczyny. Pośrednik może
 zastąpić odpowiedź, a proces może zakończyć się przed zapisem zdarzenia.

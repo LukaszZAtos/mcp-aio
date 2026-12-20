@@ -1240,6 +1240,7 @@ export async function createMcpAioApp(
     const lang = resolveServerLang(res.req?.query.lang, res.req?.header('accept-language'))
     const safePayload = localizeSeed(localizeServerErrorPayload(redactMessage(payload), lang), lang)
     const serialized = JSON.stringify(safePayload)
+    res.locals.dashboardTiming?.()
     res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').setHeader('Cache-Control', 'no-store').send(serialized)
   }
 
@@ -1411,6 +1412,7 @@ export async function createMcpAioApp(
   // Security headers for every response: no MIME sniffing, no framing, no
   // referrer leak, and a CSP that allows only this origin's own code.
   app.use((req, res, next) => {
+    res.locals.requestStarted = performance.now()
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('X-Frame-Options', 'DENY')
     res.setHeader('Referrer-Policy', 'no-referrer')
@@ -3183,7 +3185,7 @@ export async function createMcpAioApp(
 
   // --- Overview & Diagnostics ---
   app.get('/api/overview', requireScope('traces:read'), async (req, res) => {
-    observeDashboardRead(res, '/api/overview')
+    res.locals.dashboardTiming = observeDashboardRead(res, '/api/overview', { started: res.locals.requestStarted })
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       // R198: operator data in the overview requires the admin scope, not only
@@ -9130,7 +9132,7 @@ export async function createMcpAioApp(
 
   // --- Multi-Provider AI Inference REST API ---
   app.get('/api/inference/providers', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
-    observeDashboardRead(res, '/api/inference/providers')
+    res.locals.dashboardTiming = observeDashboardRead(res, '/api/inference/providers', { started: res.locals.requestStarted })
     sendRedactedJson(res, 200, await stores.inference.listForAdmin())
   })
 

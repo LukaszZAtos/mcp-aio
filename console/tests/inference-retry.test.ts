@@ -17,10 +17,15 @@ import type { LogLine } from '../agent-env-mcp-server/src/lib/structured-log.js'
   const events: LogLine[] = []
   const server = createServer((req, res) => {
     const path = req.url?.split('?')[0]
-    observeDashboardRead(res, '/api/overview', event => {
-      events.push(event)
-      if (event.msg === 'dashboard_read_pending') res.end('done')
-    }, path === '/slow' ? 5 : 5000)
+    const timing = observeDashboardRead(res, '/api/overview', {
+      started: performance.now() - (path === '/late' ? 6000 : 0),
+      slowMs: path === '/slow' ? 5 : 5000,
+      log: event => {
+        events.push(event)
+        if (event.msg === 'dashboard_read_pending') res.end('done')
+      },
+    })
+    if (path === '/late') timing()
     if (path === '/drop') return res.destroy()
     if (path === '/slow') return
     res.statusCode = path === '/fail' ? 502 : 200
@@ -53,6 +58,11 @@ import type { LogLine } from '../agent-env-mcp-server/src/lib/structured-log.js'
       ['dashboard_read_slow', '200'],
     ])
     assert.equal(events[2]?.traceId, events[3]?.traceId)
+    const late = await get('/late')
+    await late.text()
+    assert.match(late.headers.get('server-timing') ?? '', /^prehandler;dur=6[0-9]{3}, handler;dur=[0-9]+$/)
+    assert.equal(events.at(-1)?.msg, 'dashboard_read_slow')
+    assert.ok((events.at(-1)?.durationMs ?? 0) >= 6000)
     assert.doesNotMatch(JSON.stringify(events), /privatefixture/)
     console.log('PASS dashboard HTTP diagnostics: 502, interrupted, pending and slow reads')
   } finally {
