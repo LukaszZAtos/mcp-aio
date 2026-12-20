@@ -64,4 +64,10 @@ No owner-decision task was encountered, so no owner-decision item was skipped or
 
 ## 5. Final CI after push
 
-PENDING — fill with the commit SHA, check-runs and workflow result after push.
+Commit **`a589b781`** ("Move remaining console panels to the shared ListState (R372)") was pushed to `main` after rebasing onto `fc540a19`.
+
+CI started automatically (`ci.yml`, run `50598328435`); no manual dispatch was needed. Check-runs for `a589b781` were queried after all 27 completed:
+
+- **25 succeeded.** This includes `Operator console`, `Root site`, `Console widths`, `Console container image`, `Node 20/22/24`, `Server start-up and memory gate`, `Server memory load`, `Real Chromium`, `Real Docker`, `Agent UX evaluation`, `Context cost claims`, `Context cost live measurement`, `Documentation claims`, `Dependency and surface scan`, `Packed tarball`, `npm tarball`, `MCP Registry entry`, `Scores against the budget` and all other CI jobs.
+- **2 failed, both unrelated to R372:** `Page against the repository` and `Deploy production site` failed in the Site version run `50598328482`. These are the same two site-workflow failures seen on `eed6df1e`; they were left alone.
+- **No R372-related failure.** The proof file is updated in a follow-up docs commit after this CI result.
