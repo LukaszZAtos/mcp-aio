@@ -3,13 +3,10 @@ import { AgentLoop } from '../components/diagrams/AgentLoop'
 import { SectionHeading } from '../components/SectionHeading'
 import { useLazyCopy } from '../i18n/useLazyCopy'
 
-/* The bench p50 values, as milliseconds, for the bar widths. */
-const MS = [97, 1010, 851]
-
 /*
   Layout: figure. The turn itself is the figure now: model, tools, environment,
-  result, and the return path. The four properties of the store and the bench
-  sit beside it, so the drawing explains and the numbers still prove.
+  result, and the return path. The four properties of the store and the recall
+  gate sit beside it, so the drawing explains and the numbers still prove.
 */
 export function Knowledge() {
   const lazy = useLazyCopy()
@@ -36,24 +33,24 @@ export function Knowledge() {
             <figure className="mt-6 border-t border-line pt-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="t-body font-semibold text-fg">{k.bench.title}</h3>
-                <span className="t-mono text-faint">bench:memory</span>
+                <span className="t-mono text-faint">bench:memory-recall</span>
               </div>
-              <ul className="mt-4 grid gap-3">
-                {k.bench.rows.map((r, i) => (
-                  <li key={r.notes}>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="t-mono text-fg">{r.notes}</span>
-                      <span className="t-mono tabular-nums text-muted">
-                        p50 <span className="text-brand-text">{r.p50}</span> · p95 {r.p95}
-                      </span>
-                    </div>
-                    <span aria-hidden className="mt-1.5 block h-[6px] overflow-hidden rounded-full bg-page">
-                      <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.max(((MS[i] ?? 0) / MS[1]!) * 100, 2)}%` }} />
+              <ul className="mt-4 grid gap-0">
+                {k.bench.rows.map((r) => (
+                  <li key={r.label} className="flex items-baseline justify-between gap-3 border-t border-line py-2 first:border-t-0 first:pt-0">
+                    <span className="t-mono text-fg">{r.label}</span>
+                    <span className="t-mono tabular-nums text-muted">
+                      <span className="text-brand-text">{r.actual}</span> · {r.threshold}
                     </span>
                   </li>
                 ))}
               </ul>
               <figcaption className="mt-3 t-body-sm leading-[1.4] text-faint">{k.bench.note}</figcaption>
+              <p className="mt-2 t-mono text-[12px] leading-[1.5] break-words text-faint">
+                <a href={k.bench.source.href} target="_blank" rel="noreferrer" className="underline decoration-line-strong underline-offset-4 hover:text-brand-text">
+                  {k.bench.source.label}
+                </a>
+              </p>
             </figure>
           </div>
         </div>

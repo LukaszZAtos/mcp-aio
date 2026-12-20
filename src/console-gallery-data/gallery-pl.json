@@ -1,6 +1,6 @@
 {
   "generatedBy": "scripts/capture-console-gallery.mjs",
-  "capturedAt": "2026-12-17T12:31:33.702Z",
+  "capturedAt": "2026-12-19T23:48:30.338Z",
   "version": "0.1.72",
   "lang": "pl",
   "viewport": {
@@ -46,29 +46,29 @@
         640,
         1280
       ],
-      "folder": "58a5189d890d",
+      "folder": "97e43e1a3fcf",
       "files": {
-        "640": "/images/gallery/58a5189d890d/pl-phosphor-overview-640.webp",
-        "1280": "/images/gallery/58a5189d890d/pl-phosphor-overview-1280.webp"
+        "640": "/images/gallery/97e43e1a3fcf/pl-phosphor-overview-640.webp",
+        "1280": "/images/gallery/97e43e1a3fcf/pl-phosphor-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-overview-640.webp",
-          "bytes": 19256,
-          "sha256": "c5bd5740ad1e7776b6539fc7f3773f89150661f87621cd0c738f8c003ac5d8ca",
+          "bytes": 18994,
+          "sha256": "f6e87d2f61ba6fd374180596da93763450e5c76c9851334ce71439e5a2e69bdf",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-overview-1280.webp",
-          "bytes": 72568,
-          "sha256": "e4eb6bbf6bdbf631e6758c4543e6582ba938cad3330fc1662d0a8dd13462afc2",
+          "bytes": 70338,
+          "sha256": "f8f302c424bffb813adc99685180c93a49ff81fa142ef0000bc6b677133b64c1",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "58a5189d890ddc1232caeb3cd735a8255fd6c0c390b5cc30d2ef3f9de15c58fb",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "97e43e1a3fcf8bda68bc38d3bdb3f470d3285d706ea960276cce9ae3f0eccda1",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Narzędzia MCP po grupach",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.72, język zrzutu PL."
     },
@@ -84,29 +84,29 @@
         640,
         1280
       ],
-      "folder": "16245ed016ac",
+      "folder": "31aa0779e2be",
       "files": {
-        "640": "/images/gallery/16245ed016ac/pl-phosphor-costs-640.webp",
-        "1280": "/images/gallery/16245ed016ac/pl-phosphor-costs-1280.webp"
+        "640": "/images/gallery/31aa0779e2be/pl-phosphor-costs-640.webp",
+        "1280": "/images/gallery/31aa0779e2be/pl-phosphor-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-costs-640.webp",
-          "bytes": 10982,
-          "sha256": "8043fee182ed551d36f929aa04c23e58ee584249404d9e2c25b4123a9eddfed9",
+          "bytes": 10852,
+          "sha256": "8d91376a87fbe50b695017e8a15ae0c1bcd4af9defb7263f01934731ad946781",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-costs-1280.webp",
-          "bytes": 37764,
-          "sha256": "47c6ae1d3cca36abdb8fcbec51213e9c34b41fca27656bf16776cbf904ca540f",
+          "bytes": 38474,
+          "sha256": "435aac45e2fcd370537767bdaa74f43b13674ea4782b0a48df97de51cc458e66",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "16245ed016accef828097792ff3da38a4c64e80f1769c42601f93ad225644ed2",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "31aa0779e2be6763439b5f833612ddb0d08eb18f24750d96c921981a3d9b51ed",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Koszty tokenów",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.72, język zrzutu PL."
     },
@@ -122,29 +122,29 @@
         640,
         1280
       ],
-      "folder": "b0bcebda509f",
+      "folder": "2cd1f80b8bb3",
       "files": {
-        "640": "/images/gallery/b0bcebda509f/pl-phosphor-audit-640.webp",
-        "1280": "/images/gallery/b0bcebda509f/pl-phosphor-audit-1280.webp"
+        "640": "/images/gallery/2cd1f80b8bb3/pl-phosphor-audit-640.webp",
+        "1280": "/images/gallery/2cd1f80b8bb3/pl-phosphor-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-audit-640.webp",
-          "bytes": 9564,
-          "sha256": "929f9f94db6e41baba823fe7658c85292b2a55fb9e73bb752cd3e26b65ef4ba2",
+          "bytes": 9412,
+          "sha256": "1a9f4bfe6b9ecf107bb97bf8002bffd11b9c01d7a097001b49c487f21c88ac36",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-audit-1280.webp",
-          "bytes": 33636,
-          "sha256": "8d23ff35251d861a01cb79195262b2c040f8f1623109b1d4b626984bf1b99819",
+          "bytes": 33048,
+          "sha256": "aa335bca5faf5c330a44dfd57d2ba2dc752be37e48c7ab9a3648faec4dafa684",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "b0bcebda509f4b685a307b1c5e78a01e451c8f9d605b26c426bdb2d0064497be",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "2cd1f80b8bb360f1c136dd166d9739a56af8c2f0148ad59f3173ed68394558ad",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Dziennik",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.72, język zrzutu PL."
     },
@@ -160,29 +160,29 @@
         640,
         1280
       ],
-      "folder": "3e21b96a027b",
+      "folder": "37ea57eb1831",
       "files": {
-        "640": "/images/gallery/3e21b96a027b/pl-paper-overview-640.webp",
-        "1280": "/images/gallery/3e21b96a027b/pl-paper-overview-1280.webp"
+        "640": "/images/gallery/37ea57eb1831/pl-paper-overview-640.webp",
+        "1280": "/images/gallery/37ea57eb1831/pl-paper-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-paper-overview-640.webp",
-          "bytes": 18714,
-          "sha256": "74c5fad7a2c312453cb27eb62f4766330e8d94e98acc3277d6b30a4fdcfadd29",
+          "bytes": 18090,
+          "sha256": "fc93cd60cec2076f4697fe671523009cd1972c0ad09f93b9ea5d8a97541f75a4",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-paper-overview-1280.webp",
-          "bytes": 63764,
-          "sha256": "981fe8201301f5452950c91129ed26fb48f0d717b085cdafa31899149fe4d121",
+          "bytes": 60716,
+          "sha256": "3d1c87a184f33188036f5856b6a6e45c99c5665cabf78d78264a9c3cc651b323",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "3e21b96a027bcb0ab55483561a5840dc8639581fc8375a411cc14a6c43ab8248",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "37ea57eb1831dd03283abdecbf3b21a2e33bdb7de6a4e4b6ef5ff26fae0cd181",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Narzędzia MCP po grupach",
       "alt": "Zrzut konsoli MCP-AIO w motywie Papier: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.72, język zrzutu PL."
     },
@@ -198,29 +198,29 @@
         640,
         1280
       ],
-      "folder": "64684f1bedc0",
+      "folder": "4cf437bf81e4",
       "files": {
-        "640": "/images/gallery/64684f1bedc0/pl-paper-costs-640.webp",
-        "1280": "/images/gallery/64684f1bedc0/pl-paper-costs-1280.webp"
+        "640": "/images/gallery/4cf437bf81e4/pl-paper-costs-640.webp",
+        "1280": "/images/gallery/4cf437bf81e4/pl-paper-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-paper-costs-640.webp",
-          "bytes": 10064,
-          "sha256": "74ce0c05673318a7d10ec809f99e7288263161b4b99f3d452e98e4b7fe52e72e",
+          "bytes": 9962,
+          "sha256": "f664da826ec566306e124f7128455e3a2cd0b44ca6cecfb780c77ffefe483d37",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-paper-costs-1280.webp",
-          "bytes": 30950,
-          "sha256": "06a816bcc3fdc1b30a2914520e425d957cdc04a46078ac88a5ead4038c4bd589",
+          "bytes": 31660,
+          "sha256": "3bc6f834266259ed48cc178b4f8f06e099bd6e67078aef0f6e1cbf9553188f7b",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "64684f1bedc0f9e08a438ddf495cd3e23fbd61343cf0078b3734762f6706ba55",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "4cf437bf81e43040b419e814b2cc5700c1f83c9678992ed65369766addaabcb2",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Koszty tokenów",
       "alt": "Zrzut konsoli MCP-AIO w motywie Papier: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.72, język zrzutu PL."
     },
@@ -236,29 +236,29 @@
         640,
         1280
       ],
-      "folder": "797cc3ae0e15",
+      "folder": "2b823afbbb32",
       "files": {
-        "640": "/images/gallery/797cc3ae0e15/pl-paper-audit-640.webp",
-        "1280": "/images/gallery/797cc3ae0e15/pl-paper-audit-1280.webp"
+        "640": "/images/gallery/2b823afbbb32/pl-paper-audit-640.webp",
+        "1280": "/images/gallery/2b823afbbb32/pl-paper-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-paper-audit-640.webp",
-          "bytes": 8928,
-          "sha256": "a8edf4b82b04be70a8a3e6e5f286256301a8ff284b875bd2e43a46c2b9320ad8",
+          "bytes": 8476,
+          "sha256": "9198082580182ad84e568f55d64773348cc7c12fc8ebf759959d446a2fab6542",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-paper-audit-1280.webp",
-          "bytes": 27680,
-          "sha256": "8fa8cb54c2d81b38208f697b9c18148d976ffb19d3cd8ed6f3b3a6a959b695f8",
+          "bytes": 27340,
+          "sha256": "05c86e7c293ce07d0538d5d360f32aa362640ec96cd647b4628e8e2c39d5f20d",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "797cc3ae0e15e2d5d61360cd2d3b757918b40bf9e19bb7b41b1feb316b4650a4",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "2b823afbbb32034ae992d56c4309a23275ae76ff5fc978e3f9f0bcbf3fc8a81e",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Dziennik",
       "alt": "Zrzut konsoli MCP-AIO w motywie Papier: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.72, język zrzutu PL."
     },
@@ -274,29 +274,29 @@
         640,
         1280
       ],
-      "folder": "a23a382544d7",
+      "folder": "4a272e87cf2f",
       "files": {
-        "640": "/images/gallery/a23a382544d7/pl-graphite-overview-640.webp",
-        "1280": "/images/gallery/a23a382544d7/pl-graphite-overview-1280.webp"
+        "640": "/images/gallery/4a272e87cf2f/pl-graphite-overview-640.webp",
+        "1280": "/images/gallery/4a272e87cf2f/pl-graphite-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-graphite-overview-640.webp",
-          "bytes": 17362,
-          "sha256": "8523748e64da1a367e542ba760693a38cb97df4a91378cc53d010d0f203aa81d",
+          "bytes": 17022,
+          "sha256": "bc9fb826f27d80e94c4760e0f54b066cfcb55d598bc148e2fd285cfc2924ecc5",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-graphite-overview-1280.webp",
-          "bytes": 61254,
-          "sha256": "b2773809d2667148a748ac2ccf78f53046ed80ef0d79a89fad7b30e9c2ff26c3",
+          "bytes": 58612,
+          "sha256": "46933f3c956d94981bc9830b5923240dbb89b444d6610a30ee309d159e9bf0f2",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "a23a382544d73e9c103e2fbabdef4983725038d154101890e873ce85c8940750",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "4a272e87cf2fea99412f9985a8893c97101bcef0887caceadf22b7345bcd36f5",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Narzędzia MCP po grupach",
       "alt": "Zrzut konsoli MCP-AIO w motywie Grafit: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.72, język zrzutu PL."
     },
@@ -312,29 +312,29 @@
         640,
         1280
       ],
-      "folder": "8a420c437531",
+      "folder": "29bd053420b8",
       "files": {
-        "640": "/images/gallery/8a420c437531/pl-graphite-costs-640.webp",
-        "1280": "/images/gallery/8a420c437531/pl-graphite-costs-1280.webp"
+        "640": "/images/gallery/29bd053420b8/pl-graphite-costs-640.webp",
+        "1280": "/images/gallery/29bd053420b8/pl-graphite-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-graphite-costs-640.webp",
-          "bytes": 9376,
-          "sha256": "a1a504b53c8923498dc79f3f5e992742de85a73eb5d6a967554293c196a58ab9",
+          "bytes": 9802,
+          "sha256": "2288e0ae251becf5150019c049218bf7da57dcda9bd30417380d0a08564c32bc",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-graphite-costs-1280.webp",
-          "bytes": 30286,
-          "sha256": "1ddbb66e28dc06649f498870c947be5a24d01c0852a1e5f3dbd2a6815a5e7de9",
+          "bytes": 31386,
+          "sha256": "3f15c78d3327ca5a3c36760823aea0aa5451d772a01193e4e0b65ed153db9985",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "8a420c43753143745ebba056186d11605db9bc4dea6e4bbce9fc1c2cfb4a3ef9",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "29bd053420b87188264b7af5a2744da654fdfa26dc4b8f067379fbb51c183dee",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Koszty tokenów",
       "alt": "Zrzut konsoli MCP-AIO w motywie Grafit: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.72, język zrzutu PL."
     },
@@ -350,29 +350,29 @@
         640,
         1280
       ],
-      "folder": "927e142c76db",
+      "folder": "64e5b30544c2",
       "files": {
-        "640": "/images/gallery/927e142c76db/pl-graphite-audit-640.webp",
-        "1280": "/images/gallery/927e142c76db/pl-graphite-audit-1280.webp"
+        "640": "/images/gallery/64e5b30544c2/pl-graphite-audit-640.webp",
+        "1280": "/images/gallery/64e5b30544c2/pl-graphite-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-graphite-audit-640.webp",
-          "bytes": 8640,
-          "sha256": "1570a66d7c4b67e8be7bedaea2b085cedb1545fcd7a3298997ca26e3d4332e99",
+          "bytes": 8394,
+          "sha256": "b822ef4a9d338fd0c777b8d7638c740629e225f56b88b2382737ce92f772bcf4",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-graphite-audit-1280.webp",
-          "bytes": 27564,
-          "sha256": "0f637bac6ed441516c91dd1b17e3945b0c9e7e8ca0bd27c10d76a3ccea1b8acd",
+          "bytes": 26876,
+          "sha256": "9b15b7fc58c9fc1a05c887fc2981ec89c1cc88e761c947bed9c23797085c449e",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "927e142c76db061a3b31d17f2c6abaf4466a187af9fb39c5c223447f15c99f85",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "64e5b30544c2437fdfd4bd61c088f14e499f582aa0348febdc97a12f867ca6dc",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Dziennik",
       "alt": "Zrzut konsoli MCP-AIO w motywie Grafit: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.72, język zrzutu PL."
     },
@@ -388,29 +388,29 @@
         640,
         1280
       ],
-      "folder": "20cbaf16b759",
+      "folder": "c578395e0d8a",
       "files": {
-        "640": "/images/gallery/20cbaf16b759/pl-sand-overview-640.webp",
-        "1280": "/images/gallery/20cbaf16b759/pl-sand-overview-1280.webp"
+        "640": "/images/gallery/c578395e0d8a/pl-sand-overview-640.webp",
+        "1280": "/images/gallery/c578395e0d8a/pl-sand-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-sand-overview-640.webp",
-          "bytes": 18058,
-          "sha256": "ab9946fba0e6dff24ef76d0bac43f48acbc3f86aac2c9d1cafaa6f12f1cfefcc",
+          "bytes": 17522,
+          "sha256": "ce6d630fae1d62c47ab98f86c47862677e5c1e2b4e34d71b54c8e1006a53406d",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-sand-overview-1280.webp",
-          "bytes": 61068,
-          "sha256": "fd106b07224f9f491420e88a291a19d5d446e79560cefc1ae595a6f55e193991",
+          "bytes": 57718,
+          "sha256": "36600615d7f19e8eec105afaa3cba5cfa56e16b24605d01916173d2ea5575701",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "20cbaf16b7593c467b7c35db5032bf339246b63af09eb37d413919c90d05cdbf",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "c578395e0d8a2addd8248d72c9de6c9308aa90c16620b8da3693f2bbf1ded377",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Narzędzia MCP po grupach",
       "alt": "Zrzut konsoli MCP-AIO w motywie Piasek: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.72, język zrzutu PL."
     },
@@ -426,29 +426,29 @@
         640,
         1280
       ],
-      "folder": "b7fc61f18ab7",
+      "folder": "78a6f0cefe57",
       "files": {
-        "640": "/images/gallery/b7fc61f18ab7/pl-sand-costs-640.webp",
-        "1280": "/images/gallery/b7fc61f18ab7/pl-sand-costs-1280.webp"
+        "640": "/images/gallery/78a6f0cefe57/pl-sand-costs-640.webp",
+        "1280": "/images/gallery/78a6f0cefe57/pl-sand-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-sand-costs-640.webp",
-          "bytes": 9584,
-          "sha256": "847c359928d9e0e3a0ffad672c95069e0acdf8efd97b2603bbbb1cf80c447f6a",
+          "bytes": 9442,
+          "sha256": "5e111c16ec753ff94aa14966b1afaa02ec356e79c5a644f1995768d272aae596",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-sand-costs-1280.webp",
-          "bytes": 29530,
-          "sha256": "a17bfc0675f9842db4806cdcc6d3bc450d2ae33eeab72347cf240e344d87ebe5",
+          "bytes": 30156,
+          "sha256": "7e1b53fb2413e2d4c3260c8d94e3434152ada6e6fe373b189b696d43b250d9a9",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "b7fc61f18ab77be3e4b85f329199a6955a04bdf18d20998db04c0e7ce4bb6dd6",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "78a6f0cefe57d7ebb9413e4de1df5666ebc751bd60fb68fdfc97be64dddb6d30",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Koszty tokenów",
       "alt": "Zrzut konsoli MCP-AIO w motywie Piasek: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.72, język zrzutu PL."
     },
@@ -464,29 +464,29 @@
         640,
         1280
       ],
-      "folder": "ebe7669f6d04",
+      "folder": "2760c24df23e",
       "files": {
-        "640": "/images/gallery/ebe7669f6d04/pl-sand-audit-640.webp",
-        "1280": "/images/gallery/ebe7669f6d04/pl-sand-audit-1280.webp"
+        "640": "/images/gallery/2760c24df23e/pl-sand-audit-640.webp",
+        "1280": "/images/gallery/2760c24df23e/pl-sand-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-sand-audit-640.webp",
-          "bytes": 8104,
-          "sha256": "8edbc492b5ff9f59cf4de5b78f9c23d395f8e37e048664c294d07b87390a1040",
+          "bytes": 8524,
+          "sha256": "62f884a8f0b95ca623c687669bb9ff6f33593db1acc21cf766cccae147757772",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-sand-audit-1280.webp",
-          "bytes": 26168,
-          "sha256": "ab6debcfefff9229958ce8b99216797d65cf1c76b9823ec9d88483ad26321a0e",
+          "bytes": 25778,
+          "sha256": "6643db067e0a389dec47c98b0bc3b4edd214705247631eac5d07610aea6d45b5",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "ebe7669f6d04e945ac4b0c18239964244b4f276239e2a175eaad579772c2a3f8",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "2760c24df23e9968e6eda0ef3748e96377cdf90b11433dca172f394f9286ab81",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Dziennik",
       "alt": "Zrzut konsoli MCP-AIO w motywie Piasek: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.72, język zrzutu PL."
     },
@@ -502,29 +502,29 @@
         640,
         1280
       ],
-      "folder": "5220bda63f7e",
+      "folder": "ba56d183a761",
       "files": {
-        "640": "/images/gallery/5220bda63f7e/pl-nord-overview-640.webp",
-        "1280": "/images/gallery/5220bda63f7e/pl-nord-overview-1280.webp"
+        "640": "/images/gallery/ba56d183a761/pl-nord-overview-640.webp",
+        "1280": "/images/gallery/ba56d183a761/pl-nord-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-nord-overview-640.webp",
-          "bytes": 15930,
-          "sha256": "fd452b824b3e0ab39dc43f232eadda94e60d274d9e0379bd594895f5d7f43f53",
+          "bytes": 15692,
+          "sha256": "93a612c3221ddd05da04f23cbbe08e778923de1e660e19d8593f8f36053642de",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-nord-overview-1280.webp",
-          "bytes": 56072,
-          "sha256": "e592e8acff829e22e1cc6e3d9d7e349bce28aebdb0f2f7604c22cc77a1fbe368",
+          "bytes": 53658,
+          "sha256": "ce7ade5fa5317dc992a0175d43cd5bcd0f478536c44dc6b9918bc41310f564fa",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "5220bda63f7e11ae506710d6ef2582d212c6bbd1629f8624a794c4801dcf8380",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "ba56d183a761392e3c2ef30d1243c72c9fd262a0ee2b24c3d0bf150249fd9c44",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Narzędzia MCP po grupach",
       "alt": "Zrzut konsoli MCP-AIO w motywie Nord: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.72, język zrzutu PL."
     },
@@ -540,29 +540,29 @@
         640,
         1280
       ],
-      "folder": "4032ec420a68",
+      "folder": "a03e79efb54c",
       "files": {
-        "640": "/images/gallery/4032ec420a68/pl-nord-costs-640.webp",
-        "1280": "/images/gallery/4032ec420a68/pl-nord-costs-1280.webp"
+        "640": "/images/gallery/a03e79efb54c/pl-nord-costs-640.webp",
+        "1280": "/images/gallery/a03e79efb54c/pl-nord-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-nord-costs-640.webp",
-          "bytes": 8766,
-          "sha256": "20b7e6d8d5fb3793db7d82c975eb2005e054519c648986c04cfccb09964e6f53",
+          "bytes": 8770,
+          "sha256": "9889b1753e738468005df8cd186a22ce6cf2043c03c6e6a917c1624fd1e165af",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-nord-costs-1280.webp",
-          "bytes": 29012,
-          "sha256": "b73668292c4cc46daf14d5b43b1debdb6e5fbf1389c8ca547c6253b30ec35733",
+          "bytes": 29400,
+          "sha256": "fba1bc8b547225e392378979831184a870fcf2ca6f9bb34b7e5c307e0f30f0d6",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "4032ec420a68639642cf312166ac84477c8fd913041d5be254d86a109f24aef7",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "a03e79efb54c01ee083d3a15c5d974bf4cf7075d6236a0ded7cd6e0a4130a01b",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Koszty tokenów",
       "alt": "Zrzut konsoli MCP-AIO w motywie Nord: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.72, język zrzutu PL."
     },
@@ -578,29 +578,29 @@
         640,
         1280
       ],
-      "folder": "ca8c145b50f1",
+      "folder": "82866feaa0e6",
       "files": {
-        "640": "/images/gallery/ca8c145b50f1/pl-nord-audit-640.webp",
-        "1280": "/images/gallery/ca8c145b50f1/pl-nord-audit-1280.webp"
+        "640": "/images/gallery/82866feaa0e6/pl-nord-audit-640.webp",
+        "1280": "/images/gallery/82866feaa0e6/pl-nord-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-nord-audit-640.webp",
-          "bytes": 7650,
-          "sha256": "24b935bcf8e4339ad60e2086824233549056d527a56944cca1c0fe4acd14f2aa",
+          "bytes": 7466,
+          "sha256": "3ac1e687d56394d1bbfb819dde237f4d8f49b86fdc8e08f013a5dfe8a485b957",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-nord-audit-1280.webp",
-          "bytes": 25542,
-          "sha256": "beac802730c96eac3fec2edc09502ad7dba7fd330a28f82d85fe90fc3e63212d",
+          "bytes": 25102,
+          "sha256": "55a2c91c15eca0ded68e6f8fd53c51fd6edd549c6860f4d5c2f44298f4c78328",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "ca8c145b50f1335379cdaed5ddf9cc55b3d2377b782ae891a07e1ca4cfab62aa",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "82866feaa0e6f70f7997645ec115d0f9fbd2263c50312a0d4503d464c4c61cde",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Dziennik",
       "alt": "Zrzut konsoli MCP-AIO w motywie Nord: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.72, język zrzutu PL."
     },
@@ -616,29 +616,29 @@
         640,
         1280
       ],
-      "folder": "051cf393a23a",
+      "folder": "40204c29a43f",
       "files": {
-        "640": "/images/gallery/051cf393a23a/pl-contrast-overview-640.webp",
-        "1280": "/images/gallery/051cf393a23a/pl-contrast-overview-1280.webp"
+        "640": "/images/gallery/40204c29a43f/pl-contrast-overview-640.webp",
+        "1280": "/images/gallery/40204c29a43f/pl-contrast-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-contrast-overview-640.webp",
-          "bytes": 25260,
-          "sha256": "44223f6ee33a2eb05f0e1e8fdf95a3ffe656625595c2518ba57f3577216505cc",
+          "bytes": 24314,
+          "sha256": "faa7c9b0409e66861a48158cc6bac34caa1a9bfe13f6606f5fdecb32ab156163",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-contrast-overview-1280.webp",
-          "bytes": 78534,
-          "sha256": "eb28cedae6693ffa6313ca2612b26ad4e5c030c4e070c3ac8ef2831f3b1cc16e",
+          "bytes": 75194,
+          "sha256": "aa34a3145f04f331c2459103fcee834430ff8010a078bf546629630f9fef5485",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "051cf393a23af08c5eebd3f5586761b4a8234e812fddbbe2da2b79c1007532c6",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "40204c29a43f9cdc38a52a966fbe59c1cd8f94f523add6d3fba83f50cfa1a751",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Narzędzia MCP po grupach",
       "alt": "Zrzut konsoli MCP-AIO w motywie Wysoki kontrast: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.72, język zrzutu PL."
     },
@@ -654,29 +654,29 @@
         640,
         1280
       ],
-      "folder": "9a430db6f569",
+      "folder": "3e21a4c918df",
       "files": {
-        "640": "/images/gallery/9a430db6f569/pl-contrast-costs-640.webp",
-        "1280": "/images/gallery/9a430db6f569/pl-contrast-costs-1280.webp"
+        "640": "/images/gallery/3e21a4c918df/pl-contrast-costs-640.webp",
+        "1280": "/images/gallery/3e21a4c918df/pl-contrast-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-contrast-costs-640.webp",
-          "bytes": 12900,
-          "sha256": "9aed9ea7a3371d8a975573d3e67dd75dd1f1bad3887d2c130dda47739b3dd8c6",
+          "bytes": 12836,
+          "sha256": "86d98346cfdfe8ad3b3d27aedb49461399278d08f62b940afd29ef4464d7d8ca",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-contrast-costs-1280.webp",
-          "bytes": 36850,
-          "sha256": "f9255e16eefa388e58bb4f63ff9a9c4eb1bdd25eb0651d8e85c527a774a7eb98",
+          "bytes": 37326,
+          "sha256": "5efb0bbe1c93b8480907c60bdb6c2714626608824badd5a879945df39a5163f7",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "9a430db6f56991914e9c19694ec7c5ef67733e5e6fe51c739e3cc5241f8deaca",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "3e21a4c918df79394e389686db26af8c8659394b1f94d73100cb2f769d418d1c",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Koszty tokenów",
       "alt": "Zrzut konsoli MCP-AIO w motywie Wysoki kontrast: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.72, język zrzutu PL."
     },
@@ -692,29 +692,29 @@
         640,
         1280
       ],
-      "folder": "de20c727b5ff",
+      "folder": "21000f51e303",
       "files": {
-        "640": "/images/gallery/de20c727b5ff/pl-contrast-audit-640.webp",
-        "1280": "/images/gallery/de20c727b5ff/pl-contrast-audit-1280.webp"
+        "640": "/images/gallery/21000f51e303/pl-contrast-audit-640.webp",
+        "1280": "/images/gallery/21000f51e303/pl-contrast-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-contrast-audit-640.webp",
-          "bytes": 11784,
-          "sha256": "153d883ab5cff3448091499156a2e27b864f3f330235af554e77e56ba57c8257",
+          "bytes": 11432,
+          "sha256": "5b694bce9cd9800f058c91e82999b78b027d6dc852f4933a4c3d1401fdd7366b",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-contrast-audit-1280.webp",
-          "bytes": 33372,
-          "sha256": "82802a83328f96147a9ff58bcb43767605dd1584cdb7adea689d0cbbd9925655",
+          "bytes": 32560,
+          "sha256": "47462c09514f74ed53e25464fac42b7a4fd1a0d78b15451829e6bc5354736907",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "de20c727b5ff1e4d3b6ee1041fbaf9bb124f0bee07452ba526a89ac652d9011a",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "21000f51e303b5a2824c46b47aef8375b9847152afeb078044c7b242d1a61f33",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Dziennik",
       "alt": "Zrzut konsoli MCP-AIO w motywie Wysoki kontrast: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.72, język zrzutu PL."
     },
@@ -730,29 +730,29 @@
         640,
         1280
       ],
-      "folder": "2da01d993ce6",
+      "folder": "837004c42475",
       "files": {
-        "640": "/images/gallery/2da01d993ce6/pl-solarized-overview-640.webp",
-        "1280": "/images/gallery/2da01d993ce6/pl-solarized-overview-1280.webp"
+        "640": "/images/gallery/837004c42475/pl-solarized-overview-640.webp",
+        "1280": "/images/gallery/837004c42475/pl-solarized-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-solarized-overview-640.webp",
-          "bytes": 18498,
-          "sha256": "96e22c97dcbf335ae54d35e735ae29527810ddbdf373de4f382d9a0fb83b01fd",
+          "bytes": 17988,
+          "sha256": "14e3cef0dea4526502da8027f204ef7250d77d2d982928964951326858c36643",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-solarized-overview-1280.webp",
-          "bytes": 63134,
-          "sha256": "5cd3525d65720ec106a30679791330130088c08ddb91654cf044a8652a976870",
+          "bytes": 60518,
+          "sha256": "8e3d703293578b8c8227c5bf6ed138a1a893428e49354a64d21b46fdf7ef9def",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "2da01d993ce67428663bbdff46261c69ea3b5f1764a65f3938613ba5894b040d",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "837004c42475801939b748d78ca8e7e8dcf448c2935c08b982c9f0aed508d21a",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Narzędzia MCP po grupach",
       "alt": "Zrzut konsoli MCP-AIO w motywie Solarized: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.72, język zrzutu PL."
     },
@@ -768,29 +768,29 @@
         640,
         1280
       ],
-      "folder": "8df9456d68e4",
+      "folder": "743265299bba",
       "files": {
-        "640": "/images/gallery/8df9456d68e4/pl-solarized-costs-640.webp",
-        "1280": "/images/gallery/8df9456d68e4/pl-solarized-costs-1280.webp"
+        "640": "/images/gallery/743265299bba/pl-solarized-costs-640.webp",
+        "1280": "/images/gallery/743265299bba/pl-solarized-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-solarized-costs-640.webp",
-          "bytes": 9656,
-          "sha256": "9a2c5b5c505eac02e036ead2945bc3cfa904e2ee09ad88554489a6e1132dc1d5",
+          "bytes": 9492,
+          "sha256": "4a14f68148a2ad67e9d6476d6b311fadcf4107315e49601107a3f80682208738",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-solarized-costs-1280.webp",
-          "bytes": 30446,
-          "sha256": "d329fdd49e89c684d127683e27fd0cab3bc0e3284e868ae360efcb3da45bd461",
+          "bytes": 31120,
+          "sha256": "dba7c329468d48f522b9f6b8f3a025e2ec6256aa9264d430e9d1cc0ec47e495d",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "8df9456d68e418138ee5aeb52c74cf94e75c7483d32a3e289e125e1e612b2afa",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "743265299bbaaafe83c6fb1a67e469d4fad5b6c50ab663f78a2ac4cb8aa0823c",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Koszty tokenów",
       "alt": "Zrzut konsoli MCP-AIO w motywie Solarized: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.72, język zrzutu PL."
     },
@@ -806,29 +806,29 @@
         640,
         1280
       ],
-      "folder": "866dd1b46470",
+      "folder": "65475e7ac3af",
       "files": {
-        "640": "/images/gallery/866dd1b46470/pl-solarized-audit-640.webp",
-        "1280": "/images/gallery/866dd1b46470/pl-solarized-audit-1280.webp"
+        "640": "/images/gallery/65475e7ac3af/pl-solarized-audit-640.webp",
+        "1280": "/images/gallery/65475e7ac3af/pl-solarized-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-solarized-audit-640.webp",
-          "bytes": 8744,
-          "sha256": "9a2dfb681db32480dc2ffce55bdf5dd2fd3cbe61a8fc7a274bcc045bb8d1af27",
+          "bytes": 8498,
+          "sha256": "4e283f25f4a6e944b6af442e2ab9f1271f55f48553633b73a3bab59e1c60560d",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-solarized-audit-1280.webp",
-          "bytes": 28080,
-          "sha256": "aeec66ebbc5b39e89fee444fb1f395d4964e77d4c54310d45f4748fac7c2c0e0",
+          "bytes": 27484,
+          "sha256": "2f683e9bd1232372a6386c649c8cdb41be0bbdcc432ad67449457bc6bc22a4b7",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "866dd1b464704731d6c5e0667a2678c59cb406c5c62c9a82a77d094127a4802b",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "65475e7ac3af220a3c323425d14ac4007bd9db86cb5678a6b05034628aef749c",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Dziennik",
       "alt": "Zrzut konsoli MCP-AIO w motywie Solarized: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.72, język zrzutu PL."
     },
@@ -844,29 +844,29 @@
         640,
         1280
       ],
-      "folder": "d371800ee041",
+      "folder": "081872f6824d",
       "files": {
-        "640": "/images/gallery/d371800ee041/pl-pastel-overview-640.webp",
-        "1280": "/images/gallery/d371800ee041/pl-pastel-overview-1280.webp"
+        "640": "/images/gallery/081872f6824d/pl-pastel-overview-640.webp",
+        "1280": "/images/gallery/081872f6824d/pl-pastel-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-pastel-overview-640.webp",
-          "bytes": 17686,
-          "sha256": "192ad48cea195585893831364b81143211af1cc341db3980753c0dc0c1e7b03c",
+          "bytes": 17292,
+          "sha256": "5db8c62920f103f801b4ecac080f19361fd84feb3fe659791a993f0fa04bfe91",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-pastel-overview-1280.webp",
-          "bytes": 61018,
-          "sha256": "b8e820e7c09bf4e6c3f125b3afc6c63249b7c39e44038984bf6c87ae2070895e",
+          "bytes": 57786,
+          "sha256": "06c0b177ba671b06b4a8341360d350b8c47606fa29e2f8f3a6ea152bff0ff2dd",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "d371800ee04180daa3f071a6d34e142acdbf3d1fe30ad52c2b16d52991116e09",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "081872f6824d5630dda4aecbeee8d202414d5e87bc742aae3426ab4bd250476a",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Narzędzia MCP po grupach",
       "alt": "Zrzut konsoli MCP-AIO w motywie Pastel: widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP. Wersja 0.1.72, język zrzutu PL."
     },
@@ -882,29 +882,29 @@
         640,
         1280
       ],
-      "folder": "3026b16202a0",
+      "folder": "82d59b53ec51",
       "files": {
-        "640": "/images/gallery/3026b16202a0/pl-pastel-costs-640.webp",
-        "1280": "/images/gallery/3026b16202a0/pl-pastel-costs-1280.webp"
+        "640": "/images/gallery/82d59b53ec51/pl-pastel-costs-640.webp",
+        "1280": "/images/gallery/82d59b53ec51/pl-pastel-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-pastel-costs-640.webp",
-          "bytes": 9632,
-          "sha256": "f46b4c72df47ca117b8b018df2bce7271fa19e6f19e39ede1210a3e1c50da116",
+          "bytes": 9138,
+          "sha256": "2fc13cda4f7a6258999b3ec7bcff5fc14f6fd72431a2a5f1f65daffb0b765504",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-pastel-costs-1280.webp",
-          "bytes": 29370,
-          "sha256": "e6ff08e903f3b4f3e37c42601b1d9d11537d7362bc93bf31d00b86d1e568c906",
+          "bytes": 29998,
+          "sha256": "019d00038bb3775a4f990eda866ed8e99f804ba2513c5a010e21632b85acd615",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "3026b16202a05ea09e9ae453750e3417e928ce3661c91ae4afcffd6238a3f1d1",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "82d59b53ec51c674b604a68d4f9acc7677b73ba3957c1f6e9363b89a8a674fa5",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Koszty tokenów",
       "alt": "Zrzut konsoli MCP-AIO w motywie Pastel: widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu. Wersja 0.1.72, język zrzutu PL."
     },
@@ -920,29 +920,29 @@
         640,
         1280
       ],
-      "folder": "49915ae2c762",
+      "folder": "a1265dbc7587",
       "files": {
-        "640": "/images/gallery/49915ae2c762/pl-pastel-audit-640.webp",
-        "1280": "/images/gallery/49915ae2c762/pl-pastel-audit-1280.webp"
+        "640": "/images/gallery/a1265dbc7587/pl-pastel-audit-640.webp",
+        "1280": "/images/gallery/a1265dbc7587/pl-pastel-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-pastel-audit-640.webp",
-          "bytes": 8210,
-          "sha256": "17ed1a746e5c9294fa27be92d336767b0d916d9d0dab9085430bc6c66d25f382",
+          "bytes": 7974,
+          "sha256": "64be505c43031da02af2e55378ee692b76540e117210f84d08713bf39f178f2b",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-pastel-audit-1280.webp",
-          "bytes": 26084,
-          "sha256": "8d7125948e88c329700b55e2412d1405e25970f0274aa4f54db462e8f65dbdf1",
+          "bytes": 25466,
+          "sha256": "28a233806b48e456a49bf46ac63f068974f125e439da2412f39044dd80f1c4d8",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "49915ae2c762c9899c302ad216e835dc834f0feb1272985b42abad247f56b3e4",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "a1265dbc7587d502f2fecf13f3c1ecec55fe2b73abe3bd04acc9a143deddf0ee",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Dziennik",
       "alt": "Zrzut konsoli MCP-AIO w motywie Pastel: widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem. Wersja 0.1.72, język zrzutu PL."
     }
@@ -960,29 +960,29 @@
         640,
         1280
       ],
-      "folder": "326054ce8a8f",
+      "folder": "d5851f62da1f",
       "files": {
-        "640": "/images/gallery/326054ce8a8f/pl-phosphor-quality-640.webp",
-        "1280": "/images/gallery/326054ce8a8f/pl-phosphor-quality-1280.webp"
+        "640": "/images/gallery/d5851f62da1f/pl-phosphor-quality-640.webp",
+        "1280": "/images/gallery/d5851f62da1f/pl-phosphor-quality-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-quality-640.webp",
-          "bytes": 14524,
-          "sha256": "0837c2aa5793405c21b72e8600e0388ef213d4032a2451bd1df48ad620e97b08",
+          "bytes": 13790,
+          "sha256": "26d5184751737097e66eb95a6955ef00c7847df580ce1519fe631ed59309701a",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-quality-1280.webp",
-          "bytes": 50172,
-          "sha256": "15b49bb67d78d08a1f75dfc67622e0f895dafc2e67f28cbc644daa53bfeeb8ce",
+          "bytes": 48136,
+          "sha256": "476208ac4be6265b08be09eaea907e15c0d89ed6800b0098f150a5038f7e77c5",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "326054ce8a8f28ebb6a842a82ca6cfbbd25317c672d0dd8d177603f14e9222f8",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "d5851f62da1f225c0b1a0e31a653ebf40692241ee2d5a000786857dfc8423f91",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Jakość wyszukiwania narzędzi",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów do control12, panelem ślepego pomiaru bazowego vs po poprawkach, tabelą zestawów pomiarowych, grupą tuningową i sumą zbiorczą. Wersja 0.1.72, język zrzutu PL."
     },
@@ -998,29 +998,29 @@
         640,
         1280
       ],
-      "folder": "1623cfb606ef",
+      "folder": "de152574faf8",
       "files": {
-        "640": "/images/gallery/1623cfb606ef/pl-phosphor-learning-640.webp",
-        "1280": "/images/gallery/1623cfb606ef/pl-phosphor-learning-1280.webp"
+        "640": "/images/gallery/de152574faf8/pl-phosphor-learning-640.webp",
+        "1280": "/images/gallery/de152574faf8/pl-phosphor-learning-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-learning-640.webp",
-          "bytes": 12364,
-          "sha256": "3e13edcabfcace62eef9bb86df30c997113e1397b4b8b064293e0767118da7a9",
+          "bytes": 12028,
+          "sha256": "ebda141631601192225137044a24d5a3c85f3eb28637a42411756d4ea5ad4994",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-learning-1280.webp",
-          "bytes": 43780,
-          "sha256": "5cba2649691436eb6c71ba0463207767cfad99cede120111d2db397e72541cad",
+          "bytes": 43242,
+          "sha256": "0758fbaf451b58b187ba7aa42284ebf265c09c8f583c6127e94846654f13d3d9",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "1623cfb606efab78bdde1bc7b9b550f58b1528c8696288e6626f9770a29e1ec8",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "de152574faf8539de4c767f9d4e61f51bf0a3eb6b7667ecfc16b5ca06c1e0adf",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Nauka z użycia",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Nauki z użycia ze zrzutem przewiniętym do danych z serwera: podpowiedź następnego narzędzia, nieudane wywołania i najczęściej używane narzędzia. Wersja 0.1.72, język zrzutu PL."
     },
@@ -1036,29 +1036,29 @@
         640,
         1280
       ],
-      "folder": "f0a25318504a",
+      "folder": "b514220eeeaf",
       "files": {
-        "640": "/images/gallery/f0a25318504a/pl-phosphor-search-640.webp",
-        "1280": "/images/gallery/f0a25318504a/pl-phosphor-search-1280.webp"
+        "640": "/images/gallery/b514220eeeaf/pl-phosphor-search-640.webp",
+        "1280": "/images/gallery/b514220eeeaf/pl-phosphor-search-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-search-640.webp",
-          "bytes": 13464,
-          "sha256": "5683e55a7d8f02fc0ee90b4bedbddbf23599c2610996cda41d5d8f4fbd5c3a39",
+          "bytes": 12952,
+          "sha256": "f51a808cca5f9802bac25af315553fe1905abbd3b1430915257cdc07b329604d",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-search-1280.webp",
-          "bytes": 48886,
-          "sha256": "eb466842bb193a838551ce6096b82a6f9652cc347a4d2c5eb00b764c98193590",
+          "bytes": 47682,
+          "sha256": "d7c4600cbffeed31a7641bd76ddc788702e584693ab11c174ec3839265ba978c",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "f0a25318504af46725cdc6455fd81ab84f9044873783ad6b3c6136a9b8686d09",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "b514220eeeaf9c9871cd9506320d95dcc60424cb637b5e8bf6e43bdb9e882e18",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Próbnik wyszukiwania",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami. Wersja 0.1.72, język zrzutu PL."
     },
@@ -1074,29 +1074,29 @@
         640,
         1280
       ],
-      "folder": "5cd03aefad9b",
+      "folder": "bdc3d78d9e09",
       "files": {
-        "640": "/images/gallery/5cd03aefad9b/pl-phosphor-feedback-640.webp",
-        "1280": "/images/gallery/5cd03aefad9b/pl-phosphor-feedback-1280.webp"
+        "640": "/images/gallery/bdc3d78d9e09/pl-phosphor-feedback-640.webp",
+        "1280": "/images/gallery/bdc3d78d9e09/pl-phosphor-feedback-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-feedback-640.webp",
-          "bytes": 8464,
-          "sha256": "7cf389e8ba4af5fc2ecee923d5b25fca57307d7b3f2dd10a2e3c2f2532c218eb",
+          "bytes": 11302,
+          "sha256": "0764218476f0c84848cdded319aac07e305ab02de65fba46d900ef5c91e9f5f4",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-feedback-1280.webp",
-          "bytes": 28504,
-          "sha256": "6f7c8899b11bddbb89df63271e6f8ec75bb7c5f94a5022a7f9f6935425f11860",
+          "bytes": 37898,
+          "sha256": "57fd360e112a07a538d45de69a2f3bd769654eed933c57dc8b41b823390e6699",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "5cd03aefad9bab7499873271c9f19bb8230e67bc1f94c6cc66ce52d4952239a1",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "bdc3d78d9e09dce3e9816de0a667c326e59e75ce8cbe596f01f9bd255af79116",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Zgłoszenia agenta",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Zgłoszeń agenta z filtrami typu, narzędzia i zakresu czasu, aktywnym filtrem typu i licznikami z GET /api/feedback. Wersja 0.1.72, język zrzutu PL."
     },
@@ -1112,29 +1112,29 @@
         640,
         1280
       ],
-      "folder": "7997cc94af55",
+      "folder": "c2a73d946a49",
       "files": {
-        "640": "/images/gallery/7997cc94af55/pl-phosphor-feedbackReview-640.webp",
-        "1280": "/images/gallery/7997cc94af55/pl-phosphor-feedbackReview-1280.webp"
+        "640": "/images/gallery/c2a73d946a49/pl-phosphor-feedbackReview-640.webp",
+        "1280": "/images/gallery/c2a73d946a49/pl-phosphor-feedbackReview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-feedbackReview-640.webp",
-          "bytes": 10978,
-          "sha256": "84fc090b8179cb4b571ca28546ff7c3f52779566ad35f49b723b53bcb50cd58d",
+          "bytes": 10760,
+          "sha256": "a72bedfcae86a2931332bbd7e744e0a41b6a47c2a604ef37331bb4fb0549da84",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-feedbackReview-1280.webp",
-          "bytes": 39858,
-          "sha256": "79c7a9517e9a737098f2b5700e9ba15a459f627935e583cc38b1e878e62bd992",
+          "bytes": 38702,
+          "sha256": "6aa50269b1623f7c8ad95f83436041be9af75873e8748c603f304af44eb3d00b",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "7997cc94af55079b1fe2ffe4f14adcce9f38c5f3f67898a7f7ed7905f3daad01",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "c2a73d946a491457a6fb4d52d7a60d52cfcdee29568076d4c56fba3ac297dc0a",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Zgłoszenia agenta",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Feedbacku agentów z prawdziwego GET /api/feedback: statusy new, reviewed i quarantined (Nowy, Sprawdzony, W kwarantannie), znacznik suspicious, akcje Oznacz jako sprawdzony, Przenieś do kwarantanny i Przywróć jako nowy przez POST /api/feedback/:id/review, dialog potwierdzenia kwarantanny, filtr statusu z liczbą wpisów w każdym statusie z statusCounts przed filtrem statusu, jeden komunikat aria-live i czytelny błąd 401/403 bez traces:write. Wersja 0.1.72, język zrzutu PL."
     },
@@ -1150,29 +1150,29 @@
         640,
         1280
       ],
-      "folder": "d486ce31fb31",
+      "folder": "2b4fdf6c3336",
       "files": {
-        "640": "/images/gallery/d486ce31fb31/pl-phosphor-discovery-640.webp",
-        "1280": "/images/gallery/d486ce31fb31/pl-phosphor-discovery-1280.webp"
+        "640": "/images/gallery/2b4fdf6c3336/pl-phosphor-discovery-640.webp",
+        "1280": "/images/gallery/2b4fdf6c3336/pl-phosphor-discovery-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-discovery-640.webp",
-          "bytes": 12086,
-          "sha256": "12f8a455a04a92a2fc3f67457fdef5a1941de4aa4ea915f1c62fc7b8f906711b",
+          "bytes": 11438,
+          "sha256": "23d0fdf4aee6ce1bdace85f0b327d2acf4b5254e418e311021f18066a363833d",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-discovery-1280.webp",
-          "bytes": 42194,
-          "sha256": "d405b85126e3b6537715be83a6caa80b167122f7b57499763e4ccb2adf9427e1",
+          "bytes": 40354,
+          "sha256": "4d6b5c3140f727ac4eac8c2b4ce4ad83e02abe43eed604c91480456393ccdcb7",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "d486ce31fb31674ed737cfe71daa642a3e3720514e11687dcf575c94d2bf6614",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "2b4fdf6c333688ee61e4f9cbf58771056d019b933606554c585da9316a85326b",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Karta serwera i katalog",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Karty serwera i katalogu z lokalnego GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, wersja karty 0.1.72, specVersion katalogu 0.9, remotes, rozszerzenia Skills, Tasks i Events, typ mediów punktu zgłoszeń application/json, odpowiedzi ETag/304/406 i surowy JSON z kopiowaniem. Wersja 0.1.72, język zrzutu PL."
     },
@@ -1188,29 +1188,29 @@
         640,
         1280
       ],
-      "folder": "5f418f786239",
+      "folder": "40e2713b8e14",
       "files": {
-        "640": "/images/gallery/5f418f786239/pl-phosphor-deliveries-640.webp",
-        "1280": "/images/gallery/5f418f786239/pl-phosphor-deliveries-1280.webp"
+        "640": "/images/gallery/40e2713b8e14/pl-phosphor-deliveries-640.webp",
+        "1280": "/images/gallery/40e2713b8e14/pl-phosphor-deliveries-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "pl-phosphor-deliveries-640.webp",
-          "bytes": 12772,
-          "sha256": "45b13e6688be11f284cc3d0cbcd5106244d8ae0ba1979338dd9e6264e4ebca8c",
+          "bytes": 12418,
+          "sha256": "c51a4ecac6742775adde2885c57b9e11ac1b1128e4dc02fc5315ed925ff2a0a3",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "pl-phosphor-deliveries-1280.webp",
-          "bytes": 43932,
-          "sha256": "affb218a7bd4bd326775d96c49445f903387f4189b0ba71167ea735f54e2e159",
+          "bytes": 41980,
+          "sha256": "9f3553b4786191f84212da431a21c9c852ca192d8283485aba21f40690a35b7f",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "5f418f78623902474febf496ad8289e791c0d9bbfdffa172aded97aa04b1c4c5",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "40e2713b8e14be694b7a52e47c1c7216cd8ce94dce2be39f2ae560d7af5378fc",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Dostarczenia zdarzeń",
       "alt": "Zrzut konsoli MCP-AIO w motywie Retro terminal: widok Dostarczeń zdarzeń z lokalnego GET /api/events/deliveries: podsumowanie prób, dostarczonych i nieudanych z rozkładem byResult dla przefiltrowanego zbioru przed limitem, filtry wyniku i subskrypcji, limit i paginacja kursorami, lista bez treści, adresów URL, nagłówków i sekretów oraz wiersz ręcznego replay z nowym webhook-id msg_replay_… i replay: true. Wersja 0.1.72, język zrzutu PL."
     }

@@ -242,7 +242,7 @@ async function main(): Promise<void> {
     assert.ok(lazy.includes('R243') && lazy.includes('731') && lazy.includes('350') && /52[.,]12/.test(lazy), `${code}: R243 measured 731 -> 350 (-52.12%)`)
     assert.ok(lazy.includes('R248') && /of that stored snippet|dieses gespeicherten Ausschnitts|ese extracto guardado|cet extrait stocké|tego zapisanego fragmentu|цього збереженого фрагмента/.test(lazy), `${code}: R248 hash covers the stored snippet`)
     assert.ok(lazy.includes('R252') && lazy.includes('window.parent') && /host origin is pinned|pins the host origin|przypinany|festgelegt|se fija|épinglée|фіксується/.test(lazy), `${code}: R252 origin pinning and CSP note`)
-    assert.ok(lazy.includes('R253') && lazy.includes('25') && lazy.includes('59') && lazy.includes('52') && lazy.includes('console/docs/mcp-conformance.md'), `${code}: R253 conformance totals and link`)
+    assert.ok(lazy.includes('R274') && lazy.includes('75') && lazy.includes('9') && lazy.includes('52') && lazy.includes('console/docs/mcp-conformance.md'), `${code}: R274 conformance baseline totals and link`)
     assert.ok(lazy.includes('R258') && /5[.,]07/.test(lazy) && /381[.,]22/.test(lazy), `${code}: R258 USD estimate marked`)
     if (code !== 'pl') assert.equal(POLISH_ONLY.test(lazy), false, `${code}: no Polish-only diacritics in refreshed copy`)
   }

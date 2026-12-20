@@ -1,0 +1,1331 @@
+{
+  "dist": "/workspace/chats/51724990c6676908840d4277/.work/lh/dist/client",
+  "label": "after",
+  "generatedAt": "2026-12-19T23:57:11.393Z",
+  "pages": [
+    {
+      "width": 1440,
+      "lang": "en",
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docOverflow": false,
+      "title": "MCP-AIO: the most complete working environment for an MCP agent",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1568
+        },
+        {
+          "id": "security",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 10161
+        },
+        {
+          "id": "knowledge",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1506
+        },
+        {
+          "id": "console",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3422
+        },
+        {
+          "id": "proof",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1855
+        },
+        {
+          "id": "agent-ux",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2840
+        },
+        {
+          "id": "whats-new",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1578
+        },
+        {
+          "id": "install",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1894
+        },
+        {
+          "id": "connect",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1858
+        },
+        {
+          "id": "faq",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 922
+        },
+        {
+          "id": "inside",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1849
+        }
+      ],
+      "offenders": [],
+      "polishChars": 0,
+      "bodyTextSample": "Skip to content\n\nMCP server · 382 tools in 52 groups\nv0.1.72\n\nThe most complete\nplace to work for your agent\n\nMemory, sk"
+    },
+    {
+      "width": 1440,
+      "lang": "pl",
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docOverflow": false,
+      "title": "MCP-AIO: najpełniejsze środowisko pracy dla agenta MCP",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1802
+        },
+        {
+          "id": "security",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 10608
+        },
+        {
+          "id": "knowledge",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1562
+        },
+        {
+          "id": "console",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3588
+        },
+        {
+          "id": "proof",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1987
+        },
+        {
+          "id": "agent-ux",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2947
+        },
+        {
+          "id": "whats-new",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1709
+        },
+        {
+          "id": "install",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2033
+        },
+        {
+          "id": "connect",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1931
+        },
+        {
+          "id": "faq",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1009
+        },
+        {
+          "id": "inside",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2068
+        }
+      ],
+      "offenders": []
+    },
+    {
+      "width": 1440,
+      "lang": "de",
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docOverflow": false,
+      "title": "MCP-AIO: die vollständigste Arbeitsumgebung für einen MCP-Agenten",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1735
+        },
+        {
+          "id": "security",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 10948
+        },
+        {
+          "id": "knowledge",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1728
+        },
+        {
+          "id": "console",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3610
+        },
+        {
+          "id": "proof",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2013
+        },
+        {
+          "id": "agent-ux",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3032
+        },
+        {
+          "id": "whats-new",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1683
+        },
+        {
+          "id": "install",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1974
+        },
+        {
+          "id": "connect",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1880
+        },
+        {
+          "id": "faq",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 948
+        },
+        {
+          "id": "inside",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2068
+        }
+      ],
+      "offenders": []
+    },
+    {
+      "width": 1440,
+      "lang": "es",
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docOverflow": false,
+      "title": "MCP-AIO: el entorno de trabajo más completo para un agente MCP",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1828
+        },
+        {
+          "id": "security",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 10763
+        },
+        {
+          "id": "knowledge",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1728
+        },
+        {
+          "id": "console",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3509
+        },
+        {
+          "id": "proof",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1932
+        },
+        {
+          "id": "agent-ux",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3032
+        },
+        {
+          "id": "whats-new",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1762
+        },
+        {
+          "id": "install",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1973
+        },
+        {
+          "id": "connect",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1903
+        },
+        {
+          "id": "faq",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1009
+        },
+        {
+          "id": "inside",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2041
+        }
+      ],
+      "offenders": []
+    },
+    {
+      "width": 1440,
+      "lang": "fr",
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docOverflow": false,
+      "title": "MCP-AIO : l’environnement de travail le plus complet pour un agent MCP",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1748
+        },
+        {
+          "id": "security",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 10827
+        },
+        {
+          "id": "knowledge",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1615
+        },
+        {
+          "id": "console",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3535
+        },
+        {
+          "id": "proof",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1934
+        },
+        {
+          "id": "agent-ux",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2953
+        },
+        {
+          "id": "whats-new",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1709
+        },
+        {
+          "id": "install",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1974
+        },
+        {
+          "id": "connect",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1886
+        },
+        {
+          "id": "faq",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 920
+        },
+        {
+          "id": "inside",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2015
+        }
+      ],
+      "offenders": []
+    },
+    {
+      "width": 1440,
+      "lang": "uk",
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docOverflow": false,
+      "title": "MCP-AIO: найповніше робоче середовище для агента MCP",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1827
+        },
+        {
+          "id": "security",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 10951
+        },
+        {
+          "id": "knowledge",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1641
+        },
+        {
+          "id": "console",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3614
+        },
+        {
+          "id": "proof",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2002
+        },
+        {
+          "id": "agent-ux",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2999
+        },
+        {
+          "id": "whats-new",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1788
+        },
+        {
+          "id": "install",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2027
+        },
+        {
+          "id": "connect",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1961
+        },
+        {
+          "id": "faq",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 948
+        },
+        {
+          "id": "inside",
+          "width": 1440,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2060
+        }
+      ],
+      "offenders": []
+    },
+    {
+      "width": 768,
+      "lang": "en",
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docOverflow": false,
+      "title": "MCP-AIO: the most complete working environment for an MCP agent",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1944
+        },
+        {
+          "id": "security",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 13454
+        },
+        {
+          "id": "knowledge",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1960
+        },
+        {
+          "id": "console",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4076
+        },
+        {
+          "id": "proof",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2385
+        },
+        {
+          "id": "agent-ux",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4287
+        },
+        {
+          "id": "whats-new",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2141
+        },
+        {
+          "id": "install",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2367
+        },
+        {
+          "id": "connect",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2770
+        },
+        {
+          "id": "faq",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1146
+        },
+        {
+          "id": "inside",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3206
+        }
+      ],
+      "offenders": [],
+      "polishChars": 0,
+      "bodyTextSample": "Skip to content\n\nMCP server · 382 tools in 52 groups\nv0.1.72\n\nThe most complete\nplace to work for your agent\n\nMemory, sk"
+    },
+    {
+      "width": 768,
+      "lang": "pl",
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docOverflow": false,
+      "title": "MCP-AIO: najpełniejsze środowisko pracy dla agenta MCP",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2137
+        },
+        {
+          "id": "security",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 13946
+        },
+        {
+          "id": "knowledge",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1960
+        },
+        {
+          "id": "console",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4233
+        },
+        {
+          "id": "proof",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2591
+        },
+        {
+          "id": "agent-ux",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4394
+        },
+        {
+          "id": "whats-new",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2246
+        },
+        {
+          "id": "install",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2414
+        },
+        {
+          "id": "connect",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2746
+        },
+        {
+          "id": "faq",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1194
+        },
+        {
+          "id": "inside",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3364
+        }
+      ],
+      "offenders": []
+    },
+    {
+      "width": 768,
+      "lang": "de",
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docOverflow": false,
+      "title": "MCP-AIO: die vollständigste Arbeitsumgebung für einen MCP-Agenten",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2164
+        },
+        {
+          "id": "security",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 14597
+        },
+        {
+          "id": "knowledge",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2034
+        },
+        {
+          "id": "console",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4335
+        },
+        {
+          "id": "proof",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2596
+        },
+        {
+          "id": "agent-ux",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4445
+        },
+        {
+          "id": "whats-new",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2299
+        },
+        {
+          "id": "install",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2447
+        },
+        {
+          "id": "connect",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2744
+        },
+        {
+          "id": "faq",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1172
+        },
+        {
+          "id": "inside",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3417
+        }
+      ],
+      "offenders": []
+    },
+    {
+      "width": 768,
+      "lang": "es",
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docOverflow": false,
+      "title": "MCP-AIO: el entorno de trabajo más completo para un agente MCP",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2137
+        },
+        {
+          "id": "security",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 14169
+        },
+        {
+          "id": "knowledge",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2087
+        },
+        {
+          "id": "console",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4233
+        },
+        {
+          "id": "proof",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2489
+        },
+        {
+          "id": "agent-ux",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4419
+        },
+        {
+          "id": "whats-new",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2352
+        },
+        {
+          "id": "install",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2446
+        },
+        {
+          "id": "connect",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2770
+        },
+        {
+          "id": "faq",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1246
+        },
+        {
+          "id": "inside",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3338
+        }
+      ],
+      "offenders": []
+    },
+    {
+      "width": 768,
+      "lang": "fr",
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docOverflow": false,
+      "title": "MCP-AIO : l’environnement de travail le plus complet pour un agent MCP",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2136
+        },
+        {
+          "id": "security",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 14171
+        },
+        {
+          "id": "knowledge",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1987
+        },
+        {
+          "id": "console",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4282
+        },
+        {
+          "id": "proof",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2517
+        },
+        {
+          "id": "agent-ux",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4366
+        },
+        {
+          "id": "whats-new",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2246
+        },
+        {
+          "id": "install",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2474
+        },
+        {
+          "id": "connect",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2798
+        },
+        {
+          "id": "faq",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1144
+        },
+        {
+          "id": "inside",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3311
+        }
+      ],
+      "offenders": []
+    },
+    {
+      "width": 768,
+      "lang": "uk",
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docOverflow": false,
+      "title": "MCP-AIO: найповніше робоче середовище для агента MCP",
+      "sections": [
+        {
+          "id": "protections",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2222
+        },
+        {
+          "id": "security",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 14617
+        },
+        {
+          "id": "knowledge",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1987
+        },
+        {
+          "id": "console",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4365
+        },
+        {
+          "id": "proof",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2591
+        },
+        {
+          "id": "agent-ux",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 4473
+        },
+        {
+          "id": "whats-new",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2352
+        },
+        {
+          "id": "install",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2547
+        },
+        {
+          "id": "connect",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 2851
+        },
+        {
+          "id": "faq",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 1220
+        },
+        {
+          "id": "inside",
+          "width": 768,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "beyond": 0,
+          "clipped": 0,
+          "height": 3469
+        }
+      ],
+      "offenders": []
+    }
+  ]
+}

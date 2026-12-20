@@ -1,13 +1,14 @@
 import { Container } from '../components/Container'
 import { ConsoleGallery } from '../components/ConsoleGallery'
 import { CopyButton } from '../components/CopyButton'
+import { RichText } from '../components/RichText'
 import { SectionHeading } from '../components/SectionHeading'
 import { CONSOLE } from '../content'
 import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: the interactive gallery first, then the command that starts the
-  console and the thirteen views as one dense index. Every capture in the
+  console and 13 highlighted routes of 50 audited ones. Every capture in the
   gallery comes from the local console through scripts/capture-console-gallery.mjs.
 */
 export function Console() {
@@ -48,6 +49,12 @@ export function Console() {
               {c.docsLink.suffix}
             </p>
             <p className="mt-2 t-mono leading-[1.4] break-words text-faint">{CONSOLE.scopes.join(' · ')}</p>
+            <p className="mt-3 max-w-[80ch] t-body-sm leading-[1.5] text-muted">
+              <RichText text={c.sdk.body} codeClassName="t-mono text-fg" />{' '}
+              <a href={c.sdk.source.href} target="_blank" rel="noreferrer" className="t-mono text-[12px] text-brand-text underline decoration-brand/40 underline-offset-4 hover:decoration-brand">
+                {c.sdk.source.label}
+              </a>
+            </p>
           </div>
 
           <div className="min-w-0 lg:col-span-7">

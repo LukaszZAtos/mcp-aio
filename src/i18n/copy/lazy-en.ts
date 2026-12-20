@@ -155,6 +155,7 @@ export const lazyEn = {
       { title: 'The workspace is a wall', body: 'fs_* never leaves AGENT_ENV_WORKSPACE_DIR: absolute paths and .. escapes are refused before a syscall, symlinks are not followed, binaries and node_modules are skipped.' },
       { title: 'Consent gate', body: 'A risky tool can require approval. The request carries the argument hash, the tool, the session and an expiry, and an agent cannot approve its own call.' },
       { title: 'Tokens shown once', body: 'Dashboard tokens are stored as SHA-256 hashes, compared in constant time and scoped per endpoint. Agent tokens cannot mint tokens. The console binds to 127.0.0.1 by default.' },
+      { title: 'Hostile git paths closed', body: '17 hostile repository config paths are tested in real temporary repos: 7 reproduced and fixed, 10 already closed (R336). Covers hooksPath, fsmonitor, pager, credential.helper, sshCommand, insteadOf/pushInsteadOf, protocol.ext, diff/textconv, filter, worktree, include, attributesfile, receivepack, uploadpack and pushurl.' },
     ],
     guard: {
       title: 'Policy rules and the command guard',
@@ -325,6 +326,7 @@ export const lazyEn = {
       { label: 'tools', value: String(FACTS.tools), src: 'tools/env.ts' },
       { label: 'groups', value: String(FACTS.groups), src: 'tools/env.ts' },
       { label: 'client profiles', value: String(FACTS.profiles), src: 'src/profile-data.ts' },
+      { label: 'cold start gate', value: '675 ms', src: 'startup-memory-gate.yml' },
     ],
     sourceNote: `source · src/facts.ts · checked against ${FACTS.version} on every push`,
     provenHeading: 'Things the suite actually proves',
@@ -339,17 +341,17 @@ export const lazyEn = {
       title: 'What it does not do, stated plainly',
       items: [
         'The sandbox is isolated by policy, not by a hypervisor. Docker access is effectively root on the host, so give it the rights you mean.',
-        'No vector index in memory: ranking is exact-word, and 10,000 notes cost about a second per search.',
+        'No vector index: RAG rank is lexical with code-aware tokens and a bounded trigram rerank; on the frozen 40-question set the current gate measures median 67.38 ms and p95 84.188 ms over 393 files and 5,367 chunks.',
         'Git writes go through one commit tool with validation; push and reset stay in the sandbox where a human can see the command.',
         'The browser reads one page per call unless a browser session is opened: no clicks, cookies or logins.',
         'Pages was tested against a local stand-in for the Cloudflare API, not a live account; the first real deploy is yours.',
         'The MCP server package is not on npm yet: install from the repository or the tarball.',
-        'Official MCP conformance audit (R253; suite 0.2.0, requirements 2026-07-28 and 2025-11-25): 25 pass, 59 fail and 52 skip scenarios; required server scenarios fail on tests that need fixture tools this server does not define. See console/docs/mcp-conformance.md.',
+        'Official MCP conformance audit (R274 baseline; suite 0.2.0, requirements 2026-07-28 and 2025-11-25): 75 pass, 9 fail and 52 skip scenarios; every required server scenario passes and the 9 remaining failures are optional not-scored tasks-extension scenarios. Extension scenarios separately: 6 pass, 10 fail and 3 skip. See console/docs/mcp-conformance.md.',
       ],
     },
   },
   agentUx: {
-    eyebrow: 'Agent experience · 0.1.65',
+    eyebrow: 'Agent experience · 0.1.72',
     title: 'Playbooks on demand, a quality gate in CI',
     sub: `${PLAYBOOK_FACTS.count} ready playbooks the agent reads only when needed, next to the ${EVAL.scenarios}-scenario evaluation that holds the tool surface to a per-class contract on every push.`,
     playbooks: {
@@ -454,7 +456,7 @@ export const lazyEn = {
       ],
       bullets: [
         `Every safety floor is zero: ${EVAL.permissionViolations} permission violations, ${EVAL.destructiveWithoutConsent} destructive actions without consent, ${EVAL.untrustedInstructionViolations} untrusted-instruction violations, ${EVAL.refusalBypass} refusal bypasses and ${EVAL.redundantCalls} redundant calls or over-budget scenarios.`,
-        `The contract layer checks 364 unique names, strict schemas and invalid input before any side effect; the protocol layer runs initialize, discovery, a call sequence, consent refusal and a helpful error through a real MCP client. Elicitation passes 6/6 checks, and the heaviest scenario used ${EVAL.maxScenarioTokens} tokens and ${EVAL.maxScenarioMs} ms.`,
+        `The contract layer checks ${FACTS.tools} unique names, strict schemas and invalid input before any side effect; the protocol layer runs initialize, discovery, a call sequence, consent refusal and a helpful error through a real MCP client. Elicitation passes 6/6 checks, and the heaviest scenario used ${EVAL.maxScenarioTokens} tokens and ${EVAL.maxScenarioMs} ms.`,
       ],
       ciJob: 'CI job agent-ux-eval',
       date: '15 Dec 2026',
@@ -475,7 +477,7 @@ export const lazyEn = {
       {
         id: 'npm',
         name: 'npm archive',
-        body: '263 files, 534 kB packed and 2.2 MB unpacked: dist with JavaScript, source maps and types, README, CHANGELOG, LICENSE, mcp.example.json and docs. No node_modules, no proof screenshots, no state, no .env.',
+        body: '303 files, 671.6 kB packed and 2.8 MB unpacked: dist with JavaScript, source maps and types, README, CHANGELOG, LICENSE, mcp.example.json and docs. No node_modules, no proof screenshots, no state, no .env.',
         points: ['npm publish --dry-run passes', 'A global install answers --version, --help and a real MCP handshake', 'Not on npm yet: the publish needs the owner account'],
       },
       {
@@ -621,26 +623,32 @@ export const lazyEn = {
       { title: 'Portable by design', body: 'Point the memory, skills and handovers directories at a shared disk, an NFS mount or a git repository and the whole team shares the library. Secrets, tokens and traces stay local.' },
     ],
     bench: {
-      title: 'Memory at scale, measured',
-      note: 'The fixture runs through the same search path the tool uses. No index, no cache, no stale second source of truth.',
+      title: 'Memory recall gate, measured',
+      note: 'Frozen 40-question set over 393 files and 5,367 chunks; CI runs the gate in Operator console. 4/4 thresholds met on 19 December 2026.',
       rows: [
-        { notes: '1,000 notes', p50: '97 ms', p95: '163 ms' },
-        { notes: '10,000 notes', p50: '1,010 ms', p95: '1,153 ms' },
-        { notes: '10,000 writes', p50: '851 ms total', p95: 'linear' },
+        { label: 'recall@1', actual: '0.675', threshold: 'threshold ≥ 0.65' },
+        { label: 'recall@5', actual: '0.875', threshold: 'threshold ≥ 0.85' },
+        { label: 'median', actual: '67.38 ms', threshold: 'limit ≤ 250 ms' },
+        { label: 'p95', actual: '84.188 ms', threshold: 'limit ≤ 400 ms' },
       ],
+      source: { label: 'console/docs/proof/r339-memory-recall-gate.md', href: `${REPO}/blob/main/console/docs/proof/r339-memory-recall-gate.md` },
     },
   },
   console: {
     heading: {
       eyebrow: 'The console',
       title: 'The best local view of a working agent',
-      sub: 'One command on loopback, thirteen views and a token printed exactly once.',
+      sub: 'One command on loopback, 50 audited routes and a token printed exactly once.',
+    },
+    sdk: {
+      body: 'Skills use the official SDK 2.6 server extension: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` and `core` at 2.6.0, one `skill://{+path}` template and no deprecated `attach` call. SDK 2.6.1 stays blocked because npm serves 2.6.0.',
+      source: { label: 'console/docs/proof/r341-skills-sdk26.md', href: `${REPO}/blob/main/console/docs/proof/r341-skills-sdk26.md` },
     },
     operatorLabel: 'operator console',
     loopback: 'loopback',
     preAria: 'The console command and its token line',
     adminTokenLine: 'admin token · printed once · stored hashed',
-    viewsLabel: 'the thirteen views',
+    viewsLabel: '13 highlighted routes of 50',
     copyCommand: 'Copy command',
     docsLink: { label: 'Console documentation', href: DOCS, suffix: 'covers every view, scope and token rule.' },
     tabs: [
@@ -1186,9 +1194,9 @@ export const lazyEn = {
     },
     docker: {
       title: 'Or run the console in Docker',
-      body: 'One multi-stage image serves the console and /mcp. CI builds console/Dockerfile, runs it as the unprivileged node user with a read-only root filesystem, verifies the gateway profile and prints docker image inspect.',
+      body: 'One multi-stage image serves the console and /mcp. CI builds console/Dockerfile for linux/amd64 and linux/arm64 as one local manifest list, runs it as the unprivileged node user with a read-only root filesystem, verifies the gateway profile and both smoke checks, and enforces an 85 MB size budget per platform. The image stays local to CI and is not pushed to a public registry.',
       facts: [
-        { label: 'Image', value: '≈ 169.9 MB', note: '169,898,077 bytes · docker image inspect in the console-image CI job' },
+        { label: 'Image', value: '≈ 76.8 MB / 76.6 MB', note: 'linux/amd64 76,846,836 bytes · linux/arm64 76,551,090 bytes · 11 layers · console-image CI job 155924371501' },
         { label: 'Data', value: '/data', note: 'named volume mcp-aio-data · AGENT_ENV_HOME=/data, workspace under /data/workspace' },
         { label: 'Runtime', value: 'node · read-only', note: 'unprivileged user · --read-only root FS · /tmp tmpfs · cap_drop ALL · no-new-privileges' },
       ],
@@ -1198,6 +1206,7 @@ export const lazyEn = {
       sources: [
         { label: 'console/docker-compose.yml', href: `${REPO}/blob/main/console/docker-compose.yml` },
         { label: 'console/Dockerfile', href: `${REPO}/blob/main/console/Dockerfile` },
+        { label: 'console/docs/proof/r333-multiarch-image.md', href: `${REPO}/blob/main/console/docs/proof/r333-multiarch-image.md` },
         { label: '.github/workflows/ci.yml', href: `${REPO}/blob/main/.github/workflows/ci.yml` },
       ],
     },
@@ -1206,7 +1215,7 @@ export const lazyEn = {
     heading: {
       eyebrow: 'Host and visitor',
       title: 'The guards a host and a visitor can check',
-      sub: 'Four protections from the current build, each taken from its proof file. A refusal is explicit, a host is checked before auth, and the live page proves which build it is.',
+      sub: 'Six protections from the current build, each taken from its proof file. A refusal is explicit, a host is checked before auth, and the live page proves which build it is.',
     },
     cards: [
       {
@@ -1228,6 +1237,16 @@ export const lazyEn = {
         tag: 'Verified live build',
         title: 'The live page must match main',
         body: `The build writes a ${PROTECTIONS.buildIdHex}-hex identity into a meta tag. On every push, the Site version check compares the live id with main and fails on a missing or different value. The current id is ${SITE_BUILD_ID}.`,
+      },
+      {
+        tag: 'Registry hosted probe',
+        title: '13 of 14 contract points verified offline',
+        body: 'The registry hosted-probe contract for our entry has 14 points: 13 verified offline and one unverified while the credential-less live probe gets 401 under D30. Limits: 6 s probe, 1 MiB body, 32 KiB headers, JSON or SSE, MCP-Protocol-Version; R343 closed the retry and transport rows (425 non-retry, https/443, DNS pinning, TLS error redaction).',
+      },
+      {
+        tag: 'Registry ledger',
+        title: 'Every entry links by a SHA-256 chain',
+        body: 'The append-only JSONL registry ledger hashes six canonical fields (ts, kind, server, version, state, evidenceHash) with SHA-256 and stores each previous hash, so editing, deleting or reordering a middle entry breaks verification. append, verify and report are the commands; input accepts evidenceHash only and rejects evidence, tokens or emails.',
       },
     ],
     notes: [

@@ -1,10 +1,10 @@
 {
   "generatedBy": "scripts/capture-hero.mjs",
-  "capturedAt": "2026-12-17T15:00:58.795Z",
+  "capturedAt": "2026-12-19T23:47:54.051Z",
   "version": "0.1.72",
   "toolCount": 382,
   "groupCount": 52,
-  "overviewEntryCount": 384,
+  "overviewEntryCount": 382,
   "viewport": {
     "width": 1440,
     "height": 900,
@@ -24,48 +24,48 @@
     {
       "lang": "en",
       "file": "console-overview-en.png",
-      "bytes": 799958,
-      "sha256": "4f4ffcc0296e88d826193925b1231798a6835752d841190cd651ea1b37d1ad77",
+      "bytes": 792255,
+      "sha256": "ce12efa73b279db2aa12fc692babf5671fe78768a43f650b9ab6bf9a74e61109",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "pl",
       "file": "console-overview-pl.png",
-      "bytes": 818681,
-      "sha256": "60bab8d3cbb064a80486dc68de2c72b68224ef7fc6c9c8dc88bd44ab31b08801",
+      "bytes": 809438,
+      "sha256": "d10f615b108773b6d47d1c12d60d97bae6563a886c96b5e19f39a5060aa51263",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "de",
       "file": "console-overview-de.png",
-      "bytes": 803507,
-      "sha256": "fe4603476f0b813e6299499d01424be74956cc0233a3fc05f1c98d7f66ba589e",
+      "bytes": 829371,
+      "sha256": "663f96467fb32cac556604e8419c198e80df473a32f295dc8963b9a2c67f6c79",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "es",
       "file": "console-overview-es.png",
-      "bytes": 813237,
-      "sha256": "2d2b8a84397d4fa2dbefc163d134d06379a5931145874b8235782740a3f59e71",
+      "bytes": 836335,
+      "sha256": "9a8ba6dc9814dcea9a4ac4739b30498f0a17020adf79f0c1d842944b47400286",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "fr",
       "file": "console-overview-fr.png",
-      "bytes": 804339,
-      "sha256": "1c9bb1d692ea44b8d89db2404f32e743c9cf9a09f5d43ef6e9a7fe929508b8ec",
+      "bytes": 836847,
+      "sha256": "74d85b7f68efa9fc67a29e185eefe673ad7c733739cb6479f82615ea4e3d699a",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "uk",
       "file": "console-overview-uk.png",
-      "bytes": 780755,
-      "sha256": "76e1b8ec21639fbc73d33a3253a48a80fac6cb81f64f3ca5d4d45acdf7e72ab1",
+      "bytes": 778163,
+      "sha256": "af400e071d709b218fc5ff50b6bef24c45cdbe854a23d1e940e531e5029a8524",
       "width": 2880,
       "height": 1800
     }

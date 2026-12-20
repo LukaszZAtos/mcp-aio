@@ -1,6 +1,6 @@
 {
   "generatedBy": "scripts/capture-console-gallery.mjs",
-  "capturedAt": "2026-12-17T12:31:33.702Z",
+  "capturedAt": "2026-12-19T23:48:30.338Z",
   "version": "0.1.72",
   "lang": "es",
   "viewport": {
@@ -46,29 +46,29 @@
         640,
         1280
       ],
-      "folder": "bd05b9f06a03",
+      "folder": "e33c2c4b647e",
       "files": {
-        "640": "/images/gallery/bd05b9f06a03/es-phosphor-overview-640.webp",
-        "1280": "/images/gallery/bd05b9f06a03/es-phosphor-overview-1280.webp"
+        "640": "/images/gallery/e33c2c4b647e/es-phosphor-overview-640.webp",
+        "1280": "/images/gallery/e33c2c4b647e/es-phosphor-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-overview-640.webp",
-          "bytes": 20062,
-          "sha256": "8d7704370bae46a87c6dc91f3500f886dbfea4dc3dc3d95c8f9460c8b4ab1b24",
+          "bytes": 19808,
+          "sha256": "674e333471d14229c3b26b1eab55d1265dc84c0105aaf0c8f052ee99279c630a",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-overview-1280.webp",
-          "bytes": 74870,
-          "sha256": "014ae8fa34b8a739e5015b1a224a68f561d2d0292a9688848adf0078ee214cf2",
+          "bytes": 72596,
+          "sha256": "f300a17529664938849197a33608f0cbdf64f668dd48d8f836057ded0cf0d836",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "bd05b9f06a030e548439e8fe086321a5f5348056a6367a6e5faf4604fcdcef99",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "e33c2c4b647e5fa000ce044e6df014e6f453739729468658446d9312046fc38d",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Herramientas MCP por grupo",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.72, idioma de captura ES."
     },
@@ -84,29 +84,29 @@
         640,
         1280
       ],
-      "folder": "f98c3070a6ad",
+      "folder": "bb4a256d7b1b",
       "files": {
-        "640": "/images/gallery/f98c3070a6ad/es-phosphor-costs-640.webp",
-        "1280": "/images/gallery/f98c3070a6ad/es-phosphor-costs-1280.webp"
+        "640": "/images/gallery/bb4a256d7b1b/es-phosphor-costs-640.webp",
+        "1280": "/images/gallery/bb4a256d7b1b/es-phosphor-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-costs-640.webp",
-          "bytes": 11950,
-          "sha256": "e88f37eb2a77fcb98073fb42c1c932653d25ec15c9bfcb0675fd1c1d50d0ee0e",
+          "bytes": 11976,
+          "sha256": "8583611e04340f3afeb6ba00259186d2a1506d5088639e509341533d55df55eb",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-costs-1280.webp",
-          "bytes": 41278,
-          "sha256": "7295c831727509627136718bbb197b57c34c387f2ed961076ced143d3e18ca66",
+          "bytes": 41586,
+          "sha256": "bd8181811957f2e7fa06deb0a2be00c23239e3bd0c1a1bf7243a35246a18d53d",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "f98c3070a6ad6dcedfcdd4e67c6e2dea393667744dbba6976af0a9531056e90e",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "bb4a256d7b1b04fae3a717c1cab3d6baa912cc735eba323a1e7e12d62914150d",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Costes de tokens",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.72, idioma de captura ES."
     },
@@ -122,29 +122,29 @@
         640,
         1280
       ],
-      "folder": "a44e8f9a0213",
+      "folder": "f83d27f839e1",
       "files": {
-        "640": "/images/gallery/a44e8f9a0213/es-phosphor-audit-640.webp",
-        "1280": "/images/gallery/a44e8f9a0213/es-phosphor-audit-1280.webp"
+        "640": "/images/gallery/f83d27f839e1/es-phosphor-audit-640.webp",
+        "1280": "/images/gallery/f83d27f839e1/es-phosphor-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-audit-640.webp",
-          "bytes": 9788,
-          "sha256": "c4c9380370e3d4b993459d02aba1bc7ca1e3882ee5502b2907d89a6a24b98cd4",
+          "bytes": 9564,
+          "sha256": "b5ef6fdc6a6193b20b92dd60ad31f651afc439f19ed3e30a6d1ee48ef6a69365",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-audit-1280.webp",
-          "bytes": 34084,
-          "sha256": "a104a53ec86631c8c32a353e92ac95ad873143357e53f4cd7bc941b9c0f66337",
+          "bytes": 33622,
+          "sha256": "c6b004de6a26f522c655e1469a94494284d43916a68fca60c407d26c47a41bba",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "a44e8f9a02133a9c4e7b338cff591afd8712c4d0d93b680bef090bd6fd31cffe",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "f83d27f839e115609449ff45c402ae6c77dcb39e32b8bdf40aa4fb95b6d05280",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Registro de auditoría",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.72, idioma de captura ES."
     },
@@ -160,29 +160,29 @@
         640,
         1280
       ],
-      "folder": "1159a15a3ca5",
+      "folder": "46961dc10ccf",
       "files": {
-        "640": "/images/gallery/1159a15a3ca5/es-paper-overview-640.webp",
-        "1280": "/images/gallery/1159a15a3ca5/es-paper-overview-1280.webp"
+        "640": "/images/gallery/46961dc10ccf/es-paper-overview-640.webp",
+        "1280": "/images/gallery/46961dc10ccf/es-paper-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-paper-overview-640.webp",
-          "bytes": 19458,
-          "sha256": "e29cd7774d68553cf18975b7b847e0bfe69bbed694ccf261b004f9b01fe0e962",
+          "bytes": 18952,
+          "sha256": "7ed6873d3fc400ebc87e4260e4bb28d786e8e5dd10091672ea9a9ace679a53e5",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-paper-overview-1280.webp",
-          "bytes": 65080,
-          "sha256": "2543e47fa8366e5535b41b126a7ac0c826356ebf43719d5cb6649d5c44ad2882",
+          "bytes": 63434,
+          "sha256": "feb79be564a510389749e976ed6f601339b3713eca75c913480d3568d8ac6217",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "1159a15a3ca5a3646c42ecdf46dfca3aae7c8165d9e7832a1255cab9015ccff5",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "46961dc10ccf4b34569fbe5effc40372d88c9a10202ae2d0b3e045f5833a016b",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Herramientas MCP por grupo",
       "alt": "Captura de la consola MCP-AIO con el tema Papel: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.72, idioma de captura ES."
     },
@@ -198,29 +198,29 @@
         640,
         1280
       ],
-      "folder": "67830b2853dd",
+      "folder": "6ec9dbf5d515",
       "files": {
-        "640": "/images/gallery/67830b2853dd/es-paper-costs-640.webp",
-        "1280": "/images/gallery/67830b2853dd/es-paper-costs-1280.webp"
+        "640": "/images/gallery/6ec9dbf5d515/es-paper-costs-640.webp",
+        "1280": "/images/gallery/6ec9dbf5d515/es-paper-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-paper-costs-640.webp",
-          "bytes": 10626,
-          "sha256": "34b296c797ae1fbcebbcb3dd34c73213e3e917d97f80a79fc9172f985e61465d",
+          "bytes": 10774,
+          "sha256": "c96f2255fc87023f56a88e611cb7eb581b81d281ffb736f2822720bd60e215d0",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-paper-costs-1280.webp",
-          "bytes": 33742,
-          "sha256": "74de3f9173d7cc38650cbff446e4628400be303858949077ecb13f150d4f1bbc",
+          "bytes": 34082,
+          "sha256": "bf72900cc88e93ad9354dc7c1ea295c3c31256e9556ba41cf460e7e57ad8f5bb",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "67830b2853dd4ec6d18b55d66c033488d0cfa3dc3329a4e533dfc5b379e2557e",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "6ec9dbf5d515eed754af2d7bf9668c4adbe1ad7ba855a5dd348efd7a56c228f8",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Costes de tokens",
       "alt": "Captura de la consola MCP-AIO con el tema Papel: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.72, idioma de captura ES."
     },
@@ -236,29 +236,29 @@
         640,
         1280
       ],
-      "folder": "6162b9a25268",
+      "folder": "122bf0f7aeb5",
       "files": {
-        "640": "/images/gallery/6162b9a25268/es-paper-audit-640.webp",
-        "1280": "/images/gallery/6162b9a25268/es-paper-audit-1280.webp"
+        "640": "/images/gallery/122bf0f7aeb5/es-paper-audit-640.webp",
+        "1280": "/images/gallery/122bf0f7aeb5/es-paper-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-paper-audit-640.webp",
-          "bytes": 8510,
-          "sha256": "cd1b0e24fa5fcf982908da2d5c96ae7b5680af337ff7be36751b24fa63206c11",
+          "bytes": 8278,
+          "sha256": "60e4229204dc3cd1c754608520104e464adbbcdeed63afffc0a2d8418ba16b64",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-paper-audit-1280.webp",
-          "bytes": 28596,
-          "sha256": "6a3b4187bf9ec48b95babea588918bae6dfdb478fb67d9c01db6b9e2b07ed4fe",
+          "bytes": 27980,
+          "sha256": "71c84c965e8de61ca947dc299ba2dece4f7f45611fbe1a75dd81be3171786379",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "6162b9a25268700abcd41c9b8092ea77ec29be847c3b67226d099468ccc63a78",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "122bf0f7aeb57c97a7a9307c3d2b6db584f63a72277d1b3736c69dc2a5b8575a",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Registro de auditoría",
       "alt": "Captura de la consola MCP-AIO con el tema Papel: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.72, idioma de captura ES."
     },
@@ -274,29 +274,29 @@
         640,
         1280
       ],
-      "folder": "7f2b02513925",
+      "folder": "ae2f719594cc",
       "files": {
-        "640": "/images/gallery/7f2b02513925/es-graphite-overview-640.webp",
-        "1280": "/images/gallery/7f2b02513925/es-graphite-overview-1280.webp"
+        "640": "/images/gallery/ae2f719594cc/es-graphite-overview-640.webp",
+        "1280": "/images/gallery/ae2f719594cc/es-graphite-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-graphite-overview-640.webp",
-          "bytes": 18150,
-          "sha256": "753e8428b7a7d239a241c35c5fee6ceb27e7cff68bd28f428d7978dafdedbe9b",
+          "bytes": 17788,
+          "sha256": "13d134cd8d0f3007ea90e9aa79e60eb26f9c573c8803c9edc0a5e061eb9e492c",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-graphite-overview-1280.webp",
-          "bytes": 62580,
-          "sha256": "84d979c03fa7bc34bbb2cca032a65c9bfccb2ccd9c3bcfafc976bd20aca3557f",
+          "bytes": 61022,
+          "sha256": "b128bdd7bae48719d4e73a0bcbcbc3f1eda4b7181d4845c906fc26f799c5add4",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "7f2b025139257231dad8df57340e81f686039ad9d7b241a55e843da4df7104d2",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "ae2f719594ccbd40b74ff13f8b66813bec6bf9eff5e74ebe88b2c14b60c35ecb",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Herramientas MCP por grupo",
       "alt": "Captura de la consola MCP-AIO con el tema Grafito: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.72, idioma de captura ES."
     },
@@ -312,29 +312,29 @@
         640,
         1280
       ],
-      "folder": "4649c2a089bf",
+      "folder": "43ac23380b91",
       "files": {
-        "640": "/images/gallery/4649c2a089bf/es-graphite-costs-640.webp",
-        "1280": "/images/gallery/4649c2a089bf/es-graphite-costs-1280.webp"
+        "640": "/images/gallery/43ac23380b91/es-graphite-costs-640.webp",
+        "1280": "/images/gallery/43ac23380b91/es-graphite-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-graphite-costs-640.webp",
-          "bytes": 10462,
-          "sha256": "7f4747c0c72cae5b14e48024ba461a23edddf0c5ff47ee41da4342fe8c5a6c61",
+          "bytes": 10280,
+          "sha256": "d8663580cb58c47ac8e4eed09417838ecdca9b781d5644d7d8f15f2c50f72380",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-graphite-costs-1280.webp",
-          "bytes": 33448,
-          "sha256": "7ed0a9ceabe6b9e72e5183486660841c1dad9c02be6c898a81ab6e134dc165cc",
+          "bytes": 33488,
+          "sha256": "0f715273b9d0baab9d6fa3d2e707ecb56dacaf35f2245fc23c69f7ede66acb5b",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "4649c2a089bfee7b3ecce90d92f873fa3d613dc6e50fc9c6a34035242e8c1f82",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "43ac23380b91e1098090fb9fb286b703470f7d2323680b1ba807bafac5803212",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Costes de tokens",
       "alt": "Captura de la consola MCP-AIO con el tema Grafito: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.72, idioma de captura ES."
     },
@@ -350,29 +350,29 @@
         640,
         1280
       ],
-      "folder": "d473c372ea47",
+      "folder": "d00f46b26e15",
       "files": {
-        "640": "/images/gallery/d473c372ea47/es-graphite-audit-640.webp",
-        "1280": "/images/gallery/d473c372ea47/es-graphite-audit-1280.webp"
+        "640": "/images/gallery/d00f46b26e15/es-graphite-audit-640.webp",
+        "1280": "/images/gallery/d00f46b26e15/es-graphite-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-graphite-audit-640.webp",
-          "bytes": 8414,
-          "sha256": "94d79012ee0b555e86cf497f85e62610a13bab493e16a8a3635dba40a5c7e24f",
+          "bytes": 8082,
+          "sha256": "72914e8d8b1b9ab9fd417f6939bfc21ec46ae43530f071fe7d7800d0ba70bcbc",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-graphite-audit-1280.webp",
-          "bytes": 28236,
-          "sha256": "eccc0bb9771de6110c2b5a8be4998806951dfce43cfa155c6745737471f4380f",
+          "bytes": 27312,
+          "sha256": "179fa0cfffa2e2c05a1fcac7316f27a16196b7760b7ecf0fa78234915d10a881",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "d473c372ea4775824b4baab02136373e3afaa56a40e4ea2eb04fe3f1d7b9cf4d",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "d00f46b26e1583445b69b5e61d8d8c8c6eff4838205bcac93a16ecf456e993b0",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Registro de auditoría",
       "alt": "Captura de la consola MCP-AIO con el tema Grafito: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.72, idioma de captura ES."
     },
@@ -388,29 +388,29 @@
         640,
         1280
       ],
-      "folder": "f7e01053fd5f",
+      "folder": "505ed7115f4a",
       "files": {
-        "640": "/images/gallery/f7e01053fd5f/es-sand-overview-640.webp",
-        "1280": "/images/gallery/f7e01053fd5f/es-sand-overview-1280.webp"
+        "640": "/images/gallery/505ed7115f4a/es-sand-overview-640.webp",
+        "1280": "/images/gallery/505ed7115f4a/es-sand-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-sand-overview-640.webp",
-          "bytes": 18842,
-          "sha256": "02fd9f7d26a7c8c5e887c39265381f7709a8f680430484b5d3287480c7310369",
+          "bytes": 18384,
+          "sha256": "42ac4bbf8647880c0ca3f7bf14816bb54ab7ba9b19dfd596e497f4492a17f582",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-sand-overview-1280.webp",
-          "bytes": 62158,
-          "sha256": "24d475cb8f204cf632a16ac921be77533e99ad9178b033cb2a25317971ae6eea",
+          "bytes": 60562,
+          "sha256": "28c617fcaedb61917d32563428186555beae707a5dcdb6787b254c50700e76f5",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "f7e01053fd5ffa7f823133ccb104057060e418a48085569a8e2dd7edda28446e",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "505ed7115f4a1a18f00237133a9023eef4db1567e7a318aff1c1ee0df38ecddd",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Herramientas MCP por grupo",
       "alt": "Captura de la consola MCP-AIO con el tema Arena: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.72, idioma de captura ES."
     },
@@ -426,29 +426,29 @@
         640,
         1280
       ],
-      "folder": "deb650fad17b",
+      "folder": "90d78344197a",
       "files": {
-        "640": "/images/gallery/deb650fad17b/es-sand-costs-640.webp",
-        "1280": "/images/gallery/deb650fad17b/es-sand-costs-1280.webp"
+        "640": "/images/gallery/90d78344197a/es-sand-costs-640.webp",
+        "1280": "/images/gallery/90d78344197a/es-sand-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-sand-costs-640.webp",
-          "bytes": 10498,
-          "sha256": "d9d7e30cbcd7c2459af629a8fbd99436703c4e0ec9e0fcd680045de81747b88c",
+          "bytes": 10002,
+          "sha256": "05db03827f8a5f1ac22cad8bc135a41702ac385947a49c6bd2e2597d1f7d9bab",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-sand-costs-1280.webp",
-          "bytes": 32586,
-          "sha256": "7e0de7c7730891ec5f15edac90d70e35295aba9e0339741874c6fe4e266e88f9",
+          "bytes": 32654,
+          "sha256": "cf3e1e8b7e44a46ec5d671560b80c3add8ccdd646952cee12aefed946bb796e0",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "deb650fad17b61937b215cb05dd1462129d9ea9b154bf85c4118d62fc49dae2e",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "90d78344197a81fec7e23f759529bb7d883fc632b2904de2c26fe1ec5e906b38",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Costes de tokens",
       "alt": "Captura de la consola MCP-AIO con el tema Arena: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.72, idioma de captura ES."
     },
@@ -464,29 +464,29 @@
         640,
         1280
       ],
-      "folder": "acae46236cab",
+      "folder": "b386259a4449",
       "files": {
-        "640": "/images/gallery/acae46236cab/es-sand-audit-640.webp",
-        "1280": "/images/gallery/acae46236cab/es-sand-audit-1280.webp"
+        "640": "/images/gallery/b386259a4449/es-sand-audit-640.webp",
+        "1280": "/images/gallery/b386259a4449/es-sand-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-sand-audit-640.webp",
-          "bytes": 8194,
-          "sha256": "860647c9ef44d0a54d19ec5360b5a909f8a7ed4d81d918fe07b117e377ede6c2",
+          "bytes": 7766,
+          "sha256": "b0c42b4b9155d1794f9f45f0e6a42102bde9eb4f12ea77985611500881ca22f3",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-sand-audit-1280.webp",
-          "bytes": 27742,
-          "sha256": "009a8835b9a9e04e781aed7ecf03b41bbba403ac439c9777c8b17c1e1ee1ea8c",
+          "bytes": 26576,
+          "sha256": "1e72077dd20862db07f1f6f0f7d1ea74e64d9cf338e2900052b230c5c66b96e9",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "acae46236cab0ca4bd2482fb0652b2f13c6b77d86decb6ee60c75ecd02e8e409",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "b386259a4449473cbf296577b688b3e08984e4e26ed4bea8e40572753968a090",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Registro de auditoría",
       "alt": "Captura de la consola MCP-AIO con el tema Arena: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.72, idioma de captura ES."
     },
@@ -502,29 +502,29 @@
         640,
         1280
       ],
-      "folder": "71a54154c364",
+      "folder": "f89acfe0c57b",
       "files": {
-        "640": "/images/gallery/71a54154c364/es-nord-overview-640.webp",
-        "1280": "/images/gallery/71a54154c364/es-nord-overview-1280.webp"
+        "640": "/images/gallery/f89acfe0c57b/es-nord-overview-640.webp",
+        "1280": "/images/gallery/f89acfe0c57b/es-nord-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-nord-overview-640.webp",
-          "bytes": 16728,
-          "sha256": "3b2be46f0e7122e025f3a04073e90a396f806f9a1986e805cb5bf56aed6678cd",
+          "bytes": 16406,
+          "sha256": "34ed2bba57dffa07f02a405fef5578f082bb41fd0f741a78eaaeb1dbce6f5c69",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-nord-overview-1280.webp",
-          "bytes": 58186,
-          "sha256": "99522bef84d1cbfa578485120487e3da603206cf3198896bc656a000694e9b3d",
+          "bytes": 56746,
+          "sha256": "a3759066b72118be26c0665fc0c735714caa1f897c93c4156086bcce1e97b92d",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "71a54154c364c31a1863a6df9826198260a2fa62f3f0fb4d30b92a6465633769",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "f89acfe0c57b1562a282f449675dc0876f96f0dcbdc1e7e6da8ea0684712cd7f",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Herramientas MCP por grupo",
       "alt": "Captura de la consola MCP-AIO con el tema Nord: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.72, idioma de captura ES."
     },
@@ -540,29 +540,29 @@
         640,
         1280
       ],
-      "folder": "e43e9459dcb6",
+      "folder": "8760746802d6",
       "files": {
-        "640": "/images/gallery/e43e9459dcb6/es-nord-costs-640.webp",
-        "1280": "/images/gallery/e43e9459dcb6/es-nord-costs-1280.webp"
+        "640": "/images/gallery/8760746802d6/es-nord-costs-640.webp",
+        "1280": "/images/gallery/8760746802d6/es-nord-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-nord-costs-640.webp",
-          "bytes": 9946,
-          "sha256": "7f3f967aba12387f95d7ffd277bd95988d1f4b83f809af470654da443adb44da",
+          "bytes": 9608,
+          "sha256": "649f1d93ffd260d9f30184312f49ad0c079997433e580dbd5e65bec54437491b",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-nord-costs-1280.webp",
-          "bytes": 31856,
-          "sha256": "7be1cd426076eccd7ce9157ab17c283a36b72d6010a9c757851b519557727dee",
+          "bytes": 31854,
+          "sha256": "745ba6ed24e4db7f4e9ab18c2ab271bcec99cef978a2a3bce59dad5d9ec392ee",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "e43e9459dcb6cd2cdff20a454f7f146cceb793ebd0b233f748bb9d79042a13d9",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "8760746802d6ad4a8c876472449aa889ff1d850df37861629f9d6bca052164dc",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Costes de tokens",
       "alt": "Captura de la consola MCP-AIO con el tema Nord: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.72, idioma de captura ES."
     },
@@ -578,29 +578,29 @@
         640,
         1280
       ],
-      "folder": "5e50f4e4f31b",
+      "folder": "ca4cdf1b4c53",
       "files": {
-        "640": "/images/gallery/5e50f4e4f31b/es-nord-audit-640.webp",
-        "1280": "/images/gallery/5e50f4e4f31b/es-nord-audit-1280.webp"
+        "640": "/images/gallery/ca4cdf1b4c53/es-nord-audit-640.webp",
+        "1280": "/images/gallery/ca4cdf1b4c53/es-nord-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-nord-audit-640.webp",
-          "bytes": 7708,
-          "sha256": "3dfc24e0b1fa49ed7c9fe38a1d7661fc64eb58cc2a95f7a085d4fa2c52702561",
+          "bytes": 7174,
+          "sha256": "360c33d31ca4b06b6f75ab252fff9850f1ef684ea74e5ca2ebb71a35277e589f",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-nord-audit-1280.webp",
-          "bytes": 26910,
-          "sha256": "afed781672bf192c80420e34728af3aa6da5f044fd028c9ae220411d7a540653",
+          "bytes": 25648,
+          "sha256": "dca255130c1085597191818328c67d50bdbb7993e1943b9a6145ce66e6a7b14a",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "5e50f4e4f31b81d19ec16ad998ab4b8920c7fc60fcd06d6da7f5124afb65e5c2",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "ca4cdf1b4c53798f20dd52ad3b7a2a8691a7b2ed6c8c61aa7ca5bcc7ec6f6ca0",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Registro de auditoría",
       "alt": "Captura de la consola MCP-AIO con el tema Nord: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.72, idioma de captura ES."
     },
@@ -616,29 +616,29 @@
         640,
         1280
       ],
-      "folder": "3a5f8f0ade1d",
+      "folder": "a508f923cefd",
       "files": {
-        "640": "/images/gallery/3a5f8f0ade1d/es-contrast-overview-640.webp",
-        "1280": "/images/gallery/3a5f8f0ade1d/es-contrast-overview-1280.webp"
+        "640": "/images/gallery/a508f923cefd/es-contrast-overview-640.webp",
+        "1280": "/images/gallery/a508f923cefd/es-contrast-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-contrast-overview-640.webp",
-          "bytes": 26180,
-          "sha256": "34944a99a98214fecf739cf4ee275b1e13905f1113edbfec5bb64627054e1c8f",
+          "bytes": 25394,
+          "sha256": "29bc05d2cc62fdda93c2389afb9181b9899414575828bad6ceaf046dedf610c3",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-contrast-overview-1280.webp",
-          "bytes": 80252,
-          "sha256": "4f605e4743b21c7ba919b3a7c7e3d82cfcd415a0aabdb1bb986108f667208a84",
+          "bytes": 78592,
+          "sha256": "f6939c2b4450e286ba3237df9fc44c67856843dbf0d17507cabccdc1861c1220",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "3a5f8f0ade1d3db6fdeeb39eb139c9d31ba9d96fa7653510dfe7167a25c760d8",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "a508f923cefd0941a01b4d85e4fd4870ae5dce9f9bae142e368800e5f650a54c",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Herramientas MCP por grupo",
       "alt": "Captura de la consola MCP-AIO con el tema Alto contraste: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.72, idioma de captura ES."
     },
@@ -654,29 +654,29 @@
         640,
         1280
       ],
-      "folder": "f754ff53519c",
+      "folder": "c04731c13bde",
       "files": {
-        "640": "/images/gallery/f754ff53519c/es-contrast-costs-640.webp",
-        "1280": "/images/gallery/f754ff53519c/es-contrast-costs-1280.webp"
+        "640": "/images/gallery/c04731c13bde/es-contrast-costs-640.webp",
+        "1280": "/images/gallery/c04731c13bde/es-contrast-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-contrast-costs-640.webp",
-          "bytes": 14014,
-          "sha256": "f80aeb9697848a72cf8676ee07b5a32f01436e79595e280166d89bedff275b6d",
+          "bytes": 13764,
+          "sha256": "0476c0d95186cc0d5258456c858990dfcb4615d13b2c78e167d7d5c6f320db79",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-contrast-costs-1280.webp",
-          "bytes": 40234,
-          "sha256": "99f89e18184f18ae5deec4a4243d23ea0b9005e83aa8457abc80c339e9d238ac",
+          "bytes": 40334,
+          "sha256": "48ed453cf067034b3958d4a7fc0a91a9fd085c9f5827e6f0085a741456130fd0",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "f754ff53519c3f1187e29ded8a7f820b02e3ee9627ddf8428cfe69e1a28814f5",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "c04731c13bde3a31cd581599fe74ddb3480b0ea81727abb5ac043f4a4d7f8cd8",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Costes de tokens",
       "alt": "Captura de la consola MCP-AIO con el tema Alto contraste: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.72, idioma de captura ES."
     },
@@ -692,29 +692,29 @@
         640,
         1280
       ],
-      "folder": "afaebac846c4",
+      "folder": "40eec83c58d7",
       "files": {
-        "640": "/images/gallery/afaebac846c4/es-contrast-audit-640.webp",
-        "1280": "/images/gallery/afaebac846c4/es-contrast-audit-1280.webp"
+        "640": "/images/gallery/40eec83c58d7/es-contrast-audit-640.webp",
+        "1280": "/images/gallery/40eec83c58d7/es-contrast-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-contrast-audit-640.webp",
-          "bytes": 12052,
-          "sha256": "3419907b7c607219613315d3e5f2a9358b05a39c73e2311ce875fbc321994c48",
+          "bytes": 11690,
+          "sha256": "bd3bade342604a46a150b367b7677916be74a362f48401b6bbaf9e582c3659da",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-contrast-audit-1280.webp",
-          "bytes": 34384,
-          "sha256": "dab31ac2a013f2ae72d3cec1af039e78a48a7aeddb1bbeae3fbb9f71404dce72",
+          "bytes": 33260,
+          "sha256": "913dd660147ddf93b43486f3541da675085da145eaad0c62a133331305e11ba3",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "afaebac846c4880a479d2923aef22b80f1e36cb43b9c4d7e929145cb2462aeba",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "40eec83c58d78901f0aff9c9e3a42771993f3a33dd2e196e11402d8128d02a48",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Registro de auditoría",
       "alt": "Captura de la consola MCP-AIO con el tema Alto contraste: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.72, idioma de captura ES."
     },
@@ -730,29 +730,29 @@
         640,
         1280
       ],
-      "folder": "d921bb451465",
+      "folder": "7d13f5c08eb1",
       "files": {
-        "640": "/images/gallery/d921bb451465/es-solarized-overview-640.webp",
-        "1280": "/images/gallery/d921bb451465/es-solarized-overview-1280.webp"
+        "640": "/images/gallery/7d13f5c08eb1/es-solarized-overview-640.webp",
+        "1280": "/images/gallery/7d13f5c08eb1/es-solarized-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-solarized-overview-640.webp",
-          "bytes": 19228,
-          "sha256": "a9b2e80487e19c25c9cf67352267fabc8b941f17f9dbcc04c333152f31cf69c4",
+          "bytes": 18864,
+          "sha256": "2eee92ab354d8dc76eab8aab9764d122be096b0a61e560790b1576c609e0c347",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-solarized-overview-1280.webp",
-          "bytes": 63856,
-          "sha256": "3dc7196c8c27ccec3d4cc86a4f710229ae4034e6423233384add44cecfccc298",
+          "bytes": 63072,
+          "sha256": "fbe75862f3f1c60b63a3f1e79dbcfd4c22dee2c09e5e90ef9b912bf6e0369e15",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "d921bb451465d3a1e948dd170b9c044e027e34496adca517dc20ec6c6f614b2f",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "7d13f5c08eb1ba18f86f6300d67512d19ccdd82644770a63bdd309f53521896b",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Herramientas MCP por grupo",
       "alt": "Captura de la consola MCP-AIO con el tema Solarized: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.72, idioma de captura ES."
     },
@@ -768,29 +768,29 @@
         640,
         1280
       ],
-      "folder": "b51265ec57b3",
+      "folder": "99e7b5f41b39",
       "files": {
-        "640": "/images/gallery/b51265ec57b3/es-solarized-costs-640.webp",
-        "1280": "/images/gallery/b51265ec57b3/es-solarized-costs-1280.webp"
+        "640": "/images/gallery/99e7b5f41b39/es-solarized-costs-640.webp",
+        "1280": "/images/gallery/99e7b5f41b39/es-solarized-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-solarized-costs-640.webp",
-          "bytes": 10772,
-          "sha256": "c6b40a53f502bb52e2dd28394d99f3d72b2032564853bd4f201c67afcf9ea468",
+          "bytes": 10202,
+          "sha256": "0e5fe83bd0c8b6fe363f51928e2bce189840b68c33615d16f5785ed5c511c28a",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-solarized-costs-1280.webp",
-          "bytes": 33946,
-          "sha256": "3f8b0400d01d1687f57383522582b002991d15f453c111ee04a57bf1e76e6774",
+          "bytes": 33420,
+          "sha256": "e53285e99ebe0dce832b2d106553611f3fbe7b044e8c347c0e984a6f7c41fd6a",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "b51265ec57b3ef0bdff666730fde2187e2f6227f62248e9556408493829a68c6",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "99e7b5f41b3962377d10c2227e79387e1a8789074d0f8e757b3d873a67b4e054",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Costes de tokens",
       "alt": "Captura de la consola MCP-AIO con el tema Solarized: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.72, idioma de captura ES."
     },
@@ -806,29 +806,29 @@
         640,
         1280
       ],
-      "folder": "24e559bf12ef",
+      "folder": "3e3ee8244bd3",
       "files": {
-        "640": "/images/gallery/24e559bf12ef/es-solarized-audit-640.webp",
-        "1280": "/images/gallery/24e559bf12ef/es-solarized-audit-1280.webp"
+        "640": "/images/gallery/3e3ee8244bd3/es-solarized-audit-640.webp",
+        "1280": "/images/gallery/3e3ee8244bd3/es-solarized-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-solarized-audit-640.webp",
-          "bytes": 8776,
-          "sha256": "6d3f22ae95d1e33a149963230a239c1c4751a08b0b095ef1ddc0a491407227af",
+          "bytes": 8098,
+          "sha256": "0bf2c884f5e2052cad49a451e3eb363878f8c3c03f3c59cf42139c94b6f8e6cb",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-solarized-audit-1280.webp",
-          "bytes": 28884,
-          "sha256": "25f4084ff53e227119e0128f1b071b0744e3a0e65108c1eae648c4a814379c71",
+          "bytes": 27860,
+          "sha256": "886147b79b90829a76e2f9183bdc2d1d5abfedcde0e7ee7e390d699c54003da5",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "24e559bf12efb45d185fb5c66e9dff76822616c4b95450965ddd3b6f3c4b3b88",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "3e3ee8244bd3363e2bba39c2425f4ce26194bad95c056e3c95df0af739e003e8",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Registro de auditoría",
       "alt": "Captura de la consola MCP-AIO con el tema Solarized: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.72, idioma de captura ES."
     },
@@ -844,29 +844,29 @@
         640,
         1280
       ],
-      "folder": "29c139e4dfc6",
+      "folder": "b6a004dc9663",
       "files": {
-        "640": "/images/gallery/29c139e4dfc6/es-pastel-overview-640.webp",
-        "1280": "/images/gallery/29c139e4dfc6/es-pastel-overview-1280.webp"
+        "640": "/images/gallery/b6a004dc9663/es-pastel-overview-640.webp",
+        "1280": "/images/gallery/b6a004dc9663/es-pastel-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-pastel-overview-640.webp",
-          "bytes": 18368,
-          "sha256": "1fd3e8ba7a1633031ad0adabdcfc8d938b1784de8835ed394232324a046ccd5b",
+          "bytes": 18214,
+          "sha256": "e789ecc771cee84259a6f7e42b35e6ae4d0e008b0d22f552d8d2610a0c24205a",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-pastel-overview-1280.webp",
-          "bytes": 62208,
-          "sha256": "4d2e7dde3d280d94adc6faa56a8fbcdda2351fe00995adfabae0979ac5ab3f1d",
+          "bytes": 59950,
+          "sha256": "4621f99a8bd987b42d1a03d8c0eaec8ed8dc08ed24a64fccaecfcb0320633394",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "29c139e4dfc6aaaa28ed042ef89db0091a56354eb87b99ae0f5fec9e0a5decfd",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "b6a004dc96636e84c993c31fadd4fe08812b65fd23ff48da93824b90e6b6e561",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Herramientas MCP por grupo",
       "alt": "Captura de la consola MCP-AIO con el tema Pastel: la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP. Versión 0.1.72, idioma de captura ES."
     },
@@ -882,29 +882,29 @@
         640,
         1280
       ],
-      "folder": "97aee27c6c49",
+      "folder": "d83218b7fa20",
       "files": {
-        "640": "/images/gallery/97aee27c6c49/es-pastel-costs-640.webp",
-        "1280": "/images/gallery/97aee27c6c49/es-pastel-costs-1280.webp"
+        "640": "/images/gallery/d83218b7fa20/es-pastel-costs-640.webp",
+        "1280": "/images/gallery/d83218b7fa20/es-pastel-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-pastel-costs-640.webp",
-          "bytes": 10170,
-          "sha256": "39908af070f94fcfb6123bd6202ccb22e1e6c16200db14118d94d31d6db82048",
+          "bytes": 9778,
+          "sha256": "79d56e8559a07a56625849d48c845a1c20644f2dfefb1ac30701fdb3edfe0825",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-pastel-costs-1280.webp",
-          "bytes": 32048,
-          "sha256": "2a9021ef7d7552eb4e0b9fd13d4ad8a5b1bb3b0510b5165bf46926e2cc54fae4",
+          "bytes": 32238,
+          "sha256": "3087fc5496d11696e28b77db6c8d0574c41ce6373fedb7a02b6feca82a560779",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "97aee27c6c49e9effa205695b4b0618a840e6be0b484b49f72a3d6c63093204d",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "d83218b7fa20363eadc627dfcf76199c287907bd88b03ae7e1706d28c9d6047b",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Costes de tokens",
       "alt": "Captura de la consola MCP-AIO con el tema Pastel: la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil. Versión 0.1.72, idioma de captura ES."
     },
@@ -920,29 +920,29 @@
         640,
         1280
       ],
-      "folder": "0f8b77441ea2",
+      "folder": "ee834fbd3bfe",
       "files": {
-        "640": "/images/gallery/0f8b77441ea2/es-pastel-audit-640.webp",
-        "1280": "/images/gallery/0f8b77441ea2/es-pastel-audit-1280.webp"
+        "640": "/images/gallery/ee834fbd3bfe/es-pastel-audit-640.webp",
+        "1280": "/images/gallery/ee834fbd3bfe/es-pastel-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-pastel-audit-640.webp",
-          "bytes": 7974,
-          "sha256": "959b529e9aa6c69cb9c8904c2cc0371c6f121a43e1dc988478a8b539a7c7571c",
+          "bytes": 7628,
+          "sha256": "d316691f874ba4804f37a749a59e38bcb0c6db9c01a946a67e8c7d1569a10885",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-pastel-audit-1280.webp",
-          "bytes": 27226,
-          "sha256": "b7f2790e37151d16c62f26ccbcbb9fef7b30bd753f80a3c16cedf8a09b3dfd7a",
+          "bytes": 26378,
+          "sha256": "08488b2fcf4f6b1b1398a4193fe60f176782ae8708b8a625b8da50be6dbb2ba3",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "0f8b77441ea2414a7595c0ea72254b5b3719bdb95054edf3166544e1b15e6dfa",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "ee834fbd3bfec61f801ebba59382d8364f6f30a731dfccde7557d443420d950c",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Registro de auditoría",
       "alt": "Captura de la consola MCP-AIO con el tema Pastel: la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado. Versión 0.1.72, idioma de captura ES."
     }
@@ -960,29 +960,29 @@
         640,
         1280
       ],
-      "folder": "a8fa607ad225",
+      "folder": "826ea6589eea",
       "files": {
-        "640": "/images/gallery/a8fa607ad225/es-phosphor-quality-640.webp",
-        "1280": "/images/gallery/a8fa607ad225/es-phosphor-quality-1280.webp"
+        "640": "/images/gallery/826ea6589eea/es-phosphor-quality-640.webp",
+        "1280": "/images/gallery/826ea6589eea/es-phosphor-quality-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-quality-640.webp",
-          "bytes": 15214,
-          "sha256": "f7008804505c7c209979d0087c97650064077786347de7debdf8229180beb4f0",
+          "bytes": 14164,
+          "sha256": "c06bfc9a6ca782f006fe02fcd1494593f3c8cfecdfaa13447104871dbe371161",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-quality-1280.webp",
-          "bytes": 51878,
-          "sha256": "119dab1e20df9dfe26d06a119ff5f74703755c48be78c304d2e1e74bf944782a",
+          "bytes": 49380,
+          "sha256": "f57642942d5517d0ed898cef4bd9683a54433d1ef90e0cd69e69568d336105a5",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "a8fa607ad225455722f8f24b90e643b3afe9fe7fc4fcdb9689d4356c92712bb2",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "826ea6589eea51e8439fcac63a3a6a264f92a3cb65db08a69d2612442c512f78",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Calidad de la búsqueda de herramientas",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones hasta control12, el panel de base ciega frente a tras corregir, la tabla de conjuntos de medición, el grupo de ajuste y la fila combinada. Versión 0.1.72, idioma de captura ES."
     },
@@ -998,29 +998,29 @@
         640,
         1280
       ],
-      "folder": "8ee0a30e515c",
+      "folder": "2132000ae27d",
       "files": {
-        "640": "/images/gallery/8ee0a30e515c/es-phosphor-learning-640.webp",
-        "1280": "/images/gallery/8ee0a30e515c/es-phosphor-learning-1280.webp"
+        "640": "/images/gallery/2132000ae27d/es-phosphor-learning-640.webp",
+        "1280": "/images/gallery/2132000ae27d/es-phosphor-learning-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-learning-640.webp",
-          "bytes": 12524,
-          "sha256": "61d381dccc3ec45513ca001193042c4d8a2fa0111d10b03c9e8ee18111595005",
+          "bytes": 12354,
+          "sha256": "9d3f192d82c4b75a2d6cd6adaf9cc4f8ef7cc5b66ebbc62dfebe287f4eae47b3",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-learning-1280.webp",
-          "bytes": 45226,
-          "sha256": "095d908f9b1fa15922e51f7e1ab02237c281f4a28383b25318618e9ce2c6e2bc",
+          "bytes": 44932,
+          "sha256": "a9576f7bb4e86dbe4eb2cb9f657a760a5da55b024c5beee93e996e344a0f8137",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "8ee0a30e515cfb2adc99db5e385ba3a9a8aecf240758242f4afd861224239e06",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "2132000ae27dae2397ae3961cdbd60d11d8027e469218e52d97776c888c918f8",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Aprendizaje por uso",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Aprendizaje por uso con datos en vivo del servidor: sugerencia del siguiente recurso, llamadas fallidas y herramientas más usadas. Versión 0.1.72, idioma de captura ES."
     },
@@ -1036,29 +1036,29 @@
         640,
         1280
       ],
-      "folder": "208f5fd5304e",
+      "folder": "24b003b944ec",
       "files": {
-        "640": "/images/gallery/208f5fd5304e/es-phosphor-search-640.webp",
-        "1280": "/images/gallery/208f5fd5304e/es-phosphor-search-1280.webp"
+        "640": "/images/gallery/24b003b944ec/es-phosphor-search-640.webp",
+        "1280": "/images/gallery/24b003b944ec/es-phosphor-search-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-search-640.webp",
-          "bytes": 14708,
-          "sha256": "ad95a09a4e574cc0f302166184a170d3db9f588eb838308a4c650b13caf2738c",
+          "bytes": 14304,
+          "sha256": "d5393ace284e87c513ee5c61316586250aba64f989f6ca2695f78d38468f2257",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-search-1280.webp",
-          "bytes": 53148,
-          "sha256": "20af44ec94a633bd432689b63a7da88017aba991ded6b805a6f70b39477c7090",
+          "bytes": 51226,
+          "sha256": "051aef09dcc4b703bf4410c9debec364d107fdeecb0600767512093733542555",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "208f5fd5304e0393794ad143ab6c2dec568b33b3781880097e06278eb47e7a90",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "24b003b944ec74d3a7a2abf9fe394c606a22ef783fe734a8a69dd871a45aa471",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Sonda de búsqueda",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos. Versión 0.1.72, idioma de captura ES."
     },
@@ -1074,29 +1074,29 @@
         640,
         1280
       ],
-      "folder": "fd4606f3c5f1",
+      "folder": "2f091640c0c6",
       "files": {
-        "640": "/images/gallery/fd4606f3c5f1/es-phosphor-feedback-640.webp",
-        "1280": "/images/gallery/fd4606f3c5f1/es-phosphor-feedback-1280.webp"
+        "640": "/images/gallery/2f091640c0c6/es-phosphor-feedback-640.webp",
+        "1280": "/images/gallery/2f091640c0c6/es-phosphor-feedback-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-feedback-640.webp",
-          "bytes": 12514,
-          "sha256": "48551cd8efea236dcb220901853a5df88b1e4ebec0526c8533606352585c5097",
+          "bytes": 11452,
+          "sha256": "e2d04c9a09b287de998638c4f808c674be0c9a480565a5d49fed48cca5d94641",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-feedback-1280.webp",
-          "bytes": 41734,
-          "sha256": "ec82689a1061e16c36a355f0a8c10d713ef04957ec3b5a67863fd9acfb38bfcb",
+          "bytes": 39196,
+          "sha256": "46e3d61039678075ca2b56f9a3b5eeaafd1dd82cd1ac405be15c50e1e33274af",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "fd4606f3c5f14ca72e45a4faf91ddf61e04ab6d9bfc0dcc9ffee138bdaba5d51",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "2f091640c0c61eaddbc555788557806db10deebd2985f511427f864bc240a402",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Comentarios de agentes",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Comentarios de agentes con filtros de tipo, herramienta y rango de tiempo, un filtro de tipo activo y contadores de GET /api/feedback. Versión 0.1.72, idioma de captura ES."
     },
@@ -1112,29 +1112,29 @@
         640,
         1280
       ],
-      "folder": "4fa34b363f40",
+      "folder": "123ec62f7b89",
       "files": {
-        "640": "/images/gallery/4fa34b363f40/es-phosphor-feedbackReview-640.webp",
-        "1280": "/images/gallery/4fa34b363f40/es-phosphor-feedbackReview-1280.webp"
+        "640": "/images/gallery/123ec62f7b89/es-phosphor-feedbackReview-640.webp",
+        "1280": "/images/gallery/123ec62f7b89/es-phosphor-feedbackReview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-feedbackReview-640.webp",
-          "bytes": 10810,
-          "sha256": "b20ca1ef181c17964c1c019a80a460e3f1f2daf3806fdeff50edc9209789a070",
+          "bytes": 10298,
+          "sha256": "df44e878a09ec4eaf6e98019495a74174ddf337d52db0caceb0875b3e457dc1c",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-feedbackReview-1280.webp",
-          "bytes": 39710,
-          "sha256": "57c8c7fda895bdbaba6c9e5ed38ef0ea3477e751bb968a8aa68f1ca3b6880fb3",
+          "bytes": 38790,
+          "sha256": "ac14a01e7c97df24b711e8d4488e26283f0e4c59f2f765d27b5f528a3fbefc89",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "4fa34b363f40a07ecb6397baf796e8a778b32541b8046ad5bca7bfd9e4e99b37",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "123ec62f7b892eb048802288663b94901e1fec14da2066ffcf37ea00c16cbf88",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Comentarios de agentes",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Feedback de agentes del GET /api/feedback real: estados de revisión new, reviewed y quarantined, una marca suspicious, Marcar como revisado, Mover a cuarentena y Restaurar como nuevo mediante POST /api/feedback/:id/review, un diálogo de confirmación de cuarentena, un filtro de estado con recuentos por estado de statusCounts antes del filtro de estado, un aviso aria-live y un error legible 401/403 sin traces:write. Versión 0.1.72, idioma de captura ES."
     },
@@ -1150,29 +1150,29 @@
         640,
         1280
       ],
-      "folder": "2a3718062994",
+      "folder": "0d465e6cc36e",
       "files": {
-        "640": "/images/gallery/2a3718062994/es-phosphor-discovery-640.webp",
-        "1280": "/images/gallery/2a3718062994/es-phosphor-discovery-1280.webp"
+        "640": "/images/gallery/0d465e6cc36e/es-phosphor-discovery-640.webp",
+        "1280": "/images/gallery/0d465e6cc36e/es-phosphor-discovery-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-discovery-640.webp",
-          "bytes": 12776,
-          "sha256": "5452cb962352c71cd9250a3503a4d41ef7e5602a411bc0d75b48ecd12fc0b06f",
+          "bytes": 11660,
+          "sha256": "4cfede3763d7b566fd39532a30371357ed38cc4f6c9fb9f16223dd34849e12b7",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-discovery-1280.webp",
-          "bytes": 44570,
-          "sha256": "6bb74a1cbb5428258d1efc6013e8d5096182a2b0e8d9c734a6918e6f350c94a8",
+          "bytes": 41990,
+          "sha256": "180fd1f001a10df05305891235378f02f405b3a4bab1c8a7dc12f6129e848655",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "2a3718062994ff5a6081d26002714deb5aa2af1230873da09961aab2dbeee565",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "0d465e6cc36ef430db83754060d0d8c7af7b6ded98c051c7fb6f7bdb2d81e3bb",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Tarjeta del servidor y catálogo",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Tarjeta del servidor y catálogo del GET /api/discovery real: serverInfo io.github.LukaszZAtos/agent-env, versión de la tarjeta 0.1.72, specVersion del catálogo 0.9, remotes, extensiones Habilidades, Tareas y Eventos, tipo de medios del punto de comentarios application/json, pruebas ETag/304/406 y JSON sin procesar con copia. Versión 0.1.72, idioma de captura ES."
     },
@@ -1188,29 +1188,29 @@
         640,
         1280
       ],
-      "folder": "1ce4b1835ecd",
+      "folder": "ad1d3b9bccd1",
       "files": {
-        "640": "/images/gallery/1ce4b1835ecd/es-phosphor-deliveries-640.webp",
-        "1280": "/images/gallery/1ce4b1835ecd/es-phosphor-deliveries-1280.webp"
+        "640": "/images/gallery/ad1d3b9bccd1/es-phosphor-deliveries-640.webp",
+        "1280": "/images/gallery/ad1d3b9bccd1/es-phosphor-deliveries-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "es-phosphor-deliveries-640.webp",
-          "bytes": 13468,
-          "sha256": "d8dafe29508e6a913abb08f79e557bf8e9b516fb7fe703d364d18635f22808bf",
+          "bytes": 12550,
+          "sha256": "91a9f7887f3436e2d46c9241301100e4a1f954eef4aeeae2a683150e68910bfe",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "es-phosphor-deliveries-1280.webp",
-          "bytes": 44554,
-          "sha256": "b3c1f0c3dd0425466b489d523ea407fcf998ce602ed1d10a0477e6a2721f803f",
+          "bytes": 42384,
+          "sha256": "e3001c098bbeedfda39b7bd22ed12412c196370de144700547af36528bd5b7f8",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "1ce4b1835ecd65cccb59ada807aedcc865dcf3701050a569c440ca0e37f87e0c",
-      "capturedAt": "2026-12-17T12:31:33.702Z",
+      "sha256": "ad1d3b9bccd14bd21fb63ae9b17e504a1abbff227b2b13cf080a931604e07494",
+      "capturedAt": "2026-12-19T23:48:30.338Z",
       "heading": "Entregas de eventos",
       "alt": "Captura de la consola MCP-AIO con el tema Terminal retro: la vista Entregas de eventos del GET /api/events/deliveries local: resumen de intentos, entregados y fallidos con el desglose byResult para el conjunto filtrado antes del límite, filtros de resultado y suscripción, límite y paginación por cursor, una lista sin contenido, URL, cabeceras ni secretos, y una fila de repetición manual con nuevo webhook-id msg_replay_… y replay: true. Versión 0.1.72, idioma de captura ES."
     }

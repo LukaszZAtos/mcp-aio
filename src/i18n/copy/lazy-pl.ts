@@ -136,6 +136,7 @@ export const lazyPl: LazyCopy = {
       { title: 'Obszar roboczy to mur', body: 'fs_* nigdy nie wychodzi z AGENT_ENV_WORKSPACE_DIR: ścieżki bezwzględne i wyjścia przez .. są odrzucane przed wywołaniem systemowym, dowiązania symboliczne nie są podążane, pliki binarne i node_modules są pomijane.' },
       { title: 'Brama zgody', body: 'Ryzykowne narzędzie może wymagać zatwierdzenia. Żądanie niesie skrót argumentów, narzędzie, sesję i termin wygaśnięcia, a agent nie może zatwierdzić własnego wywołania.' },
       { title: 'Tokeny pokazywane raz', body: 'Tokeny kokpitu są zapisywane jako skróty SHA-256, porównywane w stałym czasie i ograniczone zakresem na punkt końcowy. Tokeny agentów nie mogą tworzyć tokenów. Konsola domyślnie wiąże się z 127.0.0.1.' },
+      { title: 'Wrogie ścieżki repozytorium git zamknięte', body: 'Przetestowano 17 wrogich ścieżek konfiguracji repozytorium w prawdziwych tymczasowych repozytoriach: 7 odtworzono i naprawiono, 10 było już zamkniętych (R336). Obejmuje hooksPath, fsmonitor, pager, credential.helper, sshCommand, insteadOf/pushInsteadOf, protocol.ext, diff/textconv, filter, worktree, include, attributesfile, receivepack, uploadpack i pushurl.' },
     ],
     guard: {
       title: 'Reguły polityk i strażnik poleceń',
@@ -306,6 +307,7 @@ export const lazyPl: LazyCopy = {
       { label: 'narzędzia', value: fmt(FACTS.tools), src: 'tools/env.ts' },
       { label: 'grupy', value: fmt(FACTS.groups), src: 'tools/env.ts' },
       { label: 'profile klienta', value: fmt(FACTS.profiles), src: 'src/profile-data.ts' },
+      { label: 'bramka zimnego startu', value: '675 ms', src: 'startup-memory-gate.yml' },
     ],
     sourceNote: `źródło · src/facts.ts · sprawdzane względem ${FACTS.version} przy każdym pushu`,
     provenHeading: 'Rzeczy, które zestaw naprawdę udowadnia',
@@ -320,17 +322,17 @@ export const lazyPl: LazyCopy = {
       title: 'Czego to nie robi, powiedziane wprost',
       items: [
         'Piaskownica jest odizolowana polityką, a nie hiperwizorem. Dostęp do Dockera to w praktyce root na hoście, więc daj mu prawa, które naprawdę masz na myśli.',
-        'Brak indeksu wektorowego w pamięci: ranking dopasowuje dokładne słowa, a 10 000 notatek kosztuje około sekundy na wyszukiwanie.',
+        'Brak indeksu wektorowego: ranking RAG jest leksykalny, z tokenizacją świadomą kodu i ograniczonym rerankingiem trigramów; na zamrożonym zestawie 40 pytań bieżąca bramka mierzy medianę 67,38 ms i p95 84,188 ms na 393 plikach i 5367 fragmentach.',
         'Zapisy do git idą przez jedno narzędzie commita z walidacją; push i reset zostają w piaskownicy, gdzie człowiek może zobaczyć polecenie.',
         'Przeglądarka czyta jedną stronę na wywołanie, chyba że otwarto sesję przeglądarki: bez klikania, ciasteczek i logowania.',
         'Pages było testowane wobec lokalnego zastępnika API Cloudflare, a nie prawdziwego konta; pierwsze prawdziwe wdrożenie należy do Ciebie.',
         'Pakiet serwera MCP nie jest jeszcze na npm: zainstaluj go z repozytorium albo z archiwum tar.',
-        'Oficjalny audyt zgodności MCP (R253; zestaw 0.2.0, wymagania 2026-07-28 i 2025-11-25): 25 zaliczonych, 59 nieudanych i 52 pominiętych scenariuszy; wymagane scenariusze serwera padają na testach potrzebujących narzędzi-fixture, których ten serwer nie definiuje. Zobacz console/docs/mcp-conformance.md.',
+        'Oficjalny audyt zgodności MCP (baseline R274; zestaw 0.2.0, wymagania 2026-07-28 i 2025-11-25): 75 zaliczonych, 9 niezaliczonych i 52 pominiętych scenariuszy; wszystkie wymagane scenariusze serwera przechodzą, a pozostałe 9 błędów to opcjonalne, nieoceniane scenariusze rozszerzenia tasks. Scenariusze rozszerzeń osobno: 6 zaliczonych, 10 niezaliczonych i 3 pominięte. Zobacz console/docs/mcp-conformance.md.',
       ],
     },
   },
   agentUx: {
-    eyebrow: 'Doświadczenie agenta · 0.1.65',
+    eyebrow: 'Doświadczenie agenta · 0.1.72',
     title: 'Playbooki na żądanie, brama jakości w CI',
     sub: `${fmt(PLAYBOOK_FACTS.count)} gotowych playbooków, które agent czyta tylko wtedy, gdy ich potrzebuje, obok ewaluacji z ${fmt(EVAL.scenarios)} scenariuszami, która przy każdym pushu trzyma powierzchnię narzędzi w kontrakcie dla każdej klasy.`,
     playbooks: {
@@ -456,7 +458,7 @@ export const lazyPl: LazyCopy = {
       {
         id: 'npm',
         name: 'Archiwum npm',
-        body: '263 pliki, 534 kB spakowane i 2,2 MB rozpakowane: dist z JavaScriptem, mapami źródłowymi i typami, README, CHANGELOG, LICENSE, mcp.example.json i docs. Bez node_modules, zrzutów dowodowych, stanu i .env.',
+        body: '303 pliki, 671,6 kB spakowane i 2,8 MB rozpakowane: dist z JavaScriptem, mapami źródłowymi i typami, README, CHANGELOG, LICENSE, mcp.example.json i docs. Bez node_modules, zrzutów dowodowych, stanu i .env.',
         points: ['npm publish --dry-run przechodzi', 'Globalna instalacja odpowiada na --version, --help i prawdziwe uzgadnianie MCP', 'Jeszcze nie ma na npm: publikacja wymaga konta właściciela'],
       },
       {
@@ -602,26 +604,32 @@ export const lazyPl: LazyCopy = {
       { title: 'Przenośna z założenia', body: 'Wskaż katalogi pamięci, umiejętności i przekazań na wspólny dysk, montowanie NFS lub repozytorium git, a cały zespół dzieli bibliotekę. Sekrety, tokeny i ślady zostają lokalnie.' },
     ],
     bench: {
-      title: 'Pamięć w skali, zmierzona',
-      note: 'Zestaw testowy przechodzi tą samą ścieżką wyszukiwania, której używa narzędzie. Bez indeksu, bez pamięci podręcznej, bez nieaktualnego drugiego źródła prawdy.',
+      title: 'Bramka trafności pamięci, zmierzona',
+      note: 'Zamrożony zestaw 40 pytań na 393 plikach i 5367 fragmentach; CI uruchamia bramkę w zadaniu Operator console. Spełnione 4/4 progi 19 grudnia 2026.',
       rows: [
-        { notes: '1 000 notatek', p50: '97 ms', p95: '163 ms' },
-        { notes: '10 000 notatek', p50: '1 010 ms', p95: '1 153 ms' },
-        { notes: '10 000 zapisów', p50: '851 ms łącznie', p95: 'liniowo' },
+        { label: 'recall@1', actual: '0.675', threshold: 'próg ≥ 0,65' },
+        { label: 'recall@5', actual: '0.875', threshold: 'próg ≥ 0,85' },
+        { label: 'mediana', actual: '67.38 ms', threshold: 'limit ≤ 250 ms' },
+        { label: 'p95', actual: '84.188 ms', threshold: 'limit ≤ 400 ms' },
       ],
+      source: { label: 'console/docs/proof/r339-memory-recall-gate.md', href: `${REPO}/blob/main/console/docs/proof/r339-memory-recall-gate.md` },
     },
   },
   console: {
     heading: {
       eyebrow: 'Konsola',
       title: 'Najlepszy lokalny widok pracującego agenta',
-      sub: 'Jedno polecenie na pętli zwrotnej, trzynaście widoków i token drukowany dokładnie raz.',
+      sub: 'Jedna komenda na loopbacku, 50 sprawdzonych tras i token drukowany dokładnie raz.',
+    },
+    sdk: {
+      body: 'Umiejętności korzystają z oficjalnego rozszerzenia serwera SDK 2.6: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` i `core` w wersji 2.6.0, jeden szablon `skill://{+path}` i bez przestarzałego wywołania `attach`. SDK 2.6.1 pozostaje zablokowane, bo npm udostępnia 2.6.0.',
+      source: { label: 'console/docs/proof/r341-skills-sdk26.md', href: `${REPO}/blob/main/console/docs/proof/r341-skills-sdk26.md` },
     },
     operatorLabel: 'konsola operatora',
     loopback: 'pętla zwrotna',
     preAria: 'Polecenie konsoli i jej linia tokenu',
     adminTokenLine: 'token administratora · drukowany raz · zapisany jako skrót',
-    viewsLabel: 'trzynaście widoków',
+    viewsLabel: '13 wyróżnionych tras z 50',
     copyCommand: 'Kopiuj polecenie',
     docsLink: { label: 'Dokumentacja konsoli', href: DOCS, suffix: ' obejmuje każdy widok, zakres i regułę tokenu.' },
     tabs: [
@@ -1167,18 +1175,19 @@ export const lazyPl: LazyCopy = {
     },
     docker: {
       title: 'Albo uruchom konsolę w Dockerze',
-      body: 'Jeden wieloetapowy obraz serwuje konsolę i /mcp. CI buduje console/Dockerfile, uruchamia go jako nieuprzywilejowany użytkownik node z głównym systemem plików tylko do odczytu, weryfikuje profil gateway i drukuje docker image inspect.',
+      body: 'Jeden wieloetapowy obraz obsługuje konsolę i /mcp. CI buduje console/Dockerfile dla linux/amd64 i linux/arm64 jako jedną lokalną listę manifestów, uruchamia go jako nieuprzywilejowany użytkownik node z systemem plików tylko do odczytu, sprawdza profil gateway i oba testy dymne oraz pilnuje budżetu 85 MB na platformę. Obraz zostaje lokalnie w CI i nie jest publikowany w publicznym rejestrze.',
       facts: [
-        { label: 'Obraz', value: '≈ 169,9 MB', note: '169 898 077 bajtów · docker image inspect w zadaniu CI console-image' },
-        { label: 'Dane', value: '/data', note: 'nazwany wolumen mcp-aio-data · AGENT_ENV_HOME=/data, obszar roboczy pod /data/workspace' },
-        { label: 'Środowisko uruchomieniowe', value: 'node · tylko odczyt', note: 'nieuprzywilejowany użytkownik · główny system plików --read-only · tmpfs na /tmp · cap_drop ALL · no-new-privileges' },
+        { label: 'Obraz', value: '≈ 76,8 MB / 76,6 MB', note: 'linux/amd64 76 846 836 bajtów · linux/arm64 76 551 090 bajtów · 11 warstw · zadanie CI console-image 155924371501' },
+        { label: 'Dane', value: '/data', note: 'nazwany wolumen mcp-aio-data · AGENT_ENV_HOME=/data, przestrzeń robocza w /data/workspace' },
+        { label: 'Działanie', value: 'node · tylko odczyt', note: 'użytkownik bez uprawnień · --read-only root FS · /tmp tmpfs · cap_drop ALL · no-new-privileges' },
       ],
       commandLabels: { compose: 'Docker Compose · console/docker-compose.yml', run: 'Docker run · lokalny obraz' },
-      commandAria: (label: string) => `polecenie ${label}`,
-      note: 'Zamień change-me na długą losową wartość; token nigdy nie jest wpisany w obraz.',
+      commandAria: (label: string) => `komenda ${label}`,
+      note: 'Zastąp change-me długą losową wartością; token nigdy nie trafia do obrazu.',
       sources: [
         { label: 'console/docker-compose.yml', href: `${REPO}/blob/main/console/docker-compose.yml` },
         { label: 'console/Dockerfile', href: `${REPO}/blob/main/console/Dockerfile` },
+        { label: 'console/docs/proof/r333-multiarch-image.md', href: `${REPO}/blob/main/console/docs/proof/r333-multiarch-image.md` },
         { label: '.github/workflows/ci.yml', href: `${REPO}/blob/main/.github/workflows/ci.yml` },
       ],
     },
@@ -1187,7 +1196,7 @@ export const lazyPl: LazyCopy = {
     heading: {
       eyebrow: 'Host i odwiedzający',
       title: 'Zabezpieczenia, które host i odwiedzający mogą sprawdzić',
-      sub: 'Cztery zabezpieczenia z bieżącego builda, każde wzięte z własnego pliku dowodu. Odmowa jest jednoznaczna, host jest sprawdzany przed uwierzytelnieniem, a działająca strona pokazuje swój build.',
+      sub: 'Sześć zabezpieczeń z bieżącej wersji, każde z własnego pliku dowodu. Odmowa jest jawna, host jest sprawdzany przed uwierzytelnianiem, a żywa strona udowadnia, którą to kompilacja.',
     },
     cards: [
       {
@@ -1209,6 +1218,16 @@ export const lazyPl: LazyCopy = {
         tag: 'Zweryfikowany działający build',
         title: 'Działająca strona musi zgadzać się z main',
         body: `Build zapisuje ${PROTECTIONS.buildIdHex}-znakowy szesnastkowy identyfikator w tagu meta. Przy każdym pushu sprawdzenie Site version porównuje działający id z main i kończy się błędem, gdy wartości brakuje albo jest inna. Bieżący id: ${SITE_BUILD_ID}.`,
+      },
+      {
+        tag: 'Zdalna sonda rejestru',
+        title: '13 z 14 punktów kontraktu sprawdzonych offline',
+        body: 'Kontrakt zdalnej sondy rejestru dla naszego wpisu ma 14 punktów: 13 sprawdzonych offline i jeden niesprawdzony, bo bezobiektowy test na żywo dostaje 401 przy D30. Limity: 6 s sondy, 1 MiB treści, 32 KiB nagłówków, JSON lub SSE, MCP-Protocol-Version; R343 zamknął wiersze ponowień i transportu (425 bez ponowienia, https/443, przypięcie DNS, ukrywanie błędów TLS).',
+      },
+      {
+        tag: 'Księga rejestru',
+        title: 'Każdy wpis łączy łańcuch SHA-256',
+        body: 'Dodawana tylko na końcu księga JSONL rejestru hashuje sześć pól kanonicznych (ts, kind, server, version, state, evidenceHash) przez SHA-256 i przechowuje poprzedni hash, więc edycja, usunięcie lub zmiana kolejności środkowego wpisu psuje weryfikację. Komendy to append, verify i report; wejście przyjmuje tylko evidenceHash i odrzuca evidence, tokeny i e-maile.',
       },
     ],
     notes: [

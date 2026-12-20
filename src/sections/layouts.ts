@@ -45,7 +45,7 @@ export const SECTIONS: SectionSpec[] = [
   s('hosting', 'Hosting', 'list', 'mid', 'Docker, Pages and audit bundle.'),
   s('security', 'Control', 'split-reverse', 'tall', 'Fleet and six rules.'),
   s('protections', 'Protections', 'list', 'mid', 'Read-only views, one error shape, checked hosts, verified live build.'),
-  s('console', 'Console', 'gallery', 'mid', 'Two captures, command and thirteen views.'),
+  s('console', 'Console', 'gallery', 'mid', 'Gallery, command and 13 highlighted routes of 50.'),
   s('quality', 'Accuracy', 'split', 'mid', 'Nine blind sets and control12.'),
   s('learning', 'Learning', 'split', 'mid', 'Usage learning simulation.'),
   s('improvement', 'Improvement', 'split', 'mid', 'Continuous Improvement cycle and cost alerts with forecast.'),

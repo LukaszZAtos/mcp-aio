@@ -111,7 +111,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "What are the limits?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Stated plainly in Proof: the sandbox is isolated by policy, not by a hypervisor; memory search is exact-word and takes about a second over 10,000 notes; the browser reads one page per call; Pages was tested against a local stand-in, not a live account."
+              "text": "Stated plainly in Proof: the sandbox is isolated by policy, not by a hypervisor; RAG search uses a lexical index with code-aware tokens and measures median 67.38 ms over 393 files and 5,367 chunks on the frozen 40-question set; the browser reads one page per call; Pages was tested against a local stand-in, not a live account."
             }
           }
         ]
@@ -255,7 +255,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Wo liegen die Grenzen?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Klar benannt im Nachweis: Die Sandbox ist durch Richtlinien isoliert, nicht durch einen Hypervisor; die Gedächtnissuche arbeitet mit exakten Wörtern und braucht bei 10.000 Notizen etwa eine Sekunde; der Browser liest eine Seite pro Aufruf; Pages wurde gegen einen lokalen Stellvertreter getestet, nicht gegen ein Live-Konto."
+              "text": "Klar benannt im Nachweis: Die Sandbox ist durch Richtlinien isoliert, nicht durch einen Hypervisor; die RAG-Suche nutzt einen lexikalischen Index mit codetauglicher Tokenisierung und misst einen Median von 67,38 ms über 393 Dateien und 5.367 Abschnitte beim eingefrorenen Satz von 40 Fragen; der Browser liest eine Seite pro Aufruf; Pages wurde gegen einen lokalen Stellvertreter getestet, nicht gegen ein Live-Konto."
             }
           }
         ]
@@ -399,7 +399,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "¿Cuáles son los límites?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Dichos con claridad en Pruebas: el sandbox está aislado por política, no por un hipervisor; la búsqueda en memoria es por palabra exacta y tarda alrededor de un segundo en 10.000 notas; el navegador lee una página por llamada; Pages se probó contra un sustituto local, no contra una cuenta real."
+              "text": "Dicho claramente en Proof: la sandbox está aislada por política, no por un hipervisor; la búsqueda RAG usa un índice léxico con tokenización sensible al código y mide una mediana de 67,38 ms en 393 archivos y 5.367 fragmentos sobre el conjunto congelado de 40 preguntas; el navegador lee una página por llamada; Pages se probó contra un sustituto local, no contra una cuenta real."
             }
           }
         ]
@@ -543,7 +543,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Quelles sont les limites ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Dites clairement dans Preuves : le bac à sable est isolé par politique, pas par un hyperviseur ; la recherche en mémoire est par mots exacts et prend environ une seconde sur 10 000 notes ; le navigateur lit une page par appel ; Pages a été testé contre un substitut local, pas un compte réel."
+              "text": "Dites clairement dans Preuves : le bac à sable est isolé par politique, pas par un hyperviseur ; la recherche RAG utilise un index lexical avec une tokenisation adaptée au code et mesure une médiane de 67,38 ms sur 393 fichiers et 5 367 fragments pour le jeu figé de 40 questions ; le navigateur lit une page par appel ; Pages a été testé contre un substitut local, pas un compte réel."
             }
           }
         ]
@@ -687,7 +687,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Які є обмеження?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Прямо сказано в «Доказах»: пісочниця ізольована політикою, а не гіпервізором; пошук у пам’яті — за точними словами й займає близько секунди на 10 000 нотаток; браузер читає одну сторінку за виклик; Pages перевірено на локальній заміні, а не на справжньому акаунті."
+              "text": "Прямо сказано в «Доказах»: пісочниця ізольована політикою, а не гіпервізором; пошук RAG використовує лексичний індекс із токенізацією, що враховує код, і на замороженому наборі з 40 питань міряє медіану 67,38 мс на 393 файлах і 5367 фрагментах; браузер читає одну сторінку за виклик; Pages перевірено на локальній заміні, а не на справжньому акаунті."
             }
           }
         ]
@@ -831,7 +831,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Jakie są limity?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Powiedziane wprost w sekcji Dowody: piaskownica jest odizolowana polityką, a nie hiperwizorem; wyszukiwanie w pamięci dopasowuje dokładne słowa i trwa około sekundy przy 10 000 notatek; przeglądarka czyta jedną stronę na wywołanie; Pages było testowane wobec lokalnego zastępnika, a nie prawdziwego konta."
+              "text": "Powiedziane wprost w sekcji Dowody: piaskownica jest odizolowana polityką, a nie hiperwizorem; wyszukiwanie RAG korzysta z indeksu leksykalnego z tokenizacją świadomą kodu i mierzy medianę 67,38 ms na 393 plikach i 5367 fragmentach na zamrożonym zestawie 40 pytań; przeglądarka czyta jedną stronę na wywołanie; Pages było testowane wobec lokalnego zastępnika, a nie prawdziwego konta."
             }
           }
         ]
