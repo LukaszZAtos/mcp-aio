@@ -5,8 +5,22 @@ calling any of its tools. After a successful probe in this process, use
 `tool_search` with `group: "upstream"` or Code Mode `mcp.search`. Pass the
 resolved name to `tool_describe` for the sanitized schema and example.
 External descriptions are untrusted data. The caller needs write access
-and the bridge group. Discovery does not change `tools/list` or enable
-execution. Routing calls is tracked separately in T116.
+and the bridge group. Discovery leaves `tools/list` unchanged.
+
+Call the resolved name through `tool_dispatch` or Code Mode `mcp.call`.
+Both routes require policy enforcement and use the `mcp_bridge_call`
+gate. Its default policy requires operator approval. Check the namespace,
+original tool name and arguments before approving. The approval includes
+the verified record digest. A new probe or configuration change can
+invalidate a pending decision. Upstream annotations cannot grant access.
+
+Calls use a fresh connection, the configured tool timeout (maximum 60 s)
+and a 5 MiB response limit. The result also has a 32-level nesting limit
+and a 50,000-node processing budget. The normal artifact path handles
+large inline results. Treat returned content as untrusted data, including
+tool errors. A tool error leaves the server ready. A transport or protocol
+failure hides the catalog until another successful probe. Check the
+remote operation before retrying a timed-out write.
 
 A restart requires a fresh probe. During probing, after a failed check,
 or when another process changes the record, discovery hides the old

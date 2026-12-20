@@ -134,7 +134,7 @@ import { AppStore } from './store/apps.js'
 import { ArtifactSpillStore } from './store/artifacts.js'
 import { AutomationStore } from './store/automations.js'
 import { bridgedNativeToolName, buildBridgedToolZodSchema, McpBridgeService } from './store/bridge.js'
-import { UpstreamStore } from './federation/store.js'
+import { UpstreamStore, type UpstreamTarget } from './federation/store.js'
 import { CloudflarePagesStore } from './store/cloudflare.js'
 import { CollaborationStore } from './store/collaborations.js'
 import { ContextGuardService, type McpToolRawResult } from './store/context-guard.js'
@@ -365,6 +365,8 @@ export interface McpRequestState {
   cancelSignal?: AbortSignal
 }
 
+// A synthetic bridge address is valid only inside its guarded gateway invocation.
+const upstreamInvocation = new AsyncLocalStorage<UpstreamTarget>()
 const mcpRequestStateStorage = new AsyncLocalStorage<McpRequestState>()
 const DYNAMIC_OPTION_KEYS = new Set([
   'sessionId',
@@ -2229,7 +2231,9 @@ function installPolicyGuardAndFilter(
         // R5 part 2: third-party content is sanitised and marked as data
         // before it is cached or spilled, and the marker survives both.
         const structuredRaw = attachStructuredContent(rawResult)
-        const markedRaw = (structuredRaw ? markUntrustedResult(name, structuredRaw) : rawResult ?? { content: [] }) as McpToolRawResult
+        const remote = name === 'mcp_bridge_call' ? upstreamInvocation.getStore() : undefined
+        const source = remote ? 'upstream:' + remote.namespace : name
+        const markedRaw = (structuredRaw ? markUntrustedResult(source, structuredRaw) : rawResult ?? { content: [] }) as McpToolRawResult
         const post = await stores.contextGuard.processAfterToolCall({
           sessionId: options.sessionId,
           agent: options.agent,
@@ -2243,7 +2247,7 @@ function installPolicyGuardAndFilter(
           clientSupportsResources: clientSupportsResources(ctx),
           largeResultMode: options.largeResultsMode === 'complete' ? 'complete' : 'artifact',
         })
-        const marked = markUntrustedResult(name, post.result)
+        const marked = markUntrustedResult(source, post.result)
         // R159: a successful write notifies only subscribed sessions on the
         // legacy era; on the modern era the shared bus filters by URI. The
         // notification carries the URI only, never resource content.
@@ -2337,6 +2341,7 @@ function installPolicyGuardAndFilter(
           {
             tool: name,
             group: toolGroupForPolicy,
+            upstreamNamespace: name === 'mcp_bridge_call' ? upstreamInvocation.getStore()?.namespace : undefined,
             readOnlyHint,
             idempotentHint,
             idempotencyKey: options.idempotencyKey ?? null,
@@ -3097,10 +3102,18 @@ export function buildMcpServerInstance(
     })
   }
 
+  const getUpstreamTools = async () => {
+    if (readOnly || accessMode === 'read' ||
+        (options?.dispatchableGroups && !options.dispatchableGroups.includes('mcp_bridge')) ||
+        !handlerRegistry.has('mcp_bridge_call')) return []
+    const tools = await stores.upstreams.discoveryTools()
+    return tools.filter(tool => !options?.excludedTools?.includes(tool.name) && !handlerRegistry.has(tool.name))
+  }
   const invokeGuardedTool = async (
     toolName: string,
     toolArgs: Record<string, unknown>,
     ctx?: ServerContext,
+    gateway = false,
   ): Promise<{
     isError: boolean
     content: Array<{ type: string; text?: string; [key: string]: unknown }>
@@ -3111,7 +3124,11 @@ export function buildMcpServerInstance(
     structuredContent?: Record<string, unknown>
     _meta?: Record<string, unknown>
   }> => {
-    const fn = handlerRegistry.get(toolName)
+    const local = handlerRegistry.get(toolName)
+    const target = !local && gateway && enforcePolicyGates && toolName.includes('__') &&
+      (await getUpstreamTools()).some(tool => tool.name === toolName)
+      ? await stores.upstreams.resolveTarget(toolName) : undefined
+    const fn = local ?? (target ? handlerRegistry.get('mcp_bridge_call') : undefined)
     if (!fn) {
       const msg = `Tool "${toolName}" is not available in the current session.`
       return {
@@ -3120,7 +3137,9 @@ export function buildMcpServerInstance(
         text: msg,
       }
     }
-    const raw = (await fn(toolArgs, ctx)) as {
+    const raw = (await (target ? upstreamInvocation.run(target, () => fn({
+      serverId: target.serverId, toolName: target.originalName, arguments: toolArgs,
+    }, ctx)) : fn(toolArgs, ctx))) as {
       isError?: boolean
       content?: Array<{ type: string; text?: string }>
       resultType?: string
@@ -3203,13 +3222,6 @@ export function buildMcpServerInstance(
   }
   registerMemoryTools(server, stores.memory, stores.config, context)
   registerSkillTools(server, stores.skills, stores.config, context, stores.skillGate)
-  const getUpstreamTools = async () => {
-    if (readOnly || accessMode === 'read' ||
-        (options?.dispatchableGroups && !options.dispatchableGroups.includes('mcp_bridge')) ||
-        !handlerRegistry.has('mcp_bridge_call')) return []
-    const tools = await stores.upstreams.discoveryTools()
-    return tools.filter(tool => !options?.excludedTools?.includes(tool.name) && !handlerRegistry.has(tool.name))
-  }
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
     getUpstreamTools,
     skillGate: stores.skillGate,
@@ -3220,7 +3232,7 @@ export function buildMcpServerInstance(
   })
   registerGatewayTools(server, {
     getUpstreamTools,
-    invokeGuardedTool,
+    invokeGuardedTool: (name, args, ctx) => invokeGuardedTool(name, args, ctx, true),
     isToolDispatchable: (tool) => handlerRegistry.has(tool),
     listDispatchableCatalog: () => dispatchCatalogRegistry,
     maxOutputChars: stores.config.maxOutputChars,
@@ -3441,7 +3453,13 @@ export function buildMcpServerInstance(
     context,
   )
   registerSqliteTools(server, stores.sqlite)
-  registerBridgeTools(server, stores.bridge)
+  registerBridgeTools(server, stores.bridge, async (serverId, toolName, args) => {
+    const target = upstreamInvocation.getStore()
+    if (!target || target.serverId !== serverId || target.originalName !== toolName) {
+      throw new Error('Use tool_dispatch with a verified upstream tool name.')
+    }
+    return stores.upstreams.call(target, args, stores.config.toolTimeoutMs)
+  })
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined
   const mountedBridgeNames = new Set<string>(handlerRegistry.keys())
   for (const srv of stores.bridge.listCached()) {
@@ -4203,9 +4221,14 @@ export function buildMcpServerInstance(
     if (name && options?.authorizeWrite) {
       const args = (params.arguments && typeof params.arguments === 'object' ? params.arguments : {}) as Record<string, unknown>
       let target: string | null = name
-      if (name === 'tool_dispatch' && typeof args.tool === 'string') target = args.tool
+      if (name === 'tool_dispatch' && typeof args.tool === 'string') {
+        target = args.tool.trim()
+        // Authorize by namespace before consulting mutable upstream state.
+        // A probe may finish between this check and dispatch.
+        if (target.includes('__') && !handlerRegistry.has(target)) target = 'mcp_bridge_call'
+      }
       let isWrite = false
-      if (name === 'code_mode_exec') {
+      if (name === 'code_mode_exec' || target === 'mcp_bridge_call') {
         isWrite = true
       } else if (target && toolReadOnlyRegistry.has(target)) {
         isWrite = toolReadOnlyRegistry.get(target) === false

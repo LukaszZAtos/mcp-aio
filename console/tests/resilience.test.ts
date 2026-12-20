@@ -1244,6 +1244,8 @@ async function testFederationProbe(): Promise<void> {
     assert.ok(!('snapshot' in ready))
     const disk = await readFile(join(home, 'upstreams.json'), 'utf8')
     assert.ok(!disk.includes(env.TEST_PROBE_AUTH))
+    const previous = await store.resolveTarget('docs__first')
+    assert.ok(previous)
     const restarted = new UpstreamStore({ home }, options)
     assert.equal((await store.discoveryTools()).length, 2)
     assert.deepEqual(await restarted.discoveryTools(), [])
@@ -1252,11 +1254,34 @@ async function testFederationProbe(): Promise<void> {
     const settings = { name: record.name, url: record.url, transport: record.transport, auth: record.auth }
     await store.upsert({ ...settings, enabled: false })
     assert.deepEqual(await restarted.discoveryTools(), [])
+    await assert.rejects(store.call(previous, {}, 1000), /unavailable/)
     await store.upsert({ ...settings, enabled: true })
     await restarted.reprobeEnabled()
     assert.equal((await restarted.discoveryTools()).length, 2)
     assert.equal((await restarted.get(id))?.status, 'ready')
     assert.equal((await restarted.get(id))?.pin, ready.pin)
+    for (const fault of ['malformed', 'oversized', 'timeout', 'redirect', 'replaced']) {
+      let count = 0
+      const broken = new UpstreamStore({ home }, { resolveHost, probe: { env, transport: async (...args) => {
+        const request = JSON.parse(args[2].body!)
+        if (request.method !== 'tools/call') return transport(...args)
+        count++
+        if (fault === 'timeout') return new Promise<never>(() => {})
+        if (fault === 'replaced') await restarted.probe(id)
+        return {
+          status: fault === 'redirect' ? 307 : 200, statusText: 'Test',
+          headers: { 'content-type': 'application/json', location: 'https://other.example.com/mcp' },
+          body: fault === 'oversized' ? Buffer.alloc(5 * 1024 * 1024 + 1) : Buffer.from('{'),
+        }
+      } } })
+      await broken.probe(id)
+      const target = await broken.resolveTarget('docs__first')
+      assert.ok(target)
+      await assert.rejects(broken.call(target, {}, fault === 'timeout' ? 150 : 3000), /call_failed|call_timeout/)
+      assert.equal(count, 1, fault)
+      assert.equal((await broken.get(id))?.status, fault === 'replaced' ? 'ready' : 'degraded', fault)
+      assert.deepEqual(await broken.discoveryTools(), [])
+    }
     const changed = new UpstreamStore({ home }, { resolveHost, probe: { env,
       transport: async (...args) => {
         const response = await transport(...args)
@@ -1350,6 +1375,8 @@ async function main(): Promise<void> {
     await testResponseCap(upstream)
     await testRestartAfterKill()
 
+    // Leave room for an HTTP round trip when several CI suites share a CPU.
+    const cooldownMs = 2_000
     const home = join('/tmp', `resilience-main-${Date.now()}`)
     const workspace = join(home, 'workspace')
     await mkdir(workspace, { recursive: true })
@@ -1360,7 +1387,7 @@ async function main(): Promise<void> {
         retryMaxAttempts: 3,
         retryBaseMs: 25,
         circuitFailureThreshold: 2,
-        circuitCooldownMs: 400,
+        circuitCooldownMs: cooldownMs,
         idempotencyTtlMs: 60_000,
       }),
       { allowHttp: true },
@@ -1442,7 +1469,7 @@ async function main(): Promise<void> {
       assert.match(String(blocked.json.hint ?? ''), /Wait|breaker|half-open/i)
 
       // After the cooldown the single half-open probe succeeds and closes the circuit.
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      await new Promise((resolve) => setTimeout(resolve, cooldownMs + 100))
       upstream.state.failMode = false
       const probe = await call('web_fetch', { url: `${upstream.base}/fail` })
       assert.equal(probe.isError, false, `half-open probe must pass: ${probe.text}`)

@@ -220,7 +220,8 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
       if (RECURSIVE_GATEWAY_TOOLS.has(targetName)) {
         return fail(`Recursive call of gateway meta-tool "${targetName}" is prohibited.`)
       }
-      if (!deps.isToolDispatchable(targetName)) {
+      if (!deps.isToolDispatchable(targetName) &&
+          !(targetName.includes('__') && (await deps.getUpstreamTools?.())?.some(tool => tool.name === targetName))) {
         const names = deps
           .listDispatchableCatalog()
           .map((entry) => entry.name)
@@ -439,7 +440,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
               `CODE_MODE_MAX_CALLS: reached the limit of ${maxCalls} mcp.call calls in one Code Mode session.`,
             )
           }
-          if (!deps.isToolDispatchable(cleanName)) {
+          if (!deps.isToolDispatchable(cleanName) && !upstream.some(tool => tool.name === cleanName)) {
             throw new Error(
               `TOKEN_POLICY_DENIED: tool "${cleanName}" is blocked by the profile or the Token Policy Ceiling.`,
             )

@@ -149,7 +149,7 @@
     {
       "round": 34,
       "planned": 6,
-      "landed": 5,
+      "landed": 6,
       "tasks": [
         {
           "taskIds": ["T112"],
@@ -197,7 +197,7 @@
           "r": "R356",
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
+          "status": "landed",
           "summary": "Path A upstream calls: tool_dispatch and Code Mode route resolved names with header allowlist, env-only auth, timeout/result caps, untrusted response boundary, prompt-injection neutralization and secret redaction; broken/disabled upstream fails closed and keeps local tools working",
           "tests": ["call routing and recorded headers", "canary secret redacted", "prompt-injection response untrusted", "oversized/timeout/broken/disabled fail safely", "local tools stay available", "approval and policy gates"],
           "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
@@ -214,7 +214,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). R354/T114 adds offline name resolution and a serializable map. R353/T113 probes, pins and quarantines upstream catalogs. R357/T117 enforces admission budgets and exposes ready totals. R355/T115 exposes verified catalogs under the bridge policy ceiling. R356/T116 remains planned. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
+      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). R354/T114 adds offline name resolution and a serializable map. R353/T113 probes, pins and quarantines upstream catalogs. R357/T117 enforces admission budgets and exposes ready totals. R355/T115 exposes verified catalogs under the bridge policy ceiling. R356/T116 routes verified calls through the bridge policy gate with per-upstream circuits and marked responses. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
     }
   ]
 }

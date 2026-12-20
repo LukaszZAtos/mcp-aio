@@ -877,6 +877,12 @@ async function testProgressiveAuth(app: StartedApp, adminToken: string): Promise
   const { token: minimalToken } = (await minted.json()) as { token: string }
   const gateway = rpcCall(app.base, minimalToken, 'gateway')
 
+  const external = await gateway('tools/call', {
+    name: 'tool_dispatch', arguments: { tool: 'docs__lookup', args: {} },
+  }, 'tool_dispatch', { 'Mcp-Param-Tool': 'docs__lookup' })
+  assert.equal(external.status, 403)
+  assert.match(external.headers.get('www-authenticate') ?? '', /mcp:write/)
+
   const args = { name: 'tool_dispatch', arguments: { tool: 'memory_set', args: { key: 'elevation/test', value: 'allowed-after-elevation' } } }
   const denied = await gateway('tools/call', args, 'tool_dispatch', { 'Mcp-Param-Tool': 'memory_set' })
   assert.equal(denied.status, 403, `privileged call without elevation must be 403, got ${denied.status}`)

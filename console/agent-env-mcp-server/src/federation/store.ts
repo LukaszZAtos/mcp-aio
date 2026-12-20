@@ -163,22 +163,76 @@ export function publicUpstreamRecord(record: UpstreamRecord): PublicUpstreamReco
   }
 }
 
+// Keep the namespace visible in the approval form. The full digest binds
+// the decision to one exact URL, auth configuration and verified snapshot.
+function approvalAddress(namespace: string, revision: string): string {
+  return 'upstream:' + namespace + ':' + Buffer.from(revision, 'hex').toString('base64url')
+}
+
+export interface UpstreamTarget {
+  serverId: string
+  namespace: string
+  resolvedName: string
+  originalName: string
+}
+
 export class UpstreamStore {
   // Disk snapshots are shared with other processes. Serve only versions this
   // process verified, and recheck for revocation on every discovery request.
   private readonly verified = new Map<string, string>()
 
-  async discoveryTools(): Promise<DescribedTool[]> {
+  private async verifiedRecords() {
     if (!this.verified.size) return []
     try {
       return (await this.latest()).flatMap(record => {
-        if (!record.enabled || record.status !== 'ready' || !record.snapshot ||
-            this.verified.get(record.id) !== sha256Hex(JSON.stringify(record))) return []
-        return record.snapshot.tools.map(tool => JSON.parse(tool.payload))
+        if (!record.enabled || record.status !== 'ready' || !record.snapshot) return []
+        const revision = this.verified.get(record.id)
+        if (!revision || revision !== sha256Hex(JSON.stringify(record))) return []
+        return [{ record, revision, tools: record.snapshot.tools }]
       })
     } catch {
       return [] // Invalid state must not break discovery of built-in tools.
     }
+  }
+
+  async discoveryTools(): Promise<DescribedTool[]> {
+    return (await this.verifiedRecords()).flatMap(({ tools }) => tools.map(tool => JSON.parse(tool.payload)))
+  }
+
+  async resolveTarget(resolvedName: string): Promise<UpstreamTarget | undefined> {
+    for (const { record, revision, tools } of await this.verifiedRecords()) {
+      const match = tools.find(tool => tool.resolvedName === resolvedName)
+      if (match) return {
+        serverId: approvalAddress(record.name, revision), namespace: record.name, resolvedName, originalName: match.originalName,
+      }
+    }
+  }
+
+  async call(target: UpstreamTarget, args: Record<string, unknown>, timeoutMs: number) {
+    const entry = (await this.verifiedRecords()).find(({ record, revision, tools }) =>
+      target.serverId === approvalAddress(record.name, revision) && record.name === target.namespace &&
+      tools.some(tool => tool.resolvedName === target.resolvedName && tool.originalName === target.originalName))
+    if (!entry) throw new Error('Upstream unavailable or changed.')
+    const { callUpstream } = await import('./call.js')
+    const result = await callUpstream(entry.record, target.originalName, args,
+      { ...this.options.probe, resolveHost: this.options.resolveHost }, timeoutMs,
+      async () => (await this.resolveTarget(target.resolvedName))?.serverId === target.serverId)
+    if (result.status === 'ok') return result
+    if (result.reason !== 'cancelled') {
+      // A late failure cannot quarantine a replacement or a newer successful probe.
+      await withLock(this.lockDir, 'federation-upstreams', async () => {
+        const records = await this.latest()
+        const current = records.find(item => item.id === entry.record.id)
+        if (!current || sha256Hex(JSON.stringify(current)) !== entry.revision) return
+        this.verified.delete(current.id)
+        current.status = 'degraded'
+        current.failure = result.reason
+        delete current.snapshot
+        current.updatedAt = (this.options.now?.() ?? new Date()).toISOString()
+        await this.save(records)
+      })
+    }
+    throw new Error('Upstream request failed: ' + result.reason)
   }
 
   private readonly filePath: string

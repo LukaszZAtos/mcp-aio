@@ -779,7 +779,7 @@ export function markUntrustedResult<T extends { isError?: boolean; content?: Arr
   tool: string,
   result: T,
 ): T {
-  if (!isExternalContentTool(tool) || result.isError) return result
+  if (!tool.startsWith('upstream:') && (!isExternalContentTool(tool) || result.isError)) return result
   const content = result.content
   if (!Array.isArray(content) || content.length === 0) return result
   const { blocks: sanitizedContent, marker } = markTextBlocks(content, tool, { requireTypeText: true })

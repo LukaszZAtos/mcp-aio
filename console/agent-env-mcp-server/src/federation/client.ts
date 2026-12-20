@@ -1,0 +1,99 @@
+import { fetchGuarded, type SsrfOptions } from '../lib/ssrf.js'
+import { currentBudgetSignal, runWithExecutionSignal } from '../lib/resilience.js'
+import type { UpstreamRecord } from './store.js'
+import type { Client } from '@modelcontextprotocol/client'
+
+export type ProbeOptions = Pick<SsrfOptions, 'resolveHost' | 'transport'> & {
+  timeoutMs?: number
+  env?: NodeJS.ProcessEnv
+  approveDigest?: string
+}
+
+const MAX_LIST_BYTES = 1024 * 1024
+
+export type UpstreamFailure = { status: 'degraded'; reason: string }
+
+/** One short-lived SDK connection per operation. No inbound client state. */
+export async function withUpstream<T>(
+  record: UpstreamRecord, options: ProbeOptions, operation: 'probe' | 'call', timeoutMs: number,
+  run: (client: Client, signal: AbortSignal, credential?: string) => Promise<T>,
+): Promise<T | UpstreamFailure> {
+  const fail = (reason: string): UpstreamFailure => ({ status: 'degraded', reason })
+  if (!record.enabled) return fail('disabled')
+  const env = options.env ?? process.env
+  // An admin may select an upstream, but must never be able to forward
+  // arbitrary process secrets. The host binds each credential to one exact URL.
+  if (record.auth) {
+    try {
+      const urls = JSON.parse(env.AGENT_ENV_UPSTREAM_AUTH_URLS ?? '{}')
+      if (urls?.[record.auth.envVar] !== record.url) return fail('auth_not_bound')
+    } catch {
+      return fail('auth_not_bound')
+    }
+  }
+  const credential = record.auth ? env[record.auth.envVar] : undefined
+  if (record.auth && (!credential || /[\r\n]/.test(credential))) return fail('auth_unavailable')
+  const controller = new AbortController()
+  const parent = currentBudgetSignal()
+  const signal = parent ? AbortSignal.any([controller.signal, parent]) : controller.signal
+  if (signal.aborted) return fail('cancelled')
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const expired = new Promise<never>((_, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('Upstream timed out')), { once: true })
+  })
+  async function collect() {
+    const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client')
+    signal.throwIfAborted()
+    const client = new Client({ name: `mcp-aio-${operation}`, version: '1' }, { versionNegotiation: { mode: 'legacy' } })
+    let bytes = 0
+    const transport = new StreamableHTTPClientTransport(new URL(record.url), {
+      fetch: async (target, init) => {
+        signal.throwIfAborted()
+        const request = new Request(target, init)
+        if (request.url !== record.url) throw new Error('Unexpected upstream URL')
+        // The client never opens the optional standalone SSE notification stream.
+        if (request.method === 'GET') return new Response(null, { status: 405 })
+        if (request.method !== 'POST') throw new Error('Invalid upstream method')
+        const body = await request.text()
+        const headers: Record<string, string> = { 'User-Agent': `mcp-aio-${operation}` }
+        for (const key of ['Accept', 'Content-Type', 'MCP-Protocol-Version', 'Mcp-Session-Id']) {
+          const value = request.headers.get(key)
+          if (value) headers[key] = value
+        }
+        if (record.auth && credential) headers[record.auth.header] = record.auth.prefix + credential
+        signal.throwIfAborted()
+        const method = JSON.parse(body).method
+        if (!['initialize', 'notifications/initialized', operation === 'probe' ? 'tools/list' : 'tools/call'].includes(method)) {
+          throw new Error('Unexpected upstream method')
+        }
+        const listing = method === 'tools/list'
+        const result = await fetchGuarded(record.url, {
+          method: 'POST', headers, body, timeoutMs, maxRedirects: 0,
+          maxBytes: listing ? MAX_LIST_BYTES - bytes : undefined,
+        }, { registryProbe: true, transport: options.transport, resolveHost: options.resolveHost })
+        if (!result.response.ok) throw new Error('Upstream refused the request')
+        if (listing) {
+          bytes += result.body.length
+          if (bytes > MAX_LIST_BYTES) throw new Error('Upstream list exceeded its budget')
+        }
+        return result.response
+      },
+    })
+    try {
+      await client.connect(transport, { signal })
+      if (!client.getServerCapabilities()?.tools) return fail('tools_unavailable')
+      return await run(client, signal, credential)
+    } finally {
+      await client.close().catch(() => undefined)
+    }
+  }
+  try {
+    return await Promise.race([runWithExecutionSignal(signal, collect), expired])
+  } catch {
+    if (parent?.aborted && parent.reason?.message !== 'tool time budget exceeded') return fail('cancelled')
+    return fail(operation + (signal.aborted ? '_timeout' : '_failed'))
+  } finally {
+    clearTimeout(timer)
+    controller.abort()
+  }
+}

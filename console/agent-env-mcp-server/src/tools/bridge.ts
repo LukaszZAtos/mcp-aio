@@ -4,7 +4,9 @@ import { z } from 'zod'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { McpBridgeService } from '../store/bridge.js'
 
-export function registerBridgeTools(server: McpServer, bridge: McpBridgeService): void {
+export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
+  upstream?: (serverId: string, tool: string, args: Record<string, unknown>) => Promise<{ data: unknown; isError: boolean }>,
+): void {
   server.registerTool(
     'mcp_bridge_list',
     {
@@ -117,6 +119,11 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService)
     },
     async (args) => {
       try {
+        if (args.serverId.startsWith('upstream:')) {
+          if (!upstream) return fail('Upstream unavailable.')
+          const response = await upstream(args.serverId, args.toolName, args.arguments)
+          return { ...okJson(response.data), isError: response.isError }
+        }
         const outcome = await bridge.callTool(args.serverId, args.toolName, args.arguments)
         return okJson(outcome)
       } catch (error) {

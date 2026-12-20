@@ -102,6 +102,8 @@ const MAX_PERSISTED_STATE_BYTES = 1_000_000
 const HARD_IDEMPOTENCY_RETENTION_MS = 24 * 60 * 60 * 1000
 
 export interface ResilientCallSpec {
+  /** Populated by the gateway from the verified record, never from tool input. */
+  upstreamNamespace?: string
   /** Abort signal from the client (legacy notifications/cancelled or stream close). */
   cancelSignal?: AbortSignal
   tool: string
@@ -632,7 +634,8 @@ export class ResilienceService {
     const budgetMs = spec.timeoutMs ?? this.timeoutFor(spec.tool, spec.group)
     const deadline = this.now() + budgetMs
     meta.timeoutMs = budgetMs
-    const dependency = this.dependencyForTool(spec.tool)
+    const dependency = spec.tool === 'mcp_bridge_call' && spec.upstreamNamespace
+      ? 'upstream:' + spec.upstreamNamespace : this.dependencyForTool(spec.tool)
     if (dependency) meta.dependency = dependency
 
     const writeKey = !spec.readOnlyHint && typeof spec.idempotencyKey === 'string' ? spec.idempotencyKey.trim().slice(0, 200) : ''
