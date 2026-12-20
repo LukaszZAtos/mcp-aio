@@ -5552,6 +5552,7 @@ export async function createMcpAioApp(
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await stores.skills.rollback(req.params.slug!, parsed.data.targetVersion, caller.label)
+      await stores.skillGate.registerCandidate(result.record.name, result.record.slug)
       sendRedactedJson(res, 200, result)
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })

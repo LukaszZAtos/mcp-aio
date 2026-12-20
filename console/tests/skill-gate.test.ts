@@ -269,6 +269,23 @@ async function main(): Promise<void> {
         assert.ok(promotedEvent, 'promotion must be visible in trace')
         assert.equal(promotedEvent.meta?.skillSlug, 'five-good')
         assert.equal(promotedEvent.meta?.successfulRuns, 5)
+
+        const changed = await server.call('skill_create', {
+          name: 'five-good', description: 'Updated', instructions: 'Check the new procedure.', overwrite: true,
+        })
+        assert.equal(changed.isError, false)
+        server.stores.traces.record({
+          sessionId, agent: 'skill-gate-test', kind: 'tool', tool: 'skill_run', status: 'ok', resultTokens: 100,
+          meta: { skillSlug: 'five-good', skillRunId: 'late-v1', skillVersion: 'v1', calls: 1 },
+        })
+        await server.stores.traces.waitForPending()
+        const reset = itemFor(await gateReport(server), 'five-good')!
+        assert.equal(reset.skillVersion, 'v2')
+        assert.equal(reset.status, 'candidate')
+        assert.equal(reset.runs.total, 0)
+        await recordRun(server, 'five-good', 'fresh-v2')
+        await server.stores.skillGate.registerCandidate('five-good')
+        assert.equal(itemFor(await gateReport(server), 'five-good')!.runs.successful, 1)
       } finally {
         await server.close()
       }

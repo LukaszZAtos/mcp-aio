@@ -129,6 +129,7 @@ export function registerEvolutionTools(
     async (args) => {
       try {
         const result = await skills.rollback(args.name, args.targetVersion, context.agent)
+        await deps.skillGate.registerCandidate(result.record.name, result.record.slug)
         return okJson({
           status: 'rolled_back',
           restoredFrom: args.targetVersion,

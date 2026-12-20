@@ -1,3 +1,4 @@
+import { approvedVersion } from './skill-vectors.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
 import type { BridgedServerRecord } from '../store/bridge.js'
@@ -217,7 +218,7 @@ export async function collectPublishedSkillTexts(deps: {
     const report = await deps.skillGate.report({ status: 'promoted' })
     for (const item of report.promoted) {
       const record = (await deps.skills.read(item.slug)) ?? (await deps.skills.read(item.skill))
-      if (!record) continue
+      if (!record || !approvedVersion(record, [item])) continue
       const name = safeSkillName(record.slug || item.slug || record.name)
       out.push({
         uri: `skill://mcp-aio/${name}/SKILL.md`,

@@ -285,7 +285,7 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
           author: args.author ?? 'skill_candidate_accept',
           reason: `Candidate ${candidate.id} from ${candidate.evidence.traceIds.length} traces`,
         })
-        if (deps.skillGate && !existing) {
+        if (deps.skillGate) {
           await deps.skillGate.registerCandidate(savedSkill.record.name, savedSkill.record.slug)
         }
         const versions = await skills.listVersions(candidate.name)

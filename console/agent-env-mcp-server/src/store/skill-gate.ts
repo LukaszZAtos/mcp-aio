@@ -55,6 +55,8 @@ export interface SkillGateRun {
 
 export interface SkillGateEntry {
   version: 1
+  skillVersion?: string
+  skillUpdatedAt?: string
   skill: string
   slug: string
   status: SkillGateStatus
@@ -375,7 +377,14 @@ export class SkillGateService {
   ): Promise<SkillGateEntry> {
     const slug = slugify(slugInput ?? name, 'skill')
     const existing = await this.store.get(slug) ?? (await this.store.get(name))
-    if (existing) return existing
+    const record = await this.skills.read(slug, true)
+    // An unchanged import keeps its gate. Changed instructions must earn their
+    // own promotion, even when the previous candidate had four successful runs.
+    if (existing && (!record?.latestVersion ||
+        (existing.skillVersion === record.latestVersion && existing.skillUpdatedAt === record.updatedAt) ||
+        (!existing.skillVersion && Date.parse(record.updatedAt) <= Date.parse(existing.registeredAt)))) {
+      return existing
+    }
 
     const at = options.at ?? this.now().toISOString()
     const baseline =
@@ -384,6 +393,7 @@ export class SkillGateService {
         : await this.baselineFromTrace()
     const entry: SkillGateEntry = {
       version: 1,
+      ...(record?.latestVersion ? { skillVersion: record.latestVersion, skillUpdatedAt: record.updatedAt } : {}),
       skill: name,
       slug,
       status: 'candidate',
@@ -396,7 +406,7 @@ export class SkillGateService {
       baseline,
       thresholds: { ...this.thresholds },
       runs: emptyRuns(),
-      seenRunIds: [],
+      seenRunIds: existing?.seenRunIds ?? [],
       recent: [],
       lastRun: null,
     }
@@ -506,8 +516,12 @@ export class SkillGateService {
       return { entry, applied: false, duplicate: true, transition: null }
     }
 
-    const evaluation = evaluateSkillRun(event, { perCallTokens: this.perCallTokens })
+    // Reports replay the trace. Ignore old events and late completions of pinned versions.
     const at = typeof meta.skillRunAt === 'string' ? meta.skillRunAt : event.ts
+    if (entry.skillVersion && meta.skillVersion != null && meta.skillVersion !== entry.skillVersion) return null
+    if (entry.skillUpdatedAt && !(Date.parse(at) >= Date.parse(entry.skillUpdatedAt))) return null
+
+    const evaluation = evaluateSkillRun(event, { perCallTokens: this.perCallTokens })
     const costLimit = (entry.baseline.averageCostTokens * entry.thresholds.maxCostRatioPct) / 100
     const belowCost = evaluation.costTokens > costLimit
     const run: SkillGateRun = {

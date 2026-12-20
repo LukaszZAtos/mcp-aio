@@ -39,6 +39,8 @@ assert.equal(recommendSkill(apiFamily, 'Use api')?.skill.slug, 'api')
 const approval = [{ slug: skills[0].slug, promotedAt: '2026-01-03T00:00:00Z' }]
 assert.equal(approvedVersion(skills[0], []), null)
 assert.equal(approvedVersion(skills[0], approval), 'v1')
+assert.equal(approvedVersion(skills[0], [{ ...approval[0], skillVersion: 'v2' }]), null)
+assert.equal(approvedVersion(skills[0], [{ ...approval[0], skillUpdatedAt: '2026-01-01T00:00:00Z' }]), null)
 assert.equal(approvedVersion({ ...skills[0], updatedAt: '2026-01-04T00:00:00Z' }, approval), null)
 const event = { id: '1', ts: '', status: 'ok' as const, meta: { skillSlug: 'demo' } }
 assert.equal(skillMarkerOf({ ...event, kind: 'session-start' }), null)

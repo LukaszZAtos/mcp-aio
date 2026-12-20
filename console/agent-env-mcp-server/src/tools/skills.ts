@@ -44,8 +44,7 @@ export function registerSkillTools(
           files: args.files,
           author: context.agent,
         })
-        // R10: a brand-new skill starts as a candidate; an update keeps its gate status.
-        if (skillGate && saved.created) {
+        if (skillGate) {
           await skillGate.registerCandidate(saved.record.name, saved.record.slug)
         }
         return okJson({ skill: saved })

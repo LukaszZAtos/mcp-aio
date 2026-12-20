@@ -27,6 +27,7 @@ import { ProtocolError } from '@modelcontextprotocol/server'
 import { SkillsExtension, skillEntry } from '@modelcontextprotocol/server/ext/skills'
 import type { Skill, SkillReadResult, SkillSource } from '@modelcontextprotocol/server/ext/skills'
 
+import { approvedVersion } from './skill-vectors.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
 import { redactText } from './redact.js'
@@ -170,17 +171,17 @@ export async function buildPublishedSkills(
     }
   }
 
-  let promoted: Array<{ skill: string; slug: string }> = []
+  let promoted: Awaited<ReturnType<SkillGateService['report']>>['promoted'] = []
   try {
     const report = await deps.skillGate.report({ status: 'promoted' })
-    promoted = report.promoted.map((item) => ({ skill: item.skill, slug: item.slug }))
+    promoted = report.promoted
   } catch (error) {
     logSafeError('[agent-env-mcp] skills extension: skill gate unreadable', error, { extraSecrets, includeMessage: true })
   }
 
   for (const gate of promoted) {
     const record = (await deps.skills.read(gate.slug)) ?? (await deps.skills.read(gate.skill))
-    if (!record) continue
+    if (!record || !approvedVersion(record, [gate])) continue
     const name = safeSkillName(record.slug || gate.slug || record.name)
     if (!SKILL_NAME_PATTERN.test(name) || name.length > 64 || meta.has(name)) continue
     const markdown = promotedSkillMarkdown(name, record.description, record.instructions)
@@ -287,16 +288,14 @@ export function createSkillsSource(deps: SkillsExtensionDeps, options: { include
       if (!playbook) return undefined
       return new TextEncoder().encode(playbookSkillMarkdown(playbook))
     }
-    let stillPromoted = false
+    const record = await deps.skills.read(meta.slug, true)
+    if (!record) return undefined
     try {
       const report = await deps.skillGate.report({ status: 'promoted' })
-      stillPromoted = report.promoted.some((item) => item.slug === meta.slug || item.skill === meta.slug)
+      if (!approvedVersion(record, report.promoted)) return undefined
     } catch {
-      stillPromoted = false
+      return undefined
     }
-    if (!stillPromoted) return undefined
-    const record = (await deps.skills.read(meta.slug)) ?? (await deps.skills.read(meta.name))
-    if (!record) return undefined
     if (rel === 'SKILL.md') {
       return new TextEncoder().encode(promotedSkillMarkdown(meta.name, record.description, record.instructions))
     }
