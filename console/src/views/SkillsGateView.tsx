@@ -160,6 +160,7 @@ function parseSkills(raw: unknown, catalog: unknown): SkillsData {
 function sortRows(rows: SkillGateRow[], key: SortKey, dir: SortDir): SkillGateRow[] {
   const factor = dir === 'asc' ? 1 : -1
   const valueOf = (row: SkillGateRow): string | number | null => {
+    if (key === 'status') return row.status === null ? null : STATUS_ORDER[row.status]
     if (key === 'skill') return row.skill
     if (key === 'missingCount') return row.missing === null ? null : row.missing.length
     return row[key]
@@ -171,11 +172,6 @@ function sortRows(rows: SkillGateRow[], key: SortKey, dir: SortDir): SkillGateRo
     if (left === null) return 1
     if (right === null) return -1
     if (typeof left === 'string' && typeof right === 'string') return left.localeCompare(right) * factor
-    if (key === 'status') {
-      const l = typeof left === 'string' ? (STATUS_ORDER[left as SkillStatus] ?? 0) : Number(left)
-      const r = typeof right === 'string' ? (STATUS_ORDER[right as SkillStatus] ?? 0) : Number(right)
-      return (l - r) * factor
-    }
     return (Number(left) - Number(right)) * factor
   })
 }
@@ -189,22 +185,31 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
   const [sortKey, setSortKey] = useState<SortKey>('status')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const inFlightRef = useRef(false)
+  const refreshQueued = useRef(false)
 
   const load = useCallback(async () => {
-    if (inFlightRef.current) return
+    if (inFlightRef.current) {
+      refreshQueued.current = true
+      return
+    }
     inFlightRef.current = true
     setLoading(true)
     try {
-      // A caller with trace access may lack permission to list installed skills.
-      const [raw, catalog] = await Promise.all([
-        apiRequest<unknown>('/api/skills/gate'),
-        apiRequest<unknown>('/api/skills').catch(() => null),
-      ])
-      setData(parseSkills(raw, catalog))
-      setError(null)
-      setLastReadAt(new Date().toISOString())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '')
+      do {
+        refreshQueued.current = false
+        try {
+          // A caller with trace access may lack permission to list installed skills.
+          const [raw, catalog] = await Promise.all([
+            apiRequest<unknown>('/api/skills/gate'),
+            apiRequest<unknown>('/api/skills').catch(() => null),
+          ])
+          setData(parseSkills(raw, catalog))
+          setError(null)
+          setLastReadAt(new Date().toISOString())
+        } catch (err) {
+          setError(err instanceof Error ? err.message : '')
+        }
+      } while (refreshQueued.current)
     } finally {
       inFlightRef.current = false
       setLoading(false)

@@ -6,12 +6,13 @@
 import { ragAlias } from '../lib/rag-terms.js'
 
 // i18n-data: Polish to English base-word map (language data, matched offline on the query side only, never sent to the agent).
+const POLISH_QUERY_STOPWORDS = ['się', 'sie']
 // A Map avoids inherited Object keys such as `constructor` or `toString`.
 const POLISH_TO_ENGLISH = new Map<string, string>(Object.entries({
   // Polish question words and glue that carry no topical signal.
   jak: 'how', gdzie: 'where', co: 'what', czy: 'whether', kto: 'who',
   kiedy: 'when', dlaczego: 'why', jaki: 'what', jaka: 'what', jakie: 'what',
-  jakich: 'what', jest: 'be', sa: 'be', są: 'be', sie: 'self', się: 'self',
+  jakich: 'what', jest: 'be', sa: 'be', są: 'be',
   dla: 'for', oraz: 'and', lub: 'or', albo: 'or', przez: 'by', przy: 'at',
   // Common nouns and verbs.
   zapisz: 'save', zapisac: 'save', zapisać: 'save', zapisany: 'save', zapisane: 'save',
@@ -123,5 +124,5 @@ export const RAG_QUERY_STOPWORDS: ReadonlySet<string> = new Set([
   'no', 'not', 'of', 'on', 'or', 'our', 'shall', 'should', 'than', 'that', 'the',
   'their', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'to', 'was',
   'we', 'were', 'what', 'when', 'where', 'which', 'who', 'whom', 'whose', 'why',
-  'will', 'with', 'would', 'you', 'your', 'whether', 'się', 'sie',
+  'will', 'with', 'would', 'you', 'your', 'whether', ...POLISH_QUERY_STOPWORDS,
 ])

@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Skill registry refresh
+
+- Keep the requested status order and coalesce refreshes during a slow read.
+  The registry remains readable without permission to list installed skills.
+- Keep Polish query stopwords in the offline language data section.
+
 ### Console startup and server errors
 
 - Honor AGENT_ENV_BIND_HOST during startup and background upstream checks.
