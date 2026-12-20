@@ -265,6 +265,10 @@ const PROCEDURES: Record<string, [string[], string[]]> = {
     ['backup', 'snapshot', 'zapasow'],
     ['create', 'creation', 'make', 'utworz', 'wykonaj', 'zrob'],
   ],
+  backup_verification: [
+    ['backup', 'snapshot', 'kopi', 'zapasow'],
+    ['verify', 'verification', 'validate', 'check', 'sprawdz', 'zweryfik', 'weryfik'],
+  ],
   database_recovery: [
     ['backup', 'snapshot', 'database', 'postgres', 'kopi', 'zapasow'],
     ['restore', 'recovery', 'recover', 'odtworz', 'przywroc'],
@@ -309,6 +313,7 @@ const PROCEDURES: Record<string, [string[], string[]]> = {
 
 const CONCEPT_LABEL_PL: Record<string, string> = {
   backup_creation: 'backup creation',
+  backup_verification: 'backup checksum verification',
   database_recovery: 'database recovery',
   credential_redaction: 'credential redaction',
   log_compression: 'log compression',
@@ -385,9 +390,15 @@ function addFeature(vec: Float64Array, feature: string, weight: number): void {
 
 // A report is not a repo, and restore/restart are not REST operations.
 function matchesStem(token: string, stem: string): boolean {
+  // A checksum is an object. Mentioning it alone is not a request to check it.
+  if (stem === 'check') return /^(check|checks|checking|checked)$/.test(token)
   if (stem === 'repo') return token === 'repo' || token === 'repos'
   if (stem === 'rest') return token === 'rest' || token === 'restful'
   return token === stem || (stem.length >= 4 && token.startsWith(stem))
+}
+
+function mentionsChecksum(tokens: string[]): boolean {
+  return /\b(?:checksums?|sum[aey] kontroln[aey])\b/.test(tokens.join(' '))
 }
 
 export function extractConcepts(text: string): string[] {
@@ -401,7 +412,9 @@ export function extractConcepts(text: string): string[] {
       }
     }
   }
+  const checksum = mentionsChecksum(tokens)
   for (const [concept, groups] of Object.entries(PROCEDURES)) {
+    if (concept === 'backup_verification' && !checksum) continue
     if (groups.every(group => tokens.some(token => group.some(stem => matchesStem(token, stem))))) {
       found.add(concept)
     }
@@ -651,22 +664,34 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
 export function recommendSkill<S extends SkillVectorRecord>(skills: S[], query: string): LocalSkillMatch<S> | null {
   // Negative instructions may mention a skill by its exact slug.
   const normalized = normalizePolish(query).replace(/\s+/g, ' ')
-  if (/\b(?:do not|don t|never|avoid|nie (?:uzywaj|uzyj|uruchamiaj|uruchom|przywracaj|przywroc|tworz|odtwarzaj))\b/.test(normalized)) return null
-  const [first, second] = searchSkillsLocalVector(skills, query, 2)
+  if (/\b(?:do not|don t|never|avoid|nie (?:sprawdzaj|sprawdz|weryfikuj|zweryfikuj|wykonuj|wykonaj|rob|zrob|utworz|uzywaj|uzyj|uruchamiaj|uruchom|przywracaj|przywroc|tworz|odtwarzaj))\b/.test(normalized)) return null
+  const ranked = searchSkillsLocalVector(skills, query, 30)
   // Only an explicit identifier scores 1. Two named skills still require a choice.
-  if (first?.similarity === 1 && second?.similarity !== 1) return first
-  if (!first || first.similarity < 0.32 || (second && first.similarity - second.similarity < 0.08)) return null
+  if (ranked[0]?.similarity === 1) return ranked[1]?.similarity === 1 ? null : ranked[0]
   // The missing alternative may not be installed. A single result is
   // still not permission to choose between two requested procedures.
   const requested = new Set(extractConcepts(query).filter(c => Object.hasOwn(PROCEDURES, c)))
   if (requested.size > 1) return null
-  // Keep related procedures visible in search, but don't automatically
-  // compress an image when the user asked to rotate it.
-  const procedures = extractConcepts(first.skill.name + ' ' + first.skill.description)
-    .filter(c => Object.hasOwn(PROCEDURES, c))
-  if (procedures.length) {
-    if (!procedures.some(c => requested.has(c))) return null
-  }
+  // Creating a checksum of an existing backup must not start a new backup.
+  if (requested.has('backup_creation') && mentionsChecksum(tokenize(query))) return null
+  // Search can surface a related operation first because its title contains
+  // more domain words. Compare compatible procedures before applying the
+  // ambiguity margin. Keep generic contenders in the comparison.
+  const candidates = ranked.map(match => {
+    const operations = extractConcepts(match.skill.name + ' ' + match.skill.description)
+      .filter(c => Object.hasOwn(PROCEDURES, c))
+    return { match, generic: !operations.length, compatible: operations.some(c => requested.has(c)) }
+  })
+  const eligible = candidates.some(item => item.compatible)
+    ? candidates.filter(item => item.compatible || item.generic)
+    : candidates
+  const best = eligible[0]
+  if (!best) return null
+  // Only an operation match may displace the original first choice.
+  if (!best.compatible && (!best.generic || best !== candidates[0])) return null
+  const first = best.match
+  const second = eligible[1]?.match
+  if (first.similarity < 0.32 || (second && first.similarity - second.similarity < 0.08)) return null
   // A shared domain is not a choice between procedures. Repetition of the
   // same word in a title can otherwise outweigh the ambiguity margin.
   if (second && first.matchedConcepts.length &&

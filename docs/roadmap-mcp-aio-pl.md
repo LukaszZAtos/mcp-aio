@@ -303,3 +303,21 @@ w podkatalogach `files` i `versions`. Archiwum wymaga miejsca na dysku
 i pozostaje do ręcznego przeglądu oraz usunięcia. Załączniki nie są
 automatycznie odtwarzane z archiwum. Migawka nadal odnosi się do aktywnych
 instrukcji. Przywracanie trzech magazynów nie jest jedną transakcją.
+
+### Dobór skilli do kopii zapasowych i kontroli integralności
+
+20 grudnia porównano wersję `2b42171f` ze zmianą algorytmu w
+`console/src/lib/skill-recommend.ts`. Wyszukiwanie może pokazać powiązane
+zadania. Przy automatycznym wyborze agent porównuje procedury pasujące do
+rozpoznanej czynności. Prośba o utworzenie sumy kontrolnej kopii nie
+powinna uruchamiać tworzenia nowej kopii.
+
+W katalogu `console` uruchom `npm run eval:skills`, `npm run eval:transfer`
+i `node --import tsx tests/skill-routing.test.ts`. W próbie neighbors
+trafienia wzrosły z 10 do 12 na 12 obsługiwanych próśb, a w próbie
+maintenance z 11 do 14 na 14. Obie próby służyły do strojenia.
+Przygotowana po zmianie próba archives obejmuje 20 poleceń PL i EN.
+Trafienia wzrosły z 6 do 10 na 10 obsługiwanych próśb. Dla pozostałych
+10 oba warianty wstrzymały wybór. W starszej próbie holdout nadal
+pozostają trzy pominięcia. To pomiary syntetyczne. Przy następnym
+strojeniu potrzebna będzie nowa próba.

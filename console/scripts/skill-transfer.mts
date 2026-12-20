@@ -154,5 +154,64 @@ const matched = attempts.filter(r => r.expected && r.expected === r.selected).le
 const incorrect = attempts.filter(r => r.selected && r.expected !== r.selected).length
 console.log(JSON.stringify({ sample: 'neighbors', queries: attempts.length, matched, incorrect,
   misses: attempts.filter(r => r.selected !== r.expected) }))
-assert(matched >= 10)
+assert.equal(matched, 12)
 assert.equal(incorrect, 0)
+
+// Separate transfer sample with unseen names. Freeze before comparing revisions.
+const maintenance = [
+  ['daily-vault', 'Database protection', 'Create a backup of the inventory database each morning.'],
+  ['verify-vault', 'Archive validation', 'Verify the checksum of a stored backup.'],
+  ['recover-vault', 'Data recovery', 'Restore the inventory database from a snapshot.'],
+  ['pack-logs', 'Log storage', 'Compress application logs for storage.'],
+  ['hide-keys', 'Log cleanup', 'Mask passwords and credentials in logs.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const requests = [
+  ['daily-vault', 'Wykonaj kopię zapasową magazynu.', 'Make a fresh backup of inventory.'],
+  ['daily-vault', 'Zrób kopię zapasową bazy rano.', 'Create the morning database snapshot.'],
+  ['verify-vault', 'Sprawdź sumę kontrolną kopii zapasowej.', 'Check the backup checksum.'],
+  ['verify-vault', 'Zweryfikuj sumy kontrolne kopii.', 'Verify checksums for stored snapshots.'],
+  ['recover-vault', 'Przywróć bazę z kopii.', 'Recover inventory from the backup.'],
+  ['pack-logs', 'Skompresuj logi aplikacji.', 'Compress the application logs.'],
+  ['hide-keys', 'Ukryj hasła w logach.', 'Mask credentials in logs.'],
+  [null, 'Podaj liczbę kopii zapasowych.', 'List inventory backups.'],
+  [null, 'Usuń stare kopie.', 'Delete the old snapshot.'],
+  [null, 'Wygeneruj sumę kontrolną obrazu.', 'Generate a checksum for an image.'],
+  [null, 'Wyświetl sumy kontrolne kopii.', 'List the backup checksums.'],
+  [null, 'Nie sprawdzaj sumy kontrolnej kopii.', 'Do not verify backup checksums.'],
+  [null, 'Odtworzyć czy zrobić kopię zapasową?', 'Recover or create an inventory backup?'],
+  [null, 'Nie wykonuj kopii zapasowej.', 'Never make a database backup.'],
+] as const
+const outcomes = requests.flatMap(([expected, pl, en]) =>
+  [pl, en].map(query => ({ query, expected, selected: recommendSkill(maintenance, query)?.skill.slug ?? null })))
+const hits = outcomes.filter(r => r.expected && r.expected === r.selected).length
+const errors = outcomes.filter(r => r.selected && r.expected !== r.selected).length
+console.log(JSON.stringify({ sample: 'maintenance', queries: outcomes.length, hits, errors,
+  misses: outcomes.filter(r => r.selected !== r.expected) }))
+assert.equal(hits, 14)
+assert.equal(errors, 0)
+
+// Measurement only. These procedures and prompts were created after tuning.
+const archives = [
+  ['preserve', 'Store snapshots', 'Create backups of financial documents.'],
+  ['inspect', 'File integrity', 'Validate checksums of financial backup files.'],
+  ['recover', 'Financial data recovery', 'Restore a backup of financial documents.'],
+  ['conceal', 'Password redaction', 'Mask passwords in the event log.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const archiveQueries = [
+  ['inspect', 'Zweryfikuj sumę kontrolną kopii faktur.', 'Verify the checksum of a financial backup.'],
+  ['inspect', 'Sprawdź sumy kontrolne kopii dokumentów.', 'Validate checksums of these snapshots.'],
+  ['preserve', 'Zrób kopię zapasową faktur.', 'Create a backup of our invoices.'],
+  ['recover', 'Przywróć dokumenty z kopii.', 'Restore the backup of last month’s documents.'],
+  ['conceal', 'Zamaskuj hasła w dzienniku.', 'Redact passwords from the log.'],
+  [null, 'Podaj sumę kontrolną kopii.', 'Print the checksum of the financial backup.'],
+  [null, 'Wyślij kopię faktury.', 'Email a copy of the financial documents.'],
+  [null, 'Nie weryfikuj sumy kontrolnej kopii.', 'Do not verify the backup checksum.'],
+  [null, 'Usuń stare faktury.', 'Purge old backups.'],
+  [null, 'Zmień hasło.', 'Change my password.'],
+] as const
+const archiveResults = archiveQueries.flatMap(([expected, pl, en]) =>
+  [pl, en].map(query => ({ query, expected, selected: recommendSkill(archives, query)?.skill.slug ?? null })))
+console.log(JSON.stringify({ sample: 'archives', queries: archiveResults.length,
+  hits: archiveResults.filter(r => r.expected && r.expected === r.selected).length,
+  errors: archiveResults.filter(r => r.selected && r.expected !== r.selected).length,
+  misses: archiveResults.filter(r => r.selected !== r.expected) }))

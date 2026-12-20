@@ -161,3 +161,17 @@ for (const catalog of [nested, [...nested].reverse()]) {
   assert.equal(recommendSkill(catalog, 'Compare api-client and api'), null)
   assert.equal(recommendSkill(catalog, 'Compare client with api-client-v2'), null)
 }
+
+const backupTasks = [
+  { slug: 'daily-save', name: 'Database snapshots', description: 'Create a backup of the database.', instructions: 'Save it.' },
+  { slug: 'verify-save', name: 'Integrity', description: 'Verify the checksum of each backup.', instructions: 'Check it.' },
+]
+for (const catalog of [backupTasks, [...backupTasks].reverse()]) {
+  for (const query of ['Make a checksum for the database backup.', 'Utwórz sumę kontrolną kopii zapasowej.',
+    'List backup checksums.', 'Nie sprawdzaj sumy kontrolnej kopii.', 'Nie wykonuj kopii zapasowej.']) {
+    assert.equal(recommendSkill(catalog, query), null, query)
+  }
+  for (const query of ['Check database backup checksums.', 'Zweryfikuj sumę kontrolną kopii.']) {
+    assert.equal(recommendSkill(catalog, query)?.skill.slug, 'verify-save', query)
+  }
+}
