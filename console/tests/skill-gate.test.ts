@@ -13,7 +13,7 @@
  * Run from console/:
  *   npx tsx tests/skill-gate.test.ts
  */
-import { resolvePromptSkill } from '../src/server/trace-prompt-optimizer.js'
+import { resolvePromptSkill } from '../agent-env-mcp-server/src/lib/prompt-skill.js'
 import assert from 'node:assert/strict'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -243,7 +243,7 @@ async function main(): Promise<void> {
       try {
         await createSkill(server, 'five-good')
         const prompt = 'five-good'
-        const match = (options = {}) => resolvePromptSkill(server.stores, { prompt, ...options }, prompt)
+        const match = (options = {}) => resolvePromptSkill(server.stores, { prompt, ...options })
         assert.equal(await match(), null)
         const initial = await gateReport(server, { skill: 'five-good' })
         const candidate = itemFor(initial, 'five-good')
@@ -259,6 +259,17 @@ async function main(): Promise<void> {
         assert.ok(promoted, 'promoted skill must be listed')
         assert.equal(promoted.status, 'promoted')
         assert.equal((await match())?.slug, 'five-good')
+        const optimize = async (options = {}) => {
+          const result = await server.call('trace_optimize_prompt', { prompt, ...options })
+          assert.equal(result.isError, false, result.text)
+          return result.json
+        }
+        assert.equal((await optimize()).recommendedSkillSlug, 'five-good')
+        const disabled = await optimize({ autoSelectSkill: false })
+        assert.equal(disabled.recommendedSkillSlug, null)
+        assert.doesNotMatch(disabled.optimizedPrompt, /RECOMMENDED SKILL/)
+        assert.equal((await optimize({ skillSlug: prompt, skillVersion: 'v1oops' })).recommendedSkillVersion, null)
+        assert.equal((await optimize({ skillSlug: prompt, skillVersion: '1', autoSelectSkill: false })).recommendedSkillVersion, 'v1')
         assert.equal(await match({ autoSelectSkill: false }), null)
         assert.equal(await match({ skillSlug: 'five-good', skillVersion: 'v1oops' }), null)
         assert.equal((await match({ autoSelectSkill: false, skillSlug: 'five-good', skillVersion: '1' }))?.version, 'v1')

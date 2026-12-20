@@ -31,7 +31,7 @@ export const KNOWN_DECISION_ALLOWLIST: readonly KnownDecisionEntry[] = [
   {
     field: 'standalone package version',
     value: '0.2.0',
-    expected: '0.1.72',
+    expected: '0.1.73',
     decision: 'D29',
   },
   {
@@ -49,13 +49,13 @@ export const KNOWN_DECISION_ALLOWLIST: readonly KnownDecisionEntry[] = [
   {
     field: 'server.json version',
     value: '0.2.0',
-    expected: '0.1.72',
+    expected: '0.1.73',
     decision: 'D29',
   },
   {
     field: 'server.json packages[0].version',
     value: '0.2.0',
-    expected: '0.1.72',
+    expected: '0.1.73',
     decision: 'D29',
   },
   {

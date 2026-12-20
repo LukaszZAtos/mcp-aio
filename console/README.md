@@ -186,6 +186,12 @@ The console sidebar has 50 views. This list keeps the 27 core modules described 
 | `tasks` / `handovers` / `secrets` / `tokens` / `apps` / `cloudflare` | `task_*`, `planning_notebook`, `handover_*`, `secret_*`, `token_*`, `app_*`, `pages_*` | Task coordination, planning notebook (short notes with task id, state and optional hypothesis link), handovers, encrypted vault, token scopes, Docker apps, and Cloudflare Pages
 | `sources` / `agents` / `gateway` / `goals` / `optimization_journal` / `artifacts` | `source_*`, `skill_browse`, `agent_*`, `swarm_*`, `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`, `goal_*`, `optimization_journal_*`, `artifact_*` | Source import, the agent registry and inbox, the gateway, goals, the optimization journal, and spilled artifacts | |
 
+`trace_optimize_prompt` uses the same skill catalog and approval checks as Dojo.
+Set `autoSelectSkill: false` to skip automatic recommendations. To request a specific
+version, pass both `skillSlug` and `skillVersion` (for example `"v2"`). An explicit
+selection takes precedence over automatic matching. An unavailable pin returns
+no skill recommendation and never falls back to another version.
+
 The server also exposes native **MCP resources (`resources/list`)** under `agentenv://...` (`agentenv://overview`, `agentenv://memory`, `agentenv://skills`, `agentenv://rag/collections`, `agentenv://workflows`, `agentenv://providers`) and **MCP prompts (`prompts/list`)**.
 
 ---

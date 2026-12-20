@@ -351,7 +351,7 @@ export const lazyEn = {
     },
   },
   agentUx: {
-    eyebrow: 'Agent experience · 0.1.72',
+    eyebrow: 'Agent experience · 0.1.73',
     title: 'Playbooks on demand, a quality gate in CI',
     sub: `${PLAYBOOK_FACTS.count} ready playbooks the agent reads only when needed, next to the ${EVAL.scenarios}-scenario evaluation that holds the tool surface to a per-class contract on every push.`,
     playbooks: {

@@ -332,7 +332,7 @@ export const lazyPl: LazyCopy = {
     },
   },
   agentUx: {
-    eyebrow: 'Doświadczenie agenta · 0.1.72',
+    eyebrow: 'Doświadczenie agenta · 0.1.73',
     title: 'Playbooki na żądanie, brama jakości w CI',
     sub: `${fmt(PLAYBOOK_FACTS.count)} gotowych playbooków, które agent czyta tylko wtedy, gdy ich potrzebuje, obok ewaluacji z ${fmt(EVAL.scenarios)} scenariuszami, która przy każdym pushu trzyma powierzchnię narzędzi w kontrakcie dla każdej klasy.`,
     playbooks: {

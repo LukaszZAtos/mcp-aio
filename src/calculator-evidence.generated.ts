@@ -17,11 +17,11 @@ export const CALCULATOR_EVIDENCE = {
     generatedAt: "2026-12-20",
     schemaOnly: {
       gateway: 1876,
-      full: 133020,
+      full: 133084,
     },
     averageTask: {
       gateway: 2266,
-      full: 133032,
+      full: 133096,
     },
   },
   measuredAt: "2026-12-19",

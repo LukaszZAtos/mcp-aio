@@ -3,7 +3,12 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.1.73 - 2026-12-20
+
+### Skill selection
+
+- Dojo and `trace_optimize_prompt` now share approval checks and respect explicit version pins and opt-outs.
+- Automatic runs check approval again before applying a queued skill. Invalid version suffixes no longer select an older snapshot.
 
 ### Skill imports
 

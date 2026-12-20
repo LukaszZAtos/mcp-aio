@@ -155,7 +155,8 @@ import {
 } from './agent-env-mcp-server/src/lib/authorization-denial.js'
 import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
-import { approvedVersion, recommendSkill } from './agent-env-mcp-server/src/lib/skill-vectors.js'
+import { resolvePromptSkill } from './agent-env-mcp-server/src/lib/prompt-skill.js'
+import { approvedVersion } from './agent-env-mcp-server/src/lib/skill-vectors.js'
 import { catalogSchedule, loadCatalog, startCatalogSync } from './agent-env-mcp-server/src/sources/catalog.js'
 import { entryFor, importSkillEntry } from './agent-env-mcp-server/src/sources/import.js'
 import {
@@ -3388,14 +3389,10 @@ export async function createMcpAioApp(
       const { replayForkId, autoSelectSkill, ...runPayload } = parsed.data
       const automatic = autoSelectSkill && !runPayload.skillSlug && !runPayload.skillVersion
       if (automatic) {
-        const skills = (await stores.skills.list()).map(s => ({ ...s, instructions: '' }))
-        const hit = recommendSkill(skills, runPayload.prompt)
+        const hit = await resolvePromptSkill(stores, runPayload)
         if (hit) {
-          const version = approvedVersion(hit.skill, (await stores.skillGate.report()).promoted)
-          if (version) {
-            runPayload.skillSlug = hit.skill.slug
-            runPayload.skillVersion = version
-          }
+          runPayload.skillSlug = hit.slug
+          runPayload.skillVersion = hit.version
         }
       }
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller

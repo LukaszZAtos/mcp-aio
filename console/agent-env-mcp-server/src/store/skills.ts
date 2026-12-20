@@ -268,11 +268,10 @@ export class SkillStore {
     return items.sort((a, b) => a.version - b.version)
   }
 
-  private async ensureBaselineSnapshot(record: SkillRecord): Promise<SkillVersionRecord[]> {
+  private async ensureBaselineSnapshot(record: SkillRecord, persist = true): Promise<SkillVersionRecord[]> {
     const existing = await this.loadVersionFiles(record.slug)
     if (existing.length > 0) return existing
     const vDir = this.versionsDirFor(record.slug)
-    await ensureDir(vDir)
     const snap: SkillVersionRecord = {
       version: 1,
       versionId: 'v1',
@@ -287,6 +286,8 @@ export class SkillStore {
       chars: record.instructions.length,
       createdAt: record.updatedAt || new Date().toISOString(),
     }
+    if (!persist) return [snap]
+    await ensureDir(vDir)
     await writeFileAtomic(join(vDir, 'v0001.json'), `${JSON.stringify(snap, null, 2)}\n`)
     return [snap]
   }
@@ -507,12 +508,15 @@ export class SkillStore {
     return [...versions].sort((a, b) => b.version - a.version)
   }
 
-  async getVersion(name: string, versionId: string): Promise<SkillVersionRecord | null> {
+  async getVersion(name: string, versionId: string, options: { readOnly?: boolean } = {}): Promise<SkillVersionRecord | null> {
     const match = /^v?([0-9]+)$/i.exec(versionId.trim())
     if (!match) return null
     const version = Number(match[1])
     if (!Number.isSafeInteger(version) || version < 1) return null
-    return (await this.listVersions(name)).find(snapshot => snapshot.version === version) ?? null
+    const record = await this.read(name)
+    if (!record) return null
+    const versions = await this.ensureBaselineSnapshot(record, !options.readOnly)
+    return versions.find(snapshot => snapshot.version === version) ?? null
   }
 
   async diffVersions(name: string, fromVersionId: string, toVersionId: string): Promise<SkillDiffResult | null> {

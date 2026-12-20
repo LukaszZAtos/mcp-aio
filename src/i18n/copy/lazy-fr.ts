@@ -326,7 +326,7 @@ export const lazyFr: LazyCopy = {
     },
   },
   agentUx: {
-    eyebrow: 'Expérience agent · 0.1.72',
+    eyebrow: 'Expérience agent · 0.1.73',
     title: 'Guides pratiques à la demande, porte de qualité en CI',
     sub: `${fmt(PLAYBOOK_FACTS.count)} guides pratiques prêts que l’agent ne lit qu’au besoin, à côté de l’évaluation à ${fmt(EVAL.scenarios)} scénarios qui tient la surface d’outils à un contrat par classe à chaque push.`,
     playbooks: {

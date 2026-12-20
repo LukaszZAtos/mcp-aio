@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { approvedVersion, recommendSkill, searchSkillsLocalVector } from '../agent-env-mcp-server/src/lib/skill-vectors.js'
@@ -130,6 +130,12 @@ assert.match(dojoSource, /from '\.\.\/lib\/skill-recommend'/, 'DojoRunsView must
 const home = await mkdtemp(join(tmpdir(), 'skill-write-'))
 try {
   const store = new SkillStore(home)
+  // Prompt inspection of a filesystem import must not publish a baseline snapshot.
+  await mkdir(join(home, 'manual'))
+  await writeFile(join(home, 'manual', 'SKILL.md'), '---\nname: manual\ndescription: test\n---\nFollow these steps.')
+  assert.equal((await store.getVersion('manual', 'v1', { readOnly: true }))?.versionId, 'v1')
+  assert.equal(await store.getVersion('manual', 'v2', { readOnly: true }), null)
+  assert.deepEqual(await readdir(home), ['manual'])
   const input = { name: 'procedure', description: 'test', instructions: 'original', overwrite: true }
   await store.save(input)
   for (const invalid of ['SKILL.md', '.', 'notes/./first.txt', 'notes']) {

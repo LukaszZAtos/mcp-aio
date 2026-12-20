@@ -324,7 +324,7 @@ export const lazyDe: LazyCopy = {
     },
   },
   agentUx: {
-    eyebrow: 'Agent-Erfahrung · 0.1.72',
+    eyebrow: 'Agent-Erfahrung · 0.1.73',
     title: 'Playbooks auf Anfrage, ein Qualitätsgate in CI',
     sub: `${PLAYBOOK_FACTS.count} fertige Playbooks, die der Agent nur bei Bedarf liest, neben der Evaluation mit ${EVAL.scenarios} Szenarien, die die Werkzeugfläche bei jedem Push an einen Vertrag je Fehlerklasse bindet.`,
     playbooks: {

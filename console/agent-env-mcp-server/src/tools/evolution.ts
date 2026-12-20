@@ -6,7 +6,8 @@ import { analyzeAgentExecutionPatterns, estimateTaskCost } from '../lib/profiler
 import { describeError, fail, okJson } from '../lib/result.js'
 import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import type { SkillGateService } from "../store/skill-gate.js"
-import { approvedVersion, recommendSkill, searchSkillsLocalVector } from '../lib/skill-vectors.js'
+import { resolvePromptSkill } from '../lib/prompt-skill.js'
+import { searchSkillsLocalVector } from '../lib/skill-vectors.js'
 import type { EvalStore } from '../store/evals.js'
 import type { GraphEntityKind, GraphRelation, GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
@@ -854,6 +855,8 @@ export function registerEvolutionTools(
       inputSchema: z.object({
         prompt: z.string().min(4).max(12_000).describe('Task prompt to optimize'),
         skillSlug: z.string().max(120).optional().describe('Optional pinned skill slug'),
+        skillVersion: z.string().trim().min(1).max(40).optional().describe('Version of the pinned skill, e.g. v2'),
+        autoSelectSkill: z.boolean().optional().describe('Set false to skip automatic skill recommendations'),
         maxSteps: z.number().int().min(1).max(20).optional().default(5),
       }),
       annotations: {
@@ -865,11 +868,11 @@ export function registerEvolutionTools(
     },
     async (args) => {
       try {
-        const [traceAnalysis, profilerReport, allMemories, allSkills] = await Promise.all([
+        const [traceAnalysis, profilerReport, allMemories, bestSkill] = await Promise.all([
           traces.analyze({ limit: 800 }),
           analyzeAgentExecutionPatterns({ traces, runs, skills }, { limitRuns: 60 }),
           memory.list({ activeOnly: true }),
-          skills.list(),
+          resolvePromptSkill(deps, args),
         ])
 
         const terms = args.prompt
@@ -881,16 +884,6 @@ export function registerEvolutionTools(
           .filter((m) => terms.some((t) => `${m.key} ${m.value}`.toLowerCase().includes(t)))
           .slice(0, 3)
 
-        const loadedSkills = (await Promise.all(allSkills.map((s) => skills.read(s.slug)))).filter(
-          (s): s is SkillRecord => s !== null,
-        )
-        const candidate = args.skillSlug
-          ? (loadedSkills.find((s) => s.slug === args.skillSlug) ?? null)
-          : (recommendSkill(loadedSkills, args.prompt)?.skill ?? null)
-
-        // Match the console optimizer: explicit pins are user choices.
-        const bestSkill = candidate && (args.skillSlug || approvedVersion(candidate, (await deps.skillGate.report()).promoted))
-          ? candidate : null
         const recommendedSteps = Math.min(args.maxSteps ?? 5, 5)
         const optimizedPrompt = [
           `[TASK GOAL]:
@@ -898,7 +891,7 @@ ${args.prompt.trim()}`,
           matchedMems.length > 0
             ? `\n[MCP MEMORY PRE-INJECTION]:\n${matchedMems.map((m) => `* ${m.key}: ${m.value.slice(0, 160)}`).join('\n')}`
             : '',
-          bestSkill ? `\n[RECOMMENDED SKILL]: ${bestSkill.slug} (${bestSkill.latestVersion ?? 'v1'})` : '',
+          bestSkill ? `\n[RECOMMENDED SKILL]: ${bestSkill.slug} (${bestSkill.version})` : '',
           `\n[DIRECTIVES FROM TRACES (${traceAnalysis.totals.events} events)]:`,
           `- Start with knowledge_context instead of repeated memory_list/skill_list calls.`,
           `- Do not duplicate idempotent calls (${profilerReport.summary.redundantCalls} duplicates detected in the history).`,
@@ -913,7 +906,7 @@ ${args.prompt.trim()}`,
           redundantCallsFound: profilerReport.summary.redundantCalls,
           wastedTokensFound: profilerReport.summary.wastedTokens,
           recommendedSkillSlug: bestSkill?.slug ?? null,
-          recommendedSkillVersion: bestSkill?.latestVersion ?? null,
+          recommendedSkillVersion: bestSkill?.version ?? null,
           recommendedMaxSteps: recommendedSteps,
           injectedMemoryKeys: matchedMems.map((m) => m.key),
           // A forecast needs comparable runs before and after the change.

@@ -10,7 +10,7 @@
  */
 import { MCP_APPS_PROTOCOL_VERSION } from './spec.js'
 
-const VIEW_VERSION = '0.1.72'
+const VIEW_VERSION = '0.1.73'
 
 const BASE_CSS = `
 :root {

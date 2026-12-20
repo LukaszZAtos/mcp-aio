@@ -329,7 +329,7 @@ export const lazyEs: LazyCopy = {
     },
   },
   agentUx: {
-    eyebrow: 'Experiencia del agente · 0.1.72',
+    eyebrow: 'Experiencia del agente · 0.1.73',
     title: 'Guías a demanda, una puerta de calidad en CI',
     sub: `${PLAYBOOK_FACTS.count} guías listas que el agente lee solo cuando las necesita, junto a la evaluación de ${EVAL.scenarios} escenarios que somete la superficie de herramientas a un contrato por clase en cada push.`,
     playbooks: {
