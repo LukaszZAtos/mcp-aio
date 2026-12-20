@@ -7,7 +7,7 @@ import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
 import { InferenceProviderStore } from '../agent-env-mcp-server/src/store/inference.js'
 import { createServer } from 'node:http'
 import { fetchProviderModels, generateStructuredJsonWithProvider, runInferenceChatTurn, testInferenceProvider } from '../agent-env-mcp-server/src/ai/router.js'
-import { apiRequest, ApiRequestError } from '../src/lib/api.js'
+import { apiRequest, ApiRequestError, setMemoryBearerToken } from '../src/lib/api.js'
 
 const originalFetch = globalThis.fetch
 try {
@@ -40,6 +40,40 @@ try {
   await assert.rejects(apiRequest('/api/inference/complete', { method: 'POST' }), { name: 'TimeoutError' })
   assert.equal(calls, 1, 'a timed-out completion might already have been billed')
 
+  for (const path of ['/api/inference/providers', '/api/overview']) {
+    calls = 0
+    globalThis.fetch = async () => {
+      if (++calls === 1) throw new TypeError('connection reset')
+      if (calls === 2) return new Response('', { status: 502 })
+      return Response.json({ items: ['ready'] })
+    }
+    const [first, second] = await Promise.all([apiRequest(path), apiRequest(path)])
+    assert.equal(calls, 3)
+    assert.deepEqual(first, { items: ['ready'] })
+    assert.deepEqual(second, first)
+    assert.notEqual(first, second)
+    await apiRequest(path)
+    assert.equal(calls, 4, 'completed reads are never cached')
+  }
+
+  calls = 0
+  globalThis.fetch = async () => Response.json({ sequence: ++calls })
+  setMemoryBearerToken('first')
+  const before = apiRequest('/api/overview')
+  setMemoryBearerToken('second')
+  const after = apiRequest('/api/overview')
+  await assert.rejects(before, { name: 'AbortError' })
+  assert.deepEqual(await after, { sequence: 2 })
+  setMemoryBearerToken(null)
+
+  calls = 0
+  globalThis.fetch = async () => {
+    calls++
+    throw new TypeError('connection reset')
+  }
+  await assert.rejects(apiRequest('/api/inference/providers', { method: 'POST' }), TypeError)
+  assert.equal(calls, 1)
+  console.log('PASS dashboard concurrent recovery, session isolation and network failures')
   console.log('PASS provider read recovery, bounded retries, no duplicate writes or completions')
 } finally {
   globalThis.fetch = originalFetch

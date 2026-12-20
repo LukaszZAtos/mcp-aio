@@ -16,6 +16,7 @@ let inMemoryBearerToken: string | null = null
 let onUnauthorizedCallback: (() => void) | null = null
 
 export function setMemoryBearerToken(token: string | null): void {
+  if (token !== inMemoryBearerToken) pendingReads.clear()
   inMemoryBearerToken = token
 }
 
@@ -27,15 +28,41 @@ export function setUnauthorizedHandler(fn: (() => void) | null): void {
   onUnauthorizedCallback = fn
 }
 
-export async function apiRequest<T>(
-  path: string,
-  options?: {
-    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-    body?: unknown
-    signal?: AbortSignal
-    skipAuth?: boolean
-  },
-): Promise<T> {
+interface ApiOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  signal?: AbortSignal
+  skipAuth?: boolean
+}
+
+const dashboardReads = new Set(['/api/inference/providers', '/api/inference/latency-monitor', '/api/tools/catalog', '/api/overview'])
+const pendingReads = new Map<string, Promise<unknown>>()
+
+export async function apiRequest<T>(path: string, options?: ApiOptions): Promise<T> {
+  const read = (options?.method ?? 'GET') === 'GET'
+  const dashboard = read && dashboardReads.has(path) && options?.body === undefined
+  if (!dashboard || options?.signal || options?.skipAuth) {
+    try {
+      return await sendRequest<T>(path, options, dashboard)
+    } finally {
+      // A refresh after a mutation must not join an older in-flight read.
+      if (!read) pendingReads.clear()
+    }
+  }
+
+  const key = readLang() + ':' + path
+  const pending = pendingReads.get(key)
+  if (pending) return structuredClone(await pending) as T
+  const request = sendRequest<T>(path, options, true)
+  pendingReads.set(key, request)
+  try {
+    return await request
+  } finally {
+    if (pendingReads.get(key) === request) pendingReads.delete(key)
+  }
+}
+
+async function sendRequest<T>(path: string, options: ApiOptions | undefined, dashboard: boolean): Promise<T> {
   const method = options?.method ?? 'GET'
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -76,19 +103,30 @@ export async function apiRequest<T>(
     ...(serializedBody !== undefined ? { body: serializedBody } : {}),
   })
 
-  let response = await request()
-  // Only retry dashboard reads. Never replay a completion, key change or probe.
-  if (method === 'GET' && ['/api/inference/providers', '/api/inference/latency-monitor', '/api/tools/catalog', '/api/overview'].includes(path)) {
-    for (const delay of [500, 1500]) {
-      if (![502, 503, 504].includes(response.status)) break
-      await response.body?.cancel().catch(() => undefined)
-      await new Promise(resolve => setTimeout(resolve, delay))
-      options?.signal?.throwIfAborted()
-      if (headers.Authorization && headers.Authorization !== 'Bearer ' + inMemoryBearerToken) {
-        throw new DOMException('Session changed', 'AbortError')
-      }
+  // A dropped connection can reject fetch or interrupt the body after headers.
+  // Never replay mutations, provider probes or model completions.
+  const delays = dashboard ? [500, 1500] : []
+  const token = inMemoryBearerToken
+  let response: Response
+  let rawText: string
+  for (let attempt = 0; ; attempt++) {
+    const delay = delays[attempt]
+    try {
       response = await request()
+      if (delay === undefined || ![502, 503, 504].includes(response.status)) {
+        rawText = response.status === 204 ? '' : await response.text()
+        break
+      }
+      await response.body?.cancel().catch(() => undefined)
+    } catch (error) {
+      if (delay === undefined || !(error instanceof TypeError) || options?.signal?.aborted) throw error
     }
+    await new Promise(resolve => setTimeout(resolve, delay))
+    options?.signal?.throwIfAborted()
+    if (!options?.skipAuth && token !== inMemoryBearerToken) throw new DOMException('Session changed', 'AbortError')
+  }
+  if (dashboard && !options?.skipAuth && token !== inMemoryBearerToken) {
+    throw new DOMException('Session changed', 'AbortError')
   }
 
   if (response.status === 204) {
@@ -96,7 +134,6 @@ export async function apiRequest<T>(
     return undefined as T
   }
 
-  const rawText = await response.text()
   let parsed: unknown = null
   let parseFailed = false
   try {

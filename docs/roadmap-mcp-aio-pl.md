@@ -62,7 +62,7 @@ Zestaw ma zbyt mało trudnych przykładów, żeby zmierzyć wzrost trafności pi
 ```caddyfile
 	@catalogReads {
 		method GET HEAD
-		path /api/health /api/tools/catalog /api/skills /api/sources /assets/*
+		path /api/health /api/tools/catalog /api/skills /api/sources /api/overview /api/inference/providers /api/inference/latency-monitor /assets/*
 	}
 	reverse_proxy @catalogReads 127.0.0.1:18467 {
 		lb_try_duration 20s
@@ -971,3 +971,13 @@ wybiera 50 ostatnich porównań po wyłączeniu tych wpisów. Ten sam filtr
 poprzedza limit 100 wpisów w ROI i cyklu doskonalenia. Odczyt historii
 nie zmienia zapisanych danych. Brak oznaczenia oznacza wpis w dzienniku,
 którego wiarygodność zależy od dostarczonych pomiarów.
+
+### Etap 5. Odczyty panelu przy zmianie wersji
+
+Caddy obejmuje regułą odczytu także `/api/overview`, `/api/inference/providers`
+i `/api/inference/latency-monitor`. Test z opóźnionym startem backendu sprawdza,
+że GET dla podsumowania i dostawców czeka na połączenie. POST dostawcy
+kończy się od razu przy braku połączenia. W konsoli równoczesne odczyty
+w jednej sesji i języku współdzielą tylko trwające żądanie. Po zmianie sesji
+lub zakończeniu zapisu kolejny odczyt pobiera dane ponownie. Test regresji
+uruchamia `node --import tsx tests/inference-retry.test.ts` z katalogu `console`.
