@@ -672,3 +672,17 @@ przez operatora. Starsze przerwane operacje bez takiego pliku wymagają
 weryfikacji ręcznej. W teście procesowym po przerwaniu obu operacji przed
 przeniesieniem następny proces odzyskał blokady i dokończył oba zapisy.
 Test API obejmuje też usunięcie skilla i wpisu pamięci przed ponowieniem.
+
+### Etap 7. Pojemność indeksu oceny RAG
+
+CI dla `63d35b81` i `ca1f55b7` przerwało budowę powyżej 6000 fragmentów.
+Na `72d1962d` zliczono 6032 fragmenty. Próba zwiększenia rozmiaru wszystkich
+fragmentów do 1400 znaków dała 60% trafień na pierwszym miejscu, poniżej
+wymaganych 65%. W ocenie grupujemy więc tylko dane JSON po 3000 znaków,
+pozostawiając domyślny podział kodu, dokumentacji i notatek. Na 438 plikach
+indeks miał 5859 fragmentów. Po wyłączeniu metadanych zrzutów przez
+`8fec7217` test objął 437 plików i 5847 fragmentów. W obu pomiarach na tych
+samych 40 pytaniach trafność wyniosła 70% w pierwszym wyniku i 87,5%
+w pierwszych pięciu. Ostatnie p95 wyniosło 78,235 ms. Nie zmieniano progów
+ani produkcyjnego limitu. Wymuszony błąd odczytu podczas indeksowania
+potwierdził usunięcie katalogu tymczasowego również po nieudanej budowie.

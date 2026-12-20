@@ -70,6 +70,9 @@ const ALLOWED_TEXT_EXTENSIONS = new Set([
   '.xml', '.csv', '.graphql', '.prisma', '.dockerfile',
 ])
 const MAX_FILE_BYTES = 256_000
+// Group structured audit records more densely. Keep the store's default
+// boundaries for prose, source code and memory notes.
+const JSON_CHUNK_SIZE = 3000
 const REPEATS = 7
 const WARMUP_PASSES = 1
 
@@ -198,8 +201,7 @@ async function verifyFrozenSet(): Promise<{ text: string; set: FrozenSet; sideca
   return { text, set: parsed, sidecar, questionsHash: actual }
 }
 
-async function buildRagIndex(): Promise<{ store: RagStore; stats: { files: number; chunks: number; bytes: number } }> {
-  const tempDir = await mkdtemp(join(tmpdir(), 'memory-recall-'))
+async function buildRagIndex(tempDir: string): Promise<{ store: RagStore; stats: { files: number; chunks: number; bytes: number } }> {
   const store = new RagStore(join(tempDir, 'rag-index.json'), { ...config, workspaceDir: repoRoot })
   await store.init()
   const files = await corpusFiles()
@@ -210,6 +212,7 @@ async function buildRagIndex(): Promise<{ store: RagStore; stats: { files: numbe
     const rel = relative(repoRoot, file).replace(/\\/g, '/')
     await store.ingestText({
       collection: 'eval-workspace',
+      ...(extname(rel).toLowerCase() === '.json' ? { chunkSize: JSON_CHUNK_SIZE } : {}),
       title: rel,
       sourcePath: rel,
       content,
@@ -369,8 +372,9 @@ async function main(): Promise<void> {
     return
   }
   const startedAt = new Date().toISOString()
-  const { store, stats } = await buildRagIndex()
+  const tempDir = await mkdtemp(join(tmpdir(), 'memory-recall-'))
   try {
+    const { store, stats } = await buildRagIndex(tempDir)
     const rag = await measureRag(frozen.set.questions, store)
     const toolSearch = await measureToolSearch(frozen.set.questions)
     const report = {
@@ -387,6 +391,7 @@ async function main(): Promise<void> {
       },
       corpus: {
         files: stats.files,
+        jsonChunkSize: JSON_CHUNK_SIZE,
         chunks: stats.chunks,
         bytes: stats.bytes,
         collection: 'eval-workspace',
@@ -410,14 +415,12 @@ async function main(): Promise<void> {
     }
     console.log(markdownSummary(label, report))
     console.log(`frozen_set_sha256=${frozen.sidecar}`)
-    console.log(`corpus_files=${stats.files} corpus_chunks=${stats.chunks}`)
+    console.log(`corpus_files=${stats.files} corpus_chunks=${stats.chunks} json_chunk_size=${JSON_CHUNK_SIZE}`)
     if (gate) await printGateResult(report, frozen.sidecar)
     if (jsonMode) process.stdout.write(`${JSON.stringify(report)}\n`)
     else if (!hasFlag('no-json')) console.log(JSON.stringify(report))
   } finally {
-    // Store path is under a temporary directory; remove its parent directory.
-    const storePath = (store as unknown as { filePath: string }).filePath
-    if (storePath) await rm(dirname(storePath), { recursive: true, force: true })
+    await rm(tempDir, { recursive: true, force: true })
   }
 }
 
