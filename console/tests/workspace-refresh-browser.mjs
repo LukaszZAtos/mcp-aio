@@ -64,6 +64,56 @@ try {
   assert(await current.isVisible())
   assert(await page.getByText(/Zadanie zostało zmienione/).first().isVisible())
   console.log('PASS delayed workspace refresh preserves newer task and conflict notice')
+  for (const files of [true, false]) {
+    const tab = files ? 'files' : 'snapshots'
+    const view = await browser.newPage({ locale: 'pl-PL' })
+    view.setDefaultTimeout(8000)
+    const hold = Promise.withResolvers()
+    const ids = ['first.txt', 'second.txt']
+    const snapshots = ids.map(id => ({
+      id, label: id, createdAt: updatedAt, counts: {}, envelope: { stateRootHash: 'abc' },
+    }))
+    const path = id => files ? '/api/workspace/file?path=' + id : '/api/snapshots/' + id
+    await view.route('http://localhost/**', async route => {
+      const url = new URL(route.request().url())
+      if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
+      if (url.pathname.endsWith('/restore')) {
+        return route.fulfill({ json: { restoredSnapshot: snapshots[1], safetyBackupSnapshot: snapshots[0] } })
+      }
+      const id = ids.find(key => path(key) === url.pathname + url.search)
+      if (id) {
+        if (id === ids[0]) await hold.promise
+        return route.fulfill({ json: files
+          ? { path: id, content: 'preview ' + id, totalChars: 20 }
+          : { snapshot: snapshots.find(s => s.id === id) } })
+      }
+      return route.fulfill({ json: {
+        items: [], handovers: [], sources: [], snapshots: files ? [] : snapshots,
+        entries: ids.map(path => ({ type: 'file', path, size: 20 })),
+      } })
+    })
+    await view.goto('http://localhost/?tab=' + tab)
+    const first = view.waitForRequest('http://localhost' + path(ids[0]))
+    await view.addScriptTag({ content: bundle.outputFiles[0].text })
+    const select = id => view.getByRole('button').filter({ hasText: id }).first().click()
+    if (files) await select(ids[0])
+    await first
+    await select(ids[1])
+    const selected = view.locator(files ? 'pre' : 'h2').filter({ hasText: ids[1] })
+    await selected.waitFor()
+    const slow = view.waitForResponse('http://localhost' + path(ids[0]))
+    hold.resolve()
+    await (await slow).finished()
+    await view.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    assert(await selected.isVisible(), tab + ' reverted to earlier selection')
+    if (!files) {
+      const restore = view.waitForRequest(request => request.url().endsWith('/restore'))
+      await view.getByRole('button', { name: 'Przywróć punkt kontrolny' }).click()
+      assert.equal(new URL((await restore).url()).pathname, path(ids[1]) + '/restore')
+    }
+    await view.close()
+    console.log('PASS delayed response preserves selection in ' + tab)
+  }
 } finally {
   await browser.close()
 }

@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Workspace previews
+
+Late file and snapshot responses no longer replace the current selection.
+Restore and verification controls only appear for the selected snapshot.
+
 ### Shared task deletion
 
 A delayed workspace refresh can no longer replace a newer task list or clear

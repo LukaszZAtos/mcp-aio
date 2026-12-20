@@ -144,7 +144,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     publicKeyPem: string
   } | null>(null)
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(initialSnapshotId ?? null)
-  const [snapshotDetail, setSnapshotDetail] = useState<WorkspaceSnapshotDetailResponse | null>(null)
+  const [snapshotRefresh, setSnapshotRefresh] = useState(0)
+  const [loadedSnapshot, setSnapshotDetail] = useState<WorkspaceSnapshotDetailResponse | null>(null)
   const [manualLabel, setManualLabel] = useState(__t('punkt-kontrolny-przed-eksperymentem-w-bpd3h4'))
   const [creatingSnapshot, setCreatingSnapshot] = useState(false)
   const [verifyingSnapshot, setVerifyingSnapshot] = useState(false)
@@ -162,6 +163,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     truncated: boolean
     totalChars: number
   } | null>(null)
+  const fileRequest = useRef(0)
   const [loadingFile, setLoadingFile] = useState(false)
 
   // Sources catalog state
@@ -230,24 +232,20 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     void loadAll()
   }, [loadAll, refreshSignal])
 
-  const loadSnapshotDetail = useCallback(async (snapId: string) => {
-    try {
-      const detail = await apiRequest<WorkspaceSnapshotDetailResponse>(
-        `/api/snapshots/${encodeURIComponent(snapId)}`,
-      )
-      setSnapshotDetail(detail)
-    } catch {
-      setSnapshotDetail(null)
-    }
-  }, [])
-
+  // Never expose restore or verify actions for a different selection, even before effects run.
+  const snapshotDetail = loadedSnapshot?.snapshot.id === selectedSnapshotId ? loadedSnapshot : null
   useEffect(() => {
-    if (!selectedSnapshotId) {
-      setSnapshotDetail(null)
-      return
-    }
-    void loadSnapshotDetail(selectedSnapshotId)
-  }, [selectedSnapshotId, refreshSignal, loadSnapshotDetail])
+    setSnapshotDetail(null)
+    if (!selectedSnapshotId) return
+    let current = true
+    void apiRequest<WorkspaceSnapshotDetailResponse>(
+      `/api/snapshots/${encodeURIComponent(selectedSnapshotId)}`,
+    ).then(
+      detail => { if (current) setSnapshotDetail(detail) },
+      () => { if (current) setSnapshotDetail(null) },
+    )
+    return () => { current = false }
+  }, [selectedSnapshotId, refreshSignal, snapshotRefresh])
 
   async function handleAddTask(e: FormEvent) {
     e.preventDefault()
@@ -308,6 +306,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
   }
 
   async function openWorkspaceFile(relPath: string) {
+    const request = ++fileRequest.current
+    setFilePreview(null)
     setSelectedFilePath(relPath)
     setLoadingFile(true)
     setError(null)
@@ -315,12 +315,13 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       const res = await apiRequest<{ path: string; content: string; truncated: boolean; totalChars: number }>(
         `/api/workspace/file?path=${encodeURIComponent(relPath)}`,
       )
-      setFilePreview(res)
+      if (request === fileRequest.current) setFilePreview(res)
     } catch (err) {
+      if (request !== fileRequest.current) return
       setFilePreview(null)
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-odczytac-pliku-pzj38h'))
     } finally {
-      setLoadingFile(false)
+      if (request === fileRequest.current) setLoadingFile(false)
     }
   }
 
@@ -400,7 +401,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       })
       await loadAll()
       setSelectedSnapshotId(res.snapshot.id)
-      await loadSnapshotDetail(res.snapshot.id)
+      setSnapshotRefresh(value => value + 1)
       setFeedback(__t('utworzono-i-podpisano-ed25519-punkt-kontrolny-0-t6n4ps', { 0: res.snapshot.id }))
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-punktu-xw566r'))
@@ -443,7 +444,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
         safetyBackupSnapshot: WorkspaceSnapshotSummary
       }>(`/api/snapshots/${encodeURIComponent(snapId)}/restore`, { method: 'POST' })
       await loadAll()
-      await loadSnapshotDetail(snapId)
+      setSnapshotRefresh(value => value + 1)
       setFeedback(
         __t('przywrocono-graf-pamieci-i-skille-0r3g1m', { 0: res.restoredSnapshot.id, 1: res.safetyBackupSnapshot.id }),
       )
@@ -480,7 +481,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     setError(null)
     try {
       await apiRequest(`/api/snapshots/${encodeURIComponent(snapId)}`, { method: 'DELETE' })
-      if (selectedSnapshotId === snapId) setSelectedSnapshotId(null)
+      setSelectedSnapshotId(current => current === snapId ? null : current)
       await loadAll()
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-punktu-o8lraf'))
