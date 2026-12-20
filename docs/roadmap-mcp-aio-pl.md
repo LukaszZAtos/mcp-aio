@@ -157,6 +157,20 @@ Kontrola po przełączeniu hosta potwierdziła zgodność 113 plików przez HTTP
 i import obu wersji AgentCollaborationView w Chromium. Testy lokalne obejmują
 też zmianę wydania, odmowę publikacji i powrót do wcześniejszej wersji.
 
+#### Odporność wbudowanego aktualizatora konsoli
+
+Gdy plik `state.json` zniknie lub zawiera niepełny zapis, aktualizator
+sprawdza cel dowiązania `current`. Jeżeli wskazuje już żądaną wersję,
+zachowuje ją bez ponownego budowania. Potwierdzenie rozruchu oczekującej
+wersji nadal należy do `markBooted()`.
+
+Aktualizator sprawdza zdrowie kandydata w katalogu tymczasowym i ponownie
+odczytuje `current` przed zastąpieniem zapisanej kopii. Test w katalogu
+`console/` uruchamia się przez `node --import tsx tests/restart-continuity.test.ts`.
+Obejmuje uszkodzony stan, zmianę dowiązania podczas budowania, nieudaną
+kompilację, odpowiedź 500 i błąd zamiany dowiązania. Gdy host używa oddzielnego
+procesu do instalacji wydań, trzeba niezależnie sprawdzić jego zachowanie.
+
 ### Etap 5. Równoczesne odczyty katalogu
 
 W katalogu console uruchom `node --import tsx tests/catalog-snapshot.test.ts`

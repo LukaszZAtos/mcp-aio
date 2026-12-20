@@ -971,6 +971,64 @@ async function runAutoUpdateTests(): Promise<void> {
       }
     }
 
+    // The current link survives a missing or truncated state file. Never
+    // remove and rebuild its target just because bookkeeping was lost.
+    {
+      const h = harness('lost-state', () => SHA_A)
+      assert.equal((await h.manager.checkOnce()).lastResult, 'success')
+      const marker = join(h.dir, 'versions', SHA_A, 'live-marker')
+      await writeFile(marker, 'still serving')
+      await writeFile(join(h.dir, 'state.json'), '{')
+      const recovered = await h.manager.checkOnce()
+      assert.equal(recovered.lastResult, 'idle')
+      assert.equal(recovered.currentSha, SHA_A)
+      assert.equal(await readFile(marker, 'utf8'), 'still serving')
+      assert.equal(h.counters.restart, 1)
+      assert.equal(h.counters.extract, 1)
+      await assertCleanState(h.dir)
+    }
+
+    // A failed atomic rename must not leave .current-* symlinks behind.
+    {
+      const h = harness('blocked-link', () => SHA_A)
+      await mkdir(join(h.dir, 'current'), { recursive: true })
+      const failed = await h.manager.checkOnce()
+      assert.equal(failed.lastResult, 'rollback')
+      assert.deepEqual((await readdir(h.dir)).filter(name => name.startsWith('.current-')), [])
+      assert.deepEqual(await readdir(join(h.dir, 'current')), [])
+      assert.equal(h.counters.restart, 0)
+    }
+
+    // A cached rollback candidate must survive a failed download or build.
+    {
+      const h = harness('keep-rollback-cache', () => SHA_B, { failBuild: true })
+      const cached = join(h.dir, 'versions', SHA_B)
+      await mkdir(cached, { recursive: true })
+      await writeFile(join(cached, 'marker'), 'previous build')
+      const failed = await h.manager.checkOnce()
+      assert.equal(failed.lastResult, 'rollback')
+      assert.equal(await readFile(join(cached, 'marker'), 'utf8'), 'previous build')
+      assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
+    }
+
+    // Re-check the link after the build, before replacing a version on disk.
+    {
+      const h = harness('changed-link', () => SHA_B, {
+        runCommand: async (_command, args) => {
+          if (!args.includes('build')) return
+          const active = join(h.dir, 'versions', SHA_B)
+          await mkdir(active, { recursive: true })
+          await writeFile(join(active, 'marker'), 'active')
+          await symlink(`versions/${SHA_B}`, join(h.dir, 'current'))
+        },
+      })
+      const refused = await h.manager.checkOnce()
+      assert.match(String(refused.reason), /refusing to replace the active version/)
+      assert.equal(await readFile(join(h.dir, 'current', 'marker'), 'utf8'), 'active')
+      assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
+      assert.equal(h.counters.restart, 0)
+    }
+
     // 1a. R382: with no auto-update environment variable the 12-hour default is on.
     {
       const h = harness('default-enabled', () => SHA_A, { rawEnv: {} })
@@ -1150,13 +1208,19 @@ async function runAutoUpdateTests(): Promise<void> {
         manifest: { trustedKeys: trustedReleaseKeys },
         manifestFor: (candidate) => buildManifest(candidate),
         healthCheck: async ({ versionDir }) => {
-          if (versionDir.endsWith(SHA_B)) throw new Error('health endpoint returned 500')
+          assert.equal(versionDir, join(h.dir, 'tmp', `${sha}-src`))
+          if (sha === SHA_B) throw new Error('health endpoint returned 500')
         },
       })
       assert.equal((await h.manager.checkOnce()).lastResult, 'success')
       sha = SHA_B
+      const cached = join(h.dir, 'versions', SHA_B)
+      await mkdir(cached, { recursive: true })
+      await writeFile(join(cached, 'marker'), 'known build')
       const refused = await h.manager.checkOnce()
       assert.equal(refused.lastResult, 'rollback')
+      assert.equal(await readFile(join(cached, 'marker'), 'utf8'), 'known build')
+      assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
       assert.match(String(refused.reason), /health failed: health endpoint returned 500; old version kept/)
       assert.equal(refused.currentSha, SHA_A)
       assert.equal(refused.pendingSha, null)

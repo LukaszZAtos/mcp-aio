@@ -666,7 +666,12 @@ export class AutoUpdateManager {
     await mkdir(join(this.config.dir, 'versions'), { recursive: true })
     const temp = join(this.config.dir, `.current-${randomBytes(6).toString('hex')}`)
     await symlink(`versions/${sha}`, temp)
-    await rename(temp, this.currentLink)
+    try {
+      await rename(temp, this.currentLink)
+    } catch (error) {
+      await rm(temp, { force: true })
+      throw error
+    }
   }
 
   private async rollbackLink(sha: string | null): Promise<void> {
@@ -779,7 +784,6 @@ export class AutoUpdateManager {
     const archive = join(tempDir, `${sha}.tgz`)
     await mkdir(versionsDir, { recursive: true, mode: 0o700 })
     await mkdir(tempDir, { recursive: true, mode: 0o700 })
-    await rm(versionDir, { recursive: true, force: true })
     await rm(archive, { force: true })
 
     const url = `${GITHUB_CODELOAD}/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/tar.gz/${sha}`
@@ -812,12 +816,11 @@ export class AutoUpdateManager {
     if (Number.isFinite(declared) && declared > 0 && bytes.length !== declared) {
       throw new Error(`tarball download was incomplete (received ${bytes.length} of ${declared} bytes)`)
     }
-    await writeFile(archive, bytes, { mode: 0o600 })
-
     const staging = join(tempDir, `${sha}-src`)
-    await rm(staging, { recursive: true, force: true })
-    await mkdir(staging, { recursive: true })
     try {
+      await rm(staging, { recursive: true, force: true })
+      await writeFile(archive, bytes, { mode: 0o600 })
+      await mkdir(staging, { recursive: true })
       try {
         await this.deps.extractTarball(archive, staging)
       } catch (error) {
@@ -848,11 +851,24 @@ export class AutoUpdateManager {
         onStage?.('manifest')
         await verifyReleaseTree(staging, manifest, { checkUnlisted: false })
       }
+      // A failed probe must leave both the live version and any cached
+      // rollback build intact. Probe while the candidate is still temporary.
+      onStage?.('health')
+      await this.verifyVersion(staging)
+      onStage?.('publish')
+      // An external supervisor can change the link while npm is running.
+      if ((await this.readCurrentSha()) === sha && existsSync(versionDir)) {
+        throw new Error('refusing to replace the active version')
+      }
+      await rm(versionDir, { recursive: true, force: true })
       await rename(staging, versionDir)
       return { versionDir, manifest }
     } finally {
-      await rm(archive, { force: true })
-      await rm(staging, { recursive: true, force: true })
+      try {
+        await rm(archive, { force: true })
+      } finally {
+        await rm(staging, { recursive: true, force: true })
+      }
     }
   }
 
@@ -922,7 +938,12 @@ export class AutoUpdateManager {
     }
 
     state.foundSha = sha
-    if (sha === state.currentSha || sha === state.lastSuccessSha) {
+    // The link can outlive a lost state file. A pending switch still needs
+    // markBooted(), so never acknowledge its success from a periodic check.
+    const linkedSha = await this.readCurrentSha()
+    const previousSha = linkedSha ?? state.currentSha
+    if (previousSha === sha && versionDirFor(this.config.dir, sha)) {
+      if (!state.pendingSha && !state.switching) state.currentSha = previousSha
       state.lastResult = 'idle'
       state.reason = 'up_to_date'
       await this.saveState(state)
@@ -943,14 +964,11 @@ export class AutoUpdateManager {
       return state
     }
 
-    const previousSha = (await this.readCurrentSha()) ?? state.currentSha
     const previousAssetsSha = state.previousSha
     let switched = false
     let stage = 'download'
     try {
       const { versionDir } = await this.downloadAndPrepare(sha, (next) => { stage = next })
-      stage = 'health'
-      await this.verifyVersion(versionDir)
       stage = 'switch'
       // R404: tell the watchdog that this replacement is intentional.
       state.switching = true
