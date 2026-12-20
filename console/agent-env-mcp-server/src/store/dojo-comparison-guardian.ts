@@ -429,6 +429,12 @@ function calcStdDev(values: number[]): number {
   return Math.round(Math.sqrt(variance))
 }
 
+export class ComparisonRunNotFoundError extends Error {
+  constructor(slot: 'A' | 'B') {
+    super(`Dojo run not found for slot ${slot}.`)
+  }
+}
+
 export class DojoComparisonService {
   private computeRunMetrics(run: AgentRunRecord, isBaselineSnapshot: boolean): DojoComparableRunMetrics {
     const rawSteps = Array.isArray(run.steps) ? run.steps : []
@@ -653,8 +659,9 @@ export class DojoComparisonService {
 
   private async gatherCandidateRuns(
     runsStore: RunStore,
+    selectedIds = new Set<string>(),
   ): Promise<Array<{ run: AgentRunRecord; isBaselineSnapshot: boolean }>> {
-    const liveRuns = await runsStore.list(100)
+    const liveRuns = await runsStore.listForComparison(selectedIds)
     const candidates: Array<{
       run: AgentRunRecord
       isBaselineSnapshot: boolean
@@ -704,7 +711,12 @@ export class DojoComparisonService {
     _tracesStore?: TraceStore,
     input?: { runAId?: string | null; runBId?: string | null },
   ): Promise<DojoComparisonReport> {
-    const candidates = await this.gatherCandidateRuns(runsStore)
+    const runAId = input?.runAId?.trim()
+    const runBId = input?.runBId?.trim()
+    const selectedIds = new Set([runAId, runBId].filter((id): id is string => Boolean(id)))
+    const candidates = await this.gatherCandidateRuns(runsStore, selectedIds)
+    if (runAId && !candidates.some(c => c.run.id === runAId)) throw new ComparisonRunNotFoundError('A')
+    if (runBId && !candidates.some(c => c.run.id === runBId)) throw new ComparisonRunNotFoundError('B')
     const metricsWithRuns = candidates.map(({ run, isBaselineSnapshot }) => ({
       rawRun: run,
       metrics: this.computeRunMetrics(run, isBaselineSnapshot),
@@ -726,15 +738,10 @@ export class DojoComparisonService {
       createdAt: m.createdAt,
     }))
 
-    const foundPairA = input?.runAId ? metricsWithRuns.find((x) => x.metrics.id === input.runAId) : undefined
-    const foundPairB = input?.runBId ? metricsWithRuns.find((x) => x.metrics.id === input.runBId) : undefined
-
-    const pairA = foundPairA ?? metricsWithRuns[0]!
-    const pairB =
-      foundPairB ??
-      metricsWithRuns.find((x) => x.metrics.id !== pairA.metrics.id) ??
-      metricsWithRuns[1] ??
-      metricsWithRuns[0]!
+    // Only fill slots the caller omitted. The two built-in snapshots ensure
+    // there is always a distinct default, including when only B was supplied.
+    const pairA = metricsWithRuns.find(x => runAId ? x.metrics.id === runAId : x.metrics.id !== runBId)!
+    const pairB = metricsWithRuns.find(x => runBId ? x.metrics.id === runBId : x.metrics.id !== pairA.metrics.id)!
 
     const runA = pairA.metrics
     const runB = pairB.metrics

@@ -291,6 +291,7 @@ export function DojoRunsView({
   const [comparisonReport, setComparisonReport] = useState<DojoComparisonReport | null>(null)
   const [compareRunAId, setCompareRunAId] = useState<string>('')
   const [compareRunBId, setCompareRunBId] = useState<string>('')
+  const comparisonRequest = useRef({ query: '', pending: false })
   const [comparisonBusy, setComparisonBusy] = useState(false)
   const [showDiffHighlightOverlay, setShowDiffHighlightOverlay] = useState(true)
   const [diffOverlayViewMode, setDiffOverlayViewMode] = useState<'overlay' | 'split'>('overlay')
@@ -338,6 +339,7 @@ export function DojoRunsView({
   }, [initialDraft, onClearDraft])
 
   const loadRunsAndCatalog = useCallback(async () => {
+    const selection = comparisonRequest.current
     try {
       const [
         runsRes,
@@ -356,7 +358,7 @@ export function DojoRunsView({
         apiRequest<InferenceProvidersResponse>('/api/inference/providers').catch(() => null),
         apiRequest<DojoAutoScaleResponse>('/api/dojo/auto-scale').catch(() => null),
         apiRequest<{ count: number; templates: DojoRunTemplate[] }>('/api/dojo/templates').catch(() => null),
-        apiRequest<DojoComparisonReport>('/api/dojo/compare').catch(() => null),
+        selection.pending ? null : apiRequest<DojoComparisonReport>(`/api/dojo/compare${selection.query}`).catch(() => null),
         apiRequest<HealthGuardianScanResult>('/api/dojo/health-guardian').catch(() => null),
         apiRequest<AgentPersonaModelerReport>('/api/dojo/personas').catch(() => null),
       ])
@@ -379,10 +381,10 @@ export function DojoRunsView({
         setDojoTemplates(templatesRes.templates)
         setSelectedTemplateId((prev) => prev ?? templatesRes.templates[0]?.id ?? null)
       }
-      if (compareRes) {
+      if (compareRes && selection === comparisonRequest.current) {
         setComparisonReport(compareRes)
-        setCompareRunAId((prev) => prev || compareRes.runA.id)
-        setCompareRunBId((prev) => prev || compareRes.runB.id)
+        setCompareRunAId(compareRes.runA.id)
+        setCompareRunBId(compareRes.runB.id)
       }
       if (guardianRes) {
         setGuardianData(guardianRes)
@@ -405,20 +407,33 @@ export function DojoRunsView({
   }, [])
 
   const handleLoadComparison = async (nextRunAId: string, nextRunBId: string) => {
+    const qs = new URLSearchParams()
+    if (nextRunAId) qs.set('runAId', nextRunAId)
+    if (nextRunBId) qs.set('runBId', nextRunBId)
+    const request = { query: `?${qs.toString()}`, pending: true }
+    comparisonRequest.current = request
     setComparisonBusy(true)
     setActionError(null)
+    setCompareRunAId(nextRunAId)
+    setCompareRunBId(nextRunBId)
     try {
-      const qs = new URLSearchParams()
-      if (nextRunAId) qs.set('runAId', nextRunAId)
-      if (nextRunBId) qs.set('runBId', nextRunBId)
-      const res = await apiRequest<DojoComparisonReport>(`/api/dojo/compare?${qs.toString()}`)
+      const res = await apiRequest<DojoComparisonReport>(`/api/dojo/compare${request.query}`)
+      if (comparisonRequest.current !== request) return
       setComparisonReport(res)
       setCompareRunAId(res.runA.id)
       setCompareRunBId(res.runB.id)
     } catch (err) {
+      if (comparisonRequest.current !== request) return
+      const previous = comparisonReport
+      setCompareRunAId(previous?.runA.id ?? '')
+      setCompareRunBId(previous?.runB.id ?? '')
+      request.query = previous ? '?' + new URLSearchParams({ runAId: previous.runA.id, runBId: previous.runB.id }) : ''
       setActionError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-porownania-y97qvy'))
     } finally {
-      setComparisonBusy(false)
+      if (comparisonRequest.current === request) {
+        request.pending = false
+        setComparisonBusy(false)
+      }
     }
   }
 
@@ -1443,8 +1458,7 @@ export function DojoRunsView({
                       value={runA.id}
                       onChange={(e) => {
                         const nextA = e.target.value
-                        setCompareRunAId(nextA)
-                        void handleLoadComparison(nextA, runB.id)
+                        void handleLoadComparison(nextA, compareRunBId || runB.id)
                       }}
                       className="w-full px-3 py-2 text-xs font-mono rounded-md bg-surface border border-line"
                     >
@@ -1513,8 +1527,7 @@ export function DojoRunsView({
                       value={runB.id}
                       onChange={(e) => {
                         const nextB = e.target.value
-                        setCompareRunBId(nextB)
-                        void handleLoadComparison(runA.id, nextB)
+                        void handleLoadComparison(compareRunAId || runA.id, nextB)
                       }}
                       className="w-full px-3 py-2 text-xs font-mono rounded-md bg-surface border border-line"
                     >
@@ -2936,8 +2949,6 @@ export function DojoRunsView({
                             <button
                               type="button"
                               onClick={() => {
-                                setCompareRunAId(activeIncident.runId)
-                                setCompareRunBId(activeIncident.retryRunId!)
                                 setMode('comparison')
                                 void handleLoadComparison(activeIncident.runId, activeIncident.retryRunId!)
                               }}

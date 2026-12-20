@@ -10879,6 +10879,16 @@ async function runTests(): Promise<void> {
               assert.equal(compareBody.deltas.metricComparisons.length, 5)
               assert.ok(compareBody.deltas.stepByStepAlignment.length >= 4)
 
+              for (const [query, expected] of [
+                ['runAId=missing-run', 404],
+                ['runBId=missing-run', 404],
+                ['runAId=first&runAId=second', 400],
+              ] as const) {
+                const rejected = await fetch(`${base}/api/dojo/compare?${query}`, { headers: adminHeaders })
+                assert.equal(rejected.status, expected)
+                assert.ok(!('runA' in (await rejected.json() as object)))
+              }
+
               // 34b. Simulate a stuck agent process with repeating error sequences via POST /api/dojo/health-guardian/simulate-stuck
               const simStuckRes = await fetch(`${base}/api/dojo/health-guardian/simulate-stuck`, {
                 method: 'POST',
@@ -11007,6 +11017,14 @@ async function runTests(): Promise<void> {
               }
               assert.equal(mcpCompareBody.isError, false)
               assert.ok(mcpCompareBody.output.includes('stepByStepAlignment'))
+              const missingComparison = await fetch(`${base}/api/tools/invoke`, {
+                method: 'POST',
+                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tool: 'dojo_compare_runs', args: { runBId: 'missing-run' } }),
+              })
+              const missingResult = await missingComparison.json() as { isError: boolean; output: string }
+              assert.equal(missingResult.isError, true)
+              assert.match(missingResult.output, /run not found/i)
 
               const mcpGuardianRes = await fetch(`${base}/api/tools/invoke`, {
                 method: 'POST',

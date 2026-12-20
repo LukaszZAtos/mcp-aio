@@ -177,6 +177,12 @@ export class RunStore {
     return (await this.visibleRuns(access, mode)).slice(0, Math.max(1, Math.min(limit, 200)))
   }
 
+  /** Resolve both selections from the same measured snapshot as the recent list. */
+  async listForComparison(selectedIds: ReadonlySet<string>): Promise<AgentRunRecord[]> {
+    const runs = await this.visibleRuns(undefined, 'measured')
+    return runs.filter((run, index) => index < 100 || selectedIds.has(run.id))
+  }
+
   /** Preserve the Guardian's recent history window without dropping older live runs. */
   async listForGuardian(): Promise<AgentRunRecord[]> {
     const runs = await this.visibleRuns(undefined, 'measured')

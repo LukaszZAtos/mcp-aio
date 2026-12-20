@@ -203,6 +203,21 @@ try {
     createdAt: new Date(Date.parse(nextLoop.stuckRun.createdAt) + i + 1).toISOString(),
   }))
   await writeFile(join(home, 'guardian-runs.json'), JSON.stringify({ version: 1, runs: [nextLoop.stuckRun, ...recent] }))
+  // Selection is independent of the recent list, even beyond the 200-row API ceiling.
+  const selected = await comparison.compareRuns(guardianRuns, undefined, {
+    runAId: nextLoop.stuckRun.id, runBId: 'later-0',
+  })
+  assert.equal(selected.runA.id, nextLoop.stuckRun.id)
+  assert.equal(selected.runB.id, 'later-0')
+  assert.ok(selected.availableRuns.some(r => r.id === 'later-0'))
+  assert.ok(selected.availableRuns.length <= 104)
+  const onlyB = await comparison.compareRuns(guardianRuns, undefined, { runBId: 'later-204' })
+  assert.equal(onlyB.runB.id, 'later-204')
+  assert.notEqual(onlyB.runA.id, onlyB.runB.id)
+  for (const input of [{ runAId: 'evicted' }, { runBId: 'evicted' }]) {
+    await assert.rejects(comparison.compareRuns(guardianRuns, undefined, input), /run not found/i)
+  }
+  console.log('PASS Dojo honors retained IDs and never substitutes another run for a missing selection')
   const olderLoop = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: false })
   assert.deepEqual(olderLoop.activeIncidentIds, nextLoop.scanResult.activeIncidentIds, 'older running processes stay visible')
   const retry = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: true })

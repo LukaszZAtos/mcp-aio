@@ -150,6 +150,44 @@ try {
   await apply.waitFor()
   assert.deepEqual(errors, [])
   console.log('PASS Dojo survives incomplete analysis and apply responses')
+  // Delay the first selection until the second response has rendered.
+  const { tsImport } = await import('tsx/esm/api')
+  const { DojoComparisonService } = await tsImport('../agent-env-mcp-server/src/store/dojo-comparison-guardian.ts', import.meta.url)
+  const service = new DojoComparisonService()
+  const snapshots = { listForComparison: async () => [] }
+  const baseline = await service.compareRuns(snapshots)
+  const a = baseline.runA.id
+  const b = baseline.runB.id
+  const delayed = Promise.withResolvers()
+  const firstUrl = 'https://console.test/api/dojo/compare?' + new URLSearchParams({ runAId: b, runBId: b })
+  const started = page.waitForRequest(firstUrl)
+  const delivered = page.waitForResponse(firstUrl)
+  let selection = 0
+  await page.route('https://console.test/api/dojo/compare*', async route => {
+    const query = new URL(route.request().url()).searchParams
+    const input = Object.fromEntries(query.entries())
+    const report = await service.compareRuns(snapshots, undefined, input)
+    if (input.runAId && ++selection === 1) {
+      await delayed.promise
+      await route.fulfill({ json: report })
+    } else await route.fulfill({ json: report })
+  })
+  await page.getByRole('button', { name: 'Run comparison A/B' }).click()
+  const slotA = page.locator('#dojo-compare-run-a')
+  const slotB = page.locator('#dojo-compare-run-b')
+  await slotA.selectOption(b)
+  await started
+  assert.equal(selection, 1)
+  await slotB.selectOption(a)
+  await page.waitForFunction(id => document.querySelector('#dojo-compare-run-b')?.value === id, a)
+  delayed.resolve()
+  await (await delivered).finished()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert.equal(selection, 2)
+  assert.equal(await slotA.inputValue(), b)
+  assert.equal(await slotB.inputValue(), a)
+  assert.deepEqual(errors, [])
+  console.log('PASS Dojo retains the latest pair when comparison responses arrive out of order')
   // The dashboard and provider editor must recover together without reloading.
   // A partial telemetry response must not crash the recovered editor.
   responses['/api/inference/latency-monitor'] = {}

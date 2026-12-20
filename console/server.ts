@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import { ComparisonRunNotFoundError } from './agent-env-mcp-server/src/store/dojo-comparison-guardian.js'
 import { isLegacySwarmSimulation } from './agent-env-mcp-server/src/store/runs.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
@@ -12116,6 +12117,10 @@ export async function createMcpAioApp(
 
   app.get('/api/dojo/compare', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
+      if ([req.query.runAId, req.query.runBId].some(id => id !== undefined && typeof id !== 'string')) {
+        sendRedactedJson(res, 400, { error: 'Expected one run ID per comparison slot.' })
+        return
+      }
       const runAId = typeof req.query.runAId === 'string' && req.query.runAId.trim() ? req.query.runAId.trim() : null
       const runBId = typeof req.query.runBId === 'string' && req.query.runBId.trim() ? req.query.runBId.trim() : null
       const report = await stores.dojoComparison.compareRuns(stores.runs, stores.traces, {
@@ -12124,7 +12129,7 @@ export async function createMcpAioApp(
       })
       sendRedactedJson(res, 200, report)
     } catch (error) {
-      sendRedactedJson(res, 500, { error: describeError(error) })
+      sendRedactedJson(res, error instanceof ComparisonRunNotFoundError ? 404 : 500, { error: describeError(error) })
     }
   })
 
