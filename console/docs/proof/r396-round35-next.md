@@ -36,4 +36,4 @@
   rssAfter100CallsMb=131.77). Other-chat commits and untracked files were not
   reverted or touched.
 - No proposal; T128 remains a later task.
-- CI: PENDING.
+- CI run 50633924828 at 33fd65f9: 22/22 jobs success. Other check-runs on the same commit: 27/29 success. The separate Site version workflow failed in `Deploy production site` (Freebuff Sites deploy blocked because GitHub Actions had no production deploy credential) and `Page against the repository` (live build wait); the site workflow and deploy path were not touched.
