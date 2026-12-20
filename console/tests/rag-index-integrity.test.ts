@@ -5,7 +5,16 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { config } from '../agent-env-mcp-server/src/config.js'
-import { InvalidRagCollectionError, RagStore, RAG_MIN_SCORE, isRagScoreAccepted, type RagChunk } from '../agent-env-mcp-server/src/store/rag.js'
+import {
+  InvalidRagCollectionError,
+  RagIndexFullError,
+  RagStore,
+  RAG_INDEX_MAX_BYTES,
+  RAG_INDEX_MAX_CHUNKS,
+  RAG_MIN_SCORE,
+  isRagScoreAccepted,
+  type RagChunk,
+} from '../agent-env-mcp-server/src/store/rag.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'rag-integrity-'))
 try {
@@ -313,6 +322,150 @@ try {
   const nonAsciiAt = [...lexiconBytes].findIndex((byte) => byte > 0x7f)
   assert.equal(nonAsciiAt, -1, `rag-lexicon.ts must contain no non-ASCII byte (first at offset ${nonAsciiAt})`)
   console.log('PASS R392 low-scoring section answer and ASCII-only rag-lexicon.ts')
+
+  // R398: the index has a real budget, derived from the document set. Tests
+  // use a small budget override so the caps can be reached exactly.
+  assert.equal(RAG_INDEX_MAX_CHUNKS, 8192)
+  assert.equal(RAG_INDEX_MAX_BYTES, 16 * 1024 * 1024)
+  const budgetConfig = { ...config, workspaceDir: dir }
+  const chunkTextBytes = (list: RagChunk[]) =>
+    list.reduce((sum, chunk) => sum + Buffer.byteLength(chunk.text, 'utf8'), 0)
+
+  // Chunk cap: exactly at the limit adds nothing; one chunk over drops the
+  // lowest-value chunk, records it, and the same inputs give the same drops.
+  const runEviction = async (name: string) => {
+    const storePath = join(dir, `budget-${name}.json`)
+    const budgetStore = new RagStore(storePath, budgetConfig, { maxChunks: 4, maxBytes: 1_000_000 })
+    await budgetStore.init()
+    const docA = await budgetStore.ingestText({ collection: 'budget', title: 'a.txt', sourcePath: 'a.txt', content: lines.join('\n'), chunkSize: 300 })
+    await budgetStore.ingestText({ collection: 'budget', title: 'b.txt', sourcePath: 'b.txt', content: 'bravo one chunk', chunkSize: 300 })
+    let state = JSON.parse(await readFile(storePath, 'utf8')) as {
+      chunks: RagChunk[]
+      evictionLog?: Array<{ chunkId: string; docId: string; reason: string; sourcePath: string; startLine: number; endLine: number }>
+    }
+    assert.equal(state.chunks.length, 4, 'exactly the chunk limit must be accepted')
+    assert.equal(state.evictionLog?.length ?? 0, 0, 'exactly at the limit must not evict')
+    await budgetStore.ingestText({ collection: 'budget', title: 'c.txt', sourcePath: 'c.txt', content: 'charlie one chunk', chunkSize: 300 })
+    state = JSON.parse(await readFile(storePath, 'utf8'))
+    assert.equal(state.chunks.length, 4, 'one chunk over must stay at the cap')
+    assert.equal(state.evictionLog?.length, 1, 'one drop must be recorded')
+    assert.equal(state.evictionLog?.[0]?.chunkId, `${docA.document.id}_c0`)
+    assert.equal(state.evictionLog?.[0]?.reason, 'lowest-value')
+    assert.equal(state.evictionLog?.[0]?.docId, docA.document.id)
+    return {
+      chunkRefs: state.chunks.map((chunk) => `${chunk.sourcePath}:${chunk.chunkIndex}`),
+      droppedRefs: state.evictionLog!.map((entry) => `${entry.sourcePath}:${entry.startLine}-${entry.endLine}`),
+    }
+  }
+  const evictionOne = await runEviction('one')
+  const evictionTwo = await runEviction('two')
+  assert.deepEqual(evictionTwo, evictionOne, 'eviction must be deterministic')
+
+  // Byte cap: exactly at the limit adds nothing; one chunk over stays under.
+  const previewPath = join(dir, 'budget-bytes-preview.json')
+  const previewStore = new RagStore(previewPath, budgetConfig, { maxChunks: 1000, maxBytes: 1_000_000 })
+  await previewStore.init()
+  await previewStore.ingestText({ collection: 'bytes', title: 'two.txt', sourcePath: 'two.txt', content: lines.join('\n'), chunkSize: 300 })
+  const previewChunks = (JSON.parse(await readFile(previewPath, 'utf8')).chunks as RagChunk[])
+  const exactBytes = chunkTextBytes(previewChunks)
+  const bytePath = join(dir, 'budget-bytes-exact.json')
+  const byteStore = new RagStore(bytePath, budgetConfig, { maxChunks: 1000, maxBytes: exactBytes })
+  await byteStore.init()
+  await byteStore.ingestText({ collection: 'bytes', title: 'two.txt', sourcePath: 'two.txt', content: lines.join('\n'), chunkSize: 300 })
+  let byteState = JSON.parse(await readFile(bytePath, 'utf8')) as { chunks: RagChunk[]; evictionLog?: unknown[] }
+  assert.equal(byteState.chunks.length, 3, 'exactly the byte limit must be accepted')
+  assert.equal(byteState.evictionLog?.length ?? 0, 0)
+  await byteStore.ingestText({ collection: 'bytes', title: 'extra.txt', sourcePath: 'extra.txt', content: 'extra bytes make the index go over the byte cap' })
+  byteState = JSON.parse(await readFile(bytePath, 'utf8'))
+  assert.ok(chunkTextBytes(byteState.chunks) <= exactBytes, 'the byte cap must hold after eviction')
+  assert.equal(byteState.evictionLog?.length, 1, 'the byte cap drop must be recorded')
+
+  // Consolidation merges near-duplicates before eviction; the kept chunk has
+  // the strongest text and the source path and span of every merged part.
+  const mergePath = join(dir, 'budget-merge.json')
+  const mergeStore = new RagStore(mergePath, budgetConfig, { maxChunks: 2, maxBytes: 1_000_000 })
+  await mergeStore.init()
+  const sharedContent = 'database recovery checklist for backup restore and replay validation steps'
+  await mergeStore.ingestText({ collection: 'merge', title: 'old.md', sourcePath: 'old.md', content: sharedContent })
+  await mergeStore.ingestText({ collection: 'merge', title: 'new.md', sourcePath: 'new.md', content: `${sharedContent} with zanzibarcode marker` })
+  await mergeStore.ingestText({ collection: 'merge', title: 'other.md', sourcePath: 'other.md', content: 'cafeteria opening hours for visitors' })
+  const mergeState = JSON.parse(await readFile(mergePath, 'utf8')) as { chunks: RagChunk[] }
+  assert.equal(mergeState.chunks.length, 2, 'consolidation must bring one chunk over back to the cap')
+  const mergedChunk = mergeState.chunks.find((chunk) => chunk.text.includes('zanzibarcode'))
+  assert.ok(mergedChunk, 'the merged chunk must keep the strongest text')
+  assert.deepEqual(mergedChunk.sources?.map((source) => source.sourcePath).sort(), ['new.md', 'old.md'])
+  const mergedHit = await mergeStore.search({ collection: 'merge', query: 'zanzibarcode', limit: 5 })
+  assert.equal(mergedHit.hits[0]?.sourcePath, 'new.md')
+  assert.ok(mergedHit.hits[0]?.excerpt.includes('zanzibarcode'))
+
+  // Same file and section: the answer sits in the weaker part; the merge
+  // keeps its line, and a query for that merged part still finds it.
+  const sectionMergePath = join(dir, 'budget-section-merge.json')
+  const sectionMergeStore = new RagStore(sectionMergePath, budgetConfig, { maxChunks: 2, maxBytes: 1_000_000 })
+  await sectionMergeStore.init()
+  const mergeBase = 'general notes about release windows and review steps repeated for length '
+  const mergePartA = `## Notes\n${mergeBase}${'alpha beta gamma delta epsilon zeta '.repeat(4).trim()}`
+  const mergePartB = `## Notes\n${mergeBase}${'omega '.repeat(10).trim()} quokkamarker`
+  await sectionMergeStore.ingestText({ collection: 'sectionmerge', title: 'notes.md', sourcePath: 'notes.md',
+    content: `${mergePartA}\n\n${mergePartB}`, chunkSize: 300 })
+  const beforeFill = JSON.parse(await readFile(sectionMergePath, 'utf8')) as { chunks: RagChunk[] }
+  assert.equal(beforeFill.chunks.length, 2, 'the two sections must start as two chunks')
+  assert.ok(beforeFill.chunks.every((chunk) => chunk.text.startsWith('## Notes')))
+  await sectionMergeStore.ingestText({ collection: 'sectionmerge', title: 'fill.txt', sourcePath: 'fill.txt', content: 'unrelated filler file' })
+  const sectionMergeState = JSON.parse(await readFile(sectionMergePath, 'utf8')) as { chunks: RagChunk[] }
+  assert.equal(sectionMergeState.chunks.length, 2, 'the same-section pair must merge before eviction')
+  const sectionMerged = sectionMergeState.chunks.find((chunk) => chunk.text.includes('quokkamarker'))
+  assert.ok(sectionMerged, 'the merged chunk must keep the answer line from the weaker part')
+  assert.equal(sectionMerged.sources?.length, 2, 'every merged part keeps its source span')
+  assert.notEqual(sectionMerged.sources?.[0]?.startLine, sectionMerged.sources?.[1]?.startLine)
+  const sectionHit = await sectionMergeStore.search({ collection: 'sectionmerge', query: 'quokkamarker', limit: 5 })
+  assert.equal(sectionHit.hits[0]?.sourcePath, 'notes.md')
+  assert.ok(sectionHit.hits[0]?.excerpt.includes('quokkamarker'))
+
+  // A file whose last chunk is evicted still answers through one short summary.
+  const summaryPreviewPath = join(dir, 'budget-summary-preview.json')
+  const summaryPreview = new RagStore(summaryPreviewPath, budgetConfig, { maxChunks: 10, maxBytes: 1_000_000 })
+  await summaryPreview.init()
+  const atlasContent = `## Atlas\natlasneedle ${'atlas detail '.repeat(40)}`
+  const bravoContent = `## Bravo\nbravodetail ${'bravo detail '.repeat(40)}`
+  await summaryPreview.ingestText({ collection: 'summary', title: 'atlas.txt', sourcePath: 'atlas.txt', content: atlasContent, chunkSize: 2000 })
+  await summaryPreview.ingestText({ collection: 'summary', title: 'bravo.txt', sourcePath: 'bravo.txt', content: bravoContent, chunkSize: 2000 })
+  const previewSummaryChunks = (JSON.parse(await readFile(summaryPreviewPath, 'utf8')).chunks as RagChunk[])
+  const bravoBytes = Buffer.byteLength(previewSummaryChunks.find((chunk) => chunk.sourcePath === 'bravo.txt')!.text, 'utf8')
+  const summaryPath = join(dir, 'budget-summary.json')
+  const summaryStore = new RagStore(summaryPath, budgetConfig, { maxChunks: 10, maxBytes: bravoBytes + 400 })
+  await summaryStore.init()
+  await summaryStore.ingestText({ collection: 'summary', title: 'atlas.txt', sourcePath: 'atlas.txt', content: atlasContent, chunkSize: 2000 })
+  await summaryStore.ingestText({ collection: 'summary', title: 'bravo.txt', sourcePath: 'bravo.txt', content: bravoContent, chunkSize: 2000 })
+  const summaryState = JSON.parse(await readFile(summaryPath, 'utf8')) as {
+    chunks: RagChunk[]
+    evictionLog?: Array<{ chunkId: string; replacedBySummaryChunkId?: string }>
+  }
+  assert.equal(summaryState.evictionLog?.length, 1, 'the byte drop must be recorded')
+  const summaryChunk = summaryState.chunks.find((chunk) => chunk.sourcePath === 'atlas.txt')
+  assert.ok(summaryChunk?.isSummary, 'the file with all chunks dropped must keep one summary chunk')
+  assert.ok(summaryChunk.text.length <= 280, 'the summary chunk must stay short')
+  assert.equal(summaryState.evictionLog?.[0]?.replacedBySummaryChunkId, summaryChunk.id)
+  assert.ok(chunkTextBytes(summaryState.chunks) <= bravoBytes + 400)
+  const summaryHit = await summaryStore.search({ collection: 'summary', query: 'atlasneedle', limit: 5 })
+  assert.equal(summaryHit.hits[0]?.sourcePath, 'atlas.txt', 'the file must still answer through its summary chunk')
+
+  // A full index refuses with one clear reason code and does not grow or change.
+  const fullPath = join(dir, 'budget-full.json')
+  const fullStore = new RagStore(fullPath, budgetConfig, { maxChunks: 1, maxBytes: 1_000_000 })
+  await fullStore.init()
+  await fullStore.ingestText({ collection: 'full', title: 'one.txt', sourcePath: 'one.txt', content: 'alpha copper lantern' })
+  const beforeFull = await readFile(fullPath, 'utf8')
+  await assert.rejects(
+    fullStore.ingestText({ collection: 'full', title: 'two.txt', sourcePath: 'two.txt', content: 'zulu marble thunder' }),
+    (error: unknown) =>
+      error instanceof RagIndexFullError &&
+      error.code === 'RAG_INDEX_FULL' &&
+      error.message.startsWith('RAG_INDEX_FULL:'),
+    'a full index must refuse with the RAG_INDEX_FULL reason code',
+  )
+  assert.equal(await readFile(fullPath, 'utf8'), beforeFull, 'a refused write must not change the index')
+  console.log('PASS R398 memory budget caps, consolidation, deterministic eviction, summary chunk and full-index refusal')
 
   console.log('PASS RAG overlap, long lines, exact excerpts, tags, repeated indexing, distinct sources and single-file size limit')
   console.log('PASS R332 RAG natural-language identifier query and refresh after a workspace file change')

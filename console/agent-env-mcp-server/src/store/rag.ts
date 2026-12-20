@@ -13,6 +13,15 @@ import {
 } from './rag-lexicon.js'
 import { withLock } from '../lib/lock.js'
 
+export interface RagChunkSource {
+  docId: string
+  title: string
+  sourcePath: string | null
+  chunkIndex: number
+  startLine: number
+  endLine: number
+}
+
 export interface RagChunk {
   id: string
   docId: string
@@ -24,6 +33,27 @@ export interface RagChunk {
   endLine: number
   text: string
   tokenCount: number
+  /** R398: number of real searches that returned this chunk. */
+  answeredQueries?: number
+  /** R398: true for the one-chunk summary that keeps a file findable. */
+  isSummary?: boolean
+  /** R398: source path and line span of every part merged into this chunk. */
+  sources?: RagChunkSource[]
+}
+
+export interface RagEvictionRecord {
+  at: string
+  reason: 'lowest-value'
+  chunkId: string
+  docId: string
+  collection: string
+  sourcePath: string | null
+  startLine: number
+  endLine: number
+  answeredQueries: number
+  updatedAt: string
+  sectionWeight: number
+  replacedBySummaryChunkId?: string
 }
 
 export interface RagDocumentRecord {
@@ -65,7 +95,28 @@ interface RagIndexFile {
   version: 1
   documents: RagDocumentRecord[]
   chunks: RagChunk[]
+  evictionLog?: RagEvictionRecord[]
 }
+
+// R398: index budget. Both caps come from the document set, not from the
+// recall gate. The evaluated document set on main is 471 files / 5464 chunks
+// / 5.0 MiB of source text, so the budget is about 1.5x the chunk count and
+// about 2.5x the indexed chunk text (overlap makes chunk text larger than
+// source text).
+/** Maximum number of chunks in one RAG index. */
+export const RAG_INDEX_MAX_CHUNKS = 8192
+/** Maximum total UTF-8 bytes of all chunk texts in one RAG index. */
+export const RAG_INDEX_MAX_BYTES = 16 * 1024 * 1024
+/** Minimum token-set Jaccard overlap for consolidating two chunks. */
+export const RAG_CONSOLIDATION_OVERLAP = 0.6
+/** Minimum distinct tokens a chunk needs to consolidate by overlap. */
+export const RAG_CONSOLIDATION_MIN_TOKENS = 4
+/** Extra text kept from the weaker side of a merged pair. */
+export const RAG_MERGE_EXTRA_CHARS = 400
+/** Maximum characters of one summary chunk. */
+export const RAG_SUMMARY_MAX_CHARS = 280
+/** Clear reason code when a write cannot fit inside the index budget. */
+export const RAG_INDEX_FULL_CODE = 'RAG_INDEX_FULL'
 
 const COLLECTION_RE = /^[a-z0-9][a-z0-9_-]{0,48}$/i
 
@@ -151,6 +202,16 @@ export class InvalidRagCollectionError extends Error {
   }
 }
 
+export class RagIndexFullError extends Error {
+  readonly code = RAG_INDEX_FULL_CODE
+  constructor(chunks: number, bytes: number, maxChunks: number, maxBytes: number) {
+    super(
+      `${RAG_INDEX_FULL_CODE}: the RAG index cannot fit this write (${chunks} chunks, ${bytes} bytes; budget ${maxChunks} chunks / ${maxBytes} bytes). Remove unneeded documents before adding more.`,
+    )
+    this.name = 'RagIndexFullError'
+  }
+}
+
 function normalizeCollection(raw?: string): string {
   const clean = (raw ?? 'default')
     .trim()
@@ -209,6 +270,73 @@ const SECTION_MIN_RATIO = 0.6
 
 function markdownHeadingText(lines: string[]): string {
   return lines.filter((line) => HEADING_LINE_RE.test(line)).join('\n')
+}
+
+// R398: section key, lexical overlap and merge helpers for consolidation,
+// eviction and summary chunks.
+const RAG_SECTION_HEADING_RE = /^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$/
+
+function chunkSectionKey(chunk: RagChunk): string {
+  for (const line of chunk.text.split('\n')) {
+    const match = RAG_SECTION_HEADING_RE.exec(line)
+    if (match) return match[1]!.trim().toLowerCase()
+  }
+  return ''
+}
+
+function chunkSectionWeight(chunk: RagChunk): number {
+  return chunkSectionKey(chunk) ? 1 : 0
+}
+
+function ragChunkTerms(chunk: RagChunk): Set<string> {
+  return new Set(tokenize(chunk.text).filter((term) => term.length >= 2))
+}
+
+function ragJaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0
+  let shared = 0
+  for (const term of a) if (b.has(term)) shared += 1
+  return shared / (a.size + b.size - shared)
+}
+
+function ragSourceOf(chunk: RagChunk): RagChunkSource {
+  return {
+    docId: chunk.docId,
+    title: chunk.title,
+    sourcePath: chunk.sourcePath,
+    chunkIndex: chunk.chunkIndex,
+    startLine: chunk.startLine,
+    endLine: chunk.endLine,
+  }
+}
+
+function ragChunkSources(chunk: RagChunk): RagChunkSource[] {
+  return chunk.sources && chunk.sources.length > 0 ? chunk.sources : [ragSourceOf(chunk)]
+}
+
+function sameRagSource(a: RagChunkSource, b: RagChunkSource): boolean {
+  return a.docId === b.docId && a.sourcePath === b.sourcePath &&
+    a.chunkIndex === b.chunkIndex && a.startLine === b.startLine && a.endLine === b.endLine
+}
+
+// Keep the strongest text plus lines from the weaker part that carry terms the
+// strongest part does not have. Near-duplicates often differ by one fact or
+// identifier; keeping those lines keeps the answer findable after the merge.
+function mergedRagText(strongest: RagChunk, other: RagChunk): string {
+  const strongTerms = ragChunkTerms(strongest)
+  const extra: string[] = []
+  let extraChars = 0
+  for (const line of other.text.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    if (strongest.text.includes(trimmed)) continue
+    const terms = tokenize(trimmed).filter((term) => term.length >= 2)
+    if (!terms.some((term) => !strongTerms.has(term))) continue
+    if (extraChars + trimmed.length > RAG_MERGE_EXTRA_CHARS) continue
+    extra.push(trimmed)
+    extraChars += trimmed.length + 1
+  }
+  return extra.length > 0 ? `${strongest.text}\n${extra.join('\n')}` : strongest.text
 }
 
 function tokenCounts(tokens: string[]): Map<string, number> {
@@ -435,13 +563,19 @@ interface RagSearchCache {
 
 export class RagStore {
   private readonly lockDir: string
+  private readonly maxChunks: number
+  private readonly maxBytes: number
+  private readonly pendingHits = new Map<string, number>()
   private searchCache: { stamp: string; ready: Promise<RagSearchCache> } | null = null
 
   constructor(
     private readonly filePath: string,
     private readonly config: Config,
+    budget?: { maxChunks?: number; maxBytes?: number },
   ) {
     this.lockDir = join(dirname(filePath), '.locks')
+    this.maxChunks = budget?.maxChunks ?? RAG_INDEX_MAX_CHUNKS
+    this.maxBytes = budget?.maxBytes ?? RAG_INDEX_MAX_BYTES
   }
 
   async init(): Promise<void> {
@@ -461,6 +595,7 @@ export class RagStore {
       version: 1,
       documents: Array.isArray(parsed.documents) ? parsed.documents : [],
       chunks: Array.isArray(parsed.chunks) ? parsed.chunks : [],
+      ...(Array.isArray(parsed.evictionLog) ? { evictionLog: parsed.evictionLog } : {}),
     }
   }
 
@@ -517,6 +652,252 @@ export class RagStore {
       headingTerms: data.chunks.map(chunk => buildTerms(chunk, tokenize(markdownHeadingText(chunk.text.split('\n'))))),
       listDensity: data.chunks.map(chunk => shortQuotedTokenDensity(chunk.text)),
     }
+  }
+
+  private ragIndexBytes(chunks: RagChunk[]): number {
+    let total = 0
+    for (const chunk of chunks) total += Buffer.byteLength(chunk.text, 'utf8')
+    return total
+  }
+
+  private applyPendingHits(data: RagIndexFile): Map<string, number> {
+    const applied = new Map(this.pendingHits)
+    if (applied.size === 0) return applied
+    for (const chunk of data.chunks) {
+      const hits = applied.get(chunk.id)
+      if (hits) chunk.answeredQueries = (chunk.answeredQueries ?? 0) + hits
+    }
+    return applied
+  }
+
+  private clearAppliedHits(applied: Map<string, number>): void {
+    for (const [id, count] of applied) {
+      const left = (this.pendingHits.get(id) ?? 0) - count
+      if (left > 0) this.pendingHits.set(id, left)
+      else this.pendingHits.delete(id)
+    }
+  }
+
+  private buildSummaryChunk(doc: RagDocumentRecord, source: RagChunk | null): RagChunk {
+    const heading = source ? chunkSectionKey(source) : ''
+    const body = source ? source.text.replace(/\s+/g, ' ').trim().slice(0, 200) : ''
+    const text = [doc.title, heading, body].filter(Boolean).join('. ').slice(0, RAG_SUMMARY_MAX_CHARS)
+    const sources = source ? ragChunkSources(source) : []
+    return {
+      id: `${doc.id}_summary`,
+      docId: doc.id,
+      collection: doc.collection,
+      title: doc.title,
+      sourcePath: doc.sourcePath,
+      chunkIndex: 0,
+      startLine: 1,
+      endLine: 1,
+      text,
+      tokenCount: Math.max(1, Math.ceil(text.length / 4)),
+      isSummary: true,
+      answeredQueries: 0,
+      ...(sources.length > 0 ? { sources } : {}),
+    }
+  }
+
+  private findConsolidationPair(data: RagIndexFile): [number, number] | null {
+    const items: Array<{ index: number; chunk: RagChunk; terms: Set<string>; section: string; fileKey: string }> = []
+    for (let index = 0; index < data.chunks.length; index += 1) {
+      const chunk = data.chunks[index]!
+      if (chunk.isSummary) continue
+      items.push({
+        index,
+        chunk,
+        terms: ragChunkTerms(chunk),
+        section: chunkSectionKey(chunk),
+        fileKey: `${chunk.collection}\u0000${chunk.docId}`,
+      })
+    }
+    let best: { a: number; b: number; score: number } | null = null
+    const consider = (a: number, b: number, sameSection: boolean) => {
+      if (a === b) return
+      const left = items[a]!
+      const right = items[b]!
+      if (left.chunk.collection !== right.chunk.collection) return
+      const overlap = ragJaccard(left.terms, right.terms)
+      if (!sameSection) {
+        if (left.terms.size < RAG_CONSOLIDATION_MIN_TOKENS || right.terms.size < RAG_CONSOLIDATION_MIN_TOKENS) return
+        if (overlap < RAG_CONSOLIDATION_OVERLAP) return
+      }
+      const score = sameSection ? 1 + overlap : overlap
+      const lo = Math.min(left.index, right.index)
+      const hi = Math.max(left.index, right.index)
+      if (!best || score > best.score || (score === best.score && (lo < best.a || (lo === best.a && hi < best.b)))) {
+        best = { a: lo, b: hi, score }
+      }
+    }
+    const bySection = new Map<string, number[]>()
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i]!
+      if (!item.section) continue
+      const key = `${item.fileKey}\u0000${item.section}`
+      const list = bySection.get(key)
+      if (list) list.push(i)
+      else bySection.set(key, [i])
+    }
+    for (const list of bySection.values()) {
+      if (list.length < 2) continue
+      for (let x = 0; x < list.length; x += 1) {
+        for (let y = x + 1; y < list.length; y += 1) consider(list[x]!, list[y]!, true)
+      }
+    }
+    const postings = new Map<string, number[]>()
+    for (let i = 0; i < items.length; i += 1) {
+      for (const term of items[i]!.terms) {
+        const list = postings.get(term)
+        if (!list) postings.set(term, [i])
+        else if (list.length < 400) list.push(i)
+      }
+    }
+    const shared = new Map<string, number>()
+    for (const list of postings.values()) {
+      if (list.length < 2) continue
+      for (let x = 0; x < list.length; x += 1) {
+        for (let y = x + 1; y < list.length; y += 1) {
+          const key = `${list[x]!}:${list[y]!}`
+          shared.set(key, (shared.get(key) ?? 0) + 1)
+        }
+      }
+    }
+    for (const [key, count] of shared) {
+      const [a, b] = key.split(':').map(Number) as [number, number]
+      const left = items[a]!
+      const right = items[b]!
+      if (left.terms.size < RAG_CONSOLIDATION_MIN_TOKENS || right.terms.size < RAG_CONSOLIDATION_MIN_TOKENS) continue
+      const union = left.terms.size + right.terms.size - count
+      if (union <= 0) continue
+      if (count / union < RAG_CONSOLIDATION_OVERLAP) continue
+      consider(a, b, false)
+    }
+    if (!best) return null
+    const chosen = best as { a: number; b: number; score: number }
+    return [items[chosen.a]!.index, items[chosen.b]!.index]
+  }
+
+  private mergeChunkPair(data: RagIndexFile, aIndex: number, bIndex: number, updatedAt: Map<string, string>): void {
+    const a = data.chunks[aIndex]!
+    const b = data.chunks[bIndex]!
+    const aAt = updatedAt.get(a.docId) ?? ''
+    const bAt = updatedAt.get(b.docId) ?? ''
+    const aTerms = ragChunkTerms(a).size
+    const bTerms = ragChunkTerms(b).size
+    const aStronger = aTerms !== bTerms
+      ? aTerms > bTerms
+      : a.tokenCount !== b.tokenCount
+        ? a.tokenCount > b.tokenCount
+        : aAt > bAt || (aAt === bAt && a.id <= b.id)
+    const strongest = aStronger ? a : b
+    const other = aStronger ? b : a
+    const aNewer = aAt !== bAt ? aAt > bAt : (a.chunkIndex !== b.chunkIndex ? a.chunkIndex < b.chunkIndex : a.id <= b.id)
+    const primary = aNewer ? a : b
+    const sources: RagChunkSource[] = []
+    for (const source of [...ragChunkSources(a), ...ragChunkSources(b)]) {
+      if (!sources.some((known) => sameRagSource(known, source))) sources.push(source)
+    }
+    const text = mergedRagText(strongest, other)
+    const merged: RagChunk = {
+      ...primary,
+      text,
+      tokenCount: Math.max(1, Math.ceil(text.length / 4)),
+      answeredQueries: (a.answeredQueries ?? 0) + (b.answeredQueries ?? 0),
+      sources,
+    }
+    delete merged.isSummary
+    const lo = Math.min(aIndex, bIndex)
+    const hi = Math.max(aIndex, bIndex)
+    data.chunks[lo] = merged
+    data.chunks.splice(hi, 1)
+  }
+
+  private enforceRagBudget(data: RagIndexFile, now: string): void {
+    const evictionLog = data.evictionLog ?? (data.evictionLog = [])
+    const over = () => data.chunks.length > this.maxChunks || this.ragIndexBytes(data.chunks) > this.maxBytes
+    const updatedAt = () => new Map(data.documents.map((doc) => [doc.id, doc.updatedAt]))
+    // 1. Consolidate near-duplicates until the write fits or no pair remains.
+    while (over()) {
+      const pair = this.findConsolidationPair(data)
+      if (!pair) break
+      this.mergeChunkPair(data, pair[0], pair[1], updatedAt())
+    }
+    // 2. Never lose a whole file: a document with no chunks of its own is
+    // still represented when it is a merged source; otherwise it gets a
+    // summary chunk.
+    const represented = new Set<string>()
+    for (const chunk of data.chunks) {
+      represented.add(chunk.docId)
+      for (const source of chunk.sources ?? []) represented.add(source.docId)
+    }
+    for (const doc of data.documents) {
+      if (!represented.has(doc.id)) data.chunks.push(this.buildSummaryChunk(doc, null))
+    }
+    // 3. Evict the lowest-value chunks and record every drop.
+    while (over()) {
+      const docById = new Map(data.documents.map((doc) => [doc.id, doc]))
+      const counts = new Map<string, number>()
+      for (const chunk of data.chunks) counts.set(chunk.docId, (counts.get(chunk.docId) ?? 0) + 1)
+      const candidate = data.chunks
+        .filter((chunk) => {
+          if (chunk.isSummary) return false
+          const count = counts.get(chunk.docId) ?? 0
+          if (count <= 1) {
+            if (data.chunks.length > this.maxChunks) return false
+            const doc = docById.get(chunk.docId)
+            if (!doc) return true
+            const summaryBytes = Buffer.byteLength(this.buildSummaryChunk(doc, chunk).text, 'utf8')
+            return summaryBytes < Buffer.byteLength(chunk.text, 'utf8')
+          }
+          return true
+        })
+        .sort((a, b) => {
+          const aDocAt = docById.get(a.docId)?.updatedAt ?? ''
+          const bDocAt = docById.get(b.docId)?.updatedAt ?? ''
+          const aAnswered = (a.answeredQueries ?? 0) > 0 ? 1 : 0
+          const bAnswered = (b.answeredQueries ?? 0) > 0 ? 1 : 0
+          return (aAnswered - bAnswered) ||
+            aDocAt.localeCompare(bDocAt) ||
+            (chunkSectionWeight(a) - chunkSectionWeight(b)) ||
+            (a.sourcePath ?? a.title).localeCompare(b.sourcePath ?? b.title) ||
+            (a.chunkIndex - b.chunkIndex) ||
+            a.id.localeCompare(b.id)
+        })
+      const victim = candidate[0]
+      if (!victim) break
+      const victimIndex = data.chunks.indexOf(victim)
+      if (victimIndex < 0) break
+      data.chunks.splice(victimIndex, 1)
+      const doc = docById.get(victim.docId)
+      let replacedBySummaryChunkId: string | undefined
+      if (doc && !data.chunks.some((chunk) => chunk.docId === doc.id)) {
+        const summary = this.buildSummaryChunk(doc, victim)
+        data.chunks.push(summary)
+        replacedBySummaryChunkId = summary.id
+      }
+      evictionLog.push({
+        at: now,
+        reason: 'lowest-value',
+        chunkId: victim.id,
+        docId: victim.docId,
+        collection: victim.collection,
+        sourcePath: victim.sourcePath,
+        startLine: victim.startLine,
+        endLine: victim.endLine,
+        answeredQueries: victim.answeredQueries ?? 0,
+        updatedAt: doc?.updatedAt ?? '',
+        sectionWeight: chunkSectionWeight(victim),
+        ...(replacedBySummaryChunkId ? { replacedBySummaryChunkId } : {}),
+      })
+    }
+    if (over()) {
+      throw new RagIndexFullError(data.chunks.length, this.ragIndexBytes(data.chunks), this.maxChunks, this.maxBytes)
+    }
+    const counts = new Map<string, number>()
+    for (const chunk of data.chunks) counts.set(chunk.docId, (counts.get(chunk.docId) ?? 0) + 1)
+    for (const doc of data.documents) doc.chunkCount = counts.get(doc.id) ?? 0
   }
 
   async listCollections(): Promise<{
@@ -576,6 +957,7 @@ export class RagStore {
 
     return withLock(this.lockDir, 'rag-index', async () => {
       const data = await this.readFile()
+      const appliedHits = this.applyPendingHits(data)
       const now = new Date().toISOString()
 
       const existingIdx = data.documents.findIndex(
@@ -629,14 +1011,13 @@ export class RagStore {
         data.documents.push(docRecord)
       }
 
-      // Enforce safe global cap (max 6000 chunks)
-      if (data.chunks.length > 6000) {
-        throw new Error(
-          'The RAG index exceeded the limit of 6000 chunks. Remove unneeded documents before adding more.',
-        )
-      }
+      // R398: enforce the index budget before writing. Near-duplicates merge
+      // first, then the lowest-value chunks are evicted; a write that still
+      // cannot fit is refused and the stored index stays unchanged.
+      this.enforceRagBudget(data, now)
 
       await this.writeFile(data)
+      this.clearAppliedHits(appliedHits)
       return { document: docRecord, replaced: existingIdx >= 0, chunksAdded: Math.max(0, builtChunks.length - (existing?.chunkCount ?? 0)) }
     })
   }
@@ -867,7 +1248,7 @@ export class RagStore {
           .sort((a, b) => baseScores[b]! - baseScores[a]! || a - b)
           .slice(0, RERANK_LIMIT)
 
-    const scored: RagSearchHit[] = []
+    const scored: Array<RagSearchHit & { chunkId: string }> = []
     for (const i of rerankIndices) {
       const chunk = candidates[i]!
       const match = chunk.text.toLowerCase().indexOf(lowerQuery)
@@ -883,6 +1264,7 @@ export class RagStore {
 
       const doc = docById.get(chunk.docId)
       scored.push({
+        chunkId: chunk.id,
         score: Number(hybridScore.toFixed(4)),
         docId: chunk.docId,
         collection: chunk.collection,
@@ -915,13 +1297,26 @@ export class RagStore {
         : { ...hit, score: Number((hit.score * RAG_SAME_FILE_PENALTY ** seen).toFixed(4)) }
     })
     ranked.sort(compareHits)
+    const top = ranked.slice(0, limit)
+    // R398: mark chunks that answered a real query so eviction keeps them.
+    for (const hit of top) {
+      this.pendingHits.set(hit.chunkId, (this.pendingHits.get(hit.chunkId) ?? 0) + 1)
+    }
     return {
       query,
       collection: collectionFilter,
       totalCandidates: candidates.length,
-      hits: ranked.slice(0, limit).map(hit => ({
-        ...hit,
+      hits: top.map(hit => ({
+        score: hit.score,
+        docId: hit.docId,
+        collection: hit.collection,
+        title: hit.title,
+        sourcePath: hit.sourcePath,
+        chunkIndex: hit.chunkIndex,
+        startLine: hit.startLine,
+        endLine: hit.endLine,
         excerpt: evidenceExcerpt(hit.excerpt, lowerQuery, qSet),
+        tags: hit.tags,
       })),
     }
   }
