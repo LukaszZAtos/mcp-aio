@@ -272,6 +272,52 @@ async function testStore(): Promise<void> {
   console.log('PASS store counters, outcomes, decay, TTL, byte cap and off switch')
 }
 
+async function testInterleavedSearches(): Promise<void> {
+  const dir = await tempDir('interleaved')
+  try {
+    for (const scope of ['global', 'caller'] as const) {
+      let caller = 'private-first-caller'
+      const file = join(dir, scope + '.json')
+      const open = async () => {
+        const store = new UsageLearningStore(file, baseSettings({ scope }), { callerId: () => caller })
+        await store.init()
+        return store
+      }
+      const store = await open()
+      const a = 'private-session-a'
+      const b = 'private-session-b'
+      const search = (sessionId: string, tool: string) => store.recordSearch({
+        sessionId, query: tool, classKey: 'general', matches: [tool],
+      })
+      search(a, 'alpha_read')
+      search(b, 'beta_read')
+      caller = 'private-second-caller'
+      search(a, 'gamma_read')
+      assert.equal(store.snapshot().pending.length, 3, 'independent searches must not supersede each other')
+      store.recordToolCall({ sessionId: b, tool: 'beta_read', isError: true })
+      assert.equal(store.snapshot().pending.length, 3, 'unrelated errors must not close searches')
+      await store.close()
+      const persisted = await readFile(file, 'utf8')
+      assert.doesNotMatch(persisted, /private-session|private-first-caller|private-second-caller/)
+      const restored = await open()
+      try {
+        restored.recordToolCall({ sessionId: a, tool: 'gamma_read' })
+        caller = 'private-first-caller'
+        restored.recordToolCall({ sessionId: b, tool: 'beta_read' })
+        restored.recordToolCall({ sessionId: a, tool: 'alpha_read' })
+        assert.equal(restored.report().totals.top1, 3)
+        assert.equal(restored.report().totals.none, 0)
+        assert.equal(restored.snapshot().pending.length, 0)
+      } finally {
+        await restored.close()
+      }
+    }
+  } finally {
+    await removeDir(dir)
+  }
+  console.log('PASS interleaved caller and session searches remain independent across restarts')
+}
+
 async function testFailedChoice(): Promise<void> {
   const dir = await tempDir('failed-choice')
   const store = new UsageLearningStore(join(dir, 'usage.json'),
@@ -804,7 +850,7 @@ async function testServerWiring(): Promise<void> {
   // R72: a damaged usage file must not stop the server from starting.
   await writeFile(join(home, 'usage-learning.json'), '{broken json', 'utf8')
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stopBackground } = await createMcpAioApp(homeConfig(home), { disableScheduler: true })
+  const { app, stopBackground, stores } = await createMcpAioApp(homeConfig(home), { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -995,6 +1041,21 @@ async function testServerWiring(): Promise<void> {
     assert.ok(apiBody.transitions.pairs.some((item: { from: string; to: string }) => item.from === 'memory_list' && item.to === 'task_list'), 'API must expose transitions')
     assert.ok(apiBody.transitions.hint.estimatedStepsSaved >= 1, 'API must expose estimated saved steps')
     assert.ok(apiBody.transitions.sources && typeof apiBody.transitions.sources.persisted === 'number', 'API must expose pair sources')
+
+    // Two concurrent sessions share a token. Resolve them in the opposite order.
+    const scopedCall = async (session: string, name: string, args: Record<string, unknown>) => {
+      const result = await rpc('full', 'tools/call', { name, arguments: args }, name, { 'x-mcp-session-id': session })
+      assert.equal(result.status, 200)
+      assert.ok(result.payload.result && !(result.payload.result as { isError?: boolean }).isError)
+    }
+    const before = stores.usageLearning.report().totals
+    await scopedCall('session-first', 'tool_search', { query: 'memory_list' })
+    await scopedCall('session-second', 'tool_search', { query: 'task_list' })
+    await scopedCall('session-second', 'task_list', {})
+    await scopedCall('session-first', 'memory_list', {})
+    const after = stores.usageLearning.report().totals
+    assert.equal(after.top1, before.top1 + 2, 'both explicit HTTP sessions should receive their own hit')
+    assert.equal(after.none, before.none)
 
     // The atomic write lands shortly after the calls (debounced).
     await new Promise((resolve) => setTimeout(resolve, 250))
@@ -1330,6 +1391,7 @@ async function testCallerScope(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  await testInterleavedSearches()
   await testLiveSearchMetrics()
   await testStore()
   await testFailedChoice()

@@ -356,6 +356,7 @@ export function registerSourceTools(
         usage: ranking,
       })
       usage?.recordSearch({
+        sessionId: context.sessionId,
         query: args.query,
         classKey: usageQueryClass(args.query),
         matches: result.matches.map((match) => match.name),

@@ -333,6 +333,7 @@ export interface UnifiedStores {
 
 export interface McpRequestState {
   sessionId: string
+  usageSessionId?: string | null
   agent: string
   runId?: string | null
   maxInlineOutputChars?: number | null
@@ -1005,6 +1006,7 @@ export async function createUnifiedStores(
     callerWarmupObservations: cfg.usageLearningWarmupObservations ?? 5,
     maxCallerSpaces: cfg.usageLearningMaxCallers ?? 32,
   }, {
+    searchSession: () => mcpRequestStateStorage.getStore()?.usageSessionId,
     callerId: () => mcpRequestStateStorage.getStore()?.tokenId ?? mcpRequestStateStorage.getStore()?.callerId ?? null,
   })
   const skillGate = new SkillGateService(

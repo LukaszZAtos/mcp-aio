@@ -148,6 +148,7 @@ export interface QueryClassEntry {
 }
 
 export interface PendingSearch {
+  scopeKey?: string
   id: string
   ts: number
   classKey: string
@@ -455,16 +456,18 @@ export class UsageLearningStore {
   private readonly callerSpaces = new Map<string, CallerSpaceEntry>()
   private readonly nowFn: () => number
   private readonly callerIdFn: (() => string | null) | null
+  private readonly searchSession?: () => string | null | undefined
   readonly callerFilePath: string
 
   constructor(
     readonly filePath: string,
     settings: UsageLearningSettings,
-    options?: { now?: () => number; callerId?: () => string | null; callerFile?: string },
+    options?: { now?: () => number; callerId?: () => string | null; callerFile?: string; searchSession?: () => string | null | undefined },
   ) {
     this.settings = { ...settings }
     this.nowFn = options?.now ?? (() => Date.now())
     this.callerIdFn = options?.callerId ?? null
+    this.searchSession = options?.searchSession
     this.callerFilePath = options?.callerFile ?? callerFileFor(filePath)
     this.state = emptyState(settings, this.nowFn())
   }
@@ -653,6 +656,7 @@ export class UsageLearningStore {
           for (const item of parsed.pending) {
             if (!isRecord(item) || typeof item.classKey !== 'string' || !Array.isArray(item.matches)) continue
             pending.push({
+              ...(typeof item.scopeKey === 'string' && /^[a-f0-9]{64}$/.test(item.scopeKey) ? { scopeKey: item.scopeKey } : {}),
               id: typeof item.id === 'string' ? item.id : `srch_${randomBytes(4).toString('hex')}`,
               ts: Number(item.ts) || this.now(),
               classKey: item.classKey,
@@ -892,7 +896,7 @@ export class UsageLearningStore {
     this.updateSearchWindow(tool, input, now)
     // A request for missing input leaves the selection pending for the resumed call.
     if (!USAGE_META_TOOLS.has(tool) && (!input.inputRequired || input.isError)) {
-      this.resolvePendingWithTool(input.isError ? null : tool, now)
+      this.resolvePendingWithTool(input.isError ? null : tool, now, this.searchScope(input.sessionId))
     }
     this.enforceLimits()
     this.touch()
@@ -956,11 +960,21 @@ export class UsageLearningStore {
     return `Stop searching (${reasons.join('; ')}). Use a fixed profile (?profile=coding or ?profile=minimal) or call tool_describe with the chosen tool names instead of another tool_search.`
   }
 
+  // Ranking can be global, but a choice must belong to the same caller and session.
+  private searchScope(sessionId?: string | null): string | undefined {
+    const caller = this.callerIdFn?.()?.trim() || null
+    const override = this.searchSession?.()
+    const session = (override === undefined ? sessionId : override)?.trim() || null
+    if (!caller && !session) return undefined
+    return createHash('sha256').update(JSON.stringify([caller, session])).digest('hex')
+  }
+
   /** Record one tool_search query and its ordered matches (best first). */
   recordSearch(input: {
     query: string
     classKey: string
     matches: string[]
+    sessionId?: string | null
     now?: number
   }): void {
     if (!this.settings.enabled) return
@@ -974,12 +988,15 @@ export class UsageLearningStore {
     query: string
     classKey: string
     matches: string[]
+    sessionId?: string | null
     now?: number
   }): void {
     const now = input.now ?? this.now()
     this.pruneExpired(now)
-    // A new search supersedes any unresolved earlier one.
-    for (const pending of [...this.state.pending]) this.resolvePending(pending, 'none', null, now)
+    const scopeKey = this.searchScope(input.sessionId)
+    for (const pending of this.state.pending) {
+      if (pending.scopeKey === scopeKey) this.resolvePending(pending, 'none', null, now)
+    }
     const classKey = input.classKey || 'general'
     const entry = this.state.queries[classKey] ?? {
       classKey,
@@ -1006,6 +1023,7 @@ export class UsageLearningStore {
     }
     this.state.queriesTotal += 1
     this.state.pending.push({
+      scopeKey,
       id: `srch_${randomBytes(4).toString('hex')}`,
       ts: now,
       classKey,
@@ -1131,12 +1149,10 @@ export class UsageLearningStore {
     }
   }
 
-  private resolvePendingWithTool(tool: string | null, now: number): void {
-    const pending = this.state.pending.filter((item) => now - item.ts <= USAGE_PENDING_TTL_MS)
-    if (pending.length === 0) {
-      this.state.pending = []
-      return
-    }
+  private resolvePendingWithTool(tool: string | null, now: number, scopeKey?: string): void {
+    // recordToolCallCore has already expired old entries.
+    const pending = this.state.pending.filter(item => item.scopeKey === scopeKey)
+    if (!pending.length) return
     for (const item of pending.slice(0, -1)) this.resolvePending(item, 'none', null, now)
     const latest = pending[pending.length - 1]!
     // A runtime error is not evidence that the suggested tools were irrelevant.

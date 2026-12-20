@@ -2347,12 +2347,13 @@ export async function createMcpAioApp(
         firstString(req.headers['x-mcp-session-id']) ??
         presentedMcpSessionRaw
       const sanitizedSession = sanitizeSessionId(rawSession)
-      const sessionId =
+      const usageSessionId =
         presentedLegacySession?.id ??
         newLegacySessionId ??
         sanitizedSession ??
-        caller.defaultSessionId ??
-        `http_${Date.now().toString(36)}`
+        caller.defaultSessionId ?? null
+      // A per-request trace id cannot join a stateless search with the next dispatch.
+      const sessionId = usageSessionId ?? `http_${Date.now().toString(36)}`
       // A server-minted session id that is no longer in the table was deleted,
       // expired or evicted: answer 404 so the client re-initializes cleanly.
       // Client-chosen legacy labels keep the old stateless behaviour below.
@@ -2474,6 +2475,7 @@ export async function createMcpAioApp(
       const requestLang = resolveMcpLang(req.query.lang, req.header('accept-language'))
       const requestScopedBase = (cancelSignal?: AbortSignal) => ({
         sessionId,
+        usageSessionId,
         agent: agentLabel,
         lang: requestLang,
         runId: null as string | null,

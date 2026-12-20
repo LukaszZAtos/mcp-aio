@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Search attribution
+
+Concurrent MCP callers and sessions can now select tools independently.
+Stateless clients sharing a token can send a distinct X-MCP-Session-Id for
+each conversation to keep the choices separate.
+
 ### Provider configuration changes
 
 Changing the model, endpoint, credentials, headers or enabled state clears the

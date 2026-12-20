@@ -748,3 +748,38 @@ na podstawie stanu sprzed recenzji. `node --import tsx tests/task-conflict.test.
 sprawdza też błędny format, usunięcie aktualnej wersji, brak rekordu i starszy
 protokół. W pomiarze schematów zmiana dodaje 241 tokenów do profili `full`
 i `orchestrator`. Pozostałe pięć profili zachowuje dotychczasowe rozmiary.
+
+### Etap 2 i 4. Przeplatane wyszukiwania
+
+Przed poprawką trzy wyszukiwania dwóch klientów w różnych sesjach zostawiały
+tylko jeden oczekujący wybór. Wbudowany serwer wiąże wybór z klientem i sesją
+także dla globalnego rankingu. Magazyn zapisuje skrót tej pary. Dwa wywołania
+HTTP bez identyfikatora sesji na tym samym tokenie nadal tworzą jeden strumień.
+Klient prowadzący równoległe rozmowy na jednym tokenie powinien nadawać każdej
+osobną wartość `X-MCP-Session-Id` i zachować ją przy wyborze narzędzia.
+
+W `console` test `node --import tsx tests/usage-learning.test.ts` sprawdza
+przeplatane wybory, obcy błąd, ponowne otwarcie magazynu oraz dwie sesje HTTP
+na wspólnym tokenie. Oba raporty ewaluacji po zmianie są identyczne bajtowo
+z raportami na 107ad515. Na podstawowym zestawie oba warianty uzyskały
+181/182 na pierwszym miejscu, 182/182 w pierwszej trójce i 0/24 błędnych
+sugestii. Na zestawie niejednoznacznym pierwszy wynik był trafny w 41/80
+przypadków. Po odcięciu wyników pierwsza trójka zawierała poprawne
+narzędzie w 52/80 przypadków bez historii i 54/80 z historią. Oba warianty
+miały 2/20 błędnych sugestii. Przyrost 2,5 p.p. pozostaje poniżej progu 5 p.p.
+Ewaluacja mierzy sugestie, bez uruchamiania wybranych narzędzi.
+
+### Etap 5. Weryfikacja po aktualizacji do 107ad515
+
+20 grudnia 2026 autoupdate zmienił wersję z c1f47fde na 107ad515.
+Proces, stan aktualizatora i GitHub wskazywały ten sam commit. Wszystkie
+202 odczyty health zwróciły HTTP 200. W każdej próbie porównano też dwa
+starsze moduły widoku współpracy z kopiami na dysku. Wszystkie porównania
+przeszły. Chromium załadował trzy wersje widoku, a 60 bieżących plików
+JS i CSS było identycznych z plikami wdrożenia.
+
+Każda seria obejmowała 30 odczytów po rozgrzaniu z przerwą 500 ms po
+odpowiedzi. Katalog miał stale 382 narzędzia. P95 przed zmianą wynosiło
+3543 ms, po zmianie 984 i 1130 ms. W lokalnym teście na kopii 2158 zdarzeń
+bez treści żądań i identyfikatorów użytkowników pierwszy odczyt trwał
+1594 ms, a p95 kolejnych 30 odczytów wynosiło 367 ms.
