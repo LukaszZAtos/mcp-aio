@@ -70,9 +70,10 @@ const ALLOWED_TEXT_EXTENSIONS = new Set([
   '.xml', '.csv', '.graphql', '.prisma', '.dockerfile',
 ])
 const MAX_FILE_BYTES = 256_000
-// Group structured audit records more densely. Keep the store's default
-// boundaries for prose, source code and memory notes.
+// Keep the full proof archive in the evaluation without changing the chunk
+// boundaries for user documentation, source code or memory notes.
 const JSON_CHUNK_SIZE = 3000
+const PROOF_MARKDOWN_CHUNK_SIZE = 1500
 const REPEATS = 7
 const WARMUP_PASSES = 1
 
@@ -211,9 +212,13 @@ async function buildRagIndex(tempDir: string): Promise<{ store: RagStore; stats:
     const content = await readFile(file, 'utf8')
     bytes += Buffer.byteLength(content, 'utf8')
     const rel = relative(repoRoot, file).replace(/\\/g, '/')
+    const extension = extname(rel).toLowerCase()
+    const chunkSize = extension === '.json' ? JSON_CHUNK_SIZE
+      : extension === '.md' && rel.startsWith('console/docs/proof/') ? PROOF_MARKDOWN_CHUNK_SIZE
+      : undefined
     await store.ingestText({
       collection: 'eval-workspace',
-      ...(extname(rel).toLowerCase() === '.json' ? { chunkSize: JSON_CHUNK_SIZE } : {}),
+      ...(chunkSize ? { chunkSize } : {}),
       title: rel,
       sourcePath: rel,
       content,
@@ -393,6 +398,7 @@ async function main(): Promise<void> {
       corpus: {
         files: stats.files,
         jsonChunkSize: JSON_CHUNK_SIZE,
+        proofMarkdownChunkSize: PROOF_MARKDOWN_CHUNK_SIZE,
         chunks: stats.chunks,
         bytes: stats.bytes,
         collection: 'eval-workspace',
@@ -416,7 +422,7 @@ async function main(): Promise<void> {
     }
     console.log(markdownSummary(label, report))
     console.log(`frozen_set_sha256=${frozen.sidecar}`)
-    console.log(`corpus_files=${stats.files} corpus_chunks=${stats.chunks} json_chunk_size=${JSON_CHUNK_SIZE}`)
+    console.log(`corpus_files=${stats.files} corpus_chunks=${stats.chunks} json_chunk_size=${JSON_CHUNK_SIZE} proof_markdown_chunk_size=${PROOF_MARKDOWN_CHUNK_SIZE}`)
     if (gate) await printGateResult(report, frozen.sidecar)
     if (jsonMode) process.stdout.write(`${JSON.stringify(report)}\n`)
     else if (!hasFlag('no-json')) console.log(JSON.stringify(report))

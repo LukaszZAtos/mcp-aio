@@ -824,3 +824,28 @@ Raporty globalne `eval:usage-ranking` i `eval:usage-ambiguous` po zmianie
 są identyczne bajtowo z wynikami na bfba0881. Przyrost top 3 na trudniejszym
 zestawie to nadal 2,5 punktu procentowego (54/80 wobec 52/80). Pomiar
 globalny nie ocenia jakości personalizacji pojedynczego klienta.
+
+### Etap 5. Wdrożenie 7d609aa3 i test otwartej karty
+
+20 grudnia 2026 pobieranie pakietów npm dla 45845143 przerwał ECONNRESET.
+Proces c4ca6471 pozostał aktywny. Po dodaniu jednego ponowienia dla błędów
+sieciowych i restarcie nadzorcy aktualizator wdrożył 7d609aa3. Tym razem
+instalacja przeszła przy pierwszym podejściu. Test z symulowanym zerwaniem
+połączenia w `tests/restart-continuity.test.ts` sprawdza ponowienie oraz
+przerwanie po drugim błędzie. Nie ponawia błędów integralności ani kompilacji.
+
+W obu próbach wdrożenia 365 odczytów health zwróciło 200. Najdłuższy trwał
+7,75 s. W otwartej karcie Chromium załadowano stare i nowe moduły widoku
+współpracy i dostawców. Wszystkie 60 aktywnych plików JS i CSS zgadzało
+się z wersją na dysku. W każdej serii 30 rozgrzanych odczytów katalog
+zawierał 382 narzędzia. P95 wynosiło 1620 ms przed zmianą i 956 ms po niej.
+Pierwszy mierzony odczyt po zmianie trwał 3183 ms poza serią rozgrzaną.
+
+### Etap 7. Pojemność testu pamięci
+
+CI dla 45845143 przekroczyło limit 6000 fragmentów. W teście używamy rozmiaru
+1500 znaków dla raportów Markdown z console/docs/proof. Pozostałe granice,
+lista plików, produkcyjny limit i progi akceptacji pozostają bez zmian.
+Na 7d609aa3 z tą zmianą `node --import tsx scripts/memory-recall-eval.mts --gate --json`
+objął 447 plików i 5332 fragmenty. Dla 40 zamrożonych pytań trafność top 1
+wyniosła 75%, top 5 92,5%, mediana 74,385 ms i p95 85,155 ms.
