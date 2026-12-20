@@ -380,7 +380,9 @@ export class AutoUpdateManager {
     const url = `${GITHUB_CODELOAD}/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/tar.gz/${sha}`
     const response = await this.deps.fetch(url, {
       headers: { 'User-Agent': 'mcp-aio-auto-update' },
-      signal: AbortSignal.timeout(120_000),
+      // Large source archives can exceed two minutes on a busy host. Keep the
+      // metadata deadline separate and bound the full archive transfer to five minutes.
+      signal: AbortSignal.timeout(5 * 60_000),
     })
     if (!response.ok) throw new Error(`tarball download answered ${response.status}`)
     const bytes = Buffer.from(await response.arrayBuffer())
