@@ -1030,3 +1030,19 @@ Test `npm run eval:usage-ranking -- --caller-warm` kończy się kodem 1
 dla regresji c12-19. Wariant z klasami przywraca trafienie, ale traci jeszcze
 jedno na trudnych zadaniach. Pozostaje eksperymentem offline. Żaden wariant
 nie osiągnął celu +5 p.p. względem statycznego wyniku 52/80.
+
+### Etap 4 — uczenie w trybie kodu (20 grudnia 2026)
+
+Wcześniej `mcp.search()` w `code_mode_exec` stosowało ranking bez rejestracji
+wyników wyszukiwania. Teraz przy włączonym uczeniu wyszukiwanie przekazuje
+klasę zapytania i listę kandydatów do tej samej sesji co `mcp.call()`.
+Wywołanie narzędzia nadal liczy istniejący mechanizm śledzenia.
+W polu tekstu zapytania raport pokazuje `[mcp.search]`. Klasa zapytania
+może zawierać znormalizowane słowa. Pomijamy zapytania puste, dłuższe niż
+500 znaków i te, które filtr danych poufnych zmieniłby przed zapisem.
+
+Test w katalogu `console` uruchamia się przez
+`node --import tsx tests/usage-learning.test.ts`. Sprawdza przyrost
+liczby wyszukiwań i wyborów o jeden, wybraną funkcję oraz pomijanie
+danych wymagających maskowania. Poprawność rejestracji nie przesądza
+o zmianie trafności rankingu.

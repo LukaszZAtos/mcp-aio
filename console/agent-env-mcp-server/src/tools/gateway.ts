@@ -10,7 +10,7 @@ import type { SecretStore } from '../store/secrets.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 import type { RegisteredToolCatalogEntry } from './sources.js'
 import { buildDescribedTool, oneSentence, whenToUseFor } from '../lib/tool-discovery.js'
-import { searchToolCatalog, upstreamSearchEntry } from './tool-search.js'
+import { searchToolCatalog, upstreamSearchEntry, usageQueryClass } from './tool-search.js'
 
 const RECURSIVE_GATEWAY_TOOLS = new Set(['tool_dispatch', 'code_mode_exec'])
 
@@ -519,6 +519,17 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             usage: deps.usage?.rankingProvider({ pin: deps.autoPin === true }),
           },
         )
+        // Nested mcp.call already goes through tracing. Record its candidates
+        // in the same session without copying script text into recent queries.
+        if (deps.usage?.enabled && typeof query === 'string' && query.length <= 500 && query.trim() &&
+            redactText(query, extraSecrets) === query) {
+          deps.usage.recordSearch({
+            sessionId: ctx.sessionId,
+            query: '[mcp.search]',
+            classKey: usageQueryClass(query),
+            matches: result.matches.map(match => match.name),
+          })
+        }
         return {
           total: result.count,
           approximate: false,

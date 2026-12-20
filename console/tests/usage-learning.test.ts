@@ -1077,6 +1077,38 @@ async function testServerWiring(): Promise<void> {
     assert.equal(typeof savings.json.searchOverhead?.searchTokensPctOfSaved, 'number', 'token_savings_report searchOverhead must carry percentages')
     assert.match(String(savings.json.searchOverhead?.note), /not ranking/i, 'token_savings_report searchOverhead note must say it is not ranking')
 
+    const code = await call('gateway', 'code_mode_exec', {
+      code: `
+        const hits = mcp.search('save a memory note')
+        const saved = await mcp.call('memory_set', { key: 'r54/code', value: 'learned' })
+        return { found: hits.matches.some(m => m.tool === 'memory_set'), saved: saved.ok }
+      `,
+    })
+    assert.equal(code.isError, false, code.text)
+    assert.deepEqual(code.json.result, { found: true, saved: true })
+    const afterCode = await call('full', 'usage_learning_report', { limit: 10 })
+    assert.equal(afterCode.json.recentQueries[0].query, '[mcp.search]')
+    assert.equal(afterCode.json.recentQueries[0].classKey, usageQueryClass('save a memory note'))
+    assert.equal(afterCode.json.recentQueries[0].chosen, 'memory_set')
+    const prior = report.json.totals
+    const next = afterCode.json.totals
+    assert.equal(next.queries, prior.queries + 1, 'code mode must count each mcp.search once')
+    assert.equal(next.top1 + next.top3 + next.later, prior.top1 + prior.top3 + prior.later + 1,
+      'the nested mcp.call must resolve the search in the same session')
+
+    const skipped = await call('gateway', 'code_mode_exec', {
+      code: `
+        mcp.search('memory search https://fixture:sample-password@example.invalid/')
+        mcp.search('x'.repeat(501))
+        return true
+      `,
+    })
+    assert.equal(skipped.isError, false, skipped.text)
+    const afterSkipped = await call('full', 'usage_learning_report', { limit: 10 })
+    assert.equal(afterSkipped.json.totals.queries, next.queries,
+      'redacted or oversized code searches must not enter the learning store')
+    assert.doesNotMatch(JSON.stringify(afterSkipped.json), /sample-password/)
+
     // R69: errors with hints and failure counters. Run after the never-used
     // check so failed memory_get calls do not make memory_get look used.
     const unknownClose = await call('gateway', 'tool_dispatch', { tool: 'memory_st', args: {} })
