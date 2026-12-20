@@ -33,6 +33,12 @@ import type {
   NavSection,
 } from '../types'
 
+function hasMonitorData(report: InferenceLatencyMonitorResponse) {
+  const totals = report?.totals
+  return Array.isArray(report?.endpoints) && Number.isFinite(totals?.totalSamples) &&
+    Number.isFinite(totals?.overallAvgTokensPerSec) && Number.isFinite(totals?.overallPeakTokensPerSec)
+}
+
 interface InferenceProvidersViewProps {
   refreshSignal: number
   onNavigate: (section: NavSection, entityId?: string) => void
@@ -108,7 +114,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     monitorPending.current = true
     try {
       const report = await apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor')
-      if (revision === monitorRevision.current) setMonitor(report)
+      if (revision === monitorRevision.current && hasMonitorData(report)) setMonitor(report)
     } catch {
       // A failed telemetry read must leave the provider form and last chart usable.
     } finally {
@@ -124,6 +130,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       // panel usable instead of rejecting the whole load.
       const res = await apiRequest<InferenceProvidersResponse>('/api/inference/providers')
       if (revision !== loadRevision.current) return
+      if (!Array.isArray(res?.providers)) throw new Error(__t('r352.error.none'))
       setData(res)
       setLastTestResult(previous => previous && res.providers.some(p =>
         p.id === previous.providerId && p.defaultModel === previous.model &&
@@ -161,7 +168,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         method: 'POST',
         body: {},
       })
-      setMonitor(res.report)
+      if (hasMonitorData(res.report)) setMonitor(res.report)
       const successful = res.samples.filter(sample => sample.status === 'ok')
       if (!res.samples.length) {
         setFeedback(__t('inference.noProbeTargets'))
@@ -1234,7 +1241,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         <section className="lg:col-span-7 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-5 py-3.5 border-b border-line flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">
-              {__t('skonfigurowani-dostawcy-inferencji-7gzdmm')}{data?.providers.length ?? 0})
+              {__t('skonfigurowani-dostawcy-inferencji-7gzdmm')}{data?.providers.length ?? '—'})
             </h3>
             <span className="text-xs font-mono text-muted-ink">
               MCP: ai_provider_list · ai_complete
@@ -1247,7 +1254,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 <div key={n} className="h-20 rounded bg-raised animate-pulse" />
               ))}
             </div>
-          ) : (data?.providers ?? []).length === 0 ? (
+          ) : !data && loadError ? null : (data?.providers ?? []).length === 0 ? (
             <div className="p-4">
               <ListState
                 kind="empty"

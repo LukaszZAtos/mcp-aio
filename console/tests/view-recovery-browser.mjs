@@ -101,6 +101,43 @@ try {
   assert.deepEqual(runs, [['POST', '/api/evals/suites/suite-1/run', { trainingId: 'training-1', skillVersion: 'v3' }]])
   assert.deepEqual(errors, [])
   console.log('PASS explicit training verification with matching suite and pinned version')
+  // The dashboard and provider editor must recover together without reloading.
+  // A partial telemetry response must not crash the recovered editor.
+  responses['/api/inference/latency-monitor'] = {}
+  const attempts = new Map()
+  let failures = 2
+  for (const path of ['/api/overview', '/api/inference/providers']) {
+    attempts.set(path, 0)
+    await page.route('https://console.test' + path, route => {
+      assert.equal(route.request().method(), 'GET')
+      const count = attempts.get(path) + 1
+      attempts.set(path, count)
+      if (count <= failures) return route.fulfill({ status: 502, body: 'Bad Gateway' })
+      return route.fulfill({ json: responses[path] })
+    })
+  }
+  const before = documents
+  await page.goto('https://console.test/?view=inference&lang=en')
+  await login()
+  const emptyList = page.getByText('No rows yet. Refresh to load the data.', { exact: true })
+  await emptyList.waitFor()
+  assert.deepEqual([...attempts.values()], [3, 3])
+  assert.equal(documents, before + 1)
+  assert.deepEqual(errors, [])
+  console.log('PASS overview and inference providers after two consecutive 502 responses each')
+  failures = 3
+  attempts.set('/api/inference/providers', 0)
+  await page.reload()
+  await login()
+  const retry = page.getByRole('alert').getByRole('button', { name: 'Retry' })
+  await retry.waitFor()
+  assert.equal(await emptyList.count(), 0)
+  assert.equal(attempts.get('/api/inference/providers'), 3)
+  await retry.click()
+  await emptyList.waitFor()
+  assert.equal(attempts.get('/api/inference/providers'), 4)
+  assert.deepEqual(errors, [])
+  console.log('PASS provider outage shows retry instead of an empty list')
 } finally {
   await browser.close()
 }
