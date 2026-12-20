@@ -16,6 +16,7 @@ import type { TokenBudgetSettings } from './token-budget.js'
 export type SkillRunFailureReason =
   | 'no_calls'
   | 'tool_error'
+  | 'run_error'
   | 'step_limit'
   | 'duration_limit'
   | 'user_cancelled'
@@ -67,15 +68,18 @@ export function evaluateSkillRun(
   if (limit === 'steps') reasons.push('step_limit')
   if (limit === 'duration') reasons.push('duration_limit')
   const stoppedByLimit = limit === 'steps' || limit === 'duration' || limit === 'tokens'
-  if (errorText || meta.failedTool === true || (event.status !== 'ok' && !stoppedByLimit)) {
-    reasons.push('tool_error')
-  }
-
   const cancelledByUser =
     meta.cancelledByUser === true ||
     meta.userCancelled === true ||
     meta.userRollback === true ||
     /\b(USER_CANCELLED|USER_ROLLBACK)\b/.test(errorText)
+  // Dojo distinguishes a failed run (e.g. unavailable provider) from a
+  // failed tool. Older traces lack this signal and keep their original reason.
+  const noToolFailure = event.kind === 'session-end' && meta.failedTool === false
+  const unexplainedFailure = event.status !== 'ok' && !stoppedByLimit && !(noToolFailure && cancelledByUser)
+  if (meta.failedTool === true || errorText || unexplainedFailure) {
+    reasons.push(noToolFailure ? 'run_error' : 'tool_error')
+  }
   if (cancelledByUser) reasons.push('user_cancelled')
 
   const tokenBudget = meta.tokenBudget as { state?: unknown } | undefined

@@ -77,6 +77,7 @@ function testConfig(homeDir: string): Config {
     workspaceDir: process.cwd(),
     memoryDir: join(homeDir, 'memory'),
     skillsDir: join(homeDir, 'skills'),
+    skillGateFile: join(homeDir, 'skills', '.gate', 'skill-gate.jsonl'),
     sandboxDir: join(homeDir, 'sandbox'),
     tracesDir: join(homeDir, 'traces'),
     handoversDir: join(homeDir, 'handovers'),
@@ -1358,6 +1359,7 @@ async function runTests(): Promise<void> {
       let openaiAuthSeen = ''
       let anthropicKeySeen = ''
       let openaiChatCalls = 0
+      let cancelProbeStarted = false
 
       const aiMock = createHttpServer((req, res) => {
         const chunks: Buffer[] = []
@@ -1427,6 +1429,15 @@ async function runTests(): Promise<void> {
               return
             }
 
+            if (hasTools && !hasToolResult && allText.includes('batch-limit-probe cancel')) {
+              cancelProbeStarted = true
+              return
+            }
+            if (hasTools && !hasToolResult && allText.includes('batch-limit-probe provider')) {
+              res.statusCode = 503
+              res.end(JSON.stringify({ error: { message: 'Provider unavailable' } }))
+              return
+            }
             if (hasTools && !hasToolResult && allText.includes('batch-limit-probe duration')) {
               // No response. The run deadline must stop inference before dispatch.
               return
@@ -1728,7 +1739,7 @@ async function runTests(): Promise<void> {
         await inferenceStores.skills.save({
           name: 'batch-guard', description: 'Budget probe', instructions: 'Use env_overview.', overwrite: true,
         })
-        for (const limit of ['steps', 'tokens', 'duration'] as const) {
+        for (const limit of ['steps', 'tokens', 'duration', 'provider', 'cancel'] as const) {
           const created = await fetch(`${base}/api/runs`, {
             method: 'POST', headers: authHeaders,
             body: JSON.stringify({
@@ -1740,17 +1751,31 @@ async function runTests(): Promise<void> {
           })
           assert.equal(created.status, 201)
           const { run } = await created.json() as { run: { id: string } }
-          let stopped: (PolledRun & { budgetExceeded?: string }) | undefined
+          if (limit === 'cancel') {
+            for (let attempt = 0; !cancelProbeStarted && attempt < 100; attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 100))
+            }
+            assert.ok(cancelProbeStarted)
+            const cancel = await fetch(`${base}/api/runs/${run.id}/cancel`, { method: 'POST', headers: authHeaders })
+            assert.equal(cancel.status, 200)
+          }
+          let stopped: (PolledRun & { budgetExceeded: string | null }) | undefined
           for (let attempt = 0; attempt < 100; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 100))
             const poll = await fetch(`${base}/api/runs/${run.id}`, { headers: authHeaders })
-            const data = await poll.json() as { run: PolledRun & { budgetExceeded?: string } }
-            if (['failed', 'timed_out', 'cancelled', 'succeeded'].includes(data.run.status)) { stopped = data.run; break }
+            const data = await poll.json() as { run: PolledRun & { budgetExceeded: string | null } }
+            if (!['failed', 'timed_out', 'cancelled', 'succeeded'].includes(data.run.status)) continue
+            // The final state is persisted before the runner records session-end.
+            const events = await inferenceStores.traces.read({ sessionId: data.run.sessionId })
+            if (events.some(event => event.kind === 'session-end' && event.meta?.skillRunId === run.id)) {
+              stopped = data.run
+              break
+            }
           }
-          assert.ok(stopped, 'batch must stop at the ' + limit + ' limit')
-          assert.equal(stopped.budgetExceeded, limit)
-          const expected = limit === 'duration' ? 0 : 1
-          assert.equal(stopped.status, limit === 'duration' ? 'timed_out' : 'failed')
+          assert.ok(stopped, 'missing final run or session-end for ' + limit)
+          assert.equal(stopped.budgetExceeded, limit === 'cancel' || limit === 'provider' ? null : limit)
+          const expected = limit === 'steps' || limit === 'tokens' ? 1 : 0
+          assert.equal(stopped.status, limit === 'duration' ? 'timed_out' : limit === 'cancel' ? 'cancelled' : 'failed')
           assert.equal(stopped.stepsUsed, expected, limit + ' must stop the rest of the batch')
           assert.equal(stopped.steps.filter(s => s.kind === 'tool_result').length, expected)
         }
@@ -1758,9 +1783,11 @@ async function runTests(): Promise<void> {
         await inferenceStores.traces.waitForPending()
         const gate = await inferenceStores.skillGate.report({ skill: 'batch-guard' })
         const history = [...gate.candidates, ...gate.rejected].flatMap(item => item.recent)
-        assert.equal(history.length, 3)
+        assert.equal(inferenceStores.skillGate.filePath, join(infHome, 'skills', '.gate', 'skill-gate.jsonl'))
+        assert.equal(history.length, 5)
         assert.deepEqual(history.map(item => item.reasons), [
           ['step_limit'], ['token_budget_exceeded'], ['no_calls', 'duration_limit'],
+          ['no_calls', 'run_error'], ['no_calls', 'user_cancelled'],
         ])
 
         // Generate Reflection using the OpenAI-compatible provider

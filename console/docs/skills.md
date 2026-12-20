@@ -28,6 +28,8 @@ limit records `step_limit` or `duration_limit`. A tool that also failed retains
 `tool_error`. For R9, Dojo records individual result sizes. The evaluator uses
 them only when the count and total match the trace and every size is a
 nonnegative safe integer. Otherwise it checks the aggregate conservatively.
+When Dojo explicitly reports no tool failure, a provider failure is recorded as
+`run_error` and cancellation alone as `user_cancelled`. Both remain unsuccessful.
 Existing gate outcomes are unchanged.
 
 ## Thresholds and environment variables

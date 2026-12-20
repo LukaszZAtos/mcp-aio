@@ -26,6 +26,19 @@ for (const [runLimit, reason] of [['steps', 'step_limit'], ['duration', 'duratio
   assert.ok(withError.reasons.includes('tool_error'))
 }
 
+const interrupted = { ...batch, status: 'error' as const }
+for (const [failedTool, expected] of [
+  [false, ['user_cancelled']],
+  [true, ['tool_error', 'user_cancelled']],
+  [undefined, ['tool_error', 'user_cancelled']],
+] as const) {
+  const meta = { ...batch.meta, failedTool, cancelledByUser: true }
+  assert.deepEqual(evaluateSkillRun({ ...interrupted, meta }, budget).reasons, expected)
+}
+const providerFailure = { ...interrupted, meta: { ...batch.meta, failedTool: false } }
+assert.deepEqual(evaluateSkillRun(providerFailure, budget).reasons, ['run_error'])
+assert.deepEqual(evaluateSkillRun({ ...providerFailure, kind: 'tool-call' }, budget).reasons, ['tool_error', 'token_budget_exceeded'])
+
 const make = (slug: string) => ({
   slug, name: slug, description: '', instructions: '', latestVersion: 'v1', updatedAt: '2026-01-02T00:00:00Z',
 } as SkillRecord)
