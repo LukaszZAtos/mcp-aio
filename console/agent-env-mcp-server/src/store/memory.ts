@@ -162,7 +162,7 @@ export class MemoryStore {
         }
         // The atomic target rename is the commit point. Before it, no old
         // record has changed. After it, completing the links is idempotent.
-        const target = await this.readRecord(pending.key)
+        const target = await this.readRecord(pending.key, true)
         if (target && target.updatedAt === pending.updatedAt && !target.supersededBy) {
           await this.finishSupersession(target.key, pending.previous)
         }
@@ -174,7 +174,7 @@ export class MemoryStore {
 
   private async finishSupersession(target: string, previous: string[]): Promise<void> {
     for (const key of previous) {
-      const old = await this.readRecord(key)
+      const old = await this.readRecord(key, true)
       if (!old || old.supersededBy) continue
       await writeFileAtomic(join(this.dir, keyToFileName(key)), JSON.stringify({ ...old, supersededBy: target }, null, 2))
     }
@@ -197,7 +197,10 @@ export class MemoryStore {
     return this.corruption()
   }
 
-  private async quarantine(filePath: string, key: string, reason: 'invalid JSON' | 'record does not match the schema'): Promise<void> {
+  private async quarantine(filePath: string, key: string, reason: 'invalid JSON' | 'record does not match the schema', writerLocked: boolean): Promise<MemoryRecord | null> {
+    // The path can now contain a different, valid record. Re-read under
+    // the same lock used by save/restore before renaming anything.
+    if (!writerLocked) return this.withWriter(() => this.readRecordFile(filePath, key, true))
     await quarantineFile({
       store: 'memory',
       key,
@@ -205,29 +208,32 @@ export class MemoryStore {
       reason,
       quarantineDir: quarantineDirFor(this.dir, 'memory'),
     })
+    return null
   }
 
   async get(key: string): Promise<MemoryRecord | null> {
     await this.recoverIfPending()
-    return this.readRecord(key)
+    return this.readRecord(key, false)
   }
 
-  private async readRecord(key: string): Promise<MemoryRecord | null> {
+  private async readRecord(key: string, writerLocked: boolean): Promise<MemoryRecord | null> {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
+    return this.readRecordFile(filePath, normalized, writerLocked)
+  }
+
+  private async readRecordFile(filePath: string, key: string, writerLocked: boolean): Promise<MemoryRecord | null> {
     const raw = await readTextFile(filePath)
     if (!raw) return null
     let parsed: unknown
     try {
       parsed = JSON.parse(raw)
     } catch {
-      await this.quarantine(filePath, normalized, 'invalid JSON')
-      return null
+      return this.quarantine(filePath, key, 'invalid JSON', writerLocked)
     }
     const record = normalizeMemoryRecord(parsed)
     if (!record) {
-      await this.quarantine(filePath, normalized, 'record does not match the schema')
-      return null
+      return this.quarantine(filePath, key, 'record does not match the schema', writerLocked)
     }
     return record
   }
@@ -266,8 +272,8 @@ export class MemoryStore {
     // Duplicate merging and supersession can write keys other than the
     // requested one. Serialize the entire read/modify/write across writers.
     return this.withWriter(async () => {
-      const existing = await this.readRecord(normalized)
-      const all = await this.readRecords()
+      const existing = await this.readRecord(normalized, true)
+      const all = await this.readRecords(true)
       const active = all.filter((record) => !record.supersededBy && record.key !== normalized)
       const author = meta?.author ?? existing?.author ?? null
       const incomingTags = normalizeStringList(tags, true)
@@ -432,6 +438,10 @@ export class MemoryStore {
     return candidate
   }
 
+  async count(): Promise<number> {
+    return (await (this.listScan ??= this.scanForList())).length
+  }
+
   async list(options?: { prefix?: string; tag?: string; activeOnly?: boolean }): Promise<MemoryRecord[]> {
     const records = await (this.listScan ??= this.scanForList())
     const prefix = options?.prefix?.trim().toLowerCase()
@@ -453,7 +463,7 @@ export class MemoryStore {
       await this.recoverIfPending()
       await ensureDir(this.dir)
       before = await stat(this.dir, { bigint: true })
-      records = await this.readRecords()
+      records = await this.readRecords(false)
     } finally {
       // Close enrollment before checking the snapshot. A caller arriving
       // after that check must never join an older, already validated read.
@@ -462,33 +472,19 @@ export class MemoryStore {
     const after = await stat(this.dir, { bigint: true })
     if (before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs ||
         before.ino !== after.ino || before.dev !== after.dev || this.hasPendingWrite()) {
-      return this.withWriter(() => this.readRecords())
+      return this.withWriter(() => this.readRecords(true))
     }
     return records
   }
 
-  private async readRecords(): Promise<MemoryRecord[]> {
+  private async readRecords(writerLocked: boolean): Promise<MemoryRecord[]> {
     const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
     const items: MemoryRecord[] = []
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
       const filePath = join(this.dir, entry.name)
-      const raw = await readTextFile(filePath)
-      if (!raw) continue
-      const key = memoryKeyFromFileName(entry.name)
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(raw)
-      } catch {
-        await this.quarantine(filePath, key, 'invalid JSON')
-        continue
-      }
-      const normalized = normalizeMemoryRecord(parsed)
-      if (!normalized) {
-        await this.quarantine(filePath, key, 'record does not match the schema')
-        continue
-      }
-      items.push(normalized)
+      const record = await this.readRecordFile(filePath, memoryKeyFromFileName(entry.name), writerLocked)
+      if (record) items.push(record)
     }
 
     return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))

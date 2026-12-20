@@ -3196,7 +3196,7 @@ export async function createMcpAioApp(
         ? baseAccess
         : { ownerId: caller.tokenId ?? `tok_${bearerHash(req)}`, operator: false }
       const [
-        memories,
+        memoryCount,
         skills,
         operatorTasks,
         traceOverview,
@@ -3212,7 +3212,7 @@ export async function createMcpAioApp(
         tokens,
         inferenceState,
       ] = await Promise.all([
-        stores.memory.list(),
+        stores.memory.count(),
         stores.skills.overview(),
         operator ? stores.tasks.overview() : null,
         stores.traces.overview(access),
@@ -3282,7 +3282,7 @@ export async function createMcpAioApp(
           stdioSnippet: operator ? renderHostConfig('json', stdioEntryPath) : '',
         },
         counts: {
-          memories: memories.length,
+          memories: memoryCount,
           skills: skills.length,
           tasks: visibleTaskCounts,
           traces: traceOverview.summary,

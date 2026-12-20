@@ -1877,6 +1877,31 @@ let sourceHome = ''
     assert.equal((await reopened.list()).length, phase !== 'before' ? 2 : 1)
   }
 
+  // Pause after parsing corrupt bytes and let a second store repair the file
+  // before the reader tries to move it. Never quarantine the replacement.
+  for (const mode of ['get', 'list'] as const) {
+    const directory = join(root, 'memory-quarantine-race-' + mode)
+    const reader = new MemoryStore(directory)
+    const writer = new MemoryStore(directory)
+    await writer.set('note', 'original')
+    const name = (await readdir(directory)).find(entry => entry.endsWith('.json'))!
+    await writeFile(join(directory, name), mode === 'get' ? '{' : '{}')
+    const hook = reader as unknown as { quarantine: (...args: unknown[]) => Promise<unknown> }
+    const original = hook.quarantine.bind(reader)
+    let repaired = false
+    hook.quarantine = async (...args) => {
+      if (!repaired) {
+        repaired = true
+        await writer.set('note', 'repaired')
+      }
+      return original(...args)
+    }
+    const row = mode === 'get' ? await reader.get('note') : (await reader.list())[0]
+    assert.ok(repaired)
+    assert.equal((await writer.get('note'))?.value, 'repaired', mode + ' must preserve the replacement')
+    assert.equal(row?.value, 'repaired')
+  }
+
   // Overlapping lists share a scan, not mutable notes or the caller's filters.
   {
     const directory = join(root, 'memory-list-burst')
@@ -1884,12 +1909,14 @@ let sourceHome = ''
     const writer = new MemoryStore(directory)
     await writer.set('project/one', 'A shipping address in Estonia', ['alpha'], 'overwrite', { author: 'alice' })
     await writer.set('other/two', 'Deploy the production web server', ['beta'])
-    const scan = reader as unknown as { readRecords: () => ReturnType<MemoryStore['list']> }
+    const scan = reader as unknown as { readRecords: (locked: boolean) => ReturnType<MemoryStore['list']> }
     const original = scan.readRecords.bind(reader)
     let scans = 0
-    scan.readRecords = () => { scans++; return original() }
+    scan.readRecords = locked => { scans++; return original(locked) }
+    const count = reader.count()
     const burst = await Promise.all(Array.from({ length: 50 }, (_, n) =>
       reader.list(n % 2 ? { tag: 'BETA' } : { prefix: 'PROJECT/' })))
+    assert.equal(await count, 2)
     assert.equal(scans, 1)
     for (const [n, rows] of burst.entries()) {
       assert.deepEqual(rows.map(row => row.key), [n % 2 ? 'other/two' : 'project/one'])
@@ -1906,8 +1933,8 @@ let sourceHome = ''
     let scanned!: () => void
     const paused = new Promise<void>(resolve => { scanned = resolve })
     const resume = new Promise<void>(resolve => { release = resolve })
-    scan.readRecords = async () => {
-      const records = await original()
+    scan.readRecords = async locked => {
+      const records = await original(locked)
       scanned()
       await resume
       return records
