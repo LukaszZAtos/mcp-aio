@@ -84,7 +84,7 @@ const stuck = concurrent('cancel', () => new Promise<never>(() => {}), owner.sig
 const followers = [concurrent('cancel', counted), concurrent('cancel', counted)]
 await Promise.resolve()
 owner.abort()
-await assert.rejects(stuck, /owner cancelled/)
+await assert.rejects(stuck, /catalog_owner_cancelled/)
 const [a1, a2] = await Promise.all(followers)
 assert.equal(a1, a2)
 assert.equal(builds, 6)
@@ -95,6 +95,6 @@ const obsolete = concurrent('old', () => new Promise<never>(() => {}), stale.sig
 const waiting = concurrent('old', counted)
 const fresh = await concurrent('fresh', counted)
 stale.abort()
-await assert.rejects(obsolete, /owner cancelled/)
+await assert.rejects(obsolete, /catalog_owner_cancelled/)
 await waiting
 assert.equal(await concurrent('fresh', counted), fresh)

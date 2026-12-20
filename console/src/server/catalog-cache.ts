@@ -5,7 +5,7 @@ type Definitions = Awaited<ReturnType<Client['listTools']>>['tools']
 /** One short-lived entry per console instance. Never cache the enriched HTTP response. */
 export function createCatalogCache(ttlMs = 10_000, now = () => performance.now()) {
   let entry: { key: string; expires: number; tools: Definitions } | undefined
-  const cancelled = new Error('Catalog owner cancelled')
+  const cancelled = new Error('catalog_owner_cancelled')
   let pending: { key: string; invalidated: boolean; result: Promise<Definitions> } | undefined
   async function get(key: string | null, load: () => Promise<Definitions>, signal?: AbortSignal): Promise<Definitions> {
     signal?.throwIfAborted()
