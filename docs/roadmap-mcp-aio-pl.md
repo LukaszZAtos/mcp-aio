@@ -1089,3 +1089,22 @@ Przy domyślnym poziomie logowania szybkie odpowiedzi 200 nie dodają wpisów.
 Testy w katalogu `console` uruchamiają polecenia
 `node --import tsx tests/inference-retry.test.ts` oraz
 `node --import tsx tests/large-results.test.ts`.
+
+### Etap 5 — liczniki uruchomień i Agent Health Guardian
+
+Panel liczy wszystkie zachowane uruchomienia widoczne dla użytkownika,
+z pominięciem dawnych symulacji. Sześć najnowszych pozycji, liczniki
+i identyfikatory sesji pochodzą z jednego odczytu. Publiczna lista nadal
+zwraca do 200 rekordów. Test HTTP z 205 uruchomieniami obejmuje cztery
+starsze aktywne procesy, izolację właścicieli i ukrywanie symulacji.
+
+Guardian sprawdza ostatnie 80 uruchomień oraz starsze procesy w stanie
+`running`. Błąd oznacza krok typu `error` zapisany przez silnik wykonawczy.
+Słowa w treści poprawnej odpowiedzi diagnostycznej nie świadczą o awarii.
+Udany wynik narzędzia kończy jego poprzednią serię błędów. Automatyczne
+ponowienie wymaga potwierdzenia, że proces nadal działa i powtarza błędy.
+Historyczne incydenty pozostają dostępne do ręcznej obsługi.
+
+Testy w katalogu `console` uruchamiają polecenia
+`node --import tsx tests/large-results.test.ts` oraz
+`node --import tsx tests/swarm-analytics.test.ts`.

@@ -3195,7 +3195,7 @@ export async function createMcpAioApp(
         operatorTasks,
         traceSummary,
         handovers,
-        allRuns,
+        runOverview,
         allPendingApprovals,
         allReflections,
         evalSuites,
@@ -3205,7 +3205,6 @@ export async function createMcpAioApp(
         sources,
         tokens,
         inferenceState,
-        ownRuns,
         ownTraceEvents,
       ] = await Promise.all([
         stores.memory.list(),
@@ -3213,7 +3212,7 @@ export async function createMcpAioApp(
         operator ? stores.tasks.overview() : null,
         stores.traces.summary(access),
         stores.handovers.list(20),
-        stores.runs.list(20, access),
+        stores.runs.overview(access),
         stores.policies.listApprovals({ status: 'pending' }),
         stores.reflections.list(),
         operator ? stores.evals.listSuites() : [],
@@ -3223,17 +3222,15 @@ export async function createMcpAioApp(
         operator ? stores.sources.list() : [],
         operator ? stores.tokens.list() : [],
         operator ? stores.inference.listForAdmin() : null,
-        access.operator ? Promise.resolve([]) : stores.runs.list(200, access),
         access.operator ? Promise.resolve([]) : stores.traces.read({ limit: 5000, access }),
       ])
       const ownSessionIds = access.operator
         ? null
         : new Set<string>([
             ...(caller.defaultSessionId ? [caller.defaultSessionId] : []),
-            ...ownRuns.map((r) => r.sessionId),
+            ...runOverview.sessionIds,
             ...ownTraceEvents.map((e) => e.sessionId),
           ])
-      const runs = allRuns
       const pendingApprovals = ownSessionIds
         ? allPendingApprovals.filter((a) => ownSessionIds.has(a.sessionId))
         : allPendingApprovals
@@ -3286,8 +3283,8 @@ export async function createMcpAioApp(
           tasks: visibleTaskCounts,
           traces: traceSummary,
           handovers: operator ? handovers.length : visibleHandovers.length,
-          runs: runs.length,
-          activeRuns: runs.filter((r) => ['queued', 'running', 'awaiting_approval', 'cancelling'].includes(r.status)).length,
+          runs: runOverview.total,
+          activeRuns: runOverview.active,
           pendingApprovals: pendingApprovals.length,
           reflections: reflections.length,
           evalSuites: operator ? evalSuites.length : 0,
@@ -3301,7 +3298,7 @@ export async function createMcpAioApp(
           tokens: operator ? tokens.filter((t) => t.active).length : 0,
           dockerAvailable,
         },
-        recentRuns: runs.slice(0, 6),
+        recentRuns: runOverview.recent,
         pendingApprovals: pendingApprovals.slice(0, 6),
         openTasks,
         recentReflections: reflections.slice(0, 4),

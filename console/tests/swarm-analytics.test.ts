@@ -69,10 +69,41 @@ try {
   const historyOnly = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: false })
   assert.equal(historyOnly.activeStuckCount, 0)
   assert.equal(historyOnly.incidents[0]?.runStatus, 'failed')
+  const historyRetry = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: true })
+  assert.equal(historyRetry.autoRetriedResults.length, 0, 'a historical failed incident requires manual recovery')
   const nextLoop = await guardian.simulateStuckAgentProcess(guardianRuns)
   assert.equal(nextLoop.scanResult.activeStuckCount, 1)
   assert.deepEqual(nextLoop.scanResult.activeIncidentIds,
     nextLoop.scanResult.incidents.filter(i => i.runId === nextLoop.stuckRun.id).map(i => i.id))
+  const healthy = {
+    ...nextLoop.stuckRun, id: 'healthy-check', steps: [1, 2].map(index => ({
+      index, kind: 'tool_result', title: 'Result', tool: 'env_check',
+      outputExcerpt: '{\n  "errors": 0, "timeout": 5000, "error": null\n}',
+    })),
+  }
+  const diagnostics = { ...healthy, id: 'step-limit', status: 'failed', steps: [
+    { kind: 'tool_call', tool: 'sandbox_list', title: 'List' },
+    { kind: 'tool_result', tool: 'sandbox_list', outputExcerpt: '{"timeout":5000}' },
+    { kind: 'tool_call', tool: 'env_check', title: 'Check' },
+    { kind: 'tool_result', tool: 'env_check', outputExcerpt: '{\n  "error":null\n}' },
+    { kind: 'system', title: 'Step limit reached' },
+  ] }
+  const recovered = { ...nextLoop.stuckRun, id: 'recovered-check', steps: [
+    ...nextLoop.stuckRun.steps, { kind: 'tool_result', tool: 'workspace_read_file', title: 'Read complete' },
+  ] }
+  await writeFile(join(home, 'guardian-runs.json'), JSON.stringify({ version: 1, runs: [healthy, recovered, diagnostics] }))
+  const healthyScan = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: false })
+  assert.equal(healthyScan.activeStuckCount, 0, 'successful JSON and resolved error sequences cannot trigger an alert')
+  assert.equal(healthyScan.newlyDetectedIncidents.length, 0)
+  const recent = Array.from({ length: 205 }, (_, i) => ({
+    ...nextLoop.stuckRun, id: 'later-' + i, status: 'succeeded', steps: [],
+    createdAt: new Date(Date.parse(nextLoop.stuckRun.createdAt) + i + 1).toISOString(),
+  }))
+  await writeFile(join(home, 'guardian-runs.json'), JSON.stringify({ version: 1, runs: [nextLoop.stuckRun, ...recent] }))
+  const olderLoop = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: false })
+  assert.deepEqual(olderLoop.activeIncidentIds, nextLoop.scanResult.activeIncidentIds, 'older running processes stay visible')
+  const retry = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: true })
+  assert.deepEqual(retry.autoRetriedResults.map(r => r.incident.runId), [nextLoop.stuckRun.id])
   console.log('PASS Guardian retains failed incidents and alerts only for a currently repeating run')
 
   const runsFile = join(home, 'runs.json')

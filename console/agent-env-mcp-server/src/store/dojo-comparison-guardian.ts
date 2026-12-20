@@ -1782,20 +1782,10 @@ const BASELINE_RECOVERY_LOGS: GuardianRecoveryLogEvent[] = [
   },
 ]
 
+// The runner records failed results as "error". A successful diagnostic
+// can contain "errors": 0, timeout settings or excerpts of historical failures.
 function isErrorStepEntry(step: AgentRunStep): boolean {
-  if (step.kind === 'error') return true
-  if (
-    step.kind === 'system' ||
-    step.kind === 'thought' ||
-    step.kind === 'final_answer' ||
-    step.kind === 'approval_wait'
-  ) {
-    return false
-  }
-  const combined = `${step.title ?? ''} ${step.outputExcerpt ?? ''}`
-  return /błąd|error|enoent|eacces|timeout|timed out|exception|invalid|validation failed|nie znaleziono|odmowa dostępu|failed/i.test(
-    combined,
-  )
+  return step.kind === 'error'
 }
 
 function normalizeErrorSignature(step: AgentRunStep): string {
@@ -2277,7 +2267,15 @@ export class AgentHealthGuardianStore {
 
     const steps = Array.isArray(run.steps) ? run.steps : []
     const windowSteps = steps.slice(-Math.max(3, config.loopSignatureWindow))
-    const errorSteps = windowSteps.filter(isErrorStepEntry)
+    // A successful retry ends that tool's previous error sequence. Success
+    // on an unrelated tool must not hide a loop that is still in progress.
+    const recovered = new Set<string>()
+    const errorSteps: AgentRunStep[] = []
+    for (const step of windowSteps.reverse()) {
+      const tool = step.tool?.trim()
+      if (step.kind === 'tool_result' && tool) recovered.add(tool)
+      if (isErrorStepEntry(step) && (!tool || !recovered.has(tool))) errorSteps.unshift(step)
+    }
 
     if (errorSteps.length < config.repeatErrorThreshold) {
       return null
@@ -2361,7 +2359,7 @@ export class AgentHealthGuardianStore {
       startRunHook?: (payload: GuardianRetryLaunchPayload) => Promise<AgentRunRecord>
     },
   ): Promise<HealthGuardianScanResult> {
-    const runs = await runsStore.list(80)
+    const runs = await runsStore.listForGuardian()
     const repeatingNow = new Set<string>()
     const newlyDetectedIncidents: StuckAgentIncident[] = []
     let currentConfig: HealthGuardianConfig = { ...DEFAULT_GUARDIAN_CONFIG }
@@ -2455,9 +2453,16 @@ export class AgentHealthGuardianStore {
     if (currentConfig.enabled && shouldAutoTrigger) {
       const stateAfterScan = await this.loadState()
       const candidatesForAutoRetry = stateAfterScan.incidents.filter(
-        (inc) => inc.status === 'detected' && inc.retryAttempt < inc.maxRetryAttempts,
+        (inc) => inc.status === 'detected' && repeatingNow.has(inc.runId) && inc.retryAttempt < inc.maxRetryAttempts,
       )
       for (const inc of candidatesForAutoRetry) {
+        // Earlier retries may take time. A completed or recovered run is no
+        // longer an automatic retry candidate, even if its incident is retained.
+        const current = await runsStore.get(inc.runId)
+        if (!current || current.status !== 'running' || !this.inspectRunForRepeatingErrors(current, currentConfig)) {
+          repeatingNow.delete(inc.runId)
+          continue
+        }
         const res = await this.triggerResetAndRetry(runsStore, {
           incidentId: inc.id,
           triggeredAutomatically: true,

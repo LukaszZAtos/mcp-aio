@@ -23,7 +23,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -619,6 +619,39 @@ async function main(): Promise<void> {
     assert.equal(overviewAdmin.status, 200)
     assert.ok((overviewAdmin.body.recentRuns as Array<{ id: string }>).some((run) => run.id === runA.id), 'admin overview shows A run')
     assert.ok((overviewAdmin.body.recentRuns as Array<{ id: string }>).some((run) => run.id === legacyRun.id), 'admin overview shows legacy run')
+
+    // Aggregates include older active runs beyond both the 20-row dashboard
+    // window and the 200-row public list cap. Keep the fixture local to this test.
+    const runFile = join(home, 'runs.json')
+    const originalRuns = await readFile(runFile)
+    try {
+      const statuses = ['running', 'queued', 'awaiting_approval', 'cancelling']
+      const retained = Array.from({ length: 205 }, (_, i) => ({
+        ...runA, id: 'retained-' + i, sessionId: 'session-' + i,
+        createdAt: new Date(i * 1000).toISOString(), status: statuses[i] ?? 'succeeded',
+      }))
+      const simulation = {
+        ...runA, id: 'simulation', status: 'succeeded', sessionId: 'ses_swarm_123',
+        title: '[Autonomous Swarm Wave #1]', finalOutput: 'Autonomiczny artefakt Wave #1',
+        steps: [{ tool: 'orchestrator_sync' }, { tool: 'orchestrator_checkpoint_workstream' }],
+      }
+      await writeFile(runFile, JSON.stringify({ version: 1, runs: [...retained, legacyRun, simulation] }))
+      const mine = await restJson(apiReaderA, '/api/overview')
+      assert.equal(mine.status, 200)
+      assert.equal(mine.body.counts.runs, 205)
+      assert.equal(mine.body.counts.activeRuns, 4)
+      assert.deepEqual(mine.body.recentRuns.map((r: { id: string }) => r.id),
+        retained.slice(-6).reverse().map(r => r.id))
+      const other = await restJson(apiReaderB, '/api/overview')
+      assert.equal(other.body.counts.runs, 0)
+      assert.equal(other.body.counts.activeRuns, 0)
+      const operator = await restJson(adminToken, '/api/overview')
+      assert.equal(operator.body.counts.runs, 206)
+      assert.equal(operator.body.counts.activeRuns, 5)
+      assert.equal((await runStore.list(300)).length, 200, 'public pagination remains bounded')
+    } finally {
+      await writeFile(runFile, originalRuns)
+    }
 
     const costsB = await restJson(apiReaderB, '/api/costs')
     assert.equal(costsB.status, 200)

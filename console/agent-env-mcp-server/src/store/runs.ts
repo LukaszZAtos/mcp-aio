@@ -166,11 +166,32 @@ export class RunStore {
 
   // Exclude synthetic evidence before pagination. Raw audit and quota history
   // remain available through get(), listForActivity() and explicit history reads.
-  async list(limit = 50, access?: OwnerAccess, mode: 'measured' | 'history' = 'measured'): Promise<AgentRunRecord[]> {
+  private async visibleRuns(access: OwnerAccess | undefined, mode: 'measured' | 'history'): Promise<AgentRunRecord[]> {
     await this.init()
     const all = (await this.loadState()).runs.filter((r) =>
       canAccessOwner(r.tokenId, access) && (mode === 'history' || !isLegacySwarmSimulation(r)))
-    return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, Math.max(1, Math.min(limit, 200)))
+    return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async list(limit = 50, access?: OwnerAccess, mode: 'measured' | 'history' = 'measured'): Promise<AgentRunRecord[]> {
+    return (await this.visibleRuns(access, mode)).slice(0, Math.max(1, Math.min(limit, 200)))
+  }
+
+  /** Preserve the Guardian's recent history window without dropping older live runs. */
+  async listForGuardian(): Promise<AgentRunRecord[]> {
+    const runs = await this.visibleRuns(undefined, 'measured')
+    return runs.filter((run, index) => index < 80 || run.status === 'running')
+  }
+
+  /** Count all retained, visible runs from the same snapshot as the dashboard rows. */
+  async overview(access: OwnerAccess) {
+    const runs = await this.visibleRuns(access, 'measured')
+    return {
+      total: runs.length,
+      active: runs.filter(r => ['queued', 'running', 'awaiting_approval', 'cancelling'].includes(r.status)).length,
+      recent: runs.slice(0, 6),
+      sessionIds: access.operator ? [] : runs.map(r => r.sessionId),
+    }
   }
 
   async get(id: string, access?: OwnerAccess): Promise<AgentRunRecord | null> {
