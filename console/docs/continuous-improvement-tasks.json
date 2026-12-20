@@ -149,7 +149,7 @@
     {
       "round": 34,
       "planned": 6,
-      "landed": 1,
+      "landed": 2,
       "tasks": [
         {
           "taskIds": ["T112"],
@@ -177,7 +177,7 @@
           "r": "R354",
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
+          "status": "landed",
           "summary": "Path A name resolver: upstream tools get name__ prefix, reserved-set collision check against 382 built-ins and prior upstreams, collisions become name__2/name__3, invalid or oversized names skipped, deterministic restart-stable map; no TOOL_GROUPS change",
           "tests": ["name__ prefix", "built-in collision becomes name__2", "duplicate upstream tool collision", "invalid/oversized name skipped", "restart stability"],
           "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
@@ -214,7 +214,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). Tasks R353-R357 stay planned. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
+      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). R354/T114 adds offline name resolution and a serializable map. R353 and R355-R357 stay planned. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
     }
   ]
 }

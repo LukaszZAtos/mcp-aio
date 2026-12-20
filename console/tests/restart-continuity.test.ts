@@ -10,6 +10,7 @@
  *   npx tsx tests/restart-continuity.test.ts
  */
 import assert from 'node:assert/strict'
+import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -347,6 +348,10 @@ async function runFederationUpstreamRestartTests(): Promise<void> {
     assert.ok(!disk.includes(CANARY), 'the secret value must not reach disk')
     assert.ok(disk.includes(ENV_VAR), 'the env var name is stored')
 
+    const snapshotPath = join(dir, 'test-probe-snapshot.json')
+    const lists = [{ name: created.record.name, tools: [{ name: 'find' }, { name: 'find' }] },
+      { name: 'docs', tools: [{ name: 'help' }] }]
+    await writeFile(snapshotPath, JSON.stringify(resolveUpstreamNames(lists)))
     const second = new UpstreamStore(cfg, { resolveHost: noDns })
     assert.equal(second.start(), undefined, 'restart start() must not block')
     const loaded = await second.list()
@@ -354,6 +359,9 @@ async function runFederationUpstreamRestartTests(): Promise<void> {
     const probe = loaded.find((record) => record.name === 'uprestart')
     assert.ok(probe, 'enabled record is loaded')
     assert.equal(probe.id, created.record.id)
+    const replay = resolveUpstreamNames([lists[1], { name: probe.name, tools: lists[0].tools }])
+    assert.equal(JSON.stringify(replay), await readFile(snapshotPath, 'utf8'))
+    assert.equal(replay[1].tools[1].resolvedName, 'uprestart__find__2')
     assert.equal(probe.status, 'probing')
     assert.equal(probe.createdAt, created.record.createdAt)
     assert.equal(probe.auth?.envVar, ENV_VAR)

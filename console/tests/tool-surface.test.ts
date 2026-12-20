@@ -17,6 +17,7 @@
  *   npx tsx tests/tool-surface.test.ts
  */
 import assert from 'node:assert/strict'
+import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -145,6 +146,18 @@ async function freshSurfaceClient(base: string): Promise<string> {
 }
 
 async function main(): Promise<void> {
+  const { TOOL_GROUPS } = await import('../agent-env-mcp-server/src/tools/env.js')
+  const builtins = TOOL_GROUPS.flatMap(group => group.tools)
+  assert.equal(new Set(builtins).size, 382)
+  const [github, wiki] = resolveUpstreamNames([
+    { name: 'wiki', tools: [{ name: 'search' }] },
+    { name: 'github', tools: ['create_issue', 'search', 'search', 'search__2'].map(name => ({ name })) },
+  ], ['github__search'])
+  assert.deepEqual(github.tools.map(t => t.resolvedName),
+    ['github__create_issue', 'github__search__2', 'github__search__3', 'github__search__2__2'])
+  assert.equal(wiki.tools[0].resolvedName, 'wiki__search')
+  assert.deepEqual(TOOL_GROUPS.flatMap(group => group.tools), builtins)
+
   const home = join('/tmp', `tool-surface-test-${Date.now()}`)
   await mkdir(home, { recursive: true })
   const { createMcpAioApp } = await import('../server.js')

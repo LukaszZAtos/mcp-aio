@@ -18,6 +18,7 @@
  *   npx tsx tests/execution-security.test.ts
  */
 import assert from 'node:assert/strict'
+import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -2281,6 +2282,21 @@ async function testR155AgentLimitsHttp(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  const invalid = ['', 'bad.name', 'a/b', 'x'.repeat(65), 'a\n', 42, null, {}]
+  const [names] = resolveUpstreamNames([{ name: 'external', tools: [
+    ...invalid.map(name => ({ name })), { name: 'X'.repeat(64) },
+    ...Array.from({ length: 100 }, () => ({ name: 'read' })),
+  ] }])
+  assert.deepEqual(names.skippedTools, [
+    ...invalid.map((_, index) => ({ index, reason: 'invalid_name' })),
+    { index: invalid.length + 100, reason: 'collision_limit' },
+  ])
+  assert.equal(names.tools.length, 100)
+  assert.equal(names.tools.at(-1)?.resolvedName, 'external__read__99')
+  assert.ok(names.tools.every(t => t.resolvedName.length <= 120))
+  assert.throws(() => resolveUpstreamNames([{ name: 'bad__prefix', tools: [] }]))
+  assert.throws(() => resolveUpstreamNames(Array(2).fill({ name: 'duplicate', tools: [] })))
+
   testDigestPure()
   testUntrustedCorpus()
   await testUntrustedBinaryAndProvenance()
