@@ -1,3 +1,4 @@
+import { skillHistory } from '../src/lib/skill-history.js'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,6 +8,20 @@ import { extractConcepts, recommendSkill as consoleRecommendSkill } from '../src
 import { evaluateSkillRun, skillMarkerOf } from '../agent-env-mcp-server/src/lib/skill-run.js'
 import { SkillStore, type SkillRecord } from '../agent-env-mcp-server/src/store/skills.js'
 import { importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
+
+assert.deepEqual(skillHistory(undefined), [])
+assert.deepEqual(skillHistory([null, {}, { successful: 'false' }]), [])
+const at = '2026-12-20T05:30:00Z'
+assert.deepEqual(skillHistory([
+  { at, successful: true, reasons: [] },
+  { at, successful: false, reasons: ['no_calls', 'run_error', 'run_error'] },
+  { at: 'invalid', successful: false, reasons: ['constructor', 'unknown'] },
+]), [
+  { at: null, labels: ['skills.history.failed'] },
+  { at, labels: ['skills.history.noCalls', 'skills.history.runError'] },
+  { at, labels: ['skills.history.success'] },
+])
+assert.equal(skillHistory(Array(11).fill({ successful: false })).length, 10)
 
 const batch = {
   id: 'batch', kind: 'session-end', ts: '', status: 'ok' as const, resultTokens: 140,

@@ -1,3 +1,4 @@
+import { skillHistory } from '../lib/skill-history'
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { ExternalLink, ListChecks, RefreshCw } from 'lucide-react'
@@ -23,6 +24,7 @@ type SortKey =
 type SortDir = 'asc' | 'desc'
 
 interface SkillGateRow {
+  history: ReturnType<typeof skillHistory>
   skill: string | null
   slug: string | null
   status: SkillStatus | null
@@ -90,6 +92,7 @@ function parseRow(value: unknown, fallbackStatus: SkillStatus): SkillGateRow | n
     ? value.missing.filter((item): item is string => typeof item === 'string')
     : null
   return {
+    history: skillHistory(value.recent),
     skill: strOrNull(value.skill),
     slug: strOrNull(value.slug),
     status: statusOrNull(value.status) ?? fallbackStatus,
@@ -427,6 +430,23 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
                         {row.skill ?? __t('skills.noData')}
                         {row.slug && row.slug !== row.skill && (
                           <span className="block break-all text-muted-ink">{row.slug}</span>
+                        )}
+                        {row.history.length > 0 && (
+                          <details className="mt-1 break-normal font-sans">
+                            <summary className="cursor-pointer underline">
+                              {__t('skills.history.title', { count: formatNumber(row.history.length) })}
+                            </summary>
+                            <ol className="mt-1 w-56 max-w-full space-y-2">
+                              {row.history.map((run, i) => (
+                                <li key={i}>
+                                  <time className="block text-muted-ink" dateTime={run.at ?? undefined}>
+                                    {formatTimestamp(run.at)}
+                                  </time>
+                                  {run.labels.map(key => __t(key)).join(' · ')}
+                                </li>
+                              ))}
+                            </ol>
+                          </details>
                         )}
                       </td>
                       <td className="px-2 py-1.5">
