@@ -2172,7 +2172,38 @@ function detectQueryIntents(terms: QueryTerm[]): {
   return { intents: new Set(ordered), primary, negated }
 }
 
+// A quoted command inside a language exercise is text, even when it contains
+// an exact operational tool name. Keep specialist discovery in the caller's catalog.
+function languageRequest(text: string, command: string): string | null {
+  if (!/\s/.test(command)) return null
+  const request = text.replace(/^(?:please|prosze|can you|could you|czy mozesz) /, '')
+  if (/^(?:(?:can you|could you|czy mozesz)\s+)?(?:translate|przetlumacz(?:yc)?)\s+["'“„]/iu.test(command.replace(/ł/giu, 'l')) ||
+      /^(?:translate|przetlumacz(?:yc)?|tlumacz) (?:the |this |a )?(?:word|phrase|sentence|expression|slowo|fraze|zdanie|wyrazenie)\b/.test(request) ||
+      /^(?:what is|whats|jaki jest) (?:the )?(?:\w+ )?(?:translation of|odpowiednik slowa)\b/.test(request)) {
+    return 'translate translation tlumaczenie'
+  }
+  if (/^(?:give|find|suggest|podaj|znajdz|what is|whats) (?:me )?(?:a |an |the )?(?:synonym|antonym|another word|synonim|antonim)\b/.test(request)) {
+    return /\b(?:antonym|antonim)\b/.test(request)
+      ? 'antonym antonim thesaurus dictionary slownik'
+      : 'synonym synonim thesaurus dictionary slownik'
+  }
+  if (/^(?:is|are|czy) .*\b(?:grammatically|gramatycznie|passive voice|active voice|bezosobowe)\b/.test(request)) {
+    return 'grammar grammatical gramatyka'
+  }
+  if (/^(?:tell|write|make up|opowiedz|wymysl) (?:me )?(?:a )?(?:joke|zart|dowcip)\b/.test(request)) {
+    return 'joke jokes dowcip zart'
+  }
+  if (/^(?:what rhymes with|co sie rymuje|(?:find|give|podaj|uloz|znajdz) (?:a )?(?:rhyme|rym))\b/.test(request)) {
+    return 'rhyme rhymes rym rymy'
+  }
+  if (/^(?:explain|what does|wyjasnij|co oznacza) (?:the |znaczenie )?(?:idiom|expression|metaphor|metafora|zwrotu|wyrazenia)\b/.test(request)) {
+    return 'dictionary idiom slownik'
+  }
+  return null
+}
+
 function parseQuery(query: string): {
+  language: string | null
   terms: QueryTerm[]
   normalized: string
   expanded: string[]
@@ -2199,9 +2230,11 @@ function parseQuery(query: string): {
   const path = edit?.[2] ?? edit?.[3]?.replace(/[.,;:!?]+$/, '') ?? ''
   const editPath = /^(?:[a-z]:[\\/])?[\p{L}\p{N}_. /\\-]*\.[a-z0-9]{1,10}$/iu.test(path) && !/^v?\d+(?:\.\d+)+$/i.test(path)
   const grepText = /^(?:(?:find|search for)\s+files\s+(?:mentioning|containing)|(?:znajdz|wyszukaj)\s+pliki\s+zawierajace)\s+\S/iu
-  const rawNormalized = editPath ? 'edit workspace file'
+  const commandText = editPath ? 'edit workspace file'
     : grepText.test(command) ? 'grep text in workspace files'
     : normalizeText(query)
+  const language = languageRequest(commandText, command)
+  const rawNormalized = language ?? commandText
   const normalized = applyPhraseAliases(rawNormalized)
   const terms: QueryTerm[] = []
   const expanded = new Set<string>()
@@ -2411,6 +2444,7 @@ function parseQuery(query: string): {
     /(?<![\p{L}])лише\b[^]*\bневдал\w*\s+тест\w*/u.test(rawNormalized)
   return {
     terms,
+    language,
     normalized,
     expanded: [...expanded].sort(),
     intents,
@@ -3178,7 +3212,11 @@ export function searchToolCatalog(
   const query = parseQueryCached(options.query)
   const limit = Math.min(Math.max(options.limit ?? 8, 1), 8)
   const groupFilter = options.group ? options.group.trim().toLowerCase().replace(/^bridge$/, 'mcp_bridge') : null
-  const { candidates, idf, familyActions } = getCatalogState(entries, groupFilter)
+  const { candidates: available, idf, familyActions } = getCatalogState(entries, groupFilter)
+  const languageTerms = query.language?.split(' ')
+  const candidates = languageTerms
+    ? available.filter(tool => languageTerms.some(term => tool.nameTokens.has(term) || tool.titleTokens.has(term)))
+    : available
   if (candidates.length === 0 || query.terms.length === 0) return emptyResult(options.query)
   const hasWeatherConcept = query.terms.some(
     (term) =>
@@ -3206,7 +3244,7 @@ export function searchToolCatalog(
   // R13: rank with the same capability categories and keywords as capability_lookup.
   const capabilityBoost = new Map<string, number>()
   try {
-    const lookup = lookupCapabilities(options.query, 3)
+    const lookup = lookupCapabilities(query.language ?? options.query, 3)
     for (const [index, match] of lookup.matches.entries()) {
       const bonus = [6, 3, 1][index] ?? 0
       if (bonus === 0) continue

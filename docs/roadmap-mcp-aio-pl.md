@@ -382,3 +382,20 @@ Rozmiar odpowiedzi wyniósł 76 178 bajtów dla rankingu statycznego i 76 069
 dla rankingu z historią. Mierzymy zwracane propozycje bez wykonywania narzędzi.
 Wynik nie określa kosztu modelu ani powodzenia wykonania zadania. Zysk 0 p.p.
 nie spełnia progu 5 p.p. Ustawienia produkcyjne pozostają bez zmian.
+
+### Etap 4. Cytowane polecenia w pytaniach językowych
+
+W katalogu `console` uruchom `node --import tsx tests/language-intent.test.ts`.
+Test sprawdza 18 próśb językowych PL/EN na migawce narzędzi z historią użycia
+oraz osiem poleceń tłumaczenia po dodaniu przykładowego narzędzia zewnętrznego.
+Osobne przypadki sprawdzają wyszukiwanie tekstu w plikach, edycję i operacje na
+zadaniach. Dla rozpoznanych pytań językowych wyszukiwarka wymaga dopasowania
+specjalizacji w nazwie lub tytule narzędzia. Opis widoczny wyłącznie w polu
+`description` może nie wystarczyć do znalezienia zewnętrznego tłumacza.
+
+Powtórzenie pomiaru na zestawie z `82277836` dało 2/20 błędnych sugestii
+(wcześniej 9/20), po jednej w każdym języku. Pierwsze miejsce pozostało
+na poziomie 39/80, a pierwsza trójka 55/80. Na podstawowym zestawie
+wynik wyniósł 181/182, 182/182 i 0/24 błędnych sugestii. To ponowny
+pomiar na znanych scenariuszach. Przed decyzją o zmianie wag historii
+użycia potrzebny jest jeszcze niezależny pomiar.
