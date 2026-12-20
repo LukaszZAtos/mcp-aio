@@ -9,6 +9,58 @@ import { createServer } from 'node:http'
 import { fetchProviderModels, generateStructuredJsonWithProvider, runInferenceChatTurn, testInferenceProvider } from '../agent-env-mcp-server/src/ai/router.js'
 import { apiRequest, ApiRequestError, setMemoryBearerToken } from '../src/lib/api.js'
 
+import { observeDashboardRead } from '../src/server/dashboard-read.js'
+import type { LogLine } from '../agent-env-mcp-server/src/lib/structured-log.js'
+
+// Use real HTTP sockets so a dropped response cannot look like a completed 200.
+{
+  const events: LogLine[] = []
+  const server = createServer((req, res) => {
+    const path = req.url?.split('?')[0]
+    observeDashboardRead(res, '/api/overview', event => {
+      events.push(event)
+      if (event.msg === 'dashboard_read_pending') res.end('done')
+    }, path === '/slow' ? 5 : 5000)
+    if (path === '/drop') return res.destroy()
+    if (path === '/slow') return
+    res.statusCode = path === '/fail' ? 502 : 200
+    res.end('done')
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const addr = server.address()
+    assert.ok(addr && typeof addr !== 'string')
+    const get = (path: string) => fetch('http://127.0.0.1:' + addr.port + path + '?q=privatefixture', {
+      headers: { 'X-MCP-Request-Id': 'privatefixture', Authorization: 'Bearer privatefixture', Connection: 'close' },
+    })
+    const ok = await get('/ok')
+    await ok.text()
+    assert.equal(events.length, 0)
+    const failure = await get('/fail')
+    await failure.text()
+    assert.equal(failure.status, 502)
+    const id = failure.headers.get('x-mcp-request-id')
+    assert.match(id ?? '', /^[a-f0-9]{32}$/)
+    assert.notEqual(id, ok.headers.get('x-mcp-request-id'))
+    assert.equal(events[0]?.traceId, id)
+    await assert.rejects(get('/drop'), TypeError)
+    const slow = await get('/slow')
+    await slow.text()
+    assert.deepEqual(events.map(e => [e.msg, e.status]), [
+      ['dashboard_read_failed', '502'],
+      ['dashboard_read_interrupted', null],
+      ['dashboard_read_pending', null],
+      ['dashboard_read_slow', '200'],
+    ])
+    assert.equal(events[2]?.traceId, events[3]?.traceId)
+    assert.doesNotMatch(JSON.stringify(events), /privatefixture/)
+    console.log('PASS dashboard HTTP diagnostics: 502, interrupted, pending and slow reads')
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+}
+
 const originalFetch = globalThis.fetch
 try {
   let calls = 0

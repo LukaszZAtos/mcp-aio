@@ -421,6 +421,11 @@ async function main(): Promise<void> {
         },
         ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
       })
+      if (!init.method && (path === '/api/overview' || path === '/api/inference/providers')) {
+        const id = response.headers.get('x-mcp-request-id')
+        if (response.status === 200) assert.match(id ?? '', /^[a-f0-9]{32}$/, path)
+        if (response.status === 403) assert.equal(id, null, 'denied reads do not enter the dashboard handler')
+      }
       return { status: response.status, body: (await response.json()) as Record<string, any> }
     }
     const listA = await restJson(apiReaderA, '/api/artifacts')

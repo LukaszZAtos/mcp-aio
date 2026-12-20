@@ -106,6 +106,7 @@ import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
 import { registerConsolidatedRoutes } from './src/server/consolidated-routes.js'
 import { previousAssets } from './src/server/previous-assets.js'
+import { observeDashboardRead } from './src/server/dashboard-read.js'
 import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { ClientRootsRegistry } from './agent-env-mcp-server/src/lib/client-roots.js'
@@ -3178,6 +3179,7 @@ export async function createMcpAioApp(
 
   // --- Overview & Diagnostics ---
   app.get('/api/overview', requireScope('traces:read'), async (req, res) => {
+    observeDashboardRead(res, '/api/overview')
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       // R198: operator data in the overview requires the admin scope, not only
@@ -9126,6 +9128,7 @@ export async function createMcpAioApp(
 
   // --- Multi-Provider AI Inference REST API ---
   app.get('/api/inference/providers', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    observeDashboardRead(res, '/api/inference/providers')
     sendRedactedJson(res, 200, await stores.inference.listForAdmin())
   })
 

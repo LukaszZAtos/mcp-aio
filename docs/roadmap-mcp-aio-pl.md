@@ -1061,3 +1061,27 @@ nie rozpoznaje. Zmiana dotyczy nowych zapisów i nie czyści wcześniejszej hist
 Test `node --import tsx tests/usage-learning.test.ts` sprawdza poprawne
 i błędne wywołania, rozdzielenie równoczesnych żądań oraz brak przykładowych
 sekretów w stanie pamięci i w zapisanym pliku.
+
+### Etap 5 — diagnostyka odczytów panelu podczas aktualizacji
+
+Po sprawdzeniu uprawnień odczyty `/api/overview` i `/api/inference/providers`
+dostają losowy nagłówek odpowiedzi `X-MCP-Request-Id`. W dzienniku aplikacji
+odpowiada mu pole `traceId`. Pole `method` zawiera stałą ścieżkę bez parametrów.
+Identyfikator pochodzi z serwera. Dane uwierzytelniające i treść odpowiedzi
+nie trafiają do tych wpisów.
+
+| Zdarzenie | Interpretacja |
+| --- | --- |
+| `dashboard_read_pending` | Po 5 sekundach aplikacja wciąż obsługuje żądanie. |
+| `dashboard_read_slow` | Odczyt trwał co najmniej 5 sekund i zakończył się kodem poniżej 500. |
+| `dashboard_read_failed` | Aplikacja zakończyła odpowiedź HTTP 5xx. |
+| `dashboard_read_interrupted` | Połączenie zamknięto przed zakończeniem odpowiedzi. Pusty status oznacza brak wysłanych nagłówków. |
+
+W razie 502 porównaj czas i identyfikator z logami pośrednika i restartami
+usługi. Brak identyfikatora sam w sobie nie ustala przyczyny. Pośrednik może
+zastąpić odpowiedź, a proces może zakończyć się przed zapisem zdarzenia.
+Przy domyślnym poziomie logowania szybkie odpowiedzi 200 nie dodają wpisów.
+
+Testy w katalogu `console` uruchamiają polecenia
+`node --import tsx tests/inference-retry.test.ts` oraz
+`node --import tsx tests/large-results.test.ts`.
