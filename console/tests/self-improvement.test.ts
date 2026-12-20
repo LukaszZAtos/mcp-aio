@@ -17734,6 +17734,37 @@ async function runSecurityReviewSuite(tempRoot: string): Promise<void> {
     assert.equal(afterWindow.status, 200)
     const operatorToken = String(afterWindow.json?.sessionToken)
 
+    // Console reviews belong to the displayed revision. Replaying a review
+    // must not increase the rank or append a duplicate changelog note.
+    const registryPost = (action: string, body: Record<string, unknown>) =>
+      request('POST', '/api/coordination-hub/universal-registry/' + action, { token: operatorToken, body })
+    const fixture = {
+      slug: 'review-fixture', name: 'Review fixture', description: 'Test review',
+      authorAgentId: 'review-author', instructions: 'First version', syncToSkillStore: false,
+    }
+    const original = await registryPost('register', fixture)
+    assert.equal(original.status, 201)
+    const review = {
+      slug: fixture.slug, expectedVersionId: original.json?.entry.latestVersionId,
+      status: 'gold_standard', verificationNote: 'Tested',
+    }
+    const verified = await registryPost('verify', review)
+    assert.equal(verified.status, 200)
+    assert.deepEqual(verified.json?.entry.verifiedByAgents, ['review-author', 'console-admin'])
+    assert.equal(verified.json?.entry.verificationStatus, 'gold_standard')
+    assert.deepEqual((await registryPost('verify', review)).json, verified.json)
+    const revised = await registryPost('register', { ...fixture, instructions: 'Second version' })
+    assert.equal(revised.status, 201)
+    assert.equal(revised.json?.entry.verificationStatus, original.json?.entry.verificationStatus)
+    assert.equal(revised.json?.entry.effectivenessRankScore, original.json?.entry.effectivenessRankScore)
+    assert.deepEqual(revised.json?.entry.verifiedByAgents, ['review-author'])
+    assert.equal((await registryPost('verify', review)).status, 400)
+    const next = await registryPost('verify', {
+      ...review, expectedVersionId: revised.json?.entry.latestVersionId, verifierAgentId: 'reviewer',
+    })
+    assert.equal(next.status, 200)
+    assert.deepEqual(next.json?.entry.verifiedByAgents, ['review-author', 'reviewer'])
+
     // 3. A narrow scope list is not widened by the admin role.
     // The console redacts aenv_ strings in every API answer, so a token is
     // minted through the store the server reads, as an MCP host would.

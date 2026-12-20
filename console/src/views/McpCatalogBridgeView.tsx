@@ -305,7 +305,8 @@ export function McpCatalogBridgeView({
     }
   }
 
-  async function handleUregVerify(slug: string, status: 'peer_verified' | 'gold_standard') {
+  async function handleUregVerify(entry: UniversalRegistrySkillEntry, status: 'peer_verified' | 'gold_standard') {
+    const { slug } = entry
     setUregBusySlug(slug)
     setError(null)
     setFeedback(null)
@@ -314,7 +315,7 @@ export function McpCatalogBridgeView({
         method: 'POST',
         body: {
           slug,
-          verifierAgentId: 'auditor-gamma',
+          expectedVersionId: entry.latestVersionId,
           status,
           verificationNote: __t('zweryfikowano-z-katalogu-i-mostka-mcp-q1b7tu'),
         },
@@ -2329,7 +2330,7 @@ export function McpCatalogBridgeView({
                       <button
                         type="button"
                         disabled={uregBusySlug !== null || registryLoading}
-                        onClick={() => void handleUregVerify(item.slug, 'gold_standard')}
+                        onClick={() => void handleUregVerify(item, 'gold_standard')}
                         className="px-2.5 py-1 text-xs font-medium rounded border border-warn/40 bg-warn/10 text-ink hover:bg-warn/20 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         {__t('verify-gold-standard-2mac9j')}</button>

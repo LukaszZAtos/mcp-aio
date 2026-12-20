@@ -264,7 +264,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   const [uregSubmitting, setUregSubmitting] = useState(false)
   const [depResolution, setDepResolution] = useState<UniversalSkillDependencyResolution | null>(null)
   const [resolvingSlug, setResolvingSlug] = useState<string | null>(null)
-  const [pullTargetAgentId, setPullTargetAgentId] = useState('coder-beta')
+  const [pullTargetAgentId, setPullTargetAgentId] = useState('')
   const [pullingSlug, setPullingSlug] = useState<string | null>(null)
   const [verifyingSlug, setVerifyingSlug] = useState<string | null>(null)
 
@@ -294,6 +294,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
     try {
       const res = await apiRequest<AgentCoordinationHubOverview>('/api/coordination-hub')
       setData(res)
+      setPullTargetAgentId(current => res.agentPresence?.some(agent => agent.agentId === current) ? current : '')
       setError(null)
       if (!selectedSlotKey && res.blackboardSlots.length > 0) {
         setSelectedSlotKey(res.blackboardSlots[0]!.key)
@@ -1031,8 +1032,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
     }
   }
 
+  const targetId = pullTargetAgentId.trim()
+  const canPull = !loading && !error && !pullingSlug && targetId.length >= 2 && targetId.length <= 80 &&
+    (!data?.agentPresence?.length || data.agentPresence.some(agent => agent.agentId === targetId))
+
   async function handlePullSkillToAgent(slug: string) {
-    const targetId = pullTargetAgentId.trim() || 'coder-beta'
+    if (!canPull) return
     setPullingSlug(slug)
     setActionBanner(null)
     try {
@@ -1064,9 +1069,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   }
 
   async function handleVerifyUniversalSkill(
-    slug: string,
+    entry: UniversalRegistrySkillEntry,
     status: 'peer_verified' | 'gold_standard',
   ) {
+    const { slug } = entry
     setVerifyingSlug(slug)
     setActionBanner(null)
     try {
@@ -1076,7 +1082,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           method: 'POST',
           body: {
             slug,
-            verifierAgentId: 'auditor-gamma',
+            expectedVersionId: entry.latestVersionId,
             status,
           },
         },
@@ -3736,20 +3742,28 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-muted-ink whitespace-nowrap">
                   {__t('pull-do-agenta-juvzzp')}</span>
-                <select
-                  value={pullTargetAgentId}
-                  onChange={(e) => setPullTargetAgentId(e.target.value)}
-                  aria-label={__t('docelowy-agent-do-operacji-pull-wl3o6t')}
-                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-accent/40 bg-accent/5 text-xs font-mono font-semibold text-ink"
-                >
-                  {(data.agentPresence ?? []).map((ag) => (
-                    <option key={ag.agentId} value={ag.agentId}>
-                      {ag.agentId} ({ag.mountedSkillSlugs.length} {__t('skilli-77mgq4')}{' '}</option>
-                  ))}
-                  {!(data.agentPresence ?? []).some((a) => a.agentId === 'coder-beta') && (
-                    <option value="coder-beta">coder-beta</option>
-                  )}
-                </select>
+                {data.agentPresence?.length ? (
+                  <select
+                    value={pullTargetAgentId}
+                    onChange={(e) => setPullTargetAgentId(e.target.value)}
+                    aria-label={__t('docelowy-agent-do-operacji-pull-wl3o6t')}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-accent/40 bg-accent/5 text-xs font-mono font-semibold text-ink"
+                  >
+                    <option value="" disabled>—</option>
+                    {(data.agentPresence ?? []).map((ag) => (
+                      <option key={ag.agentId} value={ag.agentId}>
+                        {ag.agentId} ({ag.mountedSkillSlugs.length} {__t('skilli-77mgq4')}{' '}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    maxLength={80}
+                    value={pullTargetAgentId}
+                    onChange={(e) => setPullTargetAgentId(e.target.value)}
+                    aria-label={__t('docelowy-agent-do-operacji-pull-wl3o6t')}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-accent/40 bg-accent/5 text-xs font-mono font-semibold text-ink"
+                  />
+                )}
               </div>
             </div>
 
@@ -4049,7 +4063,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
-                          disabled={pullingSlug === entry.slug}
+                          disabled={!canPull}
                           onClick={() => void handlePullSkillToAgent(entry.slug)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-ok hover:bg-ok text-on-accent text-xs font-semibold cursor-pointer"
                         >
@@ -4057,7 +4071,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           <span>
                             {pullingSlug === entry.slug
                               ? __t('pobieranie-pull-kye9af')
-                              : __t('pull-do-0-dag-1xx43l', { 0: pullTargetAgentId })}
+                              : __t('pull-do-0-dag-1xx43l', { 0: targetId || '—' })}
                           </span>
                         </button>
                         <button
@@ -4075,7 +4089,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           type="button"
                           disabled={verifyingSlug === entry.slug}
                           onClick={() =>
-                            void handleVerifyUniversalSkill(entry.slug, 'gold_standard')
+                            void handleVerifyUniversalSkill(entry, 'gold_standard')
                           }
                           className="px-2.5 py-1.5 rounded border border-warn/40 bg-warn/10 hover:bg-warn/20 text-ink text-xs font-medium cursor-pointer"
                         >

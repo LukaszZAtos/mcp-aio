@@ -4807,6 +4807,10 @@ export class AgentCoordinationAndEnvHubStore {
         existing.instructions = cleanInstructions
         existing.authorAgentId = authorAgentId
         existing.latestVersionNumber = nextVersionNumber
+        // Each revision starts with the same review state as a new registration.
+        existing.verifiedByAgents = [authorAgentId]
+        existing.verificationStatus = 'peer_verified'
+        existing.effectivenessRankScore = computeUniversalSkillEffectivenessScore(existing).effectivenessRankScore
         existing.latestVersionId = nextVersionId
         existing.semver = nextSemver
         existing.contentSha256 = contentSha256
@@ -5053,12 +5057,14 @@ export class AgentCoordinationAndEnvHubStore {
   async verifyUniversalRegistrySkill(input: {
     slug: string
     verifierAgentId: string
+    expectedVersionId?: string
     status?: 'peer_verified' | 'gold_standard'
     verificationNote?: string
     promoteToGoldStandard?: boolean
   }): Promise<UniversalRegistrySkillEntry> {
     const cleanSlug = input.slug.trim().toLowerCase()
-    const cleanVerifier = input.verifierAgentId.trim() || 'auditor-gamma'
+    const cleanVerifier = input.verifierAgentId.trim()
+    if (!cleanVerifier) throw new Error('A verifier ID is required.')
     if (!cleanSlug) throw new Error('Give the skill or tool slug in the Universal Registry.')
 
     return withLock(this.lockDir, 'coordination-hub', async () => {
@@ -5068,18 +5074,23 @@ export class AgentCoordinationAndEnvHubStore {
         throw new Error(`No artifact "${input.slug}" in the MCP Universal Registry found.`)
       }
 
-      const verifiedSet = new Set([...(entry.verifiedByAgents ?? [entry.authorAgentId]), cleanVerifier])
+      if (input.expectedVersionId !== undefined && entry.latestVersionId !== input.expectedVersionId) {
+        throw new Error('The registry revision changed. Refresh before reviewing it.')
+      }
+      const verifiedSet = new Set(entry.verifiedByAgents ?? [entry.authorAgentId])
+      const newReviewer = !verifiedSet.has(cleanVerifier)
+      verifiedSet.add(cleanVerifier)
+      const status = entry.verificationStatus === 'gold_standard' || input.status === 'gold_standard' ||
+        input.promoteToGoldStandard || verifiedSet.size >= 2 ? 'gold_standard' : 'peer_verified'
+      if (!newReviewer && entry.verificationStatus === status) return cloneUniversalRegistryEntry(entry)
       entry.verifiedByAgents = Array.from(verifiedSet)
-      entry.verificationStatus =
-        input.status === 'gold_standard' || input.promoteToGoldStandard || entry.verifiedByAgents.length >= 2
-          ? 'gold_standard'
-          : 'peer_verified'
+      entry.verificationStatus = status
 
       if (input.verificationNote?.trim() && entry.versions[0]) {
         entry.versions[0].changelog = `${entry.versions[0].changelog} · [Verified by ${cleanVerifier}: ${input.verificationNote.trim()}]`
       }
 
-      entry.effectivenessRankScore = Math.min(99, entry.effectivenessRankScore + 2)
+      if (newReviewer) entry.effectivenessRankScore = Math.min(99, entry.effectivenessRankScore + 2)
       entry.updatedAt = new Date().toISOString()
 
       state.universalRegistry.sort((a, b) => b.effectivenessRankScore - a.effectivenessRankScore)

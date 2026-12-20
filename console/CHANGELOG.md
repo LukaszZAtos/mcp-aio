@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Registry review history
+
+- Bind console reviews to the displayed revision. Replaying a review keeps its score and changelog stable. Publishing a new revision resets its review list and status to the registration defaults while retaining usage totals.
+- Use the authenticated agent ID or console role for console reviews and require an explicit skill recipient in the coordination hub.
+
 ### Catalog refresh
 
 - Display tools without waiting for the coordination hub. Show registry errors with a separate retry. Pull requires an explicit agent selection or an entered ID when the registry has no agents. Clear the selection when the agent disappears.

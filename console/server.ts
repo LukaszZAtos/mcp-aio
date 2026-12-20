@@ -13847,7 +13847,8 @@ export async function createMcpAioApp(
   app.post('/api/coordination-hub/universal-registry/verify', requireScope('traces:write'), async (req, res) => {
     const schema = z.object({
       slug: z.string().min(2).max(100),
-      verifierAgentId: z.string().min(2).max(80),
+      verifierAgentId: z.string().trim().min(2).max(80).optional(),
+      expectedVersionId: z.string().min(1).max(80).optional(),
       status: z.enum(['peer_verified', 'gold_standard']).optional(),
       verificationNote: z.string().max(500).optional(),
     })
@@ -13859,7 +13860,9 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const entry = await stores.coordinationHub.verifyUniversalRegistrySkill(parsed.data)
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const verifierAgentId = parsed.data.verifierAgentId ?? (caller.agentId?.trim() || 'console-' + caller.role)
+      const entry = await stores.coordinationHub.verifyUniversalRegistrySkill({ ...parsed.data, verifierAgentId })
       hub.publish('coordination_hub_updated', {
         action: 'universal_skill_verified',
         slug: entry.slug,
