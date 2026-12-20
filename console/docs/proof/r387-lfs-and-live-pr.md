@@ -66,15 +66,31 @@ unchanged.
 ### Forced public upstream PASS run
 
 - Dispatch input: `force_live_upstream=true`, `live_upstream_url` empty.
-- Run URL: pending.
-- Step output: pending.
+- Run URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50620071991
+  (head `72a61e2d`, the R387 commit).
+- Job `Dependency and surface scan`, step 9 `Probe one public upstream once
+  (pull request or forced dispatch)`: completed success.
+- Step output:
+
+  ```text
+  2026-12-20T11:45:54.5988785Z PASS R379 PR live upstream https://mcp.deepwiki.com/mcp: contract ok (3 tools, cached)
+  ```
 
 ### Forced network-miss SKIP run
 
 - Dispatch input: `force_live_upstream=true`,
   `live_upstream_url=https://nonexistent-r387.invalid/mcp`.
-- Run URL: pending.
-- Step output: pending.
+- Run URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50621214346
+  (head `7d609aa3d5`, main after the R387 commit).
+- Job `Dependency and surface scan`, step 9 `Probe one public upstream once
+  (pull request or forced dispatch)`: completed success.
+- Step env showed `AGENT_ENV_LIVE_UPSTREAM_URL:
+  https://nonexistent-r387.invalid/mcp`.
+- Step output:
+
+  ```text
+  2026-12-20T11:52:12.2756240Z SKIP R379 PR live upstream https://nonexistent-r387.invalid/mcp: network unavailable (blocked_target:dns); last cached probe has 3 tools from 2026-12-20T11:45:54.597Z
+  ```
 
 ## 3. Gates and CI
 
@@ -95,4 +111,22 @@ The known `console/agent-env-mcp-server/src/store/rag-lexicon.ts:126` Polish
 diacritic failure did not occur on this rebased main; that file was not edited
 in R387.
 
-CI result after manual dispatch with the new input: pending.
+CI result after manual dispatch with the new input:
+
+- PASS run `50620071991` (head `72a61e2d`): overall `failure`, but the forced
+  live step `Probe one public upstream once (pull request or forced dispatch)`
+  succeeded with the PASS output above.
+- MISS run `50621214346` (head `7d609aa3d5`): overall `failure`, but the forced
+  live step succeeded with the SKIP output above and exited 0.
+- Check-runs for both heads: 49 total, 45 success, 4 failure. The failures are:
+  `Page against the repository` (known red, deploy credential),
+  `Deploy production site` (known red, deploy credential), and two
+  `Operator console` entries (push run and dispatch run).
+- The `Operator console` failure is step `Memory recall gate`:
+  `The RAG index exceeded the limit of 6000 chunks. Remove unneeded documents
+  before adding more.` It is not caused by R387: the push run `45845143`
+  (R386, before R387 was committed) already failed the same step on main.
+  It was left alone as outside R387 scope. The two known site checks stay red
+  on the missing deploy credential and were left alone.
+- The local `rag-lexicon.ts:126` Polish diacritic failure did not occur on this
+  run; that file was not edited.
