@@ -43,4 +43,6 @@ The earlier `52fd9b16` Guardian i18n red is no longer open on this base. `tests/
 
 ## Commits and CI
 
-PENDING.
+- Implementation commit: `9f28087a` — `T136 / R408: add dated SEP-3371 conformance watchlist and resolver check` (pushed to `main` after `afeea0b0`).
+- CI push run: `50672951549` on `9f28087a` — **completed success, 23/23 jobs success**, `https://github.com/LukaszZAtos/mcp-aio/actions/runs/50672951549`. The push started CI; no manual `workflow_dispatch` was needed.
+- This proof result is recorded in the follow-up `[skip ci]` proof commit.
