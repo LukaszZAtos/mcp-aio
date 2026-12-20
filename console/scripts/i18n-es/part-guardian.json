@@ -1,0 +1,5 @@
+{
+  "guardian.active": "Agent Health Guardian — Incidentes activos ({0}) · Ejecución {1}",
+  "guardian.sequence": "Errores en la secuencia ({0})",
+  "guardian.lastError": "Último error de la secuencia — {0}"
+}

@@ -8258,5 +8258,20 @@
     "key": "a11y.externalNewTab",
     "pl": "otwiera się w nowej karcie",
     "en": "opens in a new tab"
+  },
+  {
+    "key": "guardian.active",
+    "pl": "Agent Health Guardian — aktywne incydenty ({0}) · Uruchomienie {1}",
+    "en": "Agent Health Guardian — Active incidents ({0}) · Run {1}"
+  },
+  {
+    "key": "guardian.sequence",
+    "pl": "Liczba błędów w sekwencji ({0})",
+    "en": "Errors in sequence ({0})"
+  },
+  {
+    "key": "guardian.lastError",
+    "pl": "Ostatni błąd w sekwencji — {0}",
+    "en": "Last error in sequence — {0}"
   }
 ]

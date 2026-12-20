@@ -1,0 +1,5 @@
+{
+  "guardian.active": "Agent Health Guardian — Активні інциденти ({0}) · Запуск {1}",
+  "guardian.sequence": "Кількість помилок у послідовності ({0})",
+  "guardian.lastError": "Остання помилка в послідовності — {0}"
+}

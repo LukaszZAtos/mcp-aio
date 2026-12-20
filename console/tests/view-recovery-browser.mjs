@@ -104,13 +104,28 @@ try {
   // Malformed suggestion responses must not take down Dojo or overwrite its draft.
   responses['/api/runs'] = { runs: [] }
   responses['/api/dojo/templates'] = { templates: [] }
-  for (const name of ['auto-scale', 'personas', 'compare', 'health-guardian']) {
+  for (const name of ['auto-scale', 'personas', 'compare']) {
     await page.route('https://console.test/api/dojo/' + name, route => route.fulfill({ status: 204 }))
+  }
+  // A cascade can involve different tools. Its length is not the number
+  // of times the last tool failed. Historical incidents may sort first.
+  responses['/api/dojo/health-guardian'] = {
+    config: { repeatErrorThreshold: 2, loopSignatureWindow: 6, retryStepLimitBonus: 1, retryTokenBudgetMultiplier: 1 },
+    activeStuckCount: 2, activeIncidentIds: ['current', 'other'],
+    incidents: [
+      { id: 'old', runId: 'run-old', runStatus: 'failed' },
+      { id: 'current', runId: 'run-current', patternKind: 'consecutive_error_loop',
+        repeatingErrorCount: 3, errorSignature: 'env_check :: TIMEOUT' },
+      { id: 'other', runId: 'run-other' },
+    ],
   }
   await page.goto('https://console.test/?view=dojo&lang=en')
   await login()
   const analysisError = page.getByText('The task description could not be analysed in the Skill Suggestion Engine.')
   await analysisError.waitFor()
+  await page.getByText('Agent Health Guardian — Active incidents (2) · Run run-current', { exact: true }).waitFor()
+  await page.getByText('Errors in sequence (3) · Last error in sequence — env_check :: TIMEOUT', { exact: true }).waitFor()
+  console.log('PASS Guardian separates active incidents, sequence length and last error')
   responses['/api/dojo/skill-suggestions'] = {
     recommendedDojoPatch: { combinedSuccessRateLiftPct: 5 },
     detectedTaskDomains: [], alreadyUtilizedMcpTools: [],

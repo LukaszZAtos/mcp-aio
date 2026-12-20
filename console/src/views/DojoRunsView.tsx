@@ -2796,7 +2796,7 @@ export function DojoRunsView({
                           <div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                             <span>{__t('run-m3dddc')}{' '}{inc.runId}</span>
                             <span aria-hidden="true">·</span>
-                            <span>{__t('powtorzenia-gpwck1')}{' '}{inc.repeatingErrorCount}x</span>
+                            <span>{__t('guardian.sequence', { 0: inc.repeatingErrorCount })}</span>
                             <span aria-hidden="true">·</span>
                             <span>{__t('wzorzec-d8kad9')}{' '}{inc.patternKind}</span>
                           </div>
@@ -2826,7 +2826,7 @@ export function DojoRunsView({
                             {activeIncident.runTitle}
                           </h3>
                           <p className="text-xs font-mono text-danger">
-                            {__t('sygnatura-petli-8rg86z')}{activeIncident.repeatingErrorCount}{__t('x-powtorzenie-92o5ki')}{' '}{activeIncident.errorSignature}
+                            {__t('guardian.sequence', { 0: activeIncident.repeatingErrorCount })} · {__t('guardian.lastError', { 0: activeIncident.errorSignature })}
                           </p>
                         </div>
 
@@ -3774,11 +3774,11 @@ export function DojoRunsView({
                   <div className="flex items-center gap-2">
                     <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
                     <span className="text-xs font-semibold text-warn">
-                      {__t('agent-health-guardian-wykryto-egyil6')}{' '}{guardianData.activeStuckCount} {__t('zawieszony-proces-z-powtarzajaca-sie-w5x5e0')}{firstStuck.runId})
+                      {__t('guardian.active', { 0: guardianData.activeStuckCount, 1: firstStuck.runId })}
                     </span>
                   </div>
                   <p className="text-xs font-mono text-warn">
-                    {__t('sygnatura-ywojqp')}{firstStuck.repeatingErrorCount}{__t('x-blad-sw175r')}{' '}{firstStuck.errorSignature}
+                    {__t('guardian.sequence', { 0: firstStuck.repeatingErrorCount })} · {__t('guardian.lastError', { 0: firstStuck.errorSignature })}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
