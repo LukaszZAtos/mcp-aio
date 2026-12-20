@@ -816,6 +816,13 @@ async function main(): Promise<void> {
 
     // R203 (L2 round 22): operator config and state routes reject a traces:read
     // token without the admin scope; the admin token and operator session work.
+    const storageStatus = await restJson(adminToken, '/api/system/auto-update')
+    assert.equal(storageStatus.status, 200)
+    assert.ok(['ok', 'low', 'critical', 'unknown'].includes(storageStatus.body.storage.status))
+    assert.deepEqual(Object.keys(storageStatus.body.storage).sort(), ['availableBytes', 'status', 'totalBytes'])
+    const deniedStorage = await restJson(apiReaderA, '/api/system/auto-update')
+    assert.equal(deniedStorage.status, 403)
+    assert.equal(deniedStorage.body.storage, undefined)
     const operatorConfigRoutes = [
       '/api/policies',
       '/api/mcp-bridge/servers',

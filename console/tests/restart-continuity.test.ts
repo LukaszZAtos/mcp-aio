@@ -10,6 +10,8 @@
  *   npx tsx tests/restart-continuity.test.ts
  */
 import assert from 'node:assert/strict'
+import { storagePressure } from '../src/server/storage-pressure.js'
+
 import { startupTiming } from '../src/server/startup-timing.js'
 import { createHash, generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
@@ -29,6 +31,29 @@ import { runUpdateCommand } from '../agent-env-mcp-server/src/update-cli.js'
 import { releaseKeyIdFor, type TrustedReleaseKey } from '../src/server/release-manifest.js'
 import { UpstreamStore } from '../agent-env-mcp-server/src/federation/store.js'
 import type { RawPinnedResponse, SsrfOptions } from '../agent-env-mcp-server/src/lib/ssrf.js'
+
+{
+  const log: unknown[] = []
+  let free = 6
+  let calls = 0
+  const probe = storagePressure('/privatefixture', async () => {
+    calls++
+    if (free < 0) throw new Error('privatefixture')
+    return { blocks: 100, bsize: 4096, bavail: free }
+  }, line => log.push(line))
+  const [first, second] = await Promise.all([probe(), probe()])
+  assert.equal(calls, 1)
+  assert.deepEqual(first, { status: 'ok', totalBytes: 409600, availableBytes: 24576 })
+  assert.deepEqual(first, second)
+  for (free of [5, 4, 1, 0, -1, 101, 9]) await probe()
+  assert.deepEqual(log, [
+    { level: 'warning', msg: 'storage_pressure', status: 'low' },
+    { level: 'error', msg: 'storage_pressure', status: 'critical' },
+    { level: 'warning', msg: 'storage_pressure', status: 'unknown' },
+    { level: 'info', msg: 'storage_pressure', status: 'ok' },
+  ])
+  console.log('PASS storage pressure thresholds, transition logs, failures and concurrent reads')
+}
 
 function testConfig(home: string): Config {
   return {

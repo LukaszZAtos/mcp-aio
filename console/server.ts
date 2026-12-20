@@ -107,6 +107,7 @@ import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
 import { registerConsolidatedRoutes } from './src/server/consolidated-routes.js'
 import { previousAssets } from './src/server/previous-assets.js'
+import { storagePressure } from './src/server/storage-pressure.js'
 import { startupTiming } from './src/server/startup-timing.js'
 import { observeDashboardRead } from './src/server/dashboard-read.js'
 import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update.js'
@@ -1447,8 +1448,10 @@ export async function createMcpAioApp(
     })
   })
 
+  const measureStorage = storagePressure(stores.config.home)
   app.get('/api/system/auto-update', requireScope('admin'), async (_req, res) => {
-    sendRedactedJson(res, 200, await autoUpdate.snapshot())
+    const [update, storage] = await Promise.all([autoUpdate.snapshot(), measureStorage()])
+    sendRedactedJson(res, 200, { ...update, storage })
   })
 
   app.get('/api/auth/status', async (_req, res) => {
@@ -8880,10 +8883,12 @@ export async function createMcpAioApp(
   // R223 (G4): periodic SLO alert evaluation so a change is delivered even
   // when nobody opens the metrics screen. Repeating an unchanged evaluation
   // emits nothing.
+  if (!options?.disableScheduler) void measureStorage()
   let sloAlertTimerBusy = false
   const sloAlertTimer = options?.disableScheduler
     ? null
     : setInterval(() => {
+        void measureStorage()
         if (sloAlertTimerBusy) return
         sloAlertTimerBusy = true
         void (async () => {

@@ -1152,6 +1152,17 @@ usługi. Brak identyfikatora sam w sobie nie ustala przyczyny. Pośrednik może
 zastąpić odpowiedź, a proces może zakończyć się przed zapisem zdarzenia.
 Przy domyślnym poziomie logowania szybkie odpowiedzi 200 nie dodają wpisów.
 
+Konsola sprawdza miejsce na systemie plików katalogu danych MCP przy
+uruchomieniu i co pięć minut, gdy harmonogram jest aktywny. Administrator
+może odczytać bieżący pomiar w polu `storage` z `GET /api/system/auto-update`.
+Pole `availableBytes` pomija bloki zarezerwowane dla administratora systemu.
+Jeśli katalog aktualizacji jest na innym woluminie, sprawdź go oddzielnie.
+
+W dzienniku `storage_pressure` sygnalizuje zmianę stanu. Przyjęte progi to
+`low` przy maksymalnie 5% dostępnego miejsca i `critical` przy maksymalnie 1%.
+Stan `unknown` oznacza brak wiarygodnego pomiaru, a `ok` powrót powyżej
+progu ostrzeżenia. Pomiar nie uruchamia usuwania danych.
+
 Gdy konsola zaczyna nasłuchiwać po co najmniej 5 sekundach od startu
 procesu Node, emituje raz wpis `console_startup_slow`. Pole `durationMs`
 podaje czas od startu do nasłuchu, a `processCpuMs` sumę czasu CPU procesu.
