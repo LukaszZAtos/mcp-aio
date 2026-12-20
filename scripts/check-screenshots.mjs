@@ -69,6 +69,25 @@ function isAncestor(older, newer) {
   return git(['merge-base', '--is-ancestor', older, newer], { allowFailure: true }) !== null
 }
 
+function ensureHistory() {
+  if (git(['rev-parse', '--is-shallow-repository'], { allowFailure: true }) !== 'true') return
+  for (const args of [
+    ['fetch', '--unshallow', '--quiet', '--filter=blob:none', 'origin'],
+    ['fetch', '--unshallow', '--quiet', 'origin'],
+  ]) {
+    try {
+      execFileSync('git', args, {
+        cwd: ROOT,
+        stdio: ['ignore', 'ignore', 'pipe'],
+      })
+      if (git(['rev-parse', '--is-shallow-repository'], { allowFailure: true }) !== 'true') return
+    } catch {
+      // Try the next fetch form; if none succeeds the checks below report the
+      // missing commit or UI history instead of hiding the problem.
+    }
+  }
+}
+
 function sameViewport(value) {
   return (
     value &&
@@ -140,6 +159,7 @@ async function main() {
     problems.push(`manifest commit ${manifest.commit ?? '(missing)'} is not a full commit SHA-1`)
   }
 
+  ensureHistory()
   const uiRaw = git(['log', '-1', '--format=%H%x00%h%x00%s', '--', ...CONSOLE_UI_PATHS])
   const [uiCommit, uiShort, uiSubject] = uiRaw.split('\0')
   if (!uiCommit) {

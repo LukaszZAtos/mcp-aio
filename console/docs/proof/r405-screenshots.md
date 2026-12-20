@@ -67,7 +67,9 @@ exact reason when:
 2. the manifest SHA-256 does not match the bytes of the file on disk;
 3. the shot's recorded commit is older than the last commit touching the
    console UI it depicts (`console/src` excluding the `server/` API handlers,
-   or `console/index.html`), or is not a real commit in this repository;
+   or `console/index.html`), or is not a    real commit in this repository (in a shallow checkout such as CI's default
+   depth-1 clone, the gate first runs `git fetch --unshallow --filter=blob:none`
+   so commit and UI history are available);
 4. required fields are missing or wrong: route `overview`, viewport
    1440x900 @2, theme `phosphor`, predictable path, one shot per page
    language, no duplicate language/file/hash.
@@ -230,21 +232,21 @@ Real Chromium (`chromium_headless_shell` 1194) against the built preview
 
 | Measure | Before (R401 baseline on main) | After R405 | Limit |
 | --- | ---: | ---: | ---: |
-| Initial entry chunk | `index-CHuTJVxJ.js` | `index-SdbunmUh.js` | — |
-| Initial JS gzip level 9 | 90,086 B | **90,092 B** | **102,400 B** |
-| Headroom | 12,314 B | **12,308 B** | — |
+| Initial entry chunk | `index-CHuTJVxJ.js` | `index-yBAEGg6V.js` | — |
+| Initial JS gzip level 9 | 90,086 B | **90,089 B** | **102,400 B** |
+| Headroom | 12,314 B | **12,311 B** | — |
 
 `npm run build` reports `check-budget: main JS 88 kB gzip of 100 kB`,
 `check-budget: EN page 100.5 kB gzip of 120 kB` and `check-budget: within
 budget`. R405 adds no console UI or initial page JavaScript; the slight byte
 change is the refreshed site build identity (`src/build-id.ts` =
-`09037bc62b3e521b`) and assets from the new hero sources.
+`b24af1241aec041c`) and assets from the new hero sources.
 
 ## Local gate results
 
 | Check | Result |
 | --- | --- |
-| Root `npm run build` | PASS — includes `node scripts/check-screenshots.mjs --check`, `check-images` (6 hero, 186 gallery), `check-budget: within budget`; initial JS 90,092 B gzip |
+| Root `npm run build` | PASS — includes `node scripts/check-screenshots.mjs --check`, `check-images` (6 hero, 186 gallery), `check-budget: within budget`; initial JS 90,089 B gzip |
 | Root `npm run typecheck` | PASS — `tsc --noEmit` |
 | `cd console && npm run lint` | PASS — `tsc --noEmit` |
 | `cd console && npm run typecheck` | PASS — `tsc --noEmit` |
