@@ -124,10 +124,7 @@ function normalizeCollection(raw?: string): string {
   return clean
 }
 
-const TOKEN_ALIASES: Record<string, string> = {
-  maximum: 'max',
-  minimum: 'min',
-}
+const TOKEN_ALIASES = new Map([['maximum', 'max'], ['minimum', 'min']])
 
 // Query-side function words. They stay in indexed text, but they do not score
 // on their own; otherwise every chunk matches and trigram work dominates.
@@ -146,7 +143,7 @@ function tokenizeQuery(text: string): string[] {
 }
 
 function normalizeToken(token: string): string {
-  const aliased = TOKEN_ALIASES[token] ?? token
+  const aliased = TOKEN_ALIASES.get(token) ?? token
   if (aliased.length > 4 && aliased.endsWith('ies')) return `${aliased.slice(0, -3)}y`
   if (aliased.length > 3 && aliased.endsWith('s') && !aliased.endsWith('ss')) return aliased.slice(0, -1)
   return aliased
@@ -168,6 +165,36 @@ function tokenize(text: string): string[] {
     }
   }
   return out
+}
+
+// Keep the excerpt verbatim. For natural-language questions, center the
+// window on the densest group of distinct matching terms, including code
+// identifiers. Only the final page of hits needs this work.
+function evidenceExcerpt(text: string, query: string, terms: Set<string>): string {
+  const size = 700
+  if (text.length <= size) return text
+  const exact = text.toLowerCase().indexOf(query)
+  let start = 0
+  if (exact >= 0) {
+    start = exact - Math.min(160, Math.max(0, size - query.length))
+  } else {
+    let best = 0
+    const positions = new Map<string, number>()
+    for (const word of text.matchAll(/[\p{L}\p{N}_./-]+/gu)) {
+      const offset = word.index
+      const matches = tokenize(word[0]).filter(term => terms.has(term))
+      if (!matches.length) continue
+      for (const [term, pos] of positions) if (offset - pos > 480) positions.delete(term)
+      for (const term of matches) positions.set(term, offset)
+      if (positions.size > best) {
+        best = positions.size
+        start = Math.min(...positions.values()) - 100
+      }
+    }
+  }
+  start = Math.max(0, Math.min(start, text.length - size))
+  if (/[\uDC00-\uDFFF]/.test(text[start]!)) start--
+  return text.slice(Math.max(start, 0), Math.max(start, 0) + size).replace(/[\uD800-\uDBFF]$/, '')
 }
 
 function trigramMap(text: string): Map<string, number> {
@@ -669,7 +696,6 @@ export class RagStore {
       const triScore = baseScores[i]! > 0 || match >= 0 || titleExact
         ? cosineSimilarity(qTrigrams, trigramMap(`${chunk.title}\n${chunk.text}`))
         : 0
-      const excerptStart = Math.max(0, match - 160)
       const exactBonus = match >= 0 ? 1.25 : 0
       const hybridScore = baseScores[i]! + triScore * 3.0 + exactBonus
       if (hybridScore <= 0.12) continue
@@ -684,7 +710,7 @@ export class RagStore {
         chunkIndex: chunk.chunkIndex,
         startLine: chunk.startLine,
         endLine: chunk.endLine,
-        excerpt: chunk.text.slice(excerptStart, excerptStart + 700),
+        excerpt: chunk.text,
         tags: doc?.tags ?? [],
       })
     }
@@ -694,7 +720,10 @@ export class RagStore {
       query,
       collection: collectionFilter,
       totalCandidates: candidates.length,
-      hits: scored.slice(0, limit),
+      hits: scored.slice(0, limit).map(hit => ({
+        ...hit,
+        excerpt: evidenceExcerpt(hit.excerpt, lowerQuery, qSet),
+      })),
     }
   }
 

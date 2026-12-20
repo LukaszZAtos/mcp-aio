@@ -64,6 +64,31 @@ try {
   const natural = await store.search({ query: 'Where is the maximum number of retry attempts defined?', collection: 'retry', limit: 5 })
   assert.equal(natural.hits[0]?.sourcePath, 'retry-policy.ts', 'a natural-language query must rank the constant document first')
 
+  // The citation must actually contain the evidence, even for a paraphrase.
+  const source = ['// retry guide', ...Array(32).fill('// general implementation notes'),
+    'export const MAX_RETRY_ATTEMPTS = 7', 'class Worker { constructor() {} }'].join('\n')
+  await store.ingestText({ collection: 'evidence', title: 'policy.ts', sourcePath: 'policy.ts',
+    content: source, chunkSize: 2000 })
+  const evidence = await store.search({ collection: 'evidence', query: 'What is the maximum number of retry attempts?' })
+  const hit = evidence.hits[0]!
+  assert.equal(hit.sourcePath, 'policy.ts')
+  assert.ok(hit.excerpt.includes('MAX_RETRY_ATTEMPTS = 7'), 'excerpt must include the answer')
+  assert.ok(hit.excerpt.length <= 700)
+  assert.ok(source.split('\n').slice(hit.startLine - 1, hit.endLine).join('\n').includes(hit.excerpt))
+  assert.equal((await store.search({ collection: 'evidence', query: 'Where is the constructor?' })).hits.length, 1)
+  assert.deepEqual((await store.search({ collection: 'evidence', query: 'What is the lunar orbital velocity?' })).hits, [])
+
+  const policy = '📘'.repeat(460) + '\nTermin archiwizacji raportów wynosi 21 dni.\n' + '📗'.repeat(350)
+  await store.ingestText({ collection: 'evidence', title: 'raporty', sourcePath: 'raporty.md',
+    content: policy, chunkSize: 2000 })
+  const polish = await store.search({ collection: 'evidence', query: 'Jaki jest termin archiwizacji raportów?' })
+  assert.equal(polish.hits[0]?.sourcePath, 'raporty.md')
+  const excerpt = polish.hits[0]!.excerpt
+  assert.ok(excerpt.includes('21 dni') && policy.includes(excerpt))
+  assert.doesNotMatch(excerpt, /^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/)
+  assert.deepEqual((await store.search({ collection: 'retry', query: 'archiwizacji raportów' })).hits, [])
+  console.log('PASS RAG bilingual evidence excerpts, collection boundaries and unsupported question')
+
   // R332 / T101: the cached index must refresh after a workspace file changes.
   const refreshPath = join(dir, 'refresh.txt')
   await writeFile(refreshPath, 'alpha policy for the old release gate')

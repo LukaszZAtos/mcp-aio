@@ -172,3 +172,18 @@ w każdej z pięciu odpowiedzi równoległych (1410–2274 ms). W osobnym przebi
 `--catalog-only` pierwszy odczyt trwał 1335 ms, a dla 30 rozgrzanych odczytów
 mediana wyniosła 187 ms i p95 278 ms. Przy równoległych testach na hoście
 p95 wyniosło 1285 ms. Wyniki nie opisują obciążenia produkcji.
+
+### Etap 7. Dowód w cytacie RAG
+
+Test `node --import tsx tests/rag-index-integrity.test.ts` z katalogu
+console odtwarza przypadek, w którym właściwy plik zajmował pierwsze
+miejsce, ale zwrócone 700 znaków nie zawierało szukanej stałej. Po zmianie
+pytanie po angielsku zwraca fragment z wartością MAX_RETRY_ATTEMPTS,
+a pytanie po polsku zwraca termin 21 dni. Test sprawdza również źródło,
+zakres wierszy, granice kolekcji i brak trafień dla pytania o Księżyc.
+To pomiar cytatów. Nie ocenia odpowiedzi generowanych przez dostawcę LLM.
+
+Wynik z 2026-12-20 dla `node --import tsx scripts/memory-recall-eval.mts --gate --no-json`
+na 406 plikach i 5588 fragmentach wyniósł 67,5% recall@1 oraz 87,5% recall@5.
+Mediana czasu wyszukiwania wyniosła 120,842 ms, a p95 164,06 ms.
+Wszystkie cztery progi przeszły bez zmiany zestawu pytań.
