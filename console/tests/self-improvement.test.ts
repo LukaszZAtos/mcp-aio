@@ -1427,6 +1427,27 @@ async function runTests(): Promise<void> {
               return
             }
 
+            if (hasTools && !hasToolResult && allText.includes('batch-limit-probe duration')) {
+              // No response. The run deadline must stop inference before dispatch.
+              return
+            }
+            if (hasTools && !hasToolResult && allText.includes('batch-limit-probe')) {
+              res.end(JSON.stringify({
+                model: payload.model,
+                choices: [{
+                  message: {
+                    role: 'assistant',
+                    content: null,
+                    tool_calls: [1, 2, 3].map(id => ({
+                      id: 'batch-' + id, type: 'function', function: { name: 'env_overview', arguments: '{}' },
+                    })),
+                  },
+                  finish_reason: 'tool_calls',
+                }],
+              }))
+              return
+            }
+
             // Multi-step MCP tool calling inside Dojo Agent Run
             if (hasTools && !hasToolResult) {
               res.end(
@@ -1552,7 +1573,7 @@ async function runTests(): Promise<void> {
       const infHome = join(tempRoot, 'inference-env')
       const infCfg = testConfig(infHome)
       const { createMcpAioApp } = await import('../server.js')
-      const { app, stopBackground } = await createMcpAioApp(infCfg, {
+      const { app, stopBackground, stores: inferenceStores } = await createMcpAioApp(infCfg, {
         allowLocalInference: true,
         disableScheduler: true,
       })
@@ -1702,6 +1723,45 @@ async function runTests(): Promise<void> {
         assert.ok(finalRun.steps.some((s) => s.tool === 'env_overview'))
         assert.ok(finalRun.finalOutput?.includes('env_overview'))
         assert.ok(openaiChatCalls >= 4)
+
+        // One provider turn can request multiple tools. The budget applies to each dispatch.
+        await inferenceStores.skills.save({
+          name: 'batch-guard', description: 'Budget probe', instructions: 'Use env_overview.', overwrite: true,
+        })
+        for (const limit of ['steps', 'tokens', 'duration'] as const) {
+          const created = await fetch(`${base}/api/runs`, {
+            method: 'POST', headers: authHeaders,
+            body: JSON.stringify({
+              title: 'Batch limit ' + limit, prompt: 'batch-limit-probe ' + limit,
+              skillSlug: 'batch-guard', maxDurationMs: limit === 'duration' ? 5000 : 90000,
+              providerId: addNousBody.provider.id, allowedToolGroups: ['environment'],
+              maxSteps: limit === 'steps' ? 1 : 4, maxTokenBudget: limit === 'tokens' ? 500 : 24000,
+            }),
+          })
+          assert.equal(created.status, 201)
+          const { run } = await created.json() as { run: { id: string } }
+          let stopped: (PolledRun & { budgetExceeded?: string }) | undefined
+          for (let attempt = 0; attempt < 100; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 100))
+            const poll = await fetch(`${base}/api/runs/${run.id}`, { headers: authHeaders })
+            const data = await poll.json() as { run: PolledRun & { budgetExceeded?: string } }
+            if (['failed', 'timed_out', 'cancelled', 'succeeded'].includes(data.run.status)) { stopped = data.run; break }
+          }
+          assert.ok(stopped, 'batch must stop at the ' + limit + ' limit')
+          assert.equal(stopped.budgetExceeded, limit)
+          const expected = limit === 'duration' ? 0 : 1
+          assert.equal(stopped.status, limit === 'duration' ? 'timed_out' : 'failed')
+          assert.equal(stopped.stepsUsed, expected, limit + ' must stop the rest of the batch')
+          assert.equal(stopped.steps.filter(s => s.kind === 'tool_result').length, expected)
+        }
+
+        await inferenceStores.traces.waitForPending()
+        const gate = await inferenceStores.skillGate.report({ skill: 'batch-guard' })
+        const history = [...gate.candidates, ...gate.rejected].flatMap(item => item.recent)
+        assert.equal(history.length, 3)
+        assert.deepEqual(history.map(item => item.reasons), [
+          ['step_limit'], ['token_budget_exceeded'], ['no_calls', 'duration_limit'],
+        ])
 
         // Generate Reflection using the OpenAI-compatible provider
         const refRes = await fetch(`${base}/api/reflections/generate`, {

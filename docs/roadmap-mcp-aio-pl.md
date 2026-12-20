@@ -538,3 +538,10 @@ rejestracja rozpoczyna ocenę od zera. Wyniki sprzed naprawy są pomijane.
 Widok oceny rozróżnia takie wpisy i skille zainstalowane poza rejestrem.
 Lista instalacji wymaga dostępu do katalogu skilli. Brak tego uprawnienia
 nie blokuje odczytu samego raportu przez użytkownika z dostępem do śladów.
+
+### Etap 6. Limity w jednej odpowiedzi modelu
+
+W teście lokalnym model zwrócił trzy wywołania przy limicie jednego.
+Przed poprawką Dojo wykonywało trzy, po poprawce wykonuje jedno.
+Testy obejmują też wyczerpanie tokenów i czasu. Ocena skilla odróżnia
+te przyczyny od błędów narzędzi i zachowuje łączny koszt sesji.

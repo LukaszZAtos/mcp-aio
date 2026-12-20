@@ -23,6 +23,13 @@ If any condition fails, the run is unsuccessful, with `reasons` such as
 `no_calls`, `tool_error`, `user_cancelled` or `token_budget_exceeded`. The
 registry still stores its cost and duration.
 
+Dojo checks the remaining budget before each tool in a batch. A step or time
+limit records `step_limit` or `duration_limit`. A tool that also failed retains
+`tool_error`. For R9, Dojo records individual result sizes. The evaluator uses
+them only when the count and total match the trace and every size is a
+nonnegative safe integer. Otherwise it checks the aggregate conservatively.
+Existing gate outcomes are unchanged.
+
 ## Thresholds and environment variables
 
 All thresholds are fixed in `config.ts` with these defaults. Each one can be

@@ -442,7 +442,7 @@ export class AgentRunnerManager {
       const timer = setTimeout(() => {
         this.approvalWaiters.delete(approvalId)
         resolve({ decision: 'timeout', note: null })
-      }, Math.max(1_000, remainingMs))
+      }, Math.max(0, remainingMs))
 
       const onAbort = () => {
         clearTimeout(timer)
@@ -608,14 +608,15 @@ export class AgentRunnerManager {
 
       const messages: NormalizedChatMessage[] = [{ role: 'user', text: initialRun.prompt }]
 
-      let stepCount = 0
-      while (stepCount < initialRun.maxSteps) {
+      let stepCount = initialRun.stepsUsed
+      let tokensUsed = initialRun.tokensUsed
+      const stopIfLimited = async (checkSteps = true): Promise<boolean> => {
         if (controller.signal.aborted) {
           await this.stores.runs.transition(runId, 'cancelled', {
             errorReason: st(lang, 'ai-run-cancelled'),
           })
           this.hub.publish('run_updated', { runId, status: 'cancelled' })
-          return
+          return true
         }
 
         const elapsed = Date.now() - startedAtMs
@@ -625,22 +626,34 @@ export class AgentRunnerManager {
             errorReason: st(lang, 'ai-duration-limit', { 0: initialRun.maxDurationMs }),
           })
           this.hub.publish('run_updated', { runId, status: 'timed_out' })
-          return
+          return true
         }
 
-        const latestBeforeTurn = await this.stores.runs.get(runId)
-        if (latestBeforeTurn && latestBeforeTurn.tokensUsed >= initialRun.maxTokenBudget) {
+        if (tokensUsed >= initialRun.maxTokenBudget) {
           await this.stores.runs.transition(runId, 'failed', {
             budgetExceeded: 'tokens',
             errorReason: st(lang, 'ai-token-budget', {
-              0: latestBeforeTurn.tokensUsed,
+              0: tokensUsed,
               1: initialRun.maxTokenBudget,
             }),
           })
           this.hub.publish('run_updated', { runId, status: 'failed' })
-          return
+          return true
         }
 
+        if (checkSteps && stepCount >= initialRun.maxSteps) {
+          await this.stores.runs.transition(runId, 'failed', {
+            budgetExceeded: 'steps',
+            errorReason: st(lang, 'ai-steps-limit', { 0: initialRun.maxSteps }),
+          })
+          this.hub.publish('run_updated', { runId, status: 'failed' })
+          return true
+        }
+        return false
+      }
+
+      while (true) {
+        if (await stopIfLimited()) return
         if (this.governorGuard) {
           const govCheck = await this.governorGuard(runId, initialRun.sessionId, stepCount).catch(() => ({
             allowed: true,
@@ -660,7 +673,8 @@ export class AgentRunnerManager {
           }
         }
 
-        const remainingMs = Math.max(5_000, initialRun.maxDurationMs - elapsed)
+        if (await stopIfLimited()) return
+        const remainingMs = Math.max(1, initialRun.maxDurationMs - (Date.now() - startedAtMs))
         const turn = await runInferenceChatTurn({
           provider: resolved.provider,
           apiKey: resolved.apiKey,
@@ -673,6 +687,7 @@ export class AgentRunnerManager {
           signal: controller.signal,
         })
 
+        if (await stopIfLimited()) return
         messages.push({
           role: 'assistant',
           text: turn.text || undefined,
@@ -727,7 +742,8 @@ export class AgentRunnerManager {
         const toolResults: NormalizedToolResult[] = []
 
         for (const call of turn.toolCalls) {
-          if (controller.signal.aborted) break
+          // A single provider response may contain more calls than the remaining budget.
+          if (await stopIfLimited()) return
           stepCount += 1
           const toolName = call.name || 'unknown'
           const rawArgs = { ...call.args }
@@ -741,6 +757,7 @@ export class AgentRunnerManager {
           })
           this.hub.publish('run_updated', { runId, status: 'running', stepCount })
 
+          if (await stopIfLimited(false)) return
           const callStarted = Date.now()
           let mcpResult = await client.callTool({ name: toolName, arguments: rawArgs })
           let textOut = Array.isArray(mcpResult.content)
@@ -788,6 +805,7 @@ export class AgentRunnerManager {
             this.hub.publish('run_updated', { runId, status: 'running' })
 
             if (decision.decision === 'approved') {
+              if (await stopIfLimited(false)) return
               // Re-invoke exact same args; PolicyStore consumes the parameter-hash-bound approval
               mcpResult = await client.callTool({ name: toolName, arguments: rawArgs })
               textOut = Array.isArray(mcpResult.content)
@@ -810,7 +828,7 @@ export class AgentRunnerManager {
             limit: 1,
           })
           const matchedTraceId = recentTraces[0]?.id
-          await this.stores.runs.appendStep(runId, {
+          const afterCall = await this.stores.runs.appendStep(runId, {
             kind: mcpResult.isError ? 'error' : 'tool_result',
             title: mcpResult.isError
               ? st(lang, 'ai-tool-error-title', { 0: toolName })
@@ -821,6 +839,7 @@ export class AgentRunnerManager {
             tokens: estTokens,
             ...(matchedTraceId ? { traceId: matchedTraceId } : {}),
           })
+          tokensUsed = afterCall.tokensUsed
           this.hub.publish('run_updated', { runId, status: 'running' })
 
           toolResults.push({
@@ -836,19 +855,15 @@ export class AgentRunnerManager {
           toolResults,
         })
       }
-
-      // Exceeded maxSteps budget
-      await this.stores.runs.transition(runId, 'failed', {
-        budgetExceeded: 'steps',
-        errorReason: st(lang, 'ai-steps-limit', { 0: initialRun.maxSteps }),
-      })
-      this.hub.publish('run_updated', { runId, status: 'failed' })
     } catch (error) {
       const latest = await this.stores.runs.get(runId)
       if (latest && !['succeeded', 'failed', 'cancelled', 'timed_out'].includes(latest.status)) {
-        const finalState = controller.signal.aborted || latest.status === 'cancelling' ? 'cancelled' : 'failed'
+        const cancelled = controller.signal.aborted || latest.status === 'cancelling'
+        const timedOut = !cancelled && Date.now() - startedAtMs >= initialRun.maxDurationMs
+        const finalState = cancelled ? 'cancelled' : timedOut ? 'timed_out' : 'failed'
         await this.stores.runs.transition(runId, finalState, {
-          errorReason: describeError(error),
+          ...(timedOut ? { budgetExceeded: 'duration' as const } : {}),
+          errorReason: timedOut ? st(lang, 'ai-duration-limit', { 0: initialRun.maxDurationMs }) : describeError(error),
         })
         this.hub.publish('run_updated', { runId, status: finalState })
       }
@@ -872,6 +887,9 @@ export class AgentRunnerManager {
             skillSlug: initialRun.skillSlug, skillVersion: appliedSkillVersion, skillRunId: runId,
             calls: calls.length, cancelledByUser: finalRun.status === 'cancelled',
             budgetStop: finalRun.budgetExceeded === 'tokens',
+            runLimit: finalRun.budgetExceeded,
+            failedTool,
+            callResultTokens: calls.map(step => step.tokens ?? 0),
           } : {}),
         },
         ...(completed && appliedSkillVersion ? { resultTokens: calls.reduce((sum, step) => sum + (step.tokens ?? 0), 0) } : {}),

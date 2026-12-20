@@ -4,9 +4,27 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { approvedVersion, recommendSkill, searchSkillsLocalVector } from '../agent-env-mcp-server/src/lib/skill-vectors.js'
 import { extractConcepts, recommendSkill as consoleRecommendSkill } from '../src/lib/skill-recommend.js'
-import { skillMarkerOf } from '../agent-env-mcp-server/src/lib/skill-run.js'
+import { evaluateSkillRun, skillMarkerOf } from '../agent-env-mcp-server/src/lib/skill-run.js'
 import { SkillStore, type SkillRecord } from '../agent-env-mcp-server/src/store/skills.js'
 import { importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
+
+const batch = {
+  id: 'batch', kind: 'session-end', ts: '', status: 'ok' as const, resultTokens: 140,
+  meta: { calls: 2, callResultTokens: [70, 70] },
+}
+const budget = { perCallTokens: 100 }
+const scored = evaluateSkillRun(batch, budget)
+assert.equal(scored.successful, true)
+assert.equal(scored.costTokens, 140)
+for (const callResultTokens of [[101, 39], [70], [1, 1], [141, -1], undefined]) {
+  assert.deepEqual(evaluateSkillRun({ ...batch, meta: { calls: 2, callResultTokens } }, budget).reasons, ['token_budget_exceeded'])
+}
+for (const [runLimit, reason] of [['steps', 'step_limit'], ['duration', 'duration_limit'], ['tokens', 'token_budget_exceeded']]) {
+  const stopped = { ...batch, status: 'error' as const, meta: { ...batch.meta, runLimit } }
+  assert.deepEqual(evaluateSkillRun(stopped, budget).reasons, [reason])
+  const withError = evaluateSkillRun({ ...stopped, meta: { ...stopped.meta, failedTool: true } }, budget)
+  assert.ok(withError.reasons.includes('tool_error'))
+}
 
 const make = (slug: string) => ({
   slug, name: slug, description: '', instructions: '', latestVersion: 'v1', updatedAt: '2026-01-02T00:00:00Z',

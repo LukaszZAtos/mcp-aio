@@ -16,6 +16,8 @@ import type { TokenBudgetSettings } from './token-budget.js'
 export type SkillRunFailureReason =
   | 'no_calls'
   | 'tool_error'
+  | 'step_limit'
+  | 'duration_limit'
   | 'user_cancelled'
   | 'token_budget_exceeded'
 
@@ -61,7 +63,13 @@ export function evaluateSkillRun(
   if (calls < 1) reasons.push('no_calls')
 
   const errorText = typeof event.error === 'string' ? event.error.trim() : ''
-  if (event.status !== 'ok' || errorText.length > 0) reasons.push('tool_error')
+  const limit = event.kind === 'session-end' ? meta.runLimit : null
+  if (limit === 'steps') reasons.push('step_limit')
+  if (limit === 'duration') reasons.push('duration_limit')
+  const stoppedByLimit = limit === 'steps' || limit === 'duration' || limit === 'tokens'
+  if (errorText || meta.failedTool === true || (event.status !== 'ok' && !stoppedByLimit)) {
+    reasons.push('tool_error')
+  }
 
   const cancelledByUser =
     meta.cancelledByUser === true ||
@@ -75,7 +83,15 @@ export function evaluateSkillRun(
     meta.budgetStop === true ||
     meta.budgetPerCallStop === true ||
     tokenBudget?.state === 'stop'
-  const withinBudget = !budgetStop && costTokens <= Math.max(1, budget.perCallTokens)
+  // Dojo reports the sum for cost attribution. R9 limits each result separately.
+  // Keep the conservative aggregate check for old or inconsistent traces.
+  const results = meta.callResultTokens
+  const validBreakdown = event.kind === 'session-end' && Array.isArray(results) &&
+    results.length === calls && results.every(n => Number.isSafeInteger(n) && n >= 0) &&
+    results.reduce((sum, n) => sum + n, 0) === costTokens
+  const perCallLimit = Math.max(1, budget.perCallTokens)
+  const withinBudget = !budgetStop && limit !== 'tokens' &&
+    (validBreakdown ? results.every(n => n <= perCallLimit) : costTokens <= perCallLimit)
   if (!withinBudget) reasons.push('token_budget_exceeded')
 
   return {
