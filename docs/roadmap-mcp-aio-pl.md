@@ -949,3 +949,9 @@ jako `trainingId` do `POST /api/evals/suites/:id/run`. Zestaw musi sprawdzać
 przypisaną umiejętność i zawierać co najmniej jedną asercję. Zmiana wersji
 umiejętności powoduje odpowiedź HTTP 409. Po zakończeniu testu
 `GET /api/skill-matrix` uwzględnia zgodny, zaliczony przebieg tylko raz.
+
+W macierzy zespołu wybierz wiersz oczekującego szkolenia i otwórz listę
+benchmarków. Odczyt listy nie uruchamia modelu. Dopiero kliknięcie nazwy
+testu wysyła żądanie z identyfikatorem szkolenia i wersją umiejętności.
+Po uruchomieniu przejdź do Dojo przez odnośnik z identyfikatorem przebiegu.
+Po potwierdzeniu wyniku odnośnik pozostaje dostępny w historii szkolenia.

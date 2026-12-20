@@ -14,6 +14,7 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   AutoAssignedTrainingRecord,
+  EvalSuite,
   NavSection,
   RequirementPriority,
   SkillKnowledgeGap,
@@ -25,6 +26,77 @@ import type {
 interface TeamSkillMatrixViewProps {
   refreshSignal: number
   onNavigate: (section: NavSection, entityId?: string) => void
+}
+
+function TrainingVerification({ training, onNavigate }: {
+  training: AutoAssignedTrainingRecord
+  onNavigate: TeamSkillMatrixViewProps['onNavigate']
+}) {
+  const [suites, setSuites] = useState<EvalSuite[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [startedRunId, setRunId] = useState('')
+  const runId = training.evaluationId ? training.dojoRunId : startedRunId
+
+  async function loadSuites() {
+    setBusy(true)
+    setMessage('')
+    try {
+      const { suites } = await apiRequest<{ suites: EvalSuite[] }>(
+        `/api/evals?skillSlug=${encodeURIComponent(training.skillSlug)}`,
+      )
+      const matches = suites.filter(s => s.targetSkillSlug === training.skillSlug && s.assertions.length > 0)
+      if (matches.length) setSuites(matches)
+      else setMessage(__t('nie-znaleziono-zestawu-ewaluacyjnego-na5htx'))
+    } catch (error) {
+      setMessage(safeErrorMessage(error, __t('nie-udalo-sie-zaladowac-zestawu-vtn8qn')))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function verify(suite: EvalSuite) {
+    setBusy(true)
+    setMessage('')
+    try {
+      const { run } = await apiRequest<{ run: { id: string } }>(
+        `/api/evals/suites/${encodeURIComponent(suite.id)}/run`,
+        { method: 'POST', body: { trainingId: training.id, skillVersion: training.assignedVersion } },
+      )
+      setRunId(run.id)
+    } catch (error) {
+      setMessage(safeErrorMessage(error, __t('nie-udalo-sie-uruchomic-zestawu-415kfn')))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-1 flex max-w-xs flex-col items-end gap-1 whitespace-normal font-sans font-normal text-ink">
+      {runId ? (
+        <button type="button" className="text-accent hover:underline" onClick={() => onNavigate('dojo', runId)}>
+          {__t('otworz-przebieg-w-dojo-kr4sen')} · {runId}
+        </button>
+      ) : suites ? (
+        <>
+          {suites.map(suite => (
+            <button type="button" className="text-accent hover:underline" key={suite.id}
+              disabled={busy} onClick={() => verify(suite)}>
+              {__t('uruchomienie-u7t6ic')} · {suite.name}
+            </button>
+          ))}
+          <button type="button" disabled={busy} onClick={() => { setSuites(null); setMessage('') }}>
+            {__t('anuluj-kr93jw')}
+          </button>
+        </>
+      ) : (
+        <button type="button" className="text-accent hover:underline" disabled={busy} onClick={loadSuites}>
+          {busy ? __t('ladowanie-yhi63s') : __t('zweryfikuj-w-benchmarkach-0kn9uv')}
+        </button>
+      )}
+      {message && <span role="alert" className="text-danger">{message}</span>}
+    </div>
+  )
 }
 
 function proficiencyDotColor(level: SkillProficiencyLevel): string {
@@ -839,6 +911,11 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-ok">
                       {trn.status === 'in_progress' ? __t('w-trakcie-weryfikacji-in-progress-ciwup1') : trn.evaluationId ? __t('skills.history.success') : __t('brak-vgti7p')}
+                      {((trn.evaluationId && trn.dojoRunId) ||
+                        (trn.status === 'in_progress' && trn.assignedVersion &&
+                          skillsCatalog.some(s => s.slug === trn.skillSlug && s.latestVersion === trn.assignedVersion))) && (
+                        <TrainingVerification training={trn} onNavigate={onNavigate} />
+                      )}
                     </td>
                   </tr>
                 ))}

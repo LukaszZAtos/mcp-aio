@@ -61,6 +61,46 @@ try {
   assert.equal(documents, 2)
   assert.deepEqual(errors, [])
   console.log('PASS collaboration 502, navigation and explicit reload')
+  // Only an explicit choice of a compatible suite may start a training run.
+  const assignment = {
+    id: 'training-1', skillSlug: 'rotation', assignedVersion: 'v3', agentName: 'QA',
+    assignedAt: '2026-01-01T00:00:00Z', status: 'in_progress', addedToolGroups: [],
+  }
+  responses['/api/skill-matrix'] = {
+    summary: {}, agents: [], requirements: [], knowledgeGaps: [],
+    skillsCatalog: [{ slug: 'rotation', name: 'Rotation', latestVersion: 'v3', requiredToolGroups: [] }],
+    recentTrainings: [
+      assignment,
+      { ...assignment, id: 'old', assignedVersion: 'v2' },
+      { ...assignment, id: 'done', status: 'completed', evaluationId: 'ev-1', dojoRunId: 'past-run' },
+    ],
+  }
+  const suite = { id: 'suite-1', name: 'Rotation check', targetSkillSlug: 'rotation', assertions: [{}] }
+  responses['/api/evals'] = { suites: [
+    suite,
+    { ...suite, id: 'other', name: 'Other skill', targetSkillSlug: 'other' },
+    { ...suite, id: 'empty', name: 'Empty suite', assertions: [] },
+  ] }
+  const runs = []
+  await page.route('**/api/evals/suites/*/run*', route => {
+    runs.push([route.request().method(), new URL(route.request().url()).pathname, route.request().postDataJSON()])
+    return route.fulfill({ status: 202, json: { run: { id: 'run-proof-1' } } })
+  })
+  await page.locator('[data-nav-id="skill-matrix"]').click()
+  const verify = page.getByRole('button', { name: /Verify in the benchmarks/ })
+  await verify.waitFor()
+  assert.equal(await verify.count(), 1)
+  await page.getByRole('button', { name: /Open the run in Dojo · past-run/ }).waitFor()
+  await verify.click()
+  const run = page.getByRole('button', { name: /Run · Rotation check/ })
+  await run.waitFor()
+  assert.equal(await page.getByRole('button', { name: /Other skill|Empty suite/ }).count(), 0)
+  assert.deepEqual(runs, [])
+  await run.click()
+  await page.getByRole('button', { name: /Open the run in Dojo · run-proof-1/ }).waitFor()
+  assert.deepEqual(runs, [['POST', '/api/evals/suites/suite-1/run', { trainingId: 'training-1', skillVersion: 'v3' }]])
+  assert.deepEqual(errors, [])
+  console.log('PASS explicit training verification with matching suite and pinned version')
 } finally {
   await browser.close()
 }
