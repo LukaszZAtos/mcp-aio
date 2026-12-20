@@ -557,3 +557,11 @@ gdy podano ścieżkę jednego pliku. Przypadki obejmują testy
 Pomiar z 20 grudnia na 431 plikach i 5901 fragmentach przeszedł cztery
 progi stałego zestawu pytań. Recall@1 wyniósł 67,5%, recall@5 87,5%,
 mediana 100,445 ms i p95 115,487 ms.
+
+### Etap 7. Ochrona kolekcji RAG przy usuwaniu
+
+Test API w lokalnym katalogu tymczasowym potwierdził, że usunięcie
+`!!!` usuwało dokument z `default`. Po zmianie API zwraca HTTP 400,
+a jawne usunięcie `default` nadal działa. Do usuwania należy przekazać
+identyfikator z listy kolekcji. W wyszukiwaniu pominięcie pola
+`collection` przeszukuje wszystkie kolekcje, a pusty filtr jest błędem.

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { config } from '../agent-env-mcp-server/src/config.js'
-import { RagStore, type RagChunk } from '../agent-env-mcp-server/src/store/rag.js'
+import { InvalidRagCollectionError, RagStore, type RagChunk } from '../agent-env-mcp-server/src/store/rag.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'rag-integrity-'))
 try {
@@ -119,6 +119,20 @@ try {
   assert.equal((await store.search({ collection: 'filtered', query: 'omega' })).totalCandidates, 0)
   const allowed = await store.indexWorkspace({ path: 'refresh.txt', collection: 'filtered', extensions: ['TXT'] })
   assert.deepEqual(allowed.files, ['refresh.txt'])
+
+  // Invalid identifiers must not silently read, write or delete another collection.
+  await store.ingestText({ collection: 'team-one', title: 'sentinel', content: 'sentinel' })
+  const snapshot = await readFile(file, 'utf8')
+  for (const collection of ['', ' ', '!!!', '-oops', 'x'.repeat(50)]) {
+    await assert.rejects(store.deleteCollection(collection), InvalidRagCollectionError)
+    await assert.rejects(store.search({ query: 'needle', collection }), InvalidRagCollectionError)
+    await assert.rejects(store.ingestText({ ...doc, collection }), InvalidRagCollectionError)
+    await assert.rejects(store.indexWorkspace({ ...opts, collection }), InvalidRagCollectionError)
+  }
+  await assert.rejects(store.deleteCollection('team one'), InvalidRagCollectionError)
+  assert.equal(await readFile(file, 'utf8'), snapshot)
+  assert.equal(await store.deleteCollection('team-one'), 1)
+  assert.equal(await store.deleteCollection('team-one'), 0)
 
   // R339 / T105: the fixed regression gate uses artificial reports, so the
   // exit codes never depend on wall-clock timing or on the current corpus.

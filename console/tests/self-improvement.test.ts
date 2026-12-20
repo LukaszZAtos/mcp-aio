@@ -164,6 +164,76 @@ async function verifyBridgeDiscovery(gwBase: string, headers: Record<string, str
   assert.equal(described.tools[0].exampleCall.tool, 'bridge_weather_ext_get_forecast')
   assert.equal(typeof described.tools[0].exampleCall.args.city, 'string')
 }
+async function checkRagApi(
+  base: string,
+  authHeaders: Record<string, string>,
+  rag: import('../agent-env-mcp-server/src/store/rag.js').RagStore,
+): Promise<void> {
+  // Invalid collection names must never select the default collection for deletion.
+  await rag.ingestText({ title: 'sentinel', content: 'sentinel' })
+  const removeCollection = (name: string) => fetch(`${base}/api/rag/collections/${encodeURIComponent(name)}`, {
+    method: 'DELETE', headers: authHeaders,
+  })
+  const invalidDelete = await removeCollection('!!!')
+  const remaining = await rag.search({ query: 'sentinel', collection: 'default' })
+  assert.equal(remaining.hits.length, 1)
+  assert.equal(invalidDelete.status, 400)
+  const validDelete = await removeCollection('default')
+  assert.equal(validDelete.status, 200)
+  assert.deepEqual(await validDelete.json(), { removedCount: 1 })
+
+  // 11b. Local RAG workspace indexing (excluding .env) + hybrid search with line citations
+  const idxRes = await fetch(`${base}/api/rag/index-workspace`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({
+      path: '.',
+      collection: 'codebase',
+      maxFiles: 20,
+    }),
+  })
+  assert.equal(idxRes.status, 200)
+  const idxBody = (await idxRes.json()) as {
+    indexedFiles: number
+    files: string[]
+  }
+  assert.equal(idxBody.indexedFiles, 1)
+  assert.ok(idxBody.files.includes('src/billing.ts'))
+  assert.ok(!idxBody.files.some((f) => f.includes('.env')))
+
+  const secretSearchRes = await fetch(`${base}/api/rag/search`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ query: 'never_index_this_secret_12345' }),
+  })
+  const secretSearchBody = (await secretSearchRes.json()) as {
+    hits: unknown[]
+  }
+  assert.equal(secretSearchBody.hits.length, 0, '.env secrets must never appear in RAG index')
+
+  const ragSearchRes = await fetch(`${base}/api/rag/search`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({
+      query: 'handleBillingWebhook invoice ledger',
+      collection: 'codebase',
+    }),
+  })
+  assert.equal(ragSearchRes.status, 200)
+  const ragSearchBody = (await ragSearchRes.json()) as {
+    hits: Array<{
+      sourcePath: string | null
+      startLine: number
+      endLine: number
+      excerpt: string
+    }>
+  }
+  assert.ok(ragSearchBody.hits.length >= 1)
+  assert.equal(ragSearchBody.hits[0]?.sourcePath, 'src/billing.ts')
+  assert.equal(ragSearchBody.hits[0]?.startLine, 1)
+  assert.ok(ragSearchBody.hits[0]?.excerpt.includes('handleBillingWebhook'))
+}
+
 async function runTests(): Promise<void> {
   const tempRoot = await mkdtemp(join(tmpdir(), 'mcp-aio-test-'))
   try {
@@ -1963,56 +2033,7 @@ async function runTests(): Promise<void> {
           Authorization: `Bearer ${sessionToken}`,
         }
 
-        // 11b. Local RAG workspace indexing (excluding .env) + hybrid search with line citations
-        const idxRes = await fetch(`${base}/api/rag/index-workspace`, {
-          method: 'POST',
-          headers: authHeaders,
-          body: JSON.stringify({
-            path: '.',
-            collection: 'codebase',
-            maxFiles: 20,
-          }),
-        })
-        assert.equal(idxRes.status, 200)
-        const idxBody = (await idxRes.json()) as {
-          indexedFiles: number
-          files: string[]
-        }
-        assert.equal(idxBody.indexedFiles, 1)
-        assert.ok(idxBody.files.includes('src/billing.ts'))
-        assert.ok(!idxBody.files.some((f) => f.includes('.env')))
-
-        const secretSearchRes = await fetch(`${base}/api/rag/search`, {
-          method: 'POST',
-          headers: authHeaders,
-          body: JSON.stringify({ query: 'never_index_this_secret_12345' }),
-        })
-        const secretSearchBody = (await secretSearchRes.json()) as {
-          hits: unknown[]
-        }
-        assert.equal(secretSearchBody.hits.length, 0, '.env secrets must never appear in RAG index')
-
-        const ragSearchRes = await fetch(`${base}/api/rag/search`, {
-          method: 'POST',
-          headers: authHeaders,
-          body: JSON.stringify({
-            query: 'handleBillingWebhook invoice ledger',
-            collection: 'codebase',
-          }),
-        })
-        assert.equal(ragSearchRes.status, 200)
-        const ragSearchBody = (await ragSearchRes.json()) as {
-          hits: Array<{
-            sourcePath: string | null
-            startLine: number
-            endLine: number
-            excerpt: string
-          }>
-        }
-        assert.ok(ragSearchBody.hits.length >= 1)
-        assert.equal(ragSearchBody.hits[0]?.sourcePath, 'src/billing.ts')
-        assert.equal(ragSearchBody.hits[0]?.startLine, 1)
-        assert.ok(ragSearchBody.hits[0]?.excerpt.includes('handleBillingWebhook'))
+        await checkRagApi(base, authHeaders, stores.rag)
 
         // 11c. Multi-step Workflow chaining RAG search -> Memory write via {{steps.*.output}}
         const wfCreateRes = await fetch(`${base}/api/workflows`, {

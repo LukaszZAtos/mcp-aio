@@ -116,12 +116,18 @@ const IGNORED_PATH_SEGMENTS = new Set([
 const SENSITIVE_FILE_RE =
   /(?:^|\/)(?:\.env(?:\..+)?|id_rsa.*|id_ed25519.*|.*\.(?:pem|key|p12|pfx|jks|crt|sqlite|db|lock))$/i
 
+export class InvalidRagCollectionError extends Error {
+  constructor() {
+    super('Invalid RAG collection name. Use the collection identifier from the collection list.')
+  }
+}
+
 function normalizeCollection(raw?: string): string {
   const clean = (raw ?? 'default')
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
-  if (!clean || !COLLECTION_RE.test(clean)) return 'default'
+  if (!COLLECTION_RE.test(clean)) throw new InvalidRagCollectionError()
   return clean
 }
 
@@ -610,7 +616,7 @@ export class RagStore {
         hits: [],
       }
     }
-    const collectionFilter = input.collection?.trim() ? normalizeCollection(input.collection) : null
+    const collectionFilter = input.collection === undefined ? null : normalizeCollection(input.collection)
     const limit = Math.min(Math.max(input.limit ?? 8, 1), 30)
 
     const cached = await this.readSearchCache()
@@ -745,7 +751,9 @@ export class RagStore {
   }
 
   async deleteCollection(collection: string): Promise<number> {
-    const col = normalizeCollection(collection)
+    // Never slugify a destructive target. Only accept an actual collection ID.
+    if (!COLLECTION_RE.test(collection)) throw new InvalidRagCollectionError()
+    const col = collection.toLowerCase()
     return withLock(this.lockDir, 'rag-index', async () => {
       const data = await this.readFile()
       const before = data.documents.length

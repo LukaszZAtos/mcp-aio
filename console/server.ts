@@ -129,6 +129,7 @@ import {
   collectKpiReport,
   type ContinuousImprovementDeps,
 } from './agent-env-mcp-server/src/tools/continuous-improvement.js'
+import { InvalidRagCollectionError } from './agent-env-mcp-server/src/store/rag.js'
 import { RunAdmissionError } from './agent-env-mcp-server/src/store/runs.js'
 import {
   AGENT_ID_PATTERNS,
@@ -9390,9 +9391,14 @@ export async function createMcpAioApp(
   })
 
   app.delete('/api/rag/collections/:name', requireScope('admin'), async (req, res) => {
-    const removedCount = await stores.rag.deleteCollection(req.params.name!)
-    if (removedCount > 0) hub.publish('rag_updated', { action: 'collection_deleted', collection: req.params.name! })
-    sendRedactedJson(res, 200, { removedCount })
+    try {
+      const removedCount = await stores.rag.deleteCollection(req.params.name!)
+      if (removedCount > 0) hub.publish('rag_updated', { action: 'collection_deleted', collection: req.params.name! })
+      sendRedactedJson(res, 200, { removedCount })
+    } catch (error) {
+      if (!(error instanceof InvalidRagCollectionError)) throw error
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
   })
 
   // --- Multi-Step Workflows & Pipelines ---
