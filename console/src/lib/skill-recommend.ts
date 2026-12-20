@@ -261,6 +261,26 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
 // Require both the object and the operation. For example, a request to
 // rotate an image should not trigger a file compression procedure.
 const PROCEDURES: Record<string, [string[], string[]]> = {
+  backup_creation: [
+    ['backup', 'snapshot', 'zapasow'],
+    ['create', 'creation', 'make', 'utworz', 'wykonaj', 'zrob'],
+  ],
+  database_recovery: [
+    ['backup', 'snapshot', 'database', 'postgres', 'kopi', 'zapasow'],
+    ['restore', 'recovery', 'recover', 'odtworz', 'przywroc'],
+  ],
+  credential_redaction: [
+    ['secret', 'sekret', 'credential', 'password', 'hasl', 'token'],
+    ['redact', 'mask', 'zamask', 'ukryj', 'anonimiz', 'zanonimiz'],
+  ],
+  log_compression: [
+    ['log', 'logs', 'logi', 'logow', 'dziennik'],
+    ['compress', 'kompres', 'skompres'],
+  ],
+  intermittent_test: [
+    ['test', 'spec'],
+    ['flaky', 'intermittent', 'niestabiln', 'sporadyczn', 'czasem'],
+  ],
   certificate_renewal: [
     ['certificat', 'certyfikat', 'tls', 'ssl'],
     ['renew', 'odnow', 'wygas', 'expir', 'przedluz'],
@@ -288,6 +308,11 @@ const PROCEDURES: Record<string, [string[], string[]]> = {
 }
 
 const CONCEPT_LABEL_PL: Record<string, string> = {
+  backup_creation: 'backup creation',
+  database_recovery: 'database recovery',
+  credential_redaction: 'credential redaction',
+  log_compression: 'log compression',
+  intermittent_test: 'intermittent test failures',
   certificate_renewal: 'certificate renewal',
   image_compression: 'image compression',
   spreadsheet_export: 'spreadsheet export',
@@ -590,13 +615,18 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
     const nameHits = terms.filter(t => names.has(t)).length
     const wordHits = terms.filter(t => words.has(t)).length
     const nameConcepts = extractConcepts(title).filter(c => concepts.includes(c))
-    const metaConcepts = extractConcepts(metadata).filter(c => concepts.includes(c))
+    const available = extractConcepts(metadata)
+    const metaConcepts = available.filter(c => concepts.includes(c))
     const procedure = metaConcepts.some(c => Object.hasOwn(PROCEDURES, c))
     const explicit = mentioned.has(slug)
     // A random projection collision alone is never evidence of relevance.
     if (!explicit && !nameHits && !nameConcepts.length && !metaConcepts.length && !wordHits) continue
     const cosine = Math.max(0, cosineSimilarity(qVec, buildLocalSemanticVector(docText)))
-    const similarity = explicit ? 1 : Math.min(0.99,
+    // Shared domain terms can saturate both scores. Reserve the top
+    // confidence band for a matching operation when the query specifies one.
+    const mismatch = !procedure && concepts.some(c => Object.hasOwn(PROCEDURES, c)) &&
+      available.some(c => Object.hasOwn(PROCEDURES, c))
+    const similarity = explicit ? 1 : Math.min(mismatch ? 0.85 : 0.99,
       (procedure ? 0.24 : 0) + cosine * 0.35 + Math.min(0.48, nameHits * 0.24) + Math.min(0.24, wordHits * 0.08) +
       Math.min(0.42, nameConcepts.length * 0.21) + Math.min(0.2, metaConcepts.length * 0.1))
 
@@ -619,16 +649,22 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
 // Automatic routing is stricter than browsing. An ambiguous query should not
 // silently select a procedure, even if it happens to rank first.
 export function recommendSkill<S extends SkillVectorRecord>(skills: S[], query: string): LocalSkillMatch<S> | null {
+  // Negative instructions may mention a skill by its exact slug.
+  const normalized = normalizePolish(query).replace(/\s+/g, ' ')
+  if (/\b(?:do not|don t|never|avoid|nie (?:uzywaj|uzyj|uruchamiaj|uruchom|przywracaj|przywroc|tworz|odtwarzaj))\b/.test(normalized)) return null
   const [first, second] = searchSkillsLocalVector(skills, query, 2)
   // Only an explicit identifier scores 1. Two named skills still require a choice.
   if (first?.similarity === 1 && second?.similarity !== 1) return first
   if (!first || first.similarity < 0.32 || (second && first.similarity - second.similarity < 0.08)) return null
+  // The missing alternative may not be installed. A single result is
+  // still not permission to choose between two requested procedures.
+  const requested = new Set(extractConcepts(query).filter(c => Object.hasOwn(PROCEDURES, c)))
+  if (requested.size > 1) return null
   // Keep related procedures visible in search, but don't automatically
   // compress an image when the user asked to rotate it.
   const procedures = extractConcepts(first.skill.name + ' ' + first.skill.description)
     .filter(c => Object.hasOwn(PROCEDURES, c))
   if (procedures.length) {
-    const requested = new Set(extractConcepts(query))
     if (!procedures.some(c => requested.has(c))) return null
   }
   // A shared domain is not a choice between procedures. Repetition of the

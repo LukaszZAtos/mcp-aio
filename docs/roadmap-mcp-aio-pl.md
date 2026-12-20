@@ -219,3 +219,21 @@ Może korzystać z innych źródeł, podając ich pochodzenie. Samo trafienie
 nie dowodzi odpowiedzi na pytanie. Test `node --import tsx tests/context-optimizer.test.ts`
 w katalogu console sprawdza pięć stanów, zachowanie notatki przy awarii
 indeksu oraz zgodność rozpoznawania słowa maximum i identyfikatora MAX.
+
+### Dobór skilli przy podobnych procedurach
+
+W katalogu console uruchom `npm run eval:skills` i `npm run eval:transfer`.
+Przy wspólnych słowach domenowych dwie procedury potrafiły uzyskać 0,99
+za różne operacje. Przy rozpoznanej czynności procedura dotycząca innej
+operacji ma teraz ograniczony wynik. Automatyczny wybór wstrzymuje się
+przy kilku rozpoznanych procedurach i wybranych formach zakazu PL/EN.
+Reguły nie rozpoznają wszystkich parafraz ani złożonej negacji.
+
+Na 72 przykładach regresyjnych poprawny wybór wzrósł z 46 do 48 na 48,
+a liczba błędnych wyborów dla pytań niejednoznacznych spadła z 1 do 0.
+Próba related obejmuje 26 przykładów używanych podczas projektowania.
+Na osobnej próbie neighbors z sześcioma innymi procedurami i 24 pytaniami
+porównano wersję 882e8b5a ze zmianą. Poprawne wybory dla obsługiwanych zadań
+wzrosły z 6 do 10 na 12. Błędne wybory w całej próbce spadły z 9 do 0.
+Bez wyboru pozostały nocna kopia i sprawdzenie sumy kontrolnej. To dane
+syntetyczne. Kolejne zmiany wymagają nowej próby do oceny generalizacji.

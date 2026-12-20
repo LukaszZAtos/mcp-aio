@@ -89,3 +89,70 @@ const wrong = predictions.filter(r => r.selected && r.selected !== r.expected).l
 console.log(JSON.stringify({ sample: 'holdout', queries: predictions.length, supported: supported.length, correct, wrong }))
 assert(correct >= 9)
 assert.equal(wrong, 0)
+
+// Closely related operations share the same engine, object and vocabulary.
+const related = [
+  ['snapshot-create', 'Database backup creation', 'Create a snapshot of a Postgres database.'],
+  ['snapshot-restore', 'Database recovery', 'Restore a Postgres database from a backup.'],
+  ['plan-inspect', 'Database query analysis', 'Inspect slow queries and indexes in Postgres.'],
+  ['log-clean', 'Credential redaction', 'Mask passwords in service logs.'],
+  ['log-archive', 'Log compression', 'Compress older service logs to save disk space.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+
+const adjacent = [
+  ['snapshot-create', 'Zrób kopię zapasową bazy Postgres.', 'Create a new Postgres backup.'],
+  ['snapshot-restore', 'Przywróć bazę Postgres z kopii.', 'Restore Postgres from yesterday’s snapshot.'],
+  ['plan-inspect', 'Sprawdź powolne zapytania Postgres.', 'Inspect the slow queries in Postgres.'],
+  ['log-clean', 'Zamaskuj hasła w logach usługi.', 'Redact passwords from the service logs.'],
+  ['log-archive', 'Skompresuj starsze logi usługi.', 'Compress the older service logs.'],
+  [null, 'Przejrzyj bazę danych Postgres.', 'Look at our Postgres database.'],
+  [null, 'Co z kopią zapasową?', 'What about the database backup?'],
+  [null, 'Sprawdź logi usługi.', 'Review service logs.'],
+  [null, 'Usuń starą kopię bazy.', 'Delete the old database backup.'],
+  [null, 'Nie używaj snapshot-restore.', 'Do not use snapshot-restore.'],
+  [null, 'Nie przywracaj bazy Postgres.', 'Never restore the Postgres database.'],
+  [null, 'Utworzyć czy przywrócić kopię zapasową Postgres?', 'Create or restore a Postgres backup?'],
+  [null, 'Zmień hasło do bazy.', 'Change my database password.'],
+] as const
+const decisions = adjacent.flatMap(([expected, pl, en]) =>
+  [pl, en].map(query => ({ query, expected, selected: recommendSkill(related, query)?.skill.slug ?? null })))
+const misses = decisions.filter(r => r.expected !== r.selected)
+console.log(JSON.stringify({ sample: 'related', queries: decisions.length, misses }))
+assert.deepEqual(misses, [])
+for (const query of ['Create or restore a Postgres backup?', 'Utworzyć czy przywrócić kopię zapasową Postgres?']) {
+  for (const skill of related.slice(0, 2)) assert.equal(recommendSkill([skill], query), null)
+}
+assert.equal(recommendSkill(related, 'Use snapshot-restore')?.skill.slug, 'snapshot-restore')
+assert.equal(recommendSkill(related.slice(1, 2), 'Work on the Postgres database.'), null)
+
+// Separate post-change sample. Keep misses visible, including abstentions.
+const neighbors = [
+  ['nightly-copy', 'Scheduled snapshots', 'Create backups for the production database every night.'],
+  ['rollback-data', 'Restore data', 'Recover a database using archived snapshots.'],
+  ['audit-copy', 'Backup verification', 'Check the checksum of each database backup.'],
+  ['sanitize', 'Password masking', 'Redact credentials before sharing a debug log.'],
+  ['zip-records', 'Archive service logs', 'Compress logs using gzip.'],
+  ['unstable-build', 'Flaky test analysis', 'Investigate intermittent test failures in CI.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const newPrompts = [
+  ['nightly-copy', 'Utwórz nocną kopię zapasową.', 'Make a nightly database backup.'],
+  ['rollback-data', 'Odtwórz dane z kopii zapasowej.', 'Recover our database using a snapshot.'],
+  ['audit-copy', 'Zweryfikuj sumę kontrolną kopii.', 'Check the backup checksum.'],
+  ['sanitize', 'Ukryj token przed wysłaniem dziennika.', 'Mask credentials before sharing.'],
+  ['zip-records', 'Skompresuj logi przez gzip.', 'Compress the debug logs with gzip.'],
+  ['unstable-build', 'Zbadaj sporadyczne błędy testów.', 'Investigate flaky tests.'],
+  [null, 'Podaj liczbę kopii.', 'List nightly snapshots.'],
+  [null, 'Usuń dane debugowania.', 'Delete debug logs.'],
+  [null, 'Pokaż historię CI.', 'Show CI history.'],
+  [null, 'Potrzebuję pomocy z bazą danych.', 'Help with the database.'],
+  [null, 'Zmień harmonogram testów.', 'Reschedule tests.'],
+  [null, 'Nie uruchamiaj rollback-data.', 'Do not run rollback-data.'],
+] as const
+const attempts = newPrompts.flatMap(([expected, pl, en]) =>
+  [pl, en].map(query => ({ query, expected, selected: recommendSkill(neighbors, query)?.skill.slug ?? null })))
+const matched = attempts.filter(r => r.expected && r.expected === r.selected).length
+const incorrect = attempts.filter(r => r.selected && r.expected !== r.selected).length
+console.log(JSON.stringify({ sample: 'neighbors', queries: attempts.length, matched, incorrect,
+  misses: attempts.filter(r => r.selected !== r.expected) }))
+assert(matched >= 10)
+assert.equal(incorrect, 0)
