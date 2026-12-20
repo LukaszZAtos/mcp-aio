@@ -139,4 +139,6 @@ Rebase note: remote main `31ec8c82` removed the old auto-training optimization r
 
 ## 8. CI
 
-PENDING_CI
+R391 commit `5283a7e7` was pushed to `main` and `ci.yml` was dispatched by hand. Run: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50648311743 — completed **success**, 23/23 jobs green, including **`Console chunk budget`** (job https://github.com/LukaszZAtos/mcp-aio/actions/runs/50648311743/job/156286894212) and **`Operator console`** (job https://github.com/LukaszZAtos/mcp-aio/actions/runs/50648311743/job/156286894412).
+
+Check-runs for `5283a7e7` total 53: **51 success**, 2 known failures in the deploy workflow that R391 does not touch: `Page against the repository` and `Deploy production site`.
