@@ -940,3 +940,12 @@ zapisanych ocen ani nie potwierdza historycznych szkoleń.
 Regresje sprawdza `node --import tsx tests/swarm-analytics.test.ts` z katalogu
 `console/`. Test zawiera rzeczywisty wynik z takim samym tytułem jak symulacja,
 odczyty różnych właścicieli i dwa odświeżenia macierzy.
+
+### Weryfikacja szkolenia na podstawie wyników
+
+`skill_matrix_auto_assign_training` rejestruje szkolenie w stanie `in_progress`.
+Nie podnosi oceny ani nie rozszerza uprawnień. Przekaż identyfikator szkolenia
+jako `trainingId` do `POST /api/evals/suites/:id/run`. Zestaw musi sprawdzać
+przypisaną umiejętność i zawierać co najmniej jedną asercję. Zmiana wersji
+umiejętności powoduje odpowiedź HTTP 409. Po zakończeniu testu
+`GET /api/skill-matrix` uwzględnia zgodny, zaliczony przebieg tylko raz.

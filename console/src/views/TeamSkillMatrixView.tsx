@@ -831,13 +831,14 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                       {trn.agentName}
                     </td>
                     <td className="px-3 py-2.5 font-mono text-accent">
-                      {trn.skillSlug}
+                      {trn.skillSlug} {trn.assignedVersion}
+                      <div className="text-xs text-muted-ink">{trn.id}</div>
                     </td>
                     <td className="px-3 py-2.5 font-mono text-xs text-ink">
                       {trn.addedToolGroups.length > 0 ? `+${trn.addedToolGroups.join(', +')}` : __t('pelne-pokrycie-bqa42d')}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-ok">
-                      {trn.previousScore}% → {trn.newScore}%
+                      {trn.status === 'in_progress' ? __t('w-trakcie-weryfikacji-in-progress-ciwup1') : trn.evaluationId ? __t('skills.history.success') : __t('brak-vgti7p')}
                     </td>
                   </tr>
                 ))}

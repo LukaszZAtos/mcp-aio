@@ -1114,5 +1114,13 @@
  [
   "Invalid swarm.",
   "nieprawidlowy-roj-vlvkvq"
+ ],
+ [
+  "Nieprawidłowe parametry oceny.",
+  "evaluation.invalidParameters"
+ ],
+ [
+  "Wymagane są aktywne szkolenie, zgodna wersja umiejętności i odpowiedni zestaw testów.",
+  "evaluation.trainingMismatch"
  ]
 ]

@@ -1310,7 +1310,7 @@
         },
         {
           "name": "skill_matrix_auto_assign_training",
-          "summary": "Auto-assign and execute a training session for an agent lacking a required skill"
+          "summary": "Assign a skill version for agent training"
         },
         {
           "name": "mcp_booster_report",

@@ -79,6 +79,7 @@ export interface AgentRunRecord {
   personaSlug?: string | null
   personaName?: string | null
   injectedPersonaPrompt?: string | null
+  trainingAssignmentId?: string
   evalSuiteId: string | null
   providerId: string | null
   model: string | null
@@ -191,6 +192,7 @@ export class RunStore {
     personaSlug?: string | null
     personaName?: string | null
     injectedPersonaPrompt?: string | null
+    trainingAssignmentId?: string
     evalSuiteId?: string | null
     providerId?: string | null
     model?: string | null
@@ -208,7 +210,8 @@ export class RunStore {
       if (idem) {
         const duplicate = all.find((r) =>
           r.idempotencyKey === idem && (r.tokenId ?? null) === ownerTokenId &&
-          quotaOwner(r) === accountingAgentId)
+          quotaOwner(r) === accountingAgentId && r.trainingAssignmentId === input.trainingAssignmentId &&
+          (!input.trainingAssignmentId || r.evalSuiteId === input.evalSuiteId))
         if (duplicate) return { created: false, run: duplicate }
       }
       const now = new Date().toISOString()
@@ -226,6 +229,7 @@ export class RunStore {
         personaSlug: input.personaSlug?.trim() || null,
         personaName: input.personaName?.trim() || null,
         injectedPersonaPrompt: input.injectedPersonaPrompt ? redactText(input.injectedPersonaPrompt.trim()) : null,
+        ...(input.trainingAssignmentId ? { trainingAssignmentId: input.trainingAssignmentId } : {}),
         evalSuiteId: input.evalSuiteId?.trim() || null,
         providerId: input.providerId?.trim() || null,
         model: input.model?.trim() || null,

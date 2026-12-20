@@ -34,7 +34,7 @@
 "approved-by-l38euf": {"pl":"Zatwierdzone przez","en":"APPROVED by","de":"GENEHMIGT von","es":"APROBADO por","uk":"ЗАТВЕРДЖЕНО","fr":"APPROUVÉ par"},
 "assertion-fail-yv9lwl": {"pl":"BŁĄD ASERCJI","en":"ASSERTION FAIL","de":"ASSERTION FEHLGESCHLAGEN","es":"FALLO DE ASERCIÓN","uk":"ПОМИЛКА ТВЕРДЖЕННЯ","fr":"ÉCHEC D'ASSERTION"},
 "auto-540b06": {"pl":"Auto","en":"Auto","de":"Auto","es":"Auto","uk":"Авто","fr":"Auto"},
-"auto-assign-training-0-92-ixhwe2": {"pl":"Auto-przydzielanie szkolenia ({0}% → 92%)","en":"Auto-Assign Training ({0}% → 92%)","de":"Training automatisch zuweisen ({0}% → 92%)","es":"Asignación automática de formación ({0}% → 92%)","uk":"Автоматичне призначення навчання ({0}% → 92%)","fr":"Attribution automatique de formation ({0}% → 92 %)"},
+"auto-assign-training-0-92-ixhwe2": {"pl":"Przypisz szkolenie (obecnie {0}%)","en":"Assign training (currently {0}%)","de":"Training zuweisen (aktuell {0}%)","es":"Asignar formación (actualmente {0}%)","uk":"Призначити навчання (зараз {0}%)","fr":"Attribuer une formation ({0}% actuellement)"},
 "auto-assign-training-fgtp5i": {"pl":"Auto-przydzielanie szkolenia","en":"Auto-Assign Training","de":"Training automatisch zuweisen","es":"Asignación automática de formación","uk":"Автоматичне призначення навчання","fr":"Attribution automatique de formation"},
 "auto-heal-docstring-7b4gnc": {"pl":"Auto-naprawa docstringa","en":"Auto-Heal Docstring","de":"Docstring automatisch heilen","es":"Autocorrección de docstring","uk":"Автовиправлення docstring","fr":"Réparation auto du docstring"},
 "auto-inject-dojo-uvxjwa": {"pl":"AUTO-WSTRZYKIWANIE DOJO","en":"AUTO-INJECT DOJO","de":"AUTO-INJECT DOJO","es":"AUTOINYECCIÓN DOJO","uk":"АВТОВСТАВКА DOJO","fr":"AUTO-INJECTION DOJO"},

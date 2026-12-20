@@ -425,5 +425,7 @@
   "schemat-wyjsciowy-json-schema-p3out": "Ausgabeschema (JSON Schema)",
   "brak-schematu-wyjsciowego-p3none": "Dieses Werkzeug deklariert kein Ausgabeschema — es antwortet nur mit Text.",
   "trace.column": "Trace-ID",
-  "trace.filterPlaceholder": "Nach Trace-ID filtern"
+  "trace.filterPlaceholder": "Nach Trace-ID filtern",
+  "evaluation.invalidParameters": "Ungültige Bewertungsparameter.",
+  "evaluation.trainingMismatch": "Eine aktive Schulung, die passende Skill-Version und die passende Testsuite sind erforderlich."
 }

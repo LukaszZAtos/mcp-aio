@@ -17,7 +17,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "description": "One MCP server with 382 tools in 52 groups: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
-        "softwareVersion": "0.1.74",
+        "softwareVersion": "0.1.75",
         "url": "https://mcp-aio.freebuff.site/",
         "license": "MIT",
         "sameAs": [
@@ -161,7 +161,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "description": "Ein MCP-Server mit 382 Werkzeugen in 52 Gruppen: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
-        "softwareVersion": "0.1.74",
+        "softwareVersion": "0.1.75",
         "url": "https://mcp-aio.freebuff.site/?lang=de",
         "license": "MIT",
         "sameAs": [
@@ -305,7 +305,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "description": "Un servidor MCP con 382 herramientas en 52 grupos: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
-        "softwareVersion": "0.1.74",
+        "softwareVersion": "0.1.75",
         "url": "https://mcp-aio.freebuff.site/?lang=es",
         "license": "MIT",
         "sameAs": [
@@ -449,7 +449,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "description": "Un serveur MCP avec 382 outils dans 52 groupes : mémoire, compétences, fichiers, bac à sable, objectifs, orchestrateur, RAG, hébergement Docker et Cloudflare, inférence et une console avec attribution des coûts et portail de consentement.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
-        "softwareVersion": "0.1.74",
+        "softwareVersion": "0.1.75",
         "url": "https://mcp-aio.freebuff.site/?lang=fr",
         "license": "MIT",
         "sameAs": [
@@ -593,7 +593,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "description": "Один сервер MCP із 382 інструментами в 52 групах: пам’ять, навички, файли, пісочниця, цілі, оркестратор, RAG, хостинг Docker і Cloudflare, виведення та консоль із розподілом витрат і шлюзом згоди.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
-        "softwareVersion": "0.1.74",
+        "softwareVersion": "0.1.75",
         "url": "https://mcp-aio.freebuff.site/?lang=uk",
         "license": "MIT",
         "sameAs": [
@@ -737,7 +737,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "description": "Jeden serwer MCP z 382 narzędziami w 52 grupach: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
-        "softwareVersion": "0.1.74",
+        "softwareVersion": "0.1.75",
         "url": "https://mcp-aio.freebuff.site/?lang=pl",
         "license": "MIT",
         "sameAs": [

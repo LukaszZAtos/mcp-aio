@@ -5,6 +5,18 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+## 0.1.75 - 2026-12-20
+
+### Training evidence
+
+- `skill_matrix_auto_assign_training` assigns a skill version for verification. Run a Dojo evaluation with the assigned version and agent, then refresh the matrix. A passing evaluation counts once. Assignments grant no tool permissions and produce no synthetic checkpoints, scores or optimization measurements.
+- The Dojo history identifies older simulated swarm runs. Measurements exclude those runs. Existing historical proficiency scores are unchanged.
+
+### Resource alerts and updates
+
+- Simulated alerts cannot pause live tasks. Reassignment invalidates old pause controls. Expired alerts no longer count toward the active total.
+- The updater builds the console from its npm lockfile, checks the candidate on loopback with isolated data and restores the fallback assets when a pending release fails to start.
+
 ## 0.1.74 - 2026-12-20
 
 ### Swarm simulation and project selection

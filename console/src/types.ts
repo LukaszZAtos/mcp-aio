@@ -3491,6 +3491,9 @@ export interface SkillKnowledgeGap {
 }
 
 export interface AutoAssignedTrainingRecord {
+  evaluationId?: string
+  assignedVersion?: string
+  targetScore?: number
   id: string
   agentId: string
   agentName: string

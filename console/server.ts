@@ -5642,30 +5642,50 @@ export async function createMcpAioApp(
 
   app.post('/api/evals/suites/:id/run', requireScope('admin'), async (req, res) => {
     const schema = z.object({
+      trainingId: z.string().trim().min(1).max(100).optional(),
       skillVersion: z.string().max(20).optional(),
       idempotencyKey: z.string().max(120).optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowe parametry oceny.' })
+      return
+    }
     const suite = await stores.evals.getSuite(req.params.id!)
     if (!suite) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono zestawu ewaluacyjnego.' })
       return
     }
     try {
+      const { trainingId, idempotencyKey } = parsed.data
+      const training = trainingId ? await stores.teamSkillMatrix.pendingTraining(trainingId) : null
+      const skillVersion = parsed.data.skillVersion ?? training?.assignedVersion ?? null
+      if (trainingId && (!training || !skillVersion || training.assignedVersion !== skillVersion ||
+          training.skillSlug !== suite.targetSkillSlug || !suite.assertions.length ||
+          (await stores.skills.read(training.skillSlug, true))?.latestVersion !== skillVersion)) {
+        sendRedactedJson(res, 409, { error: 'Wymagane są aktywne szkolenie, zgodna wersja umiejętności i odpowiedni zestaw testów.' })
+        return
+      }
       const evalLang = resolveServerLang(req.query.lang, req.header('accept-language'))
       const started = await runner.startRun({
-        idempotencyKey: parsed.success ? parsed.data.idempotencyKey : undefined,
+        idempotencyKey,
+        trainingAssignmentId: trainingId,
+        accountingAgentId: training && AGENT_ID_PATTERNS.agent.test(training.agentId) ? training.agentId : undefined,
         lang: evalLang,
-        title: `Benchmark: ${suite.name} (${parsed.success && parsed.data.skillVersion ? parsed.data.skillVersion : 'latest'})`,
+        title: `Benchmark: ${suite.name} (${skillVersion ?? 'latest'})`,
         prompt: suite.prompt,
         skillSlug: suite.targetSkillSlug,
-        skillVersion: parsed.success ? (parsed.data.skillVersion ?? null) : null,
+        skillVersion,
         evalSuiteId: suite.id,
         allowedToolGroups: suite.allowedToolGroups,
         maxSteps: suite.maxSteps,
         maxDurationMs: suite.timeoutMs,
       })
 
+      if (!started.created) {
+        sendRedactedJson(res, 202, { run: started.run, suite })
+        return
+      }
       // Wait asynchronously and persist evaluation assertions when the run finishes
       void runner
         .waitForCompletion(started.run.id, suite.timeoutMs + 15_000)
@@ -10001,6 +10021,7 @@ export async function createMcpAioApp(
   app.get('/api/skill-matrix', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     try {
       const report = await stores.teamSkillMatrix.evaluateMatrix({
+        evals: stores.evals,
         skills: stores.skills,
         orchestrator: stores.orchestrator,
         runs: stores.runs,
@@ -10031,6 +10052,7 @@ export async function createMcpAioApp(
     try {
       const requirement = await stores.teamSkillMatrix.addRequirement(parsed.data)
       const report = await stores.teamSkillMatrix.evaluateMatrix({
+        evals: stores.evals,
         skills: stores.skills,
         orchestrator: stores.orchestrator,
         runs: stores.runs,
@@ -10063,57 +10085,10 @@ export async function createMcpAioApp(
         },
         {
           skills: stores.skills,
-          orchestrator: stores.orchestrator,
-          optimizationJournal: stores.optimizationJournal,
-          onRecordTrainingCheckpoint: async (params) => {
-            const checkpoint = await trainingSessions.recordCheckpoint({
-              skillSlug: params.skillSlug,
-              title: `[Auto-Assign Training] ${params.agentName} → ${params.skillName} (${params.previousScore}% → ${params.newScore}%)`,
-              sessionId: `ses_train_${params.agentId}`,
-              failureCategory: 'missing_tool_group',
-              failureSymptom: `Wykryto lukę kompetencyjną w Team Skill Matrix: agent ${params.agentName} posiadał biegłość ${params.previousScore}% dla wymaganego skilla "${params.skillSlug}".`,
-              rootCauseAnalysis: `Automatyczne przypisanie sesji treningowej rozszerzyło uprawnienia o brakujące grupy narzędzi MCP i dostroiło procedurę wykonawczą SKILL.md (${params.skillVersion}).`,
-              fromSkillVersion: 'v1',
-              toSkillVersion: params.skillVersion,
-              beforeParams: {
-                skillSlug: params.skillSlug,
-                skillVersion: 'v1',
-                providerId: 'gemini',
-                model: 'gemini-4-hydrogen',
-                maxSteps: 8,
-                maxTokenBudget: 12000,
-                maxDurationMs: 60000,
-                allowedToolGroups: params.beforeToolGroups.length > 0 ? params.beforeToolGroups : ['environment', 'memory'],
-              },
-              afterParams: {
-                skillSlug: params.skillSlug,
-                skillVersion: params.skillVersion,
-                providerId: 'gemini',
-                model: 'gemini-4-hydrogen',
-                maxSteps: 6,
-                maxTokenBudget: 7200,
-                maxDurationMs: 40000,
-                allowedToolGroups: params.afterToolGroups.length > 0 ? params.afterToolGroups : ['environment', 'files', 'memory'],
-              },
-              metricsBefore: {
-                successRatePct: Math.max(25, params.previousScore),
-                avgTokensUsed: 5800,
-                avgDurationMs: 14200,
-                toolErrorsCount: 2,
-              },
-              metricsAfter: {
-                successRatePct: params.newScore,
-                avgTokensUsed: 3100,
-                avgDurationMs: 7400,
-                toolErrorsCount: 0,
-              },
-              author: caller.label,
-            })
-            return { checkpointId: checkpoint.id }
-          },
         },
       )
       const report = await stores.teamSkillMatrix.evaluateMatrix({
+        evals: stores.evals,
         skills: stores.skills,
         orchestrator: stores.orchestrator,
         runs: stores.runs,

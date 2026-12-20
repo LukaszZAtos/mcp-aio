@@ -9033,29 +9033,32 @@ async function runTests(): Promise<void> {
             }>
           }
         }
-        assert.equal(trainBody.training.status, 'completed')
+        assert.equal(trainBody.training.status, 'in_progress')
         assert.equal(trainBody.training.agentId, 'agent-qa-verifier')
         assert.equal(trainBody.training.skillSlug, 'zero-trust-token-rotation')
-        assert.ok(trainBody.training.newScore >= 88)
-        assert.ok(trainBody.training.newScore > trainBody.training.previousScore)
-        assert.ok(trainBody.training.trainingCheckpointId, 'Expected TrainingSessionStore checkpoint to be recorded')
-
-        // Verify the knowledge gap for agent-qa-verifier on zero-trust-token-rotation is now resolved
+        assert.equal(trainBody.training.newScore, trainBody.training.previousScore)
+        assert.equal(trainBody.training.trainingCheckpointId, null)
         const remainingGap = trainBody.report.knowledgeGaps.find(
-          (g) =>
-            g.requiredSkillSlug === 'zero-trust-token-rotation' &&
-            g.recommendedAgentId === 'agent-qa-verifier' &&
-            g.isGap,
+          g => g.requiredSkillSlug === 'zero-trust-token-rotation' && g.recommendedAgentId === 'agent-qa-verifier' && g.isGap,
         )
-        assert.equal(remainingGap, undefined, 'Expected knowledge gap to be resolved after Auto-Assign Training')
-
-        // Verify the skill was created in SkillStore and agent's matrix entry reflects expert/competent proficiency
+        assert.ok(remainingGap, 'An assignment alone cannot close a knowledge gap')
         const createdSkill = await stores.skills.read('zero-trust-token-rotation')
-        assert.ok(createdSkill, 'Expected Auto-Assign Training to bootstrap SKILL.md in SkillStore')
-        const trainedAgent = trainBody.report.agents.find((a) => a.agentId === 'agent-qa-verifier')
+        assert.ok(createdSkill, 'Training must still prepare the skill document')
+        const trainedAgent = trainBody.report.agents.find(a => a.agentId === 'agent-qa-verifier')
         assert.ok(trainedAgent)
-        assert.ok((trainedAgent.skillProficiencies['zero-trust-token-rotation']?.proficiencyScore ?? 0) >= 88)
-        assert.ok((trainedAgent.skillProficiencies['zero-trust-token-rotation']?.verifiedRunsCount ?? 0) >= 1)
+        assert.equal(trainedAgent.skillProficiencies['zero-trust-token-rotation'], undefined)
+
+        const trainingSuite = await stores.evals.saveSuite({
+          name: 'Rotation check', description: '', targetSkillSlug: trainBody.training.skillSlug,
+          prompt: 'Check rotation', assertions: [{ kind: 'output_contains', target: 'ok', description: 'Result' }],
+        })
+        for (const trainingId of [trainBody.training.id, 'missing-assignment']) {
+          const mismatch = await fetch(`${base}/api/evals/suites/${trainingSuite.id}/run`, {
+            method: 'POST', headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ trainingId, skillVersion: 'wrong-version' }),
+          })
+          assert.equal(mismatch.status, 409)
+        }
 
         // ─── 25. Five MCP Agent Value Pillars (Tool Quality Healer, Self-Healing Error Playbooks, Atomic Tx Rollback, Context Compactor, Multi-Tool Pipelines) ───
         // 25a. Pillar 1: Inspect initial MCP Value Booster report & heal a smelly tool docstring

@@ -419,5 +419,7 @@
   "schemat-wyjsciowy-json-schema-p3out": "Schéma de sortie (JSON Schema)",
   "brak-schematu-wyjsciowego-p3none": "Cet outil ne déclare aucun schéma de sortie : il répond uniquement en texte.",
   "trace.column": "Trace",
-  "trace.filterPlaceholder": "Filtrer par traceId"
+  "trace.filterPlaceholder": "Filtrer par traceId",
+  "evaluation.invalidParameters": "Paramètres d’évaluation invalides.",
+  "evaluation.trainingMismatch": "Une formation active, la bonne version de la compétence et les tests correspondants sont nécessaires."
 }

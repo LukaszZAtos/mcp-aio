@@ -307,7 +307,7 @@ assert.equal(classifyReplayError({ status: 500 }), 'failed')
 // --- live route -------------------------------------------------------------
 async function main(): Promise<void> {
   const version = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
-  assert.equal(version.version, '0.1.74', 'console release version')
+  assert.equal(version.version, '0.1.75', 'console release version')
   const previousEnv = process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED
   process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED = '0'
   const home = join('/tmp', `deliveries-route-${Date.now()}-${Math.random().toString(16).slice(2)}`)

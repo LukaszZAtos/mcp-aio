@@ -283,7 +283,7 @@ const home = resolve(
 
 export const config: Config = {
   name: SERVER_CARD_NAME,
-  version: readProductVersion('0.1.74'),
+  version: readProductVersion('0.1.75'),
   agentLabel: process.env.AGENT_ENV_LABEL?.trim() || 'agent',
   home,
   workspaceDir,

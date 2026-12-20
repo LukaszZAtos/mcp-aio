@@ -425,5 +425,7 @@
   "schemat-wyjsciowy-json-schema-p3out": "Esquema de salida (JSON Schema)",
   "brak-schematu-wyjsciowego-p3none": "Esta herramienta no declara esquema de salida: solo responde con texto.",
   "trace.column": "Traza",
-  "trace.filterPlaceholder": "Filtrar por traceId"
+  "trace.filterPlaceholder": "Filtrar por traceId",
+  "evaluation.invalidParameters": "Parámetros de evaluación no válidos.",
+  "evaluation.trainingMismatch": "Se requieren una formación activa, una versión compatible de la habilidad y las pruebas correspondientes."
 }

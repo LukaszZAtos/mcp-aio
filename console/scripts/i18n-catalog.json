@@ -1861,7 +1861,7 @@
  },
  {
   "key": "auto-assign-training-0-92-ixhwe2",
-  "pl": "Auto-przydzielanie szkolenia ({0}% → 92%)"
+  "pl": "Przypisz szkolenie (obecnie {0}%)"
  },
  {
   "key": "auto-assign-training-dla-wszystkich-1e0bg1",
@@ -12985,7 +12985,7 @@
  },
  {
   "key": "pelne-pokrycie-bqa42d",
-  "pl": "pełne pokrycie"
+  "pl": "Bez zmian"
  },
  {
   "key": "pelnotekstowe-embeddingi-mn5kzm",
@@ -15449,7 +15449,7 @@
  },
  {
   "key": "przyrost-bieglosci-gduygx",
-  "pl": "Przyrost Biegłości"
+  "pl": "Stan szkolenia"
  },
  {
   "key": "przyrost-po-treningu-0-xi4svz",
@@ -19405,7 +19405,7 @@
  },
  {
   "key": "ukonczono-serie-auto-assign-training-0enbr0",
-  "pl": "Ukończono serię Auto-Assign Training dla {0} luk kompetencyjnych — pokrycie wymagań projektowych wynosi teraz {1}%."
+  "pl": "Przypisano szkolenia dla {0} luk. Pokrycie wymagań wynosi {1}%."
  },
  {
   "key": "ukonczony-h4ihut",
@@ -24934,5 +24934,13 @@
  {
   "key": "agent-limit-resets-r155",
   "pl": "Reset o {at}"
+ },
+ {
+  "key": "evaluation.invalidParameters",
+  "pl": "Nieprawidłowe parametry oceny."
+ },
+ {
+  "key": "evaluation.trainingMismatch",
+  "pl": "Wymagane są aktywne szkolenie, zgodna wersja umiejętności i odpowiedni zestaw testów."
  }
 ]

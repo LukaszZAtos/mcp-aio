@@ -6,7 +6,7 @@
   the registry moves past the page, the check fails instead of the copy drifting.
 */
 export const FACTS = {
-  version: '0.1.74',
+  version: '0.1.75',
   tools: 382,
   groups: 52,
   hosts: 20,
@@ -42,7 +42,7 @@ export const PROTECTIONS = {
 
 /*
   Measurements, each with the place it came from. The profile token costs are
-  from console/docs/proof-agent-ux/tools-snapshot.json (version 0.1.74, 20 Dec
+  from console/docs/proof-agent-ux/tools-snapshot.json (version 0.1.75, 20 Dec
   2026): tokens are measured with gpt-tokenizer r50k_base from the server tools/list trace (tokensMeasured: true; see tasks.json).
   `check:facts` compares every entry with the measured schema tokens in tasks.json and regenerates
   src/cost-data.ts, so a profile change cannot leave these numbers stale.

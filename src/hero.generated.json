@@ -1,7 +1,7 @@
 {
   "generatedBy": "scripts/capture-hero.mjs",
-  "capturedAt": "2026-12-20T13:05:14.507Z",
-  "version": "0.1.74",
+  "capturedAt": "2026-12-20T14:23:05.011Z",
+  "version": "0.1.75",
   "toolCount": 382,
   "groupCount": 52,
   "overviewEntryCount": 382,
@@ -24,24 +24,24 @@
     {
       "lang": "en",
       "file": "console-overview-en.png",
-      "bytes": 812834,
-      "sha256": "41d6fa38d400e018996d731412c8c6a40b6a32220e0db47f546f20eb9a7f9daf",
+      "bytes": 810922,
+      "sha256": "dfc310dc95742e78efdba2f851daa613cf146af741f414a84715085c567e3917",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "pl",
       "file": "console-overview-pl.png",
-      "bytes": 832591,
-      "sha256": "084e6621e934800f87c409b32e6a985fd49f874bef385bf333ea0684e582acc0",
+      "bytes": 830965,
+      "sha256": "9a9e2da3d51bd74dd472b06adadcce54e6413ca2669d8ddbb621982fd43400b6",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "de",
       "file": "console-overview-de.png",
-      "bytes": 834805,
-      "sha256": "d892256f218e14cc101e322a3584e52e6d02cf4eff41caa7a66a1787ea8a7337",
+      "bytes": 832904,
+      "sha256": "aa7cc03060dbe049c5bdfc8065d2456a6d6b820c4bc52163f4fb7b97cc9a287e",
       "width": 2880,
       "height": 1800
     },

@@ -106,14 +106,14 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
 | Tools in tools/list | 5 | 382 |
-| tools/list schema tokens | 1,876 | 133,230 |
+| tools/list schema tokens | 1,876 | 133,221 |
 | Average tool_search response tokens | 92 | 92 |
 | Max tool_search response tokens | 194 | 194 |
 | Average tool_describe response tokens | 278 | 278 |
 | Max tool_describe response tokens | 804 | 804 |
-| Average tokens per scenario | 2,269 | 133,242 |
-| Max tokens per scenario | 2,824 | 133,256 |
-| Total tokens for 48 scenarios | 108,918 | 6,395,617 |
+| Average tokens per scenario | 2,269 | 133,233 |
+| Max tokens per scenario | 2,824 | 133,247 |
+| Total tokens for 48 scenarios | 108,918 | 6,395,185 |
 | Full / gateway cost ratio | 58.72x | 1x |
 
 ## Accuracy (48 hard queries)

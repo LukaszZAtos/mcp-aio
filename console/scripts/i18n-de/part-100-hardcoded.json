@@ -33,7 +33,7 @@
  "api-schema-evqpxy": "API-Schema",
  "assertion-fail-yv9lwl": "ASSERTION FEHLGESCHLAGEN",
  "auto-540b06": "Auto",
- "auto-assign-training-0-92-ixhwe2": "Training automatisch zuweisen ({0}% → 92%)",
+ "auto-assign-training-0-92-ixhwe2": "Training zuweisen (aktuell {0}%)",
  "auto-assign-training-fgtp5i": "Training automatisch zuweisen",
  "auto-heal-docstring-7b4gnc": "Docstring automatisch heilen",
  "auto-inject-dojo-uvxjwa": "AUTO-INJECT DOJO",

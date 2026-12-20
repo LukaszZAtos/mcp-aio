@@ -227,6 +227,7 @@ export class AgentRunnerManager {
     skillVersion?: string | null
     autoSelectedSkill?: boolean
     personaSlug?: string | null
+    trainingAssignmentId?: string
     evalSuiteId?: string | null
     providerId?: string | null
     model?: string | null

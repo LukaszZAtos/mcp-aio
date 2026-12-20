@@ -1,3 +1,5 @@
+import { EvalStore } from '../agent-env-mcp-server/src/store/evals.js'
+import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
 import { TeamSkillMatrixStore } from '../agent-env-mcp-server/src/store/team-skill-matrix.js'
 import assert from 'node:assert/strict'
@@ -40,6 +42,54 @@ try {
     assert.ok(report.agents.filter(a => a.agentId !== 'worker').every(a => !a.recentSuccessfulRuns?.['audit-test']))
   }
   console.log('PASS legacy history, owner isolation, measured pagination and skill attribution')
+
+  const skills = new SkillStore(join(home, 'skills'))
+  const evals = new EvalStore(join(home, 'evals.json'))
+  const trainingRuns = new RunStore(join(home, 'training-runs.json'), async run => { assert.ok(run.accountingAgentId) })
+  const trainingDeps = { skills, evals, runs: trainingRuns }
+  const assignment = { agentId: 'worker', skillSlug: 'training-demo', targetProficiencyScore: 98 }
+  const assigned = await matrix.autoAssignTraining(assignment, trainingDeps)
+  assert.equal(assigned.training.status, 'in_progress')
+  assert.deepEqual(assigned.training.addedToolGroups, [])
+  assert.equal(assigned.training.newScore, 0)
+  assert.equal(assigned.training.trainingCheckpointId, null)
+  assert.equal((await matrix.autoAssignTraining(assignment, trainingDeps)).training.id, assigned.training.id)
+  await assert.rejects(matrix.autoAssignTraining({ ...assignment, requirementId: 'missing' }, trainingDeps))
+  const version = assigned.training.assignedVersion!
+  async function evaluate(agentId: string, skillVersion: string, passed: boolean, empty = false, trainingAssignmentId = assigned.training.id) {
+    const { run } = await trainingRuns.create({
+      sessionId: 'training', title: 'Evidence', prompt: 'Check output', accountingAgentId: agentId,
+      skillSlug: assignment.skillSlug, skillVersion, evalSuiteId: 'suite', trainingAssignmentId,
+    })
+    await trainingRuns.transition(run.id, 'running')
+    await trainingRuns.transition(run.id, 'succeeded')
+    return evals.recordResult({
+      runId: run.id, sessionId: run.sessionId, skillVersion, skillSlug: assignment.skillSlug,
+      suiteId: 'suite', suiteName: 'Check output', passed, totalAssertions: empty ? 0 : 1,
+      passedAssertions: passed && !empty ? 1 : 0, tokensUsed: 0, durationMs: 1, stepsUsed: 1,
+      assertionOutcomes: empty ? [] : [{ assertionId: 'a', kind: 'output_contains', description: 'Check', passed, evidence: 'test' }],
+    })
+  }
+  await evaluate('worker', version, true, false, 'another-assignment')
+  await evaluate('another', version, true)
+  await evaluate('worker', 'wrong-version', true)
+  await evaluate('worker', version, false)
+  await evaluate('worker', version, true, true)
+  const waiting = await matrix.evaluateMatrix(trainingDeps)
+  assert.equal(waiting.summary.completedTrainingsCount, 0)
+  assert.equal(waiting.recentTrainings[0]!.status, 'in_progress')
+  const proof = await evaluate('worker', version, true)
+  for (let read = 0; read < 2; read++) {
+    const verified = await matrix.evaluateMatrix(trainingDeps)
+    assert.equal(verified.summary.completedTrainingsCount, 1)
+    assert.equal(verified.recentTrainings[0]!.evaluationId, proof.id)
+    assert.equal(verified.recentTrainings[0]!.dojoRunId, proof.runId)
+    const agent = verified.agents.find(a => a.agentId === 'worker')!
+    assert.deepEqual(agent.primaryToolGroups, assigned.agent.primaryToolGroups)
+    assert.equal(agent.skillProficiencies[assignment.skillSlug]?.verifiedRunsCount, 1)
+    assert.equal(agent.skillProficiencies[assignment.skillSlug]?.proficiencyScore, 0)
+  }
+  console.log('PASS assignment waits for matching evidence and counts a passing suite once')
 
   const path = join(home, 'hub.json')
   const hub = new AgentCoordinationAndEnvHubStore(path)

@@ -5,7 +5,7 @@ import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { GoalStore } from './goals.js'
-import type { OptimizationJournalStore } from './optimization-journal.js'
+import type { EvalStore } from './evals.js'
 import type { OrchestratorStore } from './orchestrator.js'
 import type { RunStore } from './runs.js'
 import type { SkillStore } from './skills.js'
@@ -88,6 +88,9 @@ export interface AutoAssignedTrainingRecord {
   addedToolGroups: string[]
   trainingCheckpointId: string | null
   dojoRunId: string | null
+  assignedVersion?: string
+  targetScore?: number
+  evaluationId?: string
   status: 'completed' | 'in_progress'
   summary: string
   assignedAt: string
@@ -380,6 +383,7 @@ export class TeamSkillMatrixStore {
     skills: SkillStore
     orchestrator?: OrchestratorStore
     runs?: RunStore
+    evals?: EvalStore
     goals?: GoalStore
   }): Promise<TeamSkillMatrixReport> {
     return withLock(this.lockDir, 'team-skill-matrix', async () => {
@@ -430,6 +434,47 @@ export class TeamSkillMatrixStore {
         const counts = observed.get(agentId) ?? new Map<string, number>()
         counts.set(run.skillSlug, (counts.get(run.skillSlug) ?? 0) + 1)
         observed.set(agentId, counts)
+      }
+
+      // Verify a pending assignment only with a later, version-pinned Dojo
+      // evaluation. The requested score is a threshold, never an observation.
+      const pending = state.recentTrainings.filter(t => t.status === 'in_progress' && t.assignedVersion)
+      if (pending.length && deps.evals) {
+        const results = await deps.evals.listResults({ limit: 200 })
+        const runsById = new Map(recentRuns.map(run => [run.id, run]))
+        for (const training of pending) {
+          const agent = state.agents.find(a => a.agentId === training.agentId)
+          if (!agent || !training.assignedVersion || !skillSummaries.some(skill =>
+            skill.slug === training.skillSlug && skill.latestVersion === training.assignedVersion)) continue
+          const evidence = results.find(result => {
+            const run = runsById.get(result.runId)
+            return run?.status === 'succeeded' && run.trainingAssignmentId === training.id &&
+              (!run.accountingAgentId || run.accountingAgentId === agent.agentId) &&
+              run.skillSlug === training.skillSlug && run.skillVersion === training.assignedVersion &&
+              run.sessionId === result.sessionId && run.evalSuiteId === result.suiteId &&
+              result.skillSlug === run.skillSlug && result.skillVersion === run.skillVersion &&
+              Date.parse(run.createdAt) > Date.parse(training.assignedAt) &&
+              Date.parse(result.createdAt) >= Date.parse(run.createdAt) &&
+              result.passed && result.totalAssertions > 0 && result.passedAssertions === result.totalAssertions &&
+              result.assertionOutcomes.length === result.totalAssertions && result.assertionOutcomes.every(a => a.passed)
+          })
+          if (!evidence) continue
+          const prior = agent.skillProficiencies[training.skillSlug]
+          // A passing suite is one verified run. It does not measure a general proficiency percentage.
+          agent.skillProficiencies[training.skillSlug] = {
+            skillSlug: training.skillSlug, assignedVersion: training.assignedVersion,
+            proficiencyLevel: prior?.proficiencyLevel ?? 'training',
+            proficiencyScore: prior?.proficiencyScore ?? 0,
+            verifiedRunsCount: (prior?.verifiedRunsCount ?? 0) + 1,
+            lastTrainedAt: evidence.createdAt, trainingCheckpointId: null,
+          }
+          agent.updatedAt = now
+          training.evaluationId = evidence.id
+          training.dojoRunId = evidence.runId
+          training.status = 'completed'
+          training.summary = `Verified ${training.skillSlug} (${training.assignedVersion}) with Dojo evaluation ${evidence.id}.`
+          stateChanged = true
+        }
       }
 
       if (stateChanged) {
@@ -560,7 +605,7 @@ export class TeamSkillMatrixStore {
           knowledgeGapsCount: activeGaps.length,
           criticalGapsCount: criticalGaps.length,
           teamCoveragePct,
-          completedTrainingsCount: state.recentTrainings.length,
+          completedTrainingsCount: state.recentTrainings.filter(t => t.status === 'completed' && t.evaluationId).length,
         },
         agents: state.agents.map(agent => ({
           ...agent, recentSuccessfulRuns: Object.fromEntries(observed.get(agent.agentId) ?? []),
@@ -617,11 +662,12 @@ export class TeamSkillMatrixStore {
     })
   }
 
-  /**
-   * Auto-assigns and executes a targeted training session for an agent lacking a required skill.
-   * Ensures the skill exists in SkillStore, upgrades the agent's tool groups and proficiency,
-   * and invokes optional checkpoint / Dojo training callbacks.
-   */
+  async pendingTraining(id: string): Promise<AutoAssignedTrainingRecord | null> {
+    const state = await this.loadState()
+    return state.recentTrainings.find(t => t.id === id && t.status === 'in_progress') ?? null
+  }
+
+  /** Assign a version for verification without manufacturing a score or expanding access. */
   async autoAssignTraining(
     input: {
       agentId: string
@@ -632,19 +678,6 @@ export class TeamSkillMatrixStore {
     },
     deps: {
       skills: SkillStore
-      orchestrator?: OrchestratorStore
-      optimizationJournal?: OptimizationJournalStore
-      onRecordTrainingCheckpoint?: (params: {
-        agentId: string
-        agentName: string
-        skillSlug: string
-        skillName: string
-        skillVersion: string
-        beforeToolGroups: string[]
-        afterToolGroups: string[]
-        previousScore: number
-        newScore: number
-      }) => Promise<{ checkpointId: string; dojoRunId?: string | null }>
     },
   ): Promise<{
     training: AutoAssignedTrainingRecord
@@ -657,12 +690,14 @@ export class TeamSkillMatrixStore {
         throw new Error(`No agent "${input.agentId}" found in the team matrix.`)
       }
 
-      const matchedReq =
-        (input.requirementId ? state.requirements.find((r) => r.id === input.requirementId) : undefined) ??
-        state.requirements.find((r) => r.requiredSkillSlug === input.skillSlug)
-
-      // 1. Ensure the skill exists in SkillStore (bootstrap SKILL.md if it is a newly identified project skill)
-      let skillDoc = await deps.skills.read(input.skillSlug).catch(() => null)
+      const matchedReq = input.requirementId
+        ? state.requirements.find(r => r.id === input.requirementId)
+        : state.requirements.find(r => r.requiredSkillSlug === input.skillSlug && (!r.targetAgentId || r.targetAgentId === agent.agentId))
+      if (input.requirementId && (!matchedReq || matchedReq.requiredSkillSlug !== input.skillSlug ||
+          (matchedReq.targetAgentId && matchedReq.targetAgentId !== agent.agentId))) {
+        throw new Error('Training assignment does not match the requirement.')
+      }
+      let skillDoc = await deps.skills.read(input.skillSlug, true)
       const neededToolGroups =
         matchedReq?.requiredToolGroups ??
         inferToolGroupsFromText(`${input.skillSlug} ${matchedReq?.requirementTitle ?? ''}`)
@@ -672,7 +707,7 @@ export class TeamSkillMatrixStore {
         const saved = await deps.skills.save({
           name: input.skillSlug,
           description: matchedReq?.requirementTitle || `Automated execution procedure for skill ${titleName}.`,
-          overwrite: true,
+          overwrite: false,
           author: input.author ?? 'team-skill-matrix-trainer',
           reason: 'Start the SKILL.md procedure through Auto-Assign Training',
           instructions: [
@@ -701,80 +736,10 @@ export class TeamSkillMatrixStore {
       const beforeProf = agent.skillProficiencies[input.skillSlug]
       const previousScore = beforeProf?.proficiencyScore ?? 0
       const previousLevel: SkillProficiencyLevel = beforeProf?.proficiencyLevel ?? 'untrained'
-      const targetMin = matchedReq?.minProficiencyScore ?? 85
-      const newScore = Math.max(input.targetProficiencyScore ?? 92, targetMin, Math.min(98, previousScore + 45))
-      const newLevel = scoreToProficiencyLevel(newScore)
-
-      const beforeToolGroups = [...agent.primaryToolGroups]
-      const addedToolGroups = neededToolGroups.filter((g) => !agent.primaryToolGroups.includes(g))
-      const afterToolGroups = [...new Set([...agent.primaryToolGroups, ...neededToolGroups])]
-      agent.primaryToolGroups = afterToolGroups
-
-      // 2. Record training checkpoint via hook if provided
-      let checkpointId: string | null = null
-      let dojoRunId: string | null = null
-      if (deps.onRecordTrainingCheckpoint) {
-        const hookRes = await deps.onRecordTrainingCheckpoint({
-          agentId: agent.agentId,
-          agentName: agent.agentName,
-          skillSlug: input.skillSlug,
-          skillName: resolvedSkillName,
-          skillVersion: resolvedSkillVersion,
-          beforeToolGroups,
-          afterToolGroups,
-          previousScore,
-          newScore,
-        })
-        checkpointId = hookRes.checkpointId
-        dojoRunId = hookRes.dojoRunId ?? null
-      }
-
+      const existing = state.recentTrainings.find(t => t.status === 'in_progress' &&
+        t.agentId === agent.agentId && t.skillSlug === input.skillSlug && t.assignedVersion === resolvedSkillVersion)
+      if (existing) return { training: existing, agent }
       const now = new Date().toISOString()
-      agent.skillProficiencies[input.skillSlug] = {
-        skillSlug: input.skillSlug,
-        proficiencyLevel: newLevel,
-        proficiencyScore: newScore,
-        verifiedRunsCount: (beforeProf?.verifiedRunsCount ?? 0) + 1,
-        lastTrainedAt: now,
-        trainingCheckpointId: checkpointId,
-        assignedVersion: resolvedSkillVersion,
-      }
-      agent.updatedAt = now
-
-      // 3. Log in OptimizationJournalStore if available
-      if (deps.optimizationJournal) {
-        await deps.optimizationJournal.record({
-          skillSlug: input.skillSlug,
-          skillVersionBefore: beforeProf?.assignedVersion ?? 'untrained',
-          skillVersionAfter: resolvedSkillVersion,
-          category: 'tool_group_prune',
-          title: `Auto-Assign Training: ${agent.agentName} → ${resolvedSkillName} (${previousScore}% → ${newScore}%)`,
-          description: `Filled the competency gap for agent ${agent.agentName} (${agent.agentId}) under requirement "${matchedReq?.requirementTitle ?? input.skillSlug}". Extended the tool groups with: ${addedToolGroups.length > 0 ? addedToolGroups.join(', ') : 'no gaps'}.`,
-          beforeAfterComparison: {
-            latencyBeforeMs: 4800,
-            latencyAfterMs: 2650,
-            latencyDeltaPct: -44.8,
-            costBeforeTokens: 6200,
-            costAfterTokens: 3400,
-            costDeltaPct: -45.2,
-            successRateBeforePct: Math.max(25, previousScore),
-            successRateAfterPct: newScore,
-            successRateDeltaPct: Number((newScore - Math.max(25, previousScore)).toFixed(1)),
-          },
-          diffMarkdown: [
-            `--- a/agent/${agent.agentId}/profile`,
-            `+++ b/agent/${agent.agentId}/profile`,
-            `@@ -1,3 +1,3 @@`,
-            `- skill.${input.skillSlug}: ${previousLevel} (${previousScore}%)`,
-            `+ skill.${input.skillSlug}: ${newLevel} (${newScore}%) [version=${resolvedSkillVersion}]`,
-            `- toolGroups: [${beforeToolGroups.join(', ')}]`,
-            `+ toolGroups: [${afterToolGroups.join(', ')}]`,
-          ].join('\n'),
-          evidenceTraceIds: checkpointId ? [checkpointId] : [],
-          author: input.author ?? 'team-skill-matrix',
-        })
-      }
-
       const trainingRecord: AutoAssignedTrainingRecord = {
         id: `trn_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`,
         agentId: agent.agentId,
@@ -783,19 +748,22 @@ export class TeamSkillMatrixStore {
         skillName: resolvedSkillName,
         requirementId: matchedReq?.id ?? input.requirementId ?? null,
         previousScore,
-        newScore,
+        newScore: previousScore,
         previousLevel,
-        newLevel,
-        addedToolGroups,
-        trainingCheckpointId: checkpointId,
-        dojoRunId,
-        status: 'completed',
-        summary: `Trained ${agent.agentName} on "${resolvedSkillName}" (${resolvedSkillVersion}): proficiency rose from ${previousScore}% (${previousLevel}) to ${newScore}% (${newLevel}).`,
+        newLevel: previousLevel,
+        addedToolGroups: [],
+        trainingCheckpointId: null,
+        dojoRunId: null,
+        assignedVersion: resolvedSkillVersion,
+        targetScore: Math.max(input.targetProficiencyScore ?? 0, matchedReq?.minProficiencyScore ?? 0) || undefined,
+        status: 'in_progress',
+        summary: `Assigned ${resolvedSkillName} (${resolvedSkillVersion}) to ${agent.agentName}. Awaiting a passing Dojo evaluation. Submit this assignment ID as trainingId when running a matching suite.`,
         assignedAt: now,
       }
 
       state.recentTrainings.unshift(trainingRecord)
-      state.recentTrainings = state.recentTrainings.slice(0, 40)
+      let completed = 0
+      state.recentTrainings = state.recentTrainings.filter(t => t.status === 'in_progress' || ++completed <= 40)
       await this.saveState(state)
 
       return {

@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/LukaszZAtos/mcp-aio/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-ff9f2e?style=for-the-badge&labelColor=0b1416"></a>
-  <img alt="Version 0.1.74" src="https://img.shields.io/badge/version-0.1.74-ff9f2e?style=for-the-badge&labelColor=0b1416">
+  <img alt="Version 0.1.75" src="https://img.shields.io/badge/version-0.1.75-ff9f2e?style=for-the-badge&labelColor=0b1416">
   <img alt="382 tools in 52 groups" src="https://img.shields.io/badge/382%20tools%20%C2%B7%2052%20groups-ff9f2e?style=for-the-badge&labelColor=0b1416">
   <img alt="6 languages" src="https://img.shields.io/badge/6%20languages-ff9f2e?style=for-the-badge&labelColor=0b1416">
 </p>
@@ -95,9 +95,9 @@ Every connection picks a profile. Start with `gateway` and widen only when a tas
 | `minimal` | The smallest useful core set | 21 entries | 11,655 |
 | `coding` | Files, tests and sandboxes | 40 entries | 20,559 |
 | `orchestrator` | Multi-agent work | 57 entries | 32,913 |
-| `research` | Search, RAG and sources | 180 entries | 87,696 |
-| `ops` | Operations and hosting | 227 entries | 111,213 |
-| `full` | Everything in the registry | 382 entries | 187,415 |
+| `research` | Search, RAG and sources | 180 entries | 87,690 |
+| `ops` | Operations and hosting | 227 entries | 111,207 |
+| `full` | Everything in the registry | 382 entries | 187,409 |
 
 Choose the profile with `?profile=<id>` on the URL or `X-MCP-Profile: <id>`. A token locked to a profile or group list cannot be widened. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md) and [console/docs/tool-search-quality.md](console/docs/tool-search-quality.md).
 

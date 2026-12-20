@@ -3287,6 +3287,7 @@ export function buildMcpServerInstance(
     {
       config: stores.config,
       journal: stores.optimizationJournal,
+      evals: stores.evals,
       traces: stores.traces,
       skills: stores.skills,
       memory: stores.memory,

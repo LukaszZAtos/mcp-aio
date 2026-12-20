@@ -55,6 +55,7 @@ export function registerOptimizationJournalTools(
     skills: SkillStore
     memory: MemoryStore
     runs: RunStore
+    evals?: import('../store/evals.js').EvalStore
     sandboxes?: SandboxStore
     skillPruning: SkillPruningEngine
     resourceGovernor: GlobalResourceGovernor
@@ -594,6 +595,7 @@ export function registerOptimizationJournalTools(
     async () => {
       try {
         const report = await deps.teamSkillMatrix.evaluateMatrix({
+          evals: deps.evals,
           skills: deps.skills,
           orchestrator: deps.orchestrator,
           runs: deps.runs,
@@ -633,6 +635,7 @@ export function registerOptimizationJournalTools(
       try {
         const requirement = await deps.teamSkillMatrix.addRequirement(args)
         const report = await deps.teamSkillMatrix.evaluateMatrix({
+          evals: deps.evals,
           skills: deps.skills,
           orchestrator: deps.orchestrator,
           runs: deps.runs,
@@ -648,9 +651,9 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'skill_matrix_auto_assign_training',
     {
-      title: 'Auto-assign and execute a training session for an agent lacking a required skill',
+      title: 'Assign a skill version for agent training',
       description:
-        'Trigger an automated training session for a specific agent and skill, upgrading their proficiency score, expanding their allowed MCP tool groups, and logging the capability lift.',
+        'Assign a skill version for verification. Run a Dojo evaluation for this agent and version, then refresh the matrix. Assignment does not grant tool access or raise proficiency.',
       inputSchema: z.object({
         agentId: z.string().min(2).max(80),
         skillSlug: z.string().min(2).max(120),
@@ -673,8 +676,6 @@ export function registerOptimizationJournalTools(
           },
           {
             skills: deps.skills,
-            orchestrator: deps.orchestrator,
-            optimizationJournal: deps.journal,
           },
         )
         return okJson(outcome)
