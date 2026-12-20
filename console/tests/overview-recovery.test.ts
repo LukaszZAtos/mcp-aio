@@ -23,7 +23,7 @@ const args = [
   { list: async () => [{ key: 'available' }] },
   { list: read },
   { summary: async () => ({ events: 3 }) },
-  empty,
+  { overview: async () => ({ sessionIds: ['session-a'], recent: [{ id: 'key-a', sessionId: 'session-a' }] }) },
   { list: async () => ({ apps: [], engine: { available: false } }) },
   empty,
   { counts: async () => ({ done: 2 }) },
@@ -39,6 +39,8 @@ assert.deepEqual(partial.memoryKeys, ['available'])
 assert.deepEqual(partial.skills, [])
 for (const key of ['skills', 'secrets']) assert.equal(partial.counts[key], null)
 assert.equal(partial.counts.traces, 3)
+assert.equal(partial.counts.handovers, 1)
+assert.deepEqual(partial.recentHandovers.map((h: { id: string }) => h.id), ['key-a'])
 broken = false
 const recovered = JSON.parse((await overview()).content[0].text)
 assert.equal(recovered.partial, undefined)
