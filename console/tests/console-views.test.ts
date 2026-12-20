@@ -14,7 +14,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { appendFile, cp, mkdir, readFile, rm } from 'node:fs/promises'
+import { appendFile, cp, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 
@@ -444,6 +444,41 @@ async function main(): Promise<void> {
     assert.deepEqual(replay.damagedSkillSlugs, damaged.damagedSkillSlugs)
     assert.equal(replay.sync.ingestedRuns, 0)
     assert.equal(replay.candidates.some((item: AnyRecord) => item.slug === 'draft-skill'), true)
+
+    // --- R372 / T119: ListState covers every list/error view or a documented exception ---
+    const viewDir = join(process.cwd(), 'src', 'views')
+    const viewFiles = (await readdir(viewDir)).filter((name) => name.endsWith('View.tsx'))
+    assert.equal(viewFiles.length, 51, 'the view inventory stays at 51 files')
+    const localSectionExceptions = [
+      'ConsentsView.tsx',
+      'DeliveriesView.tsx',
+      'DiscoveryView.tsx',
+      'FeedbackView.tsx',
+    ]
+    const missingListState: string[] = []
+    for (const file of viewFiles) {
+      const source = await readFile(join(viewDir, file), 'utf8')
+      const usesListState = source.includes("from '../components/ListState'") && source.includes('<ListState')
+      if (!usesListState) missingListState.push(file)
+    }
+    assert.ok(
+      viewFiles.length - missingListState.length >= 47,
+      `ListState covers ${viewFiles.length - missingListState.length}/51 views, needs at least 47`,
+    )
+    assert.deepEqual(
+      missingListState.sort(),
+      [...localSectionExceptions].sort(),
+      'only the four documented local-section views stay without ListState',
+    )
+    for (const file of localSectionExceptions) {
+      const source = await readFile(join(viewDir, file), 'utf8')
+      assert.ok(source.includes('role="status"'), `${file} keeps a local status section`)
+      assert.ok(source.includes('role="alert"'), `${file} keeps a local alert section`)
+      assert.ok(source.includes('retry') || source.includes('Retry'), `${file} keeps a local retry action`)
+    }
+    const listStateSource = await readFile(join(process.cwd(), 'src', 'components', 'ListState.tsx'), 'utf8')
+    assert.ok(listStateSource.includes('role={kind === \'error\' ? \'alert\' : \'status\'}'), 'ListState gives errors alert and empties status')
+    assert.ok(listStateSource.includes('onClick={onAction}'), 'ListState provides one action button')
 
     // --- SkillsView uses only the endpoint fields for its table ---
     const skillsSource = await readFile(join(process.cwd(), 'src', 'views', 'SkillsGateView.tsx'), 'utf8')

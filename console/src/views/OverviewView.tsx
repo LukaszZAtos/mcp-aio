@@ -18,6 +18,7 @@ import { apiRequest, copyTextSafe, formatRelativeSeconds } from '../lib/api'
 import { useViewSearch } from '../lib/view-state'
 import { matchesSearch } from '../lib/view-url'
 import { ClampedText } from '../components/ClampedText'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { RouteStates } from '../components/RouteStates'
 import type {
   AgentExecutiveSummaryReport,
@@ -104,12 +105,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
   if (error && !data) {
     return (
-      <RouteStates
+      <ListState
         kind="error"
-        title={__t('nie-udalo-sie-pobrac-stanu-86ja6t')}
-        body={error}
-        onRetry={onRefresh}
-        retryLabel={__t('ponow-probe-pobrania-e0ozba')}
+        message={`${__t('nie-udalo-sie-pobrac-stanu-86ja6t')} ${safeErrorMessage(error, __t('r352.error.none'))}`}
+        actionLabel={__t('ponow-probe-pobrania-e0ozba')}
+        onAction={onRefresh}
       />
     )
   }
@@ -602,7 +602,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               ))}
             </div>
             {groups.length === 0 && (
-              <p className="px-3 py-2 text-body text-muted-ink">{__t('search.lists.empty')}</p>
+              <div className="p-3">
+                <ListState
+                  kind="empty"
+                  message={__t('search.lists.empty')}
+                  actionLabel={__t('r352.action.refresh')}
+                  onAction={onRefresh}
+                />
+              </div>
             )}
           </section>
         </div>
@@ -625,8 +632,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             </div>
 
             {runs.length === 0 ? (
-              <div className="p-4 text-body text-muted-ink">
-                {searching ? __t('search.lists.empty') : __t('brak-zarejestrowanych-uruchomien-w-poligonie-4exgyx')}</div>
+              <div className="p-4">
+                <ListState
+                  kind="empty"
+                  message={searching ? __t('search.lists.empty') : __t('brak-zarejestrowanych-uruchomien-w-poligonie-4exgyx')}
+                  actionLabel={__t('r352.action.refresh')}
+                  onAction={onRefresh}
+                />
+              </div>
             ) : (
               <div className="divide-y divide-line">
                 {runs.map((run) => (
@@ -668,8 +681,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             </div>
 
             {reflections.length === 0 ? (
-              <div className="p-4 text-body text-muted-ink">
-                {searching ? __t('search.lists.empty') : __t('brak-raportow-refleksji-wybierz-zakonczona-8skfe3')}</div>
+              <div className="p-4">
+                <ListState
+                  kind="empty"
+                  message={searching ? __t('search.lists.empty') : __t('brak-raportow-refleksji-wybierz-zakonczona-8skfe3')}
+                  actionLabel={__t('r352.action.refresh')}
+                  onAction={onRefresh}
+                />
+              </div>
             ) : (
               <div className="divide-y divide-line">
                 {reflections.map((rep) => (

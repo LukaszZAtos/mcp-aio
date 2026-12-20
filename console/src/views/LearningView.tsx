@@ -2,6 +2,7 @@ import { RefreshCw, GraduationCap } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { ListState } from '../components/ListState'
 import { __t, formatNumber, formatPercent } from '../lib/i18n'
 import {
   USAGE_LEARNING_REPORT,
@@ -82,7 +83,13 @@ function ServerBadge() {
   )
 }
 
-function TransitionsSection({ summary }: { summary: UsageLearningLiveSummary }) {
+function TransitionsSection({
+  summary,
+  onRetry,
+}: {
+  summary: UsageLearningLiveSummary
+  onRetry: () => void
+}) {
   const transitions = summary.transitions
   const hasPairs = Boolean(transitions && transitions.pairs.length > 0)
   return (
@@ -100,9 +107,13 @@ function TransitionsSection({ summary }: { summary: UsageLearningLiveSummary }) 
           <p className="text-xs text-ink">{__t('learning.transitions.disabled')}</p>
         </div>
       ) : !hasPairs || !transitions ? (
-        <div className="mt-3 border border-line bg-raised p-3">
-          <h4 className="text-sm font-semibold text-ink">{__t('learning.transitions.emptyTitle')}</h4>
-          <p className="mt-1 text-xs text-ink">{__t('learning.transitions.emptyHelp')}</p>
+        <div className="mt-3">
+          <ListState
+            kind="empty"
+            message={`${__t('learning.transitions.emptyTitle')} ${__t('learning.transitions.emptyHelp')}`}
+            actionLabel={__t('learning.live.refresh')}
+            onAction={onRetry}
+          />
         </div>
       ) : (
         <div className="mt-3 space-y-4">
@@ -199,7 +210,13 @@ function TransitionsSection({ summary }: { summary: UsageLearningLiveSummary }) 
   )
 }
 
-function FailuresSection({ summary }: { summary: UsageLearningLiveSummary }) {
+function FailuresSection({
+  summary,
+  onRetry,
+}: {
+  summary: UsageLearningLiveSummary
+  onRetry: () => void
+}) {
   const failures = summary.failures
   const hasFailures = Boolean(
     failures &&
@@ -228,9 +245,13 @@ function FailuresSection({ summary }: { summary: UsageLearningLiveSummary }) {
           <p className="text-xs text-ink">{__t('learning.failures.disabled')}</p>
         </div>
       ) : !hasFailures || !failures ? (
-        <div className="mt-3 border border-line bg-raised p-3">
-          <h4 className="text-sm font-semibold text-ink">{__t('learning.failures.emptyTitle')}</h4>
-          <p className="mt-1 text-xs text-ink">{__t('learning.failures.emptyHelp')}</p>
+        <div className="mt-3">
+          <ListState
+            kind="empty"
+            message={`${__t('learning.failures.emptyTitle')} ${__t('learning.failures.emptyHelp')}`}
+            actionLabel={__t('learning.live.refresh')}
+            onAction={onRetry}
+          />
         </div>
       ) : (
         <div className="mt-3 space-y-4">
@@ -704,15 +725,13 @@ export function LearningView({ refreshSignal = 0 }: { refreshSignal?: number }) 
         )}
 
         {failed && (
-          <div role="alert" className="mt-4 flex flex-wrap items-center gap-2 border border-accent bg-raised p-3 text-xs text-ink">
-            <span>{__t('learning.live.error')}</span>
-            <button
-              type="button"
-              onClick={() => void load(() => true)}
-              className="border border-line px-2 py-1 font-semibold text-ink"
-            >
-              {__t('learning.live.retry')}
-            </button>
+          <div className="mt-4">
+            <ListState
+              kind="error"
+              message={__t('learning.live.error')}
+              actionLabel={__t('learning.live.retry')}
+              onAction={() => void load(() => true)}
+            />
           </div>
         )}
 
@@ -722,17 +741,15 @@ export function LearningView({ refreshSignal = 0 }: { refreshSignal?: number }) 
             <p className="font-mono text-[11px] text-muted-ink">
               {__t('learning.live.updated', { when: formatTimestamp(summary.generatedAt) })}
             </p>
-            <TransitionsSection summary={summary} />
-            <FailuresSection summary={summary} />
+            <TransitionsSection summary={summary} onRetry={() => void load(() => true)} />
+            <FailuresSection summary={summary} onRetry={() => void load(() => true)} />
             {summary.isEmpty ? (
-              <div className="border border-line bg-raised p-4">
-                <h4 className="text-sm font-semibold text-ink">{__t('learning.empty.title')}</h4>
-                <p className="mt-2 text-xs text-ink">{__t('learning.empty.help')}</p>
-                <p className="mt-2 font-mono text-xs text-ink">{__t('learning.empty.command')}</p>
-                {!summary.enabled && (
-                  <p className="mt-2 text-xs text-muted-ink">{__t('learning.empty.disabled')}</p>
-                )}
-              </div>
+              <ListState
+                kind="empty"
+                message={`${__t('learning.empty.title')} ${__t('learning.empty.help')} ${__t('learning.empty.command')}${!summary.enabled ? ` ${__t('learning.empty.disabled')}` : ''}`}
+                actionLabel={__t('learning.live.refresh')}
+                onAction={() => void load(() => true)}
+              />
             ) : (
               <LiveData summary={summary} />
             )}

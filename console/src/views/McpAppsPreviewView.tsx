@@ -9,6 +9,7 @@ import {
   tokenBudgetHtml as renderTokenBudgetHtml,
 } from '../../agent-env-mcp-server/src/mcp-apps/views'
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   parseAgentBudgets,
   parseApprovals,
@@ -375,14 +376,18 @@ export function McpAppsPreviewView({ refreshSignal, isAdmin, onNavigate }: McpAp
       </div>
 
       {loadError && (
-        <div role="alert" className="rounded-md border border-danger/70 bg-danger/20 px-3 py-2 text-sm text-ink">
-          {loadError}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(loadError, __t('r352.error.none'))}
+          onAction={() => void handleRefresh()}
+        />
       )}
       {actionError && (
-        <div role="alert" className="rounded-md border border-danger/70 bg-danger/20 px-3 py-2 text-sm text-ink">
-          {actionError}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(actionError, __t('r352.error.none'))}
+          onAction={() => void handleRefresh()}
+        />
       )}
 
       <section
@@ -476,7 +481,12 @@ export function McpAppsPreviewView({ refreshSignal, isAdmin, onNavigate }: McpAp
             {!approvals ? null : !approvals.enabled ? (
               <p className="text-sm text-ink">{__t('agentPanel.oob.disabled')}</p>
             ) : pendingApprovals.length === 0 ? (
-              <p className="text-sm text-ink">{__t('mcpApps.oob.empty')}</p>
+              <ListState
+                kind="empty"
+                message={__t('mcpApps.oob.empty')}
+                actionLabel={__t('r352.action.refresh')}
+                onAction={() => void handleRefresh()}
+              />
             ) : (
               <div className={tableWrapClass} tabIndex={0} aria-label={__t('mcpApps.oobTitle')}>
                 <table className="w-full min-w-[40rem] text-left text-xs">

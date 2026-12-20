@@ -2,6 +2,7 @@ import { Check, Coins, Copy, Key, Lock, RefreshCw, Trash2, X } from 'lucide-reac
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { apiRequest, copyTextSafe, formatRelativeSeconds, formatTimestamp } from '../lib/api'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   HOST_CONFIGS,
   buildMcpEndpoint,
@@ -377,14 +378,18 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
       </div>
 
       {loadError && (
-        <div role="alert" className="rounded-md border border-danger/70 bg-danger/20 px-3 py-2 text-sm text-ink">
-          {loadError}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(loadError, __t('r352.error.none'))}
+          onAction={() => void handleRefresh()}
+        />
       )}
       {actionError && (
-        <div role="alert" className="rounded-md border border-danger/70 bg-danger/20 px-3 py-2 text-sm text-ink">
-          {actionError}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(actionError, __t('r352.error.none'))}
+          onAction={() => void handleRefresh()}
+        />
       )}
 
       {loading && !data ? (
@@ -439,7 +444,12 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
               {__t('agentPanel.selectToken')}
             </h3>
             {tokens.length === 0 ? (
-              <p className="text-sm text-ink">{__t('agentPanel.noTokens')}</p>
+              <ListState
+                kind="empty"
+                message={__t('agentPanel.noTokens')}
+                actionLabel={__t('r352.action.refresh')}
+                onAction={() => void handleRefresh()}
+              />
             ) : (
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-0 flex-1 basis-64">
@@ -744,12 +754,12 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
                       )}
                     </div>
                   ) : (
-                    <div className="min-w-0 space-y-1 rounded-md border border-line p-3">
-                      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-ink">
-                        {__t('agentPanel.budget.none')}
-                      </h4>
-                      <p className="text-sm text-ink">{__t('agentPanel.budget.noneHint')}</p>
-                    </div>
+                    <ListState
+                      kind="empty"
+                      message={`${__t('agentPanel.budget.none')} ${__t('agentPanel.budget.noneHint')}`}
+                      actionLabel={__t('r352.action.refresh')}
+                      onAction={() => void handleRefresh()}
+                    />
                   )}
                 </section>
               </div>
@@ -769,7 +779,12 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
                 {!data?.approvals.enabled ? (
                   <p className="text-sm text-ink">{__t('agentPanel.oob.disabled')}</p>
                 ) : pendingApprovals.length === 0 ? (
-                  <p className="text-sm text-ink">{__t('agentPanel.oob.empty')}</p>
+                  <ListState
+                    kind="empty"
+                    message={__t('agentPanel.oob.empty')}
+                    actionLabel={__t('r352.action.refresh')}
+                    onAction={() => void handleRefresh()}
+                  />
                 ) : (
                   <div className={tableWrapClass} tabIndex={0} aria-label={__t('agentPanel.oobTitle')}>
                     <table className="w-full min-w-[34rem] text-left text-xs">
@@ -844,7 +859,12 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
                   </h3>
                   <p className="text-xs text-muted-ink">{__t('agentPanel.tasksHint')}</p>
                   {taskList.length === 0 ? (
-                    <p className="text-sm text-ink">{__t('agentPanel.tasks.empty')}</p>
+                    <ListState
+                      kind="empty"
+                      message={__t('agentPanel.tasks.empty')}
+                      actionLabel={__t('r352.action.refresh')}
+                      onAction={() => void handleRefresh()}
+                    />
                   ) : (
                     <div className={tableWrapClass} tabIndex={0} aria-label={__t('agentPanel.tasksTitle')}>
                       <table className="w-full min-w-[34rem] text-left text-xs">
@@ -896,7 +916,12 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
                   </h3>
                   <p className="text-xs text-muted-ink">{__t('agentPanel.streamsHint')}</p>
                   {tokenSessions.length === 0 ? (
-                    <p className="text-sm text-ink">{__t('agentPanel.streams.empty')}</p>
+                    <ListState
+                      kind="empty"
+                      message={__t('agentPanel.streams.empty')}
+                      actionLabel={__t('r352.action.refresh')}
+                      onAction={() => void handleRefresh()}
+                    />
                   ) : (
                     <div className={tableWrapClass} tabIndex={0} aria-label={__t('agentPanel.streamsTitle')}>
                       <table className="w-full min-w-[34rem] text-left text-xs">
@@ -964,7 +989,12 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
                         {__t('agentPanel.events.subscriptions')}
                       </p>
                       {events.subscriptions.length === 0 ? (
-                        <p className="text-sm text-ink">{__t('agentPanel.events.empty')}</p>
+                        <ListState
+                          kind="empty"
+                          message={__t('agentPanel.events.empty')}
+                          actionLabel={__t('r352.action.refresh')}
+                          onAction={() => void handleRefresh()}
+                        />
                       ) : (
                         <div className={tableWrapClass} tabIndex={0} aria-label={__t('agentPanel.events.subscriptions')}>
                           <table className="w-full min-w-[26rem] text-left text-xs">
@@ -1010,7 +1040,12 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
                       </p>
                       <p className="text-xs font-semibold text-ink">{__t('agentPanel.events.recent')}</p>
                       {events.deliveries.length === 0 ? (
-                        <p className="text-sm text-ink">{__t('agentPanel.events.deliveriesEmpty')}</p>
+                        <ListState
+                          kind="empty"
+                          message={__t('agentPanel.events.deliveriesEmpty')}
+                          actionLabel={__t('r352.action.refresh')}
+                          onAction={() => void handleRefresh()}
+                        />
                       ) : (
                         <div className={tableWrapClass} tabIndex={0} aria-label={__t('agentPanel.events.recent')}>
                           <table className="w-full min-w-[28rem] text-left text-xs">
@@ -1055,7 +1090,12 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
                   </h3>
                   <p className="text-xs text-muted-ink">{__t('agentPanel.errorsHint')}</p>
                   {tokenErrors.length === 0 ? (
-                    <p className="text-sm text-ink">{__t('agentPanel.errors.empty')}</p>
+                    <ListState
+                      kind="empty"
+                      message={__t('agentPanel.errors.empty')}
+                      actionLabel={__t('r352.action.refresh')}
+                      onAction={() => void handleRefresh()}
+                    />
                   ) : (
                     <div className={tableWrapClass} tabIndex={0} aria-label={__t('agentPanel.errorsTitle')}>
                       <table className="w-full min-w-[36rem] text-left text-xs">

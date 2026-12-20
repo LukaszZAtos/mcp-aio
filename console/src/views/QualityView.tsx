@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 
 import { formatTimestamp } from '../lib/api'
+import { ListState } from '../components/ListState'
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
 import {
   TOOL_SEARCH_QUALITY_GENERATED_AT,
@@ -103,6 +104,16 @@ export function QualityView() {
           {__t('quality.chart.title')}
         </h3>
         <p className="mt-1 text-xs text-muted-ink">{__t('quality.chart.help')}</p>
+        {points.length === 0 ? (
+          <div className="mt-4">
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.none')}
+              actionLabel={__t('r352.action.refresh')}
+              onAction={() => window.location.reload()}
+            />
+          </div>
+        ) : (
         <ol className="mt-4 space-y-3">
           {points.map((set) => {
             const value = set.firstRun!.top1
@@ -128,6 +139,7 @@ export function QualityView() {
             )
           })}
         </ol>
+        )}
       </section>
 
       <section className="border border-line bg-surface p-4" aria-labelledby="quality-why-heading">
@@ -146,6 +158,16 @@ export function QualityView() {
           {__t('quality.group.measurement.title')}
         </h3>
         <p className="mt-1 text-xs text-muted-ink">{__t('quality.group.measurement.help')}</p>
+        {measurement.length === 0 ? (
+          <div className="mt-3">
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.none')}
+              actionLabel={__t('r352.action.refresh')}
+              onAction={() => window.location.reload()}
+            />
+          </div>
+        ) : (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-left text-xs">
             <thead>
@@ -181,6 +203,7 @@ export function QualityView() {
             </tbody>
           </table>
         </div>
+        )}
       </section>
 
       <section className="border border-line bg-surface p-4" aria-labelledby="quality-tuning-heading">
@@ -188,6 +211,16 @@ export function QualityView() {
           {__t('quality.group.tuning.title')}
         </h3>
         <p className="mt-1 text-xs text-muted-ink">{__t('quality.group.tuning.help')}</p>
+        {tuning.length === 0 ? (
+          <div className="mt-3">
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.none')}
+              actionLabel={__t('r352.action.refresh')}
+              onAction={() => window.location.reload()}
+            />
+          </div>
+        ) : (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-left text-xs">
             <thead>
@@ -214,6 +247,7 @@ export function QualityView() {
             </tbody>
           </table>
         </div>
+        )}
       </section>
     </div>
   )
