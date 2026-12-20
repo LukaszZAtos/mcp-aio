@@ -22,6 +22,7 @@ import {
 } from '../lib/token-period-budget.js'
 import { BudgetStore, statusOf, type BudgetScope } from '../store/budgets.js'
 import type { EvalStore } from '../store/evals.js'
+import type { EventStore } from '../store/events.js'
 import { ReceiptStore } from '../store/routing.js'
 import type { TokenBudgetStore } from '../store/token-budgets.js'
 import type { TokenStore } from '../store/tokens.js'
@@ -37,6 +38,7 @@ export interface McpAppsToolDeps {
   git: GitService
   tokens: TokenStore
   tokenBudgets: TokenBudgetStore
+  events?: EventStore
   requestContext: () => { isAdmin: boolean; callerLabel: string }
 }
 
@@ -267,7 +269,13 @@ export function registerMcpAppsTools(server: McpServer, deps: McpAppsToolDeps): 
           if (!approvalsOutOfBandEnabled(config)) {
             return fail('OOB_DISABLED: Out-of-band approvals are disabled in the server configuration.')
           }
-          const store = new OobApprovalStore(oobApprovalsFileFor(config.consentsFile))
+          const store = new OobApprovalStore(oobApprovalsFileFor(config.consentsFile), {
+            onEvent: deps.events
+              ? async (event) => {
+                  await deps.events!.record(event).catch(() => undefined)
+                }
+              : undefined,
+          })
           const result = await store.decide(args.approvalId, args.decision, context.callerLabel, null)
           if (!result.ok) {
             if (result.reason === 'not_found') {

@@ -190,6 +190,7 @@ import {
   approvalsOutOfBandTtlMs,
   OobApprovalStore,
   oobApprovalsFileFor,
+  type OobApprovalEvent,
 } from './irreversible/oob-approvals.js'
 import type { IrreversibleAction } from './irreversible/registry.js'
 import {
@@ -2050,6 +2051,9 @@ function installPolicyGuardAndFilter(
               consentsFile: stores.config.consentsFile,
               config: stores.config,
               approvalId,
+              onApprovalEvent: async (event) => {
+                await stores.events.record(event).catch(() => undefined)
+              },
             })
             if (oob.kind === 'execute') {
               confirmed = true
@@ -2559,11 +2563,12 @@ async function handleOutOfBandRefusal(input: {
   consentsFile: string
   config: Config
   approvalId: string | null
+  onApprovalEvent?: (event: OobApprovalEvent) => Promise<void> | void
   now?: number
 }): Promise<{ kind: 'execute' } | { kind: 'response'; response: ToolTextResult } | { kind: 'none' }> {
   if (!OOB_REQUESTABLE_REASONS.has(input.reason)) return { kind: 'none' }
   if (!approvalsOutOfBandEnabled(input.config)) return { kind: 'none' }
-  const store = new OobApprovalStore(oobApprovalsFileFor(input.consentsFile))
+  const store = new OobApprovalStore(oobApprovalsFileFor(input.consentsFile), { onEvent: input.onApprovalEvent })
   const approvalId = input.approvalId
   if (approvalId) {
     const checked = await store.verifyAndConsume({
@@ -3663,6 +3668,7 @@ export function buildMcpServerInstance(
     git: stores.git,
     tokens: stores.tokens,
     tokenBudgets: stores.tokenBudgets,
+    events: stores.events,
     requestContext: () => {
       const state = mcpRequestStateStorage.getStore()
       // A direct stdio or local run has no HTTP caller and acts as the local operator.

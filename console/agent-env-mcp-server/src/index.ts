@@ -94,7 +94,12 @@ async function runConsentCommand(args: string[]): Promise<number> {
   const sub = (readFlagValue(args, '--consent') ?? 'list').trim().toLowerCase()
   const store = new ConsentStore(config.consentsFile)
   await store.init()
-  const oobStore = new OobApprovalStore(oobApprovalsFileFor(config.consentsFile))
+  const eventStoreForApprovals = new EventStore(join(config.home, 'events'))
+  const oobStore = new OobApprovalStore(oobApprovalsFileFor(config.consentsFile), {
+    onEvent: async (event) => {
+      await eventStoreForApprovals.record(event).catch(() => undefined)
+    },
+  })
 
   if (sub === 'list') {
     const action = readFlagValue(args, '--action')

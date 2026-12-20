@@ -30,6 +30,9 @@ export const EVENT_NAMES = [
   'budget.exceeded',
   'slo.warning',
   'slo.critical',
+  // R402: out-of-band approval lifecycle for human-in-the-loop agents.
+  'approval.requested',
+  'approval.decided',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -172,7 +175,7 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
     const type = str('type')
     return (event) => (!type || event.data.feedbackType === type) && (!tool || event.data.tool === tool)
   }
-  if (name === 'task.finished') {
+  if (name === 'task.finished' || name === 'approval.requested' || name === 'approval.decided') {
     const status = str('status')
     return (event) => (!tool || event.data.tool === tool) && (!status || event.data.status === status)
   }
@@ -218,6 +221,10 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
     case 'slo.warning':
     case 'slo.critical':
       return `SLO alert change (${name === 'slo.critical' ? 'critical' : 'warning'}): ${typeof data.changed === 'number' ? data.changed : 0} change(s)${text('detail') ? `; ${text('detail')}` : ''}.`
+    case 'approval.requested':
+      return `Out-of-band approval${text('approvalId') ? ` ${text('approvalId')}` : ''}${text('tool') ? ` for ${text('tool')}` : ''} is pending.`
+    case 'approval.decided':
+      return `Out-of-band approval${text('approvalId') ? ` ${text('approvalId')}` : ''}${text('tool') ? ` for ${text('tool')}` : ''} was ${text('status') || 'decided'}.`
     default:
       return 'Event.'
   }

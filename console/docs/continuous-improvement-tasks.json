@@ -2,7 +2,7 @@
   "schema": "continuous-improvement-tasks/v1",
   "purpose": "One place for task classes, R-number keys and task IDs for the Continuous Improvement loop (R326).",
   "classes": ["defect-fix", "guard/test", "evidence/docs", "process/CI", "metadata/adopt"],
-  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof; round 35 planned tasks from console/docs/research/round35-2026-12.md (R364 measurement and research).",
+  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof; round 35 planned tasks from console/docs/research/round35-2026-12.md (R364 measurement and research); round 36 planned tasks from console/docs/research/round36-2026-12.md (R402 research and first delivery).",
   "legacyProofLabels": [
     {
       "r": "R309",
@@ -345,6 +345,118 @@
       ],
       "fixes": [],
       "notes": "Round 35 is planned from console/docs/research/round35-2026-12.md after the R364 measurement on 34804ed7. 11 planned tasks T118-T128 (R365-R375), all status planned. Classes: 3 defect-fix (R368, R369, R371), 6 guard/test (R365, R366, R367, R370, R372, R375), 1 evidence/docs (R373) and 1 process/CI (R374), so evidence/docs + process/CI total 2, within the cap. R365 covers the 2026-12-18 reference-server advisory negative path; R366 ListState coverage (42/51 currently); R367 federation steps 3-6 end-to-end; R368/R369/R370/R371/R372 cover R358/R361 residual risks; R373 spec watchlist before 2027-01-15; R374 conformance repeatability without changing the baseline or adding a workflow job; R375 host-practice progressive discovery regression. R347 stays open/blocked on npm SDK 2.6.1; D36/D37 and publish decisions are unchanged. No version, threshold, tool/count, workflow or dependency change."
+    },
+    {
+      "round": 36,
+      "planned": 7,
+      "landed": 1,
+      "tasks": [
+        {
+          "taskIds": ["T130"],
+          "r": "R402",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Out-of-band approval lifecycle events: approval.requested and approval.decided in the Events extension with tool/status filters, requester/operator visibility only, and no args, digest, note or secrets; shipped in round 36 first delivery",
+          "tests": ["real OOB request records approval.requested", "real decision records approval.decided approved and rejected", "another token cannot see the event", "no args, digest, note, secret or token in event data", "events/list exposes 12 types with schemas"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
+        },
+        {
+          "taskIds": ["T131"],
+          "r": "R403",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Upstream discovery Unicode-tag and invisible-control neutralization regression with a real local stub; no hostile text reaches tool_search, tool_describe or names",
+          "tests": ["Unicode tag characters stripped or neutralized at discovery", "zero-width and bidi controls do not survive into search or describe output", "real stub sees initialize and tools/list", "static tools/list and 7 prefix hashes unchanged"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T132"],
+          "r": "R404",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "MCP Apps app-only tool visibility contract: support _meta.ui.visibility [app] and app-initiator calls without changing existing visible tools or model tools/list",
+          "tests": ["app-only visibility metadata accepted and validated", "existing 12 app tools stay model and app visible", "app-initiator context keeps the read-only guard", "host without MCP Apps still gets no _meta.ui", "382 tools and 7 prefix hashes unchanged"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T133"],
+          "r": "R405",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Host matrix refresh for 17-18 December releases: Goose 1.64.0, Codex lazy stdio tool cache and Claude Code app-only tools; keep 20 hosts and setup defaults",
+          "tests": ["Goose verified version and Unicode-tag note match host-matrix.ts", "Codex lazy stdio note dated 2026-12-17", "Claude Code app-only note dated 2026-12-18", "both matrix copies and host pages agree"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T134"],
+          "r": "R406",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Approval events over events/stream and signed webhook delivery with tool/status filters and no note or secret leakage",
+          "tests": ["live approval.requested frame on events/stream", "live approval.decided frame with tool/status filter", "signed webhook delivery verifies", "rejection event carries no note or secret"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T135"],
+          "r": "R407",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "planned",
+          "summary": "Host capability addendum refresh for December live tool-list, Events beta and app-only tool changes with dated sources and host issues",
+          "tests": ["20 host rows keep 8 columns", "dated sources cite Goose, VS Code #349603 and Cursor", "sampling stays off by default", "no host count or setup default change"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T136"],
+          "r": "R408",
+          "class": "process/CI",
+          "planned": true,
+          "status": "planned",
+          "summary": "Conformance requirement-set watch for SEP-3371 extension-point scenarios on main (36 requirements, 19 wire-testable) without changing the pinned 0.2.0 baseline or adding a workflow job",
+          "tests": ["parser reports SEP-3371 requirement counts", "pinned 0.2.0 baseline stays one entry", "no workflow job added while D15 is open"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T137"],
+          "r": "R409",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision D4/D10/D29/D30/D33: publish npm package and MCP Registry entry",
+          "tests": ["owner decision recorded before build", "no publish without explicit owner approval"],
+          "gates": []
+        },
+        {
+          "taskIds": ["T138"],
+          "r": "R410",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision D6: implement SEP-3635 file uploads/downloads after the experimental contract stabilizes",
+          "tests": ["owner decision recorded before build", "no file-upload work on the draft wire"],
+          "gates": []
+        },
+        {
+          "taskIds": ["T139"],
+          "r": "R411",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision D36/D37: per-user OAuth and per-user app connectors for shared gateways",
+          "tests": ["owner decision recorded before build", "no path B tenant or credential change"],
+          "gates": []
+        }
+      ],
+      "fixes": [],
+      "notes": "Round 36 is planned from console/docs/research/round36-2026-12.md after round 35 closed. 10 tasks T130-T139 (R402-R411): 7 planned build-queue tasks T130-T136 and 3 owner-decision tasks T137-T139 (D4/D10/D29/D30/D33 publish, D6 file uploads, D36/D37 per-user OAuth/connectors) kept out of the build queue with planned=false and status owner_decision. T130/R402 landed in the round 36 first delivery (approval.requested and approval.decided Events). Classes: 4 guard/test (T130-T132, T134), 1 metadata/adopt (T133), 1 evidence/docs (T135), 1 process/CI (T136); evidence/docs + process/CI total 2, within the cap. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }

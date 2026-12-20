@@ -207,6 +207,59 @@ function eventTypes(): Array<Record<string, unknown>> {
         additionalProperties: false,
       },
     },
+    // R402: out-of-band approval lifecycle. Events carry only ids, tool, status
+    // and timestamps; arguments, digests, notes and secrets never enter them.
+    {
+      name: 'approval.requested',
+      title: 'Out-of-band approval requested',
+      description: 'Fires when an irreversible action asks for out-of-band operator approval. The event has the approval id, tool, status, requestedBy and expiry only; approve or reject it through the console API or the CLI.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tool: { type: 'string', description: 'Only approvals for this tool.' },
+          status: { type: 'string', enum: ['pending'], description: 'Only pending requests.' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          approvalId: { type: 'string' },
+          tool: { type: 'string' },
+          status: { type: 'string', enum: ['pending'] },
+          requestedBy: { type: 'string' },
+          expiresAt: { type: 'string' },
+        },
+        required: ['approvalId', 'tool', 'status'],
+        additionalProperties: false,
+      },
+    },
+    {
+      name: 'approval.decided',
+      title: 'Out-of-band approval decided',
+      description: 'Fires when an operator approves or rejects an out-of-band approval request. The event has the approval id, tool, status and decidedAt only; arguments, digests, notes and secrets never enter it.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tool: { type: 'string', description: 'Only approvals for this tool.' },
+          status: { type: 'string', enum: ['approved', 'rejected'], description: 'Only approvals with this decision.' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          approvalId: { type: 'string' },
+          tool: { type: 'string' },
+          status: { type: 'string', enum: ['approved', 'rejected'] },
+          decidedAt: { type: 'string' },
+        },
+        required: ['approvalId', 'tool', 'status'],
+        additionalProperties: false,
+      },
+    },
     // R223 (G4): optional operator alert types, delivered through the same
     // signed webhook path and resource notifications. One event per threshold
     // crossing per budget window; SLO changes are aggregated into one event.

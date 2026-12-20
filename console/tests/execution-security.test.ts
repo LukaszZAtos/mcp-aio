@@ -1248,6 +1248,26 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
     const approvalId = String(pendingEnvelope.approvalId)
     const approvalMeta = { 'io.github.LukaszZAtos/agent-env/approvalId': approvalId }
 
+    // R402: the Events extension records approval.requested for the requester and operators only.
+    const sinceEpoch = '1970-01-01T00:00:00.000Z'
+    const requestedPage = await oobApp.stores.events.list({ access: { operator: true }, name: 'approval.requested', since: sinceEpoch })
+    const requestedEvent = requestedPage.events.find((event) => event.data.approvalId === approvalId)
+    assert.ok(requestedEvent, 'creating an OOB request must record approval.requested')
+    assert.equal(requestedEvent.data.tool, 'memory_delete')
+    assert.equal(requestedEvent.data.status, 'pending')
+    assert.equal(typeof requestedEvent.data.requestedBy, 'string')
+    assert.equal(typeof requestedEvent.data.expiresAt, 'string')
+    assert.equal(typeof requestedEvent.ownerId, 'string', 'the requesting token owns the approval event')
+    assertNoLeak(requestedEvent, [secretValue, 'r114/oob-note', tokenA, tokenB, 'r114/oob-note'], 'approval.requested event')
+    const otherOwnerPage = await oobApp.stores.events.list({
+      access: { ownerId: 'another-token' },
+      name: 'approval.requested',
+      since: sinceEpoch,
+    })
+    assert.equal(otherOwnerPage.events.some((event) => event.data.approvalId === approvalId), false, 'another token must not see the approval event')
+    const ownPage = await oobApp.stores.events.list({ access: { ownerId: requestedEvent.ownerId }, name: 'approval.requested', since: sinceEpoch })
+    assert.equal(ownPage.events.some((event) => event.data.approvalId === approvalId), true, 'the requesting token sees its approval event')
+
     const stillThere = await callTool(oobApp.base, tokenA, 'memory_get', { key: 'r114/oob-note' })
     assert.equal(stillThere.result.isError, undefined, 'pending approval must not delete the note')
 
@@ -1269,6 +1289,15 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
     assert.equal(approved.approval?.status, 'approved')
     assert.equal(approved.approval?.id, approvalId)
     assertNoLeak(approved, [secretValue, 'r114/oob-note', tokenA], 'approval API response')
+
+    // R402: deciding the request records approval.decided without note, arguments or secrets.
+    const decidedPage = await oobApp.stores.events.list({ access: { operator: true }, name: 'approval.decided', since: sinceEpoch })
+    const decidedEvent = decidedPage.events.find((event) => event.data.approvalId === approvalId)
+    assert.ok(decidedEvent, 'approving an OOB request must record approval.decided')
+    assert.equal(decidedEvent.data.tool, 'memory_delete')
+    assert.equal(decidedEvent.data.status, 'approved')
+    assert.equal(typeof decidedEvent.data.decidedAt, 'string')
+    assertNoLeak(decidedEvent, [secretValue, 'r114/oob-note', tokenA, 'r114 ok'], 'approval.decided event')
 
     // R123: GET adds read-only enabled/statusCounts and keeps filtering intact.
     const allReadRes = await fetch(`${oobApp.base}/api/consents/oob?all=1`, {
@@ -1341,6 +1370,11 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
       body: JSON.stringify({ decision: 'rejected', note: 'r114 no' }),
     })
     assert.equal(rejectRes.status, 200)
+    const rejectedPage = await oobApp.stores.events.list({ access: { operator: true }, name: 'approval.decided', since: sinceEpoch })
+    const rejectedEvent = rejectedPage.events.find((event) => event.data.approvalId === rejectId)
+    assert.ok(rejectedEvent, 'rejecting an OOB request must record approval.decided')
+    assert.equal(rejectedEvent.data.status, 'rejected')
+    assertNoLeak(rejectedEvent, ['r114 no', tokenA], 'approval.decided rejection event')
     const rejected = await callTool(
       oobApp.base,
       tokenA,

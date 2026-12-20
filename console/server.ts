@@ -4674,7 +4674,11 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
+      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile), {
+        onEvent: async (event) => {
+          await stores.events.record(event).catch(() => undefined)
+        },
+      })
       const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
       const result = await store.decide(req.params.id!, parsed.data.decision, caller?.label ?? 'operator', parsed.data.note ?? null)
       if (!result.ok) {
@@ -7468,7 +7472,11 @@ export async function createMcpAioApp(
       return false
     }
     if (oobEnabled && requestable) {
-      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
+      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile), {
+        onEvent: async (event) => {
+          await stores.events.record(event).catch(() => undefined)
+        },
+      })
       const tokenId = caller?.tokenId ?? null
       const profileId = 'http-agent'
       if (approvalId) {

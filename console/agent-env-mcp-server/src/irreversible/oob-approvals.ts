@@ -112,8 +112,31 @@ export function oobDigest(input: {
   return createHash('sha256').update(canonical, 'utf8').digest('hex')
 }
 
+export interface OobApprovalEvent {
+  name: 'approval.requested' | 'approval.decided'
+  ownerId: string | null
+  data: Record<string, unknown>
+}
+
+export interface OobApprovalStoreOptions {
+  /** Best-effort event sink for the Events extension. Errors never change an approval result. */
+  onEvent?: (input: OobApprovalEvent) => Promise<void> | void
+}
+
 export class OobApprovalStore {
-  constructor(readonly filePath: string) {}
+  constructor(
+    readonly filePath: string,
+    private readonly options: OobApprovalStoreOptions = {},
+  ) {}
+
+  private async emit(input: OobApprovalEvent): Promise<void> {
+    if (!this.options.onEvent) return
+    try {
+      await this.options.onEvent(input)
+    } catch {
+      // Event logging never changes a committed approval transition.
+    }
+  }
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
@@ -185,7 +208,7 @@ export class OobApprovalStore {
     ttlMs?: number
     now?: number
   }): Promise<OobApprovalRecord> {
-    return withLock(this.lockDir, 'oob-approvals', async () => {
+    const result = await withLock(this.lockDir, 'oob-approvals', async () => {
       const now = input.now ?? Date.now()
       const approvals = await this.load(now)
       const digest = oobDigest({
@@ -205,7 +228,7 @@ export class OobApprovalStore {
           item.tokenId === input.tokenId &&
           Date.parse(item.expiresAt) > now,
       )
-      if (existing) return existing
+      if (existing) return { record: existing, created: false }
       const ttl = Math.max(OOB_MIN_TTL_MS, Math.min(Math.round(input.ttlMs ?? OOB_DEFAULT_TTL_MS), OOB_MAX_TTL_MS))
       const record: OobApprovalRecord = {
         version: 1,
@@ -228,8 +251,22 @@ export class OobApprovalStore {
       }
       approvals.push(record)
       await this.save(approvals)
-      return record
+      return { record, created: true }
     })
+    if (result.created) {
+      await this.emit({
+        name: 'approval.requested',
+        ownerId: result.record.tokenId ?? null,
+        data: {
+          approvalId: result.record.id,
+          tool: result.record.tool,
+          status: 'pending',
+          requestedBy: result.record.requestedBy,
+          expiresAt: result.record.expiresAt,
+        },
+      })
+    }
+    return result.record
   }
 
   async decide(
@@ -242,23 +279,36 @@ export class OobApprovalStore {
     | { ok: true; record: OobApprovalRecord }
     | { ok: false; reason: 'not_found' | 'not_pending' | 'expired'; record: OobApprovalRecord | null }
   > {
-    return withLock(this.lockDir, 'oob-approvals', async () => {
+    const result = await withLock(this.lockDir, 'oob-approvals', async () => {
       const approvals = await this.load(now)
       const record = approvals.find((item) => item.id === id)
-      if (!record) return { ok: false, reason: 'not_found', record: null }
+      if (!record) return { ok: false as const, reason: 'not_found' as const, record: null }
       if (record.status === 'expired' || Date.parse(record.expiresAt) <= now) {
         record.status = 'expired'
         await this.save(approvals)
-        return { ok: false, reason: 'expired', record }
+        return { ok: false as const, reason: 'expired' as const, record }
       }
-      if (record.status !== 'pending') return { ok: false, reason: 'not_pending', record }
+      if (record.status !== 'pending') return { ok: false as const, reason: 'not_pending' as const, record }
       record.status = decision
       record.decidedAt = new Date(now).toISOString()
       record.decidedBy = decidedBy.trim() || 'operator'
       record.decisionNote = note?.trim() || null
       await this.save(approvals)
-      return { ok: true, record }
+      return { ok: true as const, record }
     })
+    if (result.ok) {
+      await this.emit({
+        name: 'approval.decided',
+        ownerId: result.record.tokenId ?? null,
+        data: {
+          approvalId: result.record.id,
+          tool: result.record.tool,
+          status: result.record.status,
+          decidedAt: result.record.decidedAt,
+        },
+      })
+    }
+    return result
   }
 
   /**

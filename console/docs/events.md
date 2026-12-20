@@ -58,7 +58,8 @@ and `maxEvents` (the buffer entry cap). Every type advertises
 - `since` (ISO 8601) replays the retained buffer from that time. With `since`
   the poll works without a saved cursor; with both, both filters apply.
 - `arguments` applies the type's filters: `type` and `tool` for
-  `feedback.created`; `tool` and `status` for `task.finished`; `tool` for
+  `feedback.created`; `tool` and `status` for `task.finished`,
+  `approval.requested` and `approval.decided`; `tool` for
   artifacts; `path` and `scope` for `file.changed`.
 - `maxEvents` (default 20, at most 100) paginates. `hasMore: true` means poll
   again immediately with the returned cursor (`nextPollMs: 0`).
@@ -336,6 +337,8 @@ nothing changes Tasks or the automation scheduler.
 | `budget.exceeded` | a token reaches its per-token budget limit (once per window; R223) | same as `budget.warning` with `threshold: "exceeded"` |
 | `slo.warning` | product SLO alert changes, worst severity warning (one aggregated event; R223) | `windowDays`, `changed`, `severity`, `codes`, `metrics`, `details`, `active`, `detail` |
 | `slo.critical` | product SLO alert changes with a new/changed critical alert (R223) | same as `slo.warning` with `severity: "critical"` |
+| `approval.requested` | an irreversible action asks for out-of-band operator approval (R402) | `approvalId`, `tool`, `status: "pending"`, `requestedBy`, `expiresAt` |
+| `approval.decided` | an operator approves or rejects an out-of-band request (R402) | `approvalId`, `tool`, `status` (`approved` or `rejected`), `decidedAt` |
 
 `file.changed` needs no new tool: poll it with `arguments: { path, scope }`.
 The first poll (`cursor: null`) stores a hash baseline per token and returns no
@@ -352,7 +355,10 @@ Events are lightweight by design:
   intent never enter an event; the full report stays in `feedback.jsonl` and
   the existing feedback view/API. Artifact and file content never enter an
   event; read the full object with `resources/read`, `artifact_read`, `fs_read`
-  or `tasks/get`.
+  or `tasks/get`. Approval events carry only the id, tool, status and
+  timestamps; arguments, parameters digests, decision notes and secrets never
+  enter them. The requester token and operators see an approval event; other
+  tokens do not.
 - `description` is generated from the type and the safe data fields only.
 - Event payloads are untrusted data, like tool results.
 
@@ -401,9 +407,14 @@ switch is on.
 
 `console/tests/events-extension.test.ts` checks:
 
+- approval events (R402) are covered in `console/tests/execution-security.test.ts`:
+  `approval.requested` and `approval.decided` come from a real OOB request and
+  decision, carry no arguments, digest, note or secret, and stay hidden from
+  another token;
+
 - `server/discover` and `/server-card` advertise the extension; gateway five
   tools, full 382 tools, no `events/*` in `tools/list`;
-- `events/list` returns the six types with schemas, `delivery: ["poll", "stream"]`
+- `events/list` returns the twelve types with schemas, `delivery: ["poll", "stream"]`
   and paginated pages; the extension capability and `/server-card` advertise
   both delivery modes and `events/stream`;
 - `feedback.created` from a real `submit_feedback` call: event fields, type
