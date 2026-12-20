@@ -106,6 +106,10 @@ export async function importSkillEntry(options: {
     if (!res.ok) {
       throw new Error(`Failed to download skill "${options.entry.name}" (HTTP ${res.status}).`)
     }
+    if (/^text\/html\b/i.test(res.headers.get('content-type') ?? '')) {
+      await res.body?.cancel()
+      throw new Error('Missing SKILL.md instructions')
+    }
     instructions = await readDownloadText(
       res,
       options.entry.name,
@@ -117,18 +121,16 @@ export async function importSkillEntry(options: {
       if (name !== options.entry.name) throw new Error('Resolved SKILL.md does not match the catalog name')
     }
   }
-  if (options.source.kind === 'skills-sh' && (!instructions.trim() || /^\s*<(?:!doctype|html)/i.test(instructions))) {
+  if (!instructions.trim() || /^\s*<(?:!doctype|html|head|body)\b/i.test(instructions)) {
     throw new Error('Missing SKILL.md instructions')
-  }
-  if (!instructions.trim()) {
-    instructions = `# ${options.entry.name}\n\n${options.entry.description || 'Imported skill.'}`
   }
 
   const saved = await options.skills.save({
     name: options.entry.name,
     description: options.entry.description || `Imported from ${options.source.label}`,
     instructions,
-    overwrite: options.overwrite ?? true,
+    overwrite: options.overwrite ?? false,
+    catalogImport: true,
     author: options.agent ?? options.config.agentLabel,
     source: options.source.id,
     sourceUrl: sourceUrl ?? options.source.target,

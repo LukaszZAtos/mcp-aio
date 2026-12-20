@@ -7161,7 +7161,7 @@ export async function createMcpAioApp(
       name: z.string().min(1).max(120),
       path: z.string().max(512).optional(),
       query: z.string().max(200).optional(),
-      overwrite: z.boolean().default(true),
+      overwrite: z.boolean().default(false),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {

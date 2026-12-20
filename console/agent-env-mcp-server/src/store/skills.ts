@@ -384,6 +384,7 @@ export class SkillStore {
     instructions: string
     files?: Record<string, string>
     overwrite: boolean
+    catalogImport?: boolean
     author?: string
     /** Provenance of an imported skill; kept when an existing skill has one. */
     source?: string | undefined
@@ -403,6 +404,16 @@ export class SkillStore {
     const author = input.author?.trim() || null
     return withLock(join(this.dir, '.locks'), `skill-${slug}`, async () => {
       const existing = await this.read(slug, true)
+      // Compare under the write lock so simultaneous retries preserve the approval timestamp.
+      if (existing && input.catalogImport && !input.files && !snapshotSlug &&
+          existing.source === input.source && existing.sourceUrl === input.sourceUrl &&
+          existing.name === oneLine(input.name) && existing.description === oneLine(input.description) &&
+          existing.instructions.trim() === input.instructions.trim()) {
+        const version = (await this.loadVersionFiles(slug)).at(-1)
+        if (version && version.contentHash === hashSkillContent(existing.description, input.instructions.trim())) {
+          return { created: false, record: existing, version }
+        }
+      }
       if (existing && !input.overwrite) {
         throw new Error(`A skill named "${input.name}" already exists. Pass overwrite: true to replace it.`)
       }

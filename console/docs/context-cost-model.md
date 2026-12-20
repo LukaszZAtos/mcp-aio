@@ -221,12 +221,12 @@ the trace tokenizer (`gpt-tokenizer` r50k_base 4.1.2) on
 | Profile | Entries | Prefix bytes | Measured schema tokens | README table | Diff | Snapshot-style ceil(chars/4) estimate | tool-discovery.md estimate |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | gateway | 5 | 9,006 | 2,525 | 2,525 | 0 | 1,855 | 1,855 |
-| minimal | 21 | 41,080 | 11,626 | 11,626 | 0 | 8,582 | — |
+| minimal | 21 | 41,081 | 11,626 | 11,626 | 0 | 8,582 | — |
 | coding | 40 | 71,963 | 20,559 | 20,559 | 0 | 14,796 | — |
 | orchestrator | 57 | 115,435 | 32,672 | 32,672 | 0 | 24,300 | — |
-| research | 180 | 307,800 | 87,644 | 87,644 | 0 | 62,740 | — |
+| research | 180 | 307,801 | 87,644 | 87,644 | 0 | 62,740 | — |
 | ops | 227 | 389,571 | 111,213 | 111,213 | 0 | 79,376 | — |
-| full | 382 | 653,182 | 187,062 | 187,062 | 0 | 132,999 | 132,999 |
+| full | 382 | 653,183 | 187,062 | 187,062 | 0 | 132,999 | 132,999 |
 
 All 7 profiles returned identical bytes on repeat calls and after restart. The
 measured tokens match the README profile table exactly on every profile. The

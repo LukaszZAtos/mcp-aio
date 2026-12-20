@@ -373,7 +373,7 @@
     },
     "minimal": {
       "count": 21,
-      "hash": "8de5201befbaf24124e660445fbfa6bad39abf0742cf6e67ff3c23c65e97f312",
+      "hash": "79f7e89e141d1af55d45cc800b4e75f781b9fe3a32692e212cc7b9dd97bd3268",
       "tools": [
         {
           "name": "capability_lookup",
@@ -1947,7 +1947,7 @@
                 "type": "string"
               },
               "overwrite": {
-                "default": true,
+                "default": false,
                 "type": "boolean"
               },
               "path": {
@@ -12669,7 +12669,7 @@
     },
     "research": {
       "count": 180,
-      "hash": "8f56615f131f00e8565917e61e8a1595e8013535d8262b3e7cc4aa02d2dcf811",
+      "hash": "00be2c8c983e3dfec7c4d67bf55b970df581fcf001eb82ce1185487037f7be64",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -24200,7 +24200,7 @@
                 "type": "string"
               },
               "overwrite": {
-                "default": true,
+                "default": false,
                 "type": "boolean"
               },
               "path": {
@@ -41772,7 +41772,7 @@
     },
     "full": {
       "count": 382,
-      "hash": "4a2996e0682a4c75ad73ee0f9b9d82fd74263913264721dc69571e1a0b4f0666",
+      "hash": "02c980d98da80b9ac6bad8ab5c060bad20ff1571394c9899c588fa2572ea22b2",
       "tools": [
         {
           "name": "agent_activity",
@@ -65579,7 +65579,7 @@
                 "type": "string"
               },
               "overwrite": {
-                "default": true,
+                "default": false,
                 "type": "boolean"
               },
               "path": {

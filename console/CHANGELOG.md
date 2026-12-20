@@ -3,6 +3,16 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Skill imports
+
+- The console API and MCP `skill_import` now require explicit `overwrite: true`
+  to replace a different local skill. Repeating an identical catalog import
+  preserves the existing timestamp, author and version.
+- Downloads returning HTML or empty instructions fail before writing to disk.
+  Entries without instructions or a download URL no longer create placeholders.
+
 ## 0.1.72 - 2026-12-16
 
 ### Find a tool, profile or route fast (R352)

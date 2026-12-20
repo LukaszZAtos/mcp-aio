@@ -12,8 +12,8 @@
     "minimal": {
       "tools": 21,
       "tokens": 11626,
-      "bytes": 41080,
-      "hash": "f301afef19edcd5e8f76667b989532f78a01c3d8299c321f19c5f8cac299551f"
+      "bytes": 41081,
+      "hash": "d7a4733d202fabc263ed00bb0b953544004cc3c9842730590cdc20fbdda6a601"
     },
     "coding": {
       "tools": 40,
@@ -30,8 +30,8 @@
     "research": {
       "tools": 180,
       "tokens": 87644,
-      "bytes": 307800,
-      "hash": "05fbd14a0777b58bbee00fcab597a75fe900c6227626a5eed3b2cadd4a82974a"
+      "bytes": 307801,
+      "hash": "b6937f2e835489f4f22157618532417c45f8a9c7573e543140773e6434f42a4d"
     },
     "ops": {
       "tools": 227,
@@ -42,8 +42,8 @@
     "full": {
       "tools": 382,
       "tokens": 187062,
-      "bytes": 653182,
-      "hash": "c8cf96e462519cd2738ad14df83a6ceda7f91b4b8dbca09510db4ac47cf956e4"
+      "bytes": 653183,
+      "hash": "058e863f5938c43c9497d0a9c05d29c89ab18a4f5657e1205168b1f8effa378b"
     }
   }
 }

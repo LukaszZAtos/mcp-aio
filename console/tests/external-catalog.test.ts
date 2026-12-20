@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { defaultSources, SourceStore } from '../agent-env-mcp-server/src/store/sources.js'
 import { catalogSchedule, loadCatalog } from '../agent-env-mcp-server/src/sources/catalog.js'
-import { entryFor } from '../agent-env-mcp-server/src/sources/import.js'
+import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
+import { entryFor, importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'catalog-test-'))
 const originalFetch = globalThis.fetch
@@ -44,6 +45,30 @@ try {
   const valid = await loadCatalog(github)
   assert.equal(valid.catalog.entries[0]?.name, 'lint')
   assert.equal(valid.refreshFailed, false)
+  const skills = new SkillStore(join(dir, 'skills'))
+  const entry = valid.catalog.entries[0]!
+  const install = (overwrite?: boolean) => importSkillEntry({
+    source: github.source, config: cfg, skills, entry, ...(overwrite === undefined ? {} : { overwrite }),
+  })
+  globalThis.fetch = async () => new Response('Do the task')
+  const [installed, retry] = await Promise.all([install(), install(false)])
+  assert.deepEqual(retry, installed)
+  assert.deepEqual(await install(true), installed)
+  assert.equal((await skills.listVersions(entry.name)).length, 1)
+  await skills.save({ name: entry.name, description: entry.description, instructions: 'Local edit', overwrite: true })
+  await assert.rejects(install(), /already exists/)
+  for (const response of [
+    new Response('offline', { status: 503 }), new Response('  '), new Response('<html>Unavailable'),
+    new Response('Login', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
+  ]) {
+    globalThis.fetch = async () => response
+    await assert.rejects(install(true), /HTTP 503|Missing SKILL/)
+    assert.equal((await skills.read(entry.name))?.instructions.trim(), 'Local edit')
+    assert.equal((await skills.listVersions(entry.name)).length, 2)
+  }
+  globalThis.fetch = async () => new Response('Recovered')
+  assert.equal((await install(true)).instructions.trim(), 'Recovered')
+  assert.equal((await install()).latestVersion, 'v3')
   const hit = await loadCatalog(github)
   assert.equal(hit.fromCache, true)
   assert.equal(hit.refreshFailed, false)
