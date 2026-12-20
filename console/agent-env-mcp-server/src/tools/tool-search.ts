@@ -2202,8 +2202,36 @@ function languageRequest(text: string, command: string): string | null {
   return null
 }
 
+// Distinguish the requested operation from the contents of a checkpoint.
+// "Verify before restoring" and "restore after verifying" have different heads.
+type SnapshotRequest = 'create' | 'restore' | 'verify' | 'list' | 'negated' | 'external'
+
+function snapshotRequest(text: string): SnapshotRequest | null {
+  const request = text.replace(/^(?:please|prosze|can you|could you|czy mozesz) /, '')
+  const head = request.split(/\b(?:before|after|przed|zanim|po)\b/, 1)[0]!
+  if (/^back up (?:my |the )?(?:workspace(?: state)?|memory|knowledge graph|skills)$/.test(head.trim())) return 'create'
+  if (!/\b(?:snapshots?|checkpoints?|backups?|migawk\w*|kopi\w+ zapasow\w+|punkt\w* kontroln\w+)\b/.test(head)) return null
+  const restore = /^(?:restore|recover|revert|roll back|przywroc|odtworz|cofnij|wczytaj)\b/.test(head)
+  // Workspace snapshots cover memory, graph and skills only.
+  if (restore && /\b(?:files?|plik\w*|credentials?|passwords?|hasl\w*|database\w*|baz\w* danych|volumes?|disks?|dysk\w*)\b/.test(head)) return 'external'
+  // Other resources can have the same title or use a different rollback mechanism.
+  if (/\b(?:named|called|nazwie|about|notes?|notatk\w*|plik\w*|files?|database|disk|volume|git|workflow\w*|schedule\w*|cron|jobs?|tasks?|zadani\w*|harmonogram\w*|version\w*|wersj\w*)\b/.test(head)) return null
+  if (/^(?:do not|dont|never|nie) (?:restore|recover|przywracaj|przywroc|odtwarzaj)\b/.test(head)) {
+    if (/\b(?:list|show|pokaz|wyswietl)\b/.test(head)) return 'list'
+    return /\b(?:check|verify|validate|sprawdz|zweryfikuj)\b/.test(head) ? 'verify' : 'negated'
+  }
+  if (/^(?:list|show|which|wyswietl|pokaz|jakie|ktore)\b/.test(head) ||
+      /^(?:check|sprawdz) .*\b(?:available|exist|there are|dostepn\w*|istniej\w*)\b/.test(head)) return 'list'
+  if (/^(?:check|verify|validate|sprawdz|zweryfikuj)\b/.test(head) ||
+      /^(?:is|czy) .*\b(?:valid|intact|corrupt|poprawn\w*|uszkodzon\w*|spojn\w*)\b/.test(head)) return 'verify'
+  if (/^(?:take|create|make|save|utworz|zrob|zapisz|stworz)\b/.test(head)) return 'create'
+  if (restore) return 'restore'
+  return null
+}
+
 function parseQuery(query: string): {
   language: string | null
+  snapshot: SnapshotRequest | null
   terms: QueryTerm[]
   normalized: string
   expanded: string[]
@@ -2234,7 +2262,9 @@ function parseQuery(query: string): {
     : grepText.test(command) ? 'grep text in workspace files'
     : normalizeText(query)
   const language = languageRequest(commandText, command)
-  const rawNormalized = language ?? commandText
+  const snapshot = language ? null : snapshotRequest(commandText)
+  const rawNormalized = snapshot && snapshot !== 'external' && snapshot !== 'negated'
+    ? snapshot + ' snapshot' : language ?? commandText
   const normalized = applyPhraseAliases(rawNormalized)
   const terms: QueryTerm[] = []
   const expanded = new Set<string>()
@@ -2445,6 +2475,7 @@ function parseQuery(query: string): {
   return {
     terms,
     language,
+    snapshot,
     normalized,
     expanded: [...expanded].sort(),
     intents,
@@ -3213,10 +3244,20 @@ export function searchToolCatalog(
   const limit = Math.min(Math.max(options.limit ?? 8, 1), 8)
   const groupFilter = options.group ? options.group.trim().toLowerCase().replace(/^bridge$/, 'mcp_bridge') : null
   const { candidates: available, idf, familyActions } = getCatalogState(entries, groupFilter)
+  if (query.snapshot === 'negated') return emptyResult(options.query)
   const languageTerms = query.language?.split(' ')
-  const candidates = languageTerms
-    ? available.filter(tool => languageTerms.some(term => tool.nameTokens.has(term) || tool.titleTokens.has(term)))
-    : available
+  let candidates = available
+  if (languageTerms) {
+    candidates = available.filter(tool => languageTerms.some(term => tool.nameTokens.has(term) || tool.titleTokens.has(term)))
+  } else if (query.snapshot) {
+    // When a profile hides snapshot tools, never substitute unrelated state mutations.
+    const action = query.snapshot === 'external' ? 'restore' : query.snapshot
+    candidates = available.filter(tool => {
+      if (tool.entry.source === 'builtin') return query.snapshot !== 'external' && tool.entry.name === 'snapshot_' + action
+      const matches = (term: string) => tool.nameTokens.has(term) || tool.titleTokens.has(term)
+      return matches(action) && ['backup', 'checkpoint', 'snapshot'].some(matches)
+    })
+  }
   if (candidates.length === 0 || query.terms.length === 0) return emptyResult(options.query)
   const hasWeatherConcept = query.terms.some(
     (term) =>
@@ -3244,7 +3285,7 @@ export function searchToolCatalog(
   // R13: rank with the same capability categories and keywords as capability_lookup.
   const capabilityBoost = new Map<string, number>()
   try {
-    const lookup = lookupCapabilities(query.language ?? options.query, 3)
+    const lookup = lookupCapabilities(query.snapshot || query.language ? query.normalized : options.query, 3)
     for (const [index, match] of lookup.matches.entries()) {
       const bonus = [6, 3, 1][index] ?? 0
       if (bonus === 0) continue

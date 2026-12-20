@@ -399,3 +399,21 @@ na poziomie 39/80, a pierwsza trójka 55/80. Na podstawowym zestawie
 wynik wyniósł 181/182, 182/182 i 0/24 błędnych sugestii. To ponowny
 pomiar na znanych scenariuszach. Przed decyzją o zmianie wag historii
 użycia potrzebny jest jeszcze niezależny pomiar.
+
+### Etap 4. Rozpoznawanie operacji na migawkach
+
+W katalogu `console` uruchom `node --import tsx tests/snapshot-intent.test.ts`.
+Na 28 poleceniach PL/EN pierwsze miejsce poprawiło się z 16 do 28 trafień.
+Test obejmuje również negację, brak odpowiedniej operacji w profilu,
+zewnętrzny katalog i odróżnienie kopii stanu MCP od kopii plików lub bazy.
+Przy rozpoznanym sprawdzaniu lub wyświetlaniu migawek wyszukiwarka pomija
+wbudowane narzędzia tworzenia i przywracania. To reguła wyszukiwania.
+Kontrola uprawnień pozostaje w warstwie wykonawczej.
+
+Na znanym zestawie `npm run --silent eval:usage-ambiguous` pierwszy wynik
+był poprawny w 41/80 przypadkach dla obu strategii. W pierwszej trójce
+ranking statyczny uzyskał 55/80, a ranking z historią 57/80 bez utraty
+wcześniejszych trafień. Oba warianty błędnie zasugerowały narzędzie w 2/20
+przypadków. Zysk 2,5 p.p. jest poniżej progu 5 p.p. W zestawie podstawowym
+pozostało 181/182 trafień na pierwszym miejscu, 182/182 w pierwszej trójce
+oraz 0/24 błędnych sugestii.
