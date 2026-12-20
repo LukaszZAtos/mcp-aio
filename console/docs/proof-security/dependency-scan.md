@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 376 |
-| Source lines scanned | 190675 |
+| Source lines scanned | 190700 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 122 |
 | `shell: false` occurrences | 28 |
@@ -86,7 +86,7 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/esbuild` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/fsevents` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
-| plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:51,85` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:68,102` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:428` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/config.ts:450` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/container-doctor.ts:65` | Plain HTTP URL literal in source; check localhost-only use. |

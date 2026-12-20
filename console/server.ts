@@ -3190,8 +3190,7 @@ export async function createMcpAioApp(
       const [
         memories,
         skills,
-        tasks,
-        taskCounts,
+        { recent: tasks, counts: taskCounts },
         traceSummary,
         handovers,
         allRuns,
@@ -3200,7 +3199,7 @@ export async function createMcpAioApp(
         evalSuites,
         evalResults,
         graphEdges,
-        hostedApps,
+        dockerAvailable,
         sources,
         secrets,
         tokens,
@@ -3210,21 +3209,20 @@ export async function createMcpAioApp(
       ] = await Promise.all([
         stores.memory.list(),
         stores.skills.list(),
-        stores.tasks.list({ limit: 100 }),
-        stores.tasks.counts(),
+        stores.tasks.overview(),
         stores.traces.summary(access),
         stores.handovers.list(20),
         stores.runs.list(20, access),
         stores.policies.listApprovals({ status: 'pending' }),
         stores.reflections.list(),
-        stores.evals.listSuites(),
-        stores.evals.listResults({ limit: 30 }),
+        operator ? stores.evals.listSuites() : [],
+        operator ? stores.evals.listResults({ limit: 30 }) : [],
         stores.graph.listEdges(),
-        stores.apps.list(),
-        stores.sources.list(),
-        stores.secrets.list(),
-        stores.tokens.list(),
-        stores.inference.list(),
+        stores.apps.dashboardAvailability(),
+        operator ? stores.sources.list() : [],
+        operator ? stores.secrets.names() : [],
+        operator ? stores.tokens.list() : [],
+        operator ? stores.inference.list() : null,
         access.operator ? Promise.resolve([]) : stores.runs.list(200, access),
         access.operator ? Promise.resolve([]) : stores.traces.read({ limit: 5000, access }),
       ])
@@ -3262,7 +3260,7 @@ export async function createMcpAioApp(
           }
         : taskCounts
 
-      const defaultProvider = operator
+      const defaultProvider = inferenceState
         ? (inferenceState.providers.find((p) => p.id === inferenceState.defaultProviderId) ??
           inferenceState.providers[0] ??
           null)
@@ -3274,7 +3272,7 @@ export async function createMcpAioApp(
       const overviewBody = {
         caller,
         geminiConfigured: operator ? isGeminiConfigured() : false,
-        aiConfigured: operator ? inferenceState.anyConfigured : false,
+        aiConfigured: inferenceState?.anyConfigured ?? false,
         activeInferenceProvider:
           operator && defaultProvider
             ? {
@@ -3313,7 +3311,7 @@ export async function createMcpAioApp(
           sources: operator ? sources.length : 0,
           secrets: operator ? secrets.length : 0,
           tokens: operator ? tokens.filter((t) => t.active).length : 0,
-          dockerAvailable: hostedApps.engine.available,
+          dockerAvailable,
         },
         recentRuns: runs.slice(0, 6),
         pendingApprovals: pendingApprovals.slice(0, 6),

@@ -17780,6 +17780,13 @@ async function runSecurityReviewSuite(tempRoot: string): Promise<void> {
       token: readOnlyToken,
     })
     assert.equal(overview.status, 200)
+    assert.equal(overview.json?.activeInferenceProvider, null)
+    assert.equal(overview.json?.aiConfigured, false)
+    for (const key of ['sources', 'secrets', 'tokens', 'evalSuites']) {
+      assert.equal(overview.json?.counts[key], 0, key)
+    }
+    assert.equal(overview.json?.counts.evalPassRate, null)
+    assert.equal(typeof overview.json?.counts.dockerAvailable, 'boolean')
     const deniedInvoke = await request('POST', '/api/tools/invoke', {
       token: readOnlyToken,
       body: { tool: 'env_overview', args: {} },

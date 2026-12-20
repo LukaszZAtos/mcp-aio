@@ -1,3 +1,10 @@
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { config } from '../agent-env-mcp-server/src/config.js'
+import { AppsManager } from '../agent-env-mcp-server/src/apps/manager.js'
+import { AppStore } from '../agent-env-mcp-server/src/store/apps.js'
+import { TaskStore } from '../agent-env-mcp-server/src/store/tasks.js'
 import assert from 'node:assert/strict'
 import { registerEnvTools } from '../agent-env-mcp-server/src/tools/env.js'
 
@@ -36,3 +43,49 @@ broken = false
 const recovered = JSON.parse((await overview()).content[0].text)
 assert.equal(recovered.partial, undefined)
 assert.equal(recovered.counts.skills, 0)
+
+const dir = await mkdtemp(join(tmpdir(), 'dashboard-availability-'))
+const now = Date.now
+try {
+  const taskFile = join(dir, 'tasks.json')
+  const tasks = new TaskStore(taskFile)
+  const rows = Array.from({ length: 103 }, (_, n) => ({
+    id: String(n), status: n % 2 ? 'doing' : 'todo', updatedAt: new Date(n * 1000).toISOString(),
+  }))
+  await writeFile(taskFile, JSON.stringify({ version: 1, tasks: rows }))
+  const snapshot = await tasks.overview()
+  assert.deepEqual(snapshot.recent, await tasks.list({ limit: 100 }))
+  assert.deepEqual(snapshot.counts, await tasks.counts())
+  assert.equal(snapshot.counts.open, 103)
+  assert.equal(snapshot.recent[0]?.id, '102')
+
+  if (process.platform !== 'win32') {
+    const binary = join(dir, 'docker')
+    const calls = binary + '.calls'
+    await writeFile(binary, `#!/bin/sh
+echo probe >> "$0.calls"
+test -e "$0.down" && exit 1
+echo 'client|server'
+`, { mode: 0o755 })
+    const apps = new AppsManager({ ...config, dockerBin: binary }, new AppStore(join(dir, 'apps.json')))
+    let clock = now()
+    Date.now = () => clock
+    assert.deepEqual(await Promise.all(Array.from({ length: 16 }, () => apps.dashboardAvailability())), Array(16).fill(true))
+    await writeFile(binary + '.down', '')
+    assert.equal(await apps.dashboardAvailability(), true)
+    assert.equal(await readFile(calls, 'utf8'), 'probe\n')
+    assert.equal((await apps.list()).engine.available, false)
+    clock += 30_000
+    assert.equal(await apps.dashboardAvailability(), false)
+    await rm(binary + '.down')
+    clock += 4_999
+    assert.equal(await apps.dashboardAvailability(), false)
+    clock++
+    assert.equal(await apps.dashboardAvailability(), true)
+    assert.equal(await readFile(calls, 'utf8'), 'probe\n'.repeat(4))
+  }
+  console.log('PASS overview task totals, concurrent Docker probe, live app list and recovery')
+} finally {
+  Date.now = now
+  await rm(dir, { recursive: true, force: true })
+}

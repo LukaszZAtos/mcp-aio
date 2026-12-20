@@ -164,8 +164,18 @@ export class TaskStore {
     return filtered.slice(0, options?.limit ?? 200)
   }
 
-  async counts(): Promise<TaskCounts> {
+  async overview(): Promise<{ recent: TaskRecord[]; counts: TaskCounts }> {
     const tasks = await this.load()
+    const counts = this.countByStatus(tasks)
+    const recent = tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 100)
+    return { recent, counts }
+  }
+
+  async counts(): Promise<TaskCounts> {
+    return this.countByStatus(await this.load())
+  }
+
+  private countByStatus(tasks: TaskRecord[]): TaskCounts {
     const todo = tasks.filter((t) => t.status === 'todo').length
     const doing = tasks.filter((t) => t.status === 'doing').length
     const done = tasks.filter((t) => t.status === 'done').length

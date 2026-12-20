@@ -14,6 +14,23 @@ export class AppsManager {
     private readonly store: AppStore,
   ) {}
 
+  private availability: { available: boolean; expiresAt: number } | undefined
+  private pendingProbe: Promise<boolean> | undefined
+
+  // Only the dashboard indicator can tolerate a short-lived sample. App lists
+  // and deployment checks must still probe the actual daemon each time.
+  async dashboardAvailability(): Promise<boolean> {
+    if (this.availability && Date.now() < this.availability.expiresAt) return this.availability.available
+    if (this.pendingProbe) return this.pendingProbe
+    this.pendingProbe = engineInfo(this.config.dockerBin, Math.min(this.config.dockerTimeoutMs, 2_000))
+      .then(({ available }) => {
+        this.availability = { available, expiresAt: Date.now() + (available ? 30_000 : 5_000) }
+        return available
+      })
+      .finally(() => { this.pendingProbe = undefined })
+    return this.pendingProbe
+  }
+
   async list(): Promise<AppsListResult> {
     const [engine, apps] = await Promise.all([
       engineInfo(this.config.dockerBin, Math.min(this.config.dockerTimeoutMs, 8_000)),

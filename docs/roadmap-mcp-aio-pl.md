@@ -981,3 +981,15 @@ kończy się od razu przy braku połączenia. W konsoli równoczesne odczyty
 w jednej sesji i języku współdzielą tylko trwające żądanie. Po zmianie sesji
 lub zakończeniu zapisu kolejny odczyt pobiera dane ponownie. Test regresji
 uruchamia `node --import tsx tests/inference-retry.test.ts` z katalogu `console`.
+
+### Etap 5. Koszt odświeżenia podsumowania
+
+`GET /api/overview` sprawdza dostępność Dockera bez odczytu listy aplikacji.
+Równoczesne wywołania w jednej instancji używają tej samej próby z limitem
+2 sekund. Wskaźnik zachowuje wynik dodatni przez 30 sekund, ujemny przez
+5 sekund. Lista aplikacji i wdrożenia wciąż wykonują własne sprawdzenie.
+Ostatnie 100 zadań i liczniki pochodzą z jednego odczytu. Przy ograniczonym
+dostępie endpoint pomija odczyt danych dostawców, źródeł, sekretów,
+tokenów i ewaluacji przeznaczonych dla operatora. Test
+`node --import tsx tests/overview-recovery.test.ts` w katalogu `console`
+sprawdza współdzielenie próby oraz powrót po niedostępności Dockera.
