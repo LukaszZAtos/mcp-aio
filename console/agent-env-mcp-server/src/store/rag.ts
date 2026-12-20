@@ -273,12 +273,15 @@ function chunkTextWithLines(
       i += 1
     }
 
-    const joined = buf.join('\n').trim()
-    if (joined) {
+    const first = buf.findIndex(line => line.trim().length > 0)
+    if (first >= 0) {
+      let last = buf.length - 1
+      while (last > first && !buf[last]!.trim()) last--
+      const joined = buf.slice(first, last + 1).join('\n').trim()
       chunks.push({
         text: joined,
-        startLine: startIdx + 1,
-        endLine: i,
+        startLine: startIdx + first + 1,
+        endLine: startIdx + last + 1,
         tokenCount: Math.max(1, Math.ceil(joined.length / 4)),
       })
     }
@@ -420,8 +423,9 @@ export class RagStore {
     const collection = normalizeCollection(input.collection)
     const title = input.title.trim().slice(0, 180)
     if (!title) throw new Error('A document title is required for indexing.')
-    const content = input.content.trim()
-    if (!content) throw new Error('The document content must not be empty.')
+    // Blank lines are significant for source coordinates and cache invalidation.
+    const content = input.content
+    if (!content.trim()) throw new Error('The document content must not be empty.')
     if (content.length > 512_000) {
       throw new Error('The document goes over the 512 KB limit for a single RAG entry.')
     }
@@ -528,19 +532,21 @@ export class RagStore {
         : null
 
     const RAG_MAX_FILE_BYTES = 256_000
+    const acceptsFile = (path: string, size: number) =>
+      size > 0 && size <= RAG_MAX_FILE_BYTES && isIndexableRelativePath(path) &&
+      (!extAllow || extAllow.has(extname(path).toLowerCase()))
+
     let candidateFiles: string[] = []
     if (st.isFile()) {
       const rel = relative(this.config.workspaceDir, absTarget).replace(/\\/g, '/')
-      if (isIndexableRelativePath(rel) && st.size <= RAG_MAX_FILE_BYTES && st.size > 0) candidateFiles = [rel]
+      if (acceptsFile(rel, st.size)) candidateFiles = [rel]
     } else {
       const entries = await walk(absTarget, { limit: maxFiles * 4, depth: 6 })
       const baseRel = relative(this.config.workspaceDir, absTarget).replace(/\\/g, '/')
       for (const entry of entries) {
         if (entry.type !== 'file') continue
         const fullRel = baseRel ? `${baseRel}/${entry.path}` : entry.path
-        if (!isIndexableRelativePath(fullRel)) continue
-        if (extAllow && !extAllow.has(extname(fullRel).toLowerCase())) continue
-        if (entry.size > RAG_MAX_FILE_BYTES || entry.size === 0) continue
+        if (!acceptsFile(fullRel, entry.size)) continue
         candidateFiles.push(fullRel)
         if (candidateFiles.length >= maxFiles) break
       }

@@ -545,3 +545,15 @@ W teście lokalnym model zwrócił trzy wywołania przy limicie jednego.
 Przed poprawką Dojo wykonywało trzy, po poprawce wykonuje jedno.
 Testy obejmują też wyczerpanie tokenów i czasu. Ocena skilla odróżnia
 te przyczyny od błędów narzędzi i zachowuje łączny koszt sesji.
+
+### Etap 7. Numery wierszy po zmianie źródła
+
+Po dodaniu dwóch pustych wierszy na początku dokumentu ponowne indeksowanie
+przesuwa cytat w pakiecie agenta z L1–L2 na L3–L4. Starsze wpisy wymagają
+ponownego indeksowania ze źródła. Filtr rozszerzeń obowiązuje także wtedy,
+gdy podano ścieżkę jednego pliku. Przypadki obejmują testy
+`rag-index-integrity.test.ts` i `context-optimizer.test.ts`.
+
+Pomiar z 20 grudnia na 431 plikach i 5901 fragmentach przeszedł cztery
+progi stałego zestawu pytań. Recall@1 wyniósł 67,5%, recall@5 87,5%,
+mediana 100,445 ms i p95 115,487 ms.

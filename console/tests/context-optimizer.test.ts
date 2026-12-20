@@ -479,6 +479,11 @@ async function main(): Promise<void> {
     assert.deepEqual(found.rag, { status: 'included', retrieved: 1, included: 1 })
     assert.match(found.package, /L1-L2: docs\/policy\.md/)
     assert.match(found.package, /21 days/)
+    await rag.ingestText({ title: 'policy', sourcePath: 'docs/policy.md',
+      content: '\n\nStorage retention policy\nRemove backups after 21 days.\n' })
+    const moved = await queryPack('storage retention')
+    assert.match(moved.package, /L3-L4: docs\/policy\.md/)
+    assert.match(moved.package, /21 days/)
     assert.equal((await queryPack('lunar orbit')).rag.status, 'no_match')
     // The ranker must preserve the alias match already found by RAG.
     await rag.ingestText({ title: 'limits', content: 'MAX = 7' })

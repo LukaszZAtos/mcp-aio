@@ -103,6 +103,23 @@ try {
   const gone = await store.search({ query: 'old release gate', collection: 'refresh', limit: 5 })
   assert.equal(gone.hits.some((hit) => /old release gate/.test(hit.excerpt)), false, 'stale text must not stay after a refresh')
 
+  // The text stays identical, but adding blank lines moves its citation.
+  const movedText = 'omega policy for the new deploy gate'
+  await writeFile(refreshPath, '\r\n  \r\n' + movedText + '\r\n\r\n')
+  await store.indexWorkspace({ path: 'refresh.txt', collection: 'refresh' })
+  const moved = (await store.search({ query: 'new deploy gate', collection: 'refresh' })).hits[0]!
+  assert.deepEqual([moved.startLine, moved.endLine, moved.excerpt], [3, 3, movedText])
+  await store.ingestText({ collection: 'offset', title: 'lines', content: '\n\n' + large, chunkSize: 300 })
+  const longHit = (await store.search({ collection: 'offset', query: 'needle' })).hits[0]!
+  assert.deepEqual([longHit.startLine, longHit.endLine], [3, 3])
+
+  // An explicit path must obey the same extension filter as a directory walk.
+  const filtered = await store.indexWorkspace({ path: 'refresh.txt', collection: 'filtered', extensions: ['md'] })
+  assert.equal(filtered.indexedFiles, 0)
+  assert.equal((await store.search({ collection: 'filtered', query: 'omega' })).totalCandidates, 0)
+  const allowed = await store.indexWorkspace({ path: 'refresh.txt', collection: 'filtered', extensions: ['TXT'] })
+  assert.deepEqual(allowed.files, ['refresh.txt'])
+
   // R339 / T105: the fixed regression gate uses artificial reports, so the
   // exit codes never depend on wall-clock timing or on the current corpus.
   const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
