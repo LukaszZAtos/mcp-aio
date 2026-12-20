@@ -1650,6 +1650,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'inference.noProbeTargets': 'Aucun fournisseur externe actif ne dispose d’une clé API. Pour Gemini, utilisez le test de connexion.',
   'inference.probeCost': 'Le suivi automatique actualise uniquement le rapport. Le test manuel interroge jusqu’à deux modèles par fournisseur externe actif et peut entraîner des frais.',
   'inference.probeConfigurationChanged': 'La configuration du fournisseur a changé avant le début du test.',
+  'upstream-store-error': 'L’opération sur le registre des serveurs externes a échoué.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objectif : {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lignes, {3} car.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} appels, p95 {3} ms, erreurs {4} %',

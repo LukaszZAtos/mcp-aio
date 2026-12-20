@@ -376,6 +376,7 @@ All variables are optional for local startup (see `.env.example` for defaults):
 | Variable | Description | Default |
 | :--- | :--- | :--- |
 | `PORT` | HTTP server & Web UI port | `3000` |
+| `AGENT_ENV_BIND_HOST` | HTTP listener address. Set to `127.0.0.1` behind a local reverse proxy. | `0.0.0.0` |
 | `AGENT_ENV_HOME` | Directory for persistent state, SQLite, and logs | `./.agent-env` |
 | `AGENT_ENV_WORKSPACE_DIR` | Workspace directory exposed to `fs_*` and `git_*` | current working directory |
 | `AGENT_ENV_UI_HOST` | Bind address of the HTTP server | all interfaces |

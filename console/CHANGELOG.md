@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Console startup and server errors
+
+- Honor AGENT_ENV_BIND_HOST during startup and background upstream checks.
+- Validate server error translations against the runtime mapping. Restore the
+  missing upstream storage error in all six languages.
+
 ### RAG question matching
 
 - Filter question words before normalization and after translation, keeping

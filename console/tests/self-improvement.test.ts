@@ -24337,11 +24337,14 @@ async function sourceFiles(directory: string): Promise<string[]> {
 }
 
 /** Catalog keys that no scanned source file reads as a literal or dotted family. */
-function unusedCatalogKeys(keys: string[], sources: string[]): string[] {
+function unusedCatalogKeys(keys: string[], sources: string[], errorSources: [string, string][] = []): string[] {
   const everything = sources.join('\n')
   const pluralBases = [...everything.matchAll(/\bplural\(\s*'([^']+)'/g)].map((match) => match[1]!)
   const dynamicPrefixes = [...everything.matchAll(/`([A-Za-z0-9._-]*\.)\$\{/g)].map((match) => match[1]!)
+  // localizeServerText resolves these keys dynamically from error-sources.json.
+  const mappedKeys = new Set(errorSources.map(([, key]) => key))
   const isUsed = (key: string) =>
+    mappedKeys.has(key) ||
     everything.includes(`'${key}'`) ||
     everything.includes(`"${key}"`) ||
     everything.includes('`' + key) ||
@@ -24538,7 +24541,9 @@ async function runI18nSuite(): Promise<void> {
   assert.ok(sources.has('server.ts'), 'the i18n key scan includes console/server.ts')
 
   // Every key is used, and every key a component or server route names exists.
-  const dead = unusedCatalogKeys(plKeys, [...sources.values()])
+  const errorSources: [string, string][] = JSON.parse(await readFile(join(process.cwd(), 'src/server/error-sources.json'), 'utf8'))
+  const dead = unusedCatalogKeys(plKeys, [...sources.values()], errorSources)
+  assert.deepEqual(unusedCatalogKeys(['active', 'orphan'], [], [['Failure', 'active']]), ['orphan'])
   assert.deepEqual(dead, [], 'no catalog entry is unused')
   const serverFixture = unusedCatalogKeys(
     ['reflections.decisionConflict', 'reflections.targetChanged', 'fixture.trulyUnused'],
@@ -24554,7 +24559,7 @@ async function runI18nSuite(): Promise<void> {
   )
 
   const pluralBases = [...everything.matchAll(/\bplural\(\s*'([^']+)'/g)].map((match) => match[1]!)
-  const named = new Set<string>()
+  const named = new Set(errorSources.map(([, key]) => key))
   for (const match of everything.matchAll(/\b(?:__t|t|tr|plural)\(\s*'([^'\n]+)'/g)) {
     if (match[1] !== '…') named.add(match[1]!)
   }

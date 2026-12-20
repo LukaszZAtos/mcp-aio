@@ -15398,17 +15398,21 @@ export async function createMcpAioApp(
  * The callback and health endpoint never wait for the background probe.
  */
 export function listenWithUpstreamReprobe(
-  server: ReturnType<typeof createHttpServer>,
+  httpServer: ReturnType<typeof createHttpServer>,
   port: number,
-  host: string,
+  bindHost: string,
   upstreams: { reprobeEnabled: () => Promise<void> },
   onListening?: () => void,
 ): ReturnType<typeof createHttpServer> {
-  server.listen(port, host, () => {
+  httpServer.listen(port, bindHost, () => {
     onListening?.()
     void upstreams.reprobeEnabled().catch(() => console.warn('[federation] unable to load upstream records'))
   })
-  return server
+  return httpServer
+}
+
+export function consoleBindHost(env: NodeJS.ProcessEnv): string {
+  return env.AGENT_ENV_BIND_HOST?.trim() || '0.0.0.0'
 }
 
 async function startServer() {
@@ -15481,7 +15485,8 @@ async function startServer() {
     }
   }
 
-  listenWithUpstreamReprobe(httpServer, port, '0.0.0.0', stores.upstreams, () => {
+  const bindHost = consoleBindHost(process.env)
+  listenWithUpstreamReprobe(httpServer, port, bindHost, stores.upstreams, () => {
     startupDiag('listening')
     // R317: NODE_COMPILE_CACHE is off by default. When an operator opts in by
     // setting that environment variable, persist the V8 compile cache after the
@@ -15504,7 +15509,7 @@ async function startServer() {
       }
     }
     if (process.env.AGENT_ENV_SKILL_SYNC === '1') startCatalogSync(stores.sources, stores.config)
-    process.stdout.write(`MCP-AIO server listening on http://0.0.0.0:${port} (MCP HTTP: /mcp)\n`)
+    process.stdout.write(`MCP-AIO server listening on http://${bindHost.includes(':') ? '[' + bindHost + ']' : bindHost}:${port} (MCP HTTP: /mcp)\n`)
     void autoUpdate.markBooted().catch((error) => {
       logSafeError('[auto-update] boot mark failed', error)
     })

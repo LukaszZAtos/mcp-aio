@@ -673,7 +673,7 @@ async function runFederationUpstreamListenReprobeTests(): Promise<void> {
     calls.length = 0
     toolsLists.clear()
 
-    const { createMcpAioApp, listenWithUpstreamReprobe } = await import('../server.js')
+    const { createMcpAioApp, listenWithUpstreamReprobe, consoleBindHost } = await import('../server.js')
     appObj = await createMcpAioApp(testConfig(dir), { disableScheduler: true, upstreams: upstreamOptions })
     assert.equal(calls.length, 0, 'creating the app and store start must not probe')
     let resolveStarted!: () => void
@@ -681,10 +681,13 @@ async function runFederationUpstreamListenReprobeTests(): Promise<void> {
     onProbeStarted = resolveStarted
     holdGate = new Promise<void>(resolve => { releaseHold = resolve })
     server = createServer(appObj.app)
-    listenWithUpstreamReprobe(server, 0, '127.0.0.1', appObj.stores.upstreams)
+    assert.equal(consoleBindHost({}), '0.0.0.0')
+    const bindHost = consoleBindHost({ AGENT_ENV_BIND_HOST: '127.0.0.1' })
+    listenWithUpstreamReprobe(server, 0, bindHost, appObj.stores.upstreams)
     await once(server, 'listening')
     const address = server.address()
     assert.ok(address && typeof address === 'object')
+    assert.equal(address.address, '127.0.0.1', 'the managed console must bind only to loopback')
     const base = `http://127.0.0.1:${address.port}`
     await Promise.race([started, new Promise<never>((_, reject) => {
       const timer = setTimeout(() => reject(new Error('background reprobe did not start after listen')), 2000)

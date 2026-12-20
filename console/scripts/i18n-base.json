@@ -8228,5 +8228,10 @@
     "key": "inference.probeConfigurationChanged",
     "pl": "Konfiguracja dostawcy zmieniła się przed rozpoczęciem sondy.",
     "en": "Provider configuration changed before the probe started."
+  },
+  {
+    "key": "upstream-store-error",
+    "pl": "Operacja na magazynie serwerów zewnętrznych nie powiodła się.",
+    "en": "The upstream store operation failed."
   }
 ]
