@@ -198,7 +198,7 @@ export function registerContextOptimizerTool(
             }),
             safe(deps.skills.list(), []),
             safe(deps.knowledgeVault.listEntries(), []),
-            safe(deps.rag.search({ query, limit: 6 }), { query, collection: null, totalCandidates: 0, hits: [] }),
+            deps.rag.search({ query, limit: 6 }).catch(() => null),
           ])
 
         const candidates: ContextCandidate[] = []
@@ -321,11 +321,11 @@ export function registerContextOptimizerTool(
             timestamp: latest.committedAt,
           })
         }
-        for (const hit of ragResult.hits) {
+        for (const hit of ragResult?.hits ?? []) {
           candidates.push({
             sourceType: 'rag',
             sourceRef: `${hit.docId}#${hit.chunkIndex}`,
-            title: `RAG: ${hit.title}`,
+            title: `RAG L${hit.startLine}-L${hit.endLine}: ${hit.sourcePath || hit.title}`,
             excerpt: hit.excerpt,
           })
         }
@@ -358,9 +358,16 @@ export function registerContextOptimizerTool(
         const sourcesUsed: Record<string, number> = {}
         for (const item of packed.items) sourcesUsed[item.sourceType] = (sourcesUsed[item.sourceType] ?? 0) + 1
 
+        const included = sourcesUsed.rag ?? 0
+        const ragStatus = !ragResult ? 'unavailable'
+          : !ragResult.totalCandidates ? 'empty_index'
+          : !ragResult.hits.length ? 'no_match'
+          : included ? 'included' : 'excluded'
+
         return okJson({
           ok: true,
           action: 'pack',
+          rag: { status: ragStatus, retrieved: ragResult?.hits.length ?? null, included },
           packId: pack.id,
           package: packed.package,
           items: packed.items,

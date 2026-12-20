@@ -446,6 +446,54 @@ async function main(): Promise<void> {
     assert.equal(historyBody.count, 1, 'history query finds the oldest matching entry beyond the newest limit')
     assert.ok(historyBody.entries[0].snippet.includes('needle'))
 
+    // Exercise the registered pack handler, including a failed RAG read.
+    const emptyList = async () => []
+    const { RagStore } = await import('../agent-env-mcp-server/src/store/rag.js')
+    const { config } = await import('../agent-env-mcp-server/src/config.js')
+    const rag = new RagStore(join(dir, 'evidence.json'), { ...config, workspaceDir: dir })
+    await rag.init()
+    const notes: { key: string; excerpt: string }[] = []
+    const sources = {
+      config: {}, optimizer, rag,
+      secrets: { rawValues: emptyList },
+      promptHistory: { list: async () => ({ entries: [], skippedLines: 0 }) },
+      handovers: { list: emptyList }, coordinationHub: { listHandoffCapsules: emptyList },
+      traces: { read: emptyList }, memory: { search: async () => ({ hits: notes }), list: emptyList },
+      reflections: { list: emptyList }, groundedReflections: { list: async () => ({ records: [] }) },
+      skills: { list: emptyList }, knowledgeVault: { listEntries: emptyList },
+    }
+    const packHandlers = new Map<string, ToolHandler>()
+    registerContextOptimizerTool({
+      registerTool(name: string, _schema: unknown, handler: ToolHandler) { packHandlers.set(name, handler) },
+    } as never, sources as unknown as ContextOptimizerDeps, { sessionId: 'test', agent: 'tester' } as never)
+    const queryPack = async (query: string) => {
+      const result = await packHandlers.get('context_optimizer')!({ action: 'pack', query, tokenBudget: 600 })
+      const data = JSON.parse(result.content[0]!.text!)
+      assert.equal(data.ok, true, result.content[0]!.text)
+      return data
+    }
+    assert.equal((await queryPack('storage retention')).rag.status, 'empty_index')
+    await rag.ingestText({ title: 'policy', sourcePath: 'docs/policy.md',
+      content: 'Storage retention policy\nRemove backups after 21 days.' })
+    const found = await queryPack('storage retention')
+    assert.deepEqual(found.rag, { status: 'included', retrieved: 1, included: 1 })
+    assert.match(found.package, /L1-L2: docs\/policy\.md/)
+    assert.match(found.package, /21 days/)
+    assert.equal((await queryPack('lunar orbit')).rag.status, 'no_match')
+    // The ranker must preserve the alias match already found by RAG.
+    await rag.ingestText({ title: 'limits', content: 'MAX = 7' })
+    const aliasPack = await queryPack('maximum')
+    assert.match(aliasPack.package, /MAX = 7/)
+    assert.equal(aliasPack.rag.status, 'included')
+    const weak = await queryPack('storage orbit lunar telescope crater satellite comet planet galaxy stars sky asteroid')
+    assert.deepEqual(weak.rag, { status: 'excluded', retrieved: 1, included: 0 })
+    rag.search = async () => { throw new Error('confidential-index-error') }
+    notes.push({ key: 'storage', excerpt: 'Storage retention follows the local backup schedule.' })
+    const degraded = await queryPack('storage retention')
+    assert.match(degraded.package, /local backup schedule/)
+    assert.deepEqual(degraded.rag, { status: 'unavailable', retrieved: null, included: 0 })
+    assert.doesNotMatch(JSON.stringify(degraded), /confidential-index-error/)
+
     // R261 regression: a query also finds a match older than the newest 500 entries.
     const bulkLines = Array.from({ length: 600 }, (_, index) =>
       JSON.stringify({

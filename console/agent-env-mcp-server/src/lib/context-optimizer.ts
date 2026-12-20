@@ -8,6 +8,7 @@
  */
 import { createHash } from 'node:crypto'
 
+import { ragAlias } from './rag-terms.js'
 import { redactText } from './redact.js'
 
 export type ContextSourceType =
@@ -177,7 +178,12 @@ export function rankAndPack(input: {
     const excerpt = redactText(candidate.excerpt, extraSecrets).replace(/\s+/g, ' ').trim().slice(0, CONTEXT_WEIGHT_DEFAULTS.maxExcerptChars)
     const citation = `${candidate.sourceType}:${sourceRef}`
     const text = `${title} ${excerpt} ${sourceRef}`.toLowerCase()
-    const matched = queryTerms.filter((term) => text.includes(term))
+    // A natural-language RAG match can be an abbreviated identifier.
+    // Match aliases as whole identifier parts, never inside unrelated words.
+    const parts = candidate.sourceType === 'rag'
+      ? new Set(text.split(/[^\p{L}\p{N}]+/u).map(ragAlias))
+      : null
+    const matched = queryTerms.filter(term => text.includes(term) || parts?.has(ragAlias(term)))
     const overlap = queryTerms.length > 0 ? matched.length / queryTerms.length : 0
     const phrase = queryLower.length >= 3 && text.includes(queryLower) ? 0.12 : 0
     const authority = clamp(candidate.authority ?? DEFAULT_AUTHORITY[candidate.sourceType] ?? 0.65, 0, 1)

@@ -199,3 +199,23 @@ POST. Tylko jawne odrzucenie formatu przez 400 lub 422 pozwala na jedną
 próbę bez response_format w ramach pierwotnego limitu czasu.
 Test potwierdza liczbę wywołań i odczyt zużycia tokenów z odpowiedzi
 serwera zastępczego. Nie mierzy rozliczeń zewnętrznego dostawcy.
+
+### Etap 7. Źródła w pakiecie agenta
+
+Odpowiedź `context_optimizer` dla `action=pack` zawiera pole `rag`.
+Agent może użyć liczb `retrieved` i `included` do rozróżnienia trafień
+wyszukiwarki od cytatów faktycznie dostarczonych w pakiecie.
+
+| status | Interpretacja |
+|---|---|
+| included | Pakiet zawiera co najmniej jeden cytat z zakresem wierszy fragmentu. |
+| excluded | Wyszukiwarka zwróciła trafienia, ale selekcja lub limit pakietu je pominęły. |
+| no_match | Indeks zawiera fragmenty, ale zapytanie nie zwróciło trafień. |
+| empty_index | W indeksie nie ma fragmentów do przeszukania. |
+| unavailable | Odczyt nie powiódł się. Pole retrieved ma wartość null. |
+
+Przy braku cytatów agent powinien wskazać brak potwierdzenia w RAG.
+Może korzystać z innych źródeł, podając ich pochodzenie. Samo trafienie
+nie dowodzi odpowiedzi na pytanie. Test `node --import tsx tests/context-optimizer.test.ts`
+w katalogu console sprawdza pięć stanów, zachowanie notatki przy awarii
+indeksu oraz zgodność rozpoznawania słowa maximum i identyfikatora MAX.

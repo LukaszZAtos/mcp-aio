@@ -5,6 +5,7 @@ import { dirname, extname, join, relative } from 'node:path'
 import type { Config } from '../config.js'
 import { ensureDir, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
+import { ragAlias } from '../lib/rag-terms.js'
 import { withLock } from '../lib/lock.js'
 
 export interface RagChunk {
@@ -124,8 +125,6 @@ function normalizeCollection(raw?: string): string {
   return clean
 }
 
-const TOKEN_ALIASES = new Map([['maximum', 'max'], ['minimum', 'min']])
-
 // Query-side function words. They stay in indexed text, but they do not score
 // on their own; otherwise every chunk matches and trigram work dominates.
 const QUERY_STOPWORDS = new Set([
@@ -143,7 +142,7 @@ function tokenizeQuery(text: string): string[] {
 }
 
 function normalizeToken(token: string): string {
-  const aliased = TOKEN_ALIASES.get(token) ?? token
+  const aliased = ragAlias(token)
   if (aliased.length > 4 && aliased.endsWith('ies')) return `${aliased.slice(0, -3)}y`
   if (aliased.length > 3 && aliased.endsWith('s') && !aliased.endsWith('ss')) return aliased.slice(0, -1)
   return aliased
