@@ -445,6 +445,7 @@ async function runColdOnce(profile: ProfileId, runIndex: number): Promise<ColdRu
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
       Authorization: `Bearer ${TOKEN}`,
+      'MCP-Protocol-Version': LEGACY_PROTOCOL,
     }
     if (sessionId) toolsHeaders['Mcp-Session-Id'] = sessionId
     const toolsResponse = await fetch(`${base}/mcp?profile=${profile}`, {
@@ -624,6 +625,7 @@ async function runWarmOnce(
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
       Authorization: `Bearer ${TOKEN}`,
+      'MCP-Protocol-Version': LEGACY_PROTOCOL,
     }
     if (sessionId) toolsHeaders['Mcp-Session-Id'] = sessionId
     const toolsResponse = await fetch(`${base}/mcp?profile=${profile}`, {

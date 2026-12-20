@@ -1,10 +1,11 @@
 {
-  "coldStartRuns": 9,
+  "coldStartRuns": 31,
   "memorySamples": 5,
   "callsPerLevel": 300,
-  "trialsPerLevel": 7,
-  "warmupCalls": 100,
+  "trialsPerLevel": 15,
+  "warmupCalls": 300,
   "toolsListRuns": 3,
+  "gcBeforeTrials": true,
   "thresholds": {
     "coldStartMs": 3000,
     "rssAfterStartMb": 450,

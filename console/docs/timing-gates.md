@@ -49,11 +49,17 @@ Both gates use the same script and the production bundle:
 
 | Gate | Metric | Samples | Aggregate |
 | --- | --- | --- | --- |
-| Startup gate | `coldStartMs`, `rssAfterStartMb`, `rssAfterStartGcMb`, `rssAfterFirstToolCallMb` | 1 excluded warm-up process, then **9 fresh processes** (default since R366; `--runs` overrides) | median of 9 |
+| Startup gate | `coldStartMs`, `rssAfterStartMb`, `rssAfterStartGcMb`, `rssAfterFirstToolCallMb` | 1 excluded warm-up process, then **31 fresh processes** (R371; was 9) | median of 31 |
 | Startup gate | `rssAfter100CallsMb` | **5 fresh processes**, each after 20 warm-up calls and 100 `memory_list` calls | median of 5 |
-| Both gates | call latency | at least **100 warm-up calls** per concurrency level and at least two per concurrent client (excluded), then **7 trials** of 300 calls per level (R366; was 5 trials) | nearest-rank p50/p95/p99 per trial, median across the 7 trials |
-| Server speed and memory | `coldStartMs`, `rssAfterStartMb`, `rssAfterFirstToolCallMb` | 1 excluded warm-up process, then **9 fresh processes** (`coldStartRuns` in the config) | median of 9 |
+| Both gates | call latency | at least **300 warm-up calls** per concurrency level and at least two per concurrent client (excluded), explicit server `gc()` before each trial outside the measured window, then **15 trials** of 300 calls at 50 clients and 5 at 1 and 10 clients (R371; was 7) | nearest-rank p50/p95/p99 per trial, median across the 15 trials at 50 clients |
+| Server speed and memory | `coldStartMs`, `rssAfterStartMb`, `rssAfterFirstToolCallMb` | 1 excluded warm-up process, then **31 fresh processes** (`coldStartRuns` in the config; production flags, no GC preload) | median of 31 |
 | Server speed and memory | `rssAfter100CallsMb` | **5 fresh processes**, each after 20 warm-up calls and 100 `memory_list` calls | median of 5 |
+
+R371 raises the cold-start sample count to 31, the excluded latency warm-up to
+300 calls per level, and the latency trial count to 15 at 50 clients (5 at 1
+and 10 clients). The server speed and memory gate measures cold starts with
+production flags only; its latency server is a separate process started with
+`--expose-gc` so `gc()` runs before every trial outside the measured window.
 
 R366 also gives every timing metric a `p95` field next to `min`, `median` and
 `max`, and adds `--json` to `bench-server.mts`, `memory-load.mts` and
