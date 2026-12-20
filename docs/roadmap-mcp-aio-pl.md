@@ -490,3 +490,17 @@ Próba zachowania dodatkowych narzędzi odczytu dla zapytań wielowyrazowych
 zwiększyła rozmiar odpowiedzi na zestawie niejednoznacznym z 37 709 do
 38 425 bajtów bez poprawy trafności. Reguła nie weszła do produkcji.
 Kolejne warianty należy opracowywać na odrębnych przykładach treningowych.
+
+### Etap 4. Wyszukiwanie po identyfikatorze i prognozy
+
+Na migawce 382 narzędzi dwa identyfikatory zawierające słowo
+`forecast` trafiały do filtra pogodowego. Wyszukiwanie sprawdza teraz
+pełny identyfikator w katalogu dostępnym dla wybranej grupy przed analizą
+języka. Zwykła nazwa oraz nazwa w znakach kodu wskazują właściwe narzędzie
+w 382 przypadkach na 382, także przy włączonym rankingu z historią.
+
+Test `node --import tsx tests/language-intent.test.ts` w katalogu `console`
+sprawdza też prognozy budżetu i kosztów w sześciu językach, z dołączoną
+usługą pogodową i bez niej. Testy bramy MCP obejmują identyfikator
+`budget_forecast` i polskie pytanie o prognozę kosztów projektu.
+Wynik testu nazw nie mierzy trafności zapytań niejednoznacznych.

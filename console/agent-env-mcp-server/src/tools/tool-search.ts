@@ -2709,11 +2709,13 @@ function prepareTerms(terms: QueryTerm[], idf: Map<string, number>): PreparedTer
 }
 
 interface CatalogState {
+  byName: Map<string, IndexedTool>
   candidates: IndexedTool[]
   idf: Map<string, number>
   familyActions: Map<string, Set<string>>
 }
 
+const EXACT_NAME_SCORE = 140
 const CATALOG_CACHE = new WeakMap<SearchableTool[], Map<string, CatalogState>>()
 
 function getCatalogState(entries: SearchableTool[], groupFilter: string | null): CatalogState {
@@ -2736,7 +2738,7 @@ function getCatalogState(entries: SearchableTool[], groupFilter: string | null):
     for (const value of candidate.action) set.add(value)
     familyActions.set(candidate.family, set)
   }
-  const state = { candidates, idf, familyActions }
+  const state = { candidates, idf, familyActions, byName: new Map(candidates.map(tool => [tool.entry.name, tool])) }
   byGroup.set(key, state)
   return state
 }
@@ -2778,18 +2780,22 @@ const RUN_COMMAND_WORDS = new Set(
 // such as "tomorrow morning"/"mañana" from turning it into a cron request.
 // i18n-data: weather stems used only for no-tool detection.
 const WEATHER_STEMS = [
-  'weather', 'forecast', 'temperatur', 'rain', 'snow', 'sunn', 'windy',
-  'pogod', 'prognoz', 'deszcz', 'snieg', 'slonc', 'wiatr',
-  'wetter', 'vorhersag', 'regen', 'schnee', 'sonnig',
-  'clima', 'pronostic', 'lluvia', 'llov', 'niev', 'solead', 'viento',
-  'meteo', 'prevision', 'pluie', 'neige', 'soleil', 'vent',
-  'погод', 'прогноз', 'температур', 'дощ', 'сніг', 'соняч', 'вітер',
+  'weather', 'temperatur', 'rain', 'snow', 'sunn', 'windy',
+  'pogod', 'deszcz', 'snieg', 'slonc', 'wiatr',
+  'wetter', 'regen', 'schnee', 'sonnig',
+  'clima', 'lluvia', 'llov', 'niev', 'solead', 'viento',
+  'meteo', 'pluie', 'neige', 'soleil', 'vent',
+  'погод', 'температур', 'дощ', 'сніг', 'соняч', 'вітер',
 ]
+// A forecast needs a domain. Bare forecasts still use the weather guard.
+// i18n-data: forecast and financial terms in the console languages.
+const FORECAST_STEMS = ['forecast', 'prognoz', 'vorhersag', 'prognos', 'pronostic', 'prevision', 'прогноз']
+const BUDGET_STEMS = ['budget', 'budzet', 'presupuest', 'бюджет']
+const COST_STEMS = ['cost', 'koszt', 'kosten', 'cout', 'витрат', 'вартіст']
 const TOOL_OPERATION_CANONS = new Set(['set', 'update', 'delete', 'remember', 'run', 'test', 'send', 'deploy', 'schedule'])
-// A weather-domain tool in the catalog (for example a bridged weather tool)
-// disables the no-tool guard so real tool lookup still works.
+// A weather request can use a mounted weather service.
 // i18n-data: weather-domain token stems used only for no-tool detection.
-const WEATHER_TOOL_STEMS = ['weather', 'wetter', 'meteo', 'clima', 'погод']
+const WEATHER_TOOL_STEMS = ['weather', 'wetter', 'meteo', 'clima', 'погод', 'pogod']
 // Explicit time-of-day/time-zone question nouns used only to mark a catalog
 // time question. Generic words such as "time" or "hour(s)" and the Ukrainian
 // duration genitive "годин" do not trigger it.
@@ -3168,8 +3174,8 @@ function scoreTool(
   // Literal tool name in the query is the strongest signal.
   const namePhrase = tool.namePhrase
   if (query.normalized === namePhrase) {
-    score += 140
-    trace?.events.push({ kind: 'exact_name', op: 'add', value: 140 })
+    score += EXACT_NAME_SCORE
+    trace?.events.push({ kind: 'exact_name', op: 'add', value: EXACT_NAME_SCORE })
   } else if (` ${query.normalized} `.includes(` ${namePhrase} `)) {
     score += 100
     trace?.events.push({ kind: 'exact_name', op: 'add', value: 100 })
@@ -3258,10 +3264,29 @@ export function searchToolCatalog(
     explain?: boolean
   },
 ): ToolSearchResult {
-  const query = parseQueryCached(options.query)
   const limit = Math.min(Math.max(options.limit ?? 8, 1), 8)
   const groupFilter = options.group ? options.group.trim().toLowerCase().replace(/^bridge$/, 'mcp_bridge') : null
-  const { candidates: available, idf, familyActions } = getCatalogState(entries, groupFilter)
+  const { candidates: available, idf, familyActions, byName: toolsByName } = getCatalogState(entries, groupFilter)
+  // Resolve a whole identifier against the scoped catalog before interpreting
+  // its components as natural language. Never extract names from a sentence.
+  const text = options.query.trim()
+  const identifier = /^([`"'])([\w.-]+)\1$/.exec(text)?.[2] ?? text
+  const isIdentifier = /^[\w.-]+$/.test(identifier)
+  const exact = isIdentifier ? toolsByName.get(identifier) : undefined
+  if (exact) {
+    const hit = renderCompactHit(exact)
+    const score = EXACT_NAME_SCORE
+    if (options.explain) hit.explanation = {
+      score, actionIntent: null, actionMatched: false, terms: [],
+      events: [{ kind: 'exact_name', op: 'add', value: score }],
+    }
+    options.onCutoff?.({ threshold: score * RELATIVE_MATCH_CUTOFF, candidates: [{ name: identifier, score, kept: true }] })
+    return { query: options.query, matches: [hit], count: 1, missing: null, nearestCategory: null }
+  }
+  if (isIdentifier && groupFilter && entries.some(entry => entry.name === identifier)) {
+    return { ...emptyResult(options.query), nearestCategory: null }
+  }
+  const query = parseQueryCached(options.query)
   if (query.snapshot === 'negated') return emptyResult(options.query)
   const languageTerms = query.language?.split(' ')
   let candidates = available
@@ -3286,12 +3311,25 @@ export function searchToolCatalog(
   const hasToolOperation = query.terms.some(
     (term) => !term.negated && [...term.actionCanons].some((canon) => TOOL_OPERATION_CANONS.has(canon)),
   )
-  const hasWeatherTool = candidates.some((tool) =>
-    [...tool.nameTokens, ...tool.titleTokens].some((token) =>
-      WEATHER_TOOL_STEMS.some((prefix) => token.startsWith(prefix)),
-    ),
-  )
-  if (hasWeatherConcept && !hasToolOperation && !hasWeatherTool) return emptyResult(options.query)
+  const hasStem = (stems: string[]) => query.terms.some(term =>
+    !term.negated && stems.some(prefix => term.raw.startsWith(prefix)))
+  const forecast = hasStem(FORECAST_STEMS)
+  const budgetForecast = forecast && hasStem(BUDGET_STEMS)
+  const financial = forecast && !hasWeatherConcept && (budgetForecast || hasStem(COST_STEMS))
+  if (financial) {
+    candidates = candidates.filter(tool => {
+      const has = (word: string) => tool.nameTokens.has(word) || tool.titleTokens.has(word)
+      return has('forecast') && has(budgetForecast ? 'budget' : 'cost')
+    })
+    if (!candidates.length) return emptyResult(options.query)
+  }
+  if ((hasWeatherConcept || (forecast && !financial)) && !hasToolOperation) {
+    // A mounted weather service must not unlock financial forecasts for rain.
+    candidates = candidates.filter(tool =>
+      [...tool.nameTokens, ...tool.titleTokens].some(token =>
+        WEATHER_TOOL_STEMS.some(prefix => token.startsWith(prefix))))
+    if (!candidates.length) return emptyResult(options.query)
+  }
   // R91/R106: on this catalog feedback reports and statistics are read only
   // through the console API, not through submit_feedback; a read/list question
   // about feedback (including French retour/retours) has no tool.

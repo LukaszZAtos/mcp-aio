@@ -53,3 +53,41 @@ for (const [query, expected] of [
   assert.equal(searchToolCatalog(extended, { query }).matches[0]?.name, expected, query)
 }
 console.log('PASS language requests, specialist discovery and explicit operations')
+
+// Literal identifiers must survive natural-language guards and usage boosts.
+for (const { name } of catalog) {
+  for (const query of [name, '`' + name + '`']) {
+    const literal = searchToolCatalog(catalog, { query, usage, explain: true })
+    assert.deepEqual(literal.matches.map(hit => hit.name), [name], query)
+    assert.equal(literal.matches[0]?.explanation?.events[0]?.kind, 'exact_name')
+  }
+}
+const weather: SearchableTool = {
+  source: 'bridge', name: 'bridge_weather_forecast', title: 'Weather forecast',
+  description: 'Forecast the weather for a city', group: 'weather',
+}
+const mounted = [...catalog, weather]
+for (const [budget, cost] of [
+  ['forecast the budget', 'forecast project costs'],
+  ['prognoza budżetu', 'prognoza kosztów projektu'],
+  ['Prognose für das Budget', 'Prognose der Kosten'],
+  ['prévision du budget', 'prévision des coûts'],
+  ['pronóstico del presupuesto', 'pronóstico de costes'],
+  ['прогноз бюджету', 'прогноз витрат'],
+] as const) {
+  for (const tools of [catalog, mounted]) {
+    assert.equal(searchToolCatalog(tools, { query: budget }).matches[0]?.name, 'budget_forecast', budget)
+    assert.equal(searchToolCatalog(tools, { query: cost }).matches[0]?.name, 'cost_predictor_forecast', cost)
+  }
+}
+for (const query of ['weather forecast for tomorrow', 'forecast rain tomorrow']) {
+  assert.equal(searchToolCatalog(catalog, { query }).count, 0)
+  assert.deepEqual(searchToolCatalog(mounted, { query }).matches.map(item => item.name), [weather.name])
+}
+assert.equal(searchToolCatalog(catalog, { query: 'prognoza pogody' }).count, 0)
+assert.equal(searchToolCatalog(mounted, { query: 'budget_forecast', group: 'weather' }).count, 0)
+assert.equal(searchToolCatalog(mounted, { query: 'cost_predictor_forecast', group: 'budget' }).count, 0)
+assert.equal(searchToolCatalog(mounted, { query: 'budget forecast', group: 'optimization_journal' }).count, 0)
+assert.equal(searchToolCatalog(mounted, { query: 'forecast costs', group: 'memory' }).count, 0)
+assert.equal(searchToolCatalog(catalog, { query: 'translate "budget_forecast" into Spanish' }).count, 0)
+console.log('PASS scoped exact names and cost forecasts in six languages')

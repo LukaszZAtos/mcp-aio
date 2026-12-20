@@ -273,6 +273,8 @@ async function main(): Promise<void> {
       ['edit .env', 'fs_edit'],
       ['edit src/żółw.ts', 'fs_edit'],
       ['proszę zmień plik "źródła/koszty projektu.py"', 'fs_edit'],
+      ['budget_forecast', 'budget_forecast'],
+      ['prognoza kosztów projektu', 'cost_predictor_forecast'],
       ['modify 1.5 hours of scheduled tasks', 'task_update'],
       ['edit v1.2 deployment automation', 'workflow_save'],
       ['find files containing deployment settings', 'fs_grep'],
