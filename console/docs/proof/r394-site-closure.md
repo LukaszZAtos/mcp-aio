@@ -174,7 +174,7 @@ All three runs pass every current threshold; no run warnings.
 
 | Check | Result |
 | --- | --- |
-| Root `npm run build` | PASS — `check-budget: within budget`; initial JS 90,000 B gzip; `index-DnAc7Dzf.js` 87.9 kB main JS / 100.4 kB EN page |
+| Root `npm run build` | PASS — `check-budget: within budget`; initial JS 90,002 B gzip; `index-DCy5PN5u.js` 87.9 kB main JS / 100.4 kB EN page |
 | Root `npm run typecheck` | PASS |
 | Root `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — 0.1.75, 382 tools / 52 groups, 20 hosts, 88 test suites, 7 client profiles |
 | Root `node scripts/check-release-sync.mjs` | PASS — `Site release sync: PASS` (76 releases from CHANGELOG.md) |
@@ -182,16 +182,28 @@ All three runs pass every current threshold; no run warnings.
 | `cd console && npm run i18n:gate` | PASS — 115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths |
 | `cd console && npm run security:scan` | PASS — `high=0 medium=111 files=373 packages=391 poisoningTools=382 poisoningSkills=6`, report fresh and unchanged |
 | `cd console && npm run verify:generated` | PASS — `9/9 artifacts fresh` |
-| `cd agent-env-mcp-server && npm run verify:docs` | PASS after this proof is written |
+| `cd agent-env-mcp-server && npm run verify:docs` | PASS — verified after this proof update |
 | `cd console && npm test` | PASS — exit 0 on the final base `85cfc4e0`; `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` (includes `site-context-optimizer-data.test.ts`) |
 | Chromium 375/1024 six-language QA + axe | PASS — 48 route cases, 52 axe scans, 0 violations, 0 overflow, 0 outside viewport, 96/96 chart checks |
 | Lighthouse root page | PASS — median 99 / 100 / 100 / 100 |
-| `git pull --rebase origin main` before commit | Run before commit and recorded in the final CI update |
+| `git pull --rebase origin main` before commit | PASS — pulled to `85cfc4e0` immediately before the local commit; rebased again after CI before this proof update |
 
 ## CI
 
-CI is dispatched on `main` after this commit. The run URL and check-run result
-are recorded in the follow-up proof update.
+Dispatched `ci.yml` on `main` (run
+[50639701003](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50639701003),
+head `2cab10cf`, containing the R394 code commit `31f728e2`): **success**.
+All **22/22** workflow jobs passed, including Root site, Real Chromium, Site
+release sync, Documentation claims, Context cost claims, Console widths,
+Operator console, Node 20/22/24, Real Docker and Dependency and surface scan.
+
+Check runs on `2cab10cf`: **26 success, 2 failure, 28 total, none pending**.
+The two failures are the push-triggered `Deploy production site` and
+`Page against the repository` checks (run
+[50639697402](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50639697402));
+those workflows were not changed or touched, per scope. Commit `7648ec84`
+(R399, another chat) landed after the CI run; this proof update only changes
+this proof file.
 
 ## Files
 
