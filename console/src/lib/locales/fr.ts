@@ -1204,6 +1204,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'consents.filteredEmpty.help': 'Changez le statut ou effacez les filtres pour voir d’autres approbations.',
   'consents.decision.error.forbidden': 'Autorisation manquante : approuver et refuser exige admin (ou console:*).',
   'consents.decision.error.notFound': 'Approbation introuvable (404). Actualisez la liste.',
+  'reflections.decisionConflict': 'Une autre décision a déjà été enregistrée pour cette proposition.',
   'consents.decision.error.conflict': 'L’approbation est déjà décidée ou expirée (409). Actualisez la liste.',
   'consents.decision.error.invalid': 'Le serveur a rejeté la demande (400). Vérifiez l’identifiant et la décision.',
   'consents.decision.error.missing': 'Point de terminaison de décision absent (405). Ce serveur ne gère pas les décisions depuis la console.',

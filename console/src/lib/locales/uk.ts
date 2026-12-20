@@ -1204,6 +1204,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'consents.filteredEmpty.help': 'Змініть статус або очистіть фільтри, щоб побачити інші погодження.',
   'consents.decision.error.forbidden': 'Немає дозволу: погодження й відхилення потребує admin (або console:*).',
   'consents.decision.error.notFound': 'Погодження не знайдено (404). Оновіть список.',
+  'reflections.decisionConflict': 'Для цієї пропозиції вже збережено інше рішення.',
   'consents.decision.error.conflict': 'Погодження вже вирішено або його термін сплив (409). Оновіть список.',
   'consents.decision.error.invalid': 'Сервер відхилив запит (400). Перевірте ідентифікатор і рішення.',
   'consents.decision.error.missing': 'Немає кінцевої точки рішення (405). Цей сервер не підтримує рішення з консолі.',

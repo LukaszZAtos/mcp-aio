@@ -99,7 +99,7 @@ import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { evaluateSloAlertChanges } from './agent-env-mcp-server/src/product/slo-alerts.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
-import { resolveMcpLang, resolveServerLang } from './src/server/i18n-server.js'
+import { resolveMcpLang, resolveServerLang, st } from './src/server/i18n-server.js'
 import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-probe.js'
 import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
@@ -6498,89 +6498,96 @@ export async function createMcpAioApp(
     }
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
-      const report = await stores.reflections.get(req.params.id!)
-      if (!report) {
+      const result = await stores.reflections.decideProposal(
+        req.params.id!, req.params.proposalId!, parsed.data.decision === 'apply' ? 'applied' : 'rejected',
+        async (report, proposal) => {
+          let appliedVersionId: string | null = null
+          if (proposal.kind === 'skill_patch') {
+            const existingSkill = await stores.skills.read(proposal.targetName)
+            const saved = await stores.skills.save({
+              name: existingSkill?.name ?? proposal.targetName,
+              description: proposal.proposedDescription ?? existingSkill?.description ?? proposal.title,
+              instructions: proposal.proposedContent,
+              overwrite: true,
+              author: caller.label,
+              reason: `Zastosowano wnioski z refleksji ${report.id}: ${proposal.title}`,
+              reflectionId: report.id,
+            })
+            await stores.skillGate.registerCandidate(saved.record.name, saved.record.slug)
+            appliedVersionId = saved.version.versionId
+            await stores.graph.addEdge({
+              fromKind: 'reflection',
+              fromId: report.id,
+              toKind: 'skill',
+              toId: saved.record.slug,
+              relation: 'improves_skill',
+              note: `Utworzono wersję ${saved.version.versionId}`,
+              author: caller.label,
+            })
+          } else {
+            const mem = await stores.memory.set(
+              proposal.targetName,
+              proposal.proposedContent,
+              proposal.tags ?? ['reflection', 'lesson-learned'],
+              'overwrite',
+              { author: caller.label, sessionId: report.sessionId },
+            )
+            appliedVersionId = 'memory'
+            await stores.graph.addEdge({
+              fromKind: 'reflection',
+              fromId: report.id,
+              toKind: 'memory',
+              toId: mem.key,
+              relation: 'evidences_finding',
+              note: proposal.title,
+              author: caller.label,
+            })
+          }
+          return appliedVersionId
+        },
+      )
+      if (result.kind === 'missing_report') {
         sendRedactedJson(res, 404, { error: 'Nie znaleziono raportu refleksji.' })
         return
       }
-      const proposal = report.proposals.find((p) => p.id === req.params.proposalId)
-      if (!proposal) {
+      if (result.kind === 'missing_proposal') {
         sendRedactedJson(res, 404, { error: 'Nie znaleziono propozycji w raporcie.' })
         return
       }
-
-      if (parsed.data.decision === 'reject') {
-        const updated = await stores.reflections.updateProposalStatus(report.id, proposal.id, 'rejected', null)
-        sendRedactedJson(res, 200, { report: updated })
+      if (result.kind === 'conflict') {
+        const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+        sendRedactedJson(res, 409, { code: 'PROPOSAL_ALREADY_DECIDED', error: st(lang, 'reflections.decisionConflict') })
         return
       }
-
-      let appliedVersionId: string | null = null
-      if (proposal.kind === 'skill_patch') {
-        const existingSkill = await stores.skills.read(proposal.targetName)
-        const saved = await stores.skills.save({
-          name: existingSkill?.name ?? proposal.targetName,
-          description: proposal.proposedDescription ?? existingSkill?.description ?? proposal.title,
-          instructions: proposal.proposedContent,
-          overwrite: true,
-          author: caller.label,
-          reason: `Zastosowano wnioski z refleksji ${report.id}: ${proposal.title}`,
-          reflectionId: report.id,
-        })
-        await stores.skillGate.registerCandidate(saved.record.name, saved.record.slug)
-        appliedVersionId = saved.version.versionId
-        await stores.graph.addEdge({
-          fromKind: 'reflection',
-          fromId: report.id,
-          toKind: 'skill',
-          toId: saved.record.slug,
-          relation: 'improves_skill',
-          note: `Utworzono wersję ${saved.version.versionId}`,
-          author: caller.label,
-        })
-      } else {
-        const mem = await stores.memory.set(
-          proposal.targetName,
-          proposal.proposedContent,
-          proposal.tags ?? ['reflection', 'lesson-learned'],
-          'overwrite',
-          { author: caller.label, sessionId: report.sessionId },
-        )
-        appliedVersionId = 'memory'
-        await stores.graph.addEdge({
-          fromKind: 'reflection',
-          fromId: report.id,
-          toKind: 'memory',
-          toId: mem.key,
-          relation: 'evidences_finding',
-          note: proposal.title,
-          author: caller.label,
-        })
+      const { report, proposal } = result
+      if (proposal.status === 'rejected') {
+        sendRedactedJson(res, 200, { report })
+        return
       }
-
-      const updated = await stores.reflections.updateProposalStatus(report.id, proposal.id, 'applied', appliedVersionId)
-      await stores.snapshots
-        .createCheckpoint(
-          { memory: stores.memory, graph: stores.graph, skills: stores.skills },
-          {
-            label: `Ewolucja z refleksji: ${proposal.title}`,
-            milestone: 'skill_evolved',
-            triggeredBy: caller.label,
-            sessionId: report.sessionId,
-            skillSlug: proposal.kind === 'skill_patch' ? proposal.targetName : null,
-          },
-        )
-        .then((snap) => {
-          if (snap.created) {
-            hub.publish('snapshot_created', {
-              snapshotId: snap.snapshot.id,
+      if (result.kind === 'committed') {
+        await stores.snapshots
+          .createCheckpoint(
+            { memory: stores.memory, graph: stores.graph, skills: stores.skills },
+            {
+              label: `Ewolucja z refleksji: ${proposal.title}`,
               milestone: 'skill_evolved',
-              stateRootHash: snap.snapshot.envelope.stateRootHash,
-            })
-          }
-        })
-        .catch(() => undefined)
-      sendRedactedJson(res, 200, { report: updated, appliedVersionId })
+              triggeredBy: caller.label,
+              sessionId: report.sessionId,
+              skillSlug: proposal.kind === 'skill_patch' ? proposal.targetName : null,
+            },
+          )
+          .then((snap) => {
+            if (snap.created) {
+              hub.publish('snapshot_created', {
+                snapshotId: snap.snapshot.id,
+                milestone: 'skill_evolved',
+                stateRootHash: snap.snapshot.envelope.stateRootHash,
+              })
+            }
+          })
+          .catch(() => undefined)
+      }
+      sendRedactedJson(res, 200, { report, appliedVersionId: proposal.appliedVersionId })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }

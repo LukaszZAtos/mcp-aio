@@ -179,21 +179,38 @@ export class ReflectionStore {
     status: 'applied' | 'rejected',
     appliedVersionId?: string | null,
   ): Promise<ReflectionReport | null> {
+    const result = await this.decideProposal(reportId, proposalId, status, async () => appliedVersionId ?? null)
+    if (result.kind === 'missing_report') return null
+    if (result.kind === 'missing_proposal') throw new Error(`No proposal ${proposalId} in report ${reportId} found.`)
+    if (result.kind === 'conflict') throw new Error('PROPOSAL_ALREADY_DECIDED')
+    return result.report
+  }
+
+  // Check and apply under the same cross-process lock. The callback must
+  // not call a reflection writer. Optional checkpoints run after commit.
+  async decideProposal(
+    reportId: string,
+    proposalId: string,
+    status: 'applied' | 'rejected',
+    apply: (report: ReflectionReport, proposal: CandidateRuleProposal) => Promise<string | null>,
+  ) {
     return withLock(this.lockDir, 'reflections', async () => {
       const all = await this.loadAll()
       const report = all.find((r) => r.id === reportId)
-      if (!report) return null
+      if (!report) return { kind: 'missing_report' } as const
       const proposal = report.proposals.find((p) => p.id === proposalId)
-      if (!proposal) throw new Error(`No proposal ${proposalId} in report ${reportId} found.`)
+      if (!proposal) return { kind: 'missing_proposal' } as const
+      if (proposal.status === status) return { kind: 'replay', report, proposal } as const
+      if (proposal.status !== 'pending') return { kind: 'conflict' } as const
+
+      proposal.appliedVersionId = status === 'applied' ? await apply(report, proposal) : null
       proposal.status = status
-      proposal.appliedAt = status === 'applied' ? new Date().toISOString() : null
-      proposal.appliedVersionId = appliedVersionId ?? null
-      if (status === 'applied') {
-        report.verificationStatus = 'applied_to_skill'
-      }
-      report.updatedAt = new Date().toISOString()
+      const now = new Date().toISOString()
+      proposal.appliedAt = status === 'applied' ? now : null
+      if (status === 'applied') report.verificationStatus = 'applied_to_skill'
+      report.updatedAt = now
       await this.saveAll(all)
-      return report
+      return { kind: 'committed', report, proposal } as const
     })
   }
 

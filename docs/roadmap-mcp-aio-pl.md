@@ -627,3 +627,14 @@ także po przerwaniu procesu między zapisem a rejestracją. Test
 zapis v2 i v3 poza rejestrem i spóźniony wynik v2. W Chromium po zmianie
 z v1 na v2 historia poprzedniej wersji zniknęła z bieżącego zestawienia.
 Progi zatwierdzania pozostają bez zmian.
+
+### Etap 6. Ponowienie decyzji dotyczącej refleksji
+
+Sprawdzenie decyzji i jej wykonanie odbywają się pod blokadą magazynu
+refleksji. Ponowienie zapisanej decyzji zwraca bieżący raport i identyfikator
+pierwotnie zastosowanej wersji. Sprzeczna decyzja zwraca HTTP 409.
+Testy w `tests/self-improvement.test.ts` obejmują równoczesne zatwierdzenie,
+odrzucenie, ponowienie po ręcznej edycji oraz błąd przed zapisem. W Chromium
+po konflikcie konsola odświeżyła raport i usunęła przyciski decyzji.
+Blokada nie zapewnia transakcji obejmującej skille, pamięć, graf i raport
+przy przerwaniu procesu między zapisami.

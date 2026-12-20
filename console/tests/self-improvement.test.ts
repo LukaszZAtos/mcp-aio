@@ -234,6 +234,37 @@ async function checkRagApi(
   assert.ok(ragSearchBody.hits[0]?.excerpt.includes('handleBillingWebhook'))
 }
 
+async function checkConcurrentDecisions(path: string) {
+  const first = new ReflectionStore(path)
+  const second = new ReflectionStore(path)
+  await first.init()
+  const report = await first.create({
+    sessionId: 'concurrent', title: 'Review', severity: 'low', confidence: 'high',
+    observations: [], evidence: [], rootCauseHypothesis: 'Missing context', generatedBy: 'operator',
+    proposals: ['one', 'two'].map(targetName => ({
+      kind: 'memory_rule' as const, targetName, title: 'Review', rationale: 'Check', proposedContent: 'Note',
+    })),
+  })
+  const [one, two] = report.proposals.map(p => p.id)
+  let calls = 0
+  const apply = async () => {
+    calls++
+    await new Promise(resolve => setTimeout(resolve, 10))
+    return 'memory'
+  }
+  await assert.rejects(first.decideProposal(report.id, one!, 'applied', async () => {
+    throw new Error('write unavailable')
+  }), /write unavailable/)
+  assert.equal((await second.get(report.id))!.proposals[0]!.status, 'pending')
+  const results = await Promise.all([first, second].map(store =>
+    store.decideProposal(report.id, one!, 'applied', apply)))
+  assert.deepEqual(results.map(r => r.kind).sort(), ['committed', 'replay'])
+  assert.equal((await second.decideProposal(report.id, two!, 'rejected', apply)).kind, 'committed')
+  assert.equal((await first.decideProposal(report.id, two!, 'rejected', apply)).kind, 'replay')
+  assert.equal((await first.decideProposal(report.id, two!, 'applied', apply)).kind, 'conflict')
+  assert.equal(calls, 1)
+}
+
 async function runTests(): Promise<void> {
   const tempRoot = await mkdtemp(join(tmpdir(), 'mcp-aio-test-'))
   try {
@@ -395,6 +426,8 @@ async function runTests(): Promise<void> {
       await runs.transition(first.run.id, 'succeeded', { finalOutput: 'done' })
       await assert.rejects(() => runs.transition(first.run.id, 'running'))
     }
+
+    await checkConcurrentDecisions(join(tempRoot, 'concurrent-decisions.json'))
 
     // 4. ReflectionStore evidence gating
     {
@@ -1890,13 +1923,24 @@ async function runTests(): Promise<void> {
             rationale: 'Check the environment first', proposedContent: 'Use env_overview first.',
           }],
         })
-        const accepted = await fetch(`${base}/api/reflections/${patch.id}/proposals/${patch.proposals[0]!.id}/decide`, {
-          method: 'POST', headers: authHeaders, body: JSON.stringify({ decision: 'apply' }),
+        const decide = (decision: string) => fetch(`${base}/api/reflections/${patch.id}/proposals/${patch.proposals[0]!.id}/decide`, {
+          method: 'POST', headers: authHeaders, body: JSON.stringify({ decision }),
         })
+        const accepted = await decide('apply')
         assert.equal(accepted.status, 200)
         const candidate = await inferenceStores.skillGate.report({ skill: 'reflection-check' })
         assert.equal(candidate.candidates[0]?.skillVersion, 'v1')
         assert.equal(candidate.candidates[0]?.runs.total, 0)
+
+        // A retry after a lost response must not overwrite a later operator edit.
+        await inferenceStores.skills.save({
+          name: 'reflection-check', description: 'Edited', instructions: 'Keep this change.', overwrite: true,
+        })
+        const replay = await decide('apply')
+        assert.equal(replay.status, 200)
+        assert.deepEqual(await replay.json(), await accepted.json())
+        assert.equal((await inferenceStores.skills.read('reflection-check'))?.instructions.trim(), 'Keep this change.')
+        assert.equal((await decide('reject')).status, 409)
 
         // Add native Anthropic provider and verify /v1/messages completion
         const anthSecret = 'sk-ant-test-secret-777'

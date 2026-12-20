@@ -1204,6 +1204,7 @@ export const de: Record<keyof typeof pl, string> = {
   'consents.filteredEmpty.help': 'Ändere den Zustand oder setze die Filter zurück, um andere Zustimmungen zu sehen.',
   'consents.decision.error.forbidden': 'Fehlende Berechtigung: Genehmigen und Ablehnen benötigt admin (oder console:*).',
   'consents.decision.error.notFound': 'Zustimmung nicht gefunden (404). Aktualisiere die Liste.',
+  'reflections.decisionConflict': 'Für diesen Vorschlag wurde bereits eine andere Entscheidung gespeichert.',
   'consents.decision.error.conflict': 'Die Zustimmung ist bereits entschieden oder abgelaufen (409). Aktualisiere die Liste.',
   'consents.decision.error.invalid': 'Der Server hat die Anfrage abgelehnt (400). Prüfe Kennung und Entscheidung.',
   'consents.decision.error.missing': 'Entscheidungs-Endpunkt fehlt (405). Dieser Server unterstützt keine Entscheidungen über die Konsole.',
