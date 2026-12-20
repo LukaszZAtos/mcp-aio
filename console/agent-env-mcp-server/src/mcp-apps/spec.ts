@@ -23,6 +23,137 @@ export const MCP_APPS_MIME_TYPE = 'text/html;profile=mcp-app'
 export const MCP_APPS_PROTOCOL_VERSION = '2026-01-26'
 
 /**
+ * R409 / T132: tool visibility shape from the MCP Apps 2026-01-26 spec.
+ *
+ * `_meta.ui.visibility` is an array of contexts that may see and call a tool:
+ * - `['model', 'app']` (also the default when the field is absent) is a normal
+ *   dual-visible tool;
+ * - `['app']` is app-only: it is not model-facing, and only an app context can
+ *   list or call it. Opt in per tool with `mcpAppsAppOnlyMeta(resourceUri)` or
+ *   `mcpAppsUiMeta(resourceUri, { appOnly: true })`. Existing tools keep
+ *   `MCP_APPS_DEFAULT_VISIBILITY` unchanged.
+ */
+export const MCP_APPS_VISIBILITY_MODEL = 'model'
+export const MCP_APPS_VISIBILITY_APP = 'app'
+export const MCP_APPS_DEFAULT_VISIBILITY = ['model', 'app'] as const
+export const MCP_APPS_APP_ONLY_VISIBILITY = ['app'] as const
+export type McpAppsVisibilityRole = (typeof MCP_APPS_DEFAULT_VISIBILITY)[number]
+
+export function mcpAppsVisibility(options: { appOnly?: boolean } = {}): McpAppsVisibilityRole[] {
+  return options.appOnly === true ? [...MCP_APPS_APP_ONLY_VISIBILITY] : [...MCP_APPS_DEFAULT_VISIBILITY]
+}
+
+export function mcpAppsUiMeta(
+  resourceUri: string,
+  options: { appOnly?: boolean } = {},
+): { ui: { resourceUri: string; visibility: McpAppsVisibilityRole[] } } {
+  return { ui: { resourceUri, visibility: mcpAppsVisibility(options) } }
+}
+
+/** Opt-in helper for an app-only tool: `_meta.ui.visibility` becomes `['app']`. */
+export function mcpAppsAppOnlyMeta(resourceUri: string): {
+  ui: { resourceUri: string; visibility: McpAppsVisibilityRole[] }
+} {
+  return mcpAppsUiMeta(resourceUri, { appOnly: true })
+}
+
+export interface McpAppsToolVisibilityState {
+  /** True when the tool explicitly carries `_meta.ui.visibility`. */
+  declared: boolean
+  /** False when `visibility` is present but is not an array of strings. */
+  valid: boolean
+  /** Effective roles; absent defaults to `['model', 'app']`. */
+  visibility: string[]
+  /** True when the tool can be called by an app but not by the model. */
+  appOnly: boolean
+  /** True when a model-facing tools/list may include the tool. */
+  modelVisible: boolean
+  /** True when an app-context tools/list may include the tool. */
+  appVisible: boolean
+}
+
+function objectRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+/**
+ * Reads `_meta.ui.visibility` from a tool definition or registration config.
+ * Absent visibility defaults to `['model', 'app']` (spec 2026-01-26 and the
+ * Inspector app-visibility advisory GHSA-6977-jcvm-w66h). Malformed visibility
+ * fails closed for both contexts.
+ */
+export function mcpAppsToolVisibility(tool: unknown): McpAppsToolVisibilityState {
+  const toolRecord = objectRecord(tool)
+  const meta = objectRecord(toolRecord?._meta)
+  const ui = objectRecord(meta?.ui)
+  if (!ui || !Object.prototype.hasOwnProperty.call(ui, 'visibility')) {
+    return {
+      declared: false,
+      valid: true,
+      visibility: [...MCP_APPS_DEFAULT_VISIBILITY],
+      appOnly: false,
+      modelVisible: true,
+      appVisible: true,
+    }
+  }
+  const raw = ui.visibility
+  if (!Array.isArray(raw) || raw.some((entry) => typeof entry !== 'string')) {
+    return {
+      declared: true,
+      valid: false,
+      visibility: [],
+      appOnly: false,
+      modelVisible: false,
+      appVisible: false,
+    }
+  }
+  const visibility = [...new Set(raw as string[])]
+  const modelVisible = visibility.includes(MCP_APPS_VISIBILITY_MODEL)
+  const appVisible = visibility.includes(MCP_APPS_VISIBILITY_APP)
+  return {
+    declared: true,
+    valid: true,
+    visibility,
+    appOnly: appVisible && !modelVisible,
+    modelVisible,
+    appVisible,
+  }
+}
+
+/** True when a tools/list entry may be shown in the requested context. */
+export function mcpAppsToolVisibleInContext(tool: unknown, appContext: boolean): boolean {
+  const state = mcpAppsToolVisibility(tool)
+  return appContext ? state.appVisible : state.modelVisible
+}
+
+/** Filters tools/list entries for a model context or an app context. */
+export function filterMcpAppsToolsForContext<T>(tools: readonly T[], appContext: boolean): T[] {
+  return tools.filter((tool) => {
+    if (!tool || typeof tool !== 'object') return true
+    return mcpAppsToolVisibleInContext(tool, appContext)
+  })
+}
+
+function requestMetaOf(request: unknown): unknown {
+  const record = objectRecord(request)
+  const params = objectRecord(record?.params)
+  return params?._meta ?? record?._meta
+}
+
+/**
+ * True when a tools/list request carries the host-attested app-origin marker
+ * proposed in ext-apps issue #738 (`initiator: "app"`). Without the marker a
+ * request is model-facing, so app-only tools stay hidden.
+ */
+export function isAppUiToolsRequest(request: unknown): boolean {
+  const meta = objectRecord(requestMetaOf(request))
+  const extension = objectRecord(meta?.[MCP_APPS_EXTENSION_ID])
+  return extension?.initiator === 'app'
+}
+
+/**
  * R305 / T82: display-mode metadata on the UI resource `_meta.ui`.
  *
  * `availableDisplayModes` and `preferredDisplayMode` are defined in ext-apps
@@ -125,10 +256,13 @@ export const MCP_APPS_ATTACHED_TOOL_RESOURCE: Record<string, string> = {
   sandbox_list: MCP_APPS_RESOURCES.testInspector,
 }
 
-export function mcpAppsAttachedMeta(tool: string): Record<string, unknown> | undefined {
+export function mcpAppsAttachedMeta(
+  tool: string,
+  options: { appOnly?: boolean } = {},
+): Record<string, unknown> | undefined {
   const resourceUri = MCP_APPS_ATTACHED_TOOL_RESOURCE[tool]
   if (!resourceUri) return undefined
-  return { ui: { resourceUri, visibility: ['model', 'app'] } }
+  return mcpAppsUiMeta(resourceUri, options)
 }
 
 /** Server-side kill switch: `AGENT_ENV_MCP_APPS=off` keeps the tools text-only. */
@@ -154,8 +288,7 @@ export function clientDeclaresMcpApps(capabilities: unknown): boolean {
 
 /** Reads `_meta.clientCapabilities` from a modern per-request envelope. */
 export function requestDeclaredCapabilities(request: unknown): unknown {
-  const record = (request ?? {}) as { params?: { _meta?: unknown }; _meta?: unknown }
-  const meta = record.params?._meta ?? record._meta
+  const meta = requestMetaOf(request)
   if (!meta || typeof meta !== 'object') return undefined
   return (meta as Record<string, unknown>)['io.modelcontextprotocol/clientCapabilities']
 }
@@ -209,7 +342,9 @@ export function installMcpAppsToolMeta(server: McpServer, options: { mcpApps?: b
       | undefined
     if (!result || !Array.isArray(result.tools)) return result
     const supported = supportsFor(request)
-    const tools = (result.tools as ToolMetaTool[]).map((tool) => {
+    const appContext = isAppUiToolsRequest(request)
+    const visibleTools = filterMcpAppsToolsForContext(result.tools as ToolMetaTool[], appContext)
+    const tools = visibleTools.map((tool) => {
       if (!tool || typeof tool !== 'object') return tool
       const meta = tool._meta
       if (!meta || typeof meta !== 'object') return tool

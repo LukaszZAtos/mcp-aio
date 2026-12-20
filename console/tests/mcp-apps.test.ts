@@ -33,7 +33,9 @@ import { z } from 'zod'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import {
+  MCP_APPS_APP_ONLY_VISIBILITY,
   MCP_APPS_ATTACHED_TOOL_RESOURCE,
+  MCP_APPS_DEFAULT_VISIBILITY,
   MCP_APPS_DISPLAY_MODE_VALUES,
   MCP_APPS_EXTENSION_ID,
   MCP_APPS_MIME_TYPE,
@@ -41,12 +43,19 @@ import {
   MCP_APPS_RESOURCE_DISPLAY_MODE_META,
   MCP_APPS_RESOURCES,
   MCP_APPS_SUPPORTED_DISPLAY_MODES,
+  mcpAppsAppOnlyMeta,
+  mcpAppsAttachedMeta,
   mcpAppsDisplayModeMeta,
   mcpAppsEnabledByEnv,
+  mcpAppsToolVisibility,
+  mcpAppsUiMeta,
 } from '../agent-env-mcp-server/src/mcp-apps/spec.js'
 import {
+  APP_ONLY_TOOL_CODE,
+  APP_ONLY_TOOL_MESSAGE,
   UI_HOST_READ_ONLY_CODE,
   UI_HOST_READ_ONLY_MESSAGE,
+  appOnlyToolRefusal,
   isAppUiRequestMeta,
   uiToolExposure,
 } from '../agent-env-mcp-server/src/mcp-apps/readonly-guard.js'
@@ -346,7 +355,7 @@ async function main(): Promise<void> {
     'utf8',
   )
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stopBackground } = await createMcpAioApp(homeConfig(home, workspace), { disableScheduler: true })
+  const { app, stores, stopBackground } = await createMcpAioApp(homeConfig(home, workspace), { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -799,6 +808,224 @@ async function main(): Promise<void> {
       undefined,
       `a model write without an App context must still pass: ${JSON.stringify(modelWrite.result)}`,
     )
+
+    // 3e. R409 / T132: app-only visibility path. Defaults stay dual-visible,
+    // app-only is opt-in with `_meta.ui.visibility: ["app"]`, a model-facing
+    // tools/list hides it, an app context can list and call it, and a model
+    // context call is refused with one clear code before any handler or policy
+    // step. Existing tools keep exactly the visibility they had before.
+    assert.deepEqual([...MCP_APPS_DEFAULT_VISIBILITY], ['model', 'app'], 'default visibility stays dual')
+    assert.deepEqual([...MCP_APPS_APP_ONLY_VISIBILITY], ['app'], 'app-only visibility is the spec shape')
+    assert.deepEqual(
+      mcpAppsUiMeta('ui://r409/dual'),
+      { ui: { resourceUri: 'ui://r409/dual', visibility: ['model', 'app'] } },
+      'default metadata keeps the dual visibility array',
+    )
+    assert.deepEqual(
+      mcpAppsAppOnlyMeta('ui://r409/helper'),
+      { ui: { resourceUri: 'ui://r409/helper', visibility: ['app'] } },
+      'app-only opt-in metadata uses the spec app-only visibility array',
+    )
+    assert.deepEqual(
+      mcpAppsAttachedMeta('task_list'),
+      { ui: { resourceUri: MCP_APPS_ATTACHED_TOOL_RESOURCE.task_list, visibility: ['model', 'app'] } },
+      'existing attached tool metadata must not change shape',
+    )
+    for (const tool of appsTools) {
+      const visibility = tool._meta?.ui?.visibility
+      if (visibility === undefined) continue
+      assert.deepEqual(
+        visibility,
+        ['model', 'app'],
+        `${tool.name} must keep visibility ["model", "app"] (existing tools do not change shape)`,
+      )
+    }
+    assert.equal(mcpAppsToolVisibility({}).modelVisible, true, 'absent visibility defaults to model-visible')
+    assert.equal(mcpAppsToolVisibility({}).appVisible, true, 'absent visibility defaults to app-visible')
+    assert.equal(
+      mcpAppsToolVisibility({ _meta: { ui: { visibility: ['app'] } } }).appOnly,
+      true,
+      'explicit ["app"] is app-only',
+    )
+    assert.equal(
+      mcpAppsToolVisibility({ _meta: { ui: { visibility: ['model'] } } }).appVisible,
+      false,
+      'explicit ["model"] is not callable by an app',
+    )
+    assert.equal(
+      mcpAppsToolVisibility({ _meta: { ui: { visibility: [] } } }).modelVisible,
+      false,
+      'explicit [] is hidden from the model',
+    )
+    const malformedVisibility = mcpAppsToolVisibility({ _meta: { ui: { visibility: 'app' } } })
+    assert.equal(malformedVisibility.modelVisible, false, 'malformed visibility fails closed for the model')
+    assert.equal(malformedVisibility.appVisible, false, 'malformed visibility fails closed for an app')
+
+    const appOnlyProbeConfig = { _meta: mcpAppsAppOnlyMeta('ui://r409/app-only-helper') }
+    const appOnlyRefusal = appOnlyToolRefusal({
+      tool: 'r409_app_only_helper',
+      toolConfig: appOnlyProbeConfig,
+      requestMeta: undefined,
+    })
+    assert.ok(appOnlyRefusal, 'a model-context call to an app-only tool must be refused')
+    const appOnlyRefusalBody = JSON.parse(appOnlyRefusal?.content?.[0]?.text ?? '{}')
+    assert.equal(appOnlyRefusalBody.code, APP_ONLY_TOOL_CODE)
+    assert.equal(appOnlyRefusalBody.message, APP_ONLY_TOOL_MESSAGE)
+    assert.equal(
+      appOnlyToolRefusal({
+        tool: 'r409_app_only_helper',
+        toolConfig: appOnlyProbeConfig,
+        requestMeta: APP_CONTEXT_META,
+      }),
+      null,
+      'an app-context call to an app-only tool passes the app-only guard',
+    )
+    assert.equal(
+      appOnlyToolRefusal({
+        tool: 'task_list',
+        toolConfig: { _meta: mcpAppsAttachedMeta('task_list') },
+        requestMeta: undefined,
+      }),
+      null,
+      'a dual-visible tool stays callable from the model context',
+    )
+
+    const { buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+    const { Client } = await import('@modelcontextprotocol/client')
+    const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+    const mini = buildMcpServerInstance(stores, {
+      sessionId: 'r409-session',
+      agent: 'r409-test',
+      enforcePolicyGates: true,
+      requestIsModern: true,
+      mcpApps: true,
+      skipToolsDigest: true,
+    })
+    const HELPER_PROMPT_TEXT = 'R409_HELPER_PROMPT_TEXT_MUST_NOT_REACH_THE_MODEL'
+    let helperRuns = 0
+    let writerRuns = 0
+    mini.server.registerTool(
+      'r409_app_only_helper',
+      {
+        title: 'R409 app-only helper',
+        description: `Internal helper prompt: ${HELPER_PROMPT_TEXT}`,
+        inputSchema: z.object({}),
+        _meta: mcpAppsAppOnlyMeta('ui://r409/app-only-helper'),
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      async () => {
+        helperRuns += 1
+        return { content: [{ type: 'text', text: 'r409-helper-ok' }] }
+      },
+    )
+    mini.server.registerTool(
+      'r409_app_only_writer',
+      {
+        title: 'R409 app-only writer',
+        description: 'Internal writer prompt used to prove the app-only read-only floor.',
+        inputSchema: z.object({}),
+        _meta: mcpAppsAppOnlyMeta('ui://r409/app-only-writer'),
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+      },
+      async () => {
+        writerRuns += 1
+        return { content: [{ type: 'text', text: 'r409-writer-ran' }] }
+      },
+    )
+    const [r409ClientTransport, r409ServerTransport] = InMemoryTransport.createLinkedPair()
+    await mini.server.connect(r409ServerTransport)
+    const r409Client = new Client({ name: 'r409-test-client', version: '0.1.76' })
+    await r409Client.connect(r409ClientTransport)
+    try {
+      const modelList = await r409Client.listTools()
+      const modelListTools = modelList.tools as ToolDefinition[]
+      assert.equal(modelListTools.length, 382, 'model tools/list stays at the existing 382 tools')
+      assert.equal(
+        modelListTools.some((tool) => tool.name.startsWith('r409_app_only_')),
+        false,
+        'app-only tools must not appear in the model-facing tools/list',
+      )
+      assert.equal(
+        JSON.stringify(modelList).includes(HELPER_PROMPT_TEXT),
+        false,
+        'helper prompt text must not leak into model-visible tools/list',
+      )
+      const appList = await r409Client.listTools({ _meta: APP_CONTEXT_META } as never)
+      const appListTools = appList.tools as ToolDefinition[]
+      assert.equal(appListTools.length, 384, 'app-context tools/list includes the two synthetic app-only tools')
+      const appHelper = appListTools.find((tool) => tool.name === 'r409_app_only_helper')
+      assert.ok(appHelper, 'an app context can list the app-only helper')
+      assert.deepEqual(appHelper?._meta?.ui?.visibility, ['app'], 'the app-only tool advertises visibility ["app"]')
+      assert.equal(appHelper?._meta?.ui?.resourceUri, 'ui://r409/app-only-helper')
+
+      const modelCall = await r409Client.callTool({ name: 'r409_app_only_helper', arguments: {} })
+      assert.equal(modelCall.isError, true, 'a model-context call to an app-only tool must be refused')
+      const modelCallBody = JSON.parse((modelCall.content?.[0] as { text?: string } | undefined)?.text ?? '{}')
+      assert.equal(modelCallBody.code, APP_ONLY_TOOL_CODE, 'the model-context refusal uses one clear code')
+      assert.equal(modelCallBody.message, APP_ONLY_TOOL_MESSAGE)
+      assert.equal(helperRuns, 0, 'the model-context refusal must happen before the handler runs')
+
+      const appWriterCall = await r409Client.callTool({
+        name: 'r409_app_only_writer',
+        arguments: {},
+        _meta: APP_CONTEXT_META,
+      } as never)
+      assert.equal(appWriterCall.isError, true, 'a write app-only tool stays refused in an app context')
+      const appWriterBody = JSON.parse((appWriterCall.content?.[0] as { text?: string } | undefined)?.text ?? '{}')
+      assert.equal(appWriterBody.code, UI_HOST_READ_ONLY_CODE, 'the app-only write floor stays UI_HOST_READ_ONLY')
+      assert.equal(writerRuns, 0, 'the refused app-only writer must not run')
+
+      // Approval and audit stay in the path: require approval for the synthetic
+      // app-only helper, then allow it and confirm both the approval refusal and
+      // the successful app-context run are in the trace log.
+      await stores.policies.upsertRule({
+        id: 'pol_r409_app_only_probe',
+        toolPattern: 'r409_app_only_*',
+        riskLevel: 'high',
+        action: 'require_approval',
+        description: 'R409 test approval gate for app-only tools.',
+        matchCondition: 'always',
+      })
+      const pendingCall = await r409Client.callTool({
+        name: 'r409_app_only_helper',
+        arguments: {},
+        _meta: APP_CONTEXT_META,
+      } as never)
+      assert.equal(pendingCall.isError, true, 'a policy require_approval rule must gate an app-only tool')
+      const pendingText = (pendingCall.content?.[0] as { text?: string } | undefined)?.text ?? ''
+      assert.ok(pendingText.includes('APPROVAL_REQUIRED:'), 'the app-only call must reach the approval gate')
+      assert.equal(helperRuns, 0, 'the approval refusal must happen before the handler runs')
+
+      await stores.policies.upsertRule({
+        id: 'pol_r409_app_only_probe',
+        toolPattern: 'r409_app_only_*',
+        riskLevel: 'low',
+        action: 'allow',
+        description: 'R409 test allow rule for the app-only helper.',
+        matchCondition: 'always',
+      })
+      const appCall = await r409Client.callTool({
+        name: 'r409_app_only_helper',
+        arguments: {},
+        _meta: APP_CONTEXT_META,
+      } as never)
+      assert.notEqual(appCall.isError, true, `an app context must be able to call the app-only helper: ${JSON.stringify(appCall)}`)
+      assert.equal((appCall.content?.[0] as { text?: string } | undefined)?.text, 'r409-helper-ok')
+      assert.equal(helperRuns, 1, 'the app-context call runs the handler once')
+      await stores.traces.waitForPending()
+      const appOnlyTrace = await stores.traces.read({ tool: 'r409_app_only_helper', limit: 20 })
+      assert.ok(
+        appOnlyTrace.some((event) => event.status === 'ok'),
+        'the successful app-only call must be recorded in the trace/audit log',
+      )
+      assert.ok(
+        appOnlyTrace.some((event) => event.status === 'error' && (event.error ?? '').includes(APP_ONLY_TOOL_CODE)),
+        'the refused model-context app-only call must be recorded in the trace/audit log',
+      )
+    } finally {
+      await r409Client.close().catch(() => undefined)
+      await mini.server.close().catch(() => undefined)
+    }
 
     const viewDocuments = new Map<string, ViewDocument>()
     for (const [uri, extraCheck] of [

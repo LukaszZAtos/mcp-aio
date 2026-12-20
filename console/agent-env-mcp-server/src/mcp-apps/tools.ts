@@ -29,7 +29,7 @@ import type { TokenStore } from '../store/tokens.js'
 import type { TraceStore } from '../store/traces.js'
 import { MCP_CLIENT_PROFILES, TOOL_GROUPS, resolveMcpProfileSelection } from '../tools/env.js'
 import { mcpAppsBudgetOutput, mcpAppsDiffOutput, mcpAppsStatusOutput } from './schemas.js'
-import { MCP_APPS_TOOL_RESOURCE } from './spec.js'
+import { MCP_APPS_TOOL_RESOURCE, mcpAppsUiMeta } from './spec.js'
 
 export interface McpAppsToolDeps {
   config: Config
@@ -174,10 +174,13 @@ async function tokenBudgetsPayload(
 
 const scopeSchema = z.enum(['task', 'agent', 'run', 'project'])
 
-function mcpAppsToolMeta(tool: string): Record<string, unknown> | undefined {
+function mcpAppsToolMeta(
+  tool: string,
+  options: { appOnly?: boolean } = {},
+): Record<string, unknown> | undefined {
   const resourceUri = MCP_APPS_TOOL_RESOURCE[tool]
   if (!resourceUri) return undefined
-  return { ui: { resourceUri, visibility: ['model', 'app'] } }
+  return mcpAppsUiMeta(resourceUri, options)
 }
 
 function parseUnifiedDiff(diff: string): {

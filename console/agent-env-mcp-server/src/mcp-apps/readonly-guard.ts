@@ -26,6 +26,14 @@ import {
  * inputs are a side effect and are refused in an App/UI context too.
  */
 export const UI_HOST_READ_ONLY_CODE = 'UI_HOST_READ_ONLY'
+/**
+ * R409 / T132: one clear refusal code when a model-context `tools/call`
+ * targets a tool whose visibility is app-only (`_meta.ui.visibility: ["app"]`).
+ */
+export const APP_ONLY_TOOL_CODE = 'APP_ONLY_TOOL'
+export const APP_ONLY_TOOL_MESSAGE = 'This tool is available only to an MCP Apps app context.'
+export const APP_ONLY_TOOL_HINT =
+  'Call this helper from its MCP Apps view. The model cannot list or call app-only tools.'
 export const UI_HOST_READ_ONLY_MESSAGE = 'This action is not available to UI hosts.'
 export const UI_HOST_READ_ONLY_HINT =
   'UI hosts can call read-only tools only. Nothing ran and no state changed. Ask the agent to run this action outside the view, or use the operator CLI or console route.'
@@ -96,7 +104,9 @@ export function uiToolExposure(tool: string, toolConfig: unknown): UiToolExposur
  * True when the request `_meta` (or the SDK envelope copy) carries the
  * host-attested app-origin marker proposed in ext-apps issue #738:
  * `_meta["io.modelcontextprotocol/ui"] = { "initiator": "app" }`.
- * A missing marker is unknown, not proof that the model called.
+ * A missing marker is unknown for a dual-visible tool, not proof that the model
+ * called; for an app-only tool `appOnlyToolRefusal` treats a missing marker as
+ * a model-context call and refuses it.
  */
 export function isAppUiRequestMeta(meta: unknown): boolean {
   const record = recordOf(meta)
@@ -119,6 +129,26 @@ export function isSideEffectInvocation(
   if (!readOnlyHint) return true
   const conditional = UI_CONDITIONAL_SIDE_EFFECT_ARGS[tool]
   return Boolean(conditional?.some((key) => args[key] !== undefined))
+}
+
+export interface AppOnlyToolGuardInput {
+  tool: string
+  toolConfig: unknown
+  requestMeta: unknown
+}
+
+/**
+ * R409 / T132: an app-only tool is callable only with the app-context marker.
+ * A model-context call (no marker) is refused with one fixed reason code before
+ * any policy, approval, audit or handler step. An app-context call returns
+ * `null` here and continues through the normal guarded wrapper (policy,
+ * approvals, audit, read-only floor).
+ */
+export function appOnlyToolRefusal(input: AppOnlyToolGuardInput): ToolTextResult | null {
+  if (isAppUiRequestMeta(input.requestMeta)) return null
+  const exposure = uiToolExposure(input.tool, input.toolConfig)
+  if (!exposure.appOnly) return null
+  return failCode(APP_ONLY_TOOL_CODE, APP_ONLY_TOOL_MESSAGE, APP_ONLY_TOOL_HINT)
 }
 
 export interface UiHostGuardInput {

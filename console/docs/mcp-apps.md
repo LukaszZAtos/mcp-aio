@@ -27,6 +27,8 @@ Sources checked on 19 December 2026:
 
 R302 adds one server-side read-only guard for every App/UI call path; see
 [Read-only guard for UI hosts](#read-only-guard-for-ui-hosts-r302--t81).
+R409 adds an opt-in app-only visibility path; see
+[App-only tools](#app-only-tools-r409--t132).
 
 ## Tools, resources and views
 
@@ -176,6 +178,99 @@ the existing view tests in `console/tests/mcp-apps.test.ts` assert that every
 object URL, `download` action, `window.open`, `location` navigation, `<a href>`
 or `data:text/html` link, and no network API or external origin. Those checks
 run over all eight views and fail if a view adds one.
+
+## App-only tools (R409 / T132)
+
+Sources checked on 20 December 2026:
+
+- MCP Apps stable specification 2026-01-26 (tool visibility shape and default):
+  <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx>
+- Claude Code 2.1.353 release, published 2026-12-18 (app-only tools with
+  `_meta.ui.visibility: ["app"]` and `$.mcp.call` `{ asApp: true }`):
+  <https://github.com/anthropics/claude-code/releases/tag/v2.1.353>
+- MCP Inspector app-visibility advisory GHSA-6977-jcvm-w66h, published
+  2026-12-11, patched in 2.19.0 / 1.0.9 (absent visibility defaults to
+  `["model", "app"]`; app calls to tools whose visibility excludes `"app"` are
+  refused; explicit `["model"]` or `[]` is refused for app calls):
+  <https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-6977-jcvm-w66h>
+- app-origin request marker proposal, ext-apps issue #738 (still open):
+  <https://github.com/modelcontextprotocol/ext-apps/issues/738>
+
+**What app-only means.** `_meta.ui.visibility` is the MCP Apps array of
+contexts that may see and call a tool. A normal tool is `["model", "app"]`.
+An app-only tool is `["app"]`: it is hidden from the model-facing
+`tools/list`, is not described to the model, and a model-context `tools/call`
+for it is refused before policy, approval or handler execution. An app context
+can list it and call it through the normal guarded wrapper. Absent visibility
+still defaults to `["model", "app"]`; malformed visibility fails closed for
+both contexts. Explicit `["model"]` and `[]` are not app-callable.
+
+**How a server author opts in.** The default stays exactly the existing shape:
+`mcpAppsAttachedMeta(tool)` and `mcpAppsToolMeta(tool)` return
+`visibility: ["model", "app"]`, and no existing tool changes. Opt in per tool
+with one of:
+
+- the helper `mcpAppsAppOnlyMeta("ui://your-app/helper")` from
+  `console/agent-env-mcp-server/src/mcp-apps/spec.ts`, or
+  `mcpAppsUiMeta("ui://your-app/helper", { appOnly: true })`;
+- the explicit metadata field `_meta: { ui: { resourceUri: "ui://your-app/helper",
+  visibility: ["app"] } }`;
+- the named constant `MCP_APPS_APP_ONLY_VISIBILITY` (`["app"]`) when building
+  the metadata directly;
+- for an existing mapped tool, `mcpAppsAttachedMeta(tool, { appOnly: true })`
+  (do not pass the option on existing registrations unless you intend to hide
+  that tool from the model).
+
+Use `mcpAppsAppOnlyMeta` for a new app-only helper. Its description, prompt
+text and schema are not returned in the model-facing `tools/list`.
+
+**What the hosts do today (all rows read 2026-12-20).**
+
+| Host | Version and date | App-only metadata shape | App-context call | Notes |
+| --- | --- | --- | --- | --- |
+| Claude Code | 2.1.353, 2026-12-18 | Supports `_meta.ui.visibility: ["app"]`; app-only tools stay hidden from the model. | `$.mcp.call` takes `{ asApp: true }` in the host Mods API. | The release note documents the local API option, not a wire marker. |
+| MCP Inspector | 2.19.0 / 1.0.9, advisory published 2026-12-11 | Enforces the spec shape; absent visibility defaults to `["model", "app"]`. | Refuses app `tools/call` when visibility excludes `"app"`; explicit `["model"]` or `[]` is refused. | Host-side enforcement was the subject of GHSA-6977-jcvm-w66h. |
+| Other hosts in the 20-host matrix | matrix checked 2026-12-20 | Not documented for app-only tools. | Not documented. | Treated as unsupported: no app-only tool is added to their model list; all existing dual-visible tools keep their shape. |
+
+The hosts agree on the metadata shape: `_meta.ui.visibility: ["app"]`, which
+this server uses. They differ on the call-side signal: Claude Code exposes an
+`asApp` option in its host API, Inspector enforces visibility on the host, and
+this server uses the proposed host-attested app-origin marker
+`_meta["io.modelcontextprotocol/ui"] = { "initiator": "app" }` (issue #738)
+to tell an app call from a model call.
+
+**Server behavior.**
+
+- **`tools/list`**: a model-facing request (no app-origin marker) filters out
+tools whose visibility excludes `"model"` (for example `["app"]`, `[]` or a
+malformed value). A request carrying the app-origin marker includes app-only
+tools and filters out tools whose visibility excludes `"app"`. Hosts without
+MCP Apps capability still get `_meta.ui` stripped as before. Existing tools
+keep 382 entries in the model list; no helper description text is sent there.
+- **`tools/call`**: a model-context call to an app-only tool returns the fixed
+  refusal code `APP_ONLY_TOOL` with message
+  `This tool is available only to an MCP Apps app context.` before policy,
+  approval or handler execution. An app-context call passes that guard and
+  continues through the normal guarded wrapper: permission policy, approvals,
+  the trace/audit log and the read-only floor all still apply. A write or
+  side-effect app-only tool remains refused in an app context with
+  `UI_HOST_READ_ONLY`.
+
+**What stays unsupported (limits).**
+
+- The app-origin request marker from ext-apps issue #738 is still a proposal.
+  A host that does not send it cannot call an app-only tool through this
+  server: the call is indistinguishable from a model call and is refused with
+  `APP_ONLY_TOOL`. Claude Code 2.1.353 documents `{ asApp: true }` in its host
+  API but does not document a wire marker, so end-to-end Claude Code app calls
+  to this server are unverified until that mapping is documented or merged.
+- Because the server hides app-only tools from unmarked `tools/list`, a host
+  that discovers tools only through a model-facing list will not see them. It
+  must request an app-context list (or use a host that reads visibility
+  metadata itself) before calling them.
+- Hosts other than Claude Code and Inspector have no dated source for
+  app-only support; do not rely on app-only helpers there. No console UI,
+  site, deploy workflow or federation behavior is changed by this path.
 
 ## What the agent sees
 
@@ -437,6 +532,15 @@ checks through `/mcp`:
   approval decision through `mcp_apps_status` in an App context is refused and
   the row stays pending; the same write and decision without an App context
   still pass; all eight views pass the static no-download/no-navigation checks.
+- R409 / T132 app-only path: every existing tool keeps visibility
+  `["model", "app"]` (382 model-visible tools); a synthetic app-only helper
+  with `_meta.ui.visibility: ["app"]` is absent from the model-facing
+  `tools/list` and its helper prompt text is absent there, while an app-context
+  list includes it; a model-context call is refused with `APP_ONLY_TOOL` before
+  the handler; an app-context call reaches the policy approval gate, then runs
+  after the rule is allowed and is recorded in the trace/audit log; a write
+  app-only tool stays refused with `UI_HOST_READ_ONLY`; malformed visibility
+  fails closed.
 
 Run it from `console/`:
 

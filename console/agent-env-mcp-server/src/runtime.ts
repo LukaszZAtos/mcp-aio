@@ -120,7 +120,7 @@ import {
 import { maybeElicitMissingField } from './lib/elicitation.js'
 import { ClientRootsRegistry, refreshClientRoots } from './lib/client-roots.js'
 import { isSubscribableResourceUri, resourceUrisForToolCall, toolCallChangesResourceList } from './lib/resource-subscriptions.js'
-import { uiHostGuardRefusal } from './mcp-apps/readonly-guard.js'
+import { appOnlyToolRefusal, uiHostGuardRefusal } from './mcp-apps/readonly-guard.js'
 import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
 import { registerMcpAppsResources } from './mcp-apps/resources.js'
 import { registerMcpAppsTools } from './mcp-apps/tools.js'
@@ -2008,6 +2008,12 @@ function installPolicyGuardAndFilter(
       // mcp.call, mcp.callProjected) reaches this wrapper, so a write or side
       // effect in an App/UI context is refused here with a fixed error that
       // never includes argument values.
+      const appOnlyRefusal = appOnlyToolRefusal({
+        tool: name,
+        toolConfig,
+        requestMeta: envelopeOfContext(ctx),
+      })
+      if (appOnlyRefusal) return appOnlyRefusal
       const uiHostRefusal = uiHostGuardRefusal({
         tool: name,
         args: rawArgs,
