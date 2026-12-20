@@ -184,7 +184,7 @@ async function main(): Promise<void> {
     }
     assert.ok(ready, `server did not start: ${err.slice(-500)}`)
     // R349: the tool modules are lazy. Starting the server and answering health
-    // must not load the separate tools.cjs chunk.
+    // must not load the separate tools.mjs chunk.
     assert.doesNotMatch(err, /\[lazy-tools\] modules loaded/, 'lazy tool modules must not load at startup')
 
     // 1. Full catalogue hash before/after: every profile must match the snapshot.
@@ -224,6 +224,7 @@ async function main(): Promise<void> {
       { name: 'tool_search', arguments: { query: 'memory note' } },
       { name: 'optimization_journal_list', arguments: {} },
       { name: 'browser_sessions_list', arguments: {} },
+      { name: 'ai_provider_models', arguments: { providerId: 'gemini' } },
       { name: 'doc_to_markdown', arguments: { path: 'docs/registry-ledger.md' } },
     ]
     for (const lazyCall of lazyFirstCalls) {

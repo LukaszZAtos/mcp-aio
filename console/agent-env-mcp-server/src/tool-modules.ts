@@ -3,7 +3,7 @@
  *
  * In source, dev and tests these are ordinary static re-exports, so every
  * caller keeps the same synchronous API. The production server build replaces
- * this module with a small shim whose functions load `dist-server/tools.cjs`
+ * this module with a small shim whose functions load `dist-server/tools.mjs`
  * only when the first tool registration is needed. `initialize` and
  * `tools/list` use the packed catalogue and placeholders, so the tool code and
  * its Zod schemas stay out of the startup chunk.

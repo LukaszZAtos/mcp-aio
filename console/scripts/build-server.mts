@@ -109,10 +109,13 @@ function lazyToolRegistrationPlugin(options: { lazyToolModules?: boolean } = {})
     name: 'lazy-tool-registration',
     setup(pluginBuild) {
       if (options.lazyToolModules !== false) {
+        pluginBuild.onResolve({ filter: /^\.\/tool-modules\.js$/ }, () => ({
+          path: join(consoleRoot, 'agent-env-mcp-server/src/tool-modules.ts'), namespace: 'lazy-wrappers',
+        }))
         // R349: keep tool modules out of the startup chunk. The source module
         // re-exports them synchronously; the production bundle gets wrappers
-        // that require the separate tools.cjs chunk on first tool registration.
-        pluginBuild.onLoad({ filter: /agent-env-mcp-server[\\/]src[\\/]tool-modules\.ts$/ }, async (args) => {
+        // that require the separate tools.mjs chunk on first tool registration.
+        pluginBuild.onLoad({ filter: /.*/, namespace: 'lazy-wrappers' }, async (args) => {
           const source = await readFile(args.path, 'utf8')
           const names = [...source.matchAll(/export\s*\{([^}]*)\}\s*from/g)]
             .flatMap((match) => match[1]!.split(',').map((part) => part.trim()).filter(Boolean))
@@ -121,7 +124,7 @@ function lazyToolRegistrationPlugin(options: { lazyToolModules?: boolean } = {})
           const wrappers = names
             .map((name) => `export function ${name}(...args) { return __loadToolModules().${name}(...args) }`)
             .join('\n')
-          const contents = `let __toolModules\nfunction __loadToolModules() {\n  if (!__toolModules) {\n    const req = process.getBuiltinModule('node:module').createRequire(import.meta.url)\n    __toolModules = req('./tools.cjs')\n    if (process.env.AGENT_ENV_LAZY_DIAGNOSTICS === '1') process.stderr.write(\`[lazy-tools] modules loaded t=\${performance.now().toFixed(1)}ms\\n\`)\n  }\n  return __toolModules\n}\n${wrappers}\n`
+          const contents = `let __toolModules\nfunction __loadToolModules() {\n  if (!__toolModules) {\n    const req = process.getBuiltinModule('node:module').createRequire(import.meta.url)\n    __toolModules = req('./tools.mjs')\n    if (process.env.AGENT_ENV_LAZY_DIAGNOSTICS === '1') process.stderr.write(\`[lazy-tools] modules loaded t=\${performance.now().toFixed(1)}ms\\n\`)\n  }\n  return __toolModules\n}\n${wrappers}\n`
           return { contents, loader: 'js' }
         })
       }
@@ -171,9 +174,17 @@ const parsedToolCatalog = JSON.parse(toolCatalogJson) as {
   digestModern: string
   digestLegacy: string
   healedSignature: string
-  tools: Array<{ name: string; annotations?: { readOnlyHint?: boolean } }>
+  tools: Array<{ name: string; annotations?: { readOnlyHint?: boolean }; [key: string]: unknown }>
 }
-const packedToolCatalog = gzipSync(Buffer.from(toolCatalogJson, 'utf8'), { level: 9 }).toString('base64')
+// The two protocol versions usually expose identical JSON. Store only
+// differences, preserving key order for clients that hash tools/list.
+for (const tool of parsedToolCatalog.tools) {
+  for (const field of ['input', 'output', 'icons']) {
+    const legacy = field + 'Legacy'
+    if (JSON.stringify(tool[legacy]) === JSON.stringify(tool[field + 'Modern'])) delete tool[legacy]
+  }
+}
+const packedToolCatalog = gzipSync(Buffer.from(JSON.stringify(parsedToolCatalog), 'utf8'), { level: 9 }).toString('base64')
 const toolCatalogMetaJson = JSON.stringify({
   count: parsedToolCatalog.count,
   digestModern: parsedToolCatalog.digestModern,
@@ -222,7 +233,12 @@ const serverBuild = await build({
     __TOOL_CATALOG_PACKED__: JSON.stringify(packedToolCatalog),
     __TOOL_CATALOG_META__: JSON.stringify(toolCatalogMetaJson),
   },
-  entryPoints: { server: join(consoleRoot, 'server.ts') },
+  // Build both HTTP entries together. Shared modules (SDK, Zod, request state)
+  // must be singletons across the HTTP host and lazy tool handlers.
+  entryPoints: {
+    server: join(consoleRoot, 'server.ts'),
+    tools: join(consoleRoot, 'agent-env-mcp-server/src/tool-modules.ts'),
+  },
   outdir: outDir,
   outExtension: { '.js': '.mjs' },
 })
@@ -230,9 +246,10 @@ if (process.env.BUILD_METAFILE === '1') {
   await writeFile('/tmp/meta-server.json', JSON.stringify(serverBuild.metafile))
 }
 
+// Stdio registers tools at startup and can remain a standalone entry.
 await build({
   ...shared,
-  plugins: [lazyToolRegistrationPlugin()],
+  plugins: [lazyToolRegistrationPlugin({ lazyToolModules: false })],
   define: {
     ...shared.define,
     __TOOL_CATALOG_JSON__: 'undefined',
@@ -241,47 +258,6 @@ await build({
   },
   entryPoints: [join(consoleRoot, 'agent-env-mcp-server', 'src', 'index.ts')],
   outfile: join(outDir, 'stdio.mjs'),
-})
-
-await build({
-  absWorkingDir: consoleRoot,
-  bundle: true,
-  splitting: false,
-  platform: 'node' as const,
-  format: 'cjs' as const,
-  target: ['node22'],
-  sourcemap: 'linked' as const,
-  sourcesContent: false,
-  minify: true,
-  charset: 'ascii' as const,
-  keepNames: true,
-  legalComments: 'none' as const,
-  external: ['vite'],
-  banner: {
-    js: "const __toolsImportMetaUrl = require('node:url').pathToFileURL(__filename).href;",
-  },
-  define: {
-    __BUILD_PRODUCT_VERSION__: JSON.stringify(packageJson.version),
-    'import.meta.url': '__toolsImportMetaUrl',
-  },
-  logLevel: 'warning' as const,
-  plugins: [
-    lazyToolRegistrationPlugin({ lazyToolModules: false }),
-    {
-      name: 'zod-global-shim',
-      setup(pluginBuild) {
-        // R349: every tool uses `import { z } from 'zod'`; reuse the startup
-        // bundle's Zod instance instead of shipping and initialising a second copy.
-        pluginBuild.onResolve({ filter: /^zod$/ }, () => ({ path: 'zod-global', namespace: 'zod-global' }))
-        pluginBuild.onLoad({ filter: /.*/, namespace: 'zod-global' }, () => ({
-          contents: 'const z = globalThis.__mcpAioZod; export { z }; export default z;',
-          loader: 'js',
-        }))
-      },
-    },
-  ],
-  entryPoints: [join(consoleRoot, 'agent-env-mcp-server', 'src', 'tool-modules.ts')],
-  outfile: join(outDir, 'tools.cjs'),
 })
 
 await mkdir(join(outDir, 'locales'), { recursive: true })
@@ -296,7 +272,7 @@ await cp(join(consoleRoot, 'agent-env-mcp-server', 'golden', 'tasks'), join(outD
 await mkdir(join(outDir, 'docs', 'proof-agent-ux'), { recursive: true })
 await copyFile(join(consoleRoot, 'docs', 'proof-agent-ux', 'eval.json'), join(outDir, 'docs', 'proof-agent-ux', 'eval.json'))
 
-const files = ['server.mjs', 'server.mjs.map', 'stdio.mjs', 'stdio.mjs.map', 'tools.cjs', 'tools.cjs.map'] as const
+const files = ['server.mjs', 'server.mjs.map', 'stdio.mjs', 'stdio.mjs.map', 'tools.mjs', 'tools.mjs.map'] as const
 const sizes: string[] = []
 for (const file of files) {
   const info = await stat(join(outDir, file))

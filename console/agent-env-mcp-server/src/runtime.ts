@@ -4,10 +4,6 @@ import { gunzipSync } from 'node:zlib'
 import { McpServer, ProtocolError, type ServerContext, type ServerExtension } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
-// R349: the lazy tools.cjs chunk uses the same Zod instance as the startup
-// bundle. This keeps one copy of Zod in memory after the first tool call.
-;(globalThis as { __mcpAioZod?: typeof z }).__mcpAioZod = z
-
 import { AppsManager } from './apps/manager.js'
 import { InteractiveBrowserManager } from './browser/cdp.js'
 import { CloudflarePagesService } from './cloudflare/pages.js'
@@ -479,7 +475,7 @@ interface LazyCatalogTool {
   outputModern?: Record<string, unknown>
   outputLegacy?: Record<string, unknown>
   inputModern: Record<string, unknown>
-  inputLegacy: Record<string, unknown>
+  inputLegacy?: Record<string, unknown>
 }
 
 interface LazyToolCatalog {
@@ -552,7 +548,7 @@ function lazyDescriptorFor(tool: LazyCatalogTool, modern: boolean): LazyWireDesc
     name: tool.name,
     ...(tool.title !== undefined ? { title: tool.title } : {}),
     ...(tool.description !== undefined ? { description: tool.description } : {}),
-    inputSchema: modern ? tool.inputModern : tool.inputLegacy,
+    inputSchema: modern ? tool.inputModern : (tool.inputLegacy ?? tool.inputModern),
     ...(output !== undefined ? { outputSchema: output } : {}),
     ...(tool.annotations !== undefined ? { annotations: tool.annotations } : {}),
     ...(icons !== undefined ? { icons } : {}),
@@ -733,12 +729,8 @@ function createLazyToolState(
       name,
       title: wire.title ?? humanTitle(name),
       description: wire.description ?? '',
-      get inputSchema() {
-        return wire.inputSchema
-      },
-      get outputSchema() {
-        return wire.outputSchema
-      },
+      inputSchema: wire.inputSchema,
+      outputSchema: wire.outputSchema,
       ...(wire.icons ? { icons: wire.icons as RegisteredToolCatalogEntry['icons'] } : {}),
       group,
     }

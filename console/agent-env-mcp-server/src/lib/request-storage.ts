@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ProductLang } from './product-i18n.js'
 
-// server.mjs and lazy tools.cjs evaluate separate copies of this module.
+// Keep context intact even when a host bundles the tool handlers separately.
 // Share the storage handles in this JS realm, never the active request values.
 const key = Symbol.for('mcp-aio.request-storage.v1')
 function createStorage() {
