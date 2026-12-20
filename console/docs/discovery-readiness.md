@@ -1,4 +1,4 @@
-# Discovery readiness against registry v1.8.40 (R293 / T78, R307 / T87, R324 / T93)
+# Discovery readiness against registry v1.8.41 (R348 / T108, R293 / T78, R307 / T87, R324 / T93)
 
 Checked: **2026-12-19**. Scope: dry run only. No publish, no tag, no secret,
 no version bump, no registry entry and no tool/suite count change. The product
@@ -6,6 +6,16 @@ stays **0.1.72** (382 tools in 52 groups, 88 test suites, 7 client profiles);
 the standalone npm package stays **0.2.0**.
 
 ## What the registry published now
+
+- **MCP registry v1.8.41** (2026-12-19 17:58 UTC). The
+  [round 33 snapshot](research/round33-2026-12.md) records the
+  [release](https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.41)
+  and [PR #2038](https://github.com/modelcontextprotocol/registry/pull/2038).
+  Literal package references in website installation instructions matching
+  active OSV malware records require manual review. A pin requires explicit
+  evidence for that version. An unpinned command implies no release.
+  Website evidence alone cannot authorize an automated action or approval.
+  D30 and D33 remain open. U1 remains unverified.
 
 - **MCP registry v1.8.38** was released on 2026-12-18 and promoted to the
   production preview on 2026-12-19 00:03 UTC (PR #2030, commit

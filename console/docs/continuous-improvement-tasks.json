@@ -134,16 +134,16 @@
     {
       "round": 33,
       "planned": 5,
-      "landed": 3,
+      "landed": 4,
       "tasks": [
         { "taskIds": ["T106"], "r": "R345", "class": "defect-fix", "planned": true, "status": "landed", "summary": "Third gateway self-use findings: drive /mcp?profile=gateway with official client, fix reproduced output/logging findings with before/after; proof r345-gateway-self-use-3.md" },
         { "taskIds": ["T107"], "r": "R347", "class": "metadata/adopt", "planned": true, "status": "open", "summary": "SDK 2.6.1 upgrade blocked on npm (only 2.6.0 published); reopen when 2.6.1 exists, add delayed async extension setup client test, upgrade both packages and rerun prefix hashes, recall gate, cold start and p95; blocker proof r347-sdk-2-6-1.md exists" },
-        { "taskIds": ["T108"], "r": "R348", "class": "guard/test", "planned": true, "status": "open", "summary": "Registry v1.8.40/v1.8.41 offline rules and dated ledger: add v1.8.41 known-malware website-reference manual-review refusal test and update discovery-readiness ledger; proof r348-registry-v1-8-41.md" },
+        { "taskIds": ["T108"], "r": "R348", "class": "guard/test", "planned": true, "status": "landed", "summary": "Registry v1.8.40/v1.8.41 offline rules and dated ledger: add v1.8.41 known-malware website-reference manual-review refusal test and update discovery-readiness ledger; proof r348-registry-v1-8-41.md" },
         { "taskIds": ["T109"], "r": "R349", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Federation decision brief: other remote MCP servers behind one URL with per-user OAuth; needs Lukasz decision D36 on OAuth provider and keys; brief only, proof r349-federation-decision.md" },
         { "taskIds": ["T110"], "r": "R350", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Per-user app connectors decision brief (Composio/Arcade/Pipedream/Zapier); needs Lukasz decision D37 on provider, keys, scopes and retention; brief only, proof r350-app-connectors-decision.md" }
       ],
       "fixes": ["R345"],
-      "notes": "Round 33 planned 5 tasks (T106-T110), landed 3 (T106 gateway fixes, T109 and T110 decision briefs only). R-number reconciliation: R346 is this research (no task row); R345 records the third gateway self-use findings; R347 is already owned by the parallel blocker proof r347-sdk-2-6-1.md on main and stays open pending npm 2.6.1; R344 is not present on measured main c13d021b (no commit, proof or row) and is not claimed; new keys start at R348. Task IDs continue at T106. Classes: 1 defect-fix, 1 guard/test, 3 metadata/adopt, 0 evidence/docs or process/CI. R349/R350 briefs landed. Implementation waits on Lukasz D36/D37 (OAuth provider, keys, provider choice, scopes, retention); no implementation. Codex commits 80ee4ca0 and cfae6ae4 have no R-number row."
+      "notes": "Round 33 planned 5 tasks (T106-T110), landed 4 (T106 gateway fixes, T108 offline guard, T109 and T110 decision briefs only). R-number reconciliation: R346 is this research (no task row); R345 records the third gateway self-use findings; R347 is already owned by the parallel blocker proof r347-sdk-2-6-1.md on main and stays open pending npm 2.6.1; R344 is not present on measured main c13d021b (no commit, proof or row) and is not claimed; T108 uses R348 as assigned in round 33. The unrelated site sync at 77102713 also used R348 and has a separate proof r348-site-sync.md. Task IDs continue at T106. Classes: 1 defect-fix, 1 guard/test, 3 metadata/adopt, 0 evidence/docs or process/CI. R349/R350 briefs landed. Implementation waits on Lukasz D36/D37 (OAuth provider, keys, provider choice, scopes, retention); no implementation. Codex commits 80ee4ca0 and cfae6ae4 have no R-number row."
     }
   ]
 }

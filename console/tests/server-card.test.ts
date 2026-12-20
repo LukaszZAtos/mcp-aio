@@ -1929,6 +1929,38 @@ async function main(): Promise<void> {
     assert.equal(sweepCases.length, 10, 'all R324 / T93 named sweep cases ran')
     console.log(`PASS R324 T93 registry sweep rules: ${sweepCases.length} named offline cases (v1.8.40)`)
 
+    // T108 / R348. Model literal references already extracted from a website.
+    // These records are synthetic. Never resolve a package or execute a command.
+    type WebsiteReference = { ecosystem: string; name: string; pin?: string }
+    function websiteFinding(ref: WebsiteReference, records: Array<{
+      ecosystem: string; name: string; active: boolean; versions: string[]
+    }>) {
+      const match = records.some(record =>
+        record.active && ref.ecosystem === record.ecosystem && ref.name === record.name &&
+        (ref.pin === undefined || record.versions.includes(ref.pin)))
+      if (!match) return null
+      return { finding: 'individual-review' as const, release: ref.pin ?? null }
+    }
+
+    const ref = { ecosystem: 'npm', name: '@example/fixture' }
+    const record = { ...ref, active: true, versions: ['1.0.0', '2.0.0'] }
+    const unpinned = websiteFinding(ref, [record])
+    assert.deepEqual(unpinned, { finding: 'individual-review', release: null })
+    const pinned = websiteFinding({ ...ref, pin: '2.0.0' }, [record])
+    assert.deepEqual(pinned, { finding: 'individual-review', release: '2.0.0' })
+    for (const result of [unpinned, pinned]) {
+      assert.ok(result)
+      const approval = evaluateSweepApproval({ ...freshApproval, finding: result.finding })
+      assert.equal(approval.accepted, false)
+      assert.ok(approval.reasons.some(reason => reason.includes('individual review')))
+    }
+    assert.equal(websiteFinding({ ...ref, pin: '1.0.1' }, [record]), null)
+    assert.equal(websiteFinding({ ...ref, pin: '1.0.0' }, [{ ...record, versions: [] }]), null)
+    assert.equal(websiteFinding(ref, [{ ...record, active: false }]), null)
+    assert.equal(websiteFinding(ref, [{ ...record, ecosystem: 'PyPI' }]), null)
+    assert.equal(websiteFinding(ref, [{ ...record, name: ref.name + '-other' }]), null)
+    console.log('PASS R348 T108 registry v1.8.41 website references and approval refusal')
+
     // (12) R340 / T97: registry hosted-probe contract against our /mcp handler (offline).
     const hostedFaultServer = createServer((req, res) => {
       const path = req.url?.split('?')[0] ?? ''
