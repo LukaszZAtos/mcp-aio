@@ -17,8 +17,10 @@
  *   npx tsx tests/site-gallery-data.test.ts
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { access, readFile, stat, symlink } from 'node:fs/promises'
+import { access, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { unlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -795,6 +797,80 @@ async function main(): Promise<void> {
   // render, preload swap in applyMeta and the Worker's ?lang= localization.
   const heroManifest = JSON.parse(await readFile(join(root, 'src', 'hero.generated.json'), 'utf8'))
   const consolePkg = JSON.parse(await readFile(join(root, 'console', 'package.json'), 'utf8'))
+  // R405: the manifest carries the route, viewport, theme, path and commit, and
+  // the screenshot gate checks page language, disk hash and console UI age.
+  assert.match(heroManifest.commit, /^[0-9a-f]{40}$/, 'hero manifest records the capture commit')
+  assert.match(heroManifest.consoleUiCommit, /^[0-9a-f]{40}$/, 'hero manifest records the console UI commit')
+  const gate = spawnSync(process.execPath, [join(root, 'scripts', 'check-screenshots.mjs'), '--check'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  assert.equal(gate.status, 0, `screenshot gate passes on the committed manifest: ${gate.stderr}`)
+  assert.match(gate.stdout, /check-screenshots: PASS — 6 localized screenshots/)
+  const gateTemp = await mkdtemp(join(tmpdir(), 'r405-screenshot-gate-'))
+  try {
+    // Negative test: point a manifest entry at the wrong language and confirm
+    // the gate refuses with the exact language mismatch.
+    const wrongLanguage = structuredClone(heroManifest)
+    const enEntry = wrongLanguage.shots.find((entry: { lang: string }) => entry.lang === 'en')
+    assert.ok(enEntry, 'the en hero entry exists')
+    enEntry.lang = 'de'
+    const wrongLanguagePath = join(gateTemp, 'wrong-language.json')
+    await writeFile(wrongLanguagePath, JSON.stringify(wrongLanguage, null, 2))
+    const wrongLanguageRun = spawnSync(
+      process.execPath,
+      [join(root, 'scripts', 'check-screenshots.mjs'), '--check', '--manifest', wrongLanguagePath],
+      { cwd: root, encoding: 'utf8' },
+    )
+    assert.equal(wrongLanguageRun.status, 1, 'gate rejects a manifest entry pointed at the wrong language')
+    assert.match(
+      wrongLanguageRun.stderr,
+      /screenshot console-overview-en\.png: manifest language "de" does not match page language "en"/,
+      'gate names the manifest language and the page language',
+    )
+
+    // Negative test: change the manifest hash and confirm the disk check fails.
+    const wrongHash = structuredClone(heroManifest)
+    wrongHash.shots[0].sha256 = '0'.repeat(64)
+    const wrongHashPath = join(gateTemp, 'wrong-hash.json')
+    await writeFile(wrongHashPath, JSON.stringify(wrongHash, null, 2))
+    const wrongHashRun = spawnSync(
+      process.execPath,
+      [join(root, 'scripts', 'check-screenshots.mjs'), '--check', '--manifest', wrongHashPath],
+      { cwd: root, encoding: 'utf8' },
+    )
+    assert.equal(wrongHashRun.status, 1, 'gate rejects a manifest hash that disagrees with disk')
+    assert.match(
+      wrongHashRun.stderr,
+      /screenshot console-overview-en\.png: file hash does not match the file on disk/,
+      'gate names the file hash mismatch',
+    )
+
+    // Negative test: record a commit older than the last console UI change.
+    const uiParent = spawnSync('git', ['rev-parse', `${heroManifest.consoleUiCommit}^`], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    if (uiParent.status === 0) {
+      const olderCommit = structuredClone(heroManifest)
+      olderCommit.shots[0].commit = uiParent.stdout.trim()
+      const olderCommitPath = join(gateTemp, 'older-commit.json')
+      await writeFile(olderCommitPath, JSON.stringify(olderCommit, null, 2))
+      const olderCommitRun = spawnSync(
+        process.execPath,
+        [join(root, 'scripts', 'check-screenshots.mjs'), '--check', '--manifest', olderCommitPath],
+        { cwd: root, encoding: 'utf8' },
+      )
+      assert.equal(olderCommitRun.status, 1, 'gate rejects a shot older than the console UI change')
+      assert.match(
+        olderCommitRun.stderr,
+        /is older than the last console UI change/,
+        'gate names the stale console UI commit',
+      )
+    }
+  } finally {
+    await rm(gateTemp, { recursive: true, force: true })
+  }
   assert.equal(heroManifest.version, consolePkg.version, 'hero manifest matches the console version')
   assert.equal(heroManifest.version, manifest.version, 'hero and gallery describe the same release')
   assert.equal(heroManifest.toolCount, 382, 'hero manifest keeps 382 distinct tools')
@@ -807,10 +883,27 @@ async function main(): Promise<void> {
   const heroHashes = new Set<string>()
   for (const lang of LANGS) {
     const shot = heroManifest.shots.find(
-      (entry: { lang: string; file: string; bytes: number; sha256: string; width: number; height: number }) => entry.lang === lang,
+      (entry: {
+        lang: string
+        file: string
+        path: string
+        route: string
+        viewport: { width: number; height: number; deviceScaleFactor: number }
+        theme: string
+        commit: string
+        bytes: number
+        sha256: string
+        width: number
+        height: number
+      }) => entry.lang === lang,
     )
     assert.ok(shot, `${lang}: hero manifest shot exists`)
     assert.equal(shot.file, `console-overview-${lang}.png`)
+    assert.equal(shot.path, `public/images/hero/console-overview-${lang}.png`)
+    assert.equal(shot.route, 'overview')
+    assert.deepEqual(shot.viewport, { width: 1440, height: 900, deviceScaleFactor: 2 })
+    assert.equal(shot.theme, 'phosphor')
+    assert.match(shot.commit, /^[0-9a-f]{40}$/)
     assert.equal(shot.width, 2880)
     assert.equal(shot.height, 1800)
     const source = await readFile(join(root, 'public', 'images', 'hero', shot.file))

@@ -93,6 +93,7 @@ const checks: ArtifactCheck[] = [
   { id: 'site-tools-catalog', artifact: 'src/tools-catalog.generated.json', fix: 'node scripts/tools-catalog.mjs', command: 'node scripts/tools-catalog.mjs --check', args: [join(repoRoot, 'scripts', 'tools-catalog.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-hosts-catalog', artifact: 'src/hosts.generated.json', fix: 'node scripts/hosts-catalog.mjs', command: 'node scripts/hosts-catalog.mjs --check', args: [join(repoRoot, 'scripts', 'hosts-catalog.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-install-matrix', artifact: 'src/verified.generated.json', fix: 'node scripts/install-matrix-data.mjs', command: 'node scripts/install-matrix-data.mjs --check', args: [join(repoRoot, 'scripts', 'install-matrix-data.mjs'), '--check'], cwd: repoRoot },
+  { id: 'site-screenshots', artifact: 'src/hero.generated.json, public/images/hero/console-overview-<lang>.png', fix: 'node scripts/capture-hero.mjs', command: 'node scripts/check-screenshots.mjs --check', args: [join(repoRoot, 'scripts', 'check-screenshots.mjs'), '--check'], cwd: repoRoot },
   {
     id: 'site-build-id',
     artifact: 'src/build-id.ts',

@@ -15,7 +15,13 @@
 
   Output:
   - public/images/hero/console-overview-<lang>.png  (six 2880x1800 sources)
-  - src/hero.generated.json                         (language, checksum, facts)
+  - src/hero.generated.json                         (language, route, viewport,
+    theme, checksum, bytes and the commit the shot came from)
+
+  The capture refuses uncommitted console UI changes so the recorded commit
+  identifies the UI in the pixels. scripts/check-screenshots.mjs checks the
+  manifest against the page language, the file on disk and the last console UI
+  change.
 
   Requirements: root and console dependencies installed, plus Chromium. Point
   UI_PROOF_BROWSER at a browser binary, or keep one in the Playwright cache.
@@ -23,7 +29,7 @@
 
     node scripts/capture-hero.mjs
 */
-import { spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -58,6 +64,11 @@ const REQUIRED_KEYS = [
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const CONSOLE_UI_PATHS = ['console/src', ':(exclude)console/src/server', 'console/index.html']
+
+function git(args) {
+  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim()
+}
 
 function unescapeCatalogString(value) {
   return value
@@ -144,6 +155,15 @@ async function stopServer(server) {
 }
 
 async function main() {
+  const commit = git(['rev-parse', 'HEAD'])
+  if (!/^[0-9a-f]{40}$/.test(commit)) {
+    throw new Error(`cannot read HEAD commit for the screenshot manifest: ${commit}`)
+  }
+  const dirtyUi = git(['status', '--porcelain', '--', ...CONSOLE_UI_PATHS])
+  if (dirtyUi && !process.env.HERO_ALLOW_DIRTY) {
+    throw new Error(`console UI has uncommitted changes; commit them before capture so the manifest commit identifies the UI shown: ${dirtyUi.split('\n')[0]}`)
+  }
+  const consoleUiCommit = git(['log', '-1', '--format=%H', '--', ...CONSOLE_UI_PATHS])
   const pkg = JSON.parse(await readFile(join(CONSOLE_ROOT, 'package.json'), 'utf8'))
   const version = pkg.version
   const factsSource = await readFile(join(ROOT, 'src', 'facts.ts'), 'utf8')
@@ -363,20 +383,28 @@ async function main() {
 
     await mkdir(HERO_DIR, { recursive: true })
     for (const shot of captures) await writeFile(join(HERO_DIR, shot.file), shot.png)
+    const viewport = { ...VIEWPORT, deviceScaleFactor: DEVICE_SCALE }
     const manifest = {
       generatedBy: 'scripts/capture-hero.mjs',
       capturedAt: new Date().toISOString(),
+      commit,
+      consoleUiCommit,
       version,
       toolCount: tools,
       groupCount: groups,
       overviewEntryCount: overviewEntries,
-      viewport: { ...VIEWPORT, deviceScaleFactor: DEVICE_SCALE },
+      viewport,
       theme: THEME,
       route: ROUTE,
       langs: LANGS,
       shots: captures.map((shot) => ({
         lang: shot.lang,
         file: shot.file,
+        path: `public/images/hero/${shot.file}`,
+        route: ROUTE,
+        viewport,
+        theme: THEME,
+        commit,
         bytes: shot.bytes,
         sha256: shot.sha256,
         width: CAPTURE_WIDTH,
@@ -385,7 +413,7 @@ async function main() {
     }
     await writeFile(MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`)
     console.log(
-      `capture-hero: wrote ${captures.length} localized captures to public/images/hero and ${MANIFEST_FILE.replace(`${ROOT}/`, '')} (${LANGS.join(', ')}, ${tools} distinct tools in ${groups} groups, v${version})`,
+      `capture-hero: wrote ${captures.length} localized captures to public/images/hero and ${MANIFEST_FILE.replace(`${ROOT}/`, '')} (${LANGS.join(', ')}, ${tools} distinct tools in ${groups} groups, v${version}, commit ${commit.slice(0, 12)})`,
     )
   } finally {
     if (browser) await browser.close().catch(() => {})

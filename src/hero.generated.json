@@ -1,6 +1,8 @@
 {
   "generatedBy": "scripts/capture-hero.mjs",
-  "capturedAt": "2026-12-20T14:23:05.011Z",
+  "capturedAt": "2026-12-20T16:23:36.654Z",
+  "commit": "328179888c7d15d6d5194e25a70a9a7493038d01",
+  "consoleUiCommit": "328179888c7d15d6d5194e25a70a9a7493038d01",
   "version": "0.1.75",
   "toolCount": 382,
   "groupCount": 52,
@@ -24,48 +26,102 @@
     {
       "lang": "en",
       "file": "console-overview-en.png",
-      "bytes": 810922,
-      "sha256": "dfc310dc95742e78efdba2f851daa613cf146af741f414a84715085c567e3917",
+      "path": "public/images/hero/console-overview-en.png",
+      "route": "overview",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 2
+      },
+      "theme": "phosphor",
+      "commit": "328179888c7d15d6d5194e25a70a9a7493038d01",
+      "bytes": 827515,
+      "sha256": "aaa88a7f998ec697532319940219146251509fb0e0774a7e1080a50892e4802f",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "pl",
       "file": "console-overview-pl.png",
-      "bytes": 830965,
-      "sha256": "9a9e2da3d51bd74dd472b06adadcce54e6413ca2669d8ddbb621982fd43400b6",
+      "path": "public/images/hero/console-overview-pl.png",
+      "route": "overview",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 2
+      },
+      "theme": "phosphor",
+      "commit": "328179888c7d15d6d5194e25a70a9a7493038d01",
+      "bytes": 845242,
+      "sha256": "b49bf77407bcc7c440d7630b568150d021e1c12228e3dc04b315e343c29a0b4b",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "de",
       "file": "console-overview-de.png",
-      "bytes": 832904,
-      "sha256": "aa7cc03060dbe049c5bdfc8065d2456a6d6b820c4bc52163f4fb7b97cc9a287e",
+      "path": "public/images/hero/console-overview-de.png",
+      "route": "overview",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 2
+      },
+      "theme": "phosphor",
+      "commit": "328179888c7d15d6d5194e25a70a9a7493038d01",
+      "bytes": 858314,
+      "sha256": "0c27eadf6d212e24001fac00dbbead0e7014523ae7658f158a38bc7db79b9772",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "es",
       "file": "console-overview-es.png",
-      "bytes": 845797,
-      "sha256": "0d572733713ffac9289feff53bf544045269867fd10d6692a5840da2e61ac504",
+      "path": "public/images/hero/console-overview-es.png",
+      "route": "overview",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 2
+      },
+      "theme": "phosphor",
+      "commit": "328179888c7d15d6d5194e25a70a9a7493038d01",
+      "bytes": 851990,
+      "sha256": "fda0ea628fd9b9ca5af77e6de2f5abb65fb311bc0d1f2c1a510fffa94d7b13d1",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "fr",
       "file": "console-overview-fr.png",
-      "bytes": 844953,
-      "sha256": "735f69a3abbed6b753962cd9a9862f43c69403352ee49d334177e02fdbf6c51c",
+      "path": "public/images/hero/console-overview-fr.png",
+      "route": "overview",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 2
+      },
+      "theme": "phosphor",
+      "commit": "328179888c7d15d6d5194e25a70a9a7493038d01",
+      "bytes": 857518,
+      "sha256": "ae2e654f69175ad5d00082c7b5aadb8265a66d53d90086b737428418559dd232",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "uk",
       "file": "console-overview-uk.png",
-      "bytes": 797144,
-      "sha256": "291b0afdf5bc8b56f592165ebc602491da0528e30f0d74dae68c62b152c445a7",
+      "path": "public/images/hero/console-overview-uk.png",
+      "route": "overview",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 2
+      },
+      "theme": "phosphor",
+      "commit": "328179888c7d15d6d5194e25a70a9a7493038d01",
+      "bytes": 808127,
+      "sha256": "e55b69df60b4b768dd39688d3d6389ddb8b855b563dbd86a387f908d3f37a1d8",
       "width": 2880,
       "height": 1800
     }
