@@ -96,4 +96,8 @@ Full gates on 2026-12-20:
 
 ## 4. CI
 
-Pending push.
+Push to `main` started [ci.yml run 50675297593](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50675297593)
+for commit `a50add87` (event `push`, created 2026-12-20T20:22:01Z).
+Result: **success**, all **23/23 jobs completed with success**, 0 failed.
+No manual `workflow_dispatch` was needed. No deploy workflow or site was
+changed.
