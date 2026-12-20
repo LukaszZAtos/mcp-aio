@@ -193,6 +193,7 @@ export const SERVER_ERROR_KEYS: readonly string[] = [
   "nieprawidlowy-ladunek-skanowania-audytu-zachowan-okwrmy",
   "nieprawidlowy-lub-brakujacy-token-uwierzytelniaj-bqzqpq",
   "nieprawidlowy-prog-alertu-budzetowego-projektu-3qzwgn",
+  "upstream-store-error",
   "nieprawidlowy-roj-vlvkvq",
   "nieprawidlowy-sekret-ak52ux",
   "nieprawidlowy-szablon-promptu-paho0h",

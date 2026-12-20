@@ -1104,6 +1104,10 @@
   "nieprawidlowy-wynik-p9xqr5"
  ],
  [
+  "The upstream store operation failed.",
+  "upstream-store-error"
+ ],
+ [
   "Invalid swarm.",
   "nieprawidlowy-roj-vlvkvq"
  ]

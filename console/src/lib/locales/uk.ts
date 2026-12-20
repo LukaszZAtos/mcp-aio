@@ -4342,6 +4342,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'nieprawidlowy-lub-brakujacy-token-uwierzytelniaj-bqzqpq': 'Неприпустимий або відсутній токен автентифікації webhook.',
   'nieprawidlowy-pakiet-json-szablonu-dojo-owyweb': 'Недійсний пакет JSON шаблону Dojo.',
   'nieprawidlowy-prog-alertu-budzetowego-projektu-3qzwgn': 'Неприпустимий поріг сповіщення бюджету проєкту.',
+  'upstream-store-error': 'Не вдалося виконати операцію з конфігурацією зовнішніх серверів.',
   'nieprawidlowy-roj-vlvkvq': 'Неприпустимий рій.',
   'nieprawidlowy-sekret-ak52ux': 'Неприпустимий секрет.',
   'nieprawidlowy-szablon-promptu-paho0h': 'Неприпустимий шаблон промпту.',

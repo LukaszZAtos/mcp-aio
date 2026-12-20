@@ -4342,6 +4342,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'nieprawidlowy-lub-brakujacy-token-uwierzytelniaj-bqzqpq': 'Jeton d\'authentification du webhook non valide ou manquant.',
   'nieprawidlowy-pakiet-json-szablonu-dojo-owyweb': 'Paquet JSON de modèle Dojo invalide.',
   'nieprawidlowy-prog-alertu-budzetowego-projektu-3qzwgn': 'Seuil d\'alerte budgétaire du projet non valide.',
+  'upstream-store-error': 'Impossible de terminer l’opération sur la configuration des serveurs externes.',
   'nieprawidlowy-roj-vlvkvq': 'Essaim non valide.',
   'nieprawidlowy-sekret-ak52ux': 'Secret non valide.',
   'nieprawidlowy-szablon-promptu-paho0h': 'Modèle de prompt non valide.',

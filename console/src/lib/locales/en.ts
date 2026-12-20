@@ -4341,6 +4341,7 @@ export const en: Record<keyof typeof pl, string> = {
   'nieprawidlowy-lub-brakujacy-token-uwierzytelniaj-bqzqpq': 'Invalid or missing webhook authentication token.',
   'nieprawidlowy-pakiet-json-szablonu-dojo-owyweb': 'Invalid Dojo template JSON package.',
   'nieprawidlowy-prog-alertu-budzetowego-projektu-3qzwgn': 'Invalid project budget alert threshold.',
+  'upstream-store-error': 'The upstream store operation failed.',
   'nieprawidlowy-roj-vlvkvq': 'Invalid swarm.',
   'nieprawidlowy-sekret-ak52ux': 'Invalid secret.',
   'nieprawidlowy-szablon-promptu-paho0h': 'Invalid prompt template.',

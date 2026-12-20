@@ -4342,6 +4342,7 @@ export const es: Record<keyof typeof pl, string> = {
   'nieprawidlowy-lub-brakujacy-token-uwierzytelniaj-bqzqpq': 'Token de autenticación del webhook no válido o ausente.',
   'nieprawidlowy-pakiet-json-szablonu-dojo-owyweb': 'Paquete JSON de plantilla del Dojo no válido.',
   'nieprawidlowy-prog-alertu-budzetowego-projektu-3qzwgn': 'Umbral de alerta presupuestaria del proyecto no válido.',
+  'upstream-store-error': 'No se pudo completar la operación en la configuración de servidores externos.',
   'nieprawidlowy-roj-vlvkvq': 'Enjambre no válido.',
   'nieprawidlowy-sekret-ak52ux': 'Secreto no válido.',
   'nieprawidlowy-szablon-promptu-paho0h': 'Plantilla de prompt no válida.',

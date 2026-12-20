@@ -4342,6 +4342,7 @@ export const de: Record<keyof typeof pl, string> = {
   'nieprawidlowy-lub-brakujacy-token-uwierzytelniaj-bqzqpq': 'Ungültiger oder fehlender Authentifizierungstoken des Webhooks.',
   'nieprawidlowy-pakiet-json-szablonu-dojo-owyweb': 'Ungültiges JSON-Paket der Dojo-Vorlage.',
   'nieprawidlowy-prog-alertu-budzetowego-projektu-3qzwgn': 'Ungültiger Schwellenwert für die Projektbudgetwarnung.',
+  'upstream-store-error': 'Der Vorgang für die Konfiguration externer Server ist fehlgeschlagen.',
   'nieprawidlowy-roj-vlvkvq': 'Ungültiger Schwarm.',
   'nieprawidlowy-sekret-ak52ux': 'Ungültiges Geheimnis.',
   'nieprawidlowy-szablon-promptu-paho0h': 'Ungültige Prompt-Vorlage.',

@@ -4339,6 +4339,7 @@ export const pl = {
   'nieprawidlowy-lub-brakujacy-token-uwierzytelniaj-bqzqpq': 'Nieprawidłowy lub brakujący token uwierzytelniający webhooka.',
   'nieprawidlowy-pakiet-json-szablonu-dojo-owyweb': 'Nieprawidłowy pakiet JSON szablonu Dojo.',
   'nieprawidlowy-prog-alertu-budzetowego-projektu-3qzwgn': 'Nieprawidłowy próg alertu budżetowego projektu.',
+  'upstream-store-error': 'Nie udało się wykonać operacji na konfiguracji serwerów zewnętrznych.',
   'nieprawidlowy-roj-vlvkvq': 'Nieprawidłowy rój.',
   'nieprawidlowy-sekret-ak52ux': 'Nieprawidłowy sekret.',
   'nieprawidlowy-szablon-promptu-paho0h': 'Nieprawidłowy szablon promptu.',
