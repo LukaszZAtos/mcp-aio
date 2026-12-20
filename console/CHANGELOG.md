@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Gateway call limits and log visibility (R345)
+
+Code Mode counts concurrent requests against the same call limit and
+reports them in start order. The optional `logLoss` field records clipped,
+dropped and unserializable log entries. Truncation preserves emoji at the
+cut boundary by dropping the entire character when it cannot fit.
+See [the official-client comparison](docs/proof/r345-gateway-self-use-3.md).
+
 ### SDK 2.6.1 upgrade blocked (R347)
 
 R347 stays on `@modelcontextprotocol/client` and `/server` `^2.6.0`. The npm

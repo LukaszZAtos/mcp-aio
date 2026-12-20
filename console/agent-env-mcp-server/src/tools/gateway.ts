@@ -393,18 +393,30 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
       const extraSecrets = deps.secrets ? await deps.secrets.rawValues().catch(() => []) : []
 
       const logs: string[] = []
+      const logLoss = { clipped: 0, dropped: 0, unserializable: 0 }
+      const logSummary = () => logLoss.clipped || logLoss.dropped || logLoss.unserializable
+        ? { logLoss: { ...logLoss } } : {}
       const calls: Array<{
         index: number
         tool: string
         durationMs: number
         isError: boolean
+        pending?: boolean
       }> = []
       let aborted = false
 
       const pushLog = (level: string, items: unknown[]) => {
-        if (logs.length >= 50) return
-        const line = items.map(formatLogArg).join(' ')
-        const safeLine = redactText(line, extraSecrets).slice(0, 500)
+        if (logs.length >= 50) {
+          logLoss.dropped++
+          return
+        }
+        const line = redactText(items.map(formatLogArg).join(' '), extraSecrets)
+        let safeLine = line
+        if (line.length > 500) {
+          logLoss.clipped++
+          const cut = line.charCodeAt(499)
+          safeLine = line.slice(0, cut >= 0xd800 && cut <= 0xdbff ? 499 : 500)
+        }
         logs.push(level === 'log' ? safeLine : `[${level}] ${safeLine}`)
       }
 
@@ -434,25 +446,29 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
               ? (toolArgs as Record<string, unknown>)
               : {}
           const callStart = Date.now()
-          const outcome = await deps.invokeGuardedTool(cleanName, safeArgs, ctx)
-          const callDuration = Date.now() - callStart
+          // Reserve the slot synchronously, before another parallel call
+          // can inspect the budget. Preserve start order in the report.
+          const entry: (typeof calls)[number] = {
+            index: calls.length + 1, tool: cleanName, durationMs: 0, isError: false, pending: true,
+          }
+          calls.push(entry)
+          let outcome
+          try {
+            outcome = await deps.invokeGuardedTool(cleanName, safeArgs, ctx)
+          } catch (error) {
+            entry.isError = true
+            throw error
+          } finally {
+            entry.durationMs = Date.now() - callStart
+            delete entry.pending
+          }
           if (outcome.resultType === 'input_required') {
-            calls.push({
-              index: calls.length + 1,
-              tool: cleanName,
-              durationMs: callDuration,
-              isError: true,
-            })
+            entry.isError = true
             throw new Error(
               `MRTR_APPROVAL_REQUIRED: tool "${cleanName}" awaits operator approval before it can run. Nothing was executed. Confirm through the client elicitation and call it again, or use tool_dispatch directly.`,
             )
           }
-          calls.push({
-            index: calls.length + 1,
-            tool: cleanName,
-            durationMs: callDuration,
-            isError: outcome.isError,
-          })
+          entry.isError = outcome.isError
           const redactedText = redactText(outcome.text, extraSecrets)
           return shapeCodeModeCallResult(outcome.isError, redactedText)
       }
@@ -572,6 +588,10 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
                 return JSON.stringify({ ok: false, error: describeError(error) })
               }
             }
+            if (op === 'logError') {
+              logLoss.unserializable++
+              return undefined
+            }
             if (op === 'log') {
               const level = String(payload.level ?? 'log')
               const items = Array.isArray(payload.args) ? payload.args : []
@@ -646,23 +666,18 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             writable: false,
             configurable: false,
           });
+          const log = (level, args) => {
+            try {
+              invoke(JSON.stringify({ op: 'log', level, args }));
+            } catch {
+              invoke('{"op":"logError"}');
+            }
+          };
           Object.defineProperty(globalThis, 'console', {
             value: Object.freeze({
-              log: (...items) => {
-                try {
-                  invoke(JSON.stringify({ op: 'log', level: 'log', args: items }));
-                } catch {}
-              },
-              warn: (...items) => {
-                try {
-                  invoke(JSON.stringify({ op: 'log', level: 'warn', args: items }));
-                } catch {}
-              },
-              error: (...items) => {
-                try {
-                  invoke(JSON.stringify({ op: 'log', level: 'error', args: items }));
-                } catch {}
-              },
+              log: (...items) => log('log', items),
+              warn: (...items) => log('warn', items),
+              error: (...items) => log('error', items),
             }),
             writable: false,
             configurable: false,
@@ -701,6 +716,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           ok: true,
           result: cloned,
           logs,
+          ...logSummary(),
           callsCount: calls.length,
           calls,
           durationMs: Date.now() - startedAt,
@@ -723,6 +739,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             ok: false,
             error: msg,
             logs,
+            ...logSummary(),
             callsCount: calls.length,
             calls,
             durationMs: Date.now() - startedAt,
