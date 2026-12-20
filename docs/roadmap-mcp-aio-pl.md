@@ -443,3 +443,13 @@ wracają do zera. Test w `console/tests/agent-control-suite.ts` sprawdza też
 zachowanie pięciu równoczesnych zapisów kosztów. Test R155 sprawdza odmowę
 wykonania narzędzia przy nieczytelnym pliku kosztów i powrót po jego naprawie.
 Kontrola przed wywołaniem nie rezerwuje budżetu dla równoległych operacji.
+
+### Etap 6. Rezerwacje dla płatnych narzędzi
+
+Przed wywołaniem płatnego narzędzia MCP rezerwuje maksymalną kwotę
+w pasujących budżetach agenta, zadania, uruchomienia i projektu. Test
+`console/tests/token-budget.test.ts` uruchamia równocześnie dwa zgłoszenia
+po 0,05 USD dla projektu z limitem 0,05 USD. Przechodzi tylko jedno.
+Odpowiedź 402 i błąd wykonania zwalniają rezerwację. Udane wywołanie
+pozostawia koszt w budżecie projektu. Dzienne limity agenta z R155 są
+odrębnym mechanizmem i nadal wymagają rezerwacji przy tworzeniu zadań.

@@ -36,7 +36,7 @@ import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { parsePaidToolCatalog, paidPriceFor, priceMetadata } from '../agent-env-mcp-server/src/paid/catalog.js'
 import { PaidConsentStore } from '../agent-env-mcp-server/src/paid/consents.js'
 import { resetProcessToolRateLimiter } from '../agent-env-mcp-server/src/lib/tool-rate-limit.js'
-import { executePaidCall, PaidReceiptStore } from '../agent-env-mcp-server/src/paid/guard.js'
+import { completePaidCall, executePaidCall, PaidReceiptStore, preflightPaidCall } from '../agent-env-mcp-server/src/paid/guard.js'
 import { BudgetStore } from '../agent-env-mcp-server/src/store/budgets.js'
 import { computeParamsHash, extractToolTarget } from '../agent-env-mcp-server/src/store/policies.js'
 
@@ -787,6 +787,54 @@ async function main(): Promise<void> {
           assert.equal(raw.includes('sk-live'), false, 'provider keys must not be stored')
           assert.equal(raw.includes('x-provider-key'), false, 'header names must not be stored')
         }
+      }
+      // A project can afford one request. Two callers race for the same
+      // funds, then retry after a challenge releases the winning reservation.
+      {
+        const budgets = new BudgetStore(join(home, 'budgets.json'), join(home, 'budgets.jsonl'))
+        await budgets.set({ scope: 'project', ref: 'parallel', limitUsd: 0.05, limitTokens: 1_000_000, hardStopPct: 100 })
+        const cfg = { ...paidEnv, ...testConfig(home, paidConfig) }
+        const args = { query: 'parallel' }
+        const tool = 'paid_search'
+        const paramsHash = computeParamsHash(tool, extractToolTarget(tool, args), args)
+        const calls = ['one', 'two'].map(caller => ({
+          config: cfg, tool, args, caller, taskClass: 'parallel', taskId: caller, now,
+        }))
+        for (const { caller } of calls) {
+          await consents.grant({ tool, amount: 0.05, currency: 'USD', paramsHash, caller, grantedBy: 'operator', ttlMs: 60_000, now })
+        }
+        const results = await Promise.all(calls.map(preflightPaidCall))
+        assert.equal(results.filter(result => result.allowed).length, 1, 'only one paid reservation fits')
+        const winner = results.find(result => result.allowed)
+        const loser = results.findIndex(result => !result.allowed)
+        assert.ok(winner?.allowed && winner.paid)
+        const refused = results[loser]!
+        assert.ok(!refused.allowed)
+        assert.equal(refused.response.structuredContent?.code, 'PAID_BUDGET_EXCEEDED')
+        const challenge = await completePaidCall({ config: cfg, context: winner.context, result: { status: 402 } })
+        assert.equal(challenge.receipt.budgetCharged, false)
+        await assert.rejects(executePaidCall({
+          ...calls[loser]!, execute: async () => { throw new Error('test provider threw') },
+        }), /test provider threw/)
+        const audit = await new PaidReceiptStore(cfg.paidReceiptsFile).all()
+        assert.ok(audit.receipts.some(row => row.taskClass === 'parallel' && row.result === 'error'))
+        assert.ok(!audit.receipts.some(row => row.result === 'reserved'))
+        assert.ok(!JSON.stringify(audit).includes('test provider threw'))
+        await consents.grant({
+          tool, amount: 0.05, currency: 'USD', paramsHash, caller: calls[loser]!.caller,
+          grantedBy: 'operator', ttlMs: 60_000, now,
+        })
+        const retry = await executePaidCall({ ...calls[loser]!, execute: async () => ({ status: 200 }) })
+        assert.equal(retry.receipt?.budgetCharged, true, 'provider exception releases funds')
+        const exhausted = await preflightPaidCall(calls[0]!)
+        assert.ok(!exhausted.allowed)
+        assert.equal(exhausted.response.structuredContent?.code, 'PAID_BUDGET_EXCEEDED')
+        const damaged = join(home, 'paid', 'broken-journal.jsonl')
+        await writeFile(damaged, '{"id":')
+        await assert.rejects(preflightPaidCall({
+          ...calls[0]!, config: { ...cfg, paidReceiptsFile: damaged },
+        }), /incomplete receipt journal/)
+        assert.equal(await readFile(damaged, 'utf8'), '{"id":')
       }
       // 6d. A 402/x402 challenge is explicit payment_required, never auto-paid,
       //      and it does not consume the budget; a successful call does.

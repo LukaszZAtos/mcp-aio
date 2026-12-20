@@ -13,12 +13,13 @@
  * headers, raw tokens or provider keys.
  */
 import { appendFile, readFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import type { ServerContext } from '@modelcontextprotocol/server'
 
 import type { Config } from '../config.js'
 import { guardCall, type GuardDecision } from '../budget/guard.js'
+import { withLock } from '../lib/lock.js'
 import { ensureDir } from '../lib/fsx.js'
 import {
   ElicitationUrlError,
@@ -44,7 +45,7 @@ import { ReceiptStore } from '../store/routing.js'
 import { loadPaidToolCatalog, priceMetadata, type PaidToolPrice } from './catalog.js'
 import { hashPaidCaller, PaidConsentStore, type PaidConsentRefusalReason } from './consents.js'
 
-export type PaidReceiptResult = 'paid' | 'payment_required' | 'refused' | 'error'
+export type PaidReceiptResult = 'reserved' | 'paid' | 'payment_required' | 'refused' | 'error'
 
 export interface PaidReceipt {
   version: 1
@@ -58,6 +59,7 @@ export interface PaidReceipt {
   paramsHash: string
   callerHash: string
   taskId: string | null
+  taskClass?: string | null
   agent: string | null
   provider: string | null
   result: PaidReceiptResult
@@ -72,6 +74,7 @@ export interface PaidAllowedContext {
   paramsHash: string
   callerHash: string
   taskId: string | null
+  taskClass?: string | null
   agent: string | null
   now: number
 }
@@ -130,6 +133,7 @@ export class PaidReceiptStore {
       paramsHash: input.paramsHash,
       callerHash: input.callerHash,
       taskId: input.taskId,
+      taskClass: input.taskClass ?? null,
       agent: input.agent,
       provider: input.provider,
       result: input.result,
@@ -146,15 +150,30 @@ export class PaidReceiptStore {
   }
 
   async waitForPending(): Promise<void> {
-    await this.writeQueue.catch(() => undefined)
+    await this.writeQueue
   }
 
   async all(): Promise<{ receipts: PaidReceipt[]; skippedLines: number }> {
+    const { receipts, skippedLines } = await this.readJournal()
+    return { receipts: receipts.filter(row => row.result !== 'reserved'), skippedLines }
+  }
+
+  // A consent is single use. Its final receipt supersedes its reservation
+  // even when a different server process reads the journal after restart.
+  async budgetEntries(): Promise<PaidReceipt[]> {
+    const { receipts, skippedLines } = await this.readJournal()
+    if (skippedLines) throw new Error('Cannot verify paid budget from incomplete receipt journal')
+    const settled = new Set(receipts.filter(row => row.result !== 'reserved').map(row => row.consentId))
+    return receipts.filter(row => row.result !== 'reserved' || !settled.has(row.consentId))
+  }
+
+  private async readJournal(): Promise<{ receipts: PaidReceipt[]; skippedLines: number }> {
     await this.waitForPending()
     let raw = ''
     try {
       raw = await readFile(this.filePath, 'utf8')
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       return { receipts: [], skippedLines: 0 }
     }
     const receipts: PaidReceipt[] = []
@@ -180,10 +199,12 @@ export class PaidReceiptStore {
 function paidSpendForEnvelope(envelope: BudgetEnvelope, receipts: PaidReceipt[], currency: string): number {
   let sum = 0
   for (const receipt of receipts) {
-    if (!receipt.budgetCharged || receipt.result !== 'paid') continue
+    if (receipt.result !== 'reserved' && !(receipt.budgetCharged && receipt.result === 'paid')) continue
     if (receipt.currency !== currency) continue
     if (envelope.scope === 'agent') {
       if (receipt.agent === envelope.ref) sum += receipt.amount
+    } else if (envelope.scope === 'project') {
+      if (receipt.taskClass === envelope.ref) sum += receipt.amount
     } else if (envelope.scope === 'task' || envelope.scope === 'run') {
       if (receipt.taskId === envelope.ref) sum += receipt.amount
     }
@@ -231,7 +252,7 @@ function publicCaller(caller: string): string {
   return caller.trim()
 }
 
-function refusal(
+async function refusal(
   price: PaidToolPrice,
   receiptBase: { paramsHash: string; callerHash: string; taskId: string | null; agent: string | null; now: number },
   code: string,
@@ -239,7 +260,7 @@ function refusal(
   hint: string,
   reason: string,
   store: PaidReceiptStore,
-): PaidPreflightResult {
+): Promise<PaidPreflightResult> {
   const receipt = store.append({
     tool: price.tool,
     amount: price.maxAmount,
@@ -256,6 +277,7 @@ function refusal(
     budgetCharged: false,
     at: new Date(receiptBase.now).toISOString(),
   })
+  await store.waitForPending()
   const response = failCode(code, message, hint)
   try {
     response.structuredContent = JSON.parse(response.content[0]?.text ?? '{}') as Record<string, unknown>
@@ -364,73 +386,85 @@ export async function preflightPaidCall(input: {
     )
   }
 
-  // Budget envelopes: spend is C6 receipts plus the paid calls already charged,
-  // never a 402 challenge.
-  const budgets = new BudgetStore(config.budgetsFile, config.budgetsJournalFile)
-  const receiptsStore = new ReceiptStore(config.receiptsFile)
-  const paidStore = new PaidReceiptStore(config.paidReceiptsFile)
-  const [catalogBudgets, receipts, paidReceipts] = await Promise.all([
-    budgets.read(),
-    receiptsStore.all(),
-    paidStore.all(),
-  ])
-  const envelopes = matchingEnvelopes(Object.values(catalogBudgets.envelopes), { taskId, agent, taskClass })
-  const statuses = envelopeStatuses(envelopes, receipts, paidReceipts.receipts, wantedCurrency)
-  const decision: GuardDecision = guardCall({
-    statuses,
-    estimateUsd: price.maxAmount,
-    estimateTokens: 0,
-    taskId,
-    agent,
-  })
-  if (!decision.allowed) {
-    return refusal(
-      price,
-      base,
-      'PAID_BUDGET_EXCEEDED',
-      `Paid tool "${tool}" costs up to ${price.maxAmount} ${price.currency}; ${decision.reason ?? 'the budget hard stop was reached'}. The call was not started and no request was sent.`,
-      'Raise the envelope with budget_set, lower the price or use a cheaper tool; the call will be refused again until the hard stop clears.',
-      'budget_exceeded',
-      store,
-    )
-  }
-
-  const consents = new PaidConsentStore(config.paidConsentsFile)
-  const consentDecision = await consents.consume({
-    tool,
-    amount: price.maxAmount,
-    currency: price.currency,
-    paramsHash,
-    caller: publicCaller(input.caller),
-    now,
-  })
-  if (!consentDecision.ok || !consentDecision.consent) {
-    const reason: PaidConsentRefusalReason = consentDecision.reason ?? 'no_consent'
-    return refusal(
-      price,
-      base,
-      'PAID_CONSENT_REQUIRED',
-      `Paid tool "${tool}" (up to ${price.maxAmount} ${price.currency}) needs a one-time operator consent; reason: ${reason}. The call was not started and no request was sent.`,
-      consentGrantHint(tool, price, paramsHash),
-      reason,
-      store,
-    )
-  }
-
-  return {
-    allowed: true,
-    paid: true,
-    context: {
-      price,
-      consentId: consentDecision.consent.id,
-      consentGrantedBy: consentDecision.consent.grantedBy,
-      paramsHash,
-      callerHash,
+  // Serialize only admission, never provider I/O or elicitation.
+  return withLock(join(dirname(config.paidReceiptsFile), '.locks'), 'paid-admission', async (): Promise<PaidPreflightResult> => {
+    // Include outstanding reservations in the same currency.
+    const budgets = new BudgetStore(config.budgetsFile, config.budgetsJournalFile)
+    const receiptsStore = new ReceiptStore(config.receiptsFile)
+    const [catalogBudgets, receipts, paidReceipts] = await Promise.all([
+      budgets.read(),
+      receiptsStore.all(),
+      store.budgetEntries(),
+    ])
+    const envelopes = matchingEnvelopes(Object.values(catalogBudgets.envelopes), { taskId, agent, taskClass })
+    const statuses = envelopeStatuses(envelopes, receipts, paidReceipts, wantedCurrency)
+    const decision: GuardDecision = guardCall({
+      statuses,
+      estimateUsd: price.maxAmount,
+      estimateTokens: 0,
       taskId,
       agent,
+    })
+    if (!decision.allowed) {
+      return refusal(
+        price,
+        base,
+        'PAID_BUDGET_EXCEEDED',
+        `Paid tool "${tool}" costs up to ${price.maxAmount} ${price.currency}; ${decision.reason ?? 'the budget hard stop was reached'}. The call was not started and no request was sent.`,
+        'Raise the envelope with budget_set, lower the price or use a cheaper tool; the call will be refused again until the hard stop clears.',
+        'budget_exceeded',
+        store,
+      )
+    }
+
+    const consents = new PaidConsentStore(config.paidConsentsFile)
+    const consentDecision = await consents.consume({
+      tool,
+      amount: price.maxAmount,
+      currency: price.currency,
+      paramsHash,
+      caller: publicCaller(input.caller),
       now,
-    },
-  }
+    })
+    if (!consentDecision.ok || !consentDecision.consent) {
+      const reason: PaidConsentRefusalReason = consentDecision.reason ?? 'no_consent'
+      return refusal(
+        price,
+        base,
+        'PAID_CONSENT_REQUIRED',
+        `Paid tool "${tool}" (up to ${price.maxAmount} ${price.currency}) needs a one-time operator consent; reason: ${reason}. The call was not started and no request was sent.`,
+        consentGrantHint(tool, price, paramsHash),
+        reason,
+        store,
+      )
+    }
+
+    if (envelopes.length) {
+      store.append({
+        tool, amount: price.maxAmount, currency: price.currency,
+        consentId: consentDecision.consent.id, consentGrantedBy: consentDecision.consent.grantedBy,
+        paramsHash, callerHash, taskId, taskClass, agent, provider: price.provider ?? null,
+        result: 'reserved', reason: null, budgetCharged: false, at: new Date(now).toISOString(),
+      })
+      await store.waitForPending()
+    }
+
+    return {
+      allowed: true,
+      paid: true,
+      context: {
+        price,
+        consentId: consentDecision.consent.id,
+        consentGrantedBy: consentDecision.consent.grantedBy,
+        paramsHash,
+        callerHash,
+        taskId,
+        taskClass,
+        agent,
+        now,
+      },
+    }
+  })
 }
 
 function sanitizeText(value: unknown, limit = 200): string | null {
@@ -776,6 +810,7 @@ export async function completePaidCall(input: {
       paramsHash: context.paramsHash,
       callerHash: context.callerHash,
       taskId: context.taskId,
+      taskClass: context.taskClass ?? null,
       agent: context.agent,
       provider: context.price.provider ?? null,
       result: 'payment_required',
@@ -797,6 +832,7 @@ export async function completePaidCall(input: {
     paramsHash: context.paramsHash,
     callerHash: context.callerHash,
     taskId: context.taskId,
+    taskClass: context.taskClass ?? null,
     agent: context.agent,
     provider: context.price.provider ?? null,
     result: failed ? 'error' : 'paid',
@@ -841,7 +877,13 @@ export async function executePaidCall(input: {
     const value = await input.execute()
     return { result: normalizeProviderResult(value), receipt: null, requested: true, preflight }
   }
-  const value = await input.execute()
+  let value: unknown
+  try {
+    value = await input.execute()
+  } catch (error) {
+    await completePaidCall({ config: input.config, context: preflight.context, result: { isError: true, content: [] } })
+    throw error
+  }
   const done = await completePaidCall({ config: input.config, context: preflight.context, result: value })
   return { result: done.result, receipt: done.receipt, requested: true, preflight }
 }

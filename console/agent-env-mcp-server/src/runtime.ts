@@ -2208,6 +2208,13 @@ function installPolicyGuardAndFilter(
         return done.result as McpToolRawResult
       }
 
+      // A scheduled task or provider may reject before returning a tool
+      // result. Settle the reservation without persisting the thrown value.
+      const settlePaidFailure = async (error: unknown): Promise<never> => {
+        if (paidContext) await finalizePaid({ isError: true, content: [] })
+        throw error
+      }
+
       // The same tail serves a synchronous answer and a task run.
       const finish = async (rawResult: McpToolRawResult | undefined): Promise<McpToolRawResult | undefined> => {
         if (
@@ -2373,20 +2380,20 @@ function installPolicyGuardAndFilter(
           pollIntervalMs: TASK_POLL_INTERVAL_MS,
           profile: options.mrtr?.profileId ?? 'stdio',
           tokenId: options.mrtr?.tokenId ?? null,
-        })
+        }).catch(settlePaidFailure)
         options.taskJobs.run(
           record.taskId,
           async answers =>
             ((await finish(await finalizePaid(await invokeWithResilience(
               false,
               taskResumeCallArgs(guardedArgs, ctx, answers),
-            )))) ?? { content: [] }) as TaskJobToolResult,
+            ).catch(settlePaidFailure)))) ?? { content: [] }) as TaskJobToolResult,
           record.pollIntervalMs,
         )
         return createTaskResult(record)
       }
 
-      const rawResult = await invokeWithResilience()
+      const rawResult = await invokeWithResilience().catch(settlePaidFailure)
       return finish(await finalizePaid(rawResult))
     }
 

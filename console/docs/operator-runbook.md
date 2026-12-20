@@ -3734,6 +3734,22 @@ przełączeniem `current` czeka na decyzję D3. Pełny opis:
 
 ## 49. Elicitation URL mode i płatne wyzwania (R150, luka L4)
 
+### Rezerwacja środków dla narzędzia płatnego
+
+Jeśli narzędzie ma pasujący budżet, przed jego uruchomieniem MCP zapisuje
+`reserved` w `paid/receipts.jsonl`. Kwota ogranicza dostępne środki do czasu
+zapisania wyniku z tym samym `consentId`. Wynik `paid` obciąża budżet raz.
+Wyniki `payment_required` i `error` zwalniają środki. Odmowa z powodu
+braku środków pozostawia zgodę operatora do ponownego użycia w okresie
+jej ważności. Budżet projektu korzysta z pola `taskClass`. Starszych
+pokwitowań bez tego pola nie można przypisać do projektu.
+
+Po awarii procesu sprawdź wpisy `reserved` bez wyniku i porównaj je
+z rozliczeniem dostawcy. Restart nie zwalnia takich kwot automatycznie.
+Nie ponawiaj płatności przed wyjaśnieniem rozbieżności.
+
+### Wyzwania płatnicze
+
 MCP 2026-07-28 mówi, że serwery **MUST NOT** proszą form mode o hasła,
 klucze API, tokeny ani dane płatnicze; do tego służy URL mode (`mode: "url"`,
 `message`, `url`). Klient pokazuje domenę i pyta o zgodę; nie pobiera URL-a
