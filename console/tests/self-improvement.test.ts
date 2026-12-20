@@ -155,7 +155,7 @@ async function verifyBridgeDiscovery(gwBase: string, headers: Record<string, str
     assert.equal(body.isError, false)
     return JSON.parse(body.output) as Record<string, any>
   }
-  const search = await post('tool_search', { query: 'forecast', limit: 8 })
+  const search = await post('tool_search', { query: 'weather forecast for a city', limit: 8 })
   assert.ok(search.matches.some((m: { name: string }) => m.name === 'bridge_weather_ext_get_forecast'), 'Expected tool_search to discover bridged forecast tool')
   const described = await post('tool_describe', { tools: ['bridge_weather_ext_get_forecast'] })
   assert.equal(described.count, 1)

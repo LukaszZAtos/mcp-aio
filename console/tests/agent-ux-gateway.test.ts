@@ -17,6 +17,7 @@ import { MANUAL, MANUAL_SUMMARY } from '../agent-env-mcp-server/src/manual.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
 import { buildProjectionTree, projectFields, shapeCodeModeCallResult } from '../agent-env-mcp-server/src/tools/gateway.js'
 import { buildDescribedTool } from '../agent-env-mcp-server/src/lib/tool-discovery.js'
+import { isWeakRelativeMatch } from '../agent-env-mcp-server/src/tools/tool-search.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -525,11 +526,11 @@ async function main(): Promise<void> {
       `,
     })
     assert.equal(toolError.isError, false, toolError.text)
-    assert.equal(toolError.json.result.ok, false)
-    assert.equal(toolError.json.result.isError, true)
-    assert.match(String(toolError.json.result.data?.message ?? ''), /not found/i)
-    assert.equal('text' in toolError.json.result, false, 'structured error must not mirror text')
-    assert.ok(toolError.json.result.data?.code, 'tool error keeps its structured code')
+    assert.equal(toolError.json.ok, false)
+    assert.equal(toolError.json.isError, true)
+    assert.match(String(toolError.json.data?.message ?? ''), /not found/i)
+    assert.equal('text' in toolError.json, false, 'structured error must not mirror text')
+    assert.ok(toolError.json.data?.code, 'tool error keeps its structured code')
 
     const bigValue = 'x'.repeat(15_000)
     const bigSeed = await call('tool_dispatch', {
@@ -773,13 +774,17 @@ async function main(): Promise<void> {
           code: `return await mcp.call('fs_read', { path: '${rel}' });`,
         })
         assert.equal(one.isError, false, one.text)
-        assert.deepEqual(Object.keys(one.json.result).sort(), ['data', 'isError', 'ok'])
-        assert.equal('text' in one.json.result, false, 'mcp.call fs_read must not return a JSON string mirror')
-        assert.equal(one.json.result.isError, false)
-        assert.equal(one.json.result.data.path, rel)
-        assert.ok(one.json.result.data.content.includes('r338 gateway-ok!'))
+        assert.equal('result' in one.json, false, 'a single call result is flattened to the top level')
+        assert.deepEqual(
+          Object.keys(one.json).filter((key) => ['data', 'isError', 'ok'].includes(key)).sort(),
+          ['data', 'isError', 'ok'],
+        )
+        assert.equal('text' in one.json, false, 'mcp.call fs_read must not return a JSON string mirror')
+        assert.equal(one.json.isError, false)
+        assert.equal(one.json.data.path, rel)
+        assert.ok(one.json.data.content.includes('r338 gateway-ok!'))
         assert.equal(
-          (JSON.stringify(one.json.result).match(/_untrustedContent/g) ?? []).length,
+          (JSON.stringify(one.json).match(/_untrustedContent/g) ?? []).length,
           1,
           'one untrusted marker copy, not one in data and one in text',
         )
@@ -892,6 +897,97 @@ async function main(): Promise<void> {
         await rm(join(consoleRoot, rel), { force: true })
         await rm(join(consoleRoot, linesRel), { force: true })
         await rm(join(consoleRoot, multiRel), { force: true })
+      }
+    }
+
+    // R345: third round of gateway self-use. Each check reproduces one finding.
+    {
+      const rel = `r345-gateway-${process.pid}.txt`
+      const missingRel = `r345-gateway-missing-${process.pid}.txt`
+      try {
+        // 1. tool_describe keeps schema meaning and drops descriptions that only repeat limits.
+        const describedWrite = await call('tool_describe', { tools: ['fs_write'] })
+        assert.equal(describedWrite.isError, false, describedWrite.text)
+        const writeSchema = describedWrite.json.tools[0].inputSchema as {
+          properties?: Record<string, Record<string, unknown>>
+        }
+        assert.equal(writeSchema.properties?.path?.minLength, 1, 'fs_write path keeps minLength')
+        assert.equal(writeSchema.properties?.path?.maxLength, 500, 'fs_write path keeps maxLength')
+        assert.equal(writeSchema.properties?.content?.maxLength, 500000, 'fs_write content keeps maxLength')
+        assert.equal(writeSchema.properties?.path?.description, undefined, 'limit-only path description must be dropped')
+        assert.equal(writeSchema.properties?.content?.description, undefined, 'limit-only content description must be dropped')
+        assert.ok(describedWrite.text.length < 1084, `fs_write tool_describe must be smaller than 1084 chars, got ${describedWrite.text.length}`)
+        const meaningAndLimit = buildDescribedTool({
+          name: 'x_meaning_limit',
+          description: 'Inspect status.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              target: { type: 'string', maxLength: 10, description: 'Target note. Maximum length: 10.' },
+              other: { type: 'string', maxLength: 10, description: 'Maximum length: 10.' },
+              plain: { type: 'string', description: 'Plain meaning.' },
+            },
+          },
+        })
+        const properties = (meaningAndLimit.inputSchema as { properties?: Record<string, Record<string, unknown>> }).properties ?? {}
+        assert.equal(properties.target?.description, 'Target note.', 'meaning stays while the repeated limit sentence is dropped')
+        assert.equal(properties.target?.maxLength, 10, 'maxLength stays on the property')
+        assert.equal(properties.other?.description, undefined, 'a limit-only description is dropped')
+        assert.equal(properties.plain?.description, 'Plain meaning.', 'a real description is unchanged')
+
+        // 2. code_mode_exec keeps one ok and puts a single call result at the top level.
+        const wrote = await call('tool_dispatch', { tool: 'fs_write', args: { path: rel, content: 'r345-gateway-ok!\n' } })
+        assert.equal(wrote.isError, false, wrote.text)
+        const single = await call('code_mode_exec', {
+          code: `return await mcp.call('fs_read', { path: '${rel}' });`,
+        })
+        assert.equal(single.isError, false, single.text)
+        assert.equal(single.json.ok, true)
+        assert.equal(single.json.isError, false)
+        assert.equal(single.json.data?.path, rel)
+        assert.equal('result' in single.json, false, 'single call result must not stay under result')
+        assert.equal('calls' in single.json, false, 'one call must omit the repeated calls array')
+        assert.equal(single.json.callsCount, 1)
+        assert.equal((single.text.match(/"ok":/g) ?? []).length, 1, 'one ok flag only')
+        assert.equal((single.text.match(/_untrustedContent/g) ?? []).length, 1, '_untrustedContent stays on the result')
+        const two = await call('code_mode_exec', {
+          code: `const a = await mcp.call('fs_read', { path: '${rel}' }); const b = await mcp.call('fs_read', { path: '${rel}' }); return a.ok && b.ok;`,
+        })
+        assert.equal(two.isError, false, two.text)
+        assert.equal(two.json.ok, true)
+        assert.equal(two.json.result, true)
+        assert.equal(two.json.callsCount, 2)
+        assert.equal(two.json.calls?.length, 2, 'two calls keep the calls array')
+        assert.equal(Object.keys(two.json).filter((key) => key === 'ok').length, 1)
+
+        // 3. tool_search drops weak matches below the relative cutoff and reports the dropped count.
+        assert.equal(isWeakRelativeMatch(75, 100), false, 'exactly at the relative cutoff stays')
+        assert.equal(isWeakRelativeMatch(75.01, 100), false, 'just above the relative cutoff stays')
+        assert.equal(isWeakRelativeMatch(74.99, 100), true, 'just below the relative cutoff drops')
+        assert.equal(isWeakRelativeMatch(1, 0), false, 'a zero leader never cuts matches')
+        const fileTest = await call('tool_search', { query: 'write a file and run a test', limit: 5 })
+        assert.equal(fileTest.isError, false, fileTest.text)
+        assert.ok(fileTest.json.matches.length < 5, 'weak matches must shorten the result below the limit')
+        assert.equal(fileTest.json.matches.some((hit: { name: string }) => hit.name === 'eval_suite_save'), false, 'weak fifth match must be dropped')
+        assert.ok(fileTest.json.dropped > 0, 'dropped count must be reported')
+        assert.ok(fileTest.json._untrustedContent, 'tool_search keeps _untrustedContent after the cut')
+        const git = await call('tool_search', { query: 'git', limit: 8 })
+        assert.equal(git.isError, false, git.text)
+        assert.equal(git.json.matches.some((hit: { name: string }) => hit.name === 'env_check'), false, 'env_check must be dropped for git')
+        assert.ok(git.json.matches.length < 8, 'git result must be shorter than the limit')
+        assert.ok(git.json.dropped > 0, 'git dropped count must be reported')
+        assert.ok(git.json._untrustedContent, 'git tool_search keeps _untrustedContent after the cut')
+        const nestedSearch = await call('code_mode_exec', {
+          code: `return await mcp.call('tool_search', { query: 'git', limit: 8 });`,
+        })
+        assert.equal(nestedSearch.isError, false, nestedSearch.text)
+        assert.equal(nestedSearch.json.data?.matches?.some((hit: { name: string }) => hit.name === 'env_check'), false, 'code_mode search data keeps the cut')
+        assert.ok(nestedSearch.json.data?.dropped > 0, 'code_mode search data keeps the dropped count')
+        assert.ok(nestedSearch.json.data?._untrustedContent, 'nested tool_search keeps _untrustedContent')
+        assert.equal((nestedSearch.text.match(/"ok":/g) ?? []).length, 1, 'nested call keeps one ok flag')
+        assert.equal(nestedSearch.json.data?.matches?.length, git.json.matches.length)
+      } finally {
+        await rm(join(consoleRoot, rel), { force: true })
       }
     }
 

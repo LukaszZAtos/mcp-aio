@@ -779,14 +779,14 @@ async function testPinnedRanking(): Promise<void> {
     usage: { boost: (name) => (name === 'beta_read' ? 10 : 0), pinned: [] },
   }).matches.map((m) => m.name)
   assert.equal(withBoost[0], 'beta_read', 'a small learned bonus can lift a matching tool')
-  const query = 'read alpha report'
+  const query = 'read report'
   const usage = { boost: (name: string) => name === 'gamma_read' ? 100 : 0, pinned: ['gamma_read'] }
   const legacy = searchToolCatalog(entries, { query, usage, protectLeader: false })
   assert.equal(legacy.matches[0]?.name, 'gamma_read', 'fixture reproduces displacement by usage')
   const guarded = searchToolCatalog(entries, { query, usage, explain: true })
-  assert.deepEqual(guarded.matches.map(m => m.name), ['alpha_read', 'gamma_read', 'beta_read'])
+  assert.deepEqual(guarded.matches.map(m => m.name), ['beta_read', 'gamma_read', 'alpha_read'])
   assert.ok(guarded.matches[1]?.explanation?.events.some(e => e.kind === 'usage_boost'))
-  assert.equal(searchToolCatalog(entries, { query, usage, limit: 1 }).matches[0]?.name, 'alpha_read')
+  assert.equal(searchToolCatalog(entries, { query, usage, limit: 1 }).matches[0]?.name, 'beta_read')
   assert.equal(searchToolCatalog(entries, { query: '', usage }).matches.length, 0)
   console.log('PASS pinned ordering and usage boost in searchToolCatalog')
 }

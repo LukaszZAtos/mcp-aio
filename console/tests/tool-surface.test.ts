@@ -456,12 +456,12 @@ async function main(): Promise<void> {
       stores.upstreams.discoveryTools = original
     }
 
-    // These queries have equal scores inside the top 8 (for example memory_get,
-    // memory_list, memory_delete and memory_search at 47.935, or
-    // ephemeral_memory_sweeper_scan and sweep at 55.981), so they exercise the
-    // tie-break by name length and code-unit order.
+    // These queries keep equal scores after the R345 relative cutoff (for
+    // example git_log, git_diff, git_branch and git_commit at 36.188, or
+    // sandbox_run and sandbox_exec at 55.673), so they exercise the tie-break
+    // by name length and code-unit order.
     const tieQueries = [
-      'zapisz notatkę do pamięci o konwencji commitów',
+      'git',
       'uruchom testy w sandboxie',
     ]
     const firstSearchByQuery = new Map<string, string>()
@@ -489,7 +489,7 @@ async function main(): Promise<void> {
         assert.equal(Boolean(result.isError), false, `tool_search failed for ${query}: ${JSON.stringify(payload).slice(0, 300)}`)
         const body = result.structuredContent ?? (JSON.parse(result.content?.[0]?.text ?? '{}') as { matches?: unknown })
         const matches = (body.matches ?? []) as Array<{ name: string }>
-        assert.ok(matches.length >= 4, `tool_search tie query must return hits for ${query}`)
+        assert.ok(matches.length >= 2, `tool_search tie query must return tied hits for ${query}`)
         return JSON.stringify(matches)
       }
       const firstMatches = matchesOf(first.payload)

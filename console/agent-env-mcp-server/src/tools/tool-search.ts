@@ -88,6 +88,8 @@ export interface ToolSearchResult {
   matches: ToolSearchHit[]
   missing: string | null
   nearestCategory: ToolSearchNearestCategory | null
+  /** R345: weak matches dropped from the requested limit by the relative cutoff. */
+  dropped?: number
 }
 
 export type { UsageRankingProvider }
@@ -3176,6 +3178,15 @@ function scoreTool(
   return { score, matched, contentMatched, strongContentMatched, strongContentCount }
 }
 
+// R345: a match clearly below the leader is not useful just to fill the
+// requested limit. The cutoff is relative to the leader score, never keyed on
+// text, query ids or tool names.
+export const RELATIVE_MATCH_CUTOFF = 0.75
+
+export function isWeakRelativeMatch(score: number, leaderScore: number): boolean {
+  return leaderScore > 0 && score < leaderScore * RELATIVE_MATCH_CUTOFF
+}
+
 function round(value: number, digits = 3): number {
   const factor = 10 ** digits
   return Math.round(value * factor) / factor
@@ -3482,7 +3493,19 @@ export function searchToolCatalog(
       options.usage?.hasPersonalHistory?.(first.tool.entry.name)
     if (!personalTie) scored.unshift(scored.splice(scored.indexOf(leader), 1)[0]!)
   }
-  const matches = scored.slice(0, limit).map((item) => {
+  const topCandidates = scored.slice(0, limit)
+  // Use the static relevance leader, not a usage-learning bonus, so a learned
+  // boost cannot make an unrelated strong match look weak relative to it. A
+  // match is dropped only when both its static relevance and its final score
+  // are weak; a strong learned boost keeps a useful match in the ranking.
+  const leaderScore = topCandidates.reduce((best, item) => Math.max(best, item.staticScore), 0)
+  const kept = topCandidates.filter(
+    (item) =>
+      !isWeakRelativeMatch(item.staticScore, leaderScore) ||
+      !isWeakRelativeMatch(item.score, leaderScore),
+  )
+  const dropped = topCandidates.length - kept.length
+  const matches = kept.map((item) => {
     const hit = renderCompactHit(item.tool)
     if (options.explain && item.trace) {
       hit.explanation = {
@@ -3501,5 +3524,6 @@ export function searchToolCatalog(
     matches,
     missing: null,
     nearestCategory: null,
+    ...(dropped > 0 ? { dropped } : {}),
   }
 }

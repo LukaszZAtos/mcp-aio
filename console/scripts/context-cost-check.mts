@@ -36,8 +36,8 @@ export const READ_MULT = 0.10
 export const WRITE_PER_M = INPUT_PER_M * WRITE_MULT
 export const READ_PER_M = INPUT_PER_M * READ_MULT
 
-export const T55_FULL_SCHEMA = 187_062
-export const T55_GATEWAY_SCHEMA = 2_525
+export const T55_FULL_SCHEMA = 187_091
+export const T55_GATEWAY_SCHEMA = 2_554
 export const R14_CODING_SCHEMA = 20_559
 
 export const R14_TASKS = {
@@ -274,7 +274,7 @@ export interface ProfileTableRow {
   tokens: number
 }
 
-/** Read the 7-profile table from README.md: | `gateway` | ... | 5 entries | 2,525 |. */
+/** Read the 7-profile table from README.md: | `gateway` | ... | 5 entries | 2,554 |. */
 export function parseProfileTable(readme: string): Partial<Record<ProfileId, ProfileTableRow>> {
   const rows: Partial<Record<ProfileId, ProfileTableRow>> = {}
   for (const match of readme.matchAll(

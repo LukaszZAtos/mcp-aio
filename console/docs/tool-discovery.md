@@ -38,52 +38,25 @@ Margins are `actual - threshold`. A passing set with any margin below 0.03 is ma
 
 Query: `Check whether anyone has approved my latest changes yet.`
 
-`tool_search` response: 1085 characters, about 272 tokens.
+`tool_search` response: 282 characters, about 71 tokens.
 
 ```json
 {
   "query": "Check whether anyone has approved my latest changes yet.",
-  "count": 8,
+  "count": 1,
   "matches": [
     {
       "name": "pr_status",
       "description": "Inspect a pull request: state, reviews, conflicts."
-    },
-    {
-      "name": "pr_checks",
-      "description": "Inspect pull request checks: green or red."
-    },
-    {
-      "name": "pr_prepare",
-      "description": "Prepare a pull request from the current branch."
-    },
-    {
-      "name": "pr_create",
-      "description": "Commit, push the branch and open a pull request."
-    },
-    {
-      "name": "policy_status",
-      "description": "Inspect active security policies and pending approvals."
-    },
-    {
-      "name": "pages_status",
-      "description": "Check Cloudflare Pages credentials and projects."
-    },
-    {
-      "name": "mcp_apps_status",
-      "description": "Show MCP-AIO server status and OOB approvals in an interactive view."
-    },
-    {
-      "name": "deploy_status",
-      "description": "Read the deploy history and the live version."
     }
   ],
   "missing": null,
-  "nearestCategory": null
+  "nearestCategory": null,
+  "dropped": 7
 }
 ```
 
-`tool_describe` response for the first hit: 1072 characters, about 268 tokens.
+`tool_describe` response for the first hit: 981 characters, about 246 tokens.
 
 ```json
 {
@@ -97,7 +70,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
         "additionalProperties": false,
         "properties": {
           "branch": {
-            "description": "Head branch (default: the current branch) Minimum length: 1. Maximum length: 200.",
+            "description": "Head branch (default: the current branch)",
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
@@ -111,7 +84,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
             "type": "string"
           },
           "number": {
-            "description": "Pull request number Minimum value: 1. Maximum value: 9007199254740991.",
+            "description": "Pull request number",
             "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
@@ -133,27 +106,27 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
 | Tools in tools/list | 5 | 382 |
-| tools/list schema tokens | 1,855 | 132,999 |
-| Average tool_search response tokens | 260 | 260 |
-| Max tool_search response tokens | 343 | 343 |
-| Average tool_describe response tokens | 311 | 311 |
-| Max tool_describe response tokens | 863 | 863 |
-| Average tokens per scenario | 2,445 | 133,011 |
-| Max tokens per scenario | 3,091 | 133,025 |
-| Total tokens for 48 scenarios | 117,382 | 6,384,529 |
-| Full / gateway cost ratio | 54.39x | 1x |
+| tools/list schema tokens | 1,876 | 133,020 |
+| Average tool_search response tokens | 92 | 92 |
+| Max tool_search response tokens | 194 | 194 |
+| Average tool_describe response tokens | 275 | 275 |
+| Max tool_describe response tokens | 804 | 804 |
+| Average tokens per scenario | 2,266 | 133,032 |
+| Max tokens per scenario | 2,824 | 133,046 |
+| Total tokens for 48 scenarios | 108,782 | 6,385,537 |
+| Full / gateway cost ratio | 58.7x | 1x |
 
 ## Accuracy (48 hard queries)
 
 | Metric | Gateway | Full | Threshold |
 | --- | ---: | ---: | ---: |
 | Top-1 | 0.917 | 0.917 | >= 0.90 |
-| Top-3 | 1.000 | 1.000 | >= 0.95 |
-| MRR | 0.951 | 0.951 | >= 0.93 |
+| Top-3 | 0.979 | 0.979 | >= 0.95 |
+| MRR | 0.944 | 0.944 | >= 0.93 |
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 54.39x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 58.7x fewer tokens per scenario.
 
 ## Formula
 

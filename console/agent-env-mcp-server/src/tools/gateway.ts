@@ -75,6 +75,28 @@ export function shapeCodeModeCallResult(
   }
 }
 
+interface CodeModeCallEnvelope {
+  ok: boolean
+  isError: boolean
+  data?: unknown
+  text?: string
+}
+
+function asCodeModeCallEnvelope(value: unknown): CodeModeCallEnvelope | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Record<string, unknown>
+  if (typeof record.ok !== 'boolean' || typeof record.isError !== 'boolean') return null
+  const keys = Object.keys(record)
+  if (keys.some((key) => !['ok', 'isError', 'data', 'text'].includes(key))) return null
+  if (!Object.prototype.hasOwnProperty.call(record, 'data') && typeof record.text !== 'string') return null
+  return {
+    ok: record.ok,
+    isError: record.isError,
+    ...(Object.prototype.hasOwnProperty.call(record, 'data') ? { data: record.data } : {}),
+    ...(typeof record.text === 'string' ? { text: record.text } : {}),
+  }
+}
+
 function formatLogArg(val: unknown): string {
   if (typeof val === 'string') return val
   try {
@@ -501,6 +523,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           total: result.count,
           approximate: false,
           ...(result.missing ? { hint: result.missing } : {}),
+          ...(result.dropped ? { dropped: result.dropped } : {}),
           matches: result.matches.map((match) => ({
             tool: match.name,
             title: match.description,
@@ -717,15 +740,32 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         if (timer) clearTimeout(timer)
 
         const cloned = safeCloneJson(rawResult)
-        const finalPayload = {
-          ok: true,
-          result: cloned,
-          logs,
-          ...logSummary(),
-          callsCount: calls.length,
-          calls,
-          durationMs: Date.now() - startedAt,
-        }
+        // R345: a single mcp.call result keeps one ok, its isError and data at
+        // the top level instead of repeating ok under result. The calls array
+        // stays only when two or more calls make it more than a repeat.
+        const callEnvelope = asCodeModeCallEnvelope(cloned)
+        const reportedCalls = calls.length >= 2 ? { calls } : {}
+        const finalPayload = callEnvelope
+          ? {
+              ok: callEnvelope.ok,
+              isError: callEnvelope.isError,
+              ...(Object.prototype.hasOwnProperty.call(callEnvelope, 'data') ? { data: callEnvelope.data } : {}),
+              ...(callEnvelope.text !== undefined ? { text: callEnvelope.text } : {}),
+              logs,
+              ...logSummary(),
+              callsCount: calls.length,
+              ...reportedCalls,
+              durationMs: Date.now() - startedAt,
+            }
+          : {
+              ok: true,
+              result: cloned,
+              logs,
+              ...logSummary(),
+              callsCount: calls.length,
+              ...reportedCalls,
+              durationMs: Date.now() - startedAt,
+            }
         const safeText = redactText(JSON.stringify(finalPayload, null, 2), extraSecrets)
         return withResultLimit(
           {

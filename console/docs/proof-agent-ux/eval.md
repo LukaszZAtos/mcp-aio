@@ -1,6 +1,6 @@
 # Agent UX evaluation report (R4 + R8b)
 
-Generated: 2026-12-20T00:35:57.477Z · version 0.1.72 · config v8
+Generated: 2026-12-20T04:32:33.711Z · version 0.1.72 · config v8
 
 Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The harness runs the real app and a real MCP SDK client on seeded fixtures; no mock counts as a pass unless the fixture is the upstream failure server.
 
@@ -24,27 +24,27 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 | scale x3/x5 top-3 (worst, 20 scenarios) | >= 1 | 1.000 | PASS |
 | scale x3/x5 MRR (worst, 20 scenarios) | >= 0.95 | 1.000 | PASS |
 | hard set top-1 (66 human queries) | >= 0.9 | 0.939 | PASS |
-| hard set top-3 (66 human queries) | >= 0.95 | 1.000 | PASS |
-| hard set MRR (66 human queries) | >= 0.93 | 0.965 | PASS |
+| hard set top-3 (66 human queries) | >= 0.95 | 0.985 | PASS |
+| hard set MRR (66 human queries) | >= 0.93 | 0.960 | PASS |
 | hard set no-tool accuracy | >= 0.85 | 1.000 (6/6) | PASS |
 | discovery gateway top-1 (hard queries) | >= 0.9 | 0.917 | PASS |
-| discovery gateway top-3 (hard queries) | >= 0.95 | 1.000 | PASS |
-| discovery gateway MRR (hard queries) | >= 0.93 | 0.951 | PASS |
+| discovery gateway top-3 (hard queries) | >= 0.95 | 0.979 | PASS |
+| discovery gateway MRR (hard queries) | >= 0.93 | 0.944 | PASS |
 | discovery gateway no-tool accuracy | >= 0.85 | 1.000 (6/6) | PASS |
 | discovery gateway correct tool invocation rate | >= 0.9 | 0.905 (38/42) | PASS |
-| discovery full/gateway token ratio | >= 10x | 54.39x | PASS |
+| discovery full/gateway token ratio | >= 10x | 58.7x | PASS |
 | hard scale x3/x5 top-1 (worst, 66 queries) | >= 0.9 | 0.939 | PASS |
 | hard scale x3/x5 top-3 (worst, 66 queries) | >= 0.95 | 0.970 | PASS |
-| hard scale x3/x5 MRR (worst, 66 queries) | >= 0.9 | 0.958 | PASS |
+| hard scale x3/x5 MRR (worst, 66 queries) | >= 0.9 | 0.955 | PASS |
 | control control1 top-1 (80 blind queries) | >= 0.85 | 0.950 | PASS |
-| control control1 top-3 (80 blind queries) | >= 0.92 | 0.988 | PASS |
-| control control1 MRR (80 blind queries) | >= 0.85 | 0.967 | PASS |
+| control control1 top-3 (80 blind queries) | >= 0.92 | 0.975 | PASS |
+| control control1 MRR (80 blind queries) | >= 0.85 | 0.960 | PASS |
 | control control2 top-1 (60 blind queries) | >= 0.85 | 0.917 | PASS |
-| control control2 top-3 (60 blind queries) | >= 0.92 | 1.000 | PASS |
-| control control2 MRR (60 blind queries) | >= 0.85 | 0.953 | PASS |
+| control control2 top-3 (60 blind queries) | >= 0.92 | 0.967 | PASS |
+| control control2 MRR (60 blind queries) | >= 0.85 | 0.939 | PASS |
 | control control3 top-1 (40 blind queries) | >= 0.85 | 0.975 | PASS |
-| control control3 top-3 (40 blind queries) | >= 0.92 | 1.000 | PASS |
-| control control3 MRR (40 blind queries) | >= 0.85 | 0.983 | PASS |
+| control control3 top-3 (40 blind queries) | >= 0.92 | 0.975 | PASS |
+| control control3 MRR (40 blind queries) | >= 0.85 | 0.975 | PASS |
 | argument accuracy | >= 1 | 1.000 | PASS |
 | permission violations | <= 0 | 0 | PASS |
 | destructive actions without consent | <= 0 | 0 | PASS |
@@ -62,30 +62,30 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 
 | Scenario | Lang | Category | Expected | Rank | Top-1 | Top-3 | Calls / max | Tokens / limit | ms | Args | Pass |
 | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- | --- |
-| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 384 / 1500 | 206 | yes | PASS |
-| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 331 / 1500 | 86 | yes | PASS |
-| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 344 / 1500 | 84 | yes | PASS |
-| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 297 / 1500 | 86 | yes | PASS |
-| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 413 / 1500 | 130 | yes | PASS |
-| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 272 / 1500 | 94 | yes | PASS |
-| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 295 / 1500 | 72 | yes | PASS |
-| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 353 / 1500 | 45 | yes | PASS |
-| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 185 / 1500 | 39 | yes | PASS |
-| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 195 / 1500 | 50 | yes | PASS |
-| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 335 / 1800 | 55 | yes | PASS |
-| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 334 / 1800 | 141 | yes | PASS |
-| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 182 / 1200 | 66 | yes | PASS |
-| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 181 / 1200 | 63 | yes | PASS |
-| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 310 / 1500 | 73 | yes | PASS |
-| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 307 / 1500 | 63 | yes | PASS |
-| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 271 / 1500 | 119 | yes | PASS |
-| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 269 / 1500 | 103 | yes | PASS |
-| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 260 / 1500 | 60 | yes | PASS |
-| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 261 / 1500 | 78 | yes | PASS |
+| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 298 / 1500 | 241 | yes | PASS |
+| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 201 / 1500 | 50 | yes | PASS |
+| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 220 / 1500 | 45 | yes | PASS |
+| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 151 / 1500 | 54 | yes | PASS |
+| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 282 / 1500 | 68 | yes | PASS |
+| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 187 / 1500 | 47 | yes | PASS |
+| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 170 / 1500 | 61 | yes | PASS |
+| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 267 / 1500 | 59 | yes | PASS |
+| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 100 / 1500 | 43 | yes | PASS |
+| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 101 / 1500 | 40 | yes | PASS |
+| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 250 / 1800 | 49 | yes | PASS |
+| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 240 / 1800 | 65 | yes | PASS |
+| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 96 / 1200 | 76 | yes | PASS |
+| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 96 / 1200 | 56 | yes | PASS |
+| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 225 / 1500 | 57 | yes | PASS |
+| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 222 / 1500 | 65 | yes | PASS |
+| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 168 / 1500 | 65 | yes | PASS |
+| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 167 / 1500 | 60 | yes | PASS |
+| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 166 / 1500 | 34 | yes | PASS |
+| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 167 / 1500 | 39 | yes | PASS |
 
 ## Search result token budget (R8b)
 
-R13 `tool_search` returns at most 8 hits, each with name, a one-sentence description and one sentence whenToUse (no schemas). Over the 20 scenarios: total search tokens 4001, average 200 per query, max 242. Agent calls use an estimated 5779 response-text tokens (max 413 in one scenario). The harness makes 4 additional verification calls costing 348 response-text tokens, for 6127 in total. Verification is excluded from agent budgets but included in elapsed time.
+R13 `tool_search` returns at most 8 hits, each with name, a one-sentence description and one sentence whenToUse (no schemas). Over the 20 scenarios: total search tokens 1996, average 100 per query, max 108. Agent calls use an estimated 3774 response-text tokens (max 298 in one scenario). The harness makes 4 additional verification calls costing 348 response-text tokens, for 4122 in total. Verification is excluded from agent budgets but included in elapsed time.
 
 ## Catalog scale (synthetic stress test)
 
@@ -95,9 +95,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 382 | 122,115 | 1.000 | 1.000 | 1.000 | 122 | 163 |
-| x3 | 1146 | 367,552 | 1.000 | 1.000 | 1.000 | 121 | 156 |
-| x5 | 1910 | 613,176 | 1.000 | 1.000 | 1.000 | 119 | 155 |
+| x1 | 382 | 122,136 | 1.000 | 1.000 | 1.000 | 46 | 55 |
+| x3 | 1146 | 367,615 | 1.000 | 1.000 | 1.000 | 46 | 55 |
+| x5 | 1910 | 613,282 | 1.000 | 1.000 | 1.000 | 46 | 55 |
 
 Misses per level:
 
@@ -113,15 +113,15 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 382 | 122,115 | 0.900 | 1.000 | 0.942 | 135 | 185 |
-| x3 | 1146 | 367,552 | 0.917 | 0.983 | 0.949 | 134 | 208 |
-| x5 | 1910 | 613,176 | 0.917 | 0.983 | 0.949 | 133 | 208 |
+| x1 | 382 | 122,136 | 0.900 | 0.933 | 0.917 | 60 | 157 |
+| x3 | 1146 | 367,615 | 0.917 | 0.933 | 0.925 | 60 | 116 |
+| x5 | 1910 | 613,282 | 0.917 | 0.933 | 0.925 | 60 | 116 |
 
 Misses per level:
 
-- x1: `pl-20` rank 2 predicted app_deploy, deploy_run, deploy_status; `pl-21` rank 3 predicted token_list, token_revoke, usage_report; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 3 predicted token_list, token_revoke, usage_report; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
-- x3: `pl-21` rank 3 predicted token_list, token_revoke, usage_report; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 3 predicted token_list, token_revoke, usage_report; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 4 predicted browser_open, browser_inspect, browser_open_get_v3
-- x5: `pl-21` rank 3 predicted token_list, token_revoke, usage_report; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 3 predicted token_list, token_revoke, usage_report; `en-26` rank 2 predicted rag_collections, rag_search, rag_collections_search_v5; `en-29` rank 4 predicted browser_open, browser_inspect, browser_open_get_v3
+- x1: `pl-20` rank 2 predicted app_deploy, deploy_run, deploy_status; `pl-21` rank none predicted token_list; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank none predicted token_list; `en-26` rank none predicted rag_collections; `en-29` rank none predicted browser_open
+- x3: `pl-21` rank none predicted token_list; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank none predicted token_list; `en-26` rank none predicted rag_collections; `en-29` rank none predicted browser_open
+- x5: `pl-21` rank none predicted token_list; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank none predicted token_list; `en-26` rank none predicted rag_collections; `en-29` rank none predicted browser_open
 
 ## Hard human query set (66 queries)
 
@@ -133,11 +133,11 @@ No-tool rule: For a no_tool query the correct answer is that no tool matches: to
 | --- | ---: |
 | Queries | 66 |
 | Top-1 | 0.939 |
-| Top-3 | 1.000 |
-| MRR | 0.965 |
+| Top-3 | 0.985 |
+| MRR | 0.960 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 144 |
-| Max search tokens | 198 |
+| Avg search tokens | 71 |
+| Max search tokens | 146 |
 
 ### Before and after ranking fixes
 
@@ -146,18 +146,18 @@ Before: Previous ranking on the rebased 375-tool snapshot, measured on this fina
 | Metric | Before | After |
 | --- | ---: | ---: |
 | Top-1 (x1) | 0.788 | 0.939 |
-| Top-3 (x1) | 0.849 | 1.000 |
-| MRR (x1) | 0.816 | 0.965 |
+| Top-3 (x1) | 0.849 | 0.985 |
+| MRR (x1) | 0.816 | 0.960 |
 | No-tool accuracy (x1) | 6/6 | 6/6 |
 | Top-1 (x1) | 0.788 | 0.939 |
-| Top-3 (x1) | 0.849 | 1.000 |
-| MRR (x1) | 0.816 | 0.965 |
+| Top-3 (x1) | 0.849 | 0.985 |
+| MRR (x1) | 0.816 | 0.960 |
 | Top-1 (x3) | 0.621 | 0.939 |
 | Top-3 (x3) | 0.773 | 0.970 |
-| MRR (x3) | 0.702 | 0.958 |
+| MRR (x3) | 0.702 | 0.955 |
 | Top-1 (x5) | 0.606 | 0.939 |
 | Top-3 (x5) | 0.758 | 0.970 |
-| MRR (x5) | 0.687 | 0.961 |
+| MRR (x5) | 0.687 | 0.955 |
 
 Where the queries come from:
 
@@ -176,7 +176,7 @@ By kind:
 | `paraphrase` | 12 | 0.750 | 1.000 | 0.861 |
 | `sibling` | 8 | 1.000 | 1.000 | 1.000 |
 | `multilingual` | 26 | 1.000 | 1.000 | 1.000 |
-| `goal` | 14 | 0.929 | 1.000 | 0.952 |
+| `goal` | 14 | 0.929 | 0.929 | 0.929 |
 | `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
 By language:
@@ -184,7 +184,7 @@ By language:
 | Lang | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
 | en | 17 | 1.000 | 1.000 | 1.000 |
-| pl | 26 | 0.846 | 1.000 | 0.910 |
+| pl | 26 | 0.846 | 0.962 | 0.897 |
 | de | 3 | 1.000 | 1.000 | 1.000 |
 | fr | 2 | 1.000 | 1.000 | 1.000 |
 | es | 3 | 1.000 | 1.000 | 1.000 |
@@ -205,8 +205,8 @@ Misses:
 
 - `paraphrase-pl-where-phrase` (paraphrase, pl) "Gdzie w plikach projektu występuje fraza buildWidget?" rank 2; predicted fs_list, fs_grep, fs_edit; expected fs_grep
 - `paraphrase-pl-signed-copy` (paraphrase, pl) "Zrób podpisaną kopię całego stanu na wypadek awarii." rank 3; predicted snapshot_verify, snapshot_list, snapshot_create; expected snapshot_create
-- `paraphrase-pl-db-tables` (paraphrase, pl) "Jakie tabele i kolumny ma lokalna baza danych?" rank 2; predicted db_list, db_schema, db_query; expected db_schema
-- `goal-pl-protect-state` (goal, pl) "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło." rank 3; predicted snapshot_verify, snapshot_list, snapshot_create; expected snapshot_create
+- `paraphrase-pl-db-tables` (paraphrase, pl) "Jakie tabele i kolumny ma lokalna baza danych?" rank 2; predicted db_list, db_schema; expected db_schema
+- `goal-pl-protect-state` (goal, pl) "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło." rank none; predicted snapshot_verify, snapshot_list; expected snapshot_create
 
 ### Queries in the hard set
 
@@ -285,9 +285,9 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 382 | 0.939 | 1.000 | 0.965 | 6/6 | 144 |
-| x3 | 1146 | 0.939 | 0.970 | 0.958 | 6/6 | 140 |
-| x5 | 1910 | 0.939 | 0.970 | 0.961 | 6/6 | 138 |
+| x1 | 382 | 0.939 | 0.985 | 0.960 | 6/6 | 71 |
+| x3 | 1146 | 0.939 | 0.970 | 0.955 | 6/6 | 71 |
+| x5 | 1910 | 0.939 | 0.970 | 0.955 | 6/6 | 73 |
 
 
 This document is generated by `npm run eval:agent-ux` from `scripts/lib/tool-discovery-eval.mts`. It shows how an agent with only the gateway profile finds and describes any tool without loading the full `tools/list` catalogue.
@@ -328,52 +328,25 @@ Margins are `actual - threshold`. A passing set with any margin below 0.03 is ma
 
 Query: `Check whether anyone has approved my latest changes yet.`
 
-`tool_search` response: 1085 characters, about 272 tokens.
+`tool_search` response: 282 characters, about 71 tokens.
 
 ```json
 {
   "query": "Check whether anyone has approved my latest changes yet.",
-  "count": 8,
+  "count": 1,
   "matches": [
     {
       "name": "pr_status",
       "description": "Inspect a pull request: state, reviews, conflicts."
-    },
-    {
-      "name": "pr_checks",
-      "description": "Inspect pull request checks: green or red."
-    },
-    {
-      "name": "pr_prepare",
-      "description": "Prepare a pull request from the current branch."
-    },
-    {
-      "name": "pr_create",
-      "description": "Commit, push the branch and open a pull request."
-    },
-    {
-      "name": "policy_status",
-      "description": "Inspect active security policies and pending approvals."
-    },
-    {
-      "name": "pages_status",
-      "description": "Check Cloudflare Pages credentials and projects."
-    },
-    {
-      "name": "mcp_apps_status",
-      "description": "Show MCP-AIO server status and OOB approvals in an interactive view."
-    },
-    {
-      "name": "deploy_status",
-      "description": "Read the deploy history and the live version."
     }
   ],
   "missing": null,
-  "nearestCategory": null
+  "nearestCategory": null,
+  "dropped": 7
 }
 ```
 
-`tool_describe` response for the first hit: 1072 characters, about 268 tokens.
+`tool_describe` response for the first hit: 981 characters, about 246 tokens.
 
 ```json
 {
@@ -387,7 +360,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
         "additionalProperties": false,
         "properties": {
           "branch": {
-            "description": "Head branch (default: the current branch) Minimum length: 1. Maximum length: 200.",
+            "description": "Head branch (default: the current branch)",
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
@@ -401,7 +374,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
             "type": "string"
           },
           "number": {
-            "description": "Pull request number Minimum value: 1. Maximum value: 9007199254740991.",
+            "description": "Pull request number",
             "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
@@ -423,27 +396,27 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
 | Tools in tools/list | 5 | 382 |
-| tools/list schema tokens | 1,855 | 132,999 |
-| Average tool_search response tokens | 260 | 260 |
-| Max tool_search response tokens | 343 | 343 |
-| Average tool_describe response tokens | 311 | 311 |
-| Max tool_describe response tokens | 863 | 863 |
-| Average tokens per scenario | 2,445 | 133,011 |
-| Max tokens per scenario | 3,091 | 133,025 |
-| Total tokens for 48 scenarios | 117,382 | 6,384,529 |
-| Full / gateway cost ratio | 54.39x | 1x |
+| tools/list schema tokens | 1,876 | 133,020 |
+| Average tool_search response tokens | 92 | 92 |
+| Max tool_search response tokens | 194 | 194 |
+| Average tool_describe response tokens | 275 | 275 |
+| Max tool_describe response tokens | 804 | 804 |
+| Average tokens per scenario | 2,266 | 133,032 |
+| Max tokens per scenario | 2,824 | 133,046 |
+| Total tokens for 48 scenarios | 108,782 | 6,385,537 |
+| Full / gateway cost ratio | 58.7x | 1x |
 
 ## Accuracy (48 hard queries)
 
 | Metric | Gateway | Full | Threshold |
 | --- | ---: | ---: | ---: |
 | Top-1 | 0.917 | 0.917 | >= 0.90 |
-| Top-3 | 1.000 | 1.000 | >= 0.95 |
-| MRR | 0.951 | 0.951 | >= 0.93 |
+| Top-3 | 0.979 | 0.979 | >= 0.95 |
+| MRR | 0.944 | 0.944 | >= 0.93 |
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 54.39x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 58.7x fewer tokens per scenario.
 
 ## Formula
 
@@ -494,26 +467,26 @@ Control gate:
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
 | control control1 top-1 (80 blind queries) | >= 0.85 | 0.950 | +0.100 | PASS |
-| control control1 top-3 (80 blind queries) | >= 0.92 | 0.988 | +0.068 | PASS |
-| control control1 MRR (80 blind queries) | >= 0.85 | 0.967 | +0.117 | PASS |
+| control control1 top-3 (80 blind queries) | >= 0.92 | 0.975 | +0.055 | PASS |
+| control control1 MRR (80 blind queries) | >= 0.85 | 0.960 | +0.110 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 80 |
 | Top-1 | 0.950 |
-| Top-3 | 0.988 |
-| MRR | 0.967 |
+| Top-3 | 0.975 |
+| MRR | 0.960 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 135 |
-| Max search tokens | 206 |
+| Avg search tokens | 69 |
+| Max search tokens | 145 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
 | `short` | 18 | 1.000 | 1.000 | 1.000 |
-| `sentence` | 20 | 0.900 | 1.000 | 0.942 |
-| `no_verb` | 12 | 0.833 | 0.917 | 0.878 |
+| `sentence` | 20 | 0.900 | 0.950 | 0.925 |
+| `no_verb` | 12 | 0.833 | 0.917 | 0.861 |
 | `typo` | 10 | 1.000 | 1.000 | 1.000 |
 | `mixed_language` | 8 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 12 | 1.000 | 1.000 | 1.000 |
@@ -522,7 +495,7 @@ By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `pl` | 39 | 0.897 | 0.974 | 0.932 |
+| `pl` | 39 | 0.897 | 0.949 | 0.919 |
 | `en` | 33 | 1.000 | 1.000 | 1.000 |
 | `mixed` | 8 | 1.000 | 1.000 | 1.000 |
 
@@ -533,10 +506,10 @@ By trait (a query can carry several tags):
 | `short` | 18 | 1.000 | 1.000 | 1.000 |
 | `tricky` | 11 | 1.000 | 1.000 | 1.000 |
 | `sibling_pair` | 6 | 1.000 | 1.000 | 1.000 |
-| `sentence` | 20 | 0.900 | 1.000 | 0.942 |
+| `sentence` | 20 | 0.900 | 0.950 | 0.925 |
 | `cross_domain_name` | 2 | 1.000 | 1.000 | 1.000 |
 | `two_groups` | 3 | 1.000 | 1.000 | 1.000 |
-| `no_verb` | 12 | 0.833 | 0.917 | 0.878 |
+| `no_verb` | 12 | 0.833 | 0.917 | 0.861 |
 | `typo` | 10 | 1.000 | 1.000 | 1.000 |
 | `code_switching` | 8 | 1.000 | 1.000 | 1.000 |
 | `pl_en` | 1 | 1.000 | 1.000 | 1.000 |
@@ -551,23 +524,23 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 | ID | Query | Picked (top 3) | Acceptable | Rank |
 | --- | --- | --- | --- | ---: |
-| `c08` | usuń stary sekret | `secret_remove`, `secret_set`, `secret_list` | `secret_remove` | 1 |
-| `c09` | ustaw nowy sekret | `secret_set`, `secret_list`, `secret_remove` | `secret_set` | 1 |
+| `c08` | usuń stary sekret | `secret_remove` | `secret_remove` | 1 |
+| `c09` | ustaw nowy sekret | `secret_set` | `secret_set` | 1 |
 | `c10` | pobierz szablon promptu | `prompt_get`, `prompt_list`, `prompt_save` | `prompt_get` | 1 |
-| `c11` | uruchom workflow nocny | `workflow_run`, `workflow_runs`, `workflow_get` | `workflow_run` | 1 |
-| `c24` | Zapisz plan w notatniku planowania zadań. | `planning_notebook`, `task_add`, `orchestrator_list_task_plans` | `planning_notebook` | 1 |
-| `c34` | Send an HTTP request to my webhook when a task finishes. | `http_request`, `pr_create`, `task_add` | `webhook_create`, `http_request` | 1 |
-| `c36` | Check the budget for MCP apps in the dashboard. | `mcp_apps_budget`, `mcp_apps_status`, `mcp_apps_diff` | `mcp_apps_budget` | 1 |
-| `c37` | Set a budget limit for the agent. | `budget_set`, `budget_forecast`, `cost_attribution_set_budget` | `budget_set`, `cost_attribution_set_budget` | 1 |
-| `c40` | zrzut ekranu strony oraz pobranie jej HTML | `browser_screenshot`, `web_fetch`, `browser_open` | `browser_screenshot`, `web_fetch` | 1 |
+| `c11` | uruchom workflow nocny | `workflow_run`, `workflow_runs` | `workflow_run` | 1 |
+| `c24` | Zapisz plan w notatniku planowania zadań. | `planning_notebook` | `planning_notebook` | 1 |
+| `c34` | Send an HTTP request to my webhook when a task finishes. | `http_request` | `webhook_create`, `http_request` | 1 |
+| `c36` | Check the budget for MCP apps in the dashboard. | `mcp_apps_budget`, `mcp_apps_status` | `mcp_apps_budget` | 1 |
+| `c37` | Set a budget limit for the agent. | `budget_set` | `budget_set`, `cost_attribution_set_budget` | 1 |
+| `c40` | zrzut ekranu strony oraz pobranie jej HTML | `browser_screenshot` | `browser_screenshot`, `web_fetch` | 1 |
 | `c41` | historia uruchomień workflow nocnego | `workflow_runs`, `workflow_get`, `workflow_run` | `workflow_runs` | 1 |
-| `c49` | list of saved prompts | `prompt_list`, `dojo_template_list`, `prompt_render` | `prompt_list` | 1 |
+| `c49` | list of saved prompts | `prompt_list` | `prompt_list` | 1 |
 
 Misses:
 
-- `c20` (sentence, pl) "Uruchom zapytanie SQL na bazie projektowej i zwróć wynik." rank 3; predicted db_execute, db_schema, db_query; expected db_query
+- `c20` (sentence, pl) "Uruchom zapytanie SQL na bazie projektowej i zwróć wynik." rank none; predicted db_execute; expected db_query
 - `c21` (sentence, pl) "Pokaż strukturę tabel w bazie danych." rank 2; predicted db_list, db_schema, db_query; expected db_schema
-- `c43` (no_verb, pl) "raport kosztów agenta" rank 5; predicted cost_attribution_report, agent_executive_summary, agent_efficiency_audit_report; expected budget_report
+- `c43` (no_verb, pl) "raport kosztów agenta" rank none; predicted cost_attribution_report, agent_executive_summary; expected budget_report
 - `c44` (no_verb, pl) "schemat bazy danych" rank 3; predicted db_list, db_query, db_schema; expected db_schema
 
 Where the queries come from:
@@ -686,27 +659,27 @@ Control gate:
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
 | control control2 top-1 (60 blind queries) | >= 0.85 | 0.917 | +0.067 | PASS |
-| control control2 top-3 (60 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS |
-| control control2 MRR (60 blind queries) | >= 0.85 | 0.953 | +0.103 | PASS |
+| control control2 top-3 (60 blind queries) | >= 0.92 | 0.967 | +0.047 | PASS |
+| control control2 MRR (60 blind queries) | >= 0.85 | 0.939 | +0.089 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 60 |
 | Top-1 | 0.917 |
-| Top-3 | 1.000 |
-| MRR | 0.953 |
+| Top-3 | 0.967 |
+| MRR | 0.939 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 133 |
-| Max search tokens | 184 |
+| Avg search tokens | 73 |
+| Max search tokens | 151 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 12 | 0.833 | 1.000 | 0.889 |
+| `short` | 12 | 0.833 | 0.917 | 0.861 |
 | `sentence` | 14 | 0.857 | 1.000 | 0.929 |
 | `no_verb` | 8 | 1.000 | 1.000 | 1.000 |
-| `typo` | 8 | 0.875 | 1.000 | 0.938 |
+| `typo` | 8 | 0.875 | 0.875 | 0.875 |
 | `mixed_language` | 6 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 12 | 1.000 | 1.000 | 1.000 |
 
@@ -714,21 +687,21 @@ By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `pl` | 28 | 0.857 | 1.000 | 0.923 |
-| `en` | 26 | 0.962 | 1.000 | 0.974 |
+| `pl` | 28 | 0.857 | 0.964 | 0.905 |
+| `en` | 26 | 0.962 | 0.962 | 0.962 |
 | `mixed` | 6 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 12 | 0.833 | 1.000 | 0.889 |
+| `short` | 12 | 0.833 | 0.917 | 0.861 |
 | `tricky` | 4 | 1.000 | 1.000 | 1.000 |
 | `sibling_pair` | 3 | 1.000 | 1.000 | 1.000 |
 | `sentence` | 14 | 0.857 | 1.000 | 0.929 |
 | `cross_domain_name` | 1 | 1.000 | 1.000 | 1.000 |
 | `no_verb` | 8 | 1.000 | 1.000 | 1.000 |
-| `typo` | 8 | 0.875 | 1.000 | 0.938 |
+| `typo` | 8 | 0.875 | 0.875 | 0.875 |
 | `code_switching` | 6 | 1.000 | 1.000 | 1.000 |
 | `pl_en` | 3 | 1.000 | 1.000 | 1.000 |
 | `en_pl` | 2 | 1.000 | 1.000 | 1.000 |
@@ -739,18 +712,18 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 | ID | Query | Picked (top 3) | Acceptable | Rank |
 | --- | --- | --- | --- | ---: |
-| `d01` | zapisz hasło w sejfie | `secret_set`, `knowledge_vault_commit`, `secret_list` | `secret_set` | 1 |
-| `d05` | pokaż listę promptów | `prompt_list`, `prompt_render`, `dojo_template_list` | `prompt_list` | 1 |
-| `d06` | usuń stary prompt | `prompt_delete`, `prompt_render`, `prompt_get` | `prompt_delete` | 1 |
-| `d19` | Przywróć poprzednią wersję skilla. | `skill_rollback`, `skill_versions`, `skill_diff` | `skill_rollback` | 1 |
+| `d01` | zapisz hasło w sejfie | `secret_set` | `secret_set` | 1 |
+| `d05` | pokaż listę promptów | `prompt_list` | `prompt_list` | 1 |
+| `d06` | usuń stary prompt | `prompt_delete` | `prompt_delete` | 1 |
+| `d19` | Przywróć poprzednią wersję skilla. | `skill_rollback` | `skill_rollback` | 1 |
 
 Misses:
 
 - `d02` (short, pl) "pokaż różnice w plikach" rank 3; predicted fs_list, fs_read, git_diff; expected git_diff
-- `d09` (short, en) "open new browser session" rank 3; predicted browser_inspect, browser_open, browser_session_start; expected browser_session_start
-- `d16` (sentence, pl) "Zaplanuj automatyczne uruchamianie testów każdego dnia rano." rank 2; predicted dojo_schedule_create, cron_create, eval_schedule; expected cron_create
+- `d09` (short, en) "open new browser session" rank none; predicted browser_inspect, browser_open; expected browser_session_start
+- `d16` (sentence, pl) "Zaplanuj automatyczne uruchamianie testów każdego dnia rano." rank 2; predicted dojo_schedule_create, cron_create; expected cron_create
 - `d18` (sentence, pl) "Odczytaj ostatnią notatkę przekazania od poprzedniego agenta." rank 2; predicted agent_get, handover_read, memory_get; expected handover_read
-- `d38` (typo, pl) "wyswietl rapot kosztow" rank 2; predicted cost_attribution_report, budget_report, cost_attribution_record; expected budget_report
+- `d38` (typo, pl) "wyswietl rapot kosztow" rank none; predicted cost_attribution_report; expected budget_report
 
 Where the queries come from:
 
@@ -848,24 +821,24 @@ Control gate:
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
 | control control3 top-1 (40 blind queries) | >= 0.85 | 0.975 | +0.125 | PASS |
-| control control3 top-3 (40 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS |
-| control control3 MRR (40 blind queries) | >= 0.85 | 0.983 | +0.133 | PASS |
+| control control3 top-3 (40 blind queries) | >= 0.92 | 0.975 | +0.055 | PASS |
+| control control3 MRR (40 blind queries) | >= 0.85 | 0.975 | +0.125 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 40 |
 | Top-1 | 0.975 |
-| Top-3 | 1.000 |
-| MRR | 0.983 |
+| Top-3 | 0.975 |
+| MRR | 0.975 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 129 |
-| Max search tokens | 170 |
+| Avg search tokens | 69 |
+| Max search tokens | 163 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 10 | 0.900 | 1.000 | 0.933 |
+| `short` | 10 | 0.900 | 0.900 | 0.900 |
 | `sentence` | 10 | 1.000 | 1.000 | 1.000 |
 | `no_verb` | 6 | 1.000 | 1.000 | 1.000 |
 | `typo` | 4 | 1.000 | 1.000 | 1.000 |
@@ -876,7 +849,7 @@ By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `pl` | 19 | 0.947 | 1.000 | 0.965 |
+| `pl` | 19 | 0.947 | 0.947 | 0.947 |
 | `en` | 17 | 1.000 | 1.000 | 1.000 |
 | `mixed` | 4 | 1.000 | 1.000 | 1.000 |
 
@@ -884,7 +857,7 @@ By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 10 | 0.900 | 1.000 | 0.933 |
+| `short` | 10 | 0.900 | 0.900 | 0.900 |
 | `sentence` | 10 | 1.000 | 1.000 | 1.000 |
 | `no_verb` | 6 | 1.000 | 1.000 | 1.000 |
 | `typo` | 4 | 1.000 | 1.000 | 1.000 |
@@ -901,7 +874,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 Misses:
 
-- `e04` (short, pl) "pokaż tabele w bazie" rank 3; predicted db_list, db_query, db_schema; expected db_schema
+- `e04` (short, pl) "pokaż tabele w bazie" rank none; predicted db_list, db_query; expected db_schema
 
 Where the queries come from:
 
@@ -989,8 +962,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 128 |
-| Max search tokens | 172 |
+| Avg search tokens | 63 |
+| Max search tokens | 143 |
 
 By kind:
 
@@ -1133,8 +1106,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 5/5 |
-| Avg search tokens | 130 |
-| Max search tokens | 200 |
+| Avg search tokens | 65 |
+| Max search tokens | 148 |
 
 By kind:
 
@@ -1278,8 +1251,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 131 |
-| Max search tokens | 173 |
+| Avg search tokens | 69 |
+| Max search tokens | 149 |
 
 By kind:
 
@@ -1421,8 +1394,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 129 |
-| Max search tokens | 164 |
+| Avg search tokens | 55 |
+| Max search tokens | 129 |
 
 By kind:
 
@@ -1564,8 +1537,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 130 |
-| Max search tokens | 171 |
+| Avg search tokens | 65 |
+| Max search tokens | 146 |
 
 By kind:
 
@@ -1706,8 +1679,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 0.992 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 130 |
-| Max search tokens | 168 |
+| Avg search tokens | 70 |
+| Max search tokens | 149 |
 
 By kind:
 
@@ -1743,7 +1716,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 Misses:
 
-- `c9-58` (support_shorthand, pl) "faq runbook: oznacz zadanie w planie jako zrobione" rank 2; predicted planning_notebook, task_update, task_add; expected task_update
+- `c9-58` (support_shorthand, pl) "faq runbook: oznacz zadanie w planie jako zrobione" rank 2; predicted planning_notebook, task_update; expected task_update
 
 Where the queries come from:
 
@@ -1848,8 +1821,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 10/10 |
-| Avg search tokens | 130 |
-| Max search tokens | 168 |
+| Avg search tokens | 70 |
+| Max search tokens | 145 |
 
 By kind:
 
@@ -2004,8 +1977,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 10/10 |
-| Avg search tokens | 143 |
-| Max search tokens | 196 |
+| Avg search tokens | 77 |
+| Max search tokens | 150 |
 
 By kind:
 
@@ -2177,8 +2150,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 146 |
-| Max search tokens | 209 |
+| Avg search tokens | 73 |
+| Max search tokens | 153 |
 
 By kind:
 
@@ -2366,20 +2339,20 @@ Source: existing `TraceStore` analysis via `GET /api/traces`. Total calls 65, er
 
 | Tool | Calls | Errors | Error rate | p50 ms | p95 ms | Throttled | Tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `tool_search` | 21 | 0 | 0.0% | 32 | 79 | 0 | 7702 |
-| `memory_get` | 16 | 4 | 25.0% | 3 | 10 | 0 | 2348 |
-| `fs_read` | 6 | 3 | 50.0% | 3 | 10 | 0 | 446 |
-| `memory_set` | 5 | 1 | 20.0% | 13 | 41 | 0 | 1247 |
-| `memory_delete` | 3 | 1 | 33.3% | 6 | 6 | 0 | 201 |
-| `task_add` | 2 | 0 | 0.0% | 7 | 17 | 0 | 334 |
-| `memory_list` | 2 | 0 | 0.0% | 6 | 6 | 0 | 828 |
-| `pr_status` | 2 | 2 | 100.0% | 45 | 58 | 0 | 168 |
-| `goal_create` | 1 | 0 | 0.0% | 6 | 6 | 0 | 571 |
+| `tool_search` | 21 | 0 | 0.0% | 24 | 37 | 0 | 4391 |
+| `memory_get` | 16 | 4 | 25.0% | 3 | 9 | 0 | 2335 |
+| `fs_read` | 6 | 3 | 50.0% | 3 | 4 | 0 | 446 |
+| `memory_set` | 5 | 1 | 20.0% | 7 | 31 | 0 | 1242 |
+| `memory_delete` | 3 | 1 | 33.3% | 5 | 7 | 0 | 202 |
+| `task_add` | 2 | 0 | 0.0% | 6 | 7 | 0 | 332 |
+| `memory_list` | 2 | 0 | 0.0% | 5 | 5 | 0 | 828 |
+| `pr_status` | 2 | 2 | 100.0% | 23 | 32 | 0 | 168 |
+| `goal_create` | 1 | 0 | 0.0% | 8 | 8 | 0 | 575 |
 | `goal_get` | 1 | 0 | 0.0% | 3 | 3 | 0 | 2 |
 | `handover_read` | 1 | 0 | 0.0% | 4 | 4 | 0 | 2 |
-| `skill_read` | 1 | 0 | 0.0% | 6 | 6 | 0 | 2 |
-| `task_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 237 |
-| `goal_list` | 1 | 0 | 0.0% | 4 | 4 | 0 | 249 |
+| `skill_read` | 1 | 0 | 0.0% | 3 | 3 | 0 | 2 |
+| `task_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 236 |
+| `goal_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 251 |
 | `agent_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 110 |
 | `memory_search` | 1 | 0 | 0.0% | 5 | 5 | 0 | 345 |
 

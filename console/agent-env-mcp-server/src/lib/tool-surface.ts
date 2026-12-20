@@ -332,6 +332,7 @@ const SURFACE_OUTPUT_SHAPES = {
     matches: z.array(z.unknown()),
     missing: z.string().nullable(),
     nearestCategory: z.unknown().nullable(),
+    dropped: z.number().optional(),
   },
   tool_describe: {
     count: z.number(),

@@ -64,6 +64,33 @@ export function whenToUseFor(tool: {
   return addsCondition(description, derived) ? derived : undefined
 }
 
+const LIMIT_SENTENCE_KEYS: Array<[string, (value: number) => string]> = [
+  ['minLength', (value) => `Minimum length: ${value}.`],
+  ['maxLength', (value) => `Maximum length: ${value}.`],
+  ['minItems', (value) => `Minimum items: ${value}.`],
+  ['maxItems', (value) => `Maximum items: ${value}.`],
+  ['minimum', (value) => `Minimum value: ${value}.`],
+  ['maximum', (value) => `Maximum value: ${value}.`],
+]
+
+function stripLimitDescriptions(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripLimitDescriptions)
+  if (!value || typeof value !== 'object') return value
+  const source = value as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  for (const [key, child] of Object.entries(source)) out[key] = stripLimitDescriptions(child)
+  if (typeof out.description === 'string') {
+    let text = out.description
+    for (const [key, sentence] of LIMIT_SENTENCE_KEYS) {
+      if (typeof out[key] === 'number') text = text.split(sentence(out[key] as number)).join(' ')
+    }
+    text = text.replace(/\s+/g, ' ').trim()
+    if (text) out.description = text
+    else delete out.description
+  }
+  return out
+}
+
 function sampleString(property: string, schema: Record<string, unknown>): string {
   const format = typeof schema.format === 'string' ? schema.format : ''
   if (format === 'date-time') return '2026-01-01T00:00:00Z'
@@ -145,7 +172,7 @@ export function exampleArgsForSchema(
 export function buildDescribedTool(entry: DiscoveryToolEntry): DescribedTool {
   const inputSchema =
     entry.inputSchema && typeof entry.inputSchema === 'object'
-      ? entry.inputSchema
+      ? (stripLimitDescriptions(entry.inputSchema) as Record<string, unknown>)
       : { type: 'object', properties: {} }
   const whenToUse = whenToUseFor(entry)
   return {

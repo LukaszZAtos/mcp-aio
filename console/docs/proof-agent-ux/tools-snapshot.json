@@ -4,7 +4,7 @@
   "profiles": {
     "gateway": {
       "count": 5,
-      "hash": "f1535a303df38b0368223d6c5c1ec312501670b5793fda18eccff79dfc7ded7e",
+      "hash": "42a69383ec7bb00dce7757916fdf9a87e8b4ccca2ee6ce4ca70c1a410c748006",
       "tools": [
         {
           "name": "code_mode_exec",
@@ -291,6 +291,11 @@
                 "minimum": -9007199254740991,
                 "type": "integer"
               },
+              "dropped": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
               "matches": {
                 "items": {
                   "additionalProperties": false,
@@ -373,7 +378,7 @@
     },
     "minimal": {
       "count": 21,
-      "hash": "79f7e89e141d1af55d45cc800b4e75f781b9fe3a32692e212cc7b9dd97bd3268",
+      "hash": "eafae70d623f764ea1f87b6f088ee1f86073090a664c58a6dea6b0ae8e8392a9",
       "tools": [
         {
           "name": "capability_lookup",
@@ -2689,6 +2694,11 @@
                 "type": "object"
               },
               "count": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "dropped": {
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -12669,7 +12679,7 @@
     },
     "research": {
       "count": 180,
-      "hash": "00be2c8c983e3dfec7c4d67bf55b970df581fcf001eb82ce1185487037f7be64",
+      "hash": "ecf8c18eedea647d4ae5c702fb6eaa07a51f7490ae9798e487755996b6a6ba79",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -25360,6 +25370,11 @@
                 "type": "object"
               },
               "count": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "dropped": {
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -41772,7 +41787,7 @@
     },
     "full": {
       "count": 382,
-      "hash": "02c980d98da80b9ac6bad8ab5c060bad20ff1571394c9899c588fa2572ea22b2",
+      "hash": "9468daa7ec53ab9c9872c6bc446b599a4c41b61e407b1621d62f3158dc7cbfef",
       "tools": [
         {
           "name": "agent_activity",
@@ -68825,6 +68840,11 @@
                 "type": "object"
               },
               "count": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "dropped": {
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"

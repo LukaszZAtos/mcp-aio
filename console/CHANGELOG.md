@@ -84,6 +84,26 @@ stay 88) and failed on the baseline before passing. No version bump, publish,
 tag, tool change, threshold change or workflow change. Proof:
 `console/docs/proof/r349-cold-start-headroom.md`.
 
+### Gateway schema, code mode and search cuts (R345 retry)
+
+`tool_describe` now removes schema description sentences that only repeat
+`minLength`, `maxLength`, `minItems`, `maxItems`, `minimum` or `maximum`, and
+drops a description that had no other meaning; `fs_write` description drops
+from 1,084 to 960 characters and the schema keywords stay. `code_mode_exec`
+puts a single `mcp.call` result at the top level with one `ok`, `isError` and
+`data` (or `text`), omits `result` and omits `calls` when only one call ran;
+two or more calls keep `calls`, and other script returns keep `result`.
+`tool_search` applies a general 75% relative score cutoff, drops weak matches
+that only filled the limit, and reports `dropped` when it shortens the result;
+boundary tests cover just above and just below the cutoff. No rule is keyed
+on query text, tool names or ids. The two `tool_search` regression queries
+shorter than the limit are covered, `_untrustedContent` stays, and the 12-call
+proof drops from 7,807 to 5,245 characters. Tool names and counts (382 / 52),
+descriptions checked by gates, thresholds, conformance baseline and workflows
+are unchanged; 88 suites stay 88, and the proof file keeps the earlier R345
+T106 log/concurrency checks. Proof:
+`console/docs/proof/r345-gateway-self-use-3.md`.
+
 ### SDK 2.6.1 upgrade blocked (R347)
 
 R347 stays on `@modelcontextprotocol/client` and `/server` `^2.6.0`. The npm

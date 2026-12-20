@@ -257,6 +257,7 @@ export function registerSourceTools(
             tools: z.array(z.string()),
           })
           .nullable(),
+        dropped: z.number().int().optional(),
         _untrustedContent: z.record(z.string(), z.unknown()).optional(),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },

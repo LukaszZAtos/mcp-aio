@@ -5,15 +5,15 @@
   "profiles": {
     "gateway": {
       "tools": 5,
-      "tokens": 2525,
-      "bytes": 9006,
-      "hash": "20d5e3e16315a55bf5f2e20b40299538a9bc5679b269d2f3bdad0461ef2bc27f"
+      "tokens": 2554,
+      "bytes": 9090,
+      "hash": "41e0a0a4dc4879cb5d172586c91e904d72c8bddfeed0701f43e6e1a8bd458ba8"
     },
     "minimal": {
       "tools": 21,
-      "tokens": 11626,
-      "bytes": 41081,
-      "hash": "d7a4733d202fabc263ed00bb0b953544004cc3c9842730590cdc20fbdda6a601"
+      "tokens": 11655,
+      "bytes": 41165,
+      "hash": "cd54b065c788a041f4a809a7490ccc58d1e732006c18791ba19fb4fdc7f1992d"
     },
     "coding": {
       "tools": 40,
@@ -29,9 +29,9 @@
     },
     "research": {
       "tools": 180,
-      "tokens": 87644,
-      "bytes": 307801,
-      "hash": "b6937f2e835489f4f22157618532417c45f8a9c7573e543140773e6434f42a4d"
+      "tokens": 87673,
+      "bytes": 307885,
+      "hash": "f3c5938bbc2c53993f83a48c1282aa640f7cb4cc34be522f344cff0434d95448"
     },
     "ops": {
       "tools": 227,
@@ -41,9 +41,9 @@
     },
     "full": {
       "tools": 382,
-      "tokens": 187062,
-      "bytes": 653183,
-      "hash": "058e863f5938c43c9497d0a9c05d29c89ab18a4f5657e1205168b1f8effa378b"
+      "tokens": 187091,
+      "bytes": 653267,
+      "hash": "d9ca9df88be51be677780e57491fe24ab30c00aeb029fcf55f28edcffbc3adf1"
     }
   }
 }

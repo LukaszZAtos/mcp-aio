@@ -122,8 +122,8 @@ try {
     assert.equal(forwarded, 1)
     await stores.policies.upsertRule({ ...policy, action: 'allow' })
     const viaCode = await run("return await mcp.call('docs__lookup', { query: 'demo' })")
-    assert.match(JSON.stringify(viaCode.result), /answer42/)
-    assert.match(JSON.stringify(viaCode.result), /upstream:docs/)
+    assert.match(JSON.stringify(viaCode.data), /answer42/)
+    assert.match(JSON.stringify(viaCode.data), /upstream:docs/)
     assert.equal(forwarded, 2)
     fault = 'tool'
     const toolFailure = await dispatch()
@@ -159,8 +159,7 @@ try {
     assert.equal(circular.logs.length, 0)
     assert.deepEqual(parallel.result, [true, 'limit'])
     assert.equal(parallel.callsCount, 1)
-    assert.equal(parallel.calls[0].tool, 'task_list')
-    assert.equal(parallel.calls[0].pending, undefined)
+    assert.equal('calls' in parallel, false, 'one call omits the repeated calls array')
     const mixed = await run(`
       const calls = await Promise.allSettled([
         mcp.callProjected('task_list', {}, ['count']),
