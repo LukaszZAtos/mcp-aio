@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Next tool suggestions
+
+Tool transitions and pending hints now follow each caller and session across
+restarts. An unrelated error cannot mark another session's hint as missed.
+The store keeps up to 64 recent sequences per history, subject to its byte
+limit. Historical transition counts are preserved. A response that cannot
+carry a hint no longer counts a global fallback as shown.
+
 ### Search attribution
 
 Concurrent MCP callers and sessions can now select tools independently.

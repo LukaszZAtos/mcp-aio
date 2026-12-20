@@ -272,6 +272,84 @@ async function testStore(): Promise<void> {
   console.log('PASS store counters, outcomes, decay, TTL, byte cap and off switch')
 }
 
+async function testInterleavedHints(): Promise<void> {
+  const dir = await tempDir('interleaved-hints')
+  try {
+    let caller = 'private-first-client'
+    let now = Date.UTC(2026, 0, 1)
+    const open = async () => {
+      const store = new UsageLearningStore(join(dir, 'usage.json'),
+        baseSettings({ hintMinObservations: 1, hints: true, taskGapMs: 2000 }),
+        { callerId: () => caller, now: () => now })
+      await store.init()
+      return store
+    }
+    const a = 'private-session-first'
+    const b = 'private-session-second'
+    let store = await open()
+    const step = (sessionId: string, tool: string, isError = false, showHint = true) =>
+      store.nextStep({ sessionId, tool, isError, showHint, now: ++now })
+    try {
+      step(a, 'alpha')
+      step(b, 'gamma')
+      step(a, 'beta')
+      step(b, 'delta')
+      const pairs = store.report().transitions.pairs.map(row => row.from + ':' + row.to).sort()
+      assert.deepEqual(pairs, ['alpha:beta', 'gamma:delta'])
+      assert.equal(step(a, 'alpha')?.next_likely[0]?.tool, 'beta')
+      assert.equal(step(b, 'gamma')?.next_likely[0]?.tool, 'delta')
+      caller = 'private-other-client'
+      step(a, 'wrong', true)
+      caller = 'private-first-client'
+      await store.close()
+      assert.doesNotMatch(await readFile(join(dir, 'usage.json'), 'utf8'), /private-/)
+      store = await open()
+      step(b, 'delta', false, false)
+      step(a, 'beta', false, false)
+      const hints = store.report().transitions.hint
+      assert.equal(hints.followed, 2)
+      assert.equal(hints.missed, 0)
+      step(a, 'alpha')
+      step(b, 'gamma')
+      now += 3000
+      step(a, 'different')
+      assert.equal(store.report().transitions.hint.expired, 2)
+      for (let i = 0; i < 80; i++) step('private-session-' + i, 'read', false, false)
+      assert.equal(store.snapshot().stepSessions.length, 64)
+      const legacy = store.snapshot()
+      await store.close()
+      await writeFile(join(dir, 'usage.json'), JSON.stringify({
+        ...legacy, stepSessions: undefined, lastSuccess: { tool: 'legacy', ts: now },
+        pendingHint: { from: 'legacy', tools: ['resume'], ts: now },
+      }))
+      store = await open()
+      step(b, 'other')
+      assert.equal(store.report().transitions.hint.missed, 0)
+      caller = ''
+      store.nextStep({ tool: 'resume', isError: false, now: ++now })
+      assert.equal(store.report().transitions.hint.followed, 3)
+      assert.ok(store.report().transitions.pairs.some(row => row.from === 'legacy' && row.to === 'resume'))
+    } finally {
+      await store.close()
+    }
+    // A cold caller may use global hints, but only when the response permits a hint.
+    caller = 'new-caller'
+    const cold = new UsageLearningStore(join(dir, 'usage.json'),
+      baseSettings({ scope: 'caller', hintMinObservations: 1, hints: true }),
+      { callerId: () => caller, now: () => now })
+    await cold.init()
+    try {
+      assert.equal(cold.nextStep({ tool: 'alpha', isError: false, showHint: false }), null)
+      assert.equal(cold.nextStep({ tool: 'alpha', isError: false })?.next_likely[0]?.tool, 'beta')
+    } finally {
+      await cold.close()
+    }
+  } finally {
+    await removeDir(dir)
+  }
+  console.log('PASS next-step pairs and hint outcomes stay within the caller and session across restarts')
+}
+
 async function testInterleavedSearches(): Promise<void> {
   const dir = await tempDir('interleaved')
   try {
@@ -1048,6 +1126,9 @@ async function testServerWiring(): Promise<void> {
       assert.equal(result.status, 200)
       assert.ok(result.payload.result && !(result.payload.result as { isError?: boolean }).isError)
     }
+    const transitions = () => Object.values(stores.usageLearning.snapshot().transitions)
+      .reduce((sum, pair) => sum + pair.count, 0)
+    const previousCount = transitions()
     const before = stores.usageLearning.report().totals
     await scopedCall('session-first', 'tool_search', { query: 'memory_list' })
     await scopedCall('session-second', 'tool_search', { query: 'task_list' })
@@ -1056,6 +1137,9 @@ async function testServerWiring(): Promise<void> {
     const after = stores.usageLearning.report().totals
     assert.equal(after.top1, before.top1 + 2, 'both explicit HTTP sessions should receive their own hit')
     assert.equal(after.none, before.none)
+    assert.equal(transitions(), previousCount, 'separate sessions cannot create a tool pair')
+    await scopedCall('session-second', 'memory_list', {})
+    assert.equal(transitions(), previousCount + 1, 'same session learns a pair despite another client intervening')
 
     // The atomic write lands shortly after the calls (debounced).
     await new Promise((resolve) => setTimeout(resolve, 250))
@@ -1391,6 +1475,7 @@ async function testCallerScope(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  await testInterleavedHints()
   await testInterleavedSearches()
   await testLiveSearchMetrics()
   await testStore()

@@ -84,15 +84,19 @@ export interface TransitionEntry {
   persistedCount: number
 }
 
-export interface TaskBoundaryState {
+interface StepSession {
+  scopeKey?: string
   tool: string
   ts: number
+  hint?: string[]
 }
 
-export interface PendingHintState {
-  from: string
-  tools: string[]
-  ts: number
+interface StepInput {
+  tool: string
+  isError: boolean
+  showHint?: boolean
+  sessionId?: string | null
+  now?: number
 }
 
 export interface HintStatsEntry {
@@ -241,8 +245,7 @@ export interface UsageLearningState {
   transitions: Record<string, TransitionEntry>
   hintStats: HintStatsEntry
   /** R72: last successful call and pending hint survive a process restart. */
-  lastSuccess: TaskBoundaryState | null
-  pendingHint: PendingHintState | null
+  stepSessions: StepSession[]
   callsTotal: number
   queriesTotal: number
   /** R69: all failed calls ever (never pruned); the per-pair rows follow the TTL. */
@@ -391,8 +394,7 @@ function emptyState(settings: UsageLearningSettings, now: number): UsageLearning
     recentQueries: [],
     transitions: {},
     hintStats: { shown: 0, followed: 0, missed: 0, expired: 0, updatedAt: new Date(now).toISOString() },
-    lastSuccess: null,
-    pendingHint: null,
+    stepSessions: [],
     callsTotal: 0,
     queriesTotal: 0,
     failureTotal: 0,
@@ -703,23 +705,20 @@ export class UsageLearningStore {
             }
           }
         }
-        const rawLast = isRecord(parsed.lastSuccess) ? parsed.lastSuccess : null
-        const lastSuccess: TaskBoundaryState | null =
-          rawLast && typeof rawLast.tool === 'string' && Number.isFinite(Number(rawLast.ts))
-            ? { tool: rawLast.tool, ts: Number(rawLast.ts) }
-            : null
-        const rawPending = isRecord(parsed.pendingHint) ? parsed.pendingHint : null
-        const pendingHint: PendingHintState | null =
-          rawPending &&
-          typeof rawPending.from === 'string' &&
-          Array.isArray(rawPending.tools) &&
-          Number.isFinite(Number(rawPending.ts))
-            ? {
-                from: rawPending.from,
-                tools: rawPending.tools.filter((name): name is string => typeof name === 'string').slice(0, 2),
-                ts: Number(rawPending.ts),
-              }
-            : null
+        // A legacy cursor has no owner and can only continue in the unscoped stream.
+        const legacy = isRecord(parsed.lastSuccess) ? parsed.lastSuccess : null
+        const legacyHint = isRecord(parsed.pendingHint) ? parsed.pendingHint : null
+        const rows = Array.isArray(parsed.stepSessions) ? parsed.stepSessions :
+          legacy ? [{ ...legacy, hint: legacyHint?.tools }] : []
+        const stepSessions: StepSession[] = []
+        for (const row of rows.slice(-MAX_SEARCH_WINDOWS)) {
+          if (!isRecord(row) || typeof row.tool !== 'string' || !Number.isFinite(row.ts)) continue
+          if (row.scopeKey !== undefined && (typeof row.scopeKey !== 'string' || !/^[a-f0-9]{64}$/.test(row.scopeKey))) continue
+          stepSessions.push({
+            scopeKey: row.scopeKey, tool: row.tool, ts: Number(row.ts),
+            hint: Array.isArray(row.hint) ? row.hint.filter((name): name is string => typeof name === 'string').slice(0, 2) : undefined,
+          })
+        }
         const rawHints = isRecord(parsed.hintStats) ? parsed.hintStats : {}
         const hintStats: HintStatsEntry = {
           shown: Number(rawHints.shown) || 0,
@@ -791,8 +790,7 @@ export class UsageLearningStore {
           recentQueries,
           transitions,
           hintStats,
-          lastSuccess,
-          pendingHint,
+          stepSessions,
           callsTotal: Number(parsed.callsTotal) || 0,
           queriesTotal: Number(parsed.queriesTotal) || 0,
           failureTotal: Number(parsed.failureTotal) || 0,
@@ -1036,11 +1034,11 @@ export class UsageLearningStore {
 
   /**
    * R63: count the previous -> next tool pair and return a small next-step
-   * hint for the current tool. Pairs need two consecutive successful calls of
-   * the same process within taskGapMs; an error breaks the pair. Gateway meta
+   * hint for the current tool. Pairs need two consecutive successful calls in
+   * the same caller and session within taskGapMs; an error breaks the pair. Gateway meta
    * tools are skipped so nested dispatch calls appear as real steps.
    */
-  nextStep(input: { tool: string; isError: boolean; showHint?: boolean; now?: number }): NextHint | null {
+  nextStep(input: StepInput): NextHint | null {
     if (!this.settings.enabled) return null
     const caller = this.resolveCallerKey()
     if (!caller) return this.nextStepCore(input)
@@ -1052,59 +1050,42 @@ export class UsageLearningStore {
   }
 
   private nextStepCore(
-    input: { tool: string; isError: boolean; showHint?: boolean; now?: number },
+    input: StepInput,
     fallbackGlobal = false,
   ): NextHint | null {
     const tool = String(input.tool ?? '').trim()
     if (!tool || USAGE_META_TOOLS.has(tool)) return null
     const now = input.now ?? this.now()
-    const pendingBeforePrune = this.state.pendingHint
+    const scopeKey = this.searchScope(input.sessionId)
+    const size = this.state.stepSessions.length
     this.pruneExpired(now)
-    let changed = Boolean(pendingBeforePrune && !this.state.pendingHint)
-    const pending = this.state.pendingHint
-    if (pending) {
-      this.state.pendingHint = null
-      if (now - pending.ts > this.taskGapMs) {
-        this.state.hintStats.expired += 1
-      } else if (!input.isError && pending.tools.includes(tool)) {
-        this.state.hintStats.followed += 1
-      } else {
-        this.state.hintStats.missed += 1
-      }
+    const sessions = this.state.stepSessions
+    const index = sessions.findIndex(row => row.scopeKey === scopeKey)
+    const previous = index < 0 ? undefined : sessions.splice(index, 1)[0]
+    if (previous?.hint) {
+      if (!input.isError && previous.hint.includes(tool)) this.state.hintStats.followed += 1
+      else this.state.hintStats.missed += 1
       this.state.hintStats.updatedAt = this.iso(now)
-      changed = true
     }
     if (input.isError) {
-      if (this.state.lastSuccess) changed = true
-      this.state.lastSuccess = null
-      if (changed) {
-        this.enforceLimits()
-        this.touch()
-      }
+      if (sessions.length !== size) this.touch()
       return null
     }
-    // Build the hint from earlier pairs only, then add the new pair. Pairs and
-    // the last successful call are persisted, so a restart within taskGapMs
-    // still connects the previous call to this one.
-    let hint = this.hintsEnabled && input.showHint !== false ? this.buildHint(tool, now) : null
-    if (!hint && fallbackGlobal) hint = this.buildGlobalFallbackHint(tool, now)
-    const previous = this.state.lastSuccess
-    if (previous && now - previous.ts >= 0 && now - previous.ts <= this.taskGapMs) {
-      this.bumpTransition(previous.tool, tool, now)
-      changed = true
+    // Learn the new pair only after predicting from earlier observations.
+    let hint: NextHint | null = null
+    if (this.hintsEnabled && input.showHint !== false) {
+      hint = this.buildHint(tool, now)
+      if (!hint && fallbackGlobal) hint = this.buildGlobalFallbackHint(tool, now)
     }
-    this.state.lastSuccess = { tool, ts: now }
-    changed = true
+    if (previous && now >= previous.ts) this.bumpTransition(previous.tool, tool, now)
+    sessions.push({ scopeKey, tool, ts: now, hint: hint?.next_likely.map(item => item.tool) })
+    if (sessions.length > MAX_SEARCH_WINDOWS) sessions.shift()
     if (hint) {
-      this.state.pendingHint = { from: tool, tools: hint.next_likely.map((item) => item.tool), ts: now }
       this.state.hintStats.shown += 1
       this.state.hintStats.updatedAt = this.iso(now)
-      changed = true
     }
-    if (changed) {
-      this.enforceLimits()
-      this.touch()
-    }
+    this.enforceLimits()
+    this.touch()
     return hint
   }
 
@@ -1254,14 +1235,14 @@ export class UsageLearningStore {
     for (const [key, entry] of Object.entries(this.state.searchWindows)) {
       if (!fresh(entry.lastSeen)) delete this.state.searchWindows[key]
     }
-    if (this.state.lastSuccess && now - this.state.lastSuccess.ts > this.taskGapMs) {
-      this.state.lastSuccess = null
-    }
-    if (this.state.pendingHint && now - this.state.pendingHint.ts > this.taskGapMs) {
-      this.state.hintStats.expired += 1
-      this.state.hintStats.updatedAt = this.iso(now)
-      this.state.pendingHint = null
-    }
+    this.state.stepSessions = this.state.stepSessions.filter(row => {
+      if (now - row.ts <= this.taskGapMs) return true
+      if (row.hint) {
+        this.state.hintStats.expired += 1
+        this.state.hintStats.updatedAt = this.iso(now)
+      }
+      return false
+    })
   }
 
   private enforceLimits(): void {
@@ -1667,7 +1648,8 @@ export class UsageLearningStore {
       Object.keys(state.queries).length === 0 &&
       Object.keys(state.transitions).length === 0 &&
       Object.keys(state.failurePairs).length === 0 &&
-      Object.keys(state.searchWindows).length === 0
+      Object.keys(state.searchWindows).length === 0 &&
+      state.stepSessions.length === 0
     )
   }
 
@@ -1772,6 +1754,7 @@ export class UsageLearningStore {
       if (state.recentQueries.length > 0) state.recentQueries = state.recentQueries.slice(Math.ceil(state.recentQueries.length / 2))
       // Preserve a resumable request while its owning query still fits.
       state.pending = state.pending.filter(item => Object.hasOwn(state.queries, item.classKey))
+      if (state.stepSessions.length > 1) state.stepSessions = state.stepSessions.slice(Math.ceil(state.stepSessions.length / 2))
       // R72: the byte cap drops the oldest pairs first and keeps the newest.
       const transitionEntries = Object.entries(state.transitions).sort((a, b) =>
         b[1].updatedAt.localeCompare(a[1].updatedAt),
@@ -1810,8 +1793,7 @@ export class UsageLearningStore {
     // Long tool names in the last transition or outstanding hint can exceed
     // the minimum budget even after all rows have been removed.
     if (Buffer.byteLength(raw, 'utf8') > maxBytes) {
-      state.lastSuccess = null
-      state.pendingHint = null
+      state.stepSessions = []
       raw = JSON.stringify(state)
     }
     if (Buffer.byteLength(raw, 'utf8') > maxBytes) {

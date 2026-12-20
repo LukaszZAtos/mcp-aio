@@ -484,7 +484,7 @@ export function wrapToolHandlerWithTracing(
         )
         // R63: count the transition and add a small next-step hint to the JSON
         // body after measurement, so trace tokens keep the tool's own size.
-        const nextHint = inputRequired ? null : usage?.nextStep({ tool: name, isError, showHint: canAttachNextLikely(finalResult) })
+        const nextHint = inputRequired ? null : usage?.nextStep({ sessionId: currentSessionId, tool: name, isError, showHint: canAttachNextLikely(finalResult) })
         if (nextHint && finalResult) {
           finalResult = attachNextLikelyHint(finalResult, nextHint) as Record<string, unknown>
         }
@@ -543,7 +543,7 @@ export function wrapToolHandlerWithTracing(
           }
         }
         usage?.recordToolCall({ tool: name, isError: true, resultTokens, sessionId: currentSessionId })
-        usage?.nextStep({ tool: name, isError: true, showHint: false })
+        usage?.nextStep({ sessionId: currentSessionId, tool: name, isError: true, showHint: false })
         const event = traces.record({
           sessionId: currentSessionId,
           agent: currentAgent,
