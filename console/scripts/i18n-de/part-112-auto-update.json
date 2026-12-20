@@ -1,4 +1,8 @@
 {
+ "settings.storageFree": "Freier Speicherplatz auf dem MCP-Laufwerk",
+ "settings.storageLow": "Wenig Speicherplatz",
+ "settings.storageCritical": "Kritisch wenig Speicherplatz",
+ "settings.storageUnknown": "Messung nicht verfügbar",
  "settings.autoUpdateHeading": "Automatische Aktualisierungen",
  "settings.autoUpdateHelp": "Der Server prüft den Zweig {branch} auf GitHub alle {hours} h, verifiziert das signierte Manifest, baut die neue Version und startet nach einer Gesundheitsprüfung darauf neu. Standardmäßig an.",
  "settings.autoUpdateForbidden": "Die Anzeige des Aktualisierungsstatus erfordert Administratorrechte.",

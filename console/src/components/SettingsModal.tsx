@@ -1,11 +1,16 @@
 import { Check, Languages, Palette, RefreshCw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { apiRequest } from '../lib/api'
+import { apiRequest, ApiRequestError } from '../lib/api'
 import { formatDate, LANGS, langLabel, t, type Lang } from '../lib/i18n'
 import { THEMES, type ThemeId, themeDescription, themeName } from '../lib/theme'
 
 interface AutoUpdateStatus {
+  storage?: {
+    status: 'ok' | 'low' | 'critical' | 'unknown'
+    availableBytes: number | null
+    totalBytes: number | null
+  }
   enabled: boolean
   intervalHours: number
   branch: string
@@ -101,8 +106,8 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        const message = error instanceof Error ? error.message : ''
-        setAutoUpdateError(/40[13]|admin|uprawnien|scope/i.test(message) ? 'forbidden' : 'unavailable')
+        const denied = error instanceof ApiRequestError && (error.status === 401 || error.status === 403)
+        setAutoUpdateError(denied ? 'forbidden' : 'unavailable')
       })
     return () => {
       cancelled = true
@@ -110,6 +115,16 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
   }, [open])
 
   if (!open) return null
+  const storage = autoUpdate?.storage
+  const free = storage?.availableBytes
+  const total = storage?.totalBytes
+  const space = storage && storage.status !== 'unknown' && free != null && total != null && total > 0
+    ? [
+        new Intl.NumberFormat(lang, { style: 'unit', unit: free < 1e9 ? 'megabyte' : 'gigabyte', maximumFractionDigits: 2 })
+          .format(free / (free < 1e9 ? 1e6 : 1e9)),
+        new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 1 }).format(free / total),
+      ].join(' · ')
+    : t('settings.storageUnknown')
   const resultLabel = (result: AutoUpdateStatus['state']['lastResult']): string =>
     result === 'success'
       ? t('settings.autoUpdateResultSuccess')
@@ -257,6 +272,16 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
             </p>
           ) : (
             <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-body sm:grid-cols-2">
+              {storage && (
+                <>
+                  <dt className="text-ph-dim">{t('settings.storageFree')}</dt>
+                  <dd role="status" className={storage.status === 'critical' ? 'text-danger' : storage.status === 'low' ? 'text-warn' : 'text-ph'}>
+                    {space}
+                    {storage.status === 'critical' && <strong className="block">{t('settings.storageCritical')}</strong>}
+                    {storage.status === 'low' && <strong className="block">{t('settings.storageLow')}</strong>}
+                  </dd>
+                </>
+              )}
               <dt className="text-ph-dim">{t('settings.autoUpdateState')}</dt>
               <dd className="text-ph">
                 {autoUpdate.enabled ? t('settings.autoUpdateEnabled') : t('settings.autoUpdateDisabled')}

@@ -6650,6 +6650,26 @@
     "en": "Cloudflare Account ID"
   },
   {
+    "key": "settings.storageFree",
+    "pl": "Wolne miejsce na dysku MCP",
+    "en": "Free space on the MCP disk"
+  },
+  {
+    "key": "settings.storageLow",
+    "pl": "Mało wolnego miejsca",
+    "en": "Low disk space"
+  },
+  {
+    "key": "settings.storageCritical",
+    "pl": "Krytycznie mało miejsca",
+    "en": "Critically low disk space"
+  },
+  {
+    "key": "settings.storageUnknown",
+    "pl": "Pomiar niedostępny",
+    "en": "Measurement unavailable"
+  },
+  {
     "key": "settings.autoUpdateHeading",
     "pl": "Automatyczne aktualizacje",
     "en": "Automatic updates"

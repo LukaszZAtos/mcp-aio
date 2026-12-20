@@ -61,6 +61,32 @@ try {
   assert.equal(documents, 2)
   assert.deepEqual(errors, [])
   console.log('PASS collaboration 502, navigation and explicit reload')
+  // Settings accepts older servers and distinguishes access denial from a gateway failure.
+  let updateResponse
+  await page.route('**/api/system/auto-update', route => route.fulfill(updateResponse))
+  const settings = page.locator('button[title="Console settings"]').first()
+  const dialog = page.getByRole('dialog')
+  const update = { enabled: true, intervalHours: 1, branch: 'main', state: { lastResult: 'idle' } }
+  for (const [status, expected] of [
+    ['low', 'Low disk space'], ['critical', 'Critically low disk space'],
+    ['unknown', 'Measurement unavailable'], ['ok', '50 GB'], ['legacy', 'Enabled'],
+    [403, 'Viewing update status requires administrator permission.'],
+    [502, 'Could not read the update status.'],
+  ]) {
+    const availableBytes = { low: 4e9, critical: 0, ok: 50e9 }[status] ?? null
+    updateResponse = typeof status === 'number'
+      ? { status, json: { error: status === 403 ? 'Denied' : 'admin upstream unavailable' } }
+      : { json: { ...update, storage: status === 'legacy' ? undefined : { status, availableBytes, totalBytes: 100e9 } } }
+    await settings.click()
+    await dialog.getByText(expected, { exact: false }).first().waitFor()
+    if (status === 'low') assert.match(await dialog.innerText(), /4 GB · 4%/)
+    if (status === 'critical') assert.match(await dialog.innerText(), /0 MB · 0%/)
+    if (status === 'legacy' || typeof status === 'number') assert.doesNotMatch(await dialog.innerText(), /Free space on the MCP disk/)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS disk capacity, old console responses and 403 vs 502')
   // Only an explicit choice of a compatible suite may start a training run.
   const assignment = {
     id: 'training-1', skillSlug: 'rotation', assignedVersion: 'v3', agentName: 'QA',

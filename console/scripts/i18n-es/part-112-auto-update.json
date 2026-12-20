@@ -1,4 +1,8 @@
 {
+ "settings.storageFree": "Espacio libre en el disco de MCP",
+ "settings.storageLow": "Poco espacio libre",
+ "settings.storageCritical": "Espacio libre crítico",
+ "settings.storageUnknown": "Medición no disponible",
  "settings.autoUpdateHeading": "Actualizaciones automáticas",
  "settings.autoUpdateHelp": "El servidor comprueba la rama {branch} en GitHub cada {hours} h, verifica el manifiesto firmado, compila la versión nueva y se reinicia en ella tras una comprobación de salud. Activado por defecto.",
  "settings.autoUpdateForbidden": "Ver el estado de actualización requiere permiso de administrador.",

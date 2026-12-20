@@ -1,4 +1,8 @@
 {
+ "settings.storageFree": "Espace libre sur le disque MCP",
+ "settings.storageLow": "Espace disque faible",
+ "settings.storageCritical": "Espace disque critique",
+ "settings.storageUnknown": "Mesure indisponible",
  "settings.autoUpdateHeading": "Mises à jour automatiques",
  "settings.autoUpdateHelp": "Le serveur vérifie la branche {branch} sur GitHub toutes les {hours} h, vérifie le manifeste signé, construit la nouvelle version et redémarre dessus après un contrôle de santé. Activé par défaut.",
  "settings.autoUpdateForbidden": "Consulter l’état des mises à jour demande un droit administrateur.",

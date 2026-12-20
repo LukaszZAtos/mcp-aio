@@ -1,4 +1,8 @@
 {
+ "settings.storageFree": "Вільне місце на диску MCP",
+ "settings.storageLow": "Мало вільного місця",
+ "settings.storageCritical": "Критично мало місця",
+ "settings.storageUnknown": "Вимірювання недоступне",
  "settings.autoUpdateHeading": "Автоматичні оновлення",
  "settings.autoUpdateHelp": "Сервер перевіряє гілку {branch} на GitHub кожні {hours} год, перевіряє підписаний маніфест, збирає нову версію і після перевірки здоров’я перезапускається на ній. Увімкнено за замовчуванням.",
  "settings.autoUpdateForbidden": "Перегляд стану оновлень потребує прав адміністратора.",
