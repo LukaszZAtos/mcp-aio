@@ -21,6 +21,7 @@ import { join, posix, relative, sep } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
 import { runDocker, engineInfo } from '../lib/docker.js'
+import { currentBudgetSignal } from '../lib/resilience.js'
 import { ensureDir } from '../lib/fsx.js'
 import type { EgressPolicy } from './egress.js'
 
@@ -175,8 +176,10 @@ async function spawnWithLimits(options: {
   env: NodeJS.ProcessEnv
   timeoutMs: number
   maxOutputBytes: number
-  onTimeout?: () => Promise<void>
+  onStop?: () => Promise<void>
 }): Promise<ProcessOutcome> {
+  const budget = currentBudgetSignal()
+  budget?.throwIfAborted()
   return new Promise((resolvePromise) => {
     const started = Date.now()
     const out = { text: '', truncated: false }
@@ -207,25 +210,29 @@ async function spawnWithLimits(options: {
       child.kill('SIGKILL')
     }
 
-    const stopForOutput = (): void => {
-      if (settled) return
-      killedForOutput = true
+    // The MCP budget can expire before the sandbox's own command limit.
+    // Killing the Docker CLI alone does not stop the container it started.
+    let cleanup: Promise<void> | undefined
+    const stop = (output: boolean): void => {
+      if (settled || timedOut || killedForOutput) return
+      killedForOutput = output
+      timedOut = !output
       killTree()
+      cleanup = options.onStop?.().catch(() => undefined)
     }
+    const stopForOutput = () => stop(true)
+    const stopForTime = () => stop(false)
     collectOutput(child.stdout, options.maxOutputBytes, out, stopForOutput)
     collectOutput(child.stderr, options.maxOutputBytes, err, stopForOutput)
-
-    const timer = setTimeout(() => {
-      timedOut = true
-      killTree()
-      void options.onTimeout?.().catch(() => undefined)
-    }, options.timeoutMs)
+    const timer = setTimeout(stopForTime, options.timeoutMs)
+    budget?.addEventListener('abort', stopForTime, { once: true })
 
     const finish = (exitCode: number | null, signal: string | null): void => {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      resolvePromise({
+      budget?.removeEventListener('abort', stopForTime)
+      const outcome = {
         exitCode,
         signal,
         stdout: out.text,
@@ -234,7 +241,8 @@ async function spawnWithLimits(options: {
         durationMs: Date.now() - started,
         truncated: out.truncated || err.truncated,
         killedForOutput,
-      })
+      }
+      resolvePromise(cleanup ? cleanup.then(() => outcome) : outcome)
     }
 
     child.once('error', (error) => {
@@ -304,6 +312,7 @@ export async function runInDirectory(input: SandboxRunInput): Promise<SandboxRun
 
 export async function runInContainer(input: SandboxRunInput): Promise<SandboxRunResult> {
   const started = Date.now()
+  currentBudgetSignal()?.throwIfAborted()
   const availability = await containerAvailable(input.dockerBinary)
   if (!availability.available) {
     return {
@@ -326,8 +335,6 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
   await ensureDir(input.rootDir)
   await ensureDir(join(input.rootDir, '.tmp'))
   const name = `mcp-aio-sbx-${randomBytes(6).toString('hex')}`
-  const envDir = await mkdtemp(join(tmpdir(), 'mcp-aio-sbx-env-'))
-  const envFile = join(envDir, 'run.env')
   const envLines: string[] = ['HOME=/work', 'TMPDIR=/tmp', `SANDBOX_EGRESS=${input.egress.mode}`, 'LANG=C.UTF-8']
   for (const [key, value] of Object.entries(input.secrets)) {
     envLines.push(`${key}=${value}`)
@@ -338,13 +345,6 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
     }
     envLines.push('no_proxy=localhost,127.0.0.1')
   }
-  await writeFile(envFile, `${envLines.join('\n')}\n`, {
-    encoding: 'utf8',
-    mode: 0o600,
-  })
-  await chmod(envDir, 0o700).catch(() => undefined)
-  await chmod(envFile, 0o600).catch(() => undefined)
-
   // The run keeps the caller's numeric identity so the one mount it gets is
   // writable and its files stay removable afterwards; a server running as root
   // drops to `nobody` and opens the mount to that user instead. Isolation comes
@@ -356,46 +356,56 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
   if (ownUid === 0) await chmod(input.rootDir, 0o777).catch(() => undefined)
 
   const workdir = posix.join('/work', ...relative(input.rootDir, input.cwd).split(sep))
-  const args = [
-    'run',
-    '--rm',
-    '--name',
-    name,
-    '--network',
-    input.egress.mode === 'allowlist' ? 'bridge' : 'none',
-    ...(input.egress.mode === 'allowlist' ? ['--add-host', 'host.docker.internal:host-gateway'] : []),
-    '--memory',
-    `${Math.max(32, input.limits.maxMemoryMb)}m`,
-    '--memory-swap',
-    `${Math.max(32, input.limits.maxMemoryMb)}m`,
-    '--cpus',
-    '1',
-    '--pids-limit',
-    '256',
-    '--cap-drop',
-    'ALL',
-    '--security-opt',
-    'no-new-privileges',
-    '--user',
-    containerUser,
-    '--read-only',
-    '--tmpfs',
-    '/tmp:rw,size=64m',
-    '-v',
-    `${input.rootDir}:/work:rw`,
-    '--workdir',
-    workdir,
-    '--env-file',
-    envFile,
-    '--entrypoint',
-    '/bin/sh',
-    input.dockerImage,
-    '-c',
-    buildLimitWrapper(input.command, input.limits, false),
-  ]
-
+  currentBudgetSignal()?.throwIfAborted()
+  const envDir = await mkdtemp(join(tmpdir(), 'mcp-aio-sbx-env-'))
+  const envFile = join(envDir, 'run.env')
   let outcome: ProcessOutcome
   try {
+    await writeFile(envFile, `${envLines.join('\n')}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    })
+    await chmod(envDir, 0o700).catch(() => undefined)
+    await chmod(envFile, 0o600).catch(() => undefined)
+
+    const args = [
+      'run',
+      '--rm',
+      '--name',
+      name,
+      '--network',
+      input.egress.mode === 'allowlist' ? 'bridge' : 'none',
+      ...(input.egress.mode === 'allowlist' ? ['--add-host', 'host.docker.internal:host-gateway'] : []),
+      '--memory',
+      `${Math.max(32, input.limits.maxMemoryMb)}m`,
+      '--memory-swap',
+      `${Math.max(32, input.limits.maxMemoryMb)}m`,
+      '--cpus',
+      '1',
+      '--pids-limit',
+      '256',
+      '--cap-drop',
+      'ALL',
+      '--security-opt',
+      'no-new-privileges',
+      '--user',
+      containerUser,
+      '--read-only',
+      '--tmpfs',
+      '/tmp:rw,size=64m',
+      '-v',
+      `${input.rootDir}:/work:rw`,
+      '--workdir',
+      workdir,
+      '--env-file',
+      envFile,
+      '--entrypoint',
+      '/bin/sh',
+      input.dockerImage,
+      '-c',
+      buildLimitWrapper(input.command, input.limits, false),
+    ]
+
     outcome = await spawnWithLimits({
       program: input.dockerBinary,
       args,
@@ -403,14 +413,14 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
       env: baseEnv({ DOCKER_CLI_HINTS: 'false' }),
       timeoutMs: input.limits.timeoutMs,
       maxOutputBytes: input.limits.maxOutputBytes,
-      onTimeout: async () => {
+      onStop: async () => {
         await runDocker(input.dockerBinary, ['rm', '-f', name], {
           timeoutMs: 15_000,
         }).catch(() => undefined)
       },
     })
   } finally {
-    await rm(envDir, { recursive: true, force: true }).catch(() => undefined)
+    await rm(envDir, { recursive: true, force: true, maxRetries: 3 })
   }
 
   const limit = limitFromExit(

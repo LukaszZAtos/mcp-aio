@@ -21,7 +21,7 @@
  * image (nothing ran). See docs/operator-runbook.md, section 17.
  */
 import { createServer } from 'node:http'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { hostname, userInfo } from 'node:os'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,6 +37,9 @@ const dockerBin = process.env.AGENT_ENV_DOCKER?.trim() || 'docker'
 const home = await mkdtemp(join(tmpdir(), 'mcp-aio-sbx-verify-'))
 const userName = userInfo().username
 process.env.AGENT_ENV_HOME = home
+// Use a private temp root so concurrent sandbox runs cannot contaminate the
+// cleanup check. Inspect it before the verifier removes its own home.
+process.env.TMPDIR = home
 
 let failures = 0
 let checks = 0
@@ -75,6 +78,9 @@ const cfg = {
   ...config,
   home,
   workspaceDir: process.cwd(),
+  // The longest command has a 90s limit. Leave time for Docker setup and
+  // teardown inside the MCP request without changing any production budgets.
+  toolTimeoutOverrides: { ...config.toolTimeoutOverrides, sandbox_exec: 120_000 },
   sandboxDir: join(home, 'sandbox'),
   secretsFile: join(home, 'secrets.json'),
   sandboxBackend: 'container' as const,
@@ -97,7 +103,7 @@ const open = async (overrides: Record<string, unknown> = {}) => {
   const client = new Client({ name: 'verify-container', version: '0.1.15' })
   await client.connect(clientTransport)
   const call = async (tool: string, args: Record<string, unknown>) => {
-    const result = await client.callTool({ name: tool, arguments: args })
+    const result = await client.callTool({ name: tool, arguments: args }, { timeout: 135_000 })
     const text = Array.isArray(result.content)
       ? result.content.map((item) => (typeof item === 'object' && item && 'text' in item ? String(item.text) : '')).join('\n')
       : ''
@@ -269,8 +275,8 @@ const open = async (overrides: Record<string, unknown> = {}) => {
       `file=${file.length}B env=${String(withSecret.json.secrets ? JSON.stringify(withSecret.json.secrets) : 'none')} stdout=${String(withSecret.json.stdout ?? '').trim().slice(0, 100)} ${withSecret.json.errorCode ?? 'ok'}`,
     )
     report('secret is not in the reply', !withSecret.text.includes(secret) && !String(withSecret.json.stderr ?? '').includes(secret), '')
-    const leftovers = await run('sh', ['-c', 'ls -d /tmp/mcp-aio-sbx-env-* 2>/dev/null | wc -l']).catch(() => ({ stdout: '0' }))
-    report('no env file is left behind', leftovers.stdout.trim() === '0', `leftovers=${leftovers.stdout.trim()}`)
+    const leftovers = (await readdir(home)).filter(name => name.startsWith('mcp-aio-sbx-env-'))
+    report('no env file is left behind', leftovers.length === 0, `leftovers=${leftovers.length}`)
 
     const withoutSecret = await srv.call('sandbox_exec', {
       command: 'node -e "process.stdout.write(process.env.TASK_TOKEN||\'absent\')"',

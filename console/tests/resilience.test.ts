@@ -1147,6 +1147,49 @@ async function testFederationUpstreamAdmin(): Promise<void> {
   }
 }
 
+async function testSandboxBudgetCancellation(): Promise<void> {
+  if (process.platform === 'win32') return
+  const { runInContainer } = await import('../agent-env-mcp-server/src/sandbox/runner.js')
+  const home = await mkdtemp(join(tmpdir(), 'sandbox-budget-'))
+  try {
+    const binary = join(home, 'docker')
+    await writeFile(binary, [
+      '#!/bin/sh',
+      'cd "$(dirname "$0")"',
+      'case "$1" in',
+      'version) echo "24.0.0|24.0.0" ;;',
+      'run) while [ "$1" != "--env-file" ] && [ "$#" -gt 0 ]; do shift; done',
+      '     printf "%s" "$2" > path; sleep 2; touch finished ;;',
+      'rm) touch removed ;;',
+      'esac',
+    ].join('\n'), { mode: 0o700 })
+    const controller = new AbortController()
+    const invoke = () => runWithExecutionSignal(controller.signal, () => runInContainer({
+      backend: 'container', command: 'true', cwd: home, rootDir: home,
+      limits: { timeoutMs: 30_000, maxMemoryMb: 128, maxCpuSeconds: 10, maxOutputBytes: 1024 },
+      egress: { mode: 'closed', hosts: [] }, dockerBinary: binary, dockerImage: 'fixture',
+      shell: 'sh', secrets: {}, secretNames: [],
+    }))
+    const running = invoke()
+    let path = ''
+    for (let n = 0; n < 500 && !path; n++) {
+      path = await readFile(join(home, 'path'), 'utf8').catch(() => '')
+      if (!path) await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    controller.abort()
+    const result = await running
+    assert.ok(path)
+    assert.equal(result.timedOut, true)
+    await assert.rejects(stat(path), { code: 'ENOENT' })
+    await stat(join(home, 'removed'))
+    await assert.rejects(stat(join(home, 'finished')), { code: 'ENOENT' })
+    await assert.rejects(invoke(), { name: 'AbortError' })
+    console.log('PASS sandbox abort stops Docker, removes the env file and prevents late starts')
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 async function testSharedRequestStorage(): Promise<void> {
   // Re-evaluate the module as a second bundle would, in the same realm.
   const path = '../agent-env-mcp-server/src/lib/request-storage.ts'
@@ -2146,6 +2189,7 @@ async function main(): Promise<void> {
   await testR368ApproveSuspectFreshAndOffline()
   await testR379PrLiveUpstreamCheck()
   await testSharedRequestStorage()
+  await testSandboxBudgetCancellation()
   await testFederationUpstreamAdmin()
   testSsrfHelper()
   const upstream = await startFakeUpstream()
