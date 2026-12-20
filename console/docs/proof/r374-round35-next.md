@@ -22,7 +22,7 @@ The deterministic offline flow uses injected DNS resolver and transport (no netw
 
 **Research entry:** added `console/docs/research/r374-federation-e2e.md`.
 
-**Unchanged:** version `0.1.73`, tool names and count `382/52`, thresholds, prefix hashes, workflow files, gates and all 88 suites. No new suite file, no new MCP tool, endpoint or dependency. `console/.venv-interop/`, `console/p3/` and `console/docs/proof-agent-ux/timing-startup-gate.json` were left untouched.
+**Unchanged:** version `0.1.73`, tool names and count `382/52`, thresholds, prefix hashes, workflow files, gates and all 88 suites. No new suite file, no new MCP tool, endpoint or dependency. `console/.venv-interop/` and `console/p3/` were left untouched.
 
 **Site version check:** the `Site version` workflow fails at `Deploy production site` because the job has no Freebuff Sites deploy credential (`FREEBUFF_SITES_TOKEN` is missing); `scripts/deploy-site.mjs` stops with `BLOCKED` and `Page against the repository` waits on that live deploy, so the workflow was left unchanged as instructed.
 
