@@ -1957,6 +1957,12 @@ async function runTests(): Promise<void> {
             }, {
               kind: 'memory_rule', targetName: 'reflection-memory', title: 'Workspace note',
               rationale: 'Check workspace', proposedContent: 'First note',
+            }, {
+              kind: 'skill_patch', targetName: 'removed-skill', title: 'Removed skill',
+              rationale: 'Test removal', proposedContent: 'Temporary instructions',
+            }, {
+              kind: 'memory_rule', targetName: 'removed-note', title: 'Removed note',
+              rationale: 'Test removal', proposedContent: 'Temporary record for removal',
             }],
           })
           const decide = (decision: string, index = 0) => fetch(`${base}/api/reflections/${patch.id}/proposals/${patch.proposals[index]!.id}/decide`, {
@@ -1976,12 +1982,23 @@ async function runTests(): Promise<void> {
             }
             assert.match(await (await decide('apply')).text(), /lost skill result/)
             assert.match(await (await decide('apply', 1)).text(), /lost memory result/)
+            assert.match(await (await decide('apply', 2)).text(), /lost skill result/)
+            assert.match(await (await decide('apply', 3)).text(), /lost memory result/)
           } finally {
             inferenceStores.skills.save = saveSkill
             inferenceStores.memory.set = setMemory
           }
           assert.equal((await decide('reject')).status, 409)
           assert.equal((await decide('reject', 1)).status, 409)
+          assert.ok(await inferenceStores.skills.delete('removed-skill'))
+          assert.ok(await inferenceStores.memory.delete('removed-note'))
+          for (const index of [2, 3]) {
+            const conflict = await decide('apply', index)
+            assert.equal(conflict.status, 409)
+            assert.equal((await conflict.json()).code, 'REFLECTION_TARGET_CHANGED')
+          }
+          assert.equal(await inferenceStores.skills.read('removed-skill'), null)
+          assert.equal(await inferenceStores.memory.get('removed-note'), null)
           // Simulate process loss between SKILL.md and its first immutable snapshot.
           const versionFile = join(infHome, 'skills', '.versions', 'reflection-check', 'v0001.json')
           const { unlink, readFile } = await import('node:fs/promises')

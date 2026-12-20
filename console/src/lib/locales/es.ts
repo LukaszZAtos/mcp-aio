@@ -1204,6 +1204,7 @@ export const es: Record<keyof typeof pl, string> = {
   'consents.filteredEmpty.help': 'Cambia el estado o borra los filtros para ver otras aprobaciones.',
   'consents.decision.error.forbidden': 'Falta permiso: aprobar y rechazar requiere admin (o console:*).',
   'consents.decision.error.notFound': 'No se encontró la aprobación (404). Actualiza la lista.',
+  'reflections.targetChanged': 'El destino se eliminó o se modificó. Revísalo antes de volver a intentarlo.',
   'reflections.decisionConflict': 'Ya se ha guardado otra decisión para esta propuesta.',
   'consents.decision.error.conflict': 'La aprobación ya está decidida o expiró (409). Actualiza la lista.',
   'consents.decision.error.invalid': 'El servidor rechazó la solicitud (400). Comprueba el identificador y la decisión.',

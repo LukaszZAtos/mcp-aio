@@ -657,10 +657,18 @@ jest zgodny z planowanym zapisem co do bajtu, ponowienie odtwarza wersję
 bez zmiany daty skilla. Zmiana celu bez potwierdzenia zapisu zatrzymuje
 ponowienie do ręcznej weryfikacji. Retencja chroni też `preparedWrite`.
 Test API symuluje utratę wyniku obu zapisów, brak pliku wersji, ręczne
-edycje i niedostępność grafu. Mechanizm nie rozpoznaje ręcznego usunięcia
-nowego pliku, gdy przed operacją również go nie było.
+edycje i niedostępność grafu.
 
 
 W lokalnym teście trzech procesów pierwszy zakończył się po zapisie skilla,
 drugi po zapisie notatki. Trzeci odzyskał stan, zachował ręczne edycje obu
 celów, odrzucił sprzeczne decyzje kodem 409 i zwrócił wersje `v1` i `memory`.
+
+Nowy plik powstaje przez przeniesienie pliku tymczasowego z tego samego
+katalogu. Magazyn tworzy go przed zapisem `preparedWrite`. Jeżeli przy
+ponowieniu brakuje zarówno pliku docelowego, jak i tymczasowego, API zwraca
+HTTP 409 z kodem `REFLECTION_TARGET_CHANGED`. Chroni to usunięcia wykonane
+przez operatora. Starsze przerwane operacje bez takiego pliku wymagają
+weryfikacji ręcznej. W teście procesowym po przerwaniu obu operacji przed
+przeniesieniem następny proces odzyskał blokady i dokończył oba zapisy.
+Test API obejmuje też usunięcie skilla i wpisu pamięci przed ponowieniem.

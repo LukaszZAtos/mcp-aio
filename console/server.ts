@@ -173,6 +173,7 @@ import {
 } from './agent-env-mcp-server/src/store/goals.js'
 import { nodeRef, type GraphEntityKind, type GraphRelation } from './agent-env-mcp-server/src/store/graph.js'
 import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.js'
+import { ReflectionTargetChanged } from './agent-env-mcp-server/src/store/reflection-write.js'
 import { TASK_STATUSES, TaskConflictError, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
 import { measureFederationContextCost, readyUsage } from './agent-env-mcp-server/src/federation/budget.js'
@@ -6519,6 +6520,7 @@ export async function createMcpAioApp(
               author,
               reason: `Zastosowano wnioski z refleksji ${report.id}: ${proposal.title}`,
               reflectionId: report.id,
+              reflectionWriteId: writeId,
               recovery: prior,
               prepareWrite: write => prepare({ ...write, author }),
             })
@@ -6533,6 +6535,7 @@ export async function createMcpAioApp(
               author, sessionId: report.sessionId,
               reflection: {
                 id: writeId,
+                recovering: !!prior,
                 prepare: (targetId, previous) => prepare({
                   targetId, versionId: 'memory', author, before: digest(previous), contentHash: writeId,
                 }),
@@ -6600,6 +6603,11 @@ export async function createMcpAioApp(
       }
       sendRedactedJson(res, 200, { report, appliedVersionId: proposal.appliedVersionId })
     } catch (error) {
+      if (error instanceof ReflectionTargetChanged) {
+        const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+        sendRedactedJson(res, 409, { code: 'REFLECTION_TARGET_CHANGED', error: st(lang, 'reflections.targetChanged') })
+        return
+      }
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })

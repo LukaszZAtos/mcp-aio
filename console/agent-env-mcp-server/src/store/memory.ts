@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from 'n
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { createReflectionTarget } from './reflection-write.js'
 import { withLock } from '../lib/lock.js'
 import {
   corruptionSummary,
@@ -23,6 +24,7 @@ interface MemoryWriteMeta {
   sessionId?: string | null
   reflection?: {
     id: string
+    recovering: boolean
     prepare: (target: string, previous: MemoryRecord | null) => Promise<void>
   }
 }
@@ -367,16 +369,29 @@ export class MemoryStore {
         }
       }
 
-      await prepare(record, replacedExisting)
-      if (superseded.length) {
-        await writeFileAtomic(this.pendingPath, JSON.stringify({
-          version: 1, key: targetKey, updatedAt: record.updatedAt, previous: superseded,
-        }), { mode: 0o600 })
+      const journal = async () => {
+        if (superseded.length) {
+          await writeFileAtomic(this.pendingPath, JSON.stringify({
+            version: 1, key: targetKey, updatedAt: record.updatedAt, previous: superseded,
+          }), { mode: 0o600 })
+        }
       }
       try {
-        await writeFileAtomic(targetFilePath, JSON.stringify(record, null, 2))
+        const reflection = meta?.reflection
+        if (reflection && !replacedExisting) {
+          record.lastReflectionWrite = reflection.id
+          await createReflectionTarget(targetFilePath, JSON.stringify(record, null, 2),
+            reflection.id, reflection.recovering, async () => {
+              await journal()
+              await reflection.prepare(targetKey, null)
+            })
+        } else {
+          await prepare(record, replacedExisting)
+          await journal()
+          await writeFileAtomic(targetFilePath, JSON.stringify(record, null, 2))
+        }
       } catch (error) {
-        if (superseded.length) await unlink(this.pendingPath)
+        if (superseded.length) await rm(this.pendingPath, { force: true })
         throw error
       }
       if (superseded.length > 0) {

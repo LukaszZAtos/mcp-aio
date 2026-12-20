@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { redactText } from '../lib/redact.js'
+import { ReflectionTargetChanged } from './reflection-write.js'
 import { withLock } from '../lib/lock.js'
 
 export type FindingVerificationStatus = 'observation_only' | 'hypothesis' | 'verified_by_eval' | 'applied_to_skill'
@@ -236,7 +237,7 @@ export class ReflectionStore {
         if (previous) {
           if (previous.targetId !== write.targetId || (previous.before !== write.before && previous.after !== write.before) ||
               previous.versionId !== write.versionId || previous.contentHash !== write.contentHash) {
-            throw new Error('Reflection target changed during recovery. Refusing to overwrite it.')
+            throw new ReflectionTargetChanged()
           }
           // A retry before the file replacement can generate a different
           // timestamp. Persist the new expected bytes before this attempt.

@@ -13,6 +13,7 @@ import {
   walk,
   writeFileAtomic,
 } from '../lib/fsx.js'
+import { createReflectionTarget } from './reflection-write.js'
 import { withLock } from '../lib/lock.js'
 import { assertSkillSchemaNotNewer, STORE_SCHEMA_VERSION } from './schema.js'
 
@@ -394,6 +395,7 @@ export class SkillStore {
     reason?: string | undefined
     /** Optional reflection report id that motivated this skill update. */
     reflectionId?: string | undefined
+    reflectionWriteId?: string
     recovery?: { targetId: string; versionId: string; contentHash: string; after?: string } | undefined
     prepareWrite?: (write: { targetId: string; before: string; after: string; versionId: string; contentHash: string }) => Promise<void>
   }, snapshotSlug?: string): Promise<{
@@ -482,10 +484,17 @@ export class SkillStore {
       const nextHash = hashSkillContent(cleanDescription, cleanInstructions)
       const lastSnap = priorVersions.at(-1)
       const nextVersion = lastSnap?.contentHash === nextHash ? lastSnap.versionId : `v${(lastSnap?.version ?? 0) + 1}`
-      if (before && input.prepareWrite) {
-        await input.prepareWrite({ targetId: slug, before, after: digest(frontmatter), versionId: nextVersion, contentHash: nextHash })
+      const prepare = async () => {
+        if (before && input.prepareWrite) {
+          await input.prepareWrite({ targetId: slug, before, after: digest(frontmatter), versionId: nextVersion, contentHash: nextHash })
+        }
       }
-      if (!resumeSnapshot) await writeFileAtomic(skillPath, frontmatter)
+      if (!existing && input.reflectionWriteId) {
+        await createReflectionTarget(skillPath, frontmatter, input.reflectionWriteId, !!input.recovery, prepare)
+      } else {
+        await prepare()
+        if (!resumeSnapshot) await writeFileAtomic(skillPath, frontmatter)
+      }
 
       for (const [path, content] of attachments) await writeFileAtomic(path, content)
 
@@ -599,9 +608,12 @@ export class SkillStore {
   async delete(name: string): Promise<boolean> {
     const record = await this.read(name)
     if (!record) return false
-    await removeTree(record.dir)
-    await removeTree(this.versionsDirFor(record.slug))
-    return true
+    return withLock(join(this.dir, '.locks'), `skill-${slugify(record.slug, 'skill')}`, async () => {
+      if (!await this.read(record.slug, true)) return false
+      await removeTree(record.dir)
+      await removeTree(this.versionsDirFor(record.slug))
+      return true
+    })
   }
 
   /** Relative file paths inside a skill folder, for resources. */

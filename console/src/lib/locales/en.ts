@@ -1203,6 +1203,7 @@ export const en: Record<keyof typeof pl, string> = {
   'consents.filteredEmpty.help': 'Change the status or clear the filters to see other approvals.',
   'consents.decision.error.forbidden': 'Missing permission: approving and rejecting needs admin (or console:*).',
   'consents.decision.error.notFound': 'Approval not found (404). Refresh the list.',
+  'reflections.targetChanged': 'The target was deleted or changed. Review it before retrying.',
   'reflections.decisionConflict': 'A different decision has already been saved for this proposal.',
   'consents.decision.error.conflict': 'The approval is already decided or expired (409). Refresh the list.',
   'consents.decision.error.invalid': 'The server rejected the request (400). Check the approval id and decision.',
