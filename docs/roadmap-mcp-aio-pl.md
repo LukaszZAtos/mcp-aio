@@ -252,3 +252,21 @@ usuwanie i zastępowanie całego zbioru. Ogranicza przepustowość równoczesnyc
 zapisów w jednym magazynie. Nie zapewnia transakcyjności wielu plików
 w razie nagłego zatrzymania procesu. Dodatkowy test na czterech lokalnych
 procesach z osobnymi kluczami zwrócił jeden wpis i zachował czterech autorów.
+
+### Odzyskanie po przerwaniu zmiany faktu
+
+Przed zapisem sprzecznej informacji magazyn tworzy plik
+`.pending-supersession` z kluczem docelowym, znacznikiem czasu nowej wersji
+i kluczami zastępowanych wpisów. Nie kopiuje treści notatek. Zmiana
+nazwy pliku docelowego wyznacza moment zatwierdzenia. Przy ponownym
+otwarciu, odczycie lub zapisie magazyn sprawdza przerwaną operację
+pod blokadą zapisów. Jeśli brakuje zatwierdzonej wersji, pozostawia
+poprzednie wpisy aktywne. Jeśli wersja istnieje, uzupełnia brakujące
+powiązania i usuwa plik pomocniczy.
+
+W katalogu console test `node --import tsx tests/state.test.ts`
+przerywa osobny proces przed i po zmianie nazwy oraz po powiązaniu
+starszego rekordu. Każdy wariant ma zwrócić dokładnie jeden aktywny
+fakt i zachować historię. Test dotyczy zakończenia procesu podczas
+zapisu sprzecznych faktów. Nie sprawdza zaniku zasilania ani przerwania
+pełnego importu przez replaceAll.

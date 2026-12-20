@@ -1831,6 +1831,30 @@ let sourceHome = ''
 // R344: memory save dedupes near-identical facts and supersedes contradicting
 // facts instead of returning both as current. Offline, no model or network.
 {
+  for (const phase of ['before', 'after', 'linked']) {
+    const dir = join(root, 'memory-interrupt-' + phase)
+    const reader = new MemoryStore(dir)
+    await reader.init()
+    await reader.save('old', 'The office city is Rome.')
+    const code = await new Promise<number | null>((resolve, reject) => {
+      const child = spawn(process.execPath, ['--import', 'tsx', 'tests/fixtures/memory-interrupt.ts', dir, phase],
+        { stdio: 'inherit' })
+      child.once('error', reject)
+      child.once('exit', resolve)
+    })
+    assert.equal(code, 77, 'worker interrupted at target rename')
+    const pending = join(dir, '.pending-supersession')
+    assert.doesNotMatch(await readFile(pending, 'utf8'), /Rome|Milan/)
+    if (phase === 'linked') await new MemoryStore(dir).init()
+    const visible = await reader.search({ query: 'office city' })
+    assert.deepEqual(visible.hits.map(hit => hit.key), [phase !== 'before' ? 'new' : 'old'])
+    await assert.rejects(stat(pending), { code: 'ENOENT' })
+    const reopened = new MemoryStore(dir)
+    await reopened.init()
+    assert.equal((await reopened.get('old'))?.supersededBy, phase !== 'before' ? 'new' : null)
+    assert.equal((await reopened.list()).length, phase !== 'before' ? 2 : 1)
+  }
+
   const raceDir = join(root, 'memory-cross-key')
   const writers = [new MemoryStore(raceDir), new MemoryStore(raceDir)]
   await writers[0]!.init()

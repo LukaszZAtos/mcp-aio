@@ -1,4 +1,5 @@
-import { readdir, unlink } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { readdir, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
@@ -110,6 +111,45 @@ export class MemoryStore {
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
+    await this.recoverIfPending()
+  }
+
+  private get pendingPath(): string {
+    return join(this.dir, '.pending-supersession')
+  }
+
+  private async recoverIfPending(): Promise<void> {
+    if (existsSync(this.pendingPath)) await this.withWriter(async () => {})
+  }
+
+  private withWriter<T>(operation: () => Promise<T>): Promise<T> {
+    return withLock(this.lockDir, 'memory-write', async () => {
+      const raw = await readTextFile(this.pendingPath)
+      if (raw !== null) {
+        const pending = JSON.parse(raw)
+        if (pending?.version !== 1 || typeof pending.key !== 'string' ||
+            typeof pending.updatedAt !== 'string' || !Array.isArray(pending.previous) ||
+            !pending.previous.every((key: unknown) => typeof key === 'string' && key !== pending.key)) {
+          throw new Error('invalid_memory_supersession')
+        }
+        // The atomic target rename is the commit point. Before it, no old
+        // record has changed. After it, completing the links is idempotent.
+        const target = await this.readRecord(pending.key)
+        if (target && target.updatedAt === pending.updatedAt && !target.supersededBy) {
+          await this.finishSupersession(target.key, pending.previous)
+        }
+        await unlink(this.pendingPath)
+      }
+      return operation()
+    })
+  }
+
+  private async finishSupersession(target: string, previous: string[]): Promise<void> {
+    for (const key of previous) {
+      const old = await this.readRecord(key)
+      if (!old || old.supersededBy) continue
+      await writeFileAtomic(join(this.dir, keyToFileName(key)), JSON.stringify({ ...old, supersededBy: target }, null, 2))
+    }
   }
 
   private normalizeKey(raw: string): string {
@@ -140,6 +180,11 @@ export class MemoryStore {
   }
 
   async get(key: string): Promise<MemoryRecord | null> {
+    await this.recoverIfPending()
+    return this.readRecord(key)
+  }
+
+  private async readRecord(key: string): Promise<MemoryRecord | null> {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
     const raw = await readTextFile(filePath)
@@ -192,9 +237,9 @@ export class MemoryStore {
 
     // Duplicate merging and supersession can write keys other than the
     // requested one. Serialize the entire read/modify/write across writers.
-    return withLock(this.lockDir, 'memory-write', async () => {
-      const existing = await this.get(normalized)
-      const all = await this.list()
+    return this.withWriter(async () => {
+      const existing = await this.readRecord(normalized)
+      const all = await this.readRecords()
       const active = all.filter((record) => !record.supersededBy && record.key !== normalized)
       const author = meta?.author ?? existing?.author ?? null
       const incomingTags = normalizeStringList(tags, true)
@@ -287,15 +332,20 @@ export class MemoryStore {
         }
       }
 
-      await writeFileAtomic(targetFilePath, JSON.stringify(record, null, 2))
-      for (const oldKey of superseded) {
-        const old = all.find((item) => item.key === oldKey)
-        if (!old) continue
-        const updatedOld: MemoryRecord = { ...old, supersededBy: targetKey }
-        await writeFileAtomic(join(this.dir, keyToFileName(oldKey)), JSON.stringify(updatedOld, null, 2))
+      if (superseded.length) {
+        await writeFileAtomic(this.pendingPath, JSON.stringify({
+          version: 1, key: targetKey, updatedAt: record.updatedAt, previous: superseded,
+        }), { mode: 0o600 })
       }
-
+      try {
+        await writeFileAtomic(targetFilePath, JSON.stringify(record, null, 2))
+      } catch (error) {
+        if (superseded.length) await unlink(this.pendingPath)
+        throw error
+      }
       if (superseded.length > 0) {
+        await this.finishSupersession(targetKey, superseded)
+        await unlink(this.pendingPath)
         return {
           record,
           action: 'created',
@@ -331,7 +381,20 @@ export class MemoryStore {
   }
 
   async list(options?: { prefix?: string; tag?: string; activeOnly?: boolean }): Promise<MemoryRecord[]> {
+    await this.recoverIfPending()
     await ensureDir(this.dir)
+    const before = await stat(this.dir, { bigint: true })
+    const records = await this.readRecords(options)
+    // A writer may have started and finished during the scan. Retry under
+    // the writer lock only when the directory changed or a commit is pending.
+    const after = await stat(this.dir, { bigint: true })
+    if (before.mtimeNs !== after.mtimeNs || before.ino !== after.ino || existsSync(this.pendingPath)) {
+      return this.withWriter(() => this.readRecords(options))
+    }
+    return records
+  }
+
+  private async readRecords(options?: { prefix?: string; tag?: string; activeOnly?: boolean }): Promise<MemoryRecord[]> {
     const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
     const items: MemoryRecord[] = []
     for (const entry of entries) {
@@ -426,7 +489,7 @@ export class MemoryStore {
   async delete(key: string): Promise<boolean> {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
-    return withLock(this.lockDir, 'memory-write', async () => {
+    return this.withWriter(async () => {
       try {
         await unlink(filePath)
         return true
@@ -439,7 +502,7 @@ export class MemoryStore {
 
   async replaceAll(records: MemoryRecord[]): Promise<void> {
     await ensureDir(this.dir)
-    await withLock(this.lockDir, 'memory-write', async () => {
+    await this.withWriter(async () => {
       const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
       const targetFiles = new Set<string>()
       for (const rec of records) {
