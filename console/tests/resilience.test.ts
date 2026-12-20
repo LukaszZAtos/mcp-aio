@@ -1551,7 +1551,7 @@ async function testFederationUpstreamProbeHttp(): Promise<void> {
     }
     return json({ jsonrpc: '2.0', id: parsed.id ?? requestId, result: { tools: state.tools } })
   }
-  const probeEnv = {
+  const probeEnv: NodeJS.ProcessEnv = {
     [ENV_VAR]: CANARY,
     AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: URL, [MISSING_VAR]: URL }),
   }
@@ -1687,10 +1687,43 @@ async function testFederationUpstreamProbeHttp(): Promise<void> {
     assert.equal(missingProbe.res.status, 200)
     assert.equal(missingProbe.json.upstream.status, 'degraded')
     assert.equal(missingProbe.json.upstream.failure, `env_var_missing:${MISSING_VAR}`)
+    const missingListed = await getList()
+    assert.equal(missingListed.json.upstreams.find((r: any) => r.id === missingRecord.id)?.failure, `env_var_missing:${MISSING_VAR}`, 'env-var-missing failure survives the next validated read')
     assert.equal(state.calls.length, 0, 'a missing secret must not send a request')
     assert.ok(!stderrLog.includes(CANARY), 'secret must not appear in captured stderr logs')
     assert.ok(!(await readFile(upstreamFile, 'utf8')).includes(CANARY))
-    console.log('PASS federation upstream probe HTTP: auth/CSRF, disabling, good probe, drift + approveDigest, 409 in-flight, missing env, local tools in every state')
+
+    // T124 / R386: URL-bound auth offline cases (bound, unbound, mismatched host, malformed binding).
+    const authRecord = await create('upauthbind', { auth: { header: 'Authorization', envVar: ENV_VAR, prefix: 'Bearer ' } })
+    probeEnv.AGENT_ENV_UPSTREAM_AUTH_URLS = JSON.stringify({ [ENV_VAR]: URL, [MISSING_VAR]: URL })
+    state.calls = []
+    const boundAuth = await probeReq(authRecord.id)
+    assert.equal(boundAuth.res.status, 200)
+    assert.equal(boundAuth.json.upstream.status, 'ready', 'correct URL binding succeeds')
+    assert.ok(state.calls.length === 3, 'bound auth probe sends initialize, notification and tools/list')
+    assert.ok(state.calls.every(call => call.headers.Authorization === `Bearer ${CANARY}`), 'bound auth sends the credential')
+    const authFailure = async (label: string, bindings: string | undefined) => {
+      if (bindings === undefined) delete probeEnv.AGENT_ENV_UPSTREAM_AUTH_URLS
+      else probeEnv.AGENT_ENV_UPSTREAM_AUTH_URLS = bindings
+      state.calls = []
+      const result = await probeReq(authRecord.id)
+      assert.equal(result.res.status, 200, `${label}: degraded response`)
+      assert.equal(result.json.upstream.status, 'degraded', label)
+      assert.equal(result.json.upstream.failure, 'auth_unavailable', `${label}: sanitized auth_unavailable code`)
+      assert.equal(state.calls.length, 0, `${label}: no network request`)
+      assert.equal(result.text.includes(CANARY), false, `${label}: no secret in response`)
+      assert.equal(result.json.upstream.failure.includes(ENV_VAR), false, `${label}: binding code does not echo the env-var name`)
+      assert.ok(!stderrLog.includes(CANARY), `${label}: no secret in logs`)
+      assert.ok(!(await readFile(upstreamFile, 'utf8')).includes(CANARY), `${label}: no secret on disk`)
+    }
+    await authFailure('unbound variable', undefined)
+    await authFailure('mismatched host', JSON.stringify({ [ENV_VAR]: 'https://other.example/mcp', [MISSING_VAR]: URL }))
+    await authFailure('malformed binding', '{not-json')
+    probeEnv.AGENT_ENV_UPSTREAM_AUTH_URLS = JSON.stringify({ [ENV_VAR]: URL, [MISSING_VAR]: URL })
+    state.calls = []
+    const boundAgain = await probeReq(authRecord.id)
+    assert.equal(boundAgain.json.upstream.status, 'ready', 'restoring the exact URL binding restores ready')
+    console.log('PASS federation upstream probe HTTP: auth URL binding (bound, unbound, mismatch, malformed), CSRF, disabling, good probe, drift + approveDigest, 409 in-flight, missing env, local tools in every state')
   } finally {
     if (app) await app.close().catch(() => undefined)
     process.stderr.write = originalStderrWrite

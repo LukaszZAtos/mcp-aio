@@ -58,6 +58,29 @@ bound variable with no value returns `env_var_missing:<VAR>`; no request is
 sent. Authorization uses a Bearer prefix. X-API-Key uses the raw value.
 Omit `auth` for public endpoints. Credentials never belong in the JSON body.
 
+### Migrating from the single-URL binding
+
+Earlier federation builds used a single-URL binding and returned
+`auth_not_bound` when the binding failed. The current format is a JSON object
+whose keys are env-var names and whose values are the exact normalized record
+URLs:
+
+```json
+{
+  "DOCS_MCP_TOKEN": "https://docs.example.com/mcp",
+  "OTHER_TOKEN": "https://other.example.com/mcp"
+}
+```
+
+A plain URL string, a missing key, a different host, a different path or a
+stale trailing slash is refused with `auth_unavailable` (the old
+`auth_not_bound` name is no longer emitted). There is no fallback to an
+unbound process variable and no secret field on the record. Update
+`AGENT_ENV_UPSTREAM_AUTH_URLS` on every host that runs probes or calls, and
+keep each credential in its own env var. Re-run the probe after the change;
+a failed binding sends no request and leaves `failure: "auth_unavailable"`
+with no secret in the response, disk record or logs.
+
 ## When a probe fails
 
 An enabled record starts in `probing`. After the server starts listening it

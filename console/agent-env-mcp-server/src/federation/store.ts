@@ -95,6 +95,13 @@ function isAuthMetadata(value: unknown): value is UpstreamAuth {
   )
 }
 
+function isStoredFailure(value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  if (/^[a-z0-9_:-]{1,128}$/.test(value)) return true
+  const prefix = 'env_var_missing:'
+  return value.startsWith(prefix) && UPSTREAM_ENV_VAR_PATTERN.test(value.slice(prefix.length))
+}
+
 function isStoredUpstream(value: unknown): value is UpstreamRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Partial<UpstreamRecord>
@@ -129,7 +136,7 @@ function isStoredUpstream(value: unknown): value is UpstreamRecord {
     isUpstreamStatus(record.status) &&
     (record.pin === undefined || (typeof record.pin === 'string' && /^[a-f0-9]{64}$/.test(record.pin))) &&
     (record.pendingDigest === undefined || (typeof record.pendingDigest === 'string' && /^[a-f0-9]{64}$/.test(record.pendingDigest))) &&
-    (record.failure === undefined || (typeof record.failure === 'string' && /^[a-z0-9_:-]{1,128}$/.test(record.failure))) &&
+    (record.failure === undefined || isStoredFailure(record.failure)) &&
     (record.suspect === undefined || typeof record.suspect === 'boolean') &&
     (record.unverified === undefined || typeof record.unverified === 'boolean') &&
     (record.probeLease === undefined || (!!record.probeLease && Number.isSafeInteger(record.probeLease.until) &&
