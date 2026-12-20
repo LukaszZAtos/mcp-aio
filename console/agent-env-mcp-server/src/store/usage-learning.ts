@@ -537,6 +537,21 @@ export class UsageLearningStore {
     return weight * Math.pow(0.5, age / halfLife)
   }
 
+  private bumpToolWeight(
+    stats: ToolUsageEntry,
+    field: 'usageWeight' | 'selectedWeight' | 'rejectedWeight',
+    now: number,
+  ): void {
+    // All three weights share one timestamp. Advance them together before
+    // counting the new observation, including when a call resolves a search.
+    const factor = this.decay(1, stats.weightUpdatedAt, now)
+    stats.usageWeight *= factor
+    stats.selectedWeight *= factor
+    stats.rejectedWeight *= factor
+    stats[field] = Math.min(1000, stats[field] + 1)
+    stats.weightUpdatedAt = this.iso(now)
+  }
+
   /** Load the JSON file once. A broken file is ignored, never fatal. */
   async init(): Promise<void> {
     if (this.loaded) return
@@ -883,8 +898,7 @@ export class UsageLearningStore {
     stats.resultTokens += Math.max(0, Math.round(Number(input.resultTokens) || 0))
     stats.lastUsed = this.iso(now)
     if (!input.isError && !input.inputRequired) {
-      stats.usageWeight = Math.min(1000, this.decay(stats.usageWeight, stats.weightUpdatedAt, now) + 1)
-      stats.weightUpdatedAt = this.iso(now)
+      this.bumpToolWeight(stats, 'usageWeight', now)
     }
     this.state.callsTotal += 1
     this.updateSearchWindow(tool, input, now)
@@ -1184,13 +1198,7 @@ export class UsageLearningStore {
       current[field] = Math.min(1000, current[field] + 1)
       current.updatedAt = this.iso(now)
       entry.toolWeights[tool] = current
-      if (field === 'picks') {
-        stats.selectedWeight = Math.min(1000, this.decay(stats.selectedWeight, stats.weightUpdatedAt, now) + 1)
-        stats.weightUpdatedAt = this.iso(now)
-      } else {
-        stats.rejectedWeight = Math.min(1000, this.decay(stats.rejectedWeight, stats.weightUpdatedAt, now) + 1)
-        stats.weightUpdatedAt = this.iso(now)
-      }
+      this.bumpToolWeight(stats, field === 'picks' ? 'selectedWeight' : 'rejectedWeight', now)
       const keys = Object.keys(entry.toolWeights)
       if (keys.length > MAX_CLASS_TOOLS) {
         keys
@@ -1233,7 +1241,14 @@ export class UsageLearningStore {
       if (!fresh(last)) delete this.state.tools[name]
     }
     for (const [key, entry] of Object.entries(this.state.queries)) {
-      if (!fresh(entry.lastSeen)) delete this.state.queries[key]
+      if (!fresh(entry.lastSeen)) {
+        delete this.state.queries[key]
+        continue
+      }
+      // A frequently searched class can outlive individual choices within it.
+      for (const [tool, feedback] of Object.entries(entry.toolWeights)) {
+        if (!fresh(feedback.updatedAt)) delete entry.toolWeights[tool]
+      }
     }
     this.state.pending = this.state.pending.filter((item) => now - item.ts <= USAGE_PENDING_TTL_MS)
     this.state.zeroQueries = this.state.zeroQueries.filter((item) => fresh(item.ts))

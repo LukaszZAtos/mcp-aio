@@ -172,6 +172,66 @@ async function testLiveSearchMetrics(): Promise<void> {
   }
 }
 
+async function testSharedWeightClock(): Promise<void> {
+  const dir = await tempDir('weight-clock')
+  const file = join(dir, 'usage-learning.json')
+  let now = Date.parse('2026-12-01T00:00:00Z')
+  const settings = baseSettings()
+  const store = new UsageLearningStore(file, settings, { now: () => now })
+  try {
+    await store.init()
+    const search = { query: 'read report', classKey: 'report', matches: ['alpha_read', 'beta_read'] }
+    store.recordSearch(search)
+    store.recordToolCall({ tool: 'alpha_read' })
+    now += settings.decayHalfLifeMs
+    store.recordSearch(search)
+    store.recordToolCall({ tool: 'beta_read' })
+    await store.flush()
+    const { tools } = JSON.parse(await readFile(file, 'utf8'))
+    assert.equal(tools.alpha_read.usageWeight, 0.5, 'a rejection must not refresh old usage')
+    assert.equal(tools.alpha_read.selectedWeight, 0.5, 'a rejection must not refresh past selections')
+    assert.equal(tools.alpha_read.rejectedWeight, 1)
+    assert.equal(tools.beta_read.rejectedWeight, 0.5, 'a successful call must not refresh old rejections')
+    assert.equal(tools.beta_read.selectedWeight, 1)
+    assert.equal(tools.beta_read.usageWeight, 1)
+  } finally {
+    await store.close()
+    await removeDir(dir)
+  }
+  console.log('PASS usage, selection and rejection weights share one decay clock')
+}
+
+async function testClassFeedbackExpiry(): Promise<void> {
+  const dir = await tempDir('class-expiry')
+  const day = 24 * 3600_000
+  let now = Date.parse('2026-10-01T00:00:00Z')
+  const store = new UsageLearningStore(join(dir, 'usage-learning.json'),
+    baseSettings({ scope: 'caller', callerWarmupObservations: 1 }),
+    { now: () => now, callerId: () => 'expiry-test' })
+  try {
+    await store.init()
+    const pick = (tool: string) => {
+      store.recordSearch({ query: 'read report', classKey: 'report', matches: [tool] })
+      store.recordToolCall({ tool })
+    }
+    pick('alpha_read')
+    now += 20 * day
+    pick('beta_read')
+    store.recordToolCall({ tool: 'alpha_read' })
+    assert.equal(store.rankingProvider()?.hasPersonalHistory?.('alpha_read', 'report'), true)
+    now += 11 * day
+    const provider = store.rankingProvider()!
+    assert.equal(provider.hasPersonalHistory?.('alpha_read'), true)
+    assert.equal(provider.hasPersonalHistory?.('beta_read', 'report'), true)
+    assert.equal(provider.hasPersonalHistory?.('alpha_read', 'report'), false, 'another choice cannot prolong expired class feedback')
+    assert.equal(provider.boost('alpha_read', 'report'), provider.boost('alpha_read', 'other'))
+  } finally {
+    await store.close()
+    await removeDir(dir)
+  }
+  console.log('PASS independent expiry of preferences within a live query class')
+}
+
 async function testStore(): Promise<void> {
   const dir = await tempDir('store')
   let now = Date.parse('2026-12-16T12:00:00.000Z')
@@ -1619,6 +1679,8 @@ async function main(): Promise<void> {
   await testInterleavedHints()
   await testInterleavedSearches()
   await testLiveSearchMetrics()
+  await testSharedWeightClock()
+  await testClassFeedbackExpiry()
   await testStore()
   await testFailedChoice()
   await testResumeAfterRestart()

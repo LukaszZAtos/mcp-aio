@@ -1247,3 +1247,25 @@ względem rankingu statycznego. Zysk netto wynosi 1,25 p.p. przy celu 5 p.p.
 Brakuje dowodu przewagi personalizacji nad rankingiem globalnym.
 `tests/usage-learning.test.ts` sprawdza osobno różne wybory dwóch użytkowników
 w tej samej klasie, zapytanie innej klasy oraz brak narzędzia wśród kandydatów.
+
+### Etap 4 — starzenie się preferencji
+
+Wagi udanych wywołań, wyborów i odrzuceń narzędzia mają wspólny czas
+aktualizacji. Przed doliczeniem obserwacji magazyn zmniejsza wszystkie trzy
+wagi według tego samego czasu. Po jednym okresie połowicznego zaniku
+odrzucenie narzędzia pozostawia połowę wagi jego wcześniejszego wyboru.
+Każda para klasy zapytania i narzędzia ma osobną datę ważności.
+Kolejne wybory innych narzędzi nie podtrzymują wygasłej preferencji.
+
+Testy w `console/tests/usage-learning.test.ts` przesuwają zegar o siedem dni
+i sprawdzają wagi zapisane na dysku. Osobna próba po 31 dniach potwierdza,
+że aktywne narzędzie może utracić historyczną preferencję dla klasy, podczas
+gdy nowsza preferencja drugiego narzędzia w tej klasie nadal działa.
+Zmiana nie odtwarza wcześniejszych wag, których historii magazyn nie zapisał.
+
+Po korekcie zaniku pięć powtórzeń historii daje 181/182 trafień Top 1
+i 182/182 Top 3 na zestawie podstawowym. Na trudnym zestawie wynik
+Top 3 dla obu trybów spadł z 53/80 do 52/80, czyli poziomu statycznego.
+Dodatkowe wygaszanie pojedynczych preferencji nie zmieniło tego wyniku.
+W obu próbach osobisty ranking zachował trafienia globalnego. Cel +5 p.p.
+na trudnym zestawie pozostaje otwarty.
