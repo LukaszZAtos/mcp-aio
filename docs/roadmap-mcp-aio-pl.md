@@ -270,3 +270,20 @@ starszego rekordu. Każdy wariant ma zwrócić dokładnie jeden aktywny
 fakt i zachować historię. Test dotyczy zakończenia procesu podczas
 zapisu sprzecznych faktów. Nie sprawdza zaniku zasilania ani przerwania
 pełnego importu przez replaceAll.
+
+### Odzyskanie magazynu notatek po przerwanym imporcie
+
+Przy odtwarzaniu migawki `MemoryStore.replaceAll` przygotowuje pełny zestaw
+plików i manifest w prywatnym katalogu na tym samym systemie plików.
+Wymaga to miejsca na dodatkową kopię importowanych notatek. Niepoprawny
+klucz, powtórzenie klucza lub kolizja z katalogiem zatrzymują import przed
+zmianą aktywnego zbioru. Pusta lista oznacza celowe opróżnienie pamięci.
+
+Zatwierdzenie następuje przez zmianę nazwy katalogu na
+`.memory-restore-ready`. Po przerwaniu procesu przed tym krokiem poprzedni
+zbiór pozostaje aktywny. Po zatwierdzeniu magazyn kończy przenoszenie
+plików i usuwanie starych notatek przy następnym dostępie. Test
+`node --import tsx tests/state.test.ts` w katalogu console przerywa proces
+przed zatwierdzeniem, po przeniesieniu pierwszego pliku i podczas sprzątania.
+Gwarancja dotyczy notatek. Graf i skille mają odrębne etapy odtwarzania.
+Nie testowano zaniku zasilania.

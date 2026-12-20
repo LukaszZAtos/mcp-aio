@@ -1831,7 +1831,7 @@ let sourceHome = ''
 // R344: memory save dedupes near-identical facts and supersedes contradicting
 // facts instead of returning both as current. Offline, no model or network.
 {
-  for (const phase of ['before', 'after', 'linked']) {
+  for (const phase of ['before', 'after', 'linked', 'restore-after', 'restore-before', 'restore-cleanup']) {
     const dir = join(root, 'memory-interrupt-' + phase)
     const reader = new MemoryStore(dir)
     await reader.init()
@@ -1843,6 +1843,28 @@ let sourceHome = ''
       child.once('exit', resolve)
     })
     assert.equal(code, 77, 'worker interrupted at target rename')
+    if (phase.startsWith('restore-')) {
+      const expected = phase === 'restore-before' ? ['old'] : ['new', 'other']
+      assert.deepEqual((await reader.list()).map(record => record.key).sort(), expected)
+      const reopened = new MemoryStore(dir)
+      await reopened.init()
+      assert.deepEqual((await reopened.list()).map(record => record.key).sort(), expected)
+      assert.ok(!(await readdir(dir)).some(name => name.startsWith('.memory-restore-')))
+      await assert.rejects(stat(join(dir, '.locks', 'memory-restore-stage')), { code: 'ENOENT' })
+      if (phase === 'restore-cleanup') {
+        const original = await reopened.list()
+        const note = original[0]!
+        await assert.rejects(reopened.replaceAll([note, note]), /duplicate_memory_restore_key/)
+        await assert.rejects(reopened.replaceAll([note, { ...note, key: '/' }]), /invalid_memory_restore_record/)
+        const collision = join(dir, Buffer.from('blocked').toString('base64url') + '.json')
+        await mkdir(collision)
+        await assert.rejects(reopened.replaceAll([{ ...note, key: 'blocked' }]), /invalid_memory_restore_destination/)
+        assert.deepEqual(await reopened.list(), original)
+        await reopened.replaceAll([])
+        assert.deepEqual(await reopened.list(), [])
+      }
+      continue
+    }
     const pending = join(dir, '.pending-supersession')
     assert.doesNotMatch(await readFile(pending, 'utf8'), /Rome|Milan/)
     if (phase === 'linked') await new MemoryStore(dir).init()

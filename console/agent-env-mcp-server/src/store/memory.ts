@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readdir, stat, unlink } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
@@ -118,12 +118,26 @@ export class MemoryStore {
     return join(this.dir, '.pending-supersession')
   }
 
+  private get stagingPath(): string {
+    return join(this.lockDir, 'memory-restore-stage')
+  }
+
+  private get readyPath(): string {
+    return join(this.dir, '.memory-restore-ready')
+  }
+
+  private hasPendingWrite(): boolean {
+    return existsSync(this.pendingPath) || existsSync(this.readyPath) || existsSync(this.stagingPath)
+  }
+
   private async recoverIfPending(): Promise<void> {
-    if (existsSync(this.pendingPath)) await this.withWriter(async () => {})
+    if (this.hasPendingWrite()) await this.withWriter(async () => {})
   }
 
   private withWriter<T>(operation: () => Promise<T>): Promise<T> {
     return withLock(this.lockDir, 'memory-write', async () => {
+      if (existsSync(this.stagingPath)) await rm(this.stagingPath, { recursive: true })
+      if (existsSync(this.readyPath)) await this.finishRestore()
       const raw = await readTextFile(this.pendingPath)
       if (raw !== null) {
         const pending = JSON.parse(raw)
@@ -388,7 +402,7 @@ export class MemoryStore {
     // A writer may have started and finished during the scan. Retry under
     // the writer lock only when the directory changed or a commit is pending.
     const after = await stat(this.dir, { bigint: true })
-    if (before.mtimeNs !== after.mtimeNs || before.ino !== after.ino || existsSync(this.pendingPath)) {
+    if (before.mtimeNs !== after.mtimeNs || before.ino !== after.ino || this.hasPendingWrite()) {
       return this.withWriter(() => this.readRecords(options))
     }
     return records
@@ -500,24 +514,56 @@ export class MemoryStore {
     })
   }
 
+  // The committed manifest remains intact while files move into place.
+  // Recovery skips completed moves and retries cleanup before admitting writes.
+  private async finishRestore(): Promise<void> {
+    const manifest = JSON.parse(await readFile(join(this.readyPath, 'manifest'), 'utf8'))
+    if (manifest?.version !== 1 || !Array.isArray(manifest.files) ||
+        !manifest.files.every((name: unknown) => typeof name === 'string' && /^[A-Za-z0-9_-]+\.json$/.test(name))) {
+      throw new Error('invalid_memory_restore')
+    }
+    const targets = new Set<string>(manifest.files)
+    const remaining = new Set(await readdir(this.readyPath))
+    for (const name of targets) {
+      const destination = join(this.dir, name)
+      if (remaining.has(name)) await rename(join(this.readyPath, name), destination)
+      else if (!(await stat(destination)).isFile()) throw new Error('missing_memory_restore_record')
+    }
+    for (const entry of await readdir(this.dir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.json') && !targets.has(entry.name)) {
+        await unlink(join(this.dir, entry.name))
+      }
+    }
+    // Move the marker out of the committed state before removing it.
+    await rename(this.readyPath, this.stagingPath)
+    await rm(this.stagingPath, { recursive: true })
+  }
+
   async replaceAll(records: MemoryRecord[]): Promise<void> {
     await ensureDir(this.dir)
     await this.withWriter(async () => {
-      const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
-      const targetFiles = new Set<string>()
-      for (const rec of records) {
-        const normalized = normalizeMemoryRecord(rec)
-        if (!normalized) continue
-        const fileName = keyToFileName(normalized.key)
-        targetFiles.add(fileName)
-        await writeFileAtomic(join(this.dir, fileName), JSON.stringify(normalized, null, 2))
-      }
-      for (const entry of entries) {
-        if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-        if (!targetFiles.has(entry.name)) {
-          await unlink(join(this.dir, entry.name)).catch(() => undefined)
+      const files = new Set<string>()
+      await mkdir(this.stagingPath, { mode: 0o700 })
+      try {
+        for (const rec of records) {
+          const normalized = normalizeMemoryRecord(rec)
+          if (!normalized?.key || typeof rec.value !== 'string') throw new Error('invalid_memory_restore_record')
+          const name = keyToFileName(normalized.key)
+          if (files.has(name)) throw new Error('duplicate_memory_restore_key')
+          files.add(name)
+          await writeFile(join(this.stagingPath, name), JSON.stringify(normalized, null, 2), { mode: 0o600 })
         }
+        // A directory collision would otherwise make every later recovery fail.
+        for (const entry of await readdir(this.dir, { withFileTypes: true })) {
+          if (files.has(entry.name) && !entry.isFile()) throw new Error('invalid_memory_restore_destination')
+        }
+        await writeFile(join(this.stagingPath, 'manifest'), JSON.stringify({ version: 1, files: [...files] }), { mode: 0o600 })
+        await rename(this.stagingPath, this.readyPath)
+      } catch (error) {
+        await rm(this.stagingPath, { recursive: true, force: true })
+        throw error
       }
+      await this.finishRestore()
     })
   }
 }
