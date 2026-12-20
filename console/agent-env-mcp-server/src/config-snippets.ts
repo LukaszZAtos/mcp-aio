@@ -121,7 +121,7 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
     return `# ${note}\n[mcp_servers.${SERVER_NAME}]\ncommand = "node"\nargs = [${args.map(quoteToml).join(', ')}]\nenv = { AGENT_ENV_HOME = ${quoteToml(env.AGENT_ENV_HOME)}, AGENT_ENV_WORKSPACE_DIR = ${quoteToml(env.AGENT_ENV_WORKSPACE_DIR)} }\n`
   }
 
-  if (normalized === 'openclaw' || normalized === 'opencode') {
+  if ((normalized === 'openclaw' || normalized === 'opencode') && remote) {
     const header = tokenVar ? (normalized === 'opencode' ? `Bearer \${env:${tokenVar}}` : `Bearer \${${tokenVar}}`) : undefined
     const entry = {
       ...(normalized === 'opencode' ? { type: 'remote' } : {}),

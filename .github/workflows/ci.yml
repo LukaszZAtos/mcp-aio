@@ -565,6 +565,39 @@ jobs:
       - name: Run the same suite against the installed copy
         run: npm run smoke
 
+  install-matrix:
+    name: Host install matrix
+    # R388: proves a new user can install the server from a clean temporary
+    # directory with an empty npm cache: the npx rows and every generated host
+    # config row. The Docker rows run only when an image is built in this same
+    # job; otherwise the script prints SKIP with the reason and exits 0.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            console/package-lock.json
+            agent-env-mcp-server/package-lock.json
+      - name: Install console dependencies
+        working-directory: console
+        run: npm ci
+      - name: Build the console CLI the config rows name
+        working-directory: console
+        run: npm run build:server
+      - name: Install standalone server dependencies for the local npx fallback
+        working-directory: agent-env-mcp-server
+        run: npm ci
+      - name: Run the clean install matrix
+        run: node console/scripts/install-matrix.mjs
+
   agent-ux-eval:
     name: Agent UX evaluation
     runs-on: ubuntu-latest

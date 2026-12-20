@@ -19,6 +19,48 @@ default is `gateway`, which exposes five tools: four meta-tools (`tool_search`,
 - Profile lock: a token can be locked to a profile or a group list. The server
   then clamps the requested profile and sends `X-MCP-Token-Policy-Clamped: true`.
 
+## Install matrix
+
+`console/scripts/install-matrix.mjs` tests the same rows from a throwaway
+directory with an empty npm cache, and the `Host install matrix` CI job runs it
+on every push. The table below is checked against the script's generated table,
+so this claim and the test cannot drift.
+
+<!-- install-matrix:start -->
+| Target | Local command | Remote URL | Config format |
+| --- | --- | --- | --- |
+| npx | npx -y mcp-aio@0.1.73 --help | - | npm/npx |
+| docker | docker run --rm mcp-aio-console:ci --help | - | docker |
+| claude-code | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| codex | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | TOML |
+| cursor | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| vscode | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| windsurf | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| gemini-cli | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| copilot-cli | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| goose | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | YAML |
+| inspector | npx @modelcontextprotocol/inspector --cli --transport http --server-url https://mcp.zielu.uk/mcp?profile=gateway --method tools/list | https://mcp.zielu.uk/mcp?profile=gateway | CLI |
+| claude-desktop | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| zed | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| continue | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| hermes | - | https://mcp.zielu.uk/mcp?profile=gateway | YAML |
+| kiro | - | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| openclaw | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| opencode | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| antigravity | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | JSON |
+| grok-build | node console/dist-server/stdio.mjs --profile gateway | https://mcp.zielu.uk/mcp?profile=gateway | TOML |
+| postman | - | https://mcp.zielu.uk/mcp?profile=gateway | app/portal |
+| microsoft-365-copilot | - | https://mcp.zielu.uk/mcp?profile=gateway | app/portal |
+<!-- install-matrix:end -->
+
+The local command column is `node console/dist-server/stdio.mjs --profile gateway`
+for hosts that generate a stdio entry. Hermes, Kiro, Postman and Microsoft 365
+Copilot generate remote or portal entries and have no local command in this
+matrix. The `npx` row runs `npx -y mcp-aio@0.1.73 --help`; because `mcp-aio@0.1.73`
+is not published on npm yet (E404), the script also runs the same clean npx
+flow against the packed local server tarball and records both results in the
+proof. The Docker row is skipped unless an image is built in the same job.
+
 ## Agent setup: one command that detects the host
 
 The CLI installer detects an installed host from its command or an explicit

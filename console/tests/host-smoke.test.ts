@@ -440,6 +440,11 @@ async function main(): Promise<void> {
       assert.ok(tokenSnippet && !/aenv_[0-9a-f]/.test(tokenSnippet), `R313: config ${host} token variant keeps only an env reference`)
       const localSnippet = renderConfigSnippet(host, entry)
       assert.ok(localSnippet && !localSnippet.startsWith('Unknown'), `R313: config ${host} renders a local snippet`)
+      if (host === 'openclaw' || host === 'opencode') {
+        const localEntry = JSON.parse(localSnippet ?? '{}').mcpServers?.['mcp-aio']
+        assert.equal(localEntry?.command, 'node', `R388: config ${host} without --oauth renders the local node command`)
+        assert.deepEqual(localEntry?.args, [entry, '--profile', 'gateway'], `R388: config ${host} local args name the entry and gateway profile`)
+      }
       const legacyRemote = renderHostConfig(host, entry, { remote: true })
       assert.ok(legacyRemote && !legacyRemote.startsWith('Unknown host'), `R313: --config ${host} renders a remote snippet`)
       const doc = await readFile(join('docs', 'hosts', `${host}.md`), 'utf8')
