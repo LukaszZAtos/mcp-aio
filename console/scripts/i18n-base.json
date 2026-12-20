@@ -8223,5 +8223,10 @@
     "key": "inference.probeCost",
     "pl": "Automonitor odświeża tylko raport. Ręczna sonda odpytuje do dwóch modeli każdego aktywnego zewnętrznego dostawcy i może wiązać się z opłatami.",
     "en": "Auto-monitor only refreshes the report. A manual probe calls up to two models per active external provider and may incur charges."
+  },
+  {
+    "key": "inference.probeConfigurationChanged",
+    "pl": "Konfiguracja dostawcy zmieniła się przed rozpoczęciem sondy.",
+    "en": "Provider configuration changed before the probe started."
   }
 ]

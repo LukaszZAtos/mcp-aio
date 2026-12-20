@@ -29,7 +29,7 @@ export function localizeServerText(text: string, lang: ServerLang): string {
 
 function walk(value: unknown, lang: ServerLang, keyName?: string): unknown {
   if (typeof value === 'string') {
-    return keyName === 'error' || keyName === 'message' ? localizeServerText(value, lang) : value
+    return keyName === 'error' || keyName === 'message' || keyName === 'errorExcerpt' ? localizeServerText(value, lang) : value
   }
   if (Array.isArray(value)) return value.map((item) => walk(item, lang, keyName))
   if (!value || typeof value !== 'object') return value

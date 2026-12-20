@@ -1646,6 +1646,7 @@ export const pl = {
   'ai-skill-approval-changed': 'Zmienił się status zatwierdzenia automatycznie wybranego skilla. Uruchom zadanie ponownie.',
   'inference.noProbeTargets': 'Brak aktywnych zewnętrznych dostawców z kluczem API. Dla Gemini użyj testu połączenia.',
   'inference.probeCost': 'Automonitor odświeża tylko raport. Ręczna sonda odpytuje do dwóch modeli każdego aktywnego zewnętrznego dostawcy i może wiązać się z opłatami.',
+  'inference.probeConfigurationChanged': 'Konfiguracja dostawcy zmieniła się przed rozpoczęciem sondy.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> cel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} linii, {3} zn.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} wywołań, p95 {3} ms, błędy {4}%',

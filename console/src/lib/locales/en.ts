@@ -1648,6 +1648,7 @@ export const en: Record<keyof typeof pl, string> = {
   'ai-skill-approval-changed': 'Approval changed for the automatically selected skill. Submit the run again.',
   'inference.noProbeTargets': 'No enabled external providers have an API key. For Gemini, use the connection test.',
   'inference.probeCost': 'Auto-monitor only refreshes the report. A manual probe calls up to two models per active external provider and may incur charges.',
+  'inference.probeConfigurationChanged': 'Provider configuration changed before the probe started.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> goal: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lines, {3} chars)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} calls, p95 {3} ms, errors {4}%',

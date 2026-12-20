@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { UnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
+import { localizeServerErrorPayload } from '../src/server/error-i18n.js'
 import { InferenceLatencyMonitorStore } from '../src/server/latency-monitor.js'
 
 test('latency reports distinguish measured TTFT from missing and legacy estimates', async () => {
@@ -110,7 +111,11 @@ test('overlapping benchmark requests share model calls only within one provider 
     const stale = store.runEndpointProbe({ model: 'first' })
     provider.updatedAt = 'two'
     const fresh = store.runEndpointProbe({ model: 'first' })
-    assert.equal((await stale)[0]!.status, 'error')
+    const skipped = (await stale)[0]!
+    assert.equal(skipped.status, 'error')
+    assert.deepEqual(localizeServerErrorPayload({ samples: [{ errorExcerpt: skipped.errorExcerpt }] }, 'pl'), {
+      samples: [{ errorExcerpt: 'Konfiguracja dostawcy zmieniła się przed rozpoczęciem sondy.' }],
+    })
     assert.equal((await fresh)[0]!.status, 'ok')
     assert.equal(calls.length, 4)
     provider.models = ['first', ' first ']

@@ -1,5 +1,9 @@
 [
  [
+  "Provider configuration changed before the probe started.",
+  "inference.probeConfigurationChanged"
+ ],
+ [
   "Session expired: the server restarted, the session timed out, or it was evicted. Start over with a new initialize request.",
   "sesja-wygasla-serwer-zostal-uruchomiony-sx6a28"
  ],
