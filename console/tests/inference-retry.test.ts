@@ -215,6 +215,48 @@ try {
     name: 'Test', baseUrl: 'http://127.0.0.1:8080/v1', apiFormat: 'openai-compatible',
     defaultModel: 'first', secretName: 'probe-key',
   })
+  const previousEnv = process.env.TEST_BATCH_PROVIDER_API_KEY
+  try {
+    process.env.TEST_BATCH_PROVIDER_API_KEY = 'test-env-placeholder'
+    const second = await store.add({
+      name: 'Shared credential', baseUrl: 'http://127.0.0.1:8081/v1', apiFormat: 'openai-compatible',
+      defaultModel: 'second', secretName: 'PROBE-KEY', envVarName: 'TEST_BATCH_PROVIDER_API_KEY',
+    })
+    await secrets.set({ name: 'unrelated', value: 'test-unrelated-placeholder' })
+    const availability = secrets.availability.bind(secrets)
+    const get = secrets.get.bind(secrets)
+    let batches = 0
+    secrets.availability = async names => {
+      batches++
+      assert.deepEqual([...new Set(names)], ['probe-key'])
+      return availability(names)
+    }
+    secrets.get = async () => { throw new Error('individual lookup during batch listing') }
+    const admin = await store.listForAdmin()
+    assert.equal(batches, 1)
+    assert.deepEqual(admin.availableSecrets, ['probe-key', 'unrelated'])
+    assert.equal(admin.providers.filter(p => p.credentialSource === 'secret_store').length, 2)
+    assert.ok(!JSON.stringify(admin).includes('test-unrelated-placeholder'))
+    assert.ok(!JSON.stringify(admin).includes('test-env-placeholder'))
+    assert.ok(!JSON.stringify(admin).includes('"fixture"'))
+    await secrets.remove('probe-key')
+    const afterRemoval = await store.list()
+    assert.equal(batches, 2)
+    assert.ok(!('availableSecrets' in afterRemoval))
+    assert.ok(!JSON.stringify(afterRemoval).includes('unrelated'))
+    assert.equal(afterRemoval.providers.find(p => p.id === id)?.credentialSource, 'missing')
+    assert.equal(afterRemoval.providers.find(p => p.id === second.id)?.credentialSource, 'env')
+    await secrets.set({ name: 'probe-key', value: '   ' })
+    assert.equal((await store.list()).providers.find(p => p.id === id)?.configured, false)
+    await secrets.set({ name: 'probe-key', value: 'fixture', overwrite: true })
+    assert.equal((await store.list()).providers.find(p => p.id === id)?.configured, true)
+    secrets.get = get
+    secrets.availability = availability
+    console.log('PASS one provider credential snapshot, case folding, env fallback and immediate rotation')
+  } finally {
+    if (previousEnv === undefined) delete process.env.TEST_BATCH_PROVIDER_API_KEY
+    else process.env.TEST_BATCH_PROVIDER_API_KEY = previousEnv
+  }
   const models = () => Response.json({ data: [{ id: 'discovered' }] })
   const success = () => Response.json({ choices: [{ message: { content: 'OK' } }] })
   globalThis.fetch = async (_, options) => options?.method === 'GET' ? models() : success()

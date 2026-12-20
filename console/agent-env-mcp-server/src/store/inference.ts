@@ -472,65 +472,74 @@ export class InferenceProviderStore {
     await writeFileAtomic(this.filePath, `${JSON.stringify(data, null, 2)}\n`)
   }
 
+  private environmentKey(provider: InferenceProviderRecord): string | null {
+    const name = provider.apiFormat === 'gemini' && provider.builtin
+      ? 'GEMINI_API_KEY'
+      : provider.envVarName && validateSafeEnvVarName(provider.envVarName)
+    const value = name ? process.env[name]?.trim() : undefined
+    return value && value !== 'MY_GEMINI_API_KEY' ? value : null
+  }
+
+  private secretName(provider: InferenceProviderRecord): string | null {
+    if (provider.apiFormat === 'gemini' && provider.builtin) return null
+    return provider.secretName?.trim().toLowerCase() || null
+  }
+
   async resolveCredentials(provider: InferenceProviderRecord): Promise<{
     apiKey: string | null
     source: 'env' | 'secret_store' | 'missing'
   }> {
-    if (provider.apiFormat === 'gemini' && provider.builtin) {
-      const key = process.env.GEMINI_API_KEY?.trim() ?? ''
-      if (key && key !== 'MY_GEMINI_API_KEY') {
-        return { apiKey: key, source: 'env' }
-      }
-      return { apiKey: null, source: 'missing' }
-    }
-
-    if (provider.secretName) {
-      const stored = await this.secrets.get(provider.secretName)
-      if (stored && stored.trim()) {
-        return { apiKey: stored.trim(), source: 'secret_store' }
-      }
-    }
-
-    if (provider.envVarName) {
-      const safeEnv = validateSafeEnvVarName(provider.envVarName)
-      if (safeEnv) {
-        const val = process.env[safeEnv]?.trim() ?? ''
-        if (val && val !== 'MY_GEMINI_API_KEY') {
-          return { apiKey: val, source: 'env' }
-        }
-      }
-    }
-
-    return { apiKey: null, source: 'missing' }
+    const name = this.secretName(provider)
+    const stored = name && (await this.secrets.get(name))?.trim()
+    if (stored) return { apiKey: stored, source: 'secret_store' }
+    const apiKey = this.environmentKey(provider)
+    return { apiKey, source: apiKey ? 'env' : 'missing' }
   }
 
   private async toPublicView(
     provider: InferenceProviderRecord,
     defaultProviderId: string,
+    configured?: ReadonlySet<string>,
   ): Promise<InferenceProviderPublicView> {
-    const creds = await this.resolveCredentials(provider)
+    const name = this.secretName(provider)
+    let source: InferenceProviderPublicView['credentialSource']
+    if (!configured) source = (await this.resolveCredentials(provider)).source
+    else if (name && configured.has(name)) source = 'secret_store'
+    else source = this.environmentKey(provider) ? 'env' : 'missing'
     return {
       ...provider,
-      configured: Boolean(creds.apiKey),
-      credentialSource: creds.source,
+      configured: source !== 'missing',
+      credentialSource: source,
       isDefault: provider.id === defaultProviderId,
     }
   }
 
-  async list(): Promise<{
-    providers: InferenceProviderPublicView[]
-    defaultProviderId: string
-    anyConfigured: boolean
-    presets: InferenceProviderPreset[]
-  }> {
+  private async providerSnapshot(includeNames: boolean) {
     const data = await this.load()
-    const views = await Promise.all(data.providers.map((p) => this.toPublicView(p, data.defaultProviderId)))
+    const names = data.providers.map(p => this.secretName(p)).filter((name): name is string => !!name)
+    const availability = includeNames || names.length
+      ? await this.secrets.availability(names)
+      : { configured: new Set<string>(), names: [] }
+    const views = await Promise.all(data.providers.map(p =>
+      this.toPublicView(p, data.defaultProviderId, availability.configured)))
     return {
-      providers: views,
-      defaultProviderId: data.defaultProviderId,
-      anyConfigured: views.some((v) => v.enabled && v.configured),
-      presets: INFERENCE_PROVIDER_PRESETS,
+      state: {
+        providers: views,
+        defaultProviderId: data.defaultProviderId,
+        anyConfigured: views.some(v => v.enabled && v.configured),
+        presets: INFERENCE_PROVIDER_PRESETS,
+      },
+      names: availability.names,
     }
+  }
+
+  async list() {
+    return (await this.providerSnapshot(false)).state
+  }
+
+  async listForAdmin() {
+    const { state, names } = await this.providerSnapshot(true)
+    return { ...state, availableSecrets: names }
   }
 
   async get(id: string): Promise<InferenceProviderRecord | null> {

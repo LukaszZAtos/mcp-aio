@@ -993,3 +993,18 @@ dostępie endpoint pomija odczyt danych dostawców, źródeł, sekretów,
 tokenów i ewaluacji przeznaczonych dla operatora. Test
 `node --import tsx tests/overview-recovery.test.ts` w katalogu `console`
 sprawdza współdzielenie próby oraz powrót po niedostępności Dockera.
+
+### Etap 5. Jeden odczyt magazynu na listę dostawców
+
+Dla jednego wywołania panelu lista dostawców i nazwy dostępnych sekretów
+pochodzą z jednego odczytu magazynu. Kontrola konfiguracji sprawdza każdą
+wskazaną nazwę raz i zwraca jedynie informację o dostępności. Zwykła
+lista dostawców nie zwraca wykazu sekretów. Kolejne żądanie ponownie
+sprawdza konfigurację, także po rotacji klucza.
+
+Pomiar odniesienia z 20 grudnia 2026 na `2cab10cf` obejmował równoległe
+odczyty obu endpointów przez HTTPS, jedną parę na rozgrzanie i 30 kolejnych
+par z 3 sekundami przerwy. Wszystkie 62 żądania zwróciły HTTP 200.
+Mediana i P95 po rozgrzaniu wyniosły 1268,5 i 2203 ms dla `/api/overview`
+oraz 300 i 766 ms dla `/api/inference/providers`. P95 to 29. wynik
+z 30 po uporządkowaniu rosnąco. Serwer równolegle obsługiwał zadania CI.

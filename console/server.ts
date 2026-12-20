@@ -3201,7 +3201,6 @@ export async function createMcpAioApp(
         graphEdges,
         dockerAvailable,
         sources,
-        secrets,
         tokens,
         inferenceState,
         ownRuns,
@@ -3220,9 +3219,8 @@ export async function createMcpAioApp(
         stores.graph.listEdges(),
         stores.apps.dashboardAvailability(),
         operator ? stores.sources.list() : [],
-        operator ? stores.secrets.names() : [],
         operator ? stores.tokens.list() : [],
-        operator ? stores.inference.list() : null,
+        operator ? stores.inference.listForAdmin() : null,
         access.operator ? Promise.resolve([]) : stores.runs.list(200, access),
         access.operator ? Promise.resolve([]) : stores.traces.read({ limit: 5000, access }),
       ])
@@ -3309,7 +3307,7 @@ export async function createMcpAioApp(
               : null,
           graphEdges: graphEdges.length,
           sources: operator ? sources.length : 0,
-          secrets: operator ? secrets.length : 0,
+          secrets: inferenceState?.availableSecrets.length ?? 0,
           tokens: operator ? tokens.filter((t) => t.active).length : 0,
           dockerAvailable,
         },
@@ -9120,11 +9118,7 @@ export async function createMcpAioApp(
 
   // --- Multi-Provider AI Inference REST API ---
   app.get('/api/inference/providers', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
-    const [state, secretMeta] = await Promise.all([stores.inference.list(), stores.secrets.list()])
-    sendRedactedJson(res, 200, {
-      ...state,
-      availableSecrets: secretMeta.map((s) => s.name),
-    })
+    sendRedactedJson(res, 200, await stores.inference.listForAdmin())
   })
 
   app.post('/api/inference/providers', requireScope('admin'), async (req, res) => {

@@ -168,6 +168,10 @@ export class SecretStore {
     const normalized = name.trim().toLowerCase()
     if (!normalized) return null
     const data = await this.load()
+    return this.readEntry(data, normalized)
+  }
+
+  private async readEntry(data: SecretsFileShape, normalized: string): Promise<string | null> {
     const entry = data.secrets[normalized]
     if (!entry) return null
     const key = await this.getMasterKey()
@@ -175,6 +179,19 @@ export class SecretStore {
       return this.decrypt(entry, key)
     } catch {
       return null
+    }
+  }
+
+  // Check only referenced entries. No plaintext or key material leaves this method.
+  async availability(names: string[]): Promise<{ configured: Set<string>; names: string[] }> {
+    const data = await this.load()
+    const configured = new Set<string>()
+    for (const name of new Set(names.map(n => n.trim().toLowerCase()).filter(Boolean))) {
+      if ((await this.readEntry(data, name))?.trim()) configured.add(name)
+    }
+    return {
+      configured,
+      names: Object.values(data.secrets).map(entry => entry.name).sort((a, b) => a.localeCompare(b)),
     }
   }
 
