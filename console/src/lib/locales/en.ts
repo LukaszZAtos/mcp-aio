@@ -1334,7 +1334,7 @@ export const en: Record<keyof typeof pl, string> = {
   'r130.broadcastSync': 'BroadcastChannel state sync (rev #{rev})',
   'r130.cfAccountDescription': 'Cloudflare Account ID',
   'settings.autoUpdateHeading': 'Automatic updates',
-  'settings.autoUpdateHelp': 'The server checks the {branch} branch on GitHub every {hours} h, builds the new version and restarts on it after a health check. Off by default.',
+  'settings.autoUpdateHelp': 'The server checks the {branch} branch on GitHub every {hours} h, verifies the signed manifest, builds the new version and restarts on it after a health check. On by default.',
   'settings.autoUpdateForbidden': 'Viewing update status requires administrator permission.',
   'settings.autoUpdateUnavailable': 'Could not read the update status.',
   'settings.autoUpdateLoading': 'Checking update status…',

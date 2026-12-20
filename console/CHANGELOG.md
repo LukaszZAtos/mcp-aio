@@ -55,6 +55,22 @@ Notable changes to the operator console in `console/`. The format follows
 - Validate server error translations against the runtime mapping. Restore the
   missing upstream storage error in all six languages.
 
+### Automatic updates (R382)
+
+Automatic updates are on by default and check `main` every 12 hours with no
+configuration. A cycle now checks the tarball size and interrupted transfer,
+and verifies the signed release manifest when one is published: canonical JSON,
+tree digest, trusted Ed25519 key, commit, package versions, file hashes and
+unlisted files, before build and before the `current` switch. A bad signature,
+missing trusted key, half-downloaded archive or failed health check refuses the
+update with one readable reason, keeps the old build active, logs the reason,
+and writes `state.json` through a temporary file and rename. Added the root
+`release-public-keys.json` registry (empty until the release key is added) and
+`console/src/server/release-manifest.ts`. Settings help is updated in all six
+languages. `console/docs/auto-update.md`, the README and operator runbook section
+48 describe the current path. Proof with five local dry runs:
+`console/docs/proof/r382-auto-update-dry-run.md`.
+
 ### RAG question matching
 
 - Filter question words before normalization and after translation, keeping

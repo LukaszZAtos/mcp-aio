@@ -3,9 +3,13 @@
 Design of the signed release manifest for `mcp-aio` (G7 in
 `console/docs/roadmap-2026-12-next.md`, the part that does not need decision
 D3), plus the release SBOM and digest-pin additions from R228 (T12 and T14).
-**This document does not enforce anything in auto-update or `upgrade` yet**:
-both still work as before, and enforcement is a separate step after D3.
-Fixture test: `console/tests/release-manifest.test.ts`.
+**R382 added verification to auto-update when a manifest is present**: the
+signature, key, commit, version and file digests are checked before npm and
+before the `current` switch, with a one-line refusal on any error. `upgrade`
+still works as before, and the key registry is empty until D3 adds a
+production key, so a manifest on `main` is refused with `MANIFEST_KEY_UNKNOWN`
+until then. Fixture test: `console/tests/release-manifest.test.ts`; auto-update
+cases: `console/tests/restart-continuity.test.ts`.
 
 ## Goal
 
@@ -81,10 +85,11 @@ a key missing from the trusted registry is `MANIFEST_KEY_UNKNOWN`.
 
 ## Public key and trust
 
-- **Trust anchor (planned):** `release-public-keys.json` is designed to ship in
-  the installed package (`agent-env-mcp-server` and the console) and in the
-  repository root. It is not in the repository or the tarball yet: creating the
-  production key pair and adding the public-key registry is part of decision D3.
+- **Trust anchor:** `release-public-keys.json` ships in the repository root
+  and is copied to `/app/release-public-keys.json` in the console image. R382
+  ships it with `"keys": []`: creating the production key pair and adding the
+  public key to the registry is still part of decision D3, and until then an
+  available manifest is refused with `MANIFEST_KEY_UNKNOWN`.
   Verification reads the **installed** copy from the package or image, not the
   copy from a downloaded tarball; otherwise a compromised branch could replace
   the key together with the code.
@@ -175,8 +180,9 @@ the code and a short reason without secrets.
    `publish:registry --dry-run` without an installed `mcp-publisher`, and the
    release workflow order (sign before the presence check).
 
-The test does not touch `console/src/server/auto-update.ts` or
-`agent-env-mcp-server/src/upgrade.ts`.
+This fixture test does not touch `console/src/server/auto-update.ts` or
+`agent-env-mcp-server/src/upgrade.ts`; the auto-update verifier is covered in
+`console/tests/restart-continuity.test.ts` and `console/src/server/release-manifest.ts`.
 
 ## CycloneDX SBOM and attestation (R228 / T12)
 

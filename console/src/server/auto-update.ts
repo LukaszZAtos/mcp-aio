@@ -1,16 +1,19 @@
 /**
  * R148: opt-in self-update for the Node/Docker console process.
  *
- * Disabled unless AGENT_ENV_AUTO_UPDATE=1. Every interval it asks GitHub for
- * the tip of one fixed repository (LukaszZAtos/mcp-aio, HTTPS only), downloads
- * that exact commit as a tarball, builds it in a version directory, starts it
- * on a temporary port to prove /api/health answers, then switches the `current`
- * symlink and asks the running process to restart. Data lives in AGENT_ENV_HOME
- * outside the auto-update directory and is never replaced.
+ * R382: enabled by default (set AGENT_ENV_AUTO_UPDATE=0 to opt out). Every 12
+ * hours it asks GitHub for the tip of one fixed repository
+ * (LukaszZAtos/mcp-aio, HTTPS only), downloads that exact commit as a tarball,
+ * verifies the signed release manifest when one is published, builds it in a
+ * version directory, starts it on a temporary port to prove /api/health
+ * answers, then switches the `current` symlink and asks the running process to
+ * restart. Data lives in AGENT_ENV_HOME outside the auto-update directory and
+ * is never replaced.
  *
- * Any failure keeps the previous version active, records a redacted reason and
- * backs off until the next interval. After three failed attempts for the same
- * SHA it stops until GitHub reports a different SHA.
+ * Any failure refuses the update, keeps the previous version active, records a
+ * redacted one-line reason and backs off until the next interval. After three
+ * failed attempts for the same SHA it stops until GitHub reports a different
+ * SHA.
  */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -19,11 +22,23 @@ import { mkdir, readFile, readlink, rename, rm, symlink, writeFile } from 'node:
 import { createServer as createNetServer } from 'node:net'
 import { dirname, join } from 'node:path'
 
+import {
+  loadTrustedReleaseKeys,
+  RELEASE_MANIFEST_FILE,
+  RELEASE_SIGNATURE_FILE,
+  verifyManifestPackageVersions,
+  verifyReleaseManifestSignature,
+  verifyReleaseTree,
+  type ReleaseManifest,
+  type TrustedReleaseKey,
+} from './release-manifest.js'
+
 export const AUTO_UPDATE_OWNER = 'LukaszZAtos'
 export const AUTO_UPDATE_REPO = 'mcp-aio'
 export const AUTO_UPDATE_MAX_ATTEMPTS = 3
 const GITHUB_API = 'https://api.github.com'
 const GITHUB_CODELOAD = 'https://codeload.github.com'
+const GITHUB_RAW = 'https://raw.githubusercontent.com'
 const SHA_RE = /^[0-9a-f]{40}$/
 const BRANCH_RE = /^[A-Za-z0-9._/-]+$/
 
@@ -67,6 +82,16 @@ export interface AutoUpdateRestartContext {
   previousSha: string | null
 }
 
+export interface AutoUpdateManifestOptions {
+  /** Manifest base URL; defaults to the raw GitHub file for the exact commit SHA. */
+  baseUrl?: string
+  /** Trusted keys for tests and local dry runs; otherwise read the installed registry. */
+  trustedKeys?: TrustedReleaseKey[]
+  trustedKeysFile?: string
+  /** Refuse when the manifest is missing instead of the HTTPS + health-check path. */
+  require?: boolean
+}
+
 export interface AutoUpdateDeps {
   fetch?: typeof globalThis.fetch
   runCommand?: (command: string, args: string[], cwd: string) => Promise<void>
@@ -78,11 +103,13 @@ export interface AutoUpdateDeps {
   initialDelayMs?: number
   healthTimeoutMs?: number
   freePort?: () => Promise<number>
+  manifest?: AutoUpdateManifestOptions
 }
 
-function parseBoolean(raw: string | undefined): boolean {
+function parseAutoUpdateEnabled(raw: string | undefined): boolean {
   const value = raw?.trim().toLowerCase()
-  return value === '1' || value === 'true'
+  if (!value) return true
+  return value === '1' || value === 'true' || value === 'on' || value === 'yes'
 }
 
 function parseIntervalHours(raw: string | undefined): number {
@@ -94,7 +121,7 @@ function parseIntervalHours(raw: string | undefined): number {
 export function readAutoUpdateConfig(env: NodeJS.ProcessEnv = process.env, home: string): AutoUpdateConfig {
   const rawBranch = env.AGENT_ENV_AUTO_UPDATE_BRANCH?.trim()
   return {
-    enabled: parseBoolean(env.AGENT_ENV_AUTO_UPDATE),
+    enabled: parseAutoUpdateEnabled(env.AGENT_ENV_AUTO_UPDATE),
     intervalHours: parseIntervalHours(env.AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS),
     branch: rawBranch && BRANCH_RE.test(rawBranch) && !rawBranch.includes('..') ? rawBranch : 'main',
     dir: env.AGENT_ENV_AUTO_UPDATE_DIR?.trim() || join(home, 'auto-update'),
@@ -152,8 +179,17 @@ function isState(value: unknown): value is AutoUpdateState {
 async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const temp = `${path}.${randomBytes(6).toString('hex')}.tmp`
-  await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })
-  await rename(temp, path)
+  try {
+    await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })
+    await rename(temp, path)
+  } catch (error) {
+    await rm(temp, { force: true })
+    throw error
+  }
+}
+
+function oneLine(text: string): string {
+  return text.replace(/\s*\r?\n\s*/g, ' ').trim()
 }
 
 async function resolveFreePort(): Promise<number> {
@@ -391,7 +427,63 @@ export class AutoUpdateManager {
     }
   }
 
-  private async downloadAndPrepare(sha: string): Promise<string> {
+  private async manifestTrustedKeys(): Promise<TrustedReleaseKey[]> {
+    if (this.deps.manifest?.trustedKeys) return this.deps.manifest.trustedKeys
+    const explicit = this.deps.manifest?.trustedKeysFile
+    const candidates = explicit
+      ? [explicit]
+      : [join(process.cwd(), 'release-public-keys.json'), join(process.cwd(), '..', 'release-public-keys.json')]
+    for (const path of candidates) {
+      if (!explicit && !existsSync(path)) continue
+      const keys = await loadTrustedReleaseKeys(path)
+      if (keys.length > 0 || explicit) return keys
+    }
+    return []
+  }
+
+  private async fetchSignedManifest(sha: string): Promise<ReleaseManifest | null> {
+    const configured = this.deps.manifest?.baseUrl
+    const base = (configured ?? `${GITHUB_RAW}/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/${sha}`).replace(/\/+$/, '')
+    if (
+      !base.startsWith('https://') &&
+      !/^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/.test(base)
+    ) {
+      throw new Error('release manifest URL must use HTTPS or loopback HTTP')
+    }
+    const fetchFile = (name: string): Promise<Response> =>
+      this.deps.fetch(`${base}/${name}`, {
+        headers: { 'User-Agent': 'mcp-aio-auto-update' },
+        signal: AbortSignal.timeout(20_000),
+      })
+    const manifestResponse = await fetchFile(RELEASE_MANIFEST_FILE)
+    if (manifestResponse.status === 404) {
+      if (this.deps.manifest?.require) throw new Error('release manifest is missing (HTTP 404)')
+      return null
+    }
+    if (!manifestResponse.ok) throw new Error(`release manifest download answered ${manifestResponse.status}`)
+    const raw = await manifestResponse.text()
+    const signatureResponse = await fetchFile(RELEASE_SIGNATURE_FILE)
+    if (!signatureResponse.ok) {
+      throw new Error(`release manifest signature download answered ${signatureResponse.status}`)
+    }
+    const signature = await signatureResponse.text()
+    const trustedKeys = await this.manifestTrustedKeys()
+    if (trustedKeys.length === 0) {
+      throw new Error('MANIFEST_KEY_UNKNOWN: no trusted release public key is installed')
+    }
+    return verifyReleaseManifestSignature({
+      raw,
+      signature,
+      trustedKeys,
+      expectedCommit: sha,
+      now: this.deps.now(),
+    })
+  }
+
+  private async downloadAndPrepare(
+    sha: string,
+    onStage?: (stage: string) => void,
+  ): Promise<{ versionDir: string; manifest: ReleaseManifest | null }> {
     if (!SHA_RE.test(sha)) throw new Error('refusing invalid SHA')
     const versionsDir = join(this.config.dir, 'versions')
     const tempDir = join(this.config.dir, 'tmp')
@@ -403,27 +495,61 @@ export class AutoUpdateManager {
     await rm(archive, { force: true })
 
     const url = `${GITHUB_CODELOAD}/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/tar.gz/${sha}`
-    const response = await this.deps.fetch(url, {
-      headers: { 'User-Agent': 'mcp-aio-auto-update' },
-      // Large source archives can exceed two minutes on a busy host. Keep the
-      // metadata deadline separate and bound the full archive transfer to five minutes.
-      signal: AbortSignal.timeout(5 * 60_000),
-    })
+    let response: Response
+    try {
+      response = await this.deps.fetch(url, {
+        headers: { 'User-Agent': 'mcp-aio-auto-update' },
+        // Large source archives can exceed two minutes on a busy host. Keep the
+        // metadata deadline separate and bound the full archive transfer to five minutes.
+        signal: AbortSignal.timeout(5 * 60_000),
+      })
+    } catch (error) {
+      const detail = oneLine(error instanceof Error ? error.message : String(error))
+      const cause = error instanceof Error && error.cause instanceof Error ? ` (${oneLine(error.cause.message)})` : ''
+      throw new Error(`tarball download was incomplete or interrupted: ${detail}${cause}`)
+    }
     if (!response.ok) throw new Error(`tarball download answered ${response.status}`)
-    const bytes = Buffer.from(await response.arrayBuffer())
+    const declaredRaw = response.headers.get('content-length')
+    const declared = declaredRaw === null ? Number.NaN : Number.parseInt(declaredRaw, 10)
+    let buffer: ArrayBuffer
+    try {
+      buffer = await response.arrayBuffer()
+    } catch (error) {
+      const detail = oneLine(error instanceof Error ? error.message : String(error))
+      const size = Number.isFinite(declared) ? ` (declared ${declared} bytes)` : ''
+      throw new Error(`tarball download was incomplete${size}: ${detail}`)
+    }
+    const bytes = Buffer.from(buffer)
     if (bytes.length === 0) throw new Error('tarball download was empty')
+    if (Number.isFinite(declared) && declared > 0 && bytes.length !== declared) {
+      throw new Error(`tarball download was incomplete (received ${bytes.length} of ${declared} bytes)`)
+    }
     await writeFile(archive, bytes, { mode: 0o600 })
 
     const staging = join(tempDir, `${sha}-src`)
     await rm(staging, { recursive: true, force: true })
     await mkdir(staging, { recursive: true })
     try {
-      await this.deps.extractTarball(archive, staging)
+      try {
+        await this.deps.extractTarball(archive, staging)
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        throw new Error(`tarball archive is incomplete or unreadable: ${oneLine(detail)}`)
+      }
       const packageJson = join(staging, 'console', 'package.json')
       const rootPackageJson = join(staging, 'package.json')
       if (!existsSync(packageJson) || !existsSync(rootPackageJson)) {
         throw new Error('downloaded archive is not the mcp-aio repository')
       }
+      onStage?.('manifest')
+      const manifest = await this.fetchSignedManifest(sha)
+      if (manifest) {
+        await verifyManifestPackageVersions(staging, manifest)
+        await verifyReleaseTree(staging, manifest, { checkUnlisted: true })
+      } else {
+        this.logSafe('[auto-update]', `no signed manifest published for ${sha}; using the HTTPS archive and health check`)
+      }
+      onStage?.('build')
       await this.installDependencies(staging, ['ci', '--no-audit', '--no-fund'])
       await this.deps.runCommand('npm', ['run', 'build'], staging)
       await this.installDependencies(join(staging, 'console'), ['ci', '--no-audit', '--no-fund'])
@@ -431,8 +557,12 @@ export class AutoUpdateManager {
       if (!existsSync(join(staging, 'console', 'dist-server', 'server.mjs'))) {
         throw new Error('build finished without console/dist-server/server.mjs')
       }
+      if (manifest) {
+        onStage?.('manifest')
+        await verifyReleaseTree(staging, manifest, { checkUnlisted: false })
+      }
       await rename(staging, versionDir)
-      return versionDir
+      return { versionDir, manifest }
     } finally {
       await rm(archive, { force: true })
       await rm(staging, { recursive: true, force: true })
@@ -488,12 +618,14 @@ export class AutoUpdateManager {
       state.lastResult = 'failure'
       state.reason = 'attempt_limit_reached'
       await this.saveState(state)
+      this.logSafe('[auto-update]', `update refused: attempt limit reached for ${sha}; old version kept`)
       return state
     }
     if (state.failedSha === sha && state.retryAfterAt && now < Date.parse(state.retryAfterAt)) {
       state.lastResult = 'idle'
       state.reason = 'backoff'
       await this.saveState(state)
+      this.logSafe('[auto-update]', `update skipped: waiting until ${state.retryAfterAt} before retrying ${sha}`)
       return state
     }
 
@@ -502,7 +634,7 @@ export class AutoUpdateManager {
     let switched = false
     let stage = 'download'
     try {
-      const versionDir = await this.downloadAndPrepare(sha)
+      const { versionDir } = await this.downloadAndPrepare(sha, (next) => { stage = next })
       stage = 'health'
       await this.verifyVersion(sha, versionDir)
       stage = 'switch'
@@ -536,7 +668,8 @@ export class AutoUpdateManager {
       return state
     } catch (error) {
       if (switched) await this.rollbackLink(previousSha)
-      const reason = redactAutoUpdateText(`${stage} failed: ${error instanceof Error ? error.message : String(error)}`)
+      const detail = oneLine(error instanceof Error ? error.message : String(error))
+      const reason = redactAutoUpdateText(`${stage} failed: ${detail}; old version kept`)
       const previousFailedSha = state.failedSha
       const previousFailedAttempts = state.failedAttempts
       state.currentSha = switched ? previousSha : (previousSha ?? state.currentSha)

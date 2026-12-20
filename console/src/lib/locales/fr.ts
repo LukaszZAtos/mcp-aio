@@ -1335,7 +1335,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'r130.broadcastSync': 'Synchronisation d’état BroadcastChannel (rév. #{rev})',
   'r130.cfAccountDescription': 'ID de compte Cloudflare',
   'settings.autoUpdateHeading': 'Mises à jour automatiques',
-  'settings.autoUpdateHelp': 'Le serveur vérifie la branche {branch} sur GitHub toutes les {hours} h, construit la nouvelle version et redémarre dessus après un contrôle de santé. Désactivé par défaut.',
+  'settings.autoUpdateHelp': 'Le serveur vérifie la branche {branch} sur GitHub toutes les {hours} h, vérifie le manifeste signé, construit la nouvelle version et redémarre dessus après un contrôle de santé. Activé par défaut.',
   'settings.autoUpdateForbidden': 'Consulter l’état des mises à jour demande un droit administrateur.',
   'settings.autoUpdateUnavailable': 'Impossible de lire l’état des mises à jour.',
   'settings.autoUpdateLoading': 'Vérification de l’état des mises à jour…',

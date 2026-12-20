@@ -66,6 +66,7 @@ WORKDIR /app
 # path /cache is kept.
 RUN apk add --no-cache git
 COPY console/package.json ./
+COPY release-public-keys.json ./release-public-keys.json
 COPY console/bin ./bin
 COPY --from=build /src/console/dist ./dist
 COPY --from=build /src/console/dist-server ./dist-server

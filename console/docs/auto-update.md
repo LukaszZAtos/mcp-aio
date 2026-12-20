@@ -1,68 +1,101 @@
-# Automatyczne aktualizacje z GitHuba (R148)
+# Automatyczne aktualizacje z GitHuba (R148, R382)
 
-Konsola MCP-AIO i serwer `/mcp` mogą same sprawdzać gałąź `main` w stałym
-repozytorium `LukaszZAtos/mcp-aio` co 12 godzin. Nowa wersja jest pobierana i
-budowana w osobnym katalogu, testowana na tymczasowym porcie, a dopiero potem
-proces przełącza się na nią i restartuje. Funkcja jest **domyślnie wyłączona**.
+Konsola MCP-AIO i serwer `/mcp` sprawdzają gałąź `main` w stałym repozytorium
+`LukaszZAtos/mcp-aio` co 12 godzin. Funkcja jest **domyślnie włączona**: po
+samej instalacji nie trzeba ustawiać żadnej zmiennej. Nowa wersja jest pobierana
+i budowana w osobnym katalogu, testowana na tymczasowym porcie, a dopiero potem
+proces przełącza się na nią i restartuje.
 
-## Włączenie
+## Włączenie i wyłączenie
 
-Ustaw w środowisku procesu (Docker, Fly, systemd, ręczny `node`):
+Domyślnie działają: `AGENT_ENV_AUTO_UPDATE=1`, interwał 12 h, gałąź `main` i
+katalog `$AGENT_ENV_HOME/auto-update`. Aby wyłączyć, ustaw `AGENT_ENV_AUTO_UPDATE=0`
+(lub `false`, `off`, `no`). Każda inna wartość włącza funkcję.
 
 | Zmienna | Domyślna wartość | Znaczenie |
 | --- | --- | --- |
-| `AGENT_ENV_AUTO_UPDATE` | `0` | `1` włącza auto-update. Każda inna wartość oznacza wyłączenie. |
+| `AGENT_ENV_AUTO_UPDATE` | `1` | `0`, `false`, `off` lub `no` wyłącza auto-update; brak zmiennej oznacza włączenie. |
 | `AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS` | `12` | Odstęp między sprawdzeniami w godzinach (dodatnia liczba, maks. 720). |
 | `AGENT_ENV_AUTO_UPDATE_DIR` | `$AGENT_ENV_HOME/auto-update` | Jedyne miejsce zapisu: wersje, `current`, `state.json`, katalog tymczasowy. |
 | `AGENT_ENV_AUTO_UPDATE_BRANCH` | `main` | Gałąź do sprawdzania. |
 
-Przykład dla Docker Compose:
-
-```yaml
-environment:
-  AGENT_ENV_AUTO_UPDATE: "1"
-  AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS: "12"
-  AGENT_ENV_AUTO_UPDATE_DIR: /data/auto-update
-```
-
 Po włączeniu pierwsze sprawdzenie odbywa się po 60 sekundach, a kolejne nie
-częściej niż co interwał. Stan i wynik są widoczne w konsoli: **Ustawienia →
-Automatyczne aktualizacje** (dane z `GET /api/system/auto-update`, dostępnego
-tylko dla tokenu z zakresem `admin`). Endpoint zwraca `enabled`, `intervalHours`,
-`branch`, `dir` i `state` (`lastCheckAt`, `lastResult`, `reason`, `foundSha`,
-`currentSha`, `previousSha`, `nextCheckAt`, `failedAttempts`). Nie zawiera
-sekretów ani zmiennych środowiskowych.
+częściej niż co interwał. Data następnego sprawdzenia jest zapisana w
+`state.json` (`nextCheckAt`), więc restart nie gubi harmonogramu. Stan i wynik
+są widoczne w konsoli: **Ustawienia → Automatyczne aktualizacje** (dane z
+`GET /api/system/auto-update`, dostępnego tylko dla tokenu z zakresem `admin`).
+Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
+(`lastCheckAt`, `lastResult`, `reason`, `foundSha`, `currentSha`, `previousSha`,
+`nextCheckAt`, `failedAttempts`). Nie zawiera sekretów ani zmiennych
+środowiskowych.
 
-## Jak działa jeden cykl
+## Jak działa jeden cykl (stan na R382)
 
-1. `GET https://api.github.com/repos/LukaszZAtos/mcp-aio/commits/<branch>` zwraca
-   SHA. Gdy SHA jest już bieżący albo ostatnio zainstalowany, cykl kończy się
-   wynikiem `idle`/`up_to_date` bez pobierania i budowania.
-2. Tarball `https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/<sha>` jest
-   pobierany tylko po HTTPS, zapisywany w `tmp/` i rozpakowywany do
-   `versions/<sha>/`.
-3. Budowa: `npm ci` i `npm run build` w katalogu głównym oraz w `console/`.
-   Brak `console/dist-server/server.mjs` oznacza błąd.
-4. Test zdrowia: nowa wersja startuje na wolnym porcie tymczasowym z
+1. **Harmonogram.** `AutoUpdateManager.start()` ładuje `state.json` i planuje
+   sprawdzenie po 60 s (albo wcześniej, gdy zapisane `nextCheckAt` już minęło),
+   potem co 12 h. Nie ma osobnego workflow GitHub Actions; harmonogram działa w
+   procesie konsoli i `/mcp`.
+2. **Porównanie wersji.** `GET https://api.github.com/repos/LukaszZAtos/mcp-aio/commits/<branch>`
+   zwraca pełny SHA. Gdy SHA jest już bieżący (`currentSha`) albo ostatnio
+   zainstalowany (`lastSuccessSha`), cykl kończy się wynikiem
+   `idle`/`up_to_date` bez pobierania, budowania i zapisu nowej wersji. Po 3
+   nieudanych próbach tego samego SHA cykl kończy się `attempt_limit_reached`;
+   przed upływem `retryAfterAt` wynik to `backoff`.
+3. **Pobranie.** Tarball `https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/<sha>`
+   jest pobierany wyłącznie po HTTPS i zapisywany w `tmp/<sha>.tgz`. Odpowiedź z
+   błędem, pusty plik, przerwane połączenie albo liczba bajtów różna od
+   `Content-Length` kończy cykl odmową `download failed: ...; old version kept`.
+4. **Rozpakowanie.** `tar -xzf` rozpakowuje archiwum do `tmp/<sha>-src` i
+   wymaga `package.json` oraz `console/package.json`. Uszkodzone lub
+   niekompletne archiwum kończy cykl odmową `download failed: tarball archive is
+   incomplete or unreadable: ...; old version kept`.
+5. **Manifest i podpis.** Auto-update próbuje pobrać
+   `https://raw.githubusercontent.com/LukaszZAtos/mcp-aio/<sha>/release-manifest.json`
+   i `.sig` (albo z lokalnego/loopbackowego adresu w dry runie). Gdy manifest
+   istnieje, weryfikuje: kanoniczny JSON, `treeDigest`, znany i aktywny klucz z
+   `release-public-keys.json` (zainstalowana kopia, nie plik z pobranego
+   tarballa), zgodność `keyId` z kluczem, podpis Ed25519, `commit` równy SHA,
+   wersję w `package.json` i `console/package.json`, rozmiar i SHA-256 każdego
+   pliku oraz brak nieznanych plików w rozpakowanym drzewie. Błąd kończy cykl
+   odmową `manifest failed: <KOD>: ...; old version kept` jeszcze przed
+   uruchomieniem `npm` i nigdy nie zmienia `current`. Gdy manifestu nie ma
+   (HTTP 404), domyślna ścieżka działa dalej jak dotąd: HTTPS + budowa + test
+   zdrowia, i zapisuje jedną linię w logu. Gdy manifest istnieje, a nie ma
+   zaufanego klucza, cykl odmawia z `MANIFEST_KEY_UNKNOWN`.
+6. **Budowa.** `npm ci --no-audit --no-fund` i `npm run build` w katalogu
+   głównym oraz w `console/`. Brak `console/dist-server/server.mjs` oznacza
+   błąd. Gdy manifest był zweryfikowany, po budowie pliki z manifestu są
+   sprawdzane ponownie (bez sprawdzania plików nieznanych, bo `node_modules` i
+   `dist-server` to wynik budowy).
+7. **Test zdrowia.** Nowa wersja startuje na wolnym porcie tymczasowym z
    `AGENT_ENV_AUTO_UPDATE=0` i musi odpowiedzieć `{"ok": true}` na
-   `GET /api/health`. Proces testowy jest potem zamykany.
-5. Dopiero po sukcesie symlink `current` jest podmieniany atomowo
-   (tymczasowy symlink + `rename`), a proces dostaje polecenie kontrolowanego
+   `GET /api/health`. Proces testowy jest potem zamykany. Błąd kończy cykl
+   odmową `health failed: ...; old version kept`; `current` się nie zmienia.
+8. **Przełączenie i restart.** Dopiero po sukcesie symlink `current` jest
+   podmieniany atomowo (tymczasowy symlink + `rename`), zapis stanu
+   `pendingSha` trafia do `state.json`, a proces dostaje polecenie kontrolowanego
    restartu: zamyka nasłuch, czeka na trwające żądania (do 10 s), zatrzymuje
    zadania w tle i wychodzi kodem `75`.
-6. `bin/entrypoint.mjs` (Docker) uruchamia ponownie serwer z katalogu
-   wskazanego przez `current`. Nowy proces po starcie zapisuje sukces
-   (`markBooted`). Bez entrypointu serwer sam uruchamia nowy proces z
+9. **Start nowej wersji.** `bin/entrypoint.mjs` (Docker) uruchamia ponownie
+   serwer z katalogu wskazanego przez `current`. Nowy proces po starcie zapisuje
+   sukces (`markBooted`). Bez entrypointu serwer sam uruchamia nowy proces z
    `current/console/dist-server/server.mjs` i kończy stary.
 
-## Rollback i backoff
+## Rollback, odmowy i stan
 
-- Błąd pobrania, budowy albo testu zdrowia nie zmienia `current`; wynik to
-  `rollback`, powód jest zapisany bez sekretów, a proces nie restartuje się na
-  zły kod.
+- Każda odmowa zapisuje wynik `rollback`, jednoliniowy powód w `state.json` i
+  taką samą linię w logu `[auto-update] ...; old version kept`. Powód nie zawiera
+  stack trace ani sekretów (filtr usuwa tokeny GitHub, `aenv_`, `Bearer` i
+  wartości zmiennych z `TOKEN`/`SECRET`/`KEY`/`PASSWORD`).
+- `state.json` jest zapisywany przez plik tymczasowy z losowym sufiksem, a potem
+  `rename`; nieudany zapis usuwa plik tymczasowy. Plik stanu nigdy nie jest
+  zapisywany w połowie.
+- Błąd pobrania, podpisu, budowy albo testu zdrowia nie zmienia `current`;
+  proces nie restartuje się na zły kod.
 - Jeśli nowa wersja nie wstanie po przełączeniu, `bin/entrypoint.mjs` wykrywa
   wyjście z błędem przy `pendingSha`, przełącza `current` z powrotem na
-  `previousSha` i uruchamia poprzednią wersję.
+  `previousSha` i uruchamia poprzednią wersję. Zapis stanu jest wtedy również
+  atomowy.
 - Po każdej nieudanej próbie `nextCheckAt` i `retryAfterAt` są przesuwane o
   interwał. Po 3 nieudanych próbach tego samego SHA kolejne sprawdzenia kończą
   się `attempt_limit_reached`, dopóki GitHub nie poda innego SHA. Nowy SHA
@@ -76,19 +109,35 @@ sekretów ani zmiennych środowiskowych.
   nie używa `git reset --hard`.
 - Brak force, brak `npm publish`, brak zmian w `MCP_SCOPES`, tokenach i
   domyślnym profilu.
-- Logi i `state.json` przechodzą przez filtr sekretów (tokeny GitHub, `aenv_`,
-  `Bearer`, wartości zmiennych z `TOKEN`/`SECRET`/`KEY`/`PASSWORD`).
 - Źródło kodu jest stałe: owner `LukaszZAtos`, repo `mcp-aio`, wyłącznie HTTPS
-  GitHub. Pobrany archiwum musi zawierać `package.json` i `console/package.json`,
-  inaczej jest odrzucane.
-- Endpoint statusu wymaga `admin`; domyślnie wyłączona funkcja nie wykonuje
-  żadnych żądań sieciowych i nie zapisuje stanu.
+  GitHub (poza jawnym loopbackiem w lokalnym dry runie). Pobrane archiwum musi
+  zawierać `package.json` i `console/package.json`, inaczej jest odrzucane.
+- Zaufane klucze wydania są w `release-public-keys.json` w katalogu instalacji
+  (`/app/release-public-keys.json` w obrazie Docker). Dziś rejestr jest pusty:
+  do czasu dodania klucza produkcyjnego (D3) manifest obecny w sieci jest
+  odrzucany z `MANIFEST_KEY_UNKNOWN`. Gdy manifestu nie ma, ścieżka HTTPS +
+  test zdrowia działa jak wcześniej.
+- Endpoint statusu wymaga `admin`.
+
+## Dry run (R382)
+
+`cd console && npx tsx scripts/r382-auto-update-dry-run.mts` uruchamia pięć
+scenariuszy na jednym `AutoUpdateManager` z domyślnym środowiskiem (bez zmian
+`AGENT_ENV_AUTO_UPDATE`) i lokalnym serwerem loopback, który podaje commit,
+tarball, manifest i podpis. Używa prawdziwego `tar`, prawdziwego weryfikatora
+manifestu, prawdziwego zapisu stanu i symlinku, prawdziwego procesu
+`/api/health`; tylko `npm` (budowa) i restart są podstawione. Wynik i pięć
+przebiegów są w `console/docs/proof/r382-auto-update-dry-run.md`.
 
 ## Ograniczenia
 
 - Auto-update dotyczy procesu Node/Docker (konsola i `/mcp`). **Nie** wdraża
   strony marketingowej ani Cloudflare Pages/Workers; te mają własny skrypt
   wdrożenia i działają poza tym mechanizmem.
+- Manifest podpisu jest egzekwowany, gdy jest opublikowany pod adresem dla
+  danego SHA. Dziś `main` nie publikuje takiego manifestu i rejestr kluczy jest
+  pusty (D3); do tego czasu działają HTTPS, kontrola rozmiaru, rozpakowanie,
+  budowa, test zdrowia i rollback.
 - Kontener musi mieć zapisywalny `AGENT_ENV_AUTO_UPDATE_DIR` (np. wolumen
   `/data`) oraz `npm` i `tar` dostępne w obrazie. Obraz konsoli ma `git` i
   `npm` z `node:24-alpine`, a `/app` pozostaje tylko do czytania.
@@ -96,9 +145,8 @@ sekretów ani zmiennych środowiskowych.
 - Restart przez `docker stop`/`kill` nie jest sterowany przez auto-update;
   polityka `restart: unless-stopped` dotyczy tylko wyjścia procesu.
 - Testy w `console/tests/restart-continuity.test.ts` używają zamockowanego
-  GitHuba i budowy, bez sieci.
-- Weryfikacja podpisanego manifestu wydania (`release-manifest.json`, SHA-256
-  plików, podpis Ed25519) nie jest jeszcze wymuszana w auto-update ani w
-  `upgrade`; decyzja D3 jest otwarta. Generator i podpis manifestu w workflow
-  wydania istnieją od R240, a format, weryfikacja na atrapie i plan wdrożenia są
-  w `console/docs/release-manifest.md`. Dziś auto-update nie sprawdza manifestu.
+  GitHuba i budowy, bez sieci; obejmują domyślne włączenie, poprawny podpis,
+  zły podpis, brak klucza, niekompletne pobranie, uszkodzone archiwum i błąd
+  testu zdrowia.
+- Format manifestu i generator: `console/docs/release-manifest.md` oraz
+  `agent-env-mcp-server/scripts/release-manifest.mjs`.

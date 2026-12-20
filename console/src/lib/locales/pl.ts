@@ -1332,7 +1332,7 @@ export const pl = {
   'r130.broadcastSync': 'Synchronizacja stanu BroadcastChannel (rewizja #{rev})',
   'r130.cfAccountDescription': 'ID konta Cloudflare',
   'settings.autoUpdateHeading': 'Automatyczne aktualizacje',
-  'settings.autoUpdateHelp': 'Serwer sprawdza gałąź {branch} na GitHubie co {hours} h, buduje nową wersję i po teście zdrowia restartuje się na niej. Domyślnie wyłączone.',
+  'settings.autoUpdateHelp': 'Serwer sprawdza gałąź {branch} na GitHubie co {hours} h, weryfikuje podpisany manifest, buduje nową wersję i po teście zdrowia restartuje się na niej. Domyślnie włączone.',
   'settings.autoUpdateForbidden': 'Podgląd statusu aktualizacji wymaga uprawnienia administratora.',
   'settings.autoUpdateUnavailable': 'Nie udało się odczytać statusu aktualizacji.',
   'settings.autoUpdateLoading': 'Sprawdzanie statusu aktualizacji…',

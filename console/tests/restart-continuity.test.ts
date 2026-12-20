@@ -10,16 +10,19 @@
  *   npx tsx tests/restart-continuity.test.ts
  */
 import assert from 'node:assert/strict'
+import { createHash, generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { canonicalJson } from '../agent-env-mcp-server/src/lib/canonical.js'
 import { AutoUpdateManager, updateCommandError, type AutoUpdateDeps } from '../src/server/auto-update.js'
+import { releaseKeyIdFor, type TrustedReleaseKey } from '../src/server/release-manifest.js'
 import { UpstreamStore } from '../agent-env-mcp-server/src/federation/store.js'
 import type { RawPinnedResponse, SsrfOptions } from '../agent-env-mcp-server/src/lib/ssrf.js'
 
@@ -769,12 +772,67 @@ async function runAutoUpdateTests(): Promise<void> {
     }
     let nowMs = Date.parse('2026-12-17T10:00:00Z')
 
+    type ManifestReply = {
+      manifest?: string
+      signature?: string
+      manifestStatus?: number
+      signatureStatus?: number
+    }
+    type HarnessOverrides = Partial<AutoUpdateDeps> & {
+      enabled?: boolean
+      failBuild?: boolean
+      failHealth?: boolean
+      rawEnv?: NodeJS.ProcessEnv
+      manifestReply?: ManifestReply
+      manifestFor?: (sha: string) => ManifestReply
+      tarFor?: (sha: string) => { bytes?: Uint8Array; contentLength?: number } | undefined
+      extractError?: string
+    }
+
+    const manifestSource: Record<string, string> = {
+      'package.json': '{"name":"root","version":"0.1.73"}\n',
+      'console/package.json': '{"name":"console","version":"0.1.73"}\n',
+      'console/dist-server/server.mjs': '// built server\n',
+    }
+    const releaseKeyPair = generateKeyPairSync('ed25519')
+    const otherReleaseKeyPair = generateKeyPairSync('ed25519')
+    const releasePublicPem = releaseKeyPair.publicKey.export({ type: 'spki', format: 'pem' }).toString()
+    const releaseKeyId = releaseKeyIdFor(releasePublicPem)
+    const trustedReleaseKeys: TrustedReleaseKey[] = [
+      { keyId: releaseKeyId, publicKeyPem: releasePublicPem, status: 'active' },
+    ]
+    function buildManifest(sha: string, privateKey: KeyObject = releaseKeyPair.privateKey): ManifestReply {
+      const files = Object.keys(manifestSource)
+        .sort()
+        .map((path) => {
+          const bytes = Buffer.from(manifestSource[path]!, 'utf8')
+          return { path, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length }
+        })
+      const manifest = {
+        schemaVersion: 1,
+        product: 'mcp-aio',
+        version: '0.1.73',
+        tag: 'v0.1.73',
+        commit: sha,
+        createdAt: '2026-12-20T00:00:00Z',
+        algorithm: 'Ed25519',
+        hashAlgorithm: 'SHA-256',
+        keyId: releaseKeyId,
+        treeDigest: createHash('sha256').update(canonicalJson(files)).digest('hex'),
+        files,
+      }
+      const raw = canonicalJson(manifest)
+      return {
+        manifest: raw,
+        signature: cryptoSign(null, Buffer.from(raw, 'utf8'), privateKey).toString('base64url'),
+      }
+    }
+
     type Counters = { fetch: string[]; extract: number; build: number; restart: number; health: number }
-    function harness(
-      name: string,
-      shaRef: () => string,
-      overrides: Partial<AutoUpdateDeps> & { enabled?: boolean; failBuild?: boolean; failHealth?: boolean } = {},
-    ) {
+    function harness(name: string, shaRef: () => string, overrides: HarnessOverrides = {}) {
+      const {
+        enabled, failBuild, failHealth, rawEnv, manifestReply, manifestFor, tarFor, extractError, ...managerOverrides
+      } = overrides
       const dir = join(root, name)
       const counters: Counters = { fetch: [], extract: 0, build: 0, restart: 0, health: 0 }
       const logs: string[] = []
@@ -787,25 +845,45 @@ async function runAutoUpdateTests(): Promise<void> {
           return new Response(JSON.stringify({ sha: shaRef() }), { status: 200, headers: { 'Content-Type': 'application/json' } })
         }
         if (url.includes('/tar.gz/')) {
-          return new Response(new Uint8Array([1, 2, 3]), { status: 200 })
+          const sha = /\/tar\.gz\/([0-9a-f]{40})$/.exec(url)?.[1] ?? ''
+          const tar = tarFor?.(sha)
+          const headers: Record<string, string> = {}
+          if (tar?.contentLength !== undefined) headers['content-length'] = String(tar.contentLength)
+          return new Response((tar?.bytes ?? new Uint8Array([1, 2, 3])) as BodyInit, { status: 200, headers })
+        }
+        const manifestMatch = /\/([0-9a-f]{40})\/release-manifest\.json(\.sig)?$/.exec(url)
+        if (manifestMatch) {
+          const sha = manifestMatch[1]!
+          const reply = manifestFor?.(sha) ?? manifestReply ?? {}
+          const isSignature = Boolean(manifestMatch[2])
+          const body = isSignature ? reply.signature : reply.manifest
+          const status = isSignature
+            ? (reply.signatureStatus ?? (body ? 200 : 404))
+            : (reply.manifestStatus ?? (body ? 200 : 404))
+          return body && status === 200
+            ? new Response(body, { status: 200 })
+            : new Response('not found', { status })
         }
         return new Response('not found', { status: 404 })
       }) as typeof globalThis.fetch
       const manager = new AutoUpdateManager(root, {
-        env: { ...env, AGENT_ENV_AUTO_UPDATE_DIR: dir, AGENT_ENV_AUTO_UPDATE: overrides.enabled === false ? '0' : '1' } as NodeJS.ProcessEnv,
+        env: rawEnv
+          ? { ...rawEnv, AGENT_ENV_AUTO_UPDATE_DIR: dir }
+          : { ...env, AGENT_ENV_AUTO_UPDATE_DIR: dir, AGENT_ENV_AUTO_UPDATE: enabled === false ? '0' : '1' } as NodeJS.ProcessEnv,
         now: () => nowMs,
         log: (line) => logs.push(line),
         fetch: fetchMock,
         freePort: async () => 0,
         extractTarball: async (_archive, destination) => {
           counters.extract += 1
+          if (extractError) throw new Error(extractError)
           await mkdir(join(destination, 'console', 'dist-server'), { recursive: true })
-          await writeFile(join(destination, 'package.json'), '{"name":"root"}\n')
-          await writeFile(join(destination, 'console', 'package.json'), '{"name":"console"}\n')
-          await writeFile(join(destination, 'console', 'dist-server', 'server.mjs'), '// built server\n')
+          for (const [rel, content] of Object.entries(manifestSource)) {
+            await writeFile(join(destination, ...rel.split('/')), content)
+          }
         },
         runCommand: async (command, args, cwd) => {
-          if (overrides.failBuild && cwd.endsWith('console') && args.includes('build')) {
+          if (failBuild && cwd.endsWith('console') && args.includes('build')) {
             throw new Error('build failed ghp_secret123456 ui-secret-token-value-123456')
           }
           counters.build += 1
@@ -813,17 +891,24 @@ async function runAutoUpdateTests(): Promise<void> {
         },
         healthCheck: async () => {
           counters.health += 1
-          if (overrides.failHealth) throw new Error('health endpoint returned 500')
+          if (failHealth) throw new Error('health endpoint returned 500')
         },
         restart: async ({ sha }) => {
           counters.restart += 1
           restarts.push(sha)
         },
-        ...overrides,
+        ...managerOverrides,
       })
       return { dir, manager, counters, logs, restarts }
     }
     const readState = async (dir: string) => JSON.parse(await readFile(join(dir, 'state.json'), 'utf8')) as Record<string, any>
+    const assertCleanState = async (dir: string, extra = ''): Promise<void> => {
+      const raw = await readFile(join(dir, 'state.json'), 'utf8')
+      assert.doesNotThrow(() => JSON.parse(raw), 'state.json must be complete JSON')
+      assert.ok(!/\n\s+at /.test(`${raw}${extra}`), 'state and logs must not contain a stack trace')
+      const tempFiles = (await readdir(dir)).filter((name) => name.endsWith('.tmp'))
+      assert.deepEqual(tempFiles, [], 'atomic state write leaves no temporary file')
+    }
 
     {
       const h = harness('concurrent', () => SHA_A)
@@ -831,7 +916,7 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(a.lastResult, 'success')
       assert.equal(b.currentSha, SHA_A)
       assert.equal(h.counters.restart, 1)
-      assert.equal(h.counters.fetch.length, 2)
+      assert.equal(h.counters.fetch.length, 3, 'commit, tarball and the missing manifest check')
     }
 
     {
@@ -872,7 +957,17 @@ async function runAutoUpdateTests(): Promise<void> {
       }
     }
 
-    // 1. Default off: no GitHub call, no build, no state file, no restart.
+    // 1a. R382: with no auto-update environment variable the 12-hour default is on.
+    {
+      const h = harness('default-enabled', () => SHA_A, { rawEnv: {} })
+      assert.equal(h.manager.config.enabled, true, 'auto-update must be on with zero config')
+      assert.equal(h.manager.config.intervalHours, 12, 'default interval stays 12 hours')
+      const state = await h.manager.checkOnce()
+      assert.equal(state.lastResult, 'success')
+      assert.equal(h.counters.restart, 1)
+    }
+
+    // 1b. Explicit off: no GitHub call, no build, no state file, no restart.
     {
       let sha = SHA_A
       const h = harness('disabled', () => sha, { enabled: false })
@@ -946,6 +1041,113 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(h.counters.restart, 1, 'no new SHA means no restart')
       assert.equal(h.counters.fetch.filter((url) => url.includes('/tar.gz/')).length, 1)
       assert.ok(again.lastCheckAt)
+    }
+
+    // 2b. R382: a signed manifest verifies; a bad signature refuses and keeps the old build.
+    {
+      let sha = SHA_A
+      const h = harness('manifest-bad-signature', () => sha, {
+        manifest: { trustedKeys: trustedReleaseKeys },
+        manifestFor: (candidate) => candidate === SHA_A
+          ? buildManifest(SHA_A)
+          : buildManifest(SHA_B, otherReleaseKeyPair.privateKey),
+      })
+      const first = await h.manager.checkOnce()
+      assert.equal(first.lastResult, 'success', 'valid signed manifest updates')
+      assert.equal(h.counters.build, 4)
+      assert.equal(h.counters.restart, 1)
+      assert.ok(h.counters.fetch.some((url) => url.endsWith('/release-manifest.json')))
+
+      sha = SHA_B
+      const refused = await h.manager.checkOnce()
+      assert.equal(refused.lastResult, 'rollback')
+      assert.match(
+        String(refused.reason),
+        /manifest failed: MANIFEST_SIGNATURE_INVALID: the Ed25519 signature does not verify; old version kept/,
+      )
+      assert.equal(refused.currentSha, SHA_A, 'bad signature keeps the old build current')
+      assert.equal(refused.pendingSha, null)
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
+      assert.equal(h.counters.build, 4, 'bad signature refuses before npm runs')
+      assert.equal(h.counters.restart, 1, 'bad signature never restarts')
+      assert.ok(h.logs.some((line) => line.includes('MANIFEST_SIGNATURE_INVALID')))
+      await assertCleanState(h.dir, h.logs.join('\n'))
+    }
+
+    // 2c. R382: a manifest without a trusted key refuses and keeps the old build.
+    {
+      let sha = SHA_A
+      const h = harness('manifest-no-key', () => sha, {
+        manifestFor: (candidate) => buildManifest(candidate),
+      })
+      const refused = await h.manager.checkOnce()
+      assert.equal(refused.lastResult, 'rollback')
+      assert.match(String(refused.reason), /manifest failed: MANIFEST_KEY_UNKNOWN/)
+      assert.equal(h.counters.build, 0)
+      assert.equal(h.counters.restart, 0)
+      await assertCleanState(h.dir, h.logs.join('\n'))
+    }
+
+    // 2d. R382: a half-downloaded archive refuses, keeps the old build and leaves valid state.
+    {
+      let sha = SHA_A
+      const h = harness('half-download', () => sha, {
+        manifest: { trustedKeys: trustedReleaseKeys },
+        manifestFor: (candidate) => buildManifest(candidate),
+        tarFor: (candidate) => candidate === SHA_B
+          ? { bytes: new Uint8Array([1, 2, 3]), contentLength: 999 }
+          : undefined,
+      })
+      assert.equal((await h.manager.checkOnce()).lastResult, 'success')
+      sha = SHA_B
+      const refused = await h.manager.checkOnce()
+      assert.equal(refused.lastResult, 'rollback')
+      assert.match(
+        String(refused.reason),
+        /download failed: tarball download was incomplete \(received 3 of 999 bytes\); old version kept/,
+      )
+      assert.equal(refused.currentSha, SHA_A)
+      assert.equal(refused.pendingSha, null)
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
+      assert.equal(h.counters.build, 4, 'half download refuses before npm runs')
+      assert.equal(h.counters.restart, 1)
+      await assertCleanState(h.dir, h.logs.join('\n'))
+    }
+
+    // 2e. R382: a truncated archive that tar cannot read refuses with a clear reason.
+    {
+      const h = harness('bad-archive', () => SHA_B, {
+        extractError: 'gzip: stdin: unexpected end of file',
+      })
+      const refused = await h.manager.checkOnce()
+      assert.equal(refused.lastResult, 'rollback')
+      assert.match(String(refused.reason), /download failed: tarball archive is incomplete or unreadable/)
+      assert.equal(h.counters.build, 0)
+      assert.equal(h.counters.restart, 0)
+      await assertCleanState(h.dir, h.logs.join('\n'))
+    }
+
+    // 2f. R382: the new build fails its health check and the old build stays current.
+    {
+      let sha = SHA_A
+      const h = harness('health-fail-old-kept', () => sha, {
+        manifest: { trustedKeys: trustedReleaseKeys },
+        manifestFor: (candidate) => buildManifest(candidate),
+        healthCheck: async ({ versionDir }) => {
+          if (versionDir.endsWith(SHA_B)) throw new Error('health endpoint returned 500')
+        },
+      })
+      assert.equal((await h.manager.checkOnce()).lastResult, 'success')
+      sha = SHA_B
+      const refused = await h.manager.checkOnce()
+      assert.equal(refused.lastResult, 'rollback')
+      assert.match(String(refused.reason), /health failed: health endpoint returned 500; old version kept/)
+      assert.equal(refused.currentSha, SHA_A)
+      assert.equal(refused.pendingSha, null)
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
+      assert.equal(h.counters.restart, 1, 'failed health check never restarts onto the new build')
+      assert.ok(h.logs.some((line) => line.includes('health failed')))
+      await assertCleanState(h.dir, h.logs.join('\n'))
     }
 
     // A failed third release must leave both healthy asset directories addressable.

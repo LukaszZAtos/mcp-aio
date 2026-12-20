@@ -14,8 +14,8 @@
  *     --dir release --version 0.2.0 --tag v0.2.0 --commit <40-char-sha> \
  *     [--surface ../console/surface-pin.json] [--created-at 2026-12-19T00:00:00Z]
  *
- * This script only produces the release artifacts. It does not verify them
- * during auto-update or upgrade and does not change those paths (decision D3).
+ * This script only produces the release artifacts. R382 verifies a manifest
+ * when auto-update finds one; upgrade does not verify it yet (decision D3).
  */
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto'
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises'

@@ -6656,8 +6656,8 @@
   },
   {
     "key": "settings.autoUpdateHelp",
-    "pl": "Serwer sprawdza gałąź {branch} na GitHubie co {hours} h, buduje nową wersję i po teście zdrowia restartuje się na niej. Domyślnie wyłączone.",
-    "en": "The server checks the {branch} branch on GitHub every {hours} h, builds the new version and restarts on it after a health check. Off by default."
+    "pl": "Serwer sprawdza gałąź {branch} na GitHubie co {hours} h, weryfikuje podpisany manifest, buduje nową wersję i po teście zdrowia restartuje się na niej. Domyślnie włączone.",
+    "en": "The server checks the {branch} branch on GitHub every {hours} h, verifies the signed manifest, builds the new version and restarts on it after a health check. On by default."
   },
   {
     "key": "settings.autoUpdateForbidden",

@@ -3734,30 +3734,35 @@ poziom `warning` i również tylko `tokenRef`, narzędzie oraz wynik.
   odrzucone przez limiter nie tworzy pokwitowania i nie zapisuje danych, więc
   budżet płatny zostaje bez zmian.
 
-## 48. Automatyczne aktualizacje z GitHuba co 12 h (R148)
+## 48. Automatyczne aktualizacje z GitHuba co 12 h (R148, R382)
 
-Konsola i serwer `/mcp` mogą same aktualizować się z gałęzi `main` repozytorium
-`LukaszZAtos/mcp-aio`. Funkcja jest domyślnie wyłączona; nic nie sprawdza sieci
-i nie zapisuje stanu, dopóki nie ustawisz `AGENT_ENV_AUTO_UPDATE=1`.
+Konsola i serwer `/mcp` aktualizują się z gałęzi `main` repozytorium
+`LukaszZAtos/mcp-aio` co 12 h. Funkcja jest **domyślnie włączona** (R382); po
+samej instalacji nie trzeba ustawiać żadnej zmiennej. `AGENT_ENV_AUTO_UPDATE=0`
+(lub `false`, `off`, `no`) wyłącza funkcję.
 
 | Zmienna | Domyślnie | Opis |
 | --- | --- | --- |
-| `AGENT_ENV_AUTO_UPDATE` | `0` | `1` włącza auto-update. |
+| `AGENT_ENV_AUTO_UPDATE` | `1` | `0` wyłącza auto-update; brak zmiennej włącza. |
 | `AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS` | `12` | Odstęp sprawdzeń w godzinach. |
 | `AGENT_ENV_AUTO_UPDATE_DIR` | `$AGENT_ENV_HOME/auto-update` | Katalog wersji, `current`, `state.json` i plików tymczasowych. |
 | `AGENT_ENV_AUTO_UPDATE_BRANCH` | `main` | Gałąź do sprawdzania. |
 
 Cykl: API GitHub zwraca SHA (`/repos/LukaszZAtos/mcp-aio/commits/<branch>`),
-tarball wyłącznie z HTTPS `codeload.github.com` jest rozpakowywany do
-`versions/<sha>/`, budowany (`npm ci` i `npm run build` w root i `console/`),
-sprawdzany na tymczasowym porcie przez `GET /api/health`, a potem atomowo
-podmieniany jest symlink `current` i proces restartuje się łagodnie
-(nasłuch zamknięty, trwające żądania dokończone, wyjście kodem `75` dla
-`bin/entrypoint.mjs`, który startuje z `current`).
+tarball wyłącznie z HTTPS `codeload.github.com` jest sprawdzany pod kątem
+rozmiaru i kompletności, rozpakowywany do `versions/<sha>/`, a gdy istnieje
+manifest wydania, weryfikowany jest podpis Ed25519, klucz, SHA-256 plików i
+wersja. Potem następuje budowa (`npm ci` i `npm run build` w root i `console/`),
+test zdrowia na tymczasowym porcie przez `GET /api/health`, atomowa podmiana
+symlinku `current` i łagodny restart (nasłuch zamknięty, trwające żądania
+dokończone, wyjście kodem `75` dla `bin/entrypoint.mjs`, który startuje z
+`current`).
 
-Błąd pobrania, budowy lub testu zdrowia zostawia poprzednią wersję, zapisuje
-powód w `state.json` (bez sekretów), nie restartuje na zły kod i przesuwa
-następne sprawdzenie o interwał. Jeśli nowa wersja nie wstanie, entrypoint
+Każda odmowa (błąd pobrania, podpisu, budowy lub testu zdrowia) zostawia
+poprzednią wersję, zapisuje jednoliniowy powód w `state.json` (bez sekretów i
+stack trace), nie restartuje na zły kod i przesuwa następne sprawdzenie o
+interwał. Zapis stanu to plik tymczasowy i `rename`, więc `state.json` nigdy
+nie jest zapisany w połowie. Jeśli nowa wersja nie wstanie, entrypoint
 przełącza `current` na `previousSha` i uruchamia poprzednią wersję. Po 3
 nieudanych próbach tego samego SHA sprawdzanie kończy się
 `attempt_limit_reached` do następnego nowego SHA.
@@ -3769,11 +3774,12 @@ Status jest w **Ustawienia → Automatyczne aktualizacje** i pod
 `nextCheckAt`, `failedAttempts`). Dane w `AGENT_ENV_HOME` (storage,
 `oauth-state.json`, `usage-learning`, snapshoty) zostają poza katalogiem
 auto-update i nie są podmieniane. Auto-update nie wdraża strony marketingowej
-ani Cloudflare; dotyczy tylko procesu Node/Docker. Podpisany manifest wydania
-(`release-manifest.json`, SHA-256 plików i podpis Ed25519) jest zaprojektowany
-w `console/docs/release-manifest.md`; egzekwowanie przed buildem i przed
-przełączeniem `current` czeka na decyzję D3. Pełny opis:
-`console/docs/auto-update.md`, dowód: `console/docs/proof/r148-auto-update.md`.
+ani Cloudflare; dotyczy tylko procesu Node/Docker. Pusty rejestr zaufanych
+kluczy (`release-public-keys.json`) oznacza, że manifest obecny w sieci jest
+odrzucany z `MANIFEST_KEY_UNKNOWN`; gdy manifestu nie ma, działa HTTPS + test
+zdrowia. Pełny opis: `console/docs/auto-update.md`, dowód:
+`console/docs/proof/r382-auto-update-dry-run.md` (pięć przebiegów, w tym zły
+podpis i niekompletne pobranie).
 
 ## 49. Elicitation URL mode i płatne wyzwania (R150, luka L4)
 
