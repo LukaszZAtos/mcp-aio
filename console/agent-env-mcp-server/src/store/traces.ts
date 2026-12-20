@@ -4,6 +4,7 @@ import { appendFile, open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { logSafeError } from '../lib/safe-log.js'
 import { withLock } from '../lib/lock.js'
 import { tokenBudgetSnapshot, type TokenBudgetSettings, type TokenBudgetSnapshot } from '../lib/token-budget.js'
 import { resolveMcpProfileSelection } from '../tools/env.js'
@@ -339,6 +340,9 @@ export class TraceStore {
         })
       })
 
+    // record() is synchronous. Observe a background failure immediately,
+    // keeping the rejected queue intact for callers that require durability.
+    void this.writeQueue.catch(error => logSafeError('[traces] append failed', error))
     return event
   }
 

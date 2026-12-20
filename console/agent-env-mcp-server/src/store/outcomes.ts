@@ -15,6 +15,7 @@
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
+import { logSafeError } from '../lib/safe-log.js'
 import { appendJsonlLine, journalMaxBytes, type JournalLimit } from '../lib/append-log.js'
 import { FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
@@ -248,6 +249,9 @@ export class OutcomeStore {
         })
       })
 
+    // append() can be fire-and-forget. Keep the original promise for
+    // record(), which reports the write failure to its caller.
+    void this.writeQueue.catch(error => logSafeError('[outcomes] append failed', error))
     return record
   }
 

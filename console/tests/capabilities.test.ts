@@ -544,12 +544,15 @@ async function main(): Promise<void> {
     } finally {
       await gateway.close()
     }
-
-    console.log('PASS capabilities: lookup, generated map, planning notebook, symbol search, profile budgets')
   } finally {
     await full.close()
-    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+    try {
+      await stores.traces.waitForPendingStrict()
+    } finally {
+      await rm(root, { recursive: true, force: true, maxRetries: 5 })
+    }
   }
+  console.log('PASS capabilities: lookup, generated map, planning notebook, symbol search, profile budgets')
 }
 
 main().catch((error) => {

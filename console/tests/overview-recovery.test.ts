@@ -5,6 +5,7 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import { AppsManager } from '../agent-env-mcp-server/src/apps/manager.js'
 import { AppStore } from '../agent-env-mcp-server/src/store/apps.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
+import { OutcomeStore } from '../agent-env-mcp-server/src/store/outcomes.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 import { SchemaTooNewError } from '../agent-env-mcp-server/src/store/schema.js'
 import { TaskStore } from '../agent-env-mcp-server/src/store/tasks.js'
@@ -119,6 +120,41 @@ try {
   }
   await trimming.summary()
   assert.equal(await afterAppend, 'local')
+
+  // record() returns immediately. A failure before the next caller awaits the
+  // queue must not be an unhandled rejection, and strict callers must see it.
+  const background = new TraceStore(join(dir, 'background-traces'))
+  let attempted!: () => void
+  const writing = new Promise<void>(resolve => { attempted = resolve })
+  const failed = new Error('test trace serialization failed')
+  const event = { sessionId: 's', agent: 'test', kind: 'tool', status: 'ok' } as const
+  background.record({ ...event, meta: { toJSON() { attempted(); throw failed } } })
+  await writing
+  await new Promise(resolve => setImmediate(resolve))
+  await assert.rejects(background.waitForPendingStrict(), error => error === failed)
+  background.record({ ...event, id: 'recovered' })
+  await background.waitForPendingStrict()
+  assert.deepEqual((await background.read()).map(item => item.id), ['recovered'])
+
+  const occupied = join(dir, 'occupied')
+  await writeFile(occupied, 'not a directory')
+  const brokenStore = new TraceStore(join(occupied, 'traces'))
+  brokenStore.record(event)
+  await assert.rejects(brokenStore.waitForPendingStrict(), { code: 'ENOTDIR' })
+  await brokenStore.waitForPending()
+  console.log('PASS failed trace writes remain observable without terminating the server')
+
+  // OutcomeStore.append also returns before its queued JSON serialization.
+  const ledger = new OutcomeStore(join(dir, 'background-outcomes.jsonl'))
+  const sample = { source: 'test_sample', kind: 'sample_run', outcome: 'failed' } as const
+  const discarded = ledger.append(sample)
+  Object.defineProperty(discarded, 'toJSON', { value: () => { throw failed } })
+  await new Promise(resolve => setImmediate(resolve))
+  await ledger.waitForPending()
+  assert.equal((await ledger.record(sample)).ok, true)
+  const unavailable = new OutcomeStore(join(occupied, 'ledger.jsonl'))
+  assert.equal((await unavailable.record(sample)).ok, false)
+  console.log('PASS failed background outcome writes do not mask later durable results')
 
   const cached = new TraceStore(join(dir, 'cached-traces'), 2)
   for (let n = 0; n < 3; n++) {
