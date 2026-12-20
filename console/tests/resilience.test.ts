@@ -24,7 +24,8 @@ import { probeUpstream } from '../agent-env-mcp-server/src/federation/probe.js'
 import { prepareUpstreamSnapshot } from '../agent-env-mcp-server/src/federation/snapshot.js'
 import { spawn } from 'node:child_process'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -32,6 +33,7 @@ import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { isPrivateOrReservedIp, validateOutboundUrl, SsrfBlockedError, fetchGuarded } from '../agent-env-mcp-server/src/lib/ssrf.js'
 import { runWithRequestLang, currentRequestLang } from '../agent-env-mcp-server/src/lib/request-lang.js'
 import { ResilienceService, resetResilienceService, runWithExecutionSignal, runWithResilienceMeta } from '../agent-env-mcp-server/src/lib/resilience.js'
+import { ContextGuardService } from '../agent-env-mcp-server/src/store/context-guard.js'
 
 const MODERN = '2026-07-28'
 
@@ -1362,7 +1364,128 @@ async function testFederationSnapshots(): Promise<void> {
   assert.deepEqual(overflow, { status: 'degraded', reason: 'global_tool_limit' })
 }
 
+async function testCancellationAndBoundedCache(): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), 'resilience-r360-'))
+  try {
+    // R360: a cancel aborts the tool controller, raises aborts, returns CANCELLED, and stores no result.
+    const service = new ResilienceService(
+      {
+        defaultTimeoutMs: 2_000,
+        timeoutOverrides: {},
+        retryMaxAttempts: 2,
+        retryBaseMs: 5,
+        circuitFailureThreshold: 2,
+        circuitCooldownMs: 50,
+        idempotencyTtlMs: 60_000,
+      },
+      join(dir, 'resilience.json'),
+    )
+    const cancel = new AbortController()
+    let toolSignal: AbortSignal | undefined
+    let aborts = 0
+    let completed = false
+    const cancelled = await service.execute(
+      {
+        tool: 'http_request',
+        args: { method: 'POST', url: 'https://example.invalid/cancel' },
+        readOnlyHint: false,
+        idempotentHint: false,
+        idempotencyKey: 'r360-cancel-key',
+        cancelSignal: cancel.signal,
+        timeoutMs: 2_000,
+      },
+      (signal) => {
+        toolSignal = signal
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            aborts += 1
+            reject(new Error('tool aborted by cancel'))
+          }, { once: true })
+          setImmediate(() => cancel.abort(new Error('client cancelled request')))
+        })
+      },
+    )
+    assert.equal(toolSignal?.aborted, true, 'cancel must abort the signal passed to the tool')
+    assert.equal(aborts, 1, 'the tool abort listener must run once')
+    assert.equal(completed, false, 'a cancelled tool must not finish its work')
+    assert.equal(cancelled.result.isError, true, 'cancel returns an error result to the caller')
+    assert.match(
+      (cancelled.result.content ?? []).map((part) => part.text ?? '').join('\n'),
+      /CANCELLED/,
+      'cancel result carries CANCELLED',
+    )
+    // The cancelled idempotency key must not hold a result: a fresh call with
+    // the same key runs and returns its own result instead of replaying.
+    const fresh = await service.execute(
+      {
+        tool: 'http_request',
+        args: { method: 'POST', url: 'https://example.invalid/cancel' },
+        readOnlyHint: false,
+        idempotentHint: false,
+        idempotencyKey: 'r360-cancel-key',
+        timeoutMs: 2_000,
+      },
+      async () => {
+        assert.equal(completed, false)
+        return { content: [{ type: 'text', text: 'FRESH_RESULT' }] }
+      },
+    )
+    assert.equal(fresh.meta.idempotentReplay, undefined, 'cancelled call must not write an idempotency result')
+    assert.equal(fresh.result.content?.[0]?.text, 'FRESH_RESULT')
+
+    // R360: the read cache is bounded by entries, bytes and sessions.
+    const guard = new ContextGuardService(
+      join(dir, 'context-guard.json'),
+      { stats: async () => ({ count: 0, bytes: 0 }) } as unknown as ConstructorParameters<typeof ContextGuardService>[1],
+      {
+        maxSessions: 2,
+        maxCacheEntriesPerSession: 3,
+        maxCacheBytesPerSession: 4_096,
+        maxCacheBytesTotal: 8_192,
+        recentEvents: 4,
+      },
+    )
+    for (let i = 0; i < 12; i += 1) {
+      const args = { key: `note-${i}` }
+      const before = guard.checkBeforeToolCall({ sessionId: 's1', agent: 'a', tool: 'memory_get', args, readOnlyHint: true })
+      assert.equal(before.action, 'proceed')
+      await guard.processAfterToolCall({
+        sessionId: 's1',
+        agent: 'a',
+        tool: 'memory_get',
+        args,
+        readOnlyHint: true,
+        result: { content: [{ type: 'text', text: JSON.stringify({ note: i, pad: 'x'.repeat(120) }) }] },
+      })
+    }
+    let status = await guard.getStatus()
+    assert.ok(status.telemetry.readCacheEntries <= 3, 'read cache entries must stay at the per-session limit')
+    assert.ok(status.telemetry.readCacheBytes <= 4_096, 'read cache bytes must stay at the per-session limit')
+    for (let s = 0; s < 10; s += 1) {
+      const sessionId = `session-${s}`
+      const args = { key: `note-${s}` }
+      guard.checkBeforeToolCall({ sessionId, agent: 'a', tool: 'memory_get', args, readOnlyHint: true })
+      await guard.processAfterToolCall({
+        sessionId,
+        agent: 'a',
+        tool: 'memory_get',
+        args,
+        readOnlyHint: true,
+        result: { content: [{ type: 'text', text: JSON.stringify({ session: s, pad: 'y'.repeat(120) }) }] },
+      })
+    }
+    status = await guard.getStatus()
+    assert.ok(status.telemetry.activeSessions <= 2, 'session map must stay at the session limit')
+    assert.ok(status.telemetry.readCacheEntries <= 6, 'total cache entries stay bounded across sessions')
+    assert.ok(status.telemetry.readCacheBytes <= 8_192, 'total cache bytes stay bounded across sessions')
+    assert.ok(status.recentEvents.length <= 4, 'recent guard events stay bounded')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
 async function main(): Promise<void> {
+  await testCancellationAndBoundedCache()
   await testFederationSnapshots()
   await testFederationProbe()
   await testSharedRequestStorage()

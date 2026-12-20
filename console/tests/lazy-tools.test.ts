@@ -72,6 +72,68 @@ async function freePort(): Promise<number> {
   return port
 }
 
+function readRssMb(pid: number): number {
+  try {
+    const text = execFileSync('ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8' }).trim()
+    const kb = Number.parseInt(text, 10)
+    if (Number.isFinite(kb)) return kb / 1024
+  } catch {
+    // Fall through to 0 when RSS is unavailable.
+  }
+  return 0
+}
+
+interface InspectorSocket {
+  addEventListener(event: string, listener: (event: { data?: unknown }) => void): void
+  send(data: string): void
+  close(): void
+}
+
+async function connectInspector(port: number): Promise<{ gc: () => Promise<void>; close: () => void }> {
+  let target: { webSocketDebuggerUrl?: string } | undefined
+  for (let i = 0; i < 200; i += 1) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`)
+      const list = (await response.json()) as Array<{ type?: string; webSocketDebuggerUrl?: string }>
+      target = list.find((entry) => entry.type === 'node' && entry.webSocketDebuggerUrl)
+      if (target) break
+    } catch {
+      // Inspector not ready yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  if (!target?.webSocketDebuggerUrl) throw new Error('server inspector did not become ready')
+  const WebSocketCtor = (globalThis as unknown as { WebSocket?: new (url: string) => InspectorSocket }).WebSocket
+  if (!WebSocketCtor) throw new Error('global WebSocket is not available in this Node runtime')
+  const ws = new WebSocketCtor(target.webSocketDebuggerUrl)
+  await new Promise<void>((resolve, reject) => {
+    ws.addEventListener('open', () => resolve())
+    ws.addEventListener('error', () => reject(new Error('inspector WebSocket failed')))
+  })
+  let seq = 0
+  const pending = new Map<number, (value: unknown) => void>()
+  ws.addEventListener('message', (event) => {
+    const message = JSON.parse(String(event.data ?? '{}')) as { id?: number; result?: unknown }
+    if (!message.id || !pending.has(message.id)) return
+    pending.get(message.id)!(message.result)
+    pending.delete(message.id)
+  })
+  const send = (method: string, params: Record<string, unknown> = {}): Promise<unknown> =>
+    new Promise((resolve) => {
+      const id = ++seq
+      pending.set(id, resolve)
+      ws.send(JSON.stringify({ id, method, params }))
+    })
+  return {
+    gc: async () => {
+      await send('HeapProfiler.collectGarbage')
+      await send('HeapProfiler.collectGarbage')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    },
+    close: () => ws.close(),
+  }
+}
+
 function payloadOf(contentType: string, text: string): Record<string, unknown> {
   if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, unknown>
   const data = text
@@ -282,6 +344,108 @@ async function main(): Promise<void> {
     await rm(home, { recursive: true, force: true })
   }
   console.log('PASS lazy tool schemas: full hash matches, one build per tool, unknown tool builds nothing')
+  await testMemoryAfterDeterministicSeries()
+}
+
+async function testMemoryAfterDeterministicSeries(): Promise<void> {
+  // R360: a small fixed series of tasks must stay under the 20% RSS-after-GC
+  // limit against the ready baseline; no elapsed-time assertion is used.
+  const home = await mkdtemp(join(tmpdir(), 'lazy-tools-memory-'))
+  const port = await freePort()
+  const inspectPort = await freePort()
+  const base = `http://127.0.0.1:${port}`
+  const child: ChildProcess = spawn(
+    process.execPath,
+    [
+      `--inspect=127.0.0.1:${inspectPort}`,
+      '--enable-source-maps',
+      '--max-old-space-size=192',
+      '--max-semi-space-size=4',
+      join(consoleRoot, 'dist-server', 'server.mjs'),
+    ],
+    {
+      cwd: consoleRoot,
+      env: {
+        ...process.env,
+        PORT: String(port),
+        NODE_ENV: 'production',
+        AGENT_ENV_HOME: home,
+        AGENT_ENV_WORKSPACE_DIR: consoleRoot,
+        AGENT_ENV_UI_TOKEN: TOKEN,
+        AGENT_ENV_OTEL: '',
+      },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    },
+  )
+  let err = ''
+  child.stderr?.on('data', (chunk) => {
+    err += String(chunk)
+  })
+  try {
+    let ready = false
+    for (let i = 0; i < 300; i += 1) {
+      try {
+        const response = await fetch(`${base}/api/health`)
+        if (response.ok) {
+          ready = true
+          break
+        }
+      } catch {
+        // Server still starting.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    assert.ok(ready, `memory-series server did not start: ${err.slice(-500)}`)
+    const init = await rpc(base, 'full', 'initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'lazy-memory-series', version: '1.0.0' },
+    })
+    assert.equal(init.status, 200)
+    const inspector = await connectInspector(inspectPort)
+    try {
+      const pid = child.pid ?? 0
+      const startRss = readRssMb(pid)
+      assert.ok(startRss > 0, 'RSS baseline must be readable')
+      for (let i = 0; i < 12; i += 1) {
+        const tool = ['memory_list', 'skill_list', 'task_list'][i % 3]!
+        const response = await rpc(base, 'full', 'tools/call', { name: tool, arguments: {} })
+        assert.equal(response.status, 200, `${tool} status`)
+        assert.notEqual((response.payload.result as { isError?: boolean } | undefined)?.isError, true, `${tool} result`)
+      }
+      const reset = await fetch(`${base}/api/mcp/guards/reset`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      assert.equal(reset.ok, true, 'guards reset must succeed')
+      await inspector.gc()
+      const afterRss = readRssMb(pid)
+      const growthPct = ((afterRss - startRss) / startRss) * 100
+      assert.ok(
+        afterRss <= startRss * 1.2,
+        `memory after 12 deterministic tasks is ${growthPct.toFixed(1)}% (limit 20%; start=${startRss.toFixed(1)}MB gc=${afterRss.toFixed(1)}MB)`,
+      )
+      console.log(
+        `PASS memory series: 12 tasks, RSS after GC ${growthPct.toFixed(1)}% vs start (limit 20%, start=${startRss.toFixed(1)}MB gc=${afterRss.toFixed(1)}MB)`,
+      )
+    } finally {
+      inspector.close()
+    }
+  } finally {
+    child.kill('SIGTERM')
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL')
+        resolve()
+      }, 3000)
+      child.once('exit', () => {
+        clearTimeout(timer)
+        resolve()
+      })
+    })
+    await rm(home, { recursive: true, force: true })
+  }
 }
 
 await main()
