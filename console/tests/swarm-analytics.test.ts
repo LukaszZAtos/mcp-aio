@@ -161,6 +161,45 @@ try {
   assert.equal(refreshed.incidents.find(i => i.id === live.id)?.affectedTool, 'memory_get')
   console.log('PASS Guardian retains failed incidents and alerts only for a currently repeating run')
 
+  // Two clients can submit the same repair through the run and incident routes.
+  const secondGuardian = new AgentHealthGuardianStore(join(home, 'guardian'))
+  const concurrent = await guardian.simulateStuckAgentProcess(guardianRuns)
+  const runId = concurrent.stuckRun.id
+  const incidentId = concurrent.scanResult.incidents.find(i => i.runId === runId)!.id
+  await guardianRuns.transition(runId, 'failed')
+  let launches = 0
+  const startRunHook = async () => {
+    launches++
+    await new Promise(resolve => setTimeout(resolve, 50))
+    return (await guardianRuns.create({ sessionId: 'repair', title: 'Retry', prompt: 'Check' })).run
+  }
+  const [first, duplicate] = await Promise.all([
+    guardian.triggerResetAndRetry(guardianRuns, { runId, startRunHook }),
+    secondGuardian.triggerResetAndRetry(guardianRuns, { incidentId, startRunHook }),
+  ])
+  assert.equal(launches, 1, 'a concurrent request must not relaunch the repair')
+  assert.equal(duplicate.retryRun.id, first.retryRun.id)
+  assert.equal(duplicate.incident.retryAttempt, 1)
+  await guardianRuns.transition(first.retryRun.id, 'failed')
+  const second = await guardian.triggerResetAndRetry(guardianRuns, { incidentId, startRunHook })
+  assert.equal(second.incident.retryAttempt, 2)
+  assert.equal(launches, 2)
+  const removed = JSON.parse(await readFile(join(home, 'guardian-runs.json'), 'utf8'))
+  removed.runs = removed.runs.filter((run: { id: string }) => run.id !== second.retryRun.id)
+  await writeFile(join(home, 'guardian-runs.json'), JSON.stringify(removed))
+  await assert.rejects(guardian.triggerResetAndRetry(guardianRuns, { incidentId, startRunHook }), /retry limit/i)
+  assert.equal(launches, 2, 'removing an old retry cannot replenish the attempt budget')
+  await assert.rejects(guardian.triggerResetAndRetry(guardianRuns, {
+    incidentId, runId: 'another-run', startRunHook,
+  }), /matching Health Guardian incident/)
+  const auto = await guardian.simulateStuckAgentProcess(guardianRuns)
+  const scans = await Promise.all([guardian, secondGuardian].map(client =>
+    client.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: true, startRunHook })))
+  const repaired = scans.flatMap(scan => scan.autoRetriedResults.map(r => r.incident.runId))
+  assert.deepEqual(repaired.sort(), [auto.stuckRun.id, cascade.id].sort())
+  assert.equal(launches, 4, 'two scans launch one repair per active run')
+  console.log('PASS Guardian serializes competing repairs and retains the retry limit after eviction')
+
   const runsFile = join(home, 'runs.json')
   const runs = new RunStore(runsFile)
   const simulated = {

@@ -1122,3 +1122,20 @@ błędu. Po zmianie przyczyny pomija ponowienie ze starymi wskazówkami.
 Następny skan aktualizuje opis. Historia już przeprowadzonej naprawy zachowuje
 pierwotne dane. Test `node --import tsx tests/swarm-analytics.test.ts`
 odtwarza zmianę błędu między odczytem listy a ponowną kontrolą procesu.
+
+### Etap 5 — równoczesne ponowienia Guardiana
+
+Polecenia kierowane do tego samego procesu przez identyfikator incydentu
+lub uruchomienia korzystają ze wspólnej blokady plikowej. Po uzyskaniu
+blokady Guardian ponownie odczytuje stan. Podczas anulowania i uruchamiania
+procesu blokada globalna magazynu pozostaje wolna.
+
+Gdy naprawa nadal trwa albo już się udała, kolejne żądanie zwraca jej wynik.
+Po nieudanej, anulowanej lub przeterminowanej próbie operator może ponowić
+naprawę w ramach limitu. Dopóki magazyn przechowuje incydent, usunięcie
+z historii rekordu ostatniej próby nie zeruje licznika. Sprzeczne identyfikatory
+powodują błąd przed wywołaniem procedury naprawczej.
+
+Test `node --import tsx tests/swarm-analytics.test.ts` z katalogu `console`
+sprawdza dwa klienty tego samego magazynu, żądania ręczne, równoczesne
+skany dwóch procesów i wyczerpanie limitu po usunięciu wyniku.

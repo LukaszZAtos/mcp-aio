@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
@@ -1654,6 +1655,17 @@ export interface GuardianRetryLaunchPayload {
   maxDurationMs: number
 }
 
+interface GuardianRetryRequest {
+  runId?: string
+  incidentId?: string
+  customPromptOverride?: string
+  customMaxSteps?: number
+  customMaxTokenBudget?: number
+  triggeredAutomatically?: boolean
+  cancelRunHook?: (runId: string) => Promise<unknown>
+  startRunHook?: (payload: GuardianRetryLaunchPayload) => Promise<AgentRunRecord>
+}
+
 export interface HealthGuardianResetRetryResult {
   incident: StuckAgentIncident
   resetRun: AgentRunRecord | null
@@ -2471,21 +2483,24 @@ export class AgentHealthGuardianStore {
         (inc) => inc.status === 'detected' && repeatingNow.has(inc.runId) && inc.retryAttempt < inc.maxRetryAttempts,
       )
       for (const inc of candidatesForAutoRetry) {
-        // Earlier retries may take time. A completed or recovered run is no
-        // longer an automatic retry candidate, even if its incident is retained.
-        const current = await runsStore.get(inc.runId)
-        const latest = current?.status === 'running' ? this.inspectRunForRepeatingErrors(current, currentConfig) : null
-        if (!latest || latest.errorSignature !== inc.errorSignature || latest.patternKind !== inc.patternKind) {
-          repeatingNow.delete(inc.runId)
-          continue
-        }
-        const res = await this.triggerResetAndRetry(runsStore, {
-          incidentId: inc.id,
-          triggeredAutomatically: true,
-          cancelRunHook: options?.cancelRunHook,
-          startRunHook: options?.startRunHook,
+        const res = await this.withRetryLock(inc.runId, async state => {
+          // A manual retry, a competing scan or a successful tool call may
+          // have superseded the decision while we waited for this run's lock.
+          const fresh = state.incidents.find(i => i.id === inc.id)
+          if (!state.config.enabled || fresh?.status !== 'detected' || fresh.retryAttempt >= fresh.maxRetryAttempts) return null
+          const current = await runsStore.get(inc.runId)
+          const latest = current?.status === 'running' ? this.inspectRunForRepeatingErrors(current, state.config) : null
+          if (!latest || latest.errorSignature !== fresh.errorSignature || latest.patternKind !== fresh.patternKind) return null
+          return this.retryUnderLock(runsStore, {
+            runId: inc.runId,
+            incidentId: inc.id,
+            triggeredAutomatically: true,
+            cancelRunHook: options?.cancelRunHook,
+            startRunHook: options?.startRunHook,
+          }, state, fresh.retryAttempt)
         })
-        autoRetriedResults.push(res)
+        if (res) autoRetriedResults.push(res)
+        else repeatingNow.delete(inc.runId)
       }
     }
 
@@ -2515,23 +2530,36 @@ export class AgentHealthGuardianStore {
 
   async triggerResetAndRetry(
     runsStore: RunStore,
-    input: {
-      runId?: string
-      incidentId?: string
-      customPromptOverride?: string
-      customMaxSteps?: number
-      customMaxTokenBudget?: number
-      triggeredAutomatically?: boolean
-      cancelRunHook?: (runId: string) => Promise<unknown>
-      startRunHook?: (payload: GuardianRetryLaunchPayload) => Promise<AgentRunRecord>
-    },
+    input: GuardianRetryRequest,
   ): Promise<HealthGuardianResetRetryResult> {
-    const state = await this.loadState()
+    const incident = (await this.loadState()).incidents.find(i =>
+      input.incidentId ? i.id === input.incidentId : i.runId === input.runId)
+    if (input.incidentId && (!incident || (input.runId && input.runId !== incident.runId))) {
+      throw new Error('No matching Health Guardian incident for the requested run.')
+    }
+    const runId = incident?.runId ?? input.runId
+    if (!runId) throw new Error('A run or incident is required for a Guardian retry.')
+    return this.withRetryLock(runId, state =>
+      this.retryUnderLock(runsStore, { ...input, runId }, state, incident?.retryAttempt ?? 0))
+  }
+
+  private withRetryLock<T>(runId: string, run: (state: HealthGuardianFile) => Promise<T>): Promise<T> {
+    // Keep the global Guardian state lock free while cancel and launch hooks run.
+    const key = createHash('sha256').update(runId).digest('hex')
+    return withLock(this.lockDir, 'guardian-retry-' + key, async () => run(await this.loadState()))
+  }
+
+  private async retryUnderLock(
+    runsStore: RunStore,
+    input: GuardianRetryRequest & { runId: string },
+    state: HealthGuardianFile,
+    observedAttempt: number,
+  ): Promise<HealthGuardianResetRetryResult> {
     let targetIncident = state.incidents.find(
-      (i) => (input.incidentId && i.id === input.incidentId) || (input.runId && i.runId === input.runId),
+      i => i.runId === input.runId && (!input.incidentId || i.id === input.incidentId),
     )
 
-    if (!targetIncident && input.runId) {
+    if (!targetIncident && !input.incidentId) {
       const run = await runsStore.get(input.runId)
       if (!run) {
         throw new Error(`No agent process with id ${input.runId} found`)
@@ -2575,17 +2603,26 @@ export class AgentHealthGuardianStore {
         retryTriggeredAt: null,
         resolutionSummary: null,
       }
-      state.incidents.unshift(targetIncident)
-      await this.saveState(state)
+      const candidate = targetIncident
+      targetIncident = await withLock(this.lockDir, 'agent-health-guardian', async () => {
+        const fresh = await this.loadState()
+        const existing = fresh.incidents.find(i => i.runId === input.runId)
+        if (existing) return existing
+        fresh.incidents.unshift(candidate)
+        await this.saveState(fresh)
+        return candidate
+      })
     }
 
     if (!targetIncident) {
       throw new Error('No Health Guardian incident for the reset-and-retry procedure found.')
     }
 
-    if (targetIncident.retryAttempt >= targetIncident.maxRetryAttempts && targetIncident.retryRunId) {
+    const exhausted = targetIncident.retryAttempt >= targetIncident.maxRetryAttempts
+    if (targetIncident.retryRunId) {
       const existingRetryRun = await runsStore.get(targetIncident.retryRunId)
-      if (existingRetryRun) {
+      const alreadyLaunched = targetIncident.retryAttempt > observedAttempt
+      if (existingRetryRun && (exhausted || alreadyLaunched || !['failed', 'cancelled', 'timed_out'].includes(existingRetryRun.status))) {
         const origRun = await runsStore.get(targetIncident.runId)
         return {
           incident: cloneIncident(targetIncident),
@@ -2596,6 +2633,8 @@ export class AgentHealthGuardianStore {
         }
       }
     }
+
+    if (exhausted) throw new Error('Health Guardian retry limit reached for this incident.')
 
     const stuckRun = await runsStore.get(targetIncident.runId)
     let resetRun: AgentRunRecord | null = stuckRun
