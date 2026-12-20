@@ -3736,7 +3736,9 @@ export function DojoRunsView({
         <>
           {/* Agent Health Guardian Live Alert Banner when Stuck Agent Processes are Detected */}
           {guardianData && guardianData.activeStuckCount > 0 && (() => {
-            const firstStuck = guardianData.incidents.find((i) => i.status === 'detected') ?? guardianData.incidents[0]
+            const firstStuck = guardianData.incidents.find(i =>
+              guardianData.activeIncidentIds?.includes(i.id) ?? (i.status === 'detected' && i.runStatus === 'running'),
+            )
             if (!firstStuck) return null
             return (
               <div className="p-4 rounded-lg bg-warn-soft/80 border border-warn flex flex-wrap items-center justify-between gap-4">

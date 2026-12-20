@@ -1667,6 +1667,7 @@ export interface HealthGuardianScanResult {
   config: HealthGuardianConfig
   totalRunsInspected: number
   activeStuckCount: number
+  activeIncidentIds: string[]
   totalRetriedCount: number
   newlyDetectedIncidents: StuckAgentIncident[]
   autoRetriedResults: HealthGuardianResetRetryResult[]
@@ -2361,6 +2362,7 @@ export class AgentHealthGuardianStore {
     },
   ): Promise<HealthGuardianScanResult> {
     const runs = await runsStore.list(80)
+    const repeatingNow = new Set<string>()
     const newlyDetectedIncidents: StuckAgentIncident[] = []
     let currentConfig: HealthGuardianConfig = { ...DEFAULT_GUARDIAN_CONFIG }
 
@@ -2375,6 +2377,7 @@ export class AgentHealthGuardianStore {
       for (const run of runs) {
         const detection = this.inspectRunForRepeatingErrors(run, currentConfig)
         if (!detection) continue
+        if (run.status === 'running') repeatingNow.add(run.id)
 
         const existing = state.incidents.find((inc) => inc.runId === run.id)
         const updatedParams = this.buildUpdatedPromptParameters(
@@ -2466,7 +2469,10 @@ export class AgentHealthGuardianStore {
     }
 
     const finalState = await this.loadState()
-    const activeStuckCount = finalState.incidents.filter((i) => i.status === 'detected').length
+    // A failed run can remain available for manual recovery without being live.
+    const activeIncidentIds = finalState.incidents
+      .filter(i => i.status === 'detected' && repeatingNow.has(i.runId))
+      .map(i => i.id)
     const totalRetriedCount = finalState.incidents.filter(
       (i) => i.status === 'retried' || i.status === 'resolved',
     ).length
@@ -2476,7 +2482,8 @@ export class AgentHealthGuardianStore {
       scannedAt: new Date().toISOString(),
       config: { ...finalState.config },
       totalRunsInspected: runs.length,
-      activeStuckCount,
+      activeStuckCount: activeIncidentIds.length,
+      activeIncidentIds,
       totalRetriedCount,
       newlyDetectedIncidents: newlyDetectedIncidents.map(cloneIncident),
       autoRetriedResults,

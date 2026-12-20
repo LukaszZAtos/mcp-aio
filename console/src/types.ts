@@ -4750,6 +4750,7 @@ export interface HealthGuardianScanResult {
   config: HealthGuardianConfig
   totalRunsInspected: number
   activeStuckCount: number
+  activeIncidentIds?: string[]
   totalRetriedCount: number
   newlyDetectedIncidents: StuckAgentIncident[]
   autoRetriedResults: HealthGuardianResetRetryResult[]

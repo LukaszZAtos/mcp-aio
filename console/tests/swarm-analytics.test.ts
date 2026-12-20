@@ -1,3 +1,4 @@
+import { AgentHealthGuardianStore } from '../agent-env-mcp-server/src/store/dojo-comparison-guardian.js'
 import { buildAgentExecutiveSummary } from '../agent-env-mcp-server/src/store/dojo-templates-executive.js'
 import { OptimizationJournalStore } from '../agent-env-mcp-server/src/store/optimization-journal.js'
 import { EvalStore } from '../agent-env-mcp-server/src/store/evals.js'
@@ -57,6 +58,22 @@ try {
   assert.deepEqual((await journal.list({ recordedOnly: true, limit: 1 })).map(r => r.id), ['real'])
   assert.deepEqual((await journal.executiveWindow()).recent.map(r => r.id), ['real'])
   console.log('PASS historical training and estimates stay visible but cannot displace recorded comparisons')
+
+  const guardian = new AgentHealthGuardianStore(join(home, 'guardian'))
+  const guardianRuns = new RunStore(join(home, 'guardian-runs.json'))
+  await guardian.init()
+  await guardianRuns.init()
+  const simulatedLoop = await guardian.simulateStuckAgentProcess(guardianRuns)
+  assert.equal(simulatedLoop.scanResult.activeStuckCount, 1)
+  await guardianRuns.transition(simulatedLoop.stuckRun.id, 'failed')
+  const historyOnly = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: false })
+  assert.equal(historyOnly.activeStuckCount, 0)
+  assert.equal(historyOnly.incidents[0]?.runStatus, 'failed')
+  const nextLoop = await guardian.simulateStuckAgentProcess(guardianRuns)
+  assert.equal(nextLoop.scanResult.activeStuckCount, 1)
+  assert.deepEqual(nextLoop.scanResult.activeIncidentIds,
+    nextLoop.scanResult.incidents.filter(i => i.runId === nextLoop.stuckRun.id).map(i => i.id))
+  console.log('PASS Guardian retains failed incidents and alerts only for a currently repeating run')
 
   const runsFile = join(home, 'runs.json')
   const runs = new RunStore(runsFile)
