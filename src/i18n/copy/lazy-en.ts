@@ -25,6 +25,7 @@ export type LazyCopy = {
   agents: (typeof lazyEn)['agents']
   coordination: (typeof lazyEn)['coordination']
   proof: (typeof lazyEn)['proof']
+  verified: (typeof lazyEn)['verified']
   agentUx: (typeof lazyEn)['agentUx']
   install: (typeof lazyEn)['install']
   profileGuide: (typeof lazyEn)['profileGuide']
@@ -1632,5 +1633,56 @@ export const lazyEn = {
       'POST /upstream/:id/approve runs a fresh probe when the network is available: a matching digest restores ready; a changed digest stays degraded and suspect; offline approval keeps the pin and leaves the record degraded with unverified: true.',
     ],
     auditNote: 'Every federation admin change writes one audit event with actor, time, action, record id and digest. A failed trace write sets auditDegraded: true in the response and in GET /upstream, and appends the same event to:',
+  },
+  verified: {
+    eyebrow: 'Install matrix, checked',
+    title: 'Installed and parsed where we claim',
+    sub: (hosts: number, passed: number) =>
+      `${passed} of ${hosts} host config rows passed the clean install matrix. This does not mean every row ran in every place: some separate rows can be skipped, as stated below.`,
+    stats: {
+      hostsLabel: 'Hosts checked',
+      passedLabel: 'Host rows passed',
+      toolsLabel: 'Tools in the image',
+      groupsLabel: 'Tool groups in the image',
+    },
+    kindsHeading: 'Host rows by config kind',
+    kindColumn: 'Config kind',
+    passedColumn: 'Passed / checked',
+    kindsCaption: 'Host config rows checked and passed, by the format the host reads.',
+    kindLabel: (kind: string) => {
+      const labels: Record<string, string> = {
+        JSON: 'JSON block',
+        TOML: 'TOML block',
+        YAML: 'YAML block',
+        CLI: 'CLI command',
+        'app/portal': 'Portal / app block',
+      }
+      return labels[kind] ?? kind
+    },
+    passedOf: (passed: number, checked: number) => `${passed} of ${checked} pass`,
+    skippedHeading: 'Rows that can skip',
+    skippedIntro: (count: number) =>
+      `${count} separate rows can be skipped and are not counted as host passes. A skipped row is not a pass.`,
+    skip: {
+      npm: {
+        label: 'Public npm package',
+        reason:
+          'The npm package is not published yet; npm answers E404, so this row is skipped. The same clean npx flow runs against the packed local server tarball instead.',
+      },
+      docker: {
+        label: 'Docker rows',
+        reason:
+          'Docker needs a runner with a daemon. Without one these rows are skipped with that reason; when a daemon is present, CI builds the image and runs the container rows.',
+      },
+    },
+    containerHeading: 'Container image matches the local build',
+    containerMatches: (matches: boolean, image: string, tools: number, groups: number) =>
+      matches
+        ? `${image} matches the local build: ${tools} tools in ${groups} groups.`
+        : `${image} does not match the local build.`,
+    containerHashes: (matched: number, profiles: number) =>
+      `${matched} of ${profiles} profile prefix hashes match.`,
+    containerNote: 'The container rows run in the Host install matrix job when Docker is available.',
+    source: 'source',
   },
 }

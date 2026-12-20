@@ -1610,4 +1610,55 @@ export const lazyUk: LazyCopy = {
     ],
     auditNote: 'Кожна адміністративна зміна федерації пише одну подію аудиту з виконавцем, часом, дією, id запису й дайджестом. Якщо запис трасування не вдався, відповідь і GET /upstream ставлять auditDegraded: true, а ту саму подію додають до:',
   },
+  verified: {
+    eyebrow: 'Матриця встановлення, перевірена',
+    title: 'Встановлено й розібрано там, де ми це обіцяємо',
+    sub: (hosts: number, passed: number) =>
+      `${passed} з ${hosts} рядків конфігурації хостів пройшли чисту матрицю встановлення. Це не означає, що кожен рядок виконався всюди: окремі рядки можуть бути пропущені, як пояснено нижче.`,
+    stats: {
+      hostsLabel: 'Перевірені хости',
+      passedLabel: 'Пройдені рядки хостів',
+      toolsLabel: 'Інструменти в образі',
+      groupsLabel: 'Групи інструментів в образі',
+    },
+    kindsHeading: 'Рядки хостів за типом конфігурації',
+    kindColumn: 'Тип конфігурації',
+    passedColumn: 'Пройдено / перевірено',
+    kindsCaption: 'Рядки конфігурації хостів перевірені й пройдені, за форматом, який читає хост.',
+    kindLabel: (kind: string) => {
+      const labels: Record<string, string> = {
+        JSON: 'Блок JSON',
+        TOML: 'Блок TOML',
+        YAML: 'Блок YAML',
+        CLI: 'Команда CLI',
+        'app/portal': 'Блок порталу / застосунку',
+      }
+      return labels[kind] ?? kind
+    },
+    passedOf: (passed: number, checked: number) => `${passed} з ${checked} пройдено`,
+    skippedHeading: 'Рядки, які можуть бути пропущені',
+    skippedIntro: (count: number) =>
+      `${count} окремих рядків можуть бути пропущені й не рахуються як пройдені рядки хостів. Пропущений рядок — це не проходження.`,
+    skip: {
+      npm: {
+        label: 'Публічний пакет npm',
+        reason:
+          'Пакет npm ще не опубліковано; npm відповідає E404, тому цей рядок пропускається. Натомість той самий чистий потік npx виконується на спакованому локальному архіві сервера.',
+      },
+      docker: {
+        label: 'Рядки Docker',
+        reason:
+          'Docker потребує runner із демоном. Без нього ці рядки пропускаються з цією причиною; коли демон доступний, CI збирає образ і виконує рядки контейнера.',
+      },
+    },
+    containerHeading: 'Образ контейнера збігається з локальною збіркою',
+    containerMatches: (matches: boolean, image: string, tools: number, groups: number) =>
+      matches
+        ? `${image} збігається з локальною збіркою: ${tools} інструментів у ${groups} групах.`
+        : `${image} не збігається з локальною збіркою.`,
+    containerHashes: (matched: number, profiles: number) =>
+      `${matched} з ${profiles} хешів префіксів профілю збігаються.`,
+    containerNote: 'Рядки контейнера виконуються в завданні Host install matrix, коли Docker доступний.',
+    source: 'джерело',
+  },
 }

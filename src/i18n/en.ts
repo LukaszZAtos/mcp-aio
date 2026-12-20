@@ -58,6 +58,7 @@ export const en = {
       { id: 'console', label: 'Console' },
       { id: 'inside', label: 'Inside' },
       { id: 'proof', label: 'Proof' },
+      { id: 'verified', label: 'Verified' },
       { id: 'install', label: 'Install' },
       { id: 'faq', label: 'Questions' },
       { id: 'whats-new', label: "What's new" },

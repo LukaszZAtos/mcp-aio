@@ -11,6 +11,7 @@
  * - src/*.ts generated site facts and schema tokens (facts files)
  * - console/docs/proof-agent-ux/tools-snapshot.json (tools/list snapshot)
  * - src/hosts.generated.json                      (root site host catalogue)
+ * - src/verified.generated.json                   (root site install matrix data)
  * - context-cost report (prefix hashes, README table, tool-discovery,
  *   context-cost-model.md and the site cost data)
  * - src/build-id.ts (root site build identity)
@@ -91,6 +92,7 @@ const checks: ArtifactCheck[] = [
   { id: 'site-release-history', artifact: 'src/release-history.generated.json', fix: 'node scripts/release-history.mjs', command: 'node scripts/release-history.mjs --check', args: [join(repoRoot, 'scripts', 'release-history.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-tools-catalog', artifact: 'src/tools-catalog.generated.json', fix: 'node scripts/tools-catalog.mjs', command: 'node scripts/tools-catalog.mjs --check', args: [join(repoRoot, 'scripts', 'tools-catalog.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-hosts-catalog', artifact: 'src/hosts.generated.json', fix: 'node scripts/hosts-catalog.mjs', command: 'node scripts/hosts-catalog.mjs --check', args: [join(repoRoot, 'scripts', 'hosts-catalog.mjs'), '--check'], cwd: repoRoot },
+  { id: 'site-install-matrix', artifact: 'src/verified.generated.json', fix: 'node scripts/install-matrix-data.mjs', command: 'node scripts/install-matrix-data.mjs --check', args: [join(repoRoot, 'scripts', 'install-matrix-data.mjs'), '--check'], cwd: repoRoot },
   {
     id: 'site-build-id',
     artifact: 'src/build-id.ts',

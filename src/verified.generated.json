@@ -1,0 +1,58 @@
+{
+  "generatedBy": "scripts/install-matrix-data.mjs",
+  "source": "console/scripts/install-matrix-spec.json",
+  "matrixScript": "console/scripts/install-matrix.mjs",
+  "hosts": {
+    "checked": 20,
+    "passed": 20,
+    "kinds": [
+      {
+        "id": "JSON",
+        "checked": 13,
+        "passed": 13
+      },
+      {
+        "id": "TOML",
+        "checked": 2,
+        "passed": 2
+      },
+      {
+        "id": "YAML",
+        "checked": 2,
+        "passed": 2
+      },
+      {
+        "id": "CLI",
+        "checked": 1,
+        "passed": 1
+      },
+      {
+        "id": "app/portal",
+        "checked": 2,
+        "passed": 2
+      }
+    ]
+  },
+  "skippedRows": [
+    {
+      "id": "npm",
+      "kind": "npm/npx",
+      "reason": "package-not-published",
+      "command": "npx -y mcp-aio@0.1.73 --help"
+    },
+    {
+      "id": "docker",
+      "kind": "docker",
+      "reason": "no-docker-daemon",
+      "command": "docker run --rm mcp-aio-console:ci --help"
+    }
+  ],
+  "container": {
+    "image": "mcp-aio-console:ci",
+    "matchesLocal": true,
+    "tools": 382,
+    "groups": 52,
+    "profiles": 7,
+    "prefixHashesMatched": 7
+  }
+}

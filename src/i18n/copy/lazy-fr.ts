@@ -1604,4 +1604,55 @@ export const lazyFr: LazyCopy = {
     ],
     auditNote: 'Chaque changement d’administration de fédération écrit un événement d’audit avec acteur, heure, action, identifiant d’enregistrement et résumé. Si l’écriture de la trace échoue, la réponse et GET /upstream marquent auditDegraded: true et le même événement est ajouté à :',
   },
+  verified: {
+    eyebrow: 'Matrice d’installation, vérifiée',
+    title: 'Installé et analysé là où nous le disons',
+    sub: (hosts: number, passed: number) =>
+      `${passed} sur ${hosts} lignes de configuration d’hôte ont réussi la matrice d’installation propre. Cela ne veut pas dire que chaque ligne a tourné partout : certaines lignes séparées peuvent être ignorées, comme expliqué ci-dessous.`,
+    stats: {
+      hostsLabel: 'Hôtes vérifiés',
+      passedLabel: 'Lignes d’hôte réussies',
+      toolsLabel: 'Outils dans l’image',
+      groupsLabel: 'Groupes d’outils dans l’image',
+    },
+    kindsHeading: 'Lignes d’hôte par type de configuration',
+    kindColumn: 'Type de configuration',
+    passedColumn: 'Réussies / vérifiées',
+    kindsCaption: 'Lignes de configuration d’hôte vérifiées et réussies, selon le format que lit l’hôte.',
+    kindLabel: (kind: string) => {
+      const labels: Record<string, string> = {
+        JSON: 'Bloc JSON',
+        TOML: 'Bloc TOML',
+        YAML: 'Bloc YAML',
+        CLI: 'Commande CLI',
+        'app/portal': 'Bloc portail / application',
+      }
+      return labels[kind] ?? kind
+    },
+    passedOf: (passed: number, checked: number) => `${passed} sur ${checked} réussies`,
+    skippedHeading: 'Lignes qui peuvent être ignorées',
+    skippedIntro: (count: number) =>
+      `${count} lignes séparées peuvent être ignorées et ne comptent pas comme des lignes d’hôte réussies. Une ligne ignorée n’est pas une réussite.`,
+    skip: {
+      npm: {
+        label: 'Paquet npm public',
+        reason:
+          'Le paquet npm n’est pas encore publié ; npm répond E404, donc cette ligne est ignorée. À la place, le même flux npx propre s’exécute sur l’archive locale du serveur empaquetée.',
+      },
+      docker: {
+        label: 'Lignes Docker',
+        reason:
+          'Docker a besoin d’un runner avec un démon. Sans démon, ces lignes sont ignorées avec ce motif ; quand un démon est présent, la CI construit l’image et exécute les lignes du conteneur.',
+      },
+    },
+    containerHeading: 'L’image du conteneur correspond au build local',
+    containerMatches: (matches: boolean, image: string, tools: number, groups: number) =>
+      matches
+        ? `${image} correspond au build local : ${tools} outils dans ${groups} groupes.`
+        : `${image} ne correspond pas au build local.`,
+    containerHashes: (matched: number, profiles: number) =>
+      `${matched} sur ${profiles} hashes de préfixe de profil correspondent.`,
+    containerNote: 'Les lignes du conteneur s’exécutent dans le job Host install matrix quand Docker est disponible.',
+    source: 'source',
+  },
 }

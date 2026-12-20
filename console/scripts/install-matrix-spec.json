@@ -1,0 +1,41 @@
+{
+  "publicNpxSpec": "mcp-aio@0.1.73",
+  "image": "mcp-aio-console:ci",
+  "formatOrder": ["JSON", "TOML", "YAML", "CLI", "app/portal"],
+  "hosts": [
+    "claude-code",
+    "codex",
+    "cursor",
+    "vscode",
+    "windsurf",
+    "gemini-cli",
+    "copilot-cli",
+    "goose",
+    "inspector",
+    "claude-desktop",
+    "zed",
+    "continue",
+    "hermes",
+    "kiro",
+    "openclaw",
+    "opencode",
+    "antigravity",
+    "grok-build",
+    "postman",
+    "microsoft-365-copilot"
+  ],
+  "formats": {
+    "codex": "TOML",
+    "grok-build": "TOML",
+    "goose": "YAML",
+    "hermes": "YAML",
+    "inspector": "CLI",
+    "postman": "app/portal",
+    "microsoft-365-copilot": "app/portal"
+  },
+  "conditionalRows": [
+    { "id": "npm", "kind": "npm/npx", "skipReason": "package-not-published" },
+    { "id": "docker", "kind": "docker", "skipReason": "no-docker-daemon" }
+  ],
+  "container": { "prefixHashesMatched": 7 }
+}

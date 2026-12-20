@@ -10,7 +10,7 @@ import { cx } from '../lib/cx'
 import { Link, useLocation } from '../lib/router'
 
 /* The section list of this page, in narrative order (src/sections/layouts.ts). */
-const SECTION_IDS = ['savings', 'tools', 'security', 'protections', 'console', 'federation', 'quality', 'learning', 'improvement', 'inside', 'proof', 'whats-new', 'start', 'install', 'faq']
+const SECTION_IDS = ['savings', 'tools', 'security', 'protections', 'console', 'federation', 'quality', 'learning', 'improvement', 'inside', 'proof', 'verified', 'whats-new', 'start', 'install', 'faq']
 
 /** Site header: anchors to the page sections, plus the language switch, repository and docs. */
 export function Nav() {
@@ -119,7 +119,7 @@ export function Nav() {
         <div className="h-full bg-brand/70" style={{ width: `${Math.round(progress * 100)}%` }} />
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label={t.ui.sectionsNav} className="border-t border-line px-4 pb-4 xl:hidden">
+        <nav id="mobile-nav" aria-label={t.ui.sectionsNav} className="max-h-[calc(100dvh-76px)] overflow-y-auto border-t border-line px-4 pb-4 xl:hidden">
           <ul className="grid">
             {navItems.map((n) => (
               <li key={n.href}>

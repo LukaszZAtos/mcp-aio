@@ -16,7 +16,10 @@
  *
  * It prints one OK/FAIL/SKIP line per row and the markdown install-matrix
  * table. The table in `console/docs/hosts/README.md` between the
- * `install-matrix` markers must match the generated table exactly.
+ * `install-matrix` markers must match the generated table exactly. Host ids,
+ * config formats and the public row names come from
+ * `console/scripts/install-matrix-spec.json`; the site data generator reads
+ * the same file.
  *
  * Usage:
  *   node console/scripts/install-matrix.mjs [--image <image>] [--keep]
@@ -33,47 +36,18 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const CONSOLE_DIR = join(REPO_ROOT, 'console')
 const SERVER_DIR = join(REPO_ROOT, 'agent-env-mcp-server')
 const HOSTS_DOC = join(CONSOLE_DIR, 'docs', 'hosts', 'README.md')
-const PUBLIC_NPX_SPEC = 'mcp-aio@0.1.73'
+const SPEC = JSON.parse(await readFile(new URL('./install-matrix-spec.json', import.meta.url), 'utf8'))
+const PUBLIC_NPX_SPEC = SPEC.publicNpxSpec
 const REMOTE_URL = 'https://mcp.zielu.uk/mcp?profile=gateway'
 const LOCAL_ENTRY_DISPLAY = 'console/dist-server/stdio.mjs'
 const LOCAL_COMMAND_DISPLAY = 'node console/dist-server/stdio.mjs --profile gateway'
-const DEFAULT_IMAGE = 'mcp-aio-console:ci'
+const DEFAULT_IMAGE = SPEC.image
 const INSPECTOR_COMMAND = `npx @modelcontextprotocol/inspector --cli --transport http --server-url ${REMOTE_URL} --method tools/list`
 const DOC_START = '<!-- install-matrix:start -->'
 const DOC_END = '<!-- install-matrix:end -->'
 
-const HOSTS = [
-  'claude-code',
-  'codex',
-  'cursor',
-  'vscode',
-  'windsurf',
-  'gemini-cli',
-  'copilot-cli',
-  'goose',
-  'inspector',
-  'claude-desktop',
-  'zed',
-  'continue',
-  'hermes',
-  'kiro',
-  'openclaw',
-  'opencode',
-  'antigravity',
-  'grok-build',
-  'postman',
-  'microsoft-365-copilot',
-]
-
-const FORMATS = {
-  codex: 'TOML',
-  'grok-build': 'TOML',
-  goose: 'YAML',
-  hermes: 'YAML',
-  inspector: 'CLI',
-  postman: 'app/portal',
-  'microsoft-365-copilot': 'app/portal',
-}
+const HOSTS = SPEC.hosts
+const FORMATS = SPEC.formats
 const formatOf = (host) => FORMATS[host] ?? 'JSON'
 
 // Hosts whose local (no --oauth) generator output names the node entry command.

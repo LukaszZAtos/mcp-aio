@@ -69,6 +69,12 @@ const LazyProtections = deferred('protections', 'scroll-mt-24 band-panel rhythm-
 const LazyProof = deferred('proof', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Proof').then((m) => ({ default: m.Proof })),
 )
+/* The install matrix results are generated from the matrix spec and shown as
+   numbers; the section stays outside the first paint like the other below-fold
+   sections. */
+const LazyVerified = deferred('verified', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Verified').then((m) => ({ default: m.Verified })),
+)
 const LazyAgentUx = deferred('agent-ux', 'scroll-mt-24 band-page rhythm-tall', () =>
   import('../sections/AgentUx').then((m) => ({ default: m.AgentUx })),
 )
@@ -134,6 +140,7 @@ const RENDER: Record<string, () => ReactElement> = {
   improvement: LazyImprovement,
   inside: LazyInside,
   proof: LazyProof,
+  verified: LazyVerified,
   'agent-ux': LazyAgentUx,
   'mcp-apps': LazyMcpApps,
   'whats-new': LazyReleases,

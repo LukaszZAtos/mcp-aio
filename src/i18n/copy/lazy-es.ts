@@ -1607,4 +1607,55 @@ export const lazyEs: LazyCopy = {
     ],
     auditNote: 'Cada cambio administrativo de federación escribe un evento de auditoría con actor, hora, acción, id de registro y resumen. Si falla la escritura de la traza, la respuesta y GET /upstream marcan auditDegraded: true y el mismo evento se añade a:',
   },
+  verified: {
+    eyebrow: 'Matriz de instalación, comprobada',
+    title: 'Instalado y analizado donde decimos',
+    sub: (hosts: number, passed: number) =>
+      `${passed} de ${hosts} filas de configuración de host superaron la matriz de instalación limpia. Esto no significa que cada fila se ejecutara en todas partes: algunas filas separadas se pueden omitir, como se explica abajo.`,
+    stats: {
+      hostsLabel: 'Hosts comprobados',
+      passedLabel: 'Filas de host superadas',
+      toolsLabel: 'Herramientas en la imagen',
+      groupsLabel: 'Grupos de herramientas en la imagen',
+    },
+    kindsHeading: 'Filas de host por tipo de configuración',
+    kindColumn: 'Tipo de configuración',
+    passedColumn: 'Superadas / comprobadas',
+    kindsCaption: 'Filas de configuración de host comprobadas y superadas, según el formato que lee el host.',
+    kindLabel: (kind: string) => {
+      const labels: Record<string, string> = {
+        JSON: 'Bloque JSON',
+        TOML: 'Bloque TOML',
+        YAML: 'Bloque YAML',
+        CLI: 'Comando CLI',
+        'app/portal': 'Bloque de portal / app',
+      }
+      return labels[kind] ?? kind
+    },
+    passedOf: (passed: number, checked: number) => `${passed} de ${checked} superadas`,
+    skippedHeading: 'Filas que se pueden omitir',
+    skippedIntro: (count: number) =>
+      `${count} filas separadas se pueden omitir y no cuentan como filas de host superadas. Una fila omitida no es una superada.`,
+    skip: {
+      npm: {
+        label: 'Paquete npm público',
+        reason:
+          'El paquete npm aún no está publicado; npm responde E404, así que esta fila se omite. En su lugar, el mismo flujo limpio de npx se ejecuta con el archivo tar del servidor local empaquetado.',
+      },
+      docker: {
+        label: 'Filas de Docker',
+        reason:
+          'Docker necesita un runner con demonio. Sin demonio, estas filas se omiten con ese motivo; cuando hay demonio, CI construye la imagen y ejecuta las filas del contenedor.',
+      },
+    },
+    containerHeading: 'La imagen del contenedor coincide con el build local',
+    containerMatches: (matches: boolean, image: string, tools: number, groups: number) =>
+      matches
+        ? `${image} coincide con el build local: ${tools} herramientas en ${groups} grupos.`
+        : `${image} no coincide con el build local.`,
+    containerHashes: (matched: number, profiles: number) =>
+      `${matched} de ${profiles} hashes de prefijo de perfil coinciden.`,
+    containerNote: 'Las filas del contenedor se ejecutan en el trabajo Host install matrix cuando Docker está disponible.',
+    source: 'fuente',
+  },
 }

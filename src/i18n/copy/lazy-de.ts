@@ -1602,4 +1602,55 @@ export const lazyDe: LazyCopy = {
     ],
     auditNote: 'Jede Federation-Admin-Änderung schreibt ein Audit-Ereignis mit Akteur, Zeit, Aktion, Record-ID und Digest. Scheitert der Trace-Schreibvorgang, setzt die Antwort und GET /upstream auditDegraded: true und hängt dasselbe Ereignis an:',
   },
+  verified: {
+    eyebrow: 'Installationsmatrix geprüft',
+    title: 'Installiert und geparst, wo wir es behaupten',
+    sub: (hosts: number, passed: number) =>
+      `${passed} von ${hosts} Host-Konfigurationszeilen haben die saubere Installationsmatrix bestanden. Das heißt nicht, dass jede Zeile überall lief: einige getrennte Zeilen können übersprungen werden, wie unten erklärt.`,
+    stats: {
+      hostsLabel: 'Geprüfte Hosts',
+      passedLabel: 'Bestandene Host-Zeilen',
+      toolsLabel: 'Werkzeuge im Image',
+      groupsLabel: 'Werkzeuggruppen im Image',
+    },
+    kindsHeading: 'Host-Zeilen nach Konfigurationsart',
+    kindColumn: 'Konfigurationsart',
+    passedColumn: 'Bestanden / geprüft',
+    kindsCaption: 'Geprüfte und bestandene Host-Konfigurationszeilen, nach dem Format, das der Host liest.',
+    kindLabel: (kind: string) => {
+      const labels: Record<string, string> = {
+        JSON: 'JSON-Block',
+        TOML: 'TOML-Block',
+        YAML: 'YAML-Block',
+        CLI: 'CLI-Befehl',
+        'app/portal': 'Portal-/App-Block',
+      }
+      return labels[kind] ?? kind
+    },
+    passedOf: (passed: number, checked: number) => `${passed} von ${checked} bestanden`,
+    skippedHeading: 'Zeilen, die übersprungen werden können',
+    skippedIntro: (count: number) =>
+      `${count} getrennte Zeilen können übersprungen werden und zählen nicht als bestandene Host-Zeilen. Eine übersprungene Zeile ist kein Bestehen.`,
+    skip: {
+      npm: {
+        label: 'Öffentliches npm-Paket',
+        reason:
+          'Das npm-Paket ist noch nicht veröffentlicht; npm antwortet mit E404, daher wird diese Zeile übersprungen. Stattdessen läuft derselbe saubere npx-Ablauf gegen das gepackte lokale Server-Tarball.',
+      },
+      docker: {
+        label: 'Docker-Zeilen',
+        reason:
+          'Docker braucht einen Runner mit Daemon. Ohne Daemon werden diese Zeilen mit diesem Grund übersprungen; mit Daemon baut CI das Image und führt die Container-Zeilen aus.',
+      },
+    },
+    containerHeading: 'Container-Image passt zum lokalen Build',
+    containerMatches: (matches: boolean, image: string, tools: number, groups: number) =>
+      matches
+        ? `${image} passt zum lokalen Build: ${tools} Werkzeuge in ${groups} Gruppen.`
+        : `${image} passt nicht zum lokalen Build.`,
+    containerHashes: (matched: number, profiles: number) =>
+      `${matched} von ${profiles} Profil-Prefix-Hashes passen.`,
+    containerNote: 'Die Container-Zeilen laufen im Job Host install matrix, wenn Docker verfügbar ist.',
+    source: 'Quelle',
+  },
 }

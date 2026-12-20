@@ -69,6 +69,7 @@ export const uk: Copy = {
       { id: 'console', label: 'Консоль' },
       { id: 'inside', label: 'Усередині' },
       { id: 'proof', label: 'Докази' },
+      { id: 'verified', label: 'Перевірено' },
       { id: 'install', label: 'Встановлення' },
       { id: 'faq', label: 'Питання' },
       { id: 'whats-new', label: 'Що нового' },

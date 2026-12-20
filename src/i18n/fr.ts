@@ -63,6 +63,7 @@ export const fr: Copy = {
       { id: 'console', label: 'Console' },
       { id: 'inside', label: 'Sous le capot' },
       { id: 'proof', label: 'Preuves' },
+      { id: 'verified', label: 'Vérifié' },
       { id: 'install', label: 'Installer' },
       { id: 'faq', label: 'Questions' },
       { id: 'whats-new', label: 'Nouveautés' },

@@ -1610,4 +1610,55 @@ export const lazyPl: LazyCopy = {
     ],
     auditNote: 'Każda zmiana administracyjna federacji zapisuje jeden wpis audytu z aktorem, czasem, akcją, identyfikatorem rekordu i skrótem. Nieudany zapis śladu ustawia auditDegraded: true w odpowiedzi i w GET /upstream oraz dopisuje ten sam wpis do:',
   },
+  verified: {
+    eyebrow: 'Macierz instalacji, sprawdzona',
+    title: 'Zainstalowane i przeczytane tam, gdzie to obiecujemy',
+    sub: (hosts: number, passed: number) =>
+      `${passed} z ${hosts} wierszy konfiguracji host\u00f3w przesz\u0142o czysty test macierzy instalacji. To nie znaczy, \u017ce ka\u017cdy wiersz uruchomi\u0142 si\u0119 wsz\u0119dzie: niekt\u00f3re osobne wiersze mog\u0105 zosta\u0107 pomini\u0119te, jak opisano ni\u017cej.`,
+    stats: {
+      hostsLabel: 'Sprawdzone hosty',
+      passedLabel: 'Wiersze host\u00f3w, kt\u00f3re przesz\u0142y',
+      toolsLabel: 'Narz\u0119dzia w obrazie',
+      groupsLabel: 'Grupy narz\u0119dzi w obrazie',
+    },
+    kindsHeading: 'Wiersze host\u00f3w wed\u0142ug rodzaju konfiguracji',
+    kindColumn: 'Rodzaj konfiguracji',
+    passedColumn: 'Przesz\u0142o / sprawdzono',
+    kindsCaption: 'Wiersze konfiguracji host\u00f3w sprawdzone i zaliczone wed\u0142ug formatu, kt\u00f3ry czyta host.',
+    kindLabel: (kind: string) => {
+      const labels: Record<string, string> = {
+        JSON: 'Blok JSON',
+        TOML: 'Blok TOML',
+        YAML: 'Blok YAML',
+        CLI: 'Polecenie CLI',
+        'app/portal': 'Blok portalu / aplikacji',
+      }
+      return labels[kind] ?? kind
+    },
+    passedOf: (passed: number, checked: number) => `${passed} z ${checked} przechodzi`,
+    skippedHeading: 'Wiersze, kt\u00f3re mog\u0105 zosta\u0107 pomini\u0119te',
+    skippedIntro: (count: number) =>
+      `${count} osobnych wierszy mo\u017ce zosta\u0107 pomini\u0119tych i nie s\u0105 liczone jako zaliczone wiersze host\u00f3w. Pomini\u0119ty wiersz to nie zaliczenie.`,
+    skip: {
+      npm: {
+        label: 'Publiczny pakiet npm',
+        reason:
+          'Pakiet npm nie jest jeszcze opublikowany; npm zwraca E404, wi\u0119c ten wiersz jest pomijany. Zamiast tego ten sam czysty przep\u0142yw npx dzia\u0142a na spakowanym lokalnym archiwum serwera.',
+      },
+      docker: {
+        label: 'Wiersze Dockera',
+        reason:
+          'Docker potrzebuje runnera z demonem. Bez niego te wiersze s\u0105 pomijane z tym powodem; gdy demon jest dost\u0119pny, CI buduje obraz i uruchamia wiersze kontenera.',
+      },
+    },
+    containerHeading: 'Obraz kontenera pasuje do lokalnej kompilacji',
+    containerMatches: (matches: boolean, image: string, tools: number, groups: number) =>
+      matches
+        ? `${image} zgadza si\u0119 z lokaln\u0105 kompilacj\u0105: ${tools} narz\u0119dzi w ${groups} grupach.`
+        : `${image} nie zgadza si\u0119 z lokaln\u0105 kompilacj\u0105.`,
+    containerHashes: (matched: number, profiles: number) =>
+      `${matched} z ${profiles} skr\u00f3t\u00f3w prefiks\u00f3w profili pasuje.`,
+    containerNote: 'Wiersze kontenera uruchamiaj\u0105 si\u0119 w zadaniu Host install matrix, gdy Docker jest dost\u0119pny.',
+    source: '\u017ar\u00f3d\u0142o',
+  },
 }
