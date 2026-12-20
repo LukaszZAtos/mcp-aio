@@ -492,6 +492,7 @@ export async function checkDailyLimits(
     runs: { listForActivity(): Promise<ActivityHistory<AgentRunRecord>> }
     costLedger(): Promise<ActivityHistory<ActivityCost>>
   },
+  now?: number,
 ): Promise<AgentLimitStatus> {
   const [tasks, costs] = await Promise.all([
     agent.limits.maxTasksPerDay === null ? null : sources.runs.listForActivity(),
@@ -501,7 +502,7 @@ export async function checkDailyLimits(
     traces: [], outcomes: { records: [] },
     runs: tasks?.records ?? [], pastTasks: tasks?.evicted,
     ledger: costs?.records ?? [], pastCosts: costs?.evicted,
-  }, {}).limitStatus
+  }, { now }).limitStatus
 }
 
 export async function collectAgentActivity(
@@ -530,7 +531,7 @@ function summarizeActivity(
   // Stable registry identifiers win over display labels, including stale names
   // after a rename. Other session identifiers still allow exact legacy labels.
   const ownsSession = (sessionId: string, label?: string | null) =>
-    sessionId === agent.sessionId || (!AGENT_ID_PATTERN.test(sessionId) && belongs(label))
+    sessionId === agent.id || sessionId === agent.sessionId || (!AGENT_ID_PATTERN.test(sessionId) && belongs(label))
   const agentTraces = traces.filter(event => ownsSession(event.sessionId, event.agent))
   const calls = agentTraces.filter((event) => typeof event.tool === 'string')
   const errors = calls.filter((event) => event.status === 'error')
@@ -547,7 +548,7 @@ function summarizeActivity(
     .sort((a, b) => b.calls - a.calls || a.tool.localeCompare(b.tool))
     .slice(0, 5)
 
-  const agentRuns = runs.filter(run => ownsSession(run.sessionId, run.personaName))
+  const agentRuns = runs.filter(run => ownsSession(run.accountingAgentId ?? run.sessionId, run.personaName))
   const agentOutcomes = outcomes.records.filter((record) => belongs(record.agent))
   const ownsCost = (agentId: string, label: string) => {
     const id = agentId?.trim().toLowerCase() ?? ''

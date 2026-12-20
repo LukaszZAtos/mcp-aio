@@ -168,7 +168,7 @@ import { PromptStore } from './store/prompts.js'
 import { RagStore } from './store/rag.js'
 import { ReflectionStore } from './store/reflections.js'
 import { ResumeStore } from './store/resume.js'
-import { RunStore } from './store/runs.js'
+import { RunAdmissionError, RunStore } from './store/runs.js'
 import { SandboxStore } from './store/sandboxes.js'
 import { SecretStore } from './store/secrets.js'
 import { SkillStore } from './store/skills.js'
@@ -1039,7 +1039,24 @@ export async function createUnifiedStores(
   await taskJobs.init()
   const reflections = new ReflectionStore(cfg.reflectionsFile)
   const evals = new EvalStore(cfg.evalsFile)
-  const runs = new RunStore(cfg.runsFile)
+  const costAttribution = new AgentCostAttributionStore(cfg.home)
+  const runs = new RunStore(cfg.runsFile, async (run, history) => {
+    const id = run.accountingAgentId
+    if (!id) return
+    const agent = await agentControl.getAgent(id).catch(() => {
+      throw new RunAdmissionError('AGENT_USAGE_UNAVAILABLE')
+    })
+    if (!agent || agent.id !== id) throw new RunAdmissionError('AGENT_NOT_FOUND')
+    if (agent.status !== 'enabled') throw new RunAdmissionError('AGENT_DISABLED')
+    if (agent.limits.maxTasksPerDay === null && agent.limits.maxCostUsd === null) return
+    const status = await checkDailyLimits(agent, {
+      runs: { listForActivity: async () => history },
+      costLedger: () => costAttribution.activityHistory(),
+    }, Date.parse(run.createdAt)).catch(() => {
+      throw new RunAdmissionError('AGENT_USAGE_UNAVAILABLE')
+    })
+    if (!status.allowed) throw new RunAdmissionError('AGENT_LIMIT_EXCEEDED', status.resetsAt)
+  })
   const snapshots = new SnapshotStore(cfg.snapshotsDir ?? `${cfg.home}/snapshots`, cfg.secretKey)
   const sandboxes = new SandboxStore(cfg)
   const pagesStore = new CloudflarePagesStore(cfg.pagesDeploymentsFile)
@@ -1096,7 +1113,6 @@ export async function createUnifiedStores(
   const roiEngine = new RoiTelemetryAndCacheStore(join(cfg.home, 'roi-engine.json'))
   const teamSkillMatrix = new TeamSkillMatrixStore(join(cfg.home, 'team-skill-matrix.json'))
   const mcpValueBooster = new McpValueBoosterStore(join(cfg.home, 'mcp-value-booster.json'))
-  const costAttribution = new AgentCostAttributionStore(cfg.home)
   const knowledgeVault = new KnowledgeVaultStore(cfg.home)
   const resourceNotifications = new ResourceNotificationStore(cfg.home)
   const agentSetup = new AgentSetupAssistantStore(cfg.home)

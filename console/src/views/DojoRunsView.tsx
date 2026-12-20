@@ -138,6 +138,22 @@ export function DojoRunsView({
 
   // Launch form state with idempotency token per draft
   const [showNewForm, setShowNewForm] = useState(false)
+  const [accountingAgentId, setAccountingAgentId] = useState('')
+  const [quotaAgents, setQuotaAgents] = useState<Array<{ id: string; name: string }>>([])
+  const [quotaLoadFailed, setQuotaLoadFailed] = useState(false)
+  useEffect(() => {
+    if (!showNewForm) {
+      setAccountingAgentId('')
+      setQuotaAgents([])
+      setQuotaLoadFailed(false)
+      return
+    }
+    let active = true
+    void apiRequest<{ agents: Array<{ id: string; name: string }> }>('/api/agents?view=run-quotas')
+      .then(({ agents }) => { if (active) setQuotaAgents(agents) })
+      .catch(() => { if (active) setQuotaLoadFailed(true) })
+    return () => { active = false }
+  }, [showNewForm])
   const [draftIdemKey, setDraftIdemKey] = useState(() => `idem_${Date.now().toString(36)}`)
   const [title, setTitle] = useState(__t('inspekcja-repozytorium-i-zapis-wnioskow-39whoa'))
   const [prompt, setPrompt] = useState(
@@ -1009,6 +1025,7 @@ export function DojoRunsView({
         method: 'POST',
         body: {
           idempotencyKey: draftIdemKey,
+          accountingAgentId: accountingAgentId || undefined,
           title: title.trim() || prompt.trim().slice(0, 80),
           prompt: prompt.trim(),
           skillSlug: chosenSkill || null,
@@ -3996,6 +4013,22 @@ export function DojoRunsView({
                     {__t('ukryj-c7lkb2')}</button>
                 </div>
               )}
+              {quotaLoadFailed && <p role="status" className="text-xs text-muted">{__t('runQuota.unavailable')}</p>}
+              {quotaAgents.length > 0 && (
+                <div>
+                  <label htmlFor="run-quota" className="block text-xs font-medium text-ink mb-1">
+                    {__t('runQuota.label')}
+                  </label>
+                  <select id="run-quota" value={accountingAgentId} disabled={launching}
+                    onChange={event => setAccountingAgentId(event.target.value)}
+                    aria-describedby="run-quota-help"
+                    className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line">
+                    <option value="">{__t('runQuota.none')}</option>
+                    {quotaAgents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                  </select>
+                  <p id="run-quota-help" className="mt-1 text-xs text-muted">{__t('runQuota.help')}</p>
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label htmlFor="run-title" className="block text-xs font-medium text-ink mb-1">
@@ -4249,7 +4282,7 @@ export function DojoRunsView({
                     type="number"
                     min={500}
                     max={150000}
-                    step={1000}
+                    step={1}
                     value={maxTokenBudget}
                     onChange={(e) => setMaxTokenBudget(Number.parseInt(e.target.value, 10) || 24000)}
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-md bg-raised border border-line"

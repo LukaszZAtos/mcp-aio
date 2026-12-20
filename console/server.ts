@@ -128,7 +128,9 @@ import {
   collectKpiReport,
   type ContinuousImprovementDeps,
 } from './agent-env-mcp-server/src/tools/continuous-improvement.js'
+import { RunAdmissionError } from './agent-env-mcp-server/src/store/runs.js'
 import {
+  AGENT_ID_PATTERNS,
   agentLimitState,
   collectAgentActivity,
   collectFleetReport,
@@ -3361,6 +3363,7 @@ export async function createMcpAioApp(
 
   app.post('/api/runs', requireScope('admin'), async (req, res) => {
     const schema = z.object({
+      accountingAgentId: z.string().regex(AGENT_ID_PATTERNS.agent).optional(),
       idempotencyKey: z.string().max(120).optional(),
       title: z.string().min(2).max(160),
       prompt: z.string().min(4).max(12_000),
@@ -3406,6 +3409,11 @@ export async function createMcpAioApp(
       }
       sendRedactedJson(res, result.created ? 201 : 200, result)
     } catch (error) {
+      if (error instanceof RunAdmissionError) {
+        const status = { AGENT_NOT_FOUND: 404, AGENT_DISABLED: 403, AGENT_LIMIT_EXCEEDED: 429, AGENT_USAGE_UNAVAILABLE: 503 }
+        sendRedactedJson(res, status[error.code], { error: error.code, code: error.code, resetsAt: error.resetsAt })
+        return
+      }
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
@@ -7518,8 +7526,15 @@ export async function createMcpAioApp(
     hub.publish('agents_updated', { action, ...payload })
   }
 
-  app.get('/api/agents', requireScope('agents:read'), async (_req, res) => {
+  app.get('/api/agents', requireScope('agents:read'), async (req, res) => {
     try {
+      if (req.query.view === 'run-quotas') {
+        const agents = await stores.agentControl.listAgents()
+        sendRedactedJson(res, 200, {
+          agents: agents.filter(agent => agent.status === 'enabled').map(({ id, name }) => ({ id, name })),
+        })
+        return
+      }
       const [agents, { counts, recent: commands }, swarms] = await Promise.all([
         stores.agentControl.listAgents(),
         stores.agentControl.commandOverview(200),

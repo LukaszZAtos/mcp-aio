@@ -1374,6 +1374,22 @@ swoje statystyki; cudze wpisy w rejestrze wymagają szerszego zakresu.
 
 ### Twarde limity agenta (R155)
 
+W formularzu Dojo wybierz agenta w polu „Limit dzienny agenta”, aby
+przypisać mu zadanie. Z API administrator może przekazać identyfikator
+`accountingAgentId` do `POST /api/runs`. Listę dostępnych identyfikatorów
+i nazw zwraca `GET /api/agents?view=run-quotas`. Wybór służy wyłącznie
+rozliczeniu zadania. Sesja, właściciel tokenu i uprawnienia pozostają bez zmian.
+
+Magazyn sprawdza limit przed zapisaniem zadania w kolejce. Wpis od razu
+zajmuje miejsce w bieżącym dniu UTC, także gdy wykonanie później się nie uda.
+Ponowienie z tym samym tokenem, agentem i `idempotencyKey` zwraca poprzedni
+wpis, dopóki jest w szczegółowej historii. Po wyczerpaniu limitu nowe zadania
+otrzymują HTTP 429 z `AGENT_LIMIT_EXCEEDED` i polem `resetsAt`. Wyłączony
+agent powoduje HTTP 403, nieznany identyfikator HTTP 404, a błąd odczytu
+wymaganych liczników HTTP 503. Zadania bez jawnego przypisania zachowują
+dotychczasowe dopasowanie raportów na podstawie sesji lub nazwy persony.
+
+
 `maxCostUsd` i `maxTasksPerDay` nie są już tylko etykietą: są egzekwowane przy
 każdym `tools/call` tokenu z `agentId` (`/mcp`). Sprawdzenie idzie po
 uwierzytelnieniu tokenu, przed trybem read-only, bramką uprawnień i preflight

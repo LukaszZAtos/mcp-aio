@@ -629,6 +629,36 @@ export async function runAgentControlToolsSuite(tempRoot: string, configFor: Con
     const revoked = await call('agent_revoke_token', revokeArgs)
     assert.equal(revoked.isError, false, revoked.text)
     assert.equal(revoked.json.agent.tokenPrefix, null)
+    // A queued run consumes the last slot before another writer can enter.
+    const capped = await stores.agentControl.createAgent({
+      name: 'Concurrent runs', role: 'reader', maxTasksPerDay: 1,
+    }, 'operator')
+    const request = {
+      accountingAgentId: capped.id, sessionId: 'private-run-session', tokenId: 'test-owner',
+      title: 'quota', prompt: 'quota test',
+    }
+    const race = await Promise.allSettled(Array.from({ length: 5 }, (_, i) =>
+      stores.runs.create({ ...request, idempotencyKey: 'quota-' + i })))
+    const accepted = race.filter(result => result.status === 'fulfilled')
+    assert.equal(accepted.length, 1)
+    for (const result of race) {
+      if (result.status === 'rejected') assert.equal(result.reason.code, 'AGENT_LIMIT_EXCEEDED')
+    }
+    const winner = accepted[0]!.value.run
+    const replay = await stores.runs.create({ ...request, idempotencyKey: winner.idempotencyKey })
+    assert.equal(replay.created, false)
+    assert.equal(replay.run.id, winner.id)
+    assert.equal(winner.sessionId, request.sessionId)
+    const implicitReplay = await stores.runs.create({
+      ...request, accountingAgentId: undefined, sessionId: capped.sessionId, idempotencyKey: winner.idempotencyKey,
+    })
+    assert.equal(implicitReplay.run.id, winner.id)
+    assert.equal(implicitReplay.created, false)
+    await assert.rejects(stores.runs.create({
+      ...request, accountingAgentId: undefined, sessionId: capped.sessionId,
+    }), { code: 'AGENT_LIMIT_EXCEEDED' })
+    const quotaStats = await call('agent_activity', { agentId: capped.id })
+    assert.equal(quotaStats.json.activity.todayTasks, 1)
   } finally {
     await client.close().catch(() => undefined)
     await server.close().catch(() => undefined)
@@ -801,8 +831,15 @@ export async function runAgentControlRestSuite(tempRoot: string, configFor: Conf
       body: JSON.stringify({ reason: 'rest test' }),
     })
     assert.equal(disableRes.status, 200)
+    const choices = async () => (await (await fetch(base + '/api/agents?view=run-quotas', { headers })).json())
+    assert.deepEqual(await choices(), { agents: [] })
+    const quotaRun = { title: 'quota check', prompt: 'quota test', personaSlug: 'none', accountingAgentId: agentId }
+    const disabledRun = await fetch(base + '/api/runs', { method: 'POST', headers, body: JSON.stringify(quotaRun) })
+    assert.equal(disabledRun.status, 403)
+    assert.equal((await disabledRun.json() as { code: string }).code, 'AGENT_DISABLED')
     const enableRes = await fetch(`${base}/api/agents/${agentId}/enable`, { method: 'POST', headers, body: '{}' })
     assert.equal(enableRes.status, 200)
+    assert.deepEqual(await choices(), { agents: [{ id: agentId, name: (await stores.agentControl.getAgent(agentId))!.name }] })
 
     // 79g. Swarms through REST.
     const swarmRes = await fetch(`${base}/api/swarms`, {
@@ -830,6 +867,14 @@ export async function runAgentControlRestSuite(tempRoot: string, configFor: Conf
       assert.equal(response.status, expected, path)
       return await response.json() as Record<string, any>
     }
+    const limited = await post('/api/agents', { name: 'Run quota', role: 'reader', maxTasksPerDay: 1 }, 201)
+    const limitedId = limited.agent.id
+    await stores.runs.create({ title: 'first', prompt: 'first task', sessionId: limitedId })
+    const over = await post('/api/runs', { ...quotaRun, accountingAgentId: limitedId }, 429)
+    assert.equal(over.code, 'AGENT_LIMIT_EXCEEDED')
+    assert.match(over.resetsAt, /T00:00:00.000Z$/)
+    await post('/api/runs', { ...quotaRun, accountingAgentId: 'agt_0000000000' }, 404)
+    await post('/api/runs', { ...quotaRun, accountingAgentId: 'invalid' }, 400)
     const reviewer = await post('/api/agents', { name: 'Rest Reviewer', role: 'reviewer' }, 201)
     const chain = await post('/api/swarms', {
       name: 'Rest review', task: 'Original task', mode: 'sequential',
@@ -872,6 +917,18 @@ export async function runAgentControlViewSuite(tempRoot: string): Promise<void> 
   // accessible labels, tables in an overflow container, English strings, and
   // the docs, version and irreversible registry that ship with the feature.
   void tempRoot
+  const dojo = await readFile(join(process.cwd(), 'src/views/DojoRunsView.tsx'), 'utf8')
+  // HTML number inputs measure the step from min. With min=500 and step=1000
+  // Chromium blocked the default 24000 token draft before POST /api/runs.
+  const field = dojo.match(/id="run-tokens"[^>]+/)?.[0] ?? ''
+  const minimum = Number(field.match(/min=\{(\d+)\}/)?.[1])
+  const maximum = Number(field.match(/max=\{(\d+)\}/)?.[1])
+  const step = Number(field.match(/step=\{(\d+)\}/)?.[1] ?? 1)
+  const initial = Number(dojo.match(/\[maxTokenBudget, setMaxTokenBudget\] = useState\((\d+)\)/)?.[1])
+  for (const budget of [500, initial, 24000, 24001, 150000]) {
+    assert.ok(budget >= minimum && budget <= maximum && (budget - minimum) % step === 0, 'valid Dojo budget ' + budget)
+  }
+  assert.ok(dojo.includes('accountingAgentId: accountingAgentId || undefined'))
   const viewSource = await readFile(join(process.cwd(), 'src/views/AgentControlCenterView.tsx'), 'utf8')
   const textSource = await readFile(join(process.cwd(), 'src/lib/agent-control-text.ts'), 'utf8')
   const appSource = await readFile(join(process.cwd(), 'src/App.tsx'), 'utf8')

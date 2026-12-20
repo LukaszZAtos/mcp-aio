@@ -453,3 +453,12 @@ po 0,05 USD dla projektu z limitem 0,05 USD. Przechodzi tylko jedno.
 Odpowiedź 402 i błąd wykonania zwalniają rezerwację. Udane wywołanie
 pozostawia koszt w budżecie projektu. Dzienne limity agenta z R155 są
 odrębnym mechanizmem i nadal wymagają rezerwacji przy tworzeniu zadań.
+
+### Etap 6. Przydział miejsc w dziennym limicie Dojo
+
+Magazyn zadań sprawdza dzienny limit i zapisuje zadanie w jednej sekcji
+chronionej blokadą. W teście pięciu zgłoszeń na jedno miejsce cztery
+dostają odmowę. Powtórzenie przyjętego zgłoszenia zwraca istniejące zadanie.
+Formularz Dojo i API obsługują przypisanie do agenta przez `accountingAgentId`.
+Kontrola obejmuje też zadania z identyfikatorem agenta jako sesją. Sprawdza
+dotychczasowy koszt, bez prognozowania przyszłego kosztu inferencji.

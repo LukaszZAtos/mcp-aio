@@ -215,6 +215,7 @@ export class AgentRunnerManager {
   }
 
   async startRun(input: {
+    accountingAgentId?: string
     idempotencyKey?: string | null
     lang?: ServerLang
     sessionId?: string

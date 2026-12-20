@@ -6,6 +6,7 @@ import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { redactText } from '../lib/redact.js'
 import { withLock } from '../lib/lock.js'
+import { AGENT_ID_PATTERNS } from './agent-control.js'
 import { canAccessOwner, type OwnerAccess } from './access.js'
 
 export type AgentRunStatus =
@@ -49,7 +50,22 @@ export interface AgentRunStep {
   approvalId?: string
 }
 
+function quotaOwner(run: { sessionId: string; accountingAgentId?: string }): string | undefined {
+  return run.accountingAgentId ?? (AGENT_ID_PATTERNS.agent.test(run.sessionId) ? run.sessionId : undefined)
+}
+
+export class RunAdmissionError extends Error {
+  constructor(
+    readonly code: 'AGENT_NOT_FOUND' | 'AGENT_DISABLED' | 'AGENT_LIMIT_EXCEEDED' | 'AGENT_USAGE_UNAVAILABLE',
+    readonly resetsAt?: string,
+  ) {
+    super(code)
+  }
+}
+
 export interface AgentRunRecord {
+  /** Quota attribution only. Token ownership and session isolation remain independent. */
+  accountingAgentId?: string
   id: string
   idempotencyKey: string | null
   sessionId: string
@@ -95,7 +111,10 @@ const MAX_EXCERPT_CHARS = 2000
 export class RunStore {
   private readonly file: string
 
-  constructor(file: string) {
+  constructor(
+    file: string,
+    private readonly admit?: (run: AgentRunRecord, history: ActivityHistory<AgentRunRecord>) => Promise<void>,
+  ) {
     this.file = file
   }
 
@@ -122,7 +141,7 @@ export class RunStore {
     const payload: RunsFile = {
       version: 1, runs: runs.slice(-300),
       evicted: includeEvictions(evicted, runs.slice(0, -300), run =>
-        [run.createdAt ?? run.updatedAt, run.sessionId, run.personaName ?? '', 1]),
+        [run.createdAt ?? run.updatedAt, run.accountingAgentId ?? run.sessionId, run.personaName ?? '', 1]),
     }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
@@ -146,6 +165,7 @@ export class RunStore {
   }
 
   async create(input: {
+    accountingAgentId?: string
     idempotencyKey?: string | null
     sessionId: string
     tokenId?: string | null
@@ -169,8 +189,11 @@ export class RunStore {
       const all = state.runs
       const idem = input.idempotencyKey?.trim() || null
       const ownerTokenId = input.tokenId ?? null
+      const accountingAgentId = quotaOwner(input)
       if (idem) {
-        const duplicate = all.find((r) => r.idempotencyKey === idem && (r.tokenId ?? null) === ownerTokenId)
+        const duplicate = all.find((r) =>
+          r.idempotencyKey === idem && (r.tokenId ?? null) === ownerTokenId &&
+          quotaOwner(r) === accountingAgentId)
         if (duplicate) return { created: false, run: duplicate }
       }
       const now = new Date().toISOString()
@@ -178,6 +201,7 @@ export class RunStore {
         id: `run_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`,
         idempotencyKey: idem,
         sessionId: input.sessionId,
+        ...(accountingAgentId ? { accountingAgentId } : {}),
         tokenId: ownerTokenId,
         title: redactText(input.title.trim() || input.prompt.trim().slice(0, 80)),
         prompt: redactText(input.prompt.trim()),
@@ -208,6 +232,10 @@ export class RunStore {
         updatedAt: now,
         finishedAt: null,
       }
+      // Admit and enqueue under the same cross-process lock. A retry above
+      // returns its original run even when the last available slot is taken.
+      if (input.accountingAgentId && !this.admit) throw new RunAdmissionError('AGENT_USAGE_UNAVAILABLE')
+      await this.admit?.(run, { records: all, evicted: state.evicted })
       all.push(run)
       await this.saveAll(state)
       return { created: true, run }
