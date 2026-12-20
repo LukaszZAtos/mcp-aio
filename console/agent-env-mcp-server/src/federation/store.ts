@@ -70,7 +70,7 @@ export interface UpstreamStoreOptions {
   now?: () => Date
   /** Test hook for deterministic IDs. */
   generateId?: () => string
-  probe?: Pick<ProbeOptions, 'transport' | 'env' | 'timeoutMs'>
+  probe?: Pick<ProbeOptions, 'transport' | 'env' | 'timeoutMs' | 'clock'>
 }
 
 interface UpstreamFile {

@@ -134,7 +134,7 @@ import { AppStore } from './store/apps.js'
 import { ArtifactSpillStore } from './store/artifacts.js'
 import { AutomationStore } from './store/automations.js'
 import { bridgedNativeToolName, buildBridgedToolZodSchema, McpBridgeService } from './store/bridge.js'
-import { UpstreamStore, type UpstreamTarget } from './federation/store.js'
+import { UpstreamStore, type UpstreamStoreOptions, type UpstreamTarget } from './federation/store.js'
 import { CloudflarePagesStore } from './store/cloudflare.js'
 import { CollaborationStore } from './store/collaborations.js'
 import { ContextGuardService, type McpToolRawResult } from './store/context-guard.js'
@@ -960,7 +960,7 @@ export async function prepareAgentHome(cfg: Config = config): Promise<void> {
 
 export async function createUnifiedStores(
   cfg: Config = config,
-  options?: { allowLocalBridge?: boolean; allowLocalInference?: boolean },
+  options?: { allowLocalBridge?: boolean; allowLocalInference?: boolean; upstreams?: UpstreamStoreOptions },
 ): Promise<UnifiedStores> {
   await prepareAgentHome(cfg)
   // Move every store forward before a store reads it. A home from a newer
@@ -1049,9 +1049,10 @@ export async function createUnifiedStores(
   const bridge = new McpBridgeService(cfg, secrets, {
     allowLoopback: options?.allowLocalBridge,
   })
-  const upstreams = new UpstreamStore(cfg)
+  const upstreams = new UpstreamStore(cfg, options?.upstreams)
   // R358: read the upstream file in the background; startup never waits on it
-  // and this store opens no network connection.
+  // and this store opens no network connection. R361 test options only change
+  // DNS/transport/clock; production uses the defaults.
   upstreams.start()
   const inference = new InferenceProviderStore(cfg, secrets, {
     allowLoopback: options?.allowLocalInference,

@@ -19,7 +19,7 @@
  *   npx tsx tests/resilience.test.ts
  */
 import assert from 'node:assert/strict'
-import { UpstreamStore } from '../agent-env-mcp-server/src/federation/store.js'
+import { UpstreamStore, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import { probeUpstream } from '../agent-env-mcp-server/src/federation/probe.js'
 import { prepareUpstreamSnapshot } from '../agent-env-mcp-server/src/federation/snapshot.js'
 import { spawn } from 'node:child_process'
@@ -30,7 +30,7 @@ import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
-import { isPrivateOrReservedIp, validateOutboundUrl, SsrfBlockedError, fetchGuarded } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { isPrivateOrReservedIp, validateOutboundUrl, SsrfBlockedError, fetchGuarded, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
 import { runWithRequestLang, currentRequestLang } from '../agent-env-mcp-server/src/lib/request-lang.js'
 import { ResilienceService, resetResilienceService, runWithExecutionSignal, runWithResilienceMeta } from '../agent-env-mcp-server/src/lib/resilience.js'
 import { ContextGuardService } from '../agent-env-mcp-server/src/store/context-guard.js'
@@ -127,12 +127,19 @@ function resultText(payload: Record<string, unknown>): string {
 
 interface StartedApp {
   base: string
+  stores: Awaited<ReturnType<typeof import('../agent-env-mcp-server/src/runtime.js').createUnifiedStores>>
   close: () => Promise<void>
 }
 
-async function startApp(appConfig: Config, options: { allowHttp?: boolean } = {}): Promise<StartedApp> {
+async function startApp(
+  appConfig: Config,
+  options: { allowHttp?: boolean; upstreams?: UpstreamStoreOptions } = {},
+): Promise<StartedApp> {
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stores, stopBackground } = await createMcpAioApp(appConfig, { disableScheduler: true })
+  const { app, stores, stopBackground } = await createMcpAioApp(appConfig, {
+    disableScheduler: true,
+    upstreams: options.upstreams,
+  })
   if (options.allowHttp) {
     // The local fake upstream stands in for an external API; this test rule
     // removes the operator approval step from the write tests.
@@ -151,6 +158,7 @@ async function startApp(appConfig: Config, options: { allowHttp?: boolean } = {}
   if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
   return {
     base: `http://127.0.0.1:${address.port}`,
+    stores,
     close: async () => {
       await stopBackground()
       server.closeAllConnections?.()
@@ -1484,10 +1492,217 @@ async function testCancellationAndBoundedCache(): Promise<void> {
   }
 }
 
+async function testFederationUpstreamProbeHttp(): Promise<void> {
+  const home = join('/tmp', `resilience-federation-probe-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const passcode = 'resilience-federation-probe-password'
+  const URL = 'https://mcp.r361.test/mcp'
+  const CANARY = 'sk-r361-probe-CANARY-4e7b1d2a'
+  const ENV_VAR = 'UPSTREAM_R361_HTTP_TOKEN'
+  const MISSING_VAR = 'UPSTREAM_R361_MISSING_TOKEN'
+  const previousEnv = process.env[ENV_VAR]
+  const previousMissing = process.env[MISSING_VAR]
+  const previousBindings = process.env.AGENT_ENV_UPSTREAM_AUTH_URLS
+  process.env[ENV_VAR] = CANARY
+  delete process.env[MISSING_VAR]
+  const upstreamFile = join(home, 'upstreams.json')
+  const originalStderrWrite = process.stderr.write
+  let stderrLog = ''
+  process.stderr.write = ((chunk: unknown) => { stderrLog += String(chunk); return true }) as typeof process.stderr.write
+  type ProbeTool = { name: string; description: string; inputSchema: Record<string, unknown> }
+  const toolsV1: ProbeTool[] = [
+    { name: 'search_issues', description: 'Search issues', inputSchema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] } },
+    { name: 'create_note', description: 'Create a note', inputSchema: { type: 'object' } },
+  ]
+  const toolsV2: ProbeTool[] = [
+    { ...toolsV1[0]!, description: 'Search issues changed' }, toolsV1[1]!,
+  ]
+  const state: {
+    tools: ProbeTool[]
+    calls: Array<{ method: string; url: string; headers: Record<string, string>; pinned: string }>
+    hold: { started: boolean; promise: Promise<void>; release: () => void } | null
+  } = { tools: toolsV1, calls: [], hold: null }
+  const json = (payload: unknown, extraHeaders: Record<string, string> = {}): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json', ...extraHeaders },
+    body: Buffer.from(JSON.stringify(payload)),
+  })
+  let requestId = 0
+  const transport: NonNullable<UpstreamStoreOptions['probe']>['transport'] = async (url, pinned, init) => {
+    const parsed = JSON.parse(init.body || '{}') as { id?: number; method?: string; params?: { cursor?: string } }
+    const method = parsed.method ?? ''
+    state.calls.push({ method, url: url.toString(), headers: { ...(init.headers ?? {}) }, pinned })
+    if (state.hold) {
+      state.hold.started = true
+      await state.hold.promise
+    }
+    if (method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (method === 'initialize') {
+      requestId = parsed.id ?? 1
+      return json({ jsonrpc: '2.0', id: parsed.id, result: {
+        protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fake-r361', version: '1' },
+      } }, { 'mcp-session-id': 'sess-r361-http' })
+    }
+    return json({ jsonrpc: '2.0', id: parsed.id ?? requestId, result: { tools: state.tools } })
+  }
+  const probeEnv = {
+    [ENV_VAR]: CANARY,
+    AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: URL, [MISSING_VAR]: URL }),
+  }
+  const upstreamOptions: UpstreamStoreOptions = {
+    resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+    probe: { transport, env: probeEnv },
+  }
+  let app: StartedApp | null = null
+  try {
+    app = await startApp(testConfig(home, workspace), { upstreams: upstreamOptions })
+    const base = app.base
+    const token = await claimAdmin(base, passcode)
+    const create = async (name: string, extra: Record<string, unknown> = {}) => {
+      const res = await fetch(`${base}/upstream`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name, url: URL, transport: 'streamable-http', ...extra }),
+      })
+      const text = await res.text()
+      assert.equal(res.status, 201, `create ${name} failed: ${text}`)
+      return (JSON.parse(text) as { upstream: Record<string, any> }).upstream
+    }
+    const getList = async () => {
+      const res = await fetch(`${base}/upstream`, { headers: { Authorization: `Bearer ${token}` } })
+      const text = await res.text()
+      return { res, text, json: (text ? JSON.parse(text) : {}) as Record<string, any> }
+    }
+    const probeReq = async (id: string, body?: unknown, headers: Record<string, string> = {}) => {
+      const init: RequestInit = {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      }
+      if (body !== undefined) init.body = JSON.stringify(body)
+      const res = await fetch(`${base}/upstream/${id}/probe`, init)
+      const text = await res.text()
+      assert.ok(!text.includes(CANARY), 'probe response must not contain the secret')
+      return { res, text, json: (text ? JSON.parse(text) : {}) as Record<string, any> }
+    }
+    const call = rpcClient(base, token)
+    const localTools = async (label: string) => {
+      const local = await call('memory_list', {})
+      assert.equal(local.isError, false, `local tool must work in ${label} state: ${local.text}`)
+      const gateway = await call('tool_search', { query: 'memory note', limit: 3 })
+      assert.equal(gateway.isError, false, `gateway tool_search must work in ${label} state: ${gateway.text}`)
+    }
+
+    const unauth = await fetch(`${base}/upstream/up_any/probe`, { method: 'POST' })
+    assert.equal(unauth.status, 401, 'POST /upstream/:id/probe requires a token')
+    const readyRecord = await create('upr361', { auth: { header: 'Authorization', envVar: ENV_VAR, prefix: 'Bearer ' } })
+    const disabledRecord = await create('updisabled', { enabled: false })
+    const probingRecord = await create('uprobing')
+    await localTools('probing')
+    const foreign = await fetch(`${base}/upstream/${readyRecord.id}/probe`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, Origin: 'https://evil.example' },
+    })
+    assert.equal(foreign.status, 403, 'POST /upstream/:id/probe must refuse a foreign Origin (CSRF guard)')
+    assert.equal((await probeReq('up_missing')).res.status, 404)
+    const disabledProbe = await probeReq(disabledRecord.id)
+    assert.equal(disabledProbe.res.status, 409)
+    assert.equal(disabledProbe.json.code, 'UPSTREAM_DISABLED')
+    await localTools('disabled')
+
+    state.calls = []
+    const first = await probeReq(readyRecord.id)
+    assert.equal(first.res.status, 200, `probe failed: ${first.text}`)
+    assert.equal(first.json.upstream.status, 'ready')
+    assert.equal(first.json.upstream.driftDetected, false)
+    assert.equal(first.json.upstream.toolCount, 2)
+    assert.ok(first.json.upstream.catalogTokens > 0)
+    assert.ok(!('snapshot' in first.json.upstream), 'public record does not expose raw snapshot')
+    const pinA = first.json.upstream.pin as string
+    assert.match(pinA, /^[a-f0-9]{64}$/)
+    assert.deepEqual(state.calls.map(c => c.method), ['initialize', 'notifications/initialized', 'tools/list'])
+    assert.ok(state.calls.every(c => c.url === URL && c.pinned === '93.184.216.34'))
+    assert.ok(state.calls.every(c => c.headers.Authorization === `Bearer ${CANARY}`))
+    assert.ok(state.calls.every(c => !('Origin' in c.headers) && !('Cookie' in c.headers) && !('Host' in c.headers)))
+    assert.ok(!(await readFile(upstreamFile, 'utf8')).includes(CANARY))
+    await localTools('ready')
+
+    // Drift: changed description degrades and pins nothing new until the owner approves the new pending digest.
+    state.tools = toolsV2
+    state.calls = []
+    const drifted = await probeReq(readyRecord.id)
+    assert.equal(drifted.res.status, 200)
+    assert.equal(drifted.json.upstream.status, 'degraded')
+    assert.equal(drifted.json.upstream.driftDetected, true)
+    assert.equal(drifted.json.upstream.pin, pinA)
+    assert.equal(drifted.json.upstream.toolCount, 0)
+    const pinB = drifted.json.upstream.pendingDigest as string
+    assert.match(pinB, /^[a-f0-9]{64}$/)
+    assert.notEqual(pinB, pinA)
+    await localTools('degraded')
+    const mismatch = await probeReq(readyRecord.id, { approveDigest: pinA })
+    assert.equal(mismatch.res.status, 200)
+    assert.equal(mismatch.json.upstream.status, 'degraded')
+    assert.equal(mismatch.json.upstream.driftDetected, true)
+    assert.equal(mismatch.json.upstream.pin, pinA)
+    const approved = await probeReq(readyRecord.id, { approveDigest: pinB })
+    assert.equal(approved.res.status, 200)
+    assert.equal(approved.json.upstream.status, 'ready')
+    assert.equal(approved.json.upstream.driftDetected, false)
+    assert.equal(approved.json.upstream.pin, pinB)
+    const badDigest = await probeReq(readyRecord.id, { approveDigest: 'nope' })
+    assert.equal(badDigest.res.status, 400)
+    assert.equal(badDigest.json.code, 'UPSTREAM_INVALID_BODY')
+    const rawSecret = await probeReq(readyRecord.id, { secret: CANARY })
+    assert.equal(rawSecret.res.status, 400)
+    assert.equal(rawSecret.json.code, 'UPSTREAM_INVALID_BODY')
+
+    // One probe at a time: a second probe gets 409 PROBE_IN_PROGRESS while the first is held; local tools stay available.
+    const busyRecord = await create('upbusy')
+    let releaseHold!: () => void
+    state.hold = { started: false, promise: new Promise<void>(resolve => { releaseHold = resolve }), release: () => releaseHold() }
+    const firstBusy = probeReq(busyRecord.id)
+    const waitStart = Date.now()
+    while (!state.hold.started && Date.now() - waitStart < 2_000) await new Promise(resolve => setTimeout(resolve, 5))
+    assert.equal(state.hold.started, true, 'first probe must reach the fake upstream')
+    const during = await getList()
+    assert.equal(during.json.upstreams.find((r: any) => r.id === busyRecord.id)?.status, 'probing')
+    const second = await probeReq(busyRecord.id)
+    assert.equal(second.res.status, 409)
+    assert.equal(second.json.code, 'PROBE_IN_PROGRESS')
+    await localTools('probing while a probe is in flight')
+    state.hold.release()
+    const busyResult = await firstBusy
+    state.hold = null
+    assert.equal(busyResult.res.status, 200)
+    assert.equal(busyResult.json.upstream.status, 'ready')
+
+    // Missing env value: sanitized auth_unavailable, no request sent, variable value absent.
+    const missingRecord = await create('upmissing', { auth: { header: 'X-API-Key', envVar: MISSING_VAR } })
+    state.calls = []
+    const missingProbe = await probeReq(missingRecord.id)
+    assert.equal(missingProbe.res.status, 200)
+    assert.equal(missingProbe.json.upstream.status, 'degraded')
+    assert.equal(missingProbe.json.upstream.failure, 'auth_unavailable')
+    assert.equal(state.calls.length, 0, 'a missing secret must not send a request')
+    assert.ok(!stderrLog.includes(CANARY), 'secret must not appear in captured stderr logs')
+    assert.ok(!(await readFile(upstreamFile, 'utf8')).includes(CANARY))
+    console.log('PASS federation upstream probe HTTP: auth/CSRF, disabling, good probe, drift + approveDigest, 409 in-flight, missing env, local tools in every state')
+  } finally {
+    if (app) await app.close().catch(() => undefined)
+    process.stderr.write = originalStderrWrite
+    if (previousEnv === undefined) delete process.env[ENV_VAR]
+    else process.env[ENV_VAR] = previousEnv
+    if (previousMissing === undefined) delete process.env[MISSING_VAR]
+    else process.env[MISSING_VAR] = previousMissing
+    if (previousBindings === undefined) delete process.env.AGENT_ENV_UPSTREAM_AUTH_URLS
+    else process.env.AGENT_ENV_UPSTREAM_AUTH_URLS = previousBindings
+    await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
+}
+
 async function main(): Promise<void> {
   await testCancellationAndBoundedCache()
   await testFederationSnapshots()
   await testFederationProbe()
+  await testFederationUpstreamProbeHttp()
   await testSharedRequestStorage()
   await testFederationUpstreamAdmin()
   testSsrfHelper()

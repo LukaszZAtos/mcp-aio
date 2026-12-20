@@ -3,7 +3,7 @@ import type { UpstreamRecord } from './store.js'
 import { prepareUpstreamSnapshot } from './snapshot.js'
 import type { CatalogUsage } from './budget.js'
 
-export type { ProbeOptions } from './client.js'
+export type { ProbeClock, ProbeOptions } from './client.js'
 
 export async function probeUpstream(record: UpstreamRecord, usage: readonly CatalogUsage[], options: ProbeOptions = {}) {
   const env = options.env ?? process.env

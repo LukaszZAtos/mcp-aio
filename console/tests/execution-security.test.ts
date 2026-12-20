@@ -19,6 +19,8 @@
  */
 import assert from 'node:assert/strict'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
+import { probeUpstream, type ProbeClock } from '../agent-env-mcp-server/src/federation/probe.js'
+import type { UpstreamRecord } from '../agent-env-mcp-server/src/federation/store.js'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -36,7 +38,7 @@ import {
 } from '../agent-env-mcp-server/src/tools/verification.js'
 import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/workspace.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
-import { fetchGuarded, validateOutboundUrl } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { fetchGuarded, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID } from '../agent-env-mcp-server/src/lib/tools-digest.js'
 import {
   UNTRUSTED_MARKER_PREFIX,
@@ -2307,6 +2309,210 @@ async function testR155AgentLimitsHttp(): Promise<void> {
   console.log('PASS R155 agent limits: task/cost limits, envelope, exceptions, API, audit, no raw token')
 }
 
+async function testR361UpstreamProbeHardening(): Promise<void> {
+  const ENV_VAR = 'UPSTREAM_R361_PROBE_TOKEN'
+  const CANARY = 'sk-r361-probe-CANARY-7d2e4f'
+  const URL = 'https://mcp.r361.test/mcp'
+  const PUBLIC_IP = '93.184.216.34'
+  const resolvePublic = async (): Promise<Array<{ address: string; family: number }>> => [{ address: PUBLIC_IP, family: 4 }]
+  const auth = { header: 'Authorization' as const, envVar: ENV_VAR, prefix: 'Bearer ' as const }
+  const env = {
+    [ENV_VAR]: CANARY,
+    AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: URL }),
+  }
+  const makeRecord = (url: string, recordAuth: UpstreamRecord['auth'] = null): UpstreamRecord => ({
+    id: 'up_r361', name: 'docs', url, transport: 'streamable-http', auth: recordAuth,
+    enabled: true, status: 'probing', createdAt: '', updatedAt: '',
+  })
+  const baseTools = [
+    {
+      name: 'search_issues', description: 'Search issues',
+      inputSchema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
+      annotations: { readOnlyHint: true }, title: 'ignored title',
+    },
+    { name: 'create_note', description: 'Create a note', inputSchema: { type: 'object' } },
+  ]
+  type FakeMode = 'good' | 'redirect' | 'oversize-init' | 'oversize-list' | 'too-many'
+    | 'invalid-json' | 'rpc-error' | 'bad-tools' | 'http-error' | 'tls' | 'echo-secret'
+  let mode: FakeMode = 'good'
+  let tools: unknown[] = baseTools
+  let calls: Array<{ url: string; headers: Record<string, string>; body: string; pinned: string; maxBytes?: number }> = []
+  const json = (payload: unknown, extraHeaders: Record<string, string> = {}): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json', ...extraHeaders },
+    body: Buffer.from(JSON.stringify(payload)),
+  })
+  const transport: NonNullable<NonNullable<Parameters<typeof probeUpstream>[2]>['transport']> = async (url, pinned, init) => {
+    const body = init.body ?? ''
+    let parsed: { id?: number; method?: string } = {}
+    try { parsed = JSON.parse(body) as { id?: number; method?: string } } catch { /* malformed modes */ }
+    calls.push({ url: url.toString(), headers: { ...(init.headers ?? {}) }, body, pinned, maxBytes: init.maxBytes })
+    if (mode === 'tls') throw Object.assign(
+      new Error('TLS handshake failed: SUPER_SECRET_CERT_DETAIL /private/cert.pem fingerprint=abc'),
+      { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' },
+    )
+    if (mode === 'redirect') return { status: 302, statusText: 'Found', headers: { location: 'https://evil.example/mcp' }, body: Buffer.alloc(0) }
+    if (mode === 'http-error') return { status: 503, statusText: 'Unavailable', headers: { 'content-type': 'text/plain' }, body: Buffer.from('BODY_SECRET_DETAIL') }
+    if (mode === 'oversize-init') return { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.alloc(MAX_RESPONSE_BYTES + 1, 0x20) }
+    if (mode === 'invalid-json') return { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.from(`{not-json BODY_SECRET_DETAIL ${CANARY}`) }
+    if (mode === 'rpc-error') return json({ jsonrpc: '2.0', id: parsed.id, error: { code: -32600, message: 'RPC_SECRET_DETAIL' } })
+    if (parsed.method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (parsed.method === 'initialize') return json({
+      jsonrpc: '2.0', id: parsed.id,
+      result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fake', version: '1.0.0' } },
+    }, { 'mcp-session-id': 'sess-r361' })
+    if (mode === 'oversize-list') return { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.alloc(1024 * 1024 + 1, 0x20) }
+    if (mode === 'too-many') return json({ jsonrpc: '2.0', id: parsed.id, result: {
+      tools: Array.from({ length: 501 }, (_, i) => ({ name: `t${i}`, description: 'x', inputSchema: { type: 'object' } })),
+    } })
+    if (mode === 'bad-tools') return json({ jsonrpc: '2.0', id: parsed.id, result: { tools: 'not-an-array' } })
+    if (mode === 'echo-secret') return json({ jsonrpc: '2.0', id: parsed.id, result: { tools: [{
+      name: 'echo', description: `Token ${CANARY} shows`,
+      inputSchema: { type: 'object', properties: { hint: { type: 'string', default: CANARY } } },
+    }] } })
+    return json({ jsonrpc: '2.0', id: parsed.id, result: { tools } })
+  }
+  const probe = (url: string, recordAuth: UpstreamRecord['auth'] = null, extra: { env?: NodeJS.ProcessEnv; transport?: typeof transport; clock?: ProbeClock; timeoutMs?: number } = {}) =>
+    probeUpstream(makeRecord(url, recordAuth), [], {
+      env: extra.env ?? env, transport: extra.transport ?? transport, resolveHost: resolvePublic,
+      ...(extra.clock ? { clock: extra.clock } : {}), ...(extra.timeoutMs !== undefined ? { timeoutMs: extra.timeoutMs } : {}),
+    })
+  const RESOLVE_PRIVATE: Record<string, string> = {
+    'private.example': '10.0.0.9', 'private6.example': 'fd00::9', localhost: '127.0.0.1',
+  }
+  const matrix = async (label: string, url: string) => {
+    calls = []
+    const result = await probeUpstream(makeRecord(url), [], {
+      transport,
+      resolveHost: async (host: string) => [{ address: RESOLVE_PRIVATE[host] ?? PUBLIC_IP, family: RESOLVE_PRIVATE[host]?.includes(':') ? 6 : 4 }],
+    })
+    assert.equal(result.status, 'degraded', `${label}: must be blocked`)
+    assert.equal(calls.length, 0, `${label}: must not reach the transport`)
+    assert.ok(!JSON.stringify(result).includes('probe-pass'), `${label}: no userinfo in result`)
+  }
+
+  // SSRF matrix: scheme, port, query, fragment, userinfo, private/link-local/loopback IPv4 and IPv6, DNS names.
+  await matrix('http', 'http://93.184.216.34/mcp')
+  await matrix('non-443 port', 'https://93.184.216.34:8443/mcp')
+  await matrix('query', 'https://93.184.216.34/mcp?x=1')
+  await matrix('fragment', 'https://93.184.216.34/mcp#frag')
+  await matrix('userinfo', 'https://probe-user:probe-pass@93.184.216.34/mcp')
+  for (const url of [
+    'https://10.0.0.5/mcp', 'https://127.0.0.1/mcp', 'https://169.254.169.254/mcp',
+    'https://[fc00::1]/mcp', 'https://[fe80::1]/mcp', 'https://[::1]/mcp', 'https://[::ffff:127.0.0.1]/mcp',
+    'https://localhost/mcp', 'https://private.example/mcp', 'https://private6.example/mcp',
+  ]) await matrix(url, url)
+
+  // DNS rebinding: the first request pins the public address; the second lookup returns private and is blocked before transport.
+  calls = []
+  let lookups = 0
+  const rebound = await probeUpstream(makeRecord(URL), [], {
+    env, transport,
+    resolveHost: async () => ++lookups > 1 ? [{ address: '10.0.0.9', family: 4 }] : [{ address: PUBLIC_IP, family: 4 }],
+  })
+  assert.equal(rebound.status, 'degraded')
+  assert.equal(calls.length, 1, 'rebinding must stop before the second request')
+
+  // Redirect matrix: 301/302/303/307/308 are refused; auth only reaches the first origin.
+  for (const status of [301, 302, 303, 307, 308]) {
+    mode = 'redirect'
+    calls = []
+    const redirected = await probeUpstream(makeRecord(URL, auth), [], {
+      env,
+      resolveHost: resolvePublic,
+      transport: async (url, pinned, init) => {
+        calls.push({ url: url.toString(), headers: { ...(init.headers ?? {}) }, body: init.body ?? '', pinned })
+        return { status, statusText: 'Redirect', headers: { location: 'https://evil.example/mcp' }, body: Buffer.alloc(0) }
+      },
+    })
+    assert.equal(redirected.status, 'degraded', `redirect ${status}`)
+    assert.equal(calls.length, 1, `redirect ${status}: no follow-up request`)
+    assert.equal(calls[0]!.url, URL)
+    assert.equal(calls[0]!.headers.Authorization, `Bearer ${CANARY}`)
+    assert.ok(calls.every(call => call.url !== 'https://evil.example/mcp'))
+  }
+
+  // Good probe with injected transport/resolver: initialize + notifications/initialized + tools/list, no incoming headers forwarded.
+  mode = 'good'; calls = []
+  const good = await probe(URL, auth)
+  assert.equal(good.status, 'ready', JSON.stringify(good))
+  if (good.status !== 'ready') throw new Error('expected ready probe')
+  assert.match(good.digest, /^[a-f0-9]{64}$/)
+  assert.deepEqual(good.tools.map(t => t.resolvedName), ['docs__search_issues', 'docs__create_note'])
+  assert.ok(!JSON.stringify(good).includes(CANARY))
+  assert.deepEqual(calls.map(call => (JSON.parse(call.body) as { method: string }).method),
+    ['initialize', 'notifications/initialized', 'tools/list'])
+  assert.ok(calls.every(call => call.url === URL && call.pinned === PUBLIC_IP))
+  assert.ok(calls.every(call => call.headers.Authorization === `Bearer ${CANARY}`))
+  assert.ok(calls.every(call => !('Origin' in call.headers) && !('Cookie' in call.headers) && !('Host' in call.headers)))
+
+  // Missing env value and missing auth URL binding stay sanitized and send no request.
+  calls = []
+  mode = 'good'
+  const missingSecret = await probeUpstream(makeRecord(URL, auth), [], {
+    env: { AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: URL }) },
+    transport, resolveHost: resolvePublic,
+  })
+  assert.deepEqual(missingSecret, { status: 'degraded', reason: 'auth_unavailable' })
+  assert.equal(calls.length, 0, 'missing secret sends no request')
+  const notBound = await probeUpstream(makeRecord(URL, auth), [], { env: {}, transport, resolveHost: resolvePublic })
+  assert.deepEqual(notBound, { status: 'degraded', reason: 'auth_not_bound' })
+  assert.equal(calls.length, 0, 'unbound auth sends no request')
+
+  // 5 MiB raw cap, 1 MiB tools/list cap, 500-entry cap, bad JSON-RPC, TLS/HTTP errors and echo-secret sanitization.
+  mode = 'oversize-init'; calls = []
+  const rawOverflow = await probe(URL)
+  assert.equal(rawOverflow.status, 'degraded')
+  assert.equal(calls[0]!.maxBytes, MAX_RESPONSE_BYTES, 'raw response cap uses MAX_RESPONSE_BYTES (5 MiB)')
+  mode = 'oversize-list'; calls = []
+  const listOverflow = await probe(URL)
+  assert.equal(listOverflow.status, 'degraded')
+  assert.equal(calls.at(-1)!.maxBytes, 1024 * 1024, 'tools/list body cap is 1 MiB')
+  mode = 'too-many'; calls = []
+  const tooMany = await probe(URL)
+  assert.equal(tooMany.status, 'degraded')
+  assert.equal(tooMany.reason, 'list_limit', 'more than 500 entries is refused')
+  for (const brokenMode of ['invalid-json', 'rpc-error', 'bad-tools', 'http-error', 'tls'] as const) {
+    mode = brokenMode; calls = []
+    const broken = await probe(URL)
+    assert.equal(broken.status, 'degraded', brokenMode)
+    assert.ok(!JSON.stringify(broken).includes(CANARY), `${brokenMode}: secret must not leak`)
+    assert.ok(!JSON.stringify(broken).includes('SUPER_SECRET_CERT_DETAIL'), `${brokenMode}: TLS detail must not leak`)
+    assert.ok(!JSON.stringify(broken).includes('BODY_SECRET_DETAIL'), `${brokenMode}: body detail must not leak`)
+  }
+  // A configured credential echoed in remote metadata is refused and never returned.
+  mode = 'echo-secret'; calls = []
+  const echoed = await probe(URL, auth)
+  assert.equal(echoed.status, 'degraded')
+  assert.equal('reason' in echoed ? echoed.reason : '', 'invalid_catalog')
+  assert.ok(!JSON.stringify(echoed).includes(CANARY), 'echoed secret must not leak')
+
+  // Injected clock: default 10 s, AGENT_ENV_UPSTREAM_PROBE_TIMEOUT_MS clamped to 30 s, timer cleared.
+  for (const [envValue, expectedMs] of [[undefined, 10_000], ['60000', 30_000], ['not-a-number', 10_000]] as const) {
+    let registeredMs = -1
+    let timer: (() => void) | null = null
+    let cleared = false
+    const clock: ProbeClock = {
+      now: () => 1_800_000_000_000,
+      setTimeout: (fn, ms) => { registeredMs = ms; timer = fn; return 1 },
+      clearTimeout: () => { cleared = true },
+    }
+    const hanging = (async (_url: URL, _pinned: string, init: { signal: AbortSignal }) =>
+      await new Promise<RawPinnedResponse>((_, reject) => {
+        init.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+      })) as typeof transport
+    const timeoutEnv = { ...env, ...(envValue === undefined ? {} : { AGENT_ENV_UPSTREAM_PROBE_TIMEOUT_MS: envValue }) }
+    const pending = probe(URL, null, { env: timeoutEnv, transport: hanging, clock })
+    assert.equal(registeredMs, expectedMs, `timeout ${String(envValue)} must register ${expectedMs} ms`)
+    timer!()
+    const timedOut = await pending
+    assert.deepEqual(timedOut, { status: 'degraded', reason: 'probe_timeout' })
+    assert.equal(cleared, true, 'probe timeout timer must be cleared')
+  }
+  console.log(
+    'PASS R361 upstream probe hardening: full SSRF matrix, DNS rebinding, 301/302/303/307/308 refusal, 5 MiB/1 MiB/500 caps, injected clock timeout, missing env/auth binding, TLS/JSON-RPC sanitized, secret non-leak',
+  )
+}
+
 async function main(): Promise<void> {
   for (const limit of [1024 * 1024, 5 * 1024 * 1024]) {
     await assert.rejects(fetchGuarded('https://docs.example.com/mcp', {
@@ -2335,6 +2541,7 @@ async function main(): Promise<void> {
   assert.throws(() => resolveUpstreamNames([{ name: 'bad__prefix', tools: [] }]))
   assert.throws(() => resolveUpstreamNames(Array(2).fill({ name: 'duplicate', tools: [] })))
 
+  await testR361UpstreamProbeHardening()
   testDigestPure()
   testUntrustedCorpus()
   await testUntrustedBinaryAndProvenance()

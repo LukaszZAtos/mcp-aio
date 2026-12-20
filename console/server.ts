@@ -170,7 +170,7 @@ import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.j
 import { TASK_STATUSES, TaskConflictError, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
 import { readyUsage } from './agent-env-mcp-server/src/federation/budget.js'
-import { publicUpstreamRecord } from './agent-env-mcp-server/src/federation/store.js'
+import { publicUpstreamRecord, type UpstreamStoreOptions } from './agent-env-mcp-server/src/federation/store.js'
 import { UPSTREAM_LIMIT, UpstreamError } from './agent-env-mcp-server/src/federation/validation.js'
 import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
 import { tokenBudgetFromConfig } from './agent-env-mcp-server/src/lib/token-budget.js'
@@ -633,6 +633,8 @@ export async function createMcpAioApp(
     allowLocalInference?: boolean
     disableScheduler?: boolean
     mcpLegacy?: Partial<LegacyMcpLimits>
+    /** R361 test hook: injected upstream probe transport/clock; never used by default. */
+    upstreams?: UpstreamStoreOptions
     autoUpdate?: AutoUpdateDeps & { env?: NodeJS.ProcessEnv; config?: { enabled?: boolean; intervalHours?: number; branch?: string; dir?: string } }
   },
 ) {
@@ -647,6 +649,7 @@ export async function createMcpAioApp(
   const stores: UnifiedStores = await createUnifiedStores(identityConfig, {
     allowLocalBridge: options?.allowLocalBridge,
     allowLocalInference: options?.allowLocalInference,
+    upstreams: options?.upstreams,
   })
   stores.webhooks.start()
   const autoUpdate = new AutoUpdateManager(baseConfig.home, options?.autoUpdate)

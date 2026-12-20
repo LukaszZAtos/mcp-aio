@@ -3,10 +3,24 @@ import { currentBudgetSignal, runWithExecutionSignal } from '../lib/resilience.j
 import type { UpstreamRecord } from './store.js'
 import type { Client } from '@modelcontextprotocol/client'
 
+export interface ProbeClock {
+  now: () => number
+  setTimeout: (fn: () => void, ms: number) => unknown
+  clearTimeout: (handle: unknown) => void
+}
+
+const defaultClock: ProbeClock = {
+  now: () => Date.now(),
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+}
+
 export type ProbeOptions = Pick<SsrfOptions, 'resolveHost' | 'transport'> & {
   timeoutMs?: number
   env?: NodeJS.ProcessEnv
   approveDigest?: string
+  /** R361 test hook: injected timer/clock; defaults to the real clock. */
+  clock?: ProbeClock
 }
 
 const MAX_LIST_BYTES = 1024 * 1024
@@ -37,7 +51,8 @@ export async function withUpstream<T>(
   const parent = currentBudgetSignal()
   const signal = parent ? AbortSignal.any([controller.signal, parent]) : controller.signal
   if (signal.aborted) return fail('cancelled')
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const clock = options.clock ?? defaultClock
+  const timer = clock.setTimeout(() => controller.abort(), timeoutMs)
   const expired = new Promise<never>((_, reject) => {
     signal.addEventListener('abort', () => reject(new Error('Upstream timed out')), { once: true })
   })
@@ -93,7 +108,7 @@ export async function withUpstream<T>(
     if (parent?.aborted && parent.reason?.message !== 'tool time budget exceeded') return fail('cancelled')
     return fail(operation + (signal.aborted ? '_timeout' : '_failed'))
   } finally {
-    clearTimeout(timer)
+    clock.clearTimeout(timer)
     controller.abort()
   }
 }

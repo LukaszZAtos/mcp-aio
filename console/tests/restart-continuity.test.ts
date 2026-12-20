@@ -19,6 +19,7 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { AutoUpdateManager, type AutoUpdateDeps } from '../src/server/auto-update.js'
 import { UpstreamStore } from '../agent-env-mcp-server/src/federation/store.js'
+import type { RawPinnedResponse, SsrfOptions } from '../agent-env-mcp-server/src/lib/ssrf.js'
 
 function testConfig(home: string): Config {
   return {
@@ -310,6 +311,7 @@ async function main(): Promise<void> {
 
   await runAutoUpdateTests()
   await runFederationUpstreamRestartTests()
+  await runFederationUpstreamProbeRestartTests()
   process.stdout.write('RESTART CONTINUITY SUITE PASSED\n')
 }
 
@@ -384,6 +386,92 @@ async function runFederationUpstreamRestartTests(): Promise<void> {
   } finally {
     if (previousEnv === undefined) delete process.env[ENV_VAR]
     else process.env[ENV_VAR] = previousEnv
+    await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
+}
+
+/** R361: restart re-probes enabled records without blocking, keeps pin/names, drift stays degraded. */
+async function runFederationUpstreamProbeRestartTests(): Promise<void> {
+  const dir = join('/tmp', `federation-probe-restart-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(dir, { recursive: true })
+  const URL = 'https://docs.example.com/mcp'
+  const resolveHost = async (): Promise<Array<{ address: string; family: number }>> => [{ address: '93.184.216.34', family: 4 }]
+  let description = 'Find docs'
+  let hold: { promise: Promise<void>; started: () => void } | null = null
+  const calls: string[] = []
+  const json = (payload: unknown, extraHeaders: Record<string, string> = {}): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json', ...extraHeaders },
+    body: Buffer.from(JSON.stringify(payload)),
+  })
+  const transport: NonNullable<SsrfOptions['transport']> = async (_url, _pinned, init) => {
+    const body = init.body ?? ''
+    const parsed = JSON.parse(body || '{}') as { id?: number; method?: string }
+    calls.push(parsed.method ?? '')
+    if (hold) { hold.started(); await hold.promise }
+    if (parsed.method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (parsed.method === 'initialize') return json({
+      jsonrpc: '2.0', id: parsed.id,
+      result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fake-r361', version: '1' } },
+    }, { 'mcp-session-id': 'sess-r361-restart' })
+    return json({ jsonrpc: '2.0', id: parsed.id, result: { tools: [{
+      name: 'lookup', description, inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+    }] } })
+  }
+  try {
+    const store1 = new UpstreamStore({ home: dir }, { resolveHost, probe: { transport, env: {} } })
+    const created = await store1.upsert({ name: 'docs', url: URL, transport: 'streamable-http' })
+    const id = created.record.id
+    const ready = await store1.probe(id)
+    assert.equal(ready.status, 'ready')
+    const pin = ready.pin
+    assert.match(pin ?? '', /^[a-f0-9]{64}$/)
+    const names = (await store1.get(id))?.snapshot?.tools.map(tool => tool.resolvedName)
+    assert.deepEqual(names, ['docs__lookup'])
+
+    // Restart: start() returns without reading network; the background probe is held while status is probing.
+    let releaseHold!: () => void
+    let startedHold!: () => void
+    const held = new Promise<void>(resolve => { releaseHold = resolve })
+    const started = new Promise<void>(resolve => { startedHold = resolve })
+    hold = { promise: held, started: startedHold }
+    const store2 = new UpstreamStore({ home: dir }, { resolveHost, probe: { transport, env: {} } })
+    assert.equal(store2.start(), undefined, 'restart start() must not block')
+    const pending = store2.reprobeEnabled()
+    await started
+    let settled = false
+    void pending.then(() => { settled = true })
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(settled, false, 'background reprobe must not block start or the caller')
+    const during = await store2.get(id)
+    assert.equal(during?.status, 'probing', 'enabled record is probing while the background probe is in flight')
+    releaseHold()
+    await pending
+    hold = null
+    const after = await store2.get(id)
+    assert.equal(after?.status, 'ready')
+    assert.equal(after?.pin, pin, 'same pin survives the restart probe')
+    assert.deepEqual(after?.snapshot?.tools.map(tool => tool.resolvedName), names, 'same resolved names survive restart')
+
+    // Changed digest after restart stays degraded until the owner approves the new digest.
+    description = 'Find docs changed beyond preview'
+    const store3 = new UpstreamStore({ home: dir }, { resolveHost, probe: { transport, env: {} } })
+    await store3.reprobeEnabled()
+    const drifted = await store3.get(id)
+    assert.equal(drifted?.status, 'degraded', 'changed digest stays degraded after restart')
+    assert.equal(drifted?.pin, pin, 'old pin stays until approved')
+    assert.equal(drifted?.pendingDigest !== undefined, true)
+    assert.notEqual(drifted?.pendingDigest, pin)
+    const approved = await store3.probe(id, drifted!.pendingDigest)
+    assert.equal(approved.status, 'ready')
+    assert.equal(approved.pin, drifted?.pendingDigest)
+    assert.equal(approved.driftDetected, false)
+    const final = await store3.get(id)
+    assert.equal(final?.status, 'ready')
+    assert.equal(final?.pin, approved.pin)
+    assert.deepEqual(final?.snapshot?.tools.map(tool => tool.resolvedName), ['docs__lookup'])
+    assert.ok(calls.includes('tools/list'))
+    console.log('PASS federation probe restart: background probe non-blocking, same pin/names kept, changed digest stays degraded, approveDigest restores ready')
+  } finally {
     await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
   }
 }

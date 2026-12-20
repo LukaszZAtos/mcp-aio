@@ -2,7 +2,7 @@
   "schema": "continuous-improvement-tasks/v1",
   "purpose": "One place for task classes, R-number keys and task IDs for the Continuous Improvement loop (R326).",
   "classes": ["defect-fix", "guard/test", "evidence/docs", "process/CI", "metadata/adopt"],
-  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only).",
+  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof.",
   "legacyProofLabels": [
     {
       "r": "R309",
@@ -165,6 +165,7 @@
         {
           "taskIds": ["T113"],
           "r": "R353",
+          "alsoR": ["R361"],
           "class": "guard/test",
           "planned": true,
           "status": "landed",
@@ -214,7 +215,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). R354/T114 adds offline name resolution and a serializable map. R353/T113 probes, pins and quarantines upstream catalogs. R357/T117 enforces admission budgets and exposes ready totals. R355/T115 exposes verified catalogs under the bridge policy ceiling. R356/T116 routes verified calls through the bridge policy gate with per-upstream circuits and marked responses. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
+      "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). R354/T114 adds offline name resolution and a serializable map. R353/T113 probes, pins and quarantines upstream catalogs; R361 adds the injected clock, full offline probe test matrix and proof. R357/T117 enforces admission budgets and exposes ready totals. R355/T115 exposes verified catalogs under the bridge policy ceiling. R356/T116 routes verified calls through the bridge policy gate with per-upstream circuits and marked responses. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
     }
   ]
 }
