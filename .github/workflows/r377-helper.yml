@@ -16,33 +16,17 @@ jobs:
       - name: Apply R377 commit from bundle
         shell: bash
         run: |
-          set +e
-          (
-            set -euo pipefail
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            curl -v -fsSL --retry 2 --max-time 60 -X POST 'https://temp.sh/ELKbW/r377.bundle' -o /tmp/r377.bundle
-            ls -lh /tmp/r377.bundle
-            git fetch origin main
-            git checkout main
-            git reset --hard origin/main
-            git bundle verify /tmp/r377.bundle
-            git fetch /tmp/r377.bundle HEAD:refs/heads/r377-bundle
-            test "$(git rev-parse r377-bundle)" = "5a5d65eb4ef71e657964d504c48884bc8dedbbdb"
-            git cherry-pick 5a5d65eb4ef71e657964d504c48884bc8dedbbdb
-            echo "pushing main"
-            git push origin main 2>&1
-          ) > /tmp/r377-helper.log 2>&1
-          code=$?
-          if [ "$code" -ne 0 ]; then
-            cat /tmp/r377-helper.log
-            git cherry-pick --abort >/dev/null 2>&1
-            git fetch origin main
-            git reset --hard origin/main
-            git checkout -B r377-debug
-            cp /tmp/r377-helper.log .r377-helper-debug.txt
-            git add -f .r377-helper-debug.txt
-            git commit -m "debug R377 helper failure"
-            git push -f origin HEAD:refs/heads/r377-debug 2>&1
-            exit 1
-          fi
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          curl -fsSL --retry 2 --max-time 60 -X POST 'https://temp.sh/hyVHM/r377.bundle' -o /tmp/r377.bundle
+          ls -lh /tmp/r377.bundle
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
+          git bundle verify /tmp/r377.bundle
+          git fetch /tmp/r377.bundle HEAD:refs/heads/r377-bundle
+          test "$(git rev-parse r377-bundle)" = "77fb7cd42aeec4b3fed17e313cc7b451f2abfae4"
+          git cherry-pick 77fb7cd42aeec4b3fed17e313cc7b451f2abfae4
+          git push origin main
+          git push origin --delete r377-debug || true
