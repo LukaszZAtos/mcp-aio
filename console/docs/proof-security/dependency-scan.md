@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 364 |
-| Source lines scanned | 185573 |
+| Source lines scanned | 185940 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 114 |
 | `shell: false` occurrences | 13 |
@@ -102,7 +102,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/auth-extension-evidence.mts:109,248` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/bench-server.mts:467` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/bench-server.mts:480` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/code-mode-eval.mts:126,192` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/coldstart-profile.mts:410,589` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/context-cost-check.mts:475,507` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -116,7 +116,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/i18n-widths.mts:551` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/lang-audit.mts:70` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/mcp-conformance-audit.mts:284,288,308` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/memory-load.mts:110,246` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/memory-load.mts:151,288` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/p8-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/protocol-proof.mts:90` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r327-check.mts:106` | Plain HTTP URL literal in source; check localhost-only use. |

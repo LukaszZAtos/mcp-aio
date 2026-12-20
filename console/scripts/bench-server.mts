@@ -68,11 +68,14 @@ const SERVER_NODE_FLAGS = ['--enable-source-maps', '--max-old-space-size=192', '
 // R215: the startup/memory gate takes five fresh processes and reports the
 // spread plus RSS after a forced GC. Thresholds in startup-gate-config.json do
 // not change and the gate still checks the same metric values without a retry.
-const STARTUP_GATE_DEFAULT_RUNS = 5
+const STARTUP_GATE_DEFAULT_RUNS = 9
+const COLD_START_WARMUP_RUNS = 1
+const RSS100_WARMUP_CALLS = 20
 const GC_PRELOAD_PATH = join(dirname(fileURLToPath(import.meta.url)), 'startup-gate-gc-preload.cjs')
 
 interface BenchConfig {
   coldStartRuns: number
+  memorySamples: number
   callsPerLevel: number
   trialsPerLevel: number
   warmupCalls: number
@@ -120,6 +123,7 @@ interface LatencyReport {
   concurrency: number
   calls: number
   trials: number
+  warmupCalls: number
   trialP95Ms: number[]
   p50Ms: number
   p95Ms: number
@@ -140,6 +144,7 @@ interface MetricSpread {
   values: number[]
   min: number
   median: number
+  p95: number
   max: number
   stdev: number
 }
@@ -174,6 +179,7 @@ interface TimingMetricReport {
   sampleCount: number
   min: number
   median: number
+  p95: number
   max: number
   spread: number
   stdev: number
@@ -227,6 +233,8 @@ interface BenchRun {
     trialsPerLevel: number
     warmupCalls: number
     coldStartRuns: number
+    coldStartWarmupRuns: number
+    memorySamples: number
     toolsListRuns: number
   }
   coldStartMs: number
@@ -238,6 +246,7 @@ interface BenchRun {
   rssAfterFirstToolCallMb?: number
   rssAfterFirstToolCallSamplesMb?: number[]
   rssAfter100CallsMb: number
+  rssAfter100CallsSamplesMb?: number[]
   rssAfterAllCallsMb: number
   toolsList: ToolsListReport[]
   latency: LatencyReport[]
@@ -253,10 +262,11 @@ interface ThresholdCheck {
 }
 
 const defaultConfig: BenchConfig = {
-  coldStartRuns: 3,
+  coldStartRuns: 9,
+  memorySamples: 5,
   callsPerLevel: 300,
-  trialsPerLevel: 3,
-  warmupCalls: 20,
+  trialsPerLevel: 7,
+  warmupCalls: 100,
   toolsListRuns: 3,
   thresholds: {
     coldStartMs: 100000,
@@ -319,13 +329,15 @@ function sampleStdDev(samples: number[]): number {
 
 function spreadOf(samples: number[]): MetricSpread {
   if (samples.length === 0) {
-    return { samples: 0, values: [], min: 0, median: 0, max: 0, stdev: 0 }
+    return { samples: 0, values: [], min: 0, median: 0, p95: 0, max: 0, stdev: 0 }
   }
+  const sorted = [...samples].sort((a, b) => a - b)
   return {
     samples: samples.length,
     values: samples.map((value) => round(value)),
     min: round(Math.min(...samples)),
     median: round(medianOf(samples)),
+    p95: round(percentile(sorted, 95)),
     max: round(Math.max(...samples)),
     stdev: round(sampleStdDev(samples)),
   }
@@ -356,6 +368,7 @@ function timingMetricReport(input: {
     sampleCount: spread.samples,
     min: spread.min,
     median: spread.median,
+    p95: spread.p95,
     max: spread.max,
     spread: round(Math.max(0, spread.max - spread.min)),
     stdev: spread.stdev,
@@ -668,6 +681,36 @@ async function runColdStart(runIndex: number, gcDiagnostics = false): Promise<{
   }
 }
 
+async function sampleRssAfter100Calls(config: BenchConfig, prefix: string): Promise<number[]> {
+  // R366: take the 100-call memory reading in several independent server
+  // processes and use the median. Each sample has its own fresh home and port,
+  // so one process's heap state cannot move the gate number.
+  const samples: number[] = []
+  for (let i = 0; i < config.memorySamples; i += 1) {
+    const home = join('/tmp', `bench-server-rss-${process.pid}-${Date.now()}-${prefix}-${i}`)
+    await mkdir(home, { recursive: true })
+    const port = await freePort()
+    const handle = await startServer(home, port)
+    try {
+      await waitForInitialize(handle.base, performance.now(), handle)
+      for (let j = 0; j < RSS100_WARMUP_CALLS; j += 1) {
+        await callTool(handle.base, 'full', BENCH_TOOL, BENCH_ARGS)
+      }
+      for (let j = 0; j < 100; j += 1) {
+        await callTool(handle.base, 'full', BENCH_TOOL, BENCH_ARGS)
+      }
+      samples.push(readRssMb(handle.childPid))
+    } finally {
+      await handle.stop()
+      await rm(home, { recursive: true, force: true })
+    }
+  }
+  console.log(
+    `RSS100 samples=${samples.length} values=[${samples.map((value) => value.toFixed(1)).join(', ')}] median=${medianOf(samples).toFixed(1)}MB (fresh processes, ${RSS100_WARMUP_CALLS} warm-up calls excluded)`,
+  )
+  return samples
+}
+
 async function measureLoad(
   handle: ServerHandle,
   config: BenchConfig,
@@ -726,9 +769,11 @@ async function measureLoad(
   const latency: LatencyReport[] = []
   let rssAfter100CallsMb = 0
   for (const concurrency of CONCURRENCY_LEVELS) {
-    // Warm-up calls at this concurrency speed keep connection setup and the lazy
-    // schema build out of the measured trials.
-    const warmup = await runBatch(concurrency, config.warmupCalls)
+    // R366: every concurrent worker must make at least two calls before the
+    // measured trials, and the configured warm-up count applies to every level.
+    // This keeps connection setup, JIT and lazy schema work out of trial 1.
+    const warmupCount = Math.max(config.warmupCalls, concurrency * 2)
+    const warmup = await runBatch(concurrency, warmupCount)
     console.log(
       `WARMUP conc=${String(concurrency).padStart(2)} calls=${warmup.samples.length} wall=${warmup.wallMs.toFixed(0)}ms (excluded)`,
     )
@@ -761,6 +806,7 @@ async function measureLoad(
       concurrency,
       calls: config.callsPerLevel,
       trials: config.trialsPerLevel,
+      warmupCalls: warmupCount,
       trialP95Ms: trials.map((trial) => trial.p95Ms),
       p50Ms: medianMetric((trial) => trial.p50Ms),
       p95Ms: medianMetric((trial) => trial.p95Ms),
@@ -941,6 +987,11 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
 }
 
 async function main(): Promise<void> {
+  const jsonMode = hasFlag('json')
+  if (jsonMode) {
+    // Keep stdout as one strict JSON document; human progress goes to stderr.
+    console.log = (...args: unknown[]) => console.error(...args)
+  }
   if (!existsSync(configPath)) {
     throw new Error(`missing ${configPath}`)
   }
@@ -987,6 +1038,14 @@ async function main(): Promise<void> {
   let first: Awaited<ReturnType<typeof runColdStart>> | null = null
   let load: Awaited<ReturnType<typeof measureLoad>> | null = null
   try {
+    for (let w = 0; w < COLD_START_WARMUP_RUNS; w += 1) {
+      const warm = await runColdStart(1000 + w, startupGate)
+      await warm.server.stop()
+      await rm(warm.home, { recursive: true, force: true })
+      console.log(
+        `COLD_WARMUP run=${w + 1}/${COLD_START_WARMUP_RUNS} ms=${warm.coldStartMs.toFixed(1)} (excluded)`,
+      )
+    }
     for (let i = 0; i < config.coldStartRuns; i += 1) {
       const started = await runColdStart(i, startupGate)
       coldSamples.push(started.coldStartMs)
@@ -1007,7 +1066,18 @@ async function main(): Promise<void> {
       console.log(`COLD run=${i + 1}/${config.coldStartRuns} ms=${started.coldStartMs.toFixed(1)} rss=${started.rssAfterStartMb.toFixed(1)}MB${gcPart}`)
     }
     if (!first) throw new Error('no cold start run finished')
-    load = await measureLoad(first.server, config)
+    if (startupGate) {
+      // The startup gate does not judge call latency; skip the latency series
+      // so the gate finishes faster and measured jobs do not run in parallel.
+      load = {
+        toolsList: [],
+        latency: [],
+        rssAfter100CallsMb: 0,
+        rssAfterAllCallsMb: readRssMb(first.server.childPid),
+      }
+    } else {
+      load = await measureLoad(first.server, config)
+    }
   } finally {
     if (first) {
       await first.server.stop()
@@ -1015,6 +1085,7 @@ async function main(): Promise<void> {
     }
   }
   if (!load) throw new Error('load measurements did not run')
+  const rss100Samples = await sampleRssAfter100Calls(config, startupGate ? 'gate' : 'bench')
 
   const coldStats = stats(coldSamples)
   const run: BenchRun = {
@@ -1033,14 +1104,16 @@ async function main(): Promise<void> {
       profile: 'full',
       tool: BENCH_TOOL,
       arguments: BENCH_ARGS,
-      coldStart: `${config.coldStartRuns} fresh child processes from spawn to first successful initialize response; median`,
+      coldStart: `${COLD_START_WARMUP_RUNS} excluded warm-up process, then ${config.coldStartRuns} fresh child processes from spawn to first successful initialize response; median`,
       memory: 'child process RSS from /proc/<pid>/status (fallback ps); after initialize, after the first tools/call, after the first 100 calls, after all calls',
-      latency: `${config.warmupCalls} warm-up calls per concurrency level excluded; ${config.trialsPerLevel} trials of ${config.callsPerLevel} calls per concurrency level (${CONCURRENCY_LEVELS.join(', ')}); nearest-rank p50/p95/p99 per trial and median across trials; thresholds apply to the median p95`,
+      latency: `at least ${config.warmupCalls} warm-up calls per concurrency level (and at least two per concurrent client) excluded; ${config.trialsPerLevel} trials of ${config.callsPerLevel} calls per concurrency level (${CONCURRENCY_LEVELS.join(', ')}); nearest-rank p50/p95/p99 per trial and median across trials; thresholds apply to the median p95`,
       toolsList: `${config.toolsListRuns} runs per profile, median`,
       callsPerLevel: config.callsPerLevel,
       trialsPerLevel: config.trialsPerLevel,
       warmupCalls: config.warmupCalls,
       coldStartRuns: config.coldStartRuns,
+      coldStartWarmupRuns: COLD_START_WARMUP_RUNS,
+      memorySamples: config.memorySamples,
       toolsListRuns: config.toolsListRuns,
     },
     coldStartMs: coldStats.medianMs,
@@ -1051,7 +1124,8 @@ async function main(): Promise<void> {
       percentile([...rssFirstToolCallSamples].sort((a, b) => a - b), 50),
     ),
     rssAfterFirstToolCallSamplesMb: rssFirstToolCallSamples.map((value) => round(value)),
-    rssAfter100CallsMb: load.rssAfter100CallsMb,
+    rssAfter100CallsMb: round(medianOf(rss100Samples)),
+    rssAfter100CallsSamplesMb: rss100Samples.map((value) => round(value)),
     rssAfterAllCallsMb: load.rssAfterAllCallsMb,
     toolsList: load.toolsList,
     latency: load.latency,
@@ -1072,7 +1146,7 @@ async function main(): Promise<void> {
         rssAfterStartGcMb: spreadOf(rssStartGcSamples),
         rssAfterFirstToolCallMb: spreadOf(rssFirstToolCallSamples),
       },
-      rssAfter100CallsMb: spreadOf([load.rssAfter100CallsMb]),
+      rssAfter100CallsMb: spreadOf(rss100Samples),
     }
     run.startupGateDiagnostics = diagnostics
     run.rssAfterStartGcMb = diagnostics.metrics.rssAfterStartGcMb.median
@@ -1085,15 +1159,17 @@ async function main(): Promise<void> {
     { metric: 'rssAfterStartMb', actual: run.rssAfterStartMb, limit: config.thresholds.rssAfterStartMb, ok: run.rssAfterStartMb <= config.thresholds.rssAfterStartMb },
     { metric: 'rssAfterFirstToolCallMb', actual: run.rssAfterFirstToolCallMb ?? 0, limit: config.thresholds.rssAfter100CallsMb, ok: (run.rssAfterFirstToolCallMb ?? 0) <= config.thresholds.rssAfter100CallsMb },
     { metric: 'rssAfter100CallsMb', actual: run.rssAfter100CallsMb, limit: config.thresholds.rssAfter100CallsMb, ok: run.rssAfter100CallsMb <= config.thresholds.rssAfter100CallsMb },
-    { metric: 'callP95Ms', actual: p95At50, limit: config.thresholds.callP95Ms, ok: p95At50 <= config.thresholds.callP95Ms },
   ]
+  if (!startupGate) {
+    checks.push({ metric: 'callP95Ms', actual: p95At50, limit: config.thresholds.callP95Ms, ok: p95At50 <= config.thresholds.callP95Ms })
+  }
 
   let baseline: BenchRun | null = null
   if (existsSync(baselinePath)) {
     baseline = JSON.parse(await readFile(baselinePath, 'utf8')) as BenchRun
   }
   const baselineP95At50 = baseline?.latency.find((entry) => entry.concurrency === 50)?.p95Ms
-  if (baselineP95At50 && baselineP95At50 > 0) {
+  if (!startupGate && baselineP95At50 && baselineP95At50 > 0) {
     const regressionPct = round(((p95At50 - baselineP95At50) / baselineP95At50) * 100)
     const limit = config.thresholds.maxP95RegressionPct
     checks.push({
@@ -1132,9 +1208,8 @@ async function main(): Promise<void> {
       gated('rssAfterStartMb', rssStartSamples, `median of ${config.coldStartRuns} fresh processes after initialize`),
       gated(
         'rssAfter100CallsMb',
-        [run.rssAfter100CallsMb],
-        'single snapshot after warm-up calls and the first 100 calls of the 1-client trial',
-        'one sample, as in the gate method; not a percentile',
+        rss100Samples,
+        `median of ${config.memorySamples} fresh processes after ${RSS100_WARMUP_CALLS} warm-up calls and 100 memory_list calls`,
       ),
     )
     if (run.rssAfterStartGcMb !== undefined) {
@@ -1202,9 +1277,8 @@ async function main(): Promise<void> {
         'rssAfter100CallsMb',
         'MB',
         run.rssAfter100CallsMb,
-        [run.rssAfter100CallsMb],
-        'single snapshot after warm-up calls and the first 100 calls of the 1-client trial',
-        { note: 'one sample, as in the benchmark method; not a percentile' },
+        rss100Samples,
+        `median of ${config.memorySamples} fresh processes after ${RSS100_WARMUP_CALLS} warm-up calls and 100 memory_list calls`,
       ),
       benchMetric(
         'callP95Ms',
@@ -1212,7 +1286,7 @@ async function main(): Promise<void> {
         p95At50,
         p95TrialsAt50,
         `median of ${config.trialsPerLevel} trial p95 values at 50 clients`,
-        { note: `${config.warmupCalls} warm-up calls per level excluded; each trial is ${config.callsPerLevel} calls; nearest-rank p95 per trial` },
+        { note: `at least ${config.warmupCalls} warm-up calls per level (and at least two per concurrent client) excluded; each trial is ${config.callsPerLevel} calls; nearest-rank p95 per trial` },
       ),
     )
     const regressionCheck = benchCheck('callP95RegressionPct')
@@ -1251,8 +1325,8 @@ async function main(): Promise<void> {
       totalMemMb: run.environment.totalMemMb,
     },
     samplePolicy: startupGate
-      ? `coldStartMs and rssAfterStartMb: median of ${config.coldStartRuns} fresh processes; rssAfter100CallsMb: single snapshot after ${config.warmupCalls} warm-up calls and the first 100 calls of the 1-client trial; RSS after GC and after the first tools/call: diagnostic only. No threshold changed.`
-      : `coldStartMs: median of ${config.coldStartRuns} fresh processes; rssAfterStartMb and rssAfterFirstToolCallMb: median of those runs; rssAfter100CallsMb: single snapshot after ${config.warmupCalls} warm-up calls and the first 100 calls of the 1-client trial; call p95: ${config.warmupCalls} warm-up calls per concurrency level excluded, ${config.trialsPerLevel} trials of ${config.callsPerLevel} calls per level, nearest-rank p95 per trial, median of trials at 50 clients; callP95RegressionPct compares that median with startup-baseline.json. No threshold changed.`,
+      ? `coldStartMs and rssAfterStartMb: ${COLD_START_WARMUP_RUNS} excluded warm-up process, then median of ${config.coldStartRuns} fresh processes; rssAfter100CallsMb: median of ${config.memorySamples} fresh processes after ${RSS100_WARMUP_CALLS} warm-up calls and 100 memory_list calls; RSS after GC and after the first tools/call: diagnostic only. No threshold changed.`
+      : `coldStartMs: ${COLD_START_WARMUP_RUNS} excluded warm-up process, then median of ${config.coldStartRuns} fresh processes; rssAfterStartMb and rssAfterFirstToolCallMb: median of those runs; rssAfter100CallsMb: median of ${config.memorySamples} fresh processes after ${RSS100_WARMUP_CALLS} warm-up calls and 100 memory_list calls; call p95: at least ${config.warmupCalls} warm-up calls per concurrency level (and at least two per concurrent client) excluded, ${config.trialsPerLevel} trials of ${config.callsPerLevel} calls per level, nearest-rank p95 per trial, median of trials at 50 clients; callP95RegressionPct compares that median with startup-baseline.json. No threshold changed.`,
     thresholdsSource: startupGate
       ? 'scripts/startup-gate-config.json'
       : 'scripts/bench-server-config.json (regression baseline: docs/proof-agent-ux/startup-baseline.json)',
@@ -1268,7 +1342,7 @@ async function main(): Promise<void> {
       : timingServerBenchReportPath
   const timingMetricLines = timingReport.metrics.map(
     (metric) =>
-      `TIMING_METRIC gate=${timingReport.gate} metric=${metric.metric} samples=${metric.sampleCount} min=${metric.min} median=${metric.median} max=${metric.max} spread=${metric.spread} stdev=${metric.stdev} value=${metric.value}${metric.samplesUnit ? ` samplesUnit=${metric.samplesUnit}` : ''} limit=${metric.limit ?? 'none'} ok=${metric.ok === null ? 'diagnostic' : metric.ok ? 'PASS' : 'FAIL'} runId=${timingReport.runId}`,
+      `TIMING_METRIC gate=${timingReport.gate} metric=${metric.metric} samples=${metric.sampleCount} min=${metric.min} median=${metric.median} p95=${metric.p95} max=${metric.max} spread=${metric.spread} stdev=${metric.stdev} value=${metric.value}${metric.samplesUnit ? ` samplesUnit=${metric.samplesUnit}` : ''} limit=${metric.limit ?? 'none'} ok=${metric.ok === null ? 'diagnostic' : metric.ok ? 'PASS' : 'FAIL'} runId=${timingReport.runId}`,
   )
   for (const line of timingMetricLines) console.log(line)
   const timingReportLine = `TIMING_REPORT gate=${timingReport.gate} runId=${timingReport.runId} path=${timingReportPath}`
@@ -1298,7 +1372,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rssFirst=${(run.rssAfterFirstToolCallMb ?? 0).toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB median_p95@50=${p95At50.toFixed(1)}ms (median of ${config.trialsPerLevel} trials, ${config.callsPerLevel} calls each, ${config.warmupCalls} warm-up calls/level excluded)`,
+    `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rssFirst=${(run.rssAfterFirstToolCallMb ?? 0).toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB median_p95@50=${p95At50.toFixed(1)}ms (median of ${config.trialsPerLevel} trials, ${config.callsPerLevel} calls each, at least ${config.warmupCalls} warm-up calls/level excluded)`,
   )
   for (const check of checks) {
     const scope = check.metric === 'callP95Ms' || check.metric === 'callP95RegressionPct' ? ` [median of ${config.trialsPerLevel} trials]` : ''
@@ -1359,6 +1433,21 @@ async function main(): Promise<void> {
     console.log(`WROTE ${outputMdPath}`)
   }
 
+  if (jsonMode) {
+    const payload = {
+      schemaVersion: timingReport.schemaVersion,
+      gate: timingReport.gate,
+      generatedAt: timingReport.generatedAt,
+      runId: timingReport.runId,
+      node: timingReport.node,
+      machine: timingReport.machine,
+      samplePolicy: timingReport.samplePolicy,
+      thresholdsSource: timingReport.thresholdsSource,
+      metrics: timingReport.metrics,
+      checks: [...checks, ...gateChecks],
+    }
+    process.stdout.write(`${JSON.stringify(payload)}\n`)
+  }
   if (checks.some((check) => !check.ok) || gateChecks.some((check) => !check.ok)) {
     process.exitCode = 1
   }

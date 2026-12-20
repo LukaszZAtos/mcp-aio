@@ -5,6 +5,17 @@ export interface MemoryThresholdCheck {
   ok: boolean
 }
 
+export interface MemorySpread {
+  samples: number
+  values?: number[]
+  min: number
+  median: number
+  p95: number
+  max: number
+  spread: number
+  stdev: number
+}
+
 export interface MemoryLoadReport {
   generatedAt: string
   environment: {
@@ -34,6 +45,9 @@ export interface MemoryLoadReport {
   rssAfterGcMb: number
   growthFinalVs100Pct: number
   checks: MemoryThresholdCheck[]
+  sampleCount?: number
+  samplePolicy?: string
+  sampleSpread?: Record<string, MemorySpread>
 }
 
 export const MEMORY_SECTION_START = '<!-- memory-load:start -->'
@@ -55,6 +69,22 @@ export function renderMemorySection(report: MemoryLoadReport): string {
     `Server: \`${report.methodology.serverCommand}\`; ${report.methodology.calls} mixed calls (${report.methodology.tools.join(', ')}) and ${report.methodology.sessions} extra sessions. RSS is the child process RSS from \`/proc/<pid>/status\` (fallback \`ps\`).`,
     '',
   )
+  if (report.sampleCount && report.sampleCount > 1) {
+    lines.push(
+      `Method: median of ${report.sampleCount} independent server processes (separate process per sample, fresh home and port). Thresholds are unchanged.`,
+      '',
+    )
+    if (report.sampleSpread) {
+      lines.push('| Metric | Samples | Min | Median | P95 | Max | Spread | Stdev |')
+      lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+      for (const [metric, spread] of Object.entries(report.sampleSpread)) {
+        lines.push(
+          `| \`${metric}\` | ${spread.samples} | ${spread.min.toFixed(2)} | ${spread.median.toFixed(2)} | ${spread.p95.toFixed(2)} | ${spread.max.toFixed(2)} | ${spread.spread.toFixed(2)} | ${spread.stdev.toFixed(2)} |`,
+        )
+      }
+      lines.push('')
+    }
+  }
   lines.push('| Point | RSS (MB) |')
   lines.push('| --- | ---: |')
   lines.push(`| After start (initialize) | ${fmt(report.rssAfterStartMb)} |`)

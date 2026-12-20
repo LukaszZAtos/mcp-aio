@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npx tsx scripts/bench-server.mts --startup-gate --no-write 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+          npx tsx scripts/bench-server.mts --startup-gate --no-write --json 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
       - name: Add startup gate diagnostics to the job summary
         if: always()
         shell: bash

@@ -4,10 +4,11 @@ This page describes the two timing gates of the console, the samples behind each
 measured number, the observed spread on an unchanged tree, and how to read a red
 run. It follows decision D26-A: **all thresholds stay fixed**; spread evidence is
 collected and printed, and a threshold or baseline moves only from fresh
-multi-run evidence and a separate recorded decision. No threshold, baseline,
-gate-integrity rule or retry policy changed in R289. The only sample change is
-`trialsPerLevel` 3 -> 5 in `console/scripts/bench-server-config.json` (see
-[Sample policy](#sample-policy)).
+multi-run evidence and a separate recorded decision. R289 changed only
+`trialsPerLevel` 3 -> 5 in `console/scripts/bench-server-config.json`; R366
+adds warm-up, more samples, fresh-process memory samples, the `p95` field and an
+explicit `--json` spread output without changing any threshold. See the R366
+stability evidence in [measurement-stability.md](measurement-stability.md).
 
 ## What is measured
 
@@ -48,11 +49,17 @@ Both gates use the same script and the production bundle:
 
 | Gate | Metric | Samples | Aggregate |
 | --- | --- | --- | --- |
-| Startup gate | `coldStartMs`, `rssAfterStartMb`, `rssAfterStartGcMb`, `rssAfterFirstToolCallMb` | 5 fresh processes (default since R215; `--runs` overrides) | median of 5 |
-| Startup gate | `rssAfter100CallsMb` | 1 snapshot | single value |
-| Both gates | call latency | 20 warm-up calls per concurrency level (excluded), then **5 trials** of 300 calls per level (R289; was 3 trials) | nearest-rank p50/p95/p99 per trial, median across the 5 trials |
-| Server speed and memory | `coldStartMs`, `rssAfterStartMb`, `rssAfterFirstToolCallMb` | 3 fresh processes (`coldStartRuns` in the config) | median of 3 |
-| Server speed and memory | `rssAfter100CallsMb` | 1 snapshot | single value |
+| Startup gate | `coldStartMs`, `rssAfterStartMb`, `rssAfterStartGcMb`, `rssAfterFirstToolCallMb` | 1 excluded warm-up process, then **9 fresh processes** (default since R366; `--runs` overrides) | median of 9 |
+| Startup gate | `rssAfter100CallsMb` | **5 fresh processes**, each after 20 warm-up calls and 100 `memory_list` calls | median of 5 |
+| Both gates | call latency | at least **100 warm-up calls** per concurrency level and at least two per concurrent client (excluded), then **7 trials** of 300 calls per level (R366; was 5 trials) | nearest-rank p50/p95/p99 per trial, median across the 7 trials |
+| Server speed and memory | `coldStartMs`, `rssAfterStartMb`, `rssAfterFirstToolCallMb` | 1 excluded warm-up process, then **9 fresh processes** (`coldStartRuns` in the config) | median of 9 |
+| Server speed and memory | `rssAfter100CallsMb` | **5 fresh processes**, each after 20 warm-up calls and 100 `memory_list` calls | median of 5 |
+
+R366 also gives every timing metric a `p95` field next to `min`, `median` and
+`max`, and adds `--json` to `bench-server.mts`, `memory-load.mts` and
+`memory-recall-eval.mts`: stdout then carries one JSON document with the full
+spread while progress lines go to stderr. The startup gate skips the latency
+series because it does not judge latency; that keeps it shorter and sequential.
 
 Why the p95 trial count went from 3 to 5: the R283 CI failure
 `callP95RegressionPct=39.54` (limit 5) was a median of only 3 trial p95 values.
@@ -83,9 +90,9 @@ or `local` outside CI), `runAttempt`, `job`, `workflow`, `commit`, `node`,
 `machine` (`platform`, `release`, `arch`, `cpus`, `totalMemMb`), `samplePolicy`,
 `thresholdsSource`, and `metrics[]`. Each metric entry has `metric`, `unit`,
 `value`, `limit`, `ok`, `warning` (when a gate emits it), `aggregate`, `samples`,
-`sampleCount`, `min`, `median`, `max`, `spread` (`max - min`), `stdev` (sample
-standard deviation, n-1), optional `samplesUnit`, optional `baselineP95Ms`, and
-an optional `note`. For `callP95RegressionPct` the value and limit are in percent,
+`sampleCount`, `min`, `median`, `p95`, `max`, `spread` (`max - min`), `stdev`
+(sample standard deviation, n-1), optional `samplesUnit`, optional
+`baselineP95Ms`, and an optional `note`. For `callP95RegressionPct` the value and limit are in percent,
 while `samples` (and min/median/max/spread/stdev) are the trial p95 values in ms.
 
 The same numbers go to the job log as lines starting with `TIMING_METRIC` (gate,

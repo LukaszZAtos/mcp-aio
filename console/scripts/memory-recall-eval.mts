@@ -70,7 +70,8 @@ const ALLOWED_TEXT_EXTENSIONS = new Set([
   '.xml', '.csv', '.graphql', '.prisma', '.dockerfile',
 ])
 const MAX_FILE_BYTES = 256_000
-const REPEATS = 5
+const REPEATS = 7
+const WARMUP_PASSES = 1
 
 function argValue(name: string): string | null {
   const prefix = `--${name}=`
@@ -105,6 +106,32 @@ function p95(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b)
   const rank = Math.min(sorted.length - 1, Math.ceil(0.95 * sorted.length) - 1)
   return sorted[Math.max(0, rank)]!
+}
+
+function spreadStats(values: number[]): {
+  samples: number
+  min: number
+  median: number
+  p95: number
+  max: number
+  spread: number
+  stdev: number
+} {
+  if (values.length === 0) {
+    return { samples: 0, min: 0, median: 0, p95: 0, max: 0, spread: 0, stdev: 0 }
+  }
+  const sorted = [...values].sort((a, b) => a - b)
+  const mean = sorted.reduce((acc, value) => acc + value, 0) / sorted.length
+  const variance = sorted.reduce((acc, value) => acc + (value - mean) ** 2, 0) / Math.max(sorted.length - 1, 1)
+  return {
+    samples: sorted.length,
+    min: round(sorted[0]!),
+    median: round(median(sorted)),
+    p95: round(p95(sorted)),
+    max: round(sorted[sorted.length - 1]!),
+    spread: round(sorted[sorted.length - 1]! - sorted[0]!),
+    stdev: round(Math.sqrt(variance)),
+  }
 }
 
 async function walkFiles(dir: string, skip: (fullPath: string) => boolean): Promise<string[]> {
@@ -194,8 +221,21 @@ async function buildRagIndex(): Promise<{ store: RagStore; stats: { files: numbe
 async function measureRag(
   questions: FrozenQuestion[],
   store: RagStore,
-): Promise<{ results: QueryResult[]; recallAt1: number; recallAt5: number; medianMs: number; p95Ms: number }> {
-  await store.search({ query: 'warm up the rag index', collection: 'eval-workspace', limit: 5 })
+): Promise<{
+  results: QueryResult[]
+  recallAt1: number
+  recallAt5: number
+  medianMs: number
+  p95Ms: number
+  latencySpread: ReturnType<typeof spreadStats>
+}> {
+  // R366: warm every query path with the same fixed question set before any
+  // timed repetition. These passes are excluded from the report and gate.
+  for (let pass = 0; pass < WARMUP_PASSES; pass += 1) {
+    for (const question of questions) {
+      await store.search({ query: question.query, collection: 'eval-workspace', limit: 5 })
+    }
+  }
   const results: QueryResult[] = []
   for (const question of questions) {
     const latencies: number[] = []
@@ -228,15 +268,29 @@ async function measureRag(
     recallAt5: round(hit5 / results.length, 4),
     medianMs: round(median(latencies)),
     p95Ms: round(p95(latencies)),
+    latencySpread: spreadStats(latencies),
   }
 }
 
 async function measureToolSearch(
   questions: FrozenQuestion[],
-): Promise<{ results: QueryResult[]; catalogTools: number; recallAt1: number; recallAt5: number; medianMs: number; p95Ms: number }> {
+): Promise<{
+  results: QueryResult[]
+  catalogTools: number
+  recallAt1: number
+  recallAt5: number
+  medianMs: number
+  p95Ms: number
+  latencySpread: ReturnType<typeof spreadStats>
+}> {
   const catalog = await loadSnapshotCatalog(snapshotPath)
   searchToolCatalog(catalog, { query: 'warm up the tool search catalog', limit: 5 })
   const toolQuestions = questions.filter((question) => question.category === 'tool')
+  for (let pass = 0; pass < WARMUP_PASSES; pass += 1) {
+    for (const question of toolQuestions) {
+      searchToolCatalog(catalog, { query: question.query, limit: 5 })
+    }
+  }
   const results: QueryResult[] = []
   for (const question of toolQuestions) {
     const expected = question.expected.tool!
@@ -269,6 +323,7 @@ async function measureToolSearch(
     recallAt5: round(hit5 / results.length, 4),
     medianMs: round(median(latencies)),
     p95Ms: round(p95(latencies)),
+    latencySpread: spreadStats(latencies),
   }
 }
 
@@ -296,6 +351,10 @@ function markdownSummary(label: string, report: Record<string, unknown>): string
 }
 
 async function main(): Promise<void> {
+  const jsonMode = hasFlag('json')
+  if (jsonMode) {
+    console.log = (...args: unknown[]) => console.error(...args)
+  }
   const label = argValue('label') ?? 'run'
   const writePath = argValue('write')
   const gate = hasFlag('gate')
@@ -333,9 +392,10 @@ async function main(): Promise<void> {
       },
       measurement: {
         repeatsPerQuery: REPEATS,
+        warmupPasses: WARMUP_PASSES,
         ragQuestionCount: frozen.set.questions.length,
         toolSearchQuestionCount: frozen.set.questions.filter((q) => q.category === 'tool').length,
-        latency: 'median of 5 in-process repetitions per question, then median and nearest-rank p95 across questions; one warm-up query excluded',
+        latency: `median of ${REPEATS} in-process repetitions per question after ${WARMUP_PASSES} excluded warm-up pass over the fixed question set, then median and nearest-rank p95 across questions; full spread is reported`,
       },
       rag,
       toolSearch,
@@ -350,7 +410,8 @@ async function main(): Promise<void> {
     console.log(`frozen_set_sha256=${frozen.sidecar}`)
     console.log(`corpus_files=${stats.files} corpus_chunks=${stats.chunks}`)
     if (gate) await printGateResult(report, frozen.sidecar)
-    if (!hasFlag('no-json')) console.log(JSON.stringify(report))
+    if (jsonMode) process.stdout.write(`${JSON.stringify(report)}\n`)
+    else if (!hasFlag('no-json')) console.log(JSON.stringify(report))
   } finally {
     // Store path is under a temporary directory; remove its parent directory.
     const storePath = (store as unknown as { filePath: string }).filePath

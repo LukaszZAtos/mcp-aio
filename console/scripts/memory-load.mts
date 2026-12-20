@@ -10,7 +10,7 @@
  *   npx tsx scripts/memory-load.mts
  *   npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
@@ -58,6 +58,47 @@ function hasFlag(name: string): boolean {
 function round(value: number, digits = 2): number {
   const factor = 10 ** digits
   return Math.round(value * factor) / factor
+}
+
+function percentile(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
+  return sorted[index]!
+}
+
+function medianOf(values: number[]): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2
+}
+
+function spreadStats(values: number[]): {
+  samples: number
+  values: number[]
+  min: number
+  median: number
+  p95: number
+  max: number
+  spread: number
+  stdev: number
+} {
+  if (values.length === 0) {
+    return { samples: 0, values: [], min: 0, median: 0, p95: 0, max: 0, spread: 0, stdev: 0 }
+  }
+  const sorted = [...values].sort((a, b) => a - b)
+  const mean = sorted.reduce((acc, value) => acc + value, 0) / sorted.length
+  const variance = sorted.reduce((acc, value) => acc + (value - mean) ** 2, 0) / Math.max(sorted.length - 1, 1)
+  return {
+    samples: sorted.length,
+    values: sorted.map((value) => round(value)),
+    min: round(sorted[0]!),
+    median: round(medianOf(sorted)),
+    p95: round(percentile(sorted, 95)),
+    max: round(sorted[sorted.length - 1]!),
+    spread: round(sorted[sorted.length - 1]! - sorted[0]!),
+    stdev: round(Math.sqrt(variance)),
+  }
 }
 
 function readRssMb(pid: number): number {
@@ -233,12 +274,13 @@ async function waitForReady(base: string, deadline: number): Promise<void> {
   throw new Error(`server did not become ready (${lastError})`)
 }
 
-async function main(): Promise<void> {
+async function runSingleSample(): Promise<void> {
   const calls = Math.max(100, Number.parseInt(argValue('calls') ?? '1000', 10) || 1000)
   const sessions = Math.max(0, Number.parseInt(argValue('sessions') ?? '200', 10) || 200)
   const step = Math.max(1, Number.parseInt(argValue('step') ?? '100', 10) || 100)
-  const noWrite = hasFlag('no-write')
-  const noCheck = hasFlag('no-check')
+  const singleSample = hasFlag('single-sample')
+  const noWrite = hasFlag('no-write') || singleSample
+  const noCheck = hasFlag('no-check') || singleSample
 
   const home = await mkdtemp(join(tmpdir(), 'memory-load-'))
   const port = await freePort()
@@ -373,6 +415,10 @@ async function main(): Promise<void> {
       checks: checks.map((check) => ({ ...check, actual: round(check.actual) })),
     }
 
+    if (singleSample) {
+      console.log(`SAMPLE_JSON ${JSON.stringify(report)}`)
+      return
+    }
     console.log(
       `MEMORY start=${rssAfterStartMb.toFixed(1)}MB rss100=${rssAfter100Mb.toFixed(1)}MB rss500=${rssAfter500Mb?.toFixed(1) ?? '—'}MB rss1000=${rssAfter1000Mb?.toFixed(1) ?? '—'}MB sessions=${rssAfterSessionsMb.toFixed(1)}MB gc=${rssAfterGcMb.toFixed(1)}MB growth=${growthFinalVs100Pct.toFixed(1)}%`,
     )
@@ -419,6 +465,147 @@ async function main(): Promise<void> {
       console.error(`server stderr (tail):\n${stderrText.slice(-1_000)}`)
     }
   }
+}
+
+interface MemorySpread {
+  samples: number
+  values: number[]
+  min: number
+  median: number
+  p95: number
+  max: number
+  spread: number
+  stdev: number
+}
+
+function aggregateSamples(reports: MemoryLoadReport[], calls: number, sessions: number, step: number, sampleTotal: number): MemoryLoadReport {
+  const med = (values: number[]): number => round(medianOf(values))
+  const rssAfterStartMb = med(reports.map((report) => report.rssAfterStartMb))
+  const rssAfter100Mb = med(reports.map((report) => report.rssAfter100Mb))
+  const rssAfterFinalCallsMb = med(reports.map((report) => report.rssAfterFinalCallsMb))
+  const rssAfterSessionsMb = med(reports.map((report) => report.rssAfterSessionsMb))
+  const rssAfterGcMb = med(reports.map((report) => report.rssAfterGcMb))
+  const growthValues = reports.map((report) => report.growthFinalVs100Pct)
+  const gcVsStartValues = reports.map((report) =>
+    report.rssAfterStartMb > 0 ? ((report.rssAfterGcMb - report.rssAfterStartMb) / report.rssAfterStartMb) * 100 : 0,
+  )
+  const growthFinalVs100Pct = med(growthValues)
+  const gcVsStartPct = med(gcVsStartValues)
+  const checks: MemoryThresholdCheck[] = [
+    { metric: 'rssAfter100Mb', actual: rssAfter100Mb, limit: 450, ok: rssAfter100Mb <= 450 },
+    { metric: 'growthFinalVs100Pct', actual: growthFinalVs100Pct, limit: 15, ok: growthFinalVs100Pct <= 15 },
+    { metric: 'rssAfterGcVsStartPct', actual: gcVsStartPct, limit: 20, ok: gcVsStartPct <= 20 },
+  ]
+  const serialPath = reports[0]?.rssByCall.map((point) => point.calls) ?? []
+  const rssByCall = serialPath.map((pointCalls) => ({
+    calls: pointCalls,
+    rssMb: med(reports.map((report) => report.rssByCall.find((point) => point.calls === pointCalls)?.rssMb ?? report.rssAfter100Mb)),
+  }))
+  const optionalMedian = (pick: (report: MemoryLoadReport) => number | null): number | null => {
+    const values = reports.map(pick).filter((value): value is number => value !== null)
+    return values.length > 0 ? med(values) : null
+  }
+  const spread = (values: number[]): MemorySpread => spreadStats(values)
+  const sampleSpread: Record<string, MemorySpread> = {
+    rssAfterStartMb: spread(reports.map((report) => report.rssAfterStartMb)),
+    rssAfter100Mb: spread(reports.map((report) => report.rssAfter100Mb)),
+    rssAfterFinalCallsMb: spread(reports.map((report) => report.rssAfterFinalCallsMb)),
+    rssAfterSessionsMb: spread(reports.map((report) => report.rssAfterSessionsMb)),
+    rssAfterGcMb: spread(reports.map((report) => report.rssAfterGcMb)),
+    growthFinalVs100Pct: spread(growthValues),
+    rssAfterGcVsStartPct: spread(gcVsStartValues),
+  }
+  return {
+    generatedAt: new Date().toISOString(),
+    environment: reports[0]!.environment,
+    methodology: {
+      command: `npx tsx scripts/memory-load.mts --calls=${calls} --sessions=${sessions} --step=${step} --samples=${sampleTotal}`,
+      calls,
+      sessions,
+      step,
+      tools: reports[0]!.methodology.tools,
+      serverCommand: reports[0]!.methodology.serverCommand,
+      measurement: `median of ${reports.length} independent server processes (separate process per sample, fresh home and port); each sample follows: ${reports[0]!.methodology.measurement}`,
+    },
+    rssAfterStartMb,
+    rssByCall,
+    rssAfter100Mb,
+    rssAfter500Mb: optionalMedian((report) => report.rssAfter500Mb),
+    rssAfter1000Mb: optionalMedian((report) => report.rssAfter1000Mb),
+    rssAfterFinalCallsMb,
+    rssAfterSessionsMb,
+    rssAfterGcMb,
+    growthFinalVs100Pct,
+    checks: checks.map((check) => ({ ...check, actual: round(check.actual) })),
+    sampleCount: reports.length,
+    samplePolicy: `median of ${reports.length} independent server processes, each with a fresh home and port; every metric in sampleSpread lists min, median, p95, max, spread and stdev; thresholds unchanged`,
+    sampleSpread,
+  }
+}
+
+async function main(): Promise<void> {
+  if (hasFlag('single-sample')) {
+    await runSingleSample()
+    return
+  }
+  const jsonMode = hasFlag('json')
+  if (jsonMode) console.log = (...args: unknown[]) => console.error(...args)
+  const calls = Math.max(100, Number.parseInt(argValue('calls') ?? '1000', 10) || 1000)
+  const sessions = Math.max(0, Number.parseInt(argValue('sessions') ?? '200', 10) || 200)
+  const step = Math.max(1, Number.parseInt(argValue('step') ?? '100', 10) || 100)
+  const noWrite = hasFlag('no-write')
+  const sampleCount = Math.max(1, Number.parseInt(argValue('samples') ?? '5', 10) || 5)
+  const tsxCli = join(consoleRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+  const scriptPath = fileURLToPath(import.meta.url)
+  const reports: MemoryLoadReport[] = []
+  for (let i = 0; i < sampleCount; i += 1) {
+    const child = spawnSync(
+      process.execPath,
+      [tsxCli, scriptPath, '--single-sample', `--calls=${calls}`, `--sessions=${sessions}`, `--step=${step}`],
+      { cwd: consoleRoot, env: process.env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+    )
+    if (child.status !== 0) {
+      throw new Error(
+        `memory sample ${i + 1}/${sampleCount} failed with status ${child.status}: ${child.stderr?.slice(-2_000) ?? ''}`,
+      )
+    }
+    const marker = (child.stdout ?? '').split('\n').find((line) => line.startsWith('SAMPLE_JSON '))
+    if (!marker) throw new Error(`memory sample ${i + 1}/${sampleCount} produced no SAMPLE_JSON line`)
+    const report = JSON.parse(marker.slice('SAMPLE_JSON '.length)) as MemoryLoadReport
+    reports.push(report)
+    console.log(
+      `MEMORY_SAMPLE run=${i + 1}/${sampleCount} start=${report.rssAfterStartMb.toFixed(1)}MB rss100=${report.rssAfter100Mb.toFixed(1)}MB gc=${report.rssAfterGcMb.toFixed(1)}MB growth=${report.growthFinalVs100Pct.toFixed(1)}% gcVsStart=${(((report.rssAfterGcMb - report.rssAfterStartMb) / report.rssAfterStartMb) * 100).toFixed(2)}%`,
+    )
+  }
+  const report = aggregateSamples(reports, calls, sessions, step, sampleCount)
+  console.log(
+    `MEMORY samples=${report.sampleCount} start=${report.rssAfterStartMb.toFixed(1)}MB rss100=${report.rssAfter100Mb.toFixed(1)}MB rss500=${report.rssAfter500Mb?.toFixed(1) ?? '—'}MB rss1000=${report.rssAfter1000Mb?.toFixed(1) ?? '—'}MB sessions=${report.rssAfterSessionsMb.toFixed(1)}MB gc=${report.rssAfterGcMb.toFixed(1)}MB growth=${report.growthFinalVs100Pct.toFixed(1)}%`,
+  )
+  for (const [metric, spread] of Object.entries(report.sampleSpread ?? {})) {
+    console.log(
+      `MEMORY_SPREAD metric=${metric} samples=${spread.samples} min=${spread.min} median=${spread.median} p95=${spread.p95} max=${spread.max} spread=${spread.spread} stdev=${spread.stdev}`,
+    )
+  }
+  for (const check of report.checks) {
+    console.log(`${check.ok ? 'PASS' : 'FAIL'} memory ${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit})`)
+  }
+  if (!noWrite) {
+    await mkdir(proofDir, { recursive: true })
+    const section = renderMemorySection(report)
+    await writeFile(outputJsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
+    await writeFile(outputMdPath, `${section}`, 'utf8')
+    if (existsSync(startupMdPath)) {
+      const current = await readFile(startupMdPath, 'utf8')
+      await writeFile(startupMdPath, upsertMemorySection(current, section), 'utf8')
+    } else {
+      await writeFile(startupMdPath, `# Server speed and memory benchmark (before and after)\n\n${section}`, 'utf8')
+    }
+    console.log(`WROTE ${outputJsonPath}`)
+    console.log(`WROTE ${outputMdPath}`)
+    console.log(`UPDATED ${startupMdPath}`)
+  }
+  if (jsonMode) process.stdout.write(`${JSON.stringify(report)}\n`)
+  if (report.checks.some((check) => !check.ok)) process.exitCode = 1
 }
 
 main().catch((error) => {
