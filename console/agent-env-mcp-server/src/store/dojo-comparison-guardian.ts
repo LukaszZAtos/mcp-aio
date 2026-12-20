@@ -1578,8 +1578,8 @@ export interface GuardianRecoveryLogEvent {
   stageIndex: 1 | 2 | 3 | 4
   errorSignature: string
   repeatingErrorCount: number
-  durationToRecoverMs: number
-  tokensSavedByEarlyReset: number
+  durationToRecoverMs: number | null
+  tokensSavedByEarlyReset: number | null
   recoverySucceeded: boolean
   logMessage: string
   promptDiffExcerpt: string
@@ -1605,10 +1605,11 @@ export interface GuardianRecoveryCycleRecord {
   model: string
   errorSignature: string
   triggerMode: 'auto_reset_and_retry' | 'operator_reset_and_retry'
-  cycleStatus: 'awaiting_reset' | 'in_recovery' | 'recovered' | 'exhausted'
-  recoveryEfficacyPct: number
-  mttrMs: number
-  tokensSaved: number
+  simulated: boolean
+  cycleStatus: 'unknown' | 'failed' | 'awaiting_reset' | 'in_recovery' | 'recovered' | 'exhausted'
+  recoveryEfficacyPct: number | null
+  mttrMs: number | null
+  tokensSaved: number | null
   stages: GuardianRecoveryCycleStage[]
 }
 
@@ -1621,20 +1622,22 @@ export interface AgentConfigRecoveryEfficacy {
   totalStuckIncidents: number
   autoResetCount: number
   successfulRecoveries: number
-  recoveryEfficacyScore: number
-  efficacyGrade: 'excellent' | 'good' | 'needs_tuning' | 'critical'
-  avgRecoveryTimeMs: number
+  recoveryEfficacyScore: number | null
+  efficacyGrade: 'unmeasured' | 'excellent' | 'good' | 'needs_tuning' | 'critical'
+  avgRecoveryTimeMs: number | null
   totalTokensPreserved: number
   dominantErrorPattern: string
   recommendedConfigTuning: string
 }
 
 export interface GuardianRecoveryAnalytics {
-  overallRecoveryEfficacyScore: number
+  overallRecoveryEfficacyScore: number | null
   totalAutoResetEvents: number
   totalRetryEvents: number
-  successfulRecoveryRatePct: number
+  successfulRecoveryRatePct: number | null
+  timedRecoveryCount: number
   avgTimeToRecoverMs: number
+  tokenSavingsMeasured: boolean
   totalTokensSavedByGuardian: number
   recoveryCycles: GuardianRecoveryCycleRecord[]
   configEfficacyScores: AgentConfigRecoveryEfficacy[]
@@ -1706,94 +1709,6 @@ const DEFAULT_GUARDIAN_CONFIG: HealthGuardianConfig = {
   updatedAt: new Date().toISOString(),
 }
 
-const BASELINE_RECOVERY_LOGS: GuardianRecoveryLogEvent[] = [
-  {
-    id: 'glog_hist_01_detect',
-    incidentId: 'guardian_inc_hist_sec_audit_01',
-    stuckRunId: 'run_hist_stuck_sec_01',
-    retryRunId: 'run_hist_retry_sec_01',
-    agentConfigurationId: 'workspace-audit-protocol :: gemini-2.5-flash',
-    skillSlug: 'workspace-audit-protocol',
-    model: 'gemini-2.5-flash',
-    eventType: 'stuck_detected',
-    triggerMode: 'auto_reset_and_retry',
-    stageIndex: 1,
-    errorSignature: 'workspace_read_file :: ENOENT: no such file or directory, open "config/legacy-auth.json"',
-    repeatingErrorCount: 3,
-    durationToRecoverMs: 1180,
-    tokensSavedByEarlyReset: 6400,
-    recoverySucceeded: true,
-    logMessage:
-      '[Stage 1/4 - detection] Detected a 3x ENOENT error loop in the workspace_read_file tool during the configuration audit.',
-    promptDiffExcerpt: 'Added a rule: verify the file tree with env_overview before reading a path.',
-    ts: '2026-12-06T20:14:10.000Z',
-  },
-  {
-    id: 'glog_hist_01_reset',
-    incidentId: 'guardian_inc_hist_sec_audit_01',
-    stuckRunId: 'run_hist_stuck_sec_01',
-    retryRunId: 'run_hist_retry_sec_01',
-    agentConfigurationId: 'workspace-audit-protocol :: gemini-2.5-flash',
-    skillSlug: 'workspace-audit-protocol',
-    model: 'gemini-2.5-flash',
-    eventType: 'auto_reset_executed',
-    triggerMode: 'auto_reset_and_retry',
-    stageIndex: 2,
-    errorSignature: 'workspace_read_file :: ENOENT: no such file or directory, open "config/legacy-auth.json"',
-    repeatingErrorCount: 3,
-    durationToRecoverMs: 1180,
-    tokensSavedByEarlyReset: 6400,
-    recoverySucceeded: true,
-    logMessage:
-      '[Stage 2/4 - auto-reset] Interrupted the looping process run_hist_stuck_sec_01, saving 6400 tokens of budget.',
-    promptDiffExcerpt: 'Process status: running → cancelled (Auto-Reset Guardian).',
-    ts: '2026-12-06T20:14:10.450Z',
-  },
-  {
-    id: 'glog_hist_01_mutate',
-    incidentId: 'guardian_inc_hist_sec_audit_01',
-    stuckRunId: 'run_hist_stuck_sec_01',
-    retryRunId: 'run_hist_retry_sec_01',
-    agentConfigurationId: 'workspace-audit-protocol :: gemini-2.5-flash',
-    skillSlug: 'workspace-audit-protocol',
-    model: 'gemini-2.5-flash',
-    eventType: 'prompt_mutated',
-    triggerMode: 'auto_reset_and_retry',
-    stageIndex: 3,
-    errorSignature: 'workspace_read_file :: ENOENT: no such file or directory, open "config/legacy-auth.json"',
-    repeatingErrorCount: 3,
-    durationToRecoverMs: 1180,
-    tokensSavedByEarlyReset: 6400,
-    recoverySucceeded: true,
-    logMessage:
-      '[Stage 3/4 - prompt mutation] Injected the [HEALTH GUARDIAN DIRECTIVE - RESET-AND-RETRY] directive, raised maxSteps 6 -> 8 and added the environment diagnostic group.',
-    promptDiffExcerpt:
-      '+ [HEALTH GUARDIAN DIRECTIVE] Do not retry reading config/legacy-auth.json; use workspace_walk.',
-    ts: '2026-12-06T20:14:10.780Z',
-  },
-  {
-    id: 'glog_hist_01_recovered',
-    incidentId: 'guardian_inc_hist_sec_audit_01',
-    stuckRunId: 'run_hist_stuck_sec_01',
-    retryRunId: 'run_hist_retry_sec_01',
-    agentConfigurationId: 'workspace-audit-protocol :: gemini-2.5-flash',
-    skillSlug: 'workspace-audit-protocol',
-    model: 'gemini-2.5-flash',
-    eventType: 'recovery_verified',
-    triggerMode: 'auto_reset_and_retry',
-    stageIndex: 4,
-    errorSignature: 'workspace_read_file :: ENOENT: no such file or directory, open "config/legacy-auth.json"',
-    repeatingErrorCount: 3,
-    durationToRecoverMs: 1180,
-    tokensSavedByEarlyReset: 6400,
-    recoverySucceeded: true,
-    logMessage:
-      '[Stage 4/4 - recovery confirmed] The repair process run_hist_retry_sec_01 skipped the missing file and finished the audit successfully (recovery rate: 94%).',
-    promptDiffExcerpt: 'Outcome: succeeded in 4 steps (MTTR: 1 180 ms).',
-    ts: '2026-12-06T20:14:11.180Z',
-  },
-]
-
 // The runner records failed results as "error". A successful diagnostic
 // can contain "errors": 0, timeout settings or excerpts of historical failures.
 function isErrorStepEntry(step: AgentRunStep): boolean {
@@ -1845,7 +1760,7 @@ export class AgentHealthGuardianStore {
   private readonly dir: string
   private readonly filePath: string
 
-  constructor(baseDir: string) {
+  constructor(baseDir: string, private readonly runs?: RunStore) {
     this.dir = baseDir
     this.filePath = join(baseDir, 'agent-health-guardian.json')
   }
@@ -1865,7 +1780,7 @@ export class AgentHealthGuardianStore {
           updatedAt: new Date().toISOString(),
         },
         incidents: [],
-        recoveryLogs: BASELINE_RECOVERY_LOGS.map(cloneLogEvent),
+        recoveryLogs: [],
       }
       await writeFileAtomic(this.filePath, `${JSON.stringify(payload, null, 2)}\n`)
     }
@@ -1880,7 +1795,7 @@ export class AgentHealthGuardianStore {
         version: 1,
         config: { ...DEFAULT_GUARDIAN_CONFIG },
         incidents: [],
-        recoveryLogs: BASELINE_RECOVERY_LOGS.map(cloneLogEvent),
+        recoveryLogs: [],
       }
     }
     const raw = read.value as Partial<HealthGuardianFile>
@@ -1889,13 +1804,13 @@ export class AgentHealthGuardianStore {
         version: 1,
         config: { ...DEFAULT_GUARDIAN_CONFIG },
         incidents: [],
-        recoveryLogs: BASELINE_RECOVERY_LOGS.map(cloneLogEvent),
+        recoveryLogs: [],
       }
     }
     const logs =
       Array.isArray(raw.recoveryLogs) && raw.recoveryLogs.length > 0
-        ? raw.recoveryLogs.map(cloneLogEvent)
-        : BASELINE_RECOVERY_LOGS.map(cloneLogEvent)
+        ? raw.recoveryLogs.filter(log => log.incidentId !== 'guardian_inc_hist_sec_audit_01').map(cloneLogEvent)
+        : []
     return {
       version: 1,
       config: { ...DEFAULT_GUARDIAN_CONFIG, ...raw.config },
@@ -1964,228 +1879,103 @@ export class AgentHealthGuardianStore {
     })
   }
 
-  private buildRecoveryAnalytics(state: HealthGuardianFile): GuardianRecoveryAnalytics {
-    const logs = (state.recoveryLogs ?? BASELINE_RECOVERY_LOGS).map(cloneLogEvent)
-    const incidents = state.incidents.map(cloneIncident)
-
-    const recoveryCycles: GuardianRecoveryCycleRecord[] = incidents.map((inc) => {
-      const skill = inc.skillSlug || 'workspace-audit-protocol'
-      const model = 'gemini-2.5-flash'
-      const configLabel = `${skill} · ${model}`
-      const isRetried = inc.status === 'retried' || inc.status === 'resolved'
-      const tokensSaved = Math.max(2400, Math.round(inc.updatedPromptParameters.originalMaxTokenBudget * 0.35))
-      const mttrMs = isRetried ? 920 + inc.repeatingErrorCount * 110 : 0
-      const efficacyPct = isRetried
-        ? Math.min(98, Math.max(78, 96 - (inc.retryAttempt - 1) * 8 - Math.max(0, inc.repeatingErrorCount - 2) * 3))
-        : 42
-
-      const stages: GuardianRecoveryCycleStage[] = [
-        {
-          stage: 1,
-          label: 'Error-loop detection in logs',
-          status: 'completed',
-          timestamp: inc.detectedAt,
-          detail: `Detected ${inc.repeatingErrorCount}x the same error (${inc.patternKind}): ${inc.errorSignature}`,
-          metricBadge: `${inc.repeatingErrorCount}x error`,
-        },
-        {
-          stage: 2,
-          label: 'Stuck Process Auto-Reset',
-          status: isRetried ? 'completed' : 'active',
-          timestamp: inc.retryTriggeredAt ?? inc.detectedAt,
-          detail: isRetried
-            ? `Stopped the stuck run ${inc.runId} and released the execution lock.`
-            : `Waiting for the auto-reset of run ${inc.runId}.`,
-          metricBadge: `Protected ~${tokensSaved.toLocaleString('en-US')} tok`,
-        },
-        {
-          stage: 3,
-          label: 'Prompt parameter and budget mutation',
-          status: isRetried ? 'completed' : 'pending',
-          timestamp: inc.retryTriggeredAt,
-          detail: `Steps: ${inc.updatedPromptParameters.originalMaxSteps} -> ${inc.updatedPromptParameters.updatedMaxSteps} · Budget: ${inc.updatedPromptParameters.originalMaxTokenBudget.toLocaleString('en-US')} -> ${inc.updatedPromptParameters.updatedMaxTokenBudget.toLocaleString('en-US')} tok`,
-          metricBadge: `${inc.updatedPromptParameters.parameterAdjustments.length} adjustments`,
-        },
-        {
-          stage: 4,
-          label: 'Retry and recovery check',
-          status: isRetried ? 'completed' : 'pending',
-          timestamp: inc.retryTriggeredAt,
-          detail: isRetried
-            ? `Started recovery run ${inc.retryRunId} with the updated prompt.`
-            : 'Waiting to start a new recovery run.',
-          metricBadge: isRetried ? `Efficacy ${efficacyPct}%` : 'Queued',
-        },
-      ]
-
+  private async buildRecoveryAnalytics(state: HealthGuardianFile, store = this.runs): Promise<GuardianRecoveryAnalytics> {
+    const incidents = state.incidents
+    const history = store && incidents.some(i => i.retryRunId) ? (await store.listForActivity()).records : []
+    const runs = new Map(history.map(run => [run.id, run]))
+    // Older versions wrote "verified" at launch and populated estimates even
+    // for unfinished runs. Reconstruct outcomes only from retained run records.
+    const logs: GuardianRecoveryLogEvent[] = (state.recoveryLogs ?? []).map(log => ({
+      ...log,
+      eventType: log.eventType === 'recovery_verified' ? 'retry_launched' : log.eventType,
+      durationToRecoverMs: null, tokensSavedByEarlyReset: null, recoverySucceeded: false,
+      promptDiffExcerpt: log.eventType === 'auto_reset_executed' ? '' : log.promptDiffExcerpt,
+    }))
+    const recoveryCycles: GuardianRecoveryCycleRecord[] = incidents.map(inc => {
+      const launch = logs.find(l => l.incidentId === inc.id && l.retryRunId === inc.retryRunId && l.eventType === 'retry_launched')
+      const detected = logs.find(l => l.incidentId === inc.id && l.eventType === 'stuck_detected')
+      const retry = inc.retryRunId ? runs.get(inc.retryRunId) : undefined
+      const skill = inc.skillSlug || 'unknown'
+      const model = retry?.model || launch?.model || detected?.model || 'unknown'
+      const ok = retry?.status === 'succeeded'
+      const failed = !!retry && ['failed', 'timed_out', 'cancelled'].includes(retry.status)
+      const elapsed = Date.parse(retry?.finishedAt ?? '') - Date.parse(inc.detectedAt)
+      const mttrMs = ok && Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null
+      const started = !!inc.retryRunId
+      const cycleStatus = !started ? 'awaiting_reset' : !retry ? 'unknown' : ok ? 'recovered'
+        : failed ? (inc.retryAttempt >= inc.maxRetryAttempts ? 'exhausted' : 'failed') : 'in_recovery'
+      if (ok && launch && retry.finishedAt) {
+        logs.push({
+          ...launch, id: 'verified_' + retry.id, eventType: 'recovery_verified',
+          ts: retry.finishedAt, durationToRecoverMs: mttrMs, recoverySucceeded: true,
+          logMessage: 'Repair run ' + retry.id + ' succeeded.', promptDiffExcerpt: '',
+        })
+      }
+      const params = inc.updatedPromptParameters
       return {
-        incidentId: inc.id,
-        stuckRunId: inc.runId,
-        retryRunId: inc.retryRunId,
-        runTitle: inc.runTitle,
-        agentConfigLabel: configLabel,
-        skillSlug: skill,
-        model,
-        errorSignature: inc.errorSignature,
-        triggerMode: state.config.autoResetAndRetry ? 'auto_reset_and_retry' : 'operator_reset_and_retry',
-        cycleStatus: isRetried ? 'recovered' : 'awaiting_reset',
-        recoveryEfficacyPct: efficacyPct,
-        mttrMs,
-        tokensSaved,
-        stages,
+        incidentId: inc.id, stuckRunId: inc.runId, retryRunId: inc.retryRunId,
+        runTitle: inc.runTitle, agentConfigLabel: skill + ' · ' + model, skillSlug: skill, model,
+        errorSignature: inc.errorSignature, simulated: inc.sessionId.startsWith('sess_stuck_sim_'),
+        triggerMode: launch?.triggerMode ?? detected?.triggerMode ?? 'operator_reset_and_retry',
+        cycleStatus, recoveryEfficacyPct: ok ? 100 : failed ? 0 : null, mttrMs, tokensSaved: null,
+        stages: [
+          { stage: 1, label: 'Error-loop detection', status: 'completed', timestamp: inc.detectedAt,
+            detail: inc.errorSignature, metricBadge: inc.repeatingErrorCount + ' errors' },
+          { stage: 2, label: 'Original process', status: started ? 'completed' : 'pending',
+            timestamp: inc.retryTriggeredAt, detail: inc.runId, metricBadge: inc.runStatus },
+          { stage: 3, label: 'Retry parameters', status: started ? 'completed' : 'pending',
+            timestamp: inc.retryTriggeredAt, detail: params.parameterAdjustments.join(' · '),
+            metricBadge: params.updatedMaxSteps + ' steps' },
+          { stage: 4, label: 'Retry outcome', status: ok ? 'completed' : failed ? 'failed' : retry ? 'active' : 'pending',
+            timestamp: retry?.finishedAt ?? inc.retryTriggeredAt, detail: inc.retryRunId ?? '—',
+            metricBadge: retry?.status ?? cycleStatus },
+        ],
       }
     })
-
-    // Ensure baseline historical cycle is always represented in recoveryCycles for immediate visualization
-    if (!recoveryCycles.some((c) => c.incidentId === 'guardian_inc_hist_sec_audit_01')) {
-      recoveryCycles.push({
-        incidentId: 'guardian_inc_hist_sec_audit_01',
-        stuckRunId: 'run_hist_stuck_sec_01',
-        retryRunId: 'run_hist_retry_sec_01',
-        runTitle: 'Security policy and access configuration audit (auto-recovered)',
-        agentConfigLabel: 'workspace-audit-protocol · gemini-2.5-flash',
-        skillSlug: 'workspace-audit-protocol',
-        model: 'gemini-2.5-flash',
-        errorSignature: 'workspace_read_file :: ENOENT: no such file or directory, open "config/legacy-auth.json"',
-        triggerMode: 'auto_reset_and_retry',
-        cycleStatus: 'recovered',
-        recoveryEfficacyPct: 94,
-        mttrMs: 1180,
-        tokensSaved: 6400,
-        stages: [
-          {
-            stage: 1,
-            label: 'Error-loop detection in logs',
-            status: 'completed',
-            timestamp: '2026-12-06T20:14:10.000Z',
-            detail: 'Detected 3x ENOENT error for the workspace_read_file tool.',
-            metricBadge: '3x error',
-          },
-          {
-            stage: 2,
-            label: 'Stuck Process Auto-Reset',
-            status: 'completed',
-            timestamp: '2026-12-06T20:14:10.450Z',
-            detail: 'Reset process run_hist_stuck_sec_01 before the budget ran out.',
-            metricBadge: 'Protected 6 400 tok',
-          },
-          {
-            stage: 3,
-            label: 'Prompt parameter and budget mutation',
-            status: 'completed',
-            timestamp: '2026-12-06T20:14:10.780Z',
-            detail: 'Injected a missing-path bypass directive and raised maxSteps 6 -> 8.',
-            metricBadge: '3 adjustments',
-          },
-          {
-            stage: 4,
-            label: 'Retry and recovery check',
-            status: 'completed',
-            timestamp: '2026-12-06T20:14:11.180Z',
-            detail: 'Repair run run_hist_retry_sec_01 finished successfully.',
-            metricBadge: 'Efficacy 94%',
-          },
-        ],
-      })
+    const measured = recoveryCycles.filter(c => !c.simulated)
+    const score = (cycles: GuardianRecoveryCycleRecord[]) => {
+      const finished = cycles.filter(c => c.recoveryEfficacyPct !== null)
+      return finished.length ? Math.round(100 * finished.filter(c => c.cycleStatus === 'recovered').length / finished.length) : null
     }
-
-    // Group by agent configuration to compute per-config Recovery Efficacy Scores
-    const byConfig = new Map<
-      string,
-      {
-        skillSlug: string
-        model: string
-        cycles: GuardianRecoveryCycleRecord[]
-      }
-    >()
-
-    for (const cycle of recoveryCycles) {
-      const key = `${cycle.skillSlug}::${cycle.model}`
-      const entry = byConfig.get(key) ?? {
-        skillSlug: cycle.skillSlug,
-        model: cycle.model,
-        cycles: [],
-      }
-      entry.cycles.push(cycle)
-      byConfig.set(key, entry)
+    const average = (cycles: GuardianRecoveryCycleRecord[]) => {
+      const times = cycles.flatMap(c => c.mttrMs === null ? [] : [c.mttrMs])
+      return times.length ? Math.round(times.reduce((sum, t) => sum + t, 0) / times.length) : null
     }
-
-    const configEfficacyScores: AgentConfigRecoveryEfficacy[] = Array.from(byConfig.entries()).map(
-      ([configId, group]) => {
-        const totalStuckIncidents = group.cycles.length
-        const recoveredCycles = group.cycles.filter((c) => c.cycleStatus === 'recovered')
-        const successfulRecoveries = recoveredCycles.length
-        const autoResetCount = group.cycles.filter(
-          (c) => c.triggerMode === 'auto_reset_and_retry' || c.cycleStatus === 'recovered',
-        ).length
-        const avgEfficacy =
-          group.cycles.reduce((acc, c) => acc + c.recoveryEfficacyPct, 0) / Math.max(1, totalStuckIncidents)
-        const recoveryEfficacyScore = Math.round(avgEfficacy)
-        const avgRecoveryTimeMs =
-          recoveredCycles.length > 0
-            ? Math.round(recoveredCycles.reduce((acc, c) => acc + c.mttrMs, 0) / recoveredCycles.length)
-            : 1250
-        const totalTokensPreserved = group.cycles.reduce((acc, c) => acc + c.tokensSaved, 0)
-        const efficacyGrade: AgentConfigRecoveryEfficacy['efficacyGrade'] =
-          recoveryEfficacyScore >= 88
-            ? 'excellent'
-            : recoveryEfficacyScore >= 72
-              ? 'good'
-              : recoveryEfficacyScore >= 50
-                ? 'needs_tuning'
-                : 'critical'
-
-        return {
-          configId,
-          configLabel: `${group.skillSlug} · ${group.model}`,
-          skillSlug: group.skillSlug,
-          model: group.model,
-          allowedToolGroups: ['environment', 'files', 'memory', 'skills'],
-          totalStuckIncidents,
-          autoResetCount,
-          successfulRecoveries,
-          recoveryEfficacyScore,
-          efficacyGrade,
-          avgRecoveryTimeMs,
-          totalTokensPreserved,
-          dominantErrorPattern: group.cycles[0]?.errorSignature ?? 'workspace_read_file :: ENOENT',
-          recommendedConfigTuning:
-            recoveryEfficacyScore >= 85
-              ? 'The configuration shows strong self-repair resilience. Keep the 2x error detection threshold and the +2 step bonus.'
-              : 'Enable autoResetAndRetry=true and add the "environment" diagnostic group to the default skill profile.',
-        }
-      },
-    )
-
-    const recoveredAll = recoveryCycles.filter((c) => c.cycleStatus === 'recovered')
-    const overallRecoveryEfficacyScore =
-      configEfficacyScores.length > 0
-        ? Math.round(
-            configEfficacyScores.reduce((acc, c) => acc + c.recoveryEfficacyScore, 0) / configEfficacyScores.length,
-          )
-        : 92
-    const totalAutoResetEvents = logs.filter((l) => l.eventType === 'auto_reset_executed').length
-    const totalRetryEvents = logs.filter(
-      (l) => l.eventType === 'retry_launched' || l.eventType === 'recovery_verified',
-    ).length
-    const successfulRecoveryRatePct =
-      recoveryCycles.length > 0 ? Math.round((recoveredAll.length / recoveryCycles.length) * 100) : 100
-    const avgTimeToRecoverMs =
-      recoveredAll.length > 0
-        ? Math.round(recoveredAll.reduce((acc, c) => acc + c.mttrMs, 0) / recoveredAll.length)
-        : 1180
-    const totalTokensSavedByGuardian = recoveryCycles.reduce((acc, c) => acc + c.tokensSaved, 0)
-
+    const groups = new Map<string, GuardianRecoveryCycleRecord[]>()
+    for (const cycle of measured) {
+      const key = cycle.skillSlug + '::' + cycle.model
+      const group = groups.get(key) ?? []
+      group.push(cycle)
+      groups.set(key, group)
+    }
+    const configEfficacyScores: AgentConfigRecoveryEfficacy[] = Array.from(groups, ([configId, cycles]) => {
+      const first = cycles[0]!
+      const pct = score(cycles)
+      const patterns = new Map<string, number>()
+      for (const c of cycles) patterns.set(c.errorSignature, (patterns.get(c.errorSignature) ?? 0) + 1)
+      return {
+        configId, configLabel: first.agentConfigLabel, skillSlug: first.skillSlug, model: first.model,
+        allowedToolGroups: [...new Set(cycles.flatMap(c => runs.get(c.retryRunId ?? '')?.allowedToolGroups ?? []))],
+        totalStuckIncidents: cycles.length,
+        autoResetCount: cycles.filter(c => c.retryRunId && c.triggerMode === 'auto_reset_and_retry').length,
+        successfulRecoveries: cycles.filter(c => c.cycleStatus === 'recovered').length,
+        recoveryEfficacyScore: pct, efficacyGrade: pct === null ? 'unmeasured' : pct >= 88 ? 'excellent'
+          : pct >= 72 ? 'good' : pct >= 50 ? 'needs_tuning' : 'critical',
+        avgRecoveryTimeMs: average(cycles), totalTokensPreserved: 0,
+        dominantErrorPattern: [...patterns].sort((a, b) => b[1] - a[1])[0]![0],
+        recommendedConfigTuning: '',
+      }
+    })
+    const realIds = new Set(measured.map(c => c.incidentId))
+    const launches = logs.filter(l => realIds.has(l.incidentId) && l.eventType === 'retry_launched')
+    const pct = score(measured)
     return {
-      overallRecoveryEfficacyScore,
-      totalAutoResetEvents,
-      totalRetryEvents,
-      successfulRecoveryRatePct,
-      avgTimeToRecoverMs,
-      totalTokensSavedByGuardian,
-      recoveryCycles,
-      configEfficacyScores,
-      aggregatedLogs: logs,
+      overallRecoveryEfficacyScore: pct, successfulRecoveryRatePct: pct,
+      totalAutoResetEvents: launches.filter(l => l.triggerMode === 'auto_reset_and_retry').length,
+      totalRetryEvents: launches.length, timedRecoveryCount: measured.filter(c => c.mttrMs !== null).length,
+      // Older open tabs call toLocaleString on these numeric fields.
+      avgTimeToRecoverMs: average(measured) ?? 0, tokenSavingsMeasured: false, totalTokensSavedByGuardian: 0,
+      recoveryCycles, configEfficacyScores, aggregatedLogs: logs.sort((a, b) => b.ts.localeCompare(a.ts)),
     }
   }
 
@@ -2194,7 +1984,7 @@ export class AgentHealthGuardianStore {
     skillSlug?: string
   }): Promise<GuardianRecoveryAnalytics> {
     const state = await this.loadState()
-    const analytics = this.buildRecoveryAnalytics(state)
+    const analytics = await this.buildRecoveryAnalytics(state)
     let filteredLogs = analytics.aggregatedLogs
     if (filter?.eventType && filter.eventType !== 'all') {
       filteredLogs = filteredLogs.filter((l) => l.eventType === filter.eventType)
@@ -2445,8 +2235,8 @@ export class AgentHealthGuardianStore {
           state.incidents.unshift(incident)
           newlyDetectedIncidents.push(cloneIncident(incident))
 
-          const skill = run.skillSlug || 'workspace-audit-protocol'
-          const model = run.model || 'gemini-2.5-flash'
+          const skill = run.skillSlug || 'unknown'
+          const model = run.model || 'unknown'
           state.recoveryLogs = state.recoveryLogs ?? []
           state.recoveryLogs.unshift({
             id: `glog_detect_${run.id}_${Date.now().toString(36)}`,
@@ -2461,8 +2251,8 @@ export class AgentHealthGuardianStore {
             stageIndex: 1,
             errorSignature: detection.errorSignature,
             repeatingErrorCount: detection.repeatingErrorCount,
-            durationToRecoverMs: 0,
-            tokensSavedByEarlyReset: Math.round((run.maxTokenBudget || 18000) * 0.35),
+            durationToRecoverMs: null,
+            tokensSavedByEarlyReset: null,
             recoverySucceeded: false,
             logMessage: `[Stage 1/4 - detection] Found stuck process ${run.id} (${detection.repeatingErrorCount}x the same error: ${detection.errorSignature}).`,
             promptDiffExcerpt: updatedParams.parameterAdjustments.join(' | '),
@@ -2512,7 +2302,7 @@ export class AgentHealthGuardianStore {
     const totalRetriedCount = finalState.incidents.filter(
       (i) => i.status === 'retried' || i.status === 'resolved',
     ).length
-    const recoveryAnalytics = this.buildRecoveryAnalytics(finalState)
+    const recoveryAnalytics = await this.buildRecoveryAnalytics(finalState, runsStore)
 
     return {
       scannedAt: new Date().toISOString(),
@@ -2629,7 +2419,7 @@ export class AgentHealthGuardianStore {
           resetRun: origRun,
           retryRun: existingRetryRun,
           triggeredAutomatically: Boolean(input.triggeredAutomatically),
-          recoveryAnalytics: this.buildRecoveryAnalytics(state),
+          recoveryAnalytics: await this.buildRecoveryAnalytics(state, runsStore),
         }
       }
     }
@@ -2744,32 +2534,29 @@ export class AgentHealthGuardianStore {
       }
       inc.resolutionSummary = `Reset the stuck process ${inc.runId} (${inc.repeatingErrorCount}x error "${inc.errorSignature}") and started a new run ${retryRun.id} with the updated prompt (steps: ${finalMaxSteps}, budget: ${finalMaxTokenBudget} tok).`
 
-      const skill = stuckRun?.skillSlug ?? inc.skillSlug ?? 'workspace-audit-protocol'
-      const model = stuckRun?.model ?? 'gemini-2.5-flash'
+      const skill = stuckRun?.skillSlug ?? inc.skillSlug ?? 'unknown'
+      const model = retryRun.model ?? stuckRun?.model ?? 'unknown'
       const triggerMode: GuardianRecoveryLogEvent['triggerMode'] = input.triggeredAutomatically
         ? 'auto_reset_and_retry'
         : 'operator_reset_and_retry'
-      const tokensSaved = Math.max(2400, Math.round(baseParams.originalMaxTokenBudget * 0.35))
-      const mttrMs = 920 + inc.repeatingErrorCount * 110
-
       freshState.recoveryLogs = freshState.recoveryLogs ?? []
       freshState.recoveryLogs.unshift(
         {
-          id: `glog_verify_${retryRun.id}_${Date.now().toString(36)}`,
+          id: `glog_launch_${retryRun.id}_${Date.now().toString(36)}`,
           incidentId: inc.id,
           stuckRunId: inc.runId,
           retryRunId: retryRun.id,
           agentConfigurationId: `${skill} :: ${model}`,
           skillSlug: skill,
           model,
-          eventType: 'recovery_verified',
+          eventType: 'retry_launched',
           triggerMode,
           stageIndex: 4,
           errorSignature: inc.errorSignature,
           repeatingErrorCount: inc.repeatingErrorCount,
-          durationToRecoverMs: mttrMs,
-          tokensSavedByEarlyReset: tokensSaved,
-          recoverySucceeded: true,
+          durationToRecoverMs: null,
+          tokensSavedByEarlyReset: null,
+          recoverySucceeded: false,
           logMessage: `[Stage 4/4 - retry and recovery] Started repair process ${retryRun.id} (attempt #${nextAttempt}) after resetting ${inc.runId}.`,
           promptDiffExcerpt: `Steps: ${baseParams.originalMaxSteps} -> ${finalMaxSteps} · Budget: ${baseParams.originalMaxTokenBudget} -> ${finalMaxTokenBudget} tok`,
           ts: nowIso,
@@ -2787,9 +2574,9 @@ export class AgentHealthGuardianStore {
           stageIndex: 3,
           errorSignature: inc.errorSignature,
           repeatingErrorCount: inc.repeatingErrorCount,
-          durationToRecoverMs: mttrMs,
-          tokensSavedByEarlyReset: tokensSaved,
-          recoverySucceeded: true,
+          durationToRecoverMs: null,
+          tokensSavedByEarlyReset: null,
+          recoverySucceeded: false,
           logMessage: `[Stage 3/4 — prompt mutation] Updated the prompt parameters for ${inc.runId}: ${baseParams.parameterAdjustments.join(' | ')}`,
           promptDiffExcerpt: '+ [DYREKTYWA HEALTH GUARDIAN — RESET-AND-RETRY]',
           ts: nowIso,
@@ -2807,11 +2594,11 @@ export class AgentHealthGuardianStore {
           stageIndex: 2,
           errorSignature: inc.errorSignature,
           repeatingErrorCount: inc.repeatingErrorCount,
-          durationToRecoverMs: mttrMs,
-          tokensSavedByEarlyReset: tokensSaved,
-          recoverySucceeded: true,
+          durationToRecoverMs: null,
+          tokensSavedByEarlyReset: null,
+          recoverySucceeded: false,
           logMessage: `[Stage 2/4 - auto-reset] Stopped the looping process ${inc.runId} after ${inc.repeatingErrorCount}x the same error (${inc.errorSignature}).`,
-          promptDiffExcerpt: `Budget protected: ~${tokensSaved.toLocaleString('en-US')} tok`,
+          promptDiffExcerpt: '',
           ts: nowIso,
         },
       )
@@ -2819,7 +2606,7 @@ export class AgentHealthGuardianStore {
       await this.saveState(freshState)
       return {
         updatedIncident: cloneIncident(inc),
-        recoveryAnalytics: this.buildRecoveryAnalytics(freshState),
+        recoveryAnalytics: await this.buildRecoveryAnalytics(freshState, runsStore),
       }
     })
 

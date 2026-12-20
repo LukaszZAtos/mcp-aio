@@ -1139,3 +1139,20 @@ powodują błąd przed wywołaniem procedury naprawczej.
 Test `node --import tsx tests/swarm-analytics.test.ts` z katalogu `console`
 sprawdza dwa klienty tego samego magazynu, żądania ręczne, równoczesne
 skany dwóch procesów i wyczerpanie limitu po usunięciu wyniku.
+
+### Etap 5 — weryfikacja wyniku naprawy przez Guardian
+
+Guardian sprawdza ostatnie ponowienie każdego incydentu w historii uruchomień.
+Dopiero stan `succeeded` potwierdza naprawę. Wynik zbiorczy obejmuje zakończone
+ponowienia poza symulacjami. Gdy brakuje wyniku, także po usunięciu uruchomienia
+z historii, panel pokazuje kreskę. Starsze wpisy o sukcesie zapisane przy
+starcie wymagają potwierdzenia na tych samych zasadach.
+
+Czas naprawy liczymy od wykrycia incydentu do zakończenia udanego ponowienia.
+Pole `timedRecoveryCount` podaje liczbę dostępnych pomiarów.
+Przy `tokenSavingsMeasured=false` wartość zero w starszym polu oszczędności
+zapewnia zgodność ze starszymi klientami i nie jest pomiarem.
+
+Testy w katalogu `console` obejmują historię starszych wersji, symulacje
+i usunięcie wyniku (`node --import tsx tests/swarm-analytics.test.ts`)
+oraz odpowiedzi API (`node --import tsx tests/self-improvement.test.ts`).

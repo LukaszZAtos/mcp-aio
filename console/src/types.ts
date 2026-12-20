@@ -4674,8 +4674,8 @@ export interface GuardianRecoveryLogEvent {
   stageIndex: 1 | 2 | 3 | 4
   errorSignature: string
   repeatingErrorCount: number
-  durationToRecoverMs: number
-  tokensSavedByEarlyReset: number
+  durationToRecoverMs: number | null
+  tokensSavedByEarlyReset: number | null
   recoverySucceeded: boolean
   logMessage: string
   promptDiffExcerpt: string
@@ -4701,10 +4701,11 @@ export interface GuardianRecoveryCycleRecord {
   model: string
   errorSignature: string
   triggerMode: 'auto_reset_and_retry' | 'operator_reset_and_retry'
-  cycleStatus: 'awaiting_reset' | 'in_recovery' | 'recovered' | 'exhausted'
-  recoveryEfficacyPct: number
-  mttrMs: number
-  tokensSaved: number
+  simulated: boolean
+  cycleStatus: 'unknown' | 'failed' | 'awaiting_reset' | 'in_recovery' | 'recovered' | 'exhausted'
+  recoveryEfficacyPct: number | null
+  mttrMs: number | null
+  tokensSaved: number | null
   stages: GuardianRecoveryCycleStage[]
 }
 
@@ -4717,20 +4718,22 @@ export interface AgentConfigRecoveryEfficacy {
   totalStuckIncidents: number
   autoResetCount: number
   successfulRecoveries: number
-  recoveryEfficacyScore: number
-  efficacyGrade: 'excellent' | 'good' | 'needs_tuning' | 'critical'
-  avgRecoveryTimeMs: number
+  recoveryEfficacyScore: number | null
+  efficacyGrade: 'unmeasured' | 'excellent' | 'good' | 'needs_tuning' | 'critical'
+  avgRecoveryTimeMs: number | null
   totalTokensPreserved: number
   dominantErrorPattern: string
   recommendedConfigTuning: string
 }
 
 export interface GuardianRecoveryAnalytics {
-  overallRecoveryEfficacyScore: number
+  overallRecoveryEfficacyScore: number | null
   totalAutoResetEvents: number
   totalRetryEvents: number
-  successfulRecoveryRatePct: number
+  successfulRecoveryRatePct: number | null
+  timedRecoveryCount: number
   avgTimeToRecoverMs: number
+  tokenSavingsMeasured: boolean
   totalTokensSavedByGuardian: number
   recoveryCycles: GuardianRecoveryCycleRecord[]
   configEfficacyScores: AgentConfigRecoveryEfficacy[]

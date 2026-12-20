@@ -1122,7 +1122,7 @@ export async function createUnifiedStores(
   const agentSetup = new AgentSetupAssistantStore(cfg.home)
   const dojoTemplates = new DojoTemplateLibraryStore(cfg.home)
   const dojoComparison = new DojoComparisonService()
-  const healthGuardian = new AgentHealthGuardianStore(cfg.home)
+  const healthGuardian = new AgentHealthGuardianStore(cfg.home, runs)
   const efficiencyHub = new AgentEfficiencyHubStore(cfg.home)
   const dojoMultimodalDrift = new DojoMultimodalDriftStore(cfg.home)
   const sweeperPrioritizer = new SweeperAndPrioritizerStore(cfg.home)

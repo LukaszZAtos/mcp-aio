@@ -2349,6 +2349,7 @@ export function DojoRunsView({
           const activeIncident =
             incidents.find((i) => i.id === selectedIncidentId) ?? incidents[0] ?? null
           const analytics = gData?.recoveryAnalytics
+          const completed = analytics?.recoveryCycles.filter(c => !c.simulated && c.recoveryEfficacyPct != null) ?? []
           const filteredLogs = (analytics?.aggregatedLogs ?? []).filter(
             (ev) => guardianLogFilter === 'all' || ev.eventType === guardianLogFilter,
           )
@@ -2395,10 +2396,10 @@ export function DojoRunsView({
                         {__t('ogolny-wskaznik-skutecznosci-odzyskiwania-recove-41ui2j')}</span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
                         <span className="text-lg font-semibold text-ok">
-                          {analytics.overallRecoveryEfficacyScore}%
+                          {analytics.overallRecoveryEfficacyScore == null ? '—' : analytics.overallRecoveryEfficacyScore + '%'}
                         </span>
                         <span className="text-xs text-muted-ink">
-                          {analytics.recoveryCycles.filter((c) => c.cycleStatus === 'recovered').length}/{analytics.recoveryCycles.length || 1} {__t('dojo.recovery.recoveredSuffix')}
+                          {completed.filter(c => c.cycleStatus === 'recovered').length}/{completed.length} {__t('dojo.recovery.recoveredSuffix')}
                         </span>
                       </div>
                     </div>
@@ -2411,7 +2412,7 @@ export function DojoRunsView({
                           {analytics.totalAutoResetEvents} {__t('resetow-tb6d17')}{' '}{__t('dojo.recovery.retryCount', { 0: analytics.totalRetryEvents })}
                         </span>
                         <span className="text-xs text-ok">
-                          {analytics.successfulRecoveryRatePct}{__t('sukcesu-35jkct')}{' '}</span>
+                          {analytics.successfulRecoveryRatePct == null ? '—' : analytics.successfulRecoveryRatePct + __t('sukcesu-35jkct')}{' '}</span>
                       </div>
                     </div>
 
@@ -2420,7 +2421,7 @@ export function DojoRunsView({
                         {__t('sredni-czas-odzyskania-procesu-mttr-vu22bi')}</span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
                         <span className="text-lg font-semibold text-ink">
-                          {analytics.avgTimeToRecoverMs.toLocaleString('pl-PL')} ms
+                          {analytics.timedRecoveryCount ? analytics.avgTimeToRecoverMs.toLocaleString('pl-PL') + ' ms' : '—'}
                         </span>
                         <span className="text-xs text-muted-ink">{__t('od-detekcji-do-weryfikacji-kz4tve')}</span>
                       </div>
@@ -2431,7 +2432,7 @@ export function DojoRunsView({
                         {__t('zaoszczedzony-budzet-tokenow-ominiete-petle-l9pzu8')}</span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
                         <span className="text-lg font-semibold text-accent">
-                          {analytics.totalTokensSavedByGuardian.toLocaleString('pl-PL')} tok
+                          {analytics.tokenSavingsMeasured ? analytics.totalTokensSavedByGuardian.toLocaleString('pl-PL') + ' tok' : '—'}
                         </span>
                         <span className="text-xs text-muted-ink">{__t('przerwane-kaskady-jki03f')}</span>
                       </div>
@@ -2577,7 +2578,7 @@ export function DojoRunsView({
                             </div>
                             <div className="text-right font-mono tabular-nums shrink-0">
                               <span className="text-sm font-semibold text-ok">
-                                {cfg.recoveryEfficacyScore}% ({cfg.efficacyGrade.toUpperCase()})
+                                {cfg.recoveryEfficacyScore == null ? '—' : cfg.recoveryEfficacyScore + '% (' + cfg.efficacyGrade.toUpperCase() + ')'}
                               </span>
                               <span className="block text-micro text-muted-ink">
                                 {__t('recovery-efficacy-35vivo')}</span>
@@ -2587,7 +2588,7 @@ export function DojoRunsView({
                           <div className="h-1.5 rounded bg-raised overflow-hidden">
                             <div
                               className="h-full bg-ok"
-                              style={{ width: `${Math.min(100, cfg.recoveryEfficacyScore)}%` }}
+                              style={{ width: `${Math.min(100, cfg.recoveryEfficacyScore ?? 0)}%` }}
                             />
                           </div>
 
@@ -2600,9 +2601,9 @@ export function DojoRunsView({
                               {__t('odzyskane-645e4x')}{' '}{cfg.successfulRecoveries}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span>MTTR: {cfg.avgRecoveryTimeMs} ms</span>
+                            <span>MTTR: {cfg.avgRecoveryTimeMs == null ? '—' : cfg.avgRecoveryTimeMs + ' ms'}</span>
                             <span aria-hidden="true">·</span>
-                            <span>{__t('zaoszczedzone-4y4mv0')}{' '}{cfg.totalTokensPreserved.toLocaleString('pl-PL')} tok</span>
+                            <span>{__t('zaoszczedzone-4y4mv0')}{' '}{analytics.tokenSavingsMeasured ? cfg.totalTokensPreserved.toLocaleString('pl-PL') + ' tok' : '—'}</span>
                           </div>
                           <p className="text-xs text-ink">
                             {cfg.recommendedConfigTuning}
@@ -2631,7 +2632,7 @@ export function DojoRunsView({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="space-y-0.5">
                               <p className="text-xs font-semibold text-ink">
-                                {cycle.runTitle}
+                                {cycle.simulated && <span className="text-warn">{__t('learning.sim.badge')} · </span>}{cycle.runTitle}
                               </p>
                               <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                                 <span>{__t('run-m3dddc')}{' '}{cycle.stuckRunId}</span>
@@ -2650,7 +2651,7 @@ export function DojoRunsView({
 
                             <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
                               <span>
-                                MTTR: <strong>{cycle.mttrMs} ms</strong>
+                                MTTR: <strong>{cycle.mttrMs == null ? '—' : cycle.mttrMs + ' ms'}</strong>
                               </span>
                               <span aria-hidden="true">·</span>
                               <span
@@ -2660,7 +2661,7 @@ export function DojoRunsView({
                                     : 'text-warn'
                                 }`}
                               >
-                                {__t('skutecznosc-cyklu-vyj92j')}{' '}{cycle.recoveryEfficacyPct}%
+                                {__t('skutecznosc-cyklu-vyj92j')}{' '}{cycle.recoveryEfficacyPct == null ? '—' : cycle.recoveryEfficacyPct + '%'}
                               </span>
                             </div>
                           </div>
@@ -3008,9 +3009,9 @@ export function DojoRunsView({
 
                           <div className="text-right font-mono tabular-nums text-xs shrink-0 space-y-0.5">
                             <span className="block text-ink">
-                              MTTR: {ev.durationToRecoverMs} ms
+                              MTTR: {ev.durationToRecoverMs == null ? '—' : ev.durationToRecoverMs + ' ms'}
                             </span>
-                            {ev.tokensSavedByEarlyReset > 0 && (
+                            {ev.tokensSavedByEarlyReset != null && ev.tokensSavedByEarlyReset > 0 && (
                               <span className="block text-ok font-semibold">
                                 {__t('zaoszczedzone-hf19kd')}{ev.tokensSavedByEarlyReset.toLocaleString('pl-PL')} tok
                               </span>

@@ -11167,9 +11167,9 @@ async function runTests(): Promise<void> {
                     efficacyGrade: string
                   }>
                 }
-                assert.ok(guardianLogsBody.overallRecoveryEfficacyScore > 0)
-                assert.ok(guardianLogsBody.totalAutoResetEvents >= 1)
-                assert.ok(guardianLogsBody.totalRetryEvents >= 1)
+                assert.equal(guardianLogsBody.overallRecoveryEfficacyScore, null)
+                assert.equal(guardianLogsBody.totalAutoResetEvents, 0)
+                assert.equal(guardianLogsBody.totalRetryEvents, 0, 'simulation cannot count as a production retry')
                 assert.ok(guardianLogsBody.aggregatedLogs.length >= 4)
                 assert.ok(guardianLogsBody.recoveryCycles.length >= 1)
                 const recoveredCycle = guardianLogsBody.recoveryCycles.find(
@@ -11177,9 +11177,9 @@ async function runTests(): Promise<void> {
                 )
                 assert.ok(recoveredCycle, 'Expected 4-stage recovery cycle for the retried stuck run')
                 assert.equal(recoveredCycle.stages.length, 4)
-                assert.equal(recoveredCycle.cycleStatus, 'recovered')
-                assert.ok(recoveredCycle.recoveryEfficacyPct >= 90)
-                assert.ok(guardianLogsBody.configEfficacyScores.length >= 1)
+                assert.equal(recoveredCycle.cycleStatus, 'in_recovery')
+                assert.equal(recoveredCycle.recoveryEfficacyPct, null)
+                assert.equal(guardianLogsBody.configEfficacyScores.length, 0)
 
                 // 35d. Verify filtering by eventType on GET /api/dojo/health-guardian/logs
                 const filteredLogsRes = await fetch(
@@ -11190,7 +11190,7 @@ async function runTests(): Promise<void> {
                 const filteredLogsBody = (await filteredLogsRes.json()) as {
                   aggregatedLogs: Array<{ eventType: string }>
                 }
-                assert.ok(filteredLogsBody.aggregatedLogs.length >= 1)
+                assert.equal(filteredLogsBody.aggregatedLogs.length, 0, 'no verified event until the run succeeds')
                 assert.ok(filteredLogsBody.aggregatedLogs.every((e) => e.eventType === 'recovery_verified'))
 
                 // 35e. Verify MCP tool agent_health_guardian_logs
