@@ -85,4 +85,16 @@ T134 changes); the final results are:
 
 The startup run wrote one untracked timing JSON file in the agent UX proof
 folder despite `--no-write`; it was removed. No version bump, publish, tag or
-push force. CI result is recorded in the follow-up commit if needed.
+push force.
+
+## 4. CI
+
+- Push `e0d138d8` started `ci.yml` push run
+  [50669950013](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50669950013):
+  completed with conclusion `success`, 23/23 jobs successful.
+- A manual `workflow_dispatch` run 50669990663 was queued before the push run
+  appeared; it was cancelled as a duplicate after the push run passed.
+- Check-runs for `e0d138d8` include the three known site failures (`Page against
+  the repository`, `Scores against the budget`, `Deploy production site`); the
+  CI workflow jobs are all successful. The site failures are the existing
+  missing Freebuff Sites deploy credential recorded in R337/R409.
