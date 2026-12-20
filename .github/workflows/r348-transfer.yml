@@ -1,0 +1,28 @@
+name: R348 temporary patch transfer
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Apply R348 patch and push
+        run: |
+          set -euo pipefail
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          curl -fsSL --retry 3 -o /tmp/r348-transfer.patch.gz "https://temp.sh/VfWSi/r348-transfer.patch.gz"
+          gzsha="$(sha256sum /tmp/r348-transfer.patch.gz | cut -d' ' -f1)"
+          if [ "$gzsha" != "5aff3d7bfa66e951f041c513156782c61745b162bf328257b452fb8fc57e6e61" ]; then echo "gz sha mismatch: $gzsha"; exit 1; fi
+          gzip -dc /tmp/r348-transfer.patch.gz > /tmp/r348-transfer.patch
+          actual="$(sha256sum /tmp/r348-transfer.patch | cut -d' ' -f1)"
+          if [ "$actual" != "437bd8ad008b386c6fdeddd79ebf0e08ca8d0fb7b2a1cef3bb698a4f7a838a17" ]; then echo "patch sha mismatch: $actual"; exit 1; fi
+          git am /tmp/r348-transfer.patch
+          echo "new head before push: $(git rev-parse HEAD)"
+          git push origin HEAD:main
