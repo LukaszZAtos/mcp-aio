@@ -36,7 +36,7 @@ export const READ_MULT = 0.10
 export const WRITE_PER_M = INPUT_PER_M * WRITE_MULT
 export const READ_PER_M = INPUT_PER_M * READ_MULT
 
-export const T55_FULL_SCHEMA = 186_561
+export const T55_FULL_SCHEMA = 186_796
 export const T55_GATEWAY_SCHEMA = 2_525
 export const R14_CODING_SCHEMA = 20_293
 

@@ -14,14 +14,14 @@ export const CALCULATOR_EVIDENCE = {
   },
   hardQueries: {
     queries: 48,
-    generatedAt: "2026-12-19",
+    generatedAt: "2026-12-20",
     schemaOnly: {
       gateway: 1855,
-      full: 132603,
+      full: 132715,
     },
     averageTask: {
       gateway: 2445,
-      full: 132615,
+      full: 132727,
     },
   },
   measuredAt: "2026-12-19",

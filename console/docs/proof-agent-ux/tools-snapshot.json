@@ -6222,7 +6222,7 @@
     },
     "orchestrator": {
       "count": 57,
-      "hash": "45fcb2757191d0199573c49dbcf4e4f0244ab1a815181e2a8a37496c548388d6",
+      "hash": "4f2861fac5acedbafc05327fe2abd16dd1c5ed9fecd3fc6149bed6806550b487",
       "tools": [
         {
           "name": "archive_read",
@@ -12212,6 +12212,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "expectedUpdatedAt": {
+                "description": "Pass updatedAt from task_list to reject stale edits. On TASK_CONFLICT, reread the task.",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
               "id": {
                 "description": "Minimum length: 1. Maximum length: 80.",
                 "maxLength": 80,
@@ -41456,7 +41462,7 @@
     },
     "full": {
       "count": 382,
-      "hash": "cccdbe8248be21e9288f1a93562b3aa5851a8036b18d9fed77cb3c4eb6f99d1a",
+      "hash": "40b61a23b8c0b7f8f33b5394cf5a992e92ef744656fc7b349b9215280b14716a",
       "tools": [
         {
           "name": "agent_activity",
@@ -67470,6 +67476,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "expectedUpdatedAt": {
+                "description": "Pass updatedAt from task_list to reject stale edits. On TASK_CONFLICT, reread the task.",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
               "id": {
                 "description": "Minimum length: 1. Maximum length: 80.",
                 "maxLength": 80,
