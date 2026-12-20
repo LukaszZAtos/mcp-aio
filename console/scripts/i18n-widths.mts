@@ -335,13 +335,17 @@ function buildConsole(): void {
   if (built.status !== 0) throw new Error('npm run build failed, so there is no bundle to measure.')
 }
 
-function stopServer(server: ChildProcess | null): void {
-  if (server && !server.killed) {
+async function stopServer(server: ChildProcess | null): Promise<void> {
+  if (!server?.pid || server.exitCode !== null || server.signalCode !== null) return
+  await new Promise<void>(resolve => {
+    // ChildProcess.killed only confirms delivery of a signal, not termination.
+    const timer = setTimeout(() => server.kill('SIGKILL'), 2000)
+    server.once('exit', () => {
+      clearTimeout(timer)
+      resolve()
+    })
     server.kill('SIGTERM')
-    setTimeout(() => {
-      if (!server.killed) server.kill('SIGKILL')
-    }, 2000).unref()
-  }
+  })
 }
 
 /**
@@ -551,6 +555,7 @@ async function main(): Promise<void> {
   const base = `http://127.0.0.1:${port}`
 
   let server: ChildProcess | null = null
+  let stopping = false
   let browser: Browser | null = null
   const rows: Measurement[] = []
   const notes: string[] = []
@@ -567,19 +572,27 @@ async function main(): Promise<void> {
         NODE_ENV: 'production',
         PORT: String(port),
         AGENT_ENV_HOME: home,
+        AGENT_ENV_BIND_HOST: '127.0.0.1',
+        // Measure the checked-out revision throughout the entire language matrix.
+        AGENT_ENV_AUTO_UPDATE: '0',
+        AGENT_ENV_SKILL_SYNC: '0',
         AGENT_ENV_UI_TOKEN: token,
         AGENT_ENV_DEMO: '1',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-    const log: string[] = []
-    server.stdout?.on('data', (chunk) => log.push(String(chunk)))
-    server.stderr?.on('data', (chunk) => log.push(String(chunk)))
+    server.once('exit', (code, signal) => {
+      if (!stopping) process.stderr.write(`Width server exited during measurements (code=${code}, signal=${signal})\n`)
+    })
+    let log = ''
+    const capture = (chunk: Buffer) => { log = (log + String(chunk)).slice(-4000) }
+    server.stdout?.on('data', capture)
+    server.stderr?.on('data', capture)
 
     try {
       await waitForServer(base, 60_000)
     } catch (error) {
-      throw new Error(`${(error as Error).message}\nServer output:\n${log.join('').slice(-4000)}`)
+      throw new Error(`${(error as Error).message}\nServer output:\n${log.replaceAll(token, '[redacted]')}`)
     }
 
     const executablePath = findChromium()
@@ -691,7 +704,8 @@ async function main(): Promise<void> {
     }
   } finally {
     await browser?.close().catch(() => {})
-    stopServer(server)
+    stopping = true
+    await stopServer(server)
     rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 
