@@ -567,10 +567,12 @@ jobs:
 
   install-matrix:
     name: Host install matrix
-    # R388: proves a new user can install the server from a clean temporary
-    # directory with an empty npm cache: the npx rows and every generated host
-    # config row. The Docker rows run only when an image is built in this same
-    # job; otherwise the script prints SKIP with the reason and exits 0.
+    # R388/R397: proves a new user can install the server from a clean temporary
+    # directory with an empty npm cache: the npx rows, every generated host
+    # config row, and (when Docker is available) the real container image rows.
+    # The job builds the console image itself, then the parity check compares
+    # 382 tools in 52 groups and all 7 prefix hashes with the local build.
+    # Docker rows skip only on a runner without a Docker daemon.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -595,6 +597,16 @@ jobs:
       - name: Install standalone server dependencies for the local npx fallback
         working-directory: agent-env-mcp-server
         run: npm ci
+      - name: Build the console image in this job when Docker is available
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! docker version >/dev/null 2>&1; then
+            echo "SKIP console image build: no Docker daemon on this runner"
+            exit 0
+          fi
+          docker build --tag mcp-aio-console:ci --file console/Dockerfile .
+          docker image inspect mcp-aio-console:ci --format 'image {{.Id}} {{.Size}} bytes'
       - name: Run the clean install matrix
         run: node console/scripts/install-matrix.mjs
 

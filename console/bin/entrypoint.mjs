@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
-const isCli = args[0] === 'setup' || args[0] === 'doctor' || args[0] === 'config' || args[0] === 'state'
+const isCli = args[0] === 'setup' || args[0] === 'doctor' || args[0] === 'config' || args[0] === 'state' || args[0] === '--help' || args[0] === '-h'
 const home = process.env.AGENT_ENV_HOME?.trim() || join(homedir(), '.agent-env')
 const autoUpdateDir = process.env.AGENT_ENV_AUTO_UPDATE_DIR?.trim() || join(home, 'auto-update')
 const currentLink = join(autoUpdateDir, 'current')

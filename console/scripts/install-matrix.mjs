@@ -6,8 +6,9 @@
  *   1. runs `npx -y mcp-aio@0.1.73 --help` (and, when that package is not on
  *      npm yet, the same clean npx flow against the packed local server
  *      tarball so the executable path is still proved);
- *   2. runs `docker run --rm <image> --help` only when that image already
- *      exists in this job, otherwise prints SKIP with the reason;
+ *   2. runs `docker run --rm <image> --help`, a real container start with
+ *      `tools/list`, and the container/local build parity check when Docker is
+ *      present; a runner without a Docker daemon prints SKIP with that reason;
  *   3. generates the local and remote `config <host>` block for each of the 20
  *      hosts, parses the result with strict JSON/TOML parsers where the host
  *      format is JSON/TOML and with exact host-syntax checks for YAML and CLI
@@ -502,14 +503,15 @@ async function main() {
       fail(`npx -y ${PUBLIC_NPX_SPEC} --help`, reasonOf(npxResult))
     }
 
-    // 2. Docker row: only run an image that already exists in this job.
+    // 2. Docker rows: with a Docker daemon the image must be built and run;
+    // only a runner without a daemon may skip these rows.
     const dockerPresent = run('docker', ['version', '--format', '{{.Server.Version}}'], { env: cleanEnv, timeout: 15_000 }).status === 0
     if (!dockerPresent) {
-      line(`SKIP docker run --rm ${IMAGE} --help: docker daemon is not present`)
+      line('SKIP docker rows: no Docker daemon on this runner; container rows cannot run')
     } else {
       const inspect = run('docker', ['image', 'inspect', IMAGE], { env: cleanEnv, timeout: 30_000 })
       if (inspect.status !== 0) {
-        line(`SKIP docker run --rm ${IMAGE} --help: image ${IMAGE} was not built in this job`)
+        fail('docker rows', `image ${IMAGE} is missing while Docker is present; build console/Dockerfile first (no skip when Docker is present)`)
       } else {
         const dockerRun = run('docker', ['run', '--rm', IMAGE, '--help'], { env: cleanEnv, timeout: 120_000 })
         const output = `${dockerRun.out}\n${dockerRun.err}`
@@ -517,6 +519,21 @@ async function main() {
           line(`OK docker run --rm ${IMAGE} --help: container printed help`)
         } else {
           fail(`docker run --rm ${IMAGE} --help`, `exit ${dockerRun.status}: ${reasonOf(dockerRun)}`)
+        }
+        const parityScript = join(CONSOLE_DIR, 'scripts', 'docker-parity.sh')
+        const parity = run('bash', [parityScript, '--image', IMAGE, '--no-build', '--skip-help'], {
+          cwd: REPO_ROOT,
+          env: cleanEnv,
+          timeout: 360_000,
+        })
+        const parityOutput = stripAnsi(`${parity.out}\n${parity.err}`).trim()
+        for (const parityLine of parityOutput.split(/\r?\n/).filter(Boolean)) console.log(parityLine)
+        if (parity.status === 0 && /PASS docker parity/.test(parityOutput)) {
+          const passLine = parityOutput.split(/\r?\n/).find((item) => item.startsWith('PASS docker parity')) ?? 'image matches local build'
+          line(`OK docker parity: ${passLine}`)
+        } else {
+          const last = parityOutput.split(/\r?\n/).filter(Boolean).at(-1) ?? `exit ${parity.status}`
+          fail('docker parity', `docker-parity.sh exited ${parity.status}: ${last}`)
         }
       }
     }
