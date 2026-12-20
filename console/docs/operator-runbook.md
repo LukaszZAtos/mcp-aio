@@ -3734,7 +3734,7 @@ poziom `warning` i również tylko `tokenRef`, narzędzie oraz wynik.
   odrzucone przez limiter nie tworzy pokwitowania i nie zapisuje danych, więc
   budżet płatny zostaje bez zmian.
 
-## 48. Automatyczne aktualizacje z GitHuba co 12 h (R148, R382, R395)
+## 48. Automatyczne aktualizacje z GitHuba co 12 h (R148, R382, R395, R404)
 
 Konsola i serwer `/mcp` aktualizują się z gałęzi `main` repozytorium
 `LukaszZAtos/mcp-aio` co 12 h. Funkcja jest **domyślnie włączona** (R382); po
@@ -3764,10 +3764,21 @@ zamknięty, trwające żądania dokończone, wyjście kodem `75` dla
 `bin/entrypoint.mjs`, który startuje z `current`).
 
 Ręcznie: `mcp-aio update --status` wypisuje bieżącą i poprzednią wersję, wynik
-ostatniej próby i powód; `mcp-aio update --rollback` atomowo przełącza
+ostatniej próby i powód; `mcp-aio update --status --json` daje ten sam stan
+jako JSON (ostatni event watchdoga, liczniki prób, `failedShas`, terminy
+następnych sprawdzeń); `mcp-aio update --rollback` atomowo przełącza
 `current` na ostatnią dobrą wersję i oznacza wersję, z której wraca, jako
-nieponawianą. Oba polecenia działają w kontenerze i w lokalnym CLI
-(`node dist-server/stdio.mjs update ...`).
+nieponawianą; `mcp-aio update --watch` uruchamia watchdoga w pierwszym planie.
+Polecenia działają w kontenerze i w lokalnym CLI (`node dist-server/stdio.mjs
+update ...`).
+
+Watchdog (R404) sprawdza działającą wersję co 2 minuty (`/api/health` z
+`ok: true` i jedno wywołanie `task_list` przez `/mcp` w oknie 10 s). Po awarii
+restartuje ją z backoffem (15 s bazowo) maksymalnie 2 razy, a potem wycofuje
+`current` do poprzedniej dobrej wersji i zapisuje `watchdog_restart` albo
+`watchdog_rollback` z powodem. Używa tej samej blokady `.locks/auto-update.lock`
+co aktualizator i pomija cykl, gdy jest zajęta lub gdy trwa celowe przełączenie
+(`switching: true`).
 
 Każda odmowa (błąd pobrania, podpisu, budowy lub testu zdrowia) zostawia
 poprzednią wersję, zapisuje jednoliniowy powód w `state.json` (bez sekretów i

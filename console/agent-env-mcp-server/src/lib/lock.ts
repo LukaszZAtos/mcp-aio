@@ -280,6 +280,40 @@ async function acquireFileLock(
   }
 }
 
+/**
+ * R404: try to take the lock once. Returns `{ acquired: false }` when another
+ * process or this process already holds it, instead of waiting.
+ */
+export async function tryWithLock<T>(
+  lockDir: string,
+  name: string,
+  fn: () => Promise<T>,
+  options: LockOptions = {},
+): Promise<{ acquired: true; value: T } | { acquired: false }> {
+  await ensureDir(lockDir)
+  const key = join(lockDir, `${slugify(name, 'lock')}.lock`)
+  if (inProcessQueues.has(key)) return { acquired: false }
+  let releaseQueue!: () => void
+  const current = new Promise<void>((resolve) => {
+    releaseQueue = resolve
+  })
+  inProcessQueues.set(key, current)
+  let releaseFile: (() => Promise<void>) | null = null
+  try {
+    releaseFile = await acquireFileLock(name, key, lockDir, { ...options, timeoutMs: 0 })
+    return { acquired: true, value: await fn() }
+  } catch (error) {
+    if (error instanceof LockTimeoutError) return { acquired: false }
+    throw error
+  } finally {
+    if (releaseFile) await releaseFile().catch(() => {})
+    if (inProcessQueues.get(key) === current) {
+      inProcessQueues.delete(key)
+    }
+    releaseQueue()
+  }
+}
+
 export async function withLock<T>(
   lockDir: string,
   name: string,

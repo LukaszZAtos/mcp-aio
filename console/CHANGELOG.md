@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Update watchdog and readable state (R404)
+
+- Add an update watchdog: every 2 minutes (`AUTO_UPDATE_WATCHDOG_INTERVAL_MS`) while the updater process runs, check the serving build with `/api/health` (`ok: true`) and one real `task_list` call through `/mcp` inside a 10 s window. On failure, restart up to 2 times (`AUTO_UPDATE_WATCHDOG_MAX_RESTARTS`) with backoff (`AUTO_UPDATE_WATCHDOG_BACKOFF_MS`, 15 s), then roll back to the previous good build through the R395 path and record `watchdog_restart` or `watchdog_rollback` with the reason. The watchdog takes the same `.locks/auto-update.lock` lock as the updater and skips when it is held; the update path sets a `switching` flag and the watchdog skips while it is set. Add `mcp-aio update --status --json` (machine-readable state with current/previous version, last attempt, last watchdog event, retry counts, failed shas with attempts and next check times) and `mcp-aio update --watch` (foreground watchdog). Proof: `console/docs/proof/r404-update-watchdog.md`.
+
 ### Automatic update rollback (R395)
 
 - Watch a new build for a short window after the `current` switch: a health check plus one real `task_list` tool call. A failure restores the previous build, restarts it, logs one line with the reason, and marks the failed commit so it is not retried in a loop.

@@ -94,6 +94,7 @@ function rollbackPendingUpdate() {
     currentSha: previousSha ?? state.currentSha ?? null,
     previousSha: typeof rollbackAssetsSha === 'string' && /^[0-9a-f]{40}$/.test(rollbackAssetsSha) ? rollbackAssetsSha : null,
     pendingSha: null,
+    switching: false,
     lastResult: 'rollback',
     reason: 'new version exited before boot',
     failedSha,

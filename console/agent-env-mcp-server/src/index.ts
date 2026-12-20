@@ -280,7 +280,7 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts state import <file> [--force]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state verify <file>\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state restore <backupDir|archiveFile> [--dry-run]\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts update --status|--rollback   Auto-update status or roll back\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts update --status [--json]|--rollback|--watch   Auto-update status, rollback or watchdog\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts events deliveries [--subscriptionId <id>] [--outcome <outcome|delivered|failed>] [--limit <n>] [--cursor <cursor>]\n`,
     )
     return

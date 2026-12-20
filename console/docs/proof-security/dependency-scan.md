@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 112 |
+| Medium findings | 113 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 378 |
-| Source lines scanned | 191591 |
+| Source files scanned | 379 |
+| Source lines scanned | 192053 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 122 |
 | `shell: false` occurrences | 28 |
-| Files importing `node:child_process` | 51 |
+| Files importing `node:child_process` | 52 |
 
 ## High findings
 
@@ -74,6 +74,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/r373-federation-shots.mts:8` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/r381-a11y-check.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/r382-auto-update-dry-run.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r404-update-watchdog-dry-run.mts:16` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/real-model-eval.mts:32` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/sweep-identity-preflight.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/task-cost-eval.mts:22` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |

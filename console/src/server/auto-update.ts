@@ -20,8 +20,11 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
+import { LockTimeoutError, tryWithLock, withLock } from '../../agent-env-mcp-server/src/lib/lock.js'
 import { TokenStore } from '../../agent-env-mcp-server/src/store/tokens.js'
 import {
   loadTrustedReleaseKeys,
@@ -37,6 +40,16 @@ import {
 export const AUTO_UPDATE_OWNER = 'LukaszZAtos'
 export const AUTO_UPDATE_REPO = 'mcp-aio'
 export const AUTO_UPDATE_MAX_ATTEMPTS = 3
+/** R404: one watchdog check every two minutes, never the 12-hour cycle. */
+export const AUTO_UPDATE_WATCHDOG_INTERVAL_MS = 2 * 60_000
+/** R404: restart attempts before rolling back to the previous good build. */
+export const AUTO_UPDATE_WATCHDOG_MAX_RESTARTS = 2
+/** R404: base wait before a watchdog restart (multiplied by the attempt number). */
+export const AUTO_UPDATE_WATCHDOG_BACKOFF_MS = 15_000
+/** R404: R395-style check window for /api/health plus one task_list call. */
+export const AUTO_UPDATE_WATCHDOG_PROBE_TIMEOUT_MS = 10_000
+export const AUTO_UPDATE_LOCK_NAME = 'auto-update'
+export const AUTO_UPDATE_LOCK_TIMEOUT_MS = 15 * 60_000
 const GITHUB_API = 'https://api.github.com'
 const GITHUB_CODELOAD = 'https://codeload.github.com'
 const GITHUB_RAW = 'https://raw.githubusercontent.com'
@@ -59,6 +72,16 @@ export interface AutoUpdateState {
   retryAfterAt: string | null
   nextCheckAt: string | null
   updatedAt: string | null
+  /** R404: true while the update path replaces the serving build on purpose. */
+  switching?: boolean
+  /** R404: every failed SHA seen, with its attempt count. */
+  failedShas?: Record<string, number>
+  lastWatchdogEvent?: 'watchdog_ok' | 'watchdog_restart' | 'watchdog_rollback' | 'watchdog_skipped' | null
+  watchdogReason?: string | null
+  lastWatchdogAt?: string | null
+  watchdogNextCheckAt?: string | null
+  watchdogRetries?: number
+  watchdogRestarts?: number
 }
 
 export interface AutoUpdateConfig {
@@ -92,6 +115,15 @@ export interface AutoUpdateWatchContext {
   home: string
 }
 
+export interface AutoUpdateWatchdogContext {
+  versionDir: string | null
+  sha: string | null
+  previousSha: string | null
+  port: number
+  home: string
+  timeoutMs: number
+}
+
 export interface AutoUpdateManifestOptions {
   /** Manifest base URL; defaults to the raw GitHub file for the exact commit SHA. */
   baseUrl?: string
@@ -108,12 +140,21 @@ export interface AutoUpdateDeps {
   extractTarball?: (archive: string, destination: string) => Promise<void>
   healthCheck?: (context: AutoUpdateHealthContext) => Promise<void>
   watch?: (context: AutoUpdateWatchContext) => Promise<void>
+  watchdogProbe?: (context: AutoUpdateWatchdogContext) => Promise<void>
+  watchdogRestart?: (context: AutoUpdateRestartContext) => Promise<void> | void
+  watchdogSleep?: (ms: number) => Promise<void>
   restart?: (context: AutoUpdateRestartContext) => Promise<void> | void
   now?: () => number
   log?: (line: string) => void
   initialDelayMs?: number
   healthTimeoutMs?: number
   watchTimeoutMs?: number
+  watchdogIntervalMs?: number
+  watchdogRetries?: number
+  watchdogBackoffMs?: number
+  watchdogTimeoutMs?: number
+  watchdogPort?: number
+  lockTimeoutMs?: number
   freePort?: () => Promise<number>
   manifest?: AutoUpdateManifestOptions
 }
@@ -156,6 +197,14 @@ export function emptyAutoUpdateState(): AutoUpdateState {
     retryAfterAt: null,
     nextCheckAt: null,
     updatedAt: null,
+    switching: false,
+    failedShas: {},
+    lastWatchdogEvent: null,
+    watchdogReason: null,
+    lastWatchdogAt: null,
+    watchdogNextCheckAt: null,
+    watchdogRetries: 0,
+    watchdogRestarts: 0,
   }
 }
 
@@ -401,52 +450,7 @@ async function defaultPostSwitchWatch(context: AutoUpdateWatchContext, timeoutMs
     }
     if (!healthy) throw new Error('new server did not answer /api/health in time')
     const remaining = Math.max(1000, deadline - Date.now())
-    let response: Response
-    try {
-      response = await fetch(`http://127.0.0.1:${context.port}/mcp?profile=full`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-          Authorization: `Bearer ${created.token}`,
-          'MCP-Protocol-Version': '2026-07-28',
-          'Mcp-Method': 'tools/call',
-          'Mcp-Name': 'task_list',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'tools/call',
-          params: {
-            name: 'task_list',
-            arguments: {},
-            _meta: {
-              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-              'io.modelcontextprotocol/clientInfo': { name: 'mcp-aio-auto-update', version: '1.0.0' },
-              'io.modelcontextprotocol/clientCapabilities': {},
-            },
-          },
-        }),
-        signal: AbortSignal.timeout(Math.min(5000, remaining)),
-      })
-    } catch (error) {
-      const detail = oneLine(error instanceof Error ? error.message : String(error))
-      throw new Error(`tool call task_list failed: ${redactAutoUpdateText(detail)}`)
-    }
-    if (!response.ok) throw new Error(`tool call task_list failed: HTTP ${response.status}`)
-    const text = await response.text().catch(() => '')
-    const payload = parseMcpPayload(response.headers.get('content-type') ?? '', text)
-    if (!payload) throw new Error('tool call task_list failed: invalid MCP response')
-    const rpcError = payload.error as { message?: unknown } | undefined
-    if (rpcError && typeof rpcError === 'object') {
-      throw new Error(`tool call task_list failed: ${redactAutoUpdateText(oneLine(String(rpcError.message ?? 'JSON-RPC error')))}`)
-    }
-    const result = payload.result as { isError?: unknown; content?: Array<{ text?: string }> } | undefined
-    if (!result || typeof result !== 'object') throw new Error('tool call task_list failed: missing result')
-    if (result.isError === true) {
-      const detail = (result.content ?? []).map((item) => item?.text ?? '').join(' ').trim()
-      throw new Error(`tool call task_list failed: ${redactAutoUpdateText(oneLine(detail || 'tool returned an error'))}`)
-    }
+    await probeTaskList(`http://127.0.0.1:${context.port}`, created.token, remaining)
   } finally {
     if (!exited) {
       child.kill('SIGTERM')
@@ -464,17 +468,137 @@ async function defaultPostSwitchWatch(context: AutoUpdateWatchContext, timeoutMs
   }
 }
 
+/** R404: one real task_list call, the same check R395 uses after the switch. */
+async function probeTaskList(baseUrl: string, token: string, timeoutMs: number): Promise<void> {
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/mcp?profile=full`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': 'task_list',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'task_list',
+          arguments: {},
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'mcp-aio-auto-update', version: '1.0.0' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(Math.max(100, Math.min(5000, timeoutMs))),
+    })
+  } catch (error) {
+    const detail = oneLine(error instanceof Error ? error.message : String(error))
+    throw new Error(`tool call task_list failed: ${redactAutoUpdateText(detail)}`)
+  }
+  if (!response.ok) throw new Error(`tool call task_list failed: HTTP ${response.status}`)
+  const text = await response.text().catch(() => '')
+  const payload = parseMcpPayload(response.headers.get('content-type') ?? '', text)
+  if (!payload) throw new Error('tool call task_list failed: invalid MCP response')
+  const rpcError = payload.error as { message?: unknown } | undefined
+  if (rpcError && typeof rpcError === 'object') {
+    throw new Error(`tool call task_list failed: ${redactAutoUpdateText(oneLine(String(rpcError.message ?? 'JSON-RPC error')))}`)
+  }
+  const result = payload.result as { isError?: unknown; content?: Array<{ text?: string }> } | undefined
+  if (!result || typeof result !== 'object') throw new Error('tool call task_list failed: missing result')
+  if (result.isError === true) {
+    const detail = (result.content ?? []).map((item) => item?.text ?? '').join(' ').trim()
+    throw new Error(`tool call task_list failed: ${redactAutoUpdateText(oneLine(detail || 'tool returned an error'))}`)
+  }
+}
+
+/** R404: health plus one real tool call against the serving build. */
+async function probeServingBuild(baseUrl: string, token: string, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  let healthy = false
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(2000) })
+      if (response.ok) {
+        const body = (await response.json()) as { ok?: unknown }
+        if (body.ok === true) {
+          healthy = true
+          break
+        }
+      }
+    } catch {
+      // Server may still be starting; poll again until the deadline.
+    }
+    await new Promise((resolve) => setTimeout(resolve, Math.min(250, Math.max(10, timeoutMs / 20))))
+  }
+  if (!healthy) throw new Error('serving build did not answer /api/health in time')
+  const remaining = Math.max(100, deadline - Date.now())
+  await probeTaskList(baseUrl, token, remaining)
+}
+
+function normalizeState(parsed: AutoUpdateState): AutoUpdateState {
+  const base = emptyAutoUpdateState()
+  const state: AutoUpdateState = { ...base, ...parsed }
+  if (typeof state.switching !== 'boolean') state.switching = false
+  if (!state.failedShas || typeof state.failedShas !== 'object' || Array.isArray(state.failedShas)) state.failedShas = {}
+  if (typeof state.watchdogRetries !== 'number') state.watchdogRetries = 0
+  if (typeof state.watchdogRestarts !== 'number') state.watchdogRestarts = 0
+  if (state.lastWatchdogEvent === undefined) state.lastWatchdogEvent = null
+  if (state.watchdogReason === undefined) state.watchdogReason = null
+  if (state.lastWatchdogAt === undefined) state.lastWatchdogAt = null
+  if (state.watchdogNextCheckAt === undefined) state.watchdogNextCheckAt = null
+  return state
+}
+
+function noteFailedSha(state: AutoUpdateState, sha: string | null, attempts: number): void {
+  if (!sha || !SHA_RE.test(sha)) return
+  state.failedShas = { ...(state.failedShas ?? {}), [sha]: attempts }
+}
+
+function versionDirFor(dir: string, sha: string | null): string | null {
+  if (!sha || !SHA_RE.test(sha)) return null
+  const candidate = join(dir, 'versions', sha)
+  return existsSync(candidate) ? candidate : null
+}
+
+function servingEntryFor(versionDir: string | null): string {
+  if (versionDir) {
+    const entry = join(versionDir, 'console', 'dist-server', 'server.mjs')
+    if (existsSync(entry)) return entry
+  }
+  const bundled = join(dirname(fileURLToPath(import.meta.url)), 'server.mjs')
+  if (existsSync(bundled)) return bundled
+  for (const candidate of [
+    join(process.cwd(), 'dist-server', 'server.mjs'),
+    join(process.cwd(), 'console', 'dist-server', 'server.mjs'),
+  ]) {
+    if (existsSync(candidate)) return candidate
+  }
+  return bundled
+}
+
 export class AutoUpdateManager {
   readonly config: AutoUpdateConfig
+  readonly home: string
   private readonly deps: Required<Pick<AutoUpdateDeps, 'fetch' | 'runCommand' | 'extractTarball' | 'now' | 'log' | 'freePort'>> &
     AutoUpdateDeps
   private timer: NodeJS.Timeout | null = null
+  private watchdogTimer: NodeJS.Timeout | null = null
+  private watchdogGeneration: symbol | null = null
+  private watchdogToken: { id: string; token: string } | null = null
   private running: Promise<AutoUpdateState> | null = null
   private scheduler: symbol | null = null
   private restartHandler?: (context: AutoUpdateRestartContext) => Promise<void> | void
 
   constructor(home: string, options: AutoUpdateDeps & { env?: NodeJS.ProcessEnv; config?: Partial<AutoUpdateConfig> } = {}) {
     const envConfig = readAutoUpdateConfig(options.env ?? process.env, home)
+    this.home = home
     this.config = { ...envConfig, ...(options.config ?? {}) }
     this.deps = {
       ...options,
@@ -502,7 +626,7 @@ export class AutoUpdateManager {
   async loadState(): Promise<AutoUpdateState> {
     try {
       const parsed = JSON.parse(await readFile(this.statePath, 'utf8')) as unknown
-      if (isState(parsed)) return { ...emptyAutoUpdateState(), ...parsed }
+      if (isState(parsed)) return normalizeState(parsed)
     } catch {
       // Missing or unreadable state starts clean; it never trusts old fields.
     }
@@ -767,7 +891,17 @@ export class AutoUpdateManager {
     return this.running
   }
 
+  private get lockDir(): string {
+    return join(this.config.dir, '.locks')
+  }
+
   private async performCheck(): Promise<AutoUpdateState> {
+    return withLock(this.lockDir, AUTO_UPDATE_LOCK_NAME, () => this.performCheckLocked(), {
+      timeoutMs: this.deps.lockTimeoutMs ?? AUTO_UPDATE_LOCK_TIMEOUT_MS,
+    })
+  }
+
+  private async performCheckLocked(): Promise<AutoUpdateState> {
     const state = await this.loadState()
     if (!this.config.enabled) return state
     const now = this.deps.now()
@@ -818,6 +952,10 @@ export class AutoUpdateManager {
       stage = 'health'
       await this.verifyVersion(versionDir)
       stage = 'switch'
+      // R404: tell the watchdog that this replacement is intentional.
+      state.switching = true
+      state.updatedAt = new Date(this.deps.now()).toISOString()
+      await this.saveState(state)
       await this.pointCurrentTo(sha)
       switched = true
       state.rollbackAssetsSha = previousAssetsSha
@@ -845,6 +983,7 @@ export class AutoUpdateManager {
       state.previousSha = previousSha
       delete state.rollbackAssetsSha
       state.pendingSha = null
+      state.switching = false
       state.lastResult = 'success'
       state.reason = 'updated'
       state.failedSha = null
@@ -867,6 +1006,7 @@ export class AutoUpdateManager {
       state.previousSha = previousAssetsSha
       delete state.rollbackAssetsSha
       state.pendingSha = null
+      state.switching = false
       state.lastResult = 'rollback'
       state.reason = reason
       state.failedSha = sha
@@ -874,6 +1014,7 @@ export class AutoUpdateManager {
       state.failedAttempts = watchRollback
         ? AUTO_UPDATE_MAX_ATTEMPTS
         : previousFailedSha === sha ? previousFailedAttempts + 1 : 1
+      noteFailedSha(state, sha, state.failedAttempts)
       state.retryAfterAt = new Date(this.deps.now() + this.intervalMs()).toISOString()
       state.nextCheckAt = state.retryAfterAt
       state.updatedAt = new Date(this.deps.now()).toISOString()
@@ -909,6 +1050,7 @@ export class AutoUpdateManager {
     state.lastSuccessSha = state.pendingSha
     delete state.rollbackAssetsSha
     state.pendingSha = null
+    state.switching = false
     state.lastResult = 'success'
     state.reason = 'updated'
     state.failedSha = null
@@ -916,6 +1058,207 @@ export class AutoUpdateManager {
     state.retryAfterAt = null
     state.updatedAt = new Date(this.deps.now()).toISOString()
     await this.saveState(state)
+  }
+
+  private watchdogIntervalMs(): number {
+    return this.deps.watchdogIntervalMs ?? AUTO_UPDATE_WATCHDOG_INTERVAL_MS
+  }
+
+  private watchdogPort(): number {
+    if (this.deps.watchdogPort !== undefined) return this.deps.watchdogPort
+    const parsed = Number.parseInt(process.env.PORT ?? '3000', 10)
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 3000
+  }
+
+  private rollbackTarget(state: AutoUpdateState, currentSha: string | null): string | null {
+    const available = (sha: unknown): sha is string =>
+      typeof sha === 'string' && SHA_RE.test(sha) && sha !== currentSha && versionDirFor(this.config.dir, sha) !== null
+    for (const candidate of [state.previousSha, state.lastSuccessSha]) {
+      if (available(candidate)) return candidate
+    }
+    return null
+  }
+
+  private async ensureWatchdogToken(): Promise<string> {
+    if (this.watchdogToken) return this.watchdogToken.token
+    const tokens = new TokenStore(join(this.home, 'tokens.json'))
+    await tokens.init()
+    const created = await tokens.create({ label: 'auto-update-watchdog', role: 'agent', scopes: ['mcp:call'] })
+    this.watchdogToken = { id: created.record.id, token: created.token }
+    return created.token
+  }
+
+  private async releaseWatchdogToken(): Promise<void> {
+    const held = this.watchdogToken
+    this.watchdogToken = null
+    if (!held) return
+    try {
+      const tokens = new TokenStore(join(this.home, 'tokens.json'))
+      await tokens.init()
+      await tokens.revoke(held.id)
+    } catch {
+      // Best effort cleanup only.
+    }
+  }
+
+  /**
+   * R404: one watchdog check. Takes the updater lock without waiting. When the
+   * lock is held it does nothing and returns `lock_held`.
+   */
+  async watchdogOnce(): Promise<'ok' | 'restart' | 'rollback' | 'skipped' | 'lock_held'> {
+    try {
+      const result = await tryWithLock(this.lockDir, AUTO_UPDATE_LOCK_NAME, () => this.performWatchdogLocked(), { timeoutMs: 0 })
+      return result.acquired ? result.value : 'lock_held'
+    } catch (error) {
+      if (error instanceof LockTimeoutError) return 'lock_held'
+      throw error
+    }
+  }
+
+  private async performWatchdogLocked(): Promise<'ok' | 'restart' | 'rollback' | 'skipped'> {
+    const state = await this.loadState()
+    const now = this.deps.now()
+    const nowIso = new Date(now).toISOString()
+    const interval = this.watchdogIntervalMs()
+    if (state.switching) {
+      state.lastWatchdogEvent = 'watchdog_skipped'
+      state.watchdogReason = 'update switch in progress'
+      state.lastWatchdogAt = nowIso
+      state.watchdogNextCheckAt = new Date(now + interval).toISOString()
+      state.updatedAt = nowIso
+      await this.saveState(state)
+      this.logSafe('[auto-update]', 'watchdog skipped: update switch in progress')
+      return 'skipped'
+    }
+    const currentSha = (await this.readCurrentSha()) ?? state.currentSha
+    const currentDir = versionDirFor(this.config.dir, currentSha)
+    const previousCandidate = typeof state.previousSha === 'string' && SHA_RE.test(state.previousSha) ? state.previousSha : null
+    const timeout = this.deps.watchdogTimeoutMs ?? AUTO_UPDATE_WATCHDOG_PROBE_TIMEOUT_MS
+    const maxRetries = Math.max(0, this.deps.watchdogRetries ?? AUTO_UPDATE_WATCHDOG_MAX_RESTARTS)
+    const baseBackoff = Math.max(0, this.deps.watchdogBackoffMs ?? AUTO_UPDATE_WATCHDOG_BACKOFF_MS)
+    const sleep = this.deps.watchdogSleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+    const handler = this.deps.watchdogRestart ?? this.deps.restart ?? this.restartHandler
+    const probe = async (): Promise<void> => {
+      if (this.deps.watchdogProbe) {
+        await this.deps.watchdogProbe({
+          versionDir: currentDir, sha: currentSha, previousSha: previousCandidate,
+          port: this.watchdogPort(), home: this.home, timeoutMs: timeout,
+        })
+        return
+      }
+      const token = await this.ensureWatchdogToken()
+      await probeServingBuild(`http://127.0.0.1:${this.watchdogPort()}`, token, timeout)
+    }
+    const nextCheck = (at: number): string => new Date(at + interval).toISOString()
+    let failureDetail = ''
+    try {
+      await probe()
+    } catch (error) {
+      failureDetail = redactAutoUpdateText(oneLine(error instanceof Error ? error.message : String(error)))
+      while (true) {
+        const retries = typeof state.watchdogRetries === 'number' ? state.watchdogRetries : 0
+        if (retries >= maxRetries) break
+        const attempt = retries + 1
+        state.watchdogRetries = attempt
+        state.watchdogRestarts = (state.watchdogRestarts ?? 0) + 1
+        state.lastWatchdogEvent = 'watchdog_restart'
+        state.watchdogReason = redactAutoUpdateText(
+          `watchdog failed: ${failureDetail}; restarted ${currentSha ?? 'current version'} (attempt ${attempt}/${maxRetries})`,
+        )
+        state.lastWatchdogAt = new Date(this.deps.now()).toISOString()
+        state.watchdogNextCheckAt = new Date(this.deps.now() + baseBackoff * attempt).toISOString()
+        state.updatedAt = state.lastWatchdogAt
+        await this.saveState(state)
+        this.logSafe('[auto-update]', state.watchdogReason)
+        if (baseBackoff > 0) await sleep(baseBackoff * attempt)
+        if (handler) {
+          try {
+            await handler({ versionDir: currentDir ?? '', sha: currentSha ?? '', previousSha: previousCandidate })
+          } catch (restartError) {
+            const restartDetail = oneLine(restartError instanceof Error ? restartError.message : String(restartError))
+            failureDetail = redactAutoUpdateText(`${failureDetail}; restart failed: ${restartDetail}`)
+          }
+        } else {
+          failureDetail = `${failureDetail}; no restart handler is registered`
+        }
+        if (baseBackoff > 0) await sleep(baseBackoff)
+        try {
+          await probe()
+          state.watchdogRetries = 0
+          state.lastWatchdogAt = new Date(this.deps.now()).toISOString()
+          state.watchdogNextCheckAt = nextCheck(this.deps.now())
+          state.updatedAt = state.lastWatchdogAt
+          await this.saveState(state)
+          this.logSafe('[auto-update]', `watchdog restarted ${currentSha ?? 'current version'}; serving build answers again`)
+          return 'restart'
+        } catch (retryError) {
+          failureDetail = redactAutoUpdateText(oneLine(retryError instanceof Error ? retryError.message : String(retryError)))
+        }
+      }
+    }
+    if (failureDetail) {
+      const target = this.rollbackTarget(state, currentSha)
+      const rollbackAssetsSha = state.rollbackAssetsSha
+      if (target) await this.pointCurrentTo(target)
+      state.currentSha = target ?? currentSha
+      state.previousSha = target
+        ? (rollbackAssetsSha && rollbackAssetsSha !== target && versionDirFor(this.config.dir, rollbackAssetsSha)
+            ? rollbackAssetsSha
+            : previousCandidate && previousCandidate !== target ? previousCandidate : null)
+        : state.previousSha ?? null
+      if (target) state.lastSuccessSha = target
+      state.pendingSha = null
+      state.switching = false
+      delete state.rollbackAssetsSha
+      const failedSha = currentSha && SHA_RE.test(currentSha) ? currentSha : state.failedSha
+      if (target && failedSha && failedSha !== target) {
+        state.failedSha = failedSha
+        state.failedAttempts = AUTO_UPDATE_MAX_ATTEMPTS
+        noteFailedSha(state, failedSha, AUTO_UPDATE_MAX_ATTEMPTS)
+      }
+      const reason = redactAutoUpdateText(
+        `watchdog failed: ${failureDetail}; restarted ${maxRetries} times; ` +
+        (target ? `rolled back to ${target}; old version kept` : 'no previous good build is available'),
+      )
+      const at = this.deps.now()
+      state.lastWatchdogEvent = 'watchdog_rollback'
+      state.watchdogReason = reason
+      state.lastWatchdogAt = new Date(at).toISOString()
+      state.watchdogNextCheckAt = nextCheck(at)
+      state.watchdogRetries = 0
+      state.lastResult = 'rollback'
+      state.reason = reason
+      if (target) {
+        const retryAfterAt = new Date(at + this.intervalMs()).toISOString()
+        state.retryAfterAt = retryAfterAt
+        state.nextCheckAt = retryAfterAt
+      }
+      state.updatedAt = new Date(at).toISOString()
+      await this.saveState(state)
+      this.logSafe('[auto-update]', reason)
+      if (target && handler) {
+        const targetDir = versionDirFor(this.config.dir, target)
+        if (targetDir) {
+          try {
+            await handler({ versionDir: targetDir, sha: target, previousSha: null })
+          } catch (restartError) {
+            const restartDetail = oneLine(restartError instanceof Error ? restartError.message : String(restartError))
+            this.logSafe('[auto-update]', `previous version restart failed: ${restartDetail}`)
+          }
+        }
+      }
+      return 'rollback'
+    }
+    state.lastWatchdogAt = nowIso
+    state.watchdogNextCheckAt = nextCheck(now)
+    state.watchdogRetries = 0
+    if (!state.lastWatchdogEvent) {
+      state.lastWatchdogEvent = 'watchdog_ok'
+      state.watchdogReason = null
+    }
+    state.updatedAt = nowIso
+    await this.saveState(state)
+    return 'ok'
   }
 
   start(): void {
@@ -941,11 +1284,177 @@ export class AutoUpdateManager {
       const remaining = Date.parse(state.nextCheckAt ?? '') - this.deps.now()
       schedule(Math.min(remaining > 0 ? remaining : (this.deps.initialDelayMs ?? 60_000), this.intervalMs()))
     })
+
+    // R404: the serving build is checked on its own short interval.
+    const watchdogGeneration = Symbol()
+    this.watchdogGeneration = watchdogGeneration
+    const scheduleWatch = (delayMs: number) => {
+      if (this.watchdogGeneration !== watchdogGeneration) return
+      this.watchdogTimer = setTimeout(() => {
+        this.watchdogTimer = null
+        void this.watchdogOnce().then((result) => {
+          if (result === 'lock_held') this.logSafe('[auto-update]', 'watchdog skipped: update lock is held')
+          scheduleWatch(this.watchdogIntervalMs())
+        }).catch((error) => {
+          this.logSafe('[auto-update]', `watchdog error: ${error instanceof Error ? error.message : String(error)}`)
+          scheduleWatch(this.watchdogIntervalMs())
+        })
+      }, Math.max(0, delayMs))
+      this.watchdogTimer.unref?.()
+    }
+    scheduleWatch(this.watchdogIntervalMs())
   }
 
   stop(): void {
     this.scheduler = null
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
+    this.watchdogGeneration = null
+    if (this.watchdogTimer) clearTimeout(this.watchdogTimer)
+    this.watchdogTimer = null
+    void this.releaseWatchdogToken()
   }
 }
+
+export interface UpdateWatchCommandOptions {
+  home?: string
+  env?: NodeJS.ProcessEnv
+  stdout?: (text: string) => void
+  stderr?: (text: string) => void
+  port?: number
+}
+
+/**
+ * R404: `mcp-aio update --watch`. Runs the serving build as a child process in
+ * the foreground and checks it on the watchdog interval. A held update lock
+ * makes it exit clean without starting a second build.
+ */
+export async function runUpdateWatchCommand(options: UpdateWatchCommandOptions = {}): Promise<number> {
+  const env = options.env ?? process.env
+  const home = options.home ?? (env.AGENT_ENV_HOME?.trim() || join(homedir(), '.agent-env'))
+  const config = readAutoUpdateConfig(env, home)
+  const dir = config.dir
+  const lockDir = join(dir, '.locks')
+  const log = options.stderr ?? ((text: string) => process.stderr.write(text))
+  const port = options.port ?? (() => {
+    const parsed = Number.parseInt(env.PORT ?? '3000', 10)
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 3000
+  })()
+  void (options.stdout ?? ((text: string) => process.stdout.write(text)))
+  let child: ReturnType<typeof spawn> | null = null
+  let stopping = false
+  let wake: (() => void) | null = null
+
+  const readLinkSha = async (): Promise<string | null> => {
+    try {
+      const match = /(?:^|\/)([0-9a-f]{40})\/?$/.exec(await readlink(join(dir, 'current')))
+      return match ? match[1]! : null
+    } catch {
+      return null
+    }
+  }
+
+  const stopChild = async (): Promise<void> => {
+    const current = child
+    child = null
+    if (!current || current.exitCode !== null || current.killed) return
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        current.kill('SIGKILL')
+        resolve()
+      }, 3000)
+      current.once('exit', () => {
+        clearTimeout(timer)
+        resolve()
+      })
+      current.kill('SIGTERM')
+    })
+  }
+
+  const spawnServing = (versionDir: string | null): void => {
+    let entry = servingEntryFor(versionDir)
+    let cwd = versionDir ? join(versionDir, 'console') : process.cwd()
+    if (versionDir && !existsSync(join(versionDir, 'console', 'dist-server', 'server.mjs'))) {
+      entry = servingEntryFor(null)
+      cwd = process.cwd()
+    }
+    if (!existsSync(entry)) throw new Error(`serving build entry is missing: ${entry}`)
+    const spawned = spawn(
+      process.execPath,
+      ['--enable-source-maps', '--max-old-space-size=192', entry],
+      { cwd, env: { ...env, PORT: String(port) }, stdio: 'inherit' },
+    )
+    child = spawned
+    spawned.once('exit', (code) => {
+      if (child === spawned) child = null
+      if (!stopping && code === 75) {
+        void (async () => {
+          try {
+            spawnServing(versionDirFor(dir, await readLinkSha()))
+          } catch (error) {
+            log(`[auto-update] watchdog restart failed: ${oneLine(error instanceof Error ? error.message : String(error))}\n`)
+          }
+        })()
+      }
+    })
+    spawned.once('error', (error) => {
+      if (child === spawned) child = null
+      log(`[auto-update] watchdog child error: ${oneLine(error.message)}\n`)
+    })
+  }
+
+  const startup = await tryWithLock(lockDir, AUTO_UPDATE_LOCK_NAME, async () => {
+    spawnServing(versionDirFor(dir, await readLinkSha()))
+  }, { timeoutMs: 0 })
+  if (!startup.acquired) {
+    log('[auto-update] watchdog: update lock is held; exiting clean\n')
+    return 0
+  }
+
+  const manager = new AutoUpdateManager(home, {
+    env,
+    log,
+    watchdogPort: port,
+    watchdogRestart: async ({ versionDir, sha }) => {
+      await stopChild()
+      spawnServing(versionDir || versionDirFor(dir, sha))
+    },
+  })
+
+  const onSignal = (): void => {
+    stopping = true
+    wake?.()
+  }
+  process.once('SIGINT', onSignal)
+  process.once('SIGTERM', onSignal)
+  try {
+    while (!stopping) {
+      let result: Awaited<ReturnType<AutoUpdateManager['watchdogOnce']>>
+      try {
+        result = await manager.watchdogOnce()
+      } catch (error) {
+        log(`[auto-update] watchdog error: ${oneLine(error instanceof Error ? error.message : String(error))}\n`)
+        result = 'ok'
+      }
+      if (result === 'lock_held') log('[auto-update] watchdog skipped: update lock is held\n')
+      if (stopping) break
+      await new Promise<void>((resolve) => {
+        const done = (): void => {
+          clearTimeout(timer)
+          wake = null
+          resolve()
+        }
+        const timer = setTimeout(done, AUTO_UPDATE_WATCHDOG_INTERVAL_MS)
+        wake = done
+      })
+    }
+  } finally {
+    stopping = true
+    process.removeListener('SIGINT', onSignal)
+    process.removeListener('SIGTERM', onSignal)
+    await stopChild()
+    manager.stop()
+  }
+  return 0
+}
+

@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:http'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -1255,6 +1255,164 @@ async function runAutoUpdateTests(): Promise<void> {
       }), 1)
       assert.match(errText, /rollback refused: no previous good build is available/)
       assert.equal(out, '')
+    }
+
+    // 2i. R404: watchdog restarts a dead serving build, rolls back after the retry
+    // limit, skips while the update path is switching, and leaves a held lock alone.
+    {
+      const WA = '1'.repeat(40)
+      const WB = '2'.repeat(40)
+      const WC = '3'.repeat(40)
+      let restarts: string[] = []
+      const h = harness('watchdog', () => WA)
+      const versions = join(h.dir, 'versions')
+      for (const sha of [WA, WB, WC]) await mkdir(join(versions, sha, 'console', 'dist-server'), { recursive: true })
+      const setCurrent = async (sha: string): Promise<void> => {
+        const temp = join(h.dir, `.current-${sha.slice(0, 4)}`)
+        await rm(temp, { force: true })
+        await symlink(`versions/${sha}`, temp)
+        await (await import('node:fs/promises')).rename(temp, join(h.dir, 'current'))
+      }
+      const setState = async (extra: Record<string, unknown>): Promise<void> => {
+        await writeFile(join(h.dir, 'state.json'), `${JSON.stringify({
+          version: 1, lastCheckAt: new Date(nowMs).toISOString(), lastResult: 'success', reason: 'updated',
+          foundSha: WB, previousSha: null, pendingSha: null, lastSuccessSha: WB, failedSha: null,
+          failedAttempts: 0, retryAfterAt: null, nextCheckAt: null, updatedAt: new Date(nowMs).toISOString(),
+          ...extra,
+        }, null, 2)}\n`)
+      }
+
+      // A dead serving build is restarted once and recovers.
+      await setCurrent(WB)
+      await setState({ currentSha: WB, previousSha: WA, lastSuccessSha: WB })
+      let first = true
+      const managerOneShot = new AutoUpdateManager(root, {
+        env: { ...env, AGENT_ENV_AUTO_UPDATE_DIR: h.dir, AGENT_ENV_AUTO_UPDATE: '1' },
+        now: () => nowMs,
+        log: (line) => h.logs.push(line),
+        watchdogRetries: 2,
+        watchdogBackoffMs: 0,
+        watchdogTimeoutMs: 100,
+        watchdogSleep: async () => undefined,
+        watchdogProbe: async () => {
+          if (first) {
+            first = false
+            throw new Error('serving build did not answer /api/health in time')
+          }
+        },
+        watchdogRestart: async ({ sha }) => {
+          restarts.push(sha)
+        },
+      })
+      assert.equal(await managerOneShot.watchdogOnce(), 'restart')
+      assert.deepEqual(restarts, [WB], 'watchdog restarts the serving build')
+      let st = await readState(h.dir)
+      assert.equal(st.lastWatchdogEvent, 'watchdog_restart')
+      assert.equal(st.watchdogRestarts, 1)
+      assert.equal(st.watchdogRetries, 0, 'retry count resets after recovery')
+      assert.match(String(st.watchdogReason), new RegExp(`^watchdog failed: serving build did not answer /api/health in time; restarted ${WB} \\(attempt 1/2\\)$`))
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${WB}`)
+
+      // A build that never comes back is rolled back after two restarts.
+      await setCurrent(WC)
+      await setState({ currentSha: WC, previousSha: WB, lastSuccessSha: WB, lastWatchdogEvent: 'watchdog_restart', watchdogRestarts: 1 })
+      restarts = []
+      // Use a manager whose probe always fails.
+      const managerDead = new AutoUpdateManager(root, {
+        env: { ...env, AGENT_ENV_AUTO_UPDATE_DIR: h.dir, AGENT_ENV_AUTO_UPDATE: '1' },
+        now: () => nowMs,
+        log: (line) => h.logs.push(line),
+        watchdogRetries: 2,
+        watchdogBackoffMs: 0,
+        watchdogTimeoutMs: 100,
+        watchdogSleep: async () => undefined,
+        watchdogProbe: async () => { throw new Error('tool call task_list failed: serving build returned an error') },
+        watchdogRestart: async ({ sha }) => { restarts.push(sha) },
+      })
+      assert.equal(await managerDead.watchdogOnce(), 'rollback')
+      assert.deepEqual(restarts, [WC, WC, WB], 'two restarts, then the previous build restarts')
+      st = await readState(h.dir)
+      assert.equal(st.currentSha, WB)
+      assert.equal(st.lastSuccessSha, WB)
+      assert.equal(st.lastWatchdogEvent, 'watchdog_rollback')
+      assert.equal(st.failedSha, WC)
+      assert.equal(st.failedAttempts, AUTO_UPDATE_MAX_ATTEMPTS)
+      assert.equal(st.failedShas[WC], AUTO_UPDATE_MAX_ATTEMPTS)
+      assert.match(String(st.watchdogReason), new RegExp(`^watchdog failed: tool call task_list failed: serving build returned an error; restarted 2 times; rolled back to ${WB}; old version kept$`))
+      assert.equal(st.lastResult, 'rollback')
+      assert.equal(st.reason, st.watchdogReason)
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${WB}`)
+      assert.ok(Date.parse(st.nextCheckAt) > nowMs, 'next update check moves by the interval')
+      assert.ok(Date.parse(st.watchdogNextCheckAt) > nowMs, 'next watchdog check is recorded')
+      await assertCleanState(h.dir, h.logs.join('\n'))
+
+      // The update path sets switching while it replaces the server; the
+      // watchdog skips that state and does not restart anything.
+      await setState({
+        currentSha: WB, previousSha: WA, lastSuccessSha: WB, switching: true,
+        lastResult: 'rollback', reason: 'watchdog failed: test; rolled back to previous; old version kept',
+        failedSha: WC, failedAttempts: AUTO_UPDATE_MAX_ATTEMPTS, failedShas: { [WC]: AUTO_UPDATE_MAX_ATTEMPTS },
+        nextCheckAt: new Date(nowMs + 12 * 3_600_000).toISOString(),
+        lastWatchdogEvent: 'watchdog_rollback', watchdogRestarts: 2,
+      })
+      restarts = []
+      assert.equal(await managerDead.watchdogOnce(), 'skipped')
+      assert.deepEqual(restarts, [], 'watchdog never restarts during an intentional switch')
+      st = await readState(h.dir)
+      assert.equal(st.lastWatchdogEvent, 'watchdog_skipped')
+      assert.equal(st.watchdogReason, 'update switch in progress')
+
+      // A held updater lock makes the watchdog leave without probing or restarting.
+      const lockDir = join(h.dir, '.locks')
+      await mkdir(lockDir, { recursive: true })
+      const lockPath = join(lockDir, 'auto-update.lock')
+      await writeFile(lockPath, JSON.stringify({ pid: process.pid, ts: Date.now(), nonce: 'r404-held' }))
+      assert.equal(await managerDead.watchdogOnce(), 'lock_held')
+      assert.deepEqual(restarts, [], 'held lock means no restart')
+      await rm(lockPath, { force: true })
+
+      // --status --json is machine-readable and includes every R404 field.
+      let out = ''
+      let errText = ''
+      const runCli = (args: string[]) => runUpdateCommand(args, {
+        env: { AGENT_ENV_AUTO_UPDATE_DIR: h.dir },
+        home: h.dir,
+        stdout: (text) => { out += text },
+        stderr: (text) => { errText += text },
+      })
+      assert.equal(await runCli(['--status', '--json']), 0)
+      const status = JSON.parse(out) as Record<string, any>
+      assert.equal(status.currentVersion, WB)
+      assert.equal(status.previousVersion, WA)
+      assert.equal(status.lastAttempt.result, 'rollback')
+      assert.equal(status.lastWatchdogEvent.event, 'watchdog_skipped')
+      assert.equal(status.lastWatchdogEvent.reason, 'update switch in progress')
+      assert.equal(status.retryCounts.watchdogRestarts, 2)
+      assert.equal(status.failedShas.find((entry: any) => entry.sha === WC)?.attempts, AUTO_UPDATE_MAX_ATTEMPTS)
+      assert.ok(status.nextCheckAt)
+      assert.ok(status.watchdogNextCheckAt)
+      assert.equal(status.switching, true)
+
+      // --watch with a held lock exits clean instead of starting a second build.
+      out = ''
+      errText = ''
+      await writeFile(lockPath, JSON.stringify({ pid: process.pid, ts: Date.now(), nonce: 'r404-held-2' }))
+      assert.equal(await runCli(['--watch']), 0)
+      assert.match(errText, /watchdog: update lock is held; exiting clean/)
+      assert.equal(out, '')
+      await rm(lockPath, { force: true })
+
+      // The update path really sets switching=true while the post-switch watch runs.
+      let sawSwitching = false
+      const hSwitch = harness('watchdog-switching-flag', () => WA, {
+        watch: async () => {
+          const watched = JSON.parse(await readFile(join(hSwitch.dir, 'state.json'), 'utf8')) as Record<string, unknown>
+          sawSwitching = watched.switching === true
+        },
+      })
+      assert.equal((await hSwitch.manager.checkOnce()).lastResult, 'success')
+      assert.equal(sawSwitching, true, 'update path sets switching before the switch')
+      assert.equal((await readState(hSwitch.dir)).switching, false)
     }
 
     // A failed third release must leave both healthy asset directories addressable.

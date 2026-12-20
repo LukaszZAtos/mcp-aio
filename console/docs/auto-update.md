@@ -1,4 +1,4 @@
-# Automatyczne aktualizacje z GitHuba (R148, R382, R395)
+# Automatyczne aktualizacje z GitHuba (R148, R382, R395, R404)
 
 Konsola MCP-AIO i serwer `/mcp` sprawdzają gałąź `main` w stałym repozytorium
 `LukaszZAtos/mcp-aio` co 12 godzin. Funkcja jest **domyślnie włączona**: po
@@ -136,16 +136,40 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
   test zdrowia działa jak wcześniej.
 - Endpoint statusu wymaga `admin`.
 
-## Ręczne polecenia (R395)
+## Ręczne polecenia (R395, R404)
 
 ```sh
 mcp-aio update --status
+mcp-aio update --status --json
 mcp-aio update --rollback
+mcp-aio update --watch
 ```
 
 `--status` wypisuje cztery linie: `current version`, `previous version`,
 `last attempt result` i `why` (bieżący SHA z symlinku `current` albo
-`state.json`, poprzedni SHA, `lastResult` i `reason`). `--rollback` przełącza
+`state.json`, poprzedni SHA, `lastResult` i `reason`). Po nich są jeszcze:
+`last watchdog event` z powodem, `failed shas` z liczbą prób, `retry counts`
+(liczba nieudanych prób aktualizacji, bieżące próby watchdoga i łączna liczba
+restartów watchdoga), `next check` i `watchdog next check`.
+
+`--status --json` wypisuje ten sam stan jako JSON:
+
+```json
+{
+  "currentVersion": "<sha|null>",
+  "previousVersion": "<sha|null>",
+  "lastAttempt": { "result": "idle|success|failure|rollback", "reason": "<text|null>", "at": "<iso|null>" },
+  "lastWatchdogEvent": { "event": "watchdog_ok|watchdog_restart|watchdog_rollback|watchdog_skipped|null", "reason": "<text|null>", "at": "<iso|null>" },
+  "retryCounts": { "failedAttempts": 0, "watchdogRetries": 0, "watchdogRestarts": 0 },
+  "failedShas": [ { "sha": "<sha>", "attempts": 3 } ],
+  "nextCheckAt": "<iso|null>",
+  "watchdogNextCheckAt": "<iso|null>",
+  "switching": false,
+  "dir": "<AGENT_ENV_AUTO_UPDATE_DIR>"
+}
+```
+
+`--rollback` przełącza
 `current` atomowo na ostatnią dobrą wersję (`previousSha`, a gdy jej nie ma,
 `lastSuccessSha`), jeśli katalog `versions/<sha>` istnieje. Zapisuje wtedy
 `lastResult: rollback`, powód `manual rollback to <sha>; old version kept`,
@@ -154,6 +178,65 @@ mcp-aio update --rollback
 `rollback refused: no previous good build is available`. Oba polecenia działają
 w kontenerze (`docker run ... update --status`) i w lokalnym CLI
 (`node dist-server/stdio.mjs update --rollback`).
+
+`--watch` uruchamia watchdoga w pierwszym planie: startuje proces serwera z
+`current` (albo z wbudowanej wersji, gdy `current` nie istnieje), sprawdza go co
+interwał watchdoga i przy awarii restartuje lub wycofuje do poprzedniej dobrej
+wersji (patrz niżej). Przy włączonym watchdogu `AutoUpdateManager.start()`
+robi to samo w procesie konsoli. Gdy blokada aktualizacji jest zajęta,
+`--watch` kończy się kodem 0 z linią `watchdog: update lock is held; exiting clean`
+i nie startuje drugiej wersji.
+
+## Watchdog martwej wersji (R404)
+
+R395 chroni przed złą nową wersją po przełączeniu. R404 zamyka drugą dziurę:
+gdy działająca wersja padnie między sprawdzeniami, watchdog zauważa to w kilka
+minut, a nie po 12 godzinach.
+
+| Stała | Wartość | Znaczenie |
+| --- | --- | --- |
+| `AUTO_UPDATE_WATCHDOG_INTERVAL_MS` | `120000` (2 min) | Odstęp między sprawdzeniami działającej wersji. |
+| `AUTO_UPDATE_WATCHDOG_MAX_RESTARTS` | `2` | Maksymalna liczba restartów przed wycofaniem. |
+| `AUTO_UPDATE_WATCHDOG_BACKOFF_MS` | `15000` (15 s) | Bazowe oczekiwanie przed restartem; mnożone przez numer próby, plus 15 s po restarcie przed ponownym testem. |
+| `AUTO_UPDATE_WATCHDOG_PROBE_TIMEOUT_MS` | `10000` (10 s) | Okno testu `/api/health` i jednego wywołania `task_list`. |
+
+Watchdog sprawdza tak samo jak R395: `GET /api/health` musi zwrócić
+`{"ok": true}`, a jedno prawdziwe wywołanie `task_list` przez `/mcp?profile=full`
+musi się udać w oknie 10 s. Token `mcp:call` jest tworzony w `AGENT_ENV_HOME`
+z etykietą `auto-update-watchdog` i unieważniany przy zatrzymaniu.
+
+- **Blokada.** Watchdog używa tej samej blokady co aktualizator:
+  `$AGENT_ENV_AUTO_UPDATE_DIR/.locks/auto-update.lock` (przez `tryWithLock` z
+  `agent-env-mcp-server/src/lib/lock.ts`). Aktualizator trzyma ją przez cały cykl
+  pobrania, budowy, przełączenia i obserwacji. Gdy blokada jest zajęta, watchdog
+  nie czeka, nic nie robi i nie restartuje; `--watch` kończy się wtedy czysto.
+- **Flaga `switching`.** Przed podmianą symlinku `current` aktualizator zapisuje
+  w `state.json` `switching: true` i czyści ją po zakończeniu (sukces, wyjątek,
+  `markBooted`, rollback entrypointu). Watchdog czyta stan pod blokadą i gdy
+  `switching` jest ustawione, zapisuje `lastWatchdogEvent: watchdog_skipped`,
+  powód `update switch in progress` i pomija cykl. Nie restartuje wersji, która
+  jest właśnie celowo podmieniana.
+- **Restart.** Gdy test zawiedzie, watchdog zapisuje `lastWatchdogEvent:
+  watchdog_restart` i powód `watchdog failed: <powód>; restarted <sha> (attempt
+  <n>/2)`, czeka backoff i wywołuje restart działającej wersji (ten sam handler
+  co R148/R395: wyjście kodem 75 dla entrypointu albo nowy proces). Po restarcie
+  czeka backoff i ponawia test. Udany test zeruje `watchdogRetries` i zostawia
+  czytelny ostatni event.
+- **Rollback.** Po 2 nieudanych restartach watchdog wybiera poprzednią dobrą
+  wersję (`previousSha`, a potem `lastSuccessSha`, jeśli katalog
+  `versions/<sha>` istnieje), atomowo przełącza `current`, restartuje ją,
+  oznacza martwy SHA jako `failedSha` z `failedAttempts: 3` i wpisem w
+  `failedShas`, przesuwa `nextCheckAt` o interwał i zapisuje
+  `lastResult: rollback`, `lastWatchdogEvent: watchdog_rollback`, powód
+  `watchdog failed: <powód>; restarted 2 times; rolled back to <sha>; old version
+  kept`. Gdy nie ma poprzedniej dobrej wersji, zapisuje
+  `no previous good build is available`.
+- **Spinanie z cyklem 12 h.** Watchdog ma własny timer w `AutoUpdateManager.start()`
+  (uruchamiany razem z aktualizatorem, gdy `AGENT_ENV_AUTO_UPDATE` jest włączone)
+  i nie czeka na `nextCheckAt`. `stop()` zatrzymuje oba timery.
+
+Dowód z trzema przebiegami: `console/docs/proof/r404-update-watchdog.md`.
+Skrypt: `cd console && npx tsx scripts/r404-update-watchdog-dry-run.mts`.
 
 ## Dry run (R382, R395)
 
