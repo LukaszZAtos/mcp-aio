@@ -7,7 +7,7 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../../agent-env-mcp-se
 import { withLock } from '../../agent-env-mcp-server/src/lib/lock.js'
 import { describeError } from '../../agent-env-mcp-server/src/lib/result.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
-import type { InferenceApiFormat } from '../../agent-env-mcp-server/src/store/inference.js'
+import type { InferenceApiFormat, InferenceProviderPublicView } from '../../agent-env-mcp-server/src/store/inference.js'
 
 export interface InferenceLatencySample {
   id: string
@@ -262,71 +262,94 @@ export class InferenceLatencyMonitorStore {
     })
   }
 
+  private readonly pendingProbes = new Map<string, Promise<InferenceLatencySample>>()
+
   async runEndpointProbe(options?: {
     providerId?: string | null
     model?: string | null
   }): Promise<InferenceLatencySample[]> {
     const { providers } = await this.stores.inference.list()
-    const targetProviders = options?.providerId
-      ? providers.filter((p) => p.id === options.providerId)
+    const requested = options?.model?.trim()
+    const providerId = options?.providerId?.trim()
+    // An explicitly empty selector must never expand to a paid batch.
+    if (providerId === '' || requested === '') return []
+    const targetProviders = providerId
+      ? providers.filter((p) => p.id === providerId)
       : providers.filter((p) => p.enabled)
 
-    const recorded: InferenceLatencySample[] = []
-    for (const prov of targetProviders) {
-      // Only probe endpoints already eligible for live calls. Never fabricate a successful response.
-      if (!prov.enabled || !prov.configured || prov.builtin) continue
-      const modelsToProbe = options?.model
-        ? [options.model]
-        : prov.models.length > 0
-          ? prov.models.slice(0, 2)
-          : [prov.defaultModel]
-
-      for (const modelName of modelsToProbe) {
-        const started = Date.now()
-        try {
-          const resolved = await this.stores.inference.resolveActiveProvider(prov.id)
-          const turn = await runInferenceChatTurn({
-            provider: resolved.provider,
-            apiKey: resolved.apiKey,
-            model: modelName,
-            systemInstruction: 'Answer with one word: OK.',
-            messages: [{ role: 'user', text: 'Ping benchmarkowy tok/s.' }],
-            allowLoopback: this.stores.inference.allowLoopback,
-            timeoutMs: Math.min(this.stores.config.inferenceTimeoutMs, 15_000),
-          })
-          const durationMs = Date.now() - started
-          const sample = await this.recordSample({
-            providerId: prov.id,
-            providerName: prov.name,
-            apiFormat: prov.apiFormat,
-            model: modelName,
-            durationMs,
-            totalTokens: turn.usageTokens,
-            promptTokens: turn.promptTokens,
-            completionTokens: turn.completionTokens,
-            status: turn.text ? 'ok' : 'error',
-            errorExcerpt: turn.text ? null : 'Provider probe returned no text.',
-            source: 'active_probe',
-          })
-          recorded.push(sample)
-        } catch (err) {
-          const sample = await this.recordSample({
-            providerId: prov.id,
-            providerName: prov.name,
-            apiFormat: prov.apiFormat,
-            model: modelName,
-            durationMs: Date.now() - started,
-            totalTokens: 0,
-            status: 'error',
-            source: 'active_probe',
-            errorExcerpt: describeError(err),
-          })
-          recorded.push(sample)
+    const results: Promise<InferenceLatencySample>[] = []
+    const owned: string[] = []
+    // Reserve the entire batch before awaiting the first model. A concurrent
+    // single-model probe can then join a queued call without sending it twice.
+    try {
+      for (const prov of targetProviders) {
+        if (!prov.enabled || !prov.configured || prov.builtin) continue
+        const models = requested ? [requested] : prov.models.length ? prov.models.slice(0, 2) : [prov.defaultModel]
+        for (const model of new Set(models.map(name => name.trim() || prov.defaultModel))) {
+          const key = JSON.stringify([prov.id, prov.updatedAt, model])
+          let pending = this.pendingProbes.get(key)
+          if (!pending) {
+            const previous = results.at(-1)
+            pending = Promise.resolve(previous).then(() => this.probeModel(prov, model))
+            this.pendingProbes.set(key, pending)
+            owned.push(key)
+          }
+          results.push(pending)
         }
       }
+      return await Promise.all(results)
+    } catch (error) {
+      // A storage failure must not release reservations still running in parallel.
+      await Promise.allSettled(results)
+      throw error
+    } finally {
+      for (const key of owned) this.pendingProbes.delete(key)
     }
+  }
 
-    return recorded
+  private async probeModel(prov: InferenceProviderPublicView, modelName: string): Promise<InferenceLatencySample> {
+    const started = Date.now()
+    try {
+      const resolved = await this.stores.inference.resolveActiveProvider(prov.id)
+      if (resolved.provider.updatedAt !== prov.updatedAt) {
+        throw new Error('Provider configuration changed before the probe started.')
+      }
+      const turn = await runInferenceChatTurn({
+        provider: resolved.provider,
+        apiKey: resolved.apiKey,
+        model: modelName,
+        systemInstruction: 'Answer with one word: OK.',
+        messages: [{ role: 'user', text: 'Ping benchmarkowy tok/s.' }],
+        allowLoopback: this.stores.inference.allowLoopback,
+        timeoutMs: Math.min(this.stores.config.inferenceTimeoutMs, 15_000),
+      })
+      const durationMs = Date.now() - started
+      return this.recordSample({
+        providerId: prov.id,
+        providerName: prov.name,
+        apiFormat: prov.apiFormat,
+        model: modelName,
+        durationMs,
+        totalTokens: turn.usageTokens,
+        promptTokens: turn.promptTokens,
+        completionTokens: turn.completionTokens,
+        status: turn.text ? 'ok' : 'error',
+        errorExcerpt: turn.text ? null : 'Provider probe returned no text.',
+        source: 'active_probe',
+      })
+    } catch (err) {
+      return this.recordSample({
+        providerId: prov.id,
+        providerName: prov.name,
+        apiFormat: prov.apiFormat,
+        model: modelName,
+        durationMs: Date.now() - started,
+        totalTokens: 0,
+        status: 'error',
+        source: 'active_probe',
+        errorExcerpt: describeError(err),
+      })
+    }
   }
 
   async getMonitorReport(limitPerEndpoint = 25): Promise<InferenceLatencyMonitorResponse> {

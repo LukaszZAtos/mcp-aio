@@ -36,7 +36,7 @@ The root site release history has one source: `console/CHANGELOG.md`.
 - Tool count, group count, suite count, profile count, version and measured
   context costs come from `src/facts.ts` (`FACTS`, `MEASURED`), the generated
   `src/cost-data.ts` snapshot and `src/product.ts`.
-- The hand-written coding-profile `40 tools` in all six top-level catalogs
+- The previously hardcoded tool count for the coding profile in all six top-level catalogs
   (`src/i18n/{en,pl,de,es,fr,uk}.ts`, shot caption and coding blurb) now
   interpolates `MEASURED.manifest.coding.tools`.
 - Federation prose numbers stay as lazy-copy literals, and
@@ -116,8 +116,7 @@ The generated history and the release copy are in the lazy
 `Releases-*.js` chunk (232,963 B gzip, 693.66 kB raw) and six lazy-language
 chunks; none is in the initial closure.
 
-`check-images` now ignores a relative prose path such as
-`public/images/console-overview.png` quoted in release history text, while
+`check-images` now ignores a relative image path quoted in historical release notes, while
 still checking root-relative `/images/...` references; the build and image
 check pass with the old CHANGELOG prose kept verbatim.
 

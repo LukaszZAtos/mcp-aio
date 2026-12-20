@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -60,6 +61,63 @@ test('latency and throughput use nearest ranks and keep removed providers histor
     assert.equal(ep.enabled, false)
     assert.equal((await store.getMonitorReport(5)).endpoints[0]!.p50LatencyMs, 1800)
   } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('overlapping benchmark requests share model calls only within one provider revision', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'latency-overlap-'))
+  const calls: string[] = []
+  const server = createServer(async (req, res) => {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    const { model } = JSON.parse(body)
+    calls.push(model)
+    res.setHeader('content-type', 'application/json')
+    res.end(JSON.stringify({ choices: [{ message: { content: 'OK' } }] }))
+  })
+  try {
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    const addr = server.address()
+    assert.ok(addr && typeof addr !== 'string')
+    const provider = {
+      id: 'local', name: 'Local', updatedAt: 'one', configured: true, enabled: true, builtin: false,
+      apiFormat: 'openai-compatible', baseUrl: `http://127.0.0.1:${addr.port}/v1`,
+      defaultModel: 'first', models: ['first', 'second'], extraHeaders: {},
+    }
+    const store = new InferenceLatencyMonitorStore({
+      config: { home, inferenceTimeoutMs: 3000 },
+      inference: {
+        allowLoopback: true,
+        list: async () => ({ providers: [{ ...provider }] }),
+        resolveActiveProvider: async () => ({ provider: { ...provider }, apiKey: 'fixture' }),
+      },
+    } as unknown as UnifiedStores)
+    assert.deepEqual(await store.runEndpointProbe({ providerId: '' }), [])
+    assert.deepEqual(await store.runEndpointProbe({ model: ' ' }), [])
+    const [all, duplicate, specific] = await Promise.all([
+      store.runEndpointProbe(), store.runEndpointProbe(),
+      store.runEndpointProbe({ providerId: 'local', model: ' second ' }),
+    ])
+    assert.deepEqual(calls, ['first', 'second'])
+    assert.ok(all.every(s => s.status === 'ok'))
+    assert.deepEqual(duplicate, all)
+    assert.deepEqual(specific, [all[1]])
+    assert.equal((await store.getMonitorReport()).totals.totalSamples, 2)
+    const later = await store.runEndpointProbe({ model: 'first' })
+    assert.notEqual(later[0]!.id, all[0]!.id)
+    assert.equal(calls.length, 3)
+    const stale = store.runEndpointProbe({ model: 'first' })
+    provider.updatedAt = 'two'
+    const fresh = store.runEndpointProbe({ model: 'first' })
+    assert.equal((await stale)[0]!.status, 'error')
+    assert.equal((await fresh)[0]!.status, 'ok')
+    assert.equal(calls.length, 4)
+    provider.models = ['first', ' first ']
+    assert.equal((await store.runEndpointProbe()).length, 1)
+    assert.equal(calls.length, 5)
+  } finally {
+    server.close()
     await rm(home, { recursive: true, force: true })
   }
 })

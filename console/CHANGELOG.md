@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Concurrent benchmarks
+
+- Share overlapping manual probes for the same provider revision and model
+  within one console process. Empty selectors never start a full benchmark.
+  Completed batches do not cache results for later measurements.
+
 ### Inference auto-monitor
 
 - Refresh the report every five seconds while the tab is visible. Automatic
@@ -1231,8 +1237,8 @@ version bump, no new tool. Proof:
 Added 14 rows to the R269 header-trust matrix in
 `console/tests/transport-conformance.test.ts` (section 13; 81 rows total),
 aligned with conformance PR #633's `http-request-security` checks: untrusted
-`Host` probes (`evil.example.com`, `localhost.evil.example.com`,
-`127.0.0.1.evil.example.com`, with and without a bogus token), a JSON POST
+`Host` probes (an external domain and its subdomains prefixed with
+`localhost` or `127.0.0.1`, with and without a bogus token), a JSON POST
 with missing `Host`, CORS preflight/POST with a foreign origin plus a loopback
 origin control, and POST `Content-Type` with missing, `text/plain` (also with
 an `x=application/json` parameter), form-urlencoded, multipart and
