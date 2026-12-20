@@ -27,67 +27,67 @@ jobs:
             git checkout main
             git reset --hard origin/main
             python3 - <<'PY'
-from pathlib import Path
-p = Path('.github/workflows/ci.yml')
-text = p.read_text()
-job = '''  site-release-sync:
-    name: Site release sync
-    # R377: the root site release history comes from console/CHANGELOG.md and
-    # its footer, tool count and context cost must match the product and
-    # check:facts. Local files only: no install, network or browser.
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - uses: actions/checkout@v7
-      - name: Enforce first-attempt gate truth
-        uses: ./.github/actions/gate-integrity
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-      - name: Check release history, footer, tool count and context cost
-        run: node scripts/check-release-sync.mjs
-'''
-if 'site-release-sync:' in text:
-    print('job already present')
-else:
-    marker = '  client-interop:\n'
-    if marker not in text:
-        raise SystemExit('client-interop marker missing')
-    text = text.replace(marker, job + '\n' + marker, 1)
-    p.write_text(text)
-    print('job inserted')
-PY
+          from pathlib import Path
+          p = Path('.github/workflows/ci.yml')
+          text = p.read_text()
+          job = '''  site-release-sync:
+            name: Site release sync
+            # R377: the root site release history comes from console/CHANGELOG.md and
+            # its footer, tool count and context cost must match the product and
+            # check:facts. Local files only: no install, network or browser.
+            runs-on: ubuntu-latest
+            defaults:
+              run:
+                working-directory: .
+            steps:
+              - uses: actions/checkout@v7
+              - name: Enforce first-attempt gate truth
+                uses: ./.github/actions/gate-integrity
+              - uses: actions/setup-node@v7
+                with:
+                  node-version: '22'
+              - name: Check release history, footer, tool count and context cost
+                run: node scripts/check-release-sync.mjs
+          '''
+          if 'site-release-sync:' in text:
+              print('job already present')
+          else:
+              marker = '  client-interop:\n'
+              if marker not in text:
+                  raise SystemExit('client-interop marker missing')
+              text = text.replace(marker, job + '\n' + marker, 1)
+              p.write_text(text)
+              print('job inserted')
+          PY
             python3 - <<'PY'
-import base64, json, os, urllib.request
-from pathlib import Path
-path = '.github/workflows/ci.yml'
-text = Path(path).read_text()
-token = os.environ['GH_TOKEN']
-headers = {
-    'Authorization': 'Bearer ' + token,
-    'Accept': 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'r377-helper',
-}
-url = 'https://api.github.com/repos/LukaszZAtos/mcp-aio/contents/' + path
-req = urllib.request.Request(url + '?ref=main', headers=headers)
-with urllib.request.urlopen(req) as response:
-    current = json.load(response)
-sha = current['sha']
-print('current sha', sha)
-body = json.dumps({
-    'message': 'Add Site release sync job to ci.yml (R377)',
-    'content': base64.b64encode(text.encode()).decode(),
-    'sha': sha,
-    'branch': 'main',
-}).encode()
-req = urllib.request.Request(url, data=body, headers={**headers, 'Content-Type': 'application/json'}, method='PUT')
-with urllib.request.urlopen(req) as response:
-    result = json.load(response)
-print('updated commit', result['commit']['sha'], result['commit']['html_url'])
-PY
+          import base64, json, os, urllib.request
+          from pathlib import Path
+          path = '.github/workflows/ci.yml'
+          text = Path(path).read_text()
+          token = os.environ['GH_TOKEN']
+          headers = {
+              'Authorization': 'Bearer ' + token,
+              'Accept': 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+              'User-Agent': 'r377-helper',
+          }
+          url = 'https://api.github.com/repos/LukaszZAtos/mcp-aio/contents/' + path
+          req = urllib.request.Request(url + '?ref=main', headers=headers)
+          with urllib.request.urlopen(req) as response:
+              current = json.load(response)
+          sha = current['sha']
+          print('current sha', sha)
+          body = json.dumps({
+              'message': 'Add Site release sync job to ci.yml (R377)',
+              'content': base64.b64encode(text.encode()).decode(),
+              'sha': sha,
+              'branch': 'main',
+          }).encode()
+          req = urllib.request.Request(url, data=body, headers={**headers, 'Content-Type': 'application/json'}, method='PUT')
+          with urllib.request.urlopen(req) as response:
+              result = json.load(response)
+          print('updated commit', result['commit']['sha'], result['commit']['html_url'])
+          PY
           ) > /tmp/r377-api.log 2>&1
           code=$?
           if [ "$code" -ne 0 ]; then
