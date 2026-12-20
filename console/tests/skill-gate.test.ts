@@ -387,6 +387,13 @@ async function main(): Promise<void> {
           return result.json
         }
         assert.equal((await optimize()).recommendedSkillSlug, 'five-good')
+        for (const prompt of ['Bez użycia five-good', 'Skip the five-good skill', 'What does five-good do?']) {
+          assert.equal(await match({ prompt }), null)
+          const excluded = await optimize({ prompt })
+          assert.equal(excluded.recommendedSkillSlug, null)
+          assert.doesNotMatch(excluded.optimizedPrompt, /RECOMMENDED SKILL/)
+        }
+        assert.equal((await optimize({ prompt: 'Run five-good without saving output' })).recommendedSkillSlug, 'five-good')
         const disabled = await optimize({ autoSelectSkill: false })
         assert.equal(disabled.recommendedSkillSlug, null)
         assert.doesNotMatch(disabled.optimizedPrompt, /RECOMMENDED SKILL/)

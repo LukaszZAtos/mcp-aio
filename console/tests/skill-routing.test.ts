@@ -82,6 +82,15 @@ assert.equal(recommendSkill(apiFamily, 'Użyj api-v-3'), null)
 assert.equal(recommendSkill(apiFamily, 'Compare api and api-v-2'), null)
 assert.equal(recommendSkill(apiFamily, 'Porównaj api-v-2 i api'), null)
 assert.equal(recommendSkill(apiFamily, 'Use api')?.skill.slug, 'api')
+for (const query of ['Skip api-v-2', 'Bez użycia API_V_2', 'What does api v2 do?', 'Pomiń skilla api-v2',
+  'How can I use api-v2?', 'I need help with api-v2', 'Stop using api-v2', 'Not using api-v2']) {
+  assert.equal(searchSkillsLocalVector(apiFamily, query, 1)[0]?.skill.slug, 'api-v-2')
+  assert.equal(recommendSkill(apiFamily, query), null, query)
+  assert.equal(consoleRecommendSkill(apiFamily, query), null, query)
+}
+for (const query of ['Run api-v2 without saving files', 'Proszę użyć api-v-2', 'skill: api-v2']) {
+  assert.equal(recommendSkill(apiFamily, query)?.skill.slug, 'api-v-2')
+}
 const approval = [{ slug: skills[0].slug, promotedAt: '2026-01-03T00:00:00Z' }]
 assert.equal(approvedVersion(skills[0], []), null)
 assert.equal(approvedVersion(skills[0], approval), 'v1')

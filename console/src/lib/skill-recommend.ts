@@ -583,6 +583,33 @@ export function buildSkillMatchReason(
   }
 }
 
+// Keep single letters and version digits when matching explicit identifiers.
+function identifier(value: string): string {
+  return normalizePolish(value).split(/[\s/_-]+/).filter(Boolean).join(' ')
+    .replace(/\bv (\d+)\b/g, 'v$1')
+}
+
+// Exact names are enough for search. For automatic selection, require the
+// identifier itself or a request to apply it, not just a mention in prose.
+function requestsSkill(query: string, slug: string): boolean {
+  const phrase = ' ' + identifier(query) + ' '
+  const needle = ' ' + identifier(slug) + ' '
+  if (phrase === needle) return true
+  const i = phrase.indexOf(needle)
+  if (i < 0 || phrase.indexOf(needle, i + 1) >= 0) return false
+  const context = phrase.slice(Math.max(0, i - 120), i).trim()
+  if (/^(?:skill|procedura|workflow)$/.test(context)) return true
+  const prefix = context
+    .replace(/(?: the)? (?:skill|skilla|skillu|procedure|procedury|procedura|workflow)$/, '')
+    .replace(/ the$/, '')
+  const action = prefix.match(/\b(?:use|using|run|apply|invoke|start|with|via|uzyj|uruchom|zastosuj|wykonaj|skorzystaj z|za pomoca|przy pomocy|prosze (?:uzyc|uruchomic|zastosowac))$/)
+  if (!action) return false
+  const before = prefix.slice(0, action.index).trimEnd()
+  if (/\b(?:not|without|instead of|rather than|refrain from|stop|problem|issue|trouble|help|nie|bez|zamiast|problem z)$/.test(before)) return false
+  if (/\bhow (?:to|(?:do|can|should) (?:i|we|you))$/.test(before)) return false
+  return true
+}
+
 export function searchSkillsLocalVector<S extends SkillVectorRecord>(
   skills: S[],
   query: string,
@@ -597,9 +624,6 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
   const ignored = new Set(['the','and','with','for','from','this','that','can','you','how','use','using','please','help','what','write','make','create','build','check','your','into','jest','jak','dla','czy','oraz','napisz','zrob','sprawdz','projektu','projekt','project','plik','file','agent','agenta','skill','mcp'])
   const terms = [...new Set(tokenize(trimmed).filter(t => t.length >= 3 && !ignored.has(t)))]
   const concepts = extractConcepts(trimmed)
-  // Explicit identifiers must preserve single letters and version digits.
-  const identifier = (value: string) => normalizePolish(value).split(/[\s/_-]+/).filter(Boolean).join(' ')
-    .replace(/\bv (\d+)\b/g, 'v$1')
   const phrase = identifier(trimmed)
   if (!phrase) return []
   // Keep the longest identifier at each occurrence. A nested slug
@@ -696,7 +720,10 @@ export function recommendSkill<S extends SkillVectorRecord>(skills: S[], query: 
   if (/\bnie (?:sprawdzaj|sprawdz|weryfikuj|zweryfikuj|wykonuj|wykonaj|rob|zrob|utworz|uzywaj|uzyj|uruchamiaj|uruchom|przywracaj|przywroc|tworz|odtwarzaj)\b/.test(normalized)) return null
   const ranked = searchSkillsLocalVector(skills, query, 30)
   // Only an explicit identifier scores 1. Two named skills still require a choice.
-  if (ranked[0]?.similarity === 1) return ranked[1]?.similarity === 1 ? null : ranked[0]
+  if (ranked[0]?.similarity === 1) {
+    if (ranked[1]?.similarity === 1 || !requestsSkill(query, ranked[0].skill.slug)) return null
+    return ranked[0]
+  }
   // The missing alternative may not be installed. A single result is
   // still not permission to choose between two requested procedures.
   const requested = new Set(extractConcepts(query).filter(c => Object.hasOwn(PROCEDURES, c)))

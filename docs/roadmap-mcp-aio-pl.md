@@ -705,3 +705,24 @@ osobno. Lokalny test 30 odczytów z odstępem 500 ms po każdej odpowiedzi
 dał p95 556,5 ms przed zmianą i 204,6 ms po zmianie. Pierwsze odczyty
 wyniosły odpowiednio 1359,1 i 1121,6 ms. Pomiar produkcyjny po wdrożeniu
 pozostaje do powtórzenia.
+
+### Etap 2. Nazwa skilla w opisie i w poleceniu
+
+Wyszukiwarka nadal pokazuje procedurę wymienioną po nazwie. Automatyczny
+wybór przy dokładnej nazwie wymaga samego identyfikatora lub rozpoznanego
+polecenia użycia. Dwie nazwy i niejednoznaczne odwołania wstrzymują wybór.
+Dotyczy to wspólnej funkcji konsoli i MCP. Ręczne wskazanie wersji pozostaje
+dostępne. Reguły PL i EN mogą pominąć nietypowe sformułowania.
+
+Porównanie z `5e3a7770` w `npm run eval:transfer` objęło cztery nowe
+zestawy regresyjne (delivery, media, museum, garden). Na 80 poleceniach
+liczba błędnych wyborów spadła z 53 do 0, przy 20 poprawnych wyborach w obu
+wariantach. Próby te służyły do strojenia. W osobnej próbie events na 20
+nowych poleceniach oba warianty trafiły 8 razy na 8 próśb o użycie,
+a liczba błędnych wyborów spadła z 10 do 0. To wyniki syntetyczne.
+
+W `npm run eval:skills` zachowano 48/48 trafień i 24/24 wstrzymań.
+`node --import tsx tests/skill-gate.test.ts` sprawdza na zatwierdzonym
+skillu zarówno dobór przez serwer, jak i brak rekomendacji w wyniku
+`trace_optimize_prompt`. Test `tests/skill-routing.test.ts` sprawdza
+wyszukiwanie i wybór przy różnych zapisach numeru wersji.

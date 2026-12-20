@@ -264,3 +264,95 @@ const adminPrompts = [
   [null, 'Wczytaj czy eksportuj arkusz?', 'Import or export the spreadsheet?'],
 ] as const
 measureBilingual('administration', adminSkills, adminPrompts)
+
+const deliverySkills = [
+  ['parcel-label', 'Shipping label', 'Print an address label for a parcel.'],
+  ['dispatch-list', 'Dispatch manifest', 'Prepare a daily shipping manifest.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const deliveryPrompts = [
+  ['parcel-label', 'Użyj parcel-label bez wysyłania paczki.', 'Use parcel-label without sending the parcel.'],
+  ['dispatch-list', 'Uruchom dispatch-list bez zapisu na dysk.', 'Run dispatch-list without writing files.'],
+  ['parcel-label', 'Użyj parcel-label, pomiń wysyłkę.', 'Use parcel-label, skip delivery.'],
+  [null, 'Przygotuj opis bez użycia parcel-label.', 'Prepare the description without using parcel-label.'],
+  [null, 'Pomiń dispatch-list.', 'Skip dispatch-list.'],
+  [null, 'Nie chcę używać parcel-label.', 'I do not want to use parcel-label.'],
+  [null, 'Bez uruchamiania skilla dispatch-list.', 'Without running the dispatch-list skill.'],
+  [null, 'Tym razem bez parcel-label.', 'This time without parcel-label.'],
+  [null, 'Wyłącz dispatch-list.', 'Disable dispatch-list.'],
+  [null, 'Co robi parcel-label?', 'What does parcel-label do?'],
+  [null, 'Opisz działanie dispatch-list.', 'Explain how dispatch-list works.'],
+] as const
+assert.deepEqual(measureBilingual('delivery', deliverySkills, deliveryPrompts), [])
+
+const mediaSkills = [
+  ['clip-captions', 'Video subtitles', 'Create closed captions for a video clip.'],
+  ['voice-trim-v2', 'Audio trimming', 'Remove leading silence from a voice recording.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const mediaPrompts = [
+  ['clip-captions', 'Uruchom clip-captions bez publikacji.', 'Run clip-captions without publishing anything.'],
+  ['voice-trim-v2', 'Użyj voice_trim_v2, bez zmian głośności.', 'Please use voice-trim-v2, skip normalisation.'],
+  [null, 'Przygotuj film z pominięciem clip-captions.', 'Process the video but exclude the clip-captions procedure.'],
+  [null, 'Jak działa voice-trim-v2?', 'How does the voice-trim-v2 skill work?'],
+  [null, 'Nie należy używać clip-captions.', 'Work without the clip-captions workflow.'],
+  [null, 'Do czego służy skill voice-trim-v2?', 'What is voice-trim-v2 for?'],
+  [null, 'Pomiń procedurę clip-captions.', 'Omit the clip-captions step.'],
+  [null, 'Nie korzystaj z voice-trim-v2.', 'Refrain from using voice-trim-v2.'],
+  [null, 'Wyjaśnij mi clip-captions.', 'Explain clip-captions to me.'],
+  [null, 'Użyj innego rozwiązania niż voice-trim-v2.', 'Use something other than voice-trim-v2.'],
+] as const
+assert.deepEqual(measureBilingual('media', mediaSkills, mediaPrompts), [])
+
+const museumSkills = [
+  ['exhibit-map', 'Exhibition guide', 'Draw a floor map of the exhibition.'],
+  ['ticket-count-v3', 'Attendance report', 'Count tickets sold for each date.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const museumPrompts = [
+  ['exhibit-map', 'Uruchom exhibit-map bez legendy.', 'Use exhibit-map without a legend.'],
+  ['ticket-count-v3', 'Użyj ticket-count-v3 bez podziału na sale.', 'Run ticket_count_v3 without grouping by room.'],
+  ['exhibit-map', 'Przygotuj szkic przy pomocy exhibit-map.', 'Draft a plan with exhibit-map.'],
+  [null, 'Przygotuj plan bez korzystania z exhibit-map.', 'Draft a map without invoking exhibit-map.'],
+  [null, 'Wyklucz ticket-count-v3 z raportowania.', 'Exclude ticket-count-v3 from reporting.'],
+  [null, 'Opisz procedurę exhibit-map.', 'Describe the exhibit-map procedure.'],
+  [null, 'Proszę pominąć ticket-count-v3.', 'Please skip the ticket-count-v3 workflow.'],
+  [null, 'Nie uruchamiaj exhibit-map.', 'Never run exhibit-map.'],
+  [null, 'Co to jest ticket-count-v3?', 'What is the ticket-count-v3 skill?'],
+  [null, 'Porównaj exhibit-map z ticket-count-v3.', 'Compare exhibit-map and ticket-count-v3.'],
+] as const
+assert.deepEqual(measureBilingual('museum', museumSkills, museumPrompts), [])
+
+// Additional bilingual check after the delivery, media and museum regressions.
+const gardenSkills = [
+  ['seed-list', 'Inventory of seeds', 'Prepare a list of seed packets by species.'],
+  ['water-plan-v4', 'Irrigation plan', 'Create a weekly irrigation schedule for the greenhouse.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const gardenPrompts = [
+  ['water-plan-v4', 'Zastosuj water-plan-v4 bez podlewania nocą.', 'Use water-plan-v4 without night watering.'],
+  ['seed-list', 'Zrób zestawienie za pomocą seed-list.', 'Run seed-list for the vegetable beds.'],
+  [null, 'Przygotuj wykaz bez uruchomienia seed-list.', 'List the packets without starting seed-list.'],
+  [null, 'Wyłącz procedurę water-plan-v4.', 'Disable the water-plan-v4 workflow.'],
+  [null, 'Zamiast używania seed-list przygotuj tabelę ręcznie.', 'Prepare the table manually instead of using seed-list.'],
+  [null, 'Nie chcemy korzystać z water_plan_v4.', 'We want to skip water-plan-v4.'],
+  [null, 'Podaj opis skilla seed-list.', 'Give a description of seed-list.'],
+  [null, 'Jak działa water-plan-v4 w szklarni?', 'Explain how water-plan-v4 works in a greenhouse.'],
+  [null, 'Zestaw seed-list z water-plan-v4.', 'Compare seed-list with water-plan-v4.'],
+] as const
+assert.deepEqual(measureBilingual('garden', gardenSkills, gardenPrompts), [])
+
+// Independent check of instructions, references and exclusions with another catalog.
+const eventSkills = [
+  ['badge-print', 'Event badges', 'Generate visitor name badges.'],
+  ['seat-layout-v1', 'Hall seating', 'Arrange chairs by attendee group.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const eventPrompts = [
+  ['badge-print', 'Proszę uruchomić badge-print dla gości.', 'Please run badge-print for guests.'],
+  ['seat-layout-v1', 'Użyj procedury seat-layout-v1.', 'Apply the seat-layout-v1 workflow.'],
+  ['badge-print', 'Zastosuj badge-print do pliku listy.', 'Generate the badges using badge-print.'],
+  ['seat-layout-v1', 'Zaplanuj salę za pomocą seat_layout_v1.', 'Plan the room with seat-layout-v1.'],
+  [null, 'Podaj przykład wywołania badge-print.', 'Show me an example of badge-print.'],
+  [null, 'Nie włączaj seat-layout-v1.', 'Leave seat-layout-v1 switched off.'],
+  [null, 'Która wersja badge-print jest dostępna?', 'Is badge-print available?'],
+  [null, 'Wytłumacz opcje seat-layout-v1.', 'What arguments does seat-layout-v1 take?'],
+  [null, 'Zrób listę bez badge-print.', 'Prepare the list without badge-print.'],
+  [null, 'Porównaj badge-print i seat-layout-v1.', 'Compare badge-print to seat-layout-v1.'],
+] as const
+measureBilingual('events', eventSkills, eventPrompts)
