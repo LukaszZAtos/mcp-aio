@@ -2,7 +2,7 @@
   "schema": "continuous-improvement-tasks/v1",
   "purpose": "One place for task classes, R-number keys and task IDs for the Continuous Improvement loop (R326).",
   "classes": ["defect-fix", "guard/test", "evidence/docs", "process/CI", "metadata/adopt"],
-  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof.",
+  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof; round 35 planned tasks from console/docs/research/round35-2026-12.md (R364 measurement and research).",
   "legacyProofLabels": [
     {
       "r": "R309",
@@ -216,6 +216,125 @@
       ],
       "fixes": [],
       "notes": "Round 34 is the path A implementation plan from console/docs/research/federation-brief.md (R351/T109). R352/T112 landed as R358 (upstream store and admin API only; no probe, names, discovery or calls yet; T112 stays keyed by R352 and alsoR covers R358). R354/T114 adds offline name resolution and a serializable map. R353/T113 probes, pins and quarantines upstream catalogs; R361 adds the injected clock, full offline probe test matrix and proof. R357/T117 enforces admission budgets and exposes ready totals. R355/T115 exposes verified catalogs under the bridge policy ceiling. R356/T116 routes verified calls through the bridge policy gate with per-upstream circuits and marked responses. T111 belongs to R344 in round 32; task IDs continue at T112 and R352-R357 are new. No version bump, publish, tag or force push. Tests go in existing suites so the suite count stays 88; no task changes 382 tools in 52 groups. Path B (per-user OAuth) stays blocked on D36."
+    },
+    {
+      "round": 35,
+      "planned": 11,
+      "landed": 0,
+      "tasks": [
+        {
+          "taskIds": ["T118"],
+          "r": "R365",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Negative-path git ext:: remote-helper and credential-leak regression from GHSA-3vc8-qc33-7g2j in existing execution-security tests; no new git tool or dependency",
+          "tests": ["ext:: remote helper blocked", "hostile remote URL refused without secret echo", "R336 rows stay green", "0 helper processes and 0 credential leaks"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T119"],
+          "r": "R366",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Finish ListState coverage on remaining panels (AgentPanelView, LearningView, McpAppsPreviewView, QualityView, OverviewView) and document the four R352 local-section exceptions; no data or route change",
+          "tests": ["ListState coverage at least 47/51 views", "error role alert with retry", "empty role status with action", "i18n gate green", "existing console-views and console-find tests pass"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T120"],
+          "r": "R367",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Deterministic offline federation flow across steps 3-6: probe two fake upstreams, name collision, search/describe, dispatch/Code Mode, untrusted boundary, secret redaction and budget accounting",
+          "tests": ["ready-only discovery and call", "name__2 collision", "canary secret redacted", "untrusted marker present", "600/4000/8000 and 15/30 caps", "static 382/52 and 7 hashes unchanged"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T121"],
+          "r": "R368",
+          "class": "defect-fix",
+          "planned": true,
+          "status": "planned",
+          "summary": "Exercise startup reprobeEnabled through a real listen with injected fake transport: enabled records probe in background, disabled skipped, health answers before probe resolves",
+          "tests": ["health before background probe", "enabled reaches ready or degraded with same pin/names", "disabled skipped", "one probe per enabled record", "start does not block"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T122"],
+          "r": "R369",
+          "class": "defect-fix",
+          "planned": true,
+          "status": "planned",
+          "summary": "Make federation upstream store operations observe the latest persisted record across replicas and test two store instances without restart",
+          "tests": ["second instance sees create/update/disable/delete", "concurrent delete not resurrected", "10-record cap", "no secret on disk or responses"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T123"],
+          "r": "R370",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Sanitized upstream probe failure taxonomy for redirect, timeout, oversize body/list, TLS error, invalid JSON and auth binding; no redirect follow and no secret echo",
+          "tests": ["distinct documented failure codes", "redirect 0 second-origin requests", "5 MiB body, 1 MiB list, 500 entries and timeout caps stay unchanged", "sanitized errors"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T124"],
+          "r": "R371",
+          "class": "defect-fix",
+          "planned": true,
+          "status": "planned",
+          "summary": "Document AGENT_ENV_UPSTREAM_AUTH_URLS URL binding migration and cover bound, unbound, mismatched-host and malformed binding cases offline",
+          "tests": ["bound case succeeds offline", "unbound and mismatch return sanitized code with no request", "malformed binding refused", "no env value in response/log/disk"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T125"],
+          "r": "R372",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Deterministic concurrent-probe budget race under the 30-tool / 8,000-token global caps; loser degraded and ready totals never exceed caps",
+          "tests": ["one probe wins last slot", "loser degraded global_tool_limit or global_budget_exceeded", "ready totals <= 30 upstream tools / 8000 tokens", "one-step worst case <= 10000 tokens"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T126"],
+          "r": "R373",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "planned",
+          "summary": "Refresh MCP 2027-03-30 watchlist before the 2027-01-15 soft freeze with dated 2026-12-20 read of spec, SEPs, conformance 0.2.0 and next review date 2027-01-08",
+          "tests": ["every open row has date/source/status", "no stale latest claim", "verify:docs links and anchors pass"],
+          "gates": ["cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T127"],
+          "r": "R374",
+          "class": "process/CI",
+          "planned": true,
+          "status": "planned",
+          "summary": "Make official conformance audit summary reproducible and machine-checked with a summary/exit check and parser test for pinned 0.2.0 baseline; keep live suite manual until D15",
+          "tests": ["parser accepts 192/1 + 82/0 + auth 2/2 + baseline 1 matched", "synthetic unexpected failure rejected", "docs give one copyable command", "no workflow job or baseline change"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T128"],
+          "r": "R375",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Host-practice progressive discovery regression: gateway schema stays in 1%-5% of 200k window, upstream discovery keeps static tools/list order and 7 hashes, discovered tools append through search/describe",
+          "tests": ["gateway <= 5% of 200k and >= 1%", "7 static prefix hashes byte-identical with zero upstream", "tool_search 8-hit delta bounded", "deterministic order across repeats and restarts"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        }
+      ],
+      "fixes": [],
+      "notes": "Round 35 is planned from console/docs/research/round35-2026-12.md after the R364 measurement on 34804ed7. 11 planned tasks T118-T128 (R365-R375), all status planned. Classes: 3 defect-fix (R368, R369, R371), 6 guard/test (R365, R366, R367, R370, R372, R375), 1 evidence/docs (R373) and 1 process/CI (R374), so evidence/docs + process/CI total 2, within the cap. R365 covers the 2026-12-18 reference-server advisory negative path; R366 ListState coverage (42/51 currently); R367 federation steps 3-6 end-to-end; R368/R369/R370/R371/R372 cover R358/R361 residual risks; R373 spec watchlist before 2027-01-15; R374 conformance repeatability without changing the baseline or adding a workflow job; R375 host-practice progressive discovery regression. R347 stays open/blocked on npm SDK 2.6.1; D36/D37 and publish decisions are unchanged. No version, threshold, tool/count, workflow or dependency change."
     }
   ]
 }
