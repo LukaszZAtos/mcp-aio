@@ -286,6 +286,23 @@ async function runGeminiTurn(input: {
   }
 }
 
+function rejectsJsonFormat(raw: string): boolean {
+  let message = raw
+  try {
+    const body = JSON.parse(raw)
+    const error = body?.error ?? body
+    if (error?.param != null && !['response_format', 'response_format.type'].includes(error.param)) return false
+    if (error?.param && ['unsupported_parameter', 'unsupported_value'].includes(error.code)) return true
+    message = typeof error === 'string' ? error : error?.message
+  } catch {
+    // Some compatible providers return a plain-text rejection.
+  }
+  if (typeof message !== 'string') return false
+  const reason = message.toLowerCase().replace(/['"`]/g, '')
+  return /\bresponse_format(?:\.type)? (?:of type json_object )?(?:is )?(?:unsupported|not supported|not available|not allowed)\b/.test(reason)
+    || /\b(?:does not support|unsupported parameter:|unknown parameter:|unrecognized request argument supplied:) response_format\b/.test(reason)
+}
+
 async function runOpenAiCompatibleTurn(input: {
   provider: InferenceProviderRecord
   apiKey: string
@@ -362,14 +379,15 @@ async function runOpenAiCompatibleTurn(input: {
     })
 
   let res = await doRequest(body)
-  // Some OpenAI-compatible routers/models don't support response_format: json_object -> retry once without it
-  if (!res.ok && input.jsonMode && (res.status === 400 || res.status === 422)) {
+  let rawText = await res.text()
+  // Only replay an explicitly rejected format, within the original deadline.
+  if (input.jsonMode && (res.status === 400 || res.status === 422) && rejectsJsonFormat(rawText)) {
     const fallbackBody = { ...body }
     delete fallbackBody.response_format
     res = await doRequest(fallbackBody)
+    rawText = await res.text()
   }
 
-  const rawText = await res.text()
   if (!res.ok) {
     throw new Error(`${input.provider.name} API error (HTTP ${res.status}): ${redactText(rawText).slice(0, 400)}`)
   }

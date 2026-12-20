@@ -187,3 +187,15 @@ Wynik z 2026-12-20 dla `node --import tsx scripts/memory-recall-eval.mts --gate 
 na 406 plikach i 5588 fragmentach wyniósł 67,5% recall@1 oraz 87,5% recall@5.
 Mediana czasu wyszukiwania wyniosła 120,842 ms, a p95 164,06 ms.
 Wszystkie cztery progi przeszły bez zmiany zestawu pytań.
+
+### Etap 7. Liczba wywołań dostawcy
+
+W katalogu console uruchom `node --import tsx tests/inference-retry.test.ts`.
+Serwer HTTP na 127.0.0.1 rejestruje każde odebrane żądanie z routera
+zgodnego z OpenAI. Przed zmianą HTTP 400 dla błędnego modelu powodował dwa
+żądania w trybie JSON. Po zmianie 400 i 422 dla błędnego modelu, 429, 500,
+502, 503 oraz brak odpowiedzi po odebraniu całego żądania dają po jednym
+POST. Tylko jawne odrzucenie formatu przez 400 lub 422 pozwala na jedną
+próbę bez response_format w ramach pierwotnego limitu czasu.
+Test potwierdza liczbę wywołań i odczyt zużycia tokenów z odpowiedzi
+serwera zastępczego. Nie mierzy rozliczeń zewnętrznego dostawcy.
