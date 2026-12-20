@@ -467,7 +467,7 @@
     {
       "round": 37,
       "planned": 7,
-      "landed": 1,
+      "landed": 2,
       "tasks": [
         {
           "taskIds": ["T140"],
@@ -484,10 +484,10 @@
           "r": "R413",
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
-          "summary": "Untrusted boundary for stored trace, interaction-log and outcome query outputs (trace_query, interaction_log_query, outcome_query)",
-          "tests": ["each query tool is in the external-content list", "one compact marker and sanitised free text per result", "no new tool, group or threshold"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "status": "landed",
+          "summary": "Untrusted boundary for stored trace, interaction-log and outcome query outputs: trace_query, interaction_log_query and outcome_query sanitised and marked; shipped in round 37 second delivery",
+          "tests": ["all three stored query tools are in the external-content list", "one compact _untrustedContent marker with dataOnly, source and 64-hex hash per result", "plain text output ends with one UNTRUSTED_CONTENT marker line", "end-to-end trace_query keeps event keys/order and meta while neutralising args", "end-to-end interaction_log_query keeps entry keys/order and memory/partition arrays while neutralising content and argsSummary", "end-to-end outcome_query keeps record/evidence keys/order, summary, failures and nested details while neutralising note and messages", "382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
         },
         {
           "taskIds": ["T142"],
@@ -574,7 +574,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+      "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted) and T141/R413 in the second delivery (stored trace, interaction-log and outcome query outputs marked untrusted). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }

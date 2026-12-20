@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Stored trace, interaction and outcome output as untrusted data (R413 / T141)
+
+- Extend the shared untrusted-content boundary to stored query outputs: `trace_query`, `interaction_log_query` and `outcome_query` now sanitise prompt injection and carry the compact `_untrustedContent` marker when they return free text written earlier by other agents or upstreams. Structured fields, keys and key order stay intact; plain text gets one trailing marker line. Add three offline end-to-end tests through the real app, stores and MCP `tools/call` path in the existing `console/tests/execution-security.test.ts` suite (88 suites stay 88, 382 tools in 52 groups, no new tool, group, limit or version change). Proof: `console/docs/proof/r413-stored-output-untrusted.md`.
+
 ### SEP-3371 conformance requirement watchlist (R408 / T136)
 
 - Add a dated, per-requirement watchlist for the 36 SEP-3371 requirements in conformance PR #632: `docs/mcp-conformance-watchlist.md` and machine-readable `docs/mcp-conformance-watchlist.json`. Each row records the requirement text, check ID or excluded reason, state today, earliest possible binding date (2027-03-30), server areas (tools, resources, prompts, events, auth, discovery), current impact and what we would do, with dated links to SEP PR #3371, conformance PR #632 at head `40edbdd` and the pinned conformance 0.2.0 baseline. The parser/checker `scripts/mcp-conformance-watchlist.mts --check` reports 36 requirements (19 tested, 11 not testable over the wire, 6 excluded by choice), keeps the pinned 0.2.0 baseline at one entry, confirms no conformance workflow job was added while D15 is open, and fails when a requirement is marked `resolved` without both implementation and test evidence. Section 12c in `tests/transport-conformance.test.ts` covers the real watchlist and rejected synthetic resolved rows; 88 suites and 382 tools in 52 groups stay unchanged. No tool, gate limit, version, workflow or live conformance run changed. Proof: `console/docs/proof/t136-conformance-watchlist.md`.

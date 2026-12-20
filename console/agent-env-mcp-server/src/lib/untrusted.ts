@@ -66,6 +66,11 @@ const EXTERNAL_CONTENT_TOOLS = new Set([
   'sandbox_exec',
   'sandbox_run',
   'sandbox_vm_eval',
+  // R413: stored trace, interaction-log and outcome text written by other
+  // agents or upstreams is untrusted when read back.
+  'trace_query',
+  'interaction_log_query',
+  'outcome_query',
 ])
 
 export function isExternalContentTool(name: string): boolean {

@@ -13,7 +13,7 @@ resources, and a wider injection corpus with semantic controls.
 
 | Surface | Where the boundary runs | Marker |
 | --- | --- | --- |
-| Tool results | `markUntrustedResult` in the runtime, for tools in the external-content list (`fs_read`, `fs_list`, `fs_grep`, web/HTTP/browser, `tool_search`, bridges, mail, `artifact_list`, `artifact_read`, `artifact_grep`, and the repository git/test/sandbox outputs `git_status`, `git_diff`, `git_log`, `test_detect`, `test_run`, `test_failures`, `test_rerun_failed`, `sandbox_exec`, `sandbox_run`, `sandbox_vm_eval`) | `_untrustedContent` object in JSON and `structuredContent`; `[UNTRUSTED_CONTENT source=<tool>]` appended to plain text |
+| Tool results | `markUntrustedResult` in the runtime, for tools in the external-content list (`fs_read`, `fs_list`, `fs_grep`, web/HTTP/browser, `tool_search`, bridges, mail, `artifact_list`, `artifact_read`, `artifact_grep`, the repository git/test/sandbox outputs `git_status`, `git_diff`, `git_log`, `test_detect`, `test_run`, `test_failures`, `test_rerun_failed`, `sandbox_exec`, `sandbox_run`, `sandbox_vm_eval`, and the stored query outputs `trace_query`, `interaction_log_query`, `outcome_query`) | `_untrustedContent` object in JSON and `structuredContent`; `[UNTRUSTED_CONTENT source=<tool>]` appended to plain text |
 | `resources/read` | `markUntrustedResourceResult` / `registerGuardedResource`, wrapped around every resource registered in `resources.ts` | JSON objects get `_untrustedContent`; plain text and Markdown get the short trailer with `hash`; binary `blob` entries keep exact bytes/data URL and get `_meta._untrustedContent`; resource list names/descriptions are cleaned |
 | Artifacts | The shared resource wrapper for `agentenv://artifacts`, `agentenv://artifacts/<id>` and `agentenv://artifacts/<id>/content`; `artifact_list`, `artifact_read` and `artifact_grep` through the tool path | Same as resources/tools; source `artifact:resource` for resources and the tool name for tools |
 | Feedback | `markUntrustedObject` on `GET /api/feedback` and the review response; persisted fields in `feedback.jsonl` | `_untrustedContent` while `reviewStatus` is `new` or `quarantined`; status fields always present |
@@ -96,6 +96,20 @@ is added. JSON results keep their fields and add the compact
 phrases, fake tool headers and `[SYSTEM]` labels are neutralised by the shared
 sanitizer before the model sees them. Error results (`isError: true`) are
 unchanged, and the R110 limits, marker shape and provenance stay the same.
+
+## Stored trace, interaction and outcome output (R413)
+
+Stored free text read back from earlier sessions, other agents or upstreams is
+also untrusted data: a trace `args`/`error` field, an interaction-log `content`
+or `argsSummary`, and an outcome `note`, `evidence` or failure message can
+carry an instruction planted by an earlier caller. `markUntrustedResult` now
+runs for `trace_query`, `interaction_log_query` and `outcome_query` through
+the existing runtime boundary; no new tool or group is added. Injection
+phrases, fake tool headers and `[SYSTEM]` labels are neutralised before the
+model sees them. JSON results keep their structure, keys and key order and add
+one compact `_untrustedContent` marker at the root; plain text gets one
+trailing marker line. Error results (`isError: true`) are unchanged, and the
+R110 limits, marker shape and provenance stay the same.
 
 ## `resources/read` and raw MCP content
 
