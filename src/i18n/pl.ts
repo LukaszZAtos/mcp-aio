@@ -79,7 +79,7 @@ export const pl: Copy = {
   shots: {
     overview: {
       alt: 'Przegląd w motywie fosforowym: tabela narzędzi według grup, ostatnie ślady z 0 błędów, streszczenie wykonawcze agenta i konfiguracja klienta MCP dla profilu coding.',
-      caption: 'Przegląd: tabela narzędzi według grup, ostatnie ślady z 0 błędów, streszczenie wykonawcze agenta i profil coding, który utrzymuje 40 narzędzi w kontekście.',
+      caption: `Przegląd: tabela narzędzi według grup, ostatnie ślady z 0 błędów, streszczenie wykonawcze agenta i profil coding, który utrzymuje ${fmt(MEASURED.manifest.coding.tools)} narzędzi w kontekście.`,
     },
   },
   hero: {
@@ -189,7 +189,7 @@ export const pl: Copy = {
   profiles: {
     gateway: { label: 'Gateway', blurb: `${fmt(MEASURED.manifest.gateway.tools)} narzędzi gateway w kontekście, cały katalog za tool_search.` },
     minimal: { label: 'Minimalny', blurb: 'Pamięć, umiejętności, środowisko i źródła. Najmniejszy schemat, jaki ma sens.' },
-    coding: { label: 'Kodowanie', blurb: 'Pliki, git, testy, piaskownica, pamięć, umiejętności i artefakty: 40 narzędzi.' },
+    coding: { label: 'Kodowanie', blurb: `Pliki, git, testy, piaskownica, pamięć, umiejętności i artefakty: ${fmt(MEASURED.manifest.coding.tools)} narzędzi.` },
     orchestrator: { label: 'Orkiestrator', blurb: 'Dzierżawy ścieżek, kontrakty, cele i przekazania dla kilku agentów w jednym folderze.' },
     research: { label: 'Badania', blurb: 'RAG, graf wiedzy, sieć, HTTP, podpowiedzi i źródła, tylko do odczytu.' },
     ops: { label: 'Operacje', blurb: 'Ślady, budżet, przepływy pracy, automatyzacje, SQLite i most MCP.' },

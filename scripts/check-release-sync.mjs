@@ -1,0 +1,82 @@
+/*
+  Site release sync gate.
+
+  Fails when:
+  - console/CHANGELOG.md has a released version newer than the site footer
+    (FACTS.version in src/facts.ts or PRODUCT.version in src/product.ts);
+  - the generated site release history does not contain the last two
+    CHANGELOG entries (or is stale against CHANGELOG.md);
+  - the site tool count or context cost differs from check:facts
+    (scripts/check-facts.mjs run against the local checkout).
+
+  node scripts/check-release-sync.mjs
+*/
+import { spawnSync } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { evaluateReleaseSync } from './lib/release-history.mjs'
+
+const scriptDir = dirname(fileURLToPath(import.meta.url))
+const root = resolve(process.env.MCP_AIO_DIR || process.cwd())
+const factsPath = join(root, 'src/facts.ts')
+const productPath = join(root, 'src/product.ts')
+const historyPath = join(root, 'src/release-history.generated.json')
+const changelogPath = join(root, 'console/CHANGELOG.md')
+const factsScript = join(scriptDir, 'check-facts.mjs')
+
+const [changelog, historyText, factsSource, productSource] = await Promise.all([
+  readFile(changelogPath, 'utf8'),
+  readFile(historyPath, 'utf8').catch(() => ''),
+  readFile(factsPath, 'utf8'),
+  readFile(productPath, 'utf8').catch(() => ''),
+])
+
+let history = null
+try {
+  history = historyText ? JSON.parse(historyText) : null
+} catch {
+  history = null
+}
+const factsVersion = factsSource.match(/version:\s*'([^']+)'/)?.[1]
+const productVersion = productSource.match(/version:\s*'([^']+)'/)?.[1]
+
+const factsRun = spawnSync(process.execPath, [factsScript], {
+  cwd: root,
+  encoding: 'utf8',
+  timeout: 120_000,
+  env: { ...process.env, MCP_AIO_DIR: root, NO_UPDATE_NOTIFIER: '1' },
+})
+const factsOutput = `${factsRun.stdout ?? ''}${factsRun.stderr ?? ''}`
+const checkFacts = {
+  ok: !factsRun.error && factsRun.status === 0,
+  exitCode: factsRun.status,
+  command: 'MCP_AIO_DIR=. node scripts/check-facts.mjs',
+  output: factsRun.error ? `${factsOutput}\n${String(factsRun.error)}` : factsOutput,
+}
+
+const result = evaluateReleaseSync({
+  changelog,
+  history,
+  factsVersion,
+  productVersion,
+  checkFacts,
+})
+
+if (result.ok) {
+  console.log(`ok   CHANGELOG.md latest ${result.latest.version} (${result.latest.date}) is not newer than the site footer ${factsVersion} (product ${productVersion ?? 'missing'})`)
+  for (const line of result.details) console.log(`ok   ${line}`)
+  if (!result.details.some((line) => line.includes('last two CHANGELOG entries'))) {
+    console.log('ok   history contains last two CHANGELOG entries')
+  }
+  console.log(`ok   site tool count and context cost match check:facts (${result.changelogCount} releases from CHANGELOG.md)`)
+  console.log('Site release sync: PASS')
+  process.exit(0)
+}
+
+console.error(`FAIL Site release sync: ${result.failures.length} problem(s)`)
+for (const failure of result.failures) console.error(`  - ${failure}`)
+for (const line of result.details) console.error(`  ${line}`)
+console.error('Site release sync: FAIL')
+process.exit(1)

@@ -60,6 +60,7 @@ export const FEDERATION_PROBE = {
   maxResponseBytes: 5 * 1024 * 1024,
   maxToolsListBytes: 1024 * 1024,
   maxListEntries: 500,
+  maxDescriptionChars: 350,
   defaultTimeoutMs: 10_000,
   maxTimeoutMs: 30_000,
   blocked: ['loopback', 'private', 'link-local', 'cloud-metadata'] as const,

@@ -61,7 +61,9 @@ for (const name of await readdir(join(DIST, 'assets')).catch(() => [])) {
 const refs = new Set()
 for (const name of built) {
   const text = await readFile(join(DIST, name), 'utf8').catch(() => '')
-  for (const m of text.matchAll(/\/images\/[A-Za-z0-9._@/-]+\.(?:png|webp|jpg|jpeg|svg|avif)/g)) refs.add(m[0].replace(/^\/images\//, ''))
+  /* A page reference is root-relative (`"/images/...`), not a prose path such
+     as `public/images/console-overview.png` quoted in release history text. */
+  for (const m of text.matchAll(/(?<![A-Za-z0-9._/-])\/images\/[A-Za-z0-9._@/-]+\.(?:png|webp|jpg|jpeg|svg|avif)/g)) refs.add(m[0].replace(/^\/images\//, ''))
 }
 
 const content = await readFile('src/content.ts', 'utf8')

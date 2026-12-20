@@ -5,11 +5,15 @@
  *   npx tsx tests/site-context-optimizer-data.test.ts
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_MEASUREMENT } from '../../src/context-optimizer-data.ts'
+import { evaluateReleaseSync, parseChangelog } from '../../scripts/lib/release-history.mjs'
+import { COST_PROFILES } from '../../src/cost-data.ts'
+import { FACTS, MEASURED } from '../../src/facts.ts'
 import {
   FEDERATION_APPROVAL, FEDERATION_DOCS, FEDERATION_LIMITS, FEDERATION_LIVE,
   FEDERATION_MEASUREMENT, FEDERATION_PROBE, FEDERATION_PROFILES, FEDERATION_STATES,
@@ -343,6 +347,9 @@ async function main(): Promise<void> {
   assert.equal(FEDERATION_PROBE.port, 443)
   assert.equal(FEDERATION_PROBE.defaultTimeoutMs, 10_000)
   assert.equal(FEDERATION_PROBE.maxTimeoutMs, 30_000)
+  assert.equal(FEDERATION_PROBE.maxDescriptionChars, 350)
+  const toolSurfaceSource = await read('console/agent-env-mcp-server/src/lib/tool-surface.ts')
+  assert.ok(toolSurfaceSource.includes(`MAX_DESCRIPTION_CHARS = ${FEDERATION_PROBE.maxDescriptionChars}`), 'federation description cap matches the server source')
   for (const code of [
     'redirect_rejected:3xx', 'tls_failed', 'timeout', 'payload_too_large', 'invalid_jsonrpc',
     'blocked_target:scheme', 'blocked_target:port', 'blocked_target:private_ip',
@@ -374,17 +381,136 @@ async function main(): Promise<void> {
     return (mod as Record<string, any>)[`lazy${code[0]!.toUpperCase()}${code.slice(1)}`]
   }
   const fedCopies: Record<string, any> = {}
+  const releaseCopies: Record<string, any> = {}
   for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
     const lazy = await federationCopy(code)
     fedCopies[code] = lazy.federation
-    const release = lazy.releases.items.find((item: any) => item.version === '0.1.73')
-    assert.ok(release, `${code} release history has 0.1.73`)
-    for (const term of ['tool_search', 'git', 'ext::', 'R366']) {
-      assert.ok(`${release.title} ${release.body}`.includes(term), `${code} 0.1.73 release mentions ${term}`)
-    }
+    releaseCopies[code] = lazy.releases
     const footer = await read(`src/i18n/${code}.ts`)
     assert.ok(footer.includes("href: '/#federation'"), `${code} footer links federation`)
   }
+
+  // R377: release history is generated from console/CHANGELOG.md only.
+  const changelogSource = await read('console/CHANGELOG.md')
+  const releaseHistory = JSON.parse(await read('src/release-history.generated.json'))
+  const parsedReleases = parseChangelog(changelogSource)
+  assert.equal(releaseHistory.source, 'console/CHANGELOG.md', 'history names CHANGELOG.md as its only source')
+  assert.deepEqual(releaseHistory.releases, parsedReleases, 'generated history equals the parsed CHANGELOG.md entries')
+  assert.equal(parsedReleases[0].version, '0.1.73')
+  assert.equal(parsedReleases[0].date, '2026-12-20')
+  assert.deepEqual(
+    parsedReleases.slice(0, 2).map((entry: any) => [entry.version, entry.date]),
+    [['0.1.73', '2026-12-20'], ['0.1.72', '2026-12-16']],
+    'last two CHANGELOG entries are present',
+  )
+  const latestEntry = JSON.stringify(parsedReleases[0])
+  for (const term of ['fs_grep', 'Skill selection', 'Skill imports', 'R369']) {
+    assert.ok(latestEntry.includes(term), `0.1.73 generated entry stays as written in CHANGELOG (${term})`)
+  }
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    assert.equal(releaseCopies[code].items, undefined, `${code} releases copy has no hand-kept items`)
+    assert.deepEqual(
+      shape(releaseCopies[code]),
+      shape(releaseCopies.en),
+      `${code} releases labels have the same key shape as EN`,
+    )
+    assert.ok(typeof releaseCopies[code].title === 'string' && releaseCopies[code].title.length > 0, `${code} releases heading is translated from a key`)
+    if (code !== 'en') assert.notEqual(releaseCopies[code].title, releaseCopies.en.title, `${code} releases heading is translated`)
+    const copySource = await read(`src/i18n/copy/lazy-${code}.ts`)
+    const block = copySource.slice(copySource.indexOf('  releases: {'), copySource.indexOf('    guarantee: {', copySource.indexOf('  releases: {')))
+    assert.ok(block.length > 0, `${code} releases block exists`)
+    assert.ok(!/\b\d+\.\d+\.\d+\b/.test(block), `${code} releases copy has no hand-kept version numbers`)
+  }
+  const releasesSection = await read('src/sections/Releases.tsx')
+  assert.ok(releasesSection.includes("from '../release-history.generated.json'"), 'Releases reads the generated history')
+  assert.ok(!/\b0\.1\.\d+\b/.test(releasesSection), 'Releases component has no hand-kept version')
+  assert.ok(releasesSection.includes('data-release-version') && releasesSection.includes('dateTime={item.date}'), 'Releases renders version and date from generated data')
+  assert.ok(releasesSection.includes('change.heading') && releasesSection.includes('change.blocks'), 'Releases renders the CHANGELOG change list')
+
+  // R377: feature numbers compare with their single sources of truth.
+  assert.equal(FACTS.tools, MEASURED.manifest.full.tools, 'FACTS.tools matches the full manifest profile')
+  assert.equal(COST_PROFILES.length, FACTS.profiles, 'cost-data has one row per client profile')
+  for (const row of COST_PROFILES) {
+    const manifest = (MEASURED.manifest as Record<string, { tools: number; tokens: number }>)[row.id]
+    assert.ok(manifest, `src/facts.ts MEASURED.manifest has ${row.id}`)
+    assert.equal(row.tools, manifest.tools, `${row.id}: src/cost-data.ts tools match MEASURED.manifest`)
+    assert.equal(row.tokens, manifest.tokens, `${row.id}: src/cost-data.ts tokens match MEASURED.manifest`)
+  }
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const mod = await import(`../../src/i18n/${code}.ts`)
+    const copy = (mod as Record<string, any>)[code]
+    const expectedTools = String(MEASURED.manifest.coding.tools)
+    assert.ok(copy.profiles.coding.blurb.includes(expectedTools), `${code} coding blurb uses the manifest tool count`)
+    assert.ok(copy.shots.overview.caption.includes(expectedTools), `${code} hero caption uses the manifest tool count`)
+  }
+  const federationNumbers = [
+    FEDERATION_PROFILES.find((row) => row.id === 'gateway')!.measured,
+    FEDERATION_PROFILES.find((row) => row.id === 'tool_search')!.measured,
+    FEDERATION_PROFILES.find((row) => row.id === 'full')!.measured,
+    FEDERATION_PROFILES.find((row) => row.id === 'worstCase')!.measured,
+    FEDERATION_LIMITS.tokensPerTool,
+    FEDERATION_LIMITS.tokensPerServer,
+    FEDERATION_LIMITS.tokensTotal,
+    FEDERATION_MEASUREMENT.records,
+    FEDERATION_MEASUREMENT.entriesPerRecord,
+    FEDERATION_MEASUREMENT.readyEntries,
+    FEDERATION_LIVE.recordedProofMs,
+    FEDERATION_LIVE.probeMs,
+    FEDERATION_PROBE.port,
+    FEDERATION_PROBE.maxListEntries,
+    FEDERATION_PROBE.maxDescriptionChars,
+  ]
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const digits = JSON.stringify(fedCopies[code]).replace(/\D+/g, '')
+    for (const value of federationNumbers) {
+      assert.ok(digits.includes(String(value)), `${code} federation copy keeps source number ${value}`)
+    }
+  }
+
+  // R377: Site release sync gate (local logic plus the real CLI).
+  const factsSourceText = await read('src/facts.ts')
+  const productSourceText = await read('src/product.ts')
+  const factsVersion = factsSourceText.match(/version:\s*'([^']+)'/)?.[1]
+  const productVersion = productSourceText.match(/version:\s*'([^']+)'/)?.[1]
+  const base = {
+    changelog: changelogSource,
+    history: releaseHistory,
+    factsVersion,
+    productVersion,
+    checkFacts: { ok: true, exitCode: 0, command: 'check:facts', output: '' },
+  }
+  assert.equal(evaluateReleaseSync(base).ok, true, 'current tree passes Site release sync')
+  const bumped = evaluateReleaseSync({
+    ...base,
+    changelog: `## 0.1.74 - 2026-12-21\n\n### Fake release\n\nFake text.\n\n${changelogSource}`,
+  })
+  assert.equal(bumped.ok, false, 'a newer CHANGELOG version fails the gate')
+  assert.ok(bumped.failures.some((line: string) => line.includes('0.1.74') && line.includes('newer than the site footer')), 'gate names the newer version and the footer')
+  const missingLastTwo = evaluateReleaseSync({
+    ...base,
+    history: { source: releaseHistory.source, releases: releaseHistory.releases.filter((entry: any) => !['0.1.73', '0.1.72'].includes(entry.version)) },
+  })
+  assert.equal(missingLastTwo.ok, false, 'missing last two CHANGELOG entries fail the gate')
+  assert.ok(missingLastTwo.failures.some((line: string) => line.includes('0.1.73')))
+  assert.ok(missingLastTwo.failures.some((line: string) => line.includes('0.1.72')))
+  const wrongFacts = evaluateReleaseSync({
+    ...base,
+    checkFacts: { ok: false, exitCode: 1, command: 'check:facts', output: 'FAIL tools page=383 repo=382' },
+  })
+  assert.equal(wrongFacts.ok, false, 'a tool count or context cost difference from check:facts fails the gate')
+  assert.ok(wrongFacts.failures.some((line: string) => line.includes('tool count or context cost differs from check:facts')))
+  const gateRun = spawnSync(process.execPath, [join(root, 'scripts', 'check-release-sync.mjs')], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 120_000,
+    env: { ...process.env, MCP_AIO_DIR: root, NO_UPDATE_NOTIFIER: '1' },
+  })
+  assert.equal(gateRun.status, 0, `Site release sync CLI passes: ${gateRun.stdout}${gateRun.stderr}`)
+  assert.match(gateRun.stdout, /Site release sync: PASS/)
+
+  console.log(
+    'site release sync tests: generated history matches CHANGELOG.md, last two entries present in six languages, gate red on newer version/missing history/check:facts drift and green on the current tree',
+  )
   const fedShape = shape(fedCopies.en)
   const fedTerms = [
     'R365', 'R368', 'context_budget', 'ready', 'degraded', 'streamable-http',

@@ -68,7 +68,7 @@ export const en = {
   shots: {
     overview: {
       alt: 'Overview in phosphor: tools by group, recent traces with 0 errors, the executive summary and MCP client config for the coding profile.',
-      caption: 'Overview: tools by group, recent traces with 0 errors, the executive summary and the coding profile with 40 tools in context.',
+      caption: `Overview: tools by group, recent traces with 0 errors, the executive summary and the coding profile with ${MEASURED.manifest.coding.tools} tools in context.`,
     },
   },
   hero: {
@@ -178,7 +178,7 @@ export const en = {
   profiles: {
     gateway: { label: 'Gateway', blurb: `${MEASURED.manifest.gateway.tools} gateway tools in context, the whole catalogue behind tool_search.` },
     minimal: { label: 'Minimal', blurb: 'Memory, skills, environment and sources. The smallest schema worth having.' },
-    coding: { label: 'Coding', blurb: 'Files, git, test, sandbox, memory, skills and artifacts: 40 tools.' },
+    coding: { label: 'Coding', blurb: `Files, git, test, sandbox, memory, skills and artifacts: ${MEASURED.manifest.coding.tools} tools.` },
     orchestrator: { label: 'Orchestrator', blurb: 'Path leases, contracts, goals and handovers for several agents on one folder.' },
     research: { label: 'Research', blurb: 'RAG, knowledge graph, web, HTTP, prompts and sources, read-only.' },
     ops: { label: 'Ops', blurb: 'Traces, budget, workflows, automations, SQLite and the MCP bridge.' },

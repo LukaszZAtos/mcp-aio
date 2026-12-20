@@ -25,7 +25,6 @@ import { fileURLToPath } from 'node:url'
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = join(consoleRoot, '..')
 const tsxCli = join(consoleRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs')
-
 interface ArtifactCheck {
   id: string
   artifact: string
@@ -88,6 +87,7 @@ const checks: ArtifactCheck[] = [
     args: [tsxCli, 'scripts/context-cost-ci.mts', '--recorded'],
     cwd: consoleRoot,
   },
+  { id: 'site-release-history', artifact: 'src/release-history.generated.json', fix: 'node scripts/release-history.mjs', command: 'node scripts/release-history.mjs --check', args: [join(repoRoot, 'scripts', 'release-history.mjs'), '--check'], cwd: repoRoot },
   {
     id: 'site-build-id',
     artifact: 'src/build-id.ts',

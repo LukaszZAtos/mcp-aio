@@ -73,7 +73,7 @@ export const fr: Copy = {
   shots: {
     overview: {
       alt: 'Vue d’ensemble dans le thème phosphore\u00A0: tableau des outils par groupe, traces récentes avec 0 erreur, résumé exécutif de l’agent et configuration du client MCP pour le profil programmation.',
-      caption: 'Vue d’ensemble\u00A0: le tableau des outils par groupe, les traces récentes avec 0 erreur, le résumé exécutif de l’agent et le profil programmation qui garde 40 outils en contexte.',
+      caption: `Vue d’ensemble\u00A0: le tableau des outils par groupe, les traces récentes avec 0 erreur, le résumé exécutif de l’agent et le profil programmation qui garde ${fmt(MEASURED.manifest.coding.tools)} outils en contexte.`,
     },
   },
   hero: {
@@ -183,7 +183,7 @@ export const fr: Copy = {
   profiles: {
     gateway: { label: 'Passerelle', blurb: `${MEASURED.manifest.gateway.tools} outils passerelle en contexte, tout le catalogue derrière tool_search.` },
     minimal: { label: 'Minimal', blurb: 'Mémoire, compétences, environnement et sources. Le plus petit schéma qui vaille la peine.' },
-    coding: { label: 'Programmation', blurb: 'Fichiers, git, tests, bac à sable, mémoire, compétences et artefacts\u00A0: 40 outils.' },
+    coding: { label: 'Programmation', blurb: `Fichiers, git, tests, bac à sable, mémoire, compétences et artefacts\u00A0: ${fmt(MEASURED.manifest.coding.tools)} outils.` },
     orchestrator: { label: 'Orchestrateur', blurb: 'Baux de chemin, contrats, objectifs et passations pour plusieurs agents sur un dossier.' },
     research: { label: 'Recherche', blurb: 'RAG, graphe de connaissances, web, HTTP, invites et sources, en lecture seule.' },
     ops: { label: 'Ops', blurb: 'Traces, budget, flux de travail, automatisations, SQLite et pont MCP.' },

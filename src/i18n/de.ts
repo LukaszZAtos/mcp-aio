@@ -69,7 +69,7 @@ export const de: Copy = {
   shots: {
     overview: {
       alt: 'Übersicht im Phosphor-Theme: die Tabelle der Werkzeuge je Gruppe, aktuelle Traces mit 0 Fehlern, die Executive Summary des Agenten und die MCP-Client-Konfiguration für das Coding-Profil.',
-      caption: 'Übersicht: die Tabelle der Werkzeuge je Gruppe, aktuelle Traces mit 0 Fehlern, die Executive Summary des Agenten und das Coding-Profil, das 40 Werkzeuge im Kontext hält.',
+      caption: `Übersicht: die Tabelle der Werkzeuge je Gruppe, aktuelle Traces mit 0 Fehlern, die Executive Summary des Agenten und das Coding-Profil, das ${fmt(MEASURED.manifest.coding.tools)} Werkzeuge im Kontext hält.`,
     },
   },
   hero: {
@@ -179,7 +179,7 @@ export const de: Copy = {
   profiles: {
     gateway: { label: 'Gateway', blurb: `${MEASURED.manifest.gateway.tools} Gateway-Werkzeuge im Kontext, der ganze Katalog hinter tool_search.` },
     minimal: { label: 'Minimal', blurb: 'Gedächtnis, Skills, Umgebung und Quellen. Das kleinste Schema, das sich lohnt.' },
-    coding: { label: 'Coding', blurb: 'Dateien, Git, Test, Sandbox, Gedächtnis, Skills und Artefakte: 40 Werkzeuge.' },
+    coding: { label: 'Coding', blurb: `Dateien, Git, Test, Sandbox, Gedächtnis, Skills und Artefakte: ${fmt(MEASURED.manifest.coding.tools)} Werkzeuge.` },
     orchestrator: { label: 'Orchestrator', blurb: 'Pfad-Leases, Verträge, Ziele und Übergaben für mehrere Agenten in einem Ordner.' },
     research: { label: 'Research', blurb: 'RAG, Wissensgraph, Web, HTTP, Prompts und Quellen, schreibgeschützt.' },
     ops: { label: 'Ops', blurb: 'Traces, Budget, Workflows, Automatisierungen, SQLite und die MCP-Brücke.' },

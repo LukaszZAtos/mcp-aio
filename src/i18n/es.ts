@@ -75,7 +75,7 @@ export const es: Copy = {
   shots: {
     overview: {
       alt: 'Vista general en el tema phosphor: la tabla de herramientas por grupo, trazas recientes con 0 errores, el resumen ejecutivo del agente y la configuración del cliente MCP para el perfil de programación.',
-      caption: 'Vista general: la tabla de herramientas por grupo, trazas recientes con 0 errores, el resumen ejecutivo del agente y el perfil de programación que mantiene 40 herramientas en contexto.',
+      caption: `Vista general: la tabla de herramientas por grupo, trazas recientes con 0 errores, el resumen ejecutivo del agente y el perfil de programación que mantiene ${fmt(MEASURED.manifest.coding.tools)} herramientas en contexto.`,
     },
   },
   hero: {
@@ -185,7 +185,7 @@ export const es: Copy = {
   profiles: {
     gateway: { label: 'Gateway', blurb: `${fmt(MEASURED.manifest.gateway.tools)} herramientas de gateway en contexto, todo el catálogo detrás de tool_search.` },
     minimal: { label: 'Mínimo', blurb: 'Memoria, habilidades, entorno y fuentes. El esquema más pequeño que merece la pena.' },
-    coding: { label: 'Programación', blurb: 'Archivos, git, pruebas, sandbox, memoria, habilidades y artefactos: 40 herramientas.' },
+    coding: { label: 'Programación', blurb: `Archivos, git, pruebas, sandbox, memoria, habilidades y artefactos: ${fmt(MEASURED.manifest.coding.tools)} herramientas.` },
     orchestrator: { label: 'Orquestador', blurb: 'Concesiones de rutas, contratos, objetivos y traspasos para varios agentes en una carpeta.' },
     research: { label: 'Investigación', blurb: 'RAG, grafo de conocimiento, web, HTTP, prompts y fuentes, en solo lectura.' },
     ops: { label: 'Operaciones', blurb: 'Trazas, presupuesto, flujos de trabajo, automatizaciones, SQLite y el puente MCP.' },
