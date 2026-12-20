@@ -10,6 +10,7 @@
  *   npx tsx tests/restart-continuity.test.ts
  */
 import assert from 'node:assert/strict'
+import { startupTiming } from '../src/server/startup-timing.js'
 import { createHash, generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
 import { once } from 'node:events'
@@ -687,7 +688,30 @@ async function runFederationUpstreamListenReprobeTests(): Promise<void> {
     toolsLists.clear()
 
     const { createMcpAioApp, listenWithUpstreamReprobe, consoleBindHost } = await import('../server.js')
-    appObj = await createMcpAioApp(testConfig(dir), { disableScheduler: true, upstreams: upstreamOptions })
+    const warnings: string[] = []
+    const fast = startupTiming(() => 4999, message => warnings.push(message))
+    fast('listen')
+    assert.equal(warnings.length, 0)
+    let clock = 200
+    const phase = startupTiming(() => clock, message => warnings.push(message))
+    phase('modules')
+    appObj = await createMcpAioApp(testConfig(dir), {
+      disableScheduler: true,
+      upstreams: upstreamOptions,
+      startupPhase: label => { clock += 100; phase(label) },
+    })
+    phase('routes')
+    clock = 5000
+    phase('listen')
+    phase('listen')
+    assert.equal(warnings.length, 1)
+    const startup = JSON.parse(warnings[0]!)
+    assert.equal(startup.msg, 'console_startup_slow')
+    assert.equal(startup.durationMs, 5000)
+    assert.deepEqual(startup.phasesMs, {
+      modules: 200, home: 100, migration: 100, setup: 100, init: 100, integrity: 100,
+      seed: 100, extensions: 100, routes: 0, listen: 4100,
+    })
     assert.equal(calls.length, 0, 'creating the app and store start must not probe')
     let resolveStarted!: () => void
     const started = new Promise<void>(resolve => { resolveStarted = resolve })

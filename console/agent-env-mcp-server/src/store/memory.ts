@@ -224,7 +224,7 @@ export class MemoryStore {
 
   private async readRecordFile(filePath: string, key: string, writerLocked: boolean): Promise<MemoryRecord | null> {
     const raw = await readTextFile(filePath)
-    if (!raw) return null
+    if (raw === null) return null
     let parsed: unknown
     try {
       parsed = JSON.parse(raw)

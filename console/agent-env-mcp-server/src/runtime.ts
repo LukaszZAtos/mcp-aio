@@ -967,12 +967,19 @@ export async function prepareAgentHome(cfg: Config = config): Promise<void> {
 
 export async function createUnifiedStores(
   cfg: Config = config,
-  options?: { allowLocalBridge?: boolean; allowLocalInference?: boolean; upstreams?: UpstreamStoreOptions },
+  options?: {
+    allowLocalBridge?: boolean
+    allowLocalInference?: boolean
+    upstreams?: UpstreamStoreOptions
+    startupPhase?: (phase: 'home' | 'migration' | 'setup' | 'init' | 'integrity') => void
+  },
 ): Promise<UnifiedStores> {
   await prepareAgentHome(cfg)
+  options?.startupPhase?.('home')
   // Move every store forward before a store reads it. A home from a newer
   // release throws here, before anything is written.
   await migrateAgentHome(cfg.home)
+  options?.startupPhase?.('migration')
   const memory = new MemoryStore(cfg.memoryDir)
   const skills = new SkillStore(cfg.skillsDir)
   const handovers = new HandoverStore(cfg.handoversDir)
@@ -1133,6 +1140,7 @@ export async function createUnifiedStores(
   const complianceBrainstorming = new ComplianceAndBrainstormingStore(join(cfg.home, 'compliance-brainstorming.json'))
   const coordinationHub = new AgentCoordinationAndEnvHubStore(join(cfg.home, 'agent-coordination-hub.json'))
 
+  options?.startupPhase?.('setup')
   await Promise.all([
     memory.init(),
     skills.init(),
@@ -1191,6 +1199,7 @@ export async function createUnifiedStores(
     complianceBrainstorming.init(),
     coordinationHub.init(),
   ])
+  options?.startupPhase?.('init')
 
   // One read of every per-record store at startup: an unreadable record moves
   // to quarantine now, before a write could overwrite it, and the log says how
@@ -1204,6 +1213,7 @@ export async function createUnifiedStores(
     artifacts.scanCorruption(),
     startupOutcomes.scanCorruption(),
   ])
+  options?.startupPhase?.('integrity')
   const startupCorrupt = corruptionSummary()
   if (startupCorrupt.count > 0 && !loggedQuarantineHomes.has(cfg.home)) {
     loggedQuarantineHomes.add(cfg.home)

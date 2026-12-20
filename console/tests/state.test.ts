@@ -17,6 +17,7 @@ import { PriceStore, RouteStore, ReceiptStore } from '../agent-env-mcp-server/sr
 import { UsageLearningStore } from '../agent-env-mcp-server/src/store/usage-learning.js'
 import { SandboxStore } from '../agent-env-mcp-server/src/store/sandboxes.js'
 import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
+import { HandoverStore } from '../agent-env-mcp-server/src/store/handovers.js'
 import { MemoryStore } from '../agent-env-mcp-server/src/store/memory.js'
 import { registerMemoryTools } from '../agent-env-mcp-server/src/tools/memory.js'
 import { WorkflowStore } from '../agent-env-mcp-server/src/store/workflows.js'
@@ -30,6 +31,7 @@ import { DojoTemplateLibraryStore } from '../agent-env-mcp-server/src/store/dojo
 import { corruptionSummary } from '../agent-env-mcp-server/src/store/quarantine.js'
 import {
   inspectAgentHome,
+  assertSkillSchemaNotNewer,
   migrateAgentHome,
   readSchemaManifest,
   SchemaTooNewError,
@@ -91,6 +93,28 @@ const currentTokens = (extra: Record<string, unknown> = {}): string =>
     null,
     2,
   ) + '\n'
+
+{
+  const home = join(root, 'skill-version-migration')
+  const legacy = '---\nname: Old\nschema_version: 0\ndescription: old\n---\n\nschema_version: 42\n'
+  const duplicate = '---\nschema_version: 1\nschema_version: 1\nname: Duplicate\n---\n\nBody\n'
+  const future = '---\nschema_version: 1\nschema_version: 9\nname: Future\n---\n'
+  await put(home, 'skills/legacy/SKILL.md', legacy)
+  await put(home, 'skills/duplicate/SKILL.md', duplicate)
+  await mkdir(join(home, 'skills/empty'), { recursive: true })
+  const report = await migrateAgentHome(home)
+  assert.equal(report.entries.filter(e => e.kind === 'skill').length, 2)
+  assert.equal(await readFile(join(home, 'skills/legacy/SKILL.md'), 'utf8'), legacy.replace('version: 0', 'version: 1'))
+  assert.equal(await readFile(join(home, 'skills/duplicate/SKILL.md'), 'utf8'), duplicate.replace('schema_version: 1\n', ''))
+  assert.equal((await migrateAgentHome(home)).migrated, 0)
+  assert.throws(() => assertSkillSchemaNotNewer(future, 'SKILL.md'), SchemaTooNewError)
+  await put(home, 'skills/z-future/SKILL.md', future)
+  await put(home, 'skills/legacy/SKILL.md', legacy)
+  await assert.rejects(migrateAgentHome(home), SchemaTooNewError)
+  assert.equal(await readFile(join(home, 'skills/legacy/SKILL.md'), 'utf8'), legacy)
+  assert.equal(await readFile(join(home, 'skills/z-future/SKILL.md'), 'utf8'), future)
+  await rm(home, { recursive: true })
+}
 
 // 1. Three older file shapes migrate: unversioned JSON records (tokens/apps),
 // old schema version 0 tasks, and a SKILL.md without schema_version.
@@ -1877,15 +1901,38 @@ let sourceHome = ''
     assert.equal((await reopened.list()).length, phase !== 'before' ? 2 : 1)
   }
 
+  // A concurrent handover repair must survive a stale scan and be returned.
+  for (const broken of ['{', '{}', '']) {
+    const directory = join(root, 'handover-repair-' + broken.length)
+    const reader = new HandoverStore(directory)
+    const writer = new HandoverStore(directory)
+    await writer.init()
+    await writeFile(join(directory, 'repair.json'), broken)
+    const hook = reader as unknown as { quarantine: (...args: unknown[]) => Promise<unknown> }
+    const original = hook.quarantine.bind(reader)
+    let repaired = false
+    hook.quarantine = async (...args) => {
+      if (!repaired) {
+        repaired = true
+        await writer.save({ sessionId: 'repair', agent: 'test', title: 'replacement', summary: 'fixed' })
+      }
+      return original(...args)
+    }
+    const rows = await reader.list()
+    assert.ok(repaired)
+    assert.equal((await writer.list())[0]?.title, 'replacement')
+    assert.equal(rows[0]?.title, 'replacement')
+  }
+
   // Pause after parsing corrupt bytes and let a second store repair the file
   // before the reader tries to move it. Never quarantine the replacement.
-  for (const mode of ['get', 'list'] as const) {
+  for (const mode of ['get', 'list', 'empty'] as const) {
     const directory = join(root, 'memory-quarantine-race-' + mode)
     const reader = new MemoryStore(directory)
     const writer = new MemoryStore(directory)
     await writer.set('note', 'original')
     const name = (await readdir(directory)).find(entry => entry.endsWith('.json'))!
-    await writeFile(join(directory, name), mode === 'get' ? '{' : '{}')
+    await writeFile(join(directory, name), mode === 'get' ? '{' : mode === 'empty' ? '' : '{}')
     const hook = reader as unknown as { quarantine: (...args: unknown[]) => Promise<unknown> }
     const original = hook.quarantine.bind(reader)
     let repaired = false

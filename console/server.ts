@@ -107,6 +107,7 @@ import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
 import { registerConsolidatedRoutes } from './src/server/consolidated-routes.js'
 import { previousAssets } from './src/server/previous-assets.js'
+import { startupTiming } from './src/server/startup-timing.js'
 import { observeDashboardRead } from './src/server/dashboard-read.js'
 import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
@@ -644,6 +645,7 @@ export async function createMcpAioApp(
     allowLocalBridge?: boolean
     allowLocalInference?: boolean
     disableScheduler?: boolean
+    startupPhase?: ReturnType<typeof startupTiming>
     /** Clock for the login failure window only. */
     authThrottleNow?: () => number
     mcpLegacy?: Partial<LegacyMcpLimits>
@@ -664,11 +666,13 @@ export async function createMcpAioApp(
     allowLocalBridge: options?.allowLocalBridge,
     allowLocalInference: options?.allowLocalInference,
     upstreams: options?.upstreams,
+    startupPhase: options?.startupPhase,
   })
   stores.webhooks.start()
   const autoUpdate = new AutoUpdateManager(baseConfig.home, options?.autoUpdate)
   startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
+  options?.startupPhase?.('seed')
   startupDiag('seed-done')
   // The Git view renders this fixed demo repository, never a diff of the
   // product checkout: that diff depends on the working tree of each machine.
@@ -692,6 +696,7 @@ export async function createMcpAioApp(
   await memoryFusionStore.init(stores)
   const tracePromptOptimizer = new TracePromptOptimizerStore(stores.config.home)
   await tracePromptOptimizer.init()
+  options?.startupPhase?.('extensions')
   const resourceGovernor = new GlobalResourceGovernorService(stores, collabStore, (runId) => runner.requestCancel(runId))
   runner.setGovernorGuard((runId, sessionId, stepIndex) =>
     resourceGovernor.checkRunExecutionAllowance(runId, sessionId, stepIndex),
@@ -15430,13 +15435,16 @@ export function consoleBindHost(env: NodeJS.ProcessEnv): string {
 }
 
 async function startServer() {
+  const startupPhase = startupTiming()
+  startupPhase('modules')
   startupDiag('server-start')
   // R180: a rejected promise in a background consumer must not stop the
   // process. Log it and keep serving the console behind the proxy.
   process.on('unhandledRejection', (reason) => {
     logSafeError('[unhandled-rejection]', reason, { includeMessage: true })
   })
-  const { app, stores, autoUpdate, stopBackground } = await createMcpAioApp()
+  const { app, stores, autoUpdate, stopBackground } = await createMcpAioApp(undefined, { startupPhase })
+  startupPhase('routes')
   startupDiag('app-ready')
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
   const httpServer = createHttpServer(app)
@@ -15501,6 +15509,7 @@ async function startServer() {
 
   const bindHost = consoleBindHost(process.env)
   listenWithUpstreamReprobe(httpServer, port, bindHost, stores.upstreams, () => {
+    startupPhase('listen')
     startupDiag('listening')
     // R317: NODE_COMPILE_CACHE is off by default. When an operator opts in by
     // setting that environment variable, persist the V8 compile cache after the

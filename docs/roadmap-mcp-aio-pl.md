@@ -1152,6 +1152,15 @@ usługi. Brak identyfikatora sam w sobie nie ustala przyczyny. Pośrednik może
 zastąpić odpowiedź, a proces może zakończyć się przed zapisem zdarzenia.
 Przy domyślnym poziomie logowania szybkie odpowiedzi 200 nie dodają wpisów.
 
+Gdy konsola zaczyna nasłuchiwać po co najmniej 5 sekundach od startu
+procesu Node, emituje raz wpis `console_startup_slow`. Pole `durationMs`
+podaje czas od startu do nasłuchu, a `processCpuMs` sumę czasu CPU procesu.
+W `phasesMs` sprawdź przede wszystkim ładowanie modułów (`modules`),
+planowanie i wykonanie migracji (`migration`), równoległą inicjalizację
+magazynów (`init`) i sprawdzanie spójności plików (`integrity`).
+Wpis powstaje po otwarciu portu. Nie obejmuje zatrzymania poprzedniej wersji
+ani startu zakończonego awarią przed otwarciem portu.
+
 Aby powtórzyć pomiar z katalogu `console`, ustaw w środowisku
 `MCP_DASHBOARD_TOKEN` z uprawnieniami administratora i podaj zaufany adres
 konsoli w poleceniu `node scripts/dashboard-probe.mjs https://mcp.example.org`.

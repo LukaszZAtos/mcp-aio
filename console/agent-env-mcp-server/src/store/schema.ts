@@ -147,12 +147,23 @@ export async function readSchemaManifest(home: string): Promise<SchemaManifest |
   return null
 }
 
+const skillVersionLine = /^schema_version:[ \t]*(\d+)[ \t]*$/
+
+function skillVersions(body: string) {
+  const lines = body.split(/\r?\n/)
+  const versions = lines.flatMap(line => {
+    const value = skillVersionLine.exec(line)
+    return value ? [Number(value[1])] : []
+  })
+  const from = versions.length ? versions.reduce((max, value) => Math.max(max, value)) : null
+  return { lines, from, count: versions.length }
+}
+
 /** Reads the schema_version of a SKILL.md frontmatter, or null when absent/unreadable. */
 export function skillSchemaVersion(raw: string): number | null {
   const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(raw)
   if (!match) return null
-  const versionLine = /^schema_version:\s*(\d+)\s*$/m.exec(match[1] ?? '')
-  return versionLine ? Number.parseInt(versionLine[1]!, 10) : null
+  return skillVersions(match[1] ?? '').from
 }
 
 export function assertSkillSchemaNotNewer(raw: string, file: string): number | null {
@@ -193,8 +204,7 @@ async function listSkillFiles(home: string): Promise<string[]> {
   for (const entry of entries) {
     if (!entry.isDirectory() || entry.name.startsWith('.')) continue
     const file = join(skillsDir, entry.name, 'SKILL.md')
-    const raw = await readTextFile(file)
-    if (raw !== null) out.push(file)
+    out.push(file)
   }
   return out.sort()
 }
@@ -337,18 +347,27 @@ async function planSkillDocument(home: string, filePath: string, raw: string, co
   }
   const body = match[1] ?? ''
   const rest = match[2] ?? ''
-  const versionLine = /^schema_version:\s*(\d+)\s*$/m.exec(body)
-  if (versionLine) {
-    const from = Number.parseInt(versionLine[1]!, 10)
+  // Older migrations could emit the key twice. Check every occurrence
+  // before repairing duplicates so a newer schema cannot be hidden.
+  const newline = raw.startsWith('---\r\n') ? '\r\n' : '\n'
+  const { lines, from, count } = skillVersions(body)
+  if (from !== null) {
     if (from > STORE_SCHEMA_VERSION) {
       return {
         entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'refuse', reason: 'written by a newer release' },
       }
     }
-    if (from < STORE_SCHEMA_VERSION) {
+    if (from < STORE_SCHEMA_VERSION || count > 1) {
+      let replaced = false
+      const updated = lines.flatMap(line => {
+        if (!skillVersionLine.test(line)) return [line]
+        if (replaced) return []
+        replaced = true
+        return [`schema_version: ${STORE_SCHEMA_VERSION}`]
+      })
       return {
-        entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'migrate', reason: 'older schema' },
-        next: `---\nschema_version: ${STORE_SCHEMA_VERSION}\n${body.replace(/^schema_version:\s*\d+\s*$/m, `schema_version: ${STORE_SCHEMA_VERSION}`)}\n---${rest}`,
+        entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'migrate', reason: count > 1 ? 'duplicate schema version' : 'older schema' },
+        next: ['---', ...updated, '---'].join(newline) + rest,
       }
     }
     return { entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'none' } }
@@ -415,12 +434,19 @@ async function planAgentHome(home: string, dryRun: boolean): Promise<{ report: S
     entries.push(planJsonlDocument(home, filePath, raw).entry)
   }
 
-  for (const filePath of await listSkillFiles(home)) {
-    const raw = await readTextFile(filePath)
-    if (raw === null) continue
-    const plan = await planSkillDocument(home, filePath, raw, context)
-    entries.push(plan.entry)
-    if (plan.next) writes.push({ file: filePath, next: plan.next })
+  // Bound simultaneous reads and retain deterministic migration order.
+  const skills = await listSkillFiles(home)
+  const batchSize = 4
+  for (let i = 0; i < skills.length; i += batchSize) {
+    const batch = await Promise.all(skills.slice(i, i + batchSize).map(async filePath => {
+      const raw = await readTextFile(filePath)
+      return raw === null ? null : { filePath, plan: await planSkillDocument(home, filePath, raw, context) }
+    }))
+    for (const item of batch) {
+      if (!item) continue
+      entries.push(item.plan.entry)
+      if (item.plan.next) writes.push({ file: item.filePath, next: item.plan.next })
+    }
   }
 
   const refused = entries.filter((entry) => entry.action === 'refuse')

@@ -73,7 +73,11 @@ export class HandoverStore {
     return this.corruption()
   }
 
-  private async quarantine(filePath: string, key: string, reason: 'invalid JSON' | 'record does not match the schema'): Promise<void> {
+  private async quarantine(filePath: string, key: string, reason: 'invalid JSON' | 'record does not match the schema', writerLocked: boolean): Promise<HandoverRecord | null> {
+    // A save may have replaced the invalid file since the scan read it.
+    if (!writerLocked) {
+      return withLock(this.lockDir, `handover-${key}`, () => this.readRecord(filePath, key, true))
+    }
     await quarantineFile({
       store: 'handovers',
       key,
@@ -81,6 +85,20 @@ export class HandoverStore {
       reason,
       quarantineDir: quarantineDirFor(this.dir, 'handovers'),
     })
+    return null
+  }
+
+  private async readRecord(filePath: string, key: string, writerLocked: boolean): Promise<HandoverRecord | null> {
+    const raw = await readTextFile(filePath)
+    if (raw === null) return null
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      return this.quarantine(filePath, key, 'invalid JSON', writerLocked)
+    }
+    return normalizeHandoverRecord(parsed) ??
+      this.quarantine(filePath, key, 'record does not match the schema', writerLocked)
   }
 
   async save(input: {
@@ -96,19 +114,7 @@ export class HandoverStore {
     const safeSession = slugify(input.sessionId, 'session')
     return withLock(this.lockDir, `handover-${safeSession}`, async () => {
       const filePath = join(this.dir, `${safeSession}.json`)
-      const existingRaw = await readTextFile(filePath)
-      let existing: HandoverRecord | null = null
-      if (existingRaw) {
-        try {
-          existing = normalizeHandoverRecord(JSON.parse(existingRaw))
-        } catch {
-          existing = null
-        }
-        if (!existing) {
-          // Keep the unreadable copy before this save writes a fresh record.
-          await this.quarantine(filePath, safeSession, 'invalid JSON')
-        }
-      }
+      const existing = await this.readRecord(filePath, safeSession, true)
       const done = (input.done ?? []).filter(Boolean)
       const next = (input.next ?? []).filter(Boolean)
       const blockers = (input.blockers ?? []).filter(Boolean)
@@ -153,21 +159,8 @@ export class HandoverStore {
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
       const filePath = join(this.dir, entry.name)
-      const raw = await readTextFile(filePath)
-      if (!raw) continue
-      const key = entry.name.replace(/\.json$/i, '')
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(raw)
-      } catch {
-        await this.quarantine(filePath, key, 'invalid JSON')
-        continue
-      }
-      const record = normalizeHandoverRecord(parsed)
-      if (!record) {
-        await this.quarantine(filePath, key, 'record does not match the schema')
-        continue
-      }
+      const record = await this.readRecord(filePath, entry.name.slice(0, -5), false)
+      if (!record) continue
       yield record
     }
   }
