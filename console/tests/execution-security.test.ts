@@ -20,6 +20,8 @@
 import assert from 'node:assert/strict'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
 import { probeUpstream, type ProbeClock } from '../agent-env-mcp-server/src/federation/probe.js'
+import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-server/src/federation/test-factory.js'
+import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/validation.js'
 import type { UpstreamRecord } from '../agent-env-mcp-server/src/federation/store.js'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -2578,10 +2580,24 @@ async function testR365ProbeRealSocketAndErrors(): Promise<void> {
     status: 'probing', createdAt: '', updatedAt: '',
   })
   const localProbe = (extra: Record<string, unknown> = {}) =>
-    probeUpstream(record(socketUrl), [], { allowLocal: true, timeoutMs: 500, ...extra })
+    probeUpstreamForTest(record(socketUrl), [], { timeoutMs: 500, ...extra })
   try {
-    // Real streamable-http socket: initialize, initialized notification, tools/list.
+    // R368: production code has no local switch and refuses loopback before any request.
     mode = 'good'; socketRequests = 0
+    assert.deepEqual(await probeUpstream(record(socketUrl), [], {}), { status: 'degraded', reason: 'blocked_target:loopback' })
+    assert.deepEqual(
+      await probeUpstream(record(socketUrl), [], { allowLocal: true, timeoutMs: 200 } as never),
+      { status: 'degraded', reason: 'blocked_target:loopback' },
+      'a production caller cannot pass an allowLocal switch',
+    )
+    await assert.rejects(
+      () => validateUpstreamUrl(socketUrl, { allowLocal: true, resolveHost: async () => [{ address: '93.184.216.34', family: 4 }] } as never),
+      { code: 'UPSTREAM_INVALID_URL' },
+      'admin URL validation cannot pass an allowLocal switch',
+    )
+    assert.equal(socketRequests, 0, 'blocked production attempts must not reach the local socket')
+
+    // Real streamable-http socket through the test factory hook.
     const good = await localProbe()
     assert.equal(good.status, 'ready', JSON.stringify(good))
     assert.deepEqual(good.tools.map(t => t.resolvedName), ['local__lookup'])
@@ -3222,12 +3238,12 @@ async function testR329FetchRedirectEscape(): Promise<void> {
   const dataRedirect = await makeRedirectServer('data:text/plain,R329_DATA_SECRET')
   try {
     await assert.rejects(
-      () => fetchGuarded(fileRedirect.url, { timeoutMs: 3_000 }, { allowLocal: true }),
+      () => fetchGuardedForTest(fileRedirect.url, { timeoutMs: 3_000 }),
       /only http:\/\/ and https:\/\/ URLs are allowed/i,
       'a redirect to file:// must be refused',
     )
     await assert.rejects(
-      () => fetchGuarded(dataRedirect.url, { timeoutMs: 3_000 }, { allowLocal: true }),
+      () => fetchGuardedForTest(dataRedirect.url, { timeoutMs: 3_000 }),
       /only http:\/\/ and https:\/\/ URLs are allowed/i,
       'a redirect to data: must be refused',
     )

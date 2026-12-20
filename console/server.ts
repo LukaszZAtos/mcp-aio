@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import { appendFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { parse as parseQueryString } from 'node:querystring'
@@ -8445,34 +8446,48 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 500, { code: 'UPSTREAM_STORE_ERROR', error: 'The upstream store operation failed.' })
   }
 
+  // R368: an audit write failure is never silent. Write the event to the
+  // fallback log in AGENT_ENV_HOME and keep `auditDegraded` visible in every
+  // admin response and in GET /upstream.
+  const auditFallbackFile = join(stores.config.home, 'audit-fallback.jsonl')
+  let auditDegraded = false
   const recordUpstreamAudit = async (
     req: Request, action: string, record: { id: string; pin?: string; pendingDigest?: string }, digest?: string | null,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
     const actor = caller?.label || (caller?.role ?? 'admin')
     const at = new Date().toISOString()
     const recordedDigest = digest !== undefined ? digest : (record.pin ?? record.pendingDigest ?? null)
-    try {
-      stores.traces.record({
-        ts: at, sessionId: 'federation-audit', agent: actor, kind: 'tool',
-        tool: `federation_upstream_${action}`, status: 'ok',
-        meta: { audit: true, group: 'federation', action, actor, at, recordId: record.id, digest: recordedDigest },
-      })
-      await stores.traces.waitForPending()
-    } catch {
-      // Audit failures must not hide a completed admin change.
+    const event = {
+      ts: at, sessionId: 'federation-audit', agent: actor, kind: 'tool' as const,
+      tool: `federation_upstream_${action}`, status: 'ok' as const,
+      meta: { audit: true, group: 'federation', action, actor, at, recordId: record.id, digest: recordedDigest },
     }
+    try {
+      stores.traces.record(event)
+      await stores.traces.waitForPendingStrict()
+    } catch {
+      auditDegraded = true
+      try {
+        await ensureDir(stores.config.home)
+        await appendFile(auditFallbackFile, `${JSON.stringify({ ...event, fallback: true })}\n`, 'utf8')
+      } catch {
+        console.error('[federation] audit fallback log write failed')
+      }
+    }
+    return auditDegraded
   }
 
   app.post('/upstream', requireScope('admin'), async (req, res) => {
     try {
       const result = await stores.upstreams.upsert(req.body)
       const upstream = publicUpstreamRecord(result.record)
-      await recordUpstreamAudit(req, result.action, result.record)
+      const auditDegraded = await recordUpstreamAudit(req, result.action, result.record)
       sendRedactedJson(res, result.created ? 201 : 200, {
         upstream,
         created: result.created,
         action: result.action,
+        auditDegraded,
       })
     } catch (error) {
       sendUpstreamError(res, error)
@@ -8489,8 +8504,8 @@ export async function createMcpAioApp(
       }
       const upstream = await stores.upstreams.probe(req.params.id!, body.approveDigest)
       const action = body.approveDigest === undefined ? 'probe' : 'approveDigest'
-      await recordUpstreamAudit(req, action, upstream)
-      sendRedactedJson(res, 200, { upstream })
+      const auditDegraded = await recordUpstreamAudit(req, action, upstream)
+      sendRedactedJson(res, 200, { upstream, auditDegraded })
     } catch (error) {
       sendUpstreamError(res, error)
     }
@@ -8499,8 +8514,8 @@ export async function createMcpAioApp(
   app.post('/upstream/:id/suspect', requireScope('admin'), async (req, res) => {
     try {
       const upstream = await stores.upstreams.markSuspect(req.params.id!)
-      await recordUpstreamAudit(req, 'suspect', upstream)
-      sendRedactedJson(res, 200, { upstream })
+      const auditDegraded = await recordUpstreamAudit(req, 'suspect', upstream)
+      sendRedactedJson(res, 200, { upstream, auditDegraded })
     } catch (error) {
       sendUpstreamError(res, error)
     }
@@ -8509,8 +8524,8 @@ export async function createMcpAioApp(
   app.post('/upstream/:id/quarantine', requireScope('admin'), async (req, res) => {
     try {
       const upstream = await stores.upstreams.markSuspect(req.params.id!)
-      await recordUpstreamAudit(req, 'quarantine', upstream)
-      sendRedactedJson(res, 200, { upstream })
+      const auditDegraded = await recordUpstreamAudit(req, 'quarantine', upstream)
+      sendRedactedJson(res, 200, { upstream, auditDegraded })
     } catch (error) {
       sendUpstreamError(res, error)
     }
@@ -8519,8 +8534,8 @@ export async function createMcpAioApp(
   app.post('/upstream/:id/approve', requireScope('admin'), async (req, res) => {
     try {
       const upstream = await stores.upstreams.approveSuspect(req.params.id!)
-      await recordUpstreamAudit(req, 'approve', upstream)
-      sendRedactedJson(res, 200, { upstream })
+      const auditDegraded = await recordUpstreamAudit(req, 'approve', upstream)
+      sendRedactedJson(res, 200, { upstream, auditDegraded })
     } catch (error) {
       sendUpstreamError(res, error)
     }
@@ -8529,8 +8544,8 @@ export async function createMcpAioApp(
   app.post('/upstream/:id/pin', requireScope('admin'), async (req, res) => {
     try {
       const upstream = await stores.upstreams.pin(req.params.id!)
-      await recordUpstreamAudit(req, 'pin', upstream, upstream.pin ?? null)
-      sendRedactedJson(res, 200, { upstream })
+      const auditDegraded = await recordUpstreamAudit(req, 'pin', upstream, upstream.pin ?? null)
+      sendRedactedJson(res, 200, { upstream, auditDegraded })
     } catch (error) {
       sendUpstreamError(res, error)
     }
@@ -8544,6 +8559,7 @@ export async function createMcpAioApp(
         totals: readyUsage(upstreams),
         count: upstreams.length,
         limit: UPSTREAM_LIMIT,
+        auditDegraded,
       })
     } catch (error) {
       sendUpstreamError(res, error)
@@ -8554,8 +8570,8 @@ export async function createMcpAioApp(
     try {
       const previous = await stores.upstreams.get(req.params.id!)
       const outcome = await stores.upstreams.remove(req.params.id!)
-      if (previous) await recordUpstreamAudit(req, 'delete', previous)
-      sendRedactedJson(res, 200, outcome)
+      const degraded = previous ? await recordUpstreamAudit(req, 'delete', previous) : auditDegraded
+      sendRedactedJson(res, 200, { ...outcome, auditDegraded: degraded })
     } catch (error) {
       sendUpstreamError(res, error)
     }

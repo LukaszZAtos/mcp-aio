@@ -331,6 +331,11 @@ export class TraceStore {
     await this.writeQueue.catch(() => {})
   }
 
+  /** R368: wait for the queued write and propagate a failed append to the caller. */
+  async waitForPendingStrict(): Promise<void> {
+    await this.writeQueue
+  }
+
   private async loadAll(): Promise<TraceEvent[]> {
     if (this.loading) return (await this.loading).slice()
     this.loading = this.loadAllUncached().finally(() => {

@@ -54,6 +54,8 @@ export interface UpstreamRecord {
   failure?: string
   /** R365: raised as suspect / quarantined; hidden and not callable until approved. */
   suspect?: boolean
+  /** R368: approved offline from the kept snapshot; degraded and not callable until a good probe. */
+  unverified?: boolean
   probeLease?: { nonce: string; until: number }
   snapshot?: Extract<Awaited<ReturnType<typeof prepareUpstreamSnapshot>>, { status: 'ready' }>
 }
@@ -72,7 +74,7 @@ export interface UpstreamStoreOptions {
   now?: () => Date
   /** Test hook for deterministic IDs. */
   generateId?: () => string
-  probe?: Pick<ProbeOptions, 'transport' | 'env' | 'timeoutMs' | 'clock' | 'allowLocal'>
+  probe?: Pick<ProbeOptions, 'transport' | 'env' | 'timeoutMs' | 'clock'>
 }
 
 interface UpstreamFile {
@@ -108,8 +110,8 @@ function isStoredUpstream(value: unknown): value is UpstreamRecord {
         snapshot.catalogTokens > UPSTREAM_BUDGET.serverTokens) return false
   }
   if (record.status === 'ready') {
-    if (suspect || !record.enabled || snapshot === undefined) return false
-  } else if (snapshot !== undefined && !suspect) return false
+    if (suspect || record.unverified === true || !record.enabled || snapshot === undefined) return false
+  } else if (snapshot !== undefined && !suspect && record.unverified !== true) return false
   if (suspect && record.status === 'ready') return false
   return (
     typeof record.id === 'string' &&
@@ -127,6 +129,7 @@ function isStoredUpstream(value: unknown): value is UpstreamRecord {
     (record.pendingDigest === undefined || (typeof record.pendingDigest === 'string' && /^[a-f0-9]{64}$/.test(record.pendingDigest))) &&
     (record.failure === undefined || (typeof record.failure === 'string' && /^[a-z0-9_:-]{1,128}$/.test(record.failure))) &&
     (record.suspect === undefined || typeof record.suspect === 'boolean') &&
+    (record.unverified === undefined || typeof record.unverified === 'boolean') &&
     (record.probeLease === undefined || (!!record.probeLease && Number.isSafeInteger(record.probeLease.until) &&
       typeof record.probeLease.nonce === 'string' && /^[a-f0-9]{32}$/.test(record.probeLease.nonce))) &&
     typeof record.createdAt === 'string' &&
@@ -157,6 +160,7 @@ function copyRecord(record: UpstreamRecord): UpstreamRecord {
     ...(record.pendingDigest && { pendingDigest: record.pendingDigest }),
     ...(record.failure && { failure: record.failure }),
     ...(record.suspect !== undefined && { suspect: record.suspect }),
+    ...(record.unverified !== undefined && { unverified: record.unverified }),
     ...(record.probeLease && { probeLease: record.probeLease }),
     ...(record.snapshot && { snapshot: record.snapshot }),
   }
@@ -164,7 +168,7 @@ function copyRecord(record: UpstreamRecord): UpstreamRecord {
 
 export function publicUpstreamRecord(record: UpstreamRecord): PublicUpstreamRecord {
   const { snapshot, probeLease: _lease, ...metadata } = copyRecord(record)
-  const verifiedReady = record.status === 'ready' && !record.suspect
+  const verifiedReady = record.status === 'ready' && !record.suspect && record.unverified !== true
   return {
     ...metadata,
     toolCount: verifiedReady ? snapshot?.toolCount ?? 0 : 0,
@@ -177,6 +181,12 @@ export function publicUpstreamRecord(record: UpstreamRecord): PublicUpstreamReco
 // the decision to one exact URL, auth configuration and verified snapshot.
 function approvalAddress(namespace: string, revision: string): string {
   return 'upstream:' + namespace + ':' + Buffer.from(revision, 'hex').toString('base64url')
+}
+
+/** R368: a probe failure that means the network is unavailable, not a bad catalog. */
+function isOfflineProbeReason(reason: string): boolean {
+  return reason === 'timeout' || reason === 'probe_failed' || reason === 'tls_failed'
+    || reason === 'blocked_target:dns'
 }
 
 export interface UpstreamTarget {
@@ -192,7 +202,7 @@ export class UpstreamStore {
   private readonly verified = new Map<string, string>()
 
   private verifiedRevision(record: UpstreamRecord): string | undefined {
-    if (!record.enabled || record.status !== 'ready' || record.suspect || !record.snapshot) return
+    if (!record.enabled || record.status !== 'ready' || record.suspect || record.unverified === true || !record.snapshot) return
     const revision = this.verified.get(record.id)
     return revision && revision === sha256Hex(JSON.stringify(record)) ? revision : undefined
   }
@@ -339,7 +349,7 @@ export class UpstreamStore {
    */
   async upsert(rawInput: unknown): Promise<{ record: UpstreamRecord; created: boolean; action: 'add' | 'edit' | 'enable' | 'disable' }> {
     const input = await validateUpstreamInput(rawInput, {
-      resolveHost: this.options.resolveHost, allowLocal: this.options.probe?.allowLocal,
+      resolveHost: this.options.resolveHost,
     })
     return withLock(this.lockDir, 'federation-upstreams', async () => {
       const records = await this.latest()
@@ -362,6 +372,7 @@ export class UpstreamStore {
         delete updated.pendingDigest
         delete updated.failure
         delete updated.suspect
+        delete updated.unverified
         records[index] = updated
         await this.save(records)
         this.verified.delete(updated.id)
@@ -430,7 +441,7 @@ export class UpstreamStore {
     // limits at commit so simultaneous probes cannot both claim the same space.
     const result = await import('./probe.js')
       .then(({ probeUpstream }) => probeUpstream(record, [], {
-        ...this.options.probe, resolveHost: this.options.resolveHost, allowLocal: this.options.probe?.allowLocal, approveDigest,
+        ...this.options.probe, resolveHost: this.options.resolveHost, approveDigest,
       }))
       .catch(() => ({ status: 'degraded', reason: 'probe_failed' } as const))
     return withLock(this.lockDir, 'federation-upstreams', async () => {
@@ -451,6 +462,7 @@ export class UpstreamStore {
           current.status = 'ready'
           current.pin = result.digest
           current.snapshot = result
+          current.unverified = false
         }
       } else {
         current.failure = result.reason === 'global_tool_limit' || result.reason === 'global_budget_exceeded'
@@ -481,7 +493,7 @@ export class UpstreamStore {
       current.pin = digest
       current.updatedAt = (this.options.now?.() ?? new Date()).toISOString()
       await this.save(records)
-      if (current.status === 'ready' && !current.suspect && current.snapshot) {
+      if (current.status === 'ready' && !current.suspect && current.unverified !== true && current.snapshot) {
         this.verified.set(current.id, sha256Hex(JSON.stringify(copyRecord(current))))
       }
       return publicUpstreamRecord(current)
@@ -497,6 +509,7 @@ export class UpstreamStore {
       current.suspect = true
       current.status = 'degraded'
       current.failure = 'suspect'
+      current.unverified = false
       delete current.probeLease
       current.updatedAt = (this.options.now?.() ?? new Date()).toISOString()
       await this.save(records)
@@ -509,27 +522,74 @@ export class UpstreamStore {
     return this.markSuspect(id)
   }
 
-  /** R365: approve a suspect record so it becomes callable again when still verified. */
+  /**
+   * R365/R368: approve a suspect record. Run a fresh probe and compare the
+   * digest. A matching catalog restores ready. Without network, keep the
+   * snapshot and pin, clear suspect, and stay degraded with `unverified: true`
+   * and not callable until the next good probe. A changed catalog stays suspect.
+   */
   async approveSuspect(id: string): Promise<PublicUpstreamRecord> {
+    const existing = await this.get(id)
+    if (!existing) throw new UpstreamError('UPSTREAM_NOT_FOUND', 'No upstream record was found for that ID.', 404)
+    if (!existing.suspect) return publicUpstreamRecord(existing)
+    if (!existing.enabled) {
+      return withLock(this.lockDir, 'federation-upstreams', async () => {
+        const records = await this.latest()
+        const current = records.find(item => item.id === id)
+        if (!current) throw new UpstreamError('UPSTREAM_NOT_FOUND', 'No upstream record was found for that ID.', 404)
+        if (!current.suspect) return publicUpstreamRecord(current)
+        current.suspect = false
+        delete current.failure
+        current.unverified = false
+        delete current.snapshot
+        current.status = 'disabled'
+        current.updatedAt = (this.options.now?.() ?? new Date()).toISOString()
+        await this.save(records)
+        this.verified.delete(current.id)
+        return publicUpstreamRecord(current)
+      })
+    }
+    const probeOptions: ProbeOptions = {
+      ...this.options.probe,
+      ...(this.options.resolveHost ? { resolveHost: this.options.resolveHost } : {}),
+    }
+    const result = await import('./probe.js')
+      .then(({ probeUpstream }) => probeUpstream(existing, [], probeOptions))
+      .catch(() => ({ status: 'degraded', reason: 'probe_failed' } as const))
     return withLock(this.lockDir, 'federation-upstreams', async () => {
       const records = await this.latest()
       const current = records.find(item => item.id === id)
       if (!current) throw new UpstreamError('UPSTREAM_NOT_FOUND', 'No upstream record was found for that ID.', 404)
       if (!current.suspect) return publicUpstreamRecord(current)
-      delete current.suspect
+      const keptDigest = current.snapshot?.digest ?? current.pin
       delete current.failure
-      if (current.enabled && current.snapshot && current.pin && current.snapshot.digest === current.pin) {
+      delete current.pendingDigest
+      current.updatedAt = (this.options.now?.() ?? new Date()).toISOString()
+      if (result.status === 'ready' && (!keptDigest || result.digest === keptDigest)) {
+        current.suspect = false
+        current.unverified = false
         current.status = 'ready'
+        current.pin = result.digest
+        current.snapshot = result
+      } else if (result.status === 'ready' || result.reason === 'digest_drift'
+        || ('digest' in result && typeof result.digest === 'string' && !!keptDigest && result.digest !== keptDigest)) {
+        current.status = 'degraded'
+        current.failure = 'digest_drift'
+        current.suspect = true
+        current.unverified = false
+        if ('digest' in result && typeof result.digest === 'string') current.pendingDigest = result.digest
+      } else if (result.status === 'degraded' && isOfflineProbeReason(result.reason)) {
         current.suspect = false
-      } else if (!current.enabled) {
-        current.status = 'disabled'
-        delete current.snapshot
-        current.suspect = false
+        current.status = 'degraded'
+        current.failure = result.reason
+        current.unverified = true
       } else {
         current.status = 'degraded'
-        current.suspect = false
+        current.failure = result.status === 'degraded' ? result.reason : 'probe_failed'
+        current.suspect = true
+        current.unverified = false
+        if ('digest' in result && typeof result.digest === 'string') current.pendingDigest = result.digest
       }
-      current.updatedAt = (this.options.now?.() ?? new Date()).toISOString()
       await this.save(records)
       if (current.status === 'ready') {
         this.verified.set(current.id, sha256Hex(JSON.stringify(copyRecord(current))))

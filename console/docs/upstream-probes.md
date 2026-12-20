@@ -73,3 +73,54 @@ before posting `{"approveDigest":"<verified SHA-256 hex>"}` to the probe
 route. Approval only applies to that exact catalog. A duplicate active
 probe, a disabled record or an intervening configuration change returns 409.
 A failed probe cannot replace another server's catalog.
+
+## No local target in production (R368)
+
+The production federation API has no `allowLocal` switch. `probeUpstream`,
+`UpstreamStore`, `validateUpstreamUrl` and `fetchGuarded` do not accept one.
+A production probe of a loopback URL fails before any network request with
+`{"status":"degraded","reason":"blocked_target:loopback"}`, and admin URL
+validation refuses the same URL with `UPSTREAM_INVALID_URL`. Passing an
+unknown `allowLocal` field in JavaScript does not open the guard.
+
+The real local-socket tests use the separate test factory
+`console/agent-env-mcp-server/src/federation/test-factory.ts`
+(`probeUpstreamForTest`, `fetchGuardedForTest`). Only tests import it; the
+server entry point and admin routes do not. It enters a test-only SSRF
+context for one call, so production has no path to loopback HTTP through
+the federation API.
+
+## Audit fallback (R368)
+
+Every federation admin change writes one audit event to the existing trace
+store. If that write fails, the change is not silent: the same event (with
+`fallback: true`) is appended to
+`$AGENT_ENV_HOME/audit-fallback.jsonl`, and the admin response carries
+`auditDegraded: true`. `GET /upstream` also returns `auditDegraded: true`
+for the rest of the process lifetime. The fallback line keeps the actor,
+time, action, record ID and digest fields. Normal writes report
+`auditDegraded: false`.
+
+## Approving a suspect record (R368)
+
+`POST /upstream/:id/approve` runs a fresh probe when the network is
+available and compares the returned digest with the kept snapshot and pin.
+A matching digest restores `ready` and makes the record callable again.
+A changed digest stays `degraded` and `suspect`, sets `driftDetected: true`
+and records `pendingDigest`; it is not callable. Without network, approval
+uses the kept snapshot, clears `suspect`, keeps the pin, and leaves the
+record `degraded` with `unverified: true`, `toolCount: 0` and no discovery
+or call access. The next good probe clears `unverified` and restores the
+record.
+
+## Live public HTTPS upstream test (R368)
+
+The optional test `console/tests/live-upstream.test.ts` is not part of the
+88-suite `npm test` command. It runs only with
+`AGENT_ENV_LIVE_UPSTREAM_TEST=1` and skips when the network is unavailable.
+The public MCP server used is DeepWiki, `https://mcp.deepwiki.com/mcp`.
+Override the URL with `AGENT_ENV_LIVE_UPSTREAM_URL` and optional bearer auth
+with `AGENT_ENV_LIVE_UPSTREAM_TOKEN` bound to that exact URL. The test prints
+the handshake result, `tools/list` entries, federation context cost and
+probe time. The separate nightly workflow `.github/workflows/live-upstream.yml`
+runs it on a schedule and by manual dispatch; pull requests do not run it.

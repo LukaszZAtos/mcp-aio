@@ -4,6 +4,7 @@ import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 
 import { combineWithBudgetSignal } from './resilience.js'
+import { ssrfLocalTestActive } from './ssrf-test-hook.js'
 
 /**
  * R8c side task: outbound URL guard for web_fetch and http_request.
@@ -16,7 +17,7 @@ import { combineWithBudgetSignal } from './resilience.js'
  * address (DNS rebinding protection).
  */
 
-export type SsrfBlockReason = 'url' | 'scheme' | 'port' | 'host' | 'dns' | 'private_ip' | 'redirect' | 'blocked'
+export type SsrfBlockReason = 'url' | 'scheme' | 'port' | 'host' | 'dns' | 'loopback' | 'private_ip' | 'redirect' | 'blocked'
 
 export class SsrfBlockedError extends Error {
   readonly code = 'SSRF_BLOCKED'
@@ -122,14 +123,39 @@ export function isPrivateOrReservedIp(raw: string): boolean {
   return true
 }
 
+function isLoopbackIp(raw: string): boolean {
+  const ip = raw.trim().replace(/^\[|\]$/g, '')
+  const family = isIP(ip)
+  if (family === 4) return ip.split('.')[0] === '127'
+  if (family === 6) {
+    const normalized = normalizeIpv6(ip)
+    if (normalized === '::1') return true
+    const v4 = normalized.match(/(\d{1,3}(?:\.\d{1,3}){3})$/)
+    if (v4) return isLoopbackIp(v4[1]!)
+    if (normalized.startsWith('::ffff:')) {
+      const parts = normalized.slice('::ffff:'.length).split(':')
+      if (parts.length === 2 && parts.every(part => /^[0-9a-f]{1,4}$/.test(part))) {
+        const high = Number.parseInt(parts[0]!, 16)
+        const low = Number.parseInt(parts[1]!, 16)
+        return isLoopbackIp(`${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`)
+      }
+    }
+  }
+  return false
+}
+
+function isLoopbackHost(host: string): boolean {
+  const normalized = host.trim().replace(/^\[|\]$/g, '').toLowerCase()
+  if (normalized === 'localhost' || normalized.endsWith('.localhost')) return true
+  return isIP(normalized) !== 0 && isLoopbackIp(normalized)
+}
+
 export interface OutboundUrlCheck {
   url: URL
   addresses: string[]
 }
 
 export interface SsrfOptions {
-  /** Test-only switch: allow loopback/private targets (local fake servers). */
-  allowLocal?: boolean
   /** Test hook: replace DNS resolution; production uses node:dns/promises lookup. */
   resolveHost?: (host: string) => Promise<Array<{ address: string; family: number }>>
   /** Registry hosted probe contract: HTTPS, port 443, no query/fragment, sanitized transport errors. */
@@ -160,8 +186,11 @@ function registryTransportFailure(error: unknown): RegistryTransportError {
   return new RegistryTransportError('Registry probe connection failed; transport details were omitted.', 'connection')
 }
 
-function checkAddress(address: string, host: string, opts: SsrfOptions): void {
-  if (opts.allowLocal) return
+function checkAddress(address: string, host: string): void {
+  if (ssrfLocalTestActive()) return
+  if (isLoopbackIp(address)) {
+    throw new SsrfBlockedError(`host "${host}" resolves to the loopback address (${address}).`, 'loopback')
+  }
   if (isPrivateOrReservedIp(address)) {
     throw new SsrfBlockedError(`host "${host}" resolves to a private, loopback, link-local or reserved address (${address}).`, 'private_ip')
   }
@@ -177,8 +206,14 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new SsrfBlockedError('only http:// and https:// URLs are allowed.', 'scheme')
   }
+  const localTest = ssrfLocalTestActive()
+  const host = url.hostname.replace(/^\[|\]$/g, '')
+  if (!host) throw new SsrfBlockedError('the URL has no host.', 'host')
+  if (!localTest && isLoopbackHost(host)) {
+    throw new SsrfBlockedError(`host "${host}" is a loopback target and is blocked.`, 'loopback')
+  }
   if (opts.registryProbe) {
-    if (!(opts.allowLocal && url.hostname === '127.0.0.1')) {
+    if (!(localTest && url.hostname === '127.0.0.1')) {
       if (url.protocol !== 'https:') {
         throw new SsrfBlockedError('a registry probe requires an https:// URL.', 'scheme')
       }
@@ -193,15 +228,13 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
   if (url.username || url.password) {
     throw new SsrfBlockedError('credentials in the URL are not allowed; use headers or {{secret:name}} placeholders.', 'url')
   }
-  const host = url.hostname.replace(/^\[|\]$/g, '')
-  if (!host) throw new SsrfBlockedError('the URL has no host.', 'host')
   const literalFamily = isIP(host)
   if (literalFamily !== 0) {
-    checkAddress(host, url.hostname, opts)
+    checkAddress(host, url.hostname)
     return { url, addresses: [host] }
   }
   const lowered = host.toLowerCase()
-  if (!opts.allowLocal && (lowered === 'localhost' || lowered.endsWith('.localhost') || lowered.endsWith('.local') || lowered.endsWith('.internal'))) {
+  if (!localTest && (lowered === 'localhost' || lowered.endsWith('.localhost') || lowered.endsWith('.local') || lowered.endsWith('.internal'))) {
     throw new SsrfBlockedError(`host "${host}" is a local or internal name.`, 'host')
   }
   let results: Array<{ address: string; family: number }>
@@ -214,7 +247,7 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
   }
   const addresses = results.map((entry) => entry.address)
   if (addresses.length === 0) throw new SsrfBlockedError(`host "${host}" has no addresses.`, 'dns')
-  for (const address of addresses) checkAddress(address, host, opts)
+  for (const address of addresses) checkAddress(address, host)
   return { url, addresses }
 }
 

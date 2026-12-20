@@ -15,7 +15,7 @@ const defaultClock: ProbeClock = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 }
 
-export type ProbeOptions = Pick<SsrfOptions, 'resolveHost' | 'transport' | 'allowLocal'> & {
+export type ProbeOptions = Pick<SsrfOptions, 'resolveHost' | 'transport'> & {
   timeoutMs?: number
   env?: NodeJS.ProcessEnv
   approveDigest?: string
@@ -29,22 +29,55 @@ export type UpstreamFailure = { status: 'degraded'; reason: string }
 
 class InvalidJsonRpcError extends Error {}
 
+function parseJsonRpcMessages(raw: string): unknown[] {
+  const trimmed = raw.trim()
+  if (!trimmed) throw new InvalidJsonRpcError('Empty JSON-RPC body')
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    const parsed = JSON.parse(trimmed) as unknown
+    return Array.isArray(parsed) ? parsed : [parsed]
+  }
+  // Public Streamable HTTP servers commonly answer with text/event-stream
+  // even when JSON is accepted. Parse the SSE data events without trusting
+  // comments, event names or extra fields.
+  const messages: unknown[] = []
+  let data: string[] = []
+  const flush = (): void => {
+    if (!data.length) return
+    const payload = data.join('\n').trim()
+    data = []
+    if (!payload || payload === '[DONE]') return
+    messages.push(JSON.parse(payload) as unknown)
+  }
+  for (const line of trimmed.split(/\r?\n/)) {
+    if (line === '') { flush(); continue }
+    if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''))
+  }
+  flush()
+  if (!messages.length) throw new InvalidJsonRpcError('No JSON-RPC data event')
+  return messages
+}
+
 function validateJsonRpcMessage(raw: string, method: string): void {
   if (method === 'notifications/initialized') return
-  let parsed: unknown
+  let parsedMessages: unknown[]
   try {
-    parsed = JSON.parse(raw)
+    parsedMessages = parseJsonRpcMessages(raw)
   } catch {
     throw new InvalidJsonRpcError('Invalid JSON-RPC JSON')
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new InvalidJsonRpcError('Invalid JSON-RPC envelope')
-  const message = parsed as Record<string, unknown>
-  if (message.jsonrpc !== '2.0' || 'error' in message || !message.result || typeof message.result !== 'object') {
-    throw new InvalidJsonRpcError('Invalid JSON-RPC response')
+  const responses = parsedMessages.filter(item => item !== null && typeof item === 'object' && !Array.isArray(item)
+    && ('id' in (item as Record<string, unknown>) || 'result' in (item as Record<string, unknown>) || 'error' in (item as Record<string, unknown>)))
+  if (!responses.length) throw new InvalidJsonRpcError('Missing JSON-RPC response')
+  for (const parsed of responses) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new InvalidJsonRpcError('Invalid JSON-RPC envelope')
+    const message = parsed as Record<string, unknown>
+    if (message.jsonrpc !== '2.0' || 'error' in message || !message.result || typeof message.result !== 'object') {
+      throw new InvalidJsonRpcError('Invalid JSON-RPC response')
+    }
+    const result = message.result as Record<string, unknown>
+    if (method === 'tools/list' && !Array.isArray(result.tools)) throw new InvalidJsonRpcError('Invalid tools/list result')
+    if (method === 'initialize' && !result.capabilities && !result.serverInfo) throw new InvalidJsonRpcError('Invalid initialize result')
   }
-  const result = message.result as Record<string, unknown>
-  if (method === 'tools/list' && !Array.isArray(result.tools)) throw new InvalidJsonRpcError('Invalid tools/list result')
-  if (method === 'initialize' && !result.capabilities && !result.serverInfo) throw new InvalidJsonRpcError('Invalid initialize result')
 }
 
 function classifyProbeError(error: unknown, aborted: boolean): string {
@@ -53,7 +86,7 @@ function classifyProbeError(error: unknown, aborted: boolean): string {
   if (error instanceof InvalidJsonRpcError) return 'invalid_jsonrpc'
   if (error instanceof SsrfBlockedError) {
     if (error.reason === 'redirect') return `redirect_rejected:${error.status ?? 302}`
-    return `blocked_target:${['scheme', 'port', 'private_ip', 'url', 'host', 'dns'].includes(error.reason) ? error.reason : 'url'}`
+    return `blocked_target:${['scheme', 'port', 'loopback', 'private_ip', 'url', 'host', 'dns'].includes(error.reason) ? error.reason : 'url'}`
   }
   if (error instanceof RegistryTransportError) return error.reason === 'tls' ? 'tls_failed' : 'probe_failed'
   if (error instanceof Error && ((error as Error & { code?: string }).code === 'RESPONSE_TOO_LARGE' || error.name === 'ResponseTooLargeError')) return 'payload_too_large'
@@ -124,7 +157,7 @@ export async function withUpstream<T>(
         const result = await fetchGuarded(record.url, {
           method: 'POST', headers, body, timeoutMs, maxRedirects: 0,
           maxBytes: listing ? MAX_LIST_BYTES - bytes : undefined,
-        }, { registryProbe: true, allowLocal: options.allowLocal, transport: options.transport, resolveHost: options.resolveHost })
+        }, { registryProbe: true, transport: options.transport, resolveHost: options.resolveHost })
         if (!result.response.ok) throw new Error('Upstream refused the request')
         if (method === 'initialize' || listing) validateJsonRpcMessage(result.body.toString('utf8'), method)
         if (listing) {

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
 import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError } from '../lib/ssrf.js'
+import { runWithSsrfLocalTest } from '../lib/ssrf-test-hook.js'
 import type { SecretStore } from '../store/secrets.js'
 
 export function registerHttpTools(server: McpServer, secrets: SecretStore, config: Config): void {
@@ -52,7 +53,7 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
         }
 
         const started = Date.now()
-        const { response, finalUrl, headers: responseHeaders, body } = await fetchGuarded(
+        const sendRequest = () => fetchGuarded(
           parsedUrl.toString(),
           {
             method: args.method,
@@ -60,8 +61,10 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
             body: resolvedBody,
             timeoutMs: args.timeoutMs ?? config.fetchTimeoutMs,
           },
-          { allowLocal: config.ssrfAllowLocal },
         )
+        const { response, finalUrl, headers: responseHeaders, body } = config.ssrfAllowLocal
+          ? await runWithSsrfLocalTest(sendRequest)
+          : await sendRequest()
         const rawText = body.toString('utf8')
 
         return withResultLimit(

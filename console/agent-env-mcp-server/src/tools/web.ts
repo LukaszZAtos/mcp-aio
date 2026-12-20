@@ -5,6 +5,7 @@ import { extractLinks, extractTitle, htmlToText, normalizeUrl } from '../browser
 import type { Config } from '../config.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
 import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError } from '../lib/ssrf.js'
+import { runWithSsrfLocalTest } from '../lib/ssrf-test-hook.js'
 
 export function registerWebTools(server: McpServer, config: Config): void {
   server.registerTool(
@@ -22,14 +23,16 @@ export function registerWebTools(server: McpServer, config: Config): void {
     async (args) => {
       try {
         const url = normalizeUrl(args.url)
-        const { response, finalUrl, headers, body } = await fetchGuarded(
+        const fetchPage = () => fetchGuarded(
           url,
           {
             headers: { 'user-agent': `${config.name}/${config.version} web_fetch` },
             timeoutMs: config.fetchTimeoutMs,
           },
-          { allowLocal: config.ssrfAllowLocal },
         )
+        const { response, finalUrl, headers, body } = config.ssrfAllowLocal
+          ? await runWithSsrfLocalTest(fetchPage)
+          : await fetchPage()
         const contentType = headers['content-type'] ?? ''
         const limited = body.subarray(0, config.webMaxBytes).toString('utf8')
         const isHtml = contentType.includes('html') || /<html[\s>]/i.test(limited)

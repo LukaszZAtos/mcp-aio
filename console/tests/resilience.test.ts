@@ -21,6 +21,7 @@
 import assert from 'node:assert/strict'
 import { UpstreamStore, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import { probeUpstream } from '../agent-env-mcp-server/src/federation/probe.js'
+import { fetchGuardedForTest } from '../agent-env-mcp-server/src/federation/test-factory.js'
 import { prepareUpstreamSnapshot } from '../agent-env-mcp-server/src/federation/snapshot.js'
 import { spawn } from 'node:child_process'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
@@ -459,11 +460,10 @@ async function testDnsPinning(upstream: FakeUpstream): Promise<void> {
   const url = `http://rebind.test:${port}/ok`
   let resolveCalls = 0
   let okHits = upstream.state.okHits
-  const result = await fetchGuarded(
+      const result = await fetchGuardedForTest(
     url,
     { timeoutMs: 1_500 },
     {
-      allowLocal: true,
       resolveHost: async () => {
         resolveCalls += 1
         // A rebinding resolver would return a different (unreachable) answer on
@@ -479,11 +479,10 @@ async function testDnsPinning(upstream: FakeUpstream): Promise<void> {
 
   // Redirects validate and pin each hop separately.
   let redirectCalls = 0
-  const redirected = await fetchGuarded(
+  const redirected = await fetchGuardedForTest(
     `http://rebind.test:${port}/redirect`,
     { timeoutMs: 1_500 },
     {
-      allowLocal: true,
       resolveHost: async () => {
         redirectCalls += 1
         return [{ address: redirectCalls <= 2 ? '127.0.0.1' : '203.0.113.10', family: 4 }]
@@ -497,12 +496,12 @@ async function testDnsPinning(upstream: FakeUpstream): Promise<void> {
 }
 
 async function testResponseCap(upstream: FakeUpstream): Promise<void> {
-  const atCap = await fetchGuarded(`${upstream.base}/at-cap`, { timeoutMs: 5_000 }, { allowLocal: true })
+  const atCap = await fetchGuardedForTest(`${upstream.base}/at-cap`, { timeoutMs: 5_000 })
   assert.equal(atCap.response.status, 200)
   assert.equal(atCap.body.length, FIVE_MIB, 'a response exactly at the 5 MiB cap must still be read')
 
   await assert.rejects(
-    () => fetchGuarded(`${upstream.base}/large`, { timeoutMs: 5_000 }, { allowLocal: true }),
+    () => fetchGuardedForTest(`${upstream.base}/large`, { timeoutMs: 5_000 }),
     (error: unknown) => {
       assert.equal((error as { code?: string })?.code, 'RESPONSE_TOO_LARGE', `expected RESPONSE_TOO_LARGE, got ${String(error)}`)
       assert.match(String((error as Error).message), /5 MiB|5,242,880|cap|limit/i)
@@ -514,7 +513,7 @@ async function testResponseCap(upstream: FakeUpstream): Promise<void> {
   upstream.state.streamWritten = 0
   upstream.state.streamClosed = false
   await assert.rejects(
-    () => fetchGuarded(`${upstream.base}/stream-large`, { timeoutMs: 8_000 }, { allowLocal: true }),
+    () => fetchGuardedForTest(`${upstream.base}/stream-large`, { timeoutMs: 8_000 }),
     (error: unknown) => {
       assert.equal((error as { code?: string })?.code, 'RESPONSE_TOO_LARGE')
       return true
@@ -1049,7 +1048,7 @@ async function testFederationUpstreamAdmin(): Promise<void> {
       headers: { Authorization: `Bearer ${sessionToken}` },
     })
     assert.equal(deleteRes.status, 200)
-    assert.deepEqual(await deleteRes.json(), { deleted: true, id: created.upstream.id })
+    assert.deepEqual(await deleteRes.json(), { deleted: true, id: created.upstream.id, auditDegraded: false })
     assert.equal((await getList()).json.upstreams.length, 2)
     const deleteForeign = await fetch(`${base}/upstream/${xApiKey.upstream.id}`, {
       method: 'DELETE',
@@ -1817,12 +1816,202 @@ async function testR365FederationAuditAndQuarantine(): Promise<void> {
   }
 }
 
+async function testR368AuditFallback(): Promise<void> {
+  const home = join('/tmp', `resilience-r368-audit-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const passcode = 'resilience-r368-audit-password'
+  const json = (payload: unknown): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(payload)),
+  })
+  const transport: NonNullable<UpstreamStoreOptions['probe']>['transport'] = async (_url, _pinned, init) => {
+    const parsed = JSON.parse(init.body || '{}') as { id?: number; method?: string }
+    if (parsed.method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (parsed.method === 'initialize') return json({ jsonrpc: '2.0', id: parsed.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'r368', version: '1' } } })
+    return json({ jsonrpc: '2.0', id: parsed.id, result: { tools: [] } })
+  }
+  let app: StartedApp | null = null
+  try {
+    app = await startApp(testConfig(home, workspace), { upstreams: {
+      resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+      probe: { transport, env: {} },
+    } })
+    const base = app.base
+    const token = await claimAdmin(base, passcode)
+    const admin = { Authorization: `Bearer ${token}` }
+    const post = async (path: string, body?: unknown) => {
+      const res = await fetch(`${base}${path}`, {
+        method: 'POST', headers: { ...admin, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      })
+      return { res, json: (await res.json()) as Record<string, any> }
+    }
+    const created = await post('/upstream', { name: 'r368audit', url: 'https://mcp.r368.test/mcp', transport: 'streamable-http' })
+    assert.equal(created.res.status, 201, JSON.stringify(created.json))
+    assert.equal(created.json.auditDegraded, false, 'normal audit writes report auditDegraded false')
+    const cleanList = await (await fetch(`${base}/upstream`, { headers: admin })).json() as Record<string, any>
+    assert.equal(cleanList.auditDegraded, false, 'GET /upstream exposes auditDegraded false while healthy')
+
+    // Force the trace audit write to fail. The admin change still succeeds and the
+    // audit event is written to the fallback log; both response and GET say so.
+    const traces = app.stores.traces as unknown as { record: (...args: any[]) => any }
+    const originalRecord = traces.record.bind(app.stores.traces)
+    traces.record = () => { throw new Error('forced R368 audit write error') }
+    try {
+      const edited = await post('/upstream', { name: 'r368audit', url: 'https://mcp.r368.test/v2', transport: 'streamable-http' })
+      assert.equal(edited.res.status, 200, JSON.stringify(edited.json))
+      assert.equal(edited.json.auditDegraded, true, 'mutation response must flag degraded audit')
+      const suspect = await post(`/upstream/${created.json.upstream.id}/suspect`, {})
+      assert.equal(suspect.res.status, 200, JSON.stringify(suspect.json))
+      assert.equal(suspect.json.auditDegraded, true)
+      const listed = await (await fetch(`${base}/upstream`, { headers: admin })).json() as Record<string, any>
+      assert.equal(listed.auditDegraded, true, 'GET /upstream must flag degraded audit')
+      const fallback = await readFile(join(home, 'audit-fallback.jsonl'), 'utf8')
+      const records = fallback.trim().split('\n').filter(Boolean).map(line => JSON.parse(line) as Record<string, any>)
+      assert.equal(records.length, 2, 'each failed audit write appends one fallback event')
+      const event = records.find(row => row.meta?.action === 'edit')!
+      assert.ok(event, 'fallback contains the edit event')
+      assert.equal(event.meta.audit, true)
+      assert.equal(event.meta.group, 'federation')
+      assert.equal(event.meta.action, 'edit')
+      assert.equal(event.meta.recordId, created.json.upstream.id)
+      assert.equal(typeof event.meta.actor, 'string')
+      assert.ok(event.meta.actor.length > 0)
+      assert.equal(typeof event.meta.at, 'string')
+      assert.ok(!Number.isNaN(Date.parse(event.meta.at)), 'fallback event has a valid time')
+      assert.ok('digest' in event.meta, 'fallback event records the digest field')
+      assert.equal(event.fallback, true)
+      assert.ok(records.some(row => row.meta?.action === 'suspect'))
+    } finally {
+      traces.record = originalRecord
+    }
+    console.log('PASS R368 audit fallback: forced write error writes audit-fallback.jsonl and sets auditDegraded in response and GET /upstream')
+  } finally {
+    if (app) await app.close().catch(() => undefined)
+    await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
+}
+
+async function testR368ApproveSuspectFreshAndOffline(): Promise<void> {
+  const home = join('/tmp', `resilience-r368-approve-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const passcode = 'resilience-r368-approve-password'
+  let tools = [{ name: 'lookup', description: 'Find one issue.', inputSchema: { type: 'object', properties: { q: { type: 'string' } } } }]
+  let offline = false
+  let listRequests = 0
+  const json = (payload: unknown): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(payload)),
+  })
+  const transport: NonNullable<UpstreamStoreOptions['probe']>['transport'] = async (_url, _pinned, init) => {
+    const parsed = JSON.parse(init.body || '{}') as { id?: number; method?: string; params?: { name?: string } }
+    const method = parsed.method ?? ''
+    if (offline && method === 'initialize') throw new Error('connect ECONNREFUSED (offline test)')
+    if (method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (method === 'initialize') return json({ jsonrpc: '2.0', id: parsed.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'r368', version: '1' } } })
+    if (method === 'tools/call') return json({ jsonrpc: '2.0', id: parsed.id, result: { content: [{ type: 'text', text: `called ${parsed.params?.name ?? ''}` }] } })
+    if (method === 'tools/list') listRequests += 1
+    return json({ jsonrpc: '2.0', id: parsed.id, result: { tools } })
+  }
+  let app: StartedApp | null = null
+  try {
+    app = await startApp(testConfig(home, workspace), { upstreams: {
+      resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+      probe: { transport, env: {} },
+    } })
+    const base = app.base
+    const token = await claimAdmin(base, passcode)
+    const admin = { Authorization: `Bearer ${token}` }
+    const post = async (path: string, body?: unknown) => {
+      const res = await fetch(`${base}${path}`, {
+        method: 'POST', headers: { ...admin, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      })
+      return { res, json: (await res.json()) as Record<string, any> }
+    }
+    const created = await post('/upstream', { name: 'r368approve', url: 'https://mcp.r368.test/mcp', transport: 'streamable-http' })
+    assert.equal(created.res.status, 201, JSON.stringify(created.json))
+    const id = created.json.upstream.id as string
+    const probed = await post(`/upstream/${id}/probe`, {})
+    assert.equal(probed.json.upstream.status, 'ready')
+    const pin = probed.json.upstream.pin as string
+    assert.match(pin, /^[a-f0-9]{64}$/)
+
+    // Online path: approve runs a fresh probe and compares the digest; same digest restores ready.
+    const beforeOnline = listRequests
+    const suspectOnline = await post(`/upstream/${id}/suspect`, {})
+    assert.equal(suspectOnline.json.upstream.suspect, true)
+    const approvedOnline = await post(`/upstream/${id}/approve`, {})
+    assert.equal(approvedOnline.res.status, 200)
+    assert.equal(approvedOnline.json.upstream.status, 'ready', JSON.stringify(approvedOnline.json))
+    assert.equal(approvedOnline.json.upstream.suspect, false)
+    assert.ok(!approvedOnline.json.upstream.unverified, 'online approval is verified')
+    assert.equal(approvedOnline.json.upstream.pin, pin)
+    assert.ok(listRequests > beforeOnline, 'online approval must run a fresh probe')
+    assert.ok(await app.stores.upstreams.resolveTarget('r368approve__lookup'))
+
+    // Offline path: approve keeps the snapshot/pin but stays degraded, unverified and not callable.
+    const oldTarget = await app.stores.upstreams.resolveTarget('r368approve__lookup')
+    assert.ok(oldTarget)
+    await post(`/upstream/${id}/suspect`, {})
+    offline = true
+    const beforeOffline = listRequests
+    const approvedOffline = await post(`/upstream/${id}/approve`, {})
+    assert.equal(approvedOffline.res.status, 200, JSON.stringify(approvedOffline.json))
+    assert.equal(approvedOffline.json.upstream.status, 'degraded')
+    assert.equal(approvedOffline.json.upstream.suspect, false)
+    assert.equal(approvedOffline.json.upstream.unverified, true)
+    assert.equal(approvedOffline.json.upstream.pin, pin)
+    assert.equal(approvedOffline.json.upstream.toolCount, 0)
+    assert.equal(listRequests, beforeOffline, 'offline approval cannot complete tools/list')
+    assert.deepEqual(await app.stores.upstreams.discoveryTools(), [])
+    assert.equal(await app.stores.upstreams.resolveTarget('r368approve__lookup'), undefined)
+    await assert.rejects(app.stores.upstreams.call(oldTarget!, {}, 500))
+    const stored = await app.stores.upstreams.get(id)
+    assert.equal(stored?.unverified, true)
+    assert.ok(stored?.snapshot, 'offline approval keeps the verified snapshot on disk')
+    const listed = await (await fetch(`${base}/upstream`, { headers: admin })).json() as Record<string, any>
+    const listedRecord = listed.upstreams.find((row: Record<string, any>) => row.id === id)
+    assert.equal(listedRecord.status, 'degraded')
+    assert.equal(listedRecord.unverified, true)
+    assert.equal(listedRecord.pin, pin)
+
+    // The next good probe restores the record and makes it callable again.
+    offline = false
+    const recovered = await post(`/upstream/${id}/probe`, {})
+    assert.equal(recovered.res.status, 200)
+    assert.equal(recovered.json.upstream.status, 'ready', JSON.stringify(recovered.json))
+    assert.ok(!recovered.json.upstream.unverified, 'a good probe clears unverified')
+    assert.equal((await app.stores.upstreams.discoveryTools()).length, 1)
+    const recoveredTarget = await app.stores.upstreams.resolveTarget('r368approve__lookup')
+    assert.ok(recoveredTarget)
+    assert.equal((await app.stores.upstreams.call(recoveredTarget, { q: 'x' }, 500)).status, 'ok')
+
+    // Online digest mismatch does not approve; it stays suspect, degraded and not callable.
+    await post(`/upstream/${id}/suspect`, {})
+    tools = [{ ...tools[0], description: 'Find one issue changed.' }]
+    const mismatch = await post(`/upstream/${id}/approve`, {})
+    assert.equal(mismatch.res.status, 200, JSON.stringify(mismatch.json))
+    assert.equal(mismatch.json.upstream.status, 'degraded')
+    assert.equal(mismatch.json.upstream.suspect, true)
+    assert.equal(mismatch.json.upstream.driftDetected, true)
+    assert.match(String(mismatch.json.upstream.pendingDigest), /^[a-f0-9]{64}$/)
+    assert.deepEqual(await app.stores.upstreams.discoveryTools(), [])
+    console.log('PASS R368 approve suspect: fresh probe + digest compare online; offline degraded unverified true until next good probe')
+  } finally {
+    if (app) await app.close().catch(() => undefined)
+    await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
+}
+
 async function main(): Promise<void> {
   await testCancellationAndBoundedCache()
   await testFederationSnapshots()
   await testFederationProbe()
   await testFederationUpstreamProbeHttp()
   await testR365FederationAuditAndQuarantine()
+  await testR368AuditFallback()
+  await testR368ApproveSuspectFreshAndOffline()
   await testSharedRequestStorage()
   await testFederationUpstreamAdmin()
   testSsrfHelper()
