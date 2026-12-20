@@ -8233,5 +8233,20 @@
     "key": "upstream-store-error",
     "pl": "Operacja na magazynie serwerów zewnętrznych nie powiodła się.",
     "en": "The upstream store operation failed."
+  },
+  {
+    "key": "coordination.installMissing",
+    "pl": "Zainstaluj brakujące skille ({count})",
+    "en": "Install missing skills ({count})"
+  },
+  {
+    "key": "coordination.unavailableSkills",
+    "pl": "Brak instrukcji w rejestrze dla {skills}",
+    "en": "No registry instructions available for {skills}"
+  },
+  {
+    "key": "coordination.installedSkills",
+    "pl": "Zainstalowano skille: {skills}",
+    "en": "Installed skills: {skills}"
   }
 ]

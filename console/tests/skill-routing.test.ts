@@ -1,3 +1,4 @@
+import { AgentCoordinationAndEnvHubStore } from '../agent-env-mcp-server/src/store/agent-coordination-hub.js'
 import { skillHistory } from '../src/lib/skill-history.js'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
@@ -254,3 +255,52 @@ assert.equal(recommendSkill([importRows], 'Run rows-in now')?.similarity, 1)
 assert.equal(recommendSkill([importRows], 'rows_in')?.similarity, 1)
 assert.equal(recommendSkill([importRows], 'Convert an Excel workbook to CSV'), null)
 assert.equal(recommendSkill([importRows], 'Convert CSV into a workbook')?.skill.slug, 'rows-in')
+
+const registryHome = await mkdtemp(join(tmpdir(), 'registry-deps-'))
+try {
+  const hub = new AgentCoordinationAndEnvHubStore(join(registryHome, 'hub.json'))
+  const skills = new SkillStore(join(registryHome, 'skills'))
+  const register = (slug: string, requiresSkills: string[]) => hub.registerUniversalSkill({}, {
+    name: slug, slug, description: 'Fixture skill', authorAgentId: 'publisher',
+    instructions: 'Fixture instructions for ' + slug, requiresSkills,
+  })
+  const install = (slug: string) => hub.resolveUniversalSkillDependencies({ skills }, { slug, autoInstallToSkillStore: true })
+  await register('real-leaf', [])
+  await register('invalid-root', ['real-leaf', 'absent-leaf'])
+  const preview = await hub.resolveUniversalSkillDependencies({ skills }, { slug: 'invalid-root' })
+  assert.ok(preview.missingInSkillStore.includes('absent-leaf'))
+  await assert.rejects(install('invalid-root'), /absent-leaf/)
+  await assert.rejects(hub.pullUniversalSkillToAgent({ skills }, {
+    slug: 'absent-root', targetAgentId: 'test-worker',
+  }), /REGISTRY_ENTRY_NOT_FOUND/)
+  await register('cycle-one', ['cycle-two'])
+  await register('cycle-two', ['cycle-one'])
+  const cycle = await hub.resolveUniversalSkillDependencies({ skills }, { slug: 'cycle-one' })
+  assert.deepEqual(cycle.cyclePath, ['cycle-one', 'cycle-two', 'cycle-one'])
+  await assert.rejects(install('cycle-one'), /cycle/i)
+  await assert.rejects(hub.assembleSharedTeamEnvironmentPack({ skills }, {
+    name: 'Invalid pack', description: 'Failure in the last root', rootSkillSlugs: ['real-leaf', 'invalid-root'],
+  }), /absent-leaf/)
+  assert.deepEqual(await skills.list(), [])
+  await register('absent-leaf', [])
+  await assert.rejects(hub.resolveUniversalSkillDependencies({ skills }, {
+    slug: 'invalid-root', autoInstallToSkillStore: true, expectedPlanId: preview.planId,
+  }), /plan changed/)
+  assert.deepEqual(await skills.list(), [])
+  const installed = await install('invalid-root')
+  assert.deepEqual(installed.autoInstalledSlugs, ['real-leaf', 'absent-leaf', 'invalid-root'])
+  assert.deepEqual((await install('invalid-root')).autoInstalledSlugs, [])
+  assert.equal((await skills.list()).length, 3)
+
+  // Simulate a local edit after list() but before the dependency write.
+  await register('local-race', [])
+  const save = skills.save.bind(skills)
+  skills.save = async input => {
+    await save({ name: input.name, description: 'Local', instructions: 'Keep my edits', overwrite: false })
+    return save(input)
+  }
+  await assert.rejects(install('local-race'), /already exists/)
+  assert.equal((await skills.read('local-race'))?.instructions.trim(), 'Keep my edits')
+} finally {
+  await rm(registryHome, { recursive: true, force: true })
+}

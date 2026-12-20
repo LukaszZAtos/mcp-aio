@@ -30,5 +30,8 @@
   "inference.noProbeTargets": "No hay proveedores externos activos con clave API. Para Gemini, usa la prueba de conexión.",
   "inference.probeCost": "El monitor automático solo actualiza el informe. La prueba manual consulta hasta dos modelos de cada proveedor externo activo y puede generar gastos.",
   "inference.probeConfigurationChanged": "La configuración del proveedor cambió antes de iniciar la prueba.",
-  "upstream-store-error": "Falló la operación en el almacén de servidores externos."
+  "upstream-store-error": "Falló la operación en el almacén de servidores externos.",
+  "coordination.installMissing": "Instalar habilidades faltantes ({count})",
+  "coordination.unavailableSkills": "Sin instrucciones en el registro para {skills}",
+  "coordination.installedSkills": "Habilidades instaladas: {skills}"
 }

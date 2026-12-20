@@ -783,3 +783,18 @@ odpowiedzi. Katalog miał stale 382 narzędzia. P95 przed zmianą wynosiło
 3543 ms, po zmianie 984 i 1130 ms. W lokalnym teście na kopii 2158 zdarzeń
 bez treści żądań i identyfikatorów użytkowników pierwszy odczyt trwał
 1594 ms, a p95 kolejnych 30 odczytów wynosiło 367 ms.
+
+### Etap 3. Podgląd i instalacja zależności rejestru
+
+Mapa DAG odczytuje graf bez instalacji. Konsola wysyła identyfikator planu
+dopiero przy osobnym poleceniu instalacji. Serwer odrzuca tę operację po
+zmianie wersji w rejestrze lub listy zainstalowanych zależności z planu.
+Przed pierwszym zapisem sprawdza wszystkie korzenie pakietu. Brak instrukcji
+i cykl kończą operację bez tworzenia zastępczych skilli. Zapis zależności
+nie zastępuje lokalnej edycji powstałej po odczycie listy. Awaria dysku
+podczas zapisu wielu plików nadal może wymagać ponowienia operacji.
+
+Testy w katalogu console obejmują zmianę planu i konflikt z lokalnym zapisem
+w `node --import tsx tests/skill-routing.test.ts` oraz oddzielne kliknięcia
+podglądu i instalacji w `node --import tsx tests/registry-review-browser.mjs`
+z Chromium.

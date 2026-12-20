@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Dependency installation
+
+- Opening the dependency map now previews the graph without installing skills. The separate install action checks that the preview still matches the registry.
+- Check every requested root for missing instructions and cycles before writing. Leave local skills intact and never generate placeholder instructions for unknown dependencies.
+
 ### Registry review history
 
 - Bind console reviews to the displayed revision. Replaying a review keeps its score and changelog stable. Publishing a new revision resets its review list and status to the registration defaults while retaining usage totals.

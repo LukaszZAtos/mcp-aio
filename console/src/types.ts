@@ -5834,6 +5834,7 @@ export interface UniversalSkillDependencyNode {
 }
 
 export interface UniversalSkillDependencyResolution {
+  planId: string
   rootSlug: string
   hasCycle: boolean
   cyclePath: string[]

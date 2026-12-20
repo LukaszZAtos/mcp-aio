@@ -971,6 +971,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   }
 
   async function handleResolveSkillDeps(slug: string, autoInstall: boolean) {
+    if (resolvingSlug) return
+    if (!autoInstall) setDepResolution(null)
     setResolvingSlug(slug)
     setActionBanner(null)
     try {
@@ -981,17 +983,18 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           body: {
             slug,
             autoInstallToSkillStore: autoInstall,
+            expectedPlanId: autoInstall ? depResolution?.planId : undefined,
           },
         },
       )
       setDepResolution(res)
-      setActionBanner({
-        kind: 'ok',
-        text: __t('rozwiazano-drzewo-zaleznosci-dag-dla-fy1oda', { 0: res.rootSlug, 1: res.installOrder.join(' → '), 2: res.autoInstalledSlugs.length > 0
-            ? `, doinstalowano w SkillStore: ${res.autoInstalledSlugs.join(', ')}`
-            : '' }),
-      })
       if (autoInstall) {
+        setActionBanner({
+          kind: 'ok',
+          text: res.autoInstalledSlugs.length
+            ? __t('coordination.installedSkills', { skills: res.autoInstalledSlugs.join(', ') })
+            : __t('rozwiazano-drzewo-zaleznosci-dag-dla-fy1oda', { 0: res.rootSlug, 1: res.installOrder.join(' → '), 2: '' }),
+        })
         await loadHub()
       }
     } catch (err) {
@@ -1297,6 +1300,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   }
 
   if (!data) return null
+  const unavailableSkills = depResolution?.nodes
+    .filter(node => !node.installedInSkillStore && !node.inUniversalRegistry)
+    .map(node => node.slug) ?? []
   const { manifest, doctorReport } = data
   const activeSemanticLocks = data.semanticLocks.filter((l) => l.status === 'active')
 
@@ -3930,19 +3936,36 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       : __t('graf-acykliczny-dag-ok-8febbf')}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-muted-ink">
-                    {__t('porzadek-topologiczny-instalacji-installorder-xrvnmc')}</span>
-                  {depResolution.installOrder.map((stepSlug, idx) => (
-                    <span
-                      key={stepSlug}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface border border-line font-mono text-xs"
-                    >
-                      <span className="text-accent font-bold">#{idx + 1}</span>
-                      <span>{stepSlug}</span>
-                    </span>
-                  ))}
-                </div>
+                {unavailableSkills.length > 0 && (
+                  <p role="alert" className="text-danger">
+                    {__t('coordination.unavailableSkills', { skills: unavailableSkills.join(', ') })}
+                  </p>
+                )}
+                {!depResolution.hasCycle && unavailableSkills.length === 0 && (
+                  <>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-muted-ink">
+                        {__t('porzadek-topologiczny-instalacji-installorder-xrvnmc')}</span>
+                      {depResolution.installOrder.map((stepSlug, idx) => (
+                        <span
+                          key={stepSlug}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface border border-line font-mono text-xs"
+                        >
+                          <span className="text-accent font-bold">#{idx + 1}</span>
+                          <span>{stepSlug}</span>
+                        </span>
+                      ))}
+                    </div>
+                    {depResolution.planId && depResolution.missingInSkillStore.length > 0 && (
+                      <button type="button" disabled={resolvingSlug !== null}
+                        className="rounded bg-accent px-3 py-1.5 text-on-accent disabled:opacity-50"
+                        onClick={() => void handleResolveSkillDeps(depResolution.rootSlug, true)}
+                      >
+                        {__t('coordination.installMissing', { count: depResolution.missingInSkillStore.length })}
+                      </button>
+                    )}
+                  </>
+                )}
                 <div className="text-xs text-ink">
                   {__t('polaczone-grupy-narzedzi-mcp-3ex5ly')}{' '}
                   <code className="font-mono">{depResolution.combinedToolGroups.join(', ')}</code>
@@ -4076,8 +4099,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         </button>
                         <button
                           type="button"
-                          disabled={resolvingSlug === entry.slug}
-                          onClick={() => void handleResolveSkillDeps(entry.slug, true)}
+                          disabled={resolvingSlug !== null}
+                          onClick={() => void handleResolveSkillDeps(entry.slug, false)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer"
                         >
                           <Network className="w-3 h-3" />

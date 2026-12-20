@@ -369,6 +369,7 @@ export interface UniversalSkillDependencyNode {
 }
 
 export interface UniversalSkillDependencyResolution {
+  planId: string
   rootSlug: string
   hasCycle: boolean
   cyclePath: string[]
@@ -4904,19 +4905,66 @@ export class AgentCoordinationAndEnvHubStore {
     input: {
       slug: string
       autoInstallToSkillStore?: boolean
+      expectedPlanId?: string
     },
   ): Promise<UniversalSkillDependencyResolution> {
-    const rootSlug = input.slug.trim().toLowerCase()
-    if (!rootSlug) throw new Error('Give the skill slug to resolve the dependency tree.')
+    const [result] = await this.resolveRegistryRoots(
+      deps.skills, [input.slug], input.autoInstallToSkillStore === true, input.expectedPlanId,
+    )
+    return result!
+  }
 
+  private async resolveRegistryRoots(
+    skills: SkillStore | undefined, roots: string[], install: boolean, expectedPlanId?: string,
+  ) {
     const state = await this.load()
-    const installedSkills = deps.skills ? await deps.skills.list() : []
-    const installedSlugs = new Set(installedSkills.map((s) => s.slug.toLowerCase()))
-    const registryMap = new Map<string, UniversalRegistrySkillEntry>()
-    for (const item of state.universalRegistry) {
-      registryMap.set(item.slug.toLowerCase(), item)
-    }
+    const registry = new Map(state.universalRegistry.map(item => [item.slug.toLowerCase(), item]))
+    const installed = new Set((await skills?.list() ?? []).map(item => item.slug.toLowerCase()))
+    const plans = roots.map(slug => this.planRegistryRoot(slug.trim().toLowerCase(), registry, installed))
+    if (!install) return plans
 
+    // Validate every root against one snapshot before writing any skill.
+    for (const plan of plans) {
+      if (expectedPlanId !== undefined && expectedPlanId !== plan.planId) {
+        throw new Error('The dependency plan changed. Refresh the dependency map before installing.')
+      }
+      if (plan.hasCycle) throw new Error(`Dependency cycle: ${plan.cyclePath.join(' -> ')}`)
+      for (const slug of plan.missingInSkillStore) {
+        const entry = registry.get(slug)
+        if (!entry || !entry.instructions.trim()) {
+          throw new Error(`REGISTRY_ENTRY_NOT_FOUND: Missing instructions for "${slug}" required by "${plan.rootSlug}".`)
+        }
+      }
+    }
+    if (!skills) return plans
+
+    for (const plan of plans) {
+      for (const slug of plan.missingInSkillStore) {
+        if (installed.has(slug)) continue
+        const entry = registry.get(slug)!
+        await skills.save({
+          name: slug,
+          description: entry.description,
+          instructions: entry.instructions,
+          author: entry.authorAgentId,
+          overwrite: false,
+          reason: `Auto-installed transitive dependency for ${plan.rootSlug}`,
+        })
+        installed.add(slug)
+        plan.autoInstalledSlugs.push(slug)
+      }
+      plan.missingInSkillStore = []
+      for (const node of plan.nodes) node.installedInSkillStore = true
+    }
+    return plans
+  }
+
+  private planRegistryRoot(
+    rootSlug: string,
+    registryMap: Map<string, UniversalRegistrySkillEntry>,
+    installedSlugs: Set<string>,
+  ): UniversalSkillDependencyResolution {
+    if (!rootSlug) throw new Error('Give the skill slug to resolve the dependency tree.')
     const visiting = new Set<string>()
     const visited = new Set<string>()
     const installOrder: string[] = []
@@ -4928,7 +4976,7 @@ export class AgentCoordinationAndEnvHubStore {
       if (visiting.has(currentSlug)) {
         hasCycle = true
         const cycleStart = stack.indexOf(currentSlug)
-        cyclePath = cycleStart >= 0 ? [...stack.slice(cycleStart), currentSlug] : [...stack, currentSlug]
+        cyclePath = cycleStart >= 0 ? stack.slice(cycleStart) : stack
         return
       }
       if (visited.has(currentSlug)) return
@@ -4962,7 +5010,11 @@ export class AgentCoordinationAndEnvHubStore {
     const combinedToolGroupsSet = new Set<string>()
     const combinedPinnedToolsSet = new Set<string>()
     const missingInSkillStore: string[] = []
-    const autoInstalledSlugs: string[] = []
+    const versions = installOrder.map(slug => {
+      const entry = registryMap.get(slug)
+      return [slug, entry?.latestVersionId, entry?.contentSha256, installedSlugs.has(slug)]
+    })
+    const planId = createHash('sha256').update(JSON.stringify(versions)).digest('hex')
 
     for (const s of installOrder) {
       const reg = registryMap.get(s)
@@ -4970,29 +5022,11 @@ export class AgentCoordinationAndEnvHubStore {
         for (const g of reg.requiredToolGroups) combinedToolGroupsSet.add(g)
         for (const t of reg.pinnedMcpTools) combinedPinnedToolsSet.add(t)
       }
-      if (!installedSlugs.has(s)) {
-        if (input.autoInstallToSkillStore && deps.skills) {
-          await deps.skills.save({
-            name: s,
-            description: reg?.description ?? `Skill dependency "${rootSlug}" installed from the MCP Universal Registry`,
-            instructions:
-              reg?.instructions ??
-              `# Skill: ${s}\nInstalled automatically as a dependency for \`${rootSlug}\` from the MCP Universal Registry.`,
-            overwrite: true,
-            author: reg?.authorAgentId ?? 'mcp-universal-registry',
-            reason: `Auto-installed transitive dependency for ${rootSlug}`,
-          })
-          installedSlugs.add(s)
-          autoInstalledSlugs.push(s)
-          const node = nodesMap.get(s)
-          if (node) node.installedInSkillStore = true
-        } else {
-          missingInSkillStore.push(s)
-        }
-      }
+      if (!installedSlugs.has(s)) missingInSkillStore.push(s)
     }
 
     return {
+      planId,
       rootSlug,
       hasCycle,
       cyclePath,
@@ -5000,7 +5034,7 @@ export class AgentCoordinationAndEnvHubStore {
       combinedToolGroups: Array.from(combinedToolGroupsSet),
       combinedPinnedMcpTools: Array.from(combinedPinnedToolsSet),
       missingInSkillStore,
-      autoInstalledSlugs,
+      autoInstalledSlugs: [],
       nodes: installOrder.map((s) => nodesMap.get(s)!).filter(Boolean),
     }
   }
@@ -5280,11 +5314,7 @@ export class AgentCoordinationAndEnvHubStore {
       ...(input.pinnedToolNames ?? []),
     ])
 
-    for (const rawSlug of rawSkillSlugs) {
-      const res = await this.resolveUniversalSkillDependencies(
-        { skills: deps.skills },
-        { slug: rawSlug, autoInstallToSkillStore: true },
-      )
+    for (const res of await this.resolveRegistryRoots(deps.skills, rawSkillSlugs, true)) {
       for (const s of res.installOrder) allResolvedSlugs.add(s)
       for (const g of res.combinedToolGroups) combinedGroups.add(g)
       for (const t of res.combinedPinnedMcpTools) combinedTools.add(t)
@@ -5640,11 +5670,7 @@ export class AgentCoordinationAndEnvHubStore {
     const resolvedToolGroupSet = new Set<string>((input.extraToolGroups ?? []).map((g) => g.trim()).filter(Boolean))
     let autoInstalledCount = 0
 
-    for (const slug of rootSlugs) {
-      const depRes = await this.resolveUniversalSkillDependencies(
-        { skills: deps.skills },
-        { slug, autoInstallToSkillStore: true },
-      )
+    for (const depRes of await this.resolveRegistryRoots(deps.skills, rootSlugs, true)) {
       for (const s of depRes.installOrder) resolvedSkillSet.add(s)
       for (const g of depRes.combinedToolGroups) resolvedToolGroupSet.add(g)
       autoInstalledCount += depRes.autoInstalledSlugs.length

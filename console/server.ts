@@ -13761,6 +13761,7 @@ export async function createMcpAioApp(
     const schema = z.object({
       slug: z.string().min(2).max(100),
       autoInstallToSkillStore: z.boolean().optional(),
+      expectedPlanId: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
