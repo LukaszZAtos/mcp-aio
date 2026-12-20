@@ -15,7 +15,7 @@
 - Gates PASS: `npm test` (88 suites, exit 0), targeted
   `events-extension.test.ts`, `execution-security.test.ts`, `host-smoke.test.ts`,
   lint, build, `i18n:gate` (115 UI files, 101 allowlisted texts, 4 allowlisted
-  paths), `verify:generated` (9/9 fresh), `security:scan` (`high=0 medium=112
+  paths), `security:scan` (`high=0 medium=112
   files=377 packages=391`, surface pin and manifest match), `verify:docs` (29
   files, all links and numbers), `check:facts` (0.1.75, 382 tools in 52 groups,
   20 hosts, 88 test suites, 7 client profiles), `verify:generated` (10/10
@@ -23,4 +23,9 @@
 - Memory load: `rssAfter100Mb=133.08`, `growth=3.09%`, `gc=15.61%`.
 - Startup gate: `coldStartMs=350.63`, `rssAfterStartMb=103.3`,
   `rssAfter100CallsMb=131.5`; thresholds unchanged.
-- CI URL: PENDING.
+- CI URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50649964179 (manual
+  `workflow_dispatch` on main at `3859621b`, 23/23 jobs success). The push CI
+  run on the same commit (https://github.com/LukaszZAtos/mcp-aio/actions/runs/50649952913)
+  is also 23/23 success. Check-runs on `3859621b`: 53 total, 51 success, 2 expected
+  failures in the site workflow (run 50649952981): `Deploy production site` and
+  `Page against the repository` need the deploy credential.
