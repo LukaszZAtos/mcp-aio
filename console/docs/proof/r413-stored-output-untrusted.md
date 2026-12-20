@@ -80,4 +80,17 @@ credential were not touched.
 
 ## 5. CI
 
-Pending push.
+- Push run [50678541079](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50678541079)
+on `ba29fea8`: the test steps passed (`fail 0`), but `Documentation claims`
+and Node 20/22/24 failed at `verify:docs` because this proof cited the removed
+timing JSON path. Upstream commit `fcc7756c` reworded that citation to link
+the benchmark script; the same `verify:docs` then passed locally.
+- Push run [50679557670](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50679557670)
+on `fcc7756c`: 20/23 jobs passed, including `Documentation claims` and Node
+20/22/24. The three site jobs (`Root site`, `Operator console`, `Dependency and
+surface scan`) failed only on the stale screenshot manifest from unrelated
+R407 changes (`commit 38c716bb... is not in this repository`).
+- Upstream commit `dd19956a` recaptured the six console locales. Push run
+[50680036975](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50680036975)
+on `0fe09c71` (the current `main` head, with R413 included): completed
+`success`, 23/23 jobs passed. No `workflow_dispatch` was needed for R413.
