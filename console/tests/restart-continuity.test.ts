@@ -11,6 +11,8 @@
  */
 import assert from 'node:assert/strict'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -322,6 +324,7 @@ async function main(): Promise<void> {
   await runAutoUpdateTests()
   await runFederationUpstreamRestartTests()
   await runFederationUpstreamProbeRestartTests()
+  await runFederationUpstreamListenReprobeTests()
   process.stdout.write('RESTART CONTINUITY SUITE PASSED\n')
 }
 
@@ -482,6 +485,140 @@ async function runFederationUpstreamProbeRestartTests(): Promise<void> {
     assert.ok(calls.includes('tools/list'))
     console.log('PASS federation probe restart: background probe non-blocking, same pin/names kept, changed digest stays degraded, approveDigest restores ready')
   } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
+}
+
+/** T121 / R378: the real listen path starts one background reprobe per enabled record. */
+async function runFederationUpstreamListenReprobeTests(): Promise<void> {
+  const dir = join('/tmp', `federation-listen-reprobe-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(dir, { recursive: true })
+  const docsUrl = 'https://docs.example.com/mcp'
+  const driftUrl = 'https://drift.example.com/mcp'
+  const disabledUrl = 'https://disabled.example.com/mcp'
+  const resolveHost = async (): Promise<Array<{ address: string; family: number }>> => [{ address: '93.184.216.34', family: 4 }]
+  let driftDescription = 'Find docs'
+  const calls: Array<{ host: string; method: string }> = []
+  const toolsLists = new Map<string, number>()
+  let holdGate: Promise<void> | null = null
+  let releaseHold: () => void = () => undefined
+  let startedCount = 0
+  let onProbeStarted: () => void = () => undefined
+  const json = (payload: unknown): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' },
+    body: Buffer.from(JSON.stringify(payload)),
+  })
+  const transport: NonNullable<SsrfOptions['transport']> = async (url, _pinned, init) => {
+    const host = new URL(String(url)).hostname
+    const parsed = JSON.parse(init.body || '{}') as { id?: number; method?: string }
+    const method = parsed.method ?? ''
+    calls.push({ host, method })
+    if (method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (method === 'initialize') return json({
+      jsonrpc: '2.0', id: parsed.id,
+      result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: host, version: '1' } },
+    })
+    if (method === 'tools/list') {
+      toolsLists.set(host, (toolsLists.get(host) ?? 0) + 1)
+      if (holdGate && (host === 'docs.example.com' || host === 'drift.example.com')) {
+        startedCount += 1
+        if (startedCount >= 2) onProbeStarted?.()
+        await holdGate
+      }
+      const description = host === 'drift.example.com' ? driftDescription : 'Find docs'
+      return json({ jsonrpc: '2.0', id: parsed.id, result: { tools: [{
+        name: 'lookup', description, inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+      }] } })
+    }
+    throw new Error(`unexpected fake upstream method ${method}`)
+  }
+  const upstreamOptions = { resolveHost, probe: { transport, env: {} } }
+  const store = new UpstreamStore({ home: dir }, upstreamOptions)
+  let appObj: Awaited<ReturnType<typeof import('../server.js').createMcpAioApp>> | null = null
+  let server: ReturnType<typeof createServer> | null = null
+  try {
+    const docs = await store.upsert({ name: 'docs', url: docsUrl, transport: 'streamable-http' })
+    const drift = await store.upsert({ name: 'drift', url: driftUrl, transport: 'streamable-http' })
+    const disabled = await store.upsert({ name: 'disabled', url: disabledUrl, transport: 'streamable-http', enabled: false })
+    const docsReady = await store.probe(docs.record.id)
+    const driftReady = await store.probe(drift.record.id)
+    assert.equal(docsReady.status, 'ready')
+    assert.equal(driftReady.status, 'ready')
+    const docsPin = docsReady.pin
+    const driftPin = driftReady.pin
+    assert.ok(docsPin && driftPin)
+    driftDescription = 'Find docs changed beyond preview'
+    calls.length = 0
+    toolsLists.clear()
+
+    const { createMcpAioApp, listenWithUpstreamReprobe } = await import('../server.js')
+    appObj = await createMcpAioApp(testConfig(dir), { disableScheduler: true, upstreams: upstreamOptions })
+    assert.equal(calls.length, 0, 'creating the app and store start must not probe')
+    let resolveStarted!: () => void
+    const started = new Promise<void>(resolve => { resolveStarted = resolve })
+    onProbeStarted = resolveStarted
+    holdGate = new Promise<void>(resolve => { releaseHold = resolve })
+    server = createServer(appObj.app)
+    listenWithUpstreamReprobe(server, 0, '127.0.0.1', appObj.stores.upstreams)
+    await once(server, 'listening')
+    const address = server.address()
+    assert.ok(address && typeof address === 'object')
+    const base = `http://127.0.0.1:${address.port}`
+    await Promise.race([started, new Promise<never>((_, reject) => {
+      const timer = setTimeout(() => reject(new Error('background reprobe did not start after listen')), 2000)
+      timer.unref?.()
+    })])
+    assert.equal(startedCount, 2, 'one background probe starts for each enabled record')
+    const docsDuring = await appObj.stores.upstreams.get(docs.record.id)
+    const driftDuring = await appObj.stores.upstreams.get(drift.record.id)
+    assert.equal(docsDuring?.status, 'probing')
+    assert.equal(driftDuring?.status, 'probing')
+    const health = await fetch(`${base}/api/health`)
+    const healthBody = (await health.json()) as { ok?: boolean }
+    assert.equal(health.status, 200, 'health must answer while background probes are held')
+    assert.equal(healthBody.ok, true)
+    assert.equal(calls.some(call => call.host === 'disabled.example.com'), false, 'disabled record must be skipped')
+    assert.equal(toolsLists.get('disabled.example.com') ?? 0, 0)
+    releaseHold()
+    releaseHold = () => undefined
+    holdGate = null
+    const deadline = Date.now() + 5000
+    let finalDocs = await appObj.stores.upstreams.get(docs.record.id)
+    let finalDrift = await appObj.stores.upstreams.get(drift.record.id)
+    while ((finalDocs?.status === 'probing' || finalDrift?.status === 'probing') && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 10))
+      finalDocs = await appObj.stores.upstreams.get(docs.record.id)
+      finalDrift = await appObj.stores.upstreams.get(drift.record.id)
+    }
+    assert.notEqual(finalDocs?.status, 'probing', 'docs background reprobe must finish')
+    assert.notEqual(finalDrift?.status, 'probing', 'drift background reprobe must finish')
+    assert.equal(finalDocs?.status, 'ready')
+    assert.equal(finalDocs?.pin, docsPin, 'same pin survives the real listen reprobe')
+    assert.deepEqual(finalDocs?.snapshot?.tools.map(tool => tool.resolvedName), ['docs__lookup'])
+    assert.equal(finalDrift?.status, 'degraded', 'changed digest stays degraded after the real listen reprobe')
+    assert.equal(finalDrift?.pin, driftPin, 'old pin stays until approved')
+    assert.ok(finalDrift?.pendingDigest && finalDrift.pendingDigest !== driftPin)
+    assert.equal(finalDrift?.failure, 'digest_drift')
+    assert.equal(toolsLists.get('docs.example.com'), 1, 'exactly one background probe per enabled record')
+    assert.equal(toolsLists.get('drift.example.com'), 1, 'exactly one background probe per enabled record')
+    assert.equal(toolsLists.get('disabled.example.com') ?? 0, 0)
+    assert.equal(calls.filter(call => call.host === 'docs.example.com' && call.method === 'initialize').length, 1)
+    const disk = JSON.parse(await readFile(join(dir, 'upstreams.json'), 'utf8')) as {
+      version: number
+      upstreams: Array<{ id: string; status: string }>
+    }
+    assert.equal(disk.version, 1, 'upstream store file version stays 1')
+    assert.equal(disk.upstreams.find(record => record.id === disabled.record.id)?.status, 'disabled')
+    console.log('PASS federation listen reprobe: health answers while probes are held, one probe per enabled record, disabled skipped, same pin/names and drift degraded')
+  } finally {
+    releaseHold()
+    holdGate = null
+    onProbeStarted = () => undefined
+    if (server) {
+      server.closeAllConnections?.()
+      if (server.listening) await new Promise<void>(resolve => server!.close(() => resolve()))
+    }
+    if (appObj) await appObj.stopBackground().catch(() => undefined)
     await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
   }
 }

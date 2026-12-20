@@ -15393,6 +15393,24 @@ export async function createMcpAioApp(
   }
 }
 
+/**
+ * T121 / R378: bind the post-listen upstream reprobe to the real listen path.
+ * The callback and health endpoint never wait for the background probe.
+ */
+export function listenWithUpstreamReprobe(
+  server: ReturnType<typeof createHttpServer>,
+  port: number,
+  host: string,
+  upstreams: { reprobeEnabled: () => Promise<void> },
+  onListening?: () => void,
+): ReturnType<typeof createHttpServer> {
+  server.listen(port, host, () => {
+    onListening?.()
+    void upstreams.reprobeEnabled().catch(() => console.warn('[federation] unable to load upstream records'))
+  })
+  return server
+}
+
 async function startServer() {
   startupDiag('server-start')
   // R180: a rejected promise in a background consumer must not stop the
@@ -15463,9 +15481,8 @@ async function startServer() {
     }
   }
 
-  httpServer.listen(port, '0.0.0.0', () => {
+  listenWithUpstreamReprobe(httpServer, port, '0.0.0.0', stores.upstreams, () => {
     startupDiag('listening')
-    void stores.upstreams.reprobeEnabled().catch(() => console.warn('[federation] unable to load upstream records'))
     // R317: NODE_COMPILE_CACHE is off by default. When an operator opts in by
     // setting that environment variable, persist the V8 compile cache after the
     // startup modules are compiled; a long-running server does not exit on
