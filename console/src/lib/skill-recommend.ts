@@ -594,18 +594,32 @@ function identifier(value: string): string {
 function requestsSkill(query: string, slug: string): boolean {
   const phrase = ' ' + identifier(query) + ' '
   const needle = ' ' + identifier(slug) + ' '
-  if (phrase === needle) return true
+  const question = /\?\s*$/.test(query)
+  if (phrase === needle) return !question
   const i = phrase.indexOf(needle)
   if (i < 0 || phrase.indexOf(needle, i + 1) >= 0) return false
+  const suffix = phrase.slice(i + needle.length)
+  if (/^(?:or|albo|lub|czy)\b/.test(suffix)) return false
   const context = phrase.slice(Math.max(0, i - 120), i).trim()
-  if (/^(?:skill|procedura|workflow)$/.test(context)) return true
+  if (/^(?:skill|procedura|workflow)$/.test(context)) return !question
   const prefix = context
     .replace(/(?: the)? (?:skill|skilla|skillu|procedure|procedury|procedura|workflow)$/, '')
     .replace(/ the$/, '')
   const action = prefix.match(/\b(?:use|using|run|apply|invoke|start|with|via|uzyj|uruchom|zastosuj|wykonaj|skorzystaj z|za pomoca|przy pomocy|prosze (?:uzyc|uruchomic|zastosowac))$/)
   if (!action) return false
+  // Quoting just the identifier is valid. A complete command inside a
+  // quotation or inline code is an example, even with a polite prefix.
+  const command = ' ' + context.slice(action.index) + needle
+  const quotes = /"[^"]*"|«[^»«]*»|„[^”„“]*[”“]|“[^”“]*”|‘[^’‘]*’|`[^`]*`|'[^']*'/g
+  for (const [span] of query.matchAll(quotes)) {
+    if ((' ' + identifier(span) + ' ').includes(command)) return false
+  }
   const before = prefix.slice(0, action.index).trimEnd()
   if (/\b(?:not|without|instead of|rather than|refrain from|stop|problem|issue|trouble|help|nie|bez|zamiast|problem z)$/.test(before)) return false
+  // Questions addressed to the agent can still be direct requests.
+  if (question && !/^(?:please|prosze|(?:can|could|would|will) you(?: please)?)$/.test(before)) return false
+  if (/\b(?:i|we|they|you)(?: already| usually| often| sometimes| normally| still)?$/.test(before) &&
+      !/\b(?:can|could|would|will) you$/.test(before)) return false
   if (/\bhow (?:to|(?:do|can|should) (?:i|we|you))$/.test(before)) return false
   return true
 }

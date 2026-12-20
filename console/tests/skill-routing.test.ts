@@ -226,6 +226,27 @@ assert(extractConcepts('repos').includes('git_repo'))
 assert(!extractConcepts('restore restart').includes('web_http'))
 assert(extractConcepts('RESTful').includes('web_http'))
 
+// A question about a skill or a quoted command is searchable, not an instruction.
+const labelCatalog = [make('parcel-label')]
+for (const query of [
+  'Should I use parcel-label?', 'Can we run parcel-label?', 'Did you run parcel-label?',
+  'Why did you use the skill parcel-label?', 'I already use parcel-label.',
+  'Explain the command "run parcel-label".', 'What happens if I run parcel-label?',
+  'Quote “please use the skill parcel-label”.', 'Show an example: `run parcel-label`.',
+  'Zacytuj „uruchom parcel-label”.', 'Co oznacza «użyj parcel-label»?',
+  'Czy proszę uruchomić parcel-label?', 'Use parcel-label or a manual approach?',
+  'Użyj parcel-label albo innej procedury.', 'run parcel-label?', 'parcel-label?',
+]) {
+  assert.equal(searchSkillsLocalVector(labelCatalog, query)[0]?.skill.slug, 'parcel-label', query)
+  assert.equal(recommendSkill(labelCatalog, query), null, query)
+}
+for (const query of [
+  'Can you run parcel-label for me?', 'Could you please use the skill parcel-label?',
+  'Please run "parcel-label".', 'Use parcel-label to check whether I should use a printer.',
+  'Użyj „parcel-label” do przygotowania etykiet.', 'Proszę uruchomić parcel-label.',
+  'Przygotuj paczkę za pomocą parcel-label.', 'parcel-label',
+]) assert.equal(recommendSkill(labelCatalog, query)?.skill.slug, 'parcel-label', query)
+
 const nested = ['api', 'client', 'api-client', 'api-client-v2'].map(make)
 for (const catalog of [nested, [...nested].reverse()]) {
   assert.equal(recommendSkill(catalog, 'Use api-client')?.skill.slug, 'api-client')

@@ -763,6 +763,23 @@ skillu zarówno dobór przez serwer, jak i brak rekomendacji w wyniku
 `trace_optimize_prompt`. Test `tests/skill-routing.test.ts` sprawdza
 wyszukiwanie i wybór przy różnych zapisach numeru wersji.
 
+#### Pytania i cytowane polecenia
+
+Dla dokładnej nazwy skilla wyszukiwarka nadal pokazuje dopasowanie, gdy
+użytkownik cytuje polecenie albo pyta o jego wcześniejsze wykonanie.
+Automatyczny wybór rozróżnia „Co oznacza «użyj parcel-label»?” oraz
+„Użyj «parcel-label» do przygotowania etykiet”. W pierwszym przypadku
+wstrzymuje rekomendację. W drugim nadal może zaproponować zatwierdzoną
+wersję. Reguła rozpoznaje wybrane konstrukcje PL i EN. Nietypowa prośba
+zakończona pytajnikiem może wymagać jawnego wskazania skilla.
+
+W porównaniu z `4c7e1622` na nowych przykładach regresyjnych liczba
+niepożądanych wyborów spadła z 16 do 0. Obie wersje zachowały 8/8
+bezpośrednich próśb. To próba używana przy tworzeniu reguł. Wynik osobnego
+zestawu `npm run eval:skills` pozostał taki sam (48/48 wyborów, 24/24
+wstrzymań). Test `tests/skill-gate.test.ts` sprawdza też, czy cytat nie
+wprowadza rekomendacji do zoptymalizowanego promptu.
+
 ### Etap 6. Usuwanie zadania po przejęciu przez innego agenta
 
 W konsoli i wbudowanym serwerze MCP `task_remove` przyjmuje
