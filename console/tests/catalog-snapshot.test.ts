@@ -5,6 +5,28 @@ import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, Server } from '@modelcontextprotocol/server'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
+import { redactMessage } from '../agent-env-mcp-server/src/lib/redact.js'
+
+// A catalog contains thousands of strings. Take one environment snapshot
+// per message and pick up rotations before the next response.
+const originalEnv = process.env
+let snapshots = 0
+try {
+  const values = { SAMPLE_API_KEY: 'synthetic-key-one' }
+  process.env = new Proxy(values, {
+    ownKeys(target) { snapshots++; return Reflect.ownKeys(target) },
+  })
+  const sample = { rows: ['synthetic-key-one', 'explicit-secret', { title: 'api-key: sample-token' }] }
+  assert.deepEqual(redactMessage(sample, ['explicit-secret']), {
+    rows: ['[REDACTED]', '[REDACTED]', { title: 'api-key: [REDACTED]' }],
+  })
+  assert.equal(snapshots, 1)
+  values.SAMPLE_API_KEY = 'synthetic-key-two'
+  assert.deepEqual(redactMessage(['synthetic-key-two', 'ordinary']), ['[REDACTED]', 'ordinary'])
+  assert.equal(snapshots, 2)
+} finally {
+  process.env = originalEnv
+}
 
 const server = new Server({ name: 'catalog-test', version: '1' }, { capabilities: { tools: {} } })
 const client = new Client({ name: 'catalog-reader', version: '1' })

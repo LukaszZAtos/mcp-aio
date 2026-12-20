@@ -579,3 +579,19 @@ Odpowiedzi były identyczne. Mediana po rozgrzaniu spadła z 46,25 do
 26,39 ms, a p95 z 94,00 do 67,39 ms. Wynik zależy od obciążenia hosta.
 Na stałym zestawie pytań dla 5938 fragmentów recall@1 wyniósł 67,5%,
 recall@5 87,5%. Przeszły wszystkie cztery progi.
+
+### Etap 5. Koszt maskowania danych katalogu
+
+Aktualizator wdrożył db3aebe2. W czasie aktualizacji 167 kontroli zdrowia
+zwróciło HTTP 200, a 334 odczyty dwóch wersji modułu współpracy były zgodne
+z plikami na hoście. Po przełączeniu sprawdzono 61 plików JS i CSS oraz
+import trzech wersji modułu w Chromium. Testy serwera i konsoli przeszły.
+Przypadek katalogu tylko do odczytu uruchomiono dodatkowo jako użytkownik
+bez uprawnień administratora.
+
+Na db3aebe2 wszystkie 30 odczytów zwróciło 382 narzędzia, ale p95 wyniosło
+4929 ms. Maskowanie sekretów przeglądało środowisko procesu dla każdego
+napisu. Test `tests/catalog-snapshot.test.ts` wymaga jednego odczytu listy
+zmiennych dla całej odpowiedzi i wykrycia zmiany klucza przy kolejnym żądaniu.
+Po poprawce lokalny `--catalog-only` dał 2187 ms dla pierwszego odczytu
+i p95 934 ms dla 30 rozgrzanych odczytów. Wymaga powtórzenia na produkcji.

@@ -3,8 +3,10 @@ const SENSITIVE_ENV_NAME = /(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVA
 
 function sensitiveEnvValues(): string[] {
   const values: string[] = []
-  for (const [name, value] of Object.entries(process.env)) {
-    if (!value || value.length < 6 || !SENSITIVE_ENV_NAME.test(name)) continue
+  for (const name of Object.keys(process.env)) {
+    if (!SENSITIVE_ENV_NAME.test(name)) continue
+    const value = process.env[name]
+    if (!value || value.length < 6) continue
     if (/^(?:true|false|undefined|null|development|production|test)$/i.test(value)) continue
     values.push(value)
   }
@@ -38,8 +40,12 @@ const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
 
 export function redactText(text: string, extraSecrets: string[] = []): string {
   if (!text) return text
+  return redactWithSecrets(text, [...extraSecrets, ...sensitiveEnvValues()])
+}
+
+function redactWithSecrets(text: string, secrets: readonly string[]): string {
   let out = text
-  for (const secret of [...extraSecrets, ...sensitiveEnvValues()]) {
+  for (const secret of secrets) {
     if (secret && secret.length >= 6 && out.includes(secret)) {
       out = out.split(secret).join('[REDACTED]')
     }
@@ -70,10 +76,13 @@ export function redactTextKeepingFreshToken(text: string): string {
 }
 
 export function redactMessage<T>(value: T, extraSecrets: string[] = []): T {
+  // Keep the secret snapshot local to this synchronous traversal. The next
+  // response must reflect any credential rotation, even on a catalog cache hit.
+  const secrets = [...extraSecrets, ...sensitiveEnvValues()]
   const seen = new WeakSet<object>()
 
   function walkValue(input: unknown): unknown {
-    if (typeof input === 'string') return redactText(input, extraSecrets)
+    if (typeof input === 'string') return input ? redactWithSecrets(input, secrets) : input
     if (input === null || typeof input !== 'object') return input
     if (seen.has(input)) return '[Circular]'
     seen.add(input)
