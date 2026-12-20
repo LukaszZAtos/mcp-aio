@@ -160,7 +160,7 @@ export function AutonomousSwarmAnalyticsDashboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md border border-line bg-surface p-0.5 text-xs">
+          <div className="inline-flex max-w-full flex-wrap rounded-md border border-line bg-surface p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setScopeMode('all_projects')}

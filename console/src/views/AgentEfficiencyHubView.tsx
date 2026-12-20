@@ -594,7 +594,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                           e.stopPropagation()
                           setActiveTab(p.id)
                         }}
-                        className={`px-2.5 py-1 text-xs rounded border whitespace-nowrap cursor-pointer ${
+                        className={`inline-flex min-h-8 items-center px-2.5 py-1 text-xs rounded border whitespace-nowrap cursor-pointer ${
                           isSelected
                             ? 'bg-accent text-on-accent border-accent'
                             : 'bg-surface border-line text-ink'

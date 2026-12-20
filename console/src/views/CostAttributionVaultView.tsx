@@ -675,10 +675,10 @@ export const AgentCostAttributionView: React.FC<{
 
             <div className="border border-line bg-surface rounded p-3.5">
               <div className="text-xs text-muted-ink">{__t('glowny-konsument-tokenow-p5wtas')}</div>
-              <div className="text-base font-semibold font-mono text-ink mt-1 truncate" title={report.summary.topConsumingAgent?.agentId ?? '—'}>
+              <div className="text-base font-semibold font-mono text-ink mt-1 break-words" title={report.summary.topConsumingAgent?.agentId ?? '—'}>
                 {report.summary.topConsumingAgent?.agentId ?? '—'}
               </div>
-              <div className="text-xs text-muted-ink mt-1 font-mono tabular-nums truncate" title={`$${report.summary.topConsumingAgent?.costUsd.toFixed(4) ?? '0.0000'} · ${report.summary.topConsumingAgent?.tokens.toLocaleString() ?? 0} ${__t('tok-projekt-geajyd')} ${report.summary.topConsumingProject?.projectId ?? '—'}`}>
+              <div className="text-xs text-muted-ink mt-1 font-mono tabular-nums break-words" title={`$${report.summary.topConsumingAgent?.costUsd.toFixed(4) ?? '0.0000'} · ${report.summary.topConsumingAgent?.tokens.toLocaleString() ?? 0} ${__t('tok-projekt-geajyd')} ${report.summary.topConsumingProject?.projectId ?? '—'}`}>
                 ${report.summary.topConsumingAgent?.costUsd.toFixed(4) ?? '0.0000'} · {report.summary.topConsumingAgent?.tokens.toLocaleString() ?? 0} {__t('tok-projekt-geajyd')}{' '}{report.summary.topConsumingProject?.projectId ?? '—'}
               </div>
             </div>
@@ -1099,7 +1099,7 @@ export const AgentCostAttributionView: React.FC<{
                             <div className="font-mono font-medium text-ink">
                               {agent.agentId}
                             </div>
-                            <div className="text-xs text-muted-ink truncate max-w-[200px]" title={`${agent.role} · ${agent.dominantModel}`}>
+                            <div className="text-xs text-muted-ink break-words sm:max-w-[200px]" title={`${agent.role} · ${agent.dominantModel}`}>
                               {agent.role} · {agent.dominantModel}
                             </div>
                           </td>
@@ -1197,7 +1197,7 @@ export const AgentCostAttributionView: React.FC<{
                           key={`${wf.workflowName}_${idx}`}
                           className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded border border-line"
                         >
-                          <span className="truncate max-w-[230px] text-ink" title={wf.workflowName}>
+                          <span className="min-w-0 break-words text-ink sm:max-w-[230px]" title={wf.workflowName}>
                             {wf.workflowName}
                           </span>
                           <span className="font-mono tabular-nums text-muted-ink">
@@ -1921,7 +1921,7 @@ export const KnowledgeVaultView: React.FC<{
                     <div className="text-xs text-ink mt-1 line-clamp-2">
                       {latest.summary}
                     </div>
-                    <div className="text-xs font-mono text-muted-ink mt-2 truncate tabular-nums" title={`${entry.slug} · ${latest.verifiedByAgent} · SHA-256: ${entry.latestSha256.slice(0, 12)}…`}>
+                    <div className="text-xs font-mono text-muted-ink mt-2 break-words tabular-nums" title={`${entry.slug} · ${latest.verifiedByAgent} · SHA-256: ${entry.latestSha256.slice(0, 12)}…`}>
                       {entry.slug} · {latest.verifiedByAgent} · SHA-256: {entry.latestSha256.slice(0, 12)}…
                     </div>
                   </button>
@@ -2067,7 +2067,7 @@ export const KnowledgeVaultView: React.FC<{
                   <div className="font-mono font-semibold text-ink">
                     {cand.key}
                   </div>
-                  <div className="text-ink truncate max-w-2xl" title={cand.excerpt}>
+                  <div className="min-w-0 max-w-2xl break-words text-ink" title={cand.excerpt}>
                     {cand.excerpt}
                   </div>
                 </div>

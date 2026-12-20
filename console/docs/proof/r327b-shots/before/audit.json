@@ -1,0 +1,224 @@
+{
+  "overview-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "memory-fusion-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": [
+      "shared-core/* (1)",
+      "architect/* (2)",
+      "security-auditor/* (1)",
+      "dojo-runner/* (2)",
+      "mcp-dogfood/* (0)",
+      "rules/* (1)",
+      "cross-pollinated…",
+      "guidelines-evidence…",
+      "benchmarks-token…",
+      "policies-strict…",
+      "contracts-unified…",
+      "context-budget-guard",
+      "mcp-aio-overview",
+      "[Skill] safe…",
+      "[Skill] workspace…"
+    ]
+  },
+  "memory-fusion-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [],
+    "tableControls": [
+      "dojo-runner/cross-pollinated/strict-sandbox-isolation 318x16"
+    ],
+    "svgLabels": [
+      "shared-core/* (1)",
+      "architect/* (2)",
+      "security-auditor/* (1)",
+      "dojo-runner/* (2)",
+      "mcp-dogfood/* (0)",
+      "rules/* (1)",
+      "cross-pollinated…",
+      "guidelines-evidence…",
+      "benchmarks-token…",
+      "policies-strict…",
+      "contracts-unified…",
+      "context-budget-guard",
+      "mcp-aio-overview",
+      "[Skill] safe…",
+      "[Skill] workspace…"
+    ]
+  },
+  "orchestrator-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [
+      "Only the selected mission"
+    ],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "approvals-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [
+      "Test the changes in the what-if simulator"
+    ],
+    "tableControls": [
+      "Auto-remediation 142x24",
+      "Enforcement mode for pol_sandbox_exec 119x28",
+      "Enforcement mode for pol_destructive_delete 119x28",
+      "Auto-remediation 142x24",
+      "Auto-remediation 142x24",
+      "Enforcement mode for pol_http_mutating 119x28",
+      "Enforcement mode for pol_app_deploy 119x28",
+      "Enforcement mode for pol_cloudflare_pages 119x28",
+      "Enforcement mode for pol_git_mutations 119x28",
+      "Enforcement mode for pol_sqlite_write 119x28",
+      "Enforcement mode for pol_automations 119x28",
+      "Enforcement mode for pol_dojo_scheduler 119x28",
+      "Enforcement mode for pol_mcp_bridge 119x28",
+      "Enforcement mode for pol_mcp_bridge_native 119x28",
+      "Enforcement mode for pol_mcp_bridge_repin 119x28",
+      "Enforcement mode for pol_workflows 119x28",
+      "Enforcement mode for pol_processes 119x28",
+      "Enforcement mode for pol_goal_delete 119x28",
+      "Enforcement mode for pol_readonly_tools 119x28"
+    ],
+    "svgLabels": []
+  },
+  "approvals-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [
+      "Auto-remediation 142x24",
+      "Enforcement mode for pol_sandbox_exec 247x28",
+      "Enforcement mode for pol_destructive_delete 247x28",
+      "Auto-remediation 142x24",
+      "Auto-remediation 142x24",
+      "Enforcement mode for pol_http_mutating 247x28",
+      "Enforcement mode for pol_app_deploy 247x28",
+      "Enforcement mode for pol_cloudflare_pages 247x28",
+      "Enforcement mode for pol_git_mutations 247x28",
+      "Enforcement mode for pol_sqlite_write 247x28",
+      "Enforcement mode for pol_automations 247x28",
+      "Enforcement mode for pol_dojo_scheduler 247x28",
+      "Enforcement mode for pol_mcp_bridge 247x28",
+      "Enforcement mode for pol_mcp_bridge_native 247x28",
+      "Enforcement mode for pol_mcp_bridge_repin 247x28",
+      "Enforcement mode for pol_workflows 247x28",
+      "Enforcement mode for pol_processes 247x28",
+      "Enforcement mode for pol_goal_delete 247x28",
+      "Enforcement mode for pol_readonly_tools 247x28"
+    ],
+    "svgLabels": []
+  },
+  "skills-evals-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [
+      "Accuracy threshold: 88% · Baseline budget: 4200 tok · recomm"
+    ],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "graph-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [
+      "safe-sandbox-verifica…",
+      "workspace-audit-proto…"
+    ],
+    "tableControls": [],
+    "svgLabels": [
+      "relates_to",
+      "relates_to",
+      "safe-sandbox-verifica…",
+      "workspace-audit-proto…",
+      "dojo-runner/cross-pol…",
+      "shared-core/guideline…",
+      "dojo-runner/benchmark…",
+      "security-auditor/poli…",
+      "architect/contracts/u…",
+      "rules/context-budget-…",
+      "architecture/mcp-aio-…"
+    ]
+  },
+  "cost-attribution-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "agent-efficiency-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [
+      "Active below 101x26",
+      "Open engine 101x26",
+      "Open engine 101x26",
+      "Open engine 101x26",
+      "Open engine 101x26",
+      "Open engine 101x26",
+      "Open engine 101x26",
+      "Open engine 101x26",
+      "Open engine 101x26",
+      "Open engine 101x26"
+    ],
+    "svgLabels": []
+  },
+  "mcp-fleet-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [
+      "dojo_export_session_report 188x16",
+      "Trace RPC 94x26",
+      "mcp_fleet_overview_report 185x16",
+      "Trace RPC 94x26",
+      "memory_search 109x16",
+      "Trace RPC 94x26",
+      "tool_dispatch 93x16",
+      "Trace RPC 94x26",
+      "tool_search 78x16",
+      "Trace RPC 94x26",
+      "env_overview 94x16",
+      "Trace RPC 94x26",
+      "fs_list 40x16",
+      "Trace RPC 94x26",
+      "fs_read 50x16",
+      "Trace RPC 94x26"
+    ],
+    "svgLabels": []
+  },
+  "skill-matrix-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [
+      "Auto-Assign Training 190x28",
+      "Auto-Assign Training 190x28",
+      "Auto-Assign Training 190x28"
+    ],
+    "svgLabels": []
+  },
+  "costs-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [
+      "Calls↕ 41x14",
+      "Tokens↓ 52x14",
+      "Result cost↕ 77x14"
+    ],
+    "svgLabels": []
+  }
+}

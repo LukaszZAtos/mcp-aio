@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 96 |
+| Medium findings | 102 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 341 |
-| Source lines scanned | 181093 |
+| Source files scanned | 344 |
+| Source lines scanned | 181709 |
 | `server.registerTool(` registrations | 266 |
-| `fetch(` call sites | 110 |
+| `fetch(` call sites | 113 |
 | `shell: false` occurrences | 13 |
-| Files importing `node:child_process` | 42 |
+| Files importing `node:child_process` | 45 |
 
 ## High findings
 
@@ -65,6 +65,9 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/p8-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/r327-check.mts:6` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/r327-look-pass.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r327b-audit.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r327b-check.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r327b-look-pass.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/real-model-eval.mts:32` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/sweep-identity-preflight.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/task-cost-eval.mts:22` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -117,6 +120,9 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/protocol-proof.mts:90` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r327-check.mts:106` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r327-look-pass.mts:149` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r327b-audit.mts:152` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r327b-check.mts:123` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r327b-look-pass.mts:126` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/real-model-eval.mts:137,186` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/store-quarantine-audit.mts:18` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/sweep-identity-preflight.mts:242` | Plain HTTP URL literal in source; check localhost-only use. |

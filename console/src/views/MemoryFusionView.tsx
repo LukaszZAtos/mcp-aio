@@ -393,7 +393,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .attr('class', 'fusion-node focus:outline-none')
       .attr('tabindex', 0)
       .attr('role', 'button')
-      .attr('aria-label', (d) => __t('0-1-w-przestrzeni-2-5yz49t', { 0: d.kind === 'skill' ? __t('skills.table.skill') : __t('wezel-pamieci-ipkwfu'), 1: d.key, 2: d.namespace }))
+      .attr('aria-label', (d) => `${d.label} · ${__t('0-1-w-przestrzeni-2-5yz49t', { 0: d.kind === 'skill' ? __t('skills.table.skill') : __t('wezel-pamieci-ipkwfu'), 1: d.key, 2: d.namespace })}`)
       .style('cursor', (d) => (d.kind === 'memory' ? 'grab' : 'pointer'))
       .on('click', (_ev, d) => {
         setSelectedNodeId(d.id)
@@ -432,7 +432,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .style('font-size', '11px')
       .style('font-family', 'ui-monospace, SFMono-Regular, monospace')
       .style('pointer-events', 'none')
-      .text((d) => (d.label.length > 22 ? `${d.label.slice(0, 20).replace(/[-/][^-/]*$/, '')}…` : d.label))
+      .text((d) => { const max = 34; if (d.label.length <= max) return d.label; const sharedPrefix = simNodes.reduce((best, other) => { if (other.id === d.id) return best; let i = 0; while (i < Math.min(d.label.length, other.label.length) && d.label[i] === other.label[i]) i += 1; return Math.max(best, i) }, 0); if (sharedPrefix >= 12) return `…${d.label.slice(d.label.length - (max - 1))}`; return `${d.label.slice(0, max - 1).replace(/[-/][^-/]*$/, '')}…` })
 
     nodeGroup
       .append('title')
@@ -880,7 +880,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                         <button
                           type="button"
                           onClick={() => setSelectedNodeId(`memory:${ev.targetKey}`)}
-                          className="text-accent hover:underline cursor-pointer text-left"
+                          className="inline-flex min-h-8 items-center text-left text-accent hover:underline cursor-pointer"
                         >
                           {ev.targetKey}
                         </button>

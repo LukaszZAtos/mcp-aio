@@ -1997,6 +1997,7 @@ export function GraphMemoryView({
           {loading ? (
             <div className="h-[460px] animate-pulse bg-raised" />
           ) : (
+            <div tabIndex={0} className="overflow-x-auto">
             <D3FactSkillGraph
               nodes={visibleNodes}
               edges={visibleEdges}
@@ -2023,6 +2024,7 @@ export function GraphMemoryView({
               onQuickLinkFromSelected={handleQuickLinkFromSelected}
               onNavigateEntity={onNavigate ? handleNavigateEntity : undefined}
             />
+            </div>
           )}
 
           {/* Hierarchical Semantic Cluster Explorer (visible in Klastry D3 mode or when a cluster is selected) */}

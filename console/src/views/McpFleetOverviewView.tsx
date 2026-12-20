@@ -1589,7 +1589,7 @@ export function McpFleetOverviewView({
                               setTracedToolServerId(tool.serverId)
                               setTelemetryDrawerOpen(true)
                             }}
-                            className="break-words hover:underline text-left cursor-pointer"
+                            className="inline-flex min-h-8 items-center break-words text-left hover:underline cursor-pointer"
                           >
                             {tool.toolName}
                           </button>
@@ -1673,7 +1673,7 @@ export function McpFleetOverviewView({
                               setTracedToolServerId(tool.serverId)
                               setTelemetryDrawerOpen(true)
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono rounded border border-line hover:bg-raised text-ink cursor-pointer whitespace-nowrap"
+                            className="inline-flex min-h-8 items-center gap-1 px-2 py-1 text-xs font-mono rounded border border-line hover:bg-raised text-ink cursor-pointer whitespace-nowrap"
                           >
                             <Terminal className="w-3 h-3 text-accent" />
                             <span>{__t('trace-rpc-kvbjld')}</span>

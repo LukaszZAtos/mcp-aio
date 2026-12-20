@@ -2756,7 +2756,7 @@ export function D3FactSkillGraph({
   )
 
   return (
-    <div ref={containerRef} className="relative bg-raised select-none">
+    <div ref={containerRef} className="relative min-w-[760px] bg-raised select-none">
       {/* Top Overlay Toolbar: Pulse Mode + Force Simulation Physics & Drag Controls + D3 Cluster Layout + Zoom */}
       <div className="absolute top-2.5 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">

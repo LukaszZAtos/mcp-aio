@@ -548,7 +548,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
         <button
           type="button"
           onClick={() => toggleSort(key)}
-          className="inline-flex cursor-pointer items-center justify-end gap-1 font-medium text-ink hover:text-ph"
+          className="inline-flex min-h-8 cursor-pointer items-center justify-end gap-1 font-medium text-ink hover:text-ph"
         >
           <span>{__t(labelKey)}</span>
           <span aria-hidden="true" className="font-mono">

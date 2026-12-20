@@ -1,0 +1,137 @@
+{
+  "overview-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "memory-fusion-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": [
+      "shared-core/* (1)",
+      "architect/* (2)",
+      "security-auditor/* (1)",
+      "dojo-runner/* (2)",
+      "mcp-dogfood/* (0)",
+      "rules/* (1)",
+      "cross-pollinated-strict…",
+      "guidelines-evidence-first…",
+      "benchmarks-token-budget…",
+      "policies-strict-sandbox…",
+      "contracts-unified-stores…",
+      "context-budget-guard",
+      "mcp-aio-overview",
+      "[Skill] safe-sandbox-verificatio",
+      "[Skill] workspace-audit-protocol"
+    ]
+  },
+  "memory-fusion-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": [
+      "shared-core/* (1)",
+      "architect/* (2)",
+      "security-auditor/* (1)",
+      "dojo-runner/* (2)",
+      "mcp-dogfood/* (0)",
+      "rules/* (1)",
+      "cross-pollinated-strict…",
+      "guidelines-evidence-first…",
+      "benchmarks-token-budget…",
+      "policies-strict-sandbox…",
+      "contracts-unified-stores…",
+      "context-budget-guard",
+      "mcp-aio-overview",
+      "[Skill] safe-sandbox-verificatio",
+      "[Skill] workspace-audit-protocol"
+    ]
+  },
+  "orchestrator-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "approvals-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "approvals-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "skills-evals-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "graph-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": [
+      "relates_to",
+      "relates_to",
+      "safe-sandbox-verifica…",
+      "workspace-audit-proto…",
+      "dojo-runner/cross-pol…",
+      "shared-core/guideline…",
+      "dojo-runner/benchmark…",
+      "security-auditor/poli…",
+      "architect/contracts/u…",
+      "rules/context-budget-…",
+      "architecture/mcp-aio-…"
+    ]
+  },
+  "cost-attribution-375": {
+    "width": 375,
+    "pageScrollWidth": 375,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "agent-efficiency-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "mcp-fleet-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "skill-matrix-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  },
+  "costs-1440": {
+    "width": 1440,
+    "pageScrollWidth": 1440,
+    "clipped": [],
+    "tableControls": [],
+    "svgLabels": []
+  }
+}

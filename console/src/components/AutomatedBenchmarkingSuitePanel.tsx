@@ -293,7 +293,7 @@ export function AutomatedBenchmarkingSuitePanel({
                   </span>{' '}
                   · {activeDataset.description}
                 </div>
-                <div className="font-mono text-xs text-muted-ink shrink-0">
+                <div className="min-w-0 max-w-full break-words font-mono text-xs text-muted-ink">
                   {__t('prog-accuracy-36anqw')}{' '}{activeDataset.targetAccuracyThresholdPct}{__t('budzet-bazowy-ot6fjf')}{' '}
                   {activeDataset.baselineTokensTotal} {__t('tok-rekomendowane-skille-82ut4n')}{' '}
                   {activeDataset.recommendedSkillSlugs.join(', ')}

@@ -123,6 +123,8 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
     matchesSearch(`${rep.title} ${rep.severity} ${rep.verificationStatus}`, search),
   )
   const searching = search.trim().length > 0
+  const groupHalf = Math.ceil(groups.length / 2)
+  const groupColumns = [groups.slice(0, groupHalf), groups.slice(groupHalf)]
 
   const activeProfile =
     profilesData?.profiles.find((p) => p.id === selectedProfileId) ?? profilesData?.profiles[0] ?? null
@@ -553,7 +555,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
       {/* Main 2-column split: Recent Runs & Reflections vs Triple-Transport Connectivity + Real Diagnostics */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-7 space-y-3">
+        <div className="lg:col-span-8 space-y-3">
           {/* MCP tools by group: the one table on the first screen. It shows
               every group the server exposes, and as many rows as the screen
               holds, so an operator sees the whole registry at a glance. */}
@@ -572,33 +574,41 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 {t('tools.groups.open')}
               </button>
             </div>
-            <div tabIndex={0} className="overflow-x-auto">
-              <table className="w-full min-w-[34rem] table-fixed border-collapse text-left">
-                <caption className="sr-only">{t('tools.groups.caption')}</caption>
-                <thead>
-                  <tr className="border-b border-line bg-raised text-muted-ink">
-                    <th scope="col" className="w-40 px-3 font-mono font-medium">{t('tools.groups.column.group')}</th>
-                    <th scope="col" className="w-16 px-3 text-right font-mono font-medium">{t('tools.groups.column.count')}</th>
-                    <th scope="col" className="px-3 font-mono font-medium">{t('tools.groups.column.tools')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line font-mono tabular-nums">
-                  {groups.map((group) => (
-                    <tr key={group.group} className="hover:bg-raised">
-                      <th scope="row" className="whitespace-nowrap px-3 font-normal text-ink">{group.group}</th>
-                      <td className="px-3 text-right">{group.tools.length}</td>
-                      <td className="truncate px-3 text-muted-ink" title={group.tools.join(', ')}>{group.tools.slice(0, 6).join(', ')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="grid grid-cols-1 xl:grid-cols-2 xl:divide-x xl:divide-line">
+              {groupColumns.map((column, index) => (
+                <div key={index} tabIndex={0} className="overflow-x-auto">
+                  {column.length > 0 && (
+                    <table className="w-full min-w-[22rem] table-fixed border-collapse text-left">
+                      {index === 0 && <caption className="sr-only">{t('tools.groups.caption')}</caption>}
+                      <thead>
+                        <tr className="border-b border-line bg-raised text-muted-ink">
+                          <th scope="col" className="w-36 px-2 font-mono font-medium">{t('tools.groups.column.group')}</th>
+                          <th scope="col" className="w-14 px-2 text-right font-mono font-medium">{t('tools.groups.column.count')}</th>
+                          <th scope="col" className="px-2 font-mono font-medium">{t('tools.groups.column.tools')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line font-mono tabular-nums">
+                        {column.map((group) => (
+                          <tr key={group.group} className="hover:bg-raised">
+                            <th scope="row" className="whitespace-nowrap px-2 font-normal text-ink">{group.group}</th>
+                            <td className="px-2 text-right">{group.tools.length}</td>
+                            <td className="truncate px-2 text-muted-ink" title={group.tools.join(', ')}>{group.tools.slice(0, 6).join(', ')}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              ))}
             </div>
             {groups.length === 0 && (
               <p className="px-3 py-2 text-body text-muted-ink">{__t('search.lists.empty')}</p>
             )}
           </section>
+        </div>
 
-          {/* Recent Agent Runs */}
+        {/* Right column: Recent runs and reflections, MCP clients, and diagnostics */}
+        <div className="lg:col-span-4 space-y-3">
           <section data-card="panel" className="bg-surface border border-line rounded-lg">
             <div className="px-3 py-2 border-b border-line flex items-center justify-between gap-3">
               <div>
@@ -684,12 +694,9 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               </div>
             )}
           </section>
-        </div>
 
-        {/* Right column: MCP Triple-Transport Integration & Honest Runtime Diagnostics */}
-        <div className="lg:col-span-5 space-y-3">
           <section data-card="panel" className="bg-surface border border-line rounded-lg p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-accent shrink-0" />
                 <h2 className="text-sm font-semibold">{__t('konfiguracja-klientow-mcp-http-stdio-mtbfnh')}</h2>
@@ -808,7 +815,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
           {/* Honest Runtime Capabilities & Daemon Probe */}
           <section data-card="panel" className="bg-surface border border-line rounded-lg p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Wrench className="w-4 h-4 text-ink shrink-0" />
                 <h2 className="text-sm font-semibold">{__t('diagnostyka-narzedzi-systemowych-m9yytr')}</h2>

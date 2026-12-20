@@ -1445,7 +1445,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     {__t('niezalezny-straznik-wykonawczy-egzekwuje-ponizsz-dmq697')}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setViewMode('compliance')}
@@ -1515,7 +1515,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                                 type="button"
                                 disabled={remediatingId === finding.id}
                                 onClick={() => void handleRemediateFinding(finding)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed shrink-0 cursor-pointer"
+                                className="inline-flex min-h-8 items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed shrink-0 cursor-pointer"
                               >
                                 <Wrench className="w-3 h-3" />
                                 {remediatingId === finding.id ? __t('ui.remediating') : __t('ui.autoRemediation')}
@@ -1529,7 +1529,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                             value={rule.action}
                             disabled={busyId === rule.id}
                             onChange={(e) => handleRuleActionChange(rule, e.target.value as PolicyAction)}
-                            className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
+                            className="min-h-8 px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                           >
                             <option value="allow">{__t('allow-bezposrednio-uvdmuf')}</option>
                             <option value="require_approval">{__t('require-approval-bramka-zgody-3my0hy')}</option>
