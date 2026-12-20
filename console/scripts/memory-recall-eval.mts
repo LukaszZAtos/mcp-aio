@@ -58,7 +58,12 @@ interface QueryResult {
 const consoleRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = resolve(consoleRoot, '..')
 const evalDir = join(consoleRoot, 'docs', 'eval', 'memory-recall')
-const questionsPath = join(evalDir, 'memory-recall-questions.json')
+const paraphraseSet = (process.argv.find((arg) => arg.startsWith('--set='))?.slice(6) ??
+  (process.argv.includes('--set') ? (process.argv[process.argv.indexOf('--set') + 1] ?? 'main') : 'main')) === 'paraphrase'
+const questionsPath = join(
+  evalDir,
+  paraphraseSet ? 'memory-recall-paraphrase-questions.json' : 'memory-recall-questions.json',
+)
 const sidecarPath = `${questionsPath}.sha256`
 const gateConfigPath = join(dirname(fileURLToPath(import.meta.url)), 'memory-recall-gate-config.json')
 const snapshotPath = join(consoleRoot, 'docs', 'proof-agent-ux', 'tools-snapshot.json')
@@ -168,7 +173,7 @@ async function corpusFiles(): Promise<string[]> {
   const skip = (full: string): boolean => {
     const rel = relative(repoRoot, full).replace(/\\/g, '/')
     // A proof that quotes the frozen questions must not enter the measured corpus.
-    if (rel === 'console/docs/proof/r332-memory-recall.md' || rel === 'console/docs/proof/r359-memory-recall.md' || rel === 'console/docs/proof/r392-memory-close.md' || rel === 'console/docs/proof/r398-memory-budget.md') return true
+    if (rel === 'console/docs/proof/r332-memory-recall.md' || rel === 'console/docs/proof/r359-memory-recall.md' || rel === 'console/docs/proof/r392-memory-close.md' || rel === 'console/docs/proof/r398-memory-budget.md' || rel === 'console/docs/proof/r406-vector-memory.md') return true
     // Screenshot audit JSON is machine capture metadata, not documentation.
     if (rel.startsWith('console/docs/proof/r373-shots/')) return true
     return false
@@ -191,7 +196,12 @@ async function verifyFrozenSet(): Promise<{ text: string; set: FrozenSet; sideca
     throw new Error(`frozen question set hash mismatch: sidecar=${sidecar || '(empty)'} actual=${actual}`)
   }
   const parsed = JSON.parse(text) as FrozenSet
-  if (parsed.questions.length !== 40) throw new Error(`frozen set must have 40 questions, got ${parsed.questions.length}`)
+  if (!paraphraseSet && parsed.questions.length !== 40) {
+    throw new Error(`frozen set must have 40 questions, got ${parsed.questions.length}`)
+  }
+  if (paraphraseSet && parsed.questions.length < 1) {
+    throw new Error('paraphrase frozen set must have at least one question')
+  }
   const ids = new Set(parsed.questions.map((q) => q.id))
   if (ids.size !== parsed.questions.length) throw new Error('frozen set has duplicate question ids')
   for (const question of parsed.questions) {
@@ -389,6 +399,7 @@ async function main(): Promise<void> {
       frozenSet: {
         path: relative(repoRoot, questionsPath).replace(/\\/g, '/'),
         sha256: frozen.sidecar,
+        setId: paraphraseSet ? 'paraphrase' : 'main',
         questions: frozen.set.questions.length,
         categories: frozen.set.questions.reduce<Record<string, number>>((acc, question) => {
           acc[question.category] = (acc[question.category] ?? 0) + 1

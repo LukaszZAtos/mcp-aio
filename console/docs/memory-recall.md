@@ -134,3 +134,53 @@ median 64.0 → 54.8 ms, p95 80.7 → 72.7 ms. Tests live in the existing
 `console/tests/rag-index-integrity.test.ts` suite (88 suites stay 88). Proof
 with the metric table and every recall@1 miss (top 3 before/after and reason):
 `console/docs/proof/r359-memory-recall.md`.
+
+## Hybrid vector memory (R406)
+
+Ranking by exact words stays the default and keeps working with no key and no
+network. A vector index sits beside the lexical index and adds a second signal.
+
+- **Embedder interface** in
+  `console/agent-env-mcp-server/src/store/rag-embed.ts`:
+  `RagEmbedder { model, dimension, algorithm, version, embed(texts) }`.
+- **Built-in local embedder** (`LocalRagEmbedder`, default): deterministic,
+  no new dependency, no network, no key. It hashes character 3-grams and words
+  into a fixed dimension `RAG_LOCAL_EMBED_DIM = 64`, with algorithm name
+  `RAG_LOCAL_EMBED_ALGORITHM = 'hashed-char3-word-v1'` and model name
+  `RAG_LOCAL_EMBED_MODEL = 'mcp-aio/local-hash-v1'`. It is weak on meaning: it
+  captures spelling, word and character overlap, not synonyms or concepts. A
+  paraphrase with no shared word or character n-gram gets no help from it.
+- **Optional remote embedder** (`RemoteRagEmbedder`, off by default): calls
+  the owner's configured AI provider (`inference-providers.json`) with the
+  provider's saved key or environment key. Optional settings, none required:
+  `AGENT_ENV_RAG_EMBEDDINGS=local|remote|off` (default `local`),
+  `AGENT_ENV_RAG_EMBED_PROVIDER=<provider id>`,
+  `AGENT_ENV_RAG_EMBED_MODEL=<embedding model>`,
+  `AGENT_ENV_RAG_EMBED_DIM=<dimension>` (learned from the first response when
+  unset). Only `openai-compatible` and `gemini` formats support embeddings.
+  Remote mode with no configured provider or key falls back to lexical-only.
+- **Vector index** is stored beside the lexical index as
+  `rag-index.json.vectors.json`. It stores `version`, `model`, `dimension`,
+  `algorithm` and one entry per chunk with a chunk text hash. It is updated on
+  writes and deletes, never rebuilt on search. A change of model, dimension,
+  algorithm or version triggers a rebuild; the header and each batch of
+  `RAG_EMBED_BATCH = 64` entries are saved, so an interrupted rebuild resumes
+  from the saved entries.
+- **Own budget**: vectors have their own named cap
+  `RAG_VECTOR_MAX_ENTRIES = 8192` and `RAG_VECTOR_MAX_BYTES = 12 MiB` of
+  serialized entries. When vectors pass the cap the lowest-value vectors are
+  dropped; text chunks and the R398 text budget are untouched.
+- **Fusion rule**: fused score = `RAG_FUSION_LEXICAL_WEIGHT * lexicalScore`
+  (`1`) + `RAG_FUSION_VECTOR_WEIGHT * cosine` (`0.1`). A vector-only hit
+  needs cosine `>= RAG_VECTOR_MIN_COSINE = 0.4`, at most
+  `RAG_VECTOR_CANDIDATE_LIMIT = 60` per query, and scores
+  `0.1 * cosine * listFactor`. The same-file penalty, deterministic sort,
+  excerpt and hit shape stay the same. When no embedder or no matching vector
+  index is available, search runs the lexical code path unchanged and returns
+  byte-identical results to the pre-vector ranking.
+- **Second frozen set**: `console/docs/eval/memory-recall/memory-recall-paraphrase-questions.json`
+  with its own `.sha256` sidecar (20 paraphrase queries, SHA-256
+  `f5d8e0a3d07aee686e3f90c9983eb98d5fcf34eacd011716b4fab91cdbddd855`). Run it
+  with `npx tsx scripts/memory-recall-eval.mts --set=paraphrase --label paraphrase-first --write docs/eval/memory-recall/run-paraphrase.json`.
+  The first published result is in `run-paraphrase.json` and
+  `console/docs/proof/r406-vector-memory.md`.

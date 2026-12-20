@@ -12,9 +12,17 @@ import {
   RAG_INDEX_MAX_BYTES,
   RAG_INDEX_MAX_CHUNKS,
   RAG_MIN_SCORE,
+  RAG_VECTOR_MAX_BYTES,
+  RAG_VECTOR_MAX_ENTRIES,
   isRagScoreAccepted,
   type RagChunk,
 } from '../agent-env-mcp-server/src/store/rag.js'
+import {
+  LocalRagEmbedder,
+  RAG_EMBED_VERSION,
+  RAG_LOCAL_EMBED_DIM,
+  type RagEmbedder,
+} from '../agent-env-mcp-server/src/store/rag-embed.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'rag-integrity-'))
 try {
@@ -477,6 +485,261 @@ try {
   )
   assert.equal(await readFile(fullPath, 'utf8'), beforeFull, 'a refused write must not change the index')
   console.log('PASS R398 memory budget caps, consolidation, deterministic eviction, summary chunk and full-index refusal')
+
+  // R406: hybrid vector memory. Local embedder is deterministic and works
+  // with no key and no network; the remote embedder is off by default.
+  assert.equal(RAG_LOCAL_EMBED_DIM, 64)
+  assert.equal(RAG_VECTOR_MAX_ENTRIES, RAG_INDEX_MAX_CHUNKS)
+  assert.equal(RAG_VECTOR_MAX_BYTES, 12 * 1024 * 1024)
+  const fixedEmbedder = (
+    dimension: number,
+    pick: (text: string) => number[],
+    model = 'test/fixed',
+  ): RagEmbedder => ({
+    model,
+    dimension,
+    algorithm: 'fixed-test',
+    version: RAG_EMBED_VERSION,
+    embed: async (texts: string[]) => texts.map(pick),
+  })
+  const oneHot = (dimension: number) => (text: string) => {
+    const vector = new Array<number>(dimension).fill(0)
+    vector[0] = 1
+    return vector
+  }
+
+  // Fusion order: the fused score is lexical + 0.1 * cosine, and the returned
+  // order is the order of the fused scores.
+  const fusionDocs = [
+    { title: 'f1.md', content: 'retry budget backoff policy governs worker queue limits' },
+    { title: 'f2.md', content: 'retry budget backoff policy governs worker queue limits extra marker' },
+  ]
+  const fusionQuery = 'retry budget backoff policy worker queue'
+  const fusionLex = new RagStore(join(dir, 'fusion-lex.json'), budgetConfig, { embedder: null })
+  await fusionLex.init()
+  for (const doc of fusionDocs) {
+    await fusionLex.ingestText({ collection: 'fusion', title: doc.title, sourcePath: doc.title, content: doc.content })
+  }
+  const fusionEmbedder = fixedEmbedder(4, (text) => {
+    if (text === fusionQuery) return [1, 0, 0, 0]
+    if (text.includes('extra marker')) return [1, 0, 0, 0]
+    return [0, 1, 0, 0]
+  })
+  const fusionHyb = new RagStore(join(dir, 'fusion-hyb.json'), budgetConfig, { embedder: fusionEmbedder })
+  await fusionHyb.init()
+  for (const doc of fusionDocs) {
+    await fusionHyb.ingestText({ collection: 'fusion', title: doc.title, sourcePath: doc.title, content: doc.content })
+  }
+  const lexOnly = await fusionLex.search({ collection: 'fusion', query: fusionQuery, limit: 5 })
+  const hybridFusion = await fusionHyb.search({ collection: 'fusion', query: fusionQuery, limit: 5 })
+  const cosByTitle: Record<string, number> = { 'f1.md': 0, 'f2.md': 1 }
+  const expectedFusion = lexOnly.hits
+    .map((hit) => ({
+      ...hit,
+      score: Number((hit.score + 0.1 * (cosByTitle[hit.title] ?? 0)).toFixed(4)),
+    }))
+    .sort((a, b) =>
+      b.score - a.score ||
+      (a.sourcePath ?? a.title).localeCompare(b.sourcePath ?? b.title) ||
+      a.chunkIndex - b.chunkIndex ||
+      a.docId.localeCompare(b.docId))
+  assert.deepEqual(
+    hybridFusion.hits.map((hit) => [hit.title, hit.score]),
+    expectedFusion.map((hit) => [hit.title, hit.score]),
+    'fusion must order hits by lexical score plus 0.1 times cosine',
+  )
+  const f2Lex = lexOnly.hits.find((hit) => hit.title === 'f2.md')!
+  const f2Hyb = hybridFusion.hits.find((hit) => hit.title === 'f2.md')!
+  assert.equal(f2Hyb.score, Number((f2Lex.score + 0.1).toFixed(4)))
+  assert.ok(f2Hyb.score > f2Lex.score, 'the aligned vector must raise the fused score')
+  console.log('PASS R406 hybrid fusion order')
+
+  // Byte-identical fallback: the lexical-only path returns the exact old
+  // ranking JSON, with no vector file and with a vector file present.
+  const goldenDocs = [
+    ['alpha.md', 'maximum retry attempts policy controls worker retry backoff and timeout'],
+    ['beta.md', 'deployment workflow checks the release gate before publishing'],
+    ['gamma.md', 'memory index ranking keeps lexical and vector scores separate'],
+  ]
+  const goldenQuery = 'maximum retry attempts'
+  const goldenExpected = '{"query":"maximum retry attempts","collection":"golden","totalCandidates":3,"hits":[{"score":5.9471,"docId":"doc_c0cfd6a412","collection":"golden","title":"alpha.md","sourcePath":"alpha.md","chunkIndex":0,"startLine":1,"endLine":1,"excerpt":"maximum retry attempts policy controls worker retry backoff and timeout","tags":[]}]}'
+  const goldenLexPath = join(dir, 'golden-lex.json')
+  const goldenLex = new RagStore(goldenLexPath, budgetConfig, { embedder: null })
+  await goldenLex.init()
+  for (const [title, content] of goldenDocs) {
+    await goldenLex.ingestText({ collection: 'golden', title, sourcePath: title, content })
+  }
+  assert.equal(
+    JSON.stringify(await goldenLex.search({ collection: 'golden', query: goldenQuery, limit: 3 })),
+    goldenExpected,
+    'lexical-only fallback must be byte-identical to the old ranking',
+  )
+  const goldenHybPath = join(dir, 'golden-hyb.json')
+  const goldenHyb = new RagStore(goldenHybPath, budgetConfig)
+  await goldenHyb.init()
+  for (const [title, content] of goldenDocs) {
+    await goldenHyb.ingestText({ collection: 'golden', title, sourcePath: title, content })
+  }
+  const goldenHybResult = JSON.stringify(await goldenHyb.search({ collection: 'golden', query: goldenQuery, limit: 3 }))
+  assert.notEqual(goldenHybResult, goldenExpected, 'the local embedder must change the fused score')
+  const goldenNoEmbedder = new RagStore(goldenHybPath, budgetConfig, { embedder: null })
+  assert.equal(
+    JSON.stringify(await goldenNoEmbedder.search({ collection: 'golden', query: goldenQuery, limit: 3 })),
+    goldenExpected,
+    'no embedder must ignore the vector index and return the old ranking bytes',
+  )
+  await rm(`${goldenHybPath}.vectors.json`)
+  const goldenMissingVectors = new RagStore(goldenHybPath, budgetConfig)
+  assert.equal(
+    JSON.stringify(await goldenMissingVectors.search({ collection: 'golden', query: goldenQuery, limit: 3 })),
+    goldenExpected,
+    'a missing vector index must fall back to the old ranking bytes',
+  )
+  console.log('PASS R406 byte-identical lexical fallback')
+
+  // Index bytes are stable: the same corpus and embedder give the same bytes.
+  const stablePaths = [join(dir, 'stable-a.json'), join(dir, 'stable-b.json')]
+  for (const stablePath of stablePaths) {
+    const stableStore = new RagStore(stablePath, budgetConfig)
+    await stableStore.init()
+    for (const [title, content] of goldenDocs) {
+      await stableStore.ingestText({ collection: 'stable', title, sourcePath: title, content })
+    }
+  }
+  const stableBytes = await Promise.all(stablePaths.map((stablePath) => readFile(`${stablePath}.vectors.json`)))
+  assert.ok(stableBytes[0]!.equals(stableBytes[1]!), 'the same corpus and embedder must give the same vector index bytes')
+  const stableMeta = JSON.parse(stableBytes[0]!.toString('utf8')) as {
+    version: number; model: string; dimension: number; algorithm: string; entries: unknown[]
+  }
+  assert.equal(stableMeta.version, RAG_EMBED_VERSION)
+  assert.equal(stableMeta.model, 'mcp-aio/local-hash-v1')
+  assert.equal(stableMeta.dimension, 64)
+  assert.equal(stableMeta.algorithm, 'hashed-char3-word-v1')
+  assert.equal(stableMeta.entries.length, 3)
+  console.log('PASS R406 deterministic vector index bytes and metadata')
+
+  // A dimension change triggers a rebuild; an interrupted rebuild resumes.
+  const rebuildPath = join(dir, 'rebuild.json')
+  const dim4 = fixedEmbedder(4, oneHot(4))
+  const rebuildStore = new RagStore(rebuildPath, budgetConfig, { embedder: dim4 })
+  await rebuildStore.init()
+  await rebuildStore.ingestText({ collection: 'rebuild', title: 'one.md', sourcePath: 'one.md', content: 'alpha note one' })
+  await rebuildStore.ingestText({ collection: 'rebuild', title: 'two.md', sourcePath: 'two.md', content: 'bravo note two' })
+  let rebuildMeta = JSON.parse(await readFile(`${rebuildPath}.vectors.json`, 'utf8')) as {
+    dimension: number; entries: Array<{ vector: number[] }>
+  }
+  assert.equal(rebuildMeta.dimension, 4)
+  assert.equal(rebuildMeta.entries[0]!.vector.length, 4)
+  const dim6 = fixedEmbedder(6, oneHot(6))
+  const rebuildStore2 = new RagStore(rebuildPath, budgetConfig, { embedder: dim6 })
+  await rebuildStore2.init()
+  rebuildMeta = JSON.parse(await readFile(`${rebuildPath}.vectors.json`, 'utf8')) as {
+    dimension: number; entries: Array<{ vector: number[] }>
+  }
+  assert.equal(rebuildMeta.dimension, 6, 'a dimension change must rebuild the vector index')
+  assert.equal(rebuildMeta.entries.length, 2)
+  assert.ok(rebuildMeta.entries.every((entry) => entry.vector.length === 6))
+
+  const resumePath = join(dir, 'resume.json')
+  let resumeCalls = 0
+  const failing = fixedEmbedder(4, oneHot(4))
+  const flaky: RagEmbedder = {
+    ...failing,
+    embed: async (texts: string[]) => {
+      resumeCalls += 1
+      if (resumeCalls === 2) throw new Error('simulated interruption')
+      return texts.map(oneHot(4))
+    },
+  }
+  const resumeStore = new RagStore(resumePath, budgetConfig, { embedder: flaky })
+  await resumeStore.init()
+  const manyLines = Array.from({ length: 70 }, (_, i) => `line${i} ${'a'.repeat(250)}`).join('\n')
+  await resumeStore.ingestText({
+    collection: 'resume',
+    title: 'many.txt',
+    sourcePath: 'many.txt',
+    content: manyLines,
+    chunkSize: 300,
+  })
+  const partialMeta = JSON.parse(await readFile(`${resumePath}.vectors.json`, 'utf8')) as {
+    dimension: number; entries: unknown[]
+  }
+  assert.equal(partialMeta.dimension, 4)
+  assert.equal(partialMeta.entries.length, 64, 'the first batch must be saved before the interruption')
+  let received = 0
+  const resumeEmbedder: RagEmbedder = {
+    ...failing,
+    embed: async (texts: string[]) => {
+      received += texts.length
+      return texts.map(oneHot(4))
+    },
+  }
+  const resumeStore2 = new RagStore(resumePath, budgetConfig, { embedder: resumeEmbedder })
+  await resumeStore2.ensureVectorIndex()
+  const finalMeta = JSON.parse(await readFile(`${resumePath}.vectors.json`, 'utf8')) as {
+    entries: unknown[]
+  }
+  assert.equal(finalMeta.entries.length, 70, 'the resumed rebuild must finish all chunks')
+  assert.equal(received, 6, 'resume must embed only the missing chunks')
+  console.log('PASS R406 rebuild after dimension change and resumable rebuild')
+
+  // Vector data has its own budget: dropping vectors never drops text chunks.
+  const vectorBudgetPath = join(dir, 'vector-budget.json')
+  const vectorBudgetStore = new RagStore(vectorBudgetPath, budgetConfig, {
+    embedder: new LocalRagEmbedder(),
+    vectorMaxEntries: 2,
+  })
+  await vectorBudgetStore.init()
+  for (const [title, content] of goldenDocs) {
+    await vectorBudgetStore.ingestText({ collection: 'vb', title, sourcePath: title, content })
+  }
+  const vectorBudgetLex = JSON.parse(await readFile(vectorBudgetPath, 'utf8')) as { chunks: RagChunk[] }
+  const vectorBudgetVec = JSON.parse(await readFile(`${vectorBudgetPath}.vectors.json`, 'utf8')) as {
+    entries: Array<{ chunkId: string; vector: number[] }>
+  }
+  assert.equal(vectorBudgetLex.chunks.length, 3, 'the vector budget must not evict text chunks')
+  assert.equal(vectorBudgetVec.entries.length, 2, 'the vector entry cap must hold')
+  const vbSearch = await vectorBudgetStore.search({ collection: 'vb', query: 'memory index ranking', limit: 3 })
+  assert.ok(vbSearch.hits.some((hit) => hit.sourcePath === 'gamma.md'), 'text search still finds every chunk')
+  const bytesBudgetPath = join(dir, 'vector-bytes.json')
+  const bytesBudgetStore = new RagStore(bytesBudgetPath, budgetConfig, {
+    embedder: new LocalRagEmbedder(),
+    vectorMaxBytes: 600,
+  })
+  await bytesBudgetStore.init()
+  await bytesBudgetStore.ingestText({ collection: 'vb2', title: 'long.md', sourcePath: 'long.md', content: 'alpha beta gamma delta '.repeat(40) })
+  const bytesLex = JSON.parse(await readFile(bytesBudgetPath, 'utf8')) as { chunks: RagChunk[] }
+  const bytesVec = JSON.parse(await readFile(`${bytesBudgetPath}.vectors.json`, 'utf8')) as {
+    entries: Array<{ chunkId: string; textHash: string; vector: number[] }>
+  }
+  const entryBytes = bytesVec.entries.reduce((sum, entry) => sum + Buffer.byteLength(JSON.stringify(entry), 'utf8'), 0)
+  assert.equal(bytesLex.chunks.length, 1, 'the byte budget must not evict text chunks')
+  assert.ok(entryBytes <= 600, 'the vector byte cap must hold')
+  console.log('PASS R406 vector budget keeps text chunks')
+
+  // A paraphrase with no exact word match finds the note through the vector
+  // side of the hybrid score.
+  const paraDocs = [
+    ['auth.md', 'Authenticating verifies permission tokens during connection setup.'],
+    ['deploy.md', 'Deployment workflow runs the release gate before publishing.'],
+    ['menu.md', 'Cafeteria menu lists soup and bread today.'],
+  ]
+  const paraQuery = 'How are authenticated verification results produced on connecting clients?'
+  const paraLex = new RagStore(join(dir, 'para-lex.json'), budgetConfig, { embedder: null })
+  await paraLex.init()
+  for (const [title, content] of paraDocs) {
+    await paraLex.ingestText({ collection: 'para', title, sourcePath: title, content })
+  }
+  const paraLexHits = await paraLex.search({ collection: 'para', query: paraQuery, limit: 5 })
+  assert.ok(!paraLexHits.hits.some((hit) => hit.sourcePath === 'auth.md'), 'exact words must miss the note')
+  const paraHyb = new RagStore(join(dir, 'para-hyb.json'), budgetConfig)
+  await paraHyb.init()
+  for (const [title, content] of paraDocs) {
+    await paraHyb.ingestText({ collection: 'para', title, sourcePath: title, content })
+  }
+  const paraHybHits = await paraHyb.search({ collection: 'para', query: paraQuery, limit: 5 })
+  assert.equal(paraHybHits.hits[0]?.sourcePath, 'auth.md', 'the vector side must surface the paraphrased note')
+  console.log('PASS R406 paraphrase finds the note that exact words miss')
 
   console.log('PASS RAG overlap, long lines, exact excerpts, tags, repeated indexing, distinct sources and single-file size limit')
   console.log('PASS R332 RAG natural-language identifier query and refresh after a workspace file change')

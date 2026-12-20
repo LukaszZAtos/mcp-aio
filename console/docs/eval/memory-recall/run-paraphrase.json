@@ -1,0 +1,423 @@
+{
+  "label": "paraphrase-first",
+  "generatedAt": "2026-12-20T18:45:47.990Z",
+  "frozenSet": {
+    "path": "console/docs/eval/memory-recall/memory-recall-paraphrase-questions.json",
+    "sha256": "f5d8e0a3d07aee686e3f90c9983eb98d5fcf34eacd011716b4fab91cdbddd855",
+    "setId": "paraphrase",
+    "questions": 20,
+    "categories": {
+      "tool": 4,
+      "doc": 4,
+      "constant": 4,
+      "proof": 4,
+      "memory": 4
+    }
+  },
+  "corpus": {
+    "files": 477,
+    "jsonChunkSize": 3000,
+    "proofMarkdownChunkSize": 1500,
+    "chunks": 5537,
+    "bytes": 5324614,
+    "collection": "eval-workspace",
+    "source": "console docs top level + console docs/proof + agent-env src lib/tools/paid + agent-env-mcp-server/docs/memory.md + frozen memory notes"
+  },
+  "measurement": {
+    "repeatsPerQuery": 7,
+    "warmupPasses": 1,
+    "ragQuestionCount": 20,
+    "toolSearchQuestionCount": 4,
+    "latency": "median of 7 in-process repetitions per question after 1 excluded warm-up pass over the fixed question set, then median and nearest-rank p95 across questions; full spread is reported"
+  },
+  "rag": {
+    "results": [
+      {
+        "id": "para-tool-01",
+        "category": "tool",
+        "query": "Store a fact permanently so a new session can read it",
+        "expected": "console/agent-env-mcp-server/src/tools/memory.ts",
+        "rank": null,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/playbooks.ts",
+          "console/agent-env-mcp-server/src/tools/goals.ts",
+          "console/docs/proof/r341-skills-sdk26.md",
+          "console/agent-env-mcp-server/src/tools/trajectory.ts",
+          "console/docs/proof/r258-t55-prompt-cache.md"
+        ],
+        "ms": 39.015
+      },
+      {
+        "id": "para-tool-02",
+        "category": "tool",
+        "query": "Find an earlier saved fact about a subject",
+        "expected": "console/agent-env-mcp-server/src/tools/memory.ts",
+        "rank": null,
+        "predicted": [
+          "console/docs/proof/r234-ci-packed-tarball.md",
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/proof/r344-memory-dedupe-conflict.md",
+          "console/agent-env-mcp-server/src/lib/untrusted.ts",
+          "console/docs/agent-ux.md"
+        ],
+        "ms": 44.17
+      },
+      {
+        "id": "para-tool-03",
+        "category": "tool",
+        "query": "Add a directory of source code to the local searchable store",
+        "expected": "console/agent-env-mcp-server/src/tools/rag.ts",
+        "rank": null,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/capabilities.ts",
+          "console/agent-env-mcp-server/src/tools/sources.ts",
+          "console/agent-env-mcp-server/src/tools/tool-search.ts",
+          "console/docs/proof/r276-t70-symlink-containment.md",
+          "console/docs/proof/r379-scan-and-live.md"
+        ],
+        "ms": 35.298
+      },
+      {
+        "id": "para-tool-04",
+        "category": "tool",
+        "query": "Pull a remote page and extract readable text",
+        "expected": "console/agent-env-mcp-server/src/tools/web.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/web.ts",
+          "console/agent-env-mcp-server/src/lib/playbooks.ts",
+          "console/docs/capability-map.md",
+          "console/agent-env-mcp-server/src/tools/browser.ts",
+          "console/agent-env-mcp-server/src/lib/capabilities.ts"
+        ],
+        "ms": 39.908
+      },
+      {
+        "id": "para-doc-01",
+        "category": "doc",
+        "query": "How do short entries rank the tool catalogue?",
+        "expected": "console/docs/tool-discovery.md",
+        "rank": null,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/context-optimizer.ts",
+          "console/docs/operator-runbook.md",
+          "console/docs/contributing.md",
+          "console/agent-env-mcp-server/src/lib/tool-surface.ts",
+          "console/docs/proof/r348-site-sync.md"
+        ],
+        "ms": 50.691
+      },
+      {
+        "id": "para-doc-02",
+        "category": "doc",
+        "query": "What happens when a JSON state file is unreadable?",
+        "expected": "console/docs/state.md",
+        "rank": null,
+        "predicted": [
+          "console/docs/operator-runbook.md",
+          "console/docs/eval/memory-recall/memory-notes/architecture/state-quarantine.json",
+          "console/docs/proof/r382-auto-update-dry-run.md",
+          "agent-env-mcp-server/docs/memory.md",
+          "console/agent-env-mcp-server/src/tools/verification.ts"
+        ],
+        "ms": 39.061
+      },
+      {
+        "id": "para-doc-03",
+        "category": "doc",
+        "query": "How does the server pack and rate context candidates?",
+        "expected": "console/docs/context-optimizer.md",
+        "rank": null,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/context-optimizer.ts",
+          "console/docs/proof/r226-continuous-improvement.md",
+          "console/docs/continuous-improvement.md",
+          "console/agent-env-mcp-server/src/tools/promotion.ts",
+          "console/agent-env-mcp-server/src/lib/context-optimizer.ts"
+        ],
+        "ms": 36.434
+      },
+      {
+        "id": "para-doc-04",
+        "category": "doc",
+        "query": "What does the screening system do with injected instructions in untrusted text?",
+        "expected": "console/docs/poisoning-scanner.md",
+        "rank": null,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/untrusted.ts",
+          "console/docs/untrusted-content.md",
+          "console/docs/proof/r365-federation-hardening.md",
+          "console/agent-env-mcp-server/src/tools/inference.ts",
+          "console/agent-env-mcp-server/src/tools/workflows.ts"
+        ],
+        "ms": 42.556
+      },
+      {
+        "id": "para-constant-01",
+        "category": "constant",
+        "query": "Which file holds the read cap for JSON state?",
+        "expected": "console/agent-env-mcp-server/src/lib/json-store.ts",
+        "rank": 3,
+        "predicted": [
+          "console/docs/large-results.md",
+          "console/docs/state.md",
+          "console/agent-env-mcp-server/src/lib/json-store.ts",
+          "console/docs/usage-learning.md",
+          "console/docs/proof/r379-scan-and-live.md"
+        ],
+        "ms": 37.395
+      },
+      {
+        "id": "para-constant-02",
+        "category": "constant",
+        "query": "Which file sets the maximum top-level parameters for a tool?",
+        "expected": "console/agent-env-mcp-server/src/lib/tool-surface.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/tool-surface.ts",
+          "console/docs/proof/r221-blind-set.md",
+          "console/docs/continuous-improvement.md",
+          "console/docs/contributing.md",
+          "console/docs/proof/r239-bug-hunt.md"
+        ],
+        "ms": 40.878
+      },
+      {
+        "id": "para-constant-03",
+        "category": "constant",
+        "query": "Which file holds the default paid consent lifetime?",
+        "expected": "console/agent-env-mcp-server/src/paid/consents.ts",
+        "rank": 2,
+        "predicted": [
+          "console/docs/paid-tools.md",
+          "console/agent-env-mcp-server/src/paid/consents.ts",
+          "console/agent-env-mcp-server/src/paid/cli.ts",
+          "console/agent-env-mcp-server/src/paid/guard.ts",
+          "console/docs/suite-catalog.md"
+        ],
+        "ms": 31.93
+      },
+      {
+        "id": "para-constant-04",
+        "category": "constant",
+        "query": "Which file holds the tokenizer encoding name?",
+        "expected": "console/agent-env-mcp-server/src/lib/token-count.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/token-count.ts",
+          "console/agent-env-mcp-server/src/lib/schema-tokens.generated.ts",
+          "console/agent-env-mcp-server/src/lib/tracing.ts",
+          "console/agent-env-mcp-server/src/tools/telemetry.ts",
+          "console/agent-env-mcp-server/src/tools/env.ts"
+        ],
+        "ms": 36.856
+      },
+      {
+        "id": "para-proof-01",
+        "category": "proof",
+        "query": "Report about reusing compiled JavaScript cache in V8",
+        "expected": "console/docs/proof/r317-v8-compile-cache.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/proof/r325-docker-compile-cache.md",
+          "console/docs/eval/memory-recall/memory-notes/architecture/server-compile-cache.json",
+          "console/agent-env-mcp-server/src/tools/sandbox.ts",
+          "console/docs/proof/r317-v8-compile-cache.md"
+        ],
+        "ms": 40.042
+      },
+      {
+        "id": "para-proof-02",
+        "category": "proof",
+        "query": "Report about pre-building the compiled cache inside the container image",
+        "expected": "console/docs/proof/r325-docker-compile-cache.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/proof/r325-docker-compile-cache.md",
+          "console/docs/proof/r330-container-doctor.md",
+          "console/docs/proof/r333-multiarch-image.md",
+          "console/docs/eval/memory-recall/memory-notes/architecture/server-compile-cache.json",
+          "console/docs/proof/r317-v8-compile-cache.md"
+        ],
+        "ms": 53.581
+      },
+      {
+        "id": "para-proof-03",
+        "category": "proof",
+        "query": "Report about a malicious git configuration running a signing helper",
+        "expected": "console/docs/proof/r329-december-advisory-audit.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/proof/r329-december-advisory-audit.md",
+          "console/docs/proof/r336-git-hostile-config-paths.md",
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/untrusted-content.md",
+          "console/agent-env-mcp-server/src/lib/playbooks.ts"
+        ],
+        "ms": 37.209
+      },
+      {
+        "id": "para-proof-04",
+        "category": "proof",
+        "query": "Report about a diagnostic command for containers",
+        "expected": "console/docs/proof/r330-container-doctor.md",
+        "rank": null,
+        "predicted": [
+          "console/docs/proof/r401-site-verified.md",
+          "console/docs/proof/r269-t64-header-trust.md",
+          "console/agent-env-mcp-server/src/tools/verification.ts",
+          "console/docs/proof/r325-docker-compile-cache.md",
+          "console/docs/proof/r295-tool-discovery-refresh.md"
+        ],
+        "ms": 33.907
+      },
+      {
+        "id": "para-memory-01",
+        "category": "memory",
+        "query": "Which saved fact explains how broken JSON stores are preserved instead of wiped?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/architecture/state-quarantine.json",
+        "rank": null,
+        "predicted": [
+          "console/docs/proof/r339-memory-recall-gate.md",
+          "console/docs/memory-recall.md",
+          "console/agent-env-mcp-server/src/lib/playbooks.ts",
+          "console/docs/proof/r160-research-round17.md",
+          "console/docs/state.md"
+        ],
+        "ms": 51.751
+      },
+      {
+        "id": "para-memory-02",
+        "category": "memory",
+        "query": "Which saved fact says the team delays moving to SDK 2.6?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/decisions/sdk-2.6-adoption.json",
+        "rank": null,
+        "predicted": [
+          "console/docs/sdk-2.6-readiness.md",
+          "console/docs/proof/r344-memory-dedupe-conflict.md",
+          "console/docs/proof/r341-skills-sdk26.md",
+          "console/docs/proof/r272-t67-sdk-readiness.md",
+          "console/docs/proof/r348-site-sync.md"
+        ],
+        "ms": 44.294
+      },
+      {
+        "id": "para-memory-03",
+        "category": "memory",
+        "query": "Which saved fact lists commands to run before submitting changes?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/operations/pre-push-checks.json",
+        "rank": null,
+        "predicted": [
+          "console/docs/contributing.md",
+          "console/docs/agent-ux.md",
+          "console/docs/proof/r322-build-id-refresh.md",
+          "console/docs/proof/r149-hosts-setup-doctor.md",
+          "console/docs/proof/r369-gateway-self-use-4.md"
+        ],
+        "ms": 44.636
+      },
+      {
+        "id": "para-memory-04",
+        "category": "memory",
+        "query": "Which saved fact says remote registry checking remains turned off?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/decisions/registry-sweep-enforcement.json",
+        "rank": null,
+        "predicted": [
+          "console/docs/proof/r293-t78-discovery.md",
+          "console/docs/discovery-readiness.md",
+          "console/docs/proof/r241-site-prometheus.md",
+          "console/docs/proof/r324-t93-registry-rules.md",
+          "console/docs/usage-learning.md"
+        ],
+        "ms": 43.189
+      }
+    ],
+    "recallAt1": 0.3,
+    "recallAt5": 0.4,
+    "medianMs": 39.975,
+    "p95Ms": 51.751,
+    "latencySpread": {
+      "samples": 20,
+      "min": 31.93,
+      "median": 39.975,
+      "p95": 51.751,
+      "max": 53.581,
+      "spread": 21.651,
+      "stdev": 5.845
+    }
+  },
+  "toolSearch": {
+    "results": [
+      {
+        "id": "para-tool-01",
+        "category": "tool",
+        "query": "Store a fact permanently so a new session can read it",
+        "expected": "memory_set",
+        "rank": null,
+        "predicted": [
+          "handover_save",
+          "mcp_booster_compact_session",
+          "roi_cache_store",
+          "browser_session_start",
+          "browser_sessions_list"
+        ],
+        "ms": 10.93
+      },
+      {
+        "id": "para-tool-02",
+        "category": "tool",
+        "query": "Find an earlier saved fact about a subject",
+        "expected": "memory_search",
+        "rank": 2,
+        "predicted": [
+          "agent_blackboard_query",
+          "memory_search",
+          "outcome_query",
+          "artifact_grep"
+        ],
+        "ms": 5.222
+      },
+      {
+        "id": "para-tool-03",
+        "category": "tool",
+        "query": "Add a directory of source code to the local searchable store",
+        "expected": "rag_index_workspace",
+        "rank": null,
+        "predicted": [
+          "source_add"
+        ],
+        "ms": 8.141
+      },
+      {
+        "id": "para-tool-04",
+        "category": "tool",
+        "query": "Pull a remote page and extract readable text",
+        "expected": "web_fetch",
+        "rank": 1,
+        "predicted": [
+          "web_fetch",
+          "pr_prepare",
+          "pr_checks",
+          "pr_create",
+          "pr_status"
+        ],
+        "ms": 4.911
+      }
+    ],
+    "catalogTools": 382,
+    "recallAt1": 0.25,
+    "recallAt5": 0.5,
+    "medianMs": 6.682,
+    "p95Ms": 10.93,
+    "latencySpread": {
+      "samples": 4,
+      "min": 4.911,
+      "median": 6.682,
+      "p95": 10.93,
+      "max": 10.93,
+      "spread": 6.019,
+      "stdev": 2.823
+    }
+  }
+}
