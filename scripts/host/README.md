@@ -47,3 +47,23 @@ expires on the next successful sweep. A rollback resets that interval.
 Conflicting bytes for a hashed name stop the sweep. Inspect both releases
 before changing the cache. To revert, restore the former Caddy handler and
 disable the timer with `systemctl disable --now mcp-aio-assets.timer`.
+
+## Abandoned update staging directories
+
+On a host with one supervisor and StateDirectory=mcp-aio-updates, install
+the optional startup hook from this directory. It runs under the service
+identity before a new build can start. Do not share that state directory
+between supervisors.
+
+```sh
+python3 -B -m unittest
+install -Dm644 prune_staging.py /usr/local/lib/mcp-aio/prune_staging.py
+install -Dm644 prune-staging.conf /etc/systemd/system/mcp-aio.service.d/prune-staging.conf
+systemctl daemon-reload
+```
+
+A forced termination can leave both tmp/SHA.tgz and tmp/SHA-src behind.
+The hook only removes matching regular archive and directory pairs older
+than 24 hours, excluding the current link target and all SHAs in state.json.
+It skips symlinks and incomplete pairs. Cleanup failure does not block
+startup. Running the script without arguments only counts eligible pairs.
