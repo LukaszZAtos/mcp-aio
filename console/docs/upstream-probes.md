@@ -53,9 +53,10 @@ For authenticated probes, set the credential on the host. Bind the variable
 to the exact normalized URL using the server environment setting
 `AGENT_ENV_UPSTREAM_AUTH_URLS={"DOCS_MCP_TOKEN":"https://docs.example.com/mcp"}`.
 This prevents an admin changing a URL from forwarding a host credential
-elsewhere. Missing or mismatched bindings return `auth_not_bound`.
-Authorization uses a Bearer prefix. X-API-Key uses the raw value. Omit
-`auth` for public endpoints. Credentials never belong in the JSON body.
+elsewhere. Missing, malformed or mismatched bindings return `auth_unavailable`. A
+bound variable with no value returns `env_var_missing:<VAR>`; no request is
+sent. Authorization uses a Bearer prefix. X-API-Key uses the raw value.
+Omit `auth` for public endpoints. Credentials never belong in the JSON body.
 
 ## When a probe fails
 
@@ -65,6 +66,28 @@ checks enabled records in the background. The default probe deadline is
 to adjust it up to 30 seconds. Redirects are refused. The catalog limit
 is 1 MiB across pages and 500 entries before filtering. Every HTTP response
 also has a 5 MiB limit.
+
+### Probe failure codes
+
+The record keeps a stable sanitized `failure` code. Raw response bodies,
+certificate details, paths and credentials never enter the code.
+
+| Code | Cause |
+| --- | --- |
+| `redirect_rejected:<status>` | A redirect is refused with no follow-up request; auth stays on the first origin. |
+| `timeout` | The probe deadline expired. |
+| `payload_too_large` | An HTTP body exceeded 5 MiB or a `tools/list` body exceeded 1 MiB. |
+| `list_limit` | More than 500 entries or an invalid or looped cursor before filtering. |
+| `tls_failed` | TLS handshake or certificate failure. |
+| `invalid_jsonrpc` | Invalid JSON, JSON-RPC envelope, JSON-RPC error response or bad `tools/list` shape. |
+| `probe_failed` | Other transport failure or a non-2xx HTTP response. |
+| `blocked_target:<reason>` | The SSRF guard refused the scheme, port, host, loopback, private or DNS target before a request. |
+| `auth_unavailable` | Missing, malformed or host-mismatched `AGENT_ENV_UPSTREAM_AUTH_URLS` binding, or an unusable credential value. |
+| `env_var_missing:<VAR>` | A bound auth variable has no value; no request is sent; the variable name is shown, not its value. |
+| `disabled` | The record is disabled. |
+| `tools_unavailable` | The upstream has no tools capability. |
+| `invalid_catalog` | The catalog is invalid or echoes a configured credential. |
+| `context_budget` | The catalog exceeds a federation budget or schema limit. |
 
 The first accepted catalog pins the resolved names, descriptions and schemas.
 A changed digest leaves the record in `degraded` with the old pin and a

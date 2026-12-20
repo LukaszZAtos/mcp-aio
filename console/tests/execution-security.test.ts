@@ -2541,6 +2541,135 @@ async function testR361UpstreamProbeHardening(): Promise<void> {
   )
 }
 
+/** T123 / R384: every documented probe failure has a stable sanitized reason code. */
+async function testR384ProbeFailureTaxonomy(): Promise<void> {
+  const ENV_VAR = 'UPSTREAM_R384_PROBE_TOKEN'
+  const CANARY = 'sk-r384-probe-CANARY-3f8c1d'
+  const URL = 'https://mcp.r384.test/mcp'
+  const EVIL_URL = 'https://evil.example/mcp'
+  const resolvePublic = async (): Promise<Array<{ address: string; family: number }>> => [{ address: '93.184.216.34', family: 4 }]
+  const auth = { header: 'Authorization' as const, envVar: ENV_VAR, prefix: 'Bearer ' as const }
+  const env = { [ENV_VAR]: CANARY, AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: URL }) }
+  const makeRecord = (recordAuth: UpstreamRecord['auth'] = auth): UpstreamRecord => ({
+    id: 'up_r384', name: 'taxonomy', url: URL, transport: 'streamable-http', auth: recordAuth,
+    enabled: true, status: 'probing', createdAt: '', updatedAt: '',
+  })
+  type Mode = 'good' | 'redirect' | 'oversize-init' | 'oversize-list' | 'too-many'
+    | 'invalid-json' | 'rpc-error' | 'bad-tools' | 'http-error' | 'tls' | 'hang'
+  let mode: Mode = 'good'
+  let redirectStatus = 302
+  let calls: Array<{ url: string; headers: Record<string, string>; maxBytes?: number }> = []
+  const json = (payload: unknown): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(payload)),
+  })
+  const transport: NonNullable<NonNullable<Parameters<typeof probeUpstream>[2]>['transport']> = async (url, _pinned, init) => {
+    calls.push({ url: url.toString(), headers: { ...(init.headers ?? {}) }, maxBytes: init.maxBytes })
+    let parsed: { id?: number; method?: string } = {}
+    try { parsed = JSON.parse(init.body ?? '{}') as { id?: number; method?: string } } catch { /* invalid body mode */ }
+    if (mode === 'hang') {
+      return await new Promise<RawPinnedResponse>((_, reject) => {
+        init.signal.addEventListener('abort', () => reject(new Error('Upstream timed out')), { once: true })
+      })
+    }
+    if (mode === 'tls') throw Object.assign(
+      new Error(`TLS handshake failed: ${CANARY} /private/cert.pem`), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' },
+    )
+    if (mode === 'redirect') return { status: redirectStatus, statusText: 'Redirect', headers: { location: EVIL_URL }, body: Buffer.alloc(0) }
+    if (mode === 'http-error') return { status: 503, statusText: 'Unavailable', headers: {}, body: Buffer.from(`BODY ${CANARY} /private/path`) }
+    if (mode === 'oversize-init') return { status: 200, statusText: 'OK', headers: {}, body: Buffer.alloc(MAX_RESPONSE_BYTES + 1, 0x20) }
+    if (mode === 'invalid-json') return { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.from(`{bad ${CANARY} /private/path`) }
+    if (mode === 'rpc-error') return json({ jsonrpc: '2.0', id: parsed.id, error: { code: -32600, message: `bad rpc ${CANARY} /private/path` } })
+    if (parsed.method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (parsed.method === 'initialize') return json({
+      jsonrpc: '2.0', id: parsed.id,
+      result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fake-r384', version: '1' } },
+    })
+    if (mode === 'oversize-list') return { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.alloc(1024 * 1024 + 1, 0x20) }
+    if (mode === 'too-many') return json({ jsonrpc: '2.0', id: parsed.id, result: {
+      tools: Array.from({ length: 501 }, (_, i) => ({ name: `t${i}`, description: 'x', inputSchema: { type: 'object' } })),
+    } })
+    if (mode === 'bad-tools') return json({ jsonrpc: '2.0', id: parsed.id, result: { tools: 'not-an-array' } })
+    return json({ jsonrpc: '2.0', id: parsed.id, result: { tools: [{
+      name: 'lookup', description: 'Find docs', inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+    }] } })
+  }
+  const probe = (recordAuth: UpstreamRecord['auth'] = auth, extra: { env?: NodeJS.ProcessEnv; clock?: ProbeClock; timeoutMs?: number } = {}) =>
+    probeUpstream(makeRecord(recordAuth), [], {
+      env: extra.env ?? env, resolveHost: resolvePublic, transport, ...(extra.clock ? { clock: extra.clock } : {}),
+      ...(extra.timeoutMs !== undefined ? { timeoutMs: extra.timeoutMs } : {}),
+    })
+
+  // Redirects: dedicated code, one request to the first origin, zero to the second origin, auth only on the first.
+  for (const status of [301, 302, 303, 307, 308]) {
+    mode = 'redirect'; redirectStatus = status; calls = []
+    const result = await probe()
+    assert.deepEqual(result, { status: 'degraded', reason: `redirect_rejected:${status}` }, `redirect ${status}`)
+    assert.equal(calls.length, 1, `redirect ${status}: one request`)
+    assert.equal(calls[0]!.url, URL, `redirect ${status}: first origin only`)
+    assert.equal(calls[0]!.headers.Authorization, `Bearer ${CANARY}`, `redirect ${status}: auth stays on first origin`)
+    assert.equal(calls.filter(call => call.url === EVIL_URL).length, 0, `redirect ${status}: second origin gets 0 requests`)
+    assert.ok(!JSON.stringify(result).includes(CANARY))
+  }
+
+  // Timeout: default 10 s and max 30 s unchanged; sanitized code is timeout.
+  for (const [envValue, expectedMs] of [[undefined, 10_000], ['60000', 30_000]] as const) {
+    mode = 'hang'; calls = []
+    let registeredMs = -1
+    let timer: (() => void) | null = null
+    const clock: ProbeClock = {
+      now: () => 1_800_000_000_000,
+      setTimeout: (fn, ms) => { registeredMs = ms; timer = fn; return 1 },
+      clearTimeout: () => undefined,
+    }
+    const timeoutEnv = { ...env, ...(envValue === undefined ? {} : { AGENT_ENV_UPSTREAM_PROBE_TIMEOUT_MS: envValue }) }
+    const pending = probe(auth, { env: timeoutEnv, clock })
+    assert.equal(registeredMs, expectedMs, `timeout ${String(envValue)} stays at ${expectedMs} ms`)
+    timer!()
+    assert.deepEqual(await pending, { status: 'degraded', reason: 'timeout' })
+  }
+
+  // Oversize body/list and list entry caps unchanged; each has its documented code.
+  mode = 'oversize-init'; calls = []
+  assert.deepEqual(await probe(auth), { status: 'degraded', reason: 'payload_too_large' })
+  assert.equal(calls[0]!.maxBytes, MAX_RESPONSE_BYTES, 'raw response cap stays 5 MiB')
+  mode = 'oversize-list'; calls = []
+  assert.deepEqual(await probe(auth), { status: 'degraded', reason: 'payload_too_large' })
+  assert.equal(calls.at(-1)!.maxBytes, 1024 * 1024, 'tools/list cap stays 1 MiB')
+  mode = 'too-many'; calls = []
+  assert.deepEqual(await probe(auth), { status: 'degraded', reason: 'list_limit' })
+
+  // TLS, JSON-RPC and HTTP errors are sanitized and stable.
+  mode = 'tls'; calls = []
+  const tls = await probe()
+  assert.deepEqual(tls, { status: 'degraded', reason: 'tls_failed' })
+  assert.ok(!JSON.stringify(tls).includes(CANARY) && !JSON.stringify(tls).includes('/private/cert.pem'))
+  for (const bad of ['invalid-json', 'rpc-error', 'bad-tools'] as const) {
+    mode = bad; calls = []
+    const result = await probe(auth)
+    assert.deepEqual(result, { status: 'degraded', reason: 'invalid_jsonrpc' }, bad)
+    assert.ok(!JSON.stringify(result).includes(CANARY) && !JSON.stringify(result).includes('/private/path'))
+  }
+  mode = 'http-error'; calls = []
+  const httpError = await probe()
+  assert.deepEqual(httpError, { status: 'degraded', reason: 'probe_failed' })
+  assert.ok(!JSON.stringify(httpError).includes(CANARY) && !JSON.stringify(httpError).includes('/private/path'))
+
+  // Auth binding: unbound, malformed and mismatched bindings, and a bound but missing value.
+  for (const [label, extraEnv, expected] of [
+    ['missing binding', {}, 'auth_unavailable'],
+    ['mismatched binding', { [ENV_VAR]: CANARY, AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: 'https://other.example/mcp' }) }, 'auth_unavailable'],
+    ['malformed binding', { [ENV_VAR]: CANARY, AGENT_ENV_UPSTREAM_AUTH_URLS: 'not-json' }, 'auth_unavailable'],
+    ['missing value', { AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: URL }) }, `env_var_missing:${ENV_VAR}`],
+  ] as const) {
+    mode = 'good'; calls = []
+    const result = await probe(auth, { env: extraEnv })
+    assert.deepEqual(result, { status: 'degraded', reason: expected }, label)
+    assert.equal(calls.length, 0, `${label}: no request`)
+    assert.ok(!JSON.stringify(result).includes(CANARY) && !JSON.stringify(result).includes('/private/'), `${label}: sanitized`)
+  }
+  console.log('PASS R384 probe failure taxonomy: redirect_rejected, timeout, payload_too_large, list_limit, tls_failed, invalid_jsonrpc, probe_failed, auth_unavailable and env_var_missing codes; no redirect follow, caps unchanged and no secret echo')
+}
+
 async function testR365ProbeRealSocketAndErrors(): Promise<void> {
   const secret = 'CANARY_R365_SECRET_VALUE'
   const tools = [
@@ -3129,6 +3258,7 @@ async function main(): Promise<void> {
   assert.throws(() => resolveUpstreamNames(Array(2).fill({ name: 'duplicate', tools: [] })))
 
   await testR361UpstreamProbeHardening()
+  await testR384ProbeFailureTaxonomy()
   await testR365ProbeRealSocketAndErrors()
   testDigestPure()
   testUntrustedCorpus()
