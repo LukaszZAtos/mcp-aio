@@ -639,6 +639,8 @@ export async function createMcpAioApp(
     allowLocalBridge?: boolean
     allowLocalInference?: boolean
     disableScheduler?: boolean
+    /** Clock for the login failure window only. */
+    authThrottleNow?: () => number
     mcpLegacy?: Partial<LegacyMcpLimits>
     /** R361 test hook: injected upstream probe transport/clock; never used by default. */
     upstreams?: UpstreamStoreOptions
@@ -752,7 +754,7 @@ export async function createMcpAioApp(
     const key = `${req.ip ?? 'unknown'}:${req.path}`
     const found = authFailures.get(key)
     if (!found) return { blocked: false, retryAfterSec: 0 }
-    const now = Date.now()
+    const now = options?.authThrottleNow?.() ?? Date.now()
     if (found.resetAt <= now) {
       authFailures.delete(key)
       return { blocked: false, retryAfterSec: 0 }
@@ -763,7 +765,7 @@ export async function createMcpAioApp(
 
   function noteAuthFailure(req: Request): void {
     const key = `${req.ip ?? 'unknown'}:${req.path}`
-    const now = Date.now()
+    const now = options?.authThrottleNow?.() ?? Date.now()
     const found = authFailures.get(key)
     if (!found || found.resetAt <= now) {
       const maxKeys = Math.max(1, stores.config.authFailureKeysMax)

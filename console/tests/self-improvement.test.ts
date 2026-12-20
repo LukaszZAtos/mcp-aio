@@ -17617,10 +17617,11 @@ async function runSecurityReviewSuite(tempRoot: string): Promise<void> {
   const home = join(tempRoot, 'security-live')
   const { createMcpAioApp } = await import('../server.js')
 
+  let throttleTime = Date.now()
   const start = async (overrides: Partial<Config> = {}): Promise<{ base: string; close: () => Promise<void> }> => {
     const { app, stopBackground } = await createMcpAioApp(
       { ...testConfig(home), ...overrides },
-      { disableScheduler: true },
+      { disableScheduler: true, authThrottleNow: () => throttleTime },
     )
     const srv = app.listen(0, '127.0.0.1')
     await new Promise<void>((resolveListening, rejectListening) => {
@@ -17718,13 +17719,15 @@ async function runSecurityReviewSuite(tempRoot: string): Promise<void> {
       })
       assert.equal(wrong.status, 401)
     }
+    // Slow password hashing must not consume the window under test.
+    throttleTime += 499
     const blocked = await request('POST', '/api/auth/login', {
       body: { credential: 'security-pass-1' },
     })
     assert.equal(blocked.status, 429)
-    assert.ok(Number(blocked.headers.get('retry-after')) >= 1)
+    assert.equal(blocked.headers.get('retry-after'), '1')
     assert.match(String(blocked.json?.error), /Zbyt wiele/)
-    await new Promise((resolveWait) => setTimeout(resolveWait, 600))
+    throttleTime += 1
     const afterWindow = await request('POST', '/api/auth/login', {
       body: { credential: 'security-pass-1' },
     })
