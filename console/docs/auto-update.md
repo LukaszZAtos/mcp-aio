@@ -68,7 +68,8 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
    sprawdzane ponownie (bez sprawdzania plików nieznanych, bo `node_modules` i
    `dist-server` to wynik budowy).
 7. **Test zdrowia.** Nowa wersja startuje na wolnym porcie tymczasowym z
-   `AGENT_ENV_AUTO_UPDATE=0` i musi odpowiedzieć `{"ok": true}` na
+   `AGENT_ENV_AUTO_UPDATE=0`. Nasłuchuje na `127.0.0.1` i używa osobnego
+   katalogu `AGENT_ENV_HOME`, usuwanego także po błędzie. Musi odpowiedzieć `{"ok": true}` na
    `GET /api/health`. Proces testowy jest potem zamykany. Błąd kończy cykl
    odmową `health failed: ...; old version kept`; `current` się nie zmienia.
 8. **Przełączenie i restart.** Dopiero po sukcesie symlink `current` jest

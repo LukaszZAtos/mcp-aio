@@ -40,6 +40,12 @@ interface BuildFixture {
 
 function serverScript(mode: 'ok' | 'fail'): string {
   return `import { createServer } from 'node:http'
+import assert from 'node:assert/strict'
+assert.equal(process.env.AGENT_ENV_BIND_HOST, '127.0.0.1')
+assert.equal(process.env.AGENT_ENV_HOME, process.env.AGENT_ENV_WORKSPACE_DIR)
+assert.equal(process.env.AGENT_ENV_HOME, process.env.HOME)
+assert.equal(process.env.AGENT_ENV_MEMORY_DIR, undefined)
+assert.equal(process.env.AGENT_ENV_UI_TOKEN, undefined)
 const server = createServer((req, res) => {
   if (req.url === '/api/health') {
     if (${JSON.stringify(mode === 'ok')}) {

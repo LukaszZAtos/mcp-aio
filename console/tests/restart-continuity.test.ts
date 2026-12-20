@@ -889,7 +889,10 @@ async function runAutoUpdateTests(): Promise<void> {
           counters.build += 1
           void command
         },
-        healthCheck: async () => {
+        healthCheck: async ({ home }) => {
+          assert.ok(home.startsWith(join(dir, 'tmp', 'probe-')))
+          assert.deepEqual(await readdir(home), [])
+          await writeFile(join(home, 'probe-state'), 'temporary')
           counters.health += 1
           if (failHealth) throw new Error('health endpoint returned 500')
         },
@@ -1025,6 +1028,7 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(h.counters.extract, 1)
       assert.equal(h.counters.build, 2, 'only console runs npm ci and npm run build')
       assert.equal(h.counters.health, 1)
+      assert.deepEqual((await readdir(join(h.dir, 'tmp'))).filter(name => name.startsWith('probe-')), [])
       assert.equal(h.counters.restart, 1)
       assert.deepEqual(h.restarts, [SHA_A])
       assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
@@ -1178,6 +1182,7 @@ async function runAutoUpdateTests(): Promise<void> {
       const h = harness(name, () => sha, overrides as Partial<AutoUpdateDeps> & { failBuild?: boolean; failHealth?: boolean })
       const state = await h.manager.checkOnce()
       assert.equal(state.lastResult, 'rollback', `${name} must record rollback`)
+      assert.deepEqual((await readdir(join(h.dir, 'tmp'))).filter(name => name.startsWith('probe-')), [])
       assert.equal(state.pendingSha, null)
       assert.equal(state.currentSha, null)
       assert.equal(state.failedSha, sha)

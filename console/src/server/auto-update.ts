@@ -18,7 +18,7 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
 import { dirname, join } from 'node:path'
 
@@ -246,7 +246,16 @@ async function defaultHealthCheck(context: AutoUpdateHealthContext, timeoutMs: n
   const child = spawn(process.execPath, ['--enable-source-maps', '--max-old-space-size=192', entry], {
     cwd: join(context.versionDir, 'console'),
     env: {
-      ...process.env,
+      // Do not inherit live store overrides, credentials or scheduler settings.
+      PATH: process.env.PATH,
+      SystemRoot: process.env.SystemRoot,
+      HOME: context.home,
+      USERPROFILE: context.home,
+      TMPDIR: context.home,
+      TEMP: context.home,
+      TMP: context.home,
+      AGENT_ENV_BIND_HOST: '127.0.0.1',
+      AGENT_ENV_WORKSPACE_DIR: context.home,
       NODE_ENV: 'production',
       PORT: String(context.port),
       AGENT_ENV_HOME: context.home,
@@ -300,7 +309,6 @@ async function defaultHealthCheck(context: AutoUpdateHealthContext, timeoutMs: n
 
 export class AutoUpdateManager {
   readonly config: AutoUpdateConfig
-  private readonly home: string
   private readonly deps: Required<Pick<AutoUpdateDeps, 'fetch' | 'runCommand' | 'extractTarball' | 'now' | 'log' | 'freePort'>> &
     AutoUpdateDeps
   private timer: NodeJS.Timeout | null = null
@@ -309,7 +317,6 @@ export class AutoUpdateManager {
   private restartHandler?: (context: AutoUpdateRestartContext) => Promise<void> | void
 
   constructor(home: string, options: AutoUpdateDeps & { env?: NodeJS.ProcessEnv; config?: Partial<AutoUpdateConfig> } = {}) {
-    this.home = home
     const envConfig = readAutoUpdateConfig(options.env ?? process.env, home)
     this.config = { ...envConfig, ...(options.config ?? {}) }
     this.deps = {
@@ -568,13 +575,17 @@ export class AutoUpdateManager {
     }
   }
 
-  private async verifyVersion(sha: string, versionDir: string): Promise<void> {
-    if (this.deps.healthCheck) {
-      await this.deps.healthCheck({ versionDir, port: await this.deps.freePort(), home: this.home })
-      return
+  private async verifyVersion(versionDir: string): Promise<void> {
+    const tmp = join(this.config.dir, 'tmp')
+    await mkdir(tmp, { recursive: true, mode: 0o700 })
+    const home = await mkdtemp(join(tmp, 'probe-'))
+    try {
+      const context = { versionDir, port: await this.deps.freePort(), home }
+      if (this.deps.healthCheck) await this.deps.healthCheck(context)
+      else await defaultHealthCheck(context, this.deps.healthTimeoutMs ?? 30_000)
+    } finally {
+      await rm(home, { recursive: true, force: true, maxRetries: 5 })
     }
-    const port = await this.deps.freePort()
-    await defaultHealthCheck({ versionDir, port, home: this.home }, this.deps.healthTimeoutMs ?? 30_000)
   }
 
   /**
@@ -635,7 +646,7 @@ export class AutoUpdateManager {
     try {
       const { versionDir } = await this.downloadAndPrepare(sha, (next) => { stage = next })
       stage = 'health'
-      await this.verifyVersion(sha, versionDir)
+      await this.verifyVersion(versionDir)
       stage = 'switch'
       await this.pointCurrentTo(sha)
       switched = true
