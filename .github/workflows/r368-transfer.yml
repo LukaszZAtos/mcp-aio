@@ -12,10 +12,7 @@ jobs:
       - name: Apply R368 patch and push to main
         run: |
           set -euo pipefail
-          curl -fsSL "https://tmpfiles.org/wRAJsnOrOLxl/r368-final.patch" -o /tmp/p.html
-          DL=$(grep -oE 'https://tmpfiles\.org/dl/[^"<> ]+' /tmp/p.html | head -n 1)
-          test -n "$DL"
-          curl -fsSL "$DL" -o /tmp/r368.patch
+          curl -fsSL "https://paste.rs/6j8aT" -o /tmp/r368.patch
           echo "a9127129e3187de7e3ce37098135eff6ac820d57feec10298a0024890847bf91  /tmp/r368.patch" | sha256sum -c -
           git config user.name "Freebuff"
           git config user.email "freebuff@users.noreply.github.com"
