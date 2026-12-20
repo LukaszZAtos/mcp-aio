@@ -811,7 +811,32 @@ async function main(): Promise<void> {
         const refused = results[loser]!
         assert.ok(!refused.allowed)
         assert.equal(refused.response.structuredContent?.code, 'PAID_BUDGET_EXCEEDED')
+        const journal = new PaidReceiptStore(cfg.paidReceiptsFile)
+        const pending = await journal.pendingReservations()
+        assert.equal(pending.length, 1)
+        assert.equal(pending[0]!.ownerPid, process.pid)
+        assert.ok(!JSON.stringify(pending).includes(paramsHash))
+        await assert.rejects(journal.reconcile(pending[0]!.id, 'not-charged'), /still running/)
+        const reservation = (await journal.budgetEntries()).find(row => row.result === 'reserved')!
+        for (const outcome of ['charged', 'not-charged'] as const) {
+          const file = join(home, 'paid', 'interrupted-' + outcome + '.jsonl')
+          // A pre-upgrade reservation had no PID. Reopening retains its hold.
+          await writeFile(file, JSON.stringify({ ...reservation, ownerPid: undefined }) + '\n')
+          const reopen = () => new PaidReceiptStore(file)
+          const held = await preflightPaidCall({ ...calls[loser]!, config: { ...cfg, paidReceiptsFile: file } })
+          assert.ok(!held.allowed)
+          assert.equal(held.response.structuredContent?.code, 'PAID_BUDGET_EXCEEDED')
+          const [first, repeated] = await Promise.all([reopen().reconcile(reservation.id, outcome), reopen().reconcile(reservation.id, outcome)])
+          assert.equal(first.id, repeated.id)
+          assert.deepEqual(await reopen().pendingReservations(), [])
+          const final = (await reopen().budgetEntries()).filter(row => row.consentId === reservation.consentId)
+          assert.equal(final.length, 1)
+          assert.equal(final[0]!.budgetCharged, outcome === 'charged')
+          await assert.rejects(reopen().reconcile(reservation.id, outcome === 'charged' ? 'not-charged' : 'charged'), /already settled/)
+        }
         const challenge = await completePaidCall({ config: cfg, context: winner.context, result: { status: 402 } })
+        assert.deepEqual(await journal.pendingReservations(), [])
+        await assert.rejects(journal.reconcile(reservation.id, 'charged'), /already settled/)
         assert.equal(challenge.receipt.budgetCharged, false)
         await assert.rejects(executePaidCall({
           ...calls[loser]!, execute: async () => { throw new Error('test provider threw') },

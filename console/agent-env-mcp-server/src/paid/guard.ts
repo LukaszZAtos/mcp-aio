@@ -65,6 +65,7 @@ export interface PaidReceipt {
   result: PaidReceiptResult
   reason: string | null
   budgetCharged: boolean
+  ownerPid?: number
 }
 
 export interface PaidAllowedContext {
@@ -139,6 +140,7 @@ export class PaidReceiptStore {
       result: input.result,
       reason: input.reason,
       budgetCharged: input.budgetCharged,
+      ...(input.result === 'reserved' ? { ownerPid: process.pid } : {}),
     }
     this.writeQueue = this.writeQueue
       .catch(() => undefined)
@@ -167,6 +169,62 @@ export class PaidReceiptStore {
     return receipts.filter(row => row.result !== 'reserved' || !settled.has(row.consentId))
   }
 
+  async pendingReservations() {
+    return (await this.budgetEntries())
+      .filter(row => row.result === 'reserved')
+      .map(({ id, at, tool, amount, currency, ownerPid }) => ({
+        id, at, tool, amount, currency, ownerPid: ownerPid ?? null,
+      }))
+  }
+
+  // Local operator only. A timeout or restart is not evidence that the
+  // provider did not charge. Require an explicit outcome for a single record.
+  async reconcile(id: string, outcome: 'charged' | 'not-charged'): Promise<PaidReceipt> {
+    return withLock(join(dirname(this.filePath), '.locks'), 'paid-admission', async () => {
+      const { receipts, skippedLines } = await this.readJournal()
+      if (skippedLines) throw new Error('Cannot reconcile an incomplete receipt journal')
+      const matches = receipts.filter(row => row.id === id && row.result === 'reserved')
+      const entry = matches[0]
+      if (matches.length !== 1 || !entry?.consentId) throw new Error('Expected one reservation with a consent')
+      const related = receipts.filter(row => row.consentId === entry.consentId)
+      if (related.filter(row => row.result === 'reserved').length !== 1) throw new Error('Ambiguous reservation')
+      const final = related.filter(row => row.result !== 'reserved')
+      if (final.length === 1 && final[0]!.reason === 'operator_' + outcome) return final[0]!
+      if (final.length) throw new Error('Reservation already settled')
+      if (entry.ownerPid !== undefined) {
+        try {
+          process.kill(entry.ownerPid, 0)
+          throw new Error('Reservation owner is still running')
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
+        }
+      }
+      const charged = outcome === 'charged'
+      const receipt = this.append({
+        ...entry, id: undefined, at: new Date().toISOString(),
+        result: charged ? 'paid' : 'error', budgetCharged: charged, reason: 'operator_' + outcome,
+      })
+      await this.waitForPending()
+      return receipt
+    })
+  }
+
+  // Compete with recovery under the same lock, without keeping the lock
+  // during any provider request. Never double-charge a repeated completion.
+  async settle(input: Parameters<PaidReceiptStore['append']>[0]): Promise<PaidReceipt> {
+    return withLock(join(dirname(this.filePath), '.locks'), 'paid-admission', async () => {
+      const entries = await this.budgetEntries()
+      const existing = entries.find(row => row.consentId === input.consentId && row.result !== 'reserved')
+      if (existing) {
+        if (existing.result !== input.result) throw new Error('Conflicting paid call outcome')
+        return existing
+      }
+      const record = this.append(input)
+      await this.waitForPending()
+      return record
+    })
+  }
+
   private async readJournal(): Promise<{ receipts: PaidReceipt[]; skippedLines: number }> {
     await this.waitForPending()
     let raw = ''
@@ -183,7 +241,12 @@ export class PaidReceiptStore {
       if (!trimmed) continue
       try {
         const parsed = JSON.parse(trimmed) as PaidReceipt
-        if (!parsed || typeof parsed !== 'object' || typeof parsed.id !== 'string' || typeof parsed.tool !== 'string') {
+        if (!parsed || typeof parsed !== 'object' || typeof parsed.id !== 'string' || typeof parsed.tool !== 'string' ||
+          !['reserved', 'paid', 'payment_required', 'refused', 'error'].includes(parsed.result) ||
+          !Number.isFinite(parsed.amount) || parsed.amount < 0 || typeof parsed.currency !== 'string' ||
+          parsed.budgetCharged !== (parsed.result === 'paid') ||
+          (parsed.result !== 'refused' && (typeof parsed.consentId !== 'string' || !parsed.consentId)) ||
+          (parsed.ownerPid !== undefined && (!Number.isSafeInteger(parsed.ownerPid) || parsed.ownerPid <= 0))) {
           skippedLines += 1
           continue
         }
@@ -801,7 +864,7 @@ export async function completePaidCall(input: {
         }
       }
     }
-    const receipt = store.append({
+    const receipt = await store.settle({
       tool: context.price.tool,
       amount: context.price.maxAmount,
       currency: context.price.currency,
@@ -818,12 +881,11 @@ export async function completePaidCall(input: {
       budgetCharged: false,
       at: new Date(context.now).toISOString(),
     })
-    await store.waitForPending()
     return { result, receipt }
   }
   const normalized = normalizeProviderResult(input.result)
   const failed = Boolean(normalized.isError)
-  const receipt = store.append({
+  const receipt = await store.settle({
     tool: context.price.tool,
     amount: context.price.maxAmount,
     currency: context.price.currency,
@@ -840,7 +902,6 @@ export async function completePaidCall(input: {
     budgetCharged: !failed,
     at: new Date(context.now).toISOString(),
   })
-  await store.waitForPending()
   return { result: normalized, receipt }
 }
 

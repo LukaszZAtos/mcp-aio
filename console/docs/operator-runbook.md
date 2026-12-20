@@ -3764,6 +3764,30 @@ Po awarii procesu sprawdź wpisy `reserved` bez wyniku i porównaj je
 z rozliczeniem dostawcy. Restart nie zwalnia takich kwot automatycznie.
 Nie ponawiaj płatności przed wyjaśnieniem rozbieżności.
 
+Z katalogu `console/` uruchom polecenie z tym samym `AGENT_ENV_HOME`
+i ewentualnym `AGENT_ENV_PAID_RECEIPTS_FILE`, którego używa serwer.
+
+```sh
+npx tsx agent-env-mcp-server/src/index.ts --paid-consent pending
+```
+
+Lista obejmuje również trwające wywołania. Sprawdź identyfikator, narzędzie,
+kwotę, walutę i czas. Potwierdź zatrzymanie procesu wykonawczego na właściwym
+hoście oraz wynik u dostawcy. Jeśli wynik jest nieznany, pozostaw rezerwację.
+Jeśli dostawca potwierdził brak obciążenia, rozlicz pojedynczy wpis.
+
+```sh
+npx tsx agent-env-mcp-server/src/index.ts --paid-consent reconcile --reservation "$ID" --outcome not-charged --confirmed-stopped
+```
+
+Wstaw identyfikator rezerwacji z listy jako `ID`. Dla potwierdzonego
+obciążenia użyj `--outcome charged`. Polecenie rozlicza pełną zarezerwowaną
+kwotę w lokalnym budżecie. Nie wysyła płatności ani zwrotu do dostawcy.
+Powtórzenie tej samej decyzji zwraca poprzednie pokwitowanie. Sprzeczna
+decyzja lub nadal aktywny lokalny PID blokuje zapis. Starsze wpisy bez PID
+wymagają ręcznego potwierdzenia zakończenia pracy, podobnie jak procesy
+na innym hoście lub w innej przestrzeni PID.
+
 ### Wyzwania płatnicze
 
 MCP 2026-07-28 mówi, że serwery **MUST NOT** proszą form mode o hasła,

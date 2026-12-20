@@ -261,6 +261,8 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts --consent revoke --id <cns_...> [--by <name>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --consent approve|reject --id <oob_...> [--by <name>] [--note <text>]   Out-of-band approval requests\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --paid-consent list [--tool <name>] [--all]   Paid-call metadata and one-time consents\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts --paid-consent pending   Show unsettled paid calls\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts --paid-consent reconcile --reservation <id> --outcome charged|not-charged --confirmed-stopped\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --paid-consent grant --tool <name> --amount <n> --currency <CUR> --params <fingerprint> --caller <id> [--ttl 10m] [--by <name>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts doctor [url] [--json]     First-run diagnostics\n` +

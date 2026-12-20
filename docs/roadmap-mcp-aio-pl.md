@@ -462,3 +462,11 @@ dostają odmowę. Powtórzenie przyjętego zgłoszenia zwraca istniejące zadani
 Formularz Dojo i API obsługują przypisanie do agenta przez `accountingAgentId`.
 Kontrola obejmuje też zadania z identyfikatorem agenta jako sesją. Sprawdza
 dotychczasowy koszt, bez prognozowania przyszłego kosztu inferencji.
+
+### Etap 6. Rozliczenie po przerwaniu płatnego wywołania
+
+Lokalne polecenia `--paid-consent pending` i `--paid-consent reconcile`
+pozwalają operatorowi sprawdzić otwarte rezerwacje i zapisać zweryfikowany
+wynik dostawcy. Rezerwacja pozostaje w budżecie do czasu rozliczenia.
+Testy w `console/tests/token-budget.test.ts` obejmują działający proces,
+wpis bez PID, równoczesne potwierdzenia oraz sprzeczne decyzje.

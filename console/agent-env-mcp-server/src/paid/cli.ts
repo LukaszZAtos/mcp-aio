@@ -21,7 +21,24 @@ function readFlagValue(args: string[], flag: string): string | undefined {
 
 export async function runPaidConsentCommand(args: string[], config: Config): Promise<number> {
   const rawSub = readFlagValue(args, '--paid-consent') ?? 'list'
-  const sub = ['list', 'grant', 'revoke'].includes(rawSub.trim().toLowerCase()) ? rawSub.trim().toLowerCase() : rawSub.trim().toLowerCase()
+  const sub = rawSub.trim().toLowerCase()
+  if (sub === 'pending' || sub === 'reconcile') {
+    const { PaidReceiptStore } = await import('./guard.js')
+    const receipts = new PaidReceiptStore(config.paidReceiptsFile)
+    if (sub === 'pending') {
+      process.stdout.write(JSON.stringify({ reservations: await receipts.pendingReservations() }) + '\n')
+      return 0
+    }
+    const id = readFlagValue(args, '--reservation')
+    const outcome = readFlagValue(args, '--outcome')
+    if (!id || !args.includes('--confirmed-stopped') || (outcome !== 'charged' && outcome !== 'not-charged')) {
+      process.stderr.write('Verify the provider outcome and stopped worker, then pass --reservation <id> --outcome charged|not-charged --confirmed-stopped.\n')
+      return 1
+    }
+    const record = await receipts.reconcile(id, outcome)
+    process.stdout.write(JSON.stringify({ reservation: id, receipt: record.id, outcome }) + '\n')
+    return 0
+  }
   const store = new PaidConsentStore(config.paidConsentsFile)
   await store.init()
 
@@ -85,6 +102,6 @@ export async function runPaidConsentCommand(args: string[], config: Config): Pro
     }
   }
 
-  process.stderr.write(`Unknown --paid-consent command "${rawSub}". Use list or grant.\n`)
+  process.stderr.write(`Unknown --paid-consent command "${rawSub}". Use list, grant, pending or reconcile.\n`)
   return 1
 }
