@@ -95,7 +95,9 @@ certificate details, paths and credentials never enter the code.
 | `disabled` | The record is disabled. |
 | `tools_unavailable` | The upstream has no tools capability. |
 | `invalid_catalog` | The catalog is invalid or echoes a configured credential. |
-| `context_budget` | The catalog exceeds a federation budget or schema limit. |
+| `global_tool_limit` | Ready upstream tool count plus this catalog exceeds 30; ready totals stay unchanged. |
+| `global_budget_exceeded` | Ready upstream tool tokens plus this catalog exceed 8,000 tokens; ready totals stay unchanged. |
+| `context_budget` | The catalog exceeds a per-server budget or schema limit. |
 
 The first accepted catalog pins the resolved names, descriptions and schemas.
 A changed digest leaves the record `degraded` with the old pin and a

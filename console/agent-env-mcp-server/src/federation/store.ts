@@ -465,8 +465,8 @@ export class UpstreamStore {
         current.failure = 'suspect'
       } else if (result.status === 'ready') {
         const usage = readyUsage(records.map(publicUpstreamRecord))
-        if (usage.toolCount + result.toolCount > UPSTREAM_BUDGET.globalTools) current.failure = 'context_budget'
-        else if (usage.catalogTokens + result.catalogTokens > UPSTREAM_BUDGET.globalTokens) current.failure = 'context_budget'
+        if (usage.toolCount + result.toolCount > UPSTREAM_BUDGET.globalTools) current.failure = 'global_tool_limit'
+        else if (usage.catalogTokens + result.catalogTokens > UPSTREAM_BUDGET.globalTokens) current.failure = 'global_budget_exceeded'
         else {
           current.status = 'ready'
           current.pin = result.digest

@@ -20,10 +20,10 @@
 import assert from 'node:assert/strict'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
 import { probeUpstream, type ProbeClock } from '../agent-env-mcp-server/src/federation/probe.js'
-import { assessUpstreamCatalog, FEDERATION_CONTEXT_LIMITS, measureFederationContextCost, UPSTREAM_BUDGET } from '../agent-env-mcp-server/src/federation/budget.js'
+import { assessUpstreamCatalog, FEDERATION_CONTEXT_LIMITS, measureFederationContextCost, readyUsage, UPSTREAM_BUDGET } from '../agent-env-mcp-server/src/federation/budget.js'
 import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-server/src/federation/test-factory.js'
 import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/validation.js'
-import type { UpstreamRecord, UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
+import { UpstreamStore, type UpstreamRecord, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import type { UnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
 import { execFile } from 'node:child_process'
@@ -3409,6 +3409,145 @@ async function testR387StandardSha1LfsStore(): Promise<void> {
   }
 }
 
+/**
+ * T125 / R389: two concurrent probes race for the last global tool slots or
+ * tokens. Each race pauses both transports at tools/list, then releases them
+ * together. Commit serialization must admit exactly one and reject the other
+ * with the exact global failure code. Ready totals and the 10,000-token
+ * one-step worst case stay inside their caps; the static 382/52 registry stays.
+ */
+async function testR389ConcurrentProbeBudget(): Promise<void> {
+  const json = (payload: unknown): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(payload)),
+  })
+  const tinyTools = (count: number): unknown[] => Array.from({ length: count }, (_, index) => ({
+    name: `t${index}`, description: 'Tiny tool.', inputSchema: { type: 'object' },
+  }))
+  const sizedTools = (count: number, words: number): unknown[] => Array.from({ length: count }, (_, index) => ({
+    name: `t${index}`, description: 'Size tool.',
+    inputSchema: { type: 'object', properties: { q: { type: 'string', description: 'word '.repeat(words) } } },
+  }))
+
+  assert.deepEqual(UPSTREAM_BUDGET, {
+    toolTokens: 600, serverTools: 15, serverTokens: 4_000,
+    globalTools: 30, globalTokens: 8_000, discoveryTokens: 10_000,
+  })
+  assert.deepEqual(FEDERATION_CONTEXT_LIMITS, { gateway: 600, tool_search: 4_000, full: 8_000, worstCase: 10_000 })
+  assert.equal(TOOL_GROUPS.length, 52, 'local tool groups stay 52')
+  assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 382, 'local tools stay 382')
+  assert.ok(TOOL_GROUPS.some(group => group.tools.includes('tool_search')), 'local tool_search stays registered')
+
+  const race = async (
+    label: string,
+    bases: Array<{ name: string; host: string; tools: unknown[] }>,
+    racers: Array<{ name: string; host: string; tools: unknown[] }>,
+    expectedFailure: 'global_tool_limit' | 'global_budget_exceeded',
+    expectedWinnerTools: number,
+    expectedReadyTools: number,
+    expectedReadyTokens: number | null,
+  ): Promise<void> => {
+    const home = join('/tmp', `exec-sec-r389-${label}-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+    try {
+      const toolMap = new Map<string, unknown[]>()
+      for (const entry of [...bases, ...racers]) toolMap.set(entry.host, entry.tools)
+      const raceHosts = new Set(racers.map(entry => entry.host))
+      const waiters: Array<() => void> = []
+      let arrived = 0
+      const barrier = async (): Promise<void> => {
+        arrived += 1
+        if (arrived === racers.length) {
+          for (const release of waiters) release()
+          waiters.length = 0
+          return
+        }
+        await new Promise<void>(resolve => waiters.push(resolve))
+      }
+      const transport = async (url: URL, _address: string, init: { body?: string }): Promise<RawPinnedResponse> => {
+        const host = new URL(String(url)).hostname
+        const request = JSON.parse(String(init.body ?? '')) as { id?: unknown; method?: string }
+        const method = String(request.method)
+        if (method === 'notifications/initialized') {
+          return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+        }
+        if (method === 'initialize') {
+          return json({ jsonrpc: '2.0', id: request.id, result: {
+            protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: host, version: '1' },
+          } })
+        }
+        if (method === 'tools/list') {
+          if (raceHosts.has(host)) await barrier()
+          const tools = toolMap.get(host)
+          assert.ok(tools, `unexpected upstream host ${host}`)
+          return json({ jsonrpc: '2.0', id: request.id, result: { tools } })
+        }
+        throw new Error(`unexpected upstream method ${method}`)
+      }
+      const store = new UpstreamStore({ home }, {
+        resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+        probe: { env: {}, transport: transport as never },
+      })
+      for (const base of bases) {
+        const saved = await store.upsert({ name: base.name, url: `https://${base.host}/mcp`, transport: 'streamable-http' })
+        const probed = await store.probe(saved.record.id)
+        assert.equal(probed.status, 'ready', `${label}: base ${base.name} must be ready`)
+      }
+      const before = readyUsage(await store.publicCatalog())
+      const records: UpstreamRecord[] = []
+      for (const entry of racers) {
+        const saved = await store.upsert({ name: entry.name, url: `https://${entry.host}/mcp`, transport: 'streamable-http' })
+        records.push(saved.record)
+      }
+      assert.equal(records.every(record => record.status === 'probing'), true)
+      const results = await Promise.all(records.map(record => store.probe(record.id)))
+      const winners = results.filter(result => result.status === 'ready')
+      const losers = results.filter(result => result.status === 'degraded')
+      assert.equal(winners.length, 1, `${label}: exactly one concurrent probe wins`)
+      assert.equal(losers.length, 1, `${label}: exactly one concurrent probe loses`)
+      assert.equal(losers[0]!.failure, expectedFailure, `${label}: loser has the exact global code`)
+      assert.equal(losers[0]!.toolCount, 0)
+      assert.equal(losers[0]!.catalogTokens, 0)
+      assert.equal(winners[0]!.toolCount, expectedWinnerTools)
+      const after = readyUsage(await store.publicCatalog())
+      assert.equal(after.toolCount, expectedReadyTools, `${label}: ready tool count`)
+      if (expectedReadyTokens !== null) assert.equal(after.catalogTokens, expectedReadyTokens, `${label}: ready token count`)
+      assert.ok(after.toolCount <= UPSTREAM_BUDGET.globalTools)
+      assert.ok(after.catalogTokens <= UPSTREAM_BUDGET.globalTokens)
+      assert.equal(after.toolCount, before.toolCount + winners[0]!.toolCount)
+      assert.equal(after.catalogTokens, before.catalogTokens + winners[0]!.catalogTokens)
+      const catalog = await store.publicCatalog()
+      const loserIndex = results.findIndex(result => result.status === 'degraded')
+      const loserRecord = catalog.find(record => record.id === records[loserIndex]!.id)
+      assert.equal(loserRecord?.status, 'degraded')
+      assert.equal(loserRecord?.toolCount, 0)
+      const cost = await measureFederationContextCost({ records: catalog.map(record => ({
+        id: record.id, name: record.name, status: record.status as 'ready' | 'degraded' | 'disabled' | 'probing',
+        toolCount: record.toolCount, catalogTokens: record.catalogTokens,
+      })) })
+      assert.ok(cost.full.tokens <= 8_000)
+      assert.ok(cost.worstCase.tokens <= 10_000, `${label}: one-step worst case stays <= 10,000 tokens`)
+      assert.equal(cost.readyTools, expectedReadyTools)
+      assert.equal(TOOL_GROUPS.length, 52)
+      assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 382)
+    } finally {
+      await rm(home, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
+
+  await race('tools',
+    [{ name: 'basecap', host: 'basecap.r389.test', tools: tinyTools(15) },
+     { name: 'basecap2', host: 'basecap2.r389.test', tools: tinyTools(10) }],
+    [{ name: 'racea', host: 'racea.r389.test', tools: tinyTools(5) },
+     { name: 'raceb', host: 'raceb.r389.test', tools: tinyTools(5) }],
+    'global_tool_limit', 5, 30, null)
+  await race('tokens',
+    [{ name: 'baseone', host: 'baseone.r389.test', tools: sizedTools(7, 500) },
+     { name: 'basetwo', host: 'basetwo.r389.test', tools: sizedTools(10, 298) }],
+    [{ name: 'tokena', host: 'tokena.r389.test', tools: sizedTools(1, 500) },
+     { name: 'tokenb', host: 'tokenb.r389.test', tools: sizedTools(1, 500) }],
+    'global_budget_exceeded', 1, 18, 7_990)
+  console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 382/52 stay')
+}
+
 async function main(): Promise<void> {
   for (const limit of [1024 * 1024, 5 * 1024 * 1024]) {
     await assert.rejects(fetchGuarded('https://docs.example.com/mcp', {
@@ -3469,6 +3608,7 @@ async function main(): Promise<void> {
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
+  await testR389ConcurrentProbeBudget()
   await testR374FederationEndToEnd()
   await testR379TrackedAttributesAndLfsAfter()
   await testR387StandardSha1LfsStore()

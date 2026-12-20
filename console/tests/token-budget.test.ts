@@ -272,7 +272,7 @@ async function testFederationContextProfiles(): Promise<void> {
     assert.equal(ready.length, 2, '30-tool global cap admits two 15-tool servers')
     assert.equal(ready.reduce((sum, result) => sum + result.toolCount, 0), 30)
     assert.equal(degraded.length, 8)
-    assert.ok(degraded.every(result => result.failure === 'context_budget'), JSON.stringify(degraded))
+    assert.ok(degraded.every(result => result.failure === 'global_tool_limit'), JSON.stringify(degraded))
     assert.equal((await store.discoveryTools()).length, 30)
     const catalog = await store.publicCatalog()
     assert.equal(readyUsage(catalog).toolCount, 30)
