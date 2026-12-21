@@ -135,6 +135,51 @@ robi kopię 0600 przy `--apply` i wykrywa hosta po pliku albo `kiro-cli` w
 `PATH`; `doctor --host kiro` sprawdza wpis. Przewodnik:
 [hosts/kiro.md](hosts/kiro.md).
 
+## Connected but no tools: troubleshooting checklist (R426, read 2026-12-21)
+
+When a host says the server is connected but shows no tools, check these
+five causes in order. Each cause has one thing to check and one fix.
+
+1. **Lazy auth: the client never saw a `401` with `WWW-Authenticate`.**
+   Check the host's MCP log or debug output for the first request to `/mcp`;
+   it must get HTTP `401` with a `WWW-Authenticate: Bearer` challenge pointing
+   at `/.well-known/oauth-protected-resource`. Fix: re-add the server with the
+   OAuth URL `https://mcp.zielu.uk/mcp?profile=gateway` so the host starts
+   OAuth discovery and sign-in, or set a valid `Authorization: Bearer <token>`
+   and reconnect. Our resource metadata and `401` path already exist.
+2. **`notifications/initialized` is not answered with `202`.** Check the
+   server or proxy log after `initialize`; `notifications/initialized` must
+   get HTTP `202` with an empty body. Fix: remove or update a proxy or
+   middleware that rejects or rewrites the notification, then reconnect.
+3. **A cached list after `notifications/tools/list_changed`.** Check whether
+   a fresh reconnect or host restart shows tools, and whether the client log
+   notes a cached list or an ignored list-change notice. Fix: use the host's
+   refresh or reload tool list action, or restart the host or reconnect MCP.
+4. **A tool schema the client rejects.** Check the client log for schema or
+   validation errors that name a tool. Fix: update the host or client; if it
+   still rejects a schema, use the `gateway` profile below so it loads the
+   short list of discovery tools.
+5. **A host that truncates or hides a long list (some hosts stop around 100
+   entries).** The full profile lists 382 tools. Check how many tools the host
+   shows and whether it stops at a fixed limit or has a hidden-tools or
+   load-more setting. Fix: connect with the `gateway` profile
+   (`?profile=gateway`). It keeps `tools/list` short: the discovery path is
+   `tool_search`, then `tool_describe`, then `tool_dispatch` (with
+   `code_mode_exec` for chains and `submit_feedback` as the fifth tool).
+
+**Where `doctor` fits.** `doctor` already covers config and reachability: it
+checks Node, home, state files, the host config entry with `--host`, the
+token, and one `tools/list` call to `/mcp` with its tool count. It cannot see
+host-side caching, the host's own schema validation, or whether the host
+truncates or hides tools. If `doctor` shows the endpoint reachable and
+`tools/list` with a count but the host shows none, use the checklist above.
+
+Sources (read 2026-12-21):
+
+- [connectorvet: MCP server connected but no tools](https://connectorvet.ai/guides/mcp-server-connected-no-tools) (2026-12-19): lazy auth `401` with `WWW-Authenticate`, `notifications/initialized` `202` with an empty body, cached tool lists and client-rejected schemas.
+- [datamcp.app: MCP server tools not showing](https://datamcp.app/blog/mcp-server-tools-not-showing) (2026-12-20): cached or dropped tool lists, schema failures and deferred loading that hides listed tools.
+- [AutoGPT PR #18419](https://github.com/Significant-Gravitas/AutoGPT/pull/18419) (2026-12-20): a host saw only the first 100 entries of a 275-entry list.
+
 ## Testy i bramki
 
 ```sh

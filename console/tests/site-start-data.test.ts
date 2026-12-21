@@ -378,6 +378,53 @@ async function main(): Promise<void> {
   ]) {
     assert.ok(selfSetupDoc.includes(marker), `self-setup.md documents ${marker}`)
   }
+  // R426 (T154): the "Connected but no tools" checklist covers all five
+  // causes, points truncating hosts to the gateway profile, says what doctor
+  // covers and cannot see, and keeps the three dated sources. Offline text
+  // check only; no host row, tool or setup default change.
+  const assertConnectedNoToolsChecklist = (text: string, label: string): void => {
+    assert.ok(text.includes('Connected but no tools'), `${label} must keep the Connected but no tools checklist (R426)`)
+    for (const marker of [
+      'WWW-Authenticate',
+      '401',
+      '/.well-known/oauth-protected-resource',
+      'notifications/initialized',
+      '202',
+      'list_changed',
+      'cached list',
+      'schema',
+      '100',
+      'connect with the `gateway` profile',
+      '?profile=gateway',
+      'tool_search',
+      'tool_describe',
+      'tool_dispatch',
+      'doctor',
+      'host-side caching',
+      'read 2026-12-21',
+      'https://connectorvet.ai/guides/mcp-server-connected-no-tools',
+      'https://datamcp.app/blog/mcp-server-tools-not-showing',
+      'https://github.com/Significant-Gravitas/AutoGPT/pull/18419',
+      '2026-12-19',
+      '2026-12-20',
+    ]) {
+      assert.ok(text.includes(marker), `${label} checklist must include ${marker} (R426)`)
+    }
+  }
+  assertConnectedNoToolsChecklist(selfSetupDoc, 'self-setup.md')
+  assert.throws(
+    () => assertConnectedNoToolsChecklist(selfSetupDoc.replace('## Connected but no tools', '## Other'), 'removed checklist'),
+    /Connected but no tools/,
+    'R426: the doc check must fail if the checklist heading disappears',
+  )
+  assert.throws(
+    () => assertConnectedNoToolsChecklist(
+      selfSetupDoc.replace('connect with the `gateway` profile', 'connect with the full profile'),
+      'removed gateway pointer',
+    ),
+    /gateway/,
+    'R426: the doc check must fail if the gateway profile pointer disappears',
+  )
   // R154: the public setup recipe (R144) is now promised and shown as a fourth block.
   const recipeBlock = ZERO_CONFIG_BLOCKS.find((block) => block.id === 'setup-json')
   assert.ok(recipeBlock, 'R154 zero-config has a copyable setup recipe block')
