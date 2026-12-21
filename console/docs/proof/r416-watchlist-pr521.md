@@ -73,6 +73,10 @@ in 52 groups, 20 hosts, host ids and setup defaults stay unchanged.
 | `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=385 packages=391 poisoningTools=382 surfacePin=match surfaceManifest=match |
 | `cd console && npm test` | exit 0; 88 suites (CI result below) |
 
-## CI
+## Commits and CI
 
-<!-- CI_RESULTS -->
+- Implementation commit: `4419c9c6` — `R416: add PR #521 Events conformance watch row and parser check` (pushed to `main` after `git pull --rebase`; includes the R415 base merged from `main`).
+- Push started CI run `50810953618` on `4419c9c6`: **completed success, 23/23 jobs success** — https://github.com/LukaszZAtos/mcp-aio/actions/runs/50810953618.
+- The push started `ci.yml`, so no manual `ci.yml` dispatch was needed.
+- This proof result is recorded in the follow-up `[skip ci]` proof commit.
+- No workflow file or job was added; `.github/workflows` is unchanged. D15 remains open.
