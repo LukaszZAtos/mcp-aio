@@ -8,10 +8,12 @@ writes `console/docs/proof-security/dependency-scan.md` and fails on a **high**
 finding. Medium findings do not fail the gate. The CI job `security-scan`
 regenerates the report and checks that the committed copy matches.
 
-Current report: `high=0 medium=90 files=325 packages=391` (88 baseline findings
-plus 2 from upstream `console/scripts/coldstart-profile.mts`). The medium findings are
-file-level rule matches, not 90 proven defects. Their triage is in
-`console/docs/proof-security/medium-triage-2026-12.md`.
+Current report: `high=0 medium=113 files=388 packages=391`. The medium findings
+are file-level rule matches, not 113 proven defects. The current triage is in
+`console/docs/proof/r432-security-medium-triage.md`; the earlier R311 baseline is
+`console/docs/proof-security/medium-triage-2026-12.md`. The 113 count is 23 more
+than R311 because 13 new scripts, 9 new local-script URLs and
+`console/agent-env-mcp-server/src/container-doctor.ts` added file-level matches.
 
 ## Host security: MCP Inspector advisory (read 2026-12-21)
 
@@ -71,11 +73,32 @@ output or setup default.
 
 ## Current medium groups (December 2026)
 
-| Rule | Count | Verdict |
-| --- | --- | --- |
-| `child-process-use` | 39 | 37 acceptable risk; 2 real defects fixed (`console/agent-env-mcp-server/src/eval/runner.ts`, `console/agent-env-mcp-server/src/test/runner.ts`) |
-| `dependency-install-script` | 4 | acceptable risk (registry package, integrity present, lockfile) |
-| `plain-http-url` | 45 | 43 acceptable risk (loopback/test/fixture); 2 false positives (SVG namespace) |
-| `vm-sandbox-use` | 2 | 2 real defects fixed (`console/agent-env-mcp-server/src/store/sandboxes.ts`, `console/agent-env-mcp-server/src/tools/gateway.ts`) |
+Counts are finding objects (one per rule and file or lockfile package), total 113:
+4 real defects already fixed in R311, 107 accepted risks and 2 false positives.
+R432 re-checked current code and found no new open real defect.
 
-Proof: `console/docs/proof-security/medium-triage-2026-12.md`.
+| Group | Count | Verdict and why it stays | What would make it a real risk |
+| --- | --- | --- | --- |
+| `child-process-use` — operational scripts and `console/server.ts` | 37 | acceptable risk: local scripts (36) and `console/server.ts` launch Node/tsx/CLI tooling with fixed argv arrays and no shell; no agent input reaches a shell. `console/scripts/verify-sandbox-container.ts` only interpolates its own temporary `mkdtemp` path in local proof probes. | A script accepts untrusted argv, adds `shell: true`, or interpolates external data into a shell string. |
+| `child-process-use` — fixed-argv server adapters | 11 | acceptable risk: browser, Cloudflare Pages, deploy, toolchain, git, Docker, installer, sandbox and verification adapters use `execFile`/`spawn` argv arrays with shell off and fixed or validated arguments; `console/agent-env-mcp-server/src/store/sandboxes.ts` guarded-shell only runs validated commands inside consent-gated sandbox cells. | Agent-controlled argv reaches `shell: true`, validation is removed, or the sandbox consent/approval gate is removed. |
+| `child-process-use` — gated shell | 2 | acceptable risk: `console/agent-env-mcp-server/src/runtime/processes.ts` (`process_start`) has `pol_processes` `require_approval`, `checkCommand`, scrubbed env and cwd confinement; `console/agent-env-mcp-server/src/sandbox/runner.ts` (`sandbox_exec`) is consent/approval-gated with container flags and limits. | The approval/consent gate or `checkCommand` is removed, or container isolation flags/limits are loosened. |
+| `child-process-use` — real defects fixed in R311 | 2 | real defect, fixed: `console/agent-env-mcp-server/src/eval/runner.ts` golden commands no longer use `/bin/sh -c`; `console/agent-env-mcp-server/src/test/runner.ts` rejects Windows cmd metacharacters when a shell is needed. Current code and offline tests in `console/tests/self-improvement.test.ts` pass. | The fix or its regression test is removed (`parseGoldenCommand`/`shell: false` or `hasWindowsShellMetacharacter`). |
+| `dependency-install-script` — transitive lockfile packages | 4 | acceptable risk: `@google/genai` 2.32.0, `esbuild` 0.28.2, `fsevents` 2.3.3 (optional darwin) and `protobufjs` 7.6.6 are registry packages with integrity hashes in `console/package-lock.json` v3; CI installs from the lockfile. | A new lifecycle-script dependency, missing integrity hash, non-registry source, unpinned install, or a reviewed script becomes malicious. |
+| `plain-http-url` — loopback/proxy/defaults and local scripts | 52 | acceptable risk: 11 server loopback/proxy/default URLs (`console/agent-env-mcp-server/src/apps/manager.ts` `publicHost` defaults to `127.0.0.1`, local CDP, config/doctor/container-doctor/otel defaults, sandbox proxy/dead blocker, hub local defaults, local UI bind) plus 41 local test/proof scripts targeting `127.0.0.1` or `localhost`. | A non-loopback target is used without TLS, especially `publicHost` or env overrides (`AGENT_ENV_DOCTOR_URL`, `AGENT_ENV_OTEL_ENDPOINT`, `AGENT_ENV_AUDIT_BASE`, `I18N_RENDER_BASE`) pointed at an untrusted remote; a script takes a non-loopback host or untrusted URL. |
+| `plain-http-url` — sandbox isolation fixture | 1 | acceptable risk: `console/scripts/verify-sandbox-container.ts:300` uses `http://example.com` as the blocked target the isolated sandbox must fail to reach; it is a negative test, not a host request. | It becomes a real outbound call from the host or the test expects that target to be reachable. |
+| `plain-http-url` — SVG namespace identifiers | 2 | false positive: `console/scripts/agent-ux-control.mts:177` and `console/agent-env-mcp-server/src/store/dojo-multimodal-drift.ts:218` are `http://www.w3.org/2000/svg` XML namespace strings, not network URLs. | The string is used as a fetch or network target. |
+| `vm-sandbox-use` — real defects fixed in R311 | 2 | real defect, fixed: `console/agent-env-mcp-server/src/store/sandboxes.ts` (`sandbox_vm_eval`) and `console/agent-env-mcp-server/src/tools/gateway.ts` (`code_mode_exec`) use `vm.constants.DONT_CONTEXTIFY`, context-local globals and string-only bridges; obfuscated escape tests in `console/tests/self-improvement.test.ts` pass. | A host object or function enters the context, string code generation is re-enabled, or the escape test is removed. |
+
+### Scan coverage and zero-finding groups
+
+| Location | Findings | Note |
+| --- | --- | --- |
+| `console/server.ts` and `console/agent-env-mcp-server/src/` | 30 | 16 `child-process-use`, 12 `plain-http-url`, 2 `vm-sandbox-use` |
+| `console/src/` | 0 | Outside `security:scan` scope; not a finding, not an accepted risk |
+| `console/scripts/` (local scripts, test/proof fixtures) | 79 | 36 `child-process-use`, 43 `plain-http-url`; includes the `console/scripts/verify-sandbox-container.ts` network-isolation fixture |
+| `console/tests/` and test fixtures | 0 | Not scanned by `security:scan`; no fixture is in the report, so nothing to re-investigate unless the scan surface changes |
+| Generated or vendored files | 0 | Not scanned and no vendored dependency source in the repo; dependencies are handled through the lockfile row below |
+| `console/package-lock.json` transitive dependencies | 4 | Four `dependency-install-script` packages; all other lockfile packages are registry/integrity checked by the scan |
+
+Proof: `console/docs/proof/r432-security-medium-triage.md` (current) and
+`console/docs/proof-security/medium-triage-2026-12.md` (R311 baseline).
