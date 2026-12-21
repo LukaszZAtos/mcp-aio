@@ -237,7 +237,7 @@ async function main(): Promise<void> {
   assert.equal(consoleMatrix, rootMatrix, 'host-matrix.ts copies must stay identical (R197/R206 L6)')
   const matrixModule = await import('../agent-env-mcp-server/src/lib/host-matrix.js')
   const setupModule = await import('../agent-env-mcp-server/src/setup-installer.js')
-  const { HOST_MATRIX, HOST_MATRIX_CHECKED, hostMatrixEntry, hostMatrixReport } = matrixModule
+  const { HOST_MATRIX, HOST_MATRIX_CHECKED, hostMatrixEntry, hostMatrixReport, hostMatrixCoverageError } = matrixModule
   const { SETUP_HOSTS } = setupModule
   assert.deepEqual(
     Object.keys(HOST_MATRIX).sort(),
@@ -293,6 +293,18 @@ async function main(): Promise<void> {
     }
   }
 
+  // R410 (T133): one offline check fails when a dated host row is older than
+  // the host release date it claims to cover (coversThrough). The failure
+  // message names the host, its checked date and the claimed coverage date.
+  for (const host of SETUP_HOSTS) {
+    const entry = HOST_MATRIX[host]
+    if (entry.coversThrough === undefined) continue
+    parseCheckedDate(entry.coversThrough, `${host}.coversThrough`)
+    assert.ok(entry.coversThrough <= todayUtc, `${host}.coversThrough ${entry.coversThrough} is in the future (today ${todayUtc})`)
+    const error = hostMatrixCoverageError(entry)
+    assert.equal(error, null, error ?? `R410: ${host} coverage check failed`)
+  }
+
   const matrixDoc = await readFile(join(process.cwd(), 'docs', 'host-matrix.md'), 'utf8')
   const matrixRows = new Map<string, string[]>()
   for (const line of matrixDoc.split('\n')) {
@@ -338,13 +350,15 @@ async function main(): Promise<void> {
     )
     assert.ok(hostDoc.includes(entry.verifiedVersion ?? ''), `docs/hosts/${host}.md must state the verified version`)
   }
-  // R266 (T60): 18 December host releases are refreshed with dated sources.
-  // Claude Code 2.1.353 (2026-12-18), Codex 0.179.0 (published 2026-12-17 UTC)
-  // and the Devin identity-header connection note carry checkedAt 2026-12-19.
-  // Claude Desktop stays verified at 18.35363.2 because 19.39161.1 was not probed.
+  // R266 (T60) + R410 (T133): December host releases are refreshed with dated
+  // sources. Claude Code 2.1.353 (2026-12-18), Codex 0.179.0 (published
+  // 2026-12-17 UTC) and Goose v1.64.0 (2026-12-17) carry checkedAt 2026-12-21;
+  // the Devin identity-header connection note stays at 2026-12-19. Claude
+  // Desktop stays verified at 18.35363.2 because 19.39161.4 was not probed.
   const claudeCodeRow = hostMatrixEntry('claude-code')
   assert.equal(claudeCodeRow.verifiedVersion, '2.1.353')
-  assert.equal(claudeCodeRow.checkedAt, '2026-12-19')
+  assert.equal(claudeCodeRow.checkedAt, '2026-12-21')
+  assert.equal(claudeCodeRow.coversThrough, '2026-12-18')
   assert.equal(claudeCodeRow.skills, 'yes')
   assert.ok(claudeCodeRow.sources.includes('https://github.com/anthropics/claude-code/releases/tag/v2.1.353'))
   assert.match(claudeCodeRow.protocolNote, /generally available/i)
@@ -354,11 +368,23 @@ async function main(): Promise<void> {
   assert.match(claudeCodeRow.protocolNote, /not the MCP Authorization header/i)
   const codexRow = hostMatrixEntry('codex')
   assert.equal(codexRow.verifiedVersion, '0.179.0')
-  assert.equal(codexRow.checkedAt, '2026-12-19')
+  assert.equal(codexRow.checkedAt, '2026-12-21')
+  assert.equal(codexRow.coversThrough, '2026-12-17')
   assert.ok(codexRow.sources.includes('https://github.com/openai/codex/releases/tag/rust-v0.179.0'))
+  assert.ok(codexRow.sources.includes('https://github.com/openai/codex/releases/tag/rust-v0.172.0'))
+  assert.ok(codexRow.sources.includes('https://developers.openai.com/codex/changelog'))
   assert.match(codexRow.protocolNote, /0\.179\.0/)
   assert.match(codexRow.protocolNote, /temporary HTTP startup failure/i)
   assert.match(codexRow.protocolNote, /#67948/)
+  assert.match(codexRow.protocolNote, /0\.172\.0/)
+  assert.match(codexRow.protocolNote, /lazy/i)
+  assert.match(codexRow.protocolNote, /#62366/)
+  assert.match(codexRow.protocolNote, /first tool call/i)
+  assert.match(codexRow.protocolNote, /mcp_lazy_stdio_startup/)
+  assert.match(claudeCodeRow.protocolNote, /app-only/i)
+  assert.match(claudeCodeRow.protocolNote, /_meta\.ui\.visibility/)
+  assert.match(claudeCodeRow.protocolNote, /asApp/)
+  assert.match(claudeCodeRow.protocolNote, /\$\.mcp\.call/)
   const windsurfRow = hostMatrixEntry('windsurf')
   assert.equal(windsurfRow.verifiedVersion, '3.17.16')
   assert.equal(windsurfRow.checkedAt, '2026-12-19')
@@ -370,13 +396,64 @@ async function main(): Promise<void> {
   assert.match(windsurfRow.protocolNote, /not authentication/i)
   const claudeDesktopRow = hostMatrixEntry('claude-desktop')
   assert.equal(claudeDesktopRow.verifiedVersion, '18.35363.2')
-  assert.equal(claudeDesktopRow.checkedAt, undefined)
+  assert.equal(claudeDesktopRow.checkedAt, '2026-12-21')
+  assert.equal(claudeDesktopRow.coversThrough, '2026-12-18')
+  assert.match(claudeDesktopRow.unverifiedReason ?? '', /19\.39161\.4/)
+  // R410 (T133): refreshed rows, new versions, missing notes and the staleness
+  // check. Goose moves to v1.64.0, VS Code to 1.151.1, Copilot CLI to
+  // 1.0.129, OpenClaw to 2026.12.17, OpenCode to 2.6.4 (skills yes) and
+  // Antigravity CLI to 1.6.1; host count and setup defaults stay unchanged.
+  const gooseRow = hostMatrixEntry('goose')
+  assert.equal(gooseRow.minVersion, '1.62.0')
+  assert.equal(gooseRow.verifiedVersion, '1.64.0')
+  assert.equal(gooseRow.checkedAt, '2026-12-21')
+  assert.equal(gooseRow.coversThrough, '2026-12-17')
+  assert.ok(gooseRow.sources.includes('https://github.com/aaif-goose/goose/releases/tag/v1.64.0'))
+  assert.match(gooseRow.protocolNote, /#13956/)
+  assert.match(gooseRow.protocolNote, /#14150/)
+  assert.match(gooseRow.protocolNote, /#14059/)
+  assert.match(gooseRow.protocolNote, /Unicode tags/i)
+  assert.equal(hostMatrixEntry('vscode').verifiedVersion, '1.151.1')
+  assert.equal(hostMatrixEntry('vscode').checkedAt, '2026-12-21')
+  assert.equal(hostMatrixEntry('copilot-cli').verifiedVersion, '1.0.129')
+  assert.equal(hostMatrixEntry('copilot-cli').checkedAt, '2026-12-21')
+  assert.equal(hostMatrixEntry('openclaw').verifiedVersion, '2026.12.17')
+  assert.equal(hostMatrixEntry('openclaw').checkedAt, '2026-12-21')
+  assert.equal(hostMatrixEntry('opencode').verifiedVersion, '2.6.4')
+  assert.equal(hostMatrixEntry('opencode').skills, 'yes')
+  assert.equal(hostMatrixEntry('antigravity').verifiedVersion, 'App 2.39.0 / CLI 1.6.1')
+  assert.equal(hostMatrixEntry('inspector').checkedAt, '2026-12-21')
+  assert.equal(hostMatrixEntry('hermes').checkedAt, '2026-12-21')
+  assert.match(hostMatrixEntry('hermes').unverifiedReason ?? '', /v1\.0\.8/)
+  assert.match(hostMatrixEntry('grok-build').unverifiedReason ?? '', /2\.0\.13/)
+  assert.equal(windsurfRow.coversThrough, '2026-12-17')
+  // R410: prove the staleness check catches a row older than its claim.
+  const staleRow = { ...gooseRow, checkedAt: '2026-12-16', coversThrough: '2026-12-17' }
+  assert.equal(
+    hostMatrixCoverageError(staleRow),
+    'R410: Goose (goose) is dated 2026-12-16 but claims to cover host releases through 2026-12-17; re-read the row sources or lower coversThrough',
+    'R410: staleness check must fail a row older than the date it claims to cover',
+  )
   const hostMatrixDoc = await readFile(join(process.cwd(), 'docs', 'host-matrix.md'), 'utf8')
   const claudeHostDoc = await readFile(join(process.cwd(), 'docs', 'hosts', 'claude.md'), 'utf8')
   for (const text of [hostMatrixDoc, claudeHostDoc]) {
     assert.match(text, /mcp-client-2026-11-21/)
     assert.match(text, /P-384/)
     assert.match(text, /2027-02-16/)
+  }
+  // R410: the dated source table has one row per host with the exact URL read
+  // and read date 2026-12-21.
+  const datedRows = new Map<string, string>()
+  for (const line of hostMatrixDoc.split('\n')) {
+    const match = /^\|\s*`([a-z0-9-]+)`\s*\|/.exec(line)
+    if (!match) continue
+    datedRows.set(match[1]!, line)
+  }
+  assert.equal(datedRows.size, 20, 'R410: docs/host-matrix.md dated source table must have 20 host rows')
+  for (const host of SETUP_HOSTS) {
+    const line = datedRows.get(host)
+    assert.ok(line, `R410: docs/host-matrix.md dated source table must have a row for ${host}`)
+    assert.match(line!, /read 2026-12-21/, `R410: ${host} dated source row must record read 2026-12-21`)
   }
   // R279 (T68): the dated host-capability addendum covers each of the 20 host
   // ids, states the mcpclients.dev source date and keeps sampling off by

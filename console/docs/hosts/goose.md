@@ -33,10 +33,14 @@ node agent-env-mcp-server/dist/index.js config goose --oauth --token-env AENV_TO
 
 The first form prints the `extensions` YAML block with `type: streamable_http`, the remote URL and OAuth. The second lists `AENV_TOKEN` in `envs`, an environment reference only. Without `--oauth`, `config goose` prints the local `stdio` extension with the `node` command line instead.
 
-## Host support (2026-12-18)
+## Host support (2026-12-21)
 
-- Versions: min 1.62.0, verified 1.62.0 (1.63.0 from 2026-12-10 changes no
-  MCP discovery).
+- Versions: min 1.62.0, verified 1.64.0 (2026-12-17). 1.63.0 (2026-12-10)
+  changes no MCP discovery. v1.64.0 retries the legacy stdio handshake after
+  disconnect (#13956), preserves `CallToolResult._meta` for MCP App tool results
+  over ACP (#14150) and sanitizes Unicode tags in MCP tool definitions at
+  discovery (#14059). v1.64.0 still does not open `subscriptions/listen` on
+  2026-07-28.
 - Extensions: Apps partial (Goose Desktop only); Client Credentials no; EMA
   no; Skills no; Tasks no; Events no.
 - Default protocol era: auto (2026-07-28 first, fallback 2025-11-25).
@@ -44,6 +48,7 @@ The first form prints the `extensions` YAML block with `type: streamable_http`, 
   change notice; start a new session.
 - Sources: [Goose config](https://goose-docs.ai/docs/guides/config-files),
   [1.63.0](https://github.com/aaif-goose/goose/releases/tag/v1.63.0),
+  [1.64.0](https://github.com/aaif-goose/goose/releases/tag/v1.64.0) (read 2026-12-21),
   [issue #12068](https://github.com/aaif-goose/goose/issues/12068),
   [mcpclients.dev](https://mcpclients.dev/clients/goose/).
 

@@ -40,10 +40,12 @@ The first form prints the `[mcp_servers.mcp-aio]` TOML entry with the remote URL
 
 ## Host support (2026-12-18)
 
-- Versions: min 2.0.9, verified 2.0.15.
+- Versions: min 2.0.9, verified 2.0.15. Unverified on 2026-12-21: the public
+  changelog https://x.ai/build/changelog (updated 2026-12-09) lists Grok Build
+  2.0.13 (2026-12-05), not 2.0.15.
 - Extensions: Apps no; Client Credentials no; EMA no; Skills no; Tasks no;
   Events no.
 - Default protocol era: legacy (2025-11-25).
-- Sources: [Grok Build changelog](https://x.ai/build/changelog),
+- Sources: [Grok Build changelog](https://x.ai/build/changelog) (read 2026-12-21),
   [mcpclients.dev](https://mcpclients.dev/clients/grok-build/),
   [config paths](https://add-mcp.com/docs/agents).

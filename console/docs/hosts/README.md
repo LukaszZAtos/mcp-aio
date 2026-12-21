@@ -176,16 +176,19 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 | Postman | [postman.md](postman.md) | No local MCP config file; add an MCP request in the Postman app | Write plan: **none** (portal/app only). `postman mcp` CLI only inspects and stores OAuth sign-ins. Protocol `auto`; OAuth first (CIMD in the app, DCR in the CLI), Bearer fallback. | `config postman` (prints connection) |
 | Microsoft 365 Copilot | [microsoft-365-copilot.md](microsoft-365-copilot.md) | No local `mcpServers` file; Copilot Studio portal or agent/plugin manifest | Write plan: **none** (portal only). Add by hand in Copilot Studio (**Tools > Add a tool > New tool > Model Context Protocol**). Streamable HTTP only; OAuth 2.1 or Microsoft Entra ID SSO (not EMA); protocol era unknown, so stateless-era extensions are not promised. | `config microsoft-365-copilot` (prints portal notes) |
 
-Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix), the December 2026 host releases, host docs and the mcpclients.dev audit on 2026-12-18 (R209 filled the eight rows that had `unknown`). Claude Code, Codex and Devin Desktop were rechecked on 2026-12-19 (Claude Code 2.1.353 MCP skills GA and hook/sign-in defaults, Codex 0.179.0 MCP tools restored after a temporary HTTP startup failure, Devin identity-header connection note). The full table, protocol eras, unknown cells with reasons and known bugs are in [../host-matrix.md](../host-matrix.md); every host page below has a Host support section with the same row. Includes Kiro Client Credentials for Kiro CLI 3.10.1+ and Copilot CLI Client Credentials 1.0.124+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md).
+Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix), the December 2026 host releases, host docs and the mcpclients.dev audit on 2026-12-18 (R209 filled the eight rows that had `unknown`). Claude Code, Codex and Devin Desktop were rechecked on 2026-12-19 (Claude Code 2.1.353 MCP skills GA and hook/sign-in defaults, Codex 0.179.0 MCP tools restored after a temporary HTTP startup failure, Devin identity-header connection note). Rows were re-read against their own release pages and changelogs on 2026-12-21 (R410 / T133): Goose 1.64.0, VS Code 1.151.1, Copilot CLI 1.0.129, OpenClaw 2026.12.17, OpenCode 2.6.4 (skills yes), Antigravity CLI 1.6.1, Codex lazy stdio start (0.172.0) and Claude Code 2.1.353 app-only tools; unverified claims carry a reason. The full table, protocol eras, unknown cells with reasons and known bugs are in [../host-matrix.md](../host-matrix.md); every host page below has a Host support section with the same row. Includes Kiro Client Credentials for Kiro CLI 3.10.1+ and Copilot CLI Client Credentials 1.0.124+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md).
 
 ### Refresh checklist (older than 45 days)
 
 The host matrix keeps 20 hosts. Each row may carry an optional `checkedAt`
-date and `unknownReason`; without a row date, the global date in
-`HOST_MATRIX_CHECKED` is the fallback. `console/tests/host-smoke.test.ts`
-checks the global date and every row date (ISO format, real date, not in the
-future), rejects an `unknown` cell or era without a reason in `unknownReason`
-(or `protocolNote`), and warns when a row is older than **45 days** (set
+date, a `coversThrough` date (the newest host release date the row claims to
+cover), an optional `unverifiedReason` and `unknownReason`; without a row date,
+the global date in `HOST_MATRIX_CHECKED` is the fallback.
+`console/tests/host-smoke.test.ts` checks the global date and every row date
+(ISO format, real date, not in the future), fails with one message when a row
+with `coversThrough` is dated older than that claimed coverage date (R410),
+rejects an `unknown` cell or era without a reason in `unknownReason` (or
+`protocolNote`), and warns when a row is older than **45 days** (set
 `HOST_MATRIX_FRESHNESS_STRICT=1` to fail instead). To refresh:
 
 - Read the host's **official changelog**.

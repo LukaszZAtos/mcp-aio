@@ -37,6 +37,10 @@ export interface HostMatrixEntry {
   protocolNote: string
   /** Optional per-row check date (YYYY-MM-DD); falls back to HOST_MATRIX_CHECKED. */
   checkedAt?: string
+  /** Optional per-row coverage date (YYYY-MM-DD): the newest host release date this row claims to cover. The effective check date must not be older (R410). */
+  coversThrough?: string
+  /** Optional reason when a claimed version or change could not be verified on the check date (R410). */
+  unverifiedReason?: string
   /** Optional reason for an `unknown` cell or era; protocolNote stays the fallback. */
   unknownReason?: string
   listedInClientMatrix: boolean
@@ -61,8 +65,9 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     events: 'partial',
     eventsDelivery: 'beta',
     defaultProtocolEra: 'auto',
-    checkedAt: '2026-12-19',
-    protocolNote: 'Negotiates 2026-07-28 through server/discover; Tasks need a 2026-07-28 connection. Latest verified build 2.1.353 (2026-12-18); Skills from MCP servers are generally available since 2.1.353 (public beta since 2.1.332, 2026-11-24). Events is partial (beta): 2.1.349 (2026-12-16) adds opt-in MCP event subscriptions for Pro, Max and Ultra in interactive terminal sessions. 2.1.352 (2026-12-17) adds deny and ask rules on one parameter of an MCP tool in settings files (for example mcp__github__create_pull_request(repo:acme*)) and a pluginRedirects managed setting. 2.1.353 changes two defaults that touch MCP connections: mcp_tool hooks now block the action they guard in some cases when the server connection or session is lost (set "onFailure": "continue" to let the action go ahead), and MCP sign-in from a link now asks for confirmation with No selected (sessions that cannot ask are sent to /mcp). 2.1.353 also changes x-api-key on requests that use ANTHROPIC_AUTH_TOKEN with a custom ANTHROPIC_BASE_URL: only ANTHROPIC_API_KEY, apiKeyHelper or a custom header sets it; that is proxy model auth, not the MCP Authorization header, which stays OAuth or Authorization: Bearer. 2.1.353 also reconnects HTTP MCP servers after "Invalid session ID" and fixes duplicate MCP tool calls after an HTTP credential rejection.',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-18',
+    protocolNote: 'Negotiates 2026-07-28 through server/discover; Tasks need a 2026-07-28 connection. Latest verified build 2.1.353 (2026-12-18); Skills from MCP servers are generally available since 2.1.353 (public beta since 2.1.332, 2026-11-24). Events is partial (beta): 2.1.349 (2026-12-16) adds opt-in MCP event subscriptions for Pro, Max and Ultra in interactive terminal sessions. 2.1.352 (2026-12-17) adds deny and ask rules on one parameter of an MCP tool in settings files (for example mcp__github__create_pull_request(repo:acme*)) and a pluginRedirects managed setting. 2.1.353 changes two defaults that touch MCP connections: mcp_tool hooks now block the action they guard in some cases when the server connection or session is lost (set "onFailure": "continue" to let the action go ahead), and MCP sign-in from a link now asks for confirmation with No selected (sessions that cannot ask are sent to /mcp). 2.1.353 also changes x-api-key on requests that use ANTHROPIC_AUTH_TOKEN with a custom ANTHROPIC_BASE_URL: only ANTHROPIC_API_KEY, apiKeyHelper or a custom header sets it; that is proxy model auth, not the MCP Authorization header, which stays OAuth or Authorization: Bearer. 2.1.353 also reconnects HTTP MCP servers after "Invalid session ID" and fixes duplicate MCP tool calls after an HTTP credential rejection. App-only tools: 2.1.353 adds an { asApp: true } option to the local Mods $.mcp.call API to call MCP tools marked app-only (_meta.ui.visibility: ["app"]), which stay hidden from the model; the release note documents a local API option, not a wire marker. 2.1.353 also fixes MCP tool list changes missed while a tool call started just after the server connected was running, and HTTP MCP calls that failed when only the notification stream dropped.',
     listedInClientMatrix: true,
     knownBugs: [],
     sources: [
@@ -85,14 +90,17 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     skills: 'no',
     tasks: 'no',
     events: 'no',
-    checkedAt: '2026-12-19',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-17',
     defaultProtocolEra: 'auto',
-    protocolNote: 'stdio asks server/discover for 2026-07-28 with a legacy fallback; Streamable HTTP stays on 2025-06-18 in 0.174.0 and no source shows the 2026-07-28 flag changed through 0.179.0. 0.179.0 (published 2026-12-17) restores MCP tools on later turns after a temporary HTTP startup failure (#67948), adds server-name completion for /mcp login (#67641), and honors loopback IPs and explicit ports in MCP OAuth callbacks (#68346). 0.178.0 (2026-12-15) added a custom MCP footer and skills from plugins, with no MCP protocol change.',
+    protocolNote: 'stdio asks server/discover for 2026-07-28 with a legacy fallback; Streamable HTTP stays on 2025-06-18 in 0.174.0 and no source shows the 2026-07-28 flag changed through 0.179.0. 0.179.0 (published 2026-12-17) restores MCP tools on later turns after a temporary HTTP startup failure (#67948), adds server-name completion for /mcp login (#67641), honors loopback IPs and explicit ports in MCP OAuth callbacks (#68346), reuses unaffected MCP status catalogs when the OAuth store changes (#67978), and handles oversized or malformed MCP responses with rmcp 3.14.0 (#68335). 0.178.0 (2026-12-15) added a custom MCP footer and skills from plugins, with no MCP protocol change. Lazy stdio start: since 0.172.0 (2026-11-24, #62366) optional stdio MCP servers with a cached tool list start on their first tool call, not with the thread; mcp_lazy_stdio_startup is stable and on by default (set mcp_lazy_stdio_startup = false under [features] to start them at thread start). Without a cached list Codex starts the server with the thread; the first lazy call pays the startup cost and startup errors surface mid-session. Latest stable remains 0.179.0; 0.180.0 builds published on 2026-12-21 are alpha only and not verified.',
     listedInClientMatrix: false,
     knownBugs: [],
     sources: [
       'https://mcpclients.dev/clients/codex/',
       'https://developers.openai.com/codex/mcp',
+      'https://developers.openai.com/codex/changelog',
+      'https://github.com/openai/codex/releases/tag/rust-v0.172.0',
       'https://github.com/openai/codex/releases/tag/rust-v0.174.0',
       'https://github.com/openai/codex/releases/tag/rust-v0.178.0',
       'https://github.com/openai/codex/releases/tag/rust-v0.179.0',
@@ -119,18 +127,20 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     host: 'vscode',
     name: 'VS Code GitHub Copilot',
     minVersion: '1.147.0',
-    verifiedVersion: '1.149.0',
+    verifiedVersion: '1.151.1',
     apps: 'yes',
     clientCredentials: 'no',
     enterpriseAuth: 'yes',
     skills: 'yes',
     tasks: 'yes',
     events: 'no',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-19',
     defaultProtocolEra: 'legacy',
-    protocolNote: '1.149.0 sends 2025-11-25 first (legacy era); our server answers that era and 2026-07-28.',
+    protocolNote: '1.151.1 (2026-12-19) is the latest stable patch; the 1.151.0 release notes (2026-12-15) add Agent Host features and a programmatic tool calling preview (chat.copilot.programmaticToolCalling.enabled, off by default) with no MCP protocol change, so VS Code still sends 2025-11-25 first (legacy era); our server answers that era and 2026-07-28.',
     listedInClientMatrix: true,
     knownBugs: [],
-    sources: [CLIENT_MATRIX, 'https://mcpclients.dev/clients/vs-code/'],
+    sources: [CLIENT_MATRIX, 'https://mcpclients.dev/clients/vs-code/', 'https://code.visualstudio.com/updates/v1_151'],
   },
   windsurf: {
     host: 'windsurf',
@@ -144,6 +154,7 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     tasks: 'no',
     events: 'no',
     checkedAt: '2026-12-19',
+    coversThrough: '2026-12-17',
     defaultProtocolEra: 'auto',
     protocolNote: 'Windsurf is now Devin Desktop (renamed 2026-06-02; host id windsurf is kept for existing configs). Devin Desktop 3.17.16 (2026-12-09) adds local MCP sign-in and registry enforcement; 3.16.16 / Devin CLI 3000.16.16 (2026-12-03) open with server/discover on 2026-07-28, and a legacy fallback is not documented. MCP Apps was declared in 3000.11.234 and removed in 3000.16.16. Client Credentials no: the binary has no client_id_metadata handling and the docs show dynamic registration or a pre-registered oauthClientId only; no source for the client_credentials grant (marked not supported). Devin cloud-agent release note (2026-12-17; separate from Devin Desktop 3.17.16): organization and enterprise admins can opt in to Send Devin identity headers on HTTP and SSE MCP server installations, which sends X-Devin-Session-Id, X-Devin-Bot-Id and X-Devin-Automation-Id on outgoing MCP requests for gateway logging and attribution; the setting is off by default. These headers are client-supplied metadata for logging, not authentication; keep OAuth or a Bearer token. Config: ~/.config/devin/mcp_config.json ($XDG_CONFIG_HOME/devin/mcp_config.json), .devin/mcp_config.json or .devin/mcp_config.local.json, mcpServers (legacy ~/.codeium/windsurf/mcp_config.json is an editor discovery import source; docs.devin.ai/windsurf/plugins/cascade/mcp).',
     listedInClientMatrix: false,
@@ -177,8 +188,10 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     skills: 'no',
     tasks: 'no',
     events: 'no',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-17',
     defaultProtocolEra: 'legacy',
-    protocolNote: 'Gemini CLI connects with initialize (legacy era); issue #30500 reports a negotiated 2025-11-25 connection, and no server/discover or 2026-07-28 probe was found in the docs or changelog through 0.74.1 (2026-12-17). MCP Apps is not offered (no ui extension; tools, resources and prompts only). Skills are local Agent Skills or extension bundles; no skills/list or skill:// in released Gemini CLI (the SEP-2640 prototype is a community fork). Client Credentials no: the OAuth docs describe dynamic_discovery (DCR) and google_credentials only; no client_credentials source. EMA no: no ID-JAG or enterprise-managed authorization in the docs or changelog through 0.74.1. Tasks no and Events no: no tasks/* or events/* support in the MCP docs, changelog through 0.74.1 or client trackers. Unknown cells are closed as not supported with this reason (2026-12-18).',
+    protocolNote: 'Gemini CLI connects with initialize (legacy era); issue #30500 reports a negotiated 2025-11-25 connection, and no server/discover or 2026-07-28 probe was found in the docs or changelog through 0.74.1 (2026-12-17). 0.75.0-preview.1 and nightly builds after 2026-12-18 are prereleases and not verified; verified stable stays 0.74.1. MCP Apps is not offered (no ui extension; tools, resources and prompts only). Skills are local Agent Skills or extension bundles; no skills/list or skill:// in released Gemini CLI (the SEP-2640 prototype is a community fork). Client Credentials no: the OAuth docs describe dynamic_discovery (DCR) and google_credentials only; no client_credentials source. EMA no: no ID-JAG or enterprise-managed authorization in the docs or changelog through 0.74.1. Tasks no and Events no: no tasks/* or events/* support in the MCP docs, changelog through 0.74.1 or client trackers. Unknown cells are closed as not supported with this reason (2026-12-18).',
     listedInClientMatrix: false,
     knownBugs: [
       {
@@ -219,21 +232,24 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     host: 'copilot-cli',
     name: 'Copilot CLI',
     minVersion: '1.0.124',
-    verifiedVersion: '1.0.128',
+    verifiedVersion: '1.0.129',
     apps: 'no',
     clientCredentials: 'yes',
     enterpriseAuth: 'no',
     skills: 'partial',
     tasks: 'partial',
     events: 'no',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-18',
     defaultProtocolEra: 'modern',
-    protocolNote: 'Copilot CLI 1.0.123 negotiates server/discover on 2026-07-28 with no downgrade accepted (1.0.81 added 2026-07-28). Client Credentials fields (oauthGrantType, oauthScopes, oauthClientId) need 1.0.124+ and 1.0.125+ keeps the connection on token refresh. Skills over MCP and MCP Tasks are opt-in experimental features: both load only with --experimental or /settings experimental on, and each served skill needs user consent. MCP Apps is not offered: no io.modelcontextprotocol/ui extension. Latest release 1.0.128 (2026-12-16) adds Agent Plugins 1.1 and no MCP protocol change.',
+    protocolNote: 'Copilot CLI 1.0.123 negotiates server/discover on 2026-07-28 with no downgrade accepted (1.0.81 added 2026-07-28). Client Credentials fields (oauthGrantType, oauthScopes, oauthClientId) need 1.0.124+ and 1.0.125+ keeps the connection on token refresh. Skills over MCP and MCP Tasks are opt-in experimental features: both load only with --experimental or /settings experimental on, and each served skill needs user consent. MCP Apps is not offered: no io.modelcontextprotocol/ui extension. 1.0.128 (2026-12-16) adds Agent Plugins 1.1 and no MCP protocol change. 1.0.129 (2026-12-18) loads project skills from .copilot/skills/ and MCP servers from .copilot/mcp-config.json in trusted workspaces, supports custom OAuth callback paths via auth.redirectPath for remote MCP servers, makes tool search recognize loaded MCP tools and report servers still starting, shows when MCP tools await sign-in, and recovers from an interrupted managed MCP policy refresh without restart. 1.0.130-0 and 1.0.130-1 on 2026-12-21 are prereleases and not verified.',
     listedInClientMatrix: false,
     knownBugs: [],
     sources: [
       CLIENT_MATRIX,
       'https://mcpclients.dev/clients/copilot-cli/',
       'https://github.com/github/copilot-cli/releases/tag/v1.0.128',
+      'https://github.com/github/copilot-cli/releases/tag/v1.0.129',
       'https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp-in-your-github-copilot-environment',
       'https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers',
     ],
@@ -242,21 +258,23 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     host: 'goose',
     name: 'Goose',
     minVersion: '1.62.0',
-    verifiedVersion: '1.62.0',
+    verifiedVersion: '1.64.0',
     apps: 'partial',
     clientCredentials: 'no',
     enterpriseAuth: 'no',
     skills: 'no',
     tasks: 'no',
     events: 'no',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-17',
     defaultProtocolEra: 'auto',
-    protocolNote: 'Goose 1.62.0 asks server/discover for 2026-07-28 first and falls back to initialize 2025-11-25; Goose 1.63.0 (2026-12-10) does not change MCP discovery. MCP Apps render in Goose Desktop only: the CLI probe declared no io.modelcontextprotocol/ui extension. Goose uses OAuth with CIMD/DCR; Client Credentials is not listed in the client matrix.',
+    protocolNote: 'Goose 1.62.0 asks server/discover for 2026-07-28 first and falls back to initialize 2025-11-25; the 1.63.0 (2026-12-10) and 1.64.0 (2026-12-17) release notes list no discovery change. Goose 1.64.0 retries the legacy stdio handshake after disconnect (#13956), preserves CallToolResult._meta for MCP App tool results over ACP (#14150), and sanitizes Unicode tags in MCP tool definitions at discovery (#14059). MCP Apps render in Goose Desktop only: the CLI probe declared no io.modelcontextprotocol/ui extension. Goose uses OAuth with CIMD/DCR; Client Credentials is not listed in the client matrix.',
     listedInClientMatrix: true,
     knownBugs: [
       {
         id: 'goose-live-tool-lists-modern',
-        versions: '1.62.0',
-        summary: 'On a 2026-07-28 connection Goose never opens subscriptions/listen, so it does not re-list tools after a change notice; only the 2025-11-25 fallback re-lists after notifications/tools/list_changed.',
+        versions: '1.62.0-1.64.0',
+        summary: 'On a 2026-07-28 connection Goose never opens subscriptions/listen, so it does not re-list tools after a change notice; only the 2025-11-25 fallback re-lists after notifications/tools/list_changed. v1.64.0 does not add subscriptions/listen.',
         recommendation: 'After a catalog or bridge change on a modern connection, start a new Goose session or reconnect the extension.',
         source: 'https://mcpclients.dev/clients/goose/',
       },
@@ -267,6 +285,7 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
       'https://goose-docs.ai/docs/guides/config-files',
       'https://github.com/aaif-goose/goose/releases/tag/v1.62.0',
       'https://github.com/aaif-goose/goose/releases/tag/v1.63.0',
+      'https://github.com/aaif-goose/goose/releases/tag/v1.64.0',
       'https://github.com/aaif-goose/goose/issues/12068',
     ],
   },
@@ -281,8 +300,10 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     skills: 'yes',
     tasks: 'yes',
     events: 'yes',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-18',
     defaultProtocolEra: 'legacy',
-    protocolNote: 'The default era is legacy (plain initialize, no probing). Use --protocol-era auto or --protocol-era modern for server/discover, Tasks, Events and Skills. Catalog: ~/.mcp-inspector/mcp.json (or MCP_CATALOG_PATH), mcpServers with type "streamable-http" and url; --config <path> is read-only.',
+    protocolNote: 'The default era is legacy (plain initialize, no probing). Use --protocol-era auto or --protocol-era modern for server/discover, Tasks, Events and Skills. Inspector 2.20.0 was published 2026-12-18; no newer release was listed on 2026-12-21. Catalog: ~/.mcp-inspector/mcp.json (or MCP_CATALOG_PATH), mcpServers with type "streamable-http" and url; --config <path> is read-only.',
     listedInClientMatrix: true,
     knownBugs: [
       {
@@ -321,8 +342,11 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     skills: 'partial',
     tasks: 'yes',
     events: 'no',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-18',
+    unverifiedReason: 'Latest release 19.39161.4 (2026-12-18, bundles Claude Code 2.1.353) was not probed; verified build stays 18.35363.2.',
     defaultProtocolEra: 'auto',
-    protocolNote: 'Remote connectors try server/discover on 2026-07-28 and fall back to initialize on 2025-11-25 (Claude Desktop 18.35363.2); local stdio servers start on 2025-11-25. Latest release 19.39161.1 (2026-12-17) was not probed; 18.35363.2 is the verified build. Client Credentials: a machine-to-machine client_credentials grant is not supported for connectors.',
+    protocolNote: 'Remote connectors try server/discover on 2026-07-28 and fall back to initialize on 2025-11-25 (Claude Desktop 18.35363.2); local stdio servers start on 2025-11-25. Latest release 19.39161.4 (2026-12-18, bundles Claude Code 2.1.353) was not probed; 18.35363.2 is the verified build, so 19.39161.4 stays unverified. Client Credentials: a machine-to-machine client_credentials grant is not supported for connectors.',
     listedInClientMatrix: true,
     knownBugs: [
       {
@@ -361,8 +385,10 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     skills: 'no',
     tasks: 'no',
     events: 'no',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-16',
     defaultProtocolEra: 'legacy',
-    protocolNote: 'Zed 1.33.0 (2026-12-16, MCP timeout notification fix) sends initialize with protocolVersion 2025-11-25 (2025-06-18 also accepted; measured at v1.31.0, no source shows a change) and has no server/discover, tasks, events, skills or ui extension. OAuth uses CIMD (https://zed.dev/oauth/client-metadata.json) with a DCR fallback; Client Credentials no: no source for the client_credentials grant in Zed OAuth (marked not supported).',
+    protocolNote: 'Zed 1.33.0 (2026-12-16, MCP timeout notification fix) sends initialize with protocolVersion 2025-11-25 (2025-06-18 also accepted; measured at v1.31.0, no source shows a change) and has no server/discover, tasks, events, skills or ui extension. 1.34.0-pre is a prerelease and not verified. OAuth uses CIMD (https://zed.dev/oauth/client-metadata.json) with a DCR fallback; Client Credentials no: no source for the client_credentials grant in Zed OAuth (marked not supported).',
     listedInClientMatrix: false,
     knownBugs: [],
     sources: [
@@ -420,8 +446,11 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     tasks: 'no',
     events: 'partial',
     eventsDelivery: 'webhook',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-20',
+    unverifiedReason: 'Latest release v1.0.8 (release 2026-12-19, published 2026-12-20) was not probed and the release page lists no MCP changes; verified MCP build stays 1.0.0.',
     defaultProtocolEra: 'auto',
-    protocolNote: 'Default protocol auto (Hermes 1.0.0 code) tries server/discover on 2026-07-28 first and falls back to initialize on 2025-11-25; the config reference still says the legacy handshake comes first, so code and docs disagree. MCP Apps is proposed in open PR #172057 (2026-12-17) and is not in v1.0.7. Latest release v1.0.7 (2026-12-17) was not probed for MCP changes.',
+    protocolNote: 'Default protocol auto (Hermes 1.0.0 code) tries server/discover on 2026-07-28 first and falls back to initialize on 2025-11-25; the config reference still says the legacy handshake comes first, so code and docs disagree. MCP Apps is proposed in open PR #172057 (2026-12-17) and is not in v1.0.7 or v1.0.8. Latest release v1.0.8 (release 2026-12-19, published 2026-12-20) was not probed for MCP changes and its release page lists no MCP entries; verified MCP build stays 1.0.0. v1.0.7 (2026-12-17) was not probed either.',
     listedInClientMatrix: true,
     knownBugs: [
       {
@@ -445,6 +474,7 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
       'https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp',
       'https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference',
       'https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.7',
+      'https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8',
       'https://github.com/NousResearch/hermes-agent/pull/172057',
     ],
   },
@@ -483,7 +513,7 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     host: 'openclaw',
     name: 'OpenClaw',
     minVersion: '2026.12.5',
-    verifiedVersion: '2026.12.15',
+    verifiedVersion: '2026.12.17',
     apps: 'yes',
     clientCredentials: 'no',
     enterpriseAuth: 'no',
@@ -491,20 +521,22 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     tasks: 'no',
     events: 'partial',
     eventsDelivery: 'webhook',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-21',
     defaultProtocolEra: 'legacy',
-    protocolNote: 'OpenClaw 2026.12.15 (2026-12-18) embeds @modelcontextprotocol/client 2.4.0 in legacy mode (initialize 2025-11-25); only the native Codex harness bridge tries 2026-07-28. MCP Apps is in the Control UI behind mcp.apps.enabled (2026.7.2-beta.1). Events is the opt-in bundled mcp-events plugin with the OpenAI webhook profile only (2026.10.10-beta.1). CIMD is partial (only with a self-hosted metadata document); Tasks, Skills over MCP, EMA and Client Credentials have no source and are marked not supported. Config: ~/.openclaw/openclaw.json (or OPENCLAW_CONFIG_PATH; JSON5) with mcp.servers.<name>; setup plans the documented CLI command openclaw mcp add mcp-aio --url ... --transport streamable-http --auth oauth.',
+    protocolNote: 'OpenClaw 2026.12.17 (published 2026-12-21; its changelog lists no MCP entries) and 2026.12.16 (2026-12-19) embed @modelcontextprotocol/client 2.4.0 in legacy mode (initialize 2025-11-25); only the native Codex harness bridge tries 2026-07-28. 2026.12.16 lets you review complete MCP App messages and file paths before approval, stops a replacement page from using an MCP App connection after navigation, and fixes paused or removed MCP automation webhooks after a Gateway restart. MCP Apps is in the Control UI behind mcp.apps.enabled (2026.7.2-beta.1). Events is the opt-in bundled mcp-events plugin with the OpenAI webhook profile only (2026.10.10-beta.1). CIMD is partial (only with a self-hosted metadata document); Tasks, Skills over MCP, EMA and Client Credentials have no source and are marked not supported. Config: ~/.openclaw/openclaw.json (or OPENCLAW_CONFIG_PATH; JSON5) with mcp.servers.<name>; setup plans the documented CLI command openclaw mcp add mcp-aio --url ... --transport streamable-http --auth oauth.',
     listedInClientMatrix: false,
     knownBugs: [
       {
         id: 'openclaw-apps-flag',
-        versions: '2026.12.5-2026.12.15',
+        versions: '2026.12.5-2026.12.17',
         summary: 'MCP Apps render in the Control UI only when mcp.apps.enabled is on; the embedded agent runtime still connects in the legacy 2025-11-25 era, so Tasks, Skills and Events poll/stream on 2026-07-28 are not available.',
         recommendation: 'Enable mcp.apps.enabled in the Control UI and keep the gateway profile; use the native Codex bridge if you need 2026-07-28 discovery.',
         source: 'https://docs.openclaw.ai/cli/mcp/apps',
       },
       {
         id: 'openclaw-events-webhook',
-        versions: '2026.12.5-2026.12.15',
+        versions: '2026.12.5-2026.12.17',
         summary: 'Events are an opt-in bundled plugin (mcp-events) that delivers through the OpenAI webhook profile only; poll and stream are not offered.',
         recommendation: 'Use a public HTTPS webhook listener and the draft ChatGPT webhook contract if you enable Events for OpenClaw.',
         source: 'https://docs.openclaw.ai/automation/mcp-events',
@@ -519,26 +551,32 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
       'https://docs.openclaw.ai/cli/mcp/apps',
       'https://docs.openclaw.ai/automation/mcp-events',
       'https://github.com/openclaw/openclaw/releases/tag/v2026.12.15',
+      'https://github.com/openclaw/openclaw/releases/tag/v2026.12.16',
+      'https://github.com/openclaw/openclaw/releases/tag/v2026.12.17',
     ],
   },
   opencode: {
     host: 'opencode',
     name: 'OpenCode',
     minVersion: '2.4.0',
-    verifiedVersion: '2.5.1',
+    verifiedVersion: '2.6.4',
     apps: 'no',
     clientCredentials: 'no',
     enterpriseAuth: 'no',
-    skills: 'partial',
+    skills: 'yes',
     tasks: 'no',
     events: 'yes',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-18',
     defaultProtocolEra: 'auto',
-    protocolNote: 'OpenCode 2.5.1 (2026-12-09) sends server/discover on 2026-07-28 first and falls back to initialize on 2025-11-25 (protocol auto since 2.4.0). Events is supported since 2.4.0 (2026-11-23). Skills over MCP is partial (skills/list behind mcp_skills through 2.4.6; a PR removes the flag, whether 2.5.x ships it on by default is not verified). MCP Apps is no: the CLI declares no ui extension; 2.5.1 only keeps ui:// resources out of the model resource list. OAuth uses CIMD; Tasks, EMA and Client Credentials have no source and are marked not supported. Config: ~/.config/opencode/opencode.json(c) or project opencode.json(c) / .opencode/opencode.json(c), V2 key mcp.servers; setup plans the documented CLI command opencode mcp add (--global for user config) and does not rewrite JSONC.',
+    protocolNote: 'OpenCode 2.6.4 (2026-12-18) sends server/discover on 2026-07-28 first and falls back to initialize on 2025-11-25 (protocol auto since 2.4.0). 2.6.0 (2026-12-17) exposes skills from connected MCP servers as <server>:<skill> without a flag, so Skills over MCP is yes; it also keeps experimental MCP Apps off in the Rune desktop unless the mcp_apps plugin is ported. 2.6.4 accepts Microsoft Entra multi-tenant {tenantid} issuer templates during MCP OAuth discovery and keeps recent workspace MCP connections for a 10 s grace window. Events is supported since 2.4.0 (2026-11-23). MCP Apps is no: the CLI declares no ui extension and the experimental desktop plugin is not ported to Rune. OAuth uses CIMD; Tasks, EMA and Client Credentials have no source and are marked not supported. Config: ~/.config/opencode/opencode.json(c) or project opencode.json(c) / .opencode/opencode.json(c), V2 key mcp.servers; setup plans the documented CLI command opencode mcp add (--global for user config) and does not rewrite JSONC.',
     listedInClientMatrix: false,
     knownBugs: [],
     sources: [
       'https://mcpclients.dev/clients/opencode/',
       'https://opencode.ai/changelog',
+      'https://opencode.ai/changelog/v2.6.4',
+      'https://opencode.ai/changelog/v2.6.0',
       'https://opencode.ai/docs/mcp-servers',
       'https://opencode.ai/docs/cli/commands',
       'https://opencode.ai/docs/config',
@@ -548,21 +586,24 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     host: 'antigravity',
     name: 'Google Antigravity',
     minVersion: 'App 2.34.0 / CLI 1.5.26',
-    verifiedVersion: 'App 2.39.0 / CLI 1.5.29',
+    verifiedVersion: 'App 2.39.0 / CLI 1.6.1',
     apps: 'partial',
     clientCredentials: 'no',
     enterpriseAuth: 'no',
     skills: 'no',
     tasks: 'no',
     events: 'no',
+    checkedAt: '2026-12-21',
+    coversThrough: '2026-12-18',
     defaultProtocolEra: 'auto',
-    protocolNote: 'Google Antigravity App 2.39.0 (2026-12-08) and CLI 1.5.29 (2026-12-11) send server/discover on 2026-07-28 with a legacy fallback. MCP Apps is partial: App 2.34.0+ (2026-11-20) declares io.modelcontextprotocol/ui; the CLI renders plain text and leaves McpAppsEnabled off. Auth uses CIMD (https://antigravity.google/oauth/client-metadata.json) or manual oauth.clientId/secret; EMA, Tasks, Events, Skills over MCP and the Client Credentials extension have no source and are marked not supported. Config: mcp_config.json (shared ~/.gemini/config/mcp_config.json; serverUrl or url).',
+    protocolNote: 'Google Antigravity App 2.39.0 (2026-12-08) and CLI 1.6.1 (2026-12-18) send server/discover on 2026-07-28 with a legacy fallback. CLI 1.6.1 adds Agent Plugins 1.1, validates local plugin and MCP OAuth URLs before opening a browser, and adds HTTP/2 keepalive and bounded Streamable HTTP session teardown; the 1.6.0 and 1.6.1 notes list no capability change. MCP Apps is partial: App 2.34.0+ (2026-11-20) declares io.modelcontextprotocol/ui; the CLI renders plain text and leaves McpAppsEnabled off. Auth uses CIMD (https://antigravity.google/oauth/client-metadata.json) or manual oauth.clientId/secret; EMA, Tasks, Events, Skills over MCP and the Client Credentials extension have no source and are marked not supported. Config: mcp_config.json (shared ~/.gemini/config/mcp_config.json; serverUrl or url).',
     listedInClientMatrix: false,
     knownBugs: [],
     sources: [
       'https://mcpclients.dev/clients/antigravity/',
       'https://antigravity.google/docs/mcp',
       'https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.29',
+      'https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.1',
     ],
   },
   'grok-build': {
@@ -576,8 +617,9 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     skills: 'no',
     tasks: 'no',
     events: 'no',
+    unverifiedReason: 'The Grok Build changelog https://x.ai/build/changelog (read 2026-12-21) is updated 2026-12-09 and lists 2.0.13 (2026-12-05), not the claimed 2.0.15; 2.0.15 stays unverified.',
     defaultProtocolEra: 'legacy',
-    protocolNote: 'Grok Build 2.0.15 (checked 2026-12-08) sends initialize on 2025-11-25 (grok mcp doctor probe) and has no app bridge even though it declares the ui extension. CIMD arrived in 2.0.9 (2026-12-03); 2.0.7 and earlier do not support metadata documents. Skills use the x.ai/skills/list protocol, not SEP-2640. Tasks, Events, EMA and Client Credentials have no source and are marked not supported. Config: TOML .grok/config.toml (project) or ~/.grok/config.toml (or $GROK_HOME/config.toml), section [mcp_servers.mcp-aio].',
+    protocolNote: 'Grok Build 2.0.15 (checked 2026-12-08) sends initialize on 2025-11-25 (grok mcp doctor probe) and has no app bridge even though it declares the ui extension. Unverified on 2026-12-21: https://x.ai/build/changelog (updated 2026-12-09) lists 2.0.13 (2026-12-05), not 2.0.15. CIMD arrived in 2.0.9 (2026-12-03); 2.0.7 and earlier do not support metadata documents. Skills use the x.ai/skills/list protocol, not SEP-2640. Tasks, Events, EMA and Client Credentials have no source and are marked not supported. Config: TOML .grok/config.toml (project) or ~/.grok/config.toml (or $GROK_HOME/config.toml), section [mcp_servers.mcp-aio].',
     listedInClientMatrix: false,
     knownBugs: [
       {
@@ -650,6 +692,14 @@ export function hostMatrixCheckedAt(entry: HostMatrixEntry): string {
   return entry.checkedAt ?? HOST_MATRIX_CHECKED
 }
 
+/** R410: one clear failure when a dated row is older than the release date it claims to cover. */
+export function hostMatrixCoverageError(entry: HostMatrixEntry): string | null {
+  if (!entry.coversThrough) return null
+  const checked = hostMatrixCheckedAt(entry)
+  if (checked >= entry.coversThrough) return null
+  return `R410: ${entry.name} (${entry.host}) is dated ${checked} but claims to cover host releases through ${entry.coversThrough}; re-read the row sources or lower coversThrough`
+}
+
 function supportLabel(value: HostSupport, delivery?: string): string {
   if (value === 'partial' && delivery) return `partial (${delivery})`
   return value
@@ -707,14 +757,20 @@ export function hostMatrixRecommendations(entry: HostMatrixEntry): string[] {
   if (entry.host === 'inspector') {
     notes.push('Inspector defaults to the legacy protocol era; pass --protocol-era auto to probe server/discover and enable Tasks, Events and Skills (or --protocol-era modern to pin 2026-07-28).')
   }
+  if (entry.host === 'claude-code') {
+    notes.push('Claude Code 2.1.353 calls app-only MCP tools (_meta.ui.visibility ["app"], hidden from the model) through the local Mods API $.mcp.call with { asApp: true }; a host or session without that app context does not see or call them.')
+  }
+  if (entry.host === 'codex') {
+    notes.push('Codex 0.172.0+ enables lazy startup for optional stdio MCP servers with a cached tool list: the server starts on the first tool call (set mcp_lazy_stdio_startup = false under [features] to start it with the thread), so a first-call failure appears mid-session. Streamable HTTP stays on the 2025-06-18 legacy era.')
+  }
   if (entry.host === 'vscode') {
-    notes.push('VS Code 1.149.0 negotiates 2025-11-25 (legacy era); Client Credentials, EMA and Events are not supported in the current matrix.')
+    notes.push('VS Code 1.151.1 negotiates 2025-11-25 (legacy era); Client Credentials, EMA and Events are not supported in the current matrix.')
   }
   if (entry.host === 'claude-desktop') {
     notes.push('Keep the remote OAuth connector entry: remote connectors negotiate 2026-07-28 (Tasks and MCP Apps need it); local stdio servers start on 2025-11-25. Skills over MCP is not delivered to Desktop connectors.')
   }
   if (entry.host === 'goose') {
-    notes.push('Use Goose Desktop for MCP Apps; the Goose CLI declares no ui extension. On a modern connection, start a new session after a tool-list change.')
+    notes.push('Use Goose Desktop for MCP Apps; the Goose CLI declares no ui extension. Goose 1.64.0 sanitizes Unicode tags in MCP tool definitions at discovery. On a modern connection, start a new session after a tool-list change because v1.64.0 still does not open subscriptions/listen.')
   }
   if (entry.host === 'hermes') {
     notes.push('Keep auth: oauth; enable Events only with events: true and a public HTTPS webhook listener (poll and push are not implemented). If you need 2026-07-28 features, set protocol: stateless explicitly.')
@@ -723,7 +779,7 @@ export function hostMatrixRecommendations(entry: HostMatrixEntry): string[] {
     notes.push('Keep the browser OAuth flow (DCR) or the token fallback; Gemini CLI uses the legacy initialize handshake, so Tasks, Events and Skills over MCP are not available. Check requested scopes on the consent screen.')
   }
   if (entry.host === 'copilot-cli') {
-    notes.push('Pass --experimental (or /settings experimental on) to load Skills over MCP and MCP Tasks; each skill needs user consent. Client Credentials fields need Copilot CLI 1.0.124+ (1.0.125+ keeps the connection on token refresh).')
+    notes.push('Pass --experimental (or /settings experimental on) to load Skills over MCP and MCP Tasks; each skill needs user consent. Client Credentials fields need Copilot CLI 1.0.124+ (1.0.125+ keeps the connection on token refresh). 1.0.129+ also loads MCP servers from .copilot/mcp-config.json in trusted workspaces and supports custom OAuth callback paths via auth.redirectPath.')
   }
   if (entry.host === 'windsurf') {
     notes.push('Devin Desktop (formerly Windsurf) uses ~/.config/devin/mcp_config.json, .devin/mcp_config.json or .devin/mcp_config.local.json (mcpServers; legacy ~/.codeium/windsurf/mcp_config.json is an editor discovery import source); setup merges it directly. Use interactive OAuth or the token fallback; after a catalog or bridge change, press the MCP refresh button or restart the app.')
@@ -732,7 +788,7 @@ export function hostMatrixRecommendations(entry: HostMatrixEntry): string[] {
     notes.push('OpenClaw uses ~/.openclaw/openclaw.json (or OPENCLAW_CONFIG_PATH; JSON5) with mcp.servers.<name> and the documented CLI openclaw mcp add mcp-aio --url ... --transport streamable-http --auth oauth; setup plans that CLI command. Enable mcp.apps.enabled in the Control UI for MCP Apps; the embedded runtime connects in the legacy era.')
   }
   if (entry.host === 'opencode') {
-    notes.push('OpenCode uses ~/.config/opencode/opencode.json(c) or project opencode.json(c) / .opencode/opencode.json(c) with V2 key mcp.servers and the documented CLI opencode mcp add (--global for user config); setup plans that CLI command and does not rewrite JSONC. Keep the gateway profile and OAuth (CIMD).')
+    notes.push('OpenCode uses ~/.config/opencode/opencode.json(c) or project opencode.json(c) / .opencode/opencode.json(c) with V2 key mcp.servers and the documented CLI opencode mcp add (--global for user config); setup plans that CLI command and does not rewrite JSONC. Keep the gateway profile and OAuth (CIMD). OpenCode 2.6+ exposes skills from connected MCP servers by default (<server>:<skill>).')
   }
   if (entry.host === 'antigravity') {
     notes.push('Use the Antigravity App for MCP Apps; the CLI renders plain text. Config is mcp_config.json (shared ~/.gemini/config/mcp_config.json, serverUrl) and Auth uses CIMD; pass --config to override the path.')
@@ -760,6 +816,9 @@ export function hostMatrixRecommendations(entry: HostMatrixEntry): string[] {
   if (unknown.length > 0) {
     notes.push(`${entry.name}: no source for ${unknown.join(', ')}; kept unknown (see the host protocol note).`)
   }
+  if (entry.unverifiedReason) {
+    notes.push(`${entry.name}: unverified claim - ${entry.unverifiedReason}`)
+  }
   for (const bug of entry.knownBugs) {
     notes.push(`${bug.summary} (${bug.id}, ${bug.source}). ${bug.recommendation}`)
   }
@@ -786,6 +845,8 @@ export interface HostMatrixReport {
   eventsDelivery?: string
   defaultProtocolEra: HostProtocolEra
   protocolNote: string
+  coversThrough?: string
+  unverifiedReason?: string
   unknownReason?: string
   listedInClientMatrix: boolean
   knownBugs: HostKnownBug[]
@@ -811,6 +872,8 @@ export function hostMatrixReport(entry: HostMatrixEntry): HostMatrixReport {
     ...(entry.eventsDelivery ? { eventsDelivery: entry.eventsDelivery } : {}),
     defaultProtocolEra: entry.defaultProtocolEra,
     protocolNote: entry.protocolNote,
+    ...(entry.coversThrough ? { coversThrough: entry.coversThrough } : {}),
+    ...(entry.unverifiedReason ? { unverifiedReason: entry.unverifiedReason } : {}),
     ...(entry.unknownReason ? { unknownReason: entry.unknownReason } : {}),
     listedInClientMatrix: entry.listedInClientMatrix,
     knownBugs: entry.knownBugs,

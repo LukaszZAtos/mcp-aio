@@ -7,8 +7,14 @@ Postman and Microsoft 365 Copilot. Devin Desktop is the new name of Windsurf;
 host id `windsurf` stays for existing configs and the aliases `devin` and
 `devin-desktop` are accepted). Each row may carry its own `checkedAt` date;
 the Claude Code, Codex and Devin Desktop rows were rechecked on **2026-12-19**
-(R256, R266). Without a row date, the global `HOST_MATRIX_CHECKED` date is
-the fallback.
+(R256, R266). Rows were re-read against their own release pages or changelogs
+on **2026-12-21** (R410 / T133): Claude Code, Codex, Goose, Claude Desktop,
+Copilot CLI, OpenCode, VS Code, Inspector, OpenClaw, Hermes Agent, Google
+Antigravity, Gemini CLI and Zed now carry `checkedAt: '2026-12-21'`; Devin
+Desktop stays on 2026-12-19. Without a row date, the global
+`HOST_MATRIX_CHECKED` date is the fallback. A refreshed row also carries
+`coversThrough` (the newest host release date it claims to cover) and, where a
+claim could not be verified, `unverifiedReason`.
 
 **Scope:** this matrix covers the 20 MCP hosts listed below. Client frameworks
 and SDKs from [PR #3664](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3664)
@@ -44,23 +50,134 @@ it (Microsoft 365 Copilot: no source).
 | Claude Code (`claude-code`) | 2.1.332 | 2.1.353 | no | no | yes | yes | yes | partial (beta) | auto |
 | Codex (`codex`) | 0.174.0 | 0.179.0 | no | no | partial | no | no | no | auto (stdio); legacy on HTTP |
 | Cursor (`cursor`) | 3.33.23 | 3.33.23 | yes | no | no | no | no | no | auto (HTTP); legacy on stdio |
-| VS Code GitHub Copilot (`vscode`) | 1.147.0 | 1.149.0 | yes | no | yes | yes | yes | no | legacy (2025-11-25) |
+| VS Code GitHub Copilot (`vscode`) | 1.147.0 | 1.151.1 | yes | no | yes | yes | yes | no | legacy (2025-11-25) |
 | MCP Inspector (`inspector`) | 2.19.0 | 2.20.0 | yes | no | yes | yes | yes | yes | legacy (use `--protocol-era auto`) |
 | Kiro (`kiro`) | Kiro CLI 3.10.1 / Kiro IDE 1.7.2 | Kiro CLI 3.10.3 | partial | yes | yes | yes | yes | no | auto |
 | Claude Desktop (`claude-desktop`) | 18.35363.2 | 18.35363.2 | yes | no | yes | partial | yes | no | auto (2026-07-28 first; stdio legacy) |
-| Goose (`goose`) | 1.62.0 | 1.62.0 | partial | no | no | no | no | no | auto |
+| Goose (`goose`) | 1.62.0 | 1.64.0 | partial | no | no | no | no | no | auto |
 | Hermes Agent (`hermes`) | 1.0.0 | 1.0.0 | no | no | no | no | no | partial (webhook) | auto |
 | Devin Desktop (`windsurf`) | 3.16.16 | 3.17.16 | no | no | no | no | no | no | auto |
 | Gemini CLI (`gemini-cli`) | 0.74.0 | 0.74.1 | no | no | no | no | no | no | legacy |
-| Copilot CLI (`copilot-cli`) | 1.0.124 | 1.0.128 | no | yes | no | partial | partial | no | modern (2026-07-28) |
+| Copilot CLI (`copilot-cli`) | 1.0.124 | 1.0.129 | no | yes | no | partial | partial | no | modern (2026-07-28) |
 | Zed (`zed`) | 1.31.0 | 1.33.0 | no | no | no | no | no | no | legacy (2025-11-25) |
 | Continue (`continue`) | 2.0.0 | 2.0.0 | partial | no | no | no | no | no | legacy (2025-11-25) |
-| OpenClaw (`openclaw`) | 2026.12.5 | 2026.12.15 | yes | no | no | no | no | partial (webhook) | legacy (native Codex bridge auto) |
-| OpenCode (`opencode`) | 2.4.0 | 2.5.1 | no | no | no | partial | no | yes | auto |
-| Google Antigravity (`antigravity`) | App 2.34.0 / CLI 1.5.26 | App 2.39.0 / CLI 1.5.29 | partial | no | no | no | no | no | auto |
+| OpenClaw (`openclaw`) | 2026.12.5 | 2026.12.17 | yes | no | no | no | no | partial (webhook) | legacy (native Codex bridge auto) |
+| OpenCode (`opencode`) | 2.4.0 | 2.6.4 | no | no | no | yes | no | yes | auto |
+| Google Antigravity (`antigravity`) | App 2.34.0 / CLI 1.5.26 | App 2.39.0 / CLI 1.6.1 | partial | no | no | no | no | no | auto |
 | Grok Build (`grok-build`) | 2.0.9 | 2.0.15 | no | no | no | no | no | no | legacy (2025-11-25) |
 | Postman (`postman`) | 12.39.0 | 12.40.2 | partial | no | no | partial | no | yes | auto |
 | Microsoft 365 Copilot (`microsoft-365-copilot`) | 2026-12-09 | 2026-12-09 | yes | no | no | no | no | no | unknown |
+
+## Dated source reads (R410 / T133, read 2026-12-21)
+
+Each row was checked against its own release page or changelog on 2026-12-21.
+The coverage date `coversThrough` is checked by the offline staleness check in
+`console/tests/host-smoke.test.ts`: a row whose effective `checkedAt` is older
+than `coversThrough` fails with one clear message (`R410: <name> (<host>) is
+dated <date> but claims to cover host releases through <date>; re-read the row
+sources or lower coversThrough`). A claim that could not be verified is marked
+unverified with the reason; it is not guessed.
+
+| Host id | Verified version | Source URL read | Release / changelog date | Read | Status |
+| --- | --- | --- | --- | --- | --- |
+| `claude-code` | 2.1.353 | https://github.com/anthropics/claude-code/releases/tag/v2.1.353 | 2026-12-18 | read 2026-12-21 | verified; app-only tools note added |
+| `codex` | 0.179.0 | https://github.com/openai/codex/releases/tag/rust-v0.179.0 and https://github.com/openai/codex/releases/tag/rust-v0.172.0 | 2026-12-17 / 2026-11-24 | read 2026-12-21 | verified; lazy stdio note added (0.172.0, #62366) |
+| `cursor` | 3.33.23 | https://mcpclients.dev/clients/cursor/ | checked 2026-12-08 | read 2026-12-21 | unverified: cursor release notes did not confirm 3.33.23 on 2026-12-21; retained prior mcpclients.dev source |
+| `vscode` | 1.151.1 | https://code.visualstudio.com/updates/v1_151 | 1.151.0 on 2026-12-15; patch 1.151.1 on 2026-12-19 | read 2026-12-21 | verified |
+| `inspector` | 2.20.0 | https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0 | 2026-12-18 | read 2026-12-21 | verified; no newer release listed |
+| `kiro` | Kiro CLI 3.10.3 | https://kiro.dev/docs/cli/mcp | not a release page | read 2026-12-21 | unverified: no public release page reachable; kept 3.10.3 from 2026-12-18 |
+| `claude-desktop` | 18.35363.2 | https://claude.com/docs/cowork/changelog | 19.39161.4 on 2026-12-18 | read 2026-12-21 | unverified at 19.39161.4 (not probed); verified build stays 18.35363.2 |
+| `goose` | 1.64.0 | https://github.com/aaif-goose/goose/releases/tag/v1.64.0 | 2026-12-17 | read 2026-12-21 | verified |
+| `hermes` | 1.0.0 | https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8 | release 2026-12-19, published 2026-12-20 | read 2026-12-21 | unverified at v1.0.8 (not probed; release page lists no MCP changes); verified MCP build stays 1.0.0 |
+| `windsurf` | 3.17.16 | https://docs.devin.ai/release-notes/overview | 2026-12-17 | read 2026-12-21 | verified row retained; no newer Desktop release shown |
+| `gemini-cli` | 0.74.1 | https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1 | 2026-12-17 | read 2026-12-21 | verified stable; 0.75.0-preview.1 and nightlies not verified |
+| `copilot-cli` | 1.0.129 | https://github.com/github/copilot-cli/releases/tag/v1.0.129 | 2026-12-18 | read 2026-12-21 | verified; 1.0.130-0 and 1.0.130-1 prereleases not verified |
+| `zed` | 1.33.0 | https://github.com/zed-industries/zed/releases/tag/v1.33.0 | 2026-12-16 | read 2026-12-21 | verified; 1.34.0-pre not verified |
+| `continue` | 2.0.0 | https://mcpclients.dev/clients/continue/ | 2026-12-14 | read 2026-12-21 | unverified: final 2.0.0, repository read-only; no newer release page |
+| `openclaw` | 2026.12.17 | https://github.com/openclaw/openclaw/releases/tag/v2026.12.17 | 2026-12-21 | read 2026-12-21 | verified; 2026.12.16 MCP notes added |
+| `opencode` | 2.6.4 | https://opencode.ai/changelog | 2026-12-18 (2.6.4) / 2026-12-17 (2.6.0) | read 2026-12-21 | verified; skills yes |
+| `antigravity` | App 2.39.0 / CLI 1.6.1 | https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.1 | 2026-12-18 | read 2026-12-21 | verified |
+| `grok-build` | 2.0.15 | https://x.ai/build/changelog | updated 2026-12-09; lists 2.0.13 (2026-12-05) | read 2026-12-21 | unverified: 2.0.15 not shown on its changelog; kept previous value as unverified |
+| `postman` | 12.40.2 | https://mcpclients.dev/clients/postman/ | 2026-12-09 | read 2026-12-21 | unverified: no public versioned release page read; retained prior 12.40.2 claim |
+| `microsoft-365-copilot` | 2026-12-09 | https://learn.microsoft.com/en-us/microsoft-365-copilot/extensibility/plugin-mcp-apps | 2026-12-09 | read 2026-12-21 | unverified: date-based docs claim, no product version; retained |
+
+## Rows refreshed in R410 (2026-12-21)
+
+- **Goose 1.62.0 -> 1.64.0** (min 1.62.0 stays). v1.64.0 (2026-12-17)
+  retries the legacy stdio handshake after disconnect (#13956), preserves
+  `CallToolResult._meta` for MCP App tool results over ACP (#14150) and
+  sanitizes Unicode tags in MCP tool definitions at discovery (#14059). No
+  discovery change; 2026-07-28 connections still do not open
+  `subscriptions/listen`, so the live-tool-list workaround stays.
+- **Codex 0.179.0** (checked 2026-12-19 -> 2026-12-21). The lazy stdio start
+  note was missing and is added: it arrived in **0.172.0** (2026-11-24,
+  #62366), not in 0.179.0. Optional stdio MCP servers with a cached tool list
+  start on their first tool call, not with the thread; `mcp_lazy_stdio_startup`
+  is stable and on by default (`false` under `[features]` restores thread
+  start). 0.179.0 adds the earlier HTTP startup retry fix and other MCP
+  fixes; Streamable HTTP stays on 2025-06-18 legacy. 0.180.0 builds are alpha
+  only and not verified.
+- **Claude Code 2.1.353** (checked 2026-12-19 -> 2026-12-21). The app-only
+  tools note is added: tools marked `_meta.ui.visibility: ["app"]` stay
+  hidden from the model, and the local Mods API `$.mcp.call` takes
+  `{ asApp: true }` to call them. The release note documents a local API
+  option, not a wire marker. 2.1.353 also fixes missed MCP tool list changes
+  during a tool call and HTTP MCP calls that failed when only the notification
+  stream dropped.
+- **VS Code 1.149.0 -> 1.151.1** (2026-12-19 patch). The 1.151.0 release notes
+  (2026-12-15) add Agent Host features and an off-by-default programmatic
+  tool calling preview; they list no MCP protocol change, so the default era
+  stays legacy 2025-11-25. Source: https://code.visualstudio.com/updates/v1_151
+  (read 2026-12-21).
+- **Copilot CLI 1.0.128 -> 1.0.129** (2026-12-18). 1.0.129 loads project
+  skills from `.copilot/skills/` and MCP servers from
+  `.copilot/mcp-config.json` in trusted workspaces, supports custom OAuth
+  callback paths via `auth.redirectPath`, makes tool search recognize loaded
+  MCP tools and report servers still starting, and recovers from an
+  interrupted managed MCP policy refresh without restart. 1.0.130-0/-1 are
+  prereleases and not verified. Source:
+  https://github.com/github/copilot-cli/releases/tag/v1.0.129 (read
+  2026-12-21).
+- **OpenClaw 2026.12.15 -> 2026.12.17** (published 2026-12-21). The 2026.12.17
+  changelog lists no MCP entries; 2026.12.16 (2026-12-19) lets you review
+  complete MCP App messages and file paths before approval, stops a replacement
+  page from using an MCP App connection after navigation, and fixes paused or
+  removed MCP automation webhooks after a Gateway restart. Legacy embedded
+  runtime stays; capabilities are unchanged. Sources:
+  https://github.com/openclaw/openclaw/releases/tag/v2026.12.17 and
+  https://github.com/openclaw/openclaw/releases/tag/v2026.12.16 (read
+  2026-12-21).
+- **OpenCode 2.5.1 -> 2.6.4**, Skills partial -> **yes**. 2.6.0 (2026-12-17)
+  exposes skills from connected MCP servers as `<server>:<skill>` without a
+  flag. 2.6.4 (2026-12-18) accepts Microsoft Entra multi-tenant `{tenantid}`
+  issuer templates during MCP OAuth discovery and keeps recent workspace MCP
+  connections for a 10 s grace window. MCP Apps stays no (experimental desktop
+  plugin not ported to Rune). Source: https://opencode.ai/changelog (read
+  2026-12-21).
+- **Google Antigravity CLI 1.5.29 -> 1.6.1** (2026-12-18; App stays 2.39.0).
+  CLI 1.6.1 adds Agent Plugins 1.1, validates local plugin and MCP OAuth URLs
+  before opening a browser, and adds HTTP/2 keepalive plus bounded Streamable
+  HTTP session teardown; no capability change. Source:
+  https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.1
+  (read 2026-12-21).
+- **Claude Desktop** (checked 2026-12-21; verified stays 18.35363.2). Latest
+  release 19.39161.4 (2026-12-18) bundles Claude Code 2.1.353 and was not
+  probed; the row is marked unverified at that build with the reason. Source:
+  https://claude.com/docs/cowork/changelog (read 2026-12-21).
+- **Hermes Agent** (checked 2026-12-21; verified MCP build stays 1.0.0). Latest
+  release v1.0.8 (release 2026-12-19, published 2026-12-20) was not probed and
+  its release page lists no MCP entries; marked unverified at v1.0.8. Source:
+  https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8 (read
+  2026-12-21).
+- **MCP Inspector** (checked 2026-12-21; 2.20.0 stays). 2.20.0 was published
+  2026-12-18 and no newer release was listed on 2026-12-21.
+- **Gemini CLI** (checked 2026-12-21; 0.74.1 stays). 0.75.0-preview.1 and
+  nightly builds after 2026-12-18 are prereleases and not verified.
+- **Zed** (checked 2026-12-21; 1.33.0 stays). 1.34.0-pre is a prerelease and not
+  verified.
+- **Grok Build** (unverified claim): the changelog https://x.ai/build/changelog
+  (read 2026-12-21) is updated 2026-12-09 and lists 2.0.13 (2026-12-05), not
+  the claimed 2.0.15; the row keeps 2.0.15 as unverified with that reason.
 
 ## Rows filled in R227 (2026-12-18)
 
@@ -180,14 +297,21 @@ it (Microsoft 365 Copilot: no source).
 
 ## Per-row dates and notes (R256/R266, 2026-12-19)
 
-Each matrix entry may carry optional `checkedAt` (ISO `YYYY-MM-DD`) and
-`unknownReason`. A row uses its own `checkedAt` when present; otherwise the
-global `HOST_MATRIX_CHECKED` (2026-12-18) is the fallback. The Claude Code,
-Codex and Devin Desktop rows set `checkedAt: '2026-12-19'`; every other row
-still uses the global date. Microsoft 365 Copilot stores its unknown protocol
-era reason in `unknownReason`; an `unknown` cell or default era still needs a
-concrete reason in `unknownReason` or `protocolNote`. Host count stays 20 and
-no setup default changes.
+Each matrix entry may carry optional `checkedAt` (ISO `YYYY-MM-DD`),
+`coversThrough`, `unverifiedReason` and `unknownReason`. A row uses its own
+`checkedAt` when present; otherwise the global `HOST_MATRIX_CHECKED`
+(2026-12-18) is the fallback. R410 (2026-12-21) sets `checkedAt: '2026-12-21'`
+on the refreshed rows and adds `coversThrough` to them (the newest host
+release date each row claims to cover); Devin Desktop keeps `checkedAt:
+'2026-12-19'`; every other unchanged row still uses the global date. The
+offline staleness check in `console/tests/host-smoke.test.ts` fails when a row
+with `coversThrough` is dated older than that claimed coverage date. Claude
+Desktop, Hermes Agent and Grok Build also record `unverifiedReason` when a
+latest release was not probed or a claimed version was not shown on its
+changelog. Microsoft 365 Copilot stores its unknown protocol era reason in
+`unknownReason`; an `unknown` cell or default era still needs a concrete
+reason in `unknownReason` or `protocolNote`. Host count stays 20 and no setup
+default changes.
 
 - **Claude Code 2.1.353 (2026-12-18):** Skills from MCP servers are now
   generally available (public beta since 2.1.332 on 2026-11-24). Two default
@@ -321,9 +445,13 @@ connection notes only.
 ## What `doctor --host` reports
 
 `doctor --host <id> --json` adds `hostMatrix` with `checkedAt`, versions,
-`support`, `defaultProtocolEra`, `protocolNote`, `knownBugs`, `sources` and
+`support`, `defaultProtocolEra`, `protocolNote`, `coversThrough`,
+`unverifiedReason` (when present), `knownBugs`, `sources` and
 `recommendations`. The text output adds `host support`, `host protocol` and one
-`host advice` line per recommendation: for example
+`host advice` line per recommendation, including app-only tool advice for
+Claude Code, lazy stdio advice for Codex, the Goose 1.64.0 notes, the
+Copilot CLI 1.0.129 project config, OpenCode 2.6 MCP skills and an unverified
+claim line when a row carries `unverifiedReason`: for example
 `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1` for Kiro and Copilot CLI,
 `--protocol-era auto` and the missing Client Credentials warning for Inspector,
 the reconnect workaround for Kiro #12852 and Claude Desktop #45, the
@@ -342,10 +470,14 @@ global date in `HOST_MATRIX_CHECKED` and each row's optional `checkedAt` (ISO
 `YYYY-MM-DD`, real calendar date, not in the future). A row uses its own
 `checkedAt` when present and falls back to `HOST_MATRIX_CHECKED` otherwise. It
 also fails on an `unknown` cell or default era without a concrete reason in
-`unknownReason` (or `protocolNote`), or a host count other than 20. Rows older
-than **45 days** print a refresh warning that names the host and its effective
-checked date; set `HOST_MATRIX_FRESHNESS_STRICT=1` to make an old row fail the
-test.
+`unknownReason` (or `protocolNote`), or a host count other than 20. R410 adds
+one offline staleness check with no network: when a row carries
+`coversThrough`, the effective `checkedAt` must not be older than it, or the
+test fails with `R410: <name> (<host>) is dated <date> but claims to cover host
+releases through <date>; re-read the row sources or lower coversThrough`. Rows
+older than **45 days** print a refresh warning that names the host and its
+effective checked date; set `HOST_MATRIX_FRESHNESS_STRICT=1` to make an old row
+fail the test.
 
 When you refresh a row:
 
@@ -358,7 +490,9 @@ When you refresh a row:
    or a changed surface is added; record the result in the proof.
 4. Set `checkedAt` on the refreshed row when other rows keep the old date
    (optional; without it the global `HOST_MATRIX_CHECKED` is the fallback),
-   update the "Checked on" date in this page and the
+   set `coversThrough` to the newest host release date the row covers, add
+   `unverifiedReason` instead of guessing when a claim cannot be verified,
+   update the "Checked on" date in this page, the dated source table and the
    `Host support (<date>)` heading in `console/docs/hosts/<host>.md`, then run
    `npx tsx tests/host-smoke.test.ts` from `console/`.
 
@@ -398,6 +532,9 @@ without an explicit reason: an allowed entry has the reason in `unknownReason`
 - [Postman MCP support](https://mcpclients.dev/clients/postman/), [Events and CLI testing](https://blog.postman.com/whats-new-in-postman-mcp-events-and-cli-testing/), [MCP settings](https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/manage/) and [Events interact](https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/interact/)
 - [Microsoft 365 Copilot MCP Apps](https://learn.microsoft.com/en-us/microsoft-365-copilot/extensibility/plugin-mcp-apps), [Copilot Studio MCP Apps](https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/mcp-apps), [Copilot Studio MCP server](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent) and [Copilot Studio update](https://www.microsoft.com/en-us/copilot/blog/copilot-studio/new-and-improved-mcp-apps-msagent-cli-and-other-powerful-agent-capabilities-in-microsoft-copilot-studio/)
 
+- R410 sources (all read 2026-12-21): [Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353), [Codex changelog](https://developers.openai.com/codex/changelog), [Codex 0.172.0](https://github.com/openai/codex/releases/tag/rust-v0.172.0), [Codex 0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0), [Goose v1.64.0](https://github.com/aaif-goose/goose/releases/tag/v1.64.0), [VS Code 1.151](https://code.visualstudio.com/updates/v1_151), [Copilot CLI v1.0.129](https://github.com/github/copilot-cli/releases/tag/v1.0.129), [OpenClaw v2026.12.17](https://github.com/openclaw/openclaw/releases/tag/v2026.12.17), [OpenClaw v2026.12.16](https://github.com/openclaw/openclaw/releases/tag/v2026.12.16), [OpenCode changelog](https://opencode.ai/changelog), [Antigravity CLI 1.6.1](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.1), [Claude Desktop changelog](https://claude.com/docs/cowork/changelog), [Hermes Agent v1.0.8](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8), [Gemini CLI v0.74.1](https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1), [Zed v1.33.0](https://github.com/zed-industries/zed/releases/tag/v1.33.0), [Inspector 2.20.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0), [Grok Build changelog](https://x.ai/build/changelog).
+
 The global checked date is stored in `HOST_MATRIX_CHECKED`; a row can override
-it with `checkedAt`. Update the module, this page, the host page and the tests
+it with `checkedAt`, and a refreshed row records `coversThrough` and optional
+`unverifiedReason`. Update the module, this page, the host page and the tests
 together when the matrix or a host release changes.

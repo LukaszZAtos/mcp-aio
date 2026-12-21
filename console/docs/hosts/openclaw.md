@@ -1,6 +1,6 @@
 # OpenClaw
 
-OpenClaw 2026.12.15 embeds `@modelcontextprotocol/client` 2.4.0 in legacy mode
+OpenClaw 2026.12.17 embeds `@modelcontextprotocol/client` 2.4.0 in legacy mode
 (`initialize` on 2025-11-25); only the native Codex harness bridge tries
 2026-07-28. MCP servers live in `mcp.servers` in the JSON5 config at
 `~/.openclaw/openclaw.json` (or `OPENCLAW_CONFIG_PATH`; `openclaw config file`
@@ -66,9 +66,13 @@ node agent-env-mcp-server/dist/index.js config openclaw --oauth --token-env AENV
 
 The first form prints the `mcp.servers` JSON snippet with the remote URL and OAuth. The second adds `Authorization: Bearer ${AENV_TOKEN}`, an environment reference only. Without `--oauth`, `config openclaw` prints the local `mcpServers` snippet with the `node` command line instead (merge it into `mcp.servers` as above).
 
-## Host support (2026-12-18)
+## Host support (2026-12-21)
 
-- Versions: min 2026.12.5, verified 2026.12.15 (2026-12-18).
+- Versions: min 2026.12.5, verified 2026.12.17 (published 2026-12-21; its
+  changelog lists no MCP entries). 2026.12.16 (2026-12-19) lets you review
+  complete MCP App messages and file paths before approval, stops a replacement
+  page from using an MCP App connection after navigation, and fixes paused or
+  removed MCP automation webhooks after a Gateway restart.
 - Extensions: Apps yes (Control UI, `mcp.apps.enabled`); Client Credentials
   no; EMA no; Skills no; Tasks no; Events partial (webhook only).
 - Default protocol era: legacy (embedded runtime 2025-11-25; native Codex
@@ -83,4 +87,6 @@ The first form prints the `mcp.servers` JSON snippet with the remote URL and OAu
   [MCP Apps](https://docs.openclaw.ai/cli/mcp/apps),
   [MCP Events](https://docs.openclaw.ai/automation/mcp-events),
   [v2026.12.15](https://github.com/openclaw/openclaw/releases/tag/v2026.12.15),
+  [v2026.12.16](https://github.com/openclaw/openclaw/releases/tag/v2026.12.16) (read 2026-12-21),
+  [v2026.12.17](https://github.com/openclaw/openclaw/releases/tag/v2026.12.17) (read 2026-12-21),
   [mcpclients.dev](https://mcpclients.dev/clients/openclaw/).

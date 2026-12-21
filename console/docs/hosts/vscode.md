@@ -84,13 +84,16 @@ node agent-env-mcp-server/dist/index.js config vscode --oauth --token-env AENV_T
 
 The first form prints a `.vscode/mcp.json` `servers` entry with `type: "http"` and the remote URL with OAuth. The second adds a `promptString` input and a `${input:aenv-token}` header reference instead of a token value. Without `--oauth`, `config vscode` prints the local `node` command line and `servers` snippet instead.
 
-## Host support (2026-12-18)
+## Host support (2026-12-21)
 
-- Versions: min 1.147.0, verified 1.149.0.
+- Versions: min 1.147.0, verified 1.151.1 (2026-12-19 patch). The 1.151.0
+  release notes (2026-12-15) add Agent Host features and an off-by-default
+  programmatic tool calling preview; they list no MCP protocol change.
 - Extensions: Apps yes; Client Credentials no; EMA yes; Skills yes; Tasks yes;
   Events no.
 - Default protocol era: legacy (2025-11-25); our server answers that era and
   2026-07-28.
-- Sources: [VS Code MCP support](https://mcpclients.dev/clients/vs-code/).
+- Sources: [VS Code MCP support](https://mcpclients.dev/clients/vs-code/),
+  [VS Code 1.151](https://code.visualstudio.com/updates/v1_151) (read 2026-12-21).
 
 Run `doctor --host vscode --json` for the same row and advice.

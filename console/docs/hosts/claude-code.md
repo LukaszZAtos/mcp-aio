@@ -73,7 +73,7 @@ node agent-env-mcp-server/dist/index.js config claude-code --oauth --token-env A
 
 The first form prints the remote entry for `https://mcp.zielu.uk/mcp?profile=gateway` with OAuth. The second adds the Bearer header as an `AENV_TOKEN` environment reference, never a token value. Without `--oauth`, `config claude-code` prints the local `node` command line and `.mcp.json` snippet instead.
 
-## Host support (2026-12-19)
+## Host support (2026-12-21)
 
 - Versions: min 2.1.332, verified 2.1.353 (2026-12-18). Skills from MCP servers
   are generally available since 2.1.353; public beta since 2.1.332
@@ -97,6 +97,12 @@ The first form prints the remote entry for `https://mcp.zielu.uk/mcp?profile=gat
 - Also in 2.1.353: Claude Code reconnects HTTP MCP servers after an `Invalid
   session ID` error and fixes duplicate MCP tool calls after an HTTP credential
   rejection.
+- App-only tools in 2.1.353: tools marked `_meta.ui.visibility: ["app"]` stay
+  hidden from the model, and the local Mods API `$.mcp.call` takes
+  `{ asApp: true }` to call them. The release note documents a local API
+  option, not a wire marker. 2.1.353 also fixes missed MCP tool list changes
+  during a tool call and HTTP MCP calls that failed when only the notification
+  stream dropped.
 - Events: 2.1.349 (2026-12-16) adds opt-in beta MCP event subscriptions for
   Pro, Max and Ultra in interactive terminal sessions; it stays off unless the
   user opts in.
@@ -111,7 +117,7 @@ The first form prints the remote entry for `https://mcp.zielu.uk/mcp?profile=gat
 - Sources: [Claude Code MCP docs](https://code.claude.com/docs/en/mcp),
   [v2.1.349](https://github.com/anthropics/claude-code/releases/tag/v2.1.349),
   [v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352),
-  [v2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353),
+  [v2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353) (read 2026-12-21),
   [mcpclients.dev](https://mcpclients.dev/clients/claude-code/).
 
 Run `doctor --host claude-code --json` for the same row and advice.

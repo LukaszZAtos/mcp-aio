@@ -63,10 +63,11 @@ and a 0600 file, and never writes a token value. An existing `agent-env`
 entry is renamed to `mcp-aio`. `doctor --host claude-desktop` reports the entry
 path, stored URL and auth kind without printing header values. `setup` rejects `--token`, `--oauth-client-secret`, `--header` and similar secret arguments.
 
-## Host support (2026-12-18)
+## Host support (2026-12-21)
 
-- Versions: min 18.35363.2, verified 18.35363.2 (19.39161.1 from 2026-12-17 was
-  not probed).
+- Versions: min 18.35363.2, verified 18.35363.2. Latest release 19.39161.4
+  (2026-12-18, bundles Claude Code 2.1.353) was not probed, so 19.39161.4 is
+  marked unverified and the verified build stays 18.35363.2.
 - Extensions: Apps yes; Client Credentials no; EMA yes (ID-JAG); Skills
   partial (Claude Code 2.1.331+ and web/mobile, not Desktop connectors); Tasks
   yes; Events no.
@@ -77,6 +78,7 @@ path, stored URL and auth kind without printing header values. `setup` rejects `
 - Sources: [Claude MCP support](https://mcpclients.dev/clients/claude-app/),
   [connector authentication](https://claude.com/docs/connectors/building/authentication),
   [Skills over MCP](https://claude.com/changelog/mcp-servers-now-deliver-skills),
+  [Desktop changelog](https://claude.com/docs/cowork/changelog) (read 2026-12-21),
   [issue #45](https://github.com/anthropics/claude-ai-mcp/issues/45).
 
 Run `doctor --host claude-desktop --json` for the same row and advice.

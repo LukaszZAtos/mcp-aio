@@ -59,16 +59,16 @@ and writes mode 0600. It writes no token value and rejects `--token`,
 `doctor --host zed` reports the entry, URL and auth kind without printing
 header values.
 
-## Host support (2026-12-18)
+## Host support (2026-12-21)
 
 - Versions: min 1.31.0, verified 1.33.0 (2026-12-16, MCP timeout notification
-  fix).
+  fix). 1.34.0-pre is a prerelease and not verified.
 - Extensions: Apps no; Client Credentials no (OAuth uses CIMD with a DCR
   fallback; no `client_credentials` source); EMA no; Skills no; Tasks no;
   Events no.
 - Default protocol era: legacy (2025-11-25; measured at v1.31.0).
 - Sources: [Zed MCP docs](https://zed.dev/docs/ai/mcp),
-  [v1.33.0](https://github.com/zed-industries/zed/releases/tag/v1.33.0),
+  [v1.33.0](https://github.com/zed-industries/zed/releases/tag/v1.33.0) (read 2026-12-21),
   [mcpclients.dev](https://mcpclients.dev/clients/zed/).
 
 Run `doctor --host zed --json` for the same row and advice.

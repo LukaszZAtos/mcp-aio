@@ -67,9 +67,10 @@ node agent-env-mcp-server/dist/index.js config gemini-cli --oauth --token-env AE
 
 The first form prints the `.gemini/settings.json` `mcpServers` entry with `httpUrl` set to `https://mcp.zielu.uk/mcp?profile=gateway` and OAuth. The second adds `Authorization: Bearer ${env:AENV_TOKEN}`, an environment reference only. Without `--oauth`, `config gemini-cli` prints the local `node` command line and `mcpServers` snippet instead.
 
-## Host support (2026-12-18)
+## Host support (2026-12-21)
 
-- Versions: min 0.74.0, verified 0.74.1 (2026-12-17).
+- Versions: min 0.74.0, verified 0.74.1 (2026-12-17). 0.75.0-preview.1 and
+  nightly builds after 2026-12-18 are prereleases and not verified.
 - Extensions: Apps no; Client Credentials no (DCR and `google_credentials`
   only); EMA no; Skills no; Tasks no; Events no. R227 closed these cells as not
   supported because no source exists; the reason is in the protocol note.
@@ -77,7 +78,7 @@ The first form prints the `.gemini/settings.json` `mcpServers` entry with `httpU
 - Known bugs: #30500 (`MCP-Protocol-Version` header), #30522 (instructions
   dropped), #30745 (OAuth scope on the consent screen).
 - Sources: [Gemini CLI MCP docs](https://geminicli.com/docs/tools/mcp-server/),
-  [0.74.1](https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1),
+  [0.74.1](https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1) (read 2026-12-21),
   [changelog](https://github.com/google-gemini/gemini-cli/blob/main/docs/changelogs/index.md),
   [#30500](https://github.com/google-gemini/gemini-cli/issues/30500),
   [#30522](https://github.com/google-gemini/gemini-cli/issues/30522),

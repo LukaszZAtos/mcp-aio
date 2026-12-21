@@ -1,9 +1,11 @@
 # Host capability addendum (harness features)
 
-Source date: **2026-12-20**.
+Source date: **2026-12-21**.
 
 First checked on **2026-12-19** (R279 / T68); refreshed on **2026-12-20**
-(R407 / T135). Source data: the
+(R407 / T135); re-read on **2026-12-21** by R410 / T133 with no capability
+change (the host matrix version rows and dated source reads moved). Source
+data: the
 [mcpclients.dev client board](https://mcpclients.dev/) — 46 clients, feature
 pages last updated **2026-12-14** — the
 [official MCP extension client matrix](https://modelcontextprotocol.io/extensions/client-matrix),

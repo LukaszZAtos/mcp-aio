@@ -101,9 +101,10 @@ node agent-env-mcp-server/dist/index.js config inspector --oauth
 
 `config inspector` prints the Inspector CLI command above for `https://mcp.zielu.uk/mcp?profile=gateway`. Setup writes the documented catalog instead: `setup --host inspector --scope user --apply` merges `~/.mcp-inspector/mcp.json` (or `MCP_CATALOG_PATH`) with a `streamable-http` entry. Pass `--profile <id>` to change the profile; listen on `--scope user`, because Inspector documents no project-level catalog path.
 
-## Host support (2026-12-18)
+## Host support (2026-12-21)
 
-- Versions: min 2.19.0, verified 2.20.0.
+- Versions: min 2.19.0, verified 2.20.0 (published 2026-12-18; no newer
+  release was listed on 2026-12-21).
 - Extensions: Apps yes; Client Credentials no (PR #3655); EMA yes; Skills
   yes; Tasks yes; Events yes.
 - Default protocol era: legacy (`initialize`, no probing). Pass
@@ -111,7 +112,7 @@ node agent-env-mcp-server/dist/index.js config inspector --oauth
 - Config: `~/.mcp-inspector/mcp.json` or `MCP_CATALOG_PATH`, `mcpServers`
   (`streamable-http`); setup direct merge for user scope. `--config <path>` is
   read-only in Inspector.
-- Sources: [Inspector 2.20.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0),
+- Sources: [Inspector 2.20.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0) (read 2026-12-21),
   [protocol eras](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/protocol-eras),
   [configuration and flags](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/configuration) (read 2026-12-20),
   [PR #3655](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3655).

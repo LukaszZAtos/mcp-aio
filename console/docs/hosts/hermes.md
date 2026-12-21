@@ -124,9 +124,12 @@ hermes mcp remove mcp-aio
    only when a task needs more tools. Use `tools.include` or `tools.exclude` if
    you want fewer tools.
 
-## Host support (2026-12-18)
+## Host support (2026-12-21)
 
-- Versions: min 1.0.0, verified 1.0.0 (v1.0.7 from 2026-12-17 was not probed).
+- Versions: min 1.0.0, verified 1.0.0. Latest release v1.0.8 (release
+  2026-12-19, published 2026-12-20) was not probed and its release page lists
+  no MCP entries, so v1.0.8 is marked unverified and the verified MCP build
+  stays 1.0.0 (v1.0.7 was not probed either).
 - Extensions: Apps no (open PR #172057); Client Credentials no; EMA no;
   Skills no; Tasks no; Events partial (webhook, opt-in).
 - Default protocol era: auto (code tries 2026-07-28 first; the config
@@ -136,6 +139,7 @@ hermes mcp remove mcp-aio
 - Sources: [Hermes MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp),
   [MCP config reference](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference),
   [v1.0.7](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.7),
+  [v1.0.8](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8) (read 2026-12-21),
   [PR #172057](https://github.com/NousResearch/hermes-agent/pull/172057).
 
 Run `doctor --host hermes --json` for the same row and advice.

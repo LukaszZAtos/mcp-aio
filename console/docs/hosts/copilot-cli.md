@@ -1,8 +1,9 @@
 # GitHub Copilot CLI
 
 Copilot CLI reads `mcpServers` from `.github/mcp.json` in the project (or the
-workspace `.mcp.json`) and `~/.copilot/mcp-config.json` (or
-`$COPILOT_HOME/mcp-config.json`) for the user. The entry needs a `tools` list.
+workspace `.mcp.json`), and since 1.0.129 also from `.copilot/mcp-config.json`
+in trusted workspaces. The user file is `~/.copilot/mcp-config.json` (or
+`$COPILOT_HOME/mcp-config.json`). The entry needs a `tools` list.
 
 ## OAuth (recommended, no token)
 
@@ -121,9 +122,15 @@ in a file written by `setup`.
 Source: <https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers>
 Source: <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference>
 
-## Host support (2026-12-18)
+## Host support (2026-12-21)
 
-- Versions: min 1.0.124, verified 1.0.128 (2026-12-16).
+- Versions: min 1.0.124, verified 1.0.129 (2026-12-18). 1.0.129 loads project
+  skills from `.copilot/skills/` and MCP servers from `.copilot/mcp-config.json`
+  in trusted workspaces, supports custom OAuth callback paths via
+  `auth.redirectPath` for remote MCP servers, makes tool search recognize
+  loaded MCP tools and report servers still starting, and recovers from an
+  interrupted managed MCP policy refresh. 1.0.130-0/-1 are prereleases and not
+  verified.
 - Extensions: Apps no; Client Credentials yes (fields need 1.0.124+, refresh
   1.0.125+); EMA no; Skills partial (`--experimental`); Tasks partial
   (`--experimental`); Events no.
@@ -131,6 +138,7 @@ Source: <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-
   accepted).
 - Sources: [Copilot CLI MCP support](https://mcpclients.dev/clients/copilot-cli/),
   [v1.0.128](https://github.com/github/copilot-cli/releases/tag/v1.0.128),
+  [v1.0.129](https://github.com/github/copilot-cli/releases/tag/v1.0.129) (read 2026-12-21),
   [MCP config](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers).
 
 Run `doctor --host copilot-cli --json` for the same row and advice.
