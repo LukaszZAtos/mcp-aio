@@ -6,6 +6,17 @@
       "date": "2026-12-20",
       "changes": [
         {
+          "heading": "Site agent skill section",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Add one short lazy-loaded `#agent-skill` section to the six-language site: a standard Agent Skill teaches an agent to connect with zero config (`https://mcp.zielu.uk/mcp?profile=gateway` over OAuth or `node console/dist-server/stdio.mjs --profile gateway`), start on the `gateway` profile (5 of 382 tools in 52 groups across 7 profiles) and find tools with `tool_search`, `tool_describe`, `tool_dispatch` and `code_mode_exec`. It shows the three real pickup paths: `.agents/skills/mcp-aio/SKILL.md` (6 hosts: Codex, Cursor, GitHub Copilot, VS Code, Gemini CLI, OpenCode), `.claude/skills/mcp-aio/SKILL.md` (Claude Code; Cursor also reads `.claude/skills` for compatibility) and `skill://mcp-aio/mcp-aio/SKILL.md` (Skills over MCP: `skills/list` plus `resources/read`, no file copy), notes the server build path `dist-server/skills/mcp-aio/SKILL.md`, states that pickup happens only in supported hosts with nothing to configure by hand, and links `console/docs/agent-skill.md`. Generate the section data from the repository with `scripts/agent-skill-data.mjs` into `src/agent-skill.generated.json`; the root build checks it before the build-id check and `verify:generated` checks the `site-agent-skill` artifact (13 artifacts). Add Round 37 checks and drift tests inside `console/tests/site-start-data.test.ts` (88 suites stay 88), refresh the six localized hero screenshots and manifest, and keep the section lazy. Initial JS closure is 285,816 B raw / 90,366 B gzip level 9 (12,034 B under the 102,400 B budget). No version bump, tool change, threshold change, publish, tag or workflow change. Proof: `console/docs/proof/site-agent-skill.md`."
+              ]
+            }
+          ]
+        },
+        {
           "heading": "Agent skill for zero-config use",
           "blocks": [
             {

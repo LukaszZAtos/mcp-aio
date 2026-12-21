@@ -34,6 +34,11 @@ const LazyMcpApps = deferred(
 const LazyAppOnly = deferred('app-only', 'scroll-mt-24 band-page rhythm-mid', () =>
   import('../sections/AppOnlyTools').then((m) => ({ default: m.AppOnlyTools })),
 )
+/* The shipped Agent Skill section reads generated pickup paths and host rows;
+   its copy and data load only when the reader approaches it. */
+const LazyAgentSkill = deferred('agent-skill', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/AgentSkill').then((m) => ({ default: m.AgentSkill })),
+)
 
 /* The host configs and Docker snippets are another below-the-fold block whose
    data is several kilobytes of exact commands. */
@@ -155,6 +160,7 @@ const RENDER: Record<string, () => ReactElement> = {
   'agent-ux': LazyAgentUx,
   'mcp-apps': LazyMcpApps,
   'app-only': LazyAppOnly,
+  'agent-skill': LazyAgentSkill,
   'whats-new': LazyReleases,
   start: LazyStart,
   install: LazyInstall,

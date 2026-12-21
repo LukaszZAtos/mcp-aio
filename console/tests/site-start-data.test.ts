@@ -1810,6 +1810,223 @@ async function main(): Promise<void> {
     container.remove()
   }
 
+  // Round 37 site: agent skill section. Data comes from
+  // src/agent-skill.generated.json generated from the shipped skill files and
+  // console/docs/agent-skill.md; copy is complete in six languages and the
+  // section renders lazy, accessible content with the real pickup paths.
+  const skillData = JSON.parse(await readFile(join(root, 'src', 'agent-skill.generated.json'), 'utf8'))
+  assert.equal(skillData.generatedBy, 'scripts/agent-skill-data.mjs')
+  assert.deepEqual(skillData.sources, {
+    skill: '.agents/skills/mcp-aio/SKILL.md',
+    claudeSkill: '.claude/skills/mcp-aio/SKILL.md',
+    docs: 'console/docs/agent-skill.md',
+    toolsCatalog: 'src/tools-catalog.generated.json',
+    profileData: 'src/profile-data.ts',
+  })
+  assert.equal(skillData.skill.name, 'mcp-aio')
+  assert.equal(skillData.skill.identical, true)
+  assert.equal(skillData.skill.canonical, '.agents/skills/mcp-aio/SKILL.md')
+  assert.equal(skillData.skill.mirror, '.claude/skills/mcp-aio/SKILL.md')
+  assert.ok(skillData.skill.lineCount > 0 && skillData.skill.lineCount < skillData.skill.maxLines, 'skill line count stays under the limit')
+  assert.equal(skillData.skill.maxLines, 500)
+  assert.match(skillData.skill.sha256, /^[0-9a-f]{64}$/)
+  assert.equal(skillData.skill.packagePath, 'dist-server/skills/mcp-aio/SKILL.md')
+  assert.equal(skillData.server.tools, 382)
+  assert.equal(skillData.server.groups, 52)
+  assert.equal(skillData.server.profiles, 7)
+  assert.equal(skillData.server.defaultProfile, 'gateway')
+  assert.equal(skillData.server.gatewayTools, 5)
+  assert.deepEqual(skillData.server.profileCounts, { gateway: 5, minimal: 21, coding: 40, orchestrator: 57, research: 180, ops: 227, full: 382 })
+  assert.equal(skillData.server.searchTool, 'tool_search')
+  assert.equal(skillData.server.describeTool, 'tool_describe')
+  assert.equal(skillData.server.dispatchTool, 'tool_dispatch')
+  assert.equal(skillData.server.codeModeTool, 'code_mode_exec')
+  assert.equal(skillData.server.endpoint, 'https://mcp.zielu.uk/mcp?profile=gateway')
+  assert.equal(skillData.server.stdioCommand, 'node console/dist-server/stdio.mjs --profile gateway')
+  assert.deepEqual(skillData.pickup.map((item: any) => item.id), ['agents-folder', 'claude-folder', 'server-resource'])
+  assert.deepEqual(skillData.pickup[0], {
+    id: 'agents-folder',
+    kind: 'folder',
+    path: '.agents/skills/mcp-aio/SKILL.md',
+    hosts: ['Codex', 'Cursor', 'GitHub Copilot', 'VS Code', 'Gemini CLI', 'OpenCode'],
+  })
+  assert.deepEqual(skillData.pickup[1], {
+    id: 'claude-folder',
+    kind: 'folder',
+    path: '.claude/skills/mcp-aio/SKILL.md',
+    hosts: ['Claude Code'],
+    alsoReadBy: ['Cursor'],
+  })
+  assert.deepEqual(skillData.pickup[2], {
+    id: 'server-resource',
+    kind: 'resource',
+    path: 'skill://mcp-aio/mcp-aio/SKILL.md',
+    methods: ['skills/list', 'resources/read'],
+  })
+  assert.equal(skillData.docs, 'console/docs/agent-skill.md')
+  assert.equal(POLISH_RAW.test(JSON.stringify(skillData)), false, 'generated agent skill data has no Polish diacritics')
+
+  const skillGenerator = join(root, 'scripts', 'agent-skill-data.mjs')
+  const skillFresh = spawnSync(process.execPath, [skillGenerator, '--check'], { cwd: root, encoding: 'utf8' })
+  assert.equal(skillFresh.status, 0, `agent-skill-data --check passes: ${skillFresh.stderr}`)
+  assert.match(skillFresh.stdout, /agent-skill-data: .*matches the repository \(mcp-aio skill \d+ lines, 382 tools in 52 groups across 7 profiles, 3 pickup paths\)/)
+  const skillDriftDir = await mkdtemp(join(tmpdir(), 'r37-agent-skill-drift-'))
+  try {
+    const skillInputs = [
+      '.agents/skills/mcp-aio/SKILL.md',
+      '.claude/skills/mcp-aio/SKILL.md',
+      'console/docs/agent-skill.md',
+      'src/tools-catalog.generated.json',
+      'src/profile-data.ts',
+      'src/agent-skill.generated.json',
+    ]
+    for (const rel of skillInputs) {
+      await mkdir(dirname(join(skillDriftDir, rel)), { recursive: true })
+      await copyFile(join(root, rel), join(skillDriftDir, rel))
+    }
+    const skillDriftFresh = spawnSync(process.execPath, [skillGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: skillDriftDir },
+    })
+    assert.equal(skillDriftFresh.status, 0, `agent-skill generator --check passes in the temporary tree: ${skillDriftFresh.stderr}`)
+    const skillDocsPath = join(skillDriftDir, 'console/docs/agent-skill.md')
+    const skillDocs = await readFile(skillDocsPath, 'utf8')
+    await writeFile(
+      skillDocsPath,
+      skillDocs.replace('on launch (Codex, Cursor, GitHub Copilot, VS Code, Gemini CLI, OpenCode)', 'on launch (Codex, Cursor)'),
+    )
+    const docsDriftRun = spawnSync(process.execPath, [skillGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: skillDriftDir },
+    })
+    assert.notEqual(docsDriftRun.status, 0, 'agent-skill generator --check fails when the pickup hosts change')
+    assert.match(docsDriftRun.stderr, /agent-skill-data: .*console\/docs\/agent-skill\.md/, 'generator names the drifted docs page')
+    await writeFile(skillDocsPath, skillDocs)
+    const skillMirrorPath = join(skillDriftDir, '.claude/skills/mcp-aio/SKILL.md')
+    await writeFile(skillMirrorPath, `${await readFile(skillMirrorPath, 'utf8')}\n`)
+    const mirrorDriftRun = spawnSync(process.execPath, [skillGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: skillDriftDir },
+    })
+    assert.notEqual(mirrorDriftRun.status, 0, 'agent-skill generator --check fails when the two skill copies differ')
+    assert.match(mirrorDriftRun.stderr, /agent-skill-data: .*\.claude\/skills\/mcp-aio\/SKILL\.md differs/, 'generator names the drifted mirror')
+  } finally {
+    await rm(skillDriftDir, { recursive: true, force: true })
+  }
+
+  assert.ok(packageJson.scripts.build.includes('node scripts/agent-skill-data.mjs'), 'site build regenerates agent skill data before build-id')
+  assert.ok(packageJson.scripts.build.indexOf('agent-skill-data.mjs') < packageJson.scripts.build.indexOf('build-id.mjs'), 'agent skill data runs before the build-id check')
+  assert.ok(verifyGenerated.includes("id: 'site-agent-skill'"), 'verify:generated includes the agent skill gate')
+  assert.ok(verifyGenerated.includes("artifact: 'src/agent-skill.generated.json'"), 'verify:generated names agent-skill.generated.json')
+  assert.ok(verifyGenerated.includes("command: 'node scripts/agent-skill-data.mjs --check'"), 'verify:generated runs the agent skill generator check')
+  assert.ok(homeSource.includes("deferred('agent-skill'"), 'Home lazy-loads agent-skill')
+  assert.ok(homeSource.includes("import('../sections/AgentSkill')"), 'Home imports AgentSkill on demand')
+  assert.ok(homeSource.includes("'agent-skill': LazyAgentSkill"), 'Home renders agent-skill')
+  assert.ok(layoutsSource.includes("s('agent-skill', 'AgentSkill'"), 'layouts metadata includes agent-skill')
+  assert.ok(!homeSource.includes('import { AgentSkill }'), 'AgentSkill is not a static import')
+  assert.ok(pos('agent-skill') > pos('app-only') && pos('agent-skill') < pos('whats-new'), 'agent-skill sits after app-only before whats-new')
+  const agentSkillSource = await readFile(join(root, 'src', 'sections', 'AgentSkill.tsx'), 'utf8')
+  assert.equal(POLISH_RAW.test(agentSkillSource), false, 'agent skill section source has no Polish diacritics')
+  assert.ok(agentSkillSource.includes("from '../agent-skill.generated.json'"), 'AgentSkill reads the generated skill data')
+  assert.ok(agentSkillSource.includes('useLazyCopy'), 'AgentSkill uses six-language lazy copy')
+  assert.ok(agentSkillSource.includes('aria-labelledby='), 'AgentSkill has an accessible section heading')
+  assert.ok(agentSkillSource.includes('data-agent-skill-pickup=') && agentSkillSource.includes('data-agent-skill-path='))
+  assert.ok(agentSkillSource.includes('data-agent-skill-host=') && agentSkillSource.includes('data-agent-skill-method='))
+  assert.ok(agentSkillSource.includes('data-agent-skill-docs') && agentSkillSource.includes('DATA.docs'), 'AgentSkill links the docs page')
+  assert.ok(agentSkillSource.includes('DATA.skill.packagePath') && agentSkillSource.includes('DATA.server.endpoint'))
+  assert.ok(lazyEnSource.includes("agentSkill: (typeof lazyEn)['agentSkill']"), 'LazyCopy type includes agentSkill')
+
+  const skillCopies: Record<string, any> = {}
+  for (const code of LANGS) skillCopies[code] = (await lazyFor(code)).agentSkill
+  assert.ok(skillCopies.en, 'English lazy copy has agentSkill')
+  const skillShape = featureShape(skillCopies.en)
+  for (const code of LANGS) {
+    const copy = skillCopies[code]
+    assert.ok(copy, `${code} lazy copy has agentSkill`)
+    assert.deepEqual(featureShape(copy), skillShape, `${code} agentSkill copy has the same shape as EN`)
+    assert.ok(typeof copy.title === 'string' && copy.title.trim().length > 0, `${code} agentSkill title is present`)
+    assert.ok(typeof copy.eyebrow === 'string' && copy.eyebrow.trim().length > 0, `${code} agentSkill eyebrow is present`)
+    if (code !== 'en') assert.notEqual(copy.title, skillCopies.en.title, `${code} agentSkill title is translated`)
+    const skillText = [
+      JSON.stringify(copy),
+      copy.sub(skillData.server.tools, skillData.server.groups, skillData.server.profiles, skillData.server.gatewayTools, skillData.server.defaultProfile),
+      copy.pathsIntro(skillData.pickup.length, 7),
+      copy.packageNote(skillData.skill.packagePath),
+    ].join(' ')
+    for (const term of [
+      'tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'gateway', 'AENV_TOKEN',
+      'skills/list', 'resources/read', 'Skills over MCP', '382', '52', '7', '5',
+      'dist-server/skills/mcp-aio/SKILL.md',
+    ]) {
+      assert.ok(skillText.includes(term), `${code} agent skill copy keeps ${term}`)
+    }
+    if (code !== 'pl') {
+      assert.equal(POLISH_ONLY.test(skillText), false, `${code} agent skill copy has no Polish-only diacritics`)
+    }
+  }
+
+  const { AgentSkill } = await import('../../src/sections/AgentSkill.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(AgentSkill),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (
+      let attempt = 0;
+      attempt < 40 &&
+      (container.querySelectorAll('[data-agent-skill-pickup]').length !== 3 ||
+        !container.querySelector('[data-agent-skill-point]'));
+      attempt++
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#agent-skill[data-agent-skill]'), `${lang}: agent-skill section renders`)
+    assert.equal(container.querySelectorAll('[data-agent-skill-point]').length, 3, `${lang}: three learn points render`)
+    assert.equal(container.querySelectorAll('[data-agent-skill-pickup]').length, 3, `${lang}: three pickup paths render`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-agent-skill-path]')).map((el) => el.getAttribute('data-agent-skill-path')),
+      ['.agents/skills/mcp-aio/SKILL.md', '.claude/skills/mcp-aio/SKILL.md', 'skill://mcp-aio/mcp-aio/SKILL.md'],
+      `${lang}: real pickup paths render in order`,
+    )
+    assert.equal(container.querySelectorAll('[data-agent-skill-host]').length, 7, `${lang}: seven host chips render`)
+    assert.equal(container.querySelectorAll('[data-agent-skill-method]').length, 2, `${lang}: both server methods render`)
+    assert.equal(container.querySelector('[data-agent-skill-default-profile]')?.textContent, 'gateway', `${lang}: default profile renders`)
+    assert.equal(container.querySelector('[data-agent-skill-endpoint]')?.textContent, skillData.server.endpoint, `${lang}: hosted endpoint renders`)
+    assert.equal(container.querySelector('[data-agent-skill-stdio]')?.textContent, skillData.server.stdioCommand, `${lang}: local stdio command renders`)
+    assert.equal(
+      container.querySelector('[data-agent-skill-docs]')?.getAttribute('href'),
+      'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/agent-skill.md',
+      `${lang}: docs page link renders`,
+    )
+    const skillRendered = container.textContent ?? ''
+    for (const term of [
+      'tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'gateway', 'AENV_TOKEN',
+      'skills/list', 'resources/read', '.agents/skills/mcp-aio/SKILL.md', '.claude/skills/mcp-aio/SKILL.md',
+      'skill://mcp-aio/mcp-aio/SKILL.md', 'Codex', 'Claude Code', 'Cursor', 'dist-server/skills/mcp-aio/SKILL.md',
+      'console/docs/agent-skill.md', '382', '52', '7',
+    ]) {
+      assert.ok(skillRendered.includes(term), `${lang}: rendered agent skill section mentions ${term}`)
+    }
+    assert.ok(skillRendered.includes(skillCopies[lang].title), `${lang}: rendered agent skill title is localized`)
+    assert.ok(skillRendered.includes(skillCopies[lang].honestTitle), `${lang}: rendered agent skill honesty title is localized`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(skillRendered), false, `${lang}: rendered agent skill section has no Polish-only diacritics`)
+    await act(async () => { rootEl.unmount() })
+    container.remove()
+  }
+
   console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
 }
 

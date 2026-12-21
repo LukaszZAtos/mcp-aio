@@ -1852,4 +1852,42 @@ export const lazyEs: LazyCopy = {
       conformance: 'PR de conformidad #632',
     },
   },
+  agentSkill: {
+    eyebrow: 'Habilidad de agente · inicio sin configuración',
+    title: 'El repositorio incluye una habilidad que tu agente carga al iniciar',
+    sub: (tools: number, groups: number, profiles: number, gatewayTools: number, p: string) =>
+      `Una habilidad de agente estándar le da al agente lo necesario desde el principio: conectar sin configuración, elegir el perfil ${p} (${gatewayTools} herramientas de ${tools} en ${groups} grupos y ${profiles} perfiles) y encontrar herramientas con tool_search. Nada que configurar a mano.`,
+    learnTitle: 'Lo que el agente ya sabe',
+    learnIntro: 'La habilidad enseña todo el ciclo antes de la primera llamada, para que una sesión nueva no empiece de cero.',
+    learnPoints: [
+      { title: 'Conectar sin configuración', body: 'OAuth en el punto de acceso alojado, el respaldo AENV_TOKEN o stdio local: el agente conoce los tres y elige el que admite el host.' },
+      { title: 'Elegir el perfil adecuado', body: 'Empieza en gateway y amplía solo cuando una tarea lo necesite. Un perfil desconocido devuelve un error en lugar de caer a full.' },
+      { title: 'Encontrar herramientas con tool_search', body: 'Busca primero, lee el esquema con tool_describe y llama con tool_dispatch o code_mode_exec. La habilidad indica al agente que nunca adivine un nombre de herramienta.' },
+    ],
+    pathsTitle: 'Cómo lo recoge un agente',
+    pathsIntro: (count: number, hosts: number) => `${count} rutas de recogida y ${hosts} hosts: los mismos bytes de la habilidad, sin copiar a mano.`,
+    pickup: {
+      'agents-folder': {
+        title: 'Carpeta de habilidades del proyecto',
+        body: 'Los hosts que escanean el repositorio cargan este archivo sin paso de configuración.',
+        hostsLabel: 'Lo cargan al iniciar en',
+        compatLabel: '',
+      },
+      'claude-folder': {
+        title: 'Carpeta de habilidades de Claude Code',
+        body: 'Un espejo idéntico byte a byte del archivo canónico; Cursor también lee esta carpeta por compatibilidad.',
+        hostsLabel: 'Lo cargan al iniciar en',
+        compatLabel: 'También lo lee',
+      },
+      'server-resource': {
+        title: 'Recurso del servidor (Skills over MCP)',
+        body: 'Los hosts con Skills over MCP llaman a skills/list al conectar y leen los mismos bytes con resources/read. No hace falta copiar el archivo.',
+        hostsLabel: 'Métodos',
+        compatLabel: '',
+      },
+    },
+    packageNote: (path: string) => `La compilación del servidor copia la habilidad en ${path}; la imagen de consola también la incluye.`,
+    honestTitle: 'Recogida solo en hosts compatibles',
+    honestBody: 'Solo los hosts que escanean carpetas de habilidades del proyecto o admiten Skills over MCP cargan la habilidad al conectar. Otros hosts no la cargan automáticamente. No hay nada que configurar a mano.',
+  },
 }

@@ -1847,4 +1847,42 @@ export const lazyDe: LazyCopy = {
       conformance: 'Konformitäts-PR #632',
     },
   },
+  agentSkill: {
+    eyebrow: 'Agent-Skill · Start ohne Konfiguration',
+    title: 'Das Repository liefert einen Skill, den Ihr Agent beim Start lädt',
+    sub: (tools: number, groups: number, profiles: number, gatewayTools: number, p: string) =>
+      `Ein Standard-Agent-Skill gibt dem Agenten von Anfang an das Nötige: Verbindung ohne Konfiguration, das Profil ${p} (${gatewayTools} Tools von ${tools} in ${groups} Gruppen und ${profiles} Profilen) und Tool-Suche mit tool_search. Nichts muss von Hand konfiguriert werden.`,
+    learnTitle: 'Was der Agent schon weiß',
+    learnIntro: 'Der Skill lehrt den ganzen Ablauf vor dem ersten Aufruf, damit eine neue Sitzung nicht bei null beginnt.',
+    learnPoints: [
+      { title: 'Verbinden ohne Konfiguration', body: 'OAuth am gehosteten Endpunkt, der AENV_TOKEN-Fallback oder lokales stdio: Der Agent kennt alle drei und wählt, was der Host unterstützt.' },
+      { title: 'Das richtige Profil wählen', body: 'Starte mit gateway und erweitere nur, wenn eine Aufgabe es braucht. Ein unbekanntes Profil liefert einen Fehler statt eines Falls auf full.' },
+      { title: 'Tools mit tool_search finden', body: 'Zuerst suchen, dann das Schema mit tool_describe lesen und mit tool_dispatch oder code_mode_exec aufrufen. Der Skill sagt dem Agenten, nie einen Tool-Namen zu raten.' },
+    ],
+    pathsTitle: 'Wie ein Agent den Skill aufnimmt',
+    pathsIntro: (count: number, hosts: number) => `${count} Aufnahmewege und ${hosts} Hosts: dieselben Skill-Bytes, kein Kopierschritt von Hand.`,
+    pickup: {
+      'agents-folder': {
+        title: 'Projekt-Skill-Ordner',
+        body: 'Hosts, die das Repository scannen, laden diese Datei ohne Einrichtungsschritt.',
+        hostsLabel: 'Laden beim Start in',
+        compatLabel: '',
+      },
+      'claude-folder': {
+        title: 'Claude-Code-Skill-Ordner',
+        body: 'Ein byte-identisches Spiegelbild der kanonischen Datei; Cursor liest diesen Ordner auch zur Kompatibilität.',
+        hostsLabel: 'Laden beim Start in',
+        compatLabel: 'Liest ihn auch',
+      },
+      'server-resource': {
+        title: 'Server-Ressource (Skills over MCP)',
+        body: 'Hosts mit Skills over MCP rufen beim Verbinden skills/list auf und lesen dieselben Bytes mit resources/read. Keine Dateikopie nötig.',
+        hostsLabel: 'Methoden',
+        compatLabel: '',
+      },
+    },
+    packageNote: (path: string) => `Der Server-Build kopiert den Skill nach ${path}; das Konsolen-Image enthält ihn auch.`,
+    honestTitle: 'Aufnahme nur in unterstützten Hosts',
+    honestBody: 'Nur Hosts, die Projekt-Skill-Ordner scannen oder Skills over MCP unterstützen, laden den Skill beim Verbinden. Andere Hosts laden ihn nicht automatisch. Nichts muss von Hand konfiguriert werden.',
+  },
 }

@@ -48,6 +48,7 @@ export type LazyCopy = {
   appOnly: (typeof lazyEn)['appOnly']
   approvalEvents: (typeof lazyEn)['approvalEvents']
   watchlist: (typeof lazyEn)['watchlist']
+  agentSkill: (typeof lazyEn)['agentSkill']
 }
 
 export const lazyEn = {
@@ -1881,5 +1882,43 @@ export const lazyEn = {
       sep: 'SEP-3371 PR',
       conformance: 'Conformance PR #632',
     },
+  },
+  agentSkill: {
+    eyebrow: 'Agent skill · zero-config start',
+    title: 'The repository ships a skill your agent loads on launch',
+    sub: (tools: number, groups: number, profiles: number, gatewayTools: number, p: string) =>
+      `A standard Agent Skill gives an agent the start it needs: connect with zero config, pick the ${p} profile (${gatewayTools} tools out of ${tools} in ${groups} groups across ${profiles} profiles) and find tools with tool_search. Nothing to configure by hand.`,
+    learnTitle: 'What the agent already knows',
+    learnIntro: 'The skill teaches the whole loop before the first call, so a new session does not start from zero.',
+    learnPoints: [
+      { title: 'Connect with zero config', body: 'OAuth on the hosted endpoint, the AENV_TOKEN fallback or local stdio: the agent knows all three and picks the one the host supports.' },
+      { title: 'Pick the right profile', body: 'Start on gateway and widen only when a task needs it. An unknown profile returns an error instead of falling back to full.' },
+      { title: 'Find tools with tool_search', body: 'Search first, read the schema with tool_describe, then call with tool_dispatch or code_mode_exec. The skill tells the agent never to guess a tool name.' },
+    ],
+    pathsTitle: 'How an agent picks it up',
+    pathsIntro: (count: number, hosts: number) => `${count} pickup paths and ${hosts} hosts: the same skill bytes, with no copy step by hand.`,
+    pickup: {
+      'agents-folder': {
+        title: 'Project skill folder',
+        body: 'Hosts that scan the repository load this file with no setup step.',
+        hostsLabel: 'Loads on launch in',
+        compatLabel: '',
+      },
+      'claude-folder': {
+        title: 'Claude Code skill folder',
+        body: 'A byte-identical mirror of the canonical file; Cursor also reads this folder for compatibility.',
+        hostsLabel: 'Loads on launch in',
+        compatLabel: 'Also reads it',
+      },
+      'server-resource': {
+        title: 'Server resource (Skills over MCP)',
+        body: 'Hosts with Skills over MCP call skills/list on connect and read the same bytes with resources/read. No file copy is needed.',
+        hostsLabel: 'Methods',
+        compatLabel: '',
+      },
+    },
+    packageNote: (path: string) => `The server build copies the skill to ${path}; the console image ships it too.`,
+    honestTitle: 'Pickup in supported hosts only',
+    honestBody: 'Only hosts that scan project skill folders or support Skills over MCP load the skill on connect. Other hosts do not load it automatically. There is nothing to configure by hand.',
   },
 }

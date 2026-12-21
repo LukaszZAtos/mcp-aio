@@ -1855,4 +1855,42 @@ export const lazyPl: LazyCopy = {
       conformance: 'PR zgodno\u015bci #632',
     },
   },
+  agentSkill: {
+    eyebrow: 'Umiej\u0119tno\u015b\u0107 agenta · start bez konfiguracji',
+    title: 'Repozytorium dostarcza umiej\u0119tno\u015b\u0107, kt\u00f3r\u0105 agent wczytuje przy starcie',
+    sub: (tools: number, groups: number, profiles: number, gatewayTools: number, p: string) =>
+      `Standardowa umiej\u0119tno\u015b\u0107 agenta daje od razu to, czego trzeba: po\u0142\u0105czenie bez konfiguracji, profil ${p} (${gatewayTools} narz\u0119dzi z ${tools} w ${groups} grupach i ${profiles} profilach) oraz szukanie narz\u0119dzi przez tool_search. Nic nie trzeba konfigurowa\u0107 r\u0119cznie.`,
+    learnTitle: 'Co agent ju\u017c wie',
+    learnIntro: 'Umiej\u0119tno\u015b\u0107 uczy ca\u0142ej p\u0119tli przed pierwszym wywo\u0142aniem, wi\u0119c nowa sesja nie zaczyna od zera.',
+    learnPoints: [
+      { title: 'Po\u0142\u0105czenie bez konfiguracji', body: 'OAuth na hostowanym punkcie, zapasowe AENV_TOKEN albo lokalne stdio: agent zna wszystkie trzy i wybiera to, kt\u00f3re obs\u0142uguje host.' },
+      { title: 'Wyb\u00f3r w\u0142a\u015bciwego profilu', body: 'Zacznij od gateway i rozszerzaj tylko wtedy, gdy zadanie tego wymaga. Nieznany profil zwraca b\u0142\u0105d, a nie stan full.' },
+      { title: 'Szukanie narz\u0119dzi przez tool_search', body: 'Najpierw szukaj, potem czytaj schemat przez tool_describe i wywo\u0142uj przez tool_dispatch lub code_mode_exec. Umiej\u0119tno\u015b\u0107 m\u00f3wi agentowi, \u017ceby nigdy nie zgadywa\u0142 nazwy narz\u0119dzia.' },
+    ],
+    pathsTitle: 'Jak agent j\u0105 odbiera',
+    pathsIntro: (count: number, hosts: number) => `${count} \u015bcie\u017cki odbioru i ${hosts} host\u00f3w: te same bajty umiej\u0119tno\u015bci, bez r\u0119cznego kopiowania.`,
+    pickup: {
+      'agents-folder': {
+        title: 'Folder umiej\u0119tno\u015bci projektu',
+        body: 'Hosty, kt\u00f3re skanuj\u0105 repozytorium, wczytuj\u0105 ten plik bez \u017cadnego kroku konfiguracji.',
+        hostsLabel: 'Wczytuj\u0105 przy starcie',
+        compatLabel: '',
+      },
+      'claude-folder': {
+        title: 'Folder umiej\u0119tno\u015bci Claude Code',
+        body: 'Identyczny bajtowo mirror pliku kanonicznego; Cursor czyta ten folder tak\u017ce dla zgodno\u015bci.',
+        hostsLabel: 'Wczytuj\u0105 przy starcie',
+        compatLabel: 'Czyta te\u017c',
+      },
+      'server-resource': {
+        title: 'Zas\u00f3b serwera (Skills over MCP)',
+        body: 'Hosty ze Skills over MCP wo\u0142aj\u0105 skills/list przy po\u0142\u0105czeniu i czytaj\u0105 te same bajty przez resources/read. Kopiowanie pliku nie jest potrzebne.',
+        hostsLabel: 'Metody',
+        compatLabel: '',
+      },
+    },
+    packageNote: (path: string) => `Build serwera kopiuje umiej\u0119tno\u015b\u0107 do ${path}; obraz konsoli te\u017c j\u0105 zawiera.`,
+    honestTitle: 'Odbi\u00f3r tylko w obs\u0142ugiwanych hostach',
+    honestBody: 'Tylko hosty, kt\u00f3re skanuj\u0105 foldery umiej\u0119tno\u015bci projektu albo obs\u0142uguj\u0105 Skills over MCP, wczytuj\u0105 umiej\u0119tno\u015b\u0107 przy po\u0142\u0105czeniu. Inne hosty nie wczytuj\u0105 jej automatycznie. Nic nie trzeba konfigurowa\u0107 r\u0119cznie.',
+  },
 }

@@ -1849,4 +1849,42 @@ export const lazyFr: LazyCopy = {
       conformance: 'PR de conformité #632',
     },
   },
+  agentSkill: {
+    eyebrow: 'Compétence d’agent · démarrage sans configuration',
+    title: 'Le dépôt fournit une compétence que votre agent charge au démarrage',
+    sub: (tools: number, groups: number, profiles: number, gatewayTools: number, p: string) =>
+      `Une compétence d’agent standard donne tout de suite à l’agent ce qu’il faut : se connecter sans configuration, choisir le profil ${p} (${gatewayTools} outils sur ${tools} dans ${groups} groupes et ${profiles} profils) et trouver des outils avec tool_search. Rien à configurer à la main.`,
+    learnTitle: 'Ce que l’agent sait déjà',
+    learnIntro: 'La compétence enseigne toute la boucle avant le premier appel, pour qu’une nouvelle session ne reparte pas de zéro.',
+    learnPoints: [
+      { title: 'Se connecter sans configuration', body: 'OAuth sur le point d’accès hébergé, le repli AENV_TOKEN ou stdio local : l’agent connaît les trois et choisit celui que l’hôte prend en charge.' },
+      { title: 'Choisir le bon profil', body: 'Commencez sur gateway et élargissez seulement quand une tâche le demande. Un profil inconnu renvoie une erreur au lieu de retomber sur full.' },
+      { title: 'Trouver des outils avec tool_search', body: 'Cherchez d’abord, lisez le schéma avec tool_describe, puis appelez avec tool_dispatch ou code_mode_exec. La compétence dit à l’agent de ne jamais deviner un nom d’outil.' },
+    ],
+    pathsTitle: 'Comment un agent la récupère',
+    pathsIntro: (count: number, hosts: number) => `${count} chemins de récupération et ${hosts} hôtes : les mêmes octets de compétence, sans copie à la main.`,
+    pickup: {
+      'agents-folder': {
+        title: 'Dossier de compétences du projet',
+        body: 'Les hôtes qui analysent le dépôt chargent ce fichier sans étape de configuration.',
+        hostsLabel: 'Chargé au démarrage dans',
+        compatLabel: '',
+      },
+      'claude-folder': {
+        title: 'Dossier de compétences Claude Code',
+        body: 'Un miroir identique octet pour octet du fichier canonique ; Cursor lit aussi ce dossier pour la compatibilité.',
+        hostsLabel: 'Chargé au démarrage dans',
+        compatLabel: 'Le lit aussi',
+      },
+      'server-resource': {
+        title: 'Ressource du serveur (Skills over MCP)',
+        body: 'Les hôtes avec Skills over MCP appellent skills/list à la connexion et lisent les mêmes octets avec resources/read. Aucune copie de fichier n’est nécessaire.',
+        hostsLabel: 'Méthodes',
+        compatLabel: '',
+      },
+    },
+    packageNote: (path: string) => `La compilation du serveur copie la compétence vers ${path} ; l’image de console l’inclut aussi.`,
+    honestTitle: 'Récupération dans les hôtes pris en charge uniquement',
+    honestBody: 'Seuls les hôtes qui analysent les dossiers de compétences du projet ou prennent en charge Skills over MCP chargent la compétence à la connexion. Les autres hôtes ne la chargent pas automatiquement. Rien n’est à configurer à la main.',
+  },
 }

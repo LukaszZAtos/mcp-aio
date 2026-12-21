@@ -1,0 +1,78 @@
+{
+  "generatedBy": "scripts/agent-skill-data.mjs",
+  "sources": {
+    "skill": ".agents/skills/mcp-aio/SKILL.md",
+    "claudeSkill": ".claude/skills/mcp-aio/SKILL.md",
+    "docs": "console/docs/agent-skill.md",
+    "toolsCatalog": "src/tools-catalog.generated.json",
+    "profileData": "src/profile-data.ts"
+  },
+  "skill": {
+    "name": "mcp-aio",
+    "canonical": ".agents/skills/mcp-aio/SKILL.md",
+    "mirror": ".claude/skills/mcp-aio/SKILL.md",
+    "identical": true,
+    "lineCount": 203,
+    "maxLines": 500,
+    "sha256": "1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7",
+    "packagePath": "dist-server/skills/mcp-aio/SKILL.md"
+  },
+  "server": {
+    "tools": 382,
+    "groups": 52,
+    "profiles": 7,
+    "defaultProfile": "gateway",
+    "gatewayTools": 5,
+    "profileCounts": {
+      "gateway": 5,
+      "minimal": 21,
+      "coding": 40,
+      "orchestrator": 57,
+      "research": 180,
+      "ops": 227,
+      "full": 382
+    },
+    "searchTool": "tool_search",
+    "describeTool": "tool_describe",
+    "dispatchTool": "tool_dispatch",
+    "codeModeTool": "code_mode_exec",
+    "endpoint": "https://mcp.zielu.uk/mcp?profile=gateway",
+    "stdioCommand": "node console/dist-server/stdio.mjs --profile gateway"
+  },
+  "pickup": [
+    {
+      "id": "agents-folder",
+      "kind": "folder",
+      "path": ".agents/skills/mcp-aio/SKILL.md",
+      "hosts": [
+        "Codex",
+        "Cursor",
+        "GitHub Copilot",
+        "VS Code",
+        "Gemini CLI",
+        "OpenCode"
+      ]
+    },
+    {
+      "id": "claude-folder",
+      "kind": "folder",
+      "path": ".claude/skills/mcp-aio/SKILL.md",
+      "hosts": [
+        "Claude Code"
+      ],
+      "alsoReadBy": [
+        "Cursor"
+      ]
+    },
+    {
+      "id": "server-resource",
+      "kind": "resource",
+      "path": "skill://mcp-aio/mcp-aio/SKILL.md",
+      "methods": [
+        "skills/list",
+        "resources/read"
+      ]
+    }
+  ],
+  "docs": "console/docs/agent-skill.md"
+}
