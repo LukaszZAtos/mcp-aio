@@ -197,8 +197,17 @@ No rewrite was applied. This task changes no tool schema bytes.
 
 ## 6. CI
 
-The push to `main` triggers CI automatically. The observed CI runs are recorded
-here after the push completes.
+Commit `2291db58` (`R436: scan host schema compatibility`) was pushed to
+`main`; the push triggered all five workflows automatically with no manual
+dispatch. Final observed results:
+
+| Workflow | Run | Result |
+| --- | --- | --- |
+| CI | [50923633464](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50923633464) | success; all 23/23 jobs passed, including `Operator console`, `Node 20`, `Node 22`, `Node 24`, `Documentation claims`, `Dependency and surface scan`, `Agent UX evaluation`, `Packed tarball`, `Real Chromium`, `Real Docker`, `Site release sync` and `Console widths` |
+| Server startup and memory gate | [50923633548](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50923633548) | success |
+| Distribution | [50923633477](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50923633477) | success |
+| Lighthouse | [50923633443](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50923633443) | success |
+| Site version | [50923633583](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50923633583) | failure only in the two known deploy-token jobs: `Deploy production site` failed step `Deploy with Freebuff Sites`; `Page against the repository` failed step `Live site build matches main (blocking)`. Both need the missing Freebuff Sites production deploy credential and were not touched. |
 
 ## 6a. Rebase note
 
