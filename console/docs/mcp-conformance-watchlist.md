@@ -4,7 +4,7 @@ Review date: **2026-12-20**. Pinned conformance baseline: **@modelcontextprotoco
 
 Machine-readable data: [`mcp-conformance-watchlist.json`](mcp-conformance-watchlist.json). The checker is `console/scripts/mcp-conformance-watchlist.mts`; the existing suite test is section 12c in `console/tests/transport-conformance.test.ts`.
 
-This watchlist tracks the 36 SEP-3371 requirements in conformance PR #632. It is a watchlist, not an implementation: no product tool, group, workflow job, threshold or version changed. D15 (whether a conformance job runs in CI) stays open, so the live suite stays manual.
+This watchlist tracks the 36 SEP-3371 requirements in conformance PR #632. It also records one related watched pull request, conformance PR #521 (Events conformance suite for SEP-3415), kept outside the 36 requirement counts. It is a watchlist, not an implementation: no product tool, group, workflow job, threshold or version changed. D15 (whether a conformance job runs in CI) stays open, so the live suite stays manual.
 
 ## State and dates (accessed 2026-12-20)
 
@@ -13,6 +13,15 @@ This watchlist tracks the 36 SEP-3371 requirements in conformance PR #632. It is
 - The pinned 0.2.0 baseline stays one entry (`scripts/mcp-conformance-expected-failures.yaml`); PR #632 is not in 0.2.0.
 - SEP-3371 constrains SDK APIs, not the wire format. The earliest possible binding date is **2027-03-30** (next specification release; soft freeze 2027-01-15, SDK beta 2027-02-13, hard freeze 2027-02-28), only if SEP-3371 is Final and included before soft freeze. PR #632 and the PR body say 2.6.0 failures are not required until the March 2027 specification. Next review: **2027-01-08**.
 - Sources: [SEP PR #3371](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371), [conformance PR #632](https://github.com/modelcontextprotocol/conformance/pull/632), [requirements YAML @ 40edbdd](https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml), [scenario checks @ 40edbdd](https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts), [conformance 0.2.0](https://github.com/modelcontextprotocol/conformance/releases/tag/v0.2.0), [2027-03-30 timeline](https://voting.modelcontextprotocol.io/p/releases/2027-03-30), [release cycle](https://blog.modelcontextprotocol.io/posts/mcp-release-cycle).
+
+## Related watched pull requests
+
+This row is separate from the 36 SEP-3371 requirements and does not change the
+one-entry 0.2.0 baseline or the requirement counts.
+
+| PR | Title | Requirement | State | Updated | Source |
+| --- | --- | --- | --- | --- | --- |
+| PR #521 | feat(sep-3415): Conformance suite for triggers and events | Events conformance suite for SEP-3415 (MCP Events): a requirement-traceability YAML and five server scenarios (`events-discovery`, `events-poll`, `events-push`, `events-webhook`, `events-webhook-delivery`) that score an implementation against the Events extension and include negative controls. Not in pinned 0.2.0; the live suite stays manual while D15 is open. | open, not merged | 2026-12-17 | [https://github.com/modelcontextprotocol/conformance/pull/521](https://github.com/modelcontextprotocol/conformance/pull/521) |
 
 ## Requirement rows
 

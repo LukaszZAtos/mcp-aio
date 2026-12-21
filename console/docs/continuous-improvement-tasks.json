@@ -467,7 +467,7 @@
     {
       "round": 37,
       "planned": 7,
-      "landed": 4,
+      "landed": 5,
       "tasks": [
         {
           "taskIds": ["T140"],
@@ -525,9 +525,15 @@
           "r": "R416",
           "class": "process/CI",
           "planned": true,
-          "status": "planned",
-          "summary": "Events conformance PR #521 watch row and parser check; keep the pinned 0.2.0 baseline and manual live suite",
-          "tests": ["watchlist row records PR #521 and updated date 2026-12-17", "pinned 0.2.0 baseline stays one entry", "no workflow job added while D15 is open"],
+          "status": "landed",
+          "summary": "Events conformance PR #521 watch row and parser check; keep the pinned 0.2.0 baseline and manual live suite; shipped in round 37 fifth delivery",
+          "tests": [
+            "watchlist row records PR #521 with the real title, link, SEP-3415 Events requirement and updated date 2026-12-17",
+            "watchlist doc row matches the JSON row",
+            "pinned 0.2.0 baseline stays one entry",
+            "no workflow job added while D15 is open",
+            "parser rejects a PR #521 row with a wrong date or missing row"
+          ],
           "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
         },
         {
@@ -585,7 +591,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted), T141/R413 in the second delivery (stored trace, interaction-log and outcome query outputs marked untrusted), T142/R414 in the third delivery (offline guard for upstream federation exact URL binding, redirect refusal, no OAuth discovery fetch and no credential forwarding) and T143/R415 in the fourth delivery (MCP Apps view action guard: no download-file or openLink action, no navigation bypass and no file action for a host without approval capability). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+      "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted), T141/R413 in the second delivery (stored trace, interaction-log and outcome query outputs marked untrusted), T142/R414 in the third delivery (offline guard for upstream federation exact URL binding, redirect refusal, no OAuth discovery fetch and no credential forwarding), T143/R415 in the fourth delivery (MCP Apps view action guard: no download-file or openLink action, no navigation bypass and no file action for a host without approval capability), and T144/R416 in the fifth delivery (Events conformance PR #521 watch row in the watchlist doc and JSON, with a deterministic parser check that pins the PR title, link and updated date 2026-12-17 and keeps the one-entry 0.2.0 baseline and no workflow job while D15 is open). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }

@@ -1882,6 +1882,37 @@ async function main(): Promise<void> {
       assert.match(watchlistDoc, /0\.2\.0/)
       assert.match(watchlistDoc, /19 tested, 11 not testable over the wire, 6 left out by choice/)
 
+      // R416: related watch row for Events conformance PR #521, separate from
+      // the 36 SEP-3371 requirements and the one-entry 0.2.0 baseline.
+      assert.equal(watchlist.relatedPullRequests.length, 1, 'one related watch row for PR #521')
+      const pr521 = watchlist.relatedPullRequests[0]
+      assert.equal(pr521.number, 521)
+      assert.equal(pr521.url, 'https://github.com/modelcontextprotocol/conformance/pull/521')
+      assert.equal(pr521.title, 'feat(sep-3415): Conformance suite for triggers and events')
+      assert.equal(pr521.updatedAt, '2026-12-17', 'PR #521 updated date is pinned to 2026-12-17')
+      assert.equal(pr521.sep, 3415)
+      assert.equal(pr521.inPinnedBaseline, false)
+      assert.equal(pr521.liveSuiteManual, true)
+      assert.equal(pr521.workflowJobAdded, false)
+      assert.match(pr521.requirement, /SEP-3415/)
+      assert.match(pr521.requirement, /Events/)
+      assert.equal(watchlist.watch.pinnedBaseline.entries, 1, 'pinned 0.2.0 baseline stays a single entry')
+      const pr521Row = watchlistDoc.split('\n').find((line) => /^\|\s*PR #521\s*\|/.test(line)) ?? ''
+      assert.ok(pr521Row, 'watchlist doc has the PR #521 row')
+      assert.ok(pr521Row.includes(pr521.title), 'doc row carries the real PR #521 title')
+      assert.ok(pr521Row.includes(pr521.url), 'doc row links PR #521')
+      assert.ok(pr521Row.includes(pr521.updatedAt), 'doc row carries the 2026-12-17 updated date')
+      const wrongPrDate = structuredClone(watchlist)
+      wrongPrDate.relatedPullRequests[0].updatedAt = '2026-12-18'
+      const rejectedPrDate = checkConformanceWatchlist(wrongPrDate)
+      assert.equal(rejectedPrDate.ok, false, 'PR #521 with a wrong updated date is rejected')
+      assert.ok(rejectedPrDate.errors.some((error) => error.includes('PR #521 updatedAt must be the pinned date 2026-12-17')))
+      const missingPr = structuredClone(watchlist)
+      missingPr.relatedPullRequests = []
+      const rejectedMissingPr = checkConformanceWatchlist(missingPr)
+      assert.equal(rejectedMissingPr.ok, false, 'missing PR #521 watch row is rejected')
+      assert.ok(rejectedMissingPr.errors.some((error) => error.includes('conformance PR #521')))
+
       const tsxPath = join(consoleRoot, 'node_modules', '.bin', 'tsx')
       const cli = spawnSync(tsxPath, [join(consoleRoot, 'scripts', 'mcp-conformance-watchlist.mts'), '--check'], {
         cwd: consoleRoot,

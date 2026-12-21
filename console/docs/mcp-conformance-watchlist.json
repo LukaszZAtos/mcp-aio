@@ -95,6 +95,31 @@
       }
     ]
   },
+  "relatedPullRequests": [
+    {
+      "number": 521,
+      "repository": "modelcontextprotocol/conformance",
+      "url": "https://github.com/modelcontextprotocol/conformance/pull/521",
+      "title": "feat(sep-3415): Conformance suite for triggers and events",
+      "sep": 3415,
+      "state": "open",
+      "merged": false,
+      "updatedAt": "2026-12-17",
+      "requirement": "Events conformance suite for SEP-3415 (MCP Events): a requirement-traceability YAML and five server scenarios (events-discovery, events-poll, events-push, events-webhook, events-webhook-delivery) that score an implementation against the Events extension and include negative controls.",
+      "inPinnedBaseline": false,
+      "liveSuiteManual": true,
+      "workflowJobAdded": false,
+      "areas": [
+        "discovery",
+        "events",
+        "auth"
+      ],
+      "sources": [
+        "https://github.com/modelcontextprotocol/conformance/pull/521",
+        "https://github.com/modelcontextprotocol/conformance/releases/tag/v0.2.0"
+      ]
+    }
+  ],
   "counts": {
     "total": 36,
     "tested": 19,

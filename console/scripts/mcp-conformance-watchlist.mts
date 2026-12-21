@@ -1,8 +1,10 @@
 #!/usr/bin/env tsx
 /**
  * R408 / T136: parser and checker for the SEP-3371 conformance requirement
- * watchlist (PR #632). The watchlist is documentation data only; this script
- * changes no baseline, workflow or product behavior.
+ * watchlist (PR #632). R416 / T144 adds the related watched row for Events
+ * conformance PR #521 and pins its PR page facts and updated date. The
+ * watchlist is documentation data only; this script changes no baseline,
+ * workflow or product behavior.
  *
  * Usage (from console/):
  *   npx tsx scripts/mcp-conformance-watchlist.mts --check
@@ -53,6 +55,23 @@ export interface WatchlistRequirement {
   excludedReason?: string
 }
 
+export interface WatchlistPullRequest {
+  number: number
+  repository: string
+  url: string
+  title: string
+  sep: number
+  state: string
+  merged: boolean
+  updatedAt: string
+  requirement: string
+  inPinnedBaseline: boolean
+  liveSuiteManual: boolean
+  workflowJobAdded: boolean
+  areas: WatchlistArea[]
+  sources: string[]
+}
+
 export interface ConformanceWatchlist {
   schemaVersion: number
   task: string
@@ -94,6 +113,7 @@ export interface ConformanceWatchlist {
     watched: number
     resolved: number
   }
+  relatedPullRequests: WatchlistPullRequest[]
   requirements: WatchlistRequirement[]
 }
 
@@ -255,6 +275,92 @@ export function checkConformanceWatchlist(
         }
         if (!source || typeof source.accessedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(source.accessedAt)) {
           errors.push(`source needs an accessedAt date: ${String(source?.label)}`)
+        }
+      }
+    }
+  }
+
+  const relatedPullRequests = Array.isArray(data.relatedPullRequests) ? data.relatedPullRequests : []
+  const seenPullRequests = new Set<number>()
+  for (const row of relatedPullRequests) {
+    if (!row || typeof row !== 'object') {
+      errors.push('relatedPullRequests row must be an object')
+      continue
+    }
+    if (!Number.isInteger(row.number) || row.number <= 0) {
+      errors.push(`relatedPullRequests row has invalid number: ${String(row.number)}`)
+    } else if (seenPullRequests.has(row.number)) {
+      errors.push(`relatedPullRequests duplicate PR #${row.number}`)
+    } else {
+      seenPullRequests.add(row.number)
+    }
+    if (typeof row.url !== 'string' || !/^https:\/\//.test(row.url)) {
+      errors.push(`relatedPullRequests PR #${String(row.number)} needs an https URL`)
+    }
+    if (typeof row.title !== 'string' || row.title.trim() === '') {
+      errors.push(`relatedPullRequests PR #${String(row.number)} needs a title`)
+    }
+    if (typeof row.updatedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.updatedAt)) {
+      errors.push(`relatedPullRequests PR #${String(row.number)} needs an updatedAt date`)
+    }
+    if (typeof row.requirement !== 'string' || row.requirement.trim() === '') {
+      errors.push(`relatedPullRequests PR #${String(row.number)} needs a requirement`)
+    }
+    if (row.inPinnedBaseline !== false) {
+      errors.push(`relatedPullRequests PR #${String(row.number)} must not be in the pinned baseline`)
+    }
+    if (row.liveSuiteManual !== true) {
+      errors.push(`relatedPullRequests PR #${String(row.number)} must keep the live suite manual`)
+    }
+    if (row.workflowJobAdded !== false) {
+      errors.push(`relatedPullRequests PR #${String(row.number)} must not add a workflow job`)
+    }
+    if (!Array.isArray(row.areas) || row.areas.length === 0) {
+      errors.push(`relatedPullRequests PR #${String(row.number)} needs server areas`)
+    } else {
+      for (const area of row.areas) {
+        if (!(WATCHLIST_AREAS as readonly string[]).includes(area)) {
+          errors.push(`relatedPullRequests PR #${String(row.number)}: unknown server area ${String(area)}`)
+        }
+      }
+    }
+    if (!Array.isArray(row.sources) || !row.sources.some((url) => typeof url === 'string' && url.includes(`/pull/${row.number}`))) {
+      errors.push(`relatedPullRequests PR #${String(row.number)} sources must link the PR`)
+    }
+  }
+  const pr521Rows = relatedPullRequests.filter((row) => row && row.number === 521)
+  if (pr521Rows.length !== 1) {
+    errors.push(`relatedPullRequests must contain exactly one watched row for conformance PR #521, found ${pr521Rows.length}`)
+  }
+  const pr521 = pr521Rows[0]
+  if (pr521) {
+    if (pr521.url !== 'https://github.com/modelcontextprotocol/conformance/pull/521') {
+      errors.push(`PR #521 url must be the conformance PR #521 link, found ${String(pr521.url)}`)
+    }
+    if (pr521.title !== 'feat(sep-3415): Conformance suite for triggers and events') {
+      errors.push(`PR #521 title must match the PR page, found ${String(pr521.title)}`)
+    }
+    if (pr521.updatedAt !== '2026-12-17') {
+      errors.push(`PR #521 updatedAt must be the pinned date 2026-12-17, found ${String(pr521.updatedAt)}`)
+    }
+    if (pr521.sep !== 3415) errors.push(`PR #521 sep must be 3415, found ${String(pr521.sep)}`)
+    if (!Array.isArray(pr521.areas) || !pr521.areas.includes('events')) {
+      errors.push('PR #521 areas must include events')
+    }
+    if (typeof pr521.requirement !== 'string' || !/SEP-3415/.test(pr521.requirement) || !/events/i.test(pr521.requirement)) {
+      errors.push('PR #521 requirement must name SEP-3415 and the Events extension')
+    }
+    const docPath = join(consoleDir, 'docs', 'mcp-conformance-watchlist.md')
+    if (existsSync(docPath)) {
+      const doc = readFileSync(docPath, 'utf8')
+      const rowLine = doc.split(/\r?\n/).find((line) => /^\|\s*PR #521\s*\|/.test(line))
+      if (!rowLine) {
+        errors.push('watchlist doc is missing the PR #521 row')
+      } else {
+        for (const fact of [pr521.title, pr521.url, pr521.updatedAt]) {
+          if (typeof fact === 'string' && !rowLine.includes(fact)) {
+            errors.push(`watchlist doc PR #521 row is missing: ${fact}`)
+          }
         }
       }
     }
