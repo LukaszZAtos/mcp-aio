@@ -606,7 +606,7 @@
     {
       "round": 38,
       "planned": 7,
-      "landed": 4,
+      "landed": 5,
       "tasks": [
         {
           "taskIds": [
@@ -689,12 +689,13 @@
           "r": "R425",
           "class": "metadata/adopt",
           "planned": true,
-          "status": "planned",
-          "summary": "Skills over MCP host availability: Claude Code 2.1.353 GA, OpenCode 2.6.0 server skills by default, Codex 0.179.0 skills list, dated in agent-skill and host guidance",
+          "status": "landed",
+          "summary": "Skills over MCP host availability: Claude Code 2.1.353 GA, OpenCode 2.6.0 server skills by default, Codex 0.179.0 local skills, dated per-host table in host-capabilities, host pages and agent-skill; shipped in round 38 fifth delivery",
           "tests": [
-            "dated Claude Code 2.1.353 GA note",
-            "dated OpenCode 2.6.0 and Codex 0.179.0 notes",
-            "20 hosts and setup defaults unchanged"
+            "dated Claude Code 2.1.353 GA note in host-capabilities, host page and agent-skill",
+            "dated OpenCode 2.6.0 and Codex 0.179.0 notes with project skill folder and Skills over MCP answers for all 20 hosts",
+            "offline check fails when a host claims skill support without a dated source or when matrix, host-capabilities table and host page disagree",
+            "20 hosts, host ids, setup defaults and served skill bytes unchanged"
           ],
           "gates": [
             "cd console && npm test",
@@ -826,7 +827,7 @@
         }
       ],
       "fixes": ["R423"],
-      "notes": "Round 38 is planned from console/docs/research/round38-2026-12.md after round 37 closed (T146/R418 landed upstream; owner decisions open). 10 tasks T150-T159 (R422-R431): 7 planned build-queue tasks T150-T156 and 3 owner-decision tasks T157-T159 (D4/D10 publish, D40 memory egress, D23 call statements) kept out of the build queue with planned=false and status owner_decision. T150/R422 landed in the round 38 first delivery (negative PKCE authorization request checks from conformance PR #641 in the existing oauth-discovery suite; no product defect found, no product code change). T152/R424 landed in the second delivery (Events Mcp-Name minimum client SDK 2.6.0 dated note in events.md and client-compatibility.md with an offline doc check in the existing events-extension suite; no product code change). T154/R426 landed in the fourth delivery (Connected but no tools checklist in self-setup.md with five causes, doctor coverage limits, gateway profile pointer and dated sources, plus an offline doc check in the existing site-start-data suite; no product code change). T151/R423 landed in the third delivery: audited all 382 tools against @ai-sdk/mcp 2.0.120 (readOnlyHint === true || idempotentHint === true), fixed repeated memory_set append to return duplicate without writing, pinned exact annotation keys, rule parity, generated Retry safety text, counts and side-effect guards in tool-surface.test.ts and failure-recovery.test.ts, and recorded six manifest-frozen annotation exceptions for the next release decision (workflow_dojo_routing_flowchart, mcp_fleet_health_probe, mcp_fleet_heartbeat_poll, ai_complete, ai_provider_test, mcp_apps_status). Classes: 2 guard/test (T150, T151), 1 evidence/docs (T152), 4 metadata/adopt (T153-T156); evidence/docs + process/CI total 1. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+      "notes": "Round 38 is planned from console/docs/research/round38-2026-12.md after round 37 closed (T146/R418 landed upstream; owner decisions open). 10 tasks T150-T159 (R422-R431): 7 planned build-queue tasks T150-T156 and 3 owner-decision tasks T157-T159 (D4/D10 publish, D40 memory egress, D23 call statements) kept out of the build queue with planned=false and status owner_decision. T150/R422 landed in the round 38 first delivery (negative PKCE authorization request checks from conformance PR #641 in the existing oauth-discovery suite; no product defect found, no product code change). T152/R424 landed in the second delivery (Events Mcp-Name minimum client SDK 2.6.0 dated note in events.md and client-compatibility.md with an offline doc check in the existing events-extension suite; no product code change). T154/R426 landed in the fourth delivery (Connected but no tools checklist in self-setup.md with five causes, doctor coverage limits, gateway profile pointer and dated sources, plus an offline doc check in the existing site-start-data suite; no product code change). T151/R423 landed in the third delivery: audited all 382 tools against @ai-sdk/mcp 2.0.120 (readOnlyHint === true || idempotentHint === true), fixed repeated memory_set append to return duplicate without writing, pinned exact annotation keys, rule parity, generated Retry safety text, counts and side-effect guards in tool-surface.test.ts and failure-recovery.test.ts, and recorded six manifest-frozen annotation exceptions for the next release decision (workflow_dojo_routing_flowchart, mcp_fleet_health_probe, mcp_fleet_heartbeat_poll, ai_complete, ai_provider_test, mcp_apps_status). T153/R425 landed in the fifth delivery (dated per-host skills availability table in host-capabilities.md with project skill folders and Skills over MCP values for all 20 hosts, matching host pages and matrix Skills column, Claude Code 2.1.353 GA, OpenCode 2.6.0 server skills by default, Codex 0.179.0 local skills, VS Code Skills over MCP partial; offline host-smoke check rejects an undated support claim or a matrix/host page disagreement; no host or setup default change). Classes: 2 guard/test (T150, T151), 1 evidence/docs (T152), 4 metadata/adopt (T153-T156); evidence/docs + process/CI total 1. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }

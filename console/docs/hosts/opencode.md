@@ -68,6 +68,7 @@ The first form prints the `mcp.servers` JSON snippet with `type: "remote"`, the 
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP yes; `.opencode/skills/`, `.agents/skills/`, `.claude/skills/`; 2.6.0+ exposes server skills as `<server>:<skill>` by default, reads nothing until use and checks size and digest (source: OpenCode 2.6.0 2026-12-17; OpenCode skills docs and changelog read 2026-12-21).
 - Versions: min 2.4.0, verified 2.6.4 (2026-12-18). 2.6.4 accepts Microsoft
   Entra multi-tenant `{tenantid}` issuer templates during MCP OAuth discovery
   and keeps recent workspace MCP connections for a 10 s grace window.

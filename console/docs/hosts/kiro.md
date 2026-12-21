@@ -155,6 +155,7 @@ The server still broadcasts the notification.
 
 ## Host support (2026-12-18)
 
+- Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP yes; Workspace `.kiro/skills/` (and `.agents/skills/` in CLI 3.7.1+); MCP skills as `mcp/<server>::<skill>` since CLI 3.7.0 with load approval (source: Kiro Agent Skills docs read 2026-12-21; Kiro CLI 3.10.3).
 - Versions: min Kiro CLI 3.10.1 / Kiro IDE 1.7.2, verified Kiro CLI 3.10.3.
 - Extensions: Apps partial (Kiro Crew only); Client Credentials yes (CLI
   3.10.1+, IDE 1.7.2); EMA yes; Skills yes (CLI 3.7.0+); Tasks yes (CLI 3.6.0+);

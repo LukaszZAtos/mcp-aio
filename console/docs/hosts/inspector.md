@@ -115,6 +115,7 @@ node agent-env-mcp-server/dist/index.js config inspector --oauth
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP yes; Modern or auto era only; `skills/list`, `skills/get`, digest and frontmatter checks; no local project skill folder source (source: Inspector 2.20.0 2026-12-18; Inspector docs read 2026-12-21).
 - Versions: min 2.19.0, verified 2.20.0 (published 2026-12-18; no newer
   release was listed on 2026-12-21).
 - Extensions: Apps yes; Client Credentials no (PR #3655); EMA yes; Skills

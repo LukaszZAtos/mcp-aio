@@ -35,6 +35,7 @@ The first form prints the `extensions` YAML block with `type: streamable_http`, 
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP no; `.agents/skills/` project and `~/.agents/skills/`; reads `.goose/skills/` and `.claude/skills/` for compatibility; v1.64.0 has no Skills over MCP (source: Goose skills docs read 2026-12-21; Goose v1.64.0 2026-12-17).
 - Versions: min 1.62.0, verified 1.64.0 (2026-12-17). 1.63.0 (2026-12-10)
   changes no MCP discovery. v1.64.0 retries the legacy stdio handshake after
   disconnect (#13956), preserves `CallToolResult._meta` for MCP App tool results

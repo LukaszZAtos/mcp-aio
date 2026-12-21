@@ -48,6 +48,7 @@ Postman has no MCP config file. `config postman` prints the remote URL with the 
 
 ## Host support (2026-12-18)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP partial; Declares `io.modelcontextprotocol/skills` and calls `skills/list` and `skills/get`; no dated source for local project skill folders (source: Postman docs read 2026-12-20; host-matrix read 2026-12-21).
 - Versions: min 12.39.0, verified 12.40.2 (2026-12-09).
 - Extensions: Apps partial; Client Credentials no; EMA no; Skills partial;
   Tasks no; Events yes.

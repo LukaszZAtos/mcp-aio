@@ -56,6 +56,7 @@ The first form prints the `[mcp_servers.mcp-aio]` TOML entry with the remote URL
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP no; `.agents/skills` from CWD up to the repository root; no `skills/list` or `resources/read` for skills; 0.179.0 lists local skills across enabled authorities; plugins bundle skills (source: Codex 0.179.0 2026-12-17; Codex skills docs read 2026-12-21).
 - Versions: min 0.174.0, verified 0.179.0 (published 2026-12-17 UTC; in the
   18 December release wave). 0.179.0 restores MCP tools on later turns after a
   temporary HTTP startup failure (#67948), adds server-name completion for

@@ -69,6 +69,7 @@ The first form prints the `.gemini/settings.json` `mcpServers` entry with `httpU
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP no; Local Agent Skills or extension bundles; no `skills/list` or `skill://` in released 0.74.1 (the SEP-2640 prototype is a community fork) (source: Gemini CLI 0.74.1 2026-12-17; host-matrix read 2026-12-21).
 - Versions: min 0.74.0, verified 0.74.1 (2026-12-17). 0.75.0-preview.1 and
   nightly builds after 2026-12-18 are prereleases and not verified.
 - Extensions: Apps no; Client Credentials no (DCR and `google_credentials`

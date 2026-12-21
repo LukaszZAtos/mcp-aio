@@ -40,6 +40,7 @@ The first form prints the `[mcp_servers.mcp-aio]` TOML entry with the remote URL
 
 ## Host support (2026-12-18)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP no; Skills use the `x.ai/skills/list` protocol, not SEP-2640; no dated source for project skill folders (source: Grok Build 2.0.13 changelog 2026-12-05; host-matrix read 2026-12-21).
 - Versions: min 2.0.9, verified 2.0.15. Unverified on 2026-12-21: the public
   changelog https://x.ai/build/changelog (updated 2026-12-09) lists Grok Build
   2.0.13 (2026-12-05), not 2.0.15.

@@ -50,7 +50,7 @@ it (Microsoft 365 Copilot: no source).
 | Claude Code (`claude-code`) | 2.1.332 | 2.1.353 | no | no | yes | yes | yes | partial (beta) | auto |
 | Codex (`codex`) | 0.174.0 | 0.179.0 | no | no | partial | no | no | no | auto (stdio); legacy on HTTP |
 | Cursor (`cursor`) | 3.33.23 | 3.33.23 | yes | no | no | no | no | no | auto (HTTP); legacy on stdio |
-| VS Code GitHub Copilot (`vscode`) | 1.147.0 | 1.151.1 | yes | no | yes | yes | yes | no | legacy (2025-11-25) |
+| VS Code GitHub Copilot (`vscode`) | 1.147.0 | 1.151.1 | yes | no | yes | partial | yes | no | legacy (2025-11-25) |
 | MCP Inspector (`inspector`) | 2.19.0 | 2.20.0 | yes | no | yes | yes | yes | yes | legacy (use `--protocol-era auto`) |
 | Kiro (`kiro`) | Kiro CLI 3.10.1 / Kiro IDE 1.7.2 | Kiro CLI 3.10.3 | partial | yes | yes | yes | yes | no | auto |
 | Claude Desktop (`claude-desktop`) | 18.35363.2 | 18.35363.2 | yes | no | yes | partial | yes | no | auto (2026-07-28 first; stdio legacy) |
@@ -68,6 +68,21 @@ it (Microsoft 365 Copilot: no source).
 | Postman (`postman`) | 12.39.0 | 12.40.2 | partial | no | no | partial | no | yes | auto |
 | Microsoft 365 Copilot (`microsoft-365-copilot`) | 2026-12-09 | 2026-12-09 | yes | no | no | no | no | no | unknown |
 
+## Skills availability (R425 / T153, read 2026-12-21)
+
+Per-host answers for project skill folders and Skills over MCP (`skills/list`,
+`resources/read`) are in
+[host-capabilities.md](host-capabilities.md#skills-availability-r425--t153-read-2026-12-21),
+with one dated source per host. The extension is SEP-2640 (`io.modelcontextprotocol/skills`,
+Final); Claude Code 2.1.353 (2026-12-18) made Skills from MCP servers generally
+available, OpenCode 2.6.0 (2026-12-17) exposes server skills by default, and
+Codex 0.179.0 (2026-12-17) loads local project skills from `.agents/skills`
+but does not call `skills/list`. VS Code GitHub Copilot moved from Skills
+`yes` to `partial`: the VS Code Agent Skills docs (read 2026-12-21) state that
+Skills from MCP servers is experimental and off by default
+(`chat.agentHost.mcpSkills.enabled`, Copilot harness only). Host count, host
+ids and setup defaults stay unchanged.
+
 ## Dated source reads (R410 / T133, read 2026-12-21)
 
 Each row was checked against its own release page or changelog on 2026-12-21.
@@ -83,7 +98,7 @@ unverified with the reason; it is not guessed.
 | `claude-code` | 2.1.353 | https://github.com/anthropics/claude-code/releases/tag/v2.1.353 | 2026-12-18 | read 2026-12-21 | verified; `mcp_tool` disconnect default, `/mcp` sign-in confirmation and app-only tools notes added |
 | `codex` | 0.179.0 | https://github.com/openai/codex/releases/tag/rust-v0.179.0 and https://github.com/openai/codex/releases/tag/rust-v0.172.0 | 2026-12-17 / 2026-11-24 | read 2026-12-21 | verified; lazy stdio note added (0.172.0, #62366) |
 | `cursor` | 3.33.23 | https://mcpclients.dev/clients/cursor/ | checked 2026-12-08 | read 2026-12-21 | unverified: cursor release notes did not confirm 3.33.23 on 2026-12-21; retained prior mcpclients.dev source |
-| `vscode` | 1.151.1 | https://code.visualstudio.com/updates/v1_151 | 1.151.0 on 2026-12-15; patch 1.151.1 on 2026-12-19 | read 2026-12-21 | verified |
+| `vscode` | 1.151.1 | https://code.visualstudio.com/updates/v1_151 | 1.151.0 on 2026-12-15; patch 1.151.1 on 2026-12-19 | read 2026-12-21 | verified; Skills over MCP partial (experimental opt-in, Agent Skills docs read 2026-12-21) |
 | `inspector` | 2.20.0 | https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0 | 2026-12-18 | read 2026-12-21 | verified; no newer release listed |
 | `kiro` | Kiro CLI 3.10.3 | https://kiro.dev/docs/cli/mcp | not a release page | read 2026-12-21 | unverified: no public release page reachable; kept 3.10.3 from 2026-12-18 |
 | `claude-desktop` | 18.35363.2 | https://claude.com/docs/cowork/changelog | 19.39161.4 on 2026-12-18 | read 2026-12-21 | unverified at 19.39161.4 (not probed); verified build stays 18.35363.2 |

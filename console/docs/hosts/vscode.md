@@ -86,11 +86,15 @@ The first form prints a `.vscode/mcp.json` `servers` entry with `type: "http"` a
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP partial; local project and user skill folders; MCP skills experimental and off by default (chat.agentHost.mcpSkills.enabled, Copilot harness only) (source: VS Code Agent Skills docs read 2026-12-21; 1.151.1 2026-12-19).
 - Versions: min 1.147.0, verified 1.151.1 (2026-12-19 patch). The 1.151.0
   release notes (2026-12-15) add Agent Host features and an off-by-default
   programmatic tool calling preview; they list no MCP protocol change.
-- Extensions: Apps yes; Client Credentials no; EMA yes; Skills yes; Tasks yes;
-  Events no.
+- Extensions: Apps yes; Client Credentials no; EMA yes; Skills partial; Tasks
+  yes; Events no. Skills from MCP servers is experimental and off by default
+  (`chat.agentHost.mcpSkills.enabled`, Copilot harness only); local Agent
+  Skills load from project and user skill folders (Agent Skills docs read
+  2026-12-21).
 - Default protocol era: legacy (2025-11-25); our server answers that era and
   2026-07-28.
 - Sources: [VS Code MCP support](https://mcpclients.dev/clients/vs-code/),

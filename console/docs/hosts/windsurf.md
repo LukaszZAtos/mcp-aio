@@ -69,6 +69,7 @@ The first form prints the `mcpServers` entry with `serverUrl` set to `https://mc
 
 ## Host support (2026-12-19)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP no; No dated source for local project skill folders or Skills over MCP; host-matrix marks Skills not supported (source: Devin Desktop 3.17.16 2026-12-17; host-matrix read 2026-12-21).
 - Versions: min 3.16.16, verified 3.17.16 (2026-12-09; local MCP sign-in and
   registry enforcement).
 - Name: Windsurf is now Devin Desktop (2026-06-02). Host id `windsurf` is kept

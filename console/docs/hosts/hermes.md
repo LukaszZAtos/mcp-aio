@@ -126,6 +126,7 @@ hermes mcp remove mcp-aio
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP no; No dated source for project skill folders or Skills over MCP; host-matrix marks Skills not supported (source: Hermes Agent 1.0.0; host-matrix read 2026-12-21).
 - Versions: min 1.0.0, verified 1.0.0. Latest release v1.0.8 (release
   2026-12-19, published 2026-12-20) was not probed and its release page lists
   no MCP entries, so v1.0.8 is marked unverified and the verified MCP build

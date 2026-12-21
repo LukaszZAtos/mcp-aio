@@ -61,6 +61,7 @@ header values.
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP no; No dated source for project skill folders or Skills over MCP; no skills extension in host-matrix (source: Zed 1.33.0 2026-12-16; host-matrix read 2026-12-21).
 - Versions: min 1.31.0, verified 1.33.0 (2026-12-16, MCP timeout notification
   fix). 1.34.0-pre is a prerelease and not verified.
 - Extensions: Apps no; Client Credentials no (OAuth uses CIMD with a DCR

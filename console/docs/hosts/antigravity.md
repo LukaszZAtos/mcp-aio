@@ -56,6 +56,7 @@ The first form prints the `mcp_config.json` `mcpServers` entry with `serverUrl` 
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP no; No dated source for project skill folders or Skills over MCP; host-matrix marks Skills not supported (source: Antigravity App 2.39.0 / CLI 1.6.1 2026-12-18; host-matrix read 2026-12-21).
 - Versions: min App 2.34.0 / CLI 1.5.26, verified App 2.39.0 / CLI 1.6.1.
   CLI 1.6.1 (2026-12-18) adds Agent Plugins 1.1, validates local plugin and
   MCP OAuth URLs before opening a browser, and adds HTTP/2 keepalive and

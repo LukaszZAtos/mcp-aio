@@ -68,6 +68,7 @@ The first form prints the `mcp.servers` JSON snippet with the remote URL and OAu
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP no; No dated source for project skill folders or Skills over MCP; host-matrix marks Skills not supported (source: OpenClaw 2026.12.17 2026-12-21; host-matrix read 2026-12-21).
 - Versions: min 2026.12.5, verified 2026.12.17 (published 2026-12-21; its
   changelog lists no MCP entries). 2026.12.16 (2026-12-19) lets you review
   complete MCP App messages and file paths before approval, stops a replacement

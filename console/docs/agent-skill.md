@@ -42,6 +42,41 @@ contains the repository MCP AIO skill, the repository playbooks and promoted
 skills only. Candidates, demoted, rejected and secret-bearing skills stay
 unpublished.
 
+## Host availability (read 2026-12-21)
+
+Skills over MCP uses the official Skills extension
+(`io.modelcontextprotocol/skills`, SEP-2640 Final): the server declares the
+`resources` capability and the extension in `server/discover`; clients call
+`skills/list` (and `skills/get`) and read each file with `resources/read`.
+`directoryRead` stays off. Sources read 2026-12-21: the
+[Skills extension overview](https://modelcontextprotocol.io/extensions/skills/overview),
+[Claude Code skills docs](https://code.claude.com/docs/en/skills),
+[OpenCode skills docs](https://opencode.ai/docs/skills/),
+[Codex skills docs](https://developers.openai.com/codex/skills).
+
+- **Claude Code 2.1.353 (2026-12-18):** Skills from MCP servers are
+  generally available; the matrix minimum is 2.1.332 (the docs list 2.1.331
+  and 2.1.347+ for claude.ai connectors). Claude Code also loads project
+  skills from `.claude/skills/<name>/SKILL.md`.
+- **OpenCode 2.6.0 (2026-12-17):** connected MCP servers expose skills as
+  `<server>:<skill>` by default; OpenCode reads nothing until a skill or file
+  is used and checks each file against the listed size and digest. OpenCode
+  also loads `.opencode/skills/`, `.agents/skills/` and `.claude/skills/`
+  project folders.
+- **Codex 0.179.0 (2026-12-17):** Codex loads project skills from
+  `.agents/skills/` from the working directory up to the repository root. It
+  does not call `skills/list` or read skill files over `resources/read`;
+  skills are distributed as local folders or plugins, so Skills over MCP stays
+  `no`.
+- **VS Code GitHub Copilot 1.151.1:** Skills from MCP servers is experimental
+  and off by default (`chat.agentHost.mcpSkills.enabled`, Copilot harness only),
+  so Skills over MCP is `partial`.
+
+The per-host answers for all 20 hosts (project skill folders, Skills over MCP,
+limits and dated source) are in
+[host-capabilities.md](host-capabilities.md#skills-availability-r425--t153-read-2026-12-21).
+No host count, host id, setup default or served skill byte changes.
+
 ## Tests and proof
 
 - `console/tests/agent-skill.test.ts` checks the two files exist and match,

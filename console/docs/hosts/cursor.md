@@ -67,6 +67,7 @@ The first form prints the `.cursor/mcp.json` remote entry for `https://mcp.zielu
 
 ## Host support (2026-12-18)
 
+- Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP no; `.agents/skills/`, `.cursor/skills/`; reads `.claude/skills/` for compatibility; no Skills over MCP (source: Cursor skills docs read 2026-12-21; mcpclients.dev 2026-12-14).
 - Versions: min 3.33.23, verified 3.33.23.
 - Extensions: Apps yes; Client Credentials no; EMA no; Skills no; Tasks no;
   Events no.

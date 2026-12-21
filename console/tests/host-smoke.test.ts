@@ -546,11 +546,14 @@ async function main(): Promise<void> {
   assert.match(capabilityDoc, /Structured output/, 'host-capabilities.md must cover structured output')
   assert.match(capabilityDoc, /undocumented/, 'host-capabilities.md must mark undocumented capabilities')
   assert.match(capabilityDoc, /ext-apps\/issues\/738/, 'host-capabilities.md must cite ext-apps issue #738')
-  const detailHeader = capabilityDoc.split('\n').find((line) => line.startsWith('| Host id |'))
+  const detailStart = capabilityDoc.indexOf('## Per-host detail table')
+  assert.ok(detailStart >= 0, 'host-capabilities.md must have a per-host detail table')
+  const detailText = capabilityDoc.slice(detailStart)
+  const detailHeader = detailText.split('\n').find((line) => line.startsWith('| Host id |'))
   assert.ok(detailHeader, 'host-capabilities.md must have a per-host detail table')
   assert.equal(detailHeader!.split('|').slice(1, -1).length, 10, 'detail table must have 10 columns')
   const detailRows = new Map<string, string[]>()
-  for (const line of capabilityDoc.split('\n')) {
+  for (const line of detailText.split('\n')) {
     const match = /^\|\s*`([a-z0-9-]+)`\s*\|/.exec(line)
     if (!match) continue
     detailRows.set(match[1]!, line.split('|').slice(1, -1).map((cell) => cell.trim()))
@@ -597,6 +600,110 @@ async function main(): Promise<void> {
   )
   assert.equal(Object.keys(HOST_MATRIX).length, 20, 'R417: the host count stays 20')
   assert.equal(SETUP_HOSTS.length, 20, 'R417: SETUP_HOSTS stays 20')
+
+  // R425 (T153): per-host skills availability (project skill folders and
+  // Skills over MCP) is dated read 2026-12-21 in host-capabilities.md, matches
+  // every host page and agrees with the matrix Skills column. A host that
+  // claims yes/partial without a dated source fails.
+  const skillsHeader = '## Skills availability (R425 / T153, read 2026-12-21)'
+  const skillsStart = capabilityDoc.indexOf(skillsHeader)
+  assert.ok(skillsStart >= 0, 'R425: host-capabilities.md must have the Skills availability section (read 2026-12-21)')
+  const skillsEnd = capabilityDoc.indexOf('\n## ', skillsStart + skillsHeader.length)
+  const skillsSection = capabilityDoc.slice(skillsStart, skillsEnd < 0 ? undefined : skillsEnd)
+  const skillValues = new Set(['yes', 'partial', 'no', 'undocumented'])
+  const parseSkillsRows = (section: string): Map<string, string[]> => {
+    const rows = new Map<string, string[]>()
+    for (const line of section.split('\n')) {
+      const match = /^\|\s*`([a-z0-9-]+)`\s*\|/.exec(line)
+      if (!match) continue
+      rows.set(match[1]!, line.split('|').slice(1, -1).map((cell) => cell.trim()))
+    }
+    return rows
+  }
+  const assertSkillsTable = (section: string, label: string): Map<string, string[]> => {
+    const rows = parseSkillsRows(section)
+    assert.equal(rows.size, 20, `${label} must have one row for each of the 20 hosts`)
+    for (const host of SETUP_HOSTS) {
+      const row = rows.get(host)
+      assert.ok(row, `${label} must have a row for ${host}`)
+      assert.equal(row!.length, 5, `${label}: ${host} row must have 5 columns`)
+      assert.ok(skillValues.has(row![1]!), `${label}: ${host} invalid project skill folder value ${row![1]}`)
+      assert.ok(skillValues.has(row![2]!), `${label}: ${host} invalid Skills over MCP value ${row![2]}`)
+      if (row![1] === 'yes' || row![1] === 'partial' || row![2] === 'yes' || row![2] === 'partial') {
+        assert.match(row![4]!, /2026-12-21/, `${label}: ${host} claims skill support without a dated source (read 2026-12-21)`)
+      }
+      assert.match(row![4]!, /\d{4}-\d{2}-\d{2}/, `${label}: ${host} skills row needs a dated source`)
+    }
+    return rows
+  }
+  const skillsRows = assertSkillsTable(skillsSection, 'host-capabilities.md Skills availability')
+  const skillsPagePattern =
+    /^- Skills availability \(read 2026-12-21\): project skill folders ([a-z]+); Skills over MCP ([a-z]+); .+ \(source: .*2026-\d{2}-\d{2}.*\)\.$/
+  const assertSkillsLine = (
+    host: string,
+    pageLine: string,
+    tableRow: string[],
+    matrixEntry: { skills: string },
+  ): void => {
+    const pageMatch = skillsPagePattern.exec(pageLine)
+    assert.ok(pageMatch, `R425: docs/hosts/${host}.md skills availability line is malformed`)
+    assert.equal(pageMatch![1], tableRow[1], `R425: ${host} host page project skill folders (${pageMatch![1]}) disagrees with host-capabilities.md (${tableRow[1]})`)
+    assert.equal(pageMatch![2], tableRow[2], `R425: ${host} host page Skills over MCP (${pageMatch![2]}) disagrees with host-capabilities.md (${tableRow[2]})`)
+    assert.equal(tableRow[2], matrixEntry.skills, `R425: ${host} host-capabilities.md Skills over MCP (${tableRow[2]}) disagrees with matrix (${matrixEntry.skills})`)
+  }
+  let claudeSkillsLine = ''
+  for (const host of SETUP_HOSTS) {
+    const row = skillsRows.get(host)!
+    const entry = hostMatrixEntry(host)
+    const hostSkillsDoc = await readFile(join(process.cwd(), 'docs', 'hosts', `${host}.md`), 'utf8')
+    const skillsLine = hostSkillsDoc.split('\n').find((line) => line.startsWith('- Skills availability (read 2026-12-21):'))
+    assert.ok(skillsLine, `R425: docs/hosts/${host}.md must state Skills availability (read 2026-12-21)`)
+    assertSkillsLine(host, skillsLine!, row, entry)
+    if (host === 'claude-code') claudeSkillsLine = skillsLine!
+  }
+  assert.equal(hostMatrixEntry('vscode').skills, 'partial', 'R425: VS Code Skills over MCP is partial (experimental opt-in)')
+  assert.match(capabilityDoc, /Skills over MCP/, 'R425: host-capabilities.md must cover Skills over MCP')
+  assert.match(capabilityDoc, /Project skill folders/, 'R425: host-capabilities.md must cover project skill folders')
+  assert.match(capabilityDoc, /SEP-2640/, 'R425: host-capabilities.md must cite SEP-2640')
+  assert.match(capabilityDoc, /generally available/, 'R425: host-capabilities.md must state Claude Code 2.1.353 GA')
+  assert.match(capabilityDoc, /OpenCode 2\.6\.0/, 'R425: host-capabilities.md must state OpenCode 2.6.0 server skills by default')
+  assert.match(capabilityDoc, /Codex 0\.179\.0/, 'R425: host-capabilities.md must state Codex 0.179.0 local skills')
+  const agentSkillDoc = await readFile(join(process.cwd(), 'docs', 'agent-skill.md'), 'utf8')
+  assert.match(agentSkillDoc, /## Host availability \(read 2026-12-21\)/, 'R425: docs/agent-skill.md must have the dated Host availability section')
+  assert.match(agentSkillDoc, /Claude Code 2\.1\.353 \(2026-12-18\)/)
+  assert.match(agentSkillDoc, /generally available/)
+  assert.match(agentSkillDoc, /OpenCode 2\.6\.0 \(2026-12-17\)/)
+  assert.match(agentSkillDoc, /Codex 0\.179\.0 \(2026-12-17\)/)
+  assert.match(agentSkillDoc, /does not call `skills\/list`/)
+  assert.match(agentSkillDoc, /VS Code GitHub Copilot 1\.151\.1/)
+  const claudeSkillsRow = skillsRows.get('claude-code')!
+  const claudeSkillsSectionLine = skillsSection.split('\n').find((line) => line.startsWith('| `claude-code` |'))!
+  assert.throws(
+    () => assertSkillsTable(
+      skillsSection.replace(claudeSkillsSectionLine, claudeSkillsSectionLine.replace(/2026-\d{2}-\d{2}/g, 'undated')),
+      'undated skills table',
+    ),
+    /claims skill support without a dated source/,
+    'R425: a host that claims skill support without a dated source must fail',
+  )
+  const hermesSkillsSectionLine = skillsSection.split('\n').find((line) => line.startsWith('| `hermes` |'))!
+  assert.throws(
+    () => assertSkillsTable(skillsSection.replace(hermesSkillsSectionLine, '| `hermes` | undocumented | no | missing source | none |'), 'bad source skills table'),
+    /skills row needs a dated source/,
+    'R425: a skills row without any dated source must fail',
+  )
+  assert.throws(
+    () => assertSkillsLine('claude-code', claudeSkillsLine.replace('project skill folders yes', 'project skill folders no'), claudeSkillsRow, claudeCodeRow),
+    /disagrees with host-capabilities\.md/,
+    'R425: a host page that disagrees with the skills table must fail',
+  )
+  assert.throws(
+    () => assertSkillsLine('claude-code', claudeSkillsLine, claudeSkillsRow, { ...claudeCodeRow, skills: 'no' }),
+    /disagrees with matrix/,
+    'R425: a skills table that disagrees with the matrix must fail',
+  )
+  assert.equal(Object.keys(HOST_MATRIX).length, 20, 'R425: the host count stays 20')
+  assert.equal(SETUP_HOSTS.length, 20, 'R425: SETUP_HOSTS stays 20')
   const startedAt = performance.now()
   const previousHome = process.env.AGENT_ENV_HOME
   const previousWorkspace = process.env.AGENT_ENV_WORKSPACE_DIR

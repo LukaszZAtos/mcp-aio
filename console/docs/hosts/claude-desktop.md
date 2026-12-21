@@ -65,6 +65,7 @@ path, stored URL and auth kind without printing header values. `setup` rejects `
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP partial; Desktop connectors do not deliver Skills over MCP; skills work in Claude Code 2.1.331+ and Claude web/mobile; no local project folder source for the Desktop app (source: Claude changelog 2026-12-18; Claude Desktop docs read 2026-12-21).
 - Versions: min 18.35363.2, verified 18.35363.2. Latest release 19.39161.4
   (2026-12-18, bundles Claude Code 2.1.353) was not probed, so 19.39161.4 is
   marked unverified and the verified build stays 18.35363.2.

@@ -95,6 +95,7 @@ The first form prints the remote entry for `https://mcp.zielu.uk/mcp?profile=gat
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP yes; Skills over MCP needs 2.1.332+ (docs list 2.1.331; claude.ai connectors 2.1.347+), generally available in 2.1.353; project `.claude/skills/` (source: Claude Code 2.1.353 2026-12-18; Claude Code skills and MCP docs read 2026-12-21).
 - Versions: min 2.1.332, verified 2.1.353 (2026-12-18). Skills from MCP servers
   are generally available since 2.1.353; public beta since 2.1.332
   (2026-11-24).

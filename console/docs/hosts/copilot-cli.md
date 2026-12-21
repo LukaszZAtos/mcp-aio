@@ -124,6 +124,7 @@ Source: <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-
 
 ## Host support (2026-12-21)
 
+- Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP partial; 1.0.129+ loads `.copilot/skills/` in trusted workspaces; Skills over MCP needs `--experimental` and per-skill consent (source: Copilot CLI 1.0.129 2026-12-18, read 2026-12-21).
 - Versions: min 1.0.124, verified 1.0.129 (2026-12-18). 1.0.129 loads project
   skills from `.copilot/skills/` and MCP servers from `.copilot/mcp-config.json`
   in trusted workspaces, supports custom OAuth callback paths via

@@ -186,6 +186,71 @@ the confirmation to the requesting view (#3334, #3335). **Inspector 2.20.0 or
 newer is the minimum safe version.** This note changes no host count, host id,
 matrix row or setup default.
 
+## Skills availability (R425 / T153, read 2026-12-21)
+
+Skills over MCP is the official MCP Skills extension
+(`io.modelcontextprotocol/skills`, SEP-2640 Final, merged 2026-09-13). A server
+declares the `resources` capability and the extension in `server/discover`;
+`skills/list` and `skills/get` enumerate skills, and skill files are read with
+`resources/read` (`resources/directory/read` is optional and MCP-AIO does not
+use it). Sources read 2026-12-21: the
+[Skills extension overview](https://modelcontextprotocol.io/extensions/skills/overview),
+[Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)
+and [Claude Code skills docs](https://code.claude.com/docs/en/skills),
+[Claude changelog: Skills from MCP servers are generally available](https://claude.com/changelog/skills-from-mcp-servers-are-generally-available)
+(2026-12-18),
+[OpenCode skills docs](https://opencode.ai/docs/skills/) and
+[OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0) (2026-12-17), and
+[Codex skills docs](https://developers.openai.com/codex/skills).
+
+- **Claude Code 2.1.353 (2026-12-18):** Skills from MCP servers are generally
+  available; the matrix minimum is 2.1.332 (the Claude Code docs list 2.1.331
+  and 2.1.347+ for claude.ai connectors). Claude Code also loads project
+  skills from `.claude/skills/<name>/SKILL.md`, including parent and nested
+  directories.
+- **OpenCode 2.6.0 (2026-12-17):** connected MCP servers expose skills as
+  `<server>:<skill>` by default. OpenCode reads nothing from the server until
+  a skill or file is used and checks each file against the listed size and
+  digest. OpenCode also loads `.opencode/skills/`, `.agents/skills/` and
+  `.claude/skills/` project folders.
+- **Codex 0.179.0 (2026-12-17):** Codex loads project skills from
+  `.agents/skills/` from the working directory up to the repository root. It
+  does not call `skills/list` or read skill files with `resources/read`;
+  skills are distributed as local folders or plugins, so Skills over MCP stays
+  `no`.
+- **VS Code GitHub Copilot 1.151.1:** Skills from MCP servers is experimental
+  and off by default (`chat.agentHost.mcpSkills.enabled`, Copilot harness
+  only), so Skills over MCP is `partial`.
+
+`undocumented` means no dated source names that cell; it is not a claim that
+the host lacks the feature. `partial` means supported with limits (an
+experimental opt-in flag, a consent prompt, or only some surfaces). A host
+with `no` or `undocumented` in both capability columns has neither path for
+the repository skill; a copied skill or plugin or another host is needed.
+
+| Host id | Project skill folders | Skills over MCP (`skills/list`, `resources/read`) | Not supported / limits | Dated source |
+| --- | --- | --- | --- | --- |
+| `claude-code` | yes | yes | Skills over MCP needs 2.1.332+ (docs list 2.1.331; claude.ai connectors 2.1.347+), generally available in 2.1.353; project `.claude/skills/` | Claude Code 2.1.353 (2026-12-18); Claude Code skills and MCP docs read 2026-12-21 |
+| `codex` | yes | no | `.agents/skills` from CWD up to the repository root; no `skills/list` or `resources/read` for skills; 0.179.0 lists local skills across enabled authorities; plugins bundle skills | Codex 0.179.0 (2026-12-17); Codex skills docs read 2026-12-21 |
+| `cursor` | yes | no | `.agents/skills/`, `.cursor/skills/`; reads `.claude/skills/` for compatibility; no Skills over MCP | Cursor skills docs read 2026-12-21; mcpclients.dev 2026-12-14 |
+| `vscode` | yes | partial | Local project and user skill folders; Skills from MCP servers is experimental and off by default (`chat.agentHost.mcpSkills.enabled`), Copilot harness only | VS Code Agent Skills docs read 2026-12-21; 1.151.1 (2026-12-19) |
+| `inspector` | undocumented | yes | Modern or auto era only; `skills/list`, `skills/get`, digest and frontmatter checks; no local project skill folder source | Inspector 2.20.0 (2026-12-18); Inspector docs read 2026-12-21 |
+| `kiro` | yes | yes | Workspace `.kiro/skills/` (and `.agents/skills/` in CLI 3.7.1+); MCP skills as `mcp/<server>::<skill>` since CLI 3.7.0 with load approval | Kiro Agent Skills docs read 2026-12-21; Kiro CLI 3.10.3 |
+| `claude-desktop` | undocumented | partial | Desktop connectors do not deliver Skills over MCP; skills work in Claude Code 2.1.331+ and Claude web/mobile; no local project folder source for the Desktop app | Claude changelog 2026-12-18; Claude Desktop docs read 2026-12-21 |
+| `goose` | yes | no | `.agents/skills/` project and `~/.agents/skills/`; reads `.goose/skills/` and `.claude/skills/` for compatibility; v1.64.0 has no Skills over MCP | Goose skills docs read 2026-12-21; Goose v1.64.0 (2026-12-17) |
+| `hermes` | undocumented | no | No dated source for project skill folders or Skills over MCP; host-matrix marks Skills not supported | Hermes Agent 1.0.0; host-matrix read 2026-12-21 |
+| `windsurf` | undocumented | no | No dated source for local project skill folders or Skills over MCP; host-matrix marks Skills not supported | Devin Desktop 3.17.16 (2026-12-17); host-matrix read 2026-12-21 |
+| `gemini-cli` | yes | no | Local Agent Skills or extension bundles; no `skills/list` or `skill://` in released 0.74.1 (the SEP-2640 prototype is a community fork) | Gemini CLI 0.74.1 (2026-12-17); host-matrix read 2026-12-21 |
+| `copilot-cli` | yes | partial | 1.0.129+ loads `.copilot/skills/` in trusted workspaces; Skills over MCP needs `--experimental` and per-skill consent | Copilot CLI 1.0.129 (2026-12-18), read 2026-12-21 |
+| `zed` | undocumented | no | No dated source for project skill folders or Skills over MCP; no skills extension in host-matrix | Zed 1.33.0 (2026-12-16); host-matrix read 2026-12-21 |
+| `continue` | undocumented | no | Repository read-only since 2026-12-14; no dated source for project skill folders or Skills over MCP | Continue 2.0.0; mcpclients.dev 2026-12-14; host-matrix read 2026-12-21 |
+| `openclaw` | undocumented | no | No dated source for project skill folders or Skills over MCP; host-matrix marks Skills not supported | OpenClaw 2026.12.17 (2026-12-21); host-matrix read 2026-12-21 |
+| `opencode` | yes | yes | `.opencode/skills/`, `.agents/skills/`, `.claude/skills/`; 2.6.0+ exposes server skills as `<server>:<skill>` by default, reads nothing until use and checks size and digest | OpenCode 2.6.0 (2026-12-17); OpenCode skills docs and changelog read 2026-12-21 |
+| `antigravity` | undocumented | no | No dated source for project skill folders or Skills over MCP; host-matrix marks Skills not supported | Antigravity App 2.39.0 / CLI 1.6.1 (2026-12-18); host-matrix read 2026-12-21 |
+| `grok-build` | undocumented | no | Skills use the `x.ai/skills/list` protocol, not SEP-2640; no dated source for project skill folders | Grok Build 2.0.13 changelog (2026-12-05); host-matrix read 2026-12-21 |
+| `postman` | undocumented | partial | Declares `io.modelcontextprotocol/skills` and calls `skills/list` and `skills/get`; no dated source for local project skill folders | Postman docs read 2026-12-20; host-matrix read 2026-12-21 |
+| `microsoft-365-copilot` | undocumented | no | No dated source for project skill folders or Skills over MCP; host-matrix marks Skills not supported | Microsoft Learn read 2026-12-20; host-matrix read 2026-12-21 |
+
 ## Per-host detail table (read 2026-12-20)
 
 Each row records the December capabilities with a dated source. `undocumented`
@@ -260,7 +325,7 @@ sampling support. This page does not present sampling as a capability to adopt.
 - These are client-side harness capabilities. They do not change what the MCP
   server offers or how `doctor`/`setup` behave, and they do not add host rows.
 
-## Sources (checked 2026-12-19, refreshed 2026-12-20)
+## Sources (checked 2026-12-19, refreshed 2026-12-20, skills read 2026-12-21)
 
 - [Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)
   (2026-12-18) and [Claude Code MCP docs](https://code.claude.com/docs/en/mcp)
@@ -296,3 +361,14 @@ sampling support. This page does not present sampling as a capability to adopt.
 - [Sampling deprecation, SEP-2577](https://modelcontextprotocol.io/seps/2577-deprecate-roots-sampling-and-logging)
 - `host-matrix.md` and `agent-env-mcp-server/src/lib/host-matrix.ts` for the 20
   host ids
+- Skills availability sources read 2026-12-21:
+  [Skills extension overview](https://modelcontextprotocol.io/extensions/skills/overview),
+  [Claude Code skills](https://code.claude.com/docs/en/skills),
+  [Claude Skills GA changelog](https://claude.com/changelog/skills-from-mcp-servers-are-generally-available),
+  [OpenCode skills](https://opencode.ai/docs/skills/),
+  [OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0),
+  [Codex skills](https://developers.openai.com/codex/skills),
+  [VS Code Agent Skills](https://code.visualstudio.com/docs/copilot/customization/agent-skills),
+  [Kiro skills](https://kiro.dev/docs/skills),
+  [Goose skills](https://block.github.io/goose/docs/guides/context-engineering/using-skills/),
+  [Cursor skills](https://cursor.com/docs/context/skills)

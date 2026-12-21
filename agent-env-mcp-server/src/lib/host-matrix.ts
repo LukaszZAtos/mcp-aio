@@ -131,13 +131,13 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     apps: 'yes',
     clientCredentials: 'no',
     enterpriseAuth: 'yes',
-    skills: 'yes',
+    skills: 'partial',
     tasks: 'yes',
     events: 'no',
     checkedAt: '2026-12-21',
     coversThrough: '2026-12-19',
     defaultProtocolEra: 'legacy',
-    protocolNote: '1.151.1 (2026-12-19) is the latest stable patch; the 1.151.0 release notes (2026-12-15) add Agent Host features and a programmatic tool calling preview (chat.copilot.programmaticToolCalling.enabled, off by default) with no MCP protocol change, so VS Code still sends 2025-11-25 first (legacy era); our server answers that era and 2026-07-28.',
+    protocolNote: '1.151.1 (2026-12-19) is the latest stable patch; the 1.151.0 release notes (2026-12-15) add Agent Host features and a programmatic tool calling preview (chat.copilot.programmaticToolCalling.enabled, off by default) with no MCP protocol change, so VS Code still sends 2025-11-25 first (legacy era); our server answers that era and 2026-07-28. Skills over MCP is partial: Skills from MCP servers is experimental and off by default (chat.agentHost.mcpSkills.enabled, Copilot harness only), while local Agent Skills load from project and user skill folders (Agent Skills docs read 2026-12-21).',
     listedInClientMatrix: true,
     knownBugs: [],
     sources: [CLIENT_MATRIX, 'https://mcpclients.dev/clients/vs-code/', 'https://code.visualstudio.com/updates/v1_151'],
@@ -765,7 +765,7 @@ export function hostMatrixRecommendations(entry: HostMatrixEntry): string[] {
     notes.push('Codex 0.172.0+ enables lazy startup for optional stdio MCP servers with a cached tool list: the server starts on the first tool call (set mcp_lazy_stdio_startup = false under [features] to start it with the thread), so a first-call failure appears mid-session. Streamable HTTP stays on the 2025-06-18 legacy era.')
   }
   if (entry.host === 'vscode') {
-    notes.push('VS Code 1.151.1 negotiates 2025-11-25 (legacy era); Client Credentials, EMA and Events are not supported in the current matrix.')
+    notes.push('VS Code 1.151.1 negotiates 2025-11-25 (legacy era); Skills over MCP is partial (experimental and off by default: chat.agentHost.mcpSkills.enabled in the Copilot harness; docs read 2026-12-21); Client Credentials, EMA and Events are not supported in the current matrix.')
   }
   if (entry.host === 'claude-desktop') {
     notes.push('Keep the remote OAuth connector entry: remote connectors negotiate 2026-07-28 (Tasks and MCP Apps need it); local stdio servers start on 2025-11-25. Skills over MCP is not delivered to Desktop connectors.')

@@ -45,6 +45,7 @@ Microsoft 365 Copilot has no `mcpServers` file. `config microsoft-365-copilot` p
 
 ## Host support (2026-12-18)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP no; No dated source for project skill folders or Skills over MCP; host-matrix marks Skills not supported (source: Microsoft Learn read 2026-12-20; host-matrix read 2026-12-21).
 - Versions: min 2026-12-09, verified 2026-12-09 (Copilot Studio MCP Apps
   preview).
 - Extensions: Apps yes (preview); Client Credentials no; EMA no; Skills no;

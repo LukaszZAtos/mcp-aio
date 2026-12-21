@@ -60,6 +60,7 @@ entry, URL and auth kind without printing header values.
 
 ## Host support (2026-12-18)
 
+- Skills availability (read 2026-12-21): project skill folders undocumented; Skills over MCP no; Repository read-only since 2026-12-14; no dated source for project skill folders or Skills over MCP (source: Continue 2.0.0; mcpclients.dev 2026-12-14; host-matrix read 2026-12-21).
 - Versions: min 2.0.0, verified 2.0.0 (final release; repository read-only and
   no longer maintained since 2026-12-14).
 - Extensions: Apps partial (the IDE renders MCP App UI from
