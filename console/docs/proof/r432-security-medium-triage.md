@@ -205,4 +205,19 @@ Run from `mcp-aio/console` (or the stated folder):
 
 ## 8. CI
 
-Pending after push to `main`.
+Pushed to `main` as `21278e442a652a0ee758539ccbae6b48aff7123c`; the push
+triggered the workflows automatically (no manual dispatch needed).
+
+- `CI` run `50847266578`: **22/23 jobs passed**, including `Documentation claims`,
+  `Dependency and surface scan`, `Node 20`, `Node 22`, `Node 24`, `Real Chromium`,
+  `Real Docker` and `Console container image`. The only failure is the
+  `Operator console` step `Memory recall gate` (the known red from the memory
+  vector work).
+- `Server startup and memory gate` run `50847266434`: success.
+- `Distribution` run `50847266473`: success.
+- `Lighthouse` run `50847266551`: success.
+- `Site version` run `50847266497`: both jobs failed at `Deploy with Freebuff
+  Sites` and `Live site build matches main (blocking)` (the known Freebuff Sites
+  deploy-token checks).
+- The Node 20, Node 22 and Node 24 end-to-end jobs all passed, so the upstream
+  fix in `51e98615` holds on this push.
