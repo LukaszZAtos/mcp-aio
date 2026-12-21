@@ -25,12 +25,30 @@ derived from the tool's MCP annotations (`readOnlyHint`, `idempotentHint`):
 
 | Field | Rule | Count (382 tools) | Examples |
 | --- | --- | ---: | --- |
-| `Retry safety: safe_read_only.` | Reads only; repeating has no state change. | 171 | `memory_get`, `web_fetch`, `fs_read`, `git_log`, `tool_search` |
+| `Retry safety: safe_read_only.` | Reads only; repeating has no state change. | 174 | `memory_get`, `web_fetch`, `fs_read`, `git_log`, `tool_search` |
 | `Retry safety: safe_idempotent (same arguments have no extra effect).` | Read/write whose repeated call with the same arguments has no extra effect. | 108 | `memory_set`, `task_add`, `fs_write`, `handover_save` |
-| `Retry safety: never_retry (retry only with the same Idempotency-Key).` | May have side effects; never repeat automatically. | 97 | `http_request` (all methods), `sandbox_exec`, `deploy_run`, `git_commit`, `pr_create` |
+| `Retry safety: never_retry (retry only with the same Idempotency-Key).` | May have side effects; never repeat automatically. | 100 | `http_request` (all methods), `sandbox_exec`, `deploy_run`, `git_commit`, `pr_create` |
 
 `http_request` is `never_retry` because its method decides whether it writes;
 always use `Idempotency-Key` for a mutating request you may need to retry.
+
+Clients built on `@ai-sdk/mcp` 2.0.120 decide automatic retry from the exact
+camelCase fields `annotations.readOnlyHint` and `annotations.idempotentHint`:
+a tool is repeatable when either field is `true`, and other tools are retried
+only when the connection could not open. Our `Retry safety:` labels and
+internal `retrySafetyFor` use the same rule. `console/tests/tool-surface.test.ts`
+and `console/tests/failure-recovery.test.ts` pin the four annotation names, that
+rule and the matching description text for all 382 tools offline.
+
+R423 fixed repeated `memory_set` append calls in the store so an identical
+append returns `duplicate` without changing the note. A few tools keep a known
+annotation mismatch because changing `tools/list` annotations would change all
+profile prefix hashes without a release version bump: `workflow_dojo_routing_flowchart`
+(creates a run / appends a step), `mcp_fleet_health_probe` and
+`mcp_fleet_heartbeat_poll` (append telemetry), `ai_provider_test` (writes the
+test outcome) and `ai_complete` (new billable completion); `mcp_apps_status`
+keeps its documented conditional approval exception. They are listed in
+`console/docs/proof/r423-retry-safety.md` for the next release decision.
 
 For a `never_retry` write, send `Idempotency-Key` (or `X-Idempotency-Key`) with
 1-200 characters from `A-Z a-z 0-9 . _ : -`. The key is scoped to the caller,

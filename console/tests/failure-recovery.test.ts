@@ -34,6 +34,7 @@ import {
   type SlowUpstream,
 } from './interop/harness.js'
 import { startCaddy, startDropAfterResponseProxy, startNginx, type DropProxy, type ProxyRun } from './interop/fault-proxies.js'
+import { RETRY_SAFETY_FROZEN_EXCEPTIONS, retrySafetyFor } from '../agent-env-mcp-server/src/lib/tool-surface.js'
 
 const MAX_SUITE_MS = 120_000
 const RUN_ID = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
@@ -267,22 +268,45 @@ async function scenarioRetrySafety(base: string, token: string): Promise<void> {
     cursor = page.nextCursor
     if (!cursor) break
   }
-  assert.ok(tools.length >= 300, `expected the full catalogue, got ${tools.length} tools`)
+  assert.equal(tools.length, 382, `expected the full catalogue of 382 tools, got ${tools.length} tools`)
   const counts: Record<string, number> = { safe_read_only: 0, safe_idempotent: 0, never_retry: 0 }
+  const retryText: Record<string, string> = {
+    safe_read_only: 'Retry safety: safe_read_only.',
+    safe_idempotent: 'Retry safety: safe_idempotent (same arguments have no extra effect).',
+    never_retry: 'Retry safety: never_retry (retry only with the same Idempotency-Key).',
+  }
+  const annotationKeys = ['destructiveHint', 'idempotentHint', 'openWorldHint', 'readOnlyHint']
   for (const tool of tools) {
-    const annotations = tool.annotations ?? {}
-    const expected =
-      annotations.readOnlyHint === true
-        ? 'safe_read_only'
-        : annotations.idempotentHint === true
-          ? 'safe_idempotent'
-          : 'never_retry'
+    const annotations = (tool.annotations ?? {}) as Record<string, unknown>
+    const keys = Object.keys(annotations).sort()
+    assert.deepEqual(keys, annotationKeys, `${tool.name} must use exactly the four camelCase MCP annotation fields`)
+    for (const key of annotationKeys) {
+      assert.equal(typeof annotations[key], 'boolean', `${tool.name} annotation ${key} must be boolean`)
+    }
+    const readOnly = annotations.readOnlyHint === true
+    const idempotent = annotations.idempotentHint === true
+    assert.equal(readOnly && annotations.destructiveHint === true, false, `${tool.name} cannot be destructive and read-only`)
+    const expected = retrySafetyFor(readOnly, idempotent)
+    // @ai-sdk/mcp 2.0.120: isRepeatableTool = readOnlyHint === true || idempotentHint === true
+    const aiSdkRepeatable = readOnly || idempotent
+    assert.equal(aiSdkRepeatable, expected !== 'never_retry', `${tool.name} @ai-sdk retry rule and retrySafetyFor disagree`)
     counts[expected] = (counts[expected] ?? 0) + 1
     const description = String(tool.description ?? '')
-    const match = /Retry safety: (safe_read_only|safe_idempotent|never_retry)/.exec(description)
-    assert.ok(match, `tool ${tool.name} has no retry-safety field in its tools/list description`)
-    assert.equal(match[1], expected, `tool ${tool.name} says ${match[1]} but its annotations mean ${expected}`)
+    assert.equal(description.split('Retry safety:').length - 1, 1, `tool ${tool.name} must have one Retry safety field`)
+    assert.ok(description.includes(retryText[expected]), `tool ${tool.name} must say "${retryText[expected]}"`)
     assert.ok(description.length <= 350, `tool ${tool.name} description grew to ${description.length} chars`)
+  }
+  assert.deepEqual(counts, { safe_read_only: 174, safe_idempotent: 108, never_retry: 100 })
+  for (const [name, annotations] of Object.entries(RETRY_SAFETY_FROZEN_EXCEPTIONS)) {
+    const tool = tools.find((entry) => entry.name === name)
+    assert.ok(tool, `pinned retry-safety exception ${name} disappeared`)
+    assert.deepEqual(tool.annotations, annotations, `${name} annotation pair changed; update the release decision and R423 test together`)
+    assert.notEqual(retrySafetyFor(annotations.readOnlyHint, annotations.idempotentHint), 'never_retry')
+  }
+  for (const name of ['http_request', 'sandbox_exec', 'git_commit', 'pr_create', 'deploy_run']) {
+    const tool = tools.find((entry) => entry.name === name)
+    assert.ok(tool, `side-effect guard tool ${name} disappeared`)
+    assert.ok(String(tool.description ?? '').includes('Retry safety: never_retry'), `${name} has side effects and must stay never_retry`)
   }
   const byName = new Map(tools.map((tool) => [tool.name, tool]))
   const expectedSamples: Record<string, string> = {
@@ -300,7 +324,9 @@ async function scenarioRetrySafety(base: string, token: string): Promise<void> {
     const description = String(byName.get(name)?.description ?? '')
     assert.ok(description.includes(`Retry safety: ${label}`), `${name} must advertise Retry safety: ${label}`)
   }
-  for (const label of Object.keys(counts)) assert.ok((counts[label] ?? 0) > 0, `retry class ${label} is empty`)
+  for (const label of ['safe_read_only', 'safe_idempotent', 'never_retry'] as const) {
+    assert.ok((counts[label] ?? 0) > 0, `retry class ${label} is empty`)
+  }
   record({
     name: 'retry-safety-labels',
     transport: 'modern tools/list',

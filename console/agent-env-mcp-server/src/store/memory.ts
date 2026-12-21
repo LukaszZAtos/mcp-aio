@@ -257,7 +257,9 @@ export class MemoryStore {
    *   contradicting note with supersededBy; the old notes stay on disk. For the
    *   same key, the new fact is saved under a derived key so the old note remains
    *   readable at its original key.
-   * - Non-contradicting same-key overwrites keep their update semantics (append still appends).
+   * - Non-contradicting same-key overwrites keep their update semantics. Append
+   *   adds the chunk, but repeating a chunk the note already ends with returns
+   *   action "duplicate" without appending it again (retry-safe append).
    */
   async save(
     key: string,
@@ -283,6 +285,42 @@ export class MemoryStore {
           record.lastReflectionWrite = meta.reflection.id
         } else if (previous?.lastReflectionWrite) {
           record.lastReflectionWrite = previous.lastReflectionWrite
+        }
+      }
+
+      if (mode === 'append' && existing && !existing.supersededBy) {
+        const trimmedExisting = existing.value.trimEnd()
+        const repeatedChunk = existing.value === value || trimmedExisting.endsWith(`\n\n${value.trimEnd()}`)
+        if (repeatedChunk) {
+          const nextAuthor = author ?? existing.author
+          const mergedTags = unionStrings(existing.tags, incomingTags)
+          const mergedAuthors = author ? unionStrings(existing.authors, [author]) : existing.authors
+          const changed =
+            mergedTags.length !== existing.tags.length ||
+            mergedAuthors.length !== existing.authors.length ||
+            nextAuthor !== existing.author ||
+            (meta?.sessionId !== undefined && meta.sessionId !== existing.sessionId)
+          let record: MemoryRecord = existing
+          if (changed) {
+            record = {
+              ...existing,
+              tags: mergedTags,
+              author: nextAuthor,
+              authors: mergedAuthors,
+              sessionId: meta?.sessionId ?? existing.sessionId,
+              updatedAt: nextTimestamp(existing.updatedAt),
+            }
+            await prepare(record, existing)
+            await writeFileAtomic(filePath, JSON.stringify(record, null, 2))
+          }
+          return {
+            record,
+            action: 'duplicate',
+            duplicate: true,
+            duplicateOf: existing.key,
+            superseded: [],
+            message: `Duplicate append: memory note "${existing.key}" already contains this appended value; no extra content was written.`,
+          }
         }
       }
 

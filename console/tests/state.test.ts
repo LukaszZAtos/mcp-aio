@@ -2166,6 +2166,52 @@ let sourceHome = ''
     assert.equal((await memory.get(`r344/topic-${id}-b`))?.supersededBy, null, `${id}: new stays active`)
   }
 
+  // R423: repeating the same append is a no-op; a different append still appends.
+  const appendFirst = await call('memory_set', {
+    key: 'r423/append-log',
+    value: 'line one',
+    mode: 'append',
+  })
+  assert.equal(appendFirst.action, 'created')
+  assert.equal(appendFirst.record.value, 'line one')
+  const appendRetryOnNew = await call('memory_set', {
+    key: 'r423/append-log',
+    value: 'line one',
+    mode: 'append',
+  })
+  assert.equal(appendRetryOnNew.action, 'duplicate')
+  assert.equal(appendRetryOnNew.duplicate, true)
+  assert.equal(appendRetryOnNew.duplicateOf, 'r423/append-log')
+  assert.equal(appendRetryOnNew.record.value, 'line one')
+  const appendSecond = await call('memory_set', {
+    key: 'r423/append-log',
+    value: 'line two',
+    mode: 'append',
+  })
+  assert.equal(appendSecond.action, 'updated')
+  assert.equal(appendSecond.record.value, 'line one\n\nline two')
+  const appendBeforeRetry = await memory.get('r423/append-log')
+  assert.ok(appendBeforeRetry)
+  const appendRetry = await call('memory_set', {
+    key: 'r423/append-log',
+    value: 'line two',
+    mode: 'append',
+  })
+  assert.equal(appendRetry.action, 'duplicate')
+  assert.equal(appendRetry.duplicate, true)
+  assert.equal(appendRetry.duplicateOf, 'r423/append-log')
+  assert.equal(appendRetry.record.value, 'line one\n\nline two')
+  assert.equal(appendRetry.record.updatedAt, appendBeforeRetry.updatedAt, 'repeated append must not write or bump updatedAt')
+  assert.equal((await memory.get('r423/append-log'))?.value, 'line one\n\nline two')
+  const appendThird = await call('memory_set', {
+    key: 'r423/append-log',
+    value: 'line three',
+    mode: 'append',
+  })
+  assert.equal(appendThird.action, 'updated')
+  assert.equal(appendThird.record.value, 'line one\n\nline two\n\nline three')
+  assert.equal((await memory.list({ prefix: 'r423/append-log' })).length, 1)
+
   // Boundary tests on the general thresholds (no timing, no text rules).
   const facts = await import('../agent-env-mcp-server/src/store/memory-facts.js')
   assert.equal(facts.DUPLICATE_JACCARD_THRESHOLD, 0.85)

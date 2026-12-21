@@ -190,6 +190,56 @@ export function retrySafetyFor(readOnlyHint?: boolean, idempotentHint?: boolean)
   return 'never_retry'
 }
 
+/**
+ * R423 / T151: reviewed manifest annotations that still allow automatic retry
+ * even though a repeated call can do extra work. Changing tools/list annotations
+ * changes all profile prefix hashes and needs the next release version bump, so
+ * the exact pairs stay pinned and are checked by the offline retry-safety tests.
+ */
+export const RETRY_SAFETY_FROZEN_EXCEPTIONS: Readonly<Record<string, {
+  readOnlyHint: boolean
+  destructiveHint: boolean
+  idempotentHint: boolean
+  openWorldHint: boolean
+}>> = {
+  workflow_dojo_routing_flowchart: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  mcp_fleet_health_probe: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  mcp_fleet_heartbeat_poll: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  ai_complete: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: true,
+  },
+  ai_provider_test: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  mcp_apps_status: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+}
+
 export interface SurfaceDescriptionInput {
   name: string
   baseDescription: string

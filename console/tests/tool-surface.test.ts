@@ -29,7 +29,9 @@ import {
   MAX_DESCRIPTION_CHARS,
   MAX_TOP_LEVEL_PARAMS,
   MIN_DESCRIPTION_CHARS,
+  RETRY_SAFETY_FROZEN_EXCEPTIONS,
   SURFACE_OUTPUT_TOOLS,
+  retrySafetyFor,
 } from '../agent-env-mcp-server/src/lib/tool-surface.js'
 import { STRUCTURED_TOOLS } from '../agent-env-mcp-server/src/lib/output-schemas.js'
 
@@ -355,6 +357,89 @@ async function main(): Promise<void> {
       `tools must carry all four boolean annotations; fix: ${missingAnnotations.join(', ')}`,
     )
     assert.deepEqual(missingTitles, [], `tools without a title; fix: ${missingTitles.join(', ')}`)
+
+    // 6b. R423 / T151: retry-safety fields match the exact @ai-sdk/mcp 2.0.120
+    // rule (annotations.readOnlyHint === true || annotations.idempotentHint === true),
+    // the spec field spellings, and the generated Retry safety text for all 382 tools.
+    const retryText: Record<string, string> = {
+      safe_read_only: 'Retry safety: safe_read_only.',
+      safe_idempotent: 'Retry safety: safe_idempotent (same arguments have no extra effect).',
+      never_retry: 'Retry safety: never_retry (retry only with the same Idempotency-Key).',
+    }
+    const retryCounts: Record<string, number> = { safe_read_only: 0, safe_idempotent: 0, never_retry: 0 }
+    const badAnnotationKeys: string[] = []
+    const badRetryLabels: string[] = []
+    const destructiveReadOnly: string[] = []
+    for (const tool of tools) {
+      const annotations = (tool.annotations ?? {}) as Record<string, unknown>
+      const keys = Object.keys(annotations).sort()
+      if (
+        keys.length !== ANNOTATION_KEYS.length ||
+        keys.some((key, index) => key !== [...ANNOTATION_KEYS].sort()[index]) ||
+        ANNOTATION_KEYS.some((key) => typeof annotations[key] !== 'boolean')
+      ) {
+        badAnnotationKeys.push(`${tool.name}: ${keys.join(',')}`)
+      }
+      const readOnly = annotations.readOnlyHint === true
+      const idempotent = annotations.idempotentHint === true
+      if (readOnly && annotations.destructiveHint === true) destructiveReadOnly.push(tool.name)
+      const expected = retrySafetyFor(readOnly, idempotent)
+      const aiSdkRetries = readOnly || idempotent
+      if (aiSdkRetries !== (expected !== 'never_retry')) {
+        badRetryLabels.push(`${tool.name}: ai-sdk rule ${aiSdkRetries} vs ${expected}`)
+      }
+      retryCounts[expected] = (retryCounts[expected] ?? 0) + 1
+      const description = String(tool.description ?? '')
+      const retryTokens = description.split('Retry safety:').length - 1
+      if (retryTokens !== 1 || !description.includes(retryText[expected])) {
+        badRetryLabels.push(`${tool.name}: expected "${retryText[expected]}"`)
+      }
+    }
+    assert.deepEqual(
+      badAnnotationKeys,
+      [],
+      `annotations must use exactly the four camelCase MCP fields readOnlyHint, destructiveHint, idempotentHint, openWorldHint; fix: ${badAnnotationKeys.join(', ')}`,
+    )
+    assert.deepEqual(
+      badRetryLabels,
+      [],
+      `Retry safety text must match the @ai-sdk/mcp 2.0.120 rule and annotation pair; fix: ${badRetryLabels.join(', ')}`,
+    )
+    assert.deepEqual(destructiveReadOnly, [], `read-only tools must not be destructive; fix: ${destructiveReadOnly.join(', ')}`)
+    assert.deepEqual(retryCounts, { safe_read_only: 174, safe_idempotent: 108, never_retry: 100 })
+    assert.equal(tools.length, 382, 'full profile must keep 382 tools')
+    for (const [name, annotations] of Object.entries(RETRY_SAFETY_FROZEN_EXCEPTIONS)) {
+      const tool = byName.get(name)
+      assert.ok(tool, `pinned retry-safety exception ${name} disappeared`)
+      assert.deepEqual(
+        tool.annotations,
+        annotations,
+        `${name} annotation pair changed; update the release decision and R423 test together`,
+      )
+      assert.ok(retrySafetyFor(annotations.readOnlyHint, annotations.idempotentHint) !== 'never_retry')
+    }
+    const destructiveNonIdempotent = [
+      'agent_rotate_token', 'artifact_delete', 'cron_delete', 'dojo_schedule_delete',
+      'goal_delete', 'mcp_bridge_remove', 'sandbox_exec', 'snapshot_restore',
+      'test_rerun_failed', 'test_run', 'webhook_delete',
+    ]
+    for (const name of destructiveNonIdempotent) {
+      const tool = byName.get(name)
+      assert.ok(tool, `side-effect guard tool ${name} disappeared`)
+      assert.equal(
+        retrySafetyFor(tool.annotations?.readOnlyHint === true, tool.annotations?.idempotentHint === true),
+        'never_retry',
+        `${name} has destructive non-idempotent side effects and must stay never_retry`,
+      )
+    }
+    for (const name of ['http_request', 'sandbox_exec', 'git_commit', 'pr_create', 'deploy_run']) {
+      const tool = byName.get(name)
+      assert.ok(tool, `side-effect guard tool ${name} disappeared`)
+      assert.ok(
+        String(tool.description ?? '').includes('Retry safety: never_retry'),
+        `${name} has side effects and must stay never_retry`,
+      )
+    }
 
     // 7. At least 40 output schemas: the original 20 plus the R2 top-20 tools.
     const withOutputSchema = tools.filter((tool) => tool.outputSchema).map((tool) => tool.name)
