@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-12-21T17:06:54.315Z",
+  "protocol": "2026-07-28",
+  "script": "console/scripts/profile-token-cost.mts",
+  "profileFlag": "--profile <gateway|minimal|coding|orchestrator|research|ops|full> (HTTP: ?profile=<id> or X-MCP-Profile: <id>)",
+  "source": "real /mcp tools/list on a local ephemeral server with a temporary home, every page of each profile; no external network",
+  "tokenEstimate": "ceil(jsonChars / 4)",
+  "profiles": [
+    {
+      "id": "gateway",
+      "tools": 5,
+      "pages": 1,
+      "jsonChars": 9080,
+      "estimatedTokens": 2270,
+      "descriptionChars": 1538
+    },
+    {
+      "id": "minimal",
+      "tools": 21,
+      "pages": 1,
+      "jsonChars": 41155,
+      "estimatedTokens": 10289,
+      "descriptionChars": 4003
+    },
+    {
+      "id": "coding",
+      "tools": 40,
+      "pages": 1,
+      "jsonChars": 71953,
+      "estimatedTokens": 17989,
+      "descriptionChars": 7440
+    },
+    {
+      "id": "orchestrator",
+      "tools": 57,
+      "pages": 1,
+      "jsonChars": 115885,
+      "estimatedTokens": 28972,
+      "descriptionChars": 11206
+    },
+    {
+      "id": "research",
+      "tools": 180,
+      "pages": 1,
+      "jsonChars": 307954,
+      "estimatedTokens": 76989,
+      "descriptionChars": 37407
+    },
+    {
+      "id": "ops",
+      "tools": 227,
+      "pages": 1,
+      "jsonChars": 389522,
+      "estimatedTokens": 97381,
+      "descriptionChars": 46105
+    },
+    {
+      "id": "full",
+      "tools": 382,
+      "pages": 1,
+      "jsonChars": 654053,
+      "estimatedTokens": 163514,
+      "descriptionChars": 76629
+    }
+  ]
+}

@@ -137,6 +137,36 @@ runs and probes the image.
    a Windows job and a real-host install check; those runners and accounts are
    the owner's, and the workflow here runs Ubuntu only.
 
+## Which profile to connect (R447, measured 2026-12-21)
+
+Hosts pick a profile with `?profile=<id>` on the remote URL (or `--profile <id>`
+for local stdio). **Every tool the host lists is paid for before the first
+question:** the host loads the whole `tools/list` into the model context before
+the conversation starts, whether or not any tool is called. Connect the
+cheapest profile that fits the job:
+
+| Profile | Connect it when | Tools | Pages | JSON chars | Est. tokens | Description chars |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `gateway` | Hosts with a small context budget, or routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
+| `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
+| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 71953 | 17989 | 7440 |
+| `orchestrator` | Multi-step work across tasks and agents | 57 | 1 | 115885 | 28972 | 11206 |
+| `research` | Research: search, RAG, web and sources | 180 | 1 | 307954 | 76989 | 37407 |
+| `ops` | Operations, hosting and governance | 227 | 1 | 389522 | 97381 | 46105 |
+| `full` | Only when a host really needs everything | 382 | 1 | 654053 | 163514 | 76629 |
+
+Measured 2026-12-21 from the real `/mcp` `tools/list` on every profile; token
+estimate is `ceil(jsonChars / 4)`. Reproduce from `console/` with
+`npx tsx scripts/profile-token-cost.mts --write` (all profiles) or one profile
+with the profile flag `npx tsx scripts/profile-token-cost.mts --profile gateway`;
+the full `npx tsx scripts/agent-ux-bench.mts` run also refreshes the report.
+Full report and site-readable JSON:
+[console/docs/profile-token-cost.md](../console/docs/profile-token-cost.md) and
+[src/profile-token-cost.generated.json](../src/profile-token-cost.generated.json).
+
+**Downside of `gateway`:** it needs `tool_search` called first, so it costs one
+extra round trip per unfamiliar tool.
+
 ## Verification in this repository
 
 | Check | Where | Result |

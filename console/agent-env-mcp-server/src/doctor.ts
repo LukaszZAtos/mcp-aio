@@ -469,6 +469,21 @@ function parseToolsBody(text: string, contentType: string): unknown[] | null {
   }
 }
 
+export function profileCostRecommendation(raw: string, toolCount: number): DoctorLine | null {
+  try {
+    const url = new URL(raw)
+    const profile = (url.searchParams.get('profile') ?? '').trim().toLowerCase()
+    if (profile !== 'full' && profile !== 'ops') return null
+    return line(
+      'warn',
+      'profile',
+      `${profile} lists ${toolCount} tools; use gateway, minimal or coding for a lower tools/list token cost`,
+    )
+  } catch {
+    return null
+  }
+}
+
 interface DoctorListedTool {
   name: string
   title?: string
@@ -889,6 +904,10 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   const mcp = await checkMcp(effectiveOptions, token)
   lines.push(mcp.endpoint)
   lines.push(mcp.tools)
+  if (mcp.tools.status === 'ok' && mcp.toolsList && mcp.toolsList.length > 0) {
+    const profileHint = profileCostRecommendation(raw, mcp.toolsList.length)
+    if (profileHint) lines.push(profileHint)
+  }
   const poisoning = await checkPoisoning(mcp.toolsList)
   lines.push(...poisoning.lines)
   const durationMs = Math.round(performance.now() - started)

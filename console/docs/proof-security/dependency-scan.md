@@ -15,10 +15,10 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 389 |
-| Source lines scanned | 196967 |
+| Source files scanned | 391 |
+| Source lines scanned | 197420 |
 | `server.registerTool(` registrations | 267 |
-| `fetch(` call sites | 125 |
+| `fetch(` call sites | 126 |
 | `shell: false` occurrences | 28 |
 | Files importing `node:child_process` | 53 |
 
@@ -81,7 +81,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/task-cost-eval.mts:22` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/trace-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/ui-density.mts:21` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/verify-generated.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/verify-generated.mts:28` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/verify-sandbox-container.ts:29` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `server.ts:5` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | dependency-install-script | `node_modules/@google/genai` | Package runs an install lifecycle script; review or allowlist it. |
@@ -101,7 +101,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `agent-env-mcp-server/src/store/sandboxes.ts:142,143,144,145` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/ui/server.ts:62` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-control-audit.mts:17` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-bench.mts:169` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-bench.mts:170` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-control.mts:177` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-eval.mts:257,265` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-r221-blind.mts:137,218` | Plain HTTP URL literal in source; check localhost-only use. |

@@ -103,6 +103,8 @@ Every connection picks a profile. Start with `gateway` and widen only when a tas
 
 Choose the profile with `?profile=<id>` on the URL or `X-MCP-Profile: <id>`. A token locked to a profile or group list cannot be widened. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md) and [console/docs/tool-search-quality.md](console/docs/tool-search-quality.md).
 
+**Every tool the host lists is paid for before the first question.** Use `gateway` for hosts with a small context budget or routed discovery, `minimal` or `coding` for daily coding work, `orchestrator` for multi-step work, `research` and `ops` for their jobs, and `full` only when a host really needs everything. `gateway` needs `tool_search` called first, so it costs one extra round trip per unfamiliar tool. Estimated token costs from real `tools/list` (measured 2026-12-21): [console/docs/profile-token-cost.md](console/docs/profile-token-cost.md); reproduce with `cd console && npx tsx scripts/profile-token-cost.mts --profile gateway` (all profiles: `--write`).
+
 ## What is inside
 
 | Capability | What the agent gets |

@@ -11,6 +11,8 @@
  */
 import assert from 'node:assert/strict'
 import { checkUpstreamBudget } from '../scripts/upstream-budget-check.mts'
+import { validateProfileTokenCostReport } from '../scripts/lib/profile-token-cost.mts'
+import { profileCostRecommendation } from '../agent-env-mcp-server/src/doctor.js'
 import { createHash } from 'node:crypto'
 import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -54,7 +56,88 @@ function near(actual: unknown, expected: number, tolerance = 0.01, message = '')
   assert.ok(Math.abs((actual as number) - expected) <= tolerance, `${message}: expected ${expected}, got ${String(actual)}`)
 }
 
+async function checkProfileTokenCostArtifact(): Promise<void> {
+  const jsonPath = join(repoRoot, 'src', 'profile-token-cost.generated.json')
+  const markdownPath = join(consoleRoot, 'docs', 'profile-token-cost.md')
+  const [rawJson, markdown] = await Promise.all([readFile(jsonPath, 'utf8'), readFile(markdownPath, 'utf8')])
+  const report = JSON.parse(rawJson) as { profiles: Array<Record<string, any>> } & Record<string, any>
+  assert.deepEqual(
+    validateProfileTokenCostReport(report, markdown),
+    [],
+    'committed profile token cost report has all 7 profiles, positive numbers and the required recommendation text',
+  )
+  assert.equal(report.profiles.length, 7, 'report has all 7 profiles')
+  assert.match(markdown, /Every tool the host lists is paid for before the first question\./)
+  assert.match(markdown, /it needs `tool_search` called first, so it costs one extra round trip per unfamiliar tool\./)
+
+  const missing = structuredClone(report)
+  missing.profiles = missing.profiles.filter((row) => row.id !== 'ops')
+  assert.ok(
+    validateProfileTokenCostReport(missing, markdown).some((problem) => problem.includes('missing profile ops')),
+    'a report missing a profile fails',
+  )
+
+  const zeroTools = structuredClone(report)
+  zeroTools.profiles = zeroTools.profiles.map((row) => (row.id === 'gateway' ? { ...row, tools: 0 } : row))
+  assert.ok(
+    validateProfileTokenCostReport(zeroTools, markdown).some((problem) => problem.includes('gateway: tools must be a positive integer')),
+    'a profile with zero tools fails',
+  )
+
+  const dropped = structuredClone(report)
+  dropped.profiles = dropped.profiles.map((row) => {
+    if (row.id !== 'full') return row
+    const copy = { ...row }
+    delete copy.estimatedTokens
+    return copy
+  })
+  assert.ok(
+    validateProfileTokenCostReport(dropped, markdown).some((problem) => problem.includes('full: estimatedTokens')),
+    'a JSON artifact missing its estimated token number fails',
+  )
+
+  const droppedChars = structuredClone(report)
+  droppedChars.profiles = droppedChars.profiles.map((row) => {
+    if (row.id !== 'coding') return row
+    const copy = { ...row }
+    delete copy.jsonChars
+    return copy
+  })
+  assert.ok(
+    validateProfileTokenCostReport(droppedChars, markdown).some((problem) => problem.includes('coding: jsonChars')),
+    'a JSON artifact missing its JSON chars number fails',
+  )
+
+  const badEstimate = structuredClone(report)
+  badEstimate.profiles = badEstimate.profiles.map((row) =>
+    row.id === 'minimal' ? { ...row, estimatedTokens: Number(row.estimatedTokens) + 1 } : row,
+  )
+  assert.ok(
+    validateProfileTokenCostReport(badEstimate, markdown).some((problem) => problem.includes('estimatedTokens') && problem.includes('ceil(jsonChars / 4)')),
+    'an estimated token number that does not match ceil(jsonChars / 4) fails',
+  )
+
+  for (const [profile, tools] of [
+    ['full', 382],
+    ['ops', 227],
+  ] as const) {
+    const hint = profileCostRecommendation(`http://127.0.0.1:3000/mcp?profile=${profile}`, tools)
+    assert.ok(hint, `doctor recommends a cheaper profile for ${profile}`)
+    assert.equal(hint.status, 'warn', 'doctor profile recommendation stays warn-only')
+    assert.match(hint.detail, /gateway, minimal or coding/, 'doctor recommendation names cheaper profiles')
+    assert.match(hint.detail, /tools\/list token cost/, 'doctor recommendation explains the token cost')
+  }
+  for (const profile of ['gateway', 'minimal', 'coding', 'orchestrator', 'research'] as const) {
+    assert.equal(
+      profileCostRecommendation(`http://127.0.0.1:3000/mcp?profile=${profile}`, 5),
+      null,
+      `doctor does not warn for the ${profile} profile`,
+    )
+  }
+}
+
 async function main(): Promise<void> {
+  await checkProfileTokenCostArtifact()
   assert.equal(await checkUpstreamBudget(2525), 5956)
   assert.equal(await checkUpstreamBudget(6569), 10000)
   await assert.rejects(checkUpstreamBudget(6570), /reference window/)

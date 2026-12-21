@@ -128,6 +128,7 @@ Every check is one line and starts with `ok`, `warn` or `fail`:
 | `token` | The token is present (missing is `warn`), has the `aenv_` shape, is active in `tokens.json`, and has the `mcp:call` (or `admin`) scope. |
 | `mcp endpoint` | One `tools/list` POST to `/mcp`: reachable is `ok`, unreachable/auth-rejected is `warn`, another HTTP error is `fail`. |
 | `tools/list` | The reply contains `result.tools`; the line gives the tool count and the round-trip time in ms. |
+| `profile` | Warn-only recommendation when the connected URL selects the `full` or `ops` profile: use `gateway`, `minimal` or `coding` for a lower `tools/list` token cost. Printed only; no exit-code change. |
 | `timing` | Total time spent inside the doctor checks. |
 
 The last line is one sentence starting with `Next:`. Exit code is `0` when there

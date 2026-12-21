@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 
 import { tmpdir } from 'node:os'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { writeProfileTokenCostArtifacts, type ProfileCostRow } from './lib/profile-token-cost.mts'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const proofDir = join(consoleRoot, 'docs/proof-agent-ux')
@@ -586,6 +587,20 @@ async function runBenchmark(home: string): Promise<void> {
     const beforeRaw = await readFile(join(proofDir, 'baseline.json'), 'utf8').catch(() => null)
     const beforeBaseline = beforeRaw ? (JSON.parse(beforeRaw) as Record<string, any>) : null
     await writeFile(join(proofDir, 'gateway.json'), `${JSON.stringify(baseline, null, 2)}\n`, 'utf8')
+    // R447: the same real tools/list measurement feeds the site-readable
+    // profile token-cost JSON and Markdown report.
+    await writeProfileTokenCostArtifacts(
+      consoleRoot,
+      profiles.map((profile) => ({
+        id: profile.id,
+        tools: Number(profile.toolCount),
+        pages: Number(profile.pages),
+        jsonChars: Number(profile.jsonChars),
+        estimatedTokens: Number(profile.estimatedTokens),
+        descriptionChars: Number(profile.descriptionChars),
+      })) as ProfileCostRow[],
+      baseline.generatedAt,
+    )
 
     // --- 4. gateway.md ------------------------------------------------------
     const lines: string[] = []

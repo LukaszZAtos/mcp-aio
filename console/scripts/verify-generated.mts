@@ -10,6 +10,8 @@
  * - console/docs/capability-map.md                  (capability map)
  * - src/*.ts generated site facts and schema tokens (facts files)
  * - console/docs/proof-agent-ux/tools-snapshot.json (tools/list snapshot)
+ * - src/profile-token-cost.generated.json, console/docs/profile-token-cost.md
+ *   (R447 real tools/list token-cost report per profile)
  * - src/hosts.generated.json                      (root site host catalogue)
  * - src/verified.generated.json                   (root site install matrix data)
  * - src/features.generated.json                   (root site R409/R402/T136 feature data)
@@ -82,6 +84,14 @@ const checks: ArtifactCheck[] = [
     fix: 'cd console && npx tsx scripts/agent-ux-snapshot.mts --write',
     command: 'npx tsx scripts/agent-ux-snapshot.mts',
     args: [tsxCli, 'scripts/agent-ux-snapshot.mts'],
+    cwd: consoleRoot,
+  },
+  {
+    id: 'profile-token-cost',
+    artifact: 'src/profile-token-cost.generated.json, console/docs/profile-token-cost.md',
+    fix: 'cd console && npx tsx scripts/profile-token-cost.mts --write',
+    command: 'npx tsx scripts/profile-token-cost.mts --check',
+    args: [tsxCli, 'scripts/profile-token-cost.mts', '--check'],
     cwd: consoleRoot,
   },
   {

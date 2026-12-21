@@ -24,6 +24,7 @@
     "eval:transfer": "tsx scripts/skill-transfer.mts",
     "eval:agent-ux-control": "tsx scripts/agent-ux-control.mts",
     "eval:task-cost": "tsx scripts/task-cost-eval.mts",
+    "bench:profile-cost": "tsx scripts/profile-token-cost.mts",
     "snapshot:tools": "tsx scripts/agent-ux-snapshot.mts",
     "bench:server": "npm run build:server && tsx scripts/bench-server.mts",
     "bench:memory": "npm run build:server && tsx scripts/memory-load.mts",

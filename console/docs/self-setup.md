@@ -180,6 +180,37 @@ Sources (read 2026-12-21):
 - [datamcp.app: MCP server tools not showing](https://datamcp.app/blog/mcp-server-tools-not-showing) (2026-12-20): cached or dropped tool lists, schema failures and deferred loading that hides listed tools.
 - [AutoGPT PR #18419](https://github.com/Significant-Gravitas/AutoGPT/pull/18419) (2026-12-20): a host saw only the first 100 entries of a 275-entry list.
 
+## Which profile to connect (R447, measured 2026-12-21)
+
+**Every tool the host lists is paid for before the first question.** The host
+loads the whole `tools/list` into the model context before the conversation
+starts, whether or not any tool is called. Connect the cheapest profile that
+fits the job:
+
+| Profile | Connect it when | Tools | Pages | JSON chars | Est. tokens | Description chars |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `gateway` | Hosts with a small context budget, or hosts that use routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
+| `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
+| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 71953 | 17989 | 7440 |
+| `orchestrator` | Multi-step work across tasks and agents | 57 | 1 | 115885 | 28972 | 11206 |
+| `research` | Research: search, RAG, web and sources | 180 | 1 | 307954 | 76989 | 37407 |
+| `ops` | Operations, hosting and governance | 227 | 1 | 389522 | 97381 | 46105 |
+| `full` | Only when a host really needs everything | 382 | 1 | 654053 | 163514 | 76629 |
+
+Numbers are measured from the real `/mcp` `tools/list` on 2026-12-21; token
+estimate is `ceil(jsonChars / 4)`. Reproduce with
+`cd console && npx tsx scripts/profile-token-cost.mts --write` (all seven
+profiles) or print one profile with the profile flag
+`npx tsx scripts/profile-token-cost.mts --profile gateway` (also
+`npx tsx scripts/agent-ux-bench.mts` refreshes the same report). Full table and
+site JSON: [profile-token-cost.md](profile-token-cost.md) and
+[src/profile-token-cost.generated.json](../../src/profile-token-cost.generated.json).
+
+**Downside of `gateway`:** it needs `tool_search` called first, so it costs one
+extra round trip per unfamiliar tool. `doctor` prints a short cheaper-profile
+reminder when the connected URL selects `full` or `ops`; it does not change the
+exit code.
+
 ## Testy i bramki
 
 ```sh
@@ -188,6 +219,7 @@ npx tsc --noEmit
 npx tsx tests/playbooks.test.ts
 npx tsx tests/server-card.test.ts
 npx tsx tests/execution-security.test.ts
+npx tsx scripts/profile-token-cost.mts --check
 npm test
 cd ../agent-env-mcp-server
 node --test scripts/doctor-config.test.mjs

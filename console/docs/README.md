@@ -20,6 +20,7 @@ scripts and tests, with the real commands and limits.
 | [vector-memory.md](vector-memory.md) | R408 local embedder, int8 vector storage, fusion rule, cost and the visibility command and check |
 | [agent-ux.md](agent-ux.md) | Agent UX baseline and blind control sets |
 | [tool-discovery.md](tool-discovery.md) | Gateway discovery cost and measured schema tokens |
+| [profile-token-cost.md](profile-token-cost.md) | R447 real `tools/list` cost per profile, which profile to connect and reproduction command |
 | [context-cost-model.md](context-cost-model.md) | Context cost figures, cache formula and prefix hash check |
 | [registry-ledger.md](registry-ledger.md) | Registry ledger hash chain, `append`/`verify`/`report` commands and what to do when the chain breaks |
 | [suite-catalog.md](suite-catalog.md) | Suite rows from 60 up and the catalogue rule |
