@@ -1,6 +1,6 @@
 import { withCheckedSearch } from './search-learning.js'
 import { createHash } from 'node:crypto'
-import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
+import { ProtocolError, type McpServer, type ServerContext } from '@modelcontextprotocol/server'
 
 import type { PromptHistoryStore } from '../store/prompt-history.js'
 import type { SecretStore } from '../store/secrets.js'
@@ -14,6 +14,11 @@ import { measurementFields, measureTokens } from './token-count.js'
 import { attachNextLikelyHint, canAttachNextLikely } from './next-step.js'
 import { failCode } from './result.js'
 import { redactText } from './redact.js'
+import {
+  describeUnexpectedError,
+  markedToolHandlerError,
+  newCorrelationId,
+} from './handler-error.js'
 import {
   perCallBudgetSnapshot,
   tokenBudgetSnapshot,
@@ -757,6 +762,19 @@ export function installToolTracing(
       tokenId,
       promptHistory,
     )
-    return original(name, toolConfig, wrapped)
+    const safeHandler = async (...callArgs: unknown[]) => {
+      try {
+        return await wrapped(...callArgs)
+      } catch (error) {
+        if (error instanceof ProtocolError) throw error
+        const correlationId = newCorrelationId()
+        const extraSecrets = secrets ? await secrets.rawValues().catch(() => []) : []
+        console.warn(
+          `[mcp] unexpected handler error correlationId=${correlationId}: ${describeUnexpectedError(error, extraSecrets)}`,
+        )
+        throw markedToolHandlerError(correlationId)
+      }
+    }
+    return original(name, toolConfig, safeHandler)
   }
 }

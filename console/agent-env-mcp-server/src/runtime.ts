@@ -24,6 +24,11 @@ import {
   withHeaderDeclarations,
 } from './lib/tool-metadata.js'
 import { MESSAGES } from './lib/messages.js'
+import {
+  correlationIdFromMarkedToolHandlerError,
+  INTERNAL_ERROR_CODE,
+  INTERNAL_ERROR_MESSAGE,
+} from './lib/handler-error.js'
 import { attachStructuredContent, fail, failCode, resultLimitOf, type ToolTextResult } from './lib/result.js'
 import { checkProcessToolsRateLimit, toolRateLimitTokenRef } from './lib/tool-rate-limit.js'
 import { writeLog } from './lib/structured-log.js'
@@ -3010,6 +3015,17 @@ export function buildMcpServerInstance(
       capabilities: { logging: {}, ...(deferredLazy ? { tools: { listChanged: true } } : {}) },
     },
   )
+  // R441: a tool handler exception that escapes the tool gets one generic
+  // JSON-RPC -32603 with a correlation id instead of the SDK's raw error text.
+  const toolErrorTarget = server as unknown as {
+    createToolError: (errorMessage: string) => unknown
+  }
+  const originalCreateToolError = toolErrorTarget.createToolError.bind(toolErrorTarget)
+  toolErrorTarget.createToolError = (errorMessage: string) => {
+    const correlationId = correlationIdFromMarkedToolHandlerError(errorMessage)
+    if (!correlationId) return originalCreateToolError(errorMessage)
+    throw new ProtocolError(INTERNAL_ERROR_CODE, INTERNAL_ERROR_MESSAGE, { correlationId })
+  }
 
   // R159: client roots. On the 2025 era, ask for roots once after initialize
   // and refresh on notifications/roots/list_changed. A client without the

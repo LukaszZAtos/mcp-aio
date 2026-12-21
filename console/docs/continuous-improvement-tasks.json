@@ -851,7 +851,7 @@
     {
       "round": 39,
       "planned": 12,
-      "landed": 0,
+      "landed": 1,
       "tasks": [
         {
           "taskIds": ["T160"],
@@ -1026,7 +1026,7 @@
           "r": "R441",
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
+          "status": "landed",
           "summary": "Generic -32603 internal error for unexpected /mcp handler exceptions after Python SDK 1.30.1, with an offline test that secret-like internal text is not returned; explicit tool errors keep their codes",
           "tests": [
             "unexpected handler error with a secret-like internal message returns generic -32603 with no internal detail",
@@ -1120,8 +1120,8 @@
           "gates": []
         }
       ],
-      "fixes": [],
-      "notes": "Round 39 research is recorded in console/docs/research/round39-2026-12.md (sources read 2026-12-22; starting main 61ad347e). 13 candidates T160-T172 (R433-R445): 12 build-queue tasks T160-T171 with planned=true and status planned (the existing schema has no queued status), and 1 owner decision T172/R445 with planned=false and status owner_decision. Classes: 4 guard/test (T160, T163, T167, T168), 6 metadata/adopt planned (T161, T162, T164, T165, T169, T171), 1 process/CI (T166), 1 evidence/docs (T170) plus the metadata/adopt owner decision T172; evidence/docs + process/CI total 2, within the loop cap. No task landed in this research delivery. Parallel-safety notes: T167 is held out with the vector engine owner and must not edit vector engine files, frozen recall set or thresholds; T164 touches tools/list bytes, surface snapshot and all 7 prefix hashes and needs an owner decision; T166 touches the site workflow; T160 and T168 touch the /mcp transport path; all other tasks are docs or read-only checks. The round-38 tracking row R446 was added for the red Memory recall gate from R408 vector work with planned=false and status in_progress; it was renumbered from R432 to avoid the upstream R432 security medium triage entry; existing round-38 rows were not changed. No version, tool count, host count, profile count, suite count, threshold, prefix hash, workflow, deploy setting or frozen recall set change."
+      "fixes": ["R441"],
+      "notes": "Round 39 research is recorded in console/docs/research/round39-2026-12.md (sources read 2026-12-22; starting main 61ad347e). T168/R441 landed in the round 39 first delivery: unexpected /mcp tool handler and route exceptions return generic JSON-RPC -32603 Internal server error with a 16-character hex correlation id in error.data.correlationId, the full redacted error with the same id stays in the server log, and intentional validation, not-found, auth, rate-limit and -32020 header-mismatch errors keep their codes and messages; offline section 17 in console/tests/transport-conformance.test.ts covers both transports, thrown string and thrown non-Error object cases, no new tool, and no tools/list, version, host, profile, suite-count, threshold or prefix-hash change. Proof: console/docs/proof/r441-safe-error-detail.md. 13 candidates T160-T172 (R433-R445): 12 build-queue tasks T160-T171 with planned=true and status planned (the existing schema has no queued status), and 1 owner decision T172/R445 with planned=false and status owner_decision. Classes: 4 guard/test (T160, T163, T167, T168), 6 metadata/adopt planned (T161, T162, T164, T165, T169, T171), 1 process/CI (T166), 1 evidence/docs (T170) plus the metadata/adopt owner decision T172; evidence/docs + process/CI total 2, within the loop cap. No task landed in the research delivery; T168/R441 later landed in the first delivery. Parallel-safety notes: T167 is held out with the vector engine owner and must not edit vector engine files, frozen recall set or thresholds; T164 touches tools/list bytes, surface snapshot and all 7 prefix hashes and needs an owner decision; T166 touches the site workflow; T160 and T168 touch the /mcp transport path; all other tasks are docs or read-only checks. The round-38 tracking row R446 was added for the red Memory recall gate from R408 vector work with planned=false and status in_progress; it was renumbered from R432 to avoid the upstream R432 security medium triage entry; existing round-38 rows were not changed. No version, tool count, host count, profile count, suite count, threshold, prefix hash, workflow, deploy setting or frozen recall set change."
     }
   ]
 }

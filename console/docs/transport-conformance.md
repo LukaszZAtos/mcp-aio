@@ -273,6 +273,32 @@ checks the console API where it applies:
 No response carries a stack trace or an internal path. Proof:
 `console/docs/proof/r309-error-shape-parity.md`.
 
+## Safe unexpected error detail (R441 / T168)
+
+An unexpected exception from a `/mcp` tool handler or from the route catch
+returns one fixed JSON-RPC error instead of `describeError(error)` text:
+`error.code` is `-32603`, `error.message` is `Internal server error`, and
+`error.data.correlationId` is a 16-character lowercase hex id. A tool handler
+unexpected throw returns this JSON-RPC error on both the modern and legacy
+`/mcp` transports; the route-level catch returns the same shape with HTTP
+`500`. A thrown string and a thrown non-Error object get the same generic
+answer. No internal path, module name, stack hint or upstream URL from the
+original exception appears in the response body.
+
+The same correlation id appears in the server log with the full redacted
+error: `[mcp] unexpected handler error correlationId=<id>: ...` for a tool
+handler, or `[mcp] unexpected error correlationId=<id>: ...` for the route
+catch. A client can quote the id from `error.data.correlationId` and an operator
+can find the matching log line.
+
+Intentional errors keep their current codes and messages: validation errors
+(`INVALID_ARGUMENTS`), not-found (`-32602`), auth refusals (`-32001` /
+`-32003`), rate limits (`429`, `RATE_LIMITED`, `Retry-After`), the `-32020`
+header mismatch and SDK `ProtocolError` responses. No tool, `tools/list` output,
+version, host, profile or threshold changed. Offline coverage is section 17 of
+`console/tests/transport-conformance.test.ts`. Proof:
+`console/docs/proof/r441-safe-error-detail.md`.
+
 `server.ts` changes: the existing `/mcp` Host and Origin block is now the
 shared `guardHostAndOrigin` used by `/mcp`, `requireScope` and `/api/events`;
 non-SSE `/mcp` error bodies pass through `sanitizeErrorEcho` (only for

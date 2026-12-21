@@ -196,7 +196,7 @@ async function main(): Promise<void> {
   const home = join('/tmp', `transport-conformance-${Date.now()}`)
   await mkdir(home, { recursive: true })
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+  const { app, stores, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -4375,6 +4375,222 @@ async function main(): Promise<void> {
         }
       } finally {
         await built.stop()
+      }
+    })
+
+    await section('17. Safe unexpected error detail (R441 / T168)', async () => {
+      const loop = `127.0.0.1:${listenPort}`
+      const internalMarker = 'R441_INTERNAL_DETAIL'
+      const fakeSecret = `aenv_${'cd'.repeat(32)}`
+      const internalMessage = `ENOENT: ${internalMarker} /workspace/private/node_modules/pkg/index.mjs file:///workspace/private/module.ts https://upstream.internal/r441 ${fakeSecret}`
+      const capturedStderr: string[] = []
+      const originalWrite = process.stderr.write.bind(process.stderr)
+      const patchedWrite = ((chunk: unknown): boolean => {
+        capturedStderr.push(String(chunk))
+        return true
+      }) as unknown as typeof process.stderr.write
+      ;(process.stderr as unknown as { write: typeof process.stderr.write }).write = patchedWrite
+      try {
+        const callMcp = async (
+          name: string,
+          args: Record<string, unknown>,
+          modernEra = true,
+          headerOverrides: Record<string, string> = {},
+          authToken: string | null = token,
+        ) => {
+          const body = modernEra
+            ? modernBody('tools/call', { id: 441, params: { name, arguments: args } })
+            : { jsonrpc: '2.0', id: 441, method: 'tools/call', params: { name, arguments: args } }
+          const headers: Record<string, string> = {
+            Host: loop,
+            'Content-Type': 'application/json',
+            Accept: modernEra ? 'application/json' : 'application/json, text/event-stream',
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          }
+          if (modernEra) Object.assign(headers, modernHeaders('tools/call', headerOverrides, name))
+          else headers['MCP-Protocol-Version'] = LEGACY_WITH_HEADER
+          const result = await rawHttp('POST', '/mcp?profile=gateway', {
+            headers,
+            body: JSON.stringify(body),
+          })
+          const json = result.json ?? rpcPayload(result.contentType, result.text)
+          return { ...result, json }
+        }
+        const assertSafeUnexpected = (
+          label: string,
+          result: { status: number; text: string; json: Json | null },
+          forbidden: string[],
+        ): string => {
+          assert.equal(result.status, 200, `${label}: JSON-RPC error stays on HTTP 200`)
+          assert.equal(result.json?.error?.code, -32603, `${label}: unexpected handler error is -32603`)
+          assert.equal(result.json?.error?.message, 'Internal server error', `${label}: fixed plain message`)
+          const correlationId = String(result.json?.error?.data?.correlationId ?? '')
+          assert.match(correlationId, /^[a-f0-9]{16}$/, `${label}: correlation id is a 16-char hex id`)
+          assert.equal(result.json?.result, undefined, `${label}: no tool result block`)
+          assert.equal(/\bat\s+\S+\s+\(/.test(result.text), false, `${label}: no stack trace in the body`)
+          for (const item of forbidden) {
+            assert.equal(result.text.includes(item), false, `${label}: response leaks ${item}`)
+          }
+          return correlationId
+        }
+        const waitForLog = async (marker: string): Promise<string> => {
+          await waitUntil(() => capturedStderr.join('').includes(marker), 1000, `log marker ${marker}`)
+          return capturedStderr.join('')
+        }
+
+        const policyStore = stores.policies as unknown as {
+          evaluateToolCall: (...args: unknown[]) => Promise<unknown>
+        }
+        const originalEvaluate = policyStore.evaluateToolCall
+        const bridgeStore = stores.bridge as unknown as { listCached: () => unknown }
+        const originalListCached = bridgeStore.listCached
+        try {
+          // A tool handler that throws an unexpected error returns one generic
+          // JSON-RPC error on both transports, with a correlation id in the
+          // body and in the server log; the internal text stays in the log.
+          policyStore.evaluateToolCall = async () => {
+            throw new Error(internalMessage)
+          }
+          for (const modernEra of [true, false]) {
+            const label = `unexpected tool handler error (${modernEra ? 'modern' : 'legacy'})`
+            const result = await callMcp('tool_describe', { tools: ['memory_list'] }, modernEra)
+            const correlationId = assertSafeUnexpected(label, result, [
+              internalMarker,
+              '/workspace/private',
+              'node_modules',
+              'file:///',
+              'upstream.internal',
+              fakeSecret,
+            ])
+            const log = await waitForLog(correlationId)
+            assert.ok(log.includes(correlationId), `${label}: log carries the correlation id`)
+            assert.ok(log.includes(internalMarker), `${label}: log carries the full internal error`)
+            assert.equal(log.includes(fakeSecret), false, `${label}: stored-pattern secret is redacted in the log`)
+          }
+
+          // A thrown string and a thrown non-Error object get the same generic
+          // answer, and their text also stays out of the response body.
+          for (const [label, thrown] of [
+            ['thrown string', `R441_STRING_DETAIL /workspace/string-leak ${fakeSecret}`],
+            ['thrown non-Error object', { message: 'R441_OBJECT_DETAIL /workspace/object-leak', code: 'E441' }],
+          ] as Array<[string, unknown]>) {
+            policyStore.evaluateToolCall = async () => {
+              throw thrown
+            }
+            const marker = label === 'thrown string' ? 'R441_STRING_DETAIL' : 'R441_OBJECT_DETAIL'
+            const result = await callMcp('tool_describe', { tools: ['memory_list'] })
+            const correlationId = assertSafeUnexpected(`unexpected ${label}`, result, [
+              marker,
+              '/workspace/string-leak',
+              '/workspace/object-leak',
+              fakeSecret,
+            ])
+            const log = await waitForLog(correlationId)
+            assert.ok(log.includes(correlationId), `${label}: log carries the correlation id`)
+            assert.ok(log.includes(marker), `${label}: log carries the full thrown value`)
+            assert.equal(log.includes(fakeSecret), false, `${label}: token-like text is redacted in the log`)
+          }
+
+          // The route-level catch also returns the fixed message and correlation
+          // id while keeping the full error in the server log.
+          bridgeStore.listCached = () => {
+            throw new Error(`R441_ROUTE_DETAIL ${internalMessage}`)
+          }
+          const routeError = await rawHttp('POST', '/mcp?profile=gateway', {
+            headers: {
+              Host: loop,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              Authorization: `Bearer ${token}`,
+              ...modernHeaders('tools/call', {}, 'tool_describe'),
+            },
+            body: JSON.stringify(modernBody('tools/call', { id: 442, params: { name: 'tool_describe', arguments: { tools: ['memory_list'] } } })),
+          })
+          assert.equal(routeError.status, 500, 'route catch: HTTP 500')
+          assert.equal(routeError.json?.error?.code, -32603, 'route catch: code -32603')
+          assert.equal(routeError.json?.error?.message, 'Internal server error', 'route catch: fixed plain message')
+          const routeCorrelationId = String(routeError.json?.error?.data?.correlationId ?? '')
+          assert.match(routeCorrelationId, /^[a-f0-9]{16}$/, 'route catch: correlation id is a 16-char hex id')
+          assert.equal(routeError.text.includes('R441_ROUTE_DETAIL'), false, 'route catch: response keeps internal detail out')
+          assert.equal(routeError.text.includes('/workspace/private'), false, 'route catch: response keeps the path out')
+          const routeLog = await waitForLog(routeCorrelationId)
+          assert.ok(routeLog.includes(routeCorrelationId), 'route catch: log carries the correlation id')
+          assert.ok(routeLog.includes('R441_ROUTE_DETAIL'), 'route catch: log carries the full error')
+          bridgeStore.listCached = originalListCached
+
+          // Intentional errors keep their codes and messages: validation,
+          // not-found, auth refusal, rate limit and the -32020 header mismatch.
+          policyStore.evaluateToolCall = originalEvaluate
+          const invalid = await callMcp('tool_describe', { tools: 'R441_BAD_INPUT' })
+          assert.equal(invalid.status, 200, 'validation: HTTP 200')
+          assert.equal(invalid.json?.error, undefined, 'validation: no protocol error')
+          const invalidBlock = invalid.json?.result as Record<string, any> | undefined
+          assert.equal(invalidBlock?.isError, true, 'validation: tool error result')
+          const invalidBody = JSON.parse(String(invalidBlock?.content?.[0]?.text ?? '{}')) as Record<string, any>
+          assert.equal(invalidBody.code, 'INVALID_ARGUMENTS', 'validation: code stays INVALID_ARGUMENTS')
+          assert.match(String(invalidBody.message), /tools/, 'validation: message names the field')
+          assert.match(String(invalidBody.message), /expected array/, 'validation: message keeps the rule')
+
+          const unknownTool = await callMcp('r441_unknown_tool', {})
+          assert.equal(unknownTool.status, 200, 'not-found: HTTP 200')
+          assert.equal(unknownTool.json?.error?.code, -32602, 'not-found: code stays -32602')
+          assert.equal(unknownTool.json?.error?.message, 'Tool r441_unknown_tool not found', 'not-found: message stays')
+          assert.equal(unknownTool.json?.error?.data, undefined, 'not-found: no data field')
+
+          const mismatch = await callMcp('tool_dispatch', { tool: 'memory_list', args: {} })
+          assert.equal(mismatch.status, 400, 'header mismatch: HTTP 400')
+          assert.equal(mismatch.json?.error?.code, -32020, 'header mismatch: code stays -32020')
+          assert.match(String(mismatch.json?.error?.message ?? ''), /Mcp-Param-Tool header is absent/, 'header mismatch: rule message stays')
+
+          const unauthenticated = await rawHttp('POST', '/mcp?profile=gateway', {
+            headers: {
+              Host: loop,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              ...modernHeaders('tools/list'),
+            },
+            body: JSON.stringify(modernBody('tools/list')),
+          })
+          assert.equal(unauthenticated.status, 401, 'auth refusal: HTTP 401')
+          assert.equal(unauthenticated.json?.error?.code, -32001, 'auth refusal: code stays -32001')
+          assert.match(String(unauthenticated.json?.error?.message ?? ''), /Unauthorized/, 'auth refusal: message stays')
+          assert.equal(unauthenticated.json?.error?.data?.code, 'AUTH_TOKEN_MISSING', 'auth refusal: denial code stays')
+
+          const rateLimitEnv = [
+            'AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED',
+            'AGENT_ENV_TOOLS_RATE_LIMIT_BURST',
+            'AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE',
+            'AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE',
+          ] as const
+          const savedRateLimitEnv = rateLimitEnv.map((name) => [name, process.env[name]] as const)
+          try {
+            process.env.AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED = '1'
+            process.env.AGENT_ENV_TOOLS_RATE_LIMIT_BURST = '1'
+            process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE = '1'
+            process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE = '1'
+            const first = await callMcp('tool_describe', { tools: ['memory_list'] })
+            assert.equal(first.status, 200, 'rate limit: first call passes')
+            const limited = await callMcp('tool_describe', { tools: ['memory_list'] })
+            assert.equal(limited.status, 429, 'rate limit: second call is HTTP 429')
+            const retryAfter = Number(limited.headers?.['retry-after'] ?? 0)
+            assert.ok(Number.isInteger(retryAfter) && retryAfter >= 1, 'rate limit: Retry-After is a positive whole number')
+            const limitedBody = JSON.parse(String(limited.json?.result?.content?.[0]?.text ?? '{}')) as Record<string, any>
+            assert.equal(limited.json?.result?.structuredContent?.code, 'RATE_LIMITED', 'rate limit: denial code stays RATE_LIMITED')
+            assert.equal(limitedBody.code, 'RATE_LIMITED', 'rate limit: text body code stays RATE_LIMITED')
+            assert.match(String(limitedBody.message), /rate limit exceeded/, 'rate limit: message stays')
+          } finally {
+            for (const [name, value] of savedRateLimitEnv) {
+              if (value === undefined) delete process.env[name]
+              else process.env[name] = value
+            }
+          }
+          console.log('R441 safe unexpected errors: generic -32603, correlation id, log detail, intentional codes preserved')
+        } finally {
+          policyStore.evaluateToolCall = originalEvaluate
+          bridgeStore.listCached = originalListCached
+        }
+      } finally {
+        process.stderr.write = originalWrite
       }
     })
 

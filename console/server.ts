@@ -96,7 +96,12 @@ import {
 } from './agent-env-mcp-server/src/store/feedback.js'
 import { markUntrustedObject } from './agent-env-mcp-server/src/lib/untrusted.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
-import { formatSafeError, logSafeError } from './agent-env-mcp-server/src/lib/safe-log.js'
+import { logSafeError } from './agent-env-mcp-server/src/lib/safe-log.js'
+import {
+  describeUnexpectedError,
+  internalErrorResponse,
+  newCorrelationId,
+} from './agent-env-mcp-server/src/lib/handler-error.js'
 import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib/list-order.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { evaluateSloAlertChanges } from './agent-env-mcp-server/src/product/slo-alerts.js'
@@ -833,16 +838,15 @@ export async function createMcpAioApp(
     const message = error instanceof Error ? error.message : String(error)
     return message.startsWith('Rejected inbound request (param-header-missing):')
   }
-  const logServerWarning = (label: string, error: unknown): void => {
-    void stores.secrets
+  const logServerWarning = (label: string, error: unknown): Promise<void> =>
+    stores.secrets
       .rawValues()
       .then((extraSecrets) => {
-        console.warn(`${label}: ${formatSafeError(error, { extraSecrets, includeMessage: true })}`)
+        console.warn(`${label}: ${describeUnexpectedError(error, extraSecrets)}`)
       })
       .catch(() => {
-        console.warn(`${label}: ${formatSafeError(error)}`)
+        console.warn(`${label}: ${describeUnexpectedError(error)}`)
       })
-  }
   const modernBusFor = (ownerKey: string): InMemoryServerEventBus => {
     let bus = modernBuses.get(ownerKey)
     if (!bus) {
@@ -2624,7 +2628,7 @@ export async function createMcpAioApp(
             bus: modernBusFor(ownerKey),
             onerror: (error) => {
               if (isExpectedParamHeaderRecovery(error)) return
-              logServerWarning('[mcp] handler error', error)
+              void logServerWarning('[mcp] handler error', error)
             },
           })
 
@@ -3046,11 +3050,9 @@ export async function createMcpAioApp(
         if (!res.writableEnded) res.end()
         return
       }
-      res.status(500).json({
-        jsonrpc: '2.0',
-        error: { code: -32603, message: describeError(error) },
-        id: null,
-      })
+      const correlationId = newCorrelationId()
+      await logServerWarning(`[mcp] unexpected error correlationId=${correlationId}`, error)
+      res.status(500).json(internalErrorResponse(correlationId, null))
     }
   })
 
