@@ -141,5 +141,26 @@ Focused check: `cd console && npx tsx tests/host-smoke.test.ts` - exit 0
 
 ## 6. CI
 
-Commit and CI URL will be recorded here after push and manual `ci.yml`
-dispatch on `main`.
+Implementation commit: `72d988c8` (first push). Its CI run
+(https://github.com/LukaszZAtos/mcp-aio/actions/runs/50803995968) and manual
+`ci.yml` dispatch (https://github.com/LukaszZAtos/mcp-aio/actions/runs/50804031950)
+failed the three Node jobs because the existing R197 test in
+`agent-env-mcp-server/scripts/doctor-config.test.mjs` expected the old
+`checkedAt` dates and versions. Fix commit `987be4e7` updates those test
+expectations and adds a `checkedAt >= coversThrough` assertion. Focused check
+`cd agent-env-mcp-server && node --test scripts/doctor-config.test.mjs`:
+exit 0, 17/17 pass.
+
+Final commit: `987be4e7` (pushed to `main` after `git pull --rebase`).
+
+- Push CI run: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50805898610
+  - result: **completed / success**, 23/23 jobs success (Node 20, Node 22, Node 24,
+    Documentation claims, Dependency and surface scan, Host install matrix,
+    Official client interoperability, Console container image, Real Chromium,
+    Server memory load, Root site included).
+- Manual `ci.yml` dispatch on `main` (requested):
+  https://github.com/LukaszZAtos/mcp-aio/actions/runs/50805910592
+  - result: **completed / success** (ran on `main` head `832dcf7a`, which includes
+    `987be4e7`).
+- Separate site deploy workflow (`Site version`) remains red on the missing
+  deploy credential; no deploy workflow, key or site file was changed in R410.
