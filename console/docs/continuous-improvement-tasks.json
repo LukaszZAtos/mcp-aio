@@ -826,10 +826,299 @@
             "no call-statement key or wire behavior without explicit approval"
           ],
           "gates": []
+        },
+        {
+          "taskIds": [],
+          "r": "R432",
+          "class": "guard/test",
+          "planned": false,
+          "status": "in_progress",
+          "summary": "Memory recall gate regression from R408 vector work: red on main rag recall@1=0.525 against the unchanged limit >=0.65; the vector engine owner chat is still working on it, so this row stays in_progress and is not landed; do not touch vector engine files, frozen recall set or thresholds",
+          "tests": [
+            "gate red on main: rag recall@1=0.525 against limit >=0.65 (recall@5=0.875 and latency pass)",
+            "vector engine files, frozen recall set and thresholds stay unchanged while the owner chat works",
+            "mark landed only after the owner chat fixes the gate and the proof placeholders are replaced"
+          ],
+          "gates": []
         }
       ],
       "fixes": ["R423"],
       "notes": "Round 38 is planned from console/docs/research/round38-2026-12.md after round 37 closed (T146/R418 landed upstream; owner decisions open). 10 tasks T150-T159 (R422-R431): 7 planned build-queue tasks T150-T156 and 3 owner-decision tasks T157-T159 (D4/D10 publish, D40 memory egress, D23 call statements) kept out of the build queue with planned=false and status owner_decision. T150/R422 landed in the round 38 first delivery (negative PKCE authorization request checks from conformance PR #641 in the existing oauth-discovery suite; no product defect found, no product code change). T152/R424 landed in the second delivery (Events Mcp-Name minimum client SDK 2.6.0 dated note in events.md and client-compatibility.md with an offline doc check in the existing events-extension suite; no product code change). T154/R426 landed in the fourth delivery (Connected but no tools checklist in self-setup.md with five causes, doctor coverage limits, gateway profile pointer and dated sources, plus an offline doc check in the existing site-start-data suite; no product code change). T151/R423 landed in the third delivery: audited all 382 tools against @ai-sdk/mcp 2.0.120 (readOnlyHint === true || idempotentHint === true), fixed repeated memory_set append to return duplicate without writing, pinned exact annotation keys, rule parity, generated Retry safety text, counts and side-effect guards in tool-surface.test.ts and failure-recovery.test.ts, and recorded six manifest-frozen annotation exceptions for the next release decision (workflow_dojo_routing_flowchart, mcp_fleet_health_probe, mcp_fleet_heartbeat_poll, ai_complete, ai_provider_test, mcp_apps_status). T153/R425 landed in the fifth delivery (dated per-host skills availability table in host-capabilities.md with project skill folders and Skills over MCP values for all 20 hosts, matching host pages and matrix Skills column, Claude Code 2.1.353 GA, OpenCode 2.6.0 server skills by default, Codex 0.179.0 local skills, VS Code Skills over MCP partial; offline host-smoke check rejects an undated support claim or a matrix/host page disagreement; no host or setup default change). T155/R427 landed in the sixth delivery: all eight MCP Apps views save opt-in versioned scroll state through ui/set-view-state only when hostCapabilities.viewState is advertised (2048-byte local cap limited by host maxBytes, readOnly never saved), restore it from hostContext.viewState and treat it as untrusted (corrupt/foreign ignored, no support keeps today's behaviour), and nine real tools callable with {} declare _meta.ui.entrypoints [{type:global}] while mcp_apps_diff and knowledge_context declare none; offline checks are in mcp-apps.test.ts. Classes: 2 guard/test (T150, T151), 1 evidence/docs (T152), 4 metadata/adopt (T153-T156); evidence/docs + process/CI total 1. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+    },
+    {
+      "round": 39,
+      "planned": 12,
+      "landed": 0,
+      "tasks": [
+        {
+          "taskIds": ["T160"],
+          "r": "R433",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "JSON nesting-depth guard for /mcp modern 2026-07-28 and legacy request bodies after Python SDK 2.4.1 bounded decoding: clean 4xx parse error, no 500 or stack detail, no tool change",
+          "tests": [
+            "overly nested JSON gets a clean 4xx JSON-RPC parse error, never a 500 or stack detail",
+            "valid JSON still reaches tools/list on modern and legacy protocol paths",
+            "no tool schema, tools/list bytes, prefix hash or frozen recall set change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T161"],
+          "r": "R434",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Python SDK 2.4.1 and 1.30.1 dated compatibility note in client-compatibility.md: bounded JSON, 1,000-item ElicitResult multi-select cap, issuer-bound OAuth tokens and generic -32603 internal error; docs only",
+          "tests": [
+            "dated note names Python SDK 2.4.1 and 1.30.1 with sources read 2026-12-22",
+            "note says what breaks for over-nested JSON and multi-select lists above 1,000 items and what clients must do",
+            "no product code, tool or protocol change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T162"],
+          "r": "R435",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Dated Inspector 2026-12-21 guidance for CLIENT_PORT on port 6274 busy, catalog edit diff by contents and Paginated switch on one page; host docs only",
+          "tests": [
+            "dated note names the four merged Inspector pull requests and Inspector 2.20.0 latest release",
+            "port-busy advice names CLIENT_PORT without changing host count or defaults",
+            "no product code or tool change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T163"],
+          "r": "R436",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Host-schema keyword, depth and byte scan over the 382-tool snapshot: report $schema, propertyNames, anyOf, maximum depth 9 and largest schema 4,616 bytes; fail on new outliers; no tools/list byte change",
+          "tests": [
+            "scan reports counts for $schema, additionalProperties, propertyNames, anyOf and descriptions",
+            "maximum depth 9 and largest schema 4,616 bytes are recorded and a new outlier fails",
+            "no tools/list bytes, surface snapshot, prefix hash or frozen recall set change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T164"],
+          "r": "R437",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Owner-gated tool metadata cleanup after T163: ASCII apostrophe in orchestrator_peer_review_signoff and any keyword normalization decision; touches tools/list bytes, surface snapshot and all 7 prefix hashes; not parallel-safe",
+          "tests": [
+            "only the non-ASCII apostrophe is replaced unless owner approves a keyword change",
+            "surface snapshot and all 7 prefix hashes are re-pinned deliberately with release coordination",
+            "no memory or frozen recall set change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T165"],
+          "r": "R438",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Refresh stale tool-discovery.md review date and historical 376-tool wording via its generator, keeping scores, frozen sets, ranking and thresholds unchanged; docs only",
+          "tests": [
+            "generated tool-discovery.md carries a current review date and clear historical count wording",
+            "frozen scores, control sets, ranking and thresholds stay unchanged",
+            "no product code or tool change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T166"],
+          "r": "R439",
+          "class": "process/CI",
+          "planned": true,
+          "status": "planned",
+          "summary": "Site deploy missing-credential preflight and clear job summary before the build, keeping the live build-id comparison blocking and adding no secret; workflow only",
+          "tests": [
+            "missing deploy credential is reported before install, typecheck, build and stage",
+            "job summary names the owner decision and does not print or invent a secret",
+            "live build-id comparison stays blocking and no gate is lowered"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T167"],
+          "r": "R440",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "After the vector owner chat lands, replace r408-vector-refine.md FROZEN_GATE_RESULT, FROZEN_PARA_RESULT, FROZEN_TABLES and CI_URL_PLACEHOLDER with observed results and add a proof-placeholder guard; do not edit vector engine files, frozen recall set or thresholds",
+          "tests": [
+            "r408-vector-refine.md has no placeholder tokens and shows the observed recall gate and paraphrase results",
+            "offline guard rejects proof placeholder tokens before a proof is treated as done",
+            "vector engine files, frozen recall set, thresholds and the CI gate stay unchanged"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T168"],
+          "r": "R441",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Generic -32603 internal error for unexpected /mcp handler exceptions after Python SDK 1.30.1, with an offline test that secret-like internal text is not returned; explicit tool errors keep their codes",
+          "tests": [
+            "unexpected handler error with a secret-like internal message returns generic -32603 with no internal detail",
+            "explicit tool errors keep their own error codes and messages",
+            "no tool schema, tools/list bytes, prefix hash or frozen recall set change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T169"],
+          "r": "R442",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "2026-12-22 ecosystem watch refresh for sdk-2.6-readiness.md, spec-2027-03-30.md and conformance watchlist: TS SDK 2.6.1 unpublished, open PRs #3380/#3395/#3396/#3397, spec #3639, conformance #411, servers #6003, registry and ext-apps unchanged; T107 stays blocked",
+          "tests": [
+            "watch docs carry 2026-12-22 dates and open or released state for each source",
+            "T107/R347 stays blocked and no unreleased SDK behavior is implemented",
+            "no product code, threshold or frozen set change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T170"],
+          "r": "R443",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "planned",
+          "summary": "Fix release-manifest docs versus code: AGENT_ENV_RELEASE_VERIFY=off is not read by code, and auto-update manifest verification differs from upgrade; docs only, no release verification change",
+          "tests": [
+            "release-manifest.md marks AGENT_ENV_RELEASE_VERIFY=off as planned and unimplemented",
+            "docs separate implemented auto-update manifest verification from unverified upgrade behavior",
+            "docs match searched code paths and no product code changes"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T171"],
+          "r": "R444",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "OpenClaw v2026.12.17 stable dated source in the host-capabilities capability row, keeping the existing changelog-has-no-MCP-entries statement; host docs only",
+          "tests": [
+            "host-capabilities.md cites OpenClaw v2026.12.17 with published date and read date",
+            "host-smoke check accepts the new dated row with no host count or default change",
+            "no product code or tool change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": ["T172"],
+          "r": "R445",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision: provide a Freebuff Sites production deploy credential or accept documented manual deploy; two site jobs stay red on the missing credential, no token in repo or chat and no lowering of the live check",
+          "tests": [
+            "owner decision recorded before build",
+            "no deploy token in repository or chat and no lowering of the live build-id check"
+          ],
+          "gates": []
+        }
+      ],
+      "fixes": [],
+      "notes": "Round 39 research is recorded in console/docs/research/round39-2026-12.md (sources read 2026-12-22; starting main 61ad347e). 13 candidates T160-T172 (R433-R445): 12 build-queue tasks T160-T171 with planned=true and status planned (the existing schema has no queued status), and 1 owner decision T172/R445 with planned=false and status owner_decision. Classes: 4 guard/test (T160, T163, T167, T168), 6 metadata/adopt planned (T161, T162, T164, T165, T169, T171), 1 process/CI (T166), 1 evidence/docs (T170) plus the metadata/adopt owner decision T172; evidence/docs + process/CI total 2, within the loop cap. No task landed in this research delivery. Parallel-safety notes: T167 is held out with the vector engine owner and must not edit vector engine files, frozen recall set or thresholds; T164 touches tools/list bytes, surface snapshot and all 7 prefix hashes and needs an owner decision; T166 touches the site workflow; T160 and T168 touch the /mcp transport path; all other tasks are docs or read-only checks. The round-38 tracking row R432 was added for the red Memory recall gate from R408 vector work with planned=false and status in_progress; existing round-38 rows were not changed. No version, tool count, host count, profile count, suite count, threshold, prefix hash, workflow, deploy setting or frozen recall set change."
     }
   ]
 }

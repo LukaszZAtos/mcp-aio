@@ -174,7 +174,7 @@ on the pushed tree (see CI below).
 
 Budget (not raised):
 
-- Initial JS closure: entry `assets/index-NRKndiOQ.js`: **286,095 B raw /
+- Initial JS closure: entry `console/dist/assets/index-NRKndiOQ.js`: **286,095 B raw /
   90,468 B gzip level 9**; **11,932 B spare under 102,400 B**.
 - `scripts/initial-closure.mjs`: 1 chunk in the initial closure; `AutoUpdate` is
   listed as a deferred section import and stays outside the closure.
