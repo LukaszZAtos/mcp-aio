@@ -547,6 +547,37 @@ async function main(): Promise<void> {
     }
     assert.match(row![9]!, /2026-\d{2}-\d{2}/, `${host}: detail row needs a dated source`)
   }
+  // R417 (T145): the dated Inspector advisory GHSA-pm8r-w6jq-59hg and the
+  // 2.20.0 minimum safe version must stay in the security and host guidance.
+  // Pure document text checks; no network, no host row or setup change.
+  const assertInspectorAdvisoryGuidance = (text: string, label: string): void => {
+    assert.ok(text.includes('GHSA-pm8r-w6jq-59hg'), `${label} must cite GHSA-pm8r-w6jq-59hg (R417)`)
+    assert.ok(
+      text.includes('https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-pm8r-w6jq-59hg'),
+      `${label} must link the GHSA-pm8r-w6jq-59hg advisory (R417)`,
+    )
+    assert.ok(text.includes('`@modelcontextprotocol/inspector` <= 2.19.0'), `${label} must state the affected Inspector range <= 2.19.0 (R417)`)
+    assert.ok(text.includes('fixed in 2.20.0'), `${label} must state the fix in 2.20.0 (R417)`)
+    assert.match(text, /Inspector 2\.20\.0 or\s+newer\s+is the minimum\s+safe\s+version/i, `${label} must state Inspector 2.20.0 or newer is the minimum safe version (R417)`)
+    assert.match(text, /read\s+2026-12-21/, `${label} must date the advisory source read 2026-12-21 (R417)`)
+  }
+  for (const rel of ['security.md', 'mcp-apps.md', 'host-capabilities.md', join('hosts', 'inspector.md')]) {
+    const doc = await readFile(join(process.cwd(), 'docs', rel), 'utf8')
+    assertInspectorAdvisoryGuidance(doc, `docs/${rel}`)
+  }
+  const r417InspectorDoc = await readFile(join(process.cwd(), 'docs', 'hosts', 'inspector.md'), 'utf8')
+  assert.throws(
+    () => assertInspectorAdvisoryGuidance(r417InspectorDoc.replaceAll('GHSA-pm8r-w6jq-59hg', 'GHSA-removed'), 'removed id'),
+    /must cite GHSA-pm8r-w6jq-59hg/,
+    'R417: the doc check must fail if the advisory id disappears',
+  )
+  assert.throws(
+    () => assertInspectorAdvisoryGuidance(r417InspectorDoc.replaceAll('Inspector 2.20.0 or newer is the minimum safe version', 'Use a recent build'), 'removed minimum'),
+    /minimum safe version/,
+    'R417: the doc check must fail if the 2.20.0 minimum disappears',
+  )
+  assert.equal(Object.keys(HOST_MATRIX).length, 20, 'R417: the host count stays 20')
+  assert.equal(SETUP_HOSTS.length, 20, 'R417: SETUP_HOSTS stays 20')
   const startedAt = performance.now()
   const previousHome = process.env.AGENT_ENV_HOME
   const previousWorkspace = process.env.AGENT_ENV_WORKSPACE_DIR

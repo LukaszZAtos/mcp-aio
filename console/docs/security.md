@@ -13,6 +13,21 @@ plus 2 from upstream `console/scripts/coldstart-profile.mts`). The medium findin
 file-level rule matches, not 90 proven defects. Their triage is in
 `console/docs/proof-security/medium-triage-2026-12.md`.
 
+## Host security: MCP Inspector advisory (read 2026-12-21)
+
+[GHSA-pm8r-w6jq-59hg](https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-pm8r-w6jq-59hg)
+(Low, CVSS 2.6, CWE-664; published 2026-12-18) affects
+`@modelcontextprotocol/inspector` <= 2.19.0. In the v2 MCP Apps viewer, a
+synchronous `window.confirm` download approval can outlive the requesting view:
+if the view starts navigating away while the dialog is open, accepting it can
+execute the pending `ui/download-file` or HTTP(S) link opening for the departing
+view. The issue is fixed in 2.20.0 (published 2026-12-18) by confirming in a
+host modal bound to the requesting view, closing the dialog when the view
+leaves and checking view liveness (#3334, #3335). **Inspector 2.20.0 or newer
+is the minimum safe version.** Our own views expose no download-file, openLink
+or navigation action (R415); this note changes no host count, host id, doctor
+output or setup default.
+
 ## How to triage a medium finding
 
 1. **Dump the list in machine-readable form.** Run

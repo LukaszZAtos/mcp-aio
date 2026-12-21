@@ -22,7 +22,7 @@ Sources checked on 19 December 2026:
 - <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx> (draft)
 
 - <https://github.com/modelcontextprotocol/ext-apps/issues/738> (app-origin request marker proposal, open)
-- <https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-pm8r-w6jq-59hg> (Inspector 2.20.0 download approval)
+- <https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-pm8r-w6jq-59hg> (read 2026-12-21; Inspector 2.20.0 download approval)
 - <https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-6977-jcvm-w66h> (Inspector 2.19.0 app tool visibility)
 
 R302 adds one server-side read-only guard for every App/UI call path; see
@@ -172,12 +172,18 @@ no argument values:
 }
 ```
 
-The same guard also covers the Inspector 2.20.0 lesson (GHSA-pm8r-w6jq-59hg):
-the existing view tests in `console/tests/mcp-apps.test.ts` assert that every
-`ui://` HTML/JS document has no download attribute, `allow-downloads`, Blob or
-object URL, `download` action, `window.open`, `location` navigation, `<a href>`
-or `data:text/html` link, and no network API or external origin. Those checks
-run over all eight views and fail if a view adds one.
+The same guard also covers Inspector advisory GHSA-pm8r-w6jq-59hg (read
+2026-12-21; Low, published 2026-12-18), which affects
+`@modelcontextprotocol/inspector` <= 2.19.0: a view that starts navigating away
+while a synchronous `ui/download-file` confirmation is open can execute the
+pending file download or HTTP(S) link opening for the departing view. It is
+fixed in 2.20.0 (published 2026-12-18) by binding the confirmation to the
+requesting view (#3334, #3335); **Inspector 2.20.0 or newer is the minimum safe
+version**. The existing view tests in `console/tests/mcp-apps.test.ts` assert
+that every `ui://` HTML/JS document has no download attribute, `allow-downloads`,
+Blob or object URL, `download` action, `window.open`, `location` navigation,
+`<a href>` or `data:text/html` link, and no network API or external origin.
+Those checks run over all eight views and fail if a view adds one.
 
 ## App-only tools (R409 / T132)
 

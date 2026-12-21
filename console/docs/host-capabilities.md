@@ -175,6 +175,17 @@ on 2026-12-20. No host documents it, so every App-origin marker cell below is
 a documented wire marker. `undocumented` means no dated source names the
 feature; it is not a claim that the host lacks it.
 
+## Inspector download approval advisory (read 2026-12-21)
+
+[GHSA-pm8r-w6jq-59hg](https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-pm8r-w6jq-59hg)
+(Low, published 2026-12-18) affects `@modelcontextprotocol/inspector` <= 2.19.0:
+a departing MCP App view can execute a pending `ui/download-file` or HTTP(S)
+link opening after it starts navigating away while the synchronous
+confirmation is open. It is fixed in 2.20.0 (published 2026-12-18) by binding
+the confirmation to the requesting view (#3334, #3335). **Inspector 2.20.0 or
+newer is the minimum safe version.** This note changes no host count, host id,
+matrix row or setup default.
+
 ## Per-host detail table (read 2026-12-20)
 
 Each row records the December capabilities with a dated source. `undocumented`

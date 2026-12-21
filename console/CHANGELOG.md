@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Inspector download advisory guidance (R417 / T145)
+
+- Add the dated Inspector advisory GHSA-pm8r-w6jq-59hg (read 2026-12-21) to `console/docs/security.md`, `console/docs/hosts/inspector.md`, `console/docs/host-capabilities.md` and `console/docs/mcp-apps.md`: affects `@modelcontextprotocol/inspector` <= 2.19.0 (a pending MCP App `ui/download-file` or HTTP(S) link opening could run after the view starts navigating away), fixed in 2.20.0 by binding the download confirmation to the requesting view, and Inspector 2.20.0 or newer is the minimum safe version. Add an offline doc check in existing `console/tests/host-smoke.test.ts` (88 suites stay 88) that fails if the advisory id, affected range, fix or 2.20.0 minimum disappears; 20 hosts, host ids, matrix rows, doctor output, setup defaults, 382 tools in 52 groups and version 0.1.75 stay unchanged. Proof: `console/docs/proof/r417-inspector-advisory.md`.
+
 ### MCP Apps view action guard (R415 / T143)
 
 - Add three offline tests to the existing `console/tests/mcp-apps.test.ts` suite: all eight `ui://` views contain no `download-file`/`downloadFile` or `openLink` action; no view HTML or runtime message can navigate, open a link or send `ui/open-link`/`ui/download-file` to bypass host approval, even when the host advertises `openLinks`/`downloadFile`; a host with `hostCapabilities: {}` receives no file action after a hostile tool result and the view exposes no file/link action API. No product code change was needed; 88 suites stay 88, 382 tools in 52 groups stay unchanged, and no view capability, host count, setup default or version changed. Proof: `console/docs/proof/r415-view-actions.md`.

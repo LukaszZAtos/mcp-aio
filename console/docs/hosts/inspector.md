@@ -20,6 +20,18 @@ support in the CLI is not documented; use no token to test the initial
 
 Source (read 2026-12-20): [Inspector configuration and flags](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/configuration).
 
+## Security advisory (read 2026-12-21)
+
+[GHSA-pm8r-w6jq-59hg](https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-pm8r-w6jq-59hg)
+(Low, published 2026-12-18) affects `@modelcontextprotocol/inspector` <= 2.19.0:
+a view that starts navigating away while the synchronous `ui/download-file`
+confirmation is open can execute the pending file download or HTTP(S) link
+opening for the departing view. It is fixed in 2.20.0 (published 2026-12-18)
+by binding the confirmation to the requesting view (#3334, #3335).
+**Inspector 2.20.0 or newer is the minimum safe version.** This advisory note
+does not change the host row, host id, setup defaults or the 2.19.0 minimum
+recorded in the matrix.
+
 ## Protocol era: default `legacy`
 
 Inspector 2.19.0/2.20.0 connects in the `legacy` protocol era by default: it
