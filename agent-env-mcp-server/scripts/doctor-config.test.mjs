@@ -1286,7 +1286,7 @@ test('R197 doctor --host uses the versioned host matrix for Kiro, Inspector, Cla
 
     const vscode = reportFor('vscode')
     assert.equal(vscode.hostMatrix.support.apps, 'yes')
-    assert.equal(vscode.hostMatrix.support.skills, 'yes')
+    assert.equal(vscode.hostMatrix.support.skills, 'partial')
     assert.equal(vscode.hostMatrix.support.tasks, 'yes')
     assert.equal(vscode.hostMatrix.support.clientCredentials, 'no')
     assert.equal(vscode.hostMatrix.support.events, 'no')
