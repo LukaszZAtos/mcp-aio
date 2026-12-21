@@ -832,7 +832,7 @@
         },
         {
           "taskIds": [],
-          "r": "R432",
+          "r": "R446",
           "class": "guard/test",
           "planned": false,
           "status": "in_progress",
@@ -1121,7 +1121,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 39 research is recorded in console/docs/research/round39-2026-12.md (sources read 2026-12-22; starting main 61ad347e). 13 candidates T160-T172 (R433-R445): 12 build-queue tasks T160-T171 with planned=true and status planned (the existing schema has no queued status), and 1 owner decision T172/R445 with planned=false and status owner_decision. Classes: 4 guard/test (T160, T163, T167, T168), 6 metadata/adopt planned (T161, T162, T164, T165, T169, T171), 1 process/CI (T166), 1 evidence/docs (T170) plus the metadata/adopt owner decision T172; evidence/docs + process/CI total 2, within the loop cap. No task landed in this research delivery. Parallel-safety notes: T167 is held out with the vector engine owner and must not edit vector engine files, frozen recall set or thresholds; T164 touches tools/list bytes, surface snapshot and all 7 prefix hashes and needs an owner decision; T166 touches the site workflow; T160 and T168 touch the /mcp transport path; all other tasks are docs or read-only checks. The round-38 tracking row R432 was added for the red Memory recall gate from R408 vector work with planned=false and status in_progress; existing round-38 rows were not changed. No version, tool count, host count, profile count, suite count, threshold, prefix hash, workflow, deploy setting or frozen recall set change."
+      "notes": "Round 39 research is recorded in console/docs/research/round39-2026-12.md (sources read 2026-12-22; starting main 61ad347e). 13 candidates T160-T172 (R433-R445): 12 build-queue tasks T160-T171 with planned=true and status planned (the existing schema has no queued status), and 1 owner decision T172/R445 with planned=false and status owner_decision. Classes: 4 guard/test (T160, T163, T167, T168), 6 metadata/adopt planned (T161, T162, T164, T165, T169, T171), 1 process/CI (T166), 1 evidence/docs (T170) plus the metadata/adopt owner decision T172; evidence/docs + process/CI total 2, within the loop cap. No task landed in this research delivery. Parallel-safety notes: T167 is held out with the vector engine owner and must not edit vector engine files, frozen recall set or thresholds; T164 touches tools/list bytes, surface snapshot and all 7 prefix hashes and needs an owner decision; T166 touches the site workflow; T160 and T168 touch the /mcp transport path; all other tasks are docs or read-only checks. The round-38 tracking row R446 was added for the red Memory recall gate from R408 vector work with planned=false and status in_progress; it was renumbered from R432 to avoid the upstream R432 security medium triage entry; existing round-38 rows were not changed. No version, tool count, host count, profile count, suite count, threshold, prefix hash, workflow, deploy setting or frozen recall set change."
     }
   ]
 }

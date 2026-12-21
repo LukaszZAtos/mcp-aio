@@ -11,7 +11,7 @@ Notable changes to the operator console in `console/`. The format follows
 
 ### Round 39 research plan (T160–T172 / R433–R445)
 
-- Add `console/docs/research/round39-2026-12.md` with 13 candidate tasks (12 build-queue, one owner decision) from the 2026-12-22 MCP ecosystem read and repository weak spots, add round 39 to the task queue without a status value outside the existing schema, mark the round-38 memory recall gate tracking row R432 `in_progress` because the gate is red on main and the vector engine owner chat is still working, and add `console/docs/proof/r39-research.md`; no product code, version 0.1.75, 382 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, threshold, prefix hash or frozen recall set change.
+- Add `console/docs/research/round39-2026-12.md` with 13 candidate tasks (12 build-queue, one owner decision) from the 2026-12-22 MCP ecosystem read and repository weak spots, add round 39 to the task queue without a status value outside the existing schema, mark the round-38 memory recall gate tracking row R446 `in_progress` because the gate is red on main and the vector engine owner chat is still working, and add `console/docs/proof/r39-research.md`; no product code, version 0.1.75, 382 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, threshold, prefix hash or frozen recall set change.
 
 ### Security medium finding triage (R432)
 
