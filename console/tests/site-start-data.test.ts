@@ -2338,6 +2338,213 @@ async function main(): Promise<void> {
     container.remove()
   }
 
+  // Round 39 site: "Connected but no tools" troubleshooting section. Data comes
+  // from src/troubleshooting.generated.json generated from the R426 checklist in
+  // console/docs/self-setup.md and the gateway profile tools in
+  // console/agent-env-mcp-server/src/tools/env.ts; copy is complete in six
+  // languages and the section renders lazy, accessible content.
+  const troubleshootingData = JSON.parse(await readFile(join(root, 'src', 'troubleshooting.generated.json'), 'utf8'))
+  assert.equal(troubleshootingData.generatedBy, 'scripts/troubleshooting-data.mjs')
+  assert.deepEqual(troubleshootingData.sources, {
+    docs: 'console/docs/self-setup.md',
+    code: 'console/agent-env-mcp-server/src/tools/env.ts',
+  })
+  assert.equal(troubleshootingData.docs, 'console/docs/self-setup.md')
+  assert.equal(troubleshootingData.heading, 'Connected but no tools: troubleshooting checklist (R426, read 2026-12-21)')
+  assert.deepEqual(troubleshootingData.causes.map((cause: any) => cause.id), [
+    'lazy-auth',
+    'initialized-202',
+    'cached-list',
+    'schema',
+    'long-list',
+  ])
+  assert.equal(troubleshootingData.causes.length, 5)
+  assert.ok(troubleshootingData.causes.every((cause: any) => typeof cause.docLead === 'string' && cause.docLead.length > 0))
+  assert.deepEqual(troubleshootingData.gateway, {
+    profile: 'gateway',
+    url: 'https://mcp.zielu.uk/mcp?profile=gateway',
+    tools: ['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback'],
+    toolCount: 5,
+    fullProfileTools: 382,
+  })
+  assert.deepEqual(troubleshootingData.doctor, {
+    checks: ['config', 'token', 'reachability', 'tools/list count'],
+    cannotSee: ['host-side caching', 'schema validation', 'truncation'],
+  })
+  assert.equal(POLISH_RAW.test(JSON.stringify(troubleshootingData)), false, 'generated troubleshooting data has no Polish diacritics')
+
+  const troubleshootingGenerator = join(root, 'scripts', 'troubleshooting-data.mjs')
+  const troubleshootingFresh = spawnSync(process.execPath, [troubleshootingGenerator, '--check'], { cwd: root, encoding: 'utf8' })
+  assert.equal(troubleshootingFresh.status, 0, `troubleshooting-data --check passes: ${troubleshootingFresh.stderr}`)
+  assert.match(troubleshootingFresh.stdout, /troubleshooting-data: .*matches the repository \(5 causes, 5 gateway tools \(tool_search, tool_describe, tool_dispatch, code_mode_exec, submit_feedback\), 382 full-profile tools\)/)
+  const troubleshootingDriftDir = await mkdtemp(join(tmpdir(), 'r39-troubleshooting-drift-'))
+  try {
+    const troubleshootingInputs = [
+      'console/docs/self-setup.md',
+      'console/agent-env-mcp-server/src/tools/env.ts',
+      'src/troubleshooting.generated.json',
+    ]
+    for (const rel of troubleshootingInputs) {
+      await mkdir(dirname(join(troubleshootingDriftDir, rel)), { recursive: true })
+      await copyFile(join(root, rel), join(troubleshootingDriftDir, rel))
+    }
+    const troubleshootingDriftFresh = spawnSync(process.execPath, [troubleshootingGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: troubleshootingDriftDir },
+    })
+    assert.equal(troubleshootingDriftFresh.status, 0, `troubleshooting generator --check passes in the temporary tree: ${troubleshootingDriftFresh.stderr}`)
+    const selfSetupPath = join(troubleshootingDriftDir, 'console/docs/self-setup.md')
+    const selfSetupOriginal = await readFile(selfSetupPath, 'utf8')
+    const withoutCause = selfSetupOriginal.replace(/4\. \*\*A tool schema the client rejects\.\*\*[\s\S]*?(?=5\. \*\*A host that truncates)/, '')
+    assert.notEqual(withoutCause, selfSetupOriginal, 'the negative test removes cause 4 from the copied checklist')
+    await writeFile(selfSetupPath, withoutCause)
+    const missingCauseRun = spawnSync(process.execPath, [troubleshootingGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: troubleshootingDriftDir },
+    })
+    assert.notEqual(missingCauseRun.status, 0, 'troubleshooting generator --check fails when a cause is removed from the doc')
+    assert.match(missingCauseRun.stderr, /troubleshooting-data: .*expected 5 numbered causes in the checklist, found 4/, 'generator names the missing cause')
+    const withoutGatewayTool = selfSetupOriginal.replace(/\s+and `submit_feedback` as the fifth tool/, '')
+    assert.notEqual(withoutGatewayTool, selfSetupOriginal, 'the negative test removes a gateway tool from the copied checklist')
+    await writeFile(selfSetupPath, withoutGatewayTool)
+    const missingToolRun = spawnSync(process.execPath, [troubleshootingGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: troubleshootingDriftDir },
+    })
+    assert.notEqual(missingToolRun.status, 0, 'troubleshooting generator --check fails when a gateway tool is removed from the doc')
+    assert.match(missingToolRun.stderr, /troubleshooting-data: .*checklist gateway tool list has 4 tool\(s\)/, 'generator names the missing gateway tool list')
+  } finally {
+    await rm(troubleshootingDriftDir, { recursive: true, force: true })
+  }
+
+  assert.ok(packageJson.scripts.build.includes('node scripts/troubleshooting-data.mjs'), 'site build regenerates troubleshooting data before build-id')
+  assert.ok(packageJson.scripts.build.indexOf('troubleshooting-data.mjs') > packageJson.scripts.build.indexOf('auto-update-data.mjs'), 'troubleshooting data runs after auto-update data')
+  assert.ok(packageJson.scripts.build.indexOf('troubleshooting-data.mjs') < packageJson.scripts.build.indexOf('build-id.mjs'), 'troubleshooting data runs before the build-id check')
+  assert.ok(verifyGenerated.includes("id: 'site-troubleshooting'"), 'verify:generated includes the troubleshooting gate')
+  assert.ok(verifyGenerated.includes("artifact: 'src/troubleshooting.generated.json'"), 'verify:generated names troubleshooting.generated.json')
+  assert.ok(verifyGenerated.includes("command: 'node scripts/troubleshooting-data.mjs --check'"), 'verify:generated runs the troubleshooting generator check')
+  assert.ok(homeSource.includes("deferred('troubleshooting'"), 'Home lazy-loads troubleshooting')
+  assert.ok(homeSource.includes("import('../sections/Troubleshooting')"), 'Home imports Troubleshooting on demand')
+  assert.ok(homeSource.includes('troubleshooting: LazyTroubleshooting'), 'Home renders troubleshooting')
+  assert.ok(layoutsSource.includes("s('troubleshooting', 'Troubleshooting', 'duo', 'tall'"), 'layouts metadata includes troubleshooting as a duo tall section')
+  assert.ok(!homeSource.includes('import { Troubleshooting }'), 'Troubleshooting is not a static import')
+  assert.ok(pos('troubleshooting') > pos('auto-update') && pos('troubleshooting') < pos('whats-new'), 'troubleshooting sits after auto-update before whats-new')
+  const troubleshootingNavSource = await readFile(join(root, 'src', 'sections', 'Nav.tsx'), 'utf8')
+  assert.ok(troubleshootingNavSource.includes('const SECTION_IDS = [') && troubleshootingNavSource.includes("'troubleshooting'"), 'Nav tracks the troubleshooting section')
+  const troubleshootingSource = await readFile(join(root, 'src', 'sections', 'Troubleshooting.tsx'), 'utf8')
+  assert.equal(POLISH_RAW.test(troubleshootingSource), false, 'troubleshooting section source has no Polish diacritics')
+  assert.ok(troubleshootingSource.includes("from '../troubleshooting.generated.json'"), 'Troubleshooting reads the generated troubleshooting data')
+  assert.ok(troubleshootingSource.includes('useLazyCopy'), 'Troubleshooting uses six-language lazy copy')
+  assert.ok(troubleshootingSource.includes('aria-labelledby='), 'Troubleshooting has an accessible section heading')
+  assert.ok(troubleshootingSource.includes('data-troubleshooting-cause=') && troubleshootingSource.includes('data-troubleshooting-tool='))
+  assert.ok(troubleshootingSource.includes('data-troubleshooting-profile-url') && troubleshootingSource.includes('DATA.gateway.url'))
+  assert.ok(troubleshootingSource.includes('data-troubleshooting-doctor') && troubleshootingSource.includes('data-troubleshooting-gateway'))
+  assert.ok(troubleshootingSource.includes('data-troubleshooting-docs') && troubleshootingSource.includes('DATA.docs'), 'Troubleshooting links the setup docs')
+  assert.ok(lazyEnSource.includes("troubleshooting: (typeof lazyEn)['troubleshooting']"), 'LazyCopy type includes troubleshooting')
+
+  const troubleshootingCopies: Record<string, any> = {}
+  for (const code of LANGS) troubleshootingCopies[code] = (await lazyFor(code)).troubleshooting
+  assert.ok(troubleshootingCopies.en, 'English lazy copy has troubleshooting')
+  const troubleshootingShape = featureShape(troubleshootingCopies.en)
+  for (const code of LANGS) {
+    const copy = troubleshootingCopies[code]
+    assert.ok(copy, `${code} lazy copy has troubleshooting`)
+    assert.deepEqual(featureShape(copy), troubleshootingShape, `${code} troubleshooting copy has the same shape as EN`)
+    assert.ok(typeof copy.title === 'string' && copy.title.trim().length > 0, `${code} troubleshooting title is present`)
+    assert.ok(typeof copy.eyebrow === 'string' && copy.eyebrow.trim().length > 0, `${code} troubleshooting eyebrow is present`)
+    assert.equal(copy.causes.length, 5, `${code} troubleshooting has five causes`)
+    assert.deepEqual(copy.causes.map((cause: any) => cause.id), troubleshootingData.causes.map((cause: any) => cause.id), `${code} troubleshooting cause ids match the data`)
+    assert.deepEqual(copy.causes.map((cause: any) => cause.title), copy.causes.map((cause: any) => cause.title), `${code} troubleshooting cause titles are present`)
+    assert.ok(copy.causes.every((cause: any) => typeof cause.title === 'string' && cause.title.trim().length > 0 && typeof cause.check === 'string' && cause.check.trim().length > 0 && typeof cause.fix === 'string' && cause.fix.trim().length > 0), `${code} every cause has a title, a check and a fix`)
+    if (code !== 'en') assert.notEqual(copy.title, troubleshootingCopies.en.title, `${code} troubleshooting title is translated`)
+    const troubleshootingText = [
+      JSON.stringify(copy),
+      copy.sub(troubleshootingData.gateway.toolCount),
+      copy.gatewayBody(troubleshootingData.gateway.fullProfileTools, troubleshootingData.gateway.toolCount),
+    ].join(' ')
+    for (const term of [
+      '401', '202', 'WWW-Authenticate', '/.well-known/oauth-protected-resource', 'Authorization: Bearer <token>',
+      'initialize', 'notifications/initialized', 'notifications/tools/list_changed', 'gateway', '?profile=gateway',
+      'tools/list', '382', '5', 'doctor',
+    ]) {
+      assert.ok(troubleshootingText.includes(term), `${code} troubleshooting copy keeps ${term}`)
+    }
+    assert.equal(/\bthree tools?\b|\b3 tools?\b/i.test(troubleshootingText), false, `${code} troubleshooting copy never says three tools`)
+    if (code !== 'pl') {
+      assert.equal(POLISH_ONLY.test(troubleshootingText), false, `${code} troubleshooting copy has no Polish-only diacritics`)
+    }
+  }
+  const r39LazyPlSource = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')
+  const r39PlTroubleshootingSource = r39LazyPlSource.slice(r39LazyPlSource.indexOf('  troubleshooting: {'))
+  assert.ok(r39PlTroubleshootingSource.length > 0, 'Polish lazy copy source has the troubleshooting block')
+  assert.equal(POLISH_RAW.test(r39PlTroubleshootingSource), false, 'Polish troubleshooting copy source uses only \\uXXXX escapes')
+  assert.ok(/\\u[0-9a-f]{4}/.test(r39PlTroubleshootingSource), 'Polish troubleshooting copy source carries unicode escapes')
+  const { Troubleshooting } = await import('../../src/sections/Troubleshooting.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(Troubleshooting),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (
+      let attempt = 0;
+      attempt < 40 &&
+      (container.querySelectorAll('[data-troubleshooting-cause]').length !== 5 || container.querySelectorAll('[data-troubleshooting-tool]').length !== 5);
+      attempt++
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#troubleshooting[data-troubleshooting]'), `${lang}: troubleshooting section renders`)
+    assert.equal(container.querySelectorAll('[data-troubleshooting-cause]').length, 5, `${lang}: five causes render`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-troubleshooting-cause]')).map((el) => el.getAttribute('data-troubleshooting-cause')),
+      ['lazy-auth', 'initialized-202', 'cached-list', 'schema', 'long-list'],
+      `${lang}: causes render in checklist order`,
+    )
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-troubleshooting-tool]')).map((el) => el.getAttribute('data-troubleshooting-tool')),
+      ['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback'],
+      `${lang}: five real gateway tools render in order`,
+    )
+    assert.equal(container.querySelector('[data-troubleshooting-profile-url]')?.textContent, 'https://mcp.zielu.uk/mcp?profile=gateway', `${lang}: gateway connect URL renders`)
+    assert.equal(
+      container.querySelector('[data-troubleshooting-docs]')?.getAttribute('href'),
+      'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/self-setup.md',
+      `${lang}: setup docs link renders`,
+    )
+    const troubleshootingRendered = container.textContent ?? ''
+    for (const term of [
+      '401', '202', 'WWW-Authenticate', '/.well-known/oauth-protected-resource', 'Authorization: Bearer <token>',
+      'initialize', 'notifications/initialized', 'notifications/tools/list_changed', 'gateway', '?profile=gateway',
+      'tools/list', 'tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback',
+      'https://mcp.zielu.uk/mcp?profile=gateway', '382', '5', 'doctor', 'console/docs/self-setup.md',
+    ]) {
+      assert.ok(troubleshootingRendered.includes(term), `${lang}: rendered troubleshooting section mentions ${term}`)
+    }
+    const copy = troubleshootingCopies[lang]
+    assert.ok(troubleshootingRendered.includes(copy.title), `${lang}: rendered troubleshooting title is localized`)
+    assert.ok(troubleshootingRendered.includes(copy.gatewayTitle), `${lang}: rendered gateway card title is localized`)
+    assert.ok(troubleshootingRendered.includes(copy.doctorCan), `${lang}: doctor can line renders`)
+    assert.ok(troubleshootingRendered.includes(copy.doctorCannot), `${lang}: doctor cannot line renders`)
+    assert.ok(copy.causes.every((cause: any) => troubleshootingRendered.includes(cause.check) && troubleshootingRendered.includes(cause.fix)), `${lang}: every check and fix line renders`)
+    assert.equal(/\bthree tools?\b|\b3 tools?\b/i.test(troubleshootingRendered), false, `${lang}: rendered troubleshooting section never says three tools`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(troubleshootingRendered), false, `${lang}: rendered troubleshooting section has no Polish-only diacritics`)
+    await act(async () => { rootEl.unmount() })
+    container.remove()
+  }
+
   console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
 }
 

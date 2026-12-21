@@ -1,0 +1,57 @@
+{
+  "generatedBy": "scripts/troubleshooting-data.mjs",
+  "sources": {
+    "docs": "console/docs/self-setup.md",
+    "code": "console/agent-env-mcp-server/src/tools/env.ts"
+  },
+  "docs": "console/docs/self-setup.md",
+  "heading": "Connected but no tools: troubleshooting checklist (R426, read 2026-12-21)",
+  "causes": [
+    {
+      "id": "lazy-auth",
+      "docLead": "Lazy auth: the client never saw a `401` with `WWW-Authenticate`."
+    },
+    {
+      "id": "initialized-202",
+      "docLead": "`notifications/initialized` is not answered with `202`."
+    },
+    {
+      "id": "cached-list",
+      "docLead": "A cached list after `notifications/tools/list_changed`."
+    },
+    {
+      "id": "schema",
+      "docLead": "A tool schema the client rejects."
+    },
+    {
+      "id": "long-list",
+      "docLead": "A host that truncates or hides a long list (some hosts stop around 100 entries)."
+    }
+  ],
+  "gateway": {
+    "profile": "gateway",
+    "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+    "tools": [
+      "tool_search",
+      "tool_describe",
+      "tool_dispatch",
+      "code_mode_exec",
+      "submit_feedback"
+    ],
+    "toolCount": 5,
+    "fullProfileTools": 382
+  },
+  "doctor": {
+    "checks": [
+      "config",
+      "token",
+      "reachability",
+      "tools/list count"
+    ],
+    "cannotSee": [
+      "host-side caching",
+      "schema validation",
+      "truncation"
+    ]
+  }
+}

@@ -50,6 +50,7 @@ export type LazyCopy = {
   watchlist: (typeof lazyEn)['watchlist']
   agentSkill: (typeof lazyEn)['agentSkill']
   autoUpdate: (typeof lazyEn)['autoUpdate']
+  troubleshooting: (typeof lazyEn)['troubleshooting']
 }
 
 export const lazyEn = {
@@ -1953,5 +1954,32 @@ export const lazyEn = {
       { id: 'npm', title: 'No npm release yet', body: 'There is no npm release yet. Updates come from the GitHub repository, not from an npm package.' },
       { id: 'scope', title: 'Server process only', body: 'Auto-update covers the Node and Docker process: the console and /mcp. It does not deploy this site or Cloudflare Pages and Workers.' },
     ],
+  },
+  troubleshooting: {
+    eyebrow: 'Connected but no tools · troubleshooting',
+    title: 'Connected, yet the tool list is empty',
+    sub: (toolCount: number) => `Work through five causes in order. For a long list cut off by the host, the lighter gateway profile keeps tools/list to ${toolCount} tools.`,
+    causesTitle: 'Five causes, one check and one fix each',
+    causesIntro: 'Start at the top. Each cause says what to inspect and how to clear it.',
+    checkLabel: 'Check',
+    fixLabel: 'Fix',
+    causes: [
+      { id: 'lazy-auth', title: 'Sign-in never started', check: 'The first /mcp request must get 401 with WWW-Authenticate: Bearer pointing at /.well-known/oauth-protected-resource.', fix: 'Re-add the server with the OAuth URL https://mcp.zielu.uk/mcp?profile=gateway, or set Authorization: Bearer <token> and reconnect.' },
+      { id: 'initialized-202', title: 'Initialized note not answered with 202', check: 'After initialize, notifications/initialized must get HTTP 202 with an empty body.', fix: 'Remove or update a proxy or middleware that rejects or rewrites the notification, then reconnect.' },
+      { id: 'cached-list', title: 'Client keeps a cached list', check: 'After notifications/tools/list_changed, check whether a restart shows tools and whether the client log notes a cached list or an ignored change.', fix: 'Use the host refresh or reload action, or restart the host and reconnect MCP.' },
+      { id: 'schema', title: 'Client rejects a tool schema', check: 'Look in the client log for schema or validation errors that name a tool.', fix: 'Update the host or client; if the schema is still rejected, switch to the gateway profile and its short list.' },
+      { id: 'long-list', title: 'Host cuts off or hides the list', check: 'Count the tools shown and check for a fixed limit or a hidden-tools or load-more setting.', fix: 'Connect with ?profile=gateway. tools/list stays short while all tools stay reachable through discovery.' },
+    ],
+    gatewayTitle: 'Lighter gateway profile',
+    gatewayBody: (fullTools: number, toolCount: number) => `The full profile lists ${fullTools} tools. The gateway profile lists only ${toolCount}:`,
+    gatewayToolsLabel: 'Gateway tools',
+    gatewayNote: 'Search first, read the schema, then dispatch. Use code mode for chains.',
+    profileUrlLabel: 'Connect URL',
+    docsLink: 'Setup docs',
+    doctorTitle: 'Where doctor fits',
+    doctorCanLabel: 'Can check',
+    doctorCan: 'Config, token, reachability and one tools/list call with its tool count.',
+    doctorCannotLabel: 'Cannot see',
+    doctorCannot: 'Host-side caching, the host’s own schema validation, or a host that truncates or hides tools.',
   },
 }

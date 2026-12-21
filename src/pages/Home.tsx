@@ -45,6 +45,11 @@ const LazyAgentSkill = deferred('agent-skill', 'scroll-mt-24 band-panel rhythm-m
 const LazyAutoUpdate = deferred('auto-update', 'scroll-mt-24 band-page rhythm-tall', () =>
   import('../sections/AutoUpdate').then((m) => ({ default: m.AutoUpdate })),
 )
+/* "Connected but no tools" checklist: five causes, gateway tools and the doctor
+   boundary read generated data; its copy loads with the lazy chunk. */
+const LazyTroubleshooting = deferred('troubleshooting', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/Troubleshooting').then((m) => ({ default: m.Troubleshooting })),
+)
 
 /* The host configs and Docker snippets are another below-the-fold block whose
    data is several kilobytes of exact commands. */
@@ -168,6 +173,7 @@ const RENDER: Record<string, () => ReactElement> = {
   'app-only': LazyAppOnly,
   'agent-skill': LazyAgentSkill,
   'auto-update': LazyAutoUpdate,
+  troubleshooting: LazyTroubleshooting,
   'whats-new': LazyReleases,
   start: LazyStart,
   install: LazyInstall,
