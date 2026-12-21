@@ -98,4 +98,24 @@ All commands ran locally from the repository checkout on 2026-12-21 (Node
 
 ## 5. CI
 
-Pending push to `main`.
+Push run [50835329689](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50835329689)
+on `f8da0fa0` (event `push`, created 2026-12-21T15:33:55Z): **failure**, 22/23
+jobs passed. The only failed job is `Operator console`, after `npm test`
+passed, at the separate `npx tsx scripts/memory-recall-eval.mts --gate --json`
+step: `rag recall@1=0.525` against limit `>=0.65` (`recall@5=0.875` and
+latency passed). This is not caused by this docs change: with
+`console/docs/self-setup.md` reverted to `1873ce78` and this proof removed,
+the same eval on the parent tree still reports `rag recall@1=0.525`
+(`corpus_files=505`). The failure is a pre-existing upstream memory recall
+gate regression on main; no threshold or gate was changed here.
+
+Companion runs on `f8da0fa0`: `Distribution`
+[50835329681](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50835329681)
+success, `Lighthouse`
+[50835329764](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50835329764)
+success, `Server startup and memory gate`
+[50835329656](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50835329656)
+success, and `Site version`
+[50835329867](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50835329867)
+failure only in the two known deploy-token jobs (`Deploy production site`
+and `Page against the repository`). No manual `workflow_dispatch` was needed.
