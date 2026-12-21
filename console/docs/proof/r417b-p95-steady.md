@@ -212,9 +212,40 @@ budgets and workflow files are unchanged. No `npm publish`, tag or force push.
 
 ## 7. CI
 
-This commit is pushed to `main` after `git pull --rebase --autostash origin
-main`; the push run result and check-run summary are recorded in the follow-up
-proof commit (`[skip ci]`) after the run completes.
+Push commit `1873ce78` (rebased onto upstream `79fb23f3` after
+`git pull --rebase --autostash origin main`) started CI run
+[50834657827](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50834657827),
+Node `v22.24.0`, linux 7.0.0-1024-azure, 4 CPUs, 15983 MB.
+
+**`Server speed and memory` job 156890647281: success.**
+
+| Metric | Value | Limit | Result |
+| --- | ---: | ---: | --- |
+| `callP95Ms` (median of 45 trials, 3 processes) | 180.62 ms | 1000 ms | PASS |
+| `callP95RegressionPct` | **-26.94%** | 5% (allowed <= 259.57 ms) | **PASS** |
+| Trial p95 min-max (45 trials) | 168.82-208.20 ms (spread 39.38, stdev 8.09) | — | — |
+| `coldStartMs` | 362.34 ms | 3000 ms | PASS |
+| `rssAfterStartMb` / first call / 100 calls | 104.34 / 117.69 / 140.10 MB | 450 / 700 / 700 MB | PASS |
+| Process RSS after all calls | 226.9 MB | — | — |
+
+All six metric thresholds passed in the run; the CI p95 median is 78.95 ms
+below the allowed 259.57 ms.
+
+Companion workflows on the same commit: `Server startup and memory gate`
+success, `Distribution` success, `Lighthouse` success; `Site version` failure
+in the known `Page against the repository` and `Deploy production site` jobs
+(missing deploy credential, unchanged from prior runs).
+
+Main CI overall concluded `failure` because 22/23 jobs passed and `Operator
+console` job `156890646759` failed its separate `Memory recall gate` step:
+`rag recall@1=0.525` (limit `>=0.65`) FAIL while `rag recall@5=0.875`
+(`>=0.85`), median latency and p95 latency passed. This is unrelated to R417b:
+the gate reproduces locally with the same `rag recall@1=0.525` / `recall@5=0.875`
+when the new `r417b-p95-steady.md` proof file is temporarily removed, no R417b
+proof appears in the failing top predictions, this change does not touch
+retrieval or memory-eval code, and the upstream R408 proof still contains
+`FROZEN_GATE_RESULT` placeholders in its gate table. Flagged for the owner as a
+pre-existing upstream retrieval regression; not changed here.
 
 ## 8. Owner
 
