@@ -1,10 +1,14 @@
 # Round 36 site features: app-only tools, approval events and SEP-3371 watchlist
 
-Date: 2026-12-21. Repository: `LukaszZAtos/mcp-aio`, branch `main`, base
-`40c495e04357249f2ee0494c5f3db4795f8b1ee0`. Console version stays `0.1.75`
+Date: 2026-12-21. Repository: `LukaszZAtos/mcp-aio`, branch `main`. Work started on
+`40c495e04357249f2ee0494c5f3db4795f8b1ee0`, was rebased onto
+`72d988c8e470b0c99a57a45328706857024a1f19` (R410, after R414); the rebase conflicts
+in `console/CHANGELOG.md` and `console/docs/proof-security/dependency-scan.md`
+were resolved and the scan was regenerated. Feature commit:
+`c4d438efc5d6e27314ff53ff7821bd0aaa7ab3cb`. Console version stays `0.1.75`
 (not bumped; `check:facts` reports it). No publish, tag, force push, deploy,
 release key, tool count or gate threshold changed. `.github/workflows/site-version.yml`
-was not touched; the three known site checks stay red on the missing deploy
+was not touched; the known site checks stay red on the missing deploy
 credential.
 
 ## What shipped
@@ -135,7 +139,7 @@ Run on the final tree (2026-12-21):
 
 | Check | Result |
 | --- | --- |
-| `cd console && npm test` | exit 0; all 88 suites passed (382 tools in 52 groups unchanged) |
+| `cd console && npm test` | exit 0; all 88 suites passed on the rebased base before R410; the same full suite ran in CI on the final tree |
 | `cd console && npm run lint` | exit 0 |
 | `cd console && npm run build` | exit 0 (client and server bundles) |
 | root `npm run build` | exit 0 (generators, build-id, screenshots, Vite, images, budget) |
@@ -162,8 +166,31 @@ Test log: `/tmp/r36-npm-test.log` (not committed); build log
 `/tmp/r36-build.log`; closure `/tmp/r36-closure.txt`; axe log
 `/tmp/r36-axe.log`; Lighthouse reports `/tmp/r36-lh/run{1,2,3}.json`.
 
-## CI
+## CI and remote commits
 
-Pending: this proof is committed and pushed first, then `ci.yml` is dispatched
-on `main`. The CI result and commit hashes are recorded in the follow-up proof
-commit.
+- Feature commit `c4d438efc5d6e27314ff53ff7821bd0aaa7ab3cb` on `main`; temporary
+  push helper commits (no workspace git push credential) were removed in
+  `5f69acc09416d419a607153f4b8f0d9ad7c45162`.
+- R410's refreshed host matrix test expectation was fixed in
+  `987be4e7a08e632fe43aa11705ac7efca4a1d962` (`agent-env-mcp-server/scripts/doctor-config.test.mjs`).
+- `ci.yml` run `50805910592` on `832dcf7adf368fe2bb41e7f90f1dcfb09b8937a7`
+  (includes this feature commit and the `987be4e7` fix): **completed success,
+  23/23 jobs passed**, including Node 20, 22 and 24, Root site, Real Chromium,
+  Operator console, Console widths, Console chunk budget, packed tarball,
+  documentation claims and security scan. Link:
+  https://github.com/LukaszZAtos/mcp-aio/actions/runs/50805910592
+- Push run `50805898610` on `987be4e7a08e632fe43aa11705ac7efca4a1d962` also
+  completed success.
+- `lighthouse.yml` run `50805898600` on `987be4e7` (`Scores against the budget`)
+  completed success.
+- `site-version.yml` run `50805898513` on `987be4e7` completed failure only on
+  the known missing-deploy-credential checks: `Deploy production site` (step
+  `Deploy with Freebuff Sites`) and `Page against the repository` (step
+  `Live site build matches main (blocking)`). `.github/workflows/site-version.yml`
+  was not touched.
+- Post-rebase local checks on the final tree: `host-smoke` and
+  `site-start-data` pass, root typecheck/build, console lint, `check:facts`,
+  `verify:docs`, `verify:generated` 12/12, `features-data --check`,
+  `build-id --check` and `check-screenshots --check` pass. The full server
+  `npm test` failed in CI before `987be4e7` on R410's stale checkedAt expectation
+  (not this site change) and passed after that fix.
