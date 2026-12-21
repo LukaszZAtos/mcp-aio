@@ -80,7 +80,7 @@ unverified with the reason; it is not guessed.
 
 | Host id | Verified version | Source URL read | Release / changelog date | Read | Status |
 | --- | --- | --- | --- | --- | --- |
-| `claude-code` | 2.1.353 | https://github.com/anthropics/claude-code/releases/tag/v2.1.353 | 2026-12-18 | read 2026-12-21 | verified; app-only tools note added |
+| `claude-code` | 2.1.353 | https://github.com/anthropics/claude-code/releases/tag/v2.1.353 | 2026-12-18 | read 2026-12-21 | verified; `mcp_tool` disconnect default, `/mcp` sign-in confirmation and app-only tools notes added |
 | `codex` | 0.179.0 | https://github.com/openai/codex/releases/tag/rust-v0.179.0 and https://github.com/openai/codex/releases/tag/rust-v0.172.0 | 2026-12-17 / 2026-11-24 | read 2026-12-21 | verified; lazy stdio note added (0.172.0, #62366) |
 | `cursor` | 3.33.23 | https://mcpclients.dev/clients/cursor/ | checked 2026-12-08 | read 2026-12-21 | unverified: cursor release notes did not confirm 3.33.23 on 2026-12-21; retained prior mcpclients.dev source |
 | `vscode` | 1.151.1 | https://code.visualstudio.com/updates/v1_151 | 1.151.0 on 2026-12-15; patch 1.151.1 on 2026-12-19 | read 2026-12-21 | verified |
@@ -117,13 +117,21 @@ unverified with the reason; it is not guessed.
   start). 0.179.0 adds the earlier HTTP startup retry fix and other MCP
   fixes; Streamable HTTP stays on 2025-06-18 legacy. 0.180.0 builds are alpha
   only and not verified.
-- **Claude Code 2.1.353** (checked 2026-12-19 -> 2026-12-21). The app-only
-  tools note is added: tools marked `_meta.ui.visibility: ["app"]` stay
-  hidden from the model, and the local Mods API `$.mcp.call` takes
-  `{ asApp: true }` to call them. The release note documents a local API
-  option, not a wire marker. 2.1.353 also fixes missed MCP tool list changes
-  during a tool call and HTTP MCP calls that failed when only the notification
-  stream dropped.
+- **Claude Code 2.1.353** (checked 2026-12-19 -> 2026-12-21; release published
+  2026-12-18, source read 2026-12-21). 2.1.353 changes two MCP defaults:
+  `mcp_tool` hooks disconnect by default — when the server connection or
+  session is lost they block the guarded action in some cases; set
+  `"onFailure": "continue"` on the hook as the opt-out to let the action go
+  ahead. MCP sign-in from a link now asks for confirmation after the browser
+  step with No selected by default; sessions that cannot ask are sent to
+  `/mcp`. The app-only tools note is recorded too: tools marked
+  `_meta.ui.visibility: ["app"]` stay hidden from the model, and the local
+  Mods API `$.mcp.call` takes `{ asApp: true }` to call them (the release note
+  documents a local API option, not a wire marker). 2.1.353 also fixes missed
+  MCP tool list changes during a tool call and HTTP MCP calls that failed when
+  only the notification stream dropped. Source:
+  https://github.com/anthropics/claude-code/releases/tag/v2.1.353 (read
+  2026-12-21).
 - **VS Code 1.149.0 -> 1.151.1** (2026-12-19 patch). The 1.151.0 release notes
   (2026-12-15) add Agent Host features and an off-by-default programmatic
   tool calling preview; they list no MCP protocol change, so the default era

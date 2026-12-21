@@ -104,7 +104,7 @@
       "sep": 3415,
       "state": "open",
       "merged": false,
-      "updatedAt": "2026-12-17",
+      "updatedAt": "2026-12-20",
       "requirement": "Events conformance suite for SEP-3415 (MCP Events): a requirement-traceability YAML and five server scenarios (events-discovery, events-poll, events-push, events-webhook, events-webhook-delivery) that score an implementation against the Events extension and include negative controls.",
       "inPinnedBaseline": false,
       "liveSuiteManual": true,

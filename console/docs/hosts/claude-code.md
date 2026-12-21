@@ -9,8 +9,28 @@ claude mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gatewa
 Then run `/mcp` (or `claude mcp login mcp-aio`) and approve the one consent
 screen in the browser: it shows the client, redirect URI, scope `mcp:call`,
 the operator passcode field and Approve/Deny. The 401 challenge asks only for
-`mcp:call`, so the host never requests `admin`. `node agent-env-mcp-server/dist/index.js setup --host claude-code --apply`
+`mcp:call`, so the host never requests `admin`. After the browser step,
+Claude Code 2.1.353 asks you to confirm the sign-in, with **No** selected by
+default; sessions that cannot show that question are sent to `/mcp`.
+`node agent-env-mcp-server/dist/index.js setup --host claude-code --apply`
 runs this documented command; dry-run is the default.
+
+## Claude Code 2.1.353 MCP defaults (read 2026-12-21)
+
+These are host-side defaults in Claude Code 2.1.353 (published 2026-12-18).
+They do not change the setup command, `.mcp.json`, host count or MCP-AIO
+server defaults.
+
+- **`mcp_tool` hooks disconnect by default.** When the server connection or
+  session is lost, a `mcp_tool` hook blocks the guarded action in some cases
+  by default. Set `"onFailure": "continue"` on the hook as the opt-out to let
+  the action go ahead.
+- **`/mcp` sign-in confirmation is now the default.** MCP sign-in from a link
+  asks you to confirm after the browser step, with **No** selected by default.
+  Sessions that cannot show the question are sent to `/mcp`. Run `/mcp` (or
+  `claude mcp login mcp-aio`) to finish sign-in.
+- Source: [Claude Code v2.1.353 release notes](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)
+  (published 2026-12-18, read 2026-12-21).
 
 The token header below is only the fallback when OAuth cannot be used.
 
@@ -84,11 +104,13 @@ The first form prints the remote entry for `https://mcp.zielu.uk/mcp?profile=gat
 - MCP skills: 2.1.353 (2026-12-18) makes Skills from MCP servers generally
   available.
 - Auth-header and hook defaults in 2.1.353 that affect MCP connections:
-  - `mcp_tool` hooks now block the action they guard in some cases when the
-    server connection or session is lost. Set `"onFailure": "continue"` on the
-    hook to let the action go ahead.
+  - `mcp_tool` hooks disconnect by default: when the server connection or
+    session is lost they block the guarded action in some cases; set
+    `"onFailure": "continue"` on the hook as the opt-out to let the action go
+    ahead.
   - MCP sign-in from a link now asks for confirmation after the browser step,
-    with No selected; sessions that cannot ask are sent to `/mcp`.
+    with **No** selected by default; sessions that cannot ask are sent to
+    `/mcp`.
   - The `x-api-key` change for requests that use `ANTHROPIC_AUTH_TOKEN` with a
     custom `ANTHROPIC_BASE_URL` is proxy model authentication, not the MCP
     `Authorization` header: only `ANTHROPIC_API_KEY`, `apiKeyHelper` or a
@@ -113,7 +135,7 @@ The first form prints the remote entry for `https://mcp.zielu.uk/mcp?profile=gat
   unchanged.
 - Default protocol era: auto (`server/discover` on 2026-07-28, no downgrade
   accepted).
-- Checked: 2026-12-19 (per-row `checkedAt`).
+- Checked: 2026-12-21 (per-row `checkedAt`; sources read 2026-12-21).
 - Sources: [Claude Code MCP docs](https://code.claude.com/docs/en/mcp),
   [v2.1.349](https://github.com/anthropics/claude-code/releases/tag/v2.1.349),
   [v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352),

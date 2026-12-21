@@ -1889,7 +1889,7 @@ async function main(): Promise<void> {
       assert.equal(pr521.number, 521)
       assert.equal(pr521.url, 'https://github.com/modelcontextprotocol/conformance/pull/521')
       assert.equal(pr521.title, 'feat(sep-3415): Conformance suite for triggers and events')
-      assert.equal(pr521.updatedAt, '2026-12-17', 'PR #521 updated date is pinned to 2026-12-17')
+      assert.equal(pr521.updatedAt, '2026-12-20', 'PR #521 updated date is pinned to the real API date 2026-12-20')
       assert.equal(pr521.sep, 3415)
       assert.equal(pr521.inPinnedBaseline, false)
       assert.equal(pr521.liveSuiteManual, true)
@@ -1901,12 +1901,12 @@ async function main(): Promise<void> {
       assert.ok(pr521Row, 'watchlist doc has the PR #521 row')
       assert.ok(pr521Row.includes(pr521.title), 'doc row carries the real PR #521 title')
       assert.ok(pr521Row.includes(pr521.url), 'doc row links PR #521')
-      assert.ok(pr521Row.includes(pr521.updatedAt), 'doc row carries the 2026-12-17 updated date')
+      assert.ok(pr521Row.includes(pr521.updatedAt), 'doc row carries the 2026-12-20 updated date')
       const wrongPrDate = structuredClone(watchlist)
       wrongPrDate.relatedPullRequests[0].updatedAt = '2026-12-18'
       const rejectedPrDate = checkConformanceWatchlist(wrongPrDate)
       assert.equal(rejectedPrDate.ok, false, 'PR #521 with a wrong updated date is rejected')
-      assert.ok(rejectedPrDate.errors.some((error) => error.includes('PR #521 updatedAt must be the pinned date 2026-12-17')))
+      assert.ok(rejectedPrDate.errors.some((error) => error.includes('PR #521 updatedAt must be the pinned real date 2026-12-20')))
       const missingPr = structuredClone(watchlist)
       missingPr.relatedPullRequests = []
       const rejectedMissingPr = checkConformanceWatchlist(missingPr)

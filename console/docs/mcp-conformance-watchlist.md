@@ -21,7 +21,7 @@ one-entry 0.2.0 baseline or the requirement counts.
 
 | PR | Title | Requirement | State | Updated | Source |
 | --- | --- | --- | --- | --- | --- |
-| PR #521 | feat(sep-3415): Conformance suite for triggers and events | Events conformance suite for SEP-3415 (MCP Events): a requirement-traceability YAML and five server scenarios (`events-discovery`, `events-poll`, `events-push`, `events-webhook`, `events-webhook-delivery`) that score an implementation against the Events extension and include negative controls. Not in pinned 0.2.0; the live suite stays manual while D15 is open. | open, not merged | 2026-12-17 | [https://github.com/modelcontextprotocol/conformance/pull/521](https://github.com/modelcontextprotocol/conformance/pull/521) |
+| PR #521 | feat(sep-3415): Conformance suite for triggers and events | Events conformance suite for SEP-3415 (MCP Events): a requirement-traceability YAML and five server scenarios (`events-discovery`, `events-poll`, `events-push`, `events-webhook`, `events-webhook-delivery`) that score an implementation against the Events extension and include negative controls. Not in pinned 0.2.0; the live suite stays manual while D15 is open. | open, not merged | 2026-12-20 | [https://github.com/modelcontextprotocol/conformance/pull/521](https://github.com/modelcontextprotocol/conformance/pull/521) |
 
 ## Requirement rows
 

@@ -340,8 +340,8 @@ export function checkConformanceWatchlist(
     if (pr521.title !== 'feat(sep-3415): Conformance suite for triggers and events') {
       errors.push(`PR #521 title must match the PR page, found ${String(pr521.title)}`)
     }
-    if (pr521.updatedAt !== '2026-12-17') {
-      errors.push(`PR #521 updatedAt must be the pinned date 2026-12-17, found ${String(pr521.updatedAt)}`)
+    if (pr521.updatedAt !== '2026-12-20') {
+      errors.push(`PR #521 updatedAt must be the pinned real date 2026-12-20, found ${String(pr521.updatedAt)}`)
     }
     if (pr521.sep !== 3415) errors.push(`PR #521 sep must be 3415, found ${String(pr521.sep)}`)
     if (!Array.isArray(pr521.areas) || !pr521.areas.includes('events')) {
