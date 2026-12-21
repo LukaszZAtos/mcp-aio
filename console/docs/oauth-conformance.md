@@ -324,6 +324,29 @@ This server keeps both:
 - **No removal in this round.** DCR removal or a default auth change needs a
   separate decision; no defaults changed here.
 
+## Negative PKCE authorization request checks (R422 / T150)
+
+Dated evidence from [conformance PR #641](https://github.com/modelcontextprotocol/conformance/pull/641)
+(opened 2026-12-19) against the authorization server in `console/src/server/oauth.ts`.
+The PR adds three negative checks to the authorization-code-grant scenario:
+a missing `code_challenge` must return an error response with no code, an
+unsupported `code_challenge_method` must return `invalid_request`, and the
+error response carries `error_description` or `error_uri`. Our server already
+rejected those requests through `beginAuthorization`, so this audit changed no
+product code and found no defect.
+
+The checks run inside `runOAuthConformanceSuite` in the existing
+`console/tests/oauth-discovery.test.ts` suite (88 suites stay 88):
+
+| Check | Request | Observed result |
+| --- | --- | --- |
+| `authorization-request-pkce-missing-code-challenge-rejected` | no `code_challenge`, `code_challenge_method=S256` | 302 redirect to the registered redirect URI, `error=invalid_request`, no `code`, an `error_description` that names `code_challenge`, preserved `state`, exactly one `iss` equal to the issuer, `Cache-Control: no-store` |
+| `authorization-request-pkce-missing-method-rejected` | valid S256 challenge, no `code_challenge_method` | same `invalid_request` redirect with no code |
+| `authorization-request-pkce-unsupported-method-invalid-request` | valid S256 challenge, `code_challenge_method=x-conformance-unsupported` | same `invalid_request` redirect with no code |
+| `authorization-request-pkce-unsupported-method-error-description` | unsupported method (and `plain`) | `error_description` is present on the redirect and the redirect target matches the registered origin and path |
+| short challenge value | valid method, `code_challenge=too-short` | same `invalid_request` redirect with no code |
+| positive control | valid S256 challenge | 200 operator sign-in page, not an error redirect |
+
 ## Related documents
 
 - [Transport conformance](transport-conformance.md) for the `/mcp` HTTP

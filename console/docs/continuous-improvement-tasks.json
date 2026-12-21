@@ -2,7 +2,7 @@
   "schema": "continuous-improvement-tasks/v1",
   "purpose": "One place for task classes, R-number keys and task IDs for the Continuous Improvement loop (R326).",
   "classes": ["defect-fix", "guard/test", "evidence/docs", "process/CI", "metadata/adopt"],
-  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof; round 35 planned tasks from console/docs/research/round35-2026-12.md (R364 measurement and research); round 36 planned tasks from console/docs/research/round36-2026-12.md (R402 research and first delivery); round 37 planned tasks from console/docs/research/round37-2026-12.md (R412 research and first delivery).",
+  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof; round 35 planned tasks from console/docs/research/round35-2026-12.md (R364 measurement and research); round 36 planned tasks from console/docs/research/round36-2026-12.md (R402 research and first delivery); round 37 planned tasks from console/docs/research/round37-2026-12.md (R412 research and first delivery); round 38 planned tasks from console/docs/research/round38-2026-12.md (R422 research and first delivery).",
   "legacyProofLabels": [
     {
       "r": "R309",
@@ -602,6 +602,226 @@
       ],
       "fixes": [],
       "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted), T141/R413 in the second delivery (stored trace, interaction-log and outcome query outputs marked untrusted), T142/R414 in the third delivery (offline guard for upstream federation exact URL binding, redirect refusal, no OAuth discovery fetch and no credential forwarding), T143/R415 in the fourth delivery (MCP Apps view action guard: no download-file or openLink action, no navigation bypass and no file action for a host without approval capability), T144/R416 in the fifth delivery (Events conformance PR #521 watch row in the watchlist doc and JSON, with a deterministic parser check that pins the PR title, link and real updated date 2026-12-20 and keeps the one-entry 0.2.0 baseline and no workflow job while D15 is open), T145/R417 in the sixth delivery (dated Inspector GHSA-pm8r-w6jq-59hg advisory guidance with affected range, 2.20.0 fix and minimum safe version in the security and host docs, plus an offline doc check that fails if the id or 2.20.0 minimum disappears), and T146/R418 in the seventh delivery (Claude Code 2.1.353 operator notes in the matrix row, doctor advice and host page: mcp_tool hooks disconnect by default with \"onFailure\": \"continue\" as the opt-out, and /mcp sign-in confirmation default; PR #521 watch row date fixed to the real API updated_at 2026-12-20). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+    },
+    {
+      "round": 38,
+      "planned": 7,
+      "landed": 1,
+      "tasks": [
+        {
+          "taskIds": [
+            "T150"
+          ],
+          "r": "R422",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Negative PKCE authorization request checks from conformance PR #641: missing or unsupported code_challenge_method, missing code_challenge and error_description on the redirect; shipped in round 38 first delivery",
+          "tests": [
+            "missing code_challenge returns invalid_request with no code, description naming code_challenge, preserved state, one iss and no-store",
+            "missing, plain and x-conformance-unsupported code_challenge_method return invalid_request with no code and a description",
+            "short code_challenge value is rejected with invalid_request and no code",
+            "valid S256 request still reaches the operator sign-in page",
+            "382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T151"
+          ],
+          "r": "R423",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Retry-safety annotation consistency for clients that auto-retry only readOnlyHint or idempotentHint tools (@ai-sdk/mcp 2.0.120): pin generated Retry safety text and annotations for all 382 tools in failure-recovery.test.ts",
+          "tests": [
+            "every tool exposes all four boolean annotations",
+            "retrySafetyFor matches readOnlyHint/idempotentHint pair",
+            "no destructive or non-idempotent tool is described as safe to retry"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T152"
+          ],
+          "r": "R424",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "planned",
+          "summary": "Events Mcp-Name minimum client SDK 2.6.0 compatibility note (servers PR #6009 and Inspector PR #3352): older SDK clients get 400 -32020 on events/* for 2026-07-28",
+          "tests": [
+            "dated note names minimum client SDK 2.6.0",
+            "existing server refusal test stays green",
+            "no host count, tool count or default change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T153"
+          ],
+          "r": "R425",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Skills over MCP host availability: Claude Code 2.1.353 GA, OpenCode 2.6.0 server skills by default, Codex 0.179.0 skills list, dated in agent-skill and host guidance",
+          "tests": [
+            "dated Claude Code 2.1.353 GA note",
+            "dated OpenCode 2.6.0 and Codex 0.179.0 notes",
+            "20 hosts and setup defaults unchanged"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T154"
+          ],
+          "r": "R426",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Connected but no tools troubleshooting checklist for hosts: 401 lazy auth, 202 initialized notification, cached list_changed, schema rejection and host truncation; point truncating hosts to gateway profile",
+          "tests": [
+            "checklist covers all five causes",
+            "gateway profile guidance present",
+            "no host count or setup default change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T155"
+          ],
+          "r": "R427",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "MCP Apps ext-apps 2.2.0 opt-in view-state save and restore with host fallback and entrypoint metadata; tests in mcp-apps.test.ts",
+          "tests": [
+            "view state save and restore uses ui/set-view-state when host supports it",
+            "fallback works when host has no state support",
+            "no new tool, host row or capability default"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T156"
+          ],
+          "r": "R428",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Memory stale-reference hint for backticked workspace paths in memory_get and memory_search that no longer exist; no delete, no ranking change",
+          "tests": [
+            "missing cited path yields a read-only stale hint",
+            "existing path yields no hint",
+            "frozen recall set, thresholds and tool count unchanged"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T157"
+          ],
+          "r": "R429",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision D4/D10/D29/D30/D33: publish npm package and MCP Registry entry",
+          "tests": [
+            "owner decision recorded before build",
+            "no npm publish, tag or registry entry without explicit approval"
+          ],
+          "gates": []
+        },
+        {
+          "taskIds": [
+            "T158"
+          ],
+          "r": "R430",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision D40: memory egress policy for remote embeddings and shared cross-host memory",
+          "tests": [
+            "owner decision recorded before build",
+            "no default change to local embeddings or memory sharing without explicit approval"
+          ],
+          "gates": []
+        },
+        {
+          "taskIds": [
+            "T159"
+          ],
+          "r": "R431",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision D23: call statements (SEP-9997, Agents IG #31, conformance #640) signing key, storage and audit policy",
+          "tests": [
+            "owner decision recorded before build",
+            "no call-statement key or wire behavior without explicit approval"
+          ],
+          "gates": []
+        }
+      ],
+      "fixes": [],
+      "notes": "Round 38 is planned from console/docs/research/round38-2026-12.md after round 37 closed (T146/R418 landed upstream; owner decisions open). 10 tasks T150-T159 (R422-R431): 7 planned build-queue tasks T150-T156 and 3 owner-decision tasks T157-T159 (D4/D10 publish, D40 memory egress, D23 call statements) kept out of the build queue with planned=false and status owner_decision. T150/R422 landed in the round 38 first delivery (negative PKCE authorization request checks from conformance PR #641 in the existing oauth-discovery suite; no product defect found, no product code change). Classes: 2 guard/test (T150, T151), 1 evidence/docs (T152), 4 metadata/adopt (T153-T156); evidence/docs + process/CI total 1. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }

@@ -5203,6 +5203,79 @@ async function runOAuthConformanceSuite(): Promise<void> {
     assert.ok(dcrFallbackFlow.code, 'DCR must still issue a code while CIMD is disabled')
     process.env.AGENT_ENV_OAUTH_CIMD_ENABLED = '1'
 
+    // ---- R422 / T150: negative PKCE authorization request checks (conformance PR #641). ----
+    const rejectedPkce = async (
+      label: string,
+      overrides: Record<string, string | null>,
+      state: string,
+    ) => {
+      const pkce = makePkce()
+      const params: Record<string, string> = {
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        scope: 'mcp:call',
+        state,
+        resource: validResource,
+        code_challenge: pkce.challenge,
+        code_challenge_method: 'S256',
+      }
+      for (const [key, value] of Object.entries(overrides)) {
+        if (value === null) delete params[key]
+        else params[key] = value
+      }
+      const res = await startAuthorize(base, params)
+      assert.equal(res.status, 302, `${label}: authorization error must redirect`)
+      assert.match(String(res.headers.get('cache-control') ?? ''), /no-store/, `${label}: error redirect is no-store`)
+      const url = oauthRedirectUrl(res)
+      const target = new URL(redirectUri)
+      assert.equal(
+        `${url.origin}${url.pathname}`,
+        `${target.origin}${target.pathname}`,
+        `${label}: redirect target must match the registered redirect URI`,
+      )
+      assert.equal(url.searchParams.get('error'), 'invalid_request', `${label}: error code`)
+      assert.equal(url.searchParams.get('code'), null, `${label}: no authorization code`)
+      const description = url.searchParams.get('error_description') ?? ''
+      const errorUri = url.searchParams.get('error_uri') ?? ''
+      assert.ok(description.length > 0 || errorUri.length > 0, `${label}: error_description or error_uri is required`)
+      assert.equal(url.searchParams.get('state'), state, `${label}: state must be preserved`)
+      assert.deepEqual(url.searchParams.getAll('iss'), [base], `${label}: exactly one iss equal to the issuer`)
+      return url
+    }
+    const missingChallengeUrl = await rejectedPkce(
+      'missing code_challenge',
+      { code_challenge: null },
+      'state-pkce-missing-challenge',
+    )
+    assert.match(
+      missingChallengeUrl.searchParams.get('error_description') ?? '',
+      /code_challenge/,
+      'missing code_challenge error names the requirement',
+    )
+    await rejectedPkce('missing code_challenge_method', { code_challenge_method: null }, 'state-pkce-missing-method')
+    await rejectedPkce(
+      'unsupported code_challenge_method',
+      { code_challenge_method: 'x-conformance-unsupported' },
+      'state-pkce-unsupported-method',
+    )
+    await rejectedPkce('plain code_challenge_method', { code_challenge_method: 'plain' }, 'state-pkce-plain-method')
+    await rejectedPkce('short code_challenge value', { code_challenge: 'too-short' }, 'state-pkce-short-challenge')
+    // Positive control: a valid S256 request still reaches the operator sign-in page.
+    const validPkce = makePkce()
+    const validAuthorize = await startAuthorize(base, {
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: 'mcp:call',
+      state: 'state-pkce-valid-control',
+      resource: validResource,
+      code_challenge: validPkce.challenge,
+      code_challenge_method: 'S256',
+    })
+    assert.equal(validAuthorize.status, 200, 'valid PKCE S256 request must reach the login page')
+    assert.match(await validAuthorize.text(), /Operator sign-in for MCP-AIO/)
+
     console.log('PASS OAuth 2026-07-28 conformance: RFC 9207 iss matrix, RFC 8707 audience on all token paths, CIMD-first and DCR fallback')
   } finally {
     for (const key of envKeys) {

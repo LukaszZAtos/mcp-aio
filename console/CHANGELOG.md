@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Negative PKCE authorization request checks (R422 / T150)
+
+- Add the dated conformance PR #641 (opened 2026-12-19) negative PKCE authorization request checks to the existing `console/tests/oauth-discovery.test.ts` suite (88 suites stay 88): a missing `code_challenge`, a missing, `plain` or `x-conformance-unsupported` `code_challenge_method` and a short challenge value redirect with `error=invalid_request`, no `code`, a readable `error_description`, preserved `state`, one `iss` equal to the issuer and `Cache-Control: no-store`; a valid S256 request still reaches the operator sign-in page. No product code change was needed; 382 tools in 52 groups, 20 hosts, setup defaults and version 0.1.75 stay unchanged. Proof: `console/docs/proof/r422-pkce-negative.md`.
+
 ### Inspector download advisory guidance (R417 / T145)
 
 - Add the dated Inspector advisory GHSA-pm8r-w6jq-59hg (read 2026-12-21) to `console/docs/security.md`, `console/docs/hosts/inspector.md`, `console/docs/host-capabilities.md` and `console/docs/mcp-apps.md`: affects `@modelcontextprotocol/inspector` <= 2.19.0 (a pending MCP App `ui/download-file` or HTTP(S) link opening could run after the view starts navigating away), fixed in 2.20.0 by binding the download confirmation to the requesting view, and Inspector 2.20.0 or newer is the minimum safe version. Add an offline doc check in existing `console/tests/host-smoke.test.ts` (88 suites stay 88) that fails if the advisory id, affected range, fix or 2.20.0 minimum disappears; 20 hosts, host ids, matrix rows, doctor output, setup defaults, 382 tools in 52 groups and version 0.1.75 stay unchanged. Proof: `console/docs/proof/r417-inspector-advisory.md`.
