@@ -1,0 +1,29 @@
+name: R37 site bundle helper
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch and verify bundle
+        run: |
+          curl -fsSL -o /tmp/r37-site.bundle "https://filebin.net/r37site-e495ce52/r37-site.bundle"
+          echo "84ec2c3124fd48f275991e40de83f4c1457fcd235ce983362d3d5440a3717d9c  /tmp/r37-site.bundle" | sha256sum -c -
+          git bundle verify /tmp/r37-site.bundle
+          git fetch /tmp/r37-site.bundle HEAD:refs/heads/r37site
+      - name: Rebase and push
+        run: |
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git checkout r37site
+          git rebase origin/main
+          git log --oneline -3
+          git push origin r37site:refs/heads/main
