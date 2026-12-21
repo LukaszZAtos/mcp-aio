@@ -45,6 +45,9 @@ export type LazyCopy = {
   groupBodies: (typeof lazyEn)['groupBodies']
   catalogSearchPanel: (typeof lazyEn)['catalogSearchPanel']
   diagrams: (typeof lazyEn)['diagrams']
+  appOnly: (typeof lazyEn)['appOnly']
+  approvalEvents: (typeof lazyEn)['approvalEvents']
+  watchlist: (typeof lazyEn)['watchlist']
 }
 
 export const lazyEn = {
@@ -365,7 +368,7 @@ export const lazyEn = {
       title: 'What it does not do, stated plainly',
       items: [
         'The sandbox is isolated by policy, not by a hypervisor. Docker access is effectively root on the host, so give it the rights you mean.',
-        'No vector index: RAG rank is lexical with code-aware tokens and a bounded trigram rerank; on the frozen 40-question set the current gate measures median 67.38 ms and p95 84.188 ms over 393 files and 5,367 chunks.',
+        'Hybrid ranking blends lexical score with a 0.1 vector weight from a small local embedder that works offline without a network call; an optional remote embedder goes through the owner’s provider and is off by default; the vector index keeps its own budget of 8,192 entries and 12 MiB of serialized entries.',
         'Git writes go through one commit tool with validation; push and reset stay in the sandbox where a human can see the command.',
         'The browser reads one page per call unless a browser session is opened: no clicks, cookies or logins.',
         'Pages was tested against a local stand-in for the Cloudflare API, not a live account; the first real deploy is yours.',
@@ -1684,5 +1687,199 @@ export const lazyEn = {
       `${matched} of ${profiles} profile prefix hashes match.`,
     containerNote: 'The container rows run in the Host install matrix job when Docker is available.',
     source: 'source',
+  },
+  appOnly: {
+    eyebrow: 'MCP Apps · app-only tools',
+    title: 'Tools an interface can call without the model',
+    sub: (tools: number, mcpAppsTools: number) =>
+      `A tool can opt in to _meta.ui.visibility: ["app"]. The model never sees it and only an app or interface calls it. All ${tools} current tools keep their previous shape, including the ${mcpAppsTools} MCP Apps tools.`,
+    ruleTitle: 'What it is for',
+    ruleBody:
+      'An interface button that needs no model reasoning calls the tool directly from its MCP Apps view. The tool definition and its prompt text never reach the model. This is opt-in per tool: absent visibility still defaults to ["model", "app"].',
+    optInTitle: 'Opt-in, zero production tools today',
+    optInBody: (tools: number) =>
+      `No production tool opts in today: ${tools} tools keep their previous visibility and the model-facing tools/list stays at the same count. The proof uses synthetic app-only helpers to measure the behaviour.`,
+    refusalTitle: 'A model call is refused',
+    refusalBody: (code: string) =>
+      `A model-context tools/call gets a fixed refusal with code ${code} before policy, approval or the handler. The model cannot list or call an app-only tool.`,
+    messageLabel: 'message',
+    hintLabel: 'hint',
+    guardTitle: 'App calls keep every guard',
+    guardBody:
+      'An app-context call sends the proposed origin marker and passes the app-only guard. It still goes through the same policy permission, approvals and trace/audit log; a write or side-effect app-only tool hits the read-only floor with UI_HOST_READ_ONLY.',
+    guardPoints: [
+      'Policy permission still decides whether the app call may run.',
+      'Approvals and require_approval rules still apply before the handler.',
+      'Every allowed and refused app call is written to the trace/audit log.',
+      'Write or side-effect app-only tools stay read-only under UI_HOST_READ_ONLY.',
+    ],
+    stats: {
+      optInLabel: 'production tools opt in',
+      dualLabel: 'existing MCP Apps tools stay dual-visible',
+      matrixLabel: 'Hosts in the capability matrix',
+      matrixNote: (total: number, yes: number, partial: number) =>
+        `${total} hosts: ${yes} yes, ${partial} partial, ${total - yes - partial} undocumented for _meta.ui.visibility.`,
+    },
+    hostsTitle: 'Which hosts support it today',
+    hostsIntro: (documented: number, total: number) =>
+      `${documented} hosts have a dated app-only path; all ${total} hosts are listed in the capability addendum.`,
+    hostLabels: { shape: 'Metadata shape', call: 'App call today', limit: 'Limit' },
+    hostNames: {
+      'claude-code': 'Claude Code',
+      inspector: 'MCP Inspector',
+      'other-hosts': 'Other 20-host matrix hosts',
+    },
+    hosts: {
+      'claude-code': {
+        shape: 'Supports _meta.ui.visibility: ["app"]; app-only tools stay hidden from the model.',
+        call: 'Uses $.mcp.call with { asApp: true } in the host Mods API.',
+        limit:
+          'The release note does not document a wire marker, so server-side app-origin verification is unverified for Claude Code.',
+      },
+      inspector: {
+        shape: 'Enforces the spec shape; absent visibility defaults to ["model", "app"].',
+        call: 'Refuses app calls unless visibility includes "app"; refuses explicit ["model"] or [].',
+        limit: 'Host-side enforcement only; the server still applies its own floor.',
+      },
+      'other-hosts': {
+        shape: 'Not documented for app-only.',
+        call: 'Not documented.',
+        limit:
+          'Unsupported: no app-only tool is added to their model list; existing dual-visible tools keep their shape.',
+      },
+    },
+    summary: {
+      yes: 'yes',
+      partial: 'partial',
+      undocumented: 'undocumented',
+      marker: 'hosts documenting the app-origin marker',
+    },
+    detailsTitle: (total: number) => `All ${total} hosts in the capability addendum`,
+    detailsColumns: { host: 'Host id', visibility: 'Visibility', marker: 'App-origin marker', source: 'Dated source' },
+    markerTitle: 'The call marker is still a proposal',
+    markerBody: (marker: string) =>
+      `The app-context marker is ${marker} from ext-apps issue #738, still open. A host that does not send it gets APP_ONLY_TOOL. Because an unmarked tools/list hides app-only tools, a host needs an app-context list or host-side visibility handling to discover them.`,
+    note:
+      'No production tool opts in today, so existing tools and hosts keep their current behaviour. The server applies its own floor even where a host enforces visibility.',
+  },
+  approvalEvents: {
+    eyebrow: 'Events · approval lifecycle',
+    title: 'Approval events: raised, then decided',
+    sub: (total: number, approvals: number) =>
+      `When a tool needs approval, the server emits one of ${total} event types when the request is raised (approval.requested) and one when the decision is made (approval.decided): ${approvals} approval event types in all.`,
+    stats: {
+      totalLabel: 'event types in the Events extension',
+      approvalsLabel: 'approval event types',
+      modesLabel: 'delivery modes: poll, stream, webhook',
+      webhookLabel: 'Webhook delivery is off by default',
+    },
+    timelineTitle: 'What a subscriber can watch',
+    timelineNote: 'Two event types cover the approval lifecycle. A subscriber can watch either type, or both.',
+    sourceLabel: 'Raised when',
+    fieldsLabel: 'Fields the event carries',
+    statusLabel: 'Status',
+    types: {
+      requested: {
+        trigger:
+          'An irreversible action asks for out-of-band operator approval. The request is written once; a duplicate pending request does not emit another event.',
+      },
+      decided: {
+        trigger:
+          'An operator approves or rejects an out-of-band request. The event is emitted after the decision is committed.',
+      },
+    },
+    deliveryTitle: 'How to watch',
+    deliveryIntro: 'Every event type supports poll and stream; webhook is opt-in.',
+    deliveries: {
+      poll: {
+        title: 'Poll',
+        body: 'events/poll returns stored occurrences for one type with a cursor, since, pagination and filters.',
+      },
+      stream: {
+        title: 'Push stream',
+        body: 'events/stream pushes notifications over SSE or stdio and resumes from a cursor or Last-Event-ID.',
+      },
+      webhook: {
+        title: 'Webhook (opt-in)',
+        body: 'events/subscribe delivers signed Standard Webhooks requests and is disabled until the webhook switch is set.',
+      },
+    },
+    webhookNote: (env: string) =>
+      `Webhook delivery is off by default. Set ${env} to enable events/subscribe, delivery logs and replay; without it the webhook methods return -32000 with a hint.`,
+    filtersTitle: 'Filters exist on both events',
+    filtersBody:
+      'The arguments object filters approval events by tool and status in poll, stream and webhook subscriptions. A filter that matches nothing produces no event.',
+    filtersLabel: 'arguments',
+    privacyTitle: 'Only the safe schema fields enter an event',
+    privacyBody:
+      'Approval events carry only the id, tool, status and timestamps. Arguments, parameters digests, decision notes and secrets never enter the event; the requester token and operators see it, and other tokens do not.',
+    omittedLabel: 'Never included',
+    visibilityNote: 'Visible to the requester token and operators; hidden from every other token.',
+  },
+  watchlist: {
+    eyebrow: 'MCP conformance · SEP-3371 watchlist',
+    title: '36 requirements in motion, watched',
+    sub: (total: number, watched: number, resolved: number) =>
+      `The server tracks ${total} requirements in motion in the MCP specification: ${watched} watched, ${resolved} resolved.`,
+    stats: {
+      totalLabel: 'requirements tracked',
+      testedLabel: 'tested over the wire',
+      notTestableLabel: 'not testable over the wire',
+      excludedLabel: 'left out by choice',
+      watchedLabel: 'watched',
+      resolvedLabel: 'resolved',
+    },
+    stateTitle: 'Where SEP-3371 stands',
+    stateBody: (sep: number, accepted: string, state: string) =>
+      `SEP-${sep} was accepted on ${accepted}, but its specification PR is still ${state} and unmerged.`,
+    trackingBody: (
+      prNumber: number,
+      state: string,
+      mergeable: string,
+      total: number,
+      tested: number,
+      notTestable: number,
+      excluded: number,
+    ) =>
+      `Conformance PR #${prNumber} is ${state} and ${mergeable}, not merged. It adds ${total} requirements: ${tested} tested over the wire, ${notTestable} not testable over the wire and ${excluded} left out by choice.`,
+    baselineBody: (pkg: string, version: string, releasedAt: string) =>
+      `The pinned baseline is ${pkg} ${version} (${releasedAt}). It stays one entry and does not contain SEP-3371.`,
+    bindingTitle: 'Earliest possible binding date',
+    bindingBody: (binding: string, soft: string, sdk: string, hard: string) =>
+      `The earliest possible binding date is ${binding}, only if SEP-3371 is Final and included before the ${soft} soft freeze. The timeline is soft freeze ${soft}, SDK beta ${sdk}, hard freeze ${hard}, target release ${binding}. It is not required for the pinned 2026-07-28 specification.`,
+    reviewBody: (date: string) => `Next review: ${date}.`,
+    notImpl:
+      'This is a watchlist, not an implementation. D15 stays open, the live suite stays manual and no workflow job is added.',
+    areasTitle: 'Where the 36 requirements would touch this server',
+    areasNote: 'A requirement can touch several areas. Four requirements have no server wire area (SDK API or docs only).',
+    areaChartTitle: (total: number) => `Server areas touched by the ${total} SEP-3371 requirements`,
+    areaChartDesc: (parts: string) => `Requirement count per server area: ${parts}.`,
+    areaLabels: {
+      tools: 'tools',
+      resources: 'resources',
+      prompts: 'prompts',
+      events: 'events',
+      auth: 'auth',
+      discovery: 'discovery',
+      none: 'SDK API / docs only',
+    },
+    requirementsTitle: (count: number) => `All ${count} requirements`,
+    requirementsNote:
+      'Every row is quoted from the watchlist document: its requirement, earliest binding date, classification, server areas and the impact recorded for this server.',
+    classifications: {
+      tested: 'tested over the wire',
+      not_testable: 'not testable over the wire',
+      excluded_by_choice: 'left out by choice',
+    },
+    impactLabel: 'What it would touch here',
+    earliestLabel: 'Earliest binding',
+    noArea: 'No server wire area',
+    reviewed: (date: string) => `Reviewed ${date}`,
+    links: {
+      document: 'Open the watchlist document',
+      json: 'Machine-readable JSON',
+      sep: 'SEP-3371 PR',
+      conformance: 'Conformance PR #632',
+    },
   },
 }

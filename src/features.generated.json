@@ -1,0 +1,920 @@
+{
+  "generatedBy": "scripts/features-data.mjs",
+  "sources": {
+    "appOnly": "console/docs/proof/r409-app-only-tools.md",
+    "hostCapabilities": "console/docs/host-capabilities.md",
+    "events": "console/docs/events.md",
+    "watchlistMarkdown": "console/docs/mcp-conformance-watchlist.md",
+    "watchlistJson": "console/docs/mcp-conformance-watchlist.json"
+  },
+  "appOnly": {
+    "visibility": [
+      "app"
+    ],
+    "defaultVisibility": [
+      "model",
+      "app"
+    ],
+    "optIn": true,
+    "productionToolsOptIn": 0,
+    "existingTools": 382,
+    "existingMcpAppsTools": 11,
+    "refusal": {
+      "code": "APP_ONLY_TOOL",
+      "message": "This tool is available only to an MCP Apps app context.",
+      "hint": "Call this helper from its MCP Apps view. The model cannot list or call app-only tools."
+    },
+    "originMarker": "_meta[\"io.modelcontextprotocol/ui\"].initiator = \"app\"",
+    "readOnlyCode": "UI_HOST_READ_ONLY",
+    "safeguards": [
+      "policy permission",
+      "approvals",
+      "trace/audit log",
+      "read-only floor"
+    ],
+    "markerStatus": "proposed (ext-apps issue #738 open)",
+    "hosts": [
+      {
+        "id": "claude-code",
+        "host": "Claude Code",
+        "version": "2.1.353",
+        "date": "2026-12-18",
+        "metadata": "Supports _meta.ui.visibility: [\"app\"]; hidden from the model",
+        "appCall": "$.mcp.call { asApp: true } in the host Mods API",
+        "limit": "Release note does not document a wire marker, so server-side app-origin verification is unverified for Claude Code."
+      },
+      {
+        "id": "inspector",
+        "host": "MCP Inspector",
+        "version": "2.19.0 / 1.0.9",
+        "date": "2026-12-11",
+        "metadata": "Enforces spec shape; absent defaults to [\"model\", \"app\"]",
+        "appCall": "Refuses app calls unless visibility includes \"app\"; refuses explicit [\"model\"] or []",
+        "limit": "Host-side enforcement only; server still applies its own floor."
+      },
+      {
+        "id": "other-hosts",
+        "host": "Other 20-host matrix hosts",
+        "version": "20-host matrix",
+        "date": "2026-12-20",
+        "metadata": "Not documented for app-only",
+        "appCall": "Not documented",
+        "limit": "Unsupported: no app-only tool is added to their model list; existing dual-visible tools keep their shape."
+      }
+    ],
+    "hostMatrix": {
+      "total": 20,
+      "visibilitySummary": {
+        "yes": 1,
+        "undocumented": 17,
+        "partial": 2
+      },
+      "markerDocumented": 0,
+      "rows": [
+        {
+          "id": "claude-code",
+          "visibility": "yes",
+          "marker": "undocumented",
+          "limits": "No MCP Apps rendering; Events opt-in beta only (v2.1.349+, env flag, 2026-07-28 HTTP/stdio); non-interactive refresh refreshes tools only",
+          "source": "Claude Code 2.1.353 (2026-12-18); Claude MCP docs read 2026-12-20"
+        },
+        {
+          "id": "codex",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Live lists partial (mcp_tool_list_changed flag; cached stdio lists); Streamable HTTP stays 2025-06-18 legacy; Apps no",
+          "source": "Codex changelog 2026-12-17; mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "cursor",
+          "visibility": "partial",
+          "marker": "undocumented",
+          "limits": "Field name undocumented; form elicitation only; live lists only 2025-11-25 sessions; no Tasks/Events/Skills/CIMD/ID-JAG/code mode",
+          "source": "Cursor IDE 3.31 (2026-11-20); mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "vscode",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Open #349603: Configure Tools picker stale until reopened; Events no; code mode no",
+          "source": "VS Code #349603 (2026-11-21); VS Code MCP docs read 2026-12-20; mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "inspector",
+          "visibility": "partial",
+          "marker": "undocumented",
+          "limits": "Advisory 2.19.0/1.0.9 enforces app-call visibility; model-side hide undocumented; list refresh opt-in (autoRefreshOnListChanged); elicitCapability documented for mcpdo only",
+          "source": "Inspector advisory GHSA-6977 (2026-12-11); Inspector docs read 2026-12-20"
+        },
+        {
+          "id": "kiro",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Live lists partial (IDE version not confirmed); code mode no",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "claude-desktop",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Stale cached tool list (#45); Cowork lacks elicitation links; no Events; Apps and Tasks yes",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "goose",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Live lists partial (2025-11-25 fallback only; no subscriptions/listen on 2026-07-28); form elicitation only; Apps Desktop-only; no Skills/Tasks/Events",
+          "source": "Goose v1.64.0 (2026-12-17); mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "hermes",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Form elicitation only (URL declined); code mode no; Admin policy no",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "windsurf",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Live lists no (manual refresh); Apps removed in 3000.16.16; no Events",
+          "source": "mcpclients.dev 2026-12-14; Devin Desktop page 2026-12-19"
+        },
+        {
+          "id": "gemini-cli",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Tools, resources and prompts only; no Apps/Tasks/Events/Skills; open issues #30500, #30522, #30745",
+          "source": "Gemini CLI 0.74.1 (2026-12-17); host-matrix 2026-12-18"
+        },
+        {
+          "id": "copilot-cli",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Apps no; Skills and Tasks experimental; no Events",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "zed",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Tool search, code mode and Admin policy no; live lists yes",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "continue",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Tool search, code mode, Admin policy and live lists no",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "openclaw",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Apps opt-in (mcp.apps.enabled); both elicitation modes only with the opt-in Apps host; Admin policy reports drift only",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "opencode",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "MCP Apps not rendered by the CLI",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "antigravity",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "MCP Apps renders in the App only (2.34.0+), not the CLI; code mode no",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "grok-build",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "No app bridge; live lists no; Events/Tasks/Skills no",
+          "source": "mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "postman",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Apps partial (Preview renders UI but does not declare io.modelcontextprotocol/ui); tool search and code mode no; Tasks/EMA/Client Credentials no",
+          "source": "Postman docs read 2026-12-20; mcpclients.dev 2026-12-14"
+        },
+        {
+          "id": "microsoft-365-copilot",
+          "visibility": "undocumented",
+          "marker": "undocumented",
+          "limits": "Apps yes (preview) only; no dated source for these capabilities; protocol era unknown",
+          "source": "Microsoft Learn read 2026-12-20; host-matrix 2026-12-18"
+        }
+      ]
+    },
+    "sources": {
+      "proof": "console/docs/proof/r409-app-only-tools.md",
+      "hostCapabilities": "console/docs/host-capabilities.md",
+      "mcpApps": "console/docs/mcp-apps.md"
+    }
+  },
+  "approvalEvents": {
+    "totalEventTypes": 12,
+    "allTypeNames": [
+      "feedback.created",
+      "task.finished",
+      "artifact.created",
+      "artifact.deleted",
+      "file.changed",
+      "skill.promoted",
+      "budget.warning",
+      "budget.exceeded",
+      "slo.warning",
+      "slo.critical",
+      "approval.requested",
+      "approval.decided"
+    ],
+    "types": [
+      {
+        "name": "approval.requested",
+        "source": "an irreversible action asks for out-of-band operator approval (R402)",
+        "fields": [
+          {
+            "name": "approvalId"
+          },
+          {
+            "name": "tool"
+          },
+          {
+            "name": "status",
+            "value": "\"pending\""
+          },
+          {
+            "name": "requestedBy"
+          },
+          {
+            "name": "expiresAt"
+          }
+        ],
+        "statuses": [
+          "pending"
+        ],
+        "safeData": "approvalId, tool, status: \"pending\", requestedBy, expiresAt"
+      },
+      {
+        "name": "approval.decided",
+        "source": "an operator approves or rejects an out-of-band request (R402)",
+        "fields": [
+          {
+            "name": "approvalId"
+          },
+          {
+            "name": "tool"
+          },
+          {
+            "name": "status",
+            "note": "approved or rejected"
+          },
+          {
+            "name": "decidedAt"
+          }
+        ],
+        "statuses": [
+          "approved",
+          "rejected"
+        ],
+        "safeData": "approvalId, tool, status (approved or rejected), decidedAt"
+      }
+    ],
+    "filters": [
+      "tool",
+      "status"
+    ],
+    "filterNote": "arguments: { tool, status } applies to events/poll, events/stream and webhook subscriptions",
+    "deliveryModes": [
+      "poll",
+      "stream",
+      "webhook"
+    ],
+    "methods": {
+      "poll": "events/poll",
+      "stream": "events/stream",
+      "webhook": "events/subscribe"
+    },
+    "webhookDefaultEnabled": false,
+    "webhookEnv": "AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1",
+    "privacy": {
+      "omitted": [
+        "arguments",
+        "parameters digests",
+        "decision notes",
+        "secrets"
+      ],
+      "requesterTokenSees": true,
+      "operatorsSee": true,
+      "otherTokensSee": false,
+      "description": "only the id, tool, status and timestamps; arguments, parameter digests, decision notes and secrets never enter the event"
+    },
+    "sources": {
+      "events": "console/docs/events.md"
+    }
+  },
+  "watchlist": {
+    "reviewDate": "2026-12-20",
+    "sep": 3371,
+    "sepTitle": "SEP-3371 consistent SDK extension points",
+    "sepState": "open",
+    "sepAccepted": "2026-11-28",
+    "sepPr": {
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371",
+      "state": "open",
+      "merged": false,
+      "updatedAt": "2026-12-16"
+    },
+    "conformancePr": {
+      "number": 632,
+      "url": "https://github.com/modelcontextprotocol/conformance/pull/632",
+      "title": "feat: add SEP-3371 extension point scenarios",
+      "state": "open",
+      "merged": false,
+      "mergeableState": "blocked",
+      "head": "40edbdd81138d4c2d872584fd0e0a16b721a5aa3",
+      "changedFiles": 14
+    },
+    "baseline": {
+      "package": "@modelcontextprotocol/conformance",
+      "version": "0.2.0",
+      "releasedAt": "2026-12-17",
+      "gitHead": "42652fa94e5797dab97380c765564ecb2d4ccbbe",
+      "entries": 1,
+      "containsSep3371": false
+    },
+    "earliestBinding": "2027-03-30",
+    "bindingRule": "Not required for 2026-07-28 (pinned 0.2.0). PR #632 states SEP-3371 takes effect with the first specification release after it is Final; TS SDK 2.6.0 failures are not required until the March 2027 specification. Earliest possible binding is the 2027-03-30 release, only if SEP-3371 is Final and included before the 2027-01-15 soft freeze; otherwise it moves later.",
+    "timeline": {
+      "softFreeze": "2027-01-15",
+      "sdkBeta": "2027-02-13",
+      "hardFreeze": "2027-02-28",
+      "targetRelease": "2027-03-30"
+    },
+    "nextReview": "2027-01-08",
+    "d15Open": true,
+    "liveSuiteManual": true,
+    "workflowJobAdded": false,
+    "counts": {
+      "total": 36,
+      "tested": 19,
+      "notTestable": 11,
+      "excludedByChoice": 6,
+      "watched": 36,
+      "resolved": 0
+    },
+    "classificationCounts": {
+      "tested": 19,
+      "not_testable": 11,
+      "excluded_by_choice": 6
+    },
+    "areas": [
+      "tools",
+      "resources",
+      "prompts",
+      "events",
+      "auth",
+      "discovery"
+    ],
+    "areaCounts": {
+      "tools": 21,
+      "resources": 15,
+      "prompts": 12,
+      "events": 21,
+      "auth": 9,
+      "discovery": 19
+    },
+    "requirements": [
+      {
+        "index": 1,
+        "id": "sep-3371-multiple-extensions",
+        "classification": "tested",
+        "category": "registration",
+        "areas": [
+          "discovery",
+          "events",
+          "tools"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs MUST let applications enable multiple independently packaged extensions on the same client or server",
+        "serverImpact": "Our server ships fixed extensions (events, skills, opt-in tasks) in capabilities.extensions; it has no public API for independently packaged extensions."
+      },
+      {
+        "index": 2,
+        "id": "sep-3371-declare-capability",
+        "classification": "tested",
+        "category": "registration",
+        "areas": [
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "An extension MUST be able to declare its entry and settings in that map as part of registration.",
+        "serverImpact": "Extension capability entries are static in the discovery/capability map."
+      },
+      {
+        "index": 3,
+        "id": "sep-3371-read-peer-capabilities",
+        "classification": "tested",
+        "category": "registration",
+        "areas": [
+          "discovery",
+          "auth"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Extension code MUST be able to read the peer's capabilities wherever the SDK already makes them available, such as discovery, initialization, or request context.",
+        "serverImpact": "Peer capabilities are read from the request context for extension guards and authorization."
+      },
+      {
+        "index": 4,
+        "id": "sep-3371-custom-requests",
+        "classification": "tested",
+        "category": "custom_methods",
+        "areas": [
+          "tools",
+          "events"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs MUST let extensions register handlers for custom requests and notifications, and send them",
+        "serverImpact": "Custom methods already exist for events/*, skills/* and tasks/*; they are registered directly on the server."
+      },
+      {
+        "index": 5,
+        "id": "sep-3371-custom-notifications",
+        "classification": "tested",
+        "category": "custom_methods",
+        "areas": [
+          "events",
+          "resources"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs MUST let extensions register handlers for custom requests and notifications, and send them",
+        "serverImpact": "Custom notifications are used by events stream/list_changed and resource update hooks."
+      },
+      {
+        "index": 6,
+        "id": "sep-3371-middleware-requests",
+        "classification": "tested",
+        "category": "middleware_reach",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events",
+          "discovery",
+          "auth"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs MUST let applications and extensions add middleware that covers core and custom requests, responses, and notifications, in both directions.",
+        "serverImpact": "There is no generic middleware layer; runtime guards and handlers handle core and custom requests directly."
+      },
+      {
+        "index": 7,
+        "id": "sep-3371-middleware-notifications",
+        "classification": "tested",
+        "category": "middleware_reach",
+        "areas": [
+          "events",
+          "resources",
+          "tools"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs MUST let applications and extensions add middleware that covers core and custom requests, responses, and notifications, in both directions.",
+        "serverImpact": "Notifications are emitted directly by events streams and resource/feedback hooks."
+      },
+      {
+        "index": 8,
+        "id": "sep-3371-middleware-early-return",
+        "classification": "tested",
+        "category": "middleware_actions",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Act before and after downstream processing, or return early without calling it. / SDKs MUST provide each of these.",
+        "serverImpact": "Early returns happen in explicit handler and policy branches, not in middleware."
+      },
+      {
+        "index": 9,
+        "id": "sep-3371-middleware-modify-payload",
+        "classification": "tested",
+        "category": "middleware_actions",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Modify or replace a payload, with any outcome the method contract allows, including supported intermediate results and follow-up exchanges. / SDKs MUST provide each of these.",
+        "serverImpact": "Payload changes happen inside tool handlers and event redaction, not in middleware."
+      },
+      {
+        "index": 10,
+        "id": "sep-3371-middleware-intermediate-results",
+        "classification": "tested",
+        "category": "middleware_actions",
+        "areas": [
+          "tools",
+          "events"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Modify or replace a payload, with any outcome the method contract allows, including supported intermediate results and follow-up exchanges. / SDKs MUST provide each of these.",
+        "serverImpact": "MRTR input_required results and events intermediate frames exist; no middleware can observe them yet."
+      },
+      {
+        "index": 11,
+        "id": "sep-3371-middleware-edit-meta",
+        "classification": "tested",
+        "category": "middleware_actions",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events",
+          "auth",
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Add, update, and remove `_meta` entries, including on nested objects, within the protocol's rules for reserved keys. Changes MUST reach downstream middleware and the recipient",
+        "serverImpact": "_meta passes through the request envelope and guards; reserved keys are validated."
+      },
+      {
+        "index": 12,
+        "id": "sep-3371-preserve-unknown-meta",
+        "classification": "tested",
+        "category": "middleware_actions",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events",
+          "auth",
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "the SDK MUST preserve `_meta` entries it does not recognise.",
+        "serverImpact": "Unknown _meta entries are passed through in our request envelope and event/resource metadata."
+      },
+      {
+        "index": 13,
+        "id": "sep-3371-middleware-context",
+        "classification": "tested",
+        "category": "middleware_actions",
+        "areas": [
+          "auth",
+          "discovery",
+          "tools"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Use the context the SDK already exposes, such as authentication, cancellation, or peer capabilities. / SDKs MUST provide each of these.",
+        "serverImpact": "Handlers read token authorization, cancellation signal and peer capabilities from the request context."
+      },
+      {
+        "index": 14,
+        "id": "sep-3371-middleware-suppress-notification",
+        "classification": "tested",
+        "category": "middleware_actions",
+        "areas": [
+          "events",
+          "resources"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Forward or suppress a notification, where the protocol permits, without ending the surrounding operation. / SDKs MUST provide each of these.",
+        "serverImpact": "Notifications are emitted explicitly; there is no suppression hook."
+      },
+      {
+        "index": 15,
+        "id": "sep-3371-middleware-streams",
+        "classification": "tested",
+        "category": "streams_and_errors",
+        "areas": [
+          "events",
+          "tools"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Middleware MUST be able to act on each message as it is produced or consumed, not only on a final result. Adding middleware MUST NOT change delivery order, cancellation, or error propagation, or force buffering of the whole stream.",
+        "serverImpact": "events/stream sends ordered SSE frames; no middleware forces buffering."
+      },
+      {
+        "index": 16,
+        "id": "sep-3371-middleware-cancellation",
+        "classification": "tested",
+        "category": "streams_and_errors",
+        "areas": [
+          "tools",
+          "events"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Adding middleware MUST NOT change delivery order, cancellation, or error propagation, or force buffering of the whole stream.",
+        "serverImpact": "Cancellation uses MCP abort signals for tool calls and stream disconnects."
+      },
+      {
+        "index": 17,
+        "id": "sep-3371-middleware-error-propagation",
+        "classification": "tested",
+        "category": "streams_and_errors",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events",
+          "discovery",
+          "auth"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Adding middleware MUST NOT change delivery order, cancellation, or error propagation, or force buffering of the whole stream.",
+        "serverImpact": "Errors are mapped through ProtocolError/WebhookError; there is no middleware layer."
+      },
+      {
+        "index": 18,
+        "id": "sep-3371-middleware-cleanup",
+        "classification": "tested",
+        "category": "streams_and_errors",
+        "areas": [
+          "tools",
+          "events"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "When processing completes, fails, is cancelled, or stops early, the SDK MUST end middleware through the language's normal cleanup mechanisms rather than detaching or leaking it.",
+        "serverImpact": "Cleanup uses finally blocks and abort handlers; no extension middleware lifecycle exists."
+      },
+      {
+        "index": 19,
+        "id": "sep-3371-middleware-order",
+        "classification": "tested",
+        "category": "ordering",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events",
+          "discovery",
+          "auth"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Applications MUST have a way to determine the relative order of middleware from application code and from each extension. / The resulting order MUST be deterministic",
+        "serverImpact": "Ordering is deterministic at handler and guard level; no user middleware order API exists."
+      },
+      {
+        "index": 20,
+        "id": "sep-3371-public-api",
+        "classification": "not_testable",
+        "category": "api_design",
+        "areas": [],
+        "earliestBinding": "2027-03-30",
+        "text": "External packages MUST be able to use the extension points through documented public APIs, without an SDK fork, an SDK-owned allowlist, or an organisation-managed namespace or publishing access.",
+        "serverImpact": "SDK public API rule; a peer cannot observe which API built a fixture. No server wire behavior."
+      },
+      {
+        "index": 21,
+        "id": "sep-3371-list-registered-extensions",
+        "classification": "not_testable",
+        "category": "api_design",
+        "areas": [
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Applications and extension setup code MUST be able to tell which extensions are registered before messages are processed.",
+        "serverImpact": "Our capability map lists enabled extensions, but there is no external setup API to list them."
+      },
+      {
+        "index": 22,
+        "id": "sep-3371-registration-failure-atomic",
+        "classification": "excluded_by_choice",
+        "category": "setup_rules",
+        "areas": [
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "If an extension or any of its contributions cannot be registered, the SDK MUST report an error and MUST NOT process messages with that extension partially installed.",
+        "serverImpact": "The extension map is built once at startup; there is no partial extension registration path."
+      },
+      {
+        "index": 23,
+        "id": "sep-3371-stability-policy",
+        "classification": "not_testable",
+        "category": "docs_and_versioning",
+        "areas": [],
+        "earliestBinding": "2027-03-30",
+        "text": "These extension points MUST follow the SDK's existing public API stability and versioning policies.",
+        "serverImpact": "SDK release policy; no server wire behavior."
+      },
+      {
+        "index": 24,
+        "id": "sep-3371-setup-failure-inactive",
+        "classification": "excluded_by_choice",
+        "category": "setup_rules",
+        "areas": [
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Setup failures MUST prevent the affected extension from becoming active.",
+        "serverImpact": "Extension setup is static at boot; there is no dynamic setup-failure path."
+      },
+      {
+        "index": 25,
+        "id": "sep-3371-reject-duplicate-id",
+        "classification": "excluded_by_choice",
+        "category": "setup_rules",
+        "areas": [
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "[SDKs] MUST reject a duplicate extension identifier.",
+        "serverImpact": "No public registration API exists; our extension IDs are fixed and unique strings."
+      },
+      {
+        "index": 26,
+        "id": "sep-3371-late-dependency",
+        "classification": "excluded_by_choice",
+        "category": "setup_rules",
+        "areas": [
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "A dependency MUST NOT be considered unmet only because it was registered or enabled after the extension that requires it.",
+        "serverImpact": "Dependency order is fixed in server startup; there is no extension dependency graph."
+      },
+      {
+        "index": 27,
+        "id": "sep-3371-unmet-dependency-error",
+        "classification": "excluded_by_choice",
+        "category": "setup_rules",
+        "areas": [
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "If a dependency is unmet, the SDK MUST report an error that names the extension and the requirement, and MUST NOT run the extension.",
+        "serverImpact": "There is no extension dependency API on the server."
+      },
+      {
+        "index": 28,
+        "id": "sep-3371-typed-validated-handlers",
+        "classification": "not_testable",
+        "category": "api_design",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs MUST let extensions register handlers [...] with typed or validated parameters and results in whatever form fits the language.",
+        "serverImpact": "Our handlers validate inputs with TypeScript types and schemas, but not through an SDK extension API."
+      },
+      {
+        "index": 29,
+        "id": "sep-3371-reject-method-name-reuse",
+        "classification": "excluded_by_choice",
+        "category": "setup_rules",
+        "areas": [
+          "discovery",
+          "tools",
+          "events"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs MUST reject an extension's registration that reuses a registered method name, whether as a request or a notification, including core method names.",
+        "serverImpact": "Method names are fixed on the server; there is no extension method registration API."
+      },
+      {
+        "index": 30,
+        "id": "sep-3371-no-method-type-change",
+        "classification": "not_testable",
+        "category": "api_design",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "The extension points in this SEP MUST NOT let an extension change a registered method's types.",
+        "serverImpact": "Registered method schemas are fixed; no extension can change them."
+      },
+      {
+        "index": 31,
+        "id": "sep-3371-order-documented",
+        "classification": "not_testable",
+        "category": "docs_and_versioning",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events",
+          "discovery",
+          "auth"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "The resulting order MUST be [...] documented, including how ties are broken and where middleware runs relative to parsing, validation, dispatch, and serialization.",
+        "serverImpact": "Handler order is documented in code and tests, but no SDK middleware order exists."
+      },
+      {
+        "index": 32,
+        "id": "sep-3371-no-remove-reorder-middleware",
+        "classification": "not_testable",
+        "category": "api_design",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events",
+          "discovery",
+          "auth"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "An extension MUST NOT be able to remove or reorder another extension's or the application's middleware.",
+        "serverImpact": "There is no user middleware list to remove or reorder."
+      },
+      {
+        "index": 33,
+        "id": "sep-3371-insertion-points",
+        "classification": "not_testable",
+        "category": "api_design",
+        "areas": [
+          "tools",
+          "resources",
+          "prompts",
+          "events"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "Where an extension does [expose named insertion points], applications MUST be able to place middleware at those points.",
+        "serverImpact": "No named extension insertion points are exposed."
+      },
+      {
+        "index": 34,
+        "id": "sep-3371-document-extension-points",
+        "classification": "not_testable",
+        "category": "docs_and_versioning",
+        "areas": [],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs MUST document each extension point, with the APIs that provide it and their ordering rules, in one place reachable from the SDK's main documentation.",
+        "serverImpact": "SDK docs rule; our docs cover the server protocol, not SDK extension-point APIs."
+      },
+      {
+        "index": 35,
+        "id": "sep-3371-document-implemented-seps",
+        "classification": "not_testable",
+        "category": "docs_and_versioning",
+        "areas": [
+          "discovery"
+        ],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs MUST document which extension point SEPs they implement, by SEP number, for each role, client and server.",
+        "serverImpact": "We document supported MCP revisions and extensions, not an SDK SEP implementation list."
+      },
+      {
+        "index": 36,
+        "id": "sep-3371-document-packaging",
+        "classification": "not_testable",
+        "category": "docs_and_versioning",
+        "areas": [],
+        "earliestBinding": "2027-03-30",
+        "text": "SDKs SHOULD document how to package an extension, declare SDK compatibility, and enable it in an application.",
+        "serverImpact": "SDK packaging docs rule; no server wire or packaging impact."
+      }
+    ],
+    "sources": {
+      "markdown": "console/docs/mcp-conformance-watchlist.md",
+      "json": "console/docs/mcp-conformance-watchlist.json",
+      "links": [
+        {
+          "label": "SEP-3371 pull request",
+          "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371"
+        },
+        {
+          "label": "Conformance PR #632",
+          "url": "https://github.com/modelcontextprotocol/conformance/pull/632"
+        },
+        {
+          "label": "PR #632 SEP-3371 requirements YAML",
+          "url": "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/seps/sep-3371.yaml"
+        },
+        {
+          "label": "PR #632 extension-point scenario checks",
+          "url": "https://github.com/modelcontextprotocol/conformance/blob/40edbdd81138d4c2d872584fd0e0a16b721a5aa3/src/scenarios/extension-points.ts"
+        },
+        {
+          "label": "Conformance 0.2.0 release",
+          "url": "https://github.com/modelcontextprotocol/conformance/releases/tag/v0.2.0"
+        },
+        {
+          "label": "2027-03-30 release timeline",
+          "url": "https://voting.modelcontextprotocol.io/p/releases/2027-03-30"
+        },
+        {
+          "label": "MCP release cycle",
+          "url": "https://blog.modelcontextprotocol.io/posts/mcp-release-cycle"
+        }
+      ]
+    }
+  }
+}

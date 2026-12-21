@@ -9,8 +9,10 @@
  *   npx tsx tests/site-start-data.test.ts
  */
 import assert from 'node:assert/strict'
-import { access, readFile, symlink } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { access, copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { unlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,6 +45,8 @@ try {
 }
 
 const LANGS = ['en', 'pl', 'de', 'es', 'fr', 'uk'] as const
+const POLISH_ONLY = /[\u0105\u0107\u0119\u0142\u0144\u015b\u017a\u017c\u0104\u0106\u0118\u0141\u0143\u015a\u0179\u017b]/
+const POLISH_RAW = /[\u0105\u0107\u0119\u0142\u0144\u00f3\u015b\u017a\u017c\u0104\u0106\u0118\u0141\u0143\u00d3\u015a\u0179\u017b]/
 
 const EYEBROWS: Record<string, string> = {
   en: 'Start in 2 minutes',
@@ -1453,6 +1457,359 @@ async function main(): Promise<void> {
     await act(async () => { rootEl.unmount() })
     container.remove()
   }
+  // Round 36 site features: R409 app-only tools, R402/R406 approval events and
+  // T136 SEP-3371 conformance watchlist. Data comes from src/features.generated.json
+  // generated from repository docs; copy is complete in six languages and the
+  // three sections render lazy, accessible content.
+  const featureData = JSON.parse(await readFile(join(root, 'src', 'features.generated.json'), 'utf8'))
+  assert.equal(featureData.generatedBy, 'scripts/features-data.mjs')
+  assert.deepEqual(featureData.sources, {
+    appOnly: 'console/docs/proof/r409-app-only-tools.md',
+    hostCapabilities: 'console/docs/host-capabilities.md',
+    events: 'console/docs/events.md',
+    watchlistMarkdown: 'console/docs/mcp-conformance-watchlist.md',
+    watchlistJson: 'console/docs/mcp-conformance-watchlist.json',
+  })
+  assert.deepEqual(featureData.appOnly.visibility, ['app'])
+  assert.deepEqual(featureData.appOnly.defaultVisibility, ['model', 'app'])
+  assert.equal(featureData.appOnly.optIn, true)
+  assert.equal(featureData.appOnly.productionToolsOptIn, 0)
+  assert.equal(featureData.appOnly.existingTools, 382)
+  assert.equal(featureData.appOnly.existingMcpAppsTools, 11)
+  assert.equal(featureData.appOnly.refusal.code, 'APP_ONLY_TOOL')
+  assert.ok(featureData.appOnly.refusal.message.length > 0 && featureData.appOnly.refusal.hint.length > 0)
+  assert.equal(featureData.appOnly.originMarker, '_meta["io.modelcontextprotocol/ui"].initiator = "app"')
+  assert.equal(featureData.appOnly.readOnlyCode, 'UI_HOST_READ_ONLY')
+  assert.deepEqual(featureData.appOnly.safeguards, ['policy permission', 'approvals', 'trace/audit log', 'read-only floor'])
+  assert.match(featureData.appOnly.markerStatus, /#738 open/)
+  assert.deepEqual(featureData.appOnly.hosts.map((host: any) => host.id), ['claude-code', 'inspector', 'other-hosts'])
+  assert.deepEqual(featureData.appOnly.hosts.map((host: any) => host.date), ['2026-12-18', '2026-12-11', '2026-12-20'])
+  assert.deepEqual(featureData.appOnly.hosts.map((host: any) => host.version), ['2.1.353', '2.19.0 / 1.0.9', '20-host matrix'])
+  assert.ok(featureData.appOnly.hosts[0].metadata.includes('_meta.ui.visibility'))
+  assert.ok(featureData.appOnly.hosts[1].appCall.includes('app'))
+  assert.equal(featureData.appOnly.hostMatrix.total, 20)
+  assert.equal(featureData.appOnly.hostMatrix.rows.length, 20)
+  assert.deepEqual(featureData.appOnly.hostMatrix.visibilitySummary, { yes: 1, partial: 2, undocumented: 17 })
+  assert.equal(featureData.appOnly.hostMatrix.markerDocumented, 0)
+  assert.ok(featureData.appOnly.hostMatrix.rows.some((row: any) => row.id === 'claude-code' && row.visibility === 'yes'))
+  assert.ok(featureData.appOnly.hostMatrix.rows.some((row: any) => row.id === 'inspector' && row.visibility === 'partial'))
+
+  assert.equal(featureData.approvalEvents.totalEventTypes, 12)
+  assert.equal(featureData.approvalEvents.types.length, 2)
+  assert.deepEqual(featureData.approvalEvents.types.map((item: any) => item.name), ['approval.requested', 'approval.decided'])
+  assert.deepEqual(
+    featureData.approvalEvents.types[0].fields.map((field: any) => field.name),
+    ['approvalId', 'tool', 'status', 'requestedBy', 'expiresAt'],
+  )
+  assert.deepEqual(
+    featureData.approvalEvents.types[1].fields.map((field: any) => field.name),
+    ['approvalId', 'tool', 'status', 'decidedAt'],
+  )
+  assert.deepEqual(featureData.approvalEvents.types[0].statuses, ['pending'])
+  assert.deepEqual(featureData.approvalEvents.types[1].statuses, ['approved', 'rejected'])
+  assert.deepEqual(featureData.approvalEvents.filters, ['tool', 'status'])
+  assert.deepEqual(featureData.approvalEvents.deliveryModes, ['poll', 'stream', 'webhook'])
+  assert.deepEqual(featureData.approvalEvents.methods, { poll: 'events/poll', stream: 'events/stream', webhook: 'events/subscribe' })
+  assert.equal(featureData.approvalEvents.webhookDefaultEnabled, false)
+  assert.equal(featureData.approvalEvents.webhookEnv, 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1')
+  assert.deepEqual(featureData.approvalEvents.privacy.omitted, ['arguments', 'parameters digests', 'decision notes', 'secrets'])
+  assert.equal(featureData.approvalEvents.privacy.requesterTokenSees, true)
+  assert.equal(featureData.approvalEvents.privacy.operatorsSee, true)
+  assert.equal(featureData.approvalEvents.privacy.otherTokensSee, false)
+
+  const watch = featureData.watchlist
+  assert.deepEqual(watch.counts, { total: 36, tested: 19, notTestable: 11, excludedByChoice: 6, watched: 36, resolved: 0 })
+  assert.deepEqual(watch.classificationCounts, { tested: 19, not_testable: 11, excluded_by_choice: 6 })
+  assert.equal(watch.sep, 3371)
+  assert.equal(watch.sepAccepted, '2026-11-28')
+  assert.equal(watch.sepPr.state, 'open')
+  assert.equal(watch.sepPr.merged, false)
+  assert.equal(watch.conformancePr.number, 632)
+  assert.equal(watch.conformancePr.state, 'open')
+  assert.equal(watch.conformancePr.mergeableState, 'blocked')
+  assert.equal(watch.conformancePr.merged, false)
+  assert.equal(watch.baseline.package, '@modelcontextprotocol/conformance')
+  assert.equal(watch.baseline.version, '0.2.0')
+  assert.equal(watch.baseline.containsSep3371, false)
+  assert.equal(watch.earliestBinding, '2027-03-30')
+  assert.equal(watch.nextReview, '2027-01-08')
+  assert.deepEqual(watch.timeline, { softFreeze: '2027-01-15', sdkBeta: '2027-02-13', hardFreeze: '2027-02-28', targetRelease: '2027-03-30' })
+  assert.equal(watch.d15Open, true)
+  assert.equal(watch.liveSuiteManual, true)
+  assert.equal(watch.workflowJobAdded, false)
+  assert.equal(watch.requirements.length, 36)
+  assert.deepEqual(watch.areaCounts, { tools: 21, resources: 15, prompts: 12, events: 21, auth: 9, discovery: 19 })
+  const areaTally: Record<string, number> = { tools: 0, resources: 0, prompts: 0, events: 0, auth: 0, discovery: 0 }
+  for (const row of watch.requirements) {
+    assert.ok(row.index >= 1 && row.index <= 36 && row.id && row.text.length > 0 && row.serverImpact.length > 0, `requirement ${row.index} is complete`)
+    assert.equal(row.earliestBinding, watch.earliestBinding, `requirement ${row.index} carries the earliest binding date`)
+    assert.ok(row.classification in watch.classificationCounts, `requirement ${row.index} has a known classification`)
+    for (const area of row.areas) {
+      assert.ok(area in areaTally, `requirement ${row.index} has a known area ${area}`)
+      areaTally[area]!++
+    }
+  }
+  assert.deepEqual(areaTally, watch.areaCounts, 'area counts equal the requirement rows')
+  assert.equal(watch.requirements.filter((row: any) => row.areas.length === 0).length, 4)
+  assert.equal(watch.requirements[0].classification, 'tested')
+  assert.equal(watch.requirements[0].earliestBinding, '2027-03-30')
+
+  // The generator matches the repository and fails when a source document drifts.
+  const generator = join(root, 'scripts', 'features-data.mjs')
+  const fresh = spawnSync(process.execPath, [generator, '--check'], { cwd: root, encoding: 'utf8' })
+  assert.equal(fresh.status, 0, `features-data --check passes: ${fresh.stderr}`)
+  assert.match(fresh.stdout, /features-data: .*matches the repository \(382 tools, 20 hosts, 2 approval events of 12, 36 watchlist requirements\)/)
+  const driftDir = await mkdtemp(join(tmpdir(), 'r36-features-drift-'))
+  try {
+    const inputs = [
+      'console/docs/proof/r409-app-only-tools.md',
+      'console/docs/host-capabilities.md',
+      'console/docs/events.md',
+      'console/docs/mcp-conformance-watchlist.md',
+      'console/docs/mcp-conformance-watchlist.json',
+      'src/tools-catalog.generated.json',
+      'src/features.generated.json',
+    ]
+    for (const rel of inputs) {
+      await mkdir(dirname(join(driftDir, rel)), { recursive: true })
+      await copyFile(join(root, rel), join(driftDir, rel))
+    }
+    const driftFresh = spawnSync(process.execPath, [generator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: driftDir },
+    })
+    assert.equal(driftFresh.status, 0, `generator --check passes in the temporary tree: ${driftFresh.stderr}`)
+    const proofPath = join(driftDir, 'console/docs/proof/r409-app-only-tools.md')
+    const proof = await readFile(proofPath, 'utf8')
+    await writeFile(proofPath, proof.replace('"code": "APP_ONLY_TOOL"', '"code": "APP_ONLY_TOOL_DRIFTED"'))
+    const driftRun = spawnSync(process.execPath, [generator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: driftDir },
+    })
+    assert.notEqual(driftRun.status, 0, 'generator --check fails when the R409 refusal changes')
+    assert.match(driftRun.stderr, /APP_ONLY_TOOL|refusal/, 'generator names the drifted refusal')
+  } finally {
+    await rm(driftDir, { recursive: true, force: true })
+  }
+
+  const packageJson = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  assert.ok(packageJson.scripts.build.includes('node scripts/features-data.mjs'), 'site build regenerates feature data before build-id')
+  assert.ok(packageJson.scripts.build.indexOf('features-data.mjs') < packageJson.scripts.build.indexOf('build-id.mjs'), 'feature data runs before the build-id check')
+  const verifyGenerated = await readFile(join(root, 'console', 'scripts', 'verify-generated.mts'), 'utf8')
+  assert.ok(verifyGenerated.includes("id: 'site-round36-features'"), 'verify:generated includes the Round 36 feature gate')
+  assert.ok(verifyGenerated.includes("artifact: 'src/features.generated.json'"), 'verify:generated names features.generated.json')
+  assert.ok(verifyGenerated.includes("command: 'node scripts/features-data.mjs --check'"), 'verify:generated runs the generator check')
+  const homeSource = await readFile(join(root, 'src', 'pages', 'Home.tsx'), 'utf8')
+  const layoutsSource = await readFile(join(root, 'src', 'sections', 'layouts.ts'), 'utf8')
+  for (const [id, component, loaderSource] of [
+    ['app-only', 'AppOnlyTools', '../sections/AppOnlyTools'],
+    ['approval-events', 'ApprovalEvents', '../sections/ApprovalEvents'],
+    ['conformance-watchlist', 'ConformanceWatchlist', '../sections/ConformanceWatchlist'],
+  ] as const) {
+    assert.ok(homeSource.includes(`deferred('${id}'`), `Home lazy-loads ${id}`)
+    assert.ok(homeSource.includes(`import('${loaderSource}')`), `Home imports ${component} on demand`)
+    assert.ok(homeSource.includes(`'${id}': `), `Home renders ${id}`)
+    assert.ok(layoutsSource.includes(`s('${id}', '${component}'`), `layouts metadata includes ${id}`)
+    assert.ok(!homeSource.includes(`import { ${component} }`), `${component} is not a static import`)
+  }
+  const order = layoutsSource.slice(layoutsSource.indexOf('export const SECTION_ORDER'), layoutsSource.indexOf('] as const'))
+  const pos = (id: string) => order.indexOf(`'${id}'`)
+  assert.ok(pos('app-only') > pos('mcp-apps') && pos('app-only') < pos('whats-new'), 'app-only follows mcp-apps before whats-new')
+  assert.ok(pos('approval-events') > pos('protections') && pos('approval-events') < pos('console'), 'approval-events sits after protections before console')
+  assert.ok(pos('conformance-watchlist') > pos('proof') && pos('conformance-watchlist') < pos('verified'), 'conformance-watchlist sits after proof before verified')
+
+  const sectionSources: Record<string, string> = {
+    appOnly: await readFile(join(root, 'src', 'sections', 'AppOnlyTools.tsx'), 'utf8'),
+    approvalEvents: await readFile(join(root, 'src', 'sections', 'ApprovalEvents.tsx'), 'utf8'),
+    watchlist: await readFile(join(root, 'src', 'sections', 'ConformanceWatchlist.tsx'), 'utf8'),
+  }
+  for (const [name, source] of Object.entries(sectionSources)) {
+    assert.equal(POLISH_RAW.test(source), false, `${name} section source has no Polish diacritics`)
+    assert.ok(source.includes("from '../features.generated.json'"), `${name} reads the generated feature data`)
+    assert.ok(source.includes('useLazyCopy'), `${name} uses six-language lazy copy`)
+    assert.ok(source.includes('aria-labelledby='), `${name} has an accessible section heading`)
+  }
+  assert.ok(sectionSources.appOnly.includes('data-app-only-host=') && sectionSources.appOnly.includes('data-app-only-matrix-row='))
+  assert.ok(sectionSources.appOnly.includes('DATA.sources.proof') && sectionSources.appOnly.includes('DATA.sources.hostCapabilities'))
+  assert.ok(sectionSources.approvalEvents.includes('data-approval-event=') && sectionSources.approvalEvents.includes('data-approval-field='))
+  assert.ok(sectionSources.approvalEvents.includes('data-approval-filter=') && sectionSources.approvalEvents.includes('data-approval-delivery='))
+  assert.ok(sectionSources.watchlist.includes('data-watchlist-requirement=') && sectionSources.watchlist.includes('<Bars'))
+  assert.equal(POLISH_RAW.test(await readFile(join(root, 'src', 'features.generated.json'), 'utf8')), false, 'generated feature data has no Polish diacritics')
+  const lazyEnSource = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-en.ts'), 'utf8')
+  assert.ok(lazyEnSource.includes('Hybrid ranking blends lexical score with a 0.1 vector weight from a small local embedder that works offline without a network call'), 'the memory sentence describes the local hybrid embedder')
+  assert.ok(lazyEnSource.includes('optional remote embedder goes through the owner’s provider and is off by default'), 'the memory sentence describes the optional remote embedder')
+  assert.ok(lazyEnSource.includes('8,192 entries and 12 MiB of serialized entries'), 'the memory sentence states the vector budget')
+  assert.equal(lazyEnSource.includes('No vector index'), false, 'the old no-vector-index sentence is gone')
+  const lazyPlSource = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')
+  const plNewStart = lazyPlSource.indexOf('  appOnly: {')
+  assert.ok(plNewStart > 0, 'Polish lazy copy has the new feature blocks')
+  const plNewTail = lazyPlSource.slice(plNewStart)
+  assert.equal(POLISH_RAW.test(plNewTail), false, 'new Polish copy uses \\u escapes and no raw diacritics')
+  assert.ok(plNewTail.includes(String.fromCharCode(92) + 'u0119'), 'new Polish copy contains escaped Polish letters')
+  assert.ok(lazyEnSource.includes("appOnly: (typeof lazyEn)['appOnly']") && lazyEnSource.includes("approvalEvents: (typeof lazyEn)['approvalEvents']") && lazyEnSource.includes("watchlist: (typeof lazyEn)['watchlist']"), 'LazyCopy type includes the three new blocks')
+
+  const featureShape = (value: unknown): unknown => {
+    if (Array.isArray(value)) return ['array', value.length, value.length ? featureShape(value[0]) : null]
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([key, item]) => [key, featureShape(item)]),
+      )
+    }
+    return typeof value
+  }
+  const lazyFor = async (code: string) => {
+    const mod = (await import(`../../src/i18n/copy/lazy-${code}.ts`)) as Record<string, any>
+    return mod[`lazy${code[0]!.toUpperCase()}${code.slice(1)}`]
+  }
+  const featureCopies: Record<string, any> = {}
+  for (const code of LANGS) featureCopies[code] = await lazyFor(code)
+  for (const block of ['appOnly', 'approvalEvents', 'watchlist'] as const) {
+    assert.ok(featureCopies.en[block], `English lazy copy has ${block}`)
+    const englishShape = featureShape(featureCopies.en[block])
+    for (const code of LANGS) {
+      const copy = featureCopies[code][block]
+      assert.ok(copy, `${code} lazy copy has ${block}`)
+      assert.deepEqual(featureShape(copy), englishShape, `${code} ${block} copy has the same shape as EN`)
+      assert.ok(typeof copy.title === 'string' && copy.title.trim().length > 0, `${code} ${block} title is present`)
+      assert.ok(typeof copy.eyebrow === 'string' && copy.eyebrow.trim().length > 0, `${code} ${block} eyebrow is present`)
+      if (code !== 'en') assert.notEqual(copy.title, featureCopies.en[block].title, `${code} ${block} title is translated`)
+    }
+  }
+  for (const code of LANGS) {
+    const a = featureCopies[code].appOnly
+    const appText = [
+      JSON.stringify(a),
+      a.sub(382, 11),
+      a.optInBody(382),
+      a.refusalBody('APP_ONLY_TOOL'),
+      a.stats.matrixNote(20, 1, 2),
+      a.hostsIntro(2, 20),
+      a.detailsTitle(20),
+      a.markerBody(featureData.appOnly.originMarker),
+    ].join(' ')
+    for (const term of ['_meta.ui.visibility', 'APP_ONLY_TOOL', 'UI_HOST_READ_ONLY', 'Claude Code', 'MCP Inspector', '$.mcp.call', 'asApp', '#738', '382', '11', '20']) {
+      assert.ok(appText.includes(term), `${code} app-only copy keeps ${term}`)
+    }
+    const e = featureCopies[code].approvalEvents
+    const eventsText = [
+      JSON.stringify(e),
+      e.sub(12, 2),
+      e.webhookNote(featureData.approvalEvents.webhookEnv),
+    ].join(' ')
+    for (const term of [
+      'approval.requested', 'approval.decided', 'events/poll', 'events/stream', 'events/subscribe',
+      'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', '-32000',
+    ]) {
+      assert.ok(eventsText.includes(term), `${code} approval events copy keeps ${term}`)
+    }
+    const wcopy = featureCopies[code].watchlist
+    const watchText = [
+      JSON.stringify(wcopy),
+      wcopy.sub(36, 36, 0),
+      wcopy.stateBody(watch.sep, watch.sepAccepted, watch.sepPr.state),
+      wcopy.trackingBody(watch.conformancePr.number, watch.conformancePr.state, watch.conformancePr.mergeableState, 36, 19, 11, 6),
+      wcopy.baselineBody(watch.baseline.package, watch.baseline.version, watch.baseline.releasedAt),
+      wcopy.bindingBody(watch.earliestBinding, watch.timeline.softFreeze, watch.timeline.sdkBeta, watch.timeline.hardFreeze),
+      wcopy.reviewBody(watch.nextReview),
+      wcopy.areaChartTitle(36),
+      wcopy.areaChartDesc('tools 21'),
+      wcopy.requirementsTitle(36),
+      wcopy.reviewed(watch.reviewDate),
+    ].join(' ')
+    for (const term of ['SEP-3371', '2026-11-28', '2027-03-30', '2027-01-08', '0.2.0', '36', '#632', 'D15', '2026-07-28']) {
+      assert.ok(watchText.includes(term), `${code} watchlist copy keeps ${term}`)
+    }
+    if (code !== 'pl') {
+      assert.equal(POLISH_ONLY.test(appText + eventsText + watchText), false, `${code} new feature copy has no Polish diacritics`)
+    }
+  }
+
+  if (!win.matchMedia) {
+    Object.defineProperty(win, 'matchMedia', {
+      value: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }),
+      configurable: true,
+    })
+  }
+  const { AppOnlyTools } = await import('../../src/sections/AppOnlyTools.tsx')
+  const { ApprovalEvents } = await import('../../src/sections/ApprovalEvents.tsx')
+  const { ConformanceWatchlist } = await import('../../src/sections/ConformanceWatchlist.tsx')
+  const { Fragment } = reactRoot
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(
+            Fragment,
+            null,
+            createElement(AppOnlyTools),
+            createElement(ApprovalEvents),
+            createElement(ConformanceWatchlist),
+          ),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (
+      let attempt = 0;
+      attempt < 40 &&
+      (container.querySelectorAll('[data-watchlist-requirement]').length !== 36 ||
+        !container.querySelector('[data-app-only-rule]') ||
+        container.querySelectorAll('[data-approval-event]').length !== 2);
+      attempt++
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#app-only[data-app-only]'), `${lang}: app-only section renders`)
+    assert.ok(container.querySelector('#approval-events[data-approval-events]'), `${lang}: approval-events section renders`)
+    assert.ok(container.querySelector('#conformance-watchlist[data-conformance-watchlist]'), `${lang}: watchlist section renders`)
+    assert.equal(container.querySelectorAll('[data-app-only-host]').length, 3, `${lang}: three app-only host cards`)
+    assert.equal(container.querySelectorAll('[data-app-only-matrix-row]').length, 20, `${lang}: 20 host matrix rows`)
+    assert.equal(container.querySelectorAll('[data-app-only-refusal]').length, 1, `${lang}: refusal card renders`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-approval-event]')).map((el) => el.getAttribute('data-approval-event')),
+      ['approval.requested', 'approval.decided'],
+      `${lang}: both approval events render`,
+    )
+    assert.equal(container.querySelectorAll('[data-approval-field]').length, 9, `${lang}: all 9 approval fields render`)
+    assert.equal(container.querySelectorAll('[data-approval-delivery]').length, 3, `${lang}: all three delivery modes render`)
+    assert.equal(container.querySelectorAll('[data-approval-filter]').length, 2, `${lang}: both approval filters render`)
+    assert.equal(container.querySelectorAll('[data-watchlist-requirement]').length, 36, `${lang}: all 36 watchlist requirements render`)
+    assert.equal(container.querySelectorAll('[data-watchlist-stats] li').length, 6, `${lang}: six watchlist stats render`)
+    assert.ok(container.querySelectorAll('[data-watchlist-area]').length > 0, `${lang}: watchlist area chips render`)
+    assert.ok(container.querySelector('#conformance-watchlist svg'), `${lang}: watchlist bar chart renders`)
+    const firstRequirement = container.querySelector('[data-watchlist-requirement="1"]') as HTMLElement | null
+    assert.ok(firstRequirement, `${lang}: requirement 1 renders`)
+    const firstText = firstRequirement!.textContent ?? ''
+    assert.ok(firstText.includes(watch.requirements[0].text), `${lang}: requirement 1 text is quoted`)
+    assert.ok(firstText.includes(watch.requirements[0].serverImpact), `${lang}: requirement 1 impact is quoted`)
+    assert.ok(firstText.includes(watch.earliestBinding), `${lang}: requirement 1 shows the earliest binding date`)
+    const rendered = container.textContent ?? ''
+    for (const term of [
+      '_meta.ui.visibility', 'APP_ONLY_TOOL', 'UI_HOST_READ_ONLY', 'Claude Code', 'MCP Inspector',
+      'approval.requested', 'approval.decided', 'approvalId', 'requestedBy', 'expiresAt', 'decidedAt',
+      'events/poll', 'events/stream', 'events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1',
+      'SEP-3371', '2027-03-30', '2027-01-08', '36', 'D15',
+    ]) {
+      assert.ok(rendered.includes(term), `${lang}: rendered feature sections mention ${term}`)
+    }
+    assert.ok(rendered.includes(featureCopies[lang].appOnly.title), `${lang}: rendered app-only title is localized`)
+    assert.ok(rendered.includes(featureCopies[lang].approvalEvents.title), `${lang}: rendered approval events title is localized`)
+    assert.ok(rendered.includes(featureCopies[lang].watchlist.title), `${lang}: rendered watchlist title is localized`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(rendered), false, `${lang}: rendered feature sections have no Polish diacritics`)
+    await act(async () => { rootEl.unmount() })
+    container.remove()
+  }
+
   console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
 }
 

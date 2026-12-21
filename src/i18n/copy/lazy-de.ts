@@ -333,7 +333,7 @@ export const lazyDe: LazyCopy = {
       title: 'Was er nicht tut, klar gesagt',
       items: [
         'Die Sandbox ist durch Richtlinien isoliert, nicht durch einen Hypervisor. Docker-Zugriff bedeutet praktisch Root auf dem Host, geben Sie also nur die Rechte, die Sie meinen.',
-        'Kein Vektorindex: RAG ordnet lexikalisch mit codetauglicher Tokenisierung und begrenztem Trigramm-Reranking; auf dem eingefrorenen Satz von 40 Fragen misst die aktuelle Bramke einen Median von 67,38 ms und p95 von 84,188 ms über 393 Dateien und 5.367 Abschnitte.',
+        'Hybrides Ranking kombiniert den lexikalischen Score mit einem Vektor-Gewicht von 0,1 aus einem kleinen lokalen Embedder, der offline ohne Netzwerkaufruf arbeitet; ein optionaler Remote-Embedder läuft über den Anbieter des Eigentümers und ist standardmäßig ausgeschaltet; der Vektorindex hat sein eigenes Budget von 8192 Einträgen und 12 MiB serialisierten Einträgen.',
         'Git-Schreibvorgänge laufen über ein Commit-Werkzeug mit Validierung; Push und Reset bleiben in der Sandbox, wo ein Mensch den Befehl sieht.',
         'Der Browser liest eine Seite pro Aufruf, sofern keine Browser-Sitzung geöffnet wird: keine Klicks, Cookies oder Anmeldungen.',
         'Pages wurde gegen einen lokalen Stellvertreter der Cloudflare-API getestet, nicht gegen ein Live-Konto; das erste echte Deployment gehört Ihnen.',
@@ -1652,5 +1652,199 @@ export const lazyDe: LazyCopy = {
       `${matched} von ${profiles} Profil-Prefix-Hashes passen.`,
     containerNote: 'Die Container-Zeilen laufen im Job Host install matrix, wenn Docker verfügbar ist.',
     source: 'Quelle',
+  },
+  appOnly: {
+    eyebrow: 'MCP Apps · App-only-Werkzeuge',
+    title: 'Werkzeuge, die eine Oberfläche ohne Modell aufruft',
+    sub: (tools: number, mcpAppsTools: number) =>
+      `Ein Werkzeug kann sich für _meta.ui.visibility: ["app"] entscheiden. Das Modell sieht es nie; nur eine App oder Oberfläche ruft es auf. Alle ${tools} aktuellen Werkzeuge behalten ihre bisherige Form, auch die ${mcpAppsTools} MCP-Apps-Werkzeuge.`,
+    ruleTitle: 'Wofür es gedacht ist',
+    ruleBody:
+      'Eine Schaltfläche in der Oberfläche, die keine Modellschlussfolgerung braucht, ruft das Werkzeug direkt aus der MCP-Apps-Ansicht auf. Die Werkzeugdefinition und ihr Prompt-Text erreichen das Modell nie. Das ist pro Werkzeug Opt-in: fehlende Sichtbarkeit bedeutet weiterhin ["model", "app"].',
+    optInTitle: 'Opt-in, heute null Produktionswerkzeuge',
+    optInBody: (tools: number) =>
+      `Heute entscheidet sich kein Produktionswerkzeug dafür: ${tools} Werkzeuge behalten ihre bisherige Sichtbarkeit und die modellgerichtete tools/list bleibt gleich lang. Der Nachweis nutzt synthetische App-only-Helfer, um das Verhalten zu messen.`,
+    refusalTitle: 'Ein Modellaufruf wird abgelehnt',
+    refusalBody: (code: string) =>
+      `Ein tools/call im Modellkontext erhält eine feste Ablehnung mit Code ${code} vor Richtlinie, Freigabe oder Handler. Das Modell kann ein App-only-Werkzeug weder auflisten noch aufrufen.`,
+    messageLabel: 'message',
+    hintLabel: 'hint',
+    guardTitle: 'App-Aufrufe behalten alle Schutzschichten',
+    guardBody:
+      'Ein Aufruf im App-Kontext sendet die vorgeschlagene Herkunftsmarke und passiert die App-only-Prüfung. Er durchläuft weiter dieselbe Richtlinienberechtigung, Freigaben und das Trace-/Auditprotokoll; ein schreibendes oder seiteneffektbehaftetes App-only-Werkzeug stößt an die Nur-Lesen-Grenze mit UI_HOST_READ_ONLY.',
+    guardPoints: [
+      'Die Richtlinienberechtigung entscheidet weiter, ob der App-Aufruf laufen darf.',
+      'Freigaben und require_approval-Regeln gelten weiter vor dem Handler.',
+      'Jeder erlaubte und abgelehnte App-Aufruf wird ins Trace-/Auditprotokoll geschrieben.',
+      'Schreibende oder seiteneffektbehaftete App-only-Werkzeuge bleiben unter UI_HOST_READ_ONLY schreibgeschützt.',
+    ],
+    stats: {
+      optInLabel: 'Produktionswerkzeuge entscheiden sich dafür',
+      dualLabel: 'bestehende MCP-Apps-Werkzeuge bleiben doppelt sichtbar',
+      matrixLabel: 'Hosts in der Fähigkeitsmatrix',
+      matrixNote: (total: number, yes: number, partial: number) =>
+        `${total} Hosts: ${yes} ja, ${partial} teilweise, ${total - yes - partial} undokumentiert für _meta.ui.visibility.`,
+    },
+    hostsTitle: 'Welche Hosts es heute unterstützen',
+    hostsIntro: (documented: number, total: number) =>
+      `${documented} Hosts haben einen datierten App-only-Weg; alle ${total} Hosts stehen im Fähigkeitsnachweis.`,
+    hostLabels: { shape: 'Metadatenform', call: 'App-Aufruf heute', limit: 'Grenze' },
+    hostNames: {
+      'claude-code': 'Claude Code',
+      inspector: 'MCP Inspector',
+      'other-hosts': 'Weitere Hosts der 20er-Matrix',
+    },
+    hosts: {
+      'claude-code': {
+        shape: 'Unterstützt _meta.ui.visibility: ["app"]; App-only-Werkzeuge bleiben vor dem Modell verborgen.',
+        call: 'Nutzt $.mcp.call mit { asApp: true } in der Mods-API des Hosts.',
+        limit:
+          'Die Versionshinweise dokumentieren keine Wire-Marke, daher ist die serverseitige Prüfung der App-Herkunft für Claude Code unbestätigt.',
+      },
+      inspector: {
+        shape: 'Erzwingt die Spezifikationsform; fehlende Sichtbarkeit bedeutet ["model", "app"].',
+        call: 'Lehnt App-Aufrufe ab, solange visibility nicht "app" enthält; lehnt explizites ["model"] oder [] ab.',
+        limit: 'Nur Durchsetzung im Host; der Server wendet seine eigene Grenze weiter an.',
+      },
+      'other-hosts': {
+        shape: 'Für App-only nicht dokumentiert.',
+        call: 'Nicht dokumentiert.',
+        limit:
+          'Nicht unterstützt: Ihrem Modell-Listeneintrag wird kein App-only-Werkzeug hinzugefügt; vorhandene doppelt sichtbare Werkzeuge behalten ihre Form.',
+      },
+    },
+    summary: {
+      yes: 'ja',
+      partial: 'teilweise',
+      undocumented: 'undokumentiert',
+      marker: 'Hosts mit dokumentierter App-Herkunftsmarke',
+    },
+    detailsTitle: (total: number) => `Alle ${total} Hosts im Fähigkeitsnachweis`,
+    detailsColumns: { host: 'Host-ID', visibility: 'Sichtbarkeit', marker: 'App-Herkunftsmarke', source: 'Datierte Quelle' },
+    markerTitle: 'Die Aufrufmarke ist noch ein Vorschlag',
+    markerBody: (marker: string) =>
+      `Die App-Kontext-Marke ist ${marker} aus ext-apps Issue #738 und weiter offen. Ein Host, der sie nicht sendet, erhält APP_ONLY_TOOL. Da eine unmarkierte tools/list App-only-Werkzeuge verbirgt, braucht ein Host eine App-Kontext-Liste oder eine Sichtbarkeitsbehandlung im Host, um sie zu entdecken.`,
+    note:
+      'Heute entscheidet sich kein Produktionswerkzeug dafür, daher behalten bestehende Werkzeuge und Hosts ihr bisheriges Verhalten. Der Server wendet seine eigene Grenze an, auch wenn ein Host die Sichtbarkeit durchsetzt.',
+  },
+  approvalEvents: {
+    eyebrow: 'Events · Freigabe-Lebenszyklus',
+    title: 'Freigabeereignisse: Anfrage, dann Entscheidung',
+    sub: (total: number, approvals: number) =>
+      `Wenn ein Werkzeug eine Freigabe braucht, sendet der Server eines von ${total} Ereignistypen beim Stellen der Anfrage (approval.requested) und eines bei der Entscheidung (approval.decided); zusammen ${approvals} Freigabeereignistypen.`,
+    stats: {
+      totalLabel: 'Ereignistypen in der Events-Erweiterung',
+      approvalsLabel: 'Freigabeereignistypen',
+      modesLabel: 'Zustellwege: Poll, Stream, Webhook',
+      webhookLabel: 'Webhook-Zustellung ist standardmäßig aus',
+    },
+    timelineTitle: 'Was ein Abonnent beobachten kann',
+    timelineNote: 'Zwei Ereignistypen decken den Freigabe-Lebenszyklus ab. Ein Abonnent kann einen oder beide beobachten.',
+    sourceLabel: 'Ausgelöst, wenn',
+    fieldsLabel: 'Felder des Ereignisses',
+    statusLabel: 'Status',
+    types: {
+      requested: {
+        trigger:
+          'Eine irreversible Aktion verlangt eine Out-of-Band-Freigabe durch einen Operator. Die Anfrage wird einmal geschrieben; eine doppelte offene Anfrage sendet kein weiteres Ereignis.',
+      },
+      decided: {
+        trigger:
+          'Ein Operator genehmigt oder lehnt eine Out-of-Band-Anfrage ab. Das Ereignis wird gesendet, nachdem die Entscheidung festgeschrieben ist.',
+      },
+    },
+    deliveryTitle: 'Wie man beobachtet',
+    deliveryIntro: 'Jeder Ereignistyp unterstützt Poll und Stream; Webhook ist Opt-in.',
+    deliveries: {
+      poll: {
+        title: 'Poll',
+        body: 'events/poll liefert gespeicherte Vorkommen für einen Typ mit Cursor, since, Seitenaufteilung und Filtern.',
+      },
+      stream: {
+        title: 'Push-Stream',
+        body: 'events/stream schiebt Benachrichtigungen über SSE oder stdio und setzt ab Cursor oder Last-Event-ID fort.',
+      },
+      webhook: {
+        title: 'Webhook (Opt-in)',
+        body: 'events/subscribe liefert signierte Standard-Webhooks-Anfragen und ist deaktiviert, bis der Webhook-Schalter gesetzt ist.',
+      },
+    },
+    webhookNote: (env: string) =>
+      `Webhook-Zustellung ist standardmäßig aus. Setze ${env}, um events/subscribe, Zustellprotokolle und Wiederholung zu aktivieren; ohne ihn liefern die Webhook-Methoden -32000 mit Hinweis.`,
+    filtersTitle: 'Filter gibt es für beide Ereignisse',
+    filtersBody:
+      'Das arguments-Objekt filtert Freigabeereignisse nach Werkzeug und Status in Poll-, Stream- und Webhook-Abos. Ein Filter ohne Treffer erzeugt kein Ereignis.',
+    filtersLabel: 'arguments',
+    privacyTitle: 'Nur die sicheren Schemafelder gelangen ins Ereignis',
+    privacyBody:
+      'Freigabeereignisse tragen nur Kennung, Werkzeug, Status und Zeitstempel. Argumente, Parametersummen, Entscheidungsnotizen und Geheimnisse gelangen nie ins Ereignis; das anfragende Token und Operatoren sehen es, andere Tokens nicht.',
+    omittedLabel: 'Nie enthalten',
+    visibilityNote: 'Sichtbar für das anfragende Token und Operatoren; vor allen anderen Tokens verborgen.',
+  },
+  watchlist: {
+    eyebrow: 'MCP-Konformität · SEP-3371-Beobachtungsliste',
+    title: '36 Anforderungen in Bewegung, beobachtet',
+    sub: (total: number, watched: number, resolved: number) =>
+      `Der Server verfolgt ${total} Anforderungen in Bewegung in der MCP-Spezifikation: ${watched} beobachtet, ${resolved} erledigt.`,
+    stats: {
+      totalLabel: 'verfolgte Anforderungen',
+      testedLabel: 'über die Leitung getestet',
+      notTestableLabel: 'nicht über die Leitung testbar',
+      excludedLabel: 'bewusst ausgelassen',
+      watchedLabel: 'beobachtet',
+      resolvedLabel: 'erledigt',
+    },
+    stateTitle: 'Stand von SEP-3371',
+    stateBody: (sep: number, accepted: string, state: string) =>
+      `SEP-${sep} wurde am ${accepted} angenommen, aber sein Spezifikations-PR ist weiter ${state} und nicht gemergt.`,
+    trackingBody: (
+      prNumber: number,
+      state: string,
+      mergeable: string,
+      total: number,
+      tested: number,
+      notTestable: number,
+      excluded: number,
+    ) =>
+      `Konformitäts-PR #${prNumber} ist ${state} und ${mergeable}, nicht gemergt. Er fügt ${total} Anforderungen hinzu: ${tested} über die Leitung getestet, ${notTestable} nicht testbar und ${excluded} bewusst ausgelassen.`,
+    baselineBody: (pkg: string, version: string, releasedAt: string) =>
+      `Die festgelegte Basis ist ${pkg} ${version} (${releasedAt}). Sie bleibt ein Eintrag und enthält SEP-3371 nicht.`,
+    bindingTitle: 'Frühestes mögliches Bindungsdatum',
+    bindingBody: (binding: string, soft: string, sdk: string, hard: string) =>
+      `Das früheste mögliche Bindungsdatum ist ${binding}, nur wenn SEP-3371 Final ist und vor dem Soft Freeze am ${soft} aufgenommen wird. Die Zeitachse: Soft Freeze ${soft}, SDK-Beta ${sdk}, Hard Freeze ${hard}, Zielrelease ${binding}. Für die festgelegte Spezifikation vom 2026-07-28 ist es nicht erforderlich.`,
+    reviewBody: (date: string) => `Nächste Prüfung: ${date}.`,
+    notImpl:
+      'Das ist eine Beobachtungsliste, keine Implementierung. D15 bleibt offen, die Live-Suite bleibt manuell und es kommt kein Workflow-Job hinzu.',
+    areasTitle: 'Wo die 36 Anforderungen diesen Server berühren würden',
+    areasNote: 'Eine Anforderung kann mehrere Bereiche berühren. Vier Anforderungen haben keinen Server-Wire-Bereich (nur SDK-API oder Dokumentation).',
+    areaChartTitle: (total: number) => `Serverbereiche der ${total} SEP-3371-Anforderungen`,
+    areaChartDesc: (parts: string) => `Anforderungszahl pro Serverbereich: ${parts}.`,
+    areaLabels: {
+      tools: 'Werkzeuge',
+      resources: 'Ressourcen',
+      prompts: 'Prompts',
+      events: 'Ereignisse',
+      auth: 'Authentifizierung',
+      discovery: 'Discovery',
+      none: 'Nur SDK-API / Doku',
+    },
+    requirementsTitle: (count: number) => `Alle ${count} Anforderungen`,
+    requirementsNote:
+      'Jede Zeile ist aus dem Beobachtungsdokument zitiert: Anforderung, frühestes Bindungsdatum, Einstufung, Serverbereiche und die für diesen Server festgehaltene Auswirkung.',
+    classifications: {
+      tested: 'über die Leitung getestet',
+      not_testable: 'nicht über die Leitung testbar',
+      excluded_by_choice: 'bewusst ausgelassen',
+    },
+    impactLabel: 'Was es hier berühren würde',
+    earliestLabel: 'Frühestens bindend',
+    noArea: 'Kein Server-Wire-Bereich',
+    reviewed: (date: string) => `Geprüft am ${date}`,
+    links: {
+      document: 'Beobachtungsdokument öffnen',
+      json: 'Maschinenlesbares JSON',
+      sep: 'SEP-3371-PR',
+      conformance: 'Konformitäts-PR #632',
+    },
   },
 }

@@ -31,6 +31,9 @@ const LazyMcpApps = deferred(
   'scroll-mt-24 band-panel rhythm-mid',
   () => import('../sections/McpApps').then((m) => ({ default: m.McpApps })),
 )
+const LazyAppOnly = deferred('app-only', 'scroll-mt-24 band-page rhythm-mid', () =>
+  import('../sections/AppOnlyTools').then((m) => ({ default: m.AppOnlyTools })),
+)
 
 /* The host configs and Docker snippets are another below-the-fold block whose
    data is several kilobytes of exact commands. */
@@ -66,6 +69,9 @@ const LazyControl = deferred('security', 'scroll-mt-24 band-page rhythm-tall', (
 const LazyProtections = deferred('protections', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Protections').then((m) => ({ default: m.Protections })),
 )
+const LazyApprovalEvents = deferred('approval-events', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/ApprovalEvents').then((m) => ({ default: m.ApprovalEvents })),
+)
 const LazyProof = deferred('proof', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Proof').then((m) => ({ default: m.Proof })),
 )
@@ -74,6 +80,9 @@ const LazyProof = deferred('proof', 'scroll-mt-24 band-panel rhythm-mid', () =>
    sections. */
 const LazyVerified = deferred('verified', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Verified').then((m) => ({ default: m.Verified })),
+)
+const LazyConformanceWatchlist = deferred('conformance-watchlist', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/ConformanceWatchlist').then((m) => ({ default: m.ConformanceWatchlist })),
 )
 const LazyAgentUx = deferred('agent-ux', 'scroll-mt-24 band-page rhythm-tall', () =>
   import('../sections/AgentUx').then((m) => ({ default: m.AgentUx })),
@@ -133,6 +142,7 @@ const RENDER: Record<string, () => ReactElement> = {
   hosting: LazyHosting,
   security: LazyControl,
   protections: LazyProtections,
+  'approval-events': LazyApprovalEvents,
   console: LazyConsole,
   federation: LazyFederation,
   quality: LazyAccuracy,
@@ -140,9 +150,11 @@ const RENDER: Record<string, () => ReactElement> = {
   improvement: LazyImprovement,
   inside: LazyInside,
   proof: LazyProof,
+  'conformance-watchlist': LazyConformanceWatchlist,
   verified: LazyVerified,
   'agent-ux': LazyAgentUx,
   'mcp-apps': LazyMcpApps,
+  'app-only': LazyAppOnly,
   'whats-new': LazyReleases,
   start: LazyStart,
   install: LazyInstall,

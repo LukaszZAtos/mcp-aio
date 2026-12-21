@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "node scripts/fetch-fonts.mjs && node scripts/copy-images.mjs && node scripts/responsive-images.mjs && node scripts/og-image.mjs && node scripts/site-files.mjs && node scripts/product-version.mjs && node scripts/release-history.mjs && node scripts/tools-catalog.mjs && node scripts/hosts-catalog.mjs && node scripts/install-matrix-data.mjs && node scripts/build-id.mjs --check && node scripts/check-screenshots.mjs --check && vite build && node scripts/postbuild.mjs && node scripts/inline-css.mjs && node scripts/check-images.mjs && node scripts/check-budget.mjs",
+    "build": "node scripts/fetch-fonts.mjs && node scripts/copy-images.mjs && node scripts/responsive-images.mjs && node scripts/og-image.mjs && node scripts/site-files.mjs && node scripts/product-version.mjs && node scripts/release-history.mjs && node scripts/tools-catalog.mjs && node scripts/hosts-catalog.mjs && node scripts/install-matrix-data.mjs && node scripts/features-data.mjs && node scripts/build-id.mjs --check && node scripts/check-screenshots.mjs --check && vite build && node scripts/postbuild.mjs && node scripts/inline-css.mjs && node scripts/check-images.mjs && node scripts/check-budget.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check:facts": "node scripts/check-facts.mjs",

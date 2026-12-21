@@ -341,7 +341,7 @@ export const lazyPl: LazyCopy = {
       title: 'Czego to nie robi, powiedziane wprost',
       items: [
         'Piaskownica jest odizolowana polityką, a nie hiperwizorem. Dostęp do Dockera to w praktyce root na hoście, więc daj mu prawa, które naprawdę masz na myśli.',
-        'Brak indeksu wektorowego: ranking RAG jest leksykalny, z tokenizacją świadomą kodu i ograniczonym rerankingiem trigramów; na zamrożonym zestawie 40 pytań bieżąca bramka mierzy medianę 67,38 ms i p95 84,188 ms na 393 plikach i 5367 fragmentach.',
+        'Ranking hybrydowy \u0142\u0105czy wynik leksykalny z wag\u0105 wektorow\u0105 0,1 od ma\u0142ego lokalnego embeddera, kt\u00f3ry dzia\u0142a offline bez wywo\u0142ania sieciowego; opcjonalny zdalny embedder korzysta z dostawcy w\u0142a\u015bciciela i jest domy\u015blnie wy\u0142\u0105czony; indeks wektorowy ma w\u0142asny bud\u017cet 8192 wpis\u00f3w i 12 MiB serializowanych wpis\u00f3w.',
         'Zapisy do git idą przez jedno narzędzie commita z walidacją; push i reset zostają w piaskownicy, gdzie człowiek może zobaczyć polecenie.',
         'Przeglądarka czyta jedną stronę na wywołanie, chyba że otwarto sesję przeglądarki: bez klikania, ciasteczek i logowania.',
         'Pages było testowane wobec lokalnego zastępnika API Cloudflare, a nie prawdziwego konta; pierwsze prawdziwe wdrożenie należy do Ciebie.',
@@ -1660,5 +1660,199 @@ export const lazyPl: LazyCopy = {
       `${matched} z ${profiles} skr\u00f3t\u00f3w prefiks\u00f3w profili pasuje.`,
     containerNote: 'Wiersze kontenera uruchamiaj\u0105 si\u0119 w zadaniu Host install matrix, gdy Docker jest dost\u0119pny.',
     source: '\u017ar\u00f3d\u0142o',
+  },
+  appOnly: {
+    eyebrow: 'MCP Apps · narz\u0119dzia tylko dla aplikacji',
+    title: 'Narz\u0119dzia, kt\u00f3re interfejs wywo\u0142uje bez modelu',
+    sub: (tools: number, mcpAppsTools: number) =>
+      `Narz\u0119dzie mo\u017ce w\u0142\u0105czy\u0107 _meta.ui.visibility: ["app"]. Model go nigdy nie widzi, a wywo\u0142uje je tylko aplikacja lub interfejs. Wszystkie ${tools} obecnych narz\u0119dzi zachowuje dotychczasowy kszta\u0142t, w tym ${mcpAppsTools} narz\u0119dzi MCP Apps.`,
+    ruleTitle: 'Do czego to s\u0142u\u017cy',
+    ruleBody:
+      'Przycisk interfejsu, kt\u00f3ry nie potrzebuje rozumowania modelu, wywo\u0142uje narz\u0119dzie bezpo\u015brednio z widoku MCP Apps. Definicja narz\u0119dzia i jego tekst promptu nigdy nie trafiaj\u0105 do modelu. To opcja w\u0142\u0105czana per narz\u0119dzie: brak widoczno\u015bci nadal oznacza ["model", "app"].',
+    optInTitle: 'Opcja, dzi\u015b zero narz\u0119dzi produkcyjnych',
+    optInBody: (tools: number) =>
+      `Dzi\u015b \u017cadne narz\u0119dzie produkcyjne jej nie w\u0142\u0105cza: ${tools} narz\u0119dzi zachowuje dotychczasow\u0105 widoczno\u015b\u0107, a skierowana do modelu lista tools/list ma t\u0119 sam\u0105 d\u0142ugo\u015b\u0107. Dow\u00f3d u\u017cywa syntetycznych pomocnik\u00f3w tylko dla aplikacji, aby zmierzy\u0107 zachowanie.`,
+    refusalTitle: 'Wywo\u0142anie przez model jest odrzucane',
+    refusalBody: (code: string) =>
+      `tools/call w kontek\u015bcie modelu dostaje sta\u0142\u0105 odmow\u0119 z kodem ${code} przed polityk\u0105, zgod\u0105 lub handlerem. Model nie mo\u017ce wylistowa\u0107 ani wywo\u0142a\u0107 narz\u0119dzia tylko dla aplikacji.`,
+    messageLabel: 'message',
+    hintLabel: 'hint',
+    guardTitle: 'Wywo\u0142ania aplikacji zachowuj\u0105 wszystkie zabezpieczenia',
+    guardBody:
+      'Wywo\u0142anie w kontek\u015bcie aplikacji wysy\u0142a proponowany znacznik pochodzenia i przechodzi stra\u017cnika tylko dla aplikacji. Nadal przechodzi przez te same uprawnienia polityki, zgody i dziennik trace/audit; narz\u0119dzie zapisuj\u0105ce lub z efektem ubocznym trafia w barier\u0119 tylko do odczytu z UI_HOST_READ_ONLY.',
+    guardPoints: [
+      'Uprawnienie polityki nadal decyduje, czy wywo\u0142anie aplikacji mo\u017ce si\u0119 wykona\u0107.',
+      'Zgody i regu\u0142y require_approval nadal obowi\u0105zuj\u0105 przed handlerem.',
+      'Ka\u017cde dozwolone i odrzucone wywo\u0142anie aplikacji trafia do dziennika trace/audit.',
+      'Narz\u0119dzia tylko dla aplikacji, kt\u00f3re zapisuj\u0105 lub maj\u0105 efekty uboczne, pozostaj\u0105 tylko do odczytu pod UI_HOST_READ_ONLY.',
+    ],
+    stats: {
+      optInLabel: 'narz\u0119dzi produkcyjnych w\u0142\u0105cza opcj\u0119',
+      dualLabel: 'istniej\u0105ce narz\u0119dzia MCP Apps pozostaj\u0105 widoczne dla obu',
+      matrixLabel: 'Hosty w macierzy mo\u017cliwo\u015bci',
+      matrixNote: (total: number, yes: number, partial: number) =>
+        `${total} host\u00f3w: ${yes} tak, ${partial} cz\u0119\u015bciowo, ${total - yes - partial} bez dokumentacji dla _meta.ui.visibility.`,
+    },
+    hostsTitle: 'Kt\u00f3re hosty to dzi\u015b obs\u0142uguj\u0105',
+    hostsIntro: (documented: number, total: number) =>
+      `Hosty z udatowan\u0105 \u015bcie\u017ck\u0105 tylko dla aplikacji: ${documented}; wszystkie ${total} host\u00f3w s\u0105 w aneksie mo\u017cliwo\u015bci.`,
+    hostLabels: { shape: 'Kszta\u0142t metadanych', call: 'Wywo\u0142anie z aplikacji dzi\u015b', limit: 'Ograniczenie' },
+    hostNames: {
+      'claude-code': 'Claude Code',
+      inspector: 'MCP Inspector',
+      'other-hosts': 'Pozosta\u0142e hosty z macierzy 20 host\u00f3w',
+    },
+    hosts: {
+      'claude-code': {
+        shape: 'Obs\u0142uguje _meta.ui.visibility: ["app"]; narz\u0119dzia tylko dla aplikacji s\u0105 ukryte przed modelem.',
+        call: 'U\u017cywa $.mcp.call z { asApp: true } w API Mods hosta.',
+        limit:
+          'Informacja o wydaniu nie dokumentuje znacznika w transmisji, wi\u0119c weryfikacja pochodzenia aplikacji po stronie serwera jest niepotwierdzona dla Claude Code.',
+      },
+      inspector: {
+        shape: 'Wymusza kszta\u0142t ze specyfikacji; brak widoczno\u015bci oznacza ["model", "app"].',
+        call: 'Odrzuca wywo\u0142ania z aplikacji, dop\u00f3ki widoczno\u015b\u0107 nie zawiera "app"; odrzuca jawne ["model"] lub [].',
+        limit: 'Wymuszanie tylko po stronie hosta; serwer nadal stosuje w\u0142asn\u0105 barier\u0119.',
+      },
+      'other-hosts': {
+        shape: 'Brak dokumentacji dla trybu tylko dla aplikacji.',
+        call: 'Brak dokumentacji.',
+        limit:
+          'Nieobs\u0142ugiwane: \u017cadne narz\u0119dzie tylko dla aplikacji nie jest dodawane do ich listy dla modelu; istniej\u0105ce narz\u0119dzia widoczne dla obu zachowuj\u0105 kszta\u0142t.',
+      },
+    },
+    summary: {
+      yes: 'tak',
+      partial: 'cz\u0119\u015bciowo',
+      undocumented: 'bez dokumentacji',
+      marker: 'hosty dokumentuj\u0105ce znacznik pochodzenia aplikacji',
+    },
+    detailsTitle: (total: number) => `Wszystkie ${total} host\u00f3w w aneksie mo\u017cliwo\u015bci`,
+    detailsColumns: { host: 'Identyfikator hosta', visibility: 'Widoczno\u015b\u0107', marker: 'Znacznik pochodzenia aplikacji', source: 'Udatowane \u017ar\u00f3d\u0142o' },
+    markerTitle: 'Znacznik wywo\u0142ania nadal jest propozycj\u0105',
+    markerBody: (marker: string) =>
+      `Znacznik kontekstu aplikacji to ${marker} z zg\u0142oszenia ext-apps #738, nadal otwartego. Host, kt\u00f3ry go nie wysy\u0142a, dostaje APP_ONLY_TOOL. Poniewa\u017c nieoznaczona lista tools/list ukrywa narz\u0119dzia tylko dla aplikacji, host potrzebuje listy w kontek\u015bcie aplikacji albo obs\u0142ugi widoczno\u015bci po swojej stronie, aby je odkry\u0107.`,
+    note:
+      'Dzi\u015b \u017cadne narz\u0119dzie produkcyjne nie w\u0142\u0105cza opcji, wi\u0119c istniej\u0105ce narz\u0119dzia i hosty zachowuj\u0105 obecne zachowanie. Serwer stosuje w\u0142asn\u0105 barier\u0119 tak\u017ce tam, gdzie host wymusza widoczno\u015b\u0107.',
+  },
+  approvalEvents: {
+    eyebrow: 'Zdarzenia · cykl \u017cycia zgody',
+    title: 'Zdarzenia zg\u00f3d: zg\u0142oszenie, potem decyzja',
+    sub: (total: number, approvals: number) =>
+      `Gdy narz\u0119dzie wymaga zgody, serwer emituje jeden z ${total} typ\u00f3w zdarze\u0144 przy zg\u0142oszeniu \u017c\u0105dania (approval.requested) i jeden przy decyzji (approval.decided); \u0142\u0105cznie ${approvals} typy zdarze\u0144 zg\u00f3d.`,
+    stats: {
+      totalLabel: 'typy zdarze\u0144 w rozszerzeniu Events',
+      approvalsLabel: 'typy zdarze\u0144 zg\u00f3d',
+      modesLabel: 'sposoby dostarczania: poll, stream, webhook',
+      webhookLabel: 'Dostarczanie webhook jest domy\u015blnie wy\u0142\u0105czone',
+    },
+    timelineTitle: 'Co mo\u017ce obserwowa\u0107 subskrybent',
+    timelineNote: 'Dwa typy zdarze\u0144 obejmuj\u0105 cykl \u017cycia zgody. Subskrybent mo\u017ce obserwowa\u0107 jeden typ lub oba.',
+    sourceLabel: 'Wywo\u0142ywane, gdy',
+    fieldsLabel: 'Pola w zdarzeniu',
+    statusLabel: 'Status',
+    types: {
+      requested: {
+        trigger:
+          'Nieodwracalna akcja prosi operatora o zgod\u0119 poza kana\u0142em. \u017b\u0105danie jest zapisywane raz; zduplikowane oczekuj\u0105ce \u017c\u0105danie nie emituje kolejnego zdarzenia.',
+      },
+      decided: {
+        trigger:
+          'Operator zatwierdza lub odrzuca \u017c\u0105danie poza kana\u0142em. Zdarzenie jest emitowane po zatwierdzeniu decyzji.',
+      },
+    },
+    deliveryTitle: 'Jak obserwowa\u0107',
+    deliveryIntro: 'Ka\u017cdy typ zdarzenia obs\u0142uguje poll i stream; webhook jest opcj\u0105.',
+    deliveries: {
+      poll: {
+        title: 'Poll',
+        body: 'events/poll zwraca zapisane wyst\u0105pienia jednego typu z kursorem, parametrem since, stronicowaniem i filtrami.',
+      },
+      stream: {
+        title: 'Strumie\u0144 push',
+        body: 'events/stream wypycha powiadomienia przez SSE lub stdio i wznawia od kursora lub Last-Event-ID.',
+      },
+      webhook: {
+        title: 'Webhook (opcja)',
+        body: 'events/subscribe dostarcza podpisane \u017c\u0105dania Standard Webhooks i jest wy\u0142\u0105czone, dop\u00f3ki nie ustawisz prze\u0142\u0105cznika webhook.',
+      },
+    },
+    webhookNote: (env: string) =>
+      `Dostarczanie webhook jest domy\u015blnie wy\u0142\u0105czone. Ustaw ${env}, aby w\u0142\u0105czy\u0107 events/subscribe, dzienniki dostarcze\u0144 i ponawianie; bez tego metody webhook zwracaj\u0105 -32000 z podpowiedzi\u0105.`,
+    filtersTitle: 'Filtry istniej\u0105 dla obu zdarze\u0144',
+    filtersBody:
+      'Obiekt arguments filtruje zdarzenia zg\u00f3d po narz\u0119dziu i statusie w subskrypcjach poll, stream i webhook. Filtr bez dopasowania nie generuje zdarzenia.',
+    filtersLabel: 'arguments',
+    privacyTitle: 'Do zdarzenia trafiaj\u0105 tylko bezpieczne pola schematu',
+    privacyBody:
+      'Zdarzenia zg\u00f3d nios\u0105 tylko identyfikator, narz\u0119dzie, status i znaczniki czasu. Argumenty, skr\u00f3ty parametr\u00f3w, notatki z decyzji i sekrety nigdy nie trafiaj\u0105 do zdarzenia; widzi je token \u017c\u0105daj\u0105cy i operatorzy, a inne tokeny nie.',
+    omittedLabel: 'Nigdy nie do\u0142\u0105czane',
+    visibilityNote: 'Widoczne dla tokenu \u017c\u0105daj\u0105cego i operator\u00f3w; ukryte przed ka\u017cdym innym tokenem.',
+  },
+  watchlist: {
+    eyebrow: 'Zgodno\u015b\u0107 MCP · lista obserwacyjna SEP-3371',
+    title: '36 wymaga\u0144 w ruchu, pod obserwacj\u0105',
+    sub: (total: number, watched: number, resolved: number) =>
+      `Serwer \u015bledzi ${total} wymaga\u0144 w ruchu w specyfikacji MCP: ${watched} obserwowanych, ${resolved} rozwi\u0105zanych.`,
+    stats: {
+      totalLabel: '\u015bledzone wymagania',
+      testedLabel: 'testowane przez transmisj\u0119',
+      notTestableLabel: 'nietestowalne przez transmisj\u0119',
+      excludedLabel: '\u015bwiadomie pomini\u0119te',
+      watchedLabel: 'obserwowane',
+      resolvedLabel: 'rozwi\u0105zane',
+    },
+    stateTitle: 'Gdzie jest SEP-3371',
+    stateBody: (sep: number, accepted: string, state: string) =>
+      `SEP-${sep} zosta\u0142 zaakceptowany ${accepted}, ale jego PR specyfikacji nadal jest ${state} i nie scalony.`,
+    trackingBody: (
+      prNumber: number,
+      state: string,
+      mergeable: string,
+      total: number,
+      tested: number,
+      notTestable: number,
+      excluded: number,
+    ) =>
+      `PR zgodno\u015bci #${prNumber} jest ${state} i ${mergeable}, nie scalony. Dodaje ${total} wymaga\u0144: ${tested} testowanych przez transmisj\u0119, ${notTestable} nietestowalnych przez transmisj\u0119 i ${excluded} \u015bwiadomie pomini\u0119tych.`,
+    baselineBody: (pkg: string, version: string, releasedAt: string) =>
+      `Przypi\u0119ta baza to ${pkg} ${version} (${releasedAt}). Zostaje jednym wpisem i nie zawiera SEP-3371.`,
+    bindingTitle: 'Najwcze\u015bniejsza mo\u017cliwa data obowi\u0105zywania',
+    bindingBody: (binding: string, soft: string, sdk: string, hard: string) =>
+      `Najwcze\u015bniejsza mo\u017cliwa data obowi\u0105zywania to ${binding}, tylko je\u015bli SEP-3371 b\u0119dzie Final i zostanie w\u0142\u0105czony przed zamro\u017ceniem mi\u0119kkim ${soft}. O\u015b czasu: mi\u0119kkie zamro\u017cenie ${soft}, beta SDK ${sdk}, twarde zamro\u017cenie ${hard}, docelowe wydanie ${binding}. Nie jest wymagane dla przypi\u0119tej specyfikacji z 2026-07-28.`,
+    reviewBody: (date: string) => `Nast\u0119pny przegl\u0105d: ${date}.`,
+    notImpl:
+      'To lista obserwacyjna, nie implementacja. D15 pozostaje otwarte, zestaw live pozostaje r\u0119czny i nie dodajemy zadania workflow.',
+    areasTitle: 'Gdzie 36 wymaga\u0144 dotkn\u0119\u0142oby tego serwera',
+    areasNote: 'Wymaganie mo\u017ce dotyka\u0107 kilku obszar\u00f3w. Cztery wymagania nie maj\u0105 obszaru transmisji serwera (tylko API SDK lub dokumentacja).',
+    areaChartTitle: (total: number) => `Obszary serwera dotkni\u0119te przez ${total} wymaga\u0144 SEP-3371`,
+    areaChartDesc: (parts: string) => `Liczba wymaga\u0144 wed\u0142ug obszaru serwera: ${parts}.`,
+    areaLabels: {
+      tools: 'narz\u0119dzia',
+      resources: 'zasoby',
+      prompts: 'prompty',
+      events: 'zdarzenia',
+      auth: 'uwierzytelnianie',
+      discovery: 'odkrywanie',
+      none: 'tylko API SDK / dokumentacja',
+    },
+    requirementsTitle: (count: number) => `Wszystkie ${count} wymagania`,
+    requirementsNote:
+      'Ka\u017cdy wiersz jest cytowany z dokumentu listy obserwacyjnej: wymaganie, najwcze\u015bniejsza data obowi\u0105zywania, klasyfikacja, obszary serwera i wp\u0142yw zapisany dla tego serwera.',
+    classifications: {
+      tested: 'testowane przez transmisj\u0119',
+      not_testable: 'nietestowalne przez transmisj\u0119',
+      excluded_by_choice: '\u015bwiadomie pomini\u0119te',
+    },
+    impactLabel: 'Co dotkn\u0119\u0142oby tutaj',
+    earliestLabel: 'Najwcze\u015bniej obowi\u0105zuje',
+    noArea: 'Brak obszaru transmisji serwera',
+    reviewed: (date: string) => `Sprawdzono ${date}`,
+    links: {
+      document: 'Otw\u00f3rz dokument listy obserwacyjnej',
+      json: 'JSON do odczytu maszynowego',
+      sep: 'PR SEP-3371',
+      conformance: 'PR zgodno\u015bci #632',
+    },
   },
 }
