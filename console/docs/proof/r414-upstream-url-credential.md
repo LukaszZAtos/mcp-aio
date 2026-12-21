@@ -70,4 +70,17 @@ touched.
 
 ## 5. CI
 
-PENDING
+- Commit `e2dd974a` was pushed to `main` after `git pull --rebase origin main`.
+- Manual dispatch run [50802375201](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50802375201)
+on `e2dd974a` (`workflow_dispatch`): completed `success`, 23/23 jobs
+passed, including `Documentation claims`, Node 20/22/24,
+`Dependency and surface scan`, `Operator console`, `Root site`, `Console
+widths` and `Site release sync`.
+- Push run [50802363412](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50802363412)
+on `e2dd974a`: completed `success`, 23/23 jobs passed.
+- Check-runs for `e2dd974aa479080c733dd327b2bb652cecabc798`: 53 total,
+51 `completed:success`, 2 `completed:failure`. The two failures are the
+known Site version jobs `Page against the repository` and
+`Deploy production site` in run
+[50802363471](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50802363471),
+which stay red on the missing deploy credential; they were not touched.
