@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Host schema compatibility scan (R436 / T163)
+
+- Add the read-only host-schema scan over the real 382-tool `tools/list` surface (generated `console/docs/host-schema-scan.md`, `console/scripts/host-schema-scan.mts`, `console/scripts/lib/host-schema-scan.mts`, `collectRepoSurface({ wireSchemas: true })`), with per-tool depth, byte size, `propertyNames`, `anyOf`/`oneOf`/`allOf`, `$ref`, pattern complexity and open-object counts; the summary reports 26 `propertyNames` schemas, 29 `anyOf` schemas, depth 9 in `goal_create`/`goal_update`, largest schema 4,616 bytes in `continuous_improvement_experiment`, 3 `pattern` schemas, dated host limits with URLs read 2026-12-22 and safe rewrite candidates (not applied); pin the report in existing `console/tests/tool-surface.test.ts` (88 suites stay 88), add the schema-compatibility section to `console/docs/host-capabilities.md`, mark T163 landed in round 39 and keep every tool description, schema, `tools/list` byte, prefix hash, snapshot, host count, profile count and version 0.1.75 unchanged. Proof: `console/docs/proof/r436-host-schema-scan.md`.
+
 ### Round 40 competitive research plan (T173-T187 / R448-R462)
 
 - Add `console/docs/research/round40-2026-12.md` with a landscape table of 40+ directory and server sources read 2026-12-22, a gap analysis against the 52 groups, and 15 candidates (12 planned build-queue tasks T173-T184 and 3 owner decisions T185-T187), add round 40 to `console/docs/continuous-improvement-tasks.json` without changing older rows, and add `console/docs/proof/r40-competitive-research.md`; the plan favours about 9 new tools over 12 planned tasks and 5 tasks with no tool change, with no product code, version 0.1.75, 382 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, threshold, prefix hash, budget, gate, workflow or site change.

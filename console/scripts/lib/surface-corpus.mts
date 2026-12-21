@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { Client } from '@modelcontextprotocol/client'
+import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { config } from '../../agent-env-mcp-server/src/config.js'
 import type { Config } from '../../agent-env-mcp-server/src/config.js'
 import { buildMcpServerInstance, createUnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
@@ -111,9 +113,20 @@ async function readRepoBridgeTools(): Promise<SurfaceBridgeToolInput[]> {
   }
 }
 
-/** Build the full registered tool surface, scan it with the playbooks and bridge pins. */
-export async function collectRepoSurface(): Promise<{ report: SurfaceScanReport; pin: SurfacePin }> {
-  const home = await mkdtemp(join(tmpdir(), 'mcp-aio-surface-'))
+export interface SurfaceCorpusTool {
+  name: string
+  description: string
+  inputSchema: Record<string, unknown>
+}
+
+/**
+ * Read the actual modern `tools/list` payload for the full profile over the
+ * SDK's in-memory transport. The direct runtime definitions expose the catalog
+ * schema, not the published wire schema after options folding, strict object
+ * closure and header declarations.
+ */
+async function collectWireFullTools(): Promise<SurfaceCorpusTool[]> {
+  const home = await mkdtemp(join(tmpdir(), 'mcp-aio-wire-surface-'))
   try {
     const stores = await createUnifiedStores(tempConfig(home))
     const built = buildMcpServerInstance(stores, {
@@ -121,14 +134,74 @@ export async function collectRepoSurface(): Promise<{ report: SurfaceScanReport;
       profile: 'full',
       requestIsModern: true,
     })
-    const tools = (built.toolDefinitions ?? []).map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-    }))
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const client = new Client({ name: 'surface-corpus-wire', version: '1.0.0' })
+    try {
+      await built.server.connect(serverTransport)
+      await client.connect(clientTransport)
+      const tools: SurfaceCorpusTool[] = []
+      let cursor: string | undefined
+      for (let pages = 0; pages < 20; pages += 1) {
+        const listed = await client.listTools(cursor ? { cursor } : {})
+        const page = listed.tools ?? []
+        if (page.length === 0 && pages === 0) throw new Error('wire tools/list returned no tools')
+        for (const tool of page) {
+          if (typeof tool.name !== 'string') continue
+          tools.push({
+            name: tool.name,
+            description: typeof tool.description === 'string' ? tool.description : '',
+            inputSchema:
+              tool.inputSchema && typeof tool.inputSchema === 'object'
+                ? (tool.inputSchema as Record<string, unknown>)
+                : {},
+          })
+        }
+        if (!listed.nextCursor) break
+        cursor = listed.nextCursor
+      }
+      tools.sort((a, b) => a.name.localeCompare(b.name))
+      return tools
+    } finally {
+      await client.close().catch(() => undefined)
+      await built.server.close().catch(() => undefined)
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+}
+
+/** Build the full registered tool surface, scan it with the playbooks and bridge pins. */
+export async function collectRepoSurface(options?: { wireSchemas?: boolean }): Promise<{
+  report: SurfaceScanReport
+  pin: SurfacePin
+  tools: SurfaceCorpusTool[]
+}> {
+  const home = await mkdtemp(join(tmpdir(), 'mcp-aio-surface-'))
+  try {
+    let tools: SurfaceCorpusTool[]
+    if (options?.wireSchemas) {
+      tools = await collectWireFullTools()
+    } else {
+      const stores = await createUnifiedStores(tempConfig(home))
+      const built = buildMcpServerInstance(stores, {
+        enforcePolicyGates: false,
+        profile: 'full',
+        requestIsModern: true,
+      })
+      tools = (built.toolDefinitions ?? []).map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: (tool.inputSchema ?? {}) as Record<string, unknown>,
+      }))
+    }
     const skills = repoStaticSkillTexts()
     const bridgeTools = await readRepoBridgeTools()
-    const report = scanSurface({ tools, skills, bridgeTools })
-    return { report, pin: report.pin }
+    const report = scanSurface({
+      tools: tools.map((tool) => ({ name: tool.name, description: tool.description })),
+      skills,
+      bridgeTools,
+    })
+    return { report, pin: report.pin, tools }
   } finally {
     await rm(home, { recursive: true, force: true })
   }

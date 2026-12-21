@@ -312,6 +312,38 @@ sampling support. This page does not present sampling as a capability to adopt.
 - **Sampling (`sampling`)** — `unknown` for every host: no per-client source
   exists in mcpclients.dev or the official extension client matrix.
 
+## Schema compatibility (R436 / T163, read 2026-12-22)
+
+The read-only host-schema scan covers all 382 published input schemas and is
+recorded in [host-schema-scan.md](host-schema-scan.md). It changes no
+`tools/list` bytes. The main risks on strict hosts are:
+
+- **OpenAI strict function calling and Gemini API:** 26 schemas use
+  `propertyNames` on open-ended objects (the report names all 26); all 382
+  schemas declare draft-2020-12 `$schema`, which VS Code's default AJV setup
+  reports as a missing meta-schema. OpenAI strict mode would return HTTP 400
+  for the 26; Gemini documents `propertyNames` as unsupported.
+- **Codex CLI:** silently drops `propertyNames` and constraints it does not
+  model (26 `propertyNames` tools and 3 `pattern` tools: `golden_task_save`,
+  `task_remove`, `task_update`); the largest schema is 4,616 bytes, below its
+  5,000-byte compaction budget.
+- **Cursor:** `agent_create`, `agent_rotate_token`, `agent_update` and
+  `token_create` use an `anyOf` integer/null shape reported to fail argument
+  validation.
+- **VS Code:** `audit_verify` uses a string/object `anyOf` in the reported
+  validation failure shape, in addition to the 382 draft-2020-12 `$schema`
+  declarations.
+- **claude.ai connectors:** 13 schemas have nested object/array-of-object
+  properties matching the reported claude.ai issue that silently strips them.
+- **Depth and size:** maximum depth is 9 (`goal_create`, `goal_update`), below
+  the documented OpenAI limit of 10 and Gemini limit of 32; the largest schema
+  is 4,616 bytes (`continuous_improvement_experiment`). Other hosts' limits
+  are `unknown` where no dated source exists.
+
+The report lists the safe rewrite for each group (flatten to plain
+`type: object` with simple properties and move constraints to the description
+or server-side validation); none is applied in R436.
+
 ## Limits
 
 - The evidence behind each cell belongs to mcpclients.dev and is dated

@@ -18,7 +18,7 @@
  */
 import assert from 'node:assert/strict'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -34,6 +34,7 @@ import {
   retrySafetyFor,
 } from '../agent-env-mcp-server/src/lib/tool-surface.js'
 import { STRUCTURED_TOOLS } from '../agent-env-mcp-server/src/lib/output-schemas.js'
+import { renderHostSchemaReport, scanHostSchemas } from '../scripts/lib/host-schema-scan.mts'
 
 const MODERN = '2026-07-28'
 const MIN_TOOL_COUNT = 364
@@ -650,8 +651,22 @@ async function main(): Promise<void> {
       await rm(freshHome, { recursive: true, force: true })
     }
 
+    // 10. R436 / T163: offline pin for the host-schema compatibility report.
+    // A later schema change changes this fresh scan and fails until the report
+    // is refreshed on purpose with: npx tsx scripts/host-schema-scan.mts --write
+    const hostSchemaReport = await readFile(new URL('../docs/host-schema-scan.md', import.meta.url), 'utf8')
+    const freshHostSchema = scanHostSchemas(tools)
+    assert.equal(tools.length, 382, 'host-schema scan must cover the 382-tool surface')
+    assert.equal(freshHostSchema.summary.tools, tools.length, 'host-schema scan summary tool count must match the surface')
+    assert.ok(hostSchemaReport.includes('| Tools scanned | 382 |'), 'host-schema report must exist and cover 382 tools')
+    assert.equal(
+      hostSchemaReport,
+      renderHostSchemaReport(freshHostSchema),
+      'host-schema report differs from a fresh scan of the live 382-tool surface; refresh with: cd console && npx tsx scripts/host-schema-scan.mts --write',
+    )
+
     console.log(
-      `PASS tool surface: tools=${tools.length} descriptions=${MIN_DESCRIPTION_CHARS}-${MAX_DESCRIPTION_CHARS} chars maxParams=${MAX_TOP_LEVEL_PARAMS} outputSchemas=${withOutputSchema.length} duplicatePairs=${DUPLICATE_PAIR_DECISIONS.length} promptCache=stable`,
+      `PASS tool surface: tools=${tools.length} descriptions=${MIN_DESCRIPTION_CHARS}-${MAX_DESCRIPTION_CHARS} chars maxParams=${MAX_TOP_LEVEL_PARAMS} outputSchemas=${withOutputSchema.length} duplicatePairs=${DUPLICATE_PAIR_DECISIONS.length} promptCache=stable hostSchemaDepth=${freshHostSchema.summary.maxDepth} hostSchemaMaxBytes=${freshHostSchema.summary.maxBytes}`,
     )
   } finally {
     await stopBackground()
