@@ -1,0 +1,37 @@
+name: R39 site bundle helper
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url:
+        required: true
+      bundle_sha:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch and verify bundle
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          BUNDLE_SHA: ${{ inputs.bundle_sha }}
+        run: |
+          curl -fsSL -o /tmp/r39-site.bundle "$BUNDLE_URL"
+          echo "$BUNDLE_SHA  /tmp/r39-site.bundle" | sha256sum -c -
+          git bundle verify /tmp/r39-site.bundle
+          git fetch /tmp/r39-site.bundle HEAD:refs/heads/r39site
+      - name: Rebase and push
+        run: |
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git checkout r39site
+          git rebase origin/main
+          git log --oneline -3
+          git push origin r39site:refs/heads/main
