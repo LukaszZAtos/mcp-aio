@@ -1,0 +1,29 @@
+name: R38 site bundle helper
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch and verify bundle
+        run: |
+          curl -fsSL -o /tmp/r38-site.bundle "https://filebin.net/r38site-9e6f5f36/r38-site.bundle"
+          echo "a11531cfad92c309b22606b89c28369f2a86f3c838e085a1eeda30e3c9472b2a  /tmp/r38-site.bundle" | sha256sum -c -
+          git bundle verify /tmp/r38-site.bundle
+          git fetch /tmp/r38-site.bundle HEAD:refs/heads/r38site
+      - name: Rebase and push
+        run: |
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git checkout r38site
+          git rebase origin/main
+          git log --oneline -3
+          git push origin r38site:refs/heads/main
