@@ -50,6 +50,11 @@ const LazyAutoUpdate = deferred('auto-update', 'scroll-mt-24 band-page rhythm-ta
 const LazyTroubleshooting = deferred('troubleshooting', 'scroll-mt-24 band-page rhythm-tall', () =>
   import('../sections/Troubleshooting').then((m) => ({ default: m.Troubleshooting })),
 )
+/* Measured server speed: CI p95, cold start, memory, method and slowdown proof
+   read generated data; its copy loads with the lazy chunk. */
+const LazySpeed = deferred('speed', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/Speed').then((m) => ({ default: m.Speed })),
+)
 
 /* The host configs and Docker snippets are another below-the-fold block whose
    data is several kilobytes of exact commands. */
@@ -121,6 +126,11 @@ const LazyInstall = deferred('install', 'scroll-mt-24 band-panel rhythm-tall', (
 const LazyProfileGuide = deferred('profiles', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/ProfileGuide').then((m) => ({ default: m.ProfileGuide })),
 )
+/* Real tools/list token cost across seven profiles and the GitHub MCP scale
+   comparison read the generated profile-token-cost artifact. */
+const LazyContextCost = deferred('context-cost', 'scroll-mt-24 band-panel rhythm-tall', () =>
+  import('../sections/ContextCost').then((m) => ({ default: m.ContextCost })),
+)
 const LazyPricing = deferred('pricing', 'scroll-mt-24 band-page rhythm-mid', () =>
   import('../sections/Pricing').then((m) => ({ default: m.Pricing })),
 )
@@ -174,11 +184,13 @@ const RENDER: Record<string, () => ReactElement> = {
   'agent-skill': LazyAgentSkill,
   'auto-update': LazyAutoUpdate,
   troubleshooting: LazyTroubleshooting,
+  speed: LazySpeed,
   'whats-new': LazyReleases,
   start: LazyStart,
   install: LazyInstall,
   connect: LazyConnect,
   profiles: LazyProfileGuide,
+  'context-cost': LazyContextCost,
   pricing: LazyPricing,
   kalkulator: LazyCalculator,
   faq: LazyFaq,

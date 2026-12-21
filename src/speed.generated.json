@@ -1,0 +1,67 @@
+{
+  "generatedBy": "scripts/speed-data.mjs",
+  "sources": {
+    "proof": "console/docs/proof/r417b-p95-steady.md",
+    "facts": "src/facts.ts",
+    "package": "console/package.json"
+  },
+  "proof": "console/docs/proof/r417b-p95-steady.md",
+  "docs": "console/docs/timing-gates.md",
+  "version": "0.1.75",
+  "claims": {
+    "tools": 382,
+    "groups": 52,
+    "suites": 88,
+    "hosts": 20,
+    "profiles": 7
+  },
+  "baselineMs": 247.21,
+  "limitPct": 5,
+  "allowedMs": 259.57,
+  "method": {
+    "trials": 45,
+    "processes": 3,
+    "trialsPerProcess": 15,
+    "warmupCalls": 600,
+    "callsPerTrial": 300
+  },
+  "ci": {
+    "runId": 50834657827,
+    "commit": "1873ce78",
+    "jobId": 156890647281,
+    "runner": "ubuntu-latest",
+    "os": "linux 7.0.0-1024-azure",
+    "node": "v22.24.0",
+    "cpus": 4,
+    "memoryMb": 15983,
+    "p95Ms": 180.62,
+    "p95LimitMs": 1000,
+    "regressionPct": -26.94,
+    "allowedMs": 259.57,
+    "trialMinMs": 168.82,
+    "trialMaxMs": 208.2,
+    "trialSpreadMs": 39.38,
+    "trialStdevMs": 8.09,
+    "coldStartMs": 362.34,
+    "coldStartLimitMs": 3000,
+    "rssAfterStartMb": 104.34,
+    "rssAfterFirstCallMb": 117.69,
+    "rssAfter100CallsMb": 140.1,
+    "rssAfterStartLimitMb": 450,
+    "rssAfterFirstCallLimitMb": 700,
+    "rssAfter100CallsLimitMb": 700,
+    "rssProcessAfterAllCallsMb": 226.9,
+    "belowAllowedMs": 78.95
+  },
+  "slowdown": {
+    "delayMs": 3,
+    "p95Ms": 423.77,
+    "p95LimitMs": 1000,
+    "regressionPct": 71.42,
+    "allowedMs": 259.57,
+    "trialMinMs": 367.73,
+    "trialMaxMs": 604.48,
+    "exitCode": 1,
+    "failedMetric": "callP95RegressionPct"
+  }
+}

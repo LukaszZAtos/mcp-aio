@@ -18,6 +18,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { APPROVAL_ENV, APPROVAL_FACTS, AUTHORIZATION_DENIALS } from '../../src/approvals-data.ts'
+import { CONTEXT_COST } from '../../src/context-cost-data.ts'
+import { formatNumber } from '../../src/i18n/index.tsx'
 import { HOSTS } from '../../src/connect-content.ts'
 import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
 import { START_ENDPOINT, START_HOSTS, ZERO_CONFIG_BLOCKS } from '../../src/start-data.ts'
@@ -2541,6 +2543,469 @@ async function main(): Promise<void> {
     assert.ok(copy.causes.every((cause: any) => troubleshootingRendered.includes(cause.check) && troubleshootingRendered.includes(cause.fix)), `${lang}: every check and fix line renders`)
     assert.equal(/\bthree tools?\b|\b3 tools?\b/i.test(troubleshootingRendered), false, `${lang}: rendered troubleshooting section never says three tools`)
     if (lang !== 'pl') assert.equal(POLISH_ONLY.test(troubleshootingRendered), false, `${lang}: rendered troubleshooting section has no Polish-only diacritics`)
+    await act(async () => { rootEl.unmount() })
+    container.remove()
+  }
+
+  // Round 40 site: measured server speed. Data comes from
+  // src/speed.generated.json generated from console/docs/proof/r417b-p95-steady.md
+  // and cross-checked against src/facts.ts and console/package.json; copy is
+  // complete in six languages and the section renders lazy, accessible content.
+  const speedData = JSON.parse(await readFile(join(root, 'src', 'speed.generated.json'), 'utf8'))
+  assert.equal(speedData.generatedBy, 'scripts/speed-data.mjs')
+  assert.deepEqual(speedData.sources, {
+    proof: 'console/docs/proof/r417b-p95-steady.md',
+    facts: 'src/facts.ts',
+    package: 'console/package.json',
+  })
+  assert.equal(speedData.proof, 'console/docs/proof/r417b-p95-steady.md')
+  assert.equal(speedData.docs, 'console/docs/timing-gates.md')
+  assert.equal(speedData.version, '0.1.75')
+  assert.deepEqual(speedData.claims, { tools: 382, groups: 52, suites: 88, hosts: 20, profiles: 7 })
+  assert.equal(speedData.baselineMs, 247.21)
+  assert.equal(speedData.limitPct, 5)
+  assert.equal(speedData.allowedMs, 259.57)
+  assert.deepEqual(speedData.method, { trials: 45, processes: 3, trialsPerProcess: 15, warmupCalls: 600, callsPerTrial: 300 })
+  assert.deepEqual(speedData.ci, {
+    runId: 50834657827,
+    commit: '1873ce78',
+    jobId: 156890647281,
+    runner: 'ubuntu-latest',
+    os: 'linux 7.0.0-1024-azure',
+    node: 'v22.24.0',
+    cpus: 4,
+    memoryMb: 15983,
+    p95Ms: 180.62,
+    p95LimitMs: 1000,
+    regressionPct: -26.94,
+    allowedMs: 259.57,
+    trialMinMs: 168.82,
+    trialMaxMs: 208.2,
+    trialSpreadMs: 39.38,
+    trialStdevMs: 8.09,
+    coldStartMs: 362.34,
+    coldStartLimitMs: 3000,
+    rssAfterStartMb: 104.34,
+    rssAfterFirstCallMb: 117.69,
+    rssAfter100CallsMb: 140.1,
+    rssAfterStartLimitMb: 450,
+    rssAfterFirstCallLimitMb: 700,
+    rssAfter100CallsLimitMb: 700,
+    rssProcessAfterAllCallsMb: 226.9,
+    belowAllowedMs: 78.95,
+  })
+  assert.deepEqual(speedData.slowdown, {
+    delayMs: 3,
+    p95Ms: 423.77,
+    p95LimitMs: 1000,
+    regressionPct: 71.42,
+    allowedMs: 259.57,
+    trialMinMs: 367.73,
+    trialMaxMs: 604.48,
+    exitCode: 1,
+    failedMetric: 'callP95RegressionPct',
+  })
+  assert.equal(POLISH_RAW.test(JSON.stringify(speedData)), false, 'generated speed data has no Polish diacritics')
+
+  const speedGenerator = join(root, 'scripts', 'speed-data.mjs')
+  const speedFresh = spawnSync(process.execPath, [speedGenerator, '--check'], { cwd: root, encoding: 'utf8' })
+  assert.equal(speedFresh.status, 0, `speed-data --check passes: ${speedFresh.stderr}`)
+  assert.match(speedFresh.stdout, /speed-data: .*matches the repository \(CI p95 180\.62 ms vs baseline 247\.21 ms, cold start 362\.34 ms, RSS 104\.34\/117\.69\/140\.10 MB, 45 trials in 3 processes, slowdown 423\.77 ms, 0\.1\.75 \/ 382 tools in 52 groups\)/)
+  const speedDriftDir = await mkdtemp(join(tmpdir(), 'r40-speed-drift-'))
+  try {
+    const speedInputs = [
+      'console/docs/proof/r417b-p95-steady.md',
+      'console/docs/timing-gates.md',
+      'src/facts.ts',
+      'console/package.json',
+      'src/speed.generated.json',
+    ]
+    for (const rel of speedInputs) {
+      await mkdir(dirname(join(speedDriftDir, rel)), { recursive: true })
+      await copyFile(join(root, rel), join(speedDriftDir, rel))
+    }
+    const runSpeedCheck = () => spawnSync(process.execPath, [speedGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: speedDriftDir },
+    })
+    const speedDriftFresh = runSpeedCheck()
+    assert.equal(speedDriftFresh.status, 0, `speed generator --check passes in the temporary tree: ${speedDriftFresh.stderr}`)
+    const speedProofPath = join(speedDriftDir, 'console/docs/proof/r417b-p95-steady.md')
+    const speedProofOriginal = await readFile(speedProofPath, 'utf8')
+
+    const missingP95 = speedProofOriginal.replace('| 180.62 ms |', '| - |')
+    assert.notEqual(missingP95, speedProofOriginal, 'the negative test removes the CI p95 figure')
+    await writeFile(speedProofPath, missingP95)
+    const missingP95Run = runSpeedCheck()
+    assert.notEqual(missingP95Run.status, 0, 'speed generator --check fails when the proof loses the p95 figure')
+    assert.match(missingP95Run.stderr, /speed-data: .*CI p95: expected figure is missing/, 'generator names the missing p95 figure')
+
+    const missingBaseline = speedProofOriginal.replace('startup-baseline.json`\n(247.21 ms) is untouched', 'startup-baseline.json`\nis untouched')
+    assert.notEqual(missingBaseline, speedProofOriginal, 'the negative test removes the baseline figure')
+    await writeFile(speedProofPath, missingBaseline)
+    const missingBaselineRun = runSpeedCheck()
+    assert.notEqual(missingBaselineRun.status, 0, 'speed generator --check fails when the proof loses the baseline figure')
+    assert.match(missingBaselineRun.stderr, /speed-data: .*baseline: expected figure is missing/, 'generator names the missing baseline figure')
+
+    const versionDrift = speedProofOriginal.replace('console version\n`0.1.75`', 'console version\n`0.1.76`')
+    assert.notEqual(versionDrift, speedProofOriginal, 'the negative test changes the proof version claim')
+    await writeFile(speedProofPath, versionDrift)
+    const versionDriftRun = runSpeedCheck()
+    assert.notEqual(versionDriftRun.status, 0, 'speed generator --check fails when the proof version claim drifts')
+    assert.match(versionDriftRun.stderr, /speed-data: .*version claim 0\.1\.76 drifted from src\/facts\.ts version 0\.1\.75/, 'generator names the version drift')
+
+    const toolDrift = speedProofOriginal.replace('382 tools in 52 groups', '383 tools in 52 groups')
+    assert.notEqual(toolDrift, speedProofOriginal, 'the negative test changes the proof tool-count claim')
+    await writeFile(speedProofPath, toolDrift)
+    const toolDriftRun = runSpeedCheck()
+    assert.notEqual(toolDriftRun.status, 0, 'speed generator --check fails when the proof tool-count claim drifts')
+    assert.match(toolDriftRun.stderr, /speed-data: .*tools claim 383 drifted from src\/facts\.ts tools 382/, 'generator names the tool-count drift')
+  } finally {
+    await rm(speedDriftDir, { recursive: true, force: true })
+  }
+
+  assert.ok(packageJson.scripts.build.includes('node scripts/speed-data.mjs'), 'site build regenerates speed data before build-id')
+  assert.ok(packageJson.scripts.build.indexOf('speed-data.mjs') > packageJson.scripts.build.indexOf('troubleshooting-data.mjs'), 'speed data runs after troubleshooting data')
+  assert.ok(packageJson.scripts.build.indexOf('speed-data.mjs') < packageJson.scripts.build.indexOf('build-id.mjs'), 'speed data runs before the build-id check')
+  assert.ok(verifyGenerated.includes("id: 'site-speed'"), 'verify:generated includes the speed gate')
+  assert.ok(verifyGenerated.includes("artifact: 'src/speed.generated.json'"), 'verify:generated names speed.generated.json')
+  assert.ok(verifyGenerated.includes("command: 'node scripts/speed-data.mjs --check'"), 'verify:generated runs the speed generator check')
+  assert.ok(homeSource.includes("deferred('speed'"), 'Home lazy-loads speed')
+  assert.ok(homeSource.includes("import('../sections/Speed')"), 'Home imports Speed on demand')
+  assert.ok(homeSource.includes('speed: LazySpeed'), 'Home renders speed')
+  assert.ok(layoutsSource.includes("s('speed', 'Speed', 'duo', 'tall'"), 'layouts metadata includes speed as a duo tall section')
+  assert.ok(!homeSource.includes('import { Speed }'), 'Speed is not a static import')
+  assert.ok(pos('speed') > pos('troubleshooting') && pos('speed') < pos('whats-new'), 'speed sits after troubleshooting before whats-new')
+  const speedNavSource = await readFile(join(root, 'src', 'sections', 'Nav.tsx'), 'utf8')
+  assert.ok(speedNavSource.includes('const SECTION_IDS = [') && speedNavSource.includes("'speed'"), 'Nav tracks the speed section')
+  const speedSource = await readFile(join(root, 'src', 'sections', 'Speed.tsx'), 'utf8')
+  assert.equal(POLISH_RAW.test(speedSource), false, 'speed section source has no Polish diacritics')
+  assert.ok(speedSource.includes("from '../speed.generated.json'"), 'Speed reads the generated speed data')
+  assert.ok(speedSource.includes('useLazyCopy'), 'Speed uses six-language lazy copy')
+  assert.ok(speedSource.includes('useDraw'), 'Speed uses the shared draw animation hook')
+  assert.ok(speedSource.includes('aria-labelledby='), 'Speed has an accessible section heading')
+  for (const marker of [
+    'data-speed-bar=',
+    'data-speed-method-line=',
+    'data-speed-slowdown',
+    'data-speed-p95',
+    'data-speed-cold',
+    'data-speed-memory',
+    'data-speed-trial-range',
+    'data-speed-docs',
+    'data-speed-proof',
+    'DATA.docs',
+    'DATA.proof',
+  ]) {
+    assert.ok(speedSource.includes(marker), `Speed.tsx has ${marker}`)
+  }
+  assert.ok(lazyEnSource.includes("speed: (typeof lazyEn)['speed']"), 'LazyCopy type includes speed')
+
+  const speedCopies: Record<string, any> = {}
+  for (const code of LANGS) speedCopies[code] = (await lazyFor(code)).speed
+  assert.ok(speedCopies.en, 'English lazy copy has speed')
+  const speedShape = featureShape(speedCopies.en)
+  for (const code of LANGS) {
+    const copy = speedCopies[code]
+    assert.ok(copy, `${code} lazy copy has speed`)
+    assert.deepEqual(featureShape(copy), speedShape, `${code} speed copy has the same shape as EN`)
+    assert.ok(typeof copy.title === 'string' && copy.title.trim().length > 0, `${code} speed title is present`)
+    assert.ok(typeof copy.eyebrow === 'string' && copy.eyebrow.trim().length > 0, `${code} speed eyebrow is present`)
+    if (code !== 'en') assert.notEqual(copy.title, speedCopies.en.title, `${code} speed title is translated`)
+    const speedText = [
+      JSON.stringify(copy),
+      copy.sub('0.1.75', 382, 52),
+      copy.headlineNote(50834657827, '1873ce78', 'ubuntu-latest', 'v22.24.0'),
+      copy.p95Compare('-26.94%', '247.21 ms'),
+      copy.trialRange('168.82 ms', '208.20 ms'),
+      copy.belowAllowed('78.95 ms'),
+      copy.coldNote('3000 ms'),
+      copy.memoryNote('104.34 MB', '117.69 MB', '140.10 MB'),
+      copy.memoryLimits('450 MB', '700 MB', '700 MB'),
+      copy.processRss('226.9 MB'),
+      copy.methodLine1(45, 3, 15, 600),
+      copy.methodLine2(300, '247.21 ms', 5, '259.57 ms'),
+      copy.slowdownFailed('callP95RegressionPct', 1),
+      copy.slowdownBody(3, '423.77 ms', '+71.42%'),
+      copy.slowdownRange('367.73 ms', '604.48 ms'),
+      copy.snapshot('0.1.75', 382, 52, 88, 20, 7),
+    ].join(' ')
+    for (const term of [
+      '45', '600', '300', '247.21', '259.57', '423.77', '+71.42%', 'callP95RegressionPct',
+      '0.1.75', '382', '52', '88', '20', '7', '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', '226.9',
+    ]) {
+      assert.ok(speedText.includes(term), `${code} speed copy keeps ${term}`)
+    }
+    assert.ok(speedText.includes('5%') || speedText.includes('5 %'), `${code} speed copy keeps the 5 percent limit`)
+    if (code !== 'pl') assert.equal(POLISH_ONLY.test(speedText), false, `${code} speed copy has no Polish-only diacritics`)
+  }
+  const r40LazyPlSource = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')
+  const r40PlSpeedSource = r40LazyPlSource.slice(r40LazyPlSource.indexOf('  speed: {'))
+  assert.ok(r40PlSpeedSource.length > 0, 'Polish lazy copy source has the speed block')
+  assert.equal(POLISH_RAW.test(r40PlSpeedSource), false, 'Polish speed copy source uses only \\uXXXX escapes')
+  assert.ok(/\\u[0-9a-f]{4}/.test(r40PlSpeedSource), 'Polish speed copy source carries unicode escapes')
+
+  const { Speed } = await import('../../src/sections/Speed.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(Speed),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (
+      let attempt = 0;
+      attempt < 40 &&
+      (container.querySelectorAll('[data-speed-method-line]').length !== 2 || container.querySelectorAll('[data-speed-bar]').length !== 3);
+      attempt++
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#speed[data-speed]'), `${lang}: speed section renders`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-speed-bar]')).map((el) => el.getAttribute('data-speed-bar')),
+      ['baseline', 'allowed', 'measured'],
+      `${lang}: baseline, limit and measured bars render in order`,
+    )
+    assert.equal(container.querySelectorAll('[data-speed-method-line]').length, 2, `${lang}: two method lines render`)
+    assert.ok(container.querySelector('[data-speed-method-line="1"]')?.textContent?.includes('45 trials') || lang !== 'en', `${lang}: method line 1 is present`)
+    assert.equal(
+      container.querySelector('[data-speed-docs]')?.getAttribute('href'),
+      'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/timing-gates.md',
+      `${lang}: timing docs link renders`,
+    )
+    assert.equal(
+      container.querySelector('[data-speed-proof]')?.getAttribute('href'),
+      'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/proof/r417b-p95-steady.md',
+      `${lang}: proof link renders`,
+    )
+    const chart = container.querySelector('[data-speed-chart] [role="img"]')
+    assert.ok(chart, `${lang}: chart has an accessible label`)
+    const chartLabel = chart?.getAttribute('aria-label') ?? ''
+    for (const term of ['247.21 ms', '259.57 ms', '180.62 ms']) {
+      assert.ok(chartLabel.includes(term), `${lang}: chart label includes ${term}`)
+    }
+    const speedRendered = container.textContent ?? ''
+    for (const term of [
+      '180.62 ms', '247.21 ms', '259.57 ms', '-26.94%', '168.82 ms–208.20 ms', '78.95 ms',
+      '362.34 ms', '3000 ms', '104.34 MB', '117.69 MB', '140.10 MB', '450 MB', '700 MB', '226.9 MB',
+      '3 ms', '423.77 ms', '+71.42%', '367.73 ms–604.48 ms', 'callP95RegressionPct',
+      '50834657827', '1873ce78', 'ubuntu-latest', 'v22.24.0', 'console/docs/timing-gates.md',
+      'console/docs/proof/r417b-p95-steady.md', '0.1.75', '382', '52', '88', '20', '7',
+    ]) {
+      assert.ok(speedRendered.includes(term), `${lang}: rendered speed section mentions ${term}`)
+    }
+    const copy = speedCopies[lang]
+    assert.ok(speedRendered.includes(copy.title), `${lang}: rendered speed title is localized`)
+    assert.ok(speedRendered.includes(copy.methodTitle), `${lang}: rendered method title is localized`)
+    assert.ok(speedRendered.includes(copy.slowdownTitle), `${lang}: rendered slowdown title is localized`)
+    assert.ok(speedRendered.includes(copy.slowdownFailed('callP95RegressionPct', 1)), `${lang}: rendered slowdown failure matches copy`)
+    assert.ok(speedRendered.includes(copy.docsLink), `${lang}: rendered docs link is localized`)
+    assert.ok(speedRendered.includes(copy.headlineNote(50834657827, '1873ce78', 'ubuntu-latest', 'v22.24.0')), `${lang}: rendered shared-machine note matches copy`)
+    assert.ok(speedRendered.includes(copy.methodLine1(45, 3, 15, 600)), `${lang}: rendered method line 1 matches copy`)
+    assert.ok(speedRendered.includes(copy.methodLine2(300, '247.21 ms', 5, '259.57 ms')), `${lang}: rendered method line 2 matches copy`)
+    assert.ok(speedRendered.includes(copy.slowdownBody(3, '423.77 ms', '+71.42%')), `${lang}: rendered slowdown proof matches copy`)
+    assert.ok(speedRendered.includes(copy.snapshot('0.1.75', 382, 52, 88, 20, 7)), `${lang}: rendered snapshot matches copy`)
+    assert.equal(container.querySelectorAll('[data-speed-bar]').length, 3, `${lang}: three bars render`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(speedRendered), false, `${lang}: rendered speed section has no Polish-only diacritics`)
+    await act(async () => { rootEl.unmount() })
+    container.remove()
+  }
+
+  // Context-cost site: real tools/list token cost from
+  // src/profile-token-cost.generated.json (R447) in all six languages, with the
+  // public GitHub MCP comparison labelled as a different measurement.
+  const tokenCostData = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
+  assert.equal(tokenCostData.script, 'console/scripts/profile-token-cost.mts')
+  assert.equal(tokenCostData.tokenEstimate, 'ceil(jsonChars / 4)')
+  assert.equal(tokenCostData.generatedAt, '2026-12-21T17:06:54.315Z')
+  assert.equal(tokenCostData.profiles.length, 7)
+  assert.deepEqual(
+    tokenCostData.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
+    [
+      ['gateway', 5, 2270],
+      ['minimal', 21, 10289],
+      ['coding', 40, 17989],
+      ['orchestrator', 57, 28972],
+      ['research', 180, 76989],
+      ['ops', 227, 97381],
+      ['full', 382, 163514],
+    ],
+    'profile token cost artifact has all seven profiles in order',
+  )
+  for (const row of tokenCostData.profiles) {
+    assert.equal(row.estimatedTokens, Math.ceil(row.jsonChars / 4), `${row.id}: estimated tokens use ceil(jsonChars / 4)`)
+  }
+  assert.equal(CONTEXT_COST.compare.id, 'github-mcp')
+  assert.equal(CONTEXT_COST.compare.tools, 46)
+  assert.equal(CONTEXT_COST.compare.tokens, 19426)
+  assert.equal(CONTEXT_COST.compare.measured, 'Corsair · 2026-12-18')
+  assert.equal(CONTEXT_COST.docs, 'console/docs/profile-token-cost.md')
+  assert.equal(CONTEXT_COST.proof, 'console/docs/proof/r447-profile-token-cost.md')
+  assert.equal(CONTEXT_COST.script, 'console/scripts/profile-token-cost.mts')
+  assert.equal(CONTEXT_COST.research, 'console/docs/research/round20-2026-12.md')
+  const round20 = await readFile(join(root, 'console', 'docs', 'research', 'round20-2026-12.md'), 'utf8')
+  assert.ok(round20.includes('GitHub MCP 46 narz\u0119dzi / 19 426 token\u00f3w'), 'GitHub MCP comparison comes from the round-20 public measurement')
+  assert.ok(round20.includes('Corsair') && round20.includes('2026-12-18'), 'GitHub MCP comparison keeps its source and date')
+
+  assert.ok(layoutsSource.includes("s('context-cost', 'ContextCost', 'duo', 'tall'"), 'layouts metadata includes context-cost as a duo tall section')
+  assert.ok(homeSource.includes("deferred('context-cost'"), 'Home lazy-loads context-cost')
+  assert.ok(homeSource.includes("import('../sections/ContextCost')"), 'Home imports ContextCost on demand')
+  assert.ok(homeSource.includes("'context-cost': LazyContextCost"), 'Home renders context-cost')
+  assert.ok(!homeSource.includes('import { ContextCost }'), 'ContextCost is not a static import')
+  assert.ok(pos('context-cost') > pos('profiles') && pos('context-cost') < pos('pricing'), 'context-cost sits after profiles before pricing')
+  const contextCostNavSource = await readFile(join(root, 'src', 'sections', 'Nav.tsx'), 'utf8')
+  assert.ok(contextCostNavSource.includes('const SECTION_IDS = [') && contextCostNavSource.includes("'context-cost'"), 'Nav tracks the context-cost section')
+  const contextCostSource = await readFile(join(root, 'src', 'sections', 'ContextCost.tsx'), 'utf8')
+  assert.equal(POLISH_RAW.test(contextCostSource), false, 'context-cost section source has no Polish diacritics')
+  assert.ok(contextCostSource.includes("from '../profile-token-cost.generated.json'"), 'ContextCost reads the generated profile token cost artifact')
+  assert.ok(contextCostSource.includes('useLazyCopy'), 'ContextCost uses six-language lazy copy')
+  assert.ok(contextCostSource.includes('useDraw'), 'ContextCost uses the shared draw animation hook')
+  assert.ok(contextCostSource.includes('aria-labelledby='), 'ContextCost has an accessible section heading')
+  for (const marker of [
+    'data-context-cost-row=',
+    'data-context-cost-compare-row=',
+    'data-context-cost-chart',
+    'data-context-cost-method-line=',
+    'data-context-cost-gateway',
+    'data-context-cost-full',
+    'data-context-cost-compare',
+    'data-context-cost-docs',
+    'data-context-cost-proof',
+    'CONTEXT_COST.docs',
+    'CONTEXT_COST.proof',
+    'DATA.profiles.length',
+  ]) {
+    assert.ok(contextCostSource.includes(marker), `ContextCost.tsx has ${marker}`)
+  }
+  assert.ok(lazyEnSource.includes("contextCost: (typeof lazyEn)['contextCost']"), 'LazyCopy type includes contextCost')
+
+  const contextCopies: Record<string, any> = {}
+  for (const code of LANGS) contextCopies[code] = (await lazyFor(code)).contextCost
+  assert.ok(contextCopies.en, 'English lazy copy has contextCost')
+  const contextShape = featureShape(contextCopies.en)
+  for (const code of LANGS) {
+    const copy = contextCopies[code]
+    assert.ok(copy, `${code} lazy copy has contextCost`)
+    assert.deepEqual(featureShape(copy), contextShape, `${code} contextCost copy has the same shape as EN`)
+    assert.ok(typeof copy.title === 'string' && copy.title.trim().length > 0, `${code} contextCost title is present`)
+    assert.ok(typeof copy.eyebrow === 'string' && copy.eyebrow.trim().length > 0, `${code} contextCost eyebrow is present`)
+    if (code !== 'en') assert.notEqual(copy.title, contextCopies.en.title, `${code} contextCost title is translated`)
+    const contextText = [
+      JSON.stringify(copy),
+      copy.sub('5 tools', '2,270', '382 tools', '163,514'),
+      copy.chartNote('ceil(jsonChars / 4)'),
+      copy.rowTools('5'),
+      copy.compareNote('Corsair · 2026-12-18'),
+      copy.gatewayBody('98.6%', '163,514'),
+      copy.githubBody('8.6'),
+      copy.methodLine1(7),
+      copy.methodLine2('ceil(jsonChars / 4)'),
+      copy.generated('2026-12-21'),
+    ].join(' ')
+    for (const term of [
+      '2,270', '163,514', 'ceil(jsonChars / 4)', 'GitHub MCP', '46', 'tool_search', 'Corsair',
+      '2026-12-18', '2026-12-21', '98.6%', '8.6',
+    ]) {
+      assert.ok(contextText.includes(term), `${code} contextCost copy keeps ${term}`)
+    }
+    assert.ok(contextText.includes('19') && contextText.includes('426'), `${code} contextCost copy keeps the GitHub MCP token figure`)
+    if (code !== 'pl') assert.equal(POLISH_ONLY.test(contextText), false, `${code} contextCost copy has no Polish-only diacritics`)
+  }
+  const r41LazyPlSource = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')
+  const r41PlContextSource = r41LazyPlSource.slice(r41LazyPlSource.indexOf('  contextCost: {'))
+  assert.ok(r41PlContextSource.length > 0, 'Polish lazy copy source has the contextCost block')
+  assert.equal(POLISH_RAW.test(r41PlContextSource), false, 'Polish contextCost copy source uses only \\uXXXX escapes')
+  assert.ok(/\\u[0-9a-f]{4}/.test(r41PlContextSource), 'Polish contextCost copy source carries unicode escapes')
+
+  const { ContextCost } = await import('../../src/sections/ContextCost.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(ContextCost),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (
+      let attempt = 0;
+      attempt < 40 &&
+      (container.querySelectorAll('[data-context-cost-row]').length !== 7 || container.querySelectorAll('[data-context-cost-method-line]').length !== 2);
+      attempt++
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#context-cost[data-context-cost]'), `${lang}: context-cost section renders`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-context-cost-row]')).map((el) => el.getAttribute('data-context-cost-row')),
+      ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'],
+      `${lang}: all seven profiles render cheapest first`,
+    )
+    assert.equal(container.querySelectorAll('[data-context-cost-method-line]').length, 2, `${lang}: two method lines render`)
+    assert.equal(
+      container.querySelector('[data-context-cost-compare-row]')?.getAttribute('data-context-cost-compare-row'),
+      'github-mcp',
+      `${lang}: GitHub MCP comparison row renders`,
+    )
+    assert.equal(
+      container.querySelector('[data-context-cost-docs]')?.getAttribute('href'),
+      'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/profile-token-cost.md',
+      `${lang}: profile token cost docs link renders`,
+    )
+    assert.equal(
+      container.querySelector('[data-context-cost-proof]')?.getAttribute('href'),
+      'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/proof/r447-profile-token-cost.md',
+      `${lang}: token cost proof link renders`,
+    )
+    const chart = container.querySelector('[data-context-cost-chart] [role="img"]')
+    assert.ok(chart, `${lang}: context-cost chart has an accessible label`)
+    const chartLabel = chart?.getAttribute('aria-label') ?? ''
+    const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
+    const savingPct = `${fmt((1 - 2270 / 163514) * 100, 1)}%`
+    const timesSmaller = fmt(19426 / 2270, 1)
+    for (const term of [fmt(2270), fmt(163514), fmt(19426), fmt(382), fmt(46)]) {
+      assert.ok(chartLabel.includes(term), `${lang}: context-cost chart label includes ${term}`)
+    }
+    const contextRendered = container.textContent ?? ''
+    for (const term of [
+      fmt(5), fmt(2270), fmt(382), fmt(163514), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
+      'console/docs/profile-token-cost.md', 'console/docs/proof/r447-profile-token-cost.md',
+      'console/scripts/profile-token-cost.mts', 'console/docs/research/round20-2026-12.md',
+      'Corsair · 2026-12-18', '2026-12-21',
+    ]) {
+      assert.ok(contextRendered.includes(term), `${lang}: rendered context-cost section mentions ${term}`)
+    }
+    const copy = contextCopies[lang]
+    assert.ok(contextRendered.includes(copy.title), `${lang}: rendered context-cost title is localized`)
+    assert.ok(contextRendered.includes(copy.chartTitle), `${lang}: rendered context-cost chart title is localized`)
+    assert.ok(contextRendered.includes(copy.gatewayTitle), `${lang}: rendered gateway card title is localized`)
+    assert.ok(contextRendered.includes(copy.fullTitle), `${lang}: rendered full card title is localized`)
+    assert.ok(contextRendered.includes(copy.githubTitle), `${lang}: rendered GitHub MCP card title is localized`)
+    assert.ok(contextRendered.includes(copy.docsLink), `${lang}: rendered context-cost docs link is localized`)
+    assert.ok(contextRendered.includes(copy.compareNote('Corsair · 2026-12-18')), `${lang}: rendered GitHub MCP note matches copy`)
+    assert.ok(contextRendered.includes(copy.compareCaveat), `${lang}: rendered comparison caveat matches copy`)
+    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(163514))), `${lang}: rendered gateway body matches copy`)
+    assert.ok(contextRendered.includes(copy.githubBody(timesSmaller)), `${lang}: rendered GitHub MCP body matches copy`)
+    assert.ok(contextRendered.includes(copy.methodLine1(7)), `${lang}: rendered context-cost method line 1 matches copy`)
+    assert.ok(contextRendered.includes(copy.methodLine2('ceil(jsonChars / 4)')), `${lang}: rendered context-cost method line 2 matches copy`)
+    assert.ok(contextRendered.includes(copy.generated('2026-12-21')), `${lang}: rendered measurement date matches copy`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(contextRendered), false, `${lang}: rendered context-cost section has no Polish-only diacritics`)
     await act(async () => { rootEl.unmount() })
     container.remove()
   }
