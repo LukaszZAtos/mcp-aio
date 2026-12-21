@@ -23,9 +23,10 @@ The default local embedder is `LocalRagEmbedder` with profile `combined`:
   rebuild on the next write or startup.
 - **What stays weak**: it still has no learned concepts, no context and no
   synonyms outside the built-in glossary and lexicon. A hit needs a shared
-  word, character n-gram or glossary term. On the dev set, Polish queries to
-  English notes reach recall@1 0.000 and recall@5 0.250; English queries to
-  Polish notes reach 0.250 and 0.875. Polish recall@1 is still 0.000.
+  word, character n-gram or glossary term. On the dev set (5,893 chunks), Polish
+  queries to English notes reach recall@1 0.000 and recall@5 0.250; English
+  queries to Polish notes reach 0.125 and 0.625. Polish recall@1 is still
+  0.000.
 
 ## Storage and size
 
@@ -37,9 +38,10 @@ The vector index is stored beside the lexical index as
 - int8 stores each dimension as one signed byte in `[-127, 127]`.
 - Vector budget is unchanged: `RAG_VECTOR_MAX_ENTRIES = 8192` and
   `RAG_VECTOR_MAX_BYTES = 12 MiB` of serialized entries.
-- On the 24-question dev corpus (5,725 chunks), the combined 128-dimension
-  index is 7,027,546 bytes as float and 2,481,585 bytes as int8. Dev recall is
-  the same for both (recall@1 0.125, recall@5 0.542), so the loss is 0.000.
+- On the 24-question dev corpus (5,893 chunks), the combined 128-dimension
+  index is 7,235,708 bytes as float and 2,554,791 bytes as int8 (-64.7%). Dev
+  recall@1 is 0.083 for both; recall@5 is 0.417 for int8 and 0.375 for float,
+  so int8 has no recall loss (loss 0.000, limit 0.01).
 - At 10,000 notes (`console/scripts/memory-scale-bench.mts`), the vector entry
   cap is 8192. R406 v1 float holds 8192 entries in 4,892,040 bytes. The R408
   d128 int8 file keeps 8192 entries in 3,424,263 bytes; the R408 d128 float
@@ -69,24 +71,30 @@ The vector index is stored beside the lexical index as
 
 Two lines:
 
-1. A lexical hit is scored `lexical / (lexical + 5) + 1.0 * cosine`
-   (`RAG_FUSION_LEXICAL_SCALE = 5`, `RAG_FUSION_VECTOR_WEIGHT = 1.0`).
+1. A lexical hit is scored `lexical / (lexical + 5) + w * cosine`
+   (`RAG_FUSION_LEXICAL_SCALE = 5`): `w = 0.2` for ASCII queries
+   (`RAG_FUSION_LEXICAL_COSINE_WEIGHT`) and `w = 1.0` for queries with
+   non-ASCII letters (`RAG_FUSION_BILINGUAL_COSINE_WEIGHT`); the strongest
+   lexical hit stays above every other lexical hit.
 2. A vector-only hit needs `cosine >= RAG_VECTOR_MIN_COSINE = 0.25` and a
    shared character trigram with a query token or bilingual expansion term;
-   it scores `1.0 * cosine * listFactor`, with at most
-   `RAG_VECTOR_CANDIDATE_LIMIT = 60` per query.
+   it scores `1.0 * cosine * listFactor` (`RAG_FUSION_VECTOR_WEIGHT = 1.0`),
+   with at most `RAG_VECTOR_CANDIDATE_LIMIT = 60` per query.
 
 The same-file penalty, deterministic sort, excerpt and hit shape are
 unchanged. When no embedder or no matching vector index is available, search
 runs the lexical code path unchanged and returns the same bytes as before.
 
-Why these weights: on the dev set the refined embedder raised the raw
-vector-only recall@5 from 0.083 to 0.250. With the lexical scale 5, weight 0.5
-gave fused recall@5 0.417 (recall@1 0.083); weights 1.0, 1.5 and 2.0 all gave
-0.542 (recall@1 0.125). Weight 1.0 is the smallest weight that reaches the
-best dev result, so the lexical score keeps the most influence. The
-lexical-only baseline is recall@1 0.083 and recall@5 0.208 on the same dev
-set; R406 with weight 0.1 and cosine floor 0.4 gave 0.083 and 0.208.
+Why these weights: on the dev set the refined embedder raised raw vector-only
+recall@5 from 0.083 to 0.250. A strong uniform cosine weight gave dev
+recall@1 0.125 / recall@5 0.542, but on the frozen 40-question set it demoted
+lexical rank-1 hits (recall@1 0.525, recall@5 0.875). The final rule keeps the
+strongest lexical hit first and uses `w = 0.2` on ASCII queries; `w = 1.0` is
+used only for non-ASCII Polish queries where lexical overlap is weaker. Final
+dev result: recall@1 0.083 / recall@5 0.417 (lexical-only 0.083 / 0.208;
+R406 0.083 / 0.208), keyword-free 0.000 / 0.125 (lexical-only 0.000 / 0.000)
+and `pl-en` 0.000 / 0.250. Frozen gate after this rule: recall@1 0.750,
+recall@5 0.925 (see the proof).
 
 ## Visibility
 

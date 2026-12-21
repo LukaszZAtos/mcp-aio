@@ -12,6 +12,7 @@ import {
   RagStore,
   RAG_INDEX_MAX_BYTES,
   RAG_INDEX_MAX_CHUNKS,
+  RAG_FUSION_LEXICAL_COSINE_WEIGHT,
   RAG_FUSION_LEXICAL_SCALE,
   RAG_FUSION_VECTOR_WEIGHT,
   RAG_MIN_SCORE,
@@ -540,14 +541,19 @@ try {
   const lexOnly = await fusionLex.search({ collection: 'fusion', query: fusionQuery, limit: 5 })
   const hybridFusion = await fusionHyb.search({ collection: 'fusion', query: fusionQuery, limit: 5 })
   const cosByTitle: Record<string, number> = { 'f1.md': 0, 'f2.md': 1 }
-  const expectedFusion = lexOnly.hits
-    .map((hit) => ({
-      ...hit,
-      score: Number((
-        hit.score / (hit.score + RAG_FUSION_LEXICAL_SCALE) +
-        RAG_FUSION_VECTOR_WEIGHT * (cosByTitle[hit.title] ?? 0)
-      ).toFixed(4)),
-    }))
+  const topLex = lexOnly.hits.reduce((best, hit) => (hit.score > best.score ? hit : best))
+  const scoredFusion = lexOnly.hits.map((hit) => ({
+    ...hit,
+    score: Number((
+      hit.score / (hit.score + RAG_FUSION_LEXICAL_SCALE) +
+      RAG_FUSION_LEXICAL_COSINE_WEIGHT * (cosByTitle[hit.title] ?? 0)
+    ).toFixed(4)),
+  }))
+  const topFused = scoredFusion.find((hit) => hit.title === topLex.title)!.score
+  const expectedFusion = scoredFusion
+    .map((hit) => hit.title === topLex.title || hit.score < topFused
+      ? hit
+      : { ...hit, score: Number((topFused - 0.0001).toFixed(4)) })
     .sort((a, b) =>
       b.score - a.score ||
       (a.sourcePath ?? a.title).localeCompare(b.sourcePath ?? b.title) ||
@@ -556,15 +562,13 @@ try {
   assert.deepEqual(
     hybridFusion.hits.map((hit) => [hit.title, hit.score]),
     expectedFusion.map((hit) => [hit.title, hit.score]),
-    'fusion must order hits by normalized lexical score plus 1.5 times cosine',
+    'fusion must order hits by normalized lexical score plus 0.2 times cosine and keep the top lexical hit first',
   )
   const f2Lex = lexOnly.hits.find((hit) => hit.title === 'f2.md')!
   const f2Hyb = hybridFusion.hits.find((hit) => hit.title === 'f2.md')!
   assert.equal(
     f2Hyb.score,
-    Number((
-      f2Lex.score / (f2Lex.score + RAG_FUSION_LEXICAL_SCALE) + RAG_FUSION_VECTOR_WEIGHT
-    ).toFixed(4)),
+    expectedFusion.find((hit) => hit.title === 'f2.md')!.score,
   )
   assert.ok(
     f2Hyb.score > Number((f2Lex.score / (f2Lex.score + RAG_FUSION_LEXICAL_SCALE)).toFixed(4)),

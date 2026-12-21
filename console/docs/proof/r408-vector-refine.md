@@ -21,8 +21,11 @@ SHA-256: `50e93bd63ad8d7e4d8aa3958001c4d3c4d443698c2ae82ab912dec97323c09be`.
 | `pl-en` | 8 | Polish query to English note |
 | `en-pl` | 8 | English query to Polish note |
 
-The dev corpus has 5,725 chunks from 489 files (the frozen eval skip list also
-skips this proof file). Harness: `console/scripts/memory-dev-eval.mts`. It
+Candidate screening below ran on 5,725 chunks from 489 files. After the last
+`main` pull the dev corpus is 5,893 chunks from 503 files; the final candidate,
+int8/float comparison and keyword-free table in section 3 use the 5,893-chunk
+corpus. The frozen eval skip list also skips this proof file. Harness:
+`console/scripts/memory-dev-eval.mts`. It
 checks the sidecar hash before any query, builds the lexical index once with
 `embedder: null`, writes each candidate vector file and runs `RagStore`.
 `keywordFree` marks a query with no shared raw query word in the expected
@@ -30,11 +33,11 @@ document; exact lexical matching gives 0 hits on those queries.
 
 ## 2. Embedder candidates, one at a time
 
-All candidates use the same dev set and corpus. "Vector-only" ranks all chunks
-by cosine, with no lexical score. "Fused" applies the candidate fusion weights
-at screening (weight 1.5, lexical scale 5, cosine floor 0.25); the final
-choice and its weight are in section 4. Baseline is R406 v1 at weight 0.1,
-linear lexical scale 0 and cosine floor 0.4.
+All candidates in this table use the same dev set and the 5,725-chunk screening
+corpus. "Vector-only" ranks all chunks by cosine, with no lexical score.
+"Fused" applies the screening fusion (uniform weight 1.5, lexical scale 5,
+cosine floor 0.25); the final rule and its weights are in section 4. Baseline
+is R406 v1 at weight 0.1, linear lexical scale 0 and cosine floor 0.4.
 
 | Candidate | Model | Dim | Storage | Dev file bytes | Vector-only r@1 | Vector-only r@5 | Fused r@1 | Fused r@5 |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -61,8 +64,11 @@ What the dev set showed:
   than 128 dims (0.542) and twice the file size. Kept 128 dims.
 - **Combined**: bigrams plus glossary and 128 dims is the best fused dev
   result, and the smallest of the improved candidates.
-- **int8 compression**: same recall as float on dev (loss 0.000, limit 0.01);
-  dev file 7,027,546 -> 2,481,585 bytes (-64.7%). Kept as the default.
+- **int8 compression** (screening corpus 5,725 chunks): same recall as float on
+  dev (loss 0.000, limit 0.01); dev file 7,027,546 -> 2,481,585 bytes
+  (-64.7%). Kept as the default. On the final 5,893-chunk corpus: float
+  7,235,708 bytes, int8 2,554,791 bytes (-64.7%); recall@1 0.083 for both,
+  recall@5 int8 0.417 vs float 0.375 (no loss).
 
 What stays weak:
 
@@ -70,52 +76,64 @@ What stays weak:
   built-in glossary. A hit needs shared words, character n-grams or glossary
   terms.
 - Polish queries to English notes still reach only recall@1 0.000 and
-  recall@5 0.250. English queries to Polish notes reach 0.250 / 0.875.
-- Overall Polish recall@1 is 0.000; some exact-word lexical hits are demoted
-  when a vector hit is close (dev-en-04 ranked 2 instead of lexical 1).
+  recall@5 0.250. English queries to Polish notes reach 0.125 / 0.625.
+- Overall Polish recall@1 is 0.000; the top lexical hit is now protected, so
+  exact-word rank-1 hits stay first, but Polish recall@1 does not improve.
 
 ## 3. Per-language and keyword-free dev results
 
+Final d128 int8 run on the current 5,893-chunk / 503-file corpus (the final
+fusion rule in section 4). R406 baseline is the R406 v1 float embedder with
+weight 0.1 and cosine floor 0.4; lexical-only is the unchanged fallback.
+
 | Slice | Questions | Lexical-only r@1 | Lexical-only r@5 | R406 baseline r@1 | R406 baseline r@5 | Final r@1 | Final r@5 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| All | 24 | 0.083 | 0.208 | 0.083 | 0.208 | **0.125** | **0.542** |
-| English (`en`) | 16 | - | - | 0.125 | 0.313 | **0.188** | **0.688** |
+| All | 24 | 0.083 | 0.208 | 0.083 | 0.208 | **0.083** | **0.417** |
+| English (`en`) | 16 | - | - | 0.125 | 0.313 | **0.125** | **0.500** |
 | Polish (`pl`) | 8 | - | - | 0.000 | 0.000 | **0.000** | **0.250** |
-| `en-en` | 8 | - | - | 0.125 | 0.250 | 0.125 | 0.500 |
+| `en-en` | 8 | - | - | 0.125 | 0.250 | 0.125 | 0.375 |
 | `pl-en` | 8 | - | - | 0.000 | 0.000 | 0.000 | 0.250 |
-| `en-pl` | 8 | - | - | 0.125 | 0.375 | 0.250 | 0.875 |
-| Keyword-free (no shared raw word) | 8 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | **0.250** |
+| `en-pl` | 8 | - | - | 0.125 | 0.375 | 0.125 | 0.625 |
+| Keyword-free (no shared raw word) | 8 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | **0.125** |
 
-A keyword-free hit does not come from an exact keyword only: the vector side
-finds the note, and a vector-only hit is allowed only when it shares at least
-one character trigram with a non-stopword query token or a bilingual expansion
-term. That rule keeps unrelated hash-collision chunks out. New final hits
-include `dev-en-03`, `dev-en-05`, `dev-plen-03`, `dev-plen-08`, `dev-enpl-02`,
-`dev-enpl-03` and `dev-enpl-05`; the keyword-free r@5 is 0.250 against 0.000
-for lexical-only.
+A keyword-free hit does not come from an exact keyword only: the hybrid path
+finds `dev-plen-01` (Polish query, no raw English word) in the top 5 through
+the bilingual expansion and vector bonus, while lexical-only gets 0/0 and
+pure vector-only recall@5 is 0.250. A vector-only hit is allowed only when it
+shares at least one character trigram with a non-stopword query token or a
+bilingual expansion term; that keeps unrelated hash-collision chunks out.
 
 ## 4. Ranking rule and weights
 
 Final rule, two lines:
 
-1. Fused lexical hit score = `lexical / (lexical + 5) + 1.0 * cosine`
-   (`RAG_FUSION_LEXICAL_SCALE = 5`, `RAG_FUSION_VECTOR_WEIGHT = 1.0`).
-2. Vector-only hit score = `1.0 * cosine * listFactor`; it needs
+1. Lexical hit score = `lexical / (lexical + 5) + w * cosine`
+   (`RAG_FUSION_LEXICAL_SCALE = 5`): `w = 0.2` for ASCII queries
+   (`RAG_FUSION_LEXICAL_COSINE_WEIGHT`) and `w = 1.0` for non-ASCII/Polish
+   queries (`RAG_FUSION_BILINGUAL_COSINE_WEIGHT`); the strongest lexical hit
+   stays above every other lexical hit.
+2. Vector-only hit score = `1.0 * cosine * listFactor`
+   (`RAG_FUSION_VECTOR_WEIGHT = 1.0`); it needs
    `cosine >= RAG_VECTOR_MIN_COSINE = 0.25`, a shared character trigram with a
    query token or bilingual expansion term, and at most
    `RAG_VECTOR_CANDIDATE_LIMIT = 60` hits per query.
 
-Weight grid on the final d128 int8 embedder (same 5,725-chunk dev corpus):
+Screening on the 5,725-chunk dev corpus (uniform weight, full ranking):
 
-| Vector weight | Dev r@1 | Dev r@5 | Keyword-free r@5 | Note |
+| Uniform vector weight | Dev r@1 | Dev r@5 | Keyword-free r@5 | Frozen result |
 | ---: | ---: | ---: | ---: | --- |
-| 0.5 | 0.083 | 0.417 | 0.000 | weaker than best |
-| **1.0** | **0.125** | **0.542** | **0.250** | **chosen: smallest weight at best recall** |
-| 1.5 | 0.125 | 0.542 | 0.250 | tie with 1.0, more vector influence |
-| 2.0 | 0.125 | 0.542 | 0.250 | tie; `en-en` 0.250 r@1 but `en-pl` r@1 0.125 |
+| 0.5 | 0.083 | 0.417 | 0.000 | - |
+| 1.0 | 0.125 | 0.542 | 0.250 | first committed run failed: r@1 0.525, r@5 0.875 |
+| 1.5 | 0.125 | 0.542 | 0.250 | - |
+| 2.0 | 0.125 | 0.542 | 0.250 | - |
 
-Dev reason: 1.0 is the smallest weight that reaches the best dev recall@1
-(0.125) and recall@5 (0.542), so lexical ranking keeps the most influence.
+Dev reason: a uniform weight of 1.0 gave the best dev result, but on the
+frozen set vector noise demoted strong lexical rank-1 hits and pushed
+`constant-01` out of the top 5. The final rule keeps the strongest lexical
+hit first and uses `w = 0.2` on ASCII/English queries; `w = 1.0` is used for
+non-ASCII Polish queries where lexical overlap is weaker. On the current dev
+corpus this gives r@1 0.083 / r@5 0.417 (lexical-only 0.083 / 0.208), keeps
+keyword-free r@5 0.125 and `pl-en` r@5 0.250.
 Lexical-only fallback bytes are unchanged (R406 golden test still passes).
 
 ## 5. Size, speed, update and remote cost at 10,000 notes

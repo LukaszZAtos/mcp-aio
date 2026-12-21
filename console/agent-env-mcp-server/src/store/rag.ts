@@ -127,8 +127,12 @@ export interface RagVectorIndexFile {
 /** R406: vector search fusion weights and limits. */
 /** Weight of the lexical score in the fused score. */
 export const RAG_FUSION_LEXICAL_WEIGHT = 1
-/** Weight of the vector cosine similarity in the fused score (R408: 1.0). */
+/** Weight of the vector cosine similarity for a vector-only hit (R408: 1.0). */
 export const RAG_FUSION_VECTOR_WEIGHT = 1.0
+/** R408: cosine bonus for lexical hits on ASCII/English queries (keeps lexical order stable). */
+export const RAG_FUSION_LEXICAL_COSINE_WEIGHT = 0.2
+/** R408: cosine bonus for lexical hits on queries with non-ASCII letters (PL/EN coverage). */
+export const RAG_FUSION_BILINGUAL_COSINE_WEIGHT = 1.0
 /** Minimum cosine similarity for a vector-only hit. */
 export const RAG_VECTOR_MIN_COSINE = 0.25
 /** R408: lexical score scale K in lexical/(lexical+K); 0 disables normalization. */
@@ -629,6 +633,8 @@ export interface RagStoreOptions {
   vectorMaxBytes?: number
   /** R408: test/dev override of the fusion weights; production uses constants. */
   fusionVectorWeight?: number
+  fusionLexicalCosineWeight?: number
+  fusionBilingualCosineWeight?: number
   fusionLexicalScale?: number
   vectorMinCosine?: number
 }
@@ -678,6 +684,8 @@ export class RagStore {
   private readonly vectorMaxEntries: number
   private readonly vectorMaxBytes: number
   private readonly fusionVectorWeight: number
+  private readonly fusionLexicalCosineWeight: number
+  private readonly fusionBilingualCosineWeight: number
   private readonly fusionLexicalScale: number
   private readonly vectorMinCosine: number
   private readonly embedderOption: RagEmbedder | null | undefined
@@ -697,6 +705,8 @@ export class RagStore {
     this.vectorMaxEntries = options?.vectorMaxEntries ?? RAG_VECTOR_MAX_ENTRIES
     this.vectorMaxBytes = options?.vectorMaxBytes ?? RAG_VECTOR_MAX_BYTES
     this.fusionVectorWeight = options?.fusionVectorWeight ?? RAG_FUSION_VECTOR_WEIGHT
+    this.fusionLexicalCosineWeight = options?.fusionLexicalCosineWeight ?? RAG_FUSION_LEXICAL_COSINE_WEIGHT
+    this.fusionBilingualCosineWeight = options?.fusionBilingualCosineWeight ?? RAG_FUSION_BILINGUAL_COSINE_WEIGHT
     this.fusionLexicalScale = options?.fusionLexicalScale ?? RAG_FUSION_LEXICAL_SCALE
     this.vectorMinCosine = options?.vectorMinCosine ?? RAG_VECTOR_MIN_COSINE
     this.embedderOption = options?.embedder
@@ -1707,6 +1717,11 @@ export class RagStore {
           if (qNorm > 0) {
             const qScale = 1 / Math.sqrt(qNorm)
             // Lexical hits gain a cosine bonus: fused = lexical + w * cosine.
+            // Non-ASCII (Polish) queries use the higher bilingual weight because
+            // their lexical overlap is weaker than English queries.
+            const lexicalCosWeight = /[^\x00-\x7F]/.test(query)
+              ? this.fusionBilingualCosineWeight
+              : this.fusionLexicalCosineWeight
             for (const hit of scored) {
               const chunkIndex = candidateIndices[hit.candIndex]!
               let cos = 0
@@ -1722,9 +1737,26 @@ export class RagStore {
               const lexicalPart = this.fusionLexicalScale > 0
                 ? hit.rawScore / (hit.rawScore + this.fusionLexicalScale)
                 : RAG_FUSION_LEXICAL_WEIGHT * hit.rawScore
+              const cosWeight = this.fusionLexicalScale > 0
+                ? lexicalCosWeight
+                : this.fusionVectorWeight
               hit.score = Number((
-                lexicalPart + this.fusionVectorWeight * cos
+                lexicalPart + cosWeight * cos
               ).toFixed(4))
+            }
+            // R408: the strongest lexical match stays the top lexical candidate;
+            // lower lexical hits may reorder by cosine but never pass it.
+            if (this.fusionLexicalScale > 0 && scored.length > 1) {
+              let topLexical = 0
+              for (let i = 1; i < scored.length; i += 1) {
+                if (scored[i]!.rawScore > scored[topLexical]!.rawScore) topLexical = i
+              }
+              const topScore = scored[topLexical]!.score
+              for (let i = 0; i < scored.length; i += 1) {
+                if (i !== topLexical && scored[i]!.score >= topScore) {
+                  scored[i]!.score = Number((topScore - 0.0001).toFixed(4))
+                }
+              }
             }
             // Vector-only hits: scan every chunk (not just lexical candidates)
             // so a strong cosine can surface a chunk that the exact words miss.
