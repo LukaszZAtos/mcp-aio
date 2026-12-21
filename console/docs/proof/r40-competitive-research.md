@@ -57,4 +57,4 @@ Total: 15 candidates; 12 planned build-queue tasks add about 9 MCP tools (382 to
 
 ## CI
 
-Pending push; filled after the push-triggered CI run completes.
+Pushed as `95fd6143` to `main`; the push triggered CI run [50921925088](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50921925088) on `95fd6143`. Result: completed success, 23 of 23 jobs success, including the docs, facts, generated files, lint, security scan, console chunk budget and console widths gates. The known red site deploy-token checks are in the separate site workflow and are unchanged.
