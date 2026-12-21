@@ -7,10 +7,15 @@
  *   2. the console runtime packed from the built dist-server/ output into a
  *      local tarball (the same runtime layout as console/Dockerfile) and
  *      installed into a clean directory from that tarball (no new dependency);
+ *      both the tarball and the installed package contain
+ *      `dist-server/skills/mcp-aio/SKILL.md` matching the repository skill;
  *   3. with no host config present, `setup --print --json` detects no host and
  *      the installed MCP server still starts, completes `initialize`, returns
- *      382 tools in 52 groups, saves a memory note and finds it with search,
- *      and creates `.agent-env` in the new home without a manual step;
+ *      382 tools in 52 groups, serves the Agent Skill over MCP (`skills/list`
+ *      lists `mcp-aio`, `skills/get` returns its manifest with the repository
+ *      SHA-256 and `resources/read` returns the exact repository bytes), saves
+ *      a memory note and finds it with search, and creates `.agent-env` in the
+ *      new home without a manual step;
  *   4. after fake host config folders are placed in that home, detection
  *      reports every config-file host with one reason per host, and
  *      `setup --host <host> --scope user --json` reports whether setup has a
@@ -25,6 +30,7 @@
  *   node console/scripts/clean-machine.mjs [--json] [--keep]
  */
 import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -38,6 +44,10 @@ const EXPECTED_GROUPS = 52
 const MEMORY_KEY = 'clean-machine/zero-config'
 const MEMORY_VALUE = 'clean home zero-config memory probe'
 const MEMORY_QUERY = 'clean home zero-config memory probe'
+const SKILL_NAME = 'mcp-aio'
+const SKILL_URI = 'skill://mcp-aio/mcp-aio/SKILL.md'
+const SKILL_REL_PATH = 'dist-server/skills/mcp-aio/SKILL.md'
+const SKILL_REPO_PATH = join(REPO_ROOT, '.agents', 'skills', 'mcp-aio', 'SKILL.md')
 const HOSTS = [
   'claude-code',
   'codex',
@@ -406,6 +416,7 @@ async function main() {
     mcp: null,
     memory: null,
     state: null,
+    skill: null,
     hosts: null,
     checks,
     failures,
@@ -524,6 +535,41 @@ async function main() {
     }
     pass('package', `${packInfo.filename} (${packInfo.files?.length ?? '?'} files, ${Math.round((packInfo.size ?? 0) / 1024)} kB) installed as ${installedManifest.name}@${installedManifest.version} from the tarball; entry is inside the clean install folder`)
 
+    // The built package must contain the repository Agent Skill at the documented path.
+    const repoSkillBytes = await readFile(SKILL_REPO_PATH)
+    const skillSha256 = createHash('sha256').update(repoSkillBytes).digest('hex')
+    const packedPaths = (Array.isArray(packInfo.files) ? packInfo.files : [])
+      .map((file) => (typeof file === 'string' ? file : file?.path))
+      .filter(Boolean)
+    const tarballHasSkill = packedPaths.includes(SKILL_REL_PATH)
+    const installedSkillPath = join(installedPackage, ...SKILL_REL_PATH.split('/'))
+    const installedSkillBytes = existsSync(installedSkillPath) ? await readFile(installedSkillPath) : null
+    const installedSkillMatches = Boolean(installedSkillBytes) && installedSkillBytes.equals(repoSkillBytes)
+    const distSkillPath = join(CONSOLE_DIR, ...SKILL_REL_PATH.split('/'))
+    const distSkillBytes = existsSync(distSkillPath) ? await readFile(distSkillPath) : null
+    const distSkillMatches = Boolean(distSkillBytes) && distSkillBytes.equals(repoSkillBytes)
+    summary.skill = {
+      name: SKILL_NAME,
+      uri: SKILL_URI,
+      path: SKILL_REL_PATH,
+      repoFile: '.agents/skills/mcp-aio/SKILL.md',
+      sha256: skillSha256,
+      bytes: repoSkillBytes.length,
+      distFileMatches: distSkillMatches,
+      tarballHasFile: tarballHasSkill,
+      installedFileMatches: installedSkillMatches,
+      listed: false,
+      getMatches: false,
+      readMatches: false,
+      readSha256: null,
+      readBytes: null,
+    }
+    if (tarballHasSkill && installedSkillMatches && distSkillMatches) {
+      pass('skill package', `tarball and installed package contain ${SKILL_REL_PATH} (${repoSkillBytes.length} bytes, sha256=${skillSha256}) and match the repository skill`)
+    } else {
+      fail('skill package', `expected ${SKILL_REL_PATH} in console dist-server, tarball and installed package with sha256=${skillSha256}; dist=${distSkillMatches} tarball=${tarballHasSkill} installed=${installedSkillMatches}`)
+    }
+
     const cli = (args, timeout = 60_000) =>
       run(process.execPath, [installedReal, ...args], { cwd: home, env, timeout })
 
@@ -569,6 +615,68 @@ async function main() {
     }
     client.notify('notifications/initialized', {})
     emptyHosts.stillStarts = Boolean(serverInfo.name && serverInfo.version && protocolVersion)
+
+    // The Agent Skill must arrive through the server path on the clean install.
+    try {
+      const skillList = await client.request('skills/list', {})
+      const entries = Array.isArray(skillList?.skills) ? skillList.skills : []
+      const listed = entries.find((item) => item?.frontmatter?.name === SKILL_NAME && item?.uri === SKILL_URI)
+      summary.skill.listed = Boolean(listed)
+      if (listed) {
+        pass('skills/list', `skills/list lists ${SKILL_NAME} at ${SKILL_URI} (${entries.length} published skills)`)
+      } else {
+        fail('skills/list', `skills/list did not list ${SKILL_NAME} at ${SKILL_URI}: ${JSON.stringify(entries.map((item) => item?.frontmatter?.name ?? item?.uri)).slice(0, 240)}`)
+      }
+    } catch (error) {
+      fail('skills/list', error instanceof Error ? error.message : String(error))
+    }
+    try {
+      const getResult = await client.request('skills/get', { uri: SKILL_URI })
+      const entry = getResult?.skill ?? null
+      const resource = Array.isArray(entry?.resources)
+        ? entry.resources.find((item) => item?.uri === SKILL_URI)
+        : null
+      const expectedDigest = `sha256:${skillSha256}`
+      const getOk =
+        entry?.uri === SKILL_URI &&
+        entry?.frontmatter?.name === SKILL_NAME &&
+        resource?.digest === expectedDigest &&
+        resource?.size === repoSkillBytes.length
+      summary.skill.getMatches = Boolean(getOk)
+      summary.skill.getDigest = resource?.digest ?? null
+      summary.skill.getSize = resource?.size ?? null
+      if (getOk) {
+        pass('skills/get', `skills/get returned ${SKILL_URI} with digest=${expectedDigest} size=${repoSkillBytes.length} (matches repository SHA-256)`)
+      } else {
+        fail('skills/get', `skills/get mismatch: uri=${entry?.uri ?? 'missing'} name=${entry?.frontmatter?.name ?? 'missing'} digest=${resource?.digest ?? 'missing'} size=${resource?.size ?? 'missing'} expected=${expectedDigest}/${repoSkillBytes.length}`)
+      }
+    } catch (error) {
+      fail('skills/get', error instanceof Error ? error.message : String(error))
+    }
+    try {
+      const readResult = await client.request('resources/read', { uri: SKILL_URI })
+      const contents = Array.isArray(readResult?.contents) ? readResult.contents : []
+      const content = contents[0] ?? null
+      const readBytes = typeof content?.text === 'string' ? Buffer.from(content.text, 'utf8') : null
+      const readSha = readBytes ? createHash('sha256').update(readBytes).digest('hex') : null
+      const readOk =
+        Boolean(readBytes) &&
+        readBytes.equals(repoSkillBytes) &&
+        readSha === skillSha256 &&
+        contents.length === 1 &&
+        content.uri === SKILL_URI &&
+        content.mimeType === 'text/markdown'
+      summary.skill.readMatches = readOk
+      summary.skill.readSha256 = readSha
+      summary.skill.readBytes = readBytes?.length ?? null
+      if (readOk) {
+        pass('resources/read', `resources/read returned exact bytes for ${SKILL_URI} (${readBytes.length} bytes, sha256=${skillSha256}, mime=${content.mimeType})`)
+      } else {
+        fail('resources/read', `resources/read mismatch: uri=${content?.uri ?? 'missing'} mime=${content?.mimeType ?? 'missing'} bytes=${readBytes?.length ?? 'missing'} sha256=${readSha ?? 'missing'} expected=${repoSkillBytes.length}/${skillSha256}`)
+      }
+    } catch (error) {
+      fail('resources/read', error instanceof Error ? error.message : String(error))
+    }
 
     const toolsResult = await client.request('tools/list', {})
     const tools = Array.isArray(toolsResult?.tools) ? toolsResult.tools : []

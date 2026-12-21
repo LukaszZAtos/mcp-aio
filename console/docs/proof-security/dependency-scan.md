@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 386 |
-| Source lines scanned | 194835 |
+| Source lines scanned | 194979 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 125 |
 | `shell: false` occurrences | 28 |
@@ -52,7 +52,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/auth-extension-evidence.mts:17` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/axe-scan.mts:11` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/bench-server.mts:36,37` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/clean-machine.mjs:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/clean-machine.mjs:32` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/code-mode-eval.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/coldstart-profile.mts:48` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/context-cost-ci.mts:25` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -61,7 +61,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/i18n-fr-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-uk-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-widths.mts:29` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/install-matrix.mjs:28` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/install-matrix.mjs:30` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/mcp-conformance-audit.mts:23` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/memory-load.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/p8-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |

@@ -18,6 +18,17 @@
           ]
         },
         {
+          "heading": "Agent skill clean-install proof",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Extend `console/scripts/clean-machine.mjs` to check the local tarball and installed package contain `dist-server/skills/mcp-aio/SKILL.md` matching the repository skill, and that the clean stdio server lists `mcp-aio` in `skills/list`, returns the manifest with the repository SHA-256 in `skills/get`, and returns the exact repository bytes in `resources/read` on `skill://mcp-aio/mcp-aio/SKILL.md`. Add a container file check for `/app/dist-server/skills/mcp-aio/SKILL.md` and its SHA-256 to `console/scripts/install-matrix.mjs` for the existing Host install matrix job. Version 0.1.75, 382 tools in 52 groups, 20 hosts, setup defaults, budgets and 88 suites stay unchanged. Proof: `console/docs/proof/r6-skill-clean-install.md`."
+              ]
+            }
+          ]
+        },
+        {
           "heading": "Training evidence",
           "blocks": [
             {

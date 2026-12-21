@@ -56,6 +56,7 @@ unpublished.
 - `npx tsx tests/agent-skill.test.ts` runs the same check alone from
   `console/`.
 - Proof: [proof/agent-skill.md](proof/agent-skill.md).
+- Automated clean-install proof: `console/scripts/clean-machine.mjs` (run by the existing `Host install matrix` CI job) installs the local tarball in a fresh `HOME` with no `AGENT_ENV_*` variables, starts the server, and checks that `skills/list` lists `mcp-aio`, `skills/get` returns its manifest with the repository SHA-256, and `resources/read` returns the exact repository file; the same job checks the tarball and Docker image contain `dist-server/skills/mcp-aio/SKILL.md`. Still needs a real host: a real agent host loading the skill on launch through its project skill folder or the Skills over MCP extension, because no host binary runs here or in CI. Proof: [proof/r6-skill-clean-install.md](proof/r6-skill-clean-install.md).
 
 When the skill text changes, update both copies and run `npm run surface:pin`
 from `console/` so the published skill digest matches.

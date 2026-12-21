@@ -577,8 +577,12 @@ jobs:
     # R388/R397: proves a new user can install the server from a clean temporary
     # directory with an empty npm cache: the npx rows, every generated host
     # config row, and (when Docker is available) the real container image rows.
-    # The job builds the console image itself, then the parity check compares
-    # 382 tools in 52 groups and all 7 prefix hashes with the local build.
+    # The job builds the console image itself, checks the image contains
+    # /app/dist-server/skills/mcp-aio/SKILL.md matching the repo skill, then the
+    # parity check compares 382 tools in 52 groups and all 7 prefix hashes with
+    # the local build. clean-machine.mjs then installs the local tarball in a
+    # fresh HOME with no AGENT_ENV_* and checks skills/list, skills/get and
+    # resources/read return the exact skill with the repo SHA-256.
     # Docker rows skip only on a runner without a Docker daemon.
     runs-on: ubuntu-latest
     defaults:
@@ -616,7 +620,7 @@ jobs:
           docker image inspect mcp-aio-console:ci --format 'image {{.Id}} {{.Size}} bytes'
       - name: Run the clean install matrix
         run: node console/scripts/install-matrix.mjs
-      - name: Prove the zero-config clean home
+      - name: Prove the zero-config clean home and skill delivery
         shell: bash
         run: |
           set -euo pipefail

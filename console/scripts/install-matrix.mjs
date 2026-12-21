@@ -6,9 +6,11 @@
  *   1. runs `npx -y mcp-aio@0.1.73 --help` (and, when that package is not on
  *      npm yet, the same clean npx flow against the packed local server
  *      tarball so the executable path is still proved);
- *   2. runs `docker run --rm <image> --help`, a real container start with
- *      `tools/list`, and the container/local build parity check when Docker is
- *      present; a runner without a Docker daemon prints SKIP with that reason;
+ *   2. runs `docker run --rm <image> --help`, checks that the image contains
+ *      `/app/dist-server/skills/mcp-aio/SKILL.md` matching the repository skill,
+ *      a real container start with `tools/list`, and the container/local build
+ *      parity check when Docker is present; a runner without a Docker daemon
+ *      prints SKIP with that reason;
  *   3. generates the local and remote `config <host>` block for each of the 20
  *      hosts, parses the result with strict JSON/TOML parsers where the host
  *      format is JSON/TOML and with exact host-syntax checks for YAML and CLI
@@ -26,6 +28,7 @@
  *   node console/scripts/install-matrix.mjs --emit-table
  */
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, realpathSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -35,6 +38,8 @@ import { fileURLToPath } from 'node:url'
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const CONSOLE_DIR = join(REPO_ROOT, 'console')
 const SERVER_DIR = join(REPO_ROOT, 'agent-env-mcp-server')
+const SKILL_REPO_PATH = join(REPO_ROOT, '.agents', 'skills', 'mcp-aio', 'SKILL.md')
+const SKILL_CONTAINER_PATH = '/app/dist-server/skills/mcp-aio/SKILL.md'
 const HOSTS_DOC = join(CONSOLE_DIR, 'docs', 'hosts', 'README.md')
 const SPEC = JSON.parse(await readFile(new URL('./install-matrix-spec.json', import.meta.url), 'utf8'))
 const PUBLIC_NPX_SPEC = SPEC.publicNpxSpec
@@ -493,6 +498,37 @@ async function main() {
           line(`OK docker run --rm ${IMAGE} --help: container printed help`)
         } else {
           fail(`docker run --rm ${IMAGE} --help`, `exit ${dockerRun.status}: ${reasonOf(dockerRun)}`)
+        }
+        try {
+          const repoSkillBytes = await readFile(SKILL_REPO_PATH)
+          const repoSkillSha = createHash('sha256').update(repoSkillBytes).digest('hex')
+          const probeScript = [
+            "import { readFileSync } from 'node:fs'",
+            "import { createHash } from 'node:crypto'",
+            `const bytes = readFileSync(${JSON.stringify(SKILL_CONTAINER_PATH)})`,
+            "process.stdout.write(JSON.stringify({ sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length }))",
+          ].join('; ')
+          const skillRun = run(
+            'docker',
+            ['run', '--rm', '--entrypoint', 'node', IMAGE, '--input-type=module', '-e', probeScript],
+            { env: cleanEnv, timeout: 60_000 },
+          )
+          let parsedSkill = null
+          try {
+            parsedSkill = JSON.parse(skillRun.out.trim())
+          } catch {
+            parsedSkill = null
+          }
+          if (skillRun.status === 0 && parsedSkill?.sha256 === repoSkillSha && parsedSkill?.bytes === repoSkillBytes.length) {
+            line(`OK docker skill: image contains ${SKILL_CONTAINER_PATH} (${repoSkillBytes.length} bytes, sha256=${repoSkillSha}) and it matches the repository skill`)
+          } else {
+            fail(
+              'docker skill',
+              `expected ${SKILL_CONTAINER_PATH} sha256=${repoSkillSha} bytes=${repoSkillBytes.length}; got status=${skillRun.status} out=${skillRun.out.trim().slice(0, 180)} err=${skillRun.err.trim().slice(0, 180)}`,
+            )
+          }
+        } catch (error) {
+          fail('docker skill', error instanceof Error ? error.message : String(error))
         }
         const parityScript = join(CONSOLE_DIR, 'scripts', 'docker-parity.sh')
         const parity = run('bash', [parityScript, '--image', IMAGE, '--no-build', '--skip-help'], {
