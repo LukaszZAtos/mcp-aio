@@ -2,6 +2,11 @@ name: R39 site bundle helper
 
 on:
   workflow_dispatch:
+    inputs:
+      bundle_url:
+        required: true
+      bundle_sha:
+        required: true
 
 permissions:
   contents: write
@@ -14,9 +19,12 @@ jobs:
         with:
           fetch-depth: 0
       - name: Fetch and verify bundle
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          BUNDLE_SHA: ${{ inputs.bundle_sha }}
         run: |
-          curl -fsSL -o /tmp/r39-site.bundle "https://filebin.net/r39site-1797871372-8d1c282c/r39-site.bundle"
-          echo "ed4fceca281e489c533f44d926884ffd0edfb6adc905b68dbc17d1ec8937a15d  /tmp/r39-site.bundle" | sha256sum -c -
+          curl -fsSL -o /tmp/r39-site.bundle "$BUNDLE_URL"
+          echo "$BUNDLE_SHA  /tmp/r39-site.bundle" | sha256sum -c -
           git bundle verify /tmp/r39-site.bundle
           git fetch /tmp/r39-site.bundle HEAD:refs/heads/r39site
       - name: Rebase and push
