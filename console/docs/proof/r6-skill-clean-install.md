@@ -80,7 +80,23 @@ probe and must print:
 OK docker skill: image contains /app/dist-server/skills/mcp-aio/SKILL.md (19712 bytes, sha256=1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7) and it matches the repository skill
 ```
 
-The actual CI result is recorded in section 4 below after the push.
+Actual push CI result: run [50817510524](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50817510524)
+for head `bd9812935fc70855564d82845c18437aee0913a7`, job `Host install matrix`
+[156831238859](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50817510524/job/156831238859)
+succeeded. Job log lines (timestamps removed):
+
+```text
+OK docker run --rm mcp-aio-console:ci --help: container printed help
+OK docker skill: image contains /app/dist-server/skills/mcp-aio/SKILL.md (19712 bytes, sha256=1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7) and it matches the repository skill
+OK docker parity: PASS docker parity: image tools=382 groups=52 match local tools=382 groups=52; 7/7 prefix hashes match
+SUMMARY passed=25 failed=0 temp=removed
+OK env: fresh HOME; no AGENT_ENV_* variables were inherited; runtime env has 0 AGENT_ENV_* variables; all paths under /tmp/mcp-aio-clean-machine-2yttap
+OK package: mcp-aio-console-0.1.75.tgz (80 files, 4751 kB) installed as mcp-aio-console@0.1.75 from the tarball; entry is inside the clean install folder
+OK skill package: tarball and installed package contain dist-server/skills/mcp-aio/SKILL.md (19712 bytes, sha256=1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7) and match the repository skill
+OK skills/list: skills/list lists mcp-aio at skill://mcp-aio/mcp-aio/SKILL.md (7 published skills)
+OK skills/get: skills/get returned skill://mcp-aio/mcp-aio/SKILL.md with digest=sha256:1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7 size=19712 (matches repository SHA-256)
+OK resources/read: resources/read returned exact bytes for skill://mcp-aio/mcp-aio/SKILL.md (19712 bytes, sha256=1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7, mime=text/markdown)
+```
 
 ## 3. Clean-home server output
 
@@ -150,8 +166,13 @@ Local gates (console unless noted):
 - `node console/scripts/install-matrix.mjs`: exit 0, 22 passed, 0 failed;
   Docker rows skipped locally because no Docker daemon is installed
 
-CI: pending at the first proof commit; updated in the follow-up proof commit
-once the pushed run finishes.
+CI: push run [50817510524](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50817510524)
+for head `bd9812935fc70855564d82845c18437aee0913a7` completed with conclusion
+`success`; 23 of 23 jobs succeeded, including `Host install matrix`
+[156831238859](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50817510524/job/156831238859)
+(`OK docker skill` and all `clean-machine.mjs` skill lines above). The
+separate `Site version` workflow stays the known pre-existing deployment
+failure; it was not touched by this change.
 
 Still needs a real host: no real agent host binary (Claude Code, Codex,
 Cursor, VS Code, etc.) runs in this workspace or in CI, so the step where a
