@@ -1122,6 +1122,342 @@
       ],
       "fixes": ["R441"],
       "notes": "Round 39 research is recorded in console/docs/research/round39-2026-12.md (sources read 2026-12-22; starting main 61ad347e). T168/R441 landed in the round 39 first delivery: unexpected /mcp tool handler and route exceptions return generic JSON-RPC -32603 Internal server error with a 16-character hex correlation id in error.data.correlationId, the full redacted error with the same id stays in the server log, and intentional validation, not-found, auth, rate-limit and -32020 header-mismatch errors keep their codes and messages; offline section 17 in console/tests/transport-conformance.test.ts covers both transports, thrown string and thrown non-Error object cases, no new tool, and no tools/list, version, host, profile, suite-count, threshold or prefix-hash change. Proof: console/docs/proof/r441-safe-error-detail.md. 13 candidates T160-T172 (R433-R445): 12 build-queue tasks T160-T171 with planned=true and status planned (the existing schema has no queued status), and 1 owner decision T172/R445 with planned=false and status owner_decision. Classes: 4 guard/test (T160, T163, T167, T168), 6 metadata/adopt planned (T161, T162, T164, T165, T169, T171), 1 process/CI (T166), 1 evidence/docs (T170) plus the metadata/adopt owner decision T172; evidence/docs + process/CI total 2, within the loop cap. No task landed in the research delivery; T168/R441 later landed in the first delivery. Parallel-safety notes: T167 is held out with the vector engine owner and must not edit vector engine files, frozen recall set or thresholds; T164 touches tools/list bytes, surface snapshot and all 7 prefix hashes and needs an owner decision; T166 touches the site workflow; T160 and T168 touch the /mcp transport path; all other tasks are docs or read-only checks. The round-38 tracking row R446 was added for the red Memory recall gate from R408 vector work with planned=false and status in_progress; it was renumbered from R432 to avoid the upstream R432 security medium triage entry; existing round-38 rows were not changed. No version, tool count, host count, profile count, suite count, threshold, prefix hash, workflow, deploy setting or frozen recall set change."
+    },
+    {
+      "round": 40,
+      "planned": 12,
+      "landed": 0,
+      "tasks": [
+        {
+          "taskIds": [
+            "T173"
+          ],
+          "r": "R448",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Browser performance trace and network/console diagnostics in browser group: add browser_performance (trace start/stop/analyze, LCP/INP/CLS insights) and browser_network (requests, console messages) on existing local Chromium CDP sessions; adds 2 tools",
+          "tests": [
+            "browser_performance returns measured trace insights and can save the raw trace",
+            "browser_network lists requests and console messages for the active session",
+            "tools/list snapshot, surface pin and 7 prefix hashes re-pinned on purpose; no memory, site or deploy change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T174"
+          ],
+          "r": "R449",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Code call path and diff impact tools: add symbol_trace (callers/callees with depth, TS/JS/Python) and code_impact (git diff or paths to affected symbols, files and test hints, merging mcp_booster_blast_radius); adds 2 tools",
+          "tests": [
+            "symbol_trace reports callers and callees with depth and limits on supported languages",
+            "code_impact maps a git diff to affected symbols, files and test hints",
+            "tools/list snapshot, surface pin and 7 prefix hashes re-pinned on purpose; no memory or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T175"
+          ],
+          "r": "R450",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Read-once fs_read: optional content-hash guard returns unchanged true with no body when the file hash matches, plus optional compact head/tail mode with the full file left in the artifact store; adds 0 tools",
+          "tests": [
+            "unchanged file returns unchanged true and no body when the sent sha256 matches",
+            "compact mode keeps the complete original in the artifact store and says how to read it",
+            "schema change re-pins tools/list snapshot and 7 prefix hashes; no memory or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T176"
+          ],
+          "r": "R451",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Extend agent_efficiency_verify_grounding to check path:line ranges, cited URLs against artifacts/http traces and outcome ids in the ledger, and flag unsupported sentences; deterministic and offline; adds 0 tools",
+          "tests": [
+            "a path:line outside the file or a missing file is reported as unsupported",
+            "a URL and outcome id that resolves in the ledger pass; a made-up one fails",
+            "tools/list snapshot and 7 prefix hashes re-pinned on purpose; no memory or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T177"
+          ],
+          "r": "R452",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Compressed repo pack tool: repo_pack packs a workspace or sandbox directory into one AI-friendly artifact with ignore rules, line ranges, sizes and symbol skeleton, with token estimate and existing artifact read/grep; adds 1 tool",
+          "tests": [
+            "repo_pack respects sandbox and path rules and stores the complete pack as an artifact",
+            "packed output is smaller than raw concatenation on a measured sample and says the real numbers",
+            "tools/list snapshot, surface pin and 7 prefix hashes re-pinned on purpose; no memory or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T178"
+          ],
+          "r": "R453",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Compaction faithfulness blind set: new frozen measurement set and harness with hash sidecar and first-run publication comparing model answers from compacted or trimmed results against full results with Wilson intervals; adds 0 tools",
+          "tests": [
+            "new set file and sidecar are frozen before the first run and no existing set is edited",
+            "harness records prompt, model, accuracy, interval and token counts for full and compact inputs",
+            "no tools/list byte, memory, prefix hash or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T179"
+          ],
+          "r": "R454",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Memory consolidation and conflict report: add memory_consolidate read-only by default (near-duplicates, active contradictions, stale and superseded chains) with apply only on explicit keys after dry run; adds 1 tool",
+          "tests": [
+            "read-only mode writes nothing and reports duplicate, conflict and superseded groups",
+            "apply needs explicit keys and a dry-run preview; memory_search still hides superseded by default",
+            "touches memory: held out with the memory/vector chat; tools/list re-pinned on purpose"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T180"
+          ],
+          "r": "R455",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Accessibility snapshot mode on browser_inspect: mode aria returns role, name, state and element refs with a node cap and maxChars; current DOM text mode stays default; adds 0 tools",
+          "tests": [
+            "aria mode returns a bounded accessibility tree with refs and respects maxChars",
+            "default and existing inspect output stay unchanged",
+            "schema change re-pins tools/list snapshot and 7 prefix hashes; no memory or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T181"
+          ],
+          "r": "R456",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Upstream bridge audit tool: mcp_bridge_audit lists configured upstreams, scans cached tools/list descriptions and instructions with existing injection/poison rules, diffs pinned hashes and reports changed or new tools; adds 1 tool",
+          "tests": [
+            "audit reports pinned hash, changed, new and removed tools per upstream",
+            "injection finding in a description is surfaced with the rule and upstream name",
+            "tools/list snapshot, surface pin and 7 prefix hashes re-pinned on purpose; no memory or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T182"
+          ],
+          "r": "R457",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Model-graded rubric evaluation tool: eval_judge sends a caller rubric and draft through a configured inference provider, records judge model, prompt hash, score, reasons and evidence, and marks outcome source eval_judge; adds 1 tool",
+          "tests": [
+            "eval_judge records model, prompt hash, rubric, score and evidence with no secret in the receipt",
+            "without a configured provider it returns a clear error and no invented score",
+            "tools/list snapshot, surface pin and 7 prefix hashes re-pinned on purpose; no memory or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T183"
+          ],
+          "r": "R458",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Package existence guard: package_verify checks npm or PyPI registry metadata for a package name, returns existence, latest version, age and near-match suggestion, and never installs or blocks by itself; adds 1 tool",
+          "tests": [
+            "known package returns exists with version and age; a made-up name returns missing with suggestions",
+            "offline or registry error returns a clear error and no false exists result",
+            "tools/list snapshot, surface pin and 7 prefix hashes re-pinned on purpose; no memory or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T184"
+          ],
+          "r": "R459",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Federated GitHub MCP recipe: dated operator note and setup example for connecting official GitHub MCP through mcp_bridge with narrow toolset URL or X-MCP-Toolsets, /readonly where possible, secret store auth and untrusted marking; adds 0 tools",
+          "tests": [
+            "note names toolset selection, /readonly and secret placement with sources read 2026-12-22",
+            "note states issue and PR text is untrusted and carries no credential values",
+            "docs only; no tools/list byte, memory, prefix hash or site change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
+        },
+        {
+          "taskIds": [
+            "T185"
+          ],
+          "r": "R460",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision: web search provider adapter web_search with pluggable self-hosted or operator-key provider, bounded snippets, pagination, untrusted marking and token cap; adds 1 tool only if approved",
+          "tests": [
+            "owner chooses provider and credential policy before build",
+            "no key is bundled and paid providers are named as paid",
+            "if built, tools/list snapshot and 7 prefix hashes re-pinned on purpose"
+          ],
+          "gates": []
+        },
+        {
+          "taskIds": [
+            "T186"
+          ],
+          "r": "R461",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision: live library docs lookup docs_resolve and docs_query using operator-configured docs index or version-pinned docs URL, ranked excerpts with source links; adds 2 tools only if approved",
+          "tests": [
+            "owner chooses external docs index or URL-only mode before build",
+            "no key is bundled; hosted index limits are stated",
+            "if built, tools/list snapshot and 7 prefix hashes re-pinned on purpose"
+          ],
+          "gates": []
+        },
+        {
+          "taskIds": [
+            "T187"
+          ],
+          "r": "R462",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision: opt-in automatic session capture from recent trace calls and results into compressed memory observations with private block exclusion, redaction and retention switch; adds 0 tools",
+          "tests": [
+            "owner sets privacy and retention rule before build",
+            "default is off; private blocks are excluded before storage and no secrets are stored",
+            "touches memory: coordinated with memory/vector chat; no site change"
+          ],
+          "gates": []
+        }
+      ],
+      "fixes": [],
+      "notes": "Round 40 competitive research is recorded in console/docs/research/round40-2026-12.md (sources read 2026-12-22; starting main 7256afa5). 15 candidates T173-T187 (R448-R462): 12 build-queue tasks T173-T184 with planned=true and status planned, and 3 owner decisions T185-T187 with planned=false and status owner_decision. R447/T172 were already used on main, so this round starts at T173/R448. Classes in the build queue: 4 guard/test (T176, T178, T181, T183) and 8 metadata/adopt (T173, T174, T175, T177, T179, T180, T182, T184); the 3 owner decisions are metadata/adopt (T185-T187); no evidence/docs or process/CI rows. Estimated registry growth if all planned tasks land: about 9 MCP tools (382 to about 391) in existing groups, with 5 planned tasks changing no tool (T175, T176, T178, T180, T184). Parallel-safety: T173, T174, T175, T176, T177, T180, T181, T182 and T183 touch tools/list bytes, surface snapshot and 7 prefix hashes and need a deliberate surface re-pin; T179 and T187 touch memory and are held out with the memory/vector chat; T178 and T184 are safe in parallel; owner decisions T185 and T186 touch tools/list only if approved. No version, tool count today, host count, profile count, suite count, threshold, prefix hash, budget, gate, workflow or site change in this delivery; existing rows were not changed."
     }
   ]
 }

@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Round 40 competitive research plan (T173-T187 / R448-R462)
+
+- Add `console/docs/research/round40-2026-12.md` with a landscape table of 40+ directory and server sources read 2026-12-22, a gap analysis against the 52 groups, and 15 candidates (12 planned build-queue tasks T173-T184 and 3 owner decisions T185-T187), add round 40 to `console/docs/continuous-improvement-tasks.json` without changing older rows, and add `console/docs/proof/r40-competitive-research.md`; the plan favours about 9 new tools over 12 planned tasks and 5 tasks with no tool change, with no product code, version 0.1.75, 382 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, threshold, prefix hash, budget, gate, workflow or site change.
+
 ### Update download integrity checks (R433)
 
 - Verify auto-update tarballs before unpacking: refuse empty, truncated or oversized (new 256 MiB cap `AUTO_UPDATE_MAX_ARCHIVE_BYTES`) downloads before hashing, fetch the release SHA-256 from the GitHub Releases API (asset `digest` or a `SHA256SUMS` asset), validate it as exactly 64 hex characters, compare it with the downloaded bytes, and on mismatch delete the temp file, keep the running version and `current` untouched, write one `download failed: tarball sha256 mismatch ...; old version kept` log line and expose `sourceUrl`, `expectedSha256`, `actualSha256` and `checksumStatus` in `update --status` / `--status --json`; missing checksum warns and continues in documented compat mode (`AGENT_ENV_AUTO_UPDATE_REQUIRE_CHECKSUM=1` makes it strict/refuse), `.github/workflows/release.yml` writes `release/SHA256SUMS` with the npm tarball and codeload source archive digests next to `npm-tarball.sha256`, and offline tests cover all cases in existing `console/tests/restart-continuity.test.ts` (88 suites stay 88, 382 tools in 52 groups, 20 hosts, 7 profiles, setup defaults, 12 h update cadence and version 0.1.75 unchanged). Proof: `console/docs/proof/r433-update-checksum.md`.
