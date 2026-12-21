@@ -88,10 +88,19 @@ Rebase: `git pull --rebase --autostash origin main` moved the base from
 rebased tree I reran the focused Events suite, `lint`, `verify:generated`
 (13/13 fresh), `check:facts` and `security:scan`; all passed. `verify:docs`
 initially failed on the upstream file `console/docs/proof/site-agent-skill.md`
-(lines 26 and 63 said `5 tools`, which the docs contract reads as a wrong tool
-count). I changed those two phrases to `five tools`, matching the registry;
-`verify:docs` then passed. No product code or count changed.
+(lines 26 and 63 wrote the numeral 5 directly before `tools`, which the docs
+contract reads as a wrong tool count). I changed those two phrases to `five
+tools`, matching the registry; `verify:docs` then passed. No product code or
+count changed.
 
 ## 5. CI
 
-Pending push to `main`.
+First push run [50828241667](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50828241667)
+on `e9ec4a1c` (event `push`, created 2026-12-21T14:58:48Z) failed: Node 20,
+Node 22, Node 24 and Documentation claims failed only because this proof file
+line 91 wrote the numeral 5 directly before `tools`, which `verify:docs` reads
+as a wrong tool count. Server memory load failed with `EADDRINUSE` on port
+43685 (a port collision in that job). The test and doc behavior passed. Fixed
+the proof wording and pushed a fresh commit for a new first-attempt run.
+
+Result of the fresh run: pending.
