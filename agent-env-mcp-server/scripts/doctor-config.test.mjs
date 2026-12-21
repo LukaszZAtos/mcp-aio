@@ -1203,12 +1203,28 @@ test('R197 doctor --host uses the versioned host matrix for Kiro, Inspector, Cla
   try {
     const port = await freePort()
     const env = cleanEnv(home, { HOME: home, AGENT_ENV_MCP_URL: `http://127.0.0.1:${port}/mcp` })
+    const expectedCheckedAt = {
+      'claude-code': '2026-12-21',
+      codex: '2026-12-21',
+      inspector: '2026-12-21',
+      vscode: '2026-12-21',
+      windsurf: '2026-12-19',
+      openclaw: '2026-12-21',
+      opencode: '2026-12-21',
+      antigravity: '2026-12-21',
+      kiro: '2026-12-18',
+      cursor: '2026-12-18',
+      'grok-build': '2026-12-18',
+      postman: '2026-12-18',
+      'microsoft-365-copilot': '2026-12-18',
+    }
     const reportFor = (host) => {
       const result = run(['doctor', '--host', host, '--json'], env)
       assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
       const report = JSON.parse(result.stdout)
       assert.equal(report.hostMatrix.host, host)
-      assert.equal(report.hostMatrix.checkedAt, ['claude-code', 'codex', 'windsurf'].includes(host) ? '2026-12-19' : '2026-12-18')
+      assert.equal(report.hostMatrix.checkedAt, expectedCheckedAt[host], `${host} checkedAt`)
+      assert.ok(report.hostMatrix.checkedAt >= (report.hostMatrix.coversThrough ?? report.hostMatrix.checkedAt), `${host} row is not older than its coversThrough`)
       assert.ok(report.lines.some((item) => item.label === 'host support' && item.status === 'ok'), `${host} prints the matrix support line`)
       return report
     }
@@ -1275,16 +1291,16 @@ test('R197 doctor --host uses the versioned host matrix for Kiro, Inspector, Cla
     assert.equal(vscode.hostMatrix.support.clientCredentials, 'no')
     assert.equal(vscode.hostMatrix.support.events, 'no')
     assert.equal(vscode.hostMatrix.defaultProtocolEra, 'legacy')
-    assert.equal(vscode.hostMatrix.verifiedVersion, '1.149.0')
+    assert.equal(vscode.hostMatrix.verifiedVersion, '1.151.1')
 
     const windsurf = reportFor('windsurf')
     assert.equal(windsurf.hostMatrix.name, 'Devin Desktop')
     assert.equal(windsurf.hostMatrix.verifiedVersion, '3.17.16')
 
     for (const [host, verified, era] of [
-      ['openclaw', '2026.12.15', 'legacy'],
-      ['opencode', '2.5.1', 'auto'],
-      ['antigravity', 'App 2.39.0 / CLI 1.5.29', 'auto'],
+      ['openclaw', '2026.12.17', 'legacy'],
+      ['opencode', '2.6.4', 'auto'],
+      ['antigravity', 'App 2.39.0 / CLI 1.6.1', 'auto'],
       ['grok-build', '2.0.15', 'legacy'],
       ['postman', '12.40.2', 'auto'],
       ['microsoft-365-copilot', '2026-12-09', 'unknown'],
