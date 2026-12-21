@@ -42,4 +42,8 @@ Rebase: `git pull --rebase origin main` moved the base to `36635ac2` (upstream R
 
 ## 4. CI
 
-Pending after commit and push to `main`.
+Push to `main` started [ci.yml run 50821218868](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50821218868)
+for commit `c6d23f43` (event `push`, created 2026-12-21T14:22:22Z).
+Result: **success**, all **23/23 jobs completed with success**, 0 failed.
+No manual `workflow_dispatch` was needed. No deploy workflow or site was
+changed.
