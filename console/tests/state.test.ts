@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, truncate, utimes, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, truncate, utimes, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
@@ -2225,6 +2225,185 @@ let sourceHome = ''
   assert.equal(facts.isContradictingFact('The city is New York.', 'The city is New York City.'), false, 'an added tail word is not a contradiction')
 
   console.log('PASS R344 memory save dedupe, contradiction supersede, search flag, topic negatives and threshold boundaries')
+}
+
+// R428: memory_get and memory_search report stale workspace paths without
+// changing ranking, stored values on read, or the frozen recall set.
+{
+  const ws = join(root, 'memory-r428-workspace')
+  await mkdir(join(ws, 'docs'), { recursive: true })
+  await mkdir(join(ws, 'src/config'), { recursive: true })
+  await mkdir(join(ws, 'src/new'), { recursive: true })
+  await mkdir(join(ws, 'src/old'), { recursive: true })
+  await mkdir(join(ws, 'legacy'), { recursive: true })
+  await mkdir(join(ws, 'archive'), { recursive: true })
+  await writeFile(join(ws, 'docs/guide.md'), 'Fresh guide alpha\n', 'utf8')
+  await writeFile(join(ws, 'src/config/app.ts'), 'export const mode = "alpha"\n', 'utf8')
+  await writeFile(join(ws, 'src/old/deleted.ts'), 'export const removed = "beta"\n', 'utf8')
+  await writeFile(join(ws, 'legacy/report.md'), 'legacy report alpha\n', 'utf8')
+
+  const registerWorkspaceTools = (
+    memory: MemoryStore,
+    workspaceDir: string,
+  ): ((name: string, args: Record<string, any>) => Promise<Record<string, any>>) => {
+    type ToolReply = { content: Array<{ type: string; text: string }>; structuredContent?: Record<string, unknown> }
+    const handlers = new Map<string, (args: Record<string, any>) => Promise<ToolReply>>()
+    const fakeServer = {
+      registerTool(
+        name: string,
+        _definition: unknown,
+        handler: (args: Record<string, any>) => Promise<ToolReply>,
+      ): void {
+        handlers.set(name, handler)
+      },
+    }
+    registerMemoryTools(fakeServer as never, memory, { workspaceDir } as never, {
+      agent: 'r428-agent',
+      sessionId: 'r428-session',
+    } as never)
+    return async (name: string, args: Record<string, any>): Promise<Record<string, any>> => {
+      const handler = handlers.get(name)
+      assert.ok(handler, `missing tool handler ${name}`)
+      const reply = await handler!(args)
+      return JSON.parse(reply.content[0]!.text) as Record<string, any>
+    }
+  }
+
+  const memory = new MemoryStore(join(root, 'memory-r428'))
+  await memory.init()
+  const call = registerWorkspaceTools(memory, ws)
+
+  // Fresh hit: stale flag is off, no stale hint, existing fields stay present.
+  await call('memory_set', {
+    key: 'r428/fresh',
+    value: 'The guide lives in `docs/guide.md` and covers setup.',
+  })
+  const freshGet = await call('memory_get', { key: 'r428/fresh' })
+  assert.equal(freshGet.stale, false)
+  assert.equal(freshGet.staleHint, null)
+  assert.equal(freshGet.record.key, 'r428/fresh')
+  assert.equal(freshGet.record.value, 'The guide lives in `docs/guide.md` and covers setup.')
+  assert.equal('pathRefs' in freshGet.record, false, 'internal fingerprints are not part of the tool result')
+  const freshSearch = await call('memory_search', { query: 'guide lives', detail: 'full' })
+  const freshHit = (freshSearch.hits as Array<Record<string, any>>).find((hit) => hit.key === 'r428/fresh')
+  assert.ok(freshHit, 'fresh note must be searchable')
+  assert.equal(freshHit!.stale, false)
+  assert.equal(freshHit!.staleHint, null)
+  assert.ok(String(freshHit!.excerpt).includes('guide'))
+  assert.equal(typeof freshHit!.score, 'number')
+
+  // Moved file: same name and content under another directory returns the new path.
+  await call('memory_set', {
+    key: 'r428/moved',
+    value: 'The config lives in `src/config/app.ts` and sets alpha.',
+  })
+  await rename(join(ws, 'src/config/app.ts'), join(ws, 'src/new/app.ts'))
+  const movedGet = await call('memory_get', { key: 'r428/moved' })
+  assert.equal(movedGet.stale, true)
+  assert.match(String(movedGet.staleHint), /stored path "src\/config\/app\.ts" moved to "src\/new\/app\.ts"/)
+  assert.ok(movedGet.record.value.includes('src/config/app.ts'), 'read stays read-only and keeps the stored value')
+  assert.ok(movedGet.record.value.includes('sets alpha'))
+  const movedSearch = await call('memory_search', { query: 'config lives', detail: 'full' })
+  const movedHit = (movedSearch.hits as Array<Record<string, any>>).find((hit) => hit.key === 'r428/moved')
+  assert.ok(movedHit, 'stale note must stay in search results')
+  assert.equal(movedHit!.stale, true)
+  assert.match(String(movedHit!.staleHint), /src\/new\/app\.ts/)
+  assert.ok(String(movedHit!.excerpt).includes('sets alpha'))
+  const compactMoved = await call('memory_search', { query: 'r428/moved' })
+  const compactMovedHit = (compactMoved.hits as Array<Record<string, any>>).find((hit) => hit.key === 'r428/moved')
+  assert.ok(compactMovedHit)
+  assert.equal(compactMovedHit!.stale, true)
+  assert.match(String(compactMovedHit!.staleHint), /src\/new\/app\.ts/)
+  assert.equal(compactMovedHit!.id, 'r428/moved')
+  assert.equal(compactMovedHit!.title, 'r428/moved')
+  assert.equal(typeof compactMovedHit!.score, 'number')
+
+  // Re-saving from the new location refreshes the stored path.
+  await call('memory_set', {
+    key: 'r428/moved',
+    value: 'The config lives in `src/new/app.ts` and sets alpha.',
+  })
+  const refreshedGet = await call('memory_get', { key: 'r428/moved' })
+  assert.equal(refreshedGet.stale, false)
+  assert.equal(refreshedGet.staleHint, null)
+  assert.match(String(refreshedGet.record.value), /src\/new\/app\.ts/)
+  assert.doesNotMatch(String(refreshedGet.record.value), /src\/config\/app\.ts/)
+
+  // Saving the same note text again also refreshes a moved stored path.
+  await writeFile(join(ws, 'src/config/same.ts'), 'export const same = true\n', 'utf8')
+  await call('memory_set', {
+    key: 'r428/moved-same',
+    value: 'Same file `src/config/same.ts` stays tracked.',
+  })
+  await rename(join(ws, 'src/config/same.ts'), join(ws, 'src/new/same.ts'))
+  await call('memory_set', {
+    key: 'r428/moved-same',
+    value: 'Same file `src/config/same.ts` stays tracked.',
+  })
+  const sameRefreshed = await call('memory_get', { key: 'r428/moved-same' })
+  assert.equal(sameRefreshed.stale, false)
+  assert.match(String(sameRefreshed.record.value), /src\/new\/same\.ts/)
+
+  // Deleted file: one plain sentence says it is gone and the snippet stays.
+  await call('memory_set', {
+    key: 'r428/gone',
+    value: 'The removed helper in `src/old/deleted.ts` returns beta.',
+  })
+  await rm(join(ws, 'src/old/deleted.ts'))
+  const goneGet = await call('memory_get', { key: 'r428/gone' })
+  assert.equal(goneGet.stale, true)
+  assert.match(String(goneGet.staleHint), /stored path "src\/old\/deleted\.ts" is gone/)
+  assert.doesNotMatch(String(goneGet.staleHint), /moved to/)
+  assert.ok(goneGet.record.value.includes('returns beta'))
+  assert.ok(goneGet.record.value.includes('src/old/deleted.ts'))
+  const goneSearch = await call('memory_search', { query: 'removed helper', detail: 'full' })
+  const goneHit = (goneSearch.hits as Array<Record<string, any>>).find((hit) => hit.key === 'r428/gone')
+  assert.ok(goneHit)
+  assert.equal(goneHit!.stale, true)
+  assert.match(String(goneHit!.staleHint), /is gone/)
+  assert.ok(String(goneHit!.excerpt).includes('beta'), 'snippet stays in the search hit')
+
+  // Same name with different content is not called the same file.
+  await call('memory_set', {
+    key: 'r428/different',
+    value: 'Legacy report at `legacy/report.md` says alpha.',
+  })
+  await rm(join(ws, 'legacy/report.md'))
+  await writeFile(join(ws, 'src/old/report.md'), 'different content beta\n', 'utf8')
+  const differentGet = await call('memory_get', { key: 'r428/different' })
+  assert.equal(differentGet.stale, true)
+  assert.match(String(differentGet.staleHint), /is gone/)
+  assert.doesNotMatch(String(differentGet.staleHint), /src\/old\/report\.md/)
+
+  // A rename recorded in git is followed even when the stored path has no sibling copy.
+  const gitWs = join(root, 'memory-r428-git')
+  await mkdir(join(gitWs, 'docs'), { recursive: true })
+  await writeFile(join(gitWs, 'docs/old-name.md'), 'Renamed guide content\n', 'utf8')
+  const runGit = (args: string[]): Promise<void> => new Promise((resolve, reject) => {
+    const child = spawn('git', ['-C', gitWs, '-c', 'user.name=R428 Test', '-c', 'user.email=r428@example.test', ...args], { stdio: 'ignore' })
+    child.once('error', reject)
+    child.once('exit', (code) => code === 0 ? resolve() : reject(new Error(`git ${args.join(' ')} exited ${code}`)))
+  })
+  await runGit(['init', '-q'])
+  await runGit(['add', 'docs/old-name.md'])
+  await runGit(['commit', '-q', '-m', 'add old name'])
+  const gitMemory = new MemoryStore(join(root, 'memory-r428-git-store'))
+  await gitMemory.init()
+  const gitCall = registerWorkspaceTools(gitMemory, gitWs)
+  await gitCall('memory_set', {
+    key: 'r428/git-moved',
+    value: 'The guide is `docs/old-name.md` with rename history.',
+  })
+  await runGit(['mv', 'docs/old-name.md', 'docs/new-name.md'])
+  await runGit(['commit', '-q', '-m', 'rename guide'])
+  const gitGet = await gitCall('memory_get', { key: 'r428/git-moved' })
+  assert.equal(gitGet.stale, true)
+  assert.match(String(gitGet.staleHint), /stored path "docs\/old-name\.md" moved to "docs\/new-name\.md"/)
+
+  assert.equal((await memory.get('r428/moved'))?.pathRefs?.[0]?.path, 'src/new/app.ts')
+  assert.equal((await memory.list()).length, 5, 'no extra note was created by path refresh')
+  assert.equal((await gitMemory.list()).length, 1, 'git rename test uses one note')
+  console.log('PASS R428 stale memory path hints: moved, gone, fresh, re-save refresh, different-content same-name and git rename')
 }
 
 await rm(root, { recursive: true, force: true })

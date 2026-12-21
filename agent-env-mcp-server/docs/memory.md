@@ -134,14 +134,10 @@ npm run bench:memory                 # the older search-only benchmark
 
 The fixtures are written into a temporary directory and removed afterwards, so
 they never touch real memory. `bench:storage` uses the real `MemoryStore` and
-<<<<<<< Updated upstream
 `TraceStore`; the JSON side runs with `AGENT_ENV_STORAGE_BACKEND=json`. Results
 from the reference run are saved in `proof/storage-bench-before.json` and
-`proof/storage-bench-after.json`; pass `--out <file>` to write a new run.
-=======
-`TraceStore`; the JSON side runs with `AGENT_ENV_STORAGE_BACKEND=json`. Pass
-`--out <file>` to save the raw JSON results.
->>>>>>> Stashed changes
+`proof/storage-bench-after.json`; pass `--out <file>` to write a new run or
+save raw JSON results.
 
 Measured on the development VM (Linux x86-64, Node 24.22.1, shared runner,
 1000/10000/100000 notes; timings are noisy on a shared runner):
@@ -180,6 +176,29 @@ There is **no vector index** yet, and that is deliberate: ranking fixes
 relevance at the sizes a session reaches, and semantic recall is a separate
 decision that needs an embedding provider. This index only removes the linear
 file-read cost; it does not change what matches.
+
+## Stale workspace path hints (R428)
+
+`memory_get` and `memory_search` check workspace paths cited in a note value
+(backticked paths such as a workspace source file, plus plain relative paths
+with a file extension). Existing paths keep the result fresh: `memory_get` returns
+`stale: false` and `staleHint: null`, and every compact and full
+`memory_search` hit carries the same two fields next to its existing fields.
+
+When a cited path no longer exists, the result sets `stale: true` and gives one
+plain sentence in `staleHint`. The sentence names the nearest current path when
+the move is obvious: a same-name file under the workspace with the same stored
+size and SHA-256 content fingerprint, or a rename recorded in local git. A
+same-name file with different content is never called the same file. When
+nothing matches, the sentence says the stored path is gone; the stored value
+and the search snippet stay intact and the path is never invented.
+
+The lookup is read-only and offline: it uses only the local workspace and local
+git, with no network, and it does not change ranking, tool count, the frozen
+recall set or its thresholds. `memory_set` refreshes the stored path when the
+same note is saved again from the new location (including saving the same text
+after the path moved). Internal path fingerprints live only in the memory
+record on disk; tool results keep all existing fields unchanged.
 
 ## What is not included
 

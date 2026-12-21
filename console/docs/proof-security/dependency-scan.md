@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 113 |
+| Medium findings | 114 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 388 |
-| Source lines scanned | 196485 |
+| Source files scanned | 389 |
+| Source lines scanned | 196947 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 125 |
 | `shell: false` occurrences | 28 |
-| Files importing `node:child_process` | 52 |
+| Files importing `node:child_process` | 53 |
 
 ## High findings
 
@@ -40,6 +40,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `agent-env-mcp-server/src/git/pull-request.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/git/service.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/lib/docker.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/lib/memory-paths.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/runtime/processes.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/sandbox/runner.ts:17` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/setup-installer.ts:8` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |

@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from 'n
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { mergePathRefs, pathRefsForValue, pathTemplate, type StoredPathRef } from '../lib/memory-paths.js'
 import { createReflectionTarget } from './reflection-write.js'
 import { withLock } from '../lib/lock.js'
 import {
@@ -22,6 +23,7 @@ import {
 interface MemoryWriteMeta {
   author?: string | null
   sessionId?: string | null
+  workspaceDir?: string | null
   reflection?: {
     id: string
     recovering: boolean
@@ -41,6 +43,8 @@ export interface MemoryRecord {
   updatedAt: string
   /** Key of the newer fact that superseded this note, or null while active. */
   supersededBy: string | null
+  /** Internal fingerprints for workspace paths cited in the value. */
+  pathRefs?: StoredPathRef[]
 }
 
 export interface MemorySearchHit {
@@ -100,6 +104,16 @@ function normalizeMemoryRecord(parsed: unknown): MemoryRecord | null {
   const author = typeof obj.author === 'string' && obj.author.trim() ? obj.author.trim() : null
   const authors = normalizeStringList(obj.authors, false)
   if (author && !authors.includes(author)) authors.push(author)
+  const pathRefs = Array.isArray(obj.pathRefs)
+    ? obj.pathRefs
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object' && !Array.isArray(entry))
+        .map((entry) => ({
+          path: typeof entry.path === 'string' ? entry.path.trim().replace(/\\/g, '/') : '',
+          size: typeof entry.size === 'number' && Number.isFinite(entry.size) && entry.size >= 0 ? entry.size : -1,
+          sha256: typeof entry.sha256 === 'string' ? entry.sha256.trim() : '',
+        }))
+        .filter((entry) => entry.path && entry.size >= 0 && entry.sha256.length === 64)
+    : []
   const now = new Date(0).toISOString()
   return {
     ...(typeof obj.lastReflectionWrite === 'string' ? { lastReflectionWrite: obj.lastReflectionWrite } : {}),
@@ -112,6 +126,7 @@ function normalizeMemoryRecord(parsed: unknown): MemoryRecord | null {
     createdAt: typeof obj.createdAt === 'string' && obj.createdAt ? obj.createdAt : now,
     updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt ? obj.updatedAt : now,
     supersededBy: typeof obj.supersededBy === 'string' && obj.supersededBy.trim() ? obj.supersededBy.trim() : null,
+    ...(pathRefs.length > 0 ? { pathRefs } : {}),
   }
 }
 
@@ -278,7 +293,13 @@ export class MemoryStore {
       const all = await this.readRecords(true)
       const active = all.filter((record) => !record.supersededBy && record.key !== normalized)
       const author = meta?.author ?? existing?.author ?? null
+      const workspaceDir = meta?.workspaceDir?.trim() || undefined
+      const incomingPathRefs = await pathRefsForValue(value, workspaceDir)
       const incomingTags = normalizeStringList(tags, true)
+      const withoutPathRefs = <T extends MemoryRecord>(record: T): Omit<T, 'pathRefs'> => {
+        const { pathRefs: _internalPathRefs, ...rest } = record
+        return rest
+      }
       const prepare = async (record: MemoryRecord, previous: MemoryRecord | null) => {
         if (meta?.reflection) {
           await meta.reflection.prepare(record.key, previous)
@@ -324,9 +345,16 @@ export class MemoryStore {
         }
       }
 
-      if (mode === 'overwrite' && existing && !existing.supersededBy && areDuplicateFacts(existing.value, value)) {
+      if (
+        mode === 'overwrite' && existing && !existing.supersededBy &&
+        incomingPathRefs.length > 0 && existing.value !== value &&
+        pathTemplate(existing.value, workspaceDir) === pathTemplate(value, workspaceDir)
+      ) {
+        const nextPathRefs = await mergePathRefs(existing.pathRefs, value, workspaceDir)
         const record: MemoryRecord = {
-          ...existing,
+          ...withoutPathRefs(existing),
+          value,
+          ...(nextPathRefs.length > 0 ? { pathRefs: nextPathRefs } : {}),
           tags: unionStrings(existing.tags, incomingTags),
           author,
           authors: author ? unionStrings(existing.authors, [author]) : existing.authors,
@@ -341,7 +369,38 @@ export class MemoryStore {
           duplicate: true,
           duplicateOf: existing.key,
           superseded: [],
-          message: `Duplicate fact: kept existing memory note "${existing.key}" and updated its updatedAt; no new entry was created.`,
+          message: `Duplicate fact: kept existing memory note "${existing.key}" and refreshed its stored path; no new entry was created.`,
+        }
+      }
+
+      if (mode === 'overwrite' && existing && !existing.supersededBy && areDuplicateFacts(existing.value, value)) {
+        const pathRefresh =
+          incomingPathRefs.length > 0 &&
+          existing.value !== value &&
+          pathTemplate(existing.value, workspaceDir) === pathTemplate(value, workspaceDir)
+        const nextValue = pathRefresh ? value : existing.value
+        const nextPathRefs = await mergePathRefs(existing.pathRefs, nextValue, workspaceDir)
+        const record: MemoryRecord = {
+          ...withoutPathRefs(existing),
+          ...(pathRefresh ? { value: nextValue } : {}),
+          ...(nextPathRefs.length > 0 ? { pathRefs: nextPathRefs } : {}),
+          tags: unionStrings(existing.tags, incomingTags),
+          author,
+          authors: author ? unionStrings(existing.authors, [author]) : existing.authors,
+          sessionId: meta?.sessionId ?? existing.sessionId,
+          updatedAt: nextTimestamp(existing.updatedAt),
+        }
+        await prepare(record, existing)
+        await writeFileAtomic(filePath, JSON.stringify(record, null, 2))
+        return {
+          record,
+          action: 'duplicate',
+          duplicate: true,
+          duplicateOf: existing.key,
+          superseded: [],
+          message: pathRefresh
+            ? `Duplicate fact: kept existing memory note "${existing.key}" and refreshed its stored path; no new entry was created.`
+            : `Duplicate fact: kept existing memory note "${existing.key}" and updated its updatedAt; no new entry was created.`,
         }
       }
 
@@ -352,8 +411,16 @@ export class MemoryStore {
           .sort((a, b) => b.similarity - a.similarity || b.record.updatedAt.localeCompare(a.record.updatedAt))[0]
         if (duplicate) {
           const target = duplicate.record
+          const pathRefresh =
+            incomingPathRefs.length > 0 &&
+            target.value !== value &&
+            pathTemplate(target.value, workspaceDir) === pathTemplate(value, workspaceDir)
+          const nextValue = pathRefresh ? value : target.value
+          const nextPathRefs = await mergePathRefs(target.pathRefs, nextValue, workspaceDir)
           const updated: MemoryRecord = {
-            ...target,
+            ...withoutPathRefs(target),
+            ...(pathRefresh ? { value: nextValue } : {}),
+            ...(nextPathRefs.length > 0 ? { pathRefs: nextPathRefs } : {}),
             tags: unionStrings(target.tags, incomingTags),
             author: target.author ?? author,
             authors: author ? unionStrings(target.authors, [author]) : target.authors,
@@ -368,7 +435,9 @@ export class MemoryStore {
             duplicate: true,
             duplicateOf: target.key,
             superseded: [],
-            message: `Duplicate fact: kept existing memory note "${target.key}" and updated its updatedAt; no new entry for "${normalized}" was created.`,
+            message: pathRefresh
+              ? `Duplicate fact: kept existing memory note "${target.key}" and refreshed its stored path; no new entry for "${normalized}" was created.`
+              : `Duplicate fact: kept existing memory note "${target.key}" and updated its updatedAt; no new entry for "${normalized}" was created.`,
           }
         }
       }
@@ -393,6 +462,7 @@ export class MemoryStore {
       )
       const nextValue =
         mode === 'append' && replacedExisting ? `${replacedExisting.value.trimEnd()}\n\n${value}` : value
+      const nextPathRefs = await mergePathRefs(replacedExisting?.pathRefs, nextValue, workspaceDir)
       const record: MemoryRecord = {
         key: targetKey,
         value: nextValue,
@@ -403,6 +473,7 @@ export class MemoryStore {
         createdAt: replacedExisting?.createdAt ?? now,
         updatedAt: now,
         supersededBy: mode === 'append' ? replacedExisting?.supersededBy ?? null : null,
+        ...(nextPathRefs.length > 0 ? { pathRefs: nextPathRefs } : {}),
       }
 
       const superseded: string[] = []

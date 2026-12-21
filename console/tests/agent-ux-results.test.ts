@@ -238,7 +238,7 @@ async function main(): Promise<void> {
     const compactSearch = await call('memory_search', { query: 'Representative', limit: 2 })
     assert.equal(compactSearch.result.isError, undefined, compactSearch.text)
     assert.equal(compactSearch.json.detail, 'compact')
-    assert.deepEqual(Object.keys(compactSearch.json.hits[0]).sort(), ['id', 'key', 'score', 'supersededBy', 'title'])
+    assert.deepEqual(Object.keys(compactSearch.json.hits[0]).sort(), ['id', 'key', 'score', 'stale', 'staleHint', 'supersededBy', 'title'])
     const fullSearch = await call('memory_search', { query: 'Representative', limit: 1, detail: 'full' })
     assert.ok(typeof fullSearch.json.hits[0].excerpt === 'string')
     assert.ok(Array.isArray(fullSearch.json.hits[0].tags))

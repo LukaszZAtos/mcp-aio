@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Stale workspace path hints in memory results (R428 / T156)
+
+- Add read-only stale workspace path hints to `memory_get` and `memory_search` (compact and full hits): a `stale` flag plus one plain sentence in `staleHint` names the nearest current path from a same-name, same-size/SHA-256 content match or a local git rename, or says the stored path is gone and keeps the stored value and snippet; `memory_set` refreshes the stored path when the same entry is saved again from the new location. Offline temp-workspace tests in existing `console/tests/state.test.ts` (88 suites stay 88) cover moved, gone, fresh, re-save, same-name/different-content and git rename cases; no new tool, no ranking change, no vector/index, corpus or frozen recall set change, and 382 tools in 52 groups, 20 hosts, 7 profiles and version 0.1.75 stay unchanged. Proof: `console/docs/proof/r428-stale-memory-path.md`.
+
 ### Round 39 research plan (T160–T172 / R433–R445)
 
 - Add `console/docs/research/round39-2026-12.md` with 13 candidate tasks (12 build-queue, one owner decision) from the 2026-12-22 MCP ecosystem read and repository weak spots, add round 39 to the task queue without a status value outside the existing schema, mark the round-38 memory recall gate tracking row R432 `in_progress` because the gate is red on main and the vector engine owner chat is still working, and add `console/docs/proof/r39-research.md`; no product code, version 0.1.75, 382 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, threshold, prefix hash or frozen recall set change.

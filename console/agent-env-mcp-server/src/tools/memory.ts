@@ -6,6 +6,12 @@ import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
+import {
+  analyzeMemoryPaths,
+  pathTemplate,
+  replaceStoredPaths,
+  type MemoryPathAnalysis,
+} from '../lib/memory-paths.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import {
   cursorField,
@@ -17,14 +23,26 @@ import {
   readPageWindow,
   resolveDetail,
 } from '../lib/tool-results.js'
-import type { MemoryStore } from '../store/memory.js'
+import type { MemoryRecord, MemoryStore } from '../store/memory.js'
+
+function publicRecord(record: MemoryRecord): Omit<MemoryRecord, 'pathRefs'> {
+  const { pathRefs: _internalPathRefs, ...rest } = record
+  return rest
+}
+
+function staleFields(analysis: MemoryPathAnalysis): { stale: boolean; staleHint: string | null } {
+  return { stale: analysis.stale, staleHint: analysis.staleHint }
+}
+
+const FRESH_ANALYSIS: MemoryPathAnalysis = { stale: false, staleHint: null, hints: [] }
 
 export function registerMemoryTools(
   server: McpServer,
   memory: MemoryStore,
-  _config: Config,
+  config: Config,
   context: AgentContext,
 ): void {
+  const workspaceDir = config?.workspaceDir?.trim() || undefined
   server.registerTool(
     'memory_set',
     {
@@ -42,13 +60,25 @@ export function registerMemoryTools(
     },
     async (args) => {
       try {
-        const result = await memory.save(args.key, args.value, args.tags, args.mode, {
+        let value = args.value
+        if (workspaceDir) {
+          const existing = await memory.get(args.key)
+          if (existing && !existing.supersededBy && pathTemplate(existing.value, workspaceDir) === pathTemplate(value, workspaceDir)) {
+            const analysis = await analyzeMemoryPaths(existing.value, workspaceDir, existing.pathRefs)
+            const moved = analysis.hints.filter((hint) => hint.status === 'moved' && hint.currentPath)
+            if (moved.length > 0) {
+              value = replaceStoredPaths(value, workspaceDir, new Map(moved.map((hint) => [hint.storedPath, hint.currentPath!])))
+            }
+          }
+        }
+        const result = await memory.save(args.key, value, args.tags, args.mode, {
           author: context.agent,
           sessionId: context.sessionId,
+          workspaceDir,
         })
         return okJson({
           id: result.record.key,
-          record: result.record,
+          record: publicRecord(result.record),
           action: result.action,
           duplicate: result.duplicate,
           duplicateOf: result.duplicateOf,
@@ -84,7 +114,8 @@ export function registerMemoryTools(
               : `Memory note "${args.key}" not found.`,
           )
         }
-        return okJson({ record })
+        const analysis = await analyzeMemoryPaths(record.value, workspaceDir, record.pathRefs)
+        return okJson({ record: publicRecord(record), ...staleFields(analysis) })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -129,15 +160,26 @@ export function registerMemoryTools(
           offset: 0,
         })
         const page = paginateItems(res.hits, pageArgs.window)
+        const analyses = workspaceDir
+          ? await Promise.all(
+              page.items.map(async (hit) => {
+                const record = await memory.get(hit.key)
+                return record
+                  ? analyzeMemoryPaths(record.value, workspaceDir, record.pathRefs)
+                  : FRESH_ANALYSIS
+              }),
+            )
+          : page.items.map(() => FRESH_ANALYSIS)
         const hits =
           detail === 'full'
-            ? page.items
-            : page.items.map((hit) => ({
+            ? page.items.map((hit, index) => ({ ...hit, ...staleFields(analyses[index] ?? FRESH_ANALYSIS) }))
+            : page.items.map((hit, index) => ({
                 id: hit.key,
                 key: hit.key,
                 title: hit.key,
                 score: hit.score,
                 supersededBy: hit.supersededBy,
+                ...staleFields(analyses[index] ?? FRESH_ANALYSIS),
               }))
         return okJson({
           hits,
