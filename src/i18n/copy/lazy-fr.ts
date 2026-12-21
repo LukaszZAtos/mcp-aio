@@ -1887,4 +1887,36 @@ export const lazyFr: LazyCopy = {
     honestTitle: 'Récupération dans les hôtes pris en charge uniquement',
     honestBody: 'Seuls les hôtes qui analysent les dossiers de compétences du projet ou prennent en charge Skills over MCP chargent la compétence à la connexion. Les autres hôtes ne la chargent pas automatiquement. Rien n’est à configurer à la main.',
   },
+  autoUpdate: {
+    eyebrow: 'Mise à jour auto · activée par défaut',
+    title: 'Il se met à jour seul et annule une mauvaise version',
+    sub: (repo: string, branch: string, hours: number, firstSeconds: number) =>
+      `Activée par défaut, sans variable à définir. Toutes les ${hours} h, il vérifie ${repo} ${branch}, construit la nouvelle version à côté de l’ancienne, la teste, bascule puis redémarre. La première vérification a lieu ${firstSeconds} s après le démarrage.`,
+    cycleTitle: 'Un cycle de mise à jour',
+    cycleIntro: (attempts: number) => `Une version en échec est tentée au maximum ${attempts} fois pour le même commit ; un nouveau commit remet le compteur à zéro.`,
+    defaultsLabel: 'Valeurs par défaut, aucune variable',
+    steps: [
+      { title: 'Vérifier la source', body: 'Demande à GitHub le dernier commit. Le même commit signifie aucun téléchargement, aucune construction et aucun redémarrage.' },
+      { title: 'Télécharger et construire', body: 'Télécharge le nouveau commit en archive HTTPS, le décompresse dans son propre dossier et le construit là. La version en cours reste intacte.' },
+      { title: 'Tester avant la bascule', body: 'Démarre la nouvelle version sur un port temporaire avec son propre dossier d’état. Elle doit répondre à /api/health avec le corps attendu avant la bascule.' },
+      { title: 'Basculer et surveiller', body: 'Bascule le lien current de façon atomique. La nouvelle version doit répondre de nouveau au contrôle de santé et réussir un vrai appel d’outil task_list par le point d’accès MCP. Sinon, l’ancienne version revient.' },
+      { title: 'Redémarrer', body: 'Ce n’est qu’après le contrôle de santé et l’appel d’outil que le processus redémarre sur la nouvelle version. Les requêtes en cours se terminent d’abord.' },
+    ],
+    exitLabel: 'code de sortie',
+    recoveryTitle: 'Si quelque chose échoue',
+    recoveryBody: 'Un échec de téléchargement, de signature, de construction, de santé ou de surveillance après la bascule laisse l’ancienne version tourner ou la rétablit en quelques secondes. L’état note une ligne simple :',
+    watchdogTitle: 'Chien de garde entre les cycles',
+    watchdogBody: (minutes: number, backoffSeconds: number, windowSeconds: number, restarts: number) =>
+      `Toutes les ${minutes} min, entre les cycles de mise à jour, un chien de garde vérifie la version en cours avec le contrôle de santé et un appel d’outil dans une fenêtre de ${windowSeconds} s. Un contrôle en échec redémarre avec une attente de base de ${backoffSeconds} s. Après ${restarts} redémarrages en échec, il revient à la dernière bonne construction.`,
+    commandsTitle: 'État et retour arrière',
+    statusLabel: 'Afficher l’état',
+    rollbackLabel: 'Revenir maintenant',
+    consoleNote: (statusPath: string, scope: string) => `La console affiche cet état dans Paramètres, Mises à jour automatiques. Le point d’accès d’état ${statusPath} exige la portée ${scope}.`,
+    limitsTitle: 'Limites actuelles',
+    limits: [
+      { id: 'signing', title: 'La clé de signature de production n’est pas configurée', body: (keysSource: string, code: string) => `${keysSource} n’a encore aucune clé de confiance, donc la voie du manifeste signé n’est pas active en production. Un manifeste sans clé de confiance est refusé avec ${code}. Les mises à jour utilisent HTTPS, le contrôle de taille, la construction, le test de santé et le retour arrière.` },
+      { id: 'npm', title: 'Pas encore de publication npm', body: 'Il n’y a pas encore de publication npm. Les mises à jour viennent du dépôt GitHub, pas d’un paquet npm.' },
+      { id: 'scope', title: 'Processus serveur uniquement', body: 'La mise à jour auto couvre le processus Node et Docker : la console et /mcp. Elle ne déploie pas ce site ni Cloudflare Pages et Workers.' },
+    ],
+  },
 }

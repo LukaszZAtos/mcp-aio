@@ -1,0 +1,95 @@
+{
+  "generatedBy": "scripts/auto-update-data.mjs",
+  "sources": {
+    "docs": "console/docs/auto-update.md",
+    "code": "console/src/server/auto-update.ts",
+    "keys": "release-public-keys.json",
+    "distribution": "docs/distribution.md",
+    "locale": "console/src/lib/locales/en.ts"
+  },
+  "repo": {
+    "owner": "LukaszZAtos",
+    "name": "mcp-aio",
+    "full": "LukaszZAtos/mcp-aio",
+    "branch": "main"
+  },
+  "defaults": {
+    "enabled": true,
+    "env": "AGENT_ENV_AUTO_UPDATE",
+    "enabledValue": "1",
+    "disabledValues": [
+      "0",
+      "false",
+      "off",
+      "no"
+    ],
+    "intervalHours": 12,
+    "intervalEnv": "AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS",
+    "maxIntervalHours": 720,
+    "firstCheckSeconds": 60,
+    "dir": "$AGENT_ENV_HOME/auto-update",
+    "dirEnv": "AGENT_ENV_AUTO_UPDATE_DIR",
+    "branchEnv": "AGENT_ENV_AUTO_UPDATE_BRANCH"
+  },
+  "cycle": {
+    "maxAttempts": 3,
+    "download": {
+      "protocol": "HTTPS",
+      "tarballUrl": "https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/<sha>"
+    },
+    "buildCommands": [
+      "npm ci --include=dev --no-audit --no-fund",
+      "npm run build"
+    ],
+    "healthPath": "/api/health",
+    "healthBody": "{\"ok\": true}",
+    "watchTool": "task_list",
+    "watchProfile": "full",
+    "postSwitchWindowSeconds": 10,
+    "restartExitCode": 75
+  },
+  "recovery": {
+    "refusalSuffix": "; old version kept"
+  },
+  "watchdog": {
+    "intervalMs": 120000,
+    "intervalMinutes": 2,
+    "maxRestarts": 2,
+    "backoffSeconds": 15,
+    "probeTimeoutSeconds": 10,
+    "constants": [
+      "AUTO_UPDATE_WATCHDOG_INTERVAL_MS",
+      "AUTO_UPDATE_WATCHDOG_MAX_RESTARTS",
+      "AUTO_UPDATE_WATCHDOG_BACKOFF_MS",
+      "AUTO_UPDATE_WATCHDOG_PROBE_TIMEOUT_MS"
+    ]
+  },
+  "commands": {
+    "status": "mcp-aio update --status",
+    "rollback": "mcp-aio update --rollback",
+    "statusPath": "/api/system/auto-update",
+    "statusScope": "admin"
+  },
+  "console": {
+    "settings": "Settings",
+    "section": "Automatic updates"
+  },
+  "security": {
+    "keysSource": "release-public-keys.json",
+    "trustedKeys": 0,
+    "signedManifestActive": false,
+    "unknownKeyCode": "MANIFEST_KEY_UNKNOWN",
+    "manifestOnMain": false
+  },
+  "npm": {
+    "published": false,
+    "source": "docs/distribution.md"
+  },
+  "scope": {
+    "appliesTo": [
+      "console",
+      "/mcp"
+    ]
+  },
+  "docs": "console/docs/auto-update.md"
+}

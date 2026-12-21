@@ -61,6 +61,7 @@ export const en = {
       { id: 'verified', label: 'Verified' },
       { id: 'install', label: 'Install' },
       { id: 'faq', label: 'Questions' },
+      { id: 'auto-update', label: 'Auto-update' },
       { id: 'whats-new', label: "What's new" },
     ],
     docs: 'Docs',

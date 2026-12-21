@@ -62,6 +62,7 @@ export const de: Copy = {
       { id: 'verified', label: 'Verifiziert' },
       { id: 'install', label: 'Installation' },
       { id: 'faq', label: 'Fragen' },
+      { id: 'auto-update', label: 'Automatische Updates' },
       { id: 'whats-new', label: 'Neues' },
     ],
     docs: 'Doku',

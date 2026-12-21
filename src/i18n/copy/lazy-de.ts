@@ -1885,4 +1885,36 @@ export const lazyDe: LazyCopy = {
     honestTitle: 'Aufnahme nur in unterstützten Hosts',
     honestBody: 'Nur Hosts, die Projekt-Skill-Ordner scannen oder Skills over MCP unterstützen, laden den Skill beim Verbinden. Andere Hosts laden ihn nicht automatisch. Nichts muss von Hand konfiguriert werden.',
   },
+  autoUpdate: {
+    eyebrow: 'Auto-Update · standardmäßig an',
+    title: 'Es aktualisiert sich selbst und rollt einen schlechten Build zurück',
+    sub: (repo: string, branch: string, hours: number, firstSeconds: number) =>
+      `Standardmäßig an, ohne Variable. Alle ${hours} h prüft es ${repo} ${branch}, baut die neue Version neben der alten, testet sie und wechselt dann und startet neu. Die erste Prüfung läuft ${firstSeconds} s nach dem Start.`,
+    cycleTitle: 'Ein Update-Zyklus',
+    cycleIntro: (attempts: number) => `Eine fehlgeschlagene Version wird für denselben Commit höchstens ${attempts} Mal versucht; ein neuer Commit setzt den Zähler zurück.`,
+    defaultsLabel: 'Standardwerte, keine Variable nötig',
+    steps: [
+      { title: 'Quelle prüfen', body: 'Fragt GitHub nach dem letzten Commit. Derselbe Commit bedeutet: kein Download, kein Build und kein Neustart.' },
+      { title: 'Herunterladen und bauen', body: 'Lädt den neuen Commit als HTTPS-Tarball herunter, entpackt ihn in einem eigenen Ordner und baut ihn dort. Die laufende Version bleibt unberührt.' },
+      { title: 'Vor dem Wechsel testen', body: 'Startet die neue Version auf einem temporären Port mit eigenem Zustandsordner. Sie muss /api/health mit dem erwarteten Inhalt vor dem Wechsel beantworten.' },
+      { title: 'Wechseln und beobachten', body: 'Schaltet den current-Link atomar um. Die neue Version muss die Gesundheitsprüfung erneut beantworten und einen echten task_list-Werkzeugaufruf über den MCP-Endpunkt bestehen. Sonst kehrt die alte Version zurück.' },
+      { title: 'Neustart', body: 'Erst nach Gesundheitsprüfung und Werkzeugaufruf startet der Prozess auf der neuen Version neu. Laufende Anfragen werden zuerst beendet.' },
+    ],
+    exitLabel: 'Exit-Code',
+    recoveryTitle: 'Wenn etwas fehlschlägt',
+    recoveryBody: 'Ein Fehler bei Download, Signatur, Build, Gesundheitsprüfung oder Beobachtung nach dem Wechsel lässt die alte Version laufen oder bringt sie in Sekunden zurück. Der Zustand speichert eine einfache Zeile:',
+    watchdogTitle: 'Watchdog zwischen den Zyklen',
+    watchdogBody: (minutes: number, backoffSeconds: number, windowSeconds: number, restarts: number) =>
+      `Alle ${minutes} min prüft ein Watchdog zwischen den Update-Zyklen die laufende Version mit der Gesundheitsprüfung und einem Werkzeugaufruf in einem Fenster von ${windowSeconds} s. Eine fehlgeschlagene Prüfung startet neu mit ${backoffSeconds} s Basis-Wartezeit. Nach ${restarts} fehlgeschlagenen Neustarts rollt er auf den letzten guten Build zurück.`,
+    commandsTitle: 'Status und Rollback',
+    statusLabel: 'Status anzeigen',
+    rollbackLabel: 'Jetzt zurückrollen',
+    consoleNote: (statusPath: string, scope: string) => `Die Konsole zeigt diesen Zustand unter Einstellungen, Automatische Updates. Der Status-Endpunkt ${statusPath} braucht den Bereich ${scope}.`,
+    limitsTitle: 'Aktuelle Grenzen',
+    limits: [
+      { id: 'signing', title: 'Produktions-Signaturschlüssel ist nicht konfiguriert', body: (keysSource: string, code: string) => `${keysSource} hat noch keine vertrauenswürdigen Schlüssel, daher ist der signierte Manifest-Pfad in der Produktion nicht aktiv. Ein Manifest ohne vertrauenswürdigen Schlüssel wird mit ${code} abgelehnt. Updates nutzen HTTPS, Größenprüfung, Build, Gesundheitsprüfung und Rollback.` },
+      { id: 'npm', title: 'Noch kein npm-Release', body: 'Es gibt noch kein npm-Release. Updates kommen aus dem GitHub-Repository, nicht aus einem npm-Paket.' },
+      { id: 'scope', title: 'Nur der Serverprozess', body: 'Auto-Update gilt für den Node- und Docker-Prozess: die Konsole und /mcp. Es deployt diese Website sowie Cloudflare Pages und Workers nicht.' },
+    ],
+  },
 }

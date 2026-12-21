@@ -2074,6 +2074,270 @@ async function main(): Promise<void> {
     container.remove()
   }
 
+  // Round 38 site: automatic updates and self-recovery section. Data comes from
+  // src/auto-update.generated.json generated from console/docs/auto-update.md and
+  // console/src/server/auto-update.ts; copy is complete in six languages and the
+  // section renders lazy, accessible content with real limits.
+  const updateData = JSON.parse(await readFile(join(root, 'src', 'auto-update.generated.json'), 'utf8'))
+  assert.equal(updateData.generatedBy, 'scripts/auto-update-data.mjs')
+  assert.deepEqual(updateData.sources, {
+    docs: 'console/docs/auto-update.md',
+    code: 'console/src/server/auto-update.ts',
+    keys: 'release-public-keys.json',
+    distribution: 'docs/distribution.md',
+    locale: 'console/src/lib/locales/en.ts',
+  })
+  assert.deepEqual(updateData.repo, { owner: 'LukaszZAtos', name: 'mcp-aio', full: 'LukaszZAtos/mcp-aio', branch: 'main' })
+  assert.deepEqual(updateData.defaults, {
+    enabled: true,
+    env: 'AGENT_ENV_AUTO_UPDATE',
+    enabledValue: '1',
+    disabledValues: ['0', 'false', 'off', 'no'],
+    intervalHours: 12,
+    intervalEnv: 'AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS',
+    maxIntervalHours: 720,
+    firstCheckSeconds: 60,
+    dir: '$AGENT_ENV_HOME/auto-update',
+    dirEnv: 'AGENT_ENV_AUTO_UPDATE_DIR',
+    branchEnv: 'AGENT_ENV_AUTO_UPDATE_BRANCH',
+  })
+  assert.deepEqual(updateData.cycle, {
+    maxAttempts: 3,
+    download: { protocol: 'HTTPS', tarballUrl: 'https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/<sha>' },
+    buildCommands: ['npm ci --include=dev --no-audit --no-fund', 'npm run build'],
+    healthPath: '/api/health',
+    healthBody: '{"ok": true}',
+    watchTool: 'task_list',
+    watchProfile: 'full',
+    postSwitchWindowSeconds: 10,
+    restartExitCode: 75,
+  })
+  assert.deepEqual(updateData.recovery, { refusalSuffix: '; old version kept' })
+  assert.deepEqual(updateData.watchdog, {
+    intervalMs: 120000,
+    intervalMinutes: 2,
+    maxRestarts: 2,
+    backoffSeconds: 15,
+    probeTimeoutSeconds: 10,
+    constants: [
+      'AUTO_UPDATE_WATCHDOG_INTERVAL_MS',
+      'AUTO_UPDATE_WATCHDOG_MAX_RESTARTS',
+      'AUTO_UPDATE_WATCHDOG_BACKOFF_MS',
+      'AUTO_UPDATE_WATCHDOG_PROBE_TIMEOUT_MS',
+    ],
+  })
+  assert.deepEqual(updateData.commands, {
+    status: 'mcp-aio update --status',
+    rollback: 'mcp-aio update --rollback',
+    statusPath: '/api/system/auto-update',
+    statusScope: 'admin',
+  })
+  assert.deepEqual(updateData.console, { settings: 'Settings', section: 'Automatic updates' })
+  assert.deepEqual(updateData.security, {
+    keysSource: 'release-public-keys.json',
+    trustedKeys: 0,
+    signedManifestActive: false,
+    unknownKeyCode: 'MANIFEST_KEY_UNKNOWN',
+    manifestOnMain: false,
+  })
+  assert.deepEqual(updateData.npm, { published: false, source: 'docs/distribution.md' })
+  assert.deepEqual(updateData.scope, { appliesTo: ['console', '/mcp'] })
+  assert.equal(updateData.docs, 'console/docs/auto-update.md')
+  assert.equal(POLISH_RAW.test(JSON.stringify(updateData)), false, 'generated auto-update data has no Polish diacritics')
+
+  const updateGenerator = join(root, 'scripts', 'auto-update-data.mjs')
+  const updateFresh = spawnSync(process.execPath, [updateGenerator, '--check'], { cwd: root, encoding: 'utf8' })
+  assert.equal(updateFresh.status, 0, `auto-update-data --check passes: ${updateFresh.stderr}`)
+  assert.match(updateFresh.stdout, /auto-update-data: .*matches the repository \(12 h interval, 3 attempts, 2 min watchdog with 2 restarts, 0 trusted keys, npm published=false\)/)
+  const updateDriftDir = await mkdtemp(join(tmpdir(), 'r38-auto-update-drift-'))
+  try {
+    const updateInputs = [
+      'console/docs/auto-update.md',
+      'console/src/server/auto-update.ts',
+      'release-public-keys.json',
+      'docs/distribution.md',
+      'console/src/lib/locales/en.ts',
+      'src/auto-update.generated.json',
+    ]
+    for (const rel of updateInputs) {
+      await mkdir(dirname(join(updateDriftDir, rel)), { recursive: true })
+      await copyFile(join(root, rel), join(updateDriftDir, rel))
+    }
+    const updateDriftFresh = spawnSync(process.execPath, [updateGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: updateDriftDir },
+    })
+    assert.equal(updateDriftFresh.status, 0, `auto-update generator --check passes in the temporary tree: ${updateDriftFresh.stderr}`)
+    const updateCodePath = join(updateDriftDir, 'console/src/server/auto-update.ts')
+    const updateCode = await readFile(updateCodePath, 'utf8')
+    await writeFile(updateCodePath, updateCode.replace('export const AUTO_UPDATE_WATCHDOG_MAX_RESTARTS = 2', 'export const AUTO_UPDATE_WATCHDOG_MAX_RESTARTS = 3'))
+    const restartsDriftRun = spawnSync(process.execPath, [updateGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: updateDriftDir },
+    })
+    assert.notEqual(restartsDriftRun.status, 0, 'auto-update generator --check fails when the watchdog restart limit changes')
+    assert.match(restartsDriftRun.stderr, /auto-update-data: .*console\/src\/server\/auto-update\.ts/, 'generator names the drifted code file')
+    await writeFile(updateCodePath, updateCode)
+    const updateKeysPath = join(updateDriftDir, 'release-public-keys.json')
+    await writeFile(updateKeysPath, JSON.stringify({ keys: [{ keyId: 'prod-1', status: 'active' }], schemaVersion: 1 }))
+    const keysDriftRun = spawnSync(process.execPath, [updateGenerator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: updateDriftDir },
+    })
+    assert.notEqual(keysDriftRun.status, 0, 'auto-update generator --check fails when a trusted release key is added')
+    assert.match(keysDriftRun.stderr, /auto-update-data: .*release-public-keys\.json: now has 1 trusted key/, 'generator names the filled key registry')
+  } finally {
+    await rm(updateDriftDir, { recursive: true, force: true })
+  }
+
+  assert.ok(packageJson.scripts.build.includes('node scripts/auto-update-data.mjs'), 'site build regenerates auto-update data before build-id')
+  assert.ok(packageJson.scripts.build.indexOf('auto-update-data.mjs') < packageJson.scripts.build.indexOf('build-id.mjs'), 'auto-update data runs before the build-id check')
+  assert.ok(verifyGenerated.includes("id: 'site-auto-update'"), 'verify:generated includes the auto-update gate')
+  assert.ok(verifyGenerated.includes("artifact: 'src/auto-update.generated.json'"), 'verify:generated names auto-update.generated.json')
+  assert.ok(verifyGenerated.includes("command: 'node scripts/auto-update-data.mjs --check'"), 'verify:generated runs the auto-update generator check')
+  assert.ok(homeSource.includes("deferred('auto-update'"), 'Home lazy-loads auto-update')
+  assert.ok(homeSource.includes("import('../sections/AutoUpdate')"), 'Home imports AutoUpdate on demand')
+  assert.ok(homeSource.includes("'auto-update': LazyAutoUpdate"), 'Home renders auto-update')
+  assert.ok(layoutsSource.includes("s('auto-update', 'AutoUpdate', 'duo', 'tall'"), 'layouts metadata includes auto-update as a duo tall section')
+  assert.ok(!homeSource.includes('import { AutoUpdate }'), 'AutoUpdate is not a static import')
+  assert.ok(pos('auto-update') > pos('agent-skill') && pos('auto-update') < pos('whats-new'), 'auto-update sits after agent-skill before whats-new')
+  const navSource = await readFile(join(root, 'src', 'sections', 'Nav.tsx'), 'utf8')
+  assert.ok(navSource.includes('const SECTION_IDS = [') && navSource.includes("'auto-update'"), 'Nav tracks the auto-update section')
+  const autoUpdateSource = await readFile(join(root, 'src', 'sections', 'AutoUpdate.tsx'), 'utf8')
+  assert.equal(POLISH_RAW.test(autoUpdateSource), false, 'auto-update section source has no Polish diacritics')
+  assert.ok(autoUpdateSource.includes("from '../auto-update.generated.json'"), 'AutoUpdate reads the generated update data')
+  assert.ok(autoUpdateSource.includes('useLazyCopy'), 'AutoUpdate uses six-language lazy copy')
+  assert.ok(autoUpdateSource.includes('aria-labelledby='), 'AutoUpdate has an accessible section heading')
+  assert.ok(autoUpdateSource.includes('data-auto-update-step=') && autoUpdateSource.includes('data-auto-update-env='))
+  assert.ok(autoUpdateSource.includes('data-auto-update-refusal') && autoUpdateSource.includes('DATA.recovery.refusalSuffix'))
+  assert.ok(autoUpdateSource.includes('data-auto-update-watchdog') && autoUpdateSource.includes('data-auto-update-commands'))
+  assert.ok(autoUpdateSource.includes('data-auto-update-command=') && autoUpdateSource.includes('data-auto-update-endpoint'))
+  assert.ok(autoUpdateSource.includes('data-auto-update-limit=') && autoUpdateSource.includes('DATA.security.keysSource'))
+  assert.ok(autoUpdateSource.includes('data-auto-update-docs') && autoUpdateSource.includes('DATA.docs'), 'AutoUpdate links the docs page')
+  assert.ok(lazyEnSource.includes("autoUpdate: (typeof lazyEn)['autoUpdate']"), 'LazyCopy type includes autoUpdate')
+
+  const updateCopies: Record<string, any> = {}
+  for (const code of LANGS) updateCopies[code] = (await lazyFor(code)).autoUpdate
+  assert.ok(updateCopies.en, 'English lazy copy has autoUpdate')
+  const updateShape = featureShape(updateCopies.en)
+  for (const code of LANGS) {
+    const copy = updateCopies[code]
+    assert.ok(copy, `${code} lazy copy has autoUpdate`)
+    assert.deepEqual(featureShape(copy), updateShape, `${code} autoUpdate copy has the same shape as EN`)
+    assert.ok(typeof copy.title === 'string' && copy.title.trim().length > 0, `${code} autoUpdate title is present`)
+    assert.ok(typeof copy.eyebrow === 'string' && copy.eyebrow.trim().length > 0, `${code} autoUpdate eyebrow is present`)
+    assert.equal(copy.steps.length, 5, `${code} autoUpdate has five cycle steps`)
+    assert.deepEqual(copy.limits.map((limit: any) => limit.id), ['signing', 'npm', 'scope'], `${code} autoUpdate lists all three limits`)
+    if (code !== 'en') assert.notEqual(copy.title, updateCopies.en.title, `${code} autoUpdate title is translated`)
+    const updateText = [
+      JSON.stringify(copy),
+      copy.sub(updateData.repo.full, updateData.repo.branch, updateData.defaults.intervalHours, updateData.defaults.firstCheckSeconds),
+      copy.cycleIntro(updateData.cycle.maxAttempts),
+      copy.watchdogBody(updateData.watchdog.intervalMinutes, updateData.watchdog.backoffSeconds, updateData.watchdog.probeTimeoutSeconds, updateData.watchdog.maxRestarts),
+      copy.consoleNote(updateData.commands.statusPath, updateData.commands.statusScope),
+      copy.limits[0].body(updateData.security.keysSource, updateData.security.unknownKeyCode),
+    ].join(' ')
+    for (const term of [
+      'HTTPS', 'task_list', '/api/health', 'MCP', '/mcp', '/api/system/auto-update',
+      'MANIFEST_KEY_UNKNOWN', 'release-public-keys.json', 'npm', '12', '60', '3', '2', '15', '10',
+    ]) {
+      assert.ok(updateText.includes(term), `${code} auto-update copy keeps ${term}`)
+    }
+    if (code !== 'pl') {
+      assert.equal(POLISH_ONLY.test(updateText), false, `${code} auto-update copy has no Polish-only diacritics`)
+    }
+  }
+  const navCopy: Record<string, any> = {}
+  for (const code of LANGS) {
+    const mod = (await import(`../../src/i18n/${code}.ts`)) as Record<string, any>
+    navCopy[code] = mod[code].nav.items
+    const ids = navCopy[code].map((item: any) => item.id)
+    assert.ok(ids.includes('auto-update'), `${code} nav includes auto-update`)
+    assert.ok(ids.indexOf('auto-update') < ids.indexOf('whats-new'), `${code} nav places auto-update before whats-new`)
+    if (code !== 'en') {
+      const label = navCopy[code].find((item: any) => item.id === 'auto-update').label
+      assert.notEqual(label, navCopy.en.find((item: any) => item.id === 'auto-update').label, `${code} nav label is translated`)
+    }
+  }
+
+  const { AutoUpdate } = await import('../../src/sections/AutoUpdate.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(AutoUpdate),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (
+      let attempt = 0;
+      attempt < 40 &&
+      (container.querySelectorAll('[data-auto-update-step]').length !== 5 || !container.querySelector('[data-auto-update-limit]'));
+      attempt++
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#auto-update[data-auto-update]'), `${lang}: auto-update section renders`)
+    assert.equal(container.querySelectorAll('[data-auto-update-step]').length, 5, `${lang}: five cycle steps render`)
+    assert.equal(container.querySelectorAll('[data-auto-update-env]').length, 4, `${lang}: four default env rows render`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-auto-update-env]')).map((el) => el.getAttribute('data-auto-update-env')),
+      [
+        'AGENT_ENV_AUTO_UPDATE=1',
+        'AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS=12',
+        'AGENT_ENV_AUTO_UPDATE_DIR=$AGENT_ENV_HOME/auto-update',
+        'AGENT_ENV_AUTO_UPDATE_BRANCH=main',
+      ],
+      `${lang}: default config rows render in order`,
+    )
+    assert.equal(container.querySelector('[data-auto-update-refusal]')?.textContent, '<reason>; old version kept', `${lang}: refusal line renders`)
+    assert.equal(container.querySelectorAll('[data-auto-update-command]').length, 2, `${lang}: both update commands render`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-auto-update-command]')).map((el) => el.getAttribute('data-auto-update-command')),
+      ['mcp-aio update --status', 'mcp-aio update --rollback'],
+      `${lang}: status and rollback commands render`,
+    )
+    assert.equal(container.querySelector('[data-auto-update-endpoint]')?.textContent, 'GET /api/system/auto-update', `${lang}: status endpoint renders`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-auto-update-limit]')).map((el) => el.getAttribute('data-auto-update-limit')),
+      ['signing', 'npm', 'scope'],
+      `${lang}: all three limits render`,
+    )
+    assert.equal(
+      container.querySelector('[data-auto-update-docs]')?.getAttribute('href'),
+      'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/auto-update.md',
+      `${lang}: docs page link renders`,
+    )
+    const updateRendered = container.textContent ?? ''
+    for (const term of [
+      'LukaszZAtos/mcp-aio', 'main', '12 h', '60 s', 'AGENT_ENV_AUTO_UPDATE=1',
+      'npm ci --include=dev --no-audit --no-fund', 'npm run build', '/api/health', '{"ok": true}',
+      'task_list', '/mcp?profile=full', '10 s', '75', '<reason>; old version kept',
+      'GET /api/system/auto-update', 'mcp-aio update --status', 'mcp-aio update --rollback',
+      'release-public-keys.json', 'MANIFEST_KEY_UNKNOWN', 'console/docs/auto-update.md',
+    ]) {
+      assert.ok(updateRendered.includes(term), `${lang}: rendered auto-update section mentions ${term}`)
+    }
+    assert.ok(updateRendered.includes(updateCopies[lang].title), `${lang}: rendered auto-update title is localized`)
+    assert.ok(updateRendered.includes(updateCopies[lang].limitsTitle), `${lang}: rendered auto-update limits title is localized`)
+    assert.ok(updateRendered.includes(updateCopies[lang].limits[0].title), `${lang}: rendered signing limit is visible`)
+    assert.ok(updateRendered.includes(updateCopies[lang].limits[1].title), `${lang}: rendered npm limit is visible`)
+    assert.ok(updateRendered.includes(`${updateCopies[lang].exitLabel} 75`), `${lang}: localized exit code chip renders`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(updateRendered), false, `${lang}: rendered auto-update section has no Polish-only diacritics`)
+    await act(async () => { rootEl.unmount() })
+    container.remove()
+  }
+
   console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
 }
 

@@ -39,6 +39,12 @@ const LazyAppOnly = deferred('app-only', 'scroll-mt-24 band-page rhythm-mid', ()
 const LazyAgentSkill = deferred('agent-skill', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/AgentSkill').then((m) => ({ default: m.AgentSkill })),
 )
+/* Automatic updates and self-recovery: the update cycle, watchdog, commands and
+   current signing and npm limits read generated data; its copy loads with the
+   lazy chunk. */
+const LazyAutoUpdate = deferred('auto-update', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/AutoUpdate').then((m) => ({ default: m.AutoUpdate })),
+)
 
 /* The host configs and Docker snippets are another below-the-fold block whose
    data is several kilobytes of exact commands. */
@@ -161,6 +167,7 @@ const RENDER: Record<string, () => ReactElement> = {
   'mcp-apps': LazyMcpApps,
   'app-only': LazyAppOnly,
   'agent-skill': LazyAgentSkill,
+  'auto-update': LazyAutoUpdate,
   'whats-new': LazyReleases,
   start: LazyStart,
   install: LazyInstall,

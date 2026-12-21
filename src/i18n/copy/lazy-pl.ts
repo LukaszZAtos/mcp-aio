@@ -1893,4 +1893,36 @@ export const lazyPl: LazyCopy = {
     honestTitle: 'Odbi\u00f3r tylko w obs\u0142ugiwanych hostach',
     honestBody: 'Tylko hosty, kt\u00f3re skanuj\u0105 foldery umiej\u0119tno\u015bci projektu albo obs\u0142uguj\u0105 Skills over MCP, wczytuj\u0105 umiej\u0119tno\u015b\u0107 przy po\u0142\u0105czeniu. Inne hosty nie wczytuj\u0105 jej automatycznie. Nic nie trzeba konfigurowa\u0107 r\u0119cznie.',
   },
+  autoUpdate: {
+    eyebrow: 'Automatyczne aktualizacje \u00b7 domy\u015blnie w\u0142\u0105czone',
+    title: 'Sam si\u0119 aktualizuje i wycofuje z\u0142\u0105 wersj\u0119',
+    sub: (repo: string, branch: string, hours: number, firstSeconds: number) =>
+      `Domy\u015blnie w\u0142\u0105czone, bez \u017cadnej zmiennej. Co ${hours} h sprawdza ${repo} ${branch}, buduje now\u0105 wersj\u0119 obok starej, testuje j\u0105, a potem prze\u0142\u0105cza i restartuje. Pierwsze sprawdzenie po ${firstSeconds} s od startu.`,
+    cycleTitle: 'Jeden cykl aktualizacji',
+    cycleIntro: (attempts: number) => `Nieudana wersja jest pr\u00f3bowana najwy\u017cej ${attempts} razy dla tego samego commita; nowy commit zeruje licznik.`,
+    defaultsLabel: 'Domy\u015blne warto\u015bci, bez zmiennej',
+    steps: [
+      { title: 'Sprawd\u017a \u017ar\u00f3d\u0142o', body: 'Pyta GitHub o ostatni commit. Ten sam commit oznacza brak pobierania, budowy i restartu.' },
+      { title: 'Pobierz i zbuduj', body: 'Pobiera nowy commit jako archiwum HTTPS, rozpakowuje w osobnym katalogu i buduje na miejscu. Dzia\u0142aj\u0105ca wersja pozostaje nietkni\u0119ta.' },
+      { title: 'Testuj przed prze\u0142\u0105czeniem', body: 'Uruchamia now\u0105 wersj\u0119 na tymczasowym porcie z osobnym katalogiem stanu. Musi odpowiedzie\u0107 na /api/health oczekiwanym cia\u0142em przed prze\u0142\u0105czeniem.' },
+      { title: 'Prze\u0142\u0105cz i obserwuj', body: 'Atomowo prze\u0142\u0105cza link current. Nowa wersja musi ponownie odpowiedzie\u0107 na test zdrowia i przej\u015b\u0107 jedno prawdziwe wywo\u0142anie narz\u0119dzia task_list przez punkt MCP. Je\u015bli nie, wraca stara wersja.' },
+      { title: 'Restart', body: 'Dopiero po te\u015bcie zdrowia i wywo\u0142aniu narz\u0119dzia proces restartuje si\u0119 na nowej wersji. Trwaj\u0105ce \u017c\u0105dania ko\u0144cz\u0105 si\u0119 najpierw.' },
+    ],
+    exitLabel: 'kod wyj\u015bcia',
+    recoveryTitle: 'Je\u015bli co\u015b zawiedzie',
+    recoveryBody: 'B\u0142\u0105d pobierania, podpisu, budowy, testu zdrowia albo obserwacji po prze\u0142\u0105czeniu zostawia star\u0105 wersj\u0119 w dzia\u0142aniu lub przywraca j\u0105 w kilka sekund. Stan zapisuje jedn\u0105 prost\u0105 lini\u0119:',
+    watchdogTitle: 'Watchdog mi\u0119dzy cyklami',
+    watchdogBody: (minutes: number, backoffSeconds: number, windowSeconds: number, restarts: number) =>
+      `Co ${minutes} min, mi\u0119dzy cyklami aktualizacji, watchdog sprawdza dzia\u0142aj\u0105c\u0105 wersj\u0119 testem zdrowia i jednym wywo\u0142aniem narz\u0119dzia w oknie ${windowSeconds} s. Nieudany test restartuje z bazowym oczekiwaniem ${backoffSeconds} s. Po ${restarts} nieudanych restartach wycofuje si\u0119 do ostatniej dobrej budowy.`,
+    commandsTitle: 'Status i wycofanie',
+    statusLabel: 'Poka\u017c status',
+    rollbackLabel: 'Wycofaj teraz',
+    consoleNote: (statusPath: string, scope: string) => `Konsola pokazuje ten stan w Ustawienia, Automatyczne aktualizacje. Punkt statusu ${statusPath} wymaga zakresu ${scope}.`,
+    limitsTitle: 'Obecne ograniczenia',
+    limits: [
+      { id: 'signing', title: 'Klucz podpisu produkcyjnego nie jest skonfigurowany', body: (keysSource: string, code: string) => `${keysSource} nie ma jeszcze zaufanych kluczy, wi\u0119c \u015bcie\u017cka podpisanego manifestu nie jest aktywna w produkcji. Manifest bez zaufanego klucza jest odrzucany z ${code}. Aktualizacje korzystaj\u0105 z HTTPS, kontroli rozmiaru, budowy, testu zdrowia i wycofania.` },
+      { id: 'npm', title: 'Brak wydania npm', body: 'Wydania npm jeszcze nie ma. Aktualizacje pochodz\u0105 z repozytorium GitHub, a nie z pakietu npm.' },
+      { id: 'scope', title: 'Tylko proces serwera', body: 'Automatyczne aktualizacje obejmuj\u0105 proces Node i Docker: konsol\u0119 i /mcp. Nie wdra\u017caj\u0105 tej strony ani Cloudflare Pages i Workers.' },
+    ],
+  },
 }

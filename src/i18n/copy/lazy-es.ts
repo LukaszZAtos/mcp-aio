@@ -1890,4 +1890,36 @@ export const lazyEs: LazyCopy = {
     honestTitle: 'Recogida solo en hosts compatibles',
     honestBody: 'Solo los hosts que escanean carpetas de habilidades del proyecto o admiten Skills over MCP cargan la habilidad al conectar. Otros hosts no la cargan automáticamente. No hay nada que configurar a mano.',
   },
+  autoUpdate: {
+    eyebrow: 'Actualización automática · activada por defecto',
+    title: 'Se actualiza solo y revierte una versión defectuosa',
+    sub: (repo: string, branch: string, hours: number, firstSeconds: number) =>
+      `Activada por defecto, sin variable que definir. Cada ${hours} h consulta ${repo} ${branch}, compila la versión nueva junto a la anterior, la prueba, cambia y reinicia. La primera comprobación se ejecuta ${firstSeconds} s después de arrancar.`,
+    cycleTitle: 'Un ciclo de actualización',
+    cycleIntro: (attempts: number) => `Una versión fallida se intenta como máximo ${attempts} veces para el mismo commit; un commit nuevo reinicia el contador.`,
+    defaultsLabel: 'Valores por defecto, sin variable',
+    steps: [
+      { title: 'Comprobar el origen', body: 'Pide a GitHub el último commit. El mismo commit significa sin descarga, sin compilación y sin reinicio.' },
+      { title: 'Descargar y compilar', body: 'Descarga el commit nuevo como tar HTTPS, lo descomprime en su propia carpeta y lo compila allí. La versión en marcha no se toca.' },
+      { title: 'Probar antes del cambio', body: 'Arranca la versión nueva en un puerto temporal con su propia carpeta de estado. Debe responder a /api/health con el cuerpo esperado antes del cambio.' },
+      { title: 'Cambiar y vigilar', body: 'Cambia el enlace current de forma atómica. La versión nueva debe responder otra vez a la comprobación de salud y superar una llamada real a task_list por el extremo MCP. Si no, vuelve la versión anterior.' },
+      { title: 'Reiniciar', body: 'Solo después de la comprobación de salud y de la llamada a la herramienta reinicia el proceso con la versión nueva. Las peticiones en curso terminan primero.' },
+    ],
+    exitLabel: 'código de salida',
+    recoveryTitle: 'Si algo falla',
+    recoveryBody: 'Un fallo de descarga, firma, compilación, salud o vigilancia posterior al cambio deja la versión anterior en marcha o la recupera en segundos. El estado guarda una línea simple:',
+    watchdogTitle: 'Vigilante entre ciclos',
+    watchdogBody: (minutes: number, backoffSeconds: number, windowSeconds: number, restarts: number) =>
+      `Cada ${minutes} min, entre ciclos de actualización, un vigilante comprueba la versión en marcha con la comprobación de salud y una llamada a herramienta en una ventana de ${windowSeconds} s. Una comprobación fallida reinicia con una espera base de ${backoffSeconds} s. Tras ${restarts} reinicios fallidos, revierte a la última compilación buena.`,
+    commandsTitle: 'Estado y reversión',
+    statusLabel: 'Ver estado',
+    rollbackLabel: 'Revertir ahora',
+    consoleNote: (statusPath: string, scope: string) => `La consola muestra este estado en Configuración, Actualizaciones automáticas. El extremo de estado ${statusPath} necesita el alcance ${scope}.`,
+    limitsTitle: 'Límites actuales',
+    limits: [
+      { id: 'signing', title: 'La clave de firma de producción no está configurada', body: (keysSource: string, code: string) => `${keysSource} aún no tiene claves de confianza, así que la ruta del manifiesto firmado no está activa en producción. Un manifiesto sin clave de confianza se rechaza con ${code}. Las actualizaciones usan HTTPS, control de tamaño, compilación, prueba de salud y reversión.` },
+      { id: 'npm', title: 'Aún no hay publicación npm', body: 'Todavía no hay publicación en npm. Las actualizaciones vienen del repositorio de GitHub, no de un paquete npm.' },
+      { id: 'scope', title: 'Solo el proceso del servidor', body: 'La actualización automática cubre el proceso Node y Docker: la consola y /mcp. No despliega este sitio ni Cloudflare Pages y Workers.' },
+    ],
+  },
 }

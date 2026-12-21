@@ -49,6 +49,7 @@ export type LazyCopy = {
   approvalEvents: (typeof lazyEn)['approvalEvents']
   watchlist: (typeof lazyEn)['watchlist']
   agentSkill: (typeof lazyEn)['agentSkill']
+  autoUpdate: (typeof lazyEn)['autoUpdate']
 }
 
 export const lazyEn = {
@@ -1920,5 +1921,37 @@ export const lazyEn = {
     packageNote: (path: string) => `The server build copies the skill to ${path}; the console image ships it too.`,
     honestTitle: 'Pickup in supported hosts only',
     honestBody: 'Only hosts that scan project skill folders or support Skills over MCP load the skill on connect. Other hosts do not load it automatically. There is nothing to configure by hand.',
+  },
+  autoUpdate: {
+    eyebrow: 'Auto-update · on by default',
+    title: 'It updates itself and rolls back a bad build',
+    sub: (repo: string, branch: string, hours: number, firstSeconds: number) =>
+      `On by default with no variable to set. Every ${hours} h it checks ${repo} ${branch}, builds the new version beside the old one, tests it, then switches and restarts. The first check runs ${firstSeconds} s after start.`,
+    cycleTitle: 'One update cycle',
+    cycleIntro: (attempts: number) => `A failed version is tried at most ${attempts} times for the same commit; a new commit resets the count.`,
+    defaultsLabel: 'Defaults, no variable needed',
+    steps: [
+      { title: 'Check the source', body: 'Ask GitHub for the latest commit. The same commit means no download, no build and no restart.' },
+      { title: 'Download and build', body: 'Download the new commit as an HTTPS tarball, unpack it in its own folder and build it there. The running version stays untouched.' },
+      { title: 'Test before the switch', body: 'Start the new version on a temporary port with its own state folder. It must answer /api/health with the expected body before the switch.' },
+      { title: 'Switch and watch', body: 'Switch the current link atomically. The new version must answer the health check again and pass one real task_list tool call through the MCP endpoint. If not, the old version comes back.' },
+      { title: 'Restart', body: 'Only after the health test and the tool call does the process restart on the new version. In-flight requests finish first.' },
+    ],
+    exitLabel: 'exit code',
+    recoveryTitle: 'If anything fails',
+    recoveryBody: 'A download, signature, build, health or post-switch failure keeps the old version running or brings it back within seconds. State records one plain line:',
+    watchdogTitle: 'Watchdog between cycles',
+    watchdogBody: (minutes: number, backoffSeconds: number, windowSeconds: number, restarts: number) =>
+      `Every ${minutes} min, between update cycles, a watchdog checks the running version with the health check and one tool call in a ${windowSeconds} s window. A failed check restarts with a ${backoffSeconds} s base backoff. After ${restarts} failed restarts it rolls back to the previous good build.`,
+    commandsTitle: 'Status and rollback',
+    statusLabel: 'Show status',
+    rollbackLabel: 'Roll back now',
+    consoleNote: (statusPath: string, scope: string) => `The console shows this state under Settings, Automatic updates. The status endpoint ${statusPath} needs the ${scope} scope.`,
+    limitsTitle: 'Current limits',
+    limits: [
+      { id: 'signing', title: 'Production signing key is not configured', body: (keysSource: string, code: string) => `${keysSource} has no trusted keys yet, so the signed-manifest path is not active in production. A manifest that exists without a trusted key is refused with ${code}. Updates use HTTPS, size checks, the build, the health test and rollback.` },
+      { id: 'npm', title: 'No npm release yet', body: 'There is no npm release yet. Updates come from the GitHub repository, not from an npm package.' },
+      { id: 'scope', title: 'Server process only', body: 'Auto-update covers the Node and Docker process: the console and /mcp. It does not deploy this site or Cloudflare Pages and Workers.' },
+    ],
   },
 }
