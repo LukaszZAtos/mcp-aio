@@ -69,5 +69,25 @@ The known site checks that need a missing deploy credential were not touched.
 
 ## 5. CI
 
-- Local commit and push to `main` after `git pull --rebase origin main`; CI
-  result is recorded in the hand-off and PR/commit checks.
+- Commit `b1ef428f` was pushed to `main` after `git pull --rebase --autostash
+  origin main` (upstream had added `d5c72bce`, the R410 proof CI update,
+  which was kept).
+- Push run [50808828818](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50808828818)
+on `b1ef428f` (`CI`, `push`): completed `success`, 23/23 jobs passed,
+including `Operator console`, `Console widths`, `Documentation claims`,
+Node 20/22/24, `Dependency and surface scan`, `Root site`, `Real Docker`,
+`Real Chromium` and `Site release sync`.
+- Companion push runs on `b1ef428f`: `Server startup and memory gate`
+[50808828599](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50808828599)
+success, `Distribution`
+[50808828754](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50808828754)
+success, `Lighthouse`
+[50808828686](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50808828686)
+success, and `Site version`
+[50808829281](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50808829281)
+failure only in the two known deploy-credential jobs.
+- Check-runs for `b1ef428f593d04783c1b5b22747e7439d9b5d441`: 30 total,
+28 `completed:success`, 2 `completed:failure`. The two failures are the
+known Site version jobs `Page against the repository` and
+`Deploy production site` in run `50808829281`, which stay red on the
+missing deploy credential; they were not touched.
