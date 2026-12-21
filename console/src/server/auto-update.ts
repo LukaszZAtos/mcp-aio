@@ -16,7 +16,7 @@
  * SHA.
  */
 import { spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
@@ -50,11 +50,25 @@ export const AUTO_UPDATE_WATCHDOG_BACKOFF_MS = 15_000
 export const AUTO_UPDATE_WATCHDOG_PROBE_TIMEOUT_MS = 10_000
 export const AUTO_UPDATE_LOCK_NAME = 'auto-update'
 export const AUTO_UPDATE_LOCK_TIMEOUT_MS = 15 * 60_000
+/** R433: refuse an archive bigger than this before hashing or unpacking it. */
+export const AUTO_UPDATE_MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 const GITHUB_API = 'https://api.github.com'
 const GITHUB_CODELOAD = 'https://codeload.github.com'
 const GITHUB_RAW = 'https://raw.githubusercontent.com'
+const GITHUB_RELEASES = `${GITHUB_API}/repos/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/releases?per_page=100`
 const SHA_RE = /^[0-9a-f]{40}$/
+const SHA256_RE = /^[0-9a-f]{64}$/
 const BRANCH_RE = /^[A-Za-z0-9._/-]+$/
+const LOOPBACK_HTTP_RE = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/
+
+export type AutoUpdateChecksumStatus = 'matched' | 'missing' | 'mismatch' | 'invalid' | 'not_checked'
+
+export interface AutoUpdateAttemptInfo {
+  sourceUrl: string | null
+  expectedSha256: string | null
+  actualSha256: string | null
+  checksumStatus: AutoUpdateChecksumStatus | null
+}
 
 export interface AutoUpdateState {
   version: 1
@@ -82,6 +96,14 @@ export interface AutoUpdateState {
   watchdogNextCheckAt?: string | null
   watchdogRetries?: number
   watchdogRestarts?: number
+  /** R433: source archive URL for the last attempt. */
+  lastSourceUrl?: string | null
+  /** R433: published SHA-256 (null when none is published or no hash was checked). */
+  lastExpectedSha256?: string | null
+  /** R433: SHA-256 of the downloaded bytes (null when refused before hashing). */
+  lastActualSha256?: string | null
+  /** R433: checksum outcome for the last attempt. */
+  lastChecksumStatus?: AutoUpdateChecksumStatus | null
 }
 
 export interface AutoUpdateConfig {
@@ -89,6 +111,8 @@ export interface AutoUpdateConfig {
   intervalHours: number
   branch: string
   dir: string
+  /** R433: strict mode; when true a missing published checksum refuses the update. */
+  requireChecksum: boolean
 }
 
 export interface AutoUpdateSnapshot extends AutoUpdateConfig {
@@ -157,6 +181,8 @@ export interface AutoUpdateDeps {
   lockTimeoutMs?: number
   freePort?: () => Promise<number>
   manifest?: AutoUpdateManifestOptions
+  /** R433: test/override cap for the downloaded archive bytes. */
+  maxArchiveBytes?: number
 }
 
 function parseAutoUpdateEnabled(raw: string | undefined): boolean {
@@ -171,6 +197,11 @@ function parseIntervalHours(raw: string | undefined): number {
   return Math.min(24 * 30, Math.max(1 / 60, value))
 }
 
+function parseRequireChecksum(raw: string | undefined): boolean {
+  const value = raw?.trim().toLowerCase()
+  return value === '1' || value === 'true' || value === 'on' || value === 'yes'
+}
+
 export function readAutoUpdateConfig(env: NodeJS.ProcessEnv = process.env, home: string): AutoUpdateConfig {
   const rawBranch = env.AGENT_ENV_AUTO_UPDATE_BRANCH?.trim()
   return {
@@ -178,6 +209,7 @@ export function readAutoUpdateConfig(env: NodeJS.ProcessEnv = process.env, home:
     intervalHours: parseIntervalHours(env.AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS),
     branch: rawBranch && BRANCH_RE.test(rawBranch) && !rawBranch.includes('..') ? rawBranch : 'main',
     dir: env.AGENT_ENV_AUTO_UPDATE_DIR?.trim() || join(home, 'auto-update'),
+    requireChecksum: parseRequireChecksum(env.AGENT_ENV_AUTO_UPDATE_REQUIRE_CHECKSUM),
   }
 }
 
@@ -205,6 +237,10 @@ export function emptyAutoUpdateState(): AutoUpdateState {
     watchdogNextCheckAt: null,
     watchdogRetries: 0,
     watchdogRestarts: 0,
+    lastSourceUrl: null,
+    lastExpectedSha256: null,
+    lastActualSha256: null,
+    lastChecksumStatus: null,
   }
 }
 
@@ -251,6 +287,71 @@ async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
 
 function oneLine(text: string): string {
   return text.replace(/\s*\r?\n\s*/g, ' ').trim()
+}
+
+function sha256Hex(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
+function parseChecksumManifest(
+  text: string,
+  sha: string,
+): { kind: 'present'; expected: string } | { kind: 'missing' } | { kind: 'invalid'; detail: string } {
+  const archiveName = `mcp-aio-${sha}.tar.gz`
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#')) continue
+    const match = /^(\S+)\s+\*?(.+)$/.exec(line)
+    if (!match) continue
+    const candidate = match[1]!
+    const filename = match[2]!.trim()
+    if (filename !== archiveName && filename !== `${sha}.tar.gz`) continue
+    if (!/^[0-9a-fA-F]{64}$/.test(candidate)) {
+      return { kind: 'invalid', detail: 'SHA256SUMS checksum is not 64 hex characters' }
+    }
+    return { kind: 'present', expected: candidate.toLowerCase() }
+  }
+  return { kind: 'missing' }
+}
+
+async function readBoundedBody(response: Response, declared: number, maxBytes: number): Promise<Buffer> {
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error(`tarball download is too large (declared ${declared} bytes, limit ${maxBytes} bytes)`)
+  }
+  if (Number.isFinite(declared) && declared === 0) {
+    throw new Error('tarball download was empty')
+  }
+  const body = response.body
+  if (!body) {
+    const buffer = Buffer.from(await response.arrayBuffer())
+    if (buffer.length > maxBytes) {
+      throw new Error(`tarball download is too large (received more than ${maxBytes} bytes)`)
+    }
+    return buffer
+  }
+  const chunks: Buffer[] = []
+  let total = 0
+  const reader = body.getReader()
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const chunk = Buffer.from(value)
+      total += chunk.length
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined)
+        throw new Error(`tarball download is too large (received more than ${maxBytes} bytes)`)
+      }
+      chunks.push(chunk)
+    }
+  } finally {
+    try {
+      reader.releaseLock()
+    } catch {
+      // The stream may already be closed or cancelled.
+    }
+  }
+  return Buffer.concat(chunks, total)
 }
 
 async function resolveFreePort(): Promise<number> {
@@ -553,6 +654,10 @@ function normalizeState(parsed: AutoUpdateState): AutoUpdateState {
   if (state.watchdogReason === undefined) state.watchdogReason = null
   if (state.lastWatchdogAt === undefined) state.lastWatchdogAt = null
   if (state.watchdogNextCheckAt === undefined) state.watchdogNextCheckAt = null
+  if (state.lastSourceUrl === undefined) state.lastSourceUrl = null
+  if (state.lastExpectedSha256 === undefined) state.lastExpectedSha256 = null
+  if (state.lastActualSha256 === undefined) state.lastActualSha256 = null
+  if (state.lastChecksumStatus === undefined) state.lastChecksumStatus = null
   return state
 }
 
@@ -645,6 +750,7 @@ export class AutoUpdateManager {
       intervalHours: this.config.intervalHours,
       branch: this.config.branch,
       dir: this.config.dir,
+      requireChecksum: this.config.requireChecksum,
       state: {
         ...state,
         reason: state.reason ? redactAutoUpdateText(state.reason) : null,
@@ -734,6 +840,69 @@ export class AutoUpdateManager {
     return []
   }
 
+  private async fetchPublishedChecksum(
+    sha: string,
+  ): Promise<{ status: 'present'; expected: string } | { status: 'missing' } | { status: 'invalid'; detail: string }> {
+    let response: Response
+    try {
+      response = await this.deps.fetch(GITHUB_RELEASES, {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'mcp-aio-auto-update' },
+        signal: AbortSignal.timeout(20_000),
+      })
+    } catch {
+      return { status: 'missing' }
+    }
+    if (!response.ok) return { status: 'missing' }
+    let releases: unknown
+    try {
+      releases = await response.json()
+    } catch {
+      return { status: 'missing' }
+    }
+    if (!Array.isArray(releases)) return { status: 'missing' }
+    const archiveName = `mcp-aio-${sha}.tar.gz`
+    const checksumUrls: string[] = []
+    for (const release of releases) {
+      if (!release || typeof release !== 'object') continue
+      const assets = (release as { assets?: unknown }).assets
+      if (!Array.isArray(assets)) continue
+      for (const asset of assets) {
+        if (!asset || typeof asset !== 'object') continue
+        const name = (asset as { name?: unknown }).name
+        const digest = (asset as { digest?: unknown }).digest
+        const url = (asset as { browser_download_url?: unknown }).browser_download_url
+        if (name === archiveName && typeof digest === 'string' && digest.trim()) {
+          const match = /^sha256:([0-9a-fA-F]{64})$/.exec(digest.trim())
+          if (!match) return { status: 'invalid', detail: 'release asset digest is not sha256:<64 hex>' }
+          return { status: 'present', expected: match[1]!.toLowerCase() }
+        }
+        if ((name === 'SHA256SUMS' || name === `${archiveName}.sha256`) && typeof url === 'string') {
+          checksumUrls.push(url)
+        }
+      }
+    }
+    for (const url of checksumUrls) {
+      if (!url.startsWith('https://') && !LOOPBACK_HTTP_RE.test(url)) {
+        return { status: 'invalid', detail: 'checksum URL must use HTTPS' }
+      }
+      let fileResponse: Response
+      try {
+        fileResponse = await this.deps.fetch(url, {
+          headers: { 'User-Agent': 'mcp-aio-auto-update' },
+          signal: AbortSignal.timeout(20_000),
+        })
+      } catch {
+        continue
+      }
+      if (!fileResponse.ok) continue
+      const text = await fileResponse.text().catch(() => '')
+      const result = parseChecksumManifest(text, sha)
+      if (result.kind === 'invalid') return { status: 'invalid', detail: result.detail }
+      if (result.kind === 'present') return { status: 'present', expected: result.expected }
+    }
+    return { status: 'missing' }
+  }
+
   private async fetchSignedManifest(sha: string): Promise<ReleaseManifest | null> {
     const configured = this.deps.manifest?.baseUrl
     const base = (configured ?? `${GITHUB_RAW}/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/${sha}`).replace(/\/+$/, '')
@@ -776,6 +945,7 @@ export class AutoUpdateManager {
   private async downloadAndPrepare(
     sha: string,
     onStage?: (stage: string) => void,
+    onAttempt?: (attempt: AutoUpdateAttemptInfo) => void,
   ): Promise<{ versionDir: string; manifest: ReleaseManifest | null }> {
     if (!SHA_RE.test(sha)) throw new Error('refusing invalid SHA')
     const versionsDir = join(this.config.dir, 'versions')
@@ -787,6 +957,7 @@ export class AutoUpdateManager {
     await rm(archive, { force: true })
 
     const url = `${GITHUB_CODELOAD}/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/tar.gz/${sha}`
+    onAttempt?.({ sourceUrl: url, expectedSha256: null, actualSha256: null, checksumStatus: 'not_checked' })
     let response: Response
     try {
       response = await this.deps.fetch(url, {
@@ -803,15 +974,19 @@ export class AutoUpdateManager {
     if (!response.ok) throw new Error(`tarball download answered ${response.status}`)
     const declaredRaw = response.headers.get('content-length')
     const declared = declaredRaw === null ? Number.NaN : Number.parseInt(declaredRaw, 10)
-    let buffer: ArrayBuffer
+    let bytes: Buffer
     try {
-      buffer = await response.arrayBuffer()
+      bytes = await readBoundedBody(
+        response,
+        declared,
+        this.deps.maxArchiveBytes ?? AUTO_UPDATE_MAX_ARCHIVE_BYTES,
+      )
     } catch (error) {
       const detail = oneLine(error instanceof Error ? error.message : String(error))
+      if (detail.startsWith('tarball download')) throw error
       const size = Number.isFinite(declared) ? ` (declared ${declared} bytes)` : ''
       throw new Error(`tarball download was incomplete${size}: ${detail}`)
     }
-    const bytes = Buffer.from(buffer)
     if (bytes.length === 0) throw new Error('tarball download was empty')
     if (Number.isFinite(declared) && declared > 0 && bytes.length !== declared) {
       throw new Error(`tarball download was incomplete (received ${bytes.length} of ${declared} bytes)`)
@@ -820,6 +995,31 @@ export class AutoUpdateManager {
     try {
       await rm(staging, { recursive: true, force: true })
       await writeFile(archive, bytes, { mode: 0o600 })
+      const actualSha256 = sha256Hex(bytes)
+      const published = await this.fetchPublishedChecksum(sha)
+      if (published.status === 'invalid') {
+        onAttempt?.({ sourceUrl: url, expectedSha256: null, actualSha256, checksumStatus: 'invalid' })
+        throw new Error(`published sha256 checksum is invalid: ${published.detail}`)
+      }
+      if (published.status === 'missing') {
+        onAttempt?.({ sourceUrl: url, expectedSha256: null, actualSha256, checksumStatus: 'missing' })
+        if (this.config.requireChecksum) {
+          throw new Error(`no published sha256 checksum for ${sha} (strict mode)`)
+        }
+        this.logSafe('[auto-update]', `no sha256 checksum published for ${sha}; checksum not verified (compatible mode)`)
+      } else {
+        const expected = published.expected
+        if (!SHA256_RE.test(expected)) {
+          onAttempt?.({ sourceUrl: url, expectedSha256: null, actualSha256, checksumStatus: 'invalid' })
+          throw new Error('published sha256 checksum is not 64 hex characters')
+        }
+        if (actualSha256 !== expected) {
+          onAttempt?.({ sourceUrl: url, expectedSha256: expected, actualSha256, checksumStatus: 'mismatch' })
+          await rm(archive, { force: true })
+          throw new Error(`tarball sha256 mismatch (expected ${expected}, got ${actualSha256})`)
+        }
+        onAttempt?.({ sourceUrl: url, expectedSha256: expected, actualSha256, checksumStatus: 'matched' })
+      }
       await mkdir(staging, { recursive: true })
       try {
         await this.deps.extractTarball(archive, staging)
@@ -925,6 +1125,10 @@ export class AutoUpdateManager {
     state.lastCheckAt = nowIso
     state.updatedAt = nowIso
     state.nextCheckAt = new Date(now + this.intervalMs()).toISOString()
+    state.lastSourceUrl = null
+    state.lastExpectedSha256 = null
+    state.lastActualSha256 = null
+    state.lastChecksumStatus = null
 
     let sha: string
     try {
@@ -967,8 +1171,23 @@ export class AutoUpdateManager {
     const previousAssetsSha = state.previousSha
     let switched = false
     let stage = 'download'
+    const attempt: AutoUpdateAttemptInfo = {
+      sourceUrl: null,
+      expectedSha256: null,
+      actualSha256: null,
+      checksumStatus: null,
+    }
+    const noteAttempt = (info: AutoUpdateAttemptInfo): void => {
+      Object.assign(attempt, info)
+    }
+    const applyAttempt = (): void => {
+      state.lastSourceUrl = attempt.sourceUrl
+      state.lastExpectedSha256 = attempt.expectedSha256
+      state.lastActualSha256 = attempt.actualSha256
+      state.lastChecksumStatus = attempt.checksumStatus
+    }
     try {
-      const { versionDir } = await this.downloadAndPrepare(sha, (next) => { stage = next })
+      const { versionDir } = await this.downloadAndPrepare(sha, (next) => { stage = next }, noteAttempt)
       stage = 'switch'
       // R404: tell the watchdog that this replacement is intentional.
       state.switching = true
@@ -1007,12 +1226,14 @@ export class AutoUpdateManager {
       state.failedSha = null
       state.failedAttempts = 0
       state.retryAfterAt = null
+      applyAttempt()
       state.updatedAt = new Date(this.deps.now()).toISOString()
       await this.saveState(state)
       this.logSafe('[auto-update]', `updated to ${sha}`)
       return state
     } catch (error) {
       if (switched) await this.rollbackLink(previousSha)
+      applyAttempt()
       const detail = oneLine(error instanceof Error ? error.message : String(error))
       const watchRollback = switched && stage === 'watch'
       const reason = watchRollback

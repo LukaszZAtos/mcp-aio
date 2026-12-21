@@ -26,7 +26,7 @@ import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { canonicalJson } from '../agent-env-mcp-server/src/lib/canonical.js'
-import { AUTO_UPDATE_MAX_ATTEMPTS, AutoUpdateManager, updateCommandError, type AutoUpdateDeps } from '../src/server/auto-update.js'
+import { AUTO_UPDATE_MAX_ARCHIVE_BYTES, AUTO_UPDATE_MAX_ATTEMPTS, AutoUpdateManager, updateCommandError, type AutoUpdateDeps } from '../src/server/auto-update.js'
 import { runUpdateCommand } from '../agent-env-mcp-server/src/update-cli.js'
 import { releaseKeyIdFor, type TrustedReleaseKey } from '../src/server/release-manifest.js'
 import { UpstreamStore } from '../agent-env-mcp-server/src/federation/store.js'
@@ -846,6 +846,7 @@ async function runAutoUpdateTests(): Promise<void> {
       manifestFor?: (sha: string) => ManifestReply
       tarFor?: (sha: string) => { bytes?: Uint8Array; contentLength?: number } | undefined
       extractError?: string
+      fetchExtra?: (url: string) => Response | null | Promise<Response | null>
     }
 
     const manifestSource: Record<string, string> = {
@@ -890,7 +891,7 @@ async function runAutoUpdateTests(): Promise<void> {
     type Counters = { fetch: string[]; extract: number; build: number; restart: number; health: number }
     function harness(name: string, shaRef: () => string, overrides: HarnessOverrides = {}) {
       const {
-        enabled, failBuild, failHealth, rawEnv, manifestReply, manifestFor, tarFor, extractError, watch, ...managerOverrides
+        enabled, failBuild, failHealth, rawEnv, manifestReply, manifestFor, tarFor, extractError, watch, fetchExtra, ...managerOverrides
       } = overrides
       const dir = join(root, name)
       const counters: Counters = { fetch: [], extract: 0, build: 0, restart: 0, health: 0 }
@@ -900,6 +901,10 @@ async function runAutoUpdateTests(): Promise<void> {
         const url = String(input)
         counters.fetch.push(url)
         assert.ok(url.startsWith('https://'), `auto-update must only fetch HTTPS: ${url}`)
+        if (fetchExtra) {
+          const extra = await fetchExtra(url)
+          if (extra) return extra
+        }
         if (url.includes('/commits/')) {
           return new Response(JSON.stringify({ sha: shaRef() }), { status: 200, headers: { 'Content-Type': 'application/json' } })
         }
@@ -979,7 +984,7 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(a.lastResult, 'success')
       assert.equal(b.currentSha, SHA_A)
       assert.equal(h.counters.restart, 1)
-      assert.equal(h.counters.fetch.length, 3, 'commit, tarball and the missing manifest check')
+      assert.equal(h.counters.fetch.length, 4, 'commit, tarball, checksum lookup and the missing manifest check')
     }
 
     {
@@ -1578,6 +1583,281 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(snapshots[0]!.previousSha, SHA_A)
       assert.equal(snapshots[0]!.pendingSha, null)
       assert.ok(!('rollbackAssetsSha' in snapshots[0]!))
+    }
+
+    // 2j. R433: download integrity checks (size first, then SHA-256) with offline mocks.
+    {
+      const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
+      const defaultBytes = new Uint8Array([1, 2, 3])
+      const defaultSha = sha256(defaultBytes)
+      const checksumFileUrl = 'https://github.com/LukaszZAtos/mcp-aio/releases/download/v0.1.75/SHA256SUMS'
+      const releasesWithChecksumFile = (checksums: Record<string, string>) => (url: string): Response | null => {
+        if (url.startsWith('https://api.github.com/repos/LukaszZAtos/mcp-aio/releases')) {
+          return new Response(JSON.stringify([
+            { assets: [{ name: 'SHA256SUMS', browser_download_url: checksumFileUrl }] },
+          ]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        }
+        if (url === checksumFileUrl) {
+          return new Response(
+            `${Object.entries(checksums).map(([sha, digest]) => `${digest}  mcp-aio-${sha}.tar.gz`).join('\n')}\n`,
+            { status: 200 },
+          )
+        }
+        return null
+      }
+      const releasesWithDigest = (sha: string, digest: string) => (url: string): Response | null =>
+        url.startsWith('https://api.github.com/repos/LukaszZAtos/mcp-aio/releases')
+          ? new Response(JSON.stringify([
+              { assets: [{ name: `mcp-aio-${sha}.tar.gz`, digest: `sha256:${digest}` }] },
+            ]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+          : null
+      const releasesEmpty = (url: string): Response | null =>
+        url.startsWith('https://api.github.com/repos/LukaszZAtos/mcp-aio/releases')
+          ? new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+          : null
+      const statusFor = async (dir: string, args: string[]): Promise<{ text: string; json: Record<string, any> }> => {
+        let out = ''
+        let errText = ''
+        const code = await runUpdateCommand(args, {
+          env: { AGENT_ENV_AUTO_UPDATE_DIR: dir },
+          home: dir,
+          stdout: (text) => { out += text },
+          stderr: (text) => { errText += text },
+        })
+        assert.equal(code, 0, errText)
+        return { text: out, json: args.includes('--json') ? JSON.parse(out) as Record<string, any> : {} }
+      }
+
+      // Matching checksum (SHA256SUMS asset in a GitHub release) proceeds.
+      {
+        const h = harness('checksum-match', () => SHA_A, {
+          fetchExtra: releasesWithChecksumFile({ [SHA_A]: defaultSha }),
+        })
+        const state = await h.manager.checkOnce()
+        assert.equal(state.lastResult, 'success')
+        assert.equal(state.lastChecksumStatus, 'matched')
+        assert.equal(state.lastExpectedSha256, defaultSha)
+        assert.equal(state.lastActualSha256, defaultSha)
+        assert.match(String(state.lastSourceUrl), new RegExp(`/tar\\.gz/${SHA_A}$`))
+        assert.equal(h.counters.extract, 1)
+        assert.equal(h.counters.build, 2)
+        assert.equal(h.counters.restart, 1)
+        assert.ok(h.counters.fetch.includes(checksumFileUrl), 'SHA256SUMS asset is fetched')
+        assert.ok(!h.logs.some((line) => line.includes('compatible mode')), 'a matched checksum logs no compat warning')
+        const text = await statusFor(h.dir, ['--status'])
+        assert.match(text.text, new RegExp(`last attempt source: https://codeload\\.github\\.com/LukaszZAtos/mcp-aio/tar\\.gz/${SHA_A}`))
+        assert.match(text.text, new RegExp(`last attempt expected sha256: ${defaultSha}`))
+        assert.match(text.text, new RegExp(`last attempt actual sha256: ${defaultSha}`))
+        assert.match(text.text, /last attempt result: success/)
+        const json = await statusFor(h.dir, ['--status', '--json'])
+        assert.equal(json.json.lastAttempt.sourceUrl, state.lastSourceUrl)
+        assert.equal(json.json.lastAttempt.expectedSha256, defaultSha)
+        assert.equal(json.json.lastAttempt.actualSha256, defaultSha)
+        assert.equal(json.json.lastAttempt.checksumStatus, 'matched')
+        assert.equal(json.json.lastAttempt.result, 'success')
+      }
+
+      // A release asset digest from the GitHub release API also works.
+      {
+        const h = harness('checksum-asset-digest', () => SHA_A, {
+          fetchExtra: releasesWithDigest(SHA_A, defaultSha),
+        })
+        const state = await h.manager.checkOnce()
+        assert.equal(state.lastResult, 'success')
+        assert.equal(state.lastChecksumStatus, 'matched')
+        assert.equal(state.lastExpectedSha256, defaultSha)
+        assert.ok(!h.counters.fetch.includes(checksumFileUrl), 'asset digest needs no checksum file download')
+      }
+
+      // One corrupted byte is refused; the old version and current link stay untouched.
+      {
+        let sha = SHA_A
+        const h = harness('checksum-mismatch', () => sha, {
+          tarFor: (candidate) => candidate === SHA_B
+            ? { bytes: new Uint8Array([1, 2, 4]), contentLength: 3 }
+            : undefined,
+          fetchExtra: releasesWithChecksumFile({ [SHA_A]: defaultSha, [SHA_B]: defaultSha }),
+        })
+        assert.equal((await h.manager.checkOnce()).lastResult, 'success')
+        sha = SHA_B
+        const corrupted = new Uint8Array([1, 2, 4])
+        const actualSha = sha256(corrupted)
+        const failed = await h.manager.checkOnce()
+        assert.equal(failed.lastResult, 'rollback')
+        assert.equal(
+          failed.reason,
+          `download failed: tarball sha256 mismatch (expected ${defaultSha}, got ${actualSha}); old version kept`,
+        )
+        assert.equal(failed.currentSha, SHA_A, 'running version stays current')
+        assert.equal(failed.lastExpectedSha256, defaultSha)
+        assert.equal(failed.lastActualSha256, actualSha)
+        assert.equal(failed.lastChecksumStatus, 'mismatch')
+        assert.equal(failed.lastSourceUrl, `https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/${SHA_B}`)
+        assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`, 'current link is untouched')
+        assert.ok(existsSync(join(h.dir, 'versions', SHA_A)))
+        assert.equal(h.counters.extract, 1, 'mismatch refuses before unpacking')
+        assert.equal(h.counters.build, 2, 'mismatch refuses before npm runs')
+        assert.equal(h.counters.restart, 1, 'mismatch never restarts')
+        assert.deepEqual(await readdir(join(h.dir, 'tmp')), [], 'mismatch deletes the temp file')
+        const failureLogs = h.logs.filter((line) => line.includes('tarball sha256 mismatch'))
+        assert.equal(failureLogs.length, 1, 'one plain line in the update log')
+        assert.match(failureLogs[0]!, /; old version kept$/)
+        assert.ok(!failureLogs[0]!.includes('\n'), 'the log line has no embedded newline')
+        const text = await statusFor(h.dir, ['--status'])
+        assert.match(text.text, new RegExp(`last attempt source: https://codeload\\.github\\.com/LukaszZAtos/mcp-aio/tar\\.gz/${SHA_B}`))
+        assert.match(text.text, new RegExp(`last attempt expected sha256: ${defaultSha}`))
+        assert.match(text.text, new RegExp(`last attempt actual sha256: ${actualSha}`))
+        assert.match(text.text, /last attempt result: rollback/)
+        const json = await statusFor(h.dir, ['--status', '--json'])
+        assert.equal(json.json.lastAttempt.sourceUrl, failed.lastSourceUrl)
+        assert.equal(json.json.lastAttempt.expectedSha256, defaultSha)
+        assert.equal(json.json.lastAttempt.actualSha256, actualSha)
+        assert.equal(json.json.lastAttempt.checksumStatus, 'mismatch')
+        assert.equal(json.json.lastAttempt.result, 'rollback')
+      }
+
+      // Truncated and empty downloads are refused before hashing or unpacking.
+      {
+        const h = harness('checksum-empty', () => SHA_A, {
+          tarFor: () => ({ bytes: new Uint8Array([]), contentLength: 0 }),
+        })
+        const failed = await h.manager.checkOnce()
+        assert.equal(failed.lastResult, 'rollback')
+        assert.equal(failed.reason, 'download failed: tarball download was empty; old version kept')
+        assert.equal(failed.currentSha, null)
+        assert.equal(failed.lastActualSha256, null)
+        assert.equal(failed.lastChecksumStatus, 'not_checked')
+        assert.equal(existsSync(join(h.dir, 'current')), false)
+        assert.equal(h.counters.extract, 0)
+        assert.equal(h.counters.build, 0)
+        assert.equal(h.counters.restart, 0)
+        assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
+        assert.ok(!h.counters.fetch.some((url) => url.includes('/releases')), 'empty is refused before checksum lookup')
+      }
+      {
+        const h = harness('checksum-truncated', () => SHA_A, {
+          tarFor: () => ({ bytes: new Uint8Array([1, 2]), contentLength: 4 }),
+        })
+        const failed = await h.manager.checkOnce()
+        assert.equal(failed.lastResult, 'rollback')
+        assert.match(String(failed.reason), /^download failed: tarball download was incomplete \(received 2 of 4 bytes\); old version kept$/)
+        assert.equal(failed.lastActualSha256, null)
+        assert.equal(failed.lastChecksumStatus, 'not_checked')
+        assert.equal(h.counters.extract, 0)
+        assert.ok(!h.counters.fetch.some((url) => url.includes('/releases')))
+        assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
+      }
+
+      // Oversized downloads are refused before hashing: declared length and streamed body.
+      {
+        const h = harness('checksum-oversized-declared', () => SHA_A, {
+          tarFor: () => ({ bytes: new Uint8Array([1, 2, 3]), contentLength: AUTO_UPDATE_MAX_ARCHIVE_BYTES + 1 }),
+        })
+        const failed = await h.manager.checkOnce()
+        assert.equal(failed.lastResult, 'rollback')
+        assert.match(
+          String(failed.reason),
+          new RegExp(`^download failed: tarball download is too large \\(declared ${AUTO_UPDATE_MAX_ARCHIVE_BYTES + 1} bytes, limit ${AUTO_UPDATE_MAX_ARCHIVE_BYTES} bytes\\); old version kept$`),
+        )
+        assert.equal(failed.lastActualSha256, null, 'oversized archive is refused before hashing')
+        assert.equal(failed.lastChecksumStatus, 'not_checked')
+        assert.equal(h.counters.extract, 0)
+        assert.ok(!h.counters.fetch.some((url) => url.includes('/releases')), 'oversized refuses before checksum lookup')
+        assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
+      }
+      {
+        const h = harness('checksum-oversized-stream', () => SHA_A, {
+          maxArchiveBytes: 4,
+          tarFor: () => ({ bytes: new Uint8Array([1, 2, 3, 4, 5]) }),
+        })
+        const failed = await h.manager.checkOnce()
+        assert.equal(failed.lastResult, 'rollback')
+        assert.match(
+          String(failed.reason),
+          /^download failed: tarball download is too large \(received more than 4 bytes\); old version kept$/,
+        )
+        assert.equal(failed.lastActualSha256, null, 'streamed oversized archive is refused before hashing')
+        assert.equal(failed.lastChecksumStatus, 'not_checked')
+        assert.equal(h.counters.extract, 0)
+        assert.ok(!h.counters.fetch.some((url) => url.includes('/releases')))
+        assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
+      }
+
+      // Missing checksum follows the documented compat default: warn and continue.
+      {
+        const h = harness('checksum-missing-compat', () => SHA_A, { fetchExtra: releasesEmpty })
+        const state = await h.manager.checkOnce()
+        assert.equal(state.lastResult, 'success')
+        assert.equal(state.lastChecksumStatus, 'missing')
+        assert.equal(state.lastExpectedSha256, null)
+        assert.equal(state.lastActualSha256, defaultSha)
+        assert.equal(state.lastSourceUrl, `https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/${SHA_A}`)
+        assert.equal(h.counters.extract, 1)
+        assert.equal(h.counters.restart, 1)
+        assert.ok(h.logs.some((line) => line.includes(
+          `no sha256 checksum published for ${SHA_A}; checksum not verified (compatible mode)`,
+        )))
+        const text = await statusFor(h.dir, ['--status'])
+        assert.match(text.text, /last attempt expected sha256: none published/)
+        assert.match(text.text, new RegExp(`last attempt actual sha256: ${defaultSha}`))
+        assert.match(text.text, /last attempt result: success/)
+        const json = await statusFor(h.dir, ['--status', '--json'])
+        assert.equal(json.json.lastAttempt.expectedSha256, null)
+        assert.equal(json.json.lastAttempt.actualSha256, defaultSha)
+        assert.equal(json.json.lastAttempt.checksumStatus, 'missing')
+      }
+
+      // Strict flag refuses a missing checksum and keeps the old version.
+      {
+        const h = harness('checksum-missing-strict', () => SHA_A, {
+          rawEnv: { ...env, AGENT_ENV_AUTO_UPDATE_REQUIRE_CHECKSUM: '1' },
+          fetchExtra: releasesEmpty,
+        })
+        assert.equal(h.manager.config.requireChecksum, true)
+        const failed = await h.manager.checkOnce()
+        assert.equal(failed.lastResult, 'rollback')
+        assert.equal(failed.reason, `download failed: no published sha256 checksum for ${SHA_A} (strict mode); old version kept`)
+        assert.equal(failed.lastChecksumStatus, 'missing')
+        assert.equal(failed.lastActualSha256, defaultSha)
+        assert.equal(failed.currentSha, null)
+        assert.equal(existsSync(join(h.dir, 'current')), false)
+        assert.equal(h.counters.extract, 0)
+        assert.equal(h.counters.build, 0)
+        assert.equal(h.counters.restart, 0)
+        assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
+        assert.ok(h.logs.some((line) => line.includes('strict mode') && line.endsWith('; old version kept')))
+      }
+
+      // A checksum from a network response is untrusted; non-64-hex is rejected.
+      {
+        const h = harness('checksum-invalid-format', () => SHA_A, {
+          fetchExtra: releasesWithChecksumFile({ [SHA_A]: 'not-a-sha256' }),
+        })
+        const failed = await h.manager.checkOnce()
+        assert.equal(failed.lastResult, 'rollback')
+        assert.equal(
+          failed.reason,
+          'download failed: published sha256 checksum is invalid: SHA256SUMS checksum is not 64 hex characters; old version kept',
+        )
+        assert.equal(failed.lastChecksumStatus, 'invalid')
+        assert.equal(failed.lastExpectedSha256, null)
+        assert.equal(failed.currentSha, null)
+        assert.equal(existsSync(join(h.dir, 'current')), false)
+        assert.equal(h.counters.extract, 0)
+        assert.equal(h.counters.restart, 0)
+        assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
+      }
+      {
+        const h = harness('checksum-invalid-digest', () => SHA_A, {
+          fetchExtra: releasesWithDigest(SHA_A, 'abc123'),
+        })
+        const failed = await h.manager.checkOnce()
+        assert.equal(failed.lastResult, 'rollback')
+        assert.match(String(failed.reason), /^download failed: published sha256 checksum is invalid: release asset digest is not sha256:<64 hex>; old version kept$/)
+        assert.equal(failed.lastChecksumStatus, 'invalid')
+        assert.equal(h.counters.extract, 0)
+        assert.deepEqual(await readdir(join(h.dir, 'tmp')), [])
+      }
     }
 
     // 3. Build failure and health failure roll back, stay on the previous version and do not restart.

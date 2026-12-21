@@ -1,4 +1,4 @@
-# Automatyczne aktualizacje z GitHuba (R148, R382, R395, R404)
+# Automatyczne aktualizacje z GitHuba (R148, R382, R395, R404, R433)
 
 Konsola MCP-AIO i serwer `/mcp` sprawdzają gałąź `main` w stałym repozytorium
 `LukaszZAtos/mcp-aio` co 12 godzin. Funkcja jest **domyślnie włączona**: po
@@ -18,16 +18,18 @@ katalog `$AGENT_ENV_HOME/auto-update`. Aby wyłączyć, ustaw `AGENT_ENV_AUTO_UP
 | `AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS` | `12` | Odstęp między sprawdzeniami w godzinach (dodatnia liczba, maks. 720). |
 | `AGENT_ENV_AUTO_UPDATE_DIR` | `$AGENT_ENV_HOME/auto-update` | Jedyne miejsce zapisu: wersje, `current`, `state.json`, katalog tymczasowy. |
 | `AGENT_ENV_AUTO_UPDATE_BRANCH` | `main` | Gałąź do sprawdzania. |
+| `AGENT_ENV_AUTO_UPDATE_REQUIRE_CHECKSUM` | `0` | `0` (domyślnie): brak opublikowanej sumy SHA-256 tylko ostrzega i kontynuuje w trybie zgodności; `1`, `true`, `on` lub `yes`: brak sumy odmawia aktualizacji (tryb ścisły). |
 
 Po włączeniu pierwsze sprawdzenie odbywa się po 60 sekundach, a kolejne nie
 częściej niż co interwał. Data następnego sprawdzenia jest zapisana w
 `state.json` (`nextCheckAt`), więc restart nie gubi harmonogramu. Stan i wynik
 są widoczne w konsoli: **Ustawienia → Automatyczne aktualizacje** (dane z
 `GET /api/system/auto-update`, dostępnego tylko dla tokenu z zakresem `admin`).
-Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
-(`lastCheckAt`, `lastResult`, `reason`, `foundSha`, `currentSha`, `previousSha`,
-`nextCheckAt`, `failedAttempts`). Nie zawiera sekretów ani zmiennych
-środowiskowych.
+Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir`, `requireChecksum` i
+`state` (`lastCheckAt`, `lastResult`, `reason`, `foundSha`, `currentSha`,
+`previousSha`, `nextCheckAt`, `failedAttempts`, `lastSourceUrl`,
+`lastExpectedSha256`, `lastActualSha256`, `lastChecksumStatus`). Nie zawiera
+sekretów ani zmiennych środowiskowych.
 
 ## Jak działa jeden cykl (stan na R382)
 
@@ -41,15 +43,26 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
    `idle`/`up_to_date` bez pobierania, budowania i zapisu nowej wersji. Po 3
    nieudanych próbach tego samego SHA cykl kończy się `attempt_limit_reached`;
    przed upływem `retryAfterAt` wynik to `backoff`.
-3. **Pobranie.** Tarball `https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/<sha>`
-   jest pobierany wyłącznie po HTTPS i zapisywany w `tmp/<sha>.tgz`. Odpowiedź z
-   błędem, pusty plik, przerwane połączenie albo liczba bajtów różna od
-   `Content-Length` kończy cykl odmową `download failed: ...; old version kept`.
-4. **Rozpakowanie.** `tar -xzf` rozpakowuje archiwum do `tmp/<sha>-src` i
+3. **Pobranie i rozmiar (R433).** Tarball `https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/<sha>`
+   jest pobierany wyłącznie po HTTPS i zapisywany w `tmp/<sha>.tgz`. Najpierw
+   sprawdzany jest rozmiar: pusty plik, przerwane połączenie, liczba bajtów
+   różna od `Content-Length` albo archiwum większe niż `256 MiB`
+   (`AUTO_UPDATE_MAX_ARCHIVE_BYTES`) jest odrzucane przed liczeniem SHA-256 i
+   rozpakowaniem, odmową `download failed: ...; old version kept`; plik
+   tymczasowy jest usuwany.
+4. **Suma SHA-256 (R433).** Po pobraniu, a przed rozpakowaniem, aktualizator
+   liczy SHA-256 bajtów i porównuje z sumą wydania (szczegóły niżej). Zgodność
+   kontynuuje cykl jak dotąd. Niezgodność usuwa `tmp/<sha>.tgz`, zostawia
+   działającą wersję i symlink `current` bez zmian, zapisuje jedną linię w logu
+   `[auto-update] download failed: tarball sha256 mismatch (expected <suma>, got
+   <suma>); old version kept` i powód w `update --status`. Suma z sieci jest
+   niezaufanym wejściem: musi mieć dokładnie 64 znaki hex, inaczej cykl kończy
+   się odmową `published sha256 checksum is invalid: ...; old version kept`.
+5. **Rozpakowanie.** `tar -xzf` rozpakowuje archiwum do `tmp/<sha>-src` i
    wymaga `package.json` oraz `console/package.json`. Uszkodzone lub
    niekompletne archiwum kończy cykl odmową `download failed: tarball archive is
    incomplete or unreadable: ...; old version kept`.
-5. **Manifest i podpis.** Auto-update próbuje pobrać
+6. **Manifest i podpis.** Auto-update próbuje pobrać
    `https://raw.githubusercontent.com/LukaszZAtos/mcp-aio/<sha>/release-manifest.json`
    i `.sig` (albo z lokalnego/loopbackowego adresu w dry runie). Gdy manifest
    istnieje, weryfikuje: kanoniczny JSON, `treeDigest`, znany i aktywny klucz z
@@ -62,17 +75,17 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
    (HTTP 404), domyślna ścieżka działa dalej jak dotąd: HTTPS + budowa + test
    zdrowia, i zapisuje jedną linię w logu. Gdy manifest istnieje, a nie ma
    zaufanego klucza, cykl odmawia z `MANIFEST_KEY_UNKNOWN`.
-6. **Budowa.** W `console/` aktualizator uruchamia `npm ci --include=dev --no-audit --no-fund`
+7. **Budowa.** W `console/` aktualizator uruchamia `npm ci --include=dev --no-audit --no-fund`
    i `npm run build`. Brak `console/dist-server/server.mjs` oznacza
    błąd. Gdy manifest był zweryfikowany, po budowie pliki z manifestu są
    sprawdzane ponownie (bez sprawdzania plików nieznanych, bo `node_modules` i
    `dist-server` to wynik budowy).
-7. **Test zdrowia.** Nowa wersja startuje na wolnym porcie tymczasowym z
+8. **Test zdrowia.** Nowa wersja startuje na wolnym porcie tymczasowym z
    `AGENT_ENV_AUTO_UPDATE=0`. Nasłuchuje na `127.0.0.1` i używa osobnego
    katalogu `AGENT_ENV_HOME`, usuwanego także po błędzie. Musi odpowiedzieć `{"ok": true}` na
    `GET /api/health`. Proces testowy jest potem zamykany. Błąd kończy cykl
    odmową `health failed: ...; old version kept`; `current` się nie zmienia.
-8. **Przełączenie i obserwacja (R395).** Po sukcesie symlink `current` jest
+9. **Przełączenie i obserwacja (R395).** Po sukcesie symlink `current` jest
    podmieniany atomowo (tymczasowy symlink + `rename`), a stan `pendingSha`
    trafia do `state.json`. Od tej chwili `current` wskazuje nową wersję.
    Aktualizator uruchamia ją na tymczasowym porcie z osobnym katalogiem
@@ -84,13 +97,50 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
    `watch failed: ...; rolled back to <sha>; old version kept` i `failedSha` z
    `failedAttempts: 3`. Ten SHA nie jest potem ponawiany (`attempt_limit_reached`),
    dopóki GitHub nie poda innego SHA.
-9. **Restart.** Dopiero po udanym teście zdrowia i wywołaniu narzędzia proces
+10. **Restart.** Dopiero po udanym teście zdrowia i wywołaniu narzędzia proces
    dostaje polecenie kontrolowanego restartu: zamyka nasłuch, czeka na trwające
    żądania (do 10 s), zatrzymuje zadania w tle i wychodzi kodem `75`.
-10. **Start nowej wersji.** `bin/entrypoint.mjs` (Docker) uruchamia ponownie
+11. **Start nowej wersji.** `bin/entrypoint.mjs` (Docker) uruchamia ponownie
    serwer z katalogu wskazanego przez `current`. Nowy proces po starcie zapisuje
    sukces (`markBooted`). Bez entrypointu serwer sam uruchamia nowy proces z
    `current/console/dist-server/server.mjs` i kończy stary.
+
+## Integralność pobierania (R433)
+
+- **Skąd suma.** Aktualizator pyta GitHub Releases API:
+  `https://api.github.com/repos/LukaszZAtos/mcp-aio/releases?per_page=100`. Jeśli
+  w wydaniu jest asset `mcp-aio-<sha>.tar.gz` z polem `digest` w formacie
+  `sha256:<64 hex>`, używa go. W przeciwnym razie pobiera asset wydania
+  `SHA256SUMS` (albo `mcp-aio-<sha>.tar.gz.sha256`) i szuka linii dla
+  `mcp-aio-<sha>.tar.gz` lub `<sha>.tar.gz`. Suma jest walidowana jako dokładnie
+  64 znaki hex (wielkie litery są normalizowane do małych) przed porównaniem.
+  Błąd API, HTTP 404 lub brak wydania oznacza „brak opublikowanej sumy”.
+- **Produkcja sumy.** Krok pakowania w `.github/workflows/release.yml` pisze
+  `release/SHA256SUMS` obok `release/npm-tarball.sha256`: pierwsza linia to
+  SHA-256 tarballa npm (`npm pack`), druga to SHA-256 archiwum źródłowego
+  codeload dla `$GITHUB_SHA` (`mcp-aio-<sha>.tar.gz`). Plik trafia do artefaktu
+  `release-sbom`. Aktualizator pobiera archiwum codeload, a nie tarball npm,
+  dlatego w `SHA256SUMS` są obie sumy. Dziś `main` nie publikuje jednak żadnych
+  assetów GitHub Release, więc w praktyce działa tryb zgodności opisany niżej.
+- **Brak sumy — domyślny tryb zgodności.** Gdy wydanie nie ma sumy, aktualizator
+  zapisuje jedną linię `[auto-update] no sha256 checksum published for <sha>;
+  checksum not verified (compatible mode)`, ustawia `checksumStatus: missing`,
+  `expectedSha256: null` i kontynuuje aktualizację. To świadomy domyślny wybór,
+  żeby istniejące instalacje z `main` dalej się aktualizowały, dopóki nie ma
+  opublikowanych sum w GitHub Releases.
+- **Tryb ścisły.** `AGENT_ENV_AUTO_UPDATE_REQUIRE_CHECKSUM=1` (także `true`,
+  `on`, `yes`) włącza odmowę przy braku sumy: `download failed: no published
+  sha256 checksum for <sha> (strict mode); old version kept`, plik tymczasowy
+  jest usuwany, a wersja i `current` zostają bez zmian.
+- **Co to daje, a czego nie.** Suma pobrana z tego samego serwera wykrywa
+  uszkodzenie transmisji, podmieniony lub obcięty asset, ale nie chroni przed
+  złośliwym serwerem lub lustrem, które podmienią razem plik i sumę. Do ochrony
+  przed złośliwym lustrem nadal potrzebny jest podpis (manifest Ed25519), który
+  czeka na klucz produkcyjny (D3).
+- **Status ostatniej próby.** `update --status` i `--status --json` pokazują
+  `sourceUrl`, `expectedSha256` (`none published` w tekście, `null` w JSON, gdy
+  sumy nie ma), `actualSha256` i `checksumStatus`
+  (`matched|missing|mismatch|invalid|not_checked`), obok wyniku próby.
 
 ## Rollback, odmowy i stan
 
@@ -129,6 +179,12 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
 - Źródło kodu jest stałe: owner `LukaszZAtos`, repo `mcp-aio`, wyłącznie HTTPS
   GitHub (poza jawnym loopbackiem w lokalnym dry runie). Pobrane archiwum musi
   zawierać `package.json` i `console/package.json`, inaczej jest odrzucane.
+- Pobieranie sprawdza najpierw rozmiar (pusty, obcięty lub większy niż 256 MiB
+  jest odrzucany przed liczeniem sumy), potem SHA-256 pobranych bajtów przed
+  rozpakowaniem. Suma pochodzi z GitHub Releases API (asset digest albo plik
+  `SHA256SUMS` z wydania); dziś brak opublikowanych assetów wydania oznacza
+  domyślny tryb zgodności z ostrzeżeniem, a `AGENT_ENV_AUTO_UPDATE_REQUIRE_CHECKSUM=1`
+  wymusza odmowę.
 - Zaufane klucze wydania są w `release-public-keys.json` w katalogu instalacji
   (`/app/release-public-keys.json` w obrazie Docker). Dziś rejestr jest pusty:
   do czasu dodania klucza produkcyjnego (D3) manifest obecny w sieci jest
@@ -145,9 +201,11 @@ mcp-aio update --rollback
 mcp-aio update --watch
 ```
 
-`--status` wypisuje cztery linie: `current version`, `previous version`,
-`last attempt result` i `why` (bieżący SHA z symlinku `current` albo
-`state.json`, poprzedni SHA, `lastResult` i `reason`). Po nich są jeszcze:
+`--status` wypisuje linie `current version`, `previous version`,
+`last attempt result`, `last attempt source`, `last attempt expected sha256`
+(`none published`, gdy wydanie nie ma sumy), `last attempt actual sha256` i
+`why` (bieżący SHA z symlinku `current` albo `state.json`, poprzedni SHA,
+`lastResult`, URL źródła, oczekiwana i rzeczywista suma, `reason`). Po nich są jeszcze:
 `last watchdog event` z powodem, `failed shas` z liczbą prób, `retry counts`
 (liczba nieudanych prób aktualizacji, bieżące próby watchdoga i łączna liczba
 restartów watchdoga), `next check` i `watchdog next check`.
@@ -158,7 +216,15 @@ restartów watchdoga), `next check` i `watchdog next check`.
 {
   "currentVersion": "<sha|null>",
   "previousVersion": "<sha|null>",
-  "lastAttempt": { "result": "idle|success|failure|rollback", "reason": "<text|null>", "at": "<iso|null>" },
+  "lastAttempt": {
+    "result": "idle|success|failure|rollback",
+    "reason": "<text|null>",
+    "at": "<iso|null>",
+    "sourceUrl": "<url|null>",
+    "expectedSha256": "<sha256|null>",
+    "actualSha256": "<sha256|null>",
+    "checksumStatus": "matched|missing|mismatch|invalid|not_checked|null"
+  },
   "lastWatchdogEvent": { "event": "watchdog_ok|watchdog_restart|watchdog_rollback|watchdog_skipped|null", "reason": "<text|null>", "at": "<iso|null>" },
   "retryCounts": { "failedAttempts": 0, "watchdogRetries": 0, "watchdogRestarts": 0 },
   "failedShas": [ { "sha": "<sha>", "attempts": 3 } ],
@@ -261,8 +327,9 @@ SHA kończy się `attempt_limit_reached` bez budowy i restartu. Wyniki są w
   wdrożenia i działają poza tym mechanizmem.
 - Manifest podpisu jest egzekwowany, gdy jest opublikowany pod adresem dla
   danego SHA. Dziś `main` nie publikuje takiego manifestu i rejestr kluczy jest
-  pusty (D3); do tego czasu działają HTTPS, kontrola rozmiaru, rozpakowanie,
-  budowa, test zdrowia i rollback.
+  pusty (D3); do tego czasu działają HTTPS, kontrola rozmiaru i sumy SHA-256
+  pobranego archiwum (z domyślnym trybem zgodności, gdy wydanie nie ma sumy),
+  rozpakowanie, budowa, test zdrowia i rollback.
 - Kontener musi mieć zapisywalny `AGENT_ENV_AUTO_UPDATE_DIR` (np. wolumen
   `/data`) oraz `npm` i `tar` dostępne w obrazie. Obraz konsoli ma `git` i
   `npm` z `node:24-alpine`, a `/app` pozostaje tylko do czytania.
@@ -271,7 +338,9 @@ SHA kończy się `attempt_limit_reached` bez budowy i restartu. Wyniki są w
   polityka `restart: unless-stopped` dotyczy tylko wyjścia procesu.
 - Testy w `console/tests/restart-continuity.test.ts` używają zamockowanego
   GitHuba i budowy, bez sieci; obejmują domyślne włączenie, poprawny podpis,
-  zły podpis, brak klucza, niekompletne pobranie, uszkodzone archiwum i błąd
-  testu zdrowia.
+  zły podpis, brak klucza, niekompletne pobranie, uszkodzone archiwum, błąd
+  testu zdrowia oraz (R433) zgodną sumę SHA-256, uszkodzony bajt, pusty i
+  obcięty plik, zbyt duży plik odrzucony przed liczeniem sumy, brak sumy w
+  trybie zgodności i ścisłym oraz niepoprawny format sumy z sieci.
 - Format manifestu i generator: `console/docs/release-manifest.md` oraz
   `agent-env-mcp-server/scripts/release-manifest.mjs`.

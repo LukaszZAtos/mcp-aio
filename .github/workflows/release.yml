@@ -113,9 +113,19 @@ jobs:
           test -n "$tgz"
           digest="$(sha256sum "$tgz" | awk '{print $1}')"
           printf '%s  %s\n' "$digest" "$(basename "$tgz")" > release/npm-tarball.sha256
+          # R433: checksums for the release tarball and the exact codeload source
+          # archive that auto-update downloads for this commit.
+          source_digest="$(curl -fsSL --retry 3 --retry-delay 2 --max-time 600 \
+            "https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/${GITHUB_SHA}" | sha256sum | awk '{print $1}')"
+          test -n "$source_digest"
+          {
+            printf '%s  %s\n' "$digest" "$(basename "$tgz")"
+            printf '%s  mcp-aio-%s.tar.gz\n' "$source_digest" "$GITHUB_SHA"
+          } > release/SHA256SUMS
           echo "path=$tgz" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "$tgz sha256=$digest"
+          echo "source-digest=$source_digest" >> "$GITHUB_OUTPUT"
+          echo "$tgz sha256=$digest"; echo "codeload mcp-aio-${GITHUB_SHA}.tar.gz sha256=$source_digest"
       - name: Generate and validate the CycloneDX SBOM
         shell: bash
         run: |
@@ -150,6 +160,7 @@ jobs:
             agent-env-mcp-server/release/sbom.cdx.json
             agent-env-mcp-server/release/sbom.cdx.json.sha256
             agent-env-mcp-server/release/npm-tarball.sha256
+            agent-env-mcp-server/release/SHA256SUMS
             agent-env-mcp-server/release/release-manifest.json
             agent-env-mcp-server/release/release-manifest.json.sig
           if-no-files-found: error

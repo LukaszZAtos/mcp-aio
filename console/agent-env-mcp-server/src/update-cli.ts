@@ -44,6 +44,10 @@ interface StoredState {
   watchdogNextCheckAt?: string | null
   watchdogRetries?: number
   watchdogRestarts?: number
+  lastSourceUrl?: string | null
+  lastExpectedSha256?: string | null
+  lastActualSha256?: string | null
+  lastChecksumStatus?: string | null
 }
 
 function parseIntervalHours(raw: string | undefined): number {
@@ -130,6 +134,13 @@ export async function runUpdateCommand(args: string[], options: UpdateCommandOpt
 
   if (wantStatus) {
     const previousSha = typeof state.previousSha === 'string' && SHA_RE.test(state.previousSha) ? state.previousSha : null
+    const expectedSha = typeof state.lastExpectedSha256 === 'string' && /^[0-9a-f]{64}$/.test(state.lastExpectedSha256)
+      ? state.lastExpectedSha256
+      : null
+    const actualSha = typeof state.lastActualSha256 === 'string' && /^[0-9a-f]{64}$/.test(state.lastActualSha256)
+      ? state.lastActualSha256
+      : null
+    const checksumStatus = typeof state.lastChecksumStatus === 'string' ? state.lastChecksumStatus : null
     if (wantJson) {
       const failed = new Map<string, number>()
       for (const [sha, attempts] of Object.entries(state.failedShas ?? {})) {
@@ -145,6 +156,10 @@ export async function runUpdateCommand(args: string[], options: UpdateCommandOpt
           result: state.lastResult ?? 'idle',
           reason: state.reason ?? null,
           at: state.lastCheckAt ?? state.updatedAt ?? null,
+          sourceUrl: state.lastSourceUrl ?? null,
+          expectedSha256: expectedSha,
+          actualSha256: actualSha,
+          checksumStatus,
         },
         lastWatchdogEvent: {
           event: state.lastWatchdogEvent ?? null,
@@ -177,6 +192,9 @@ export async function runUpdateCommand(args: string[], options: UpdateCommandOpt
     out(`current version: ${currentSha ?? 'none'}\n`)
     out(`previous version: ${previousSha ?? 'none'}\n`)
     out(`last attempt result: ${state.lastResult ?? 'idle'}\n`)
+    out(`last attempt source: ${state.lastSourceUrl ?? 'none'}\n`)
+    out(`last attempt expected sha256: ${expectedSha ?? (checksumStatus === 'missing' ? 'none published' : 'none')}\n`)
+    out(`last attempt actual sha256: ${actualSha ?? 'none'}\n`)
     out(`why: ${state.reason ?? 'none'}\n`)
     out(`last watchdog event: ${state.lastWatchdogEvent ?? 'none'}${state.watchdogReason ? ` (${state.watchdogReason})` : ''}\n`)
     out(`failed shas: ${failedText}\n`)
