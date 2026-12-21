@@ -179,6 +179,13 @@ Test log: `/tmp/r36-npm-test.log` (not committed); build log
   Operator console, Console widths, Console chunk budget, packed tarball,
   documentation claims and security scan. Link:
   https://github.com/LukaszZAtos/mcp-aio/actions/runs/50805910592
+- `ci.yml` run `50808921544` on `89df0fb2da34ef4015fbdd6e1921b58307f8ca20`
+  (feature commit plus R415 and this proof): **completed success, 23/23 jobs
+  passed**. Link: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50808921544
+- `ci.yml` run `50810953618` on `4419c9c6d3a7c37aa0fcf3fd87baaa2b3a168759`
+  (includes this feature commit, `89df0fb2`, R415 and R416): **completed
+  success, 23/23 jobs passed**. Link:
+  https://github.com/LukaszZAtos/mcp-aio/actions/runs/50810953618
 - Push run `50805898610` on `987be4e7a08e632fe43aa11705ac7efca4a1d962` also
   completed success.
 - `lighthouse.yml` run `50805898600` on `987be4e7` (`Scores against the budget`)
@@ -191,6 +198,9 @@ Test log: `/tmp/r36-npm-test.log` (not committed); build log
 - Post-rebase local checks on the final tree: `host-smoke` and
   `site-start-data` pass, root typecheck/build, console lint, `check:facts`,
   `verify:docs`, `verify:generated` 12/12, `features-data --check`,
-  `build-id --check` and `check-screenshots --check` pass. The full server
-  `npm test` failed in CI before `987be4e7` on R410's stale checkedAt expectation
-  (not this site change) and passed after that fix.
+  `build-id --check` and `check-screenshots --check` pass. On `e809b3bb`
+  (after R415, R416 and the agent-skill commit) the same drift gates pass:
+  features 382 tools / 20 hosts / 2 approval events / 36 watchlist rows,
+  build-id `fecd458d618d8a53`, 12/12 generated artifacts, screenshots PASS.
+  The full server `npm test` failed in CI before `987be4e7` on R410's stale
+  checkedAt expectation (not this site change) and passed after that fix.
