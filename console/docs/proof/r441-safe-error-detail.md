@@ -101,7 +101,28 @@ the existing tool error code checks needed no edit.
   `console/docs/proof-security/dependency-scan.md` for the new source file and
   lines.
 - `git diff --check` -> exit 0.
+- After the final rebase onto upstream R408 / R447 (`b64ab948`), the
+  `transport-conformance.test.ts` suite, `lint`, `verify:docs`, `check:facts`,
+  `verify:generated` (16/16 artifacts fresh), `security:scan` (`high=0`) and
+  `git diff --check` were rerun and passed; the CI run on that commit passed all
+  23 jobs.
 
 ## Commit, push and CI
 
-Recorded after the push.
+Commit `b64ab948` (`R441: return safe generic -32603 for unexpected /mcp
+errors`) was pushed to `main`; the push started the workflows automatically and
+no manual dispatch was needed.
+
+- [CI run 50860532214](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50860532214):
+  success, 23/23 jobs success.
+- [Server startup and memory gate run 50860532143](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50860532143):
+  success.
+- [Distribution run 50860532238](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50860532238):
+  success.
+- [Lighthouse run 50860532304](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50860532304):
+  success.
+- [Site version run 50860532182](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50860532182):
+  failure only in the two known deploy-token jobs, `Deploy production site`
+  (step `Deploy with Freebuff Sites`) and `Page against the repository` (step
+  `Live site build matches main (blocking)`); both need the missing Freebuff
+  Sites production deploy credential. They were not touched.
