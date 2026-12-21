@@ -119,9 +119,22 @@ suite on the pushed tree):
 
 ## 4. CI
 
-This change is pushed to `main` after `git pull --rebase --autostash origin
-main`; the push run result and check-run summary are recorded in the follow-up
-proof commit (`[skip ci]`) after the run completes.
+Pushed to `main` as `c0f2705e` after `git pull --rebase` onto `origin/main`
+(`a73ceabb`, including upstream R408 and R432). The push triggered all five
+workflows automatically; no manual dispatch was needed:
+
+| Workflow | Run | Result |
+| --- | --- | --- |
+| CI | [50848743559](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50848743559) | success; all 24 jobs passed, including `Operator console`, `Node 20`, `Node 22`, `Node 24`, `Documentation claims`, `Agent UX evaluation`, `Dependency and surface scan`, `Packed tarball`, `Real Chromium`, `Real Docker`, `Site release sync` and `Console widths` |
+| Server startup and memory gate | [50848743560](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50848743560) | success; the memory gate is green on this run |
+| Distribution | [50848743717](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50848743717) | success |
+| Lighthouse | [50848743577](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50848743577) | success |
+| Site version | [50848743375](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50848743375) | failure, known missing deploy token: job `Deploy production site` failed step `Deploy with Freebuff Sites`; job `Page against the repository` failed step `Live site build matches main (blocking)`. Both are the two site checks, unrelated to R428 code; no site or deploy workflow was changed. |
+
+The `Memory recall gate` was **not** red on this push: the server startup and
+memory gate workflow and the CI `Operator console` job both passed after the
+other chat's R408 vector work landed upstream. R428 changed no vector index,
+embedder, corpus definition, frozen recall set or threshold.
 
 ## 5. Owner
 
