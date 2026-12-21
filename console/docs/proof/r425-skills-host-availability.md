@@ -100,10 +100,11 @@ copied folder, plugin or another host.
 - `console/docs/continuous-improvement-tasks.json`: T153 landed, round 38
   landed 2, notes updated. `console/CHANGELOG.md`: R425/T153 entry under the
   current version heading.
-- Rebase note: pulled `origin/main` at `f8da0fa0` before commit; resolved
-  CHANGELOG and queue-note conflicts by keeping all round-38 deliveries
-  (T150-T154, round 38 landed 5), and kept upstream's R424 wording fix in
-  `console/docs/proof/site-agent-skill.md`.
+- Rebase note: pulled `origin/main` before commit and push (through
+  `713229f3` for `23765aa2`, then `67f6bb23` for the `51e98615` follow-up);
+  resolved CHANGELOG and queue-note conflicts by keeping all round-38
+  deliveries (T150-T154, round 38 landed 5), and kept upstream's R424 wording
+  fix in `console/docs/proof/site-agent-skill.md`.
 
 ## 4. What the offline check pins
 
@@ -134,7 +135,7 @@ In `console/tests/host-smoke.test.ts` (suite count stays 88):
   negative cases pass).
 - `cd console && npm run lint`: exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (all links, anchors
-  and registry counts match; includes the exact rewording in section 3).
+  and registry counts match).
 - `MCP_AIO_DIR=. npm run check:facts`: exit 0 (0.1.75, 382 tools in 52 groups,
   20 hosts, 88 test suites, 7 client profiles).
 - `cd console && npm run security:scan`: exit 0, `high=0 medium=113 files=388
@@ -142,4 +143,31 @@ In `console/tests/host-smoke.test.ts` (suite count stays 88):
   poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
   surfaceManifest=match` (final tree after the rebase).
 - `cd console && npm run verify:generated`: exit 0, 13/13 artifacts fresh.
-- CI: recorded after the push.
+- `cd agent-env-mcp-server && npm run build && node --test
+  scripts/doctor-config.test.mjs`: exit 0, 17 pass / 0 fail after updating the
+  R197 VS Code `skills` expectation to `partial` in `51e98615`.
+
+## 6. CI
+
+Push `23765aa2` started [ci.yml run
+50837751101](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50837751101).
+That run failed on Node 20, Node 22, Node 24 and `Operator console`: the Node
+jobs failed `doctor-config.test.mjs:1289` because the R197 test still expected
+VS Code `skills: yes` (fixed in `51e98615`), and `Operator console` failed the
+separate `Memory recall gate` step with `rag recall@1 actual=0.525 limit>=0.65
+FAIL`.
+
+Push `51e98615` started [ci.yml run
+50841547762](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50841547762),
+**22/23 jobs succeeded**. Node 20, Node 22 and Node 24 now pass. The only
+failed job is `Operator console` (job `156914770656`), step `Memory recall
+gate`: `rag recall@1=0.525` (limit `>=0.65`) FAIL, while recall@5 0.875,
+median 24.836 ms, p95 28.358 ms and `corpus_files=508` passed/same. This is
+the pre-existing upstream R408 retrieval regression (`b2495f4a`, recorded in
+`r423-retry-safety.md` and `r417b-p95-steady.md`), not caused by this task:
+R425 changes only docs, host-matrix metadata and tests, not RAG ranking,
+frozen questions or thresholds. A manual `workflow_dispatch` was issued
+while the push run was not yet visible; run `50841547762` is the push run
+for `51e98615`. `Site version` failure is the known missing deploy credential.
+No publish, tag, force push, conformance workflow job, deploy workflow, site
+or console UI change was made. D15 remains open for the owner.
