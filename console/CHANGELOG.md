@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Events `Mcp-Name` minimum client SDK compatibility note (R424 / T152)
+
+- Add the dated compatibility note (sources read 2026-12-21) to `console/docs/events.md` and `console/docs/client-compatibility.md`: on Streamable HTTP for 2026-07-28, `Mcp-Name` carries `params.name` on `events/poll`, `events/stream`, `events/subscribe` and `events/unsubscribe` so intermediaries can route and rate-limit by event type (SEP-3415); `@modelcontextprotocol/client` 2.6.0 (released 2026-12-17) sends it, clients on SDK 2.5.0 or older do not, and our SDK 2.6.0 handler rejects a missing or mismatched header with HTTP 400 / `-32020` (`HeaderMismatch`). Servers should keep that refusal; Inspector 2.20.0 (PR #3352) and reference servers (PR #6009) rely on the SDK 2.6.0 transport. Add an offline doc check in existing `console/tests/events-extension.test.ts` (88 suites stay 88) that fails if the note loses the 2.6.0 minimum, a dated source URL or the read date 2026-12-21; the existing server refusal test stays green. No product code change; 382 tools in 52 groups, 20 hosts, setup defaults and version 0.1.75 stay unchanged. Proof: `console/docs/proof/r424-events-mcp-name.md`.
+
 ### Negative PKCE authorization request checks (R422 / T150)
 
 - Add the dated conformance PR #641 (opened 2026-12-19) negative PKCE authorization request checks to the existing `console/tests/oauth-discovery.test.ts` suite (88 suites stay 88): a missing `code_challenge`, a missing, `plain` or `x-conformance-unsupported` `code_challenge_method` and a short challenge value redirect with `error=invalid_request`, no `code`, a readable `error_description`, preserved `state`, one `iss` equal to the issuer and `Cache-Control: no-store`; a valid S256 request still reaches the operator sign-in page. No product code change was needed; 382 tools in 52 groups, 20 hosts, setup defaults and version 0.1.75 stay unchanged. Proof: `console/docs/proof/r422-pkce-negative.md`.

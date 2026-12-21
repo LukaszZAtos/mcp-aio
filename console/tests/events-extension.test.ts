@@ -23,6 +23,33 @@ const RAW_SECRET = 'sk-proj-EVENTSSECRETABCDEFGHIJKLMNOPQRSTUV'
 const PRIVATE_BODY = 'PRIVATE-FEEDBACK-BODY-never-in-events'
 const PRIVATE_FILE = 'SECRET-FILE-CONTENT-never-in-events'
 
+// R424 (T152): the Events docs must keep the minimum client SDK 2.6.0 and the
+// dated source URLs. Pure document text checks; no network.
+const R424_SOURCES = [
+  'https://modelcontextprotocol.io/seps/3415-events-extension',
+  'https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http',
+  'https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.6.0',
+  'https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/packages/client/CHANGELOG.md',
+  'https://github.com/modelcontextprotocol/servers/pull/6009',
+  'https://github.com/modelcontextprotocol/inspector/pull/3352',
+] as const
+
+function assertEventsMcpNameNote(text: string, label: string): void {
+  assert.ok(
+    /client SDK 2\.6\.0 or newer is the\s+minimum\s+client\s+version/i.test(text),
+    `${label} must state client SDK 2.6.0 or newer is the minimum client version (R424)`,
+  )
+  assert.ok(text.includes('400'), `${label} must state HTTP 400 for an older client (R424)`)
+  assert.ok(text.includes('-32020'), `${label} must state HeaderMismatch -32020 (R424)`)
+  for (const method of ['events/poll', 'events/stream', 'events/subscribe', 'events/unsubscribe']) {
+    assert.ok(text.includes(method), `${label} must name ${method} (R424)`)
+  }
+  for (const source of R424_SOURCES) {
+    assert.ok(text.includes(source), `${label} must cite the dated source ${source} (R424)`)
+  }
+  assert.match(text, /read 2026-12-21/, `${label} must date the sources read 2026-12-21 (R424)`)
+}
+
 function homeConfig(home: string): Config {
   return {
     ...config,
@@ -118,6 +145,30 @@ async function checkWebhookShutdown(stores: ConstructorParameters<typeof Webhook
 }
 
 async function main(): Promise<void> {
+  // R424 / T152: offline doc check for the Events Mcp-Name compatibility note.
+  for (const rel of ['events.md', 'client-compatibility.md']) {
+    const doc = await readFile(join(consoleRoot, 'docs', rel), 'utf8')
+    assertEventsMcpNameNote(doc, `docs/${rel}`)
+  }
+  const r424EventsDoc = await readFile(join(consoleRoot, 'docs', 'events.md'), 'utf8')
+  assert.throws(
+    () => assertEventsMcpNameNote(r424EventsDoc.replaceAll('2.6.0', '2.5.0'), 'removed SDK version'),
+    /minimum client version/,
+    'R424: the doc check must fail if the minimum client SDK 2.6.0 disappears',
+  )
+  assert.throws(
+    () => assertEventsMcpNameNote(r424EventsDoc.replaceAll('read 2026-12-21', 'read 2026-12-01'), 'removed source date'),
+    /2026-12-21/,
+    'R424: the doc check must fail if the dated source disappears',
+  )
+  assert.throws(
+    () => assertEventsMcpNameNote(
+      r424EventsDoc.replaceAll('https://github.com/modelcontextprotocol/servers/pull/6009', 'https://example.invalid/no-source'),
+      'removed source URL',
+    ),
+    /must cite the dated source/,
+    'R424: the doc check must fail if a source URL disappears',
+  )
   const stamp = `${Date.now()}-${Math.random().toString(16).slice(2)}`
   const home = join('/tmp', `events-extension-test-${stamp}`)
   const workspace = join(home, 'workspace')

@@ -7,6 +7,46 @@ an agent can resume from a cursor instead of polling a status tool in a loop.
 The contract follows the MCP Events extension (SEP-3415,
 `io.modelcontextprotocol/events`).
 
+## Client compatibility: `Mcp-Name` on `events/*` (read 2026-12-21)
+
+On the Streamable HTTP transport, SEP-3415 requires the client to set
+`Mcp-Name` to `params.name` (the event name) on `events/poll`,
+`events/stream`, `events/subscribe` and `events/unsubscribe`. It is a
+routing header: transport intermediaries and load balancers can route and
+rate-limit by event type without parsing the request body, as they do for
+`tools/call` and `prompts/get`. `events/list` has no `params.name` and
+carries no `Mcp-Name`. An event name that is not safe plain ASCII uses the
+transport Base64 sentinel encoding.
+
+**Client SDK 2.6.0 or newer is the minimum client version.** The TypeScript
+SDK `@modelcontextprotocol/client` 2.6.0 (released 2026-12-17) sends
+`Mcp-Name` on all four `events/*` methods; clients built on SDK 2.5.0 or
+older do not send it. On protocol 2026-07-28 our SDK 2.6.0 handler
+(`createMcpHandler`) requires the header whether or not the server serves
+Events, so a missing or mismatched `Mcp-Name` gets HTTP `400 Bad Request`
+with JSON-RPC `HeaderMismatch` (`-32020`). An older client therefore sees
+Events fail with `400` and `-32020`; the spec-compliant fix is to upgrade
+the client SDK. The 2025-11-25 era is not affected because Events requires
+2026-07-28.
+
+A server should validate the header against the request body and reject a
+missing or mismatched `Mcp-Name` with HTTP `400` and `-32020`, as the
+transport's standard-header rules require. The server test in
+`console/tests/events-extension.test.ts` pins the `events/poll` refusal
+(R341), and a well-behaved server does not weaken it for older clients.
+MCP Inspector 2.20.0 (PR #3352, merged 2026-12-20) removed its local
+`Mcp-Name` wrapper because the SDK 2.6.0 transport sends the header itself;
+reference servers (PR #6009, merged 2026-12-20) run SDK 2.6.0 and pin the
+refusal on all four methods.
+
+Sources (read 2026-12-21):
+
+- [SEP-3415 Events extension](https://modelcontextprotocol.io/seps/3415-events-extension), Streamable HTTP routing headers.
+- [MCP specification 2026-07-28, Streamable HTTP standard request headers](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http), `Mcp-Name` and `HeaderMismatch` `-32020`.
+- [TypeScript SDK 2.6.0 release](https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.6.0), published 2026-12-17, and the [client CHANGELOG](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/packages/client/CHANGELOG.md).
+- [Reference servers PR #6009](https://github.com/modelcontextprotocol/servers/pull/6009), merged 2026-12-20.
+- [Inspector PR #3352](https://github.com/modelcontextprotocol/inspector/pull/3352), merged 2026-12-20.
+
 ## Discovery and methods
 
 `server/discover`, `/server-card` and `initialize` advertise

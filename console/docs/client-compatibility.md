@@ -19,6 +19,31 @@ drop a live stream and reconnect.
 | Caddy 2.10.2 | HTTP proxy: SSE, session, headers | 2025-11-25 | pass | 2026-12-16 |
 | Caddy 2.10.2 | HTTP proxy: Origin and version headers | 2026-07-28 | pass | 2026-12-16 |
 
+## Events and the `Mcp-Name` header (read 2026-12-21)
+
+The client run above covers core methods, not `events/*`. For Events over
+Streamable HTTP on protocol 2026-07-28, **client SDK 2.6.0 or newer is the
+minimum client version**: `@modelcontextprotocol/client` 2.6.0 (released
+2026-12-17) sends `Mcp-Name` equal to `params.name` on `events/poll`,
+`events/stream`, `events/subscribe` and `events/unsubscribe`, as SEP-3415
+requires for routing and rate-limiting by event type. Clients built on SDK
+2.5.0 or older do not send it. Our SDK 2.6.0 handler requires the header on
+2026-07-28 whether or not the server serves Events, so older clients get
+HTTP `400 Bad Request` with `-32020` (`HeaderMismatch`) for a missing or
+mismatched header. A server should keep that refusal and validate the
+header against the body; the fix for an older client is a client upgrade.
+MCP Inspector 2.20.0 (PR #3352, merged 2026-12-20) and the reference
+servers (PR #6009, merged 2026-12-20) rely on the SDK 2.6.0 transport and
+pin the refusal on all four methods.
+
+Sources (read 2026-12-21):
+
+- [SEP-3415 Events extension](https://modelcontextprotocol.io/seps/3415-events-extension)
+- [MCP specification 2026-07-28, Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+- [TypeScript SDK 2.6.0 release](https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.6.0) and [client CHANGELOG](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/packages/client/CHANGELOG.md)
+- [Inspector PR #3352](https://github.com/modelcontextprotocol/inspector/pull/3352)
+- [Reference servers PR #6009](https://github.com/modelcontextprotocol/servers/pull/6009)
+
 Known host limit: Kiro CLI v3 3.10.3 ignores `notifications/tools/list_changed`
 ([Kiro issue #12852](https://github.com/kirodotdev/Kiro/issues/12852),
 2026-12-15). After a catalog or bridge change, reconnect MCP (`/mcp`) or restart

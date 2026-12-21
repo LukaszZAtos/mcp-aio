@@ -606,7 +606,7 @@
     {
       "round": 38,
       "planned": 7,
-      "landed": 1,
+      "landed": 2,
       "tasks": [
         {
           "taskIds": [
@@ -663,10 +663,11 @@
           "r": "R424",
           "class": "evidence/docs",
           "planned": true,
-          "status": "planned",
-          "summary": "Events Mcp-Name minimum client SDK 2.6.0 compatibility note (servers PR #6009 and Inspector PR #3352): older SDK clients get 400 -32020 on events/* for 2026-07-28",
+          "status": "landed",
+          "summary": "Events Mcp-Name minimum client SDK 2.6.0 compatibility note (servers PR #6009 and Inspector PR #3352): older SDK clients get 400 -32020 on events/* for 2026-07-28; shipped in round 38 second delivery",
           "tests": [
-            "dated note names minimum client SDK 2.6.0",
+            "dated note names minimum client SDK 2.6.0, HTTP 400 -32020, all four events/* methods and dated source URLs in events.md and client-compatibility.md",
+            "doc check fails if the 2.6.0 minimum, a source URL or the read date 2026-12-21 disappears",
             "existing server refusal test stays green",
             "no host count, tool count or default change"
           ],
@@ -821,7 +822,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 38 is planned from console/docs/research/round38-2026-12.md after round 37 closed (T146/R418 landed upstream; owner decisions open). 10 tasks T150-T159 (R422-R431): 7 planned build-queue tasks T150-T156 and 3 owner-decision tasks T157-T159 (D4/D10 publish, D40 memory egress, D23 call statements) kept out of the build queue with planned=false and status owner_decision. T150/R422 landed in the round 38 first delivery (negative PKCE authorization request checks from conformance PR #641 in the existing oauth-discovery suite; no product defect found, no product code change). Classes: 2 guard/test (T150, T151), 1 evidence/docs (T152), 4 metadata/adopt (T153-T156); evidence/docs + process/CI total 1. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+      "notes": "Round 38 is planned from console/docs/research/round38-2026-12.md after round 37 closed (T146/R418 landed upstream; owner decisions open). 10 tasks T150-T159 (R422-R431): 7 planned build-queue tasks T150-T156 and 3 owner-decision tasks T157-T159 (D4/D10 publish, D40 memory egress, D23 call statements) kept out of the build queue with planned=false and status owner_decision. T150/R422 landed in the round 38 first delivery (negative PKCE authorization request checks from conformance PR #641 in the existing oauth-discovery suite; no product defect found, no product code change). T152/R424 landed in the second delivery (Events Mcp-Name minimum client SDK 2.6.0 dated note in events.md and client-compatibility.md with an offline doc check in the existing events-extension suite; no product code change). Classes: 2 guard/test (T150, T151), 1 evidence/docs (T152), 4 metadata/adopt (T153-T156); evidence/docs + process/CI total 1. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }

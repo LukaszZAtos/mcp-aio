@@ -23,7 +23,7 @@ The section says:
   - Connect with zero config: OAuth on
     `https://mcp.zielu.uk/mcp?profile=gateway`, the `AENV_TOKEN` fallback or
     local stdio `node console/dist-server/stdio.mjs --profile gateway`.
-  - Pick the right profile: start on `gateway` (5 tools of 382 in 52 groups
+  - Pick the right profile: start on `gateway` (five tools of 382 in 52 groups
     across 7 profiles) and widen only when a task needs it; an unknown profile
     returns an error instead of falling back to `full`.
   - Find tools with `tool_search`: search first, read the schema with
@@ -60,7 +60,7 @@ methods, tool names and counts come from generated data.
   - Skill: `mcp-aio`, 203 lines (limit 500), SHA-256
     `1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7`, copies
     byte-identical, server path `dist-server/skills/mcp-aio/SKILL.md`.
-  - Server: 382 tools, 52 groups, 7 profiles; default `gateway` has 5 tools;
+  - Server: 382 tools, 52 groups, 7 profiles; default `gateway` has five tools;
     profile counts gateway 5, minimal 21, coding 40, orchestrator 57,
     research 180, ops 227, full 382; endpoint
     `https://mcp.zielu.uk/mcp?profile=gateway`; stdio command
