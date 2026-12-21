@@ -36,7 +36,9 @@
     "capability-map": "tsx scripts/generate-capability-map.mts",
     "i18n:gate": "tsx scripts/i18n-hardcoded-gate.mts",
     "check:contributing-guide": "tsx scripts/check-contributing-guide.mts",
-    "verify:generated": "tsx scripts/verify-generated.mts"
+    "verify:generated": "tsx scripts/verify-generated.mts",
+    "memory:vector-status": "tsx scripts/rag-vector-status.mts",
+    "memory:vector-check": "tsx scripts/rag-vector-status.mts --check --embedder=local"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

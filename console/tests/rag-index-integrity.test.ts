@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, truncate, utimes, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, rm, truncate, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +12,8 @@ import {
   RagStore,
   RAG_INDEX_MAX_BYTES,
   RAG_INDEX_MAX_CHUNKS,
+  RAG_FUSION_LEXICAL_SCALE,
+  RAG_FUSION_VECTOR_WEIGHT,
   RAG_MIN_SCORE,
   RAG_VECTOR_MAX_BYTES,
   RAG_VECTOR_MAX_ENTRIES,
@@ -21,13 +24,17 @@ import {
   LocalRagEmbedder,
   RAG_EMBED_VERSION,
   RAG_LOCAL_EMBED_DIM,
+  RAG_LOCAL_EMBED_DIM_V2,
+  ragBilingualExpansions,
   type RagEmbedder,
 } from '../agent-env-mcp-server/src/store/rag-embed.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'rag-integrity-'))
 try {
   const file = join(dir, 'index.json')
-  const store = new RagStore(file, { ...config, workspaceDir: dir })
+  // R408: these R392/R398/R359 checks cover the lexical-only path; hybrid
+  // vector ranking has its own R406/R408 checks below.
+  const store = new RagStore(file, { ...config, workspaceDir: dir }, { embedder: null })
   await store.init()
   const chunks = async (): Promise<RagChunk[]> => JSON.parse(await readFile(file, 'utf8')).chunks
   const lines = ['a'.repeat(100), 'b'.repeat(100), 'c'.repeat(240), 'd'.repeat(180)]
@@ -255,7 +262,7 @@ try {
     hits.map((item) => [item.sourcePath, item.chunkIndex, item.score])
   assert.ok(stableFirst.hits.length >= 2)
   assert.deepEqual(stableShape(stableSecond.hits), stableShape(stableFirst.hits), 'same data must give the same ranked hits')
-  const reopened = new RagStore(file, { ...config, workspaceDir: dir })
+  const reopened = new RagStore(file, { ...config, workspaceDir: dir }, { embedder: null })
   await reopened.init()
   const stableReopened = await reopened.search(stableQuery)
   assert.deepEqual(stableShape(stableReopened.hits), stableShape(stableFirst.hits), 'a rebuilt cache must give the same ranked hits')
@@ -508,7 +515,7 @@ try {
     return vector
   }
 
-  // Fusion order: the fused score is lexical + 0.1 * cosine, and the returned
+  // R408 fusion order: lexical/(lexical + 5) + 1.5 * cosine, and the returned
   // order is the order of the fused scores.
   const fusionDocs = [
     { title: 'f1.md', content: 'retry budget backoff policy governs worker queue limits' },
@@ -536,7 +543,10 @@ try {
   const expectedFusion = lexOnly.hits
     .map((hit) => ({
       ...hit,
-      score: Number((hit.score + 0.1 * (cosByTitle[hit.title] ?? 0)).toFixed(4)),
+      score: Number((
+        hit.score / (hit.score + RAG_FUSION_LEXICAL_SCALE) +
+        RAG_FUSION_VECTOR_WEIGHT * (cosByTitle[hit.title] ?? 0)
+      ).toFixed(4)),
     }))
     .sort((a, b) =>
       b.score - a.score ||
@@ -546,12 +556,20 @@ try {
   assert.deepEqual(
     hybridFusion.hits.map((hit) => [hit.title, hit.score]),
     expectedFusion.map((hit) => [hit.title, hit.score]),
-    'fusion must order hits by lexical score plus 0.1 times cosine',
+    'fusion must order hits by normalized lexical score plus 1.5 times cosine',
   )
   const f2Lex = lexOnly.hits.find((hit) => hit.title === 'f2.md')!
   const f2Hyb = hybridFusion.hits.find((hit) => hit.title === 'f2.md')!
-  assert.equal(f2Hyb.score, Number((f2Lex.score + 0.1).toFixed(4)))
-  assert.ok(f2Hyb.score > f2Lex.score, 'the aligned vector must raise the fused score')
+  assert.equal(
+    f2Hyb.score,
+    Number((
+      f2Lex.score / (f2Lex.score + RAG_FUSION_LEXICAL_SCALE) + RAG_FUSION_VECTOR_WEIGHT
+    ).toFixed(4)),
+  )
+  assert.ok(
+    f2Hyb.score > Number((f2Lex.score / (f2Lex.score + RAG_FUSION_LEXICAL_SCALE)).toFixed(4)),
+    'the aligned vector must raise the fused score',
+  )
   console.log('PASS R406 hybrid fusion order')
 
   // Byte-identical fallback: the lexical-only path returns the exact old
@@ -612,10 +630,13 @@ try {
     version: number; model: string; dimension: number; algorithm: string; entries: unknown[]
   }
   assert.equal(stableMeta.version, RAG_EMBED_VERSION)
-  assert.equal(stableMeta.model, 'mcp-aio/local-hash-v1')
-  assert.equal(stableMeta.dimension, 64)
-  assert.equal(stableMeta.algorithm, 'hashed-char3-word-v1')
+  assert.equal(stableMeta.model, 'mcp-aio/local-hash-v2-d128')
+  assert.equal(stableMeta.dimension, 128)
+  assert.equal(stableMeta.algorithm, 'hashed-char3-word-bigram-glossary-v2')
+  assert.equal((stableMeta as { quantization?: string }).quantization, 'int8')
   assert.equal(stableMeta.entries.length, 3)
+  const stableVectors = (stableMeta.entries as Array<{ vector: number[] }>).map((entry) => entry.vector)
+  assert.ok(stableVectors.every((vector) => vector.length === 128 && vector.every((v) => Number.isInteger(v) && v >= -127 && v <= 127)))
   console.log('PASS R406 deterministic vector index bytes and metadata')
 
   // A dimension change triggers a rebuild; an interrupted rebuild resumes.
@@ -740,6 +761,116 @@ try {
   const paraHybHits = await paraHyb.search({ collection: 'para', query: paraQuery, limit: 5 })
   assert.equal(paraHybHits.hits[0]?.sourcePath, 'auth.md', 'the vector side must surface the paraphrased note')
   console.log('PASS R406 paraphrase finds the note that exact words miss')
+
+  // R408: dev set integrity, bilingual asymmetry, int8 storage, one-note
+  // embedding, visibility status and the refined fusion path.
+  const devText = await readFile(join(consoleRoot, 'docs', 'eval', 'memory-recall', 'memory-recall-dev-questions.json'), 'utf8')
+  const devSidecar = (await readFile(join(consoleRoot, 'docs', 'eval', 'memory-recall', 'memory-recall-dev-questions.json.sha256'), 'utf8')).trim().split(/\s+/)[0]
+  assert.equal(createHash('sha256').update(devText).digest('hex'), devSidecar, 'the dev set hash must match its sidecar')
+  const devQuestions = (JSON.parse(devText) as { questions: Array<{ id: string; pair: string }> }).questions
+  assert.equal(devQuestions.length, 24)
+  assert.equal(devQuestions.filter((q) => q.pair === 'pl-en').length, 8)
+  assert.equal(devQuestions.filter((q) => q.pair === 'en-pl').length, 8)
+  assert.equal(devQuestions.filter((q) => q.pair === 'en-en').length, 8)
+  assert.equal(new Set(devQuestions.map((q) => q.id)).size, 24)
+  assert.equal(RAG_LOCAL_EMBED_DIM_V2, 128)
+  assert.ok(ragBilingualExpansions('aktualizacje').includes('update'), 'Polish query terms expand to English')
+  assert.ok(ragBilingualExpansions('updates').includes('aktualizacje'), 'English query terms expand to Polish')
+  const asymmetric = new LocalRagEmbedder()
+  const queryVector = asymmetric.embedQuerySync('wylaczyc automatyczne aktualizacje interwal')
+  const docVector = asymmetric.embedSync(['wylaczyc automatyczne aktualizacje interwal'])[0]!
+  assert.notDeepEqual(queryVector, docVector, 'query embedding must use bilingual expansion asymmetry')
+  assert.ok(queryVector.length === 128 && docVector.length === 128)
+
+  const asymDir = join(dir, 'r408-asym')
+  await mkdir(asymDir, { recursive: true })
+  const asymFile = join(asymDir, 'asym.json')
+  const asymStore = new RagStore(asymFile, budgetConfig, { embedder: new LocalRagEmbedder() })
+  await asymStore.init()
+  await asymStore.ingestText({ collection: 'asym', title: 'updates.md', sourcePath: 'updates.md', content: 'Disable automatic updates and set the check interval.' })
+  await asymStore.ingestText({ collection: 'asym', title: 'menu.md', sourcePath: 'menu.md', content: 'Cafeteria menu lists soup and bread today.' })
+  const crossQuery = 'wylaczyc automatyczne aktualizacje interwal'
+  const asymLex = new RagStore(join(asymDir, 'asym-lex.json'), budgetConfig, { embedder: null })
+  await asymLex.init()
+  await asymLex.ingestText({ collection: 'asym', title: 'updates.md', sourcePath: 'updates.md', content: 'Disable automatic updates and set the check interval.' })
+  await asymLex.ingestText({ collection: 'asym', title: 'menu.md', sourcePath: 'menu.md', content: 'Cafeteria menu lists soup and bread today.' })
+  const lexCross = await asymLex.search({ collection: 'asym', query: crossQuery, limit: 2 })
+  assert.ok(!lexCross.hits.some((hit) => hit.sourcePath === 'updates.md'), 'Polish words alone must not match the English note')
+  const hybCross = await asymStore.search({ collection: 'asym', query: crossQuery, limit: 2 })
+  assert.equal(hybCross.hits[0]?.sourcePath, 'updates.md', 'the vector side must find the English note from a Polish query')
+  console.log('PASS R408 dev set hash, bilingual query asymmetry and cross-language vector hit')
+
+  // One-note update embeds only that note, never unchanged notes.
+  const countDir = join(dir, 'r408-count')
+  await mkdir(countDir, { recursive: true })
+  let embedded = 0
+  const countBase = new LocalRagEmbedder()
+  const countEmbedder: RagEmbedder = {
+    model: countBase.model,
+    dimension: countBase.dimension,
+    algorithm: countBase.algorithm,
+    version: countBase.version,
+    quantization: countBase.quantization,
+    embedSync: (texts) => countBase.embedSync(texts),
+    embed: async (texts) => {
+      embedded += texts.length
+      return countBase.embed(texts)
+    },
+  }
+  const countStore = new RagStore(join(countDir, 'count.json'), budgetConfig, { embedder: countEmbedder })
+  await countStore.init()
+  await countStore.ingestText({ collection: 'count', title: 'one.md', sourcePath: 'one.md', content: 'alpha note one' })
+  await countStore.ingestText({ collection: 'count', title: 'two.md', sourcePath: 'two.md', content: 'bravo note two' })
+  embedded = 0
+  await countStore.ingestText({ collection: 'count', title: 'three.md', sourcePath: 'three.md', content: 'charlie note three' })
+  assert.equal(embedded, 1, 'adding one note must embed only that note')
+  embedded = 0
+  await countStore.ingestText({ collection: 'count', title: 'three.md', sourcePath: 'three.md', content: 'charlie note three' })
+  assert.equal(embedded, 0, 'an unchanged note must not be embedded again')
+  console.log('PASS R408 one-note embedding and unchanged-note cache')
+
+  // Visibility status reports embedder, dimension, counts, bytes, state, mode.
+  const status = await asymStore.vectorStatus()
+  assert.equal(status.searchMode, 'hybrid')
+  assert.equal(status.embedder?.name, 'mcp-aio/local-hash-v2-d128')
+  assert.equal(status.embedder?.profile, 'combined')
+  assert.equal(status.embedder?.dimension, 128)
+  assert.equal(status.embedder?.quantization, 'int8')
+  assert.equal(status.vectors.count, 2)
+  assert.equal(status.vectors.usableCount, 2)
+  assert.ok(status.vectors.bytes > 0 && status.vectors.bytes <= status.vectors.maxBytes)
+  assert.ok(status.vectors.fileBytes > 0)
+  assert.equal(status.vectors.maxEntries, RAG_VECTOR_MAX_ENTRIES)
+  assert.equal(status.vectors.rebuildState, 'current')
+  assert.equal(status.vectors.pendingChunks, 0)
+  const statusLex = await new RagStore(asymFile, budgetConfig, { embedder: null }).vectorStatus()
+  assert.equal(statusLex.searchMode, 'lexical')
+  assert.equal(statusLex.embedder, null)
+  const statusStale = await new RagStore(asymFile, budgetConfig, { embedder: new LocalRagEmbedder({ profile: 'v1', quantization: 'float' }) }).vectorStatus()
+  assert.equal(statusStale.searchMode, 'lexical')
+  assert.equal(statusStale.vectors.rebuildState, 'needs-rebuild')
+  assert.equal(statusStale.vectors.pendingChunks, 2)
+  console.log('PASS R408 vector status visibility report')
+
+  // int8 storage cuts the file size without changing the reported counts.
+  const sizeDir = join(dir, 'r408-size')
+  await mkdir(sizeDir, { recursive: true })
+  const floatPath = join(sizeDir, 'float.json')
+  const int8Path = join(sizeDir, 'int8.json')
+  for (const [path, quantization] of [[floatPath, 'float'], [int8Path, 'int8']] as const) {
+    const s = new RagStore(path, budgetConfig, { embedder: new LocalRagEmbedder({ profile: 'combined', quantization }) })
+    await s.init()
+    for (const [title, content] of goldenDocs) {
+      await s.ingestText({ collection: 'size', title, sourcePath: title, content })
+    }
+  }
+  const floatBytes = Buffer.byteLength(await readFile(`${floatPath}.vectors.json`, 'utf8'))
+  const int8Bytes = Buffer.byteLength(await readFile(`${int8Path}.vectors.json`, 'utf8'))
+  assert.ok(int8Bytes < floatBytes, 'int8 storage must be smaller than the float file size')
+  const int8Meta = JSON.parse(await readFile(`${int8Path}.vectors.json`, 'utf8')) as { quantization?: string; entries: Array<{ vector: number[] }> }
+  assert.equal(int8Meta.quantization, 'int8')
+  assert.ok(int8Meta.entries.every((entry) => entry.vector.every((value) => Number.isInteger(value) && value >= -127 && value <= 127)))
+  console.log('PASS R408 int8 vector storage size')
 
   console.log('PASS RAG overlap, long lines, exact excerpts, tags, repeated indexing, distinct sources and single-file size limit')
   console.log('PASS R332 RAG natural-language identifier query and refresh after a workspace file change')

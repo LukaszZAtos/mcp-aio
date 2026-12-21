@@ -184,3 +184,9 @@ network. A vector index sits beside the lexical index and adds a second signal.
   with `npx tsx scripts/memory-recall-eval.mts --set=paraphrase --label paraphrase-first --write docs/eval/memory-recall/run-paraphrase.json`.
   The first published result is in `run-paraphrase.json` and
   `console/docs/proof/r406-vector-memory.md`.
+- **R408 refinement**: the defaults are now the refined local embedder
+  (`mcp-aio/local-hash-v2-d128`, dimension 128, int8 storage, word bigrams
+  and query-side bilingual glossary), the normalized fusion
+  `lexical / (lexical + 5) + 1.0 * cosine`, and the visibility command
+  `npm run memory:vector-status`. See [vector-memory.md](vector-memory.md) and
+  `console/docs/proof/r408-vector-refine.md` for the dev and frozen tables.

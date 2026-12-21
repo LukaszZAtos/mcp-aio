@@ -12,6 +12,8 @@ import {
   RAG_QUERY_STOPWORDS,
 } from './rag-lexicon.js'
 import {
+  LocalRagEmbedder,
+  ragBilingualExpansions,
   RAG_EMBED_BATCH,
   RAG_EMBED_VERSION,
   resolveRagEmbedder,
@@ -117,16 +119,20 @@ export interface RagVectorIndexFile {
   model: string
   dimension: number
   algorithm: string
+  /** R408: storage encoding, 'float' or 'int8'. */
+  quantization?: string
   entries: RagVectorEntry[]
 }
 
 /** R406: vector search fusion weights and limits. */
 /** Weight of the lexical score in the fused score. */
 export const RAG_FUSION_LEXICAL_WEIGHT = 1
-/** Weight of the vector cosine similarity in the fused score. */
-export const RAG_FUSION_VECTOR_WEIGHT = 0.1
+/** Weight of the vector cosine similarity in the fused score (R408: 1.0). */
+export const RAG_FUSION_VECTOR_WEIGHT = 1.0
 /** Minimum cosine similarity for a vector-only hit. */
-export const RAG_VECTOR_MIN_COSINE = 0.4
+export const RAG_VECTOR_MIN_COSINE = 0.25
+/** R408: lexical score scale K in lexical/(lexical+K); 0 disables normalization. */
+export const RAG_FUSION_LEXICAL_SCALE = 5
 /** Maximum number of vector-only hits considered per query. */
 export const RAG_VECTOR_CANDIDATE_LIMIT = 60
 // R398: index budget. Both caps come from the document set, not from the
@@ -621,6 +627,47 @@ export interface RagStoreOptions {
   embedder?: RagEmbedder | null
   vectorMaxEntries?: number
   vectorMaxBytes?: number
+  /** R408: test/dev override of the fusion weights; production uses constants. */
+  fusionVectorWeight?: number
+  fusionLexicalScale?: number
+  vectorMinCosine?: number
+}
+
+/** R408: rebuild state reported by vectorStatus(). */
+export type RagVectorRebuildState = 'empty' | 'missing' | 'needs-rebuild' | 'in-progress' | 'current'
+
+/** R408: read-only visibility report for the vector side of memory search. */
+export interface RagVectorStatus {
+  searchMode: 'hybrid' | 'lexical'
+  embedder: {
+    name: string
+    model: string
+    algorithm: string
+    dimension: number
+    quantization: string
+    profile: string | null
+  } | null
+  vectors: {
+    file: string
+    exists: boolean
+    fileBytes: number
+    count: number
+    usableCount: number
+    bytes: number
+    maxEntries: number
+    maxBytes: number
+    indexChunks: number
+    pendingChunks: number
+    rebuildState: RagVectorRebuildState
+    header: {
+      version: number
+      model: string
+      dimension: number
+      algorithm: string
+      quantization: string
+    } | null
+  }
+  lexical: { file: string; fileBytes: number; chunks: number }
 }
 
 export class RagStore {
@@ -630,6 +677,9 @@ export class RagStore {
   private readonly vectorFilePath: string
   private readonly vectorMaxEntries: number
   private readonly vectorMaxBytes: number
+  private readonly fusionVectorWeight: number
+  private readonly fusionLexicalScale: number
+  private readonly vectorMinCosine: number
   private readonly embedderOption: RagEmbedder | null | undefined
   private embedderPromise: Promise<RagEmbedder | null> | null = null
   private readonly pendingHits = new Map<string, number>()
@@ -646,6 +696,9 @@ export class RagStore {
     this.vectorFilePath = `${filePath}.vectors.json`
     this.vectorMaxEntries = options?.vectorMaxEntries ?? RAG_VECTOR_MAX_ENTRIES
     this.vectorMaxBytes = options?.vectorMaxBytes ?? RAG_VECTOR_MAX_BYTES
+    this.fusionVectorWeight = options?.fusionVectorWeight ?? RAG_FUSION_VECTOR_WEIGHT
+    this.fusionLexicalScale = options?.fusionLexicalScale ?? RAG_FUSION_LEXICAL_SCALE
+    this.vectorMinCosine = options?.vectorMinCosine ?? RAG_VECTOR_MIN_COSINE
     this.embedderOption = options?.embedder
   }
 
@@ -690,6 +743,7 @@ export class RagStore {
       model: typeof parsed.model === 'string' ? parsed.model : '',
       dimension: typeof parsed.dimension === 'number' ? parsed.dimension : 0,
       algorithm: typeof parsed.algorithm === 'string' ? parsed.algorithm : '',
+      quantization: typeof parsed.quantization === 'string' ? parsed.quantization : 'float',
       entries: parsed.entries.filter(
         (entry): entry is RagVectorEntry =>
           Boolean(entry) && typeof entry.chunkId === 'string' && Array.isArray(entry.vector),
@@ -750,6 +804,14 @@ export class RagStore {
     return vector.map((value) => Number((Number.isFinite(value) ? value : 0).toFixed(6)))
   }
 
+  /** R408: signed int8 scalar quantization, scale 127. */
+  private quantizeVector(vector: number[]): number[] {
+    return vector.map((value) => {
+      const finite = Number.isFinite(value) ? value : 0
+      return Math.max(-127, Math.min(127, Math.round(finite * 127)))
+    })
+  }
+
   /** R406: align the vector index with the current chunks. Runs on writes, never on search. */
   private async syncVectors(data: RagIndexFile): Promise<void> {
     const embedder = await this.resolveEmbedder()
@@ -764,11 +826,13 @@ export class RagStore {
       if (embedder.dimension <= 0) return
     }
     const existing = await this.readVectorFile()
+    const quantization = embedder.quantization ?? 'float'
     const matchesHeader = Boolean(existing) &&
       existing!.version === RAG_VECTOR_INDEX_VERSION &&
       existing!.model === embedder.model &&
       existing!.dimension === embedder.dimension &&
-      existing!.algorithm === embedder.algorithm
+      existing!.algorithm === embedder.algorithm &&
+      (existing!.quantization ?? 'float') === quantization
     const chunkById = new Map(data.chunks.map((chunk) => [chunk.id, chunk]))
     const hashById = new Map<string, string>()
     const hashOf = (chunk: RagChunk): string => {
@@ -791,6 +855,7 @@ export class RagStore {
       model: embedder.model,
       dimension: embedder.dimension,
       algorithm: embedder.algorithm,
+      quantization,
       entries,
     }
     const existingCount = existing?.entries.length ?? -1
@@ -817,7 +882,9 @@ export class RagStore {
         entries.push({
           chunkId: chunk.id,
           textHash: hashOf(chunk),
-          vector: this.roundVector(vector),
+          vector: quantization === 'int8'
+            ? this.quantizeVector(vector)
+            : this.roundVector(vector),
         })
       }
       header.entries = entries
@@ -909,7 +976,8 @@ export class RagStore {
           vectorFile.version === RAG_VECTOR_INDEX_VERSION &&
           vectorFile.model === embedder.model &&
           vectorFile.dimension === embedder.dimension &&
-          vectorFile.algorithm === embedder.algorithm) {
+          vectorFile.algorithm === embedder.algorithm &&
+          (vectorFile.quantization ?? 'float') === (embedder.quantization ?? 'float')) {
         const dim = embedder.dimension
         const entryById = new Map(vectorFile.entries.map((entry) => [entry.chunkId, entry]))
         // One contiguous Float32Array keeps the per-query vector scan cheap.
@@ -1618,15 +1686,17 @@ export class RagStore {
     }
     mark('scoring')
 
-    // R406: hybrid fusion. Only runs when a vector index for the current
-    // embedder/model/dimension is present. Without it the lexical path above
-    // is unchanged and the result is byte-identical to the pre-vector ranking.
+    // R406/R408: hybrid fusion. Only runs when a vector index for the
+    // current embedder/model/dimension is present. Without it the lexical
+    // path above is unchanged and byte-identical to the pre-vector ranking.
     if (cached.embedder && cached.chunkVectors && cached.chunkVectorNorms && cached.chunkVectorPresent) {
       const embedder = cached.embedder
       try {
-        const queryVector = embedder.embedSync
-          ? embedder.embedSync([query])[0]
-          : (await embedder.embed([query]))[0]
+        const queryVector = embedder.embedQuerySync
+          ? embedder.embedQuerySync(query)
+          : embedder.embedSync
+            ? embedder.embedSync([query])[0]
+            : (await embedder.embed([query]))[0]
         if (queryVector && queryVector.length === embedder.dimension) {
           const dim = cached.vectorDimension
           const packed = cached.chunkVectors
@@ -1636,85 +1706,89 @@ export class RagStore {
           for (let d = 0; d < dim; d += 1) qNorm += queryVector[d]! * queryVector[d]!
           if (qNorm > 0) {
             const qScale = 1 / Math.sqrt(qNorm)
-            // Vector-only hits score at most 0.1, below every lexical hit, so
-            // when lexical scoring already fills the result limit they cannot
-            // enter the top list. Then only scored chunks need the vector dot.
-            if (scored.length >= limit) {
-              for (const hit of scored) {
-                const chunkIndex = candidateIndices[hit.candIndex]!
-                let cos = 0
-                if (present[chunkIndex]) {
-                  const base = chunkIndex * dim
-                  let dot = 0
-                  for (let d = 0; d < dim; d += 1) {
-                    dot += packed[base + d]! * queryVector[d]!
-                  }
-                  cos = dot * qScale / norms[chunkIndex]!
-                  if (cos < 0) cos = 0
-                }
-                hit.score = Number((
-                  RAG_FUSION_LEXICAL_WEIGHT * hit.rawScore + RAG_FUSION_VECTOR_WEIGHT * cos
-                ).toFixed(4))
-              }
-            } else {
-              // No per-query score array: compute the dot for scored chunks and
-              // collect vector-only candidates above the cosine floor directly.
-              for (const hit of scored) {
-                const chunkIndex = candidateIndices[hit.candIndex]!
-                let cos = 0
-                if (present[chunkIndex]) {
-                  const base = chunkIndex * dim
-                  let dot = 0
-                  for (let d = 0; d < dim; d += 1) {
-                    dot += packed[base + d]! * queryVector[d]!
-                  }
-                  cos = dot * qScale / norms[chunkIndex]!
-                  if (cos < 0) cos = 0
-                }
-                hit.score = Number((
-                  RAG_FUSION_LEXICAL_WEIGHT * hit.rawScore + RAG_FUSION_VECTOR_WEIGHT * cos
-                ).toFixed(4))
-              }
-              // Vector-only hits: a strong cosine can surface a chunk that the
-              // exact words miss. Limited and deterministic.
-              const lexicalIds = new Set(scored.map((hit) => hit.chunkId))
-              const extra: Array<{ i: number; cos: number }> = []
-              for (let i = 0; i < candidates.length; i += 1) {
-                if (lexicalIds.has(candidates[i]!.id)) continue
-                const chunkIndex = candidateIndices[i]!
-                if (!present[chunkIndex]) continue
+            // Lexical hits gain a cosine bonus: fused = lexical + w * cosine.
+            for (const hit of scored) {
+              const chunkIndex = candidateIndices[hit.candIndex]!
+              let cos = 0
+              if (present[chunkIndex]) {
                 const base = chunkIndex * dim
                 let dot = 0
                 for (let d = 0; d < dim; d += 1) {
                   dot += packed[base + d]! * queryVector[d]!
                 }
-                const cos = dot * qScale / norms[chunkIndex]!
-                if (cos < RAG_VECTOR_MIN_COSINE) continue
-                extra.push({ i, cos })
+                cos = dot * qScale / norms[chunkIndex]!
+                if (cos < 0) cos = 0
               }
-              extra.sort((a, b) => b.cos - a.cos || a.i - b.i)
-              for (const { i, cos } of extra.slice(0, RAG_VECTOR_CANDIDATE_LIMIT)) {
-                const chunk = candidates[i]!
-                const density = cached.listDensity[candidateIndices[i]!] ?? 0
-                const listFactor = 1 - RAG_LIST_PENALTY * Math.min(1, Math.max(0, (density - RAG_LIST_DENSITY_FLOOR) / RAG_LIST_DENSITY_RANGE))
-                const fused = RAG_FUSION_VECTOR_WEIGHT * cos * listFactor
-                const doc = docById.get(chunk.docId)
-                scored.push({
-                  chunkId: chunk.id,
-                  score: Number(fused.toFixed(4)),
-                  rawScore: 0,
-                  candIndex: i,
-                  docId: chunk.docId,
-                  collection: chunk.collection,
-                  title: chunk.title,
-                  sourcePath: chunk.sourcePath,
-                  chunkIndex: chunk.chunkIndex,
-                  startLine: chunk.startLine,
-                  endLine: chunk.endLine,
-                  excerpt: chunk.text,
-                  tags: doc?.tags ?? [],
-                })
+              const lexicalPart = this.fusionLexicalScale > 0
+                ? hit.rawScore / (hit.rawScore + this.fusionLexicalScale)
+                : RAG_FUSION_LEXICAL_WEIGHT * hit.rawScore
+              hit.score = Number((
+                lexicalPart + this.fusionVectorWeight * cos
+              ).toFixed(4))
+            }
+            // Vector-only hits: scan every chunk (not just lexical candidates)
+            // so a strong cosine can surface a chunk that the exact words miss.
+            const lexicalIds = new Set(scored.map((hit) => hit.chunkId))
+            const allChunks = cached.data.chunks
+            // R408: a vector-only hit must share at least one character
+            // trigram with a non-stopword query token or a bilingual
+            // expansion token. The small local hash embedder can give
+            // unrelated chunks a moderate cosine through hash collisions;
+            // shared trigrams allow real spelling overlap and translations
+            // but keep unrelated chunks out.
+            const queryNeedles = new Set<string>()
+            for (const raw of rawTokenParts(query)) {
+              if (QUERY_STOPWORDS.has(raw)) continue
+              for (const term of [raw, ...ragBilingualExpansions(raw)]) {
+                const normalized = term.normalize('NFKC').toLowerCase()
+                if (normalized.length < 3) continue
+                const padded = `^${normalized}$`
+                for (let n = 0; n + 3 <= padded.length; n += 1) queryNeedles.add(padded.slice(n, n + 3))
               }
+            }
+            const groundedInChunk = (chunkIndex: number): boolean => {
+              const text = `${cached.titleLower[chunkIndex]!}\n${cached.lowerText[chunkIndex]!}`
+              for (const needle of queryNeedles) {
+                if (text.includes(needle)) return true
+              }
+              return false
+            }
+            const extra: Array<{ i: number; cos: number }> = []
+            for (let i = 0; i < allChunks.length; i += 1) {
+              if (!present[i] || lexicalIds.has(allChunks[i]!.id)) continue
+              if (collectionFilter && allChunks[i]!.collection !== collectionFilter) continue
+              const base = i * dim
+              let dot = 0
+              for (let d = 0; d < dim; d += 1) {
+                dot += packed[base + d]! * queryVector[d]!
+              }
+              const cos = dot * qScale / norms[i]!
+              if (cos < this.vectorMinCosine) continue
+              if (!groundedInChunk(i)) continue
+              extra.push({ i, cos })
+            }
+            extra.sort((a, b) => b.cos - a.cos || a.i - b.i)
+            for (const { i, cos } of extra.slice(0, RAG_VECTOR_CANDIDATE_LIMIT)) {
+              const chunk = allChunks[i]!
+              const density = cached.listDensity[i] ?? 0
+              const listFactor = 1 - RAG_LIST_PENALTY * Math.min(1, Math.max(0, (density - RAG_LIST_DENSITY_FLOOR) / RAG_LIST_DENSITY_RANGE))
+              const fused = this.fusionVectorWeight * cos * listFactor
+              const doc = docById.get(chunk.docId)
+              scored.push({
+                chunkId: chunk.id,
+                score: Number(fused.toFixed(4)),
+                rawScore: 0,
+                candIndex: -1,
+                docId: chunk.docId,
+                collection: chunk.collection,
+                title: chunk.title,
+                sourcePath: chunk.sourcePath,
+                chunkIndex: chunk.chunkIndex,
+                startLine: chunk.startLine,
+                endLine: chunk.endLine,
+                excerpt: chunk.text,
+                tags: doc?.tags ?? [],
+              })
             }
           }
         }
@@ -1764,6 +1838,85 @@ export class RagStore {
         excerpt: evidenceExcerpt(hit.excerpt, lowerQuery, qSet),
         tags: hit.tags,
       })),
+    }
+  }
+
+  /**
+   * R408: visibility report for the vector side of memory search. It is
+   * read-only and never embeds or writes. The status command prints it.
+   */
+  async vectorStatus(): Promise<RagVectorStatus> {
+    const embedder = await this.resolveEmbedder()
+    const data = await this.readFile()
+    const existing = await this.readVectorFile().catch(() => null)
+    const info = await stat(this.vectorFilePath).catch(() => null)
+    const lexicalInfo = await stat(this.filePath).catch(() => null)
+    const quantization = embedder?.quantization ?? 'float'
+    const matchesHeader = Boolean(embedder && existing) &&
+      existing!.version === RAG_VECTOR_INDEX_VERSION &&
+      existing!.model === embedder!.model &&
+      existing!.dimension === embedder!.dimension &&
+      existing!.algorithm === embedder!.algorithm &&
+      (existing!.quantization ?? 'float') === quantization
+    const chunkById = new Map(data.chunks.map((chunk) => [chunk.id, chunk]))
+    let embedded = 0
+    let bytes = 0
+    if (existing) {
+      for (const entry of existing.entries) {
+        const chunk = chunkById.get(entry.chunkId)
+        if (!chunk) continue
+        if (entry.textHash && entry.textHash !== this.chunkTextHash(chunk.text)) continue
+        if (matchesHeader && entry.vector.length === (embedder?.dimension ?? 0)) embedded += 1
+        bytes += this.vectorEntryBytes(entry)
+      }
+    }
+    const pendingChunks = matchesHeader ? Math.max(0, data.chunks.length - embedded) : data.chunks.length
+    let rebuildState: RagVectorRebuildState
+    if (data.chunks.length === 0) rebuildState = 'empty'
+    else if (!existing) rebuildState = 'missing'
+    else if (!matchesHeader) rebuildState = 'needs-rebuild'
+    else if (pendingChunks === 0) rebuildState = 'current'
+    else rebuildState = embedded > 0 ? 'in-progress' : 'needs-rebuild'
+    const local = embedder instanceof LocalRagEmbedder ? embedder : null
+    return {
+      searchMode: embedder && matchesHeader && embedded > 0 ? 'hybrid' : 'lexical',
+      embedder: embedder
+        ? {
+            name: embedder.model,
+            model: embedder.model,
+            algorithm: embedder.algorithm,
+            dimension: embedder.dimension,
+            quantization,
+            profile: local ? local.profile : null,
+          }
+        : null,
+      vectors: {
+        file: this.vectorFilePath,
+        exists: Boolean(existing),
+        fileBytes: info?.size ?? 0,
+        count: existing?.entries.length ?? 0,
+        usableCount: embedded,
+        bytes,
+        maxEntries: this.vectorMaxEntries,
+        maxBytes: this.vectorMaxBytes,
+        indexChunks: data.chunks.length,
+        pendingChunks,
+        rebuildState,
+        header: existing
+          ? {
+              version: existing.version,
+              model: existing.model,
+              dimension: existing.dimension,
+              algorithm: existing.algorithm,
+              quantization: existing.quantization ?? 'float',
+            }
+          : null,
+      },
+      lexical: {
+        file: this.filePath,
+        fileBytes: lexicalInfo?.size ?? 0,
+        chunks: data.chunks.length,
+      },
     }
   }
 

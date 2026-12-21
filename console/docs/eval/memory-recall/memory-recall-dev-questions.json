@@ -1,0 +1,223 @@
+{
+  "schema": "memory-recall-dev-questions/v1",
+  "writtenAt": "2026-12-20",
+  "note": "R408 development set. Separate from the frozen main and paraphrase sets. Used to compare local embedder candidates before any frozen run. Do not use for gate thresholds.",
+  "questions": [
+    {
+      "id": "dev-en-01",
+      "category": "doc",
+      "pair": "en-en",
+      "queryLanguage": "en",
+      "targetLanguage": "en",
+      "query": "What happens to broken stored data when parsing fails?",
+      "expected": { "path": "console/docs/state.md" }
+    },
+    {
+      "id": "dev-en-02",
+      "category": "doc",
+      "pair": "en-en",
+      "queryLanguage": "en",
+      "targetLanguage": "en",
+      "query": "How does packing choose and rate context fragments?",
+      "expected": { "path": "console/docs/context-optimizer.md" }
+    },
+    {
+      "id": "dev-en-03",
+      "category": "doc",
+      "pair": "en-en",
+      "queryLanguage": "en",
+      "targetLanguage": "en",
+      "query": "How does screening spot hidden instructions inside third-party text?",
+      "expected": { "path": "console/docs/poisoning-scanner.md" }
+    },
+    {
+      "id": "dev-en-04",
+      "category": "doc",
+      "pair": "en-en",
+      "queryLanguage": "en",
+      "targetLanguage": "en",
+      "query": "What limits apply to compressed incoming request bodies?",
+      "expected": { "path": "console/docs/transport-conformance.md" }
+    },
+    {
+      "id": "dev-en-05",
+      "category": "doc",
+      "pair": "en-en",
+      "queryLanguage": "en",
+      "targetLanguage": "en",
+      "query": "How are saved notes exported and restored from an archive?",
+      "expected": { "path": "agent-env-mcp-server/docs/memory.md" }
+    },
+    {
+      "id": "dev-en-06",
+      "category": "memory",
+      "pair": "en-en",
+      "queryLanguage": "en",
+      "targetLanguage": "en",
+      "query": "Which checks must pass before code is pushed?",
+      "expected": { "path": "console/docs/eval/memory-recall/memory-notes/operations/pre-push-checks.json" }
+    },
+    {
+      "id": "dev-en-07",
+      "category": "doc",
+      "pair": "en-en",
+      "queryLanguage": "en",
+      "targetLanguage": "en",
+      "query": "How does the tool finder pick results and keep the reply short?",
+      "expected": { "path": "console/docs/tool-discovery.md" }
+    },
+    {
+      "id": "dev-en-08",
+      "category": "constant",
+      "pair": "en-en",
+      "queryLanguage": "en",
+      "targetLanguage": "en",
+      "query": "Where is the page size default for list replies defined?",
+      "expected": { "path": "console/agent-env-mcp-server/src/lib/list-order.ts" }
+    },
+    {
+      "id": "dev-plen-01",
+      "category": "doc",
+      "pair": "pl-en",
+      "queryLanguage": "pl",
+      "targetLanguage": "en",
+      "query": "Gdzie opisano skaner wstrzykiwa\u0144 w niezaufanej tre\u015bci?",
+      "expected": { "path": "console/docs/poisoning-scanner.md" }
+    },
+    {
+      "id": "dev-plen-02",
+      "category": "doc",
+      "pair": "pl-en",
+      "queryLanguage": "pl",
+      "targetLanguage": "en",
+      "query": "Jakie s\u0105 limity rozmiaru skompresowanych cia\u0142 \u017c\u0105da\u0144 HTTP?",
+      "expected": { "path": "console/docs/transport-conformance.md" }
+    },
+    {
+      "id": "dev-plen-03",
+      "category": "doc",
+      "pair": "pl-en",
+      "queryLanguage": "pl",
+      "targetLanguage": "en",
+      "query": "Gdzie zapisane s\u0105 notatki pami\u0119ci i jak je wyeksportowa\u0107?",
+      "expected": { "path": "agent-env-mcp-server/docs/memory.md" }
+    },
+    {
+      "id": "dev-plen-04",
+      "category": "memory",
+      "pair": "pl-en",
+      "queryLanguage": "pl",
+      "targetLanguage": "en",
+      "query": "Jakie testy uruchomi\u0107 przed wypchni\u0119ciem zmian?",
+      "expected": { "path": "console/docs/eval/memory-recall/memory-notes/operations/pre-push-checks.json" }
+    },
+    {
+      "id": "dev-plen-05",
+      "category": "doc",
+      "pair": "pl-en",
+      "queryLanguage": "pl",
+      "targetLanguage": "en",
+      "query": "Jak wyszuka\u0107 narz\u0119dzie i skr\u00f3ci\u0107 odpowied\u017a katalogu?",
+      "expected": { "path": "console/docs/tool-discovery.md" }
+    },
+    {
+      "id": "dev-plen-06",
+      "category": "doc",
+      "pair": "pl-en",
+      "queryLanguage": "pl",
+      "targetLanguage": "en",
+      "query": "Gdzie jest przechowywana kwarantanna uszkodzonych plik\u00f3w stanu?",
+      "expected": { "path": "console/docs/state.md" }
+    },
+    {
+      "id": "dev-plen-07",
+      "category": "doc",
+      "pair": "pl-en",
+      "queryLanguage": "pl",
+      "targetLanguage": "en",
+      "query": "Jak pakowanie kontekstu ocenia i wybiera fragmenty?",
+      "expected": { "path": "console/docs/context-optimizer.md" }
+    },
+    {
+      "id": "dev-plen-08",
+      "category": "doc",
+      "pair": "pl-en",
+      "queryLanguage": "pl",
+      "targetLanguage": "en",
+      "query": "Jak wykry\u0107 wstrzykni\u0119cie instrukcji w niezaufanej tre\u015bci?",
+      "expected": { "path": "console/docs/untrusted-content.md" }
+    },
+    {
+      "id": "dev-enpl-01",
+      "category": "doc",
+      "pair": "en-pl",
+      "queryLanguage": "en",
+      "targetLanguage": "pl",
+      "query": "How to disable automatic updates and change the check interval?",
+      "expected": { "path": "console/docs/auto-update.md" }
+    },
+    {
+      "id": "dev-enpl-02",
+      "category": "doc",
+      "pair": "en-pl",
+      "queryLanguage": "en",
+      "targetLanguage": "pl",
+      "query": "Which endpoints approve or reject out-of-band consents?",
+      "expected": { "path": "console/docs/consents.md" }
+    },
+    {
+      "id": "dev-enpl-03",
+      "category": "doc",
+      "pair": "en-pl",
+      "queryLanguage": "en",
+      "targetLanguage": "pl",
+      "query": "What are the response steps for a supply chain incident?",
+      "expected": { "path": "console/docs/incident-response.md" }
+    },
+    {
+      "id": "dev-enpl-04",
+      "category": "doc",
+      "pair": "en-pl",
+      "queryLanguage": "en",
+      "targetLanguage": "pl",
+      "query": "How does self setup tell an agent which step to take next?",
+      "expected": { "path": "console/docs/self-setup.md" }
+    },
+    {
+      "id": "dev-enpl-05",
+      "category": "doc",
+      "pair": "en-pl",
+      "queryLanguage": "en",
+      "targetLanguage": "pl",
+      "query": "Where does a client read the machine-readable card and catalog?",
+      "expected": { "path": "console/docs/server-card.md" }
+    },
+    {
+      "id": "dev-enpl-06",
+      "category": "doc",
+      "pair": "en-pl",
+      "queryLanguage": "en",
+      "targetLanguage": "pl",
+      "query": "What version gaps and priorities does the December development plan list?",
+      "expected": { "path": "console/docs/roadmap-2026-12-next.md" }
+    },
+    {
+      "id": "dev-enpl-07",
+      "category": "doc",
+      "pair": "en-pl",
+      "queryLanguage": "en",
+      "targetLanguage": "pl",
+      "query": "Which workflow guides an agent to repair a broken test?",
+      "expected": { "path": "console/docs/playbooks.md" }
+    },
+    {
+      "id": "dev-enpl-08",
+      "category": "doc",
+      "pair": "en-pl",
+      "queryLanguage": "en",
+      "targetLanguage": "pl",
+      "query": "How do you view logs and restart the console after a machine reboot?",
+      "expected": { "path": "console/docs/operator-runbook.md" }
+    }
+  ]
+}
