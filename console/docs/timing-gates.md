@@ -51,7 +51,7 @@ Both gates use the same script and the production bundle:
 | --- | --- | --- | --- |
 | Startup gate | `coldStartMs`, `rssAfterStartMb`, `rssAfterStartGcMb`, `rssAfterFirstToolCallMb` | 1 excluded warm-up process, then **31 fresh processes** (R371; was 9) | median of 31 |
 | Startup gate | `rssAfter100CallsMb` | **5 fresh processes**, each after 20 warm-up calls and 100 `memory_list` calls | median of 5 |
-| Both gates | call latency | at least **300 warm-up calls** per concurrency level and at least two per concurrent client (excluded), explicit server `gc()` before each trial outside the measured window, then **15 trials** of 300 calls at 50 clients and 5 at 1 and 10 clients (R371; was 7) | nearest-rank p50/p95/p99 per trial, median across the 15 trials at 50 clients |
+| Both gates | call latency | at least **600 warm-up calls** per concurrency level and at least two per concurrent client (excluded), explicit server `gc()` before each trial outside the measured window, then **45 trials** of 300 calls at 50 clients split across **3 fresh latency server processes** (15 each), and 5 at 1 and 10 clients in the first process (R417b; was 15 under R371) | nearest-rank p50/p95/p99 per trial, median across the 45 trials at 50 clients |
 | Server speed and memory | `coldStartMs`, `rssAfterStartMb`, `rssAfterFirstToolCallMb` | 1 excluded warm-up process, then **31 fresh processes** (`coldStartRuns` in the config; production flags, no GC preload) | median of 31 |
 | Server speed and memory | `rssAfter100CallsMb` | **5 fresh processes**, each after 20 warm-up calls and 100 `memory_list` calls | median of 5 |
 
@@ -61,13 +61,25 @@ and 10 clients). The server speed and memory gate measures cold starts with
 production flags only; its latency server is a separate process started with
 `--expose-gc` so `gc()` runs before every trial outside the measured window.
 
+R417b raises the excluded latency warm-up to 600 calls per level and the
+50-client trial count to 45, split 15 trials each across 3 fresh short-lived
+latency server processes (median across all 45 trials), after the R417 CI
+flake: the first CI run read 262.15 ms (`+6.04%`) and a fresh run of the same
+server code read 166.63 ms (`-32.6%`), while five local runs of current `main`
+spread 187.93-264.21 ms and both baseline commits were slower (medians 229.85
+and 234.25 ms). Keeping each process to 15 trials avoids heap growth across a
+single 45-trial server (RSS after all calls rose from about 218 MB at 15 trials
+to 632 MB at 45 trials). The baseline `startup-baseline.json`, 5% limit, 1000 ms
+absolute limit, 300 calls per trial and all other thresholds stay unchanged.
+Proof: [proof/r417b-p95-steady.md](proof/r417b-p95-steady.md).
+
 R366 also gives every timing metric a `p95` field next to `min`, `median` and
 `max`, and adds `--json` to `bench-server.mts`, `memory-load.mts` and
 `memory-recall-eval.mts`: stdout then carries one JSON document with the full
 spread while progress lines go to stderr. The startup gate skips the latency
 series because it does not judge latency; that keeps it shorter and sequential.
 
-Why the p95 trial count went from 3 to 5: the R283 CI failure
+Why the p95 trial count went from 3 to 5 in R289: the R283 CI failure
 `callP95RegressionPct=39.54` (limit 5) was a median of only 3 trial p95 values.
 With 300 calls per trial, the p95 tail holds about 15 of 300 samples per trial,
 and the median of 3 trial values can be moved by one slow or noisy trial. The

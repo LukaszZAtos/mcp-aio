@@ -2,8 +2,9 @@
   "coldStartRuns": 31,
   "memorySamples": 5,
   "callsPerLevel": 300,
-  "trialsPerLevel": 15,
-  "warmupCalls": 300,
+  "trialsPerLevel": 45,
+  "latencyProcesses": 3,
+  "warmupCalls": 600,
   "toolsListRuns": 3,
   "gcBeforeTrials": true,
   "thresholds": {
