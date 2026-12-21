@@ -103,5 +103,22 @@ security:scan` reports 0 high findings.
 
 ## CI
 
-Feature commit pushed to `main`; the workflow run result and URL are recorded in
-the follow-up proof commit (`[skip ci]`), and in the final chat message.
+Feature commit `8e06655a` was pushed to `main` on 2026-12-21 at 13:36:45Z.
+
+- `CI` workflow run [50812741456](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50812741456)
+  completed with **success**: 23/23 jobs, including Node 20, Node 22, Node 24,
+  Documentation claims, Dependency and surface scan, Host install matrix, Real
+  Chromium, Real Docker, Console container image, Official client
+  interoperability, Root site and Site release sync.
+- Other push workflows on the same commit succeeded: `Distribution`
+  (50812741411), `Server startup and memory gate` (50812741490), `Site images`
+  (50812741460) and `Lighthouse` (50812741404).
+- `Site version` run 50812741393 failed for a pre-existing reason unrelated to
+  this change: `scripts/deploy-site.mjs` is blocked because GitHub Actions has
+  no Freebuff Sites credential (`GITHUB_TOKEN` cannot authenticate to Freebuff
+  Sites), so production is not deployed on push and the live build id
+  `4f50142e76a38194` does not match the `main` build `fecd458d618d8a53`. The
+  same workflow failed on the preceding `main` pushes (`4419c9c6`,
+  `b1ef428f`, `987be4e7`, `72d988c8`).
+
+This proof update is a proof-only commit with `[skip ci]`.
