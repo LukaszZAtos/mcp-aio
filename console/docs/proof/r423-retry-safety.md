@@ -66,4 +66,20 @@ Final rebase: `git pull --rebase --autostash origin main` moved the base from `5
 
 ## 5. CI
 
-Pending push.
+Push to `main` started [ci.yml run 50830772040](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50830772040)
+for commit `496a0a27` (event `push`, created 2026-12-21T15:11:14Z).
+Result: **failure**, **22/23 jobs completed with success**. The only failed job is
+`Operator console`, step `Memory recall gate` (job `156877101429`):
+`GATE rag recall@1: actual=0.525 limit>=0.65 FAIL`; recall@5 0.875 passed,
+median latency 21.724 ms and p95 24.386 ms passed, `corpus_files=504`.
+
+This failure is inherited from the upstream commit `b2495f4a` (R408 vector
+memory): [ci.yml run 50829676133](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50829676133)
+for `b2495f4a` already failed the same job `156873351405` with the identical
+`rag recall@1 actual=0.525 limit>=0.65 FAIL` and `corpus_files=503`; that run
+also failed `Server speed and memory`, which passed in run 50830772040. R423
+does not change RAG ranking, the frozen recall set or any threshold; the one
+added proof file changed the corpus file count only, with recall@1 unchanged.
+The `client-interop` job (including the strengthened `failure-recovery.test.ts`
+retry-safety scenario) succeeded. No manual `workflow_dispatch` was needed and
+no deploy workflow or site was changed.
