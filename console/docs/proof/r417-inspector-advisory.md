@@ -102,3 +102,24 @@ changing product or test behavior.
 and `Site version`
 [50813856533](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50813856533)
 completed; the final CI result is recorded in the hand-off.
+- Proof-only commit `36c31c93` was pushed after rebasing onto `0245e7d2`.
+  Its fresh first-attempt push run
+  [50816303693](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50816303693)
+  completed `success`, 23/23 jobs passed, including `Server speed and memory`,
+  `Operator console`, `Console widths`, `Documentation claims`, Node
+  20/22/24, `Dependency and surface scan`, `Root site`, `Real Docker`, `Real
+  Chromium` and `Site release sync`.
+- Companion push runs on `36c31c93`: `Distribution`
+  [50816303661](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50816303661)
+  success, `Lighthouse`
+  [50816303628](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50816303628)
+  success, `Server startup and memory gate`
+  [50816303595](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50816303595)
+  success, and `Site version`
+  [50816303487](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50816303487)
+  failure only in the two known deploy-credential jobs.
+- Check-runs for `36c31c93`: 30 total, 28 `completed:success`, 2
+  `completed:failure`. The two failures are the known Site version jobs
+  `Page against the repository` and `Deploy production site` in run
+  `50816303487`, which stay red on the missing deploy credential; they were
+  not touched.
