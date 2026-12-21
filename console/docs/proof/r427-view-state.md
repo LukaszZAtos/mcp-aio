@@ -64,4 +64,11 @@ Full gates on 2026-12-21 on the final rebased tree:
 
 ## 5. Commit, push and CI
 
-Recorded after the push.
+Commit `67f6bb23` (`R427: add opt-in MCP Apps view state and tool entrypoints`) was pushed to `main`; the push started [ci.yml run 50840161966](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50840161966) automatically (event `push`, created 2026-12-21T15:58:06Z). No manual `workflow_dispatch` was needed. Result: **failure**, **19/23 jobs success**.
+
+The four failed jobs are inherited from upstream `23765aa2` and are identical in its [ci.yml run 50837751101](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50837751101):
+
+- `Operator console`, step `Memory recall gate` (job `156909920697`): `GATE rag recall@1: actual=0.525 limit>=0.65 FAIL`; recall@5 0.875 passed, median 15.699 ms and p95 19.586 ms passed, `corpus_files=508 corpus_chunks=5981`. This is the R408 vector-memory gate inherited from the other chat's work; R427 does not change RAG ranking, the frozen recall set or any threshold. The upstream run failed the same job with the same recall@1.
+- `Node 20`, `Node 22`, `Node 24`, step `Build and run the end-to-end suite` (jobs `156909921586`, `156909921401`, `156909921383`): `agent-env-mcp-server/scripts/doctor-config.test.mjs:1289` expects `vscode.hostMatrix.support.skills === 'yes'` and gets `'partial'`. Upstream R425 (`23765aa2`) changed the VS Code skills value to `partial` in `agent-env-mcp-server/src/lib/host-matrix.ts` without updating this test; the same three jobs failed in upstream run 50837751101. R427 does not touch the host matrix or this test; upstream follow-up `51e98615` (`R425: align doctor host-matrix test with VS Code skills partial`) later landed the test alignment.
+
+The `Site version` workflow [run 50840161926](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50840161926) failed its two jobs (`Deploy production site`, `Page against the repository`) because the Freebuff Sites production deploy permission/token is missing (`GITHUB_TOKEN` cannot deploy). `Distribution` (50840162091), `Server startup and memory gate` (50840162024) and `Lighthouse` (50840161910) completed with success. No failure is caused by R427; no deploy workflow or site was changed.
