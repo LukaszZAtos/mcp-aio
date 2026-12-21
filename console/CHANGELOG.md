@@ -15,7 +15,7 @@ Notable changes to the operator console in `console/`. The format follows
 
 ### Security medium finding triage (R432)
 
-- Triage all 113 medium `security:scan` findings (2026-12-21): 4 real defects already fixed in R311 and verified in current code (2 `child-process-use`, 2 `vm-sandbox-use`), 107 accepted risks and 2 false positives; document every remaining medium group, count, reason, change condition and the zero-finding `console/src/`, test/fixture and generated/vendored groups in `console/docs/security.md`; no new source change, rule, scan-surface or version change, counts stay `high=0 medium=113 files=388 packages=391`. Proof: `console/docs/proof/r432-security-medium-triage.md`.
+- Triage the medium `security:scan` findings (2026-12-21; 113 at start, 114 after the final rebase added upstream R428 `memory-paths.ts`): 4 real defects already fixed in R311 and verified in current code (2 `child-process-use`, 2 `vm-sandbox-use`), 108 accepted risks and 2 false positives; document every remaining medium group, count, reason, change condition and the zero-finding `console/src/`, test/fixture and generated/vendored groups in `console/docs/security.md`; no new source change, rule, scan-surface or version change, counts are `high=0 medium=114 files=389 packages=391`. Proof: `console/docs/proof/r432-security-medium-triage.md`.
 
 ### Site troubleshooting section
 
