@@ -1,6 +1,6 @@
 {
   "label": "paraphrase-first",
-  "generatedAt": "2026-12-20T18:45:47.990Z",
+  "generatedAt": "2026-12-21T17:26:39.011Z",
   "frozenSet": {
     "path": "console/docs/eval/memory-recall/memory-recall-paraphrase-questions.json",
     "sha256": "f5d8e0a3d07aee686e3f90c9983eb98d5fcf34eacd011716b4fab91cdbddd855",
@@ -15,11 +15,11 @@
     }
   },
   "corpus": {
-    "files": 477,
+    "files": 517,
     "jsonChunkSize": 3000,
     "proofMarkdownChunkSize": 1500,
-    "chunks": 5537,
-    "bytes": 5324614,
+    "chunks": 6105,
+    "bytes": 5817573,
     "collection": "eval-workspace",
     "source": "console docs top level + console docs/proof + agent-env src lib/tools/paid + agent-env-mcp-server/docs/memory.md + frozen memory notes"
   },
@@ -40,12 +40,12 @@
         "rank": null,
         "predicted": [
           "console/agent-env-mcp-server/src/lib/playbooks.ts",
-          "console/agent-env-mcp-server/src/tools/goals.ts",
           "console/docs/proof/r341-skills-sdk26.md",
+          "console/docs/transport-conformance.md",
           "console/agent-env-mcp-server/src/tools/trajectory.ts",
-          "console/docs/proof/r258-t55-prompt-cache.md"
+          "console/docs/proof/r380-round35-next.md"
         ],
-        "ms": 39.015
+        "ms": 27.895
       },
       {
         "id": "para-tool-02",
@@ -56,11 +56,11 @@
         "predicted": [
           "console/docs/proof/r234-ci-packed-tarball.md",
           "console/docs/proof/r317-v8-compile-cache.md",
-          "console/docs/proof/r344-memory-dedupe-conflict.md",
-          "console/agent-env-mcp-server/src/lib/untrusted.ts",
-          "console/docs/agent-ux.md"
+          "console/docs/vector-memory.md",
+          "console/docs/agent-ux.md",
+          "console/agent-env-mcp-server/src/lib/untrusted.ts"
         ],
-        "ms": 44.17
+        "ms": 25.163
       },
       {
         "id": "para-tool-03",
@@ -70,12 +70,12 @@
         "rank": null,
         "predicted": [
           "console/agent-env-mcp-server/src/lib/capabilities.ts",
-          "console/agent-env-mcp-server/src/tools/sources.ts",
           "console/agent-env-mcp-server/src/tools/tool-search.ts",
-          "console/docs/proof/r276-t70-symlink-containment.md",
-          "console/docs/proof/r379-scan-and-live.md"
+          "console/agent-env-mcp-server/src/tools/sources.ts",
+          "console/docs/proof/r379-scan-and-live.md",
+          "console/docs/proof/r276-t70-symlink-containment.md"
         ],
-        "ms": 35.298
+        "ms": 29.56
       },
       {
         "id": "para-tool-04",
@@ -86,11 +86,11 @@
         "predicted": [
           "console/agent-env-mcp-server/src/tools/web.ts",
           "console/agent-env-mcp-server/src/lib/playbooks.ts",
-          "console/docs/capability-map.md",
           "console/agent-env-mcp-server/src/tools/browser.ts",
-          "console/agent-env-mcp-server/src/lib/capabilities.ts"
+          "console/docs/proof/r367-git-ext-negative.md",
+          "console/docs/capability-map.md"
         ],
-        "ms": 39.908
+        "ms": 31.2
       },
       {
         "id": "para-doc-01",
@@ -100,27 +100,27 @@
         "rank": null,
         "predicted": [
           "console/agent-env-mcp-server/src/tools/context-optimizer.ts",
-          "console/docs/operator-runbook.md",
           "console/docs/contributing.md",
-          "console/agent-env-mcp-server/src/lib/tool-surface.ts",
-          "console/docs/proof/r348-site-sync.md"
+          "console/docs/operator-runbook.md",
+          "console/docs/proof/r385-site-tools.md",
+          "console/agent-env-mcp-server/src/lib/tool-surface.ts"
         ],
-        "ms": 50.691
+        "ms": 28.015
       },
       {
         "id": "para-doc-02",
         "category": "doc",
         "query": "What happens when a JSON state file is unreadable?",
         "expected": "console/docs/state.md",
-        "rank": null,
+        "rank": 4,
         "predicted": [
           "console/docs/operator-runbook.md",
           "console/docs/eval/memory-recall/memory-notes/architecture/state-quarantine.json",
           "console/docs/proof/r382-auto-update-dry-run.md",
-          "agent-env-mcp-server/docs/memory.md",
-          "console/agent-env-mcp-server/src/tools/verification.ts"
+          "console/docs/state.md",
+          "agent-env-mcp-server/docs/memory.md"
         ],
-        "ms": 39.061
+        "ms": 29.411
       },
       {
         "id": "para-doc-03",
@@ -130,12 +130,12 @@
         "rank": null,
         "predicted": [
           "console/agent-env-mcp-server/src/tools/context-optimizer.ts",
-          "console/docs/proof/r226-continuous-improvement.md",
           "console/docs/continuous-improvement.md",
+          "console/docs/proof/r226-continuous-improvement.md",
           "console/agent-env-mcp-server/src/tools/promotion.ts",
           "console/agent-env-mcp-server/src/lib/context-optimizer.ts"
         ],
-        "ms": 36.434
+        "ms": 27.454
       },
       {
         "id": "para-doc-04",
@@ -144,13 +144,13 @@
         "expected": "console/docs/poisoning-scanner.md",
         "rank": null,
         "predicted": [
-          "console/agent-env-mcp-server/src/lib/untrusted.ts",
           "console/docs/untrusted-content.md",
-          "console/docs/proof/r365-federation-hardening.md",
-          "console/agent-env-mcp-server/src/tools/inference.ts",
-          "console/agent-env-mcp-server/src/tools/workflows.ts"
+          "console/docs/proof/r412-round37-first.md",
+          "console/agent-env-mcp-server/src/lib/untrusted.ts",
+          "console/docs/proof/r413-stored-output-untrusted.md",
+          "console/docs/proof/r365-federation-hardening.md"
         ],
-        "ms": 42.556
+        "ms": 38.376
       },
       {
         "id": "para-constant-01",
@@ -162,10 +162,10 @@
           "console/docs/large-results.md",
           "console/docs/state.md",
           "console/agent-env-mcp-server/src/lib/json-store.ts",
-          "console/docs/usage-learning.md",
-          "console/docs/proof/r379-scan-and-live.md"
+          "console/docs/mcp-apps.md",
+          "console/docs/proof/r427-view-state.md"
         ],
-        "ms": 37.395
+        "ms": 27.459
       },
       {
         "id": "para-constant-02",
@@ -175,12 +175,12 @@
         "rank": 1,
         "predicted": [
           "console/agent-env-mcp-server/src/lib/tool-surface.ts",
-          "console/docs/proof/r221-blind-set.md",
           "console/docs/continuous-improvement.md",
+          "console/docs/proof/r221-blind-set.md",
           "console/docs/contributing.md",
-          "console/docs/proof/r239-bug-hunt.md"
+          "console/docs/proof/r315-contributor-guide.md"
         ],
-        "ms": 40.878
+        "ms": 29.167
       },
       {
         "id": "para-constant-03",
@@ -193,9 +193,9 @@
           "console/agent-env-mcp-server/src/paid/consents.ts",
           "console/agent-env-mcp-server/src/paid/cli.ts",
           "console/agent-env-mcp-server/src/paid/guard.ts",
-          "console/docs/suite-catalog.md"
+          "console/agent-env-mcp-server/src/paid/catalog.ts"
         ],
-        "ms": 31.93
+        "ms": 29.719
       },
       {
         "id": "para-constant-04",
@@ -210,7 +210,7 @@
           "console/agent-env-mcp-server/src/tools/telemetry.ts",
           "console/agent-env-mcp-server/src/tools/env.ts"
         ],
-        "ms": 36.856
+        "ms": 26.697
       },
       {
         "id": "para-proof-01",
@@ -223,9 +223,9 @@
           "console/docs/proof/r325-docker-compile-cache.md",
           "console/docs/eval/memory-recall/memory-notes/architecture/server-compile-cache.json",
           "console/agent-env-mcp-server/src/tools/sandbox.ts",
-          "console/docs/proof/r317-v8-compile-cache.md"
+          "console/agent-env-mcp-server/src/tools/optimization-journal.ts"
         ],
-        "ms": 40.042
+        "ms": 30.855
       },
       {
         "id": "para-proof-02",
@@ -240,7 +240,7 @@
           "console/docs/eval/memory-recall/memory-notes/architecture/server-compile-cache.json",
           "console/docs/proof/r317-v8-compile-cache.md"
         ],
-        "ms": 53.581
+        "ms": 37.935
       },
       {
         "id": "para-proof-03",
@@ -250,12 +250,12 @@
         "rank": 1,
         "predicted": [
           "console/docs/proof/r329-december-advisory-audit.md",
-          "console/docs/proof/r336-git-hostile-config-paths.md",
-          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/agent-env-mcp-server/src/lib/playbooks.ts",
           "console/docs/untrusted-content.md",
-          "console/agent-env-mcp-server/src/lib/playbooks.ts"
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/proof/r325-docker-compile-cache.md"
         ],
-        "ms": 37.209
+        "ms": 30.471
       },
       {
         "id": "para-proof-04",
@@ -267,10 +267,10 @@
           "console/docs/proof/r401-site-verified.md",
           "console/docs/proof/r269-t64-header-trust.md",
           "console/agent-env-mcp-server/src/tools/verification.ts",
-          "console/docs/proof/r325-docker-compile-cache.md",
+          "console/docs/proof/r274-t66-expected-failures.md",
           "console/docs/proof/r295-tool-discovery-refresh.md"
         ],
-        "ms": 33.907
+        "ms": 25.995
       },
       {
         "id": "para-memory-01",
@@ -280,12 +280,12 @@
         "rank": null,
         "predicted": [
           "console/docs/proof/r339-memory-recall-gate.md",
-          "console/docs/memory-recall.md",
-          "console/agent-env-mcp-server/src/lib/playbooks.ts",
+          "console/docs/proof/r413-stored-output-untrusted.md",
+          "console/agent-env-mcp-server/src/tools/reflect.ts",
           "console/docs/proof/r160-research-round17.md",
           "console/docs/state.md"
         ],
-        "ms": 51.751
+        "ms": 41.371
       },
       {
         "id": "para-memory-02",
@@ -294,13 +294,13 @@
         "expected": "console/docs/eval/memory-recall/memory-notes/decisions/sdk-2.6-adoption.json",
         "rank": null,
         "predicted": [
-          "console/docs/sdk-2.6-readiness.md",
           "console/docs/proof/r344-memory-dedupe-conflict.md",
+          "console/docs/sdk-2.6-readiness.md",
           "console/docs/proof/r341-skills-sdk26.md",
-          "console/docs/proof/r272-t67-sdk-readiness.md",
-          "console/docs/proof/r348-site-sync.md"
+          "console/docs/proof/r348-site-sync.md",
+          "console/docs/proof/r424-events-mcp-name.md"
         ],
-        "ms": 44.294
+        "ms": 30.736
       },
       {
         "id": "para-memory-03",
@@ -311,11 +311,11 @@
         "predicted": [
           "console/docs/contributing.md",
           "console/docs/agent-ux.md",
-          "console/docs/proof/r322-build-id-refresh.md",
-          "console/docs/proof/r149-hosts-setup-doctor.md",
-          "console/docs/proof/r369-gateway-self-use-4.md"
+          "console/docs/proof/r287-t75-git-confinement.md",
+          "console/docs/proof/t134-event-delivery.md",
+          "console/docs/proof/r322-build-id-refresh.md"
         ],
-        "ms": 44.636
+        "ms": 30.408
       },
       {
         "id": "para-memory-04",
@@ -325,26 +325,26 @@
         "rank": null,
         "predicted": [
           "console/docs/proof/r293-t78-discovery.md",
+          "console/docs/vector-memory.md",
           "console/docs/discovery-readiness.md",
-          "console/docs/proof/r241-site-prometheus.md",
-          "console/docs/proof/r324-t93-registry-rules.md",
-          "console/docs/usage-learning.md"
+          "console/docs/memory-recall.md",
+          "console/docs/proof/r241-site-prometheus.md"
         ],
-        "ms": 43.189
+        "ms": 28.983
       }
     ],
     "recallAt1": 0.3,
-    "recallAt5": 0.4,
-    "medianMs": 39.975,
-    "p95Ms": 51.751,
+    "recallAt5": 0.45,
+    "medianMs": 29.486,
+    "p95Ms": 38.376,
     "latencySpread": {
       "samples": 20,
-      "min": 31.93,
-      "median": 39.975,
-      "p95": 51.751,
-      "max": 53.581,
-      "spread": 21.651,
-      "stdev": 5.845
+      "min": 25.163,
+      "median": 29.486,
+      "p95": 38.376,
+      "max": 41.371,
+      "spread": 16.208,
+      "stdev": 4.213
     }
   },
   "toolSearch": {
@@ -362,7 +362,7 @@
           "browser_session_start",
           "browser_sessions_list"
         ],
-        "ms": 10.93
+        "ms": 5.759
       },
       {
         "id": "para-tool-02",
@@ -376,7 +376,7 @@
           "outcome_query",
           "artifact_grep"
         ],
-        "ms": 5.222
+        "ms": 3.687
       },
       {
         "id": "para-tool-03",
@@ -387,7 +387,7 @@
         "predicted": [
           "source_add"
         ],
-        "ms": 8.141
+        "ms": 5.39
       },
       {
         "id": "para-tool-04",
@@ -402,22 +402,22 @@
           "pr_create",
           "pr_status"
         ],
-        "ms": 4.911
+        "ms": 4.452
       }
     ],
     "catalogTools": 382,
     "recallAt1": 0.25,
     "recallAt5": 0.5,
-    "medianMs": 6.682,
-    "p95Ms": 10.93,
+    "medianMs": 4.921,
+    "p95Ms": 5.759,
     "latencySpread": {
       "samples": 4,
-      "min": 4.911,
-      "median": 6.682,
-      "p95": 10.93,
-      "max": 10.93,
-      "spread": 6.019,
-      "stdev": 2.823
+      "min": 3.687,
+      "median": 4.921,
+      "p95": 5.759,
+      "max": 5.759,
+      "spread": 2.072,
+      "stdev": 0.936
     }
   }
 }
