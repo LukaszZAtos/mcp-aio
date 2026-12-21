@@ -103,4 +103,7 @@ as a wrong tool count. Server memory load failed with `EADDRINUSE` on port
 43685 (a port collision in that job). The test and doc behavior passed. Fixed
 the proof wording and pushed a fresh commit for a new first-attempt run.
 
-Result of the fresh run: pending.
+Fresh run [50829155094](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50829155094)
+on `79a41baf` (event `push`, created 2026-12-21T15:03:21Z): **success**, all
+**23/23 jobs completed with success**, 0 failed. No manual
+`workflow_dispatch` was needed. No deploy workflow or site was changed.
