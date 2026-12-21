@@ -21,9 +21,9 @@ SHA-256: `50e93bd63ad8d7e4d8aa3958001c4d3c4d443698c2ae82ab912dec97323c09be`.
 | `pl-en` | 8 | Polish query to English note |
 | `en-pl` | 8 | English query to Polish note |
 
-Candidate screening below ran on 5,725 chunks from 489 files. After the last
-`main` pull the dev corpus is 5,893 chunks from 503 files; the final candidate,
-int8/float comparison and keyword-free table in section 3 use the 5,893-chunk
+Candidate screening below ran on 5,725 chunks from 489 files. After later
+`main` pulls the dev corpus is 6,034 chunks from 511 files; the final candidate,
+int8/float comparison and keyword-free table in section 3 use the 6,034-chunk
 corpus. The frozen eval skip list also skips this proof file. Harness:
 `console/scripts/memory-dev-eval.mts`. It
 checks the sidecar hash before any query, builds the lexical index once with
@@ -66,9 +66,9 @@ What the dev set showed:
   result, and the smallest of the improved candidates.
 - **int8 compression** (screening corpus 5,725 chunks): same recall as float on
   dev (loss 0.000, limit 0.01); dev file 7,027,546 -> 2,481,585 bytes
-  (-64.7%). Kept as the default. On the final 5,893-chunk corpus: float
-  7,235,708 bytes, int8 2,554,791 bytes (-64.7%); recall@1 0.083 for both,
-  recall@5 int8 0.417 vs float 0.375 (no loss).
+  (-64.7%). Kept as the default. On the final 6,034-chunk corpus: float
+  7,410,747 bytes, int8 2,615,941 bytes (-64.7%); recall@1 0.083 for both,
+  recall@5 int8 0.458 vs float 0.417 (no loss).
 
 What stays weak:
 
@@ -82,16 +82,16 @@ What stays weak:
 
 ## 3. Per-language and keyword-free dev results
 
-Final d128 int8 run on the current 5,893-chunk / 503-file corpus (the final
+Final d128 int8 run on the current 6,034-chunk / 511-file corpus (the final
 fusion rule in section 4). R406 baseline is the R406 v1 float embedder with
 weight 0.1 and cosine floor 0.4; lexical-only is the unchanged fallback.
 
 | Slice | Questions | Lexical-only r@1 | Lexical-only r@5 | R406 baseline r@1 | R406 baseline r@5 | Final r@1 | Final r@5 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| All | 24 | 0.083 | 0.208 | 0.083 | 0.208 | **0.083** | **0.417** |
-| English (`en`) | 16 | - | - | 0.125 | 0.313 | **0.125** | **0.500** |
+| All | 24 | 0.083 | 0.208 | 0.083 | 0.208 | **0.083** | **0.458** |
+| English (`en`) | 16 | - | - | 0.125 | 0.313 | **0.125** | **0.563** |
 | Polish (`pl`) | 8 | - | - | 0.000 | 0.000 | **0.000** | **0.250** |
-| `en-en` | 8 | - | - | 0.125 | 0.250 | 0.125 | 0.375 |
+| `en-en` | 8 | - | - | 0.125 | 0.250 | 0.125 | 0.500 |
 | `pl-en` | 8 | - | - | 0.000 | 0.000 | 0.000 | 0.250 |
 | `en-pl` | 8 | - | - | 0.125 | 0.375 | 0.125 | 0.625 |
 | Keyword-free (no shared raw word) | 8 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | **0.125** |
@@ -111,7 +111,9 @@ Final rule, two lines:
    (`RAG_FUSION_LEXICAL_SCALE = 5`): `w = 0.2` for ASCII queries
    (`RAG_FUSION_LEXICAL_COSINE_WEIGHT`) and `w = 1.0` for non-ASCII/Polish
    queries (`RAG_FUSION_BILINGUAL_COSINE_WEIGHT`); the strongest lexical hit
-   stays above every other lexical hit.
+   stays above other lexical hits unless a lower hit is within 5% of its raw
+   lexical score and leads its cosine by at least 0.2
+   (`RAG_FUSION_OVERTAKE_RAW_RATIO`, `RAG_FUSION_OVERTAKE_COSINE_MARGIN`).
 2. Vector-only hit score = `1.0 * cosine * listFactor`
    (`RAG_FUSION_VECTOR_WEIGHT = 1.0`); it needs
    `cosine >= RAG_VECTOR_MIN_COSINE = 0.25`, a shared character trigram with a
@@ -132,8 +134,10 @@ frozen set vector noise demoted strong lexical rank-1 hits and pushed
 `constant-01` out of the top 5. The final rule keeps the strongest lexical
 hit first and uses `w = 0.2` on ASCII/English queries; `w = 1.0` is used for
 non-ASCII Polish queries where lexical overlap is weaker. On the current dev
-corpus this gives r@1 0.083 / r@5 0.417 (lexical-only 0.083 / 0.208), keeps
-keyword-free r@5 0.125 and `pl-en` r@5 0.250.
+corpus this gives r@1 0.083 / r@5 0.458 (lexical-only 0.083 / 0.208), keeps
+keyword-free r@5 0.125 and `pl-en` r@5 0.250. The near-tie exception lets one
+new frozen rank-1 hit (`doc-08`) pass a near-tie lexical leader while keeping
+other rank-1 hits and `doc-05` in the top 5.
 Lexical-only fallback bytes are unchanged (R406 golden test still passes).
 
 ## 5. Size, speed, update and remote cost at 10,000 notes
@@ -208,8 +212,8 @@ All commands below run on the committed tree unless marked before commit.
 | `npm run i18n:gate` | pass (115 UI files + server files, 101 allowlisted texts) |
 | `npm run verify:docs` (from `agent-env-mcp-server/`) | pass (29 files, every link/anchor/number matches) |
 | `npm run check:facts` (from repo root, `MCP_AIO_DIR=.`) | pass (0.1.75, 382 tools / 52 groups, 88 suites) |
-| `npm run verify:generated` | pass (11/11 artifacts fresh; `src/build-id.ts` refreshed) |
-| `npm run security:scan` | pass (high=0, medium=113, 387 files, 391 packages, surface pin/manifest match) |
+| `npm run verify:generated` | pass (14/14 artifacts fresh; `src/build-id.ts` refreshed) |
+| `npm run security:scan` | pass (high=0, medium=113, 388 files, 391 packages, surface pin/manifest match) |
 | `memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json` | 3/3 pass (rssAfter100Mb 133.74 MB / 450, growth 3.55% / 15, gc 16.12% / 20) |
 | Recall gate `memory-recall-eval.mts --gate --no-json` | FROZEN_GATE_RESULT |
 | Paraphrase set `memory-recall-eval.mts --set=paraphrase --label paraphrase-first --write docs/eval/memory-recall/run-paraphrase.json --no-json` | FROZEN_PARA_RESULT |

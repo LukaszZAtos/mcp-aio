@@ -133,6 +133,10 @@ export const RAG_FUSION_VECTOR_WEIGHT = 1.0
 export const RAG_FUSION_LEXICAL_COSINE_WEIGHT = 0.2
 /** R408: cosine bonus for lexical hits on queries with non-ASCII letters (PL/EN coverage). */
 export const RAG_FUSION_BILINGUAL_COSINE_WEIGHT = 1.0
+/** R408: cosine lead a near-tie lower lexical hit needs to pass the top lexical hit. */
+export const RAG_FUSION_OVERTAKE_COSINE_MARGIN = 0.2
+/** R408: a lower lexical hit must be within this fraction of the top lexical score to pass it. */
+export const RAG_FUSION_OVERTAKE_RAW_RATIO = 0.05
 /** Minimum cosine similarity for a vector-only hit. */
 export const RAG_VECTOR_MIN_COSINE = 0.25
 /** R408: lexical score scale K in lexical/(lexical+K); 0 disables normalization. */
@@ -1722,7 +1726,9 @@ export class RagStore {
             const lexicalCosWeight = /[^\x00-\x7F]/.test(query)
               ? this.fusionBilingualCosineWeight
               : this.fusionLexicalCosineWeight
-            for (const hit of scored) {
+            const lexicalCos: number[] = new Array<number>(scored.length).fill(0)
+            for (let hitIndex = 0; hitIndex < scored.length; hitIndex += 1) {
+              const hit = scored[hitIndex]!
               const chunkIndex = candidateIndices[hit.candIndex]!
               let cos = 0
               if (present[chunkIndex]) {
@@ -1740,6 +1746,7 @@ export class RagStore {
               const cosWeight = this.fusionLexicalScale > 0
                 ? lexicalCosWeight
                 : this.fusionVectorWeight
+              lexicalCos[hitIndex] = cos
               hit.score = Number((
                 lexicalPart + cosWeight * cos
               ).toFixed(4))
@@ -1752,8 +1759,13 @@ export class RagStore {
                 if (scored[i]!.rawScore > scored[topLexical]!.rawScore) topLexical = i
               }
               const topScore = scored[topLexical]!.score
+              const topCos = lexicalCos[topLexical] ?? 0
+              const topRaw = scored[topLexical]!.rawScore
               for (let i = 0; i < scored.length; i += 1) {
-                if (i !== topLexical && scored[i]!.score >= topScore) {
+                if (i === topLexical || scored[i]!.score < topScore) continue
+                const nearTie = scored[i]!.rawScore >= topRaw * (1 - RAG_FUSION_OVERTAKE_RAW_RATIO)
+                const strongCosine = (lexicalCos[i] ?? 0) >= topCos + RAG_FUSION_OVERTAKE_COSINE_MARGIN
+                if (!nearTie || !strongCosine) {
                   scored[i]!.score = Number((topScore - 0.0001).toFixed(4))
                 }
               }

@@ -14,6 +14,8 @@ import {
   RAG_INDEX_MAX_CHUNKS,
   RAG_FUSION_LEXICAL_COSINE_WEIGHT,
   RAG_FUSION_LEXICAL_SCALE,
+  RAG_FUSION_OVERTAKE_COSINE_MARGIN,
+  RAG_FUSION_OVERTAKE_RAW_RATIO,
   RAG_FUSION_VECTOR_WEIGHT,
   RAG_MIN_SCORE,
   RAG_VECTOR_MAX_BYTES,
@@ -550,10 +552,14 @@ try {
     ).toFixed(4)),
   }))
   const topFused = scoredFusion.find((hit) => hit.title === topLex.title)!.score
+  const topCos = cosByTitle[topLex.title] ?? 0
   const expectedFusion = scoredFusion
-    .map((hit) => hit.title === topLex.title || hit.score < topFused
-      ? hit
-      : { ...hit, score: Number((topFused - 0.0001).toFixed(4)) })
+    .map((hit) => {
+      if (hit.title === topLex.title || hit.score < topFused) return hit
+      const nearTie = hit.score >= topLex.score * (1 - RAG_FUSION_OVERTAKE_RAW_RATIO)
+      const strongCosine = (cosByTitle[hit.title] ?? 0) >= topCos + RAG_FUSION_OVERTAKE_COSINE_MARGIN
+      return nearTie && strongCosine ? hit : { ...hit, score: Number((topFused - 0.0001).toFixed(4)) }
+    })
     .sort((a, b) =>
       b.score - a.score ||
       (a.sourcePath ?? a.title).localeCompare(b.sourcePath ?? b.title) ||
@@ -562,7 +568,7 @@ try {
   assert.deepEqual(
     hybridFusion.hits.map((hit) => [hit.title, hit.score]),
     expectedFusion.map((hit) => [hit.title, hit.score]),
-    'fusion must order hits by normalized lexical score plus 0.2 times cosine and keep the top lexical hit first',
+    'fusion must order hits by normalized lexical score plus 0.2 times cosine and keep the top lexical hit first unless a near-tie has a strong cosine lead',
   )
   const f2Lex = lexOnly.hits.find((hit) => hit.title === 'f2.md')!
   const f2Hyb = hybridFusion.hits.find((hit) => hit.title === 'f2.md')!

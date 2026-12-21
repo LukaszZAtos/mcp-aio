@@ -23,7 +23,7 @@ The default local embedder is `LocalRagEmbedder` with profile `combined`:
   rebuild on the next write or startup.
 - **What stays weak**: it still has no learned concepts, no context and no
   synonyms outside the built-in glossary and lexicon. A hit needs a shared
-  word, character n-gram or glossary term. On the dev set (5,893 chunks), Polish
+  word, character n-gram or glossary term. On the dev set (6,034 chunks), Polish
   queries to English notes reach recall@1 0.000 and recall@5 0.250; English
   queries to Polish notes reach 0.125 and 0.625. Polish recall@1 is still
   0.000.
@@ -38,9 +38,9 @@ The vector index is stored beside the lexical index as
 - int8 stores each dimension as one signed byte in `[-127, 127]`.
 - Vector budget is unchanged: `RAG_VECTOR_MAX_ENTRIES = 8192` and
   `RAG_VECTOR_MAX_BYTES = 12 MiB` of serialized entries.
-- On the 24-question dev corpus (5,893 chunks), the combined 128-dimension
-  index is 7,235,708 bytes as float and 2,554,791 bytes as int8 (-64.7%). Dev
-  recall@1 is 0.083 for both; recall@5 is 0.417 for int8 and 0.375 for float,
+- On the 24-question dev corpus (6,034 chunks), the combined 128-dimension
+  index is 7,410,747 bytes as float and 2,615,941 bytes as int8 (-64.7%). Dev
+  recall@1 is 0.083 for both; recall@5 is 0.458 for int8 and 0.417 for float,
   so int8 has no recall loss (loss 0.000, limit 0.01).
 - At 10,000 notes (`console/scripts/memory-scale-bench.mts`), the vector entry
   cap is 8192. R406 v1 float holds 8192 entries in 4,892,040 bytes. The R408
@@ -75,7 +75,9 @@ Two lines:
    (`RAG_FUSION_LEXICAL_SCALE = 5`): `w = 0.2` for ASCII queries
    (`RAG_FUSION_LEXICAL_COSINE_WEIGHT`) and `w = 1.0` for queries with
    non-ASCII letters (`RAG_FUSION_BILINGUAL_COSINE_WEIGHT`); the strongest
-   lexical hit stays above every other lexical hit.
+   lexical hit stays above other lexical hits unless a lower hit is within 5%
+   of its raw lexical score and leads its cosine by at least 0.2
+   (`RAG_FUSION_OVERTAKE_RAW_RATIO`, `RAG_FUSION_OVERTAKE_COSINE_MARGIN`).
 2. A vector-only hit needs `cosine >= RAG_VECTOR_MIN_COSINE = 0.25` and a
    shared character trigram with a query token or bilingual expansion term;
    it scores `1.0 * cosine * listFactor` (`RAG_FUSION_VECTOR_WEIGHT = 1.0`),
@@ -91,10 +93,10 @@ recall@1 0.125 / recall@5 0.542, but on the frozen 40-question set it demoted
 lexical rank-1 hits (recall@1 0.525, recall@5 0.875). The final rule keeps the
 strongest lexical hit first and uses `w = 0.2` on ASCII queries; `w = 1.0` is
 used only for non-ASCII Polish queries where lexical overlap is weaker. Final
-dev result: recall@1 0.083 / recall@5 0.417 (lexical-only 0.083 / 0.208;
+dev result: recall@1 0.083 / recall@5 0.458 (lexical-only 0.083 / 0.208;
 R406 0.083 / 0.208), keyword-free 0.000 / 0.125 (lexical-only 0.000 / 0.000)
-and `pl-en` 0.000 / 0.250. Frozen gate after this rule: recall@1 0.750,
-recall@5 0.925 (see the proof).
+and `pl-en` 0.000 / 0.250. Frozen gate on the 511-file / 6,034-chunk corpus:
+recall@1 0.750, recall@5 0.925 (see the proof).
 
 ## Visibility
 
