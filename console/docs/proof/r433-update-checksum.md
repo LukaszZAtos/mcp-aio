@@ -125,4 +125,12 @@ removes the temp file and leaves the version and `current` unchanged.
 
 ## CI
 
-PENDING.
+Push to `main` (commit `3e7274c3`) triggered CI automatically; no manual
+`workflow_dispatch` was needed. CI run `50854520645`
+(https://github.com/LukaszZAtos/mcp-aio/actions/runs/50854520645) completed
+`success`: all 23 jobs passed, including `Documentation claims`, `Operator
+console`, `Dependency and surface scan`, `Packed tarball`, `Root site`,
+`Console widths` and `Site release sync`. Other workflows on the same commit:
+`Server startup and memory gate`, `Distribution` and `Lighthouse` passed;
+`Site version` failed (the known deploy-token red, not touched). The unrelated
+`Memory recall gate` was not touched.
