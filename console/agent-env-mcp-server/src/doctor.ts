@@ -21,7 +21,7 @@ import { readSurfacePin, verifySurfacePin, computeSkillsDigest, computeToolDescr
 import { compareSurfaceDigests, surfaceDigestEntry } from './lib/surface-manifest.js'
 import {
   bridgeToolInputs,
-  playbookSkillTexts,
+  repoStaticSkillTexts,
   scanSurface,
   type SurfaceBridgeToolInput,
   type SurfaceScanReport,
@@ -706,7 +706,7 @@ async function checkHost(
 }
 
 async function collectDoctorSkills(): Promise<SurfaceSkillInput[]> {
-  const skills = playbookSkillTexts()
+  const skills = repoStaticSkillTexts()
   try {
     const store = new SkillStore(resolve(config.skillsDir))
     const list = await store.list()

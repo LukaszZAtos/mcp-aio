@@ -18,6 +18,11 @@ default is `gateway`, which exposes five tools: four meta-tools (`tool_search`,
   never in a committed file.
 - Profile lock: a token can be locked to a profile or a group list. The server
   then clamps the requested profile and sends `X-MCP-Token-Policy-Clamped: true`.
+- Agent skill: hosts that scan project skill folders load
+  `.agents/skills/mcp-aio/SKILL.md` on launch (Claude Code loads
+  `.claude/skills/mcp-aio/SKILL.md`). Hosts with the Skills extension get the
+  same skill from the server as `skill://mcp-aio/mcp-aio/SKILL.md`. No manual
+  copy is needed; see [../agent-skill.md](../agent-skill.md).
 
 ## Install matrix
 

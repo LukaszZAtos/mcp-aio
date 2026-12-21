@@ -20,6 +20,8 @@ on:
     branches: [main]
     paths:
       - 'agent-env-mcp-server/**'
+      - '.agents/**'
+      - '.claude/**'
       - 'console/**'
       - 'docs/**'
       - 'README.md'
@@ -41,6 +43,8 @@ on:
     branches: [main]
     paths:
       - 'agent-env-mcp-server/**'
+      - '.agents/**'
+      - '.claude/**'
       - 'console/**'
       - 'docs/**'
       - 'README.md'

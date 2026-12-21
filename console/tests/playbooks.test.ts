@@ -24,6 +24,7 @@ import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { PLAYBOOKS, PLAYBOOK_IDS, PLAYBOOK_TITLES_LINE, playbookMarkdown } from '../agent-env-mcp-server/src/lib/playbooks.js'
 import { MANUAL, MANUAL_SUMMARY } from '../agent-env-mcp-server/src/manual.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
+import { runAgentSkillTest } from './agent-skill.test.js'
 
 const REQUIRED_IDS = ['first-run', 'fix-test', 'research-rag', 'deploy', 'triage-pr-issue', 'security-owasp']
 
@@ -287,6 +288,9 @@ async function main(): Promise<void> {
     await server.close().catch(() => undefined)
     await rm(home, { recursive: true, force: true })
   }
+
+  // The repository Agent Skill is part of the start guidance contract.
+  await runAgentSkillTest()
 
   process.stdout.write('PLAYBOOKS SUITE PASSED\n')
 }

@@ -11,7 +11,8 @@ all instructions in `tools/list`.
 
 | Source | Published | URI |
 | --- | --- | --- |
-| Repository playbooks in `agent-env-mcp-server/src/lib/playbooks.ts` (6: `first-run`, `fix-test`, `ship-pr`, `memory-loop`, `workflow`, `release-note`) | always, from the repository source | `skill://mcp-aio/playbook-<id>/SKILL.md` |
+| Repository Agent Skill at `.agents/skills/mcp-aio/SKILL.md` | always, from the repository source | `skill://mcp-aio/mcp-aio/SKILL.md` |
+| Repository playbooks in `agent-env-mcp-server/src/lib/playbooks.ts` (6: `first-run`, `fix-test`, `research-rag`, `deploy`, `triage-pr-issue`, `security-owasp`) | always, from the repository source | `skill://mcp-aio/playbook-<id>/SKILL.md` |
 | Local skill store skills with R10 gate status `promoted` | only `promoted` | `skill://mcp-aio/<slug>/SKILL.md` |
 
 Never published: `candidate`, `demoted` and `rejected` skills, pending
@@ -26,6 +27,17 @@ The existing `tools/list` does not change:
 - Result: 382 tools in 52 groups, gateway still five tools and 2,533 measured
   schema tokens, minimal still twenty-one tools. No profile gained or lost a tool.
 - `USAGE_META_TOOLS` is unchanged because no meta-tool was added.
+
+### Repository skill
+
+The MCP AIO Agent Skill is read from `.agents/skills/mcp-aio/SKILL.md` by
+`console/agent-env-mcp-server/src/lib/repo-skill.ts` and published verbatim as
+`skill://mcp-aio/mcp-aio/SKILL.md` next to the playbooks. It is included in
+`skills/list`, `skills/get`, `resources/read`, the surface pin and the
+poisoning scan; when the file changes, `skills/get` refreshes the digest and
+an old read answers `SKILL_DIGEST_MISMATCH`. Hosts that scan project skill
+folders read the same file directly on launch; see
+[agent-skill.md](agent-skill.md).
 
 ### Playbooks
 
@@ -54,8 +66,8 @@ keys and generic `token=`/`password=` assignments). A skill with a hit in
 `SKILL.md` or any extra file is excluded completely; its name, description and
 content do not appear in `skills/list`, `skills/get` or `resources/read`.
 
-Result on the repository playbooks: 6 of 6 generated `SKILL.md` documents are
-clean (0 secret findings). Promoted skills are scanned on every build; a
+Result on the repository skill and playbooks: all generated `SKILL.md`
+documents, including `mcp-aio`, are clean (0 secret findings). Promoted skills are scanned on every build; a
 promoted skill with a hit is skipped with no partial exposure. There is no
 allowlist or redaction inside skill content: exclusion is all-or-nothing.
 

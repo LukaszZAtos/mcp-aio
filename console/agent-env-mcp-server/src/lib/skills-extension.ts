@@ -34,6 +34,7 @@ import { redactText } from './redact.js'
 import { logSafeError } from './safe-log.js'
 import { PLAYBOOKS, playbookMarkdown } from './playbooks.js'
 import type { Playbook } from './playbooks.js'
+import { REPO_SKILL_NAME, readRepoSkillMarkdown } from './repo-skill.js'
 
 export const SKILLS_EXTENSION_ID = 'io.modelcontextprotocol/skills'
 export const SKILLS_BASE_URI = 'skill://mcp-aio/'
@@ -51,7 +52,7 @@ export interface SkillsExtensionDeps {
   skillGate: SkillGateService
 }
 
-type SkillKind = 'playbook' | 'promoted'
+type SkillKind = 'playbook' | 'repo-skill' | 'promoted'
 
 interface SkillMeta {
   kind: SkillKind
@@ -154,6 +155,21 @@ export async function buildPublishedSkills(
   const extraSecrets = options.secrets ?? []
 
   if (options.includePlaybooks !== false) {
+    const repoSkill = readRepoSkillMarkdown()
+    if (
+      repoSkill &&
+      !meta.has(REPO_SKILL_NAME) &&
+      !containsSecret(repoSkill) &&
+      !extraSecrets.some((secret) => secret.length >= 6 && repoSkill.includes(secret))
+    ) {
+      try {
+        const entry = await skillEntry(REPO_SKILL_NAME, { 'SKILL.md': repoSkill }, { baseUri: SKILLS_BASE_URI })
+        entries.push(entry)
+        meta.set(REPO_SKILL_NAME, { kind: 'repo-skill', name: REPO_SKILL_NAME, slug: REPO_SKILL_NAME })
+      } catch (error) {
+        logSafeError('[agent-env-mcp] skills extension: repository skill skipped', error, { extraSecrets, includeMessage: true })
+      }
+    }
     for (const playbook of PLAYBOOKS) {
       const name = playbookSkillName(playbook.id)
       if (meta.has(name)) continue
@@ -282,6 +298,11 @@ export function createSkillsSource(deps: SkillsExtensionDeps, options: { include
   }
 
   const liveBytes = async (meta: SkillMeta, rel: string): Promise<Uint8Array | undefined> => {
+    if (meta.kind === 'repo-skill') {
+      if (rel !== 'SKILL.md') return undefined
+      const markdown = readRepoSkillMarkdown()
+      return markdown === null ? undefined : new TextEncoder().encode(markdown)
+    }
     if (meta.kind === 'playbook') {
       if (rel !== 'SKILL.md') return undefined
       const playbook = PLAYBOOKS.find((item) => item.id === meta.playbookId)

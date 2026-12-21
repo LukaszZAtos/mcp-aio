@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "algorithm": "sha256",
   "toolDescriptionsDigest": "b27c08bea2dd94fc1cbee4cbc3f5cc1d704449809a77f41764f385eeb6117713",
-  "skillsDigest": "6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8",
+  "skillsDigest": "a3cb3dee621cc4b2e57ea5cb15204cc4d87cf9ef9bfe9819b21954cb318e7355",
   "toolCount": 382,
-  "skillCount": 6
+  "skillCount": 7
 }

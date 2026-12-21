@@ -6,6 +6,18 @@
       "date": "2026-12-20",
       "changes": [
         {
+          "heading": "Agent skill for zero-config use",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Add the repository Agent Skill at `.agents/skills/mcp-aio/SKILL.md`, with an identical `.claude/skills/mcp-aio/SKILL.md` mirror for Claude Code. It teaches an agent to connect to `https://mcp.zielu.uk/mcp?profile=gateway` over OAuth or local stdio, discover tools with `tool_search`, understand profiles and tool groups, call tools and read results with `_untrustedContent` and retry safety, and use memory, skills and handovers across sessions. Hosts that scan project skill folders load it on launch.",
+                "Publish the same bytes from the server as `skill://mcp-aio/mcp-aio/SKILL.md` through Skills over MCP, copy the file into `dist-server/skills/mcp-aio/SKILL.md` in the server build and Docker image, and document the install path in `console/docs/agent-skill.md`. Add `console/tests/agent-skill.test.ts` (run by `console/tests/playbooks.test.ts`) checking frontmatter, real tool names, profiles, commands, paths and served bytes. Add `.agents/**` and `.claude/**` to the CI path filters so skill-only changes run the pipeline. No version change, no new tool and no locale change. Proof: `console/docs/proof/agent-skill.md`."
+              ]
+            }
+          ]
+        },
+        {
           "heading": "Training evidence",
           "blocks": [
             {

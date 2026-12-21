@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { config } from '../../agent-env-mcp-server/src/config.js'
 import type { Config } from '../../agent-env-mcp-server/src/config.js'
 import { buildMcpServerInstance, createUnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
-import { playbookSkillTexts, scanSurface, type SurfaceBridgeToolInput, type SurfaceScanReport } from '../../agent-env-mcp-server/src/lib/surface-scan.js'
+import { repoStaticSkillTexts, scanSurface, type SurfaceBridgeToolInput, type SurfaceScanReport } from '../../agent-env-mcp-server/src/lib/surface-scan.js'
 import type { SurfacePin } from '../../agent-env-mcp-server/src/lib/surface-pin.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -125,7 +125,7 @@ export async function collectRepoSurface(): Promise<{ report: SurfaceScanReport;
       name: tool.name,
       description: tool.description,
     }))
-    const skills = playbookSkillTexts()
+    const skills = repoStaticSkillTexts()
     const bridgeTools = await readRepoBridgeTools()
     const report = scanSurface({ tools, skills, bridgeTools })
     return { report, pin: report.pin }

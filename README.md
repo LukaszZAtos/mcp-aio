@@ -44,6 +44,8 @@ Auth:     OAuth 2.1 (DCR or CIMD) or Authorization: Bearer <token>
 
 Point any MCP host at that URL and sign in. The server sends the first-connection instructions in `initialize`, and the `next_step` hints in errors tell the agent what to do when a token, profile or scope is missing. A token needs the `mcp:call` scope and can be created in the console or with `POST /api/tokens`. Never commit tokens; keep them in `AENV_TOKEN`.
 
+Agents that open this repository also load the packaged Agent Skill `.agents/skills/mcp-aio/SKILL.md` (Claude Code mirror: `.claude/skills/mcp-aio/SKILL.md`). The server publishes the same skill as `skill://mcp-aio/mcp-aio/SKILL.md` through Skills over MCP, so an installed server needs no manual copy. See [console/docs/agent-skill.md](console/docs/agent-skill.md).
+
 Ready-to-copy configurations for all 20 hosts (Claude Code, Cursor, VS Code, Codex, Devin Desktop, Gemini CLI, GitHub Copilot CLI, Goose, MCP Inspector, Claude Desktop, Zed, Continue, Hermes Agent, Kiro, OpenClaw, OpenCode, Google Antigravity, Grok Build, Postman and Microsoft 365 Copilot) are in [console/docs/hosts/README.md](console/docs/hosts/README.md) and the [host matrix](console/docs/host-matrix.md). `setup` has a write plan for 18 of the 20 hosts (12 direct merge, 6 host CLI); Postman and Microsoft 365 Copilot have no local config file and state the manual portal/app step. Measurements and sources are in [console/docs/proof/r403-host-write-plans.md](console/docs/proof/r403-host-write-plans.md).
 
 ### 2. Or run the console locally
@@ -180,6 +182,7 @@ Pull requests also run one bounded live upstream check against the public DeepWi
 | Document | What it covers |
 | --- | --- |
 | [console/README.md](console/README.md) | Console, tools, API and architecture reference. |
+| [console/docs/agent-skill.md](console/docs/agent-skill.md) | Agent skill: how agents load it on launch and how the server publishes it. |
 | [console/docs/self-setup.md](console/docs/self-setup.md) | Zero-config setup: `initialize` instructions, Server Card, `next_step` errors. |
 | [console/docs/hosts/README.md](console/docs/hosts/README.md) | Connection details and configuration for each agent host. |
 | [console/docs/operator-runbook.md](console/docs/operator-runbook.md) | Operator guide: OAuth, security, limits, runbooks and SLOs. |

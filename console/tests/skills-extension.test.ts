@@ -388,8 +388,8 @@ async function main(): Promise<void> {
     assert.equal(listed.result.cacheScope, 'private')
     const skills = listed.result.skills as Array<Record<string, any>>
     const names = skills.map((skill) => skill.frontmatter.name).sort()
-    const expected = ['deploy-checklist', ...PLAYBOOKS.map((playbook) => `playbook-${playbook.id}`)].sort()
-    assert.deepEqual(names, expected, 'skills/list returns promoted skills and repository playbooks only')
+    const expected = ['deploy-checklist', 'mcp-aio', ...PLAYBOOKS.map((playbook) => `playbook-${playbook.id}`)].sort()
+    assert.deepEqual(names, expected, 'skills/list returns promoted skills, the repository skill and repository playbooks only')
     for (const forbidden of ['candidate-skill', 'demoted-skill', 'rejected-skill', 'secret-skill', 'secret-extra']) {
       assert.equal(names.includes(forbidden), false, `${forbidden} must not be published`)
     }
@@ -421,6 +421,18 @@ async function main(): Promise<void> {
     const extraUri = 'skill://mcp-aio/deploy-checklist/references/guide.md'
     const extraRead = await rpc('full', 'resources/read', { uri: extraUri })
     assert.equal(extraRead.result.contents?.[0]?.text, 'Use the staged rollout table.')
+
+    // The repository MCP AIO skill is served byte-for-byte from .agents/skills.
+    const mcpSkillEntry = skills.find((skill) => skill.frontmatter.name === 'mcp-aio')!
+    assert.ok(mcpSkillEntry, 'the repository mcp-aio skill must be published')
+    assert.equal(mcpSkillEntry.uri, 'skill://mcp-aio/mcp-aio/SKILL.md')
+    assert.ok(Array.isArray(mcpSkillEntry.resources))
+    const mcpSkillResource = (mcpSkillEntry.resources as Array<Record<string, any>>)[0]!
+    const mcpSkillRead = await rpc('full', 'resources/read', { uri: mcpSkillResource.uri })
+    const mcpSkillText = mcpSkillRead.result.contents?.[0]?.text as string
+    const repoSkillFile = await readFile(join(consoleRoot, '..', '.agents', 'skills', 'mcp-aio', 'SKILL.md'), 'utf8')
+    assert.equal(mcpSkillText, repoSkillFile, 'the served repository skill must equal the repo SKILL.md')
+    assert.equal(`sha256:${createHash('sha256').update(mcpSkillText, 'utf8').digest('hex')}`, mcpSkillResource.digest)
 
     // Playbook entry is readable and matches its manifest too.
     const playbookEntry = skills.find((skill) => skill.frontmatter.name === 'playbook-first-run')!

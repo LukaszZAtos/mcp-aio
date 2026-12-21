@@ -1314,7 +1314,7 @@ async function main(): Promise<void> {
       assert.match(String(signedCard.surface?.toolDescriptionsDigest), /^[a-f0-9]{64}$/)
       assert.match(String(signedCard.surface?.skillsDigest), /^[a-f0-9]{64}$/)
       assert.equal(signedCard.surface?.toolCount, 382)
-      assert.equal(signedCard.surface?.skillCount, 6)
+      assert.equal(signedCard.surface?.skillCount, 7)
       for (const field of ['manifestFormat', 'toolsDigest', 'signature', 'keyId', 'algorithm', 'publicKeyPem', 'publicKeyFingerprint']) {
         assert.equal(signedWellKnown[field], signedCard[field], `card and well-known must share ${field}`)
       }

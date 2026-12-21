@@ -300,6 +300,12 @@ await cp(join(consoleRoot, 'agent-env-mcp-server', 'golden', 'tasks'), join(outD
 await mkdir(join(outDir, 'docs', 'proof-agent-ux'), { recursive: true })
 await copyFile(join(consoleRoot, 'docs', 'proof-agent-ux', 'eval.json'), join(outDir, 'docs', 'proof-agent-ux', 'eval.json'))
 
+await mkdir(join(outDir, 'skills', 'mcp-aio'), { recursive: true })
+await copyFile(
+  join(consoleRoot, '..', '.agents', 'skills', 'mcp-aio', 'SKILL.md'),
+  join(outDir, 'skills', 'mcp-aio', 'SKILL.md'),
+)
+
 const files = ['server.mjs', 'server.mjs.map', 'stdio.mjs', 'stdio.mjs.map', 'tools.mjs', 'tools.mjs.map'] as const
 const sizes: string[] = []
 for (const file of files) {

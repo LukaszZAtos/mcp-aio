@@ -3,6 +3,7 @@ import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
 import type { BridgedServerRecord } from '../store/bridge.js'
 import { PLAYBOOKS, playbookMarkdown } from './playbooks.js'
+import { REPO_SKILL_NAME, readRepoSkillMarkdown, repoSkillDescription } from './repo-skill.js'
 import { playbookSkillMarkdown, safeSkillName } from './skills-extension.js'
 import {
   POISONING_CLASSES,
@@ -201,7 +202,7 @@ export function scanSurface(input: SurfaceScanInput): SurfaceScanReport {
   }
 }
 
-/** Repository playbooks as published skill texts (the always-present skill corpus). */
+/** Repository playbooks as published skill texts. */
 export function playbookSkillTexts(): SurfaceSkillInput[] {
   return PLAYBOOKS.map((playbook) => ({
     uri: `skill://mcp-aio/playbook-${playbook.id}/SKILL.md`,
@@ -209,6 +210,22 @@ export function playbookSkillTexts(): SurfaceSkillInput[] {
     description: playbook.whenToUse || playbook.title,
     text: playbookSkillMarkdown(playbook),
   }))
+}
+
+/** Static repository skills published over MCP: the MCP AIO skill and the playbooks. */
+export function repoStaticSkillTexts(): SurfaceSkillInput[] {
+  const out: SurfaceSkillInput[] = []
+  const markdown = readRepoSkillMarkdown()
+  if (markdown !== null) {
+    out.push({
+      uri: `skill://mcp-aio/${REPO_SKILL_NAME}/SKILL.md`,
+      name: REPO_SKILL_NAME,
+      description: repoSkillDescription(),
+      text: markdown,
+    })
+  }
+  out.push(...playbookSkillTexts())
+  return out
 }
 
 /** Plain markdown of a playbook, useful for tests that want the raw body. */
@@ -221,7 +238,7 @@ export async function collectPublishedSkillTexts(deps: {
   skills: SkillStore
   skillGate: SkillGateService
 }): Promise<SurfaceSkillInput[]> {
-  const out = playbookSkillTexts()
+  const out = repoStaticSkillTexts()
   try {
     const report = await deps.skillGate.report({ status: 'promoted' })
     for (const item of report.promoted) {

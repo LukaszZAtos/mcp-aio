@@ -1152,7 +1152,8 @@ Full field table, examples, limits and test coverage: [feedback.md](feedback.md)
 The server now implements the MCP Skills extension
 (`io.modelcontextprotocol/skills`, SEP-2640), gap L1 from the round 11
 research. `server/discover` advertises the extension and `resources`; the MCP
-methods `skills/list` and `skills/get` publish the six repository playbooks
+methods `skills/list` and `skills/get` publish the repository MCP AIO Agent
+Skill (`skill://mcp-aio/mcp-aio/SKILL.md`), the six repository playbooks
 (`skill://mcp-aio/playbook-<id>/SKILL.md`) and local skills whose R10 gate
 status is `promoted`. Candidates, demoted and rejected skills are never
 listed, fetched or read. Every entry carries a complete manifest with
