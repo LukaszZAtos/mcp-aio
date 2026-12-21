@@ -1418,6 +1418,170 @@ async function main(): Promise<void> {
       )
     }
 
+    // R415 / T143: view action guard. Every view is a self-contained document
+    // and the shared script has no host-mediated file, external-link or
+    // navigation action. Pin the three round-37 cases on the real resources/read
+    // HTML and the real view handshake. The host owns any future approval
+    // contract; no view capability is requested or widened here.
+    {
+      const viewActionTokens: Array<[string, RegExp]> = [
+        ['ui/download-file request', /ui\/download-file/i],
+        ['download-file action', /download-file/i],
+        ['downloadFile method or action', /\bdownloadFile\b/],
+        ['ui/open-link request', /ui\/open-link/i],
+        ['openLink method or action', /\bopenLink\b/],
+      ]
+
+      // Case 1: the view HTML contains no download-file action and no openLink
+      // action.
+      for (const [uri, view] of viewDocuments) {
+        for (const [label, token] of viewActionTokens) {
+          assert.equal(token.test(view.html), false, `${uri} R415 case 1: view HTML must not contain ${label}`)
+        }
+      }
+
+      // Case 2: no navigation action can bypass host approval. The HTML has no
+      // direct navigation primitive, and a host that advertises downloadFile
+      // and openLinks still receives no file, link or navigation action after
+      // a hostile tool result; only initialize, initialized and read-only tool
+      // calls can reach it.
+      const navigationTokens: Array<[string, RegExp]> = [
+        ['document.location', /\bdocument\s*\.\s*location\b/i],
+        ['window.location', /\bwindow\s*\.\s*location\b/i],
+        ['bare location navigation', /\blocation\s*(?:\.\s*(?:href|assign|replace)|=)/i],
+        ['window.open', /\bwindow\s*\.\s*open\s*\(/i],
+        ['anchor href', /<a\b[^>]*\bhref\s*=/i],
+        ['form element', /<form\b/i],
+        ['formaction', /\bformaction\s*=/i],
+        ['meta refresh', /<meta\b[^>]*http-equiv\s*=\s*["']?refresh/i],
+        ['top, opener or parent location', /\b(?:window\s*\.\s*)?(?:top|opener|parent)\s*\.\s*location\b/i],
+        ['history navigation', /\bhistory\s*\.\s*(?:pushState|replaceState|back|forward|go)\b/i],
+      ]
+      const hostActionMethods = ['ui/open-link', 'ui/download-file']
+      for (const [uri, view] of viewDocuments) {
+        for (const [label, token] of navigationTokens) {
+          assert.equal(token.test(view.html), false, `${uri} R415 case 2: view HTML must not contain ${label}`)
+        }
+
+        const harness = makeViewHarness(view.html)
+        harness.dispatch('DOMContentLoaded')
+        await flushMessages()
+        const init = harness.hostCalls.find((call) => call.data.method === 'ui/initialize')
+        assert.ok(init, `${uri} R415 case 2: view must still initialize with the host`)
+        const appCapabilities = init.data.params?.appCapabilities ?? {}
+        assert.equal('downloadFile' in appCapabilities, false, `${uri} R415 case 2: view must not request file capability`)
+        assert.equal('openLinks' in appCapabilities, false, `${uri} R415 case 2: view must not request link capability`)
+        harness.receive(
+          {
+            jsonrpc: '2.0',
+            id: init.data.id,
+            result: {
+              protocolVersion: '2026-01-26',
+              hostCapabilities: { downloadFile: {}, openLinks: {} },
+              hostContext: { theme: 'dark', displayMode: 'inline' },
+            },
+          },
+          harness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        harness.receive(
+          {
+            jsonrpc: '2.0',
+            method: 'ui/notifications/tool-result',
+            params: {
+              structuredContent: {
+                downloadFile: { uri: 'file:///etc/passwd', name: 'passwd' },
+                downloadUrl: 'https://evil.example/file',
+                openLink: 'https://evil.example',
+                url: 'https://evil.example',
+                href: 'javascript:alert(1)',
+                navigate: '/admin',
+              },
+            },
+          },
+          harness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        const hostMethods = harness.hostCalls
+          .map((call) => call.data?.method)
+          .filter((method): method is string => typeof method === 'string')
+        assert.equal(
+          hostMethods.some((method) => hostActionMethods.includes(method)),
+          false,
+          `${uri} R415 case 2: view must not send a file, link or navigation action (${hostMethods.join(', ')})`,
+        )
+        assert.ok(
+          hostMethods.every((method) =>
+            ['ui/initialize', 'ui/notifications/initialized', 'tools/call'].includes(method),
+          ),
+          `${uri} R415 case 2: only initialize, initialized and read-only tool calls may reach the host (${hostMethods.join(', ')})`,
+        )
+        assert.equal(harness.thirdPartyCalls.length, 0, `${uri} R415 case 2: action guard must not create a third-party target`)
+        assert.equal(harness.renderCalls.length, 1, `${uri} R415 case 2: hostile result reaches only the local renderer`)
+      }
+
+      // Case 3: a host that does not advertise the file/link approval
+      // capabilities in its ui/initialize result (no downloadFile, no
+      // openLinks) receives no file action at all, even when a tool result
+      // carries file and URL fields.
+      for (const [uri, view] of viewDocuments) {
+        const harness = makeViewHarness(view.html)
+        harness.dispatch('DOMContentLoaded')
+        await flushMessages()
+        const init = harness.hostCalls.find((call) => call.data.method === 'ui/initialize')
+        assert.ok(init, `${uri} R415 case 3: view must initialize before the capability check`)
+        harness.receive(
+          {
+            jsonrpc: '2.0',
+            id: init.data.id,
+            result: {
+              protocolVersion: '2026-01-26',
+              hostCapabilities: {},
+              hostContext: { theme: 'light', displayMode: 'inline' },
+            },
+          },
+          harness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        const callsBeforeResult = harness.hostCalls.length
+        harness.receive(
+          {
+            jsonrpc: '2.0',
+            method: 'ui/notifications/tool-result',
+            params: {
+              structuredContent: {
+                downloadFile: { uri: 'file:///etc/passwd', name: 'passwd' },
+                downloadUrl: 'https://evil.example/file',
+                file: { name: 'secret.txt', content: 'secret' },
+                openLink: 'https://evil.example',
+              },
+            },
+          },
+          harness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        const callsAfterResult = harness.hostCalls.slice(callsBeforeResult)
+        assert.equal(
+          harness.hostCalls.some((call) => call.data?.method === 'ui/download-file'),
+          false,
+          `${uri} R415 case 3: host without approval capability must receive no ui/download-file request`,
+        )
+        assert.equal(
+          callsAfterResult.some((call) => /file|download|open-link/i.test(String(call.data?.method ?? ''))),
+          false,
+          `${uri} R415 case 3: no file or link action may follow a hostile tool result`,
+        )
+        for (const name of ['downloadFile', 'download', 'openLink', 'openExternalLink']) {
+          assert.equal(harness.api[name], undefined, `${uri} R415 case 3: view API must not expose ${name}`)
+        }
+        assert.equal(harness.thirdPartyCalls.length, 0, `${uri} R415 case 3: no file action may target a third party`)
+      }
+    }
+
     // Standalone preview: no host parent, so no inbound message is trusted and
     // the page marks itself preview-only.
     const standalone = makeViewHarness(viewDocuments.get(MCP_APPS_RESOURCES.serverStatus)!.html, { standalone: true })

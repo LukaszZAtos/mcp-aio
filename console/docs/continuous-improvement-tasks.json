@@ -467,7 +467,7 @@
     {
       "round": 37,
       "planned": 7,
-      "landed": 3,
+      "landed": 4,
       "tasks": [
         {
           "taskIds": ["T140"],
@@ -511,9 +511,13 @@
           "r": "R415",
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
-          "summary": "MCP Apps view action guard: no download-file, external link or navigation action without host approval contract",
-          "tests": ["view HTML has no download-file or openLink action", "no navigation action bypasses host approval", "host without approval capability receives no file action"],
+          "status": "landed",
+          "summary": "MCP Apps view action guard: no download-file, external link or navigation action without host approval contract; shipped in round 37 fourth delivery",
+          "tests": [
+            "view HTML has no download-file or openLink action: all 8 ui:// views contain no ui/download-file, download-file, downloadFile, ui/open-link or openLink token",
+            "no navigation action bypasses host approval: no location, window.open, anchor, form, meta refresh or history navigation in view HTML; a host advertising downloadFile/openLinks receives only initialize, initialized and read-only tools/call, never ui/open-link or ui/download-file",
+            "host without approval capability receives no file action: hostCapabilities {} receives no ui/download-file or ui/open-link after a hostile tool result; view API exposes no downloadFile, download or openLink; 382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"
+          ],
           "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
         },
         {
@@ -581,7 +585,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted), T141/R413 in the second delivery (stored trace, interaction-log and outcome query outputs marked untrusted) and T142/R414 in the third delivery (offline guard for upstream federation exact URL binding, redirect refusal, no OAuth discovery fetch and no credential forwarding). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+      "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted), T141/R413 in the second delivery (stored trace, interaction-log and outcome query outputs marked untrusted), T142/R414 in the third delivery (offline guard for upstream federation exact URL binding, redirect refusal, no OAuth discovery fetch and no credential forwarding) and T143/R415 in the fourth delivery (MCP Apps view action guard: no download-file or openLink action, no navigation bypass and no file action for a host without approval capability). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }
