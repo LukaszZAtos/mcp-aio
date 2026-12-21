@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Upstream federation URL and credential confinement guard (R414 / T142)
+
+- Add four offline regression tests in the existing `console/tests/execution-security.test.ts` suite for the upstream federation path: the credential header is sent only to the exact bound URL (host, port, scheme, path prefix, userinfo, query or trailing slash gets `auth_unavailable` and no request); probe and call refuse 301/302/303/307/308 redirects with one request and no second credential-bearing request; a 401 OAuth challenge with resource-metadata and authorization-server links triggers no discovery or metadata fetch and only static configured `Authorization` or `X-API-Key` headers are sent; a second upstream and cursor/link follow-ups never carry another upstream's credential. No product code change was needed; 88 suites stay 88, 382 tools in 52 groups stay unchanged, and no tool, group, limit or version changed. Proof: `console/docs/proof/r414-upstream-url-credential.md`.
+
 ### Stored trace, interaction and outcome output as untrusted data (R413 / T141)
 
 - Extend the shared untrusted-content boundary to stored query outputs: `trace_query`, `interaction_log_query` and `outcome_query` now sanitise prompt injection and carry the compact `_untrustedContent` marker when they return free text written earlier by other agents or upstreams. Structured fields, keys and key order stay intact; plain text gets one trailing marker line. Add three offline end-to-end tests through the real app, stores and MCP `tools/call` path in the existing `console/tests/execution-security.test.ts` suite (88 suites stay 88, 382 tools in 52 groups, no new tool, group, limit or version change). Proof: `console/docs/proof/r413-stored-output-untrusted.md`.

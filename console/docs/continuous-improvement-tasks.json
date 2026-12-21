@@ -467,7 +467,7 @@
     {
       "round": 37,
       "planned": 7,
-      "landed": 2,
+      "landed": 3,
       "tasks": [
         {
           "taskIds": ["T140"],
@@ -494,10 +494,17 @@
           "r": "R414",
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
-          "summary": "Offline regression for upstream federation URL and credential confinement: exact URL binding, redirect refusal, no OAuth discovery fetch",
-          "tests": ["credential header never leaves the bound URL or follows a redirect", "no OAuth discovery or metadata fetch exists on the upstream path", "static auth only and no credential forwarding to a second URL"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "status": "landed",
+          "summary": "Offline regression for upstream federation URL and credential confinement: exact URL binding, redirect refusal, no OAuth discovery fetch; shipped in round 37 third delivery",
+          "tests": [
+            "credential header is sent only to the exact bound URL; different host, port, scheme, path prefix, userinfo, query or trailing slash gets auth_unavailable and zero requests",
+            "301/302/303/307/308 redirects on probe and call refuse the redirect with one request total and credential only on the bound origin",
+            "401 OAuth challenges with resource-metadata and authorization-server links trigger no discovery or metadata fetch and no unguarded fetch",
+            "static configured Authorization or X-API-Key header only; no auth header is invented for a public upstream",
+            "a second upstream and cursor/link follow-ups never carry another upstream's credential",
+            "382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"
+          ],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
         },
         {
           "taskIds": ["T143"],
@@ -574,7 +581,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted) and T141/R413 in the second delivery (stored trace, interaction-log and outcome query outputs marked untrusted). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+      "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted), T141/R413 in the second delivery (stored trace, interaction-log and outcome query outputs marked untrusted) and T142/R414 in the third delivery (offline guard for upstream federation exact URL binding, redirect refusal, no OAuth discovery fetch and no credential forwarding). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }

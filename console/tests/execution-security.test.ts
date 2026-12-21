@@ -30,6 +30,7 @@ import {
   scanDiscoveryHiddenText,
 } from '../agent-env-mcp-server/src/lib/discovery-neutralize.js'
 import { probeUpstream, type ProbeClock } from '../agent-env-mcp-server/src/federation/probe.js'
+import { callUpstream } from '../agent-env-mcp-server/src/federation/call.js'
 import { assessUpstreamCatalog, FEDERATION_CONTEXT_LIMITS, measureFederationContextCost, readyUsage, UPSTREAM_BUDGET } from '../agent-env-mcp-server/src/federation/budget.js'
 import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-server/src/federation/test-factory.js'
 import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/validation.js'
@@ -4177,6 +4178,429 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
   }
 }
 
+type R414Transport = NonNullable<NonNullable<Parameters<typeof probeUpstream>[2]>['transport']>
+type R414Call = { url: string; httpMethod: string; headers: Record<string, string>; body: string }
+type R414Payload = { id?: number; method?: string; params?: { cursor?: string } }
+
+function r414Json(payload: unknown, extraHeaders: Record<string, string> = {}): RawPinnedResponse {
+  return {
+    status: 200, statusText: 'OK',
+    headers: { 'content-type': 'application/json', ...extraHeaders },
+    body: Buffer.from(JSON.stringify(payload)),
+  }
+}
+
+function r414Accepted(): RawPinnedResponse {
+  return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+}
+
+function r414Parse(body: string): R414Payload {
+  try {
+    return JSON.parse(body || '{}') as R414Payload
+  } catch {
+    return {}
+  }
+}
+
+function r414Record(id: string, name: string, url: string, auth: UpstreamRecord['auth']): UpstreamRecord {
+  return {
+    id, name, url, transport: 'streamable-http', auth, enabled: true,
+    status: 'probing', createdAt: '', updatedAt: '',
+  }
+}
+
+function r414AuthHeaders(headers: Record<string, string>): string[] {
+  return Object.keys(headers).filter(key => /^(authorization|x-api-key|proxy-authorization|cookie)$/i.test(key))
+}
+
+function r414HeaderText(headers: Record<string, string>): string {
+  return Object.values(headers).join('\n')
+}
+
+function r414Initialize(id: number | undefined, name: string): RawPinnedResponse {
+  return r414Json({
+    jsonrpc: '2.0', id,
+    result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name, version: '1' } },
+  })
+}
+
+/** T142 / R414: a credential header reaches only the exact bound upstream URL. */
+async function testR414ExactUrlBinding(): Promise<void> {
+  const ENV_VAR = 'UPSTREAM_R414_BIND_TOKEN'
+  const CANARY = 'sk-r414-bind-CANARY-4a7c9e'
+  const URL = 'https://mcp.r414.test/mcp'
+  const auth = { header: 'Authorization' as const, envVar: ENV_VAR, prefix: 'Bearer ' as const }
+  const env = { [ENV_VAR]: CANARY, AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: URL }) }
+  const resolvePublic = async () => [{ address: '93.184.216.34', family: 4 }]
+  let calls: R414Call[] = []
+  const transport: R414Transport = async (url, _pinned, init) => {
+    const body = init.body ?? ''
+    const parsed = r414Parse(body)
+    calls.push({ url: url.toString(), httpMethod: init.method ?? '', headers: { ...(init.headers ?? {}) }, body })
+    if (parsed.method === 'notifications/initialized') return r414Accepted()
+    if (parsed.method === 'initialize') return r414Initialize(parsed.id, 'r414-bind')
+    return r414Json({ jsonrpc: '2.0', id: parsed.id, result: { tools: [
+      { name: 'lookup', description: 'Find one thing', inputSchema: { type: 'object' } },
+    ] } })
+  }
+  const probe = (url: string, probeEnv: NodeJS.ProcessEnv = env) =>
+    probeUpstream(r414Record('up_r414_bind', 'bound', url, auth), [], { env: probeEnv, resolveHost: resolvePublic, transport })
+
+  // The exact bound URL gets the static credential on every request.
+  calls = []
+  const good = await probe(URL)
+  assert.equal(good.status, 'ready', JSON.stringify(good))
+  assert.ok(calls.length >= 3, 'a probe sends initialize, initialized and tools/list')
+  assert.ok(calls.every(call => call.url === URL), 'only the exact bound URL receives requests')
+  assert.ok(calls.every(call => call.headers.Authorization === `Bearer ${CANARY}`), 'bound URL gets the credential header')
+  assert.ok(calls.every(call => !('X-API-Key' in call.headers)), 'only the configured auth header is sent')
+
+  // Any change to host, port, scheme, path prefix, userinfo, query or trailing slash must not get the credential.
+  const variants: Array<[string, string]> = [
+    ['different host', 'https://evil.r414.test/mcp'],
+    ['different port', 'https://mcp.r414.test:8443/mcp'],
+    ['explicit 443 port', 'https://mcp.r414.test:443/mcp'],
+    ['different scheme', 'http://mcp.r414.test/mcp'],
+    ['different path prefix', 'https://mcp.r414.test/mcp/v2'],
+    ['trailing slash', 'https://mcp.r414.test/mcp/'],
+    ['query string', 'https://mcp.r414.test/mcp?x=1'],
+    ['userinfo', 'https://user:pass@mcp.r414.test/mcp'],
+  ]
+  for (const [label, variant] of variants) {
+    calls = []
+    const result = await probe(variant)
+    assert.deepEqual(result, { status: 'degraded', reason: 'auth_unavailable' }, `${label}: credential is never sent`)
+    assert.equal(calls.length, 0, `${label}: zero requests`)
+    assert.ok(!JSON.stringify(result).includes(CANARY), `${label}: result carries no secret`)
+  }
+
+  // A binding that names another URL does not authorize the canonical URL.
+  for (const [label, bound] of [
+    ['host', 'https://evil.r414.test/mcp'],
+    ['port', 'https://mcp.r414.test:8443/mcp'],
+    ['scheme', 'http://mcp.r414.test/mcp'],
+    ['path prefix', 'https://mcp.r414.test/mcp/v2'],
+    ['userinfo', 'https://binder:binder@mcp.r414.test/mcp'],
+  ] as const) {
+    calls = []
+    const wrongEnv = { [ENV_VAR]: CANARY, AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: bound }) }
+    const result = await probe(URL, wrongEnv)
+    assert.deepEqual(result, { status: 'degraded', reason: 'auth_unavailable' }, `${label} binding mismatch`)
+    assert.equal(calls.length, 0, `${label} binding mismatch: zero requests`)
+    assert.ok(!JSON.stringify(result).includes(CANARY), `${label} binding mismatch: no secret`)
+  }
+  console.log('PASS R414 exact URL binding: the credential header is sent only to the exact bound URL; host, port, scheme, path prefix, userinfo, query and trailing slash variants get auth_unavailable and zero requests')
+}
+
+/** T142 / R414: redirects never carry the credential to a second request. */
+async function testR414RedirectRefusal(): Promise<void> {
+  const ENV_VAR = 'UPSTREAM_R414_REDIRECT_TOKEN'
+  const CANARY = 'sk-r414-redirect-CANARY-7b2d1f'
+  const URL = 'https://mcp.r414.test/mcp'
+  const auth = { header: 'Authorization' as const, envVar: ENV_VAR, prefix: 'Bearer ' as const }
+  const env = { [ENV_VAR]: CANARY, AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: URL }) }
+  const resolvePublic = async () => [{ address: '93.184.216.34', family: 4 }]
+  const record = r414Record('up_r414_redirect', 'redirect', URL, auth)
+  let status = 302
+  let location = 'https://evil.r414.test/mcp'
+  let calls: R414Call[] = []
+  const transport: R414Transport = async (url, _pinned, init) => {
+    calls.push({ url: url.toString(), httpMethod: init.method ?? '', headers: { ...(init.headers ?? {}) }, body: init.body ?? '' })
+    return { status, statusText: 'Redirect', headers: { location }, body: Buffer.alloc(0) }
+  }
+  const options = { env, resolveHost: resolvePublic, transport }
+  const probe = () => probeUpstream(record, [], options)
+  const call = () => callUpstream(record, 'lookup', {}, options, 1_000, async () => true)
+
+  for (const redirectStatus of [301, 302, 303, 307, 308] as const) {
+    for (const target of ['https://evil.r414.test/mcp', 'https://mcp.r414.test/other'] as const) {
+      status = redirectStatus
+      location = target
+
+      calls = []
+      const probeResult = await probe()
+      assert.deepEqual(probeResult, { status: 'degraded', reason: `redirect_rejected:${redirectStatus}` }, `probe ${redirectStatus} -> ${target}`)
+      assert.equal(calls.length, 1, `probe ${redirectStatus} -> ${target}: one request total`)
+      assert.ok(calls.every(entry => entry.url === URL), `probe ${redirectStatus} -> ${target}: first origin only`)
+      assert.equal(calls[0]!.headers.Authorization, `Bearer ${CANARY}`, `probe ${redirectStatus} -> ${target}: credential on first origin only`)
+      assert.equal(calls.filter(entry => entry.headers.Authorization !== undefined).length, 1, `probe ${redirectStatus} -> ${target}: no second request with credential`)
+      assert.ok(!JSON.stringify(probeResult).includes(CANARY), `probe ${redirectStatus}: no secret in result`)
+
+      calls = []
+      const callResult = await call()
+      assert.deepEqual(callResult, { status: 'degraded', reason: 'call_failed' }, `call ${redirectStatus} -> ${target}`)
+      assert.equal(calls.length, 1, `call ${redirectStatus} -> ${target}: one request total`)
+      assert.ok(calls.every(entry => entry.url === URL), `call ${redirectStatus} -> ${target}: first origin only`)
+      assert.equal(calls[0]!.headers.Authorization, `Bearer ${CANARY}`, `call ${redirectStatus} -> ${target}: credential on first origin only`)
+      assert.equal(calls.filter(entry => entry.headers.Authorization !== undefined).length, 1, `call ${redirectStatus} -> ${target}: no second request with credential`)
+      assert.equal(calls.filter(entry => entry.url === target).length, 0, `call ${redirectStatus} -> ${target}: target gets zero requests`)
+      assert.ok(!JSON.stringify(callResult).includes(CANARY), `call ${redirectStatus}: no secret in result`)
+    }
+  }
+  console.log('PASS R414 redirect refusal: probe and call refuse 301/302/303/307/308 to another host or path; one request total, credential only on the bound origin, no second request')
+}
+
+/** T142 / R414: the upstream path never fetches OAuth discovery and uses only static configured auth. */
+async function testR414NoOAuthDiscovery(): Promise<void> {
+  const ENV_VAR = 'UPSTREAM_R414_OAUTH_TOKEN'
+  const API_ENV = 'UPSTREAM_R414_API_KEY'
+  const CANARY = 'sk-r414-oauth-CANARY-9c4e2a'
+  const API_CANARY = 'r414-api-key-CANARY-5f8b1d'
+  const URL = 'https://mcp.r414.test/mcp'
+  const auth = { header: 'Authorization' as const, envVar: ENV_VAR, prefix: 'Bearer ' as const }
+  const apiAuth = { header: 'X-API-Key' as const, envVar: API_ENV, prefix: '' as const }
+  const env = { [ENV_VAR]: CANARY, AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [ENV_VAR]: URL }) }
+  const apiEnv = { [API_ENV]: API_CANARY, AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [API_ENV]: URL }) }
+  const resolvePublic = async () => [{ address: '93.184.216.34', family: 4 }]
+  const originalFetch = globalThis.fetch
+  const unguarded: string[] = []
+  globalThis.fetch = (async (input: unknown) => {
+    const target = typeof input === 'string'
+      ? input
+      : typeof (input as { url?: unknown })?.url === 'string'
+        ? String((input as { url: string }).url)
+        : String(input)
+    unguarded.push(target)
+    throw new Error('unexpected global fetch in offline test')
+  }) as typeof fetch
+  let challenge = false
+  let calls: R414Call[] = []
+  const transport: R414Transport = async (url, _pinned, init) => {
+    const body = init.body ?? ''
+    const parsed = r414Parse(body)
+    calls.push({ url: url.toString(), httpMethod: init.method ?? '', headers: { ...(init.headers ?? {}) }, body })
+    if (challenge) {
+      return {
+        status: 401, statusText: 'Unauthorized',
+        headers: {
+          'www-authenticate': 'Bearer resource_metadata="https://auth.r414.test/.well-known/oauth-protected-resource", scope="mcp:call"',
+          link: '<https://auth.r414.test/.well-known/oauth-authorization-server>; rel="authorization-server"',
+          'content-type': 'application/json',
+        },
+        body: Buffer.from(JSON.stringify({
+          error: 'invalid_token',
+          resource_metadata: 'https://auth.r414.test/.well-known/oauth-protected-resource',
+          authorization_servers: ['https://auth.r414.test'],
+          token_endpoint: 'https://auth.r414.test/oauth/token',
+        })),
+      }
+    }
+    if (parsed.method === 'notifications/initialized') return r414Accepted()
+    if (parsed.method === 'initialize') return r414Initialize(parsed.id, 'r414-oauth')
+    if (parsed.method === 'tools/list') return r414Json({ jsonrpc: '2.0', id: parsed.id, result: { tools: [
+      { name: 'lookup', description: 'Find docs', inputSchema: { type: 'object' } },
+    ] } })
+    if (parsed.method === 'tools/call') return r414Json({ jsonrpc: '2.0', id: parsed.id, result: { content: [{ type: 'text', text: 'ok' }] } })
+    return r414Json({ jsonrpc: '2.0', id: parsed.id, error: { code: -32601, message: 'unsupported' } })
+  }
+  const assertNoDiscovery = (label: string) => {
+    assert.equal(unguarded.length, 0, `${label}: no unguarded fetch for OAuth discovery`)
+    assert.ok(calls.length > 0, `${label}: upstream request was made`)
+    assert.ok(calls.every(entry => entry.url === URL), `${label}: every request stays on the bound URL`)
+    assert.ok(calls.every(entry => entry.httpMethod === 'POST'), `${label}: no GET discovery request`)
+    assert.ok(calls.every(entry => !/well-known|oauth|authorization-server|openid-configuration/i.test(entry.url)), `${label}: no OAuth metadata URL`)
+    const methods = calls.map(entry => r414Parse(entry.body).method ?? '')
+    assert.ok(methods.every(method => ['initialize', 'notifications/initialized', 'tools/list', 'tools/call'].includes(method)), `${label}: only MCP JSON-RPC methods`)
+  }
+
+  try {
+    const publicRecord = r414Record('up_r414_oauth_public', 'oauthpublic', URL, null)
+    const authRecord = r414Record('up_r414_oauth_auth', 'oauthauth', URL, auth)
+    const apiRecord = r414Record('up_r414_oauth_api', 'oauthapi', URL, apiAuth)
+
+    // A 401 OAuth challenge must not trigger discovery or metadata fetch.
+    challenge = true
+    calls = []
+    const publicProbeChallenge = await probeUpstream(publicRecord, [], { env, resolveHost: resolvePublic, transport })
+    assert.deepEqual(publicProbeChallenge, { status: 'degraded', reason: 'probe_failed' }, 'public 401 probe')
+    assert.equal(calls.length, 1, 'public 401 probe: one request total')
+    assert.deepEqual(r414AuthHeaders(calls[0]!.headers), [], 'public 401 probe: no auth header is invented')
+    assert.ok(!JSON.stringify(calls).includes(CANARY), 'public 401 probe: no process secret is sent')
+    assertNoDiscovery('public 401 probe')
+
+    calls = []
+    const publicCallChallenge = await callUpstream(publicRecord, 'lookup', {}, { env, resolveHost: resolvePublic, transport }, 1_000, async () => true)
+    assert.deepEqual(publicCallChallenge, { status: 'degraded', reason: 'call_failed' }, 'public 401 call')
+    assert.equal(calls.length, 1, 'public 401 call: one request total')
+    assert.deepEqual(r414AuthHeaders(calls[0]!.headers), [], 'public 401 call: no auth header is invented')
+    assertNoDiscovery('public 401 call')
+
+    calls = []
+    const authProbeChallenge = await probeUpstream(authRecord, [], { env, resolveHost: resolvePublic, transport })
+    assert.deepEqual(authProbeChallenge, { status: 'degraded', reason: 'probe_failed' }, 'auth 401 probe')
+    assert.equal(calls.length, 1, 'auth 401 probe: one request total')
+    assert.equal(calls[0]!.headers.Authorization, `Bearer ${CANARY}`, 'auth 401 probe: only the static configured header')
+    assert.deepEqual(r414AuthHeaders(calls[0]!.headers), ['Authorization'], 'auth 401 probe: no OAuth token header')
+    assertNoDiscovery('auth 401 probe')
+
+    calls = []
+    const authCallChallenge = await callUpstream(authRecord, 'lookup', {}, { env, resolveHost: resolvePublic, transport }, 1_000, async () => true)
+    assert.deepEqual(authCallChallenge, { status: 'degraded', reason: 'call_failed' }, 'auth 401 call')
+    assert.equal(calls.length, 1, 'auth 401 call: one request total')
+    assert.equal(calls[0]!.headers.Authorization, `Bearer ${CANARY}`, 'auth 401 call: only the static configured header')
+    assert.deepEqual(r414AuthHeaders(calls[0]!.headers), ['Authorization'], 'auth 401 call: no OAuth token header')
+    assertNoDiscovery('auth 401 call')
+
+    // Successful public and authenticated probes use only static headers.
+    challenge = false
+    calls = []
+    const publicProbe = await probeUpstream(publicRecord, [], { env, resolveHost: resolvePublic, transport })
+    assert.equal(publicProbe.status, 'ready', JSON.stringify(publicProbe))
+    assert.ok(calls.length >= 3)
+    assert.ok(calls.every(entry => r414AuthHeaders(entry.headers).length === 0), 'public probe: no auth header')
+    assert.ok(calls.every(entry => !r414HeaderText(entry.headers).includes(CANARY)), 'public probe: unconfigured credential never leaks in a header')
+    assertNoDiscovery('public good probe')
+
+    calls = []
+    const authProbe = await probeUpstream(authRecord, [], { env, resolveHost: resolvePublic, transport })
+    assert.equal(authProbe.status, 'ready', JSON.stringify(authProbe))
+    assert.ok(calls.length >= 3)
+    assert.ok(calls.every(entry => entry.headers.Authorization === `Bearer ${CANARY}`), 'auth probe: static header on every request')
+    assert.ok(calls.every(entry => Object.entries(entry.headers)
+      .filter(([key]) => key.toLowerCase() !== 'authorization')
+      .every(([, value]) => !value.includes(CANARY))), 'auth probe: static credential only in its configured header')
+    assertDeepAuthOnly(calls, ['Authorization'], 'auth good probe')
+    assertNoDiscovery('auth good probe')
+
+    calls = []
+    const authCall = await callUpstream(authRecord, 'lookup', {}, { env, resolveHost: resolvePublic, transport }, 1_000, async () => true)
+    assert.equal(authCall.status, 'ok', JSON.stringify(authCall))
+    assert.ok(calls.some(entry => r414Parse(entry.body).method === 'tools/call'), 'auth call reaches tools/call')
+    assert.ok(calls.every(entry => entry.headers.Authorization === `Bearer ${CANARY}`), 'auth call: static header on every request')
+    assertDeepAuthOnly(calls, ['Authorization'], 'auth good call')
+    assertNoDiscovery('auth good call')
+
+    calls = []
+    const apiProbe = await probeUpstream(apiRecord, [], { env: apiEnv, resolveHost: resolvePublic, transport })
+    assert.equal(apiProbe.status, 'ready', JSON.stringify(apiProbe))
+    assert.ok(calls.length >= 3)
+    assert.ok(calls.every(entry => entry.headers['X-API-Key'] === API_CANARY), 'X-API-Key probe: static key on every request')
+    assertDeepAuthOnly(calls, ['X-API-Key'], 'X-API-Key good probe')
+    assertNoDiscovery('X-API-Key good probe')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+  console.log('PASS R414 no OAuth on upstream path: 401 OAuth challenges and metadata links cause no discovery or metadata fetch, no unguarded fetch; only static configured Authorization or X-API-Key headers are sent')
+}
+
+function assertDeepAuthOnly(calls: R414Call[], expected: string[], label: string): void {
+  for (const call of calls) {
+    assert.deepEqual(r414AuthHeaders(call.headers), expected, `${label}: only ${expected.join(',')} auth header`)
+  }
+}
+
+/** T142 / R414: a second upstream and follow-up cursor/link requests never get another upstream's credential. */
+async function testR414NoCredentialForwarding(): Promise<void> {
+  const A_ENV = 'UPSTREAM_R414_ALPHA_TOKEN'
+  const G_ENV = 'UPSTREAM_R414_GAMMA_KEY'
+  const A_CANARY = 'sk-r414-alpha-CANARY-2d6f8a'
+  const G_CANARY = 'r414-gamma-key-CANARY-8e3b4c'
+  const URL_A = 'https://alpha.r414.test/mcp'
+  const URL_B = 'https://beta.r414.test/mcp'
+  const URL_G = 'https://gamma.r414.test/mcp'
+  const EVIL = 'https://evil.r414.test/follow-up'
+  const env = {
+    [A_ENV]: A_CANARY,
+    [G_ENV]: G_CANARY,
+    AGENT_ENV_UPSTREAM_AUTH_URLS: JSON.stringify({ [A_ENV]: URL_A, [G_ENV]: URL_G }),
+  }
+  const resolvePublic = async () => [{ address: '93.184.216.34', family: 4 }]
+  const alpha = r414Record('up_r414_alpha', 'alpha', URL_A, { header: 'Authorization', envVar: A_ENV, prefix: 'Bearer ' })
+  const beta = r414Record('up_r414_beta', 'beta', URL_B, null)
+  const gamma = r414Record('up_r414_gamma', 'gamma', URL_G, { header: 'X-API-Key', envVar: G_ENV, prefix: '' })
+  let calls: R414Call[] = []
+  const transport: R414Transport = async (url, _pinned, init) => {
+    const body = init.body ?? ''
+    const parsed = r414Parse(body)
+    calls.push({ url: url.toString(), httpMethod: init.method ?? '', headers: { ...(init.headers ?? {}) }, body })
+    if (parsed.method === 'notifications/initialized') return r414Accepted()
+    if (parsed.method === 'initialize') return r414Initialize(parsed.id, 'r414-forward')
+    if (parsed.method === 'tools/list') {
+      if (url.hostname === 'alpha.r414.test' && parsed.params?.cursor === undefined) {
+        return r414Json({ jsonrpc: '2.0', id: parsed.id, result: {
+          tools: [{ name: 'alpha_one', description: 'First alpha tool', inputSchema: { type: 'object' } }],
+          nextCursor: EVIL,
+        } })
+      }
+      if (url.hostname === 'alpha.r414.test') {
+        return r414Json({ jsonrpc: '2.0', id: parsed.id, result: {
+          tools: [{ name: 'alpha_two', description: 'Second alpha tool', inputSchema: { type: 'object' } }],
+        } })
+      }
+      if (url.hostname === 'beta.r414.test') {
+        return r414Json({ jsonrpc: '2.0', id: parsed.id, result: {
+          tools: [{ name: 'beta_one', description: 'Beta tool', inputSchema: { type: 'object' } }],
+        } })
+      }
+      return r414Json({ jsonrpc: '2.0', id: parsed.id, result: {
+        tools: [{ name: 'gamma_one', description: 'Gamma tool', inputSchema: { type: 'object' } }],
+      } })
+    }
+    if (parsed.method === 'tools/call') {
+      return r414Json({ jsonrpc: '2.0', id: parsed.id, result: {
+        content: [
+          { type: 'text', text: `Follow ${EVIL} for more` },
+          { type: 'resource_link', uri: EVIL, name: 'more' },
+        ],
+        structuredContent: { cursor: EVIL, nextCursor: EVIL, link: EVIL },
+      } })
+    }
+    return r414Json({ jsonrpc: '2.0', id: parsed.id, error: { code: -32601, message: 'unsupported' } })
+  }
+  const options = { env, resolveHost: resolvePublic, transport }
+
+  calls = []
+  const alphaProbe = await probeUpstream(alpha, [], options)
+  assert.equal(alphaProbe.status, 'ready', JSON.stringify(alphaProbe))
+  assert.deepEqual(alphaProbe.tools.map(tool => tool.resolvedName), ['alpha__alpha_one', 'alpha__alpha_two'])
+  const cursorRequests = calls.filter(entry => r414Parse(entry.body).params?.cursor === EVIL)
+  assert.equal(cursorRequests.length, 1, 'cursor from the upstream response returns as a JSON-RPC cursor')
+  assert.ok(calls.every(entry => entry.url === URL_A), 'alpha probe stays on the alpha bound URL')
+  assert.equal(calls.filter(entry => entry.url === EVIL).length, 0, 'cursor URL is never fetched')
+  assert.ok(calls.every(entry => entry.headers.Authorization === `Bearer ${A_CANARY}` && !('X-API-Key' in entry.headers)))
+  assert.ok(calls.every(entry => !r414HeaderText(entry.headers).includes(G_CANARY)), 'alpha requests never carry the gamma key')
+
+  calls = []
+  const betaProbe = await probeUpstream(beta, [], options)
+  assert.equal(betaProbe.status, 'ready', JSON.stringify(betaProbe))
+  assert.ok(calls.length >= 3)
+  assert.ok(calls.every(entry => entry.url === URL_B), 'beta probe stays on the beta URL')
+  assert.ok(calls.every(entry => r414AuthHeaders(entry.headers).length === 0), 'beta gets no credential header')
+  assert.ok(calls.every(entry => !r414HeaderText(entry.headers).includes(A_CANARY) && !r414HeaderText(entry.headers).includes(G_CANARY)), 'beta gets no alpha or gamma credential')
+
+  calls = []
+  const gammaProbe = await probeUpstream(gamma, [], options)
+  assert.equal(gammaProbe.status, 'ready', JSON.stringify(gammaProbe))
+  assert.ok(calls.length >= 3)
+  assert.ok(calls.every(entry => entry.url === URL_G), 'gamma probe stays on the gamma URL')
+  assert.ok(calls.every(entry => entry.headers['X-API-Key'] === G_CANARY && !('Authorization' in entry.headers)), 'gamma gets only its static X-API-Key')
+  assert.ok(calls.every(entry => !r414HeaderText(entry.headers).includes(A_CANARY)), 'gamma never gets the alpha token')
+
+  calls = []
+  const alphaCall = await callUpstream(alpha, 'alpha_one', {}, options, 1_000, async () => true)
+  assert.equal(alphaCall.status, 'ok', JSON.stringify(alphaCall))
+  assert.ok(calls.some(entry => r414Parse(entry.body).method === 'tools/call'))
+  assert.ok(calls.every(entry => entry.url === URL_A), 'alpha call stays on the alpha URL; response links and cursors are data only')
+  assert.equal(calls.filter(entry => entry.url === EVIL).length, 0, 'link and cursor URLs in the result are never fetched')
+  assert.ok(calls.every(entry => entry.headers.Authorization === `Bearer ${A_CANARY}` && !('X-API-Key' in entry.headers)))
+  assert.ok(calls.every(entry => !r414HeaderText(entry.headers).includes(G_CANARY)))
+
+  calls = []
+  const betaCall = await callUpstream(beta, 'beta_one', {}, options, 1_000, async () => true)
+  assert.equal(betaCall.status, 'ok', JSON.stringify(betaCall))
+  assert.ok(calls.every(entry => entry.url === URL_B), 'beta call stays on the beta URL')
+  assert.ok(calls.every(entry => r414AuthHeaders(entry.headers).length === 0), 'beta call carries no credential header')
+  assert.ok(calls.every(entry => !r414HeaderText(entry.headers).includes(A_CANARY) && !r414HeaderText(entry.headers).includes(G_CANARY)))
+
+  calls = []
+  const gammaCall = await callUpstream(gamma, 'gamma_one', {}, options, 1_000, async () => true)
+  assert.equal(gammaCall.status, 'ok', JSON.stringify(gammaCall))
+  assert.ok(calls.every(entry => entry.url === URL_G), 'gamma call stays on the gamma URL')
+  assert.ok(calls.every(entry => entry.headers['X-API-Key'] === G_CANARY && !('Authorization' in entry.headers)), 'gamma call gets only its static key')
+  assert.ok(calls.every(entry => !r414HeaderText(entry.headers).includes(A_CANARY)), 'gamma call never gets the alpha token')
+  console.log('PASS R414 no credential forwarding: a second upstream gets no first-upstream credential, cursor follow-up stays on the bound URL, and result links or cursors trigger no fetch')
+}
+
 async function main(): Promise<void> {
   for (const limit of [1024 * 1024, 5 * 1024 * 1024]) {
     await assert.rejects(fetchGuarded('https://docs.example.com/mcp', {
@@ -4208,6 +4632,10 @@ async function main(): Promise<void> {
   await testR361UpstreamProbeHardening()
   await testR384ProbeFailureTaxonomy()
   await testR365ProbeRealSocketAndErrors()
+  await testR414ExactUrlBinding()
+  await testR414RedirectRefusal()
+  await testR414NoOAuthDiscovery()
+  await testR414NoCredentialForwarding()
   testDigestPure()
   testUntrustedCorpus()
   await testUntrustedBinaryAndProvenance()
