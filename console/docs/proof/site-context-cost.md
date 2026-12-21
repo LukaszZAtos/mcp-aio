@@ -179,10 +179,22 @@ Logs and artifacts: `/tmp/r40-build.log`, `/tmp/r40-qa-final.log`,
 - Feature commit on `main`:
   `da4f0a479266fdc2bbd21f3d678e97db9837cf6d` (rebased from `16231b3f` onto
   the helper commit).
-- `ci.yml` run `50926335331` on `main` (dispatch at `24c0bd68`):
-  `Documentation claims` failed because this proof wrote the GitHub comparison
-  count and the gateway count before the word tools, outside the repository
-  counts; the wording was corrected to `46-tool list` and `tools 5` and
-  `npm run verify:docs` passes locally. A fresh CI run on the corrected tree
-  will be recorded in the follow-up proof commit; the two deploy-token site
-  checks remain known red.
+- `ci.yml` run `50926335331` on `main` (dispatch at `24c0bd68`) failed
+  `Documentation claims` (and Node 20/22/24, whose `npm test` runs
+  `verify:docs`) because this proof wrote the GitHub comparison count and the
+  gateway count before the word tools, outside the repository counts. The
+  wording was corrected to `46-tool list` and `tools 5` in `d0f7b0fd` and
+  `npm run verify:docs` passes locally. The proof fix was pushed with temporary
+  helper `.github/workflows/r40-proof-helper.yml` added in `62f29c6a`
+  (`[skip ci]`), dispatched as run `50926830435` (success), and removed in
+  `47db3ce6` (`[skip ci]`).
+- `ci.yml` run `50927023043` on `main` (dispatch at `47db3ce6`, includes the
+  feature commit `da4f0a47` and proof fix `d0f7b0fd`): completed **success**,
+  **23/23 jobs success** — `Root site`, `Operator console` (including the
+  memory recall gate), `Console widths`, `Real Chromium`, `Documentation
+  claims`, `Dependency and surface scan`, Node 20/22/24, `Context cost
+  claims`, `Server speed and memory`, `Site release sync` and all other jobs
+  passed. No job failed in this run. The two deploy-token site checks are
+  outside this run and remain red as known.
+- This final proof update is a `[skip ci]` commit; no helper remains on
+  `main` and no product change was added by any helper.
