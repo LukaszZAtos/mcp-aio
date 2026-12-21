@@ -125,7 +125,17 @@ stay 88):
 
 ## 5. CI
 
-TBD
+Push `9ebf8e73` triggered CI automatically:
+
+- CI run `50856251990`: **success**, 23/23 jobs passed.
+- Server startup and memory gate run `50856252076`: **success**.
+- Distribution run `50856252201`: **success**.
+- Site images run `50856251945`: **success**.
+- Lighthouse run `50856252103`: **success**.
+- Site version run `50856252019`: failure in the two known site jobs
+  (`Deploy production site` / `Deploy with Freebuff Sites` and `Page against
+  the repository` / `Live site build matches main (blocking)`) because the
+  deploy token is missing; that is known and unrelated to R447.
 
 ## 6. Owner
 
