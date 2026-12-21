@@ -10,11 +10,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Apply round 36 site patch
+      - name: Apply round 36 site bundle
         run: |
           set -euo pipefail
           git config user.name "Freebuff"
           git config user.email "freebuff@users.noreply.github.com"
-          curl -fsSL "https://filebin.net/r36site-39d417d3/r36.patch.b64" | base64 -d | gunzip > /tmp/r36.patch
-          git am --3way /tmp/r36.patch
+          curl -fsSL "https://filebin.net/r36site-b388bundle/r36.bundle" -o /tmp/r36.bundle
+          git bundle unbundle /tmp/r36.bundle
+          git cherry-pick b38820f3999de88ecbf4297a5d3dfe9e89edeafd
           git push origin HEAD:main || (git pull --rebase origin main && git push origin HEAD:main)
