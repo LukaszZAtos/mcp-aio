@@ -80,5 +80,25 @@ All commands ran locally from the repository checkout on 2026-12-21 (Node
 
 ## 5. CI
 
-- Local commit and push to `main` after `git pull --rebase origin main`; CI
-  result is recorded in the hand-off and PR/commit checks.
+- Commit `9f0bb817` was pushed to `main` after `git pull --rebase --autostash
+  origin main` (upstream `e809b3bb` and the agent-skill commit `8e06655a` were
+  kept).
+- First push run [50813856370](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50813856370)
+on `9f0bb817`: 22/23 jobs passed. `Server speed and memory` failed only the
+p95 regression check: `callP95RegressionPct=6.04` (limit 5, baseline 247.21 ms,
+allowed median p95 <= 259.57 ms, measured 262.15 ms). All absolute thresholds
+passed (`coldStartMs=464.58` limit 3000, `rssAfterStartMb=105.86` limit 450,
+`rssAfterFirstToolCallMb=119.11` limit 700, `rssAfter100CallsMb=140.39` limit
+700, `callP95Ms=262.15` limit 1000). The rerun attempt was blocked by the
+workflow gate-truth step: a gate cannot pass by rerunning and needs a new
+commit. This proof-only follow-up commit starts a new first-attempt run without
+changing product or test behavior.
+- Companion push runs on `9f0bb817`: `Distribution`
+[50813856851](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50813856851),
+`Lighthouse`
+[50813856718](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50813856718),
+`Server startup and memory gate`
+[50813856573](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50813856573)
+and `Site version`
+[50813856533](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50813856533)
+completed; the final CI result is recorded in the hand-off.
