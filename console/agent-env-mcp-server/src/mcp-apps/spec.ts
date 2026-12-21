@@ -43,11 +43,54 @@ export function mcpAppsVisibility(options: { appOnly?: boolean } = {}): McpAppsV
   return options.appOnly === true ? [...MCP_APPS_APP_ONLY_VISIBILITY] : [...MCP_APPS_DEFAULT_VISIBILITY]
 }
 
+/**
+ * R427 / T155: ext-apps v2.2.0 `_meta.ui.entrypoints`. An entry declares that
+ * the user may open the tool's View directly from the host UI; the host calls
+ * the tool with `{}`. Only tools that accept `{}` and have a real View carry
+ * an entrypoint. `global` is a starting point in the host's own app list.
+ */
+export interface McpAppsEntrypoint {
+  type: string
+  [key: string]: unknown
+}
+
+export const MCP_APPS_GLOBAL_ENTRYPOINT: McpAppsEntrypoint = { type: 'global' }
+
+export const MCP_APPS_TOOL_ENTRYPOINTS: Record<string, readonly McpAppsEntrypoint[]> = {
+  mcp_apps_status: [MCP_APPS_GLOBAL_ENTRYPOINT],
+  mcp_apps_budget: [MCP_APPS_GLOBAL_ENTRYPOINT],
+  task_list: [MCP_APPS_GLOBAL_ENTRYPOINT],
+  memory_list: [MCP_APPS_GLOBAL_ENTRYPOINT],
+  skill_list: [MCP_APPS_GLOBAL_ENTRYPOINT],
+  knowledge_vault_list: [MCP_APPS_GLOBAL_ENTRYPOINT],
+  rag_collections: [MCP_APPS_GLOBAL_ENTRYPOINT],
+  test_failures: [MCP_APPS_GLOBAL_ENTRYPOINT],
+  sandbox_list: [MCP_APPS_GLOBAL_ENTRYPOINT],
+}
+
+/** Copies the real entrypoints for one tool, or an empty list when it has none. */
+export function mcpAppsEntrypointsFor(tool: string): McpAppsEntrypoint[] {
+  return (MCP_APPS_TOOL_ENTRYPOINTS[tool] ?? []).map((entry) => ({ ...entry }))
+}
+
 export function mcpAppsUiMeta(
   resourceUri: string,
-  options: { appOnly?: boolean } = {},
-): { ui: { resourceUri: string; visibility: McpAppsVisibilityRole[] } } {
-  return { ui: { resourceUri, visibility: mcpAppsVisibility(options) } }
+  options: { appOnly?: boolean; entrypoints?: readonly McpAppsEntrypoint[] } = {},
+): { ui: { resourceUri: string; visibility: McpAppsVisibilityRole[]; entrypoints?: McpAppsEntrypoint[] } } {
+  const ui: { resourceUri: string; visibility: McpAppsVisibilityRole[]; entrypoints?: McpAppsEntrypoint[] } = {
+    resourceUri,
+    visibility: mcpAppsVisibility(options),
+  }
+  if (options.entrypoints !== undefined) {
+    const entrypoints = options.entrypoints.map((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry) || typeof entry.type !== 'string' || entry.type.length === 0) {
+        throw new Error('mcp-apps: entrypoint must be an object with a non-empty string type')
+      }
+      return { ...entry }
+    })
+    if (entrypoints.length > 0) ui.entrypoints = entrypoints
+  }
+  return { ui }
 }
 
 /** Opt-in helper for an app-only tool: `_meta.ui.visibility` becomes `['app']`. */
@@ -262,7 +305,7 @@ export function mcpAppsAttachedMeta(
 ): Record<string, unknown> | undefined {
   const resourceUri = MCP_APPS_ATTACHED_TOOL_RESOURCE[tool]
   if (!resourceUri) return undefined
-  return mcpAppsUiMeta(resourceUri, options)
+  return mcpAppsUiMeta(resourceUri, { ...options, entrypoints: mcpAppsEntrypointsFor(tool) })
 }
 
 /** Server-side kill switch: `AGENT_ENV_MCP_APPS=off` keeps the tools text-only. */

@@ -381,9 +381,11 @@ removes both fields from every `resources/list` entry and every
   on the listing entry and on the read content item. `preferredDisplayMode` is
   a hint for the first render and the host may ignore it; the view reads the
   mode it actually got from `hostContext.displayMode`.
-- **Tool metadata** carries no display-mode fields and no
-  `_meta.ui.entrypoints`. This keeps `tools/list` byte-identical and the seven
-  prefix hashes unchanged.
+- **Tool metadata** carries no display-mode fields. R427 adds
+  `_meta.ui.entrypoints` only on real tools that open a view with `{}` (see
+  [View state and entrypoints](#view-state-and-entrypoints-r427--t155)); hosts
+  without MCP Apps and `AGENT_ENV_MCP_APPS=off` still receive no `_meta.ui`, so
+  the non-UI `tools/list` bytes and seven prefix hashes stay unchanged.
 - **View `ui/initialize`** keeps `appCapabilities: { availableDisplayModes:
   ["inline", "fullscreen"] }` as the deprecated fallback for hosts that do not
   read the resource metadata. If both are present, the resource list wins.
@@ -400,6 +402,52 @@ through to the host.
 The T81 static read-only guard (download/navigation checks in the MCP Apps
 suite) is not on `main` at the time of this change, so no compatibility check
 for it was added here.
+
+## View state and entrypoints (R427 / T155)
+
+Sources checked on 21 December 2026:
+
+- ext-apps v2.2.0 release, published 2026-12-16:
+  <https://github.com/modelcontextprotocol/ext-apps/releases/tag/v2.2.0>
+- view-state PR #844, merged 2026-12-16:
+  <https://github.com/modelcontextprotocol/ext-apps/pull/844>
+- entrypoints PR #847, merged 2026-12-16:
+  <https://github.com/modelcontextprotocol/ext-apps/pull/847>
+- draft specification (View State Persistence and Entrypoints):
+  <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx>
+
+**View state is opt-in per host.** The eight views keep their small UI state
+(vertical scroll position) in a versioned JSON object
+`{ "version": 1, "scrollY": <number> }`. A view only saves it through
+`ui/set-view-state` when the `ui/initialize` result advertises
+`hostCapabilities.viewState: { maxBytes, readOnly? }`. Each save sends
+`params: { state }` as one whole replacement; the host's result fields are
+ignored. The view does not send when the capability is absent or when
+`readOnly: true`, and it swallows save errors without breaking the view. The
+state is returned in `hostContext.viewState` on the next `ui/initialize` and
+is reapplied when the view renders.
+
+The state has a local cap of 2048 bytes, further limited by the host's
+`maxBytes` (UTF-8 JSON length); a state over the limit is rejected locally and
+never sent. `scrollY` is clamped to `0..10000000`. Restored state is treated as
+untrusted: it must be a plain object with `version === 1` and a finite
+non-negative numeric `scrollY`; unknown fields are dropped, corrupt or
+foreign-version state is ignored, and nothing is written to HTML. A host
+without view-state support gets today's behaviour: no request, no error, no
+scroll change and normal rendering. No capability default changes and no new
+tool or host row is added.
+
+**Tool entrypoints are declared only where real.** `_meta.ui.entrypoints` is a
+list of typed objects; this server declares `[{ "type": "global" }]` on the
+nine tools whose view opens with `{}` and whose `inputSchema` has no required
+property: `mcp_apps_status`, `mcp_apps_budget`, `task_list`, `memory_list`,
+`skill_list`, `knowledge_vault_list`, `rag_collections`, `test_failures` and
+`sandbox_list`. `mcp_apps_diff` (requires `path`) and `knowledge_context`
+(requires `query`) get no entrypoint because a host's `{}` open call would
+fail. The list lives in `MCP_APPS_TOOL_ENTRYPOINTS` in
+`console/agent-env-mcp-server/src/mcp-apps/spec.ts`. `installMcpAppsToolMeta`
+strips `_meta.ui` (including entrypoints) for hosts without MCP Apps and for
+`AGENT_ENV_MCP_APPS=off`, so those hosts see identical `tools/list` bytes.
 
 ## Console preview
 
@@ -547,6 +595,16 @@ checks through `/mcp`:
   after the rule is allowed and is recorded in the trace/audit log; a write
   app-only tool stays refused with `UI_HOST_READ_ONLY`; malformed visibility
   fails closed.
+- R427 / T155 view state and entrypoints: all eight views save
+  `{ version: 1, scrollY }` with `ui/set-view-state` after a scroll only when
+  `hostCapabilities.viewState` is advertised, restore it from
+  `hostContext.viewState` and reapply it after render; a read-only host state
+  restores but never saves; oversized state is rejected or clamped; corrupt or
+  foreign-version state is ignored and the view still renders; a host without
+  view-state support gets no request, no error and normal rendering; every
+  `_meta.ui.entrypoints` entry matches a real tool callable with `{}`
+  (`mcp_apps_diff` and `knowledge_context` stay without one), and the off
+  switch strips entrypoints.
 
 Run it from `console/`:
 

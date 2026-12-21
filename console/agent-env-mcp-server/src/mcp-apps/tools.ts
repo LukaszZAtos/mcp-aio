@@ -29,7 +29,7 @@ import type { TokenStore } from '../store/tokens.js'
 import type { TraceStore } from '../store/traces.js'
 import { MCP_CLIENT_PROFILES, TOOL_GROUPS, resolveMcpProfileSelection } from '../tools/env.js'
 import { mcpAppsBudgetOutput, mcpAppsDiffOutput, mcpAppsStatusOutput } from './schemas.js'
-import { MCP_APPS_TOOL_RESOURCE, mcpAppsUiMeta } from './spec.js'
+import { MCP_APPS_TOOL_RESOURCE, mcpAppsEntrypointsFor, mcpAppsUiMeta } from './spec.js'
 
 export interface McpAppsToolDeps {
   config: Config
@@ -180,7 +180,7 @@ function mcpAppsToolMeta(
 ): Record<string, unknown> | undefined {
   const resourceUri = MCP_APPS_TOOL_RESOURCE[tool]
   if (!resourceUri) return undefined
-  return mcpAppsUiMeta(resourceUri, options)
+  return mcpAppsUiMeta(resourceUri, { ...options, entrypoints: mcpAppsEntrypointsFor(tool) })
 }
 
 function parseUnifiedDiff(diff: string): {

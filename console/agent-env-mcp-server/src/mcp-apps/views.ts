@@ -207,6 +207,100 @@ const COMMON_JS = `
     if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
     else if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
   }
+  // R427 / T155: opt-in view state (ext-apps v2.2.0). State is small, JSON-safe
+  // and versioned; the host stores it with ui/set-view-state and returns it in
+  // hostContext.viewState on reopen. Every restored field is untrusted input.
+  var VIEW_STATE_VERSION = 1;
+  var VIEW_STATE_MAX_BYTES = 2048;
+  var VIEW_STATE_MAX_SCROLL = 10000000;
+  var viewStateCap = null;
+  var saveTimer = null;
+  var lastSavedViewState = null;
+  var pendingScrollY = null;
+  function utf8Bytes(text) {
+    var bytes = 0;
+    for (var i = 0; i < text.length; i++) {
+      var code = text.charCodeAt(i);
+      if (code < 0x80) bytes += 1;
+      else if (code < 0x800) bytes += 2;
+      else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+        var next = text.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) { bytes += 4; i += 1; }
+        else bytes += 3;
+      } else bytes += 3;
+    }
+    return bytes;
+  }
+  function sanitizeViewState(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    if (raw.version !== VIEW_STATE_VERSION) return null;
+    var scrollY = raw.scrollY;
+    if (typeof scrollY !== 'number' || !isFinite(scrollY) || scrollY < 0) return null;
+    if (scrollY > VIEW_STATE_MAX_SCROLL) scrollY = VIEW_STATE_MAX_SCROLL;
+    return { version: VIEW_STATE_VERSION, scrollY: Math.floor(scrollY) };
+  }
+  function viewStateByteLimit() {
+    if (!viewStateCap) return 0;
+    return viewStateCap.maxBytes < VIEW_STATE_MAX_BYTES ? viewStateCap.maxBytes : VIEW_STATE_MAX_BYTES;
+  }
+  function acceptViewStateCapabilities(hostCapabilities) {
+    viewStateCap = null;
+    if (!hostCapabilities || typeof hostCapabilities !== 'object' || Array.isArray(hostCapabilities)) return;
+    var cap = hostCapabilities.viewState;
+    if (!cap || typeof cap !== 'object' || Array.isArray(cap)) return;
+    if (typeof cap.maxBytes !== 'number' || !isFinite(cap.maxBytes) || cap.maxBytes < 0) return;
+    viewStateCap = { maxBytes: Math.floor(cap.maxBytes), readOnly: cap.readOnly === true };
+  }
+  function currentScrollY() {
+    try {
+      var y = null;
+      if (typeof window.scrollY === 'number' && isFinite(window.scrollY)) y = window.scrollY;
+      else if (typeof window.pageYOffset === 'number' && isFinite(window.pageYOffset)) y = window.pageYOffset;
+      else if (document.documentElement && typeof document.documentElement.scrollTop === 'number' && isFinite(document.documentElement.scrollTop)) y = document.documentElement.scrollTop;
+      else if (document.body && typeof document.body.scrollTop === 'number' && isFinite(document.body.scrollTop)) y = document.body.scrollTop;
+      if (y !== null) return y > 0 ? y : 0;
+    } catch (error) {}
+    return 0;
+  }
+  function applyScroll(y) {
+    try {
+      if (typeof window.scrollTo === 'function') window.scrollTo(0, y);
+      else if (document.documentElement) document.documentElement.scrollTop = y;
+      else if (document.body) document.body.scrollTop = y;
+    } catch (error) {}
+  }
+  function restoreViewState(raw) {
+    var cleaned = sanitizeViewState(raw);
+    if (!cleaned) return null;
+    pendingScrollY = cleaned.scrollY;
+    lastSavedViewState = JSON.stringify(cleaned);
+    applyScroll(cleaned.scrollY);
+    return cleaned;
+  }
+  function saveViewState(nextState) {
+    if (!viewStateCap || viewStateCap.readOnly === true) return Promise.resolve(false);
+    var candidate = nextState === undefined ? { version: VIEW_STATE_VERSION, scrollY: currentScrollY() } : nextState;
+    var cleaned = sanitizeViewState(candidate);
+    if (!cleaned) return Promise.resolve(false);
+    var json = JSON.stringify(cleaned);
+    if (utf8Bytes(json) > viewStateByteLimit()) return Promise.resolve(false);
+    if (json === lastSavedViewState) return Promise.resolve(true);
+    lastSavedViewState = json;
+    return send('ui/set-view-state', { state: cleaned }, 5000).then(function () {
+      return true;
+    }).catch(function () {
+      lastSavedViewState = null;
+      return false;
+    });
+  }
+  function scheduleViewStateSave() {
+    if (!viewStateCap || viewStateCap.readOnly === true) return;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      saveTimer = null;
+      saveViewState();
+    }, 180);
+  }
   window.__mcpApps = {
     send: send,
     notify: notify,
@@ -218,7 +312,10 @@ const COMMON_JS = `
     fmtTime: fmtTime,
     fmtMs: fmtMs,
     extractPayload: extractPayload,
-    errorFromResult: errorFromResult
+    errorFromResult: errorFromResult,
+    sanitizeViewState: sanitizeViewState,
+    restoreViewState: restoreViewState,
+    saveViewState: saveViewState
   };
   window.addEventListener('message', function (event) {
     if (!acceptsHostMessage(event)) return;
@@ -226,7 +323,14 @@ const COMMON_JS = `
     if (typeof msg.method === 'string') {
       if (msg.method === 'ui/notifications/tool-result') {
         if (!msg.params || typeof msg.params !== 'object' || Array.isArray(msg.params)) return;
-        try { window.__mcpAppsRender(extractPayload(msg.params)); } catch (error) {
+        try {
+          window.__mcpAppsRender(extractPayload(msg.params));
+          if (pendingScrollY !== null) {
+            var restoreY = pendingScrollY;
+            pendingScrollY = null;
+            applyScroll(restoreY);
+          }
+        } catch (error) {
           var fallback = document.getElementById('render-error');
           if (fallback) { fallback.hidden = false; fallback.textContent = 'Could not render the result: ' + String(error && error.message ? error.message : error); }
         }
@@ -241,6 +345,7 @@ const COMMON_JS = `
     if (msg.error) entry.reject(new Error(msg.error && typeof msg.error === 'object' && typeof msg.error.message === 'string' ? msg.error.message : 'request failed'));
     else if (Object.prototype.hasOwnProperty.call(msg, 'result')) entry.resolve(msg.result);
   });
+  window.addEventListener('scroll', scheduleViewStateSave, { passive: true });
   window.addEventListener('DOMContentLoaded', function () {
     if (window.parent === window) document.documentElement.setAttribute('data-standalone', 'true');
     send('ui/initialize', {
@@ -248,7 +353,11 @@ const COMMON_JS = `
       appInfo: { name: 'mcp-aio-view', version: '${VIEW_VERSION}' },
       appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] }
     }, 1500).then(function (result) {
-      if (result && result.hostContext) applyTheme({ hostContext: result.hostContext });
+      if (result && result.hostCapabilities) acceptViewStateCapabilities(result.hostCapabilities);
+      if (result && result.hostContext) {
+        applyTheme({ hostContext: result.hostContext });
+        if (Object.prototype.hasOwnProperty.call(result.hostContext, 'viewState')) restoreViewState(result.hostContext.viewState);
+      }
       notify('ui/notifications/initialized', {});
     }).catch(function () {
       document.documentElement.setAttribute('data-standalone', 'true');

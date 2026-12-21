@@ -43,6 +43,7 @@ import {
   MCP_APPS_RESOURCE_DISPLAY_MODE_META,
   MCP_APPS_RESOURCES,
   MCP_APPS_SUPPORTED_DISPLAY_MODES,
+  MCP_APPS_TOOL_ENTRYPOINTS,
   mcpAppsAppOnlyMeta,
   mcpAppsAttachedMeta,
   mcpAppsDisplayModeMeta,
@@ -112,6 +113,20 @@ const EXPECTED_TOOL_URIS: Record<string, string> = {
   mcp_apps_status: MCP_APPS_RESOURCES.serverStatus,
   mcp_apps_diff: MCP_APPS_RESOURCES.diff,
   mcp_apps_budget: MCP_APPS_RESOURCES.budget,
+}
+
+// R427 / T155: only real tools whose View opens with `{}` (no required input)
+// declare `_meta.ui.entrypoints`.
+const EXPECTED_TOOL_ENTRYPOINTS: Record<string, Array<{ type: string }>> = {
+  mcp_apps_status: [{ type: 'global' }],
+  mcp_apps_budget: [{ type: 'global' }],
+  task_list: [{ type: 'global' }],
+  memory_list: [{ type: 'global' }],
+  skill_list: [{ type: 'global' }],
+  knowledge_vault_list: [{ type: 'global' }],
+  rag_collections: [{ type: 'global' }],
+  test_failures: [{ type: 'global' }],
+  sandbox_list: [{ type: 'global' }],
 }
 
 const FOCUSED_RESOURCE_CHECKS = [
@@ -212,9 +227,17 @@ function payloadOf(contentType: string, text: string): Record<string, unknown> {
 interface ToolDefinition {
   name: string
   description?: string
+  inputSchema?: { required?: string[]; [key: string]: unknown }
   outputSchema?: Record<string, unknown>
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
-  _meta?: { ui?: { resourceUri?: string; visibility?: string[] } }
+  _meta?: {
+    ui?: {
+      resourceUri?: string
+      visibility?: string[]
+      entrypoints?: Array<{ type?: unknown }>
+      [key: string]: unknown
+    }
+  }
 }
 
 interface ViewDocument {
@@ -231,6 +254,7 @@ interface ViewHarness {
   thirdPartyCalls: Array<{ data: any; targetOrigin: string }>
   selfCalls: Array<{ data: any; targetOrigin: string }>
   renderCalls: unknown[]
+  scrollCalls: Array<[number, number]>
   attrs: Record<string, string>
   windowStub: Record<string, any>
   dispatch: (type: string, event?: unknown) => void
@@ -251,6 +275,7 @@ function makeViewHarness(html: string, options: { standalone?: boolean } = {}): 
   const thirdPartyCalls: Array<{ data: any; targetOrigin: string }> = []
   const selfCalls: Array<{ data: any; targetOrigin: string }> = []
   const renderCalls: unknown[] = []
+  const scrollCalls: Array<[number, number]> = []
   const listeners: Record<string, Array<(event: any) => void>> = {}
   const attrs: Record<string, string> = {}
   const hostWindow = {
@@ -277,8 +302,12 @@ function makeViewHarness(html: string, options: { standalone?: boolean } = {}): 
     },
   }
   const windowStub: Record<string, any> = {
+    scrollY: 0,
     addEventListener(type: string, fn: (event: any) => void) {
       ;(listeners[type] ??= []).push(fn)
+    },
+    scrollTo(x: number, y: number) {
+      scrollCalls.push([x, y])
     },
     postMessage(data: unknown, targetOrigin: string) {
       selfCalls.push({ data, targetOrigin })
@@ -298,6 +327,7 @@ function makeViewHarness(html: string, options: { standalone?: boolean } = {}): 
     thirdPartyCalls,
     selfCalls,
     renderCalls,
+    scrollCalls,
     attrs,
     windowStub,
     dispatch(type, event) {
@@ -508,11 +538,49 @@ async function main(): Promise<void> {
     assert.equal(appsList.status, 200, 'tools/list with MCP Apps must answer 200')
     const appsTools = (appsList.result.tools ?? []) as ToolDefinition[]
     assert.equal(appsTools.length, 382, 'tools/list must keep 382 tools with MCP Apps')
+    assert.deepEqual(
+      Object.keys(MCP_APPS_TOOL_ENTRYPOINTS).sort(),
+      Object.keys(EXPECTED_TOOL_ENTRYPOINTS).sort(),
+      'entrypoint helper names must be the real tools that open a view with {}',
+    )
+    const entrypointTools = appsTools.filter((tool) => tool._meta?.ui?.entrypoints !== undefined)
+    assert.deepEqual(
+      entrypointTools.map((tool) => tool.name).sort(),
+      Object.keys(EXPECTED_TOOL_ENTRYPOINTS).sort(),
+      'only real entrypoint tools may declare _meta.ui.entrypoints',
+    )
     for (const tool of appsTools) {
+      const expectedEntrypoints = EXPECTED_TOOL_ENTRYPOINTS[tool.name ?? '']
+      if (expectedEntrypoints) {
+        assert.ok(tool._meta?.ui?.resourceUri, `${tool.name} entrypoint must point at a real view`)
+        assert.deepEqual(
+          tool._meta?.ui?.entrypoints,
+          expectedEntrypoints,
+          `${tool.name} must declare its real _meta.ui.entrypoints`,
+        )
+        const required = tool.inputSchema?.required
+        assert.ok(
+          required === undefined || required.length === 0,
+          `${tool.name} entrypoint must be callable with {} (no required inputs)`,
+        )
+        for (const entrypoint of tool._meta?.ui?.entrypoints ?? []) {
+          assert.equal(typeof entrypoint?.type, 'string', `${tool.name} entrypoint must be a typed object`)
+        }
+      } else {
+        assert.equal(
+          tool._meta?.ui?.entrypoints,
+          undefined,
+          `${tool.name ?? 'tool'} must not declare an entrypoint without a real {} call`,
+        )
+      }
+    }
+    for (const name of Object.keys(EXPECTED_TOOL_ENTRYPOINTS)) {
+      const entrypointCall = await callTool(name, {}, UI_CAPABILITIES)
+      assert.equal(entrypointCall.status, 200, `${name} entrypoint tool must answer tools/call with {}`)
       assert.equal(
-        (tool._meta?.ui as Record<string, unknown> | undefined)?.entrypoints,
+        entrypointCall.result.isError,
         undefined,
-        `${tool.name ?? 'tool'} must not add _meta.ui.entrypoints`,
+        `${name} entrypoint tool must open its view with {}: ${JSON.stringify(entrypointCall.result)}`,
       )
     }
     const assertDisplayModeMeta = (label: string, ui: Record<string, any> | undefined): void => {
@@ -828,8 +896,19 @@ async function main(): Promise<void> {
     )
     assert.deepEqual(
       mcpAppsAttachedMeta('task_list'),
-      { ui: { resourceUri: MCP_APPS_ATTACHED_TOOL_RESOURCE.task_list, visibility: ['model', 'app'] } },
-      'existing attached tool metadata must not change shape',
+      {
+        ui: {
+          resourceUri: MCP_APPS_ATTACHED_TOOL_RESOURCE.task_list,
+          visibility: ['model', 'app'],
+          entrypoints: [{ type: 'global' }],
+        },
+      },
+      'task_list metadata keeps visibility and declares its real R427 entrypoint',
+    )
+    assert.deepEqual(
+      mcpAppsAttachedMeta('knowledge_context'),
+      { ui: { resourceUri: MCP_APPS_ATTACHED_TOOL_RESOURCE.knowledge_context, visibility: ['model', 'app'] } },
+      'a tool with a required query argument gets no entrypoint',
     )
     for (const tool of appsTools) {
       const visibility = tool._meta?.ui?.visibility
@@ -1164,6 +1243,11 @@ async function main(): Promise<void> {
         offTools.filter((tool) => tool._meta?.ui?.resourceUri).length,
         0,
         'AGENT_ENV_MCP_APPS=off must strip every _meta.ui',
+      )
+      assert.equal(
+        JSON.stringify(offTools).includes('entrypoints'),
+        false,
+        'AGENT_ENV_MCP_APPS=off must strip _meta.ui.entrypoints too',
       )
       assert.equal(
         JSON.stringify(offTools).includes('ui://mcp-aio/'),
@@ -1579,6 +1663,262 @@ async function main(): Promise<void> {
           assert.equal(harness.api[name], undefined, `${uri} R415 case 3: view API must not expose ${name}`)
         }
         assert.equal(harness.thirdPartyCalls.length, 0, `${uri} R415 case 3: no file action may target a third party`)
+      }
+    }
+
+    // R427 / T155: opt-in view state (ext-apps v2.2.0). All eight views save
+    // small, versioned UI state through ui/set-view-state only when the host
+    // advertises hostCapabilities.viewState, restore it from
+    // hostContext.viewState, and ignore foreign, corrupt or oversized state.
+    {
+      const hostOrigin = 'https://host.example'
+      const waitForStateSave = () => new Promise<void>((resolve) => setTimeout(resolve, 260))
+      for (const [uri, view] of viewDocuments) {
+        assert.ok(view.html.includes('ui/set-view-state'), `${uri} R427: view must use ui/set-view-state for host state`)
+
+        // Save then restore round-trip through the real scroll event and the
+        // real initialize response. Unknown restored fields are dropped.
+        const saveHarness = makeViewHarness(view.html)
+        saveHarness.dispatch('DOMContentLoaded')
+        await flushMessages()
+        const saveInit = saveHarness.hostCalls.find((call) => call.data.method === 'ui/initialize')
+        assert.ok(saveInit, `${uri} R427: view must initialize before saving state`)
+        saveHarness.receive(
+          {
+            jsonrpc: '2.0',
+            id: saveInit.data.id,
+            result: {
+              protocolVersion: '2026-01-26',
+              hostCapabilities: { viewState: { maxBytes: 512 } },
+              hostContext: { theme: 'dark', viewState: null },
+            },
+          },
+          saveHarness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        saveHarness.windowStub.scrollY = 140
+        saveHarness.dispatch('scroll')
+        await waitForStateSave()
+        const saveCall = saveHarness.hostCalls.find((call) => call.data.method === 'ui/set-view-state')
+        assert.ok(saveCall, `${uri} R427: scroll must save view state when host supports viewState`)
+        assert.deepEqual(
+          JSON.parse(JSON.stringify(saveCall.data.params)),
+          { state: { version: 1, scrollY: 140 } },
+          `${uri} R427: saved state must be small, versioned and JSON-safe`,
+        )
+        assert.equal(saveCall.targetOrigin, hostOrigin, `${uri} R427: view state must target the pinned host origin`)
+        saveHarness.receive(
+          { jsonrpc: '2.0', id: saveCall.data.id, result: {} },
+          saveHarness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+
+        const restoreHarness = makeViewHarness(view.html)
+        restoreHarness.dispatch('DOMContentLoaded')
+        await flushMessages()
+        const restoreInit = restoreHarness.hostCalls.find((call) => call.data.method === 'ui/initialize')
+        assert.ok(restoreInit, `${uri} R427: view must initialize before restoring state`)
+        restoreHarness.receive(
+          {
+            jsonrpc: '2.0',
+            id: restoreInit.data.id,
+            result: {
+              protocolVersion: '2026-01-26',
+              hostCapabilities: { viewState: { maxBytes: 512 } },
+              hostContext: {
+                theme: 'dark',
+                viewState: { version: 1, scrollY: 140, extra: '<script>alert(1)</script>' },
+              },
+            },
+          },
+          restoreHarness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        assert.deepEqual(
+          restoreHarness.scrollCalls[0],
+          [0, 140],
+          `${uri} R427: host state must restore the saved scroll position`,
+        )
+        restoreHarness.receive(
+          { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { ok: true } } },
+          restoreHarness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        assert.equal(restoreHarness.renderCalls.length, 1, `${uri} R427: view must render after restoring state`)
+        assert.deepEqual(
+          restoreHarness.scrollCalls[restoreHarness.scrollCalls.length - 1],
+          [0, 140],
+          `${uri} R427: restored scroll position must be reapplied after render`,
+        )
+
+        // Read-only host state: restore works but the view must not write.
+        const readOnlyHarness = makeViewHarness(view.html)
+        readOnlyHarness.dispatch('DOMContentLoaded')
+        await flushMessages()
+        const readOnlyInit = readOnlyHarness.hostCalls.find((call) => call.data.method === 'ui/initialize')
+        assert.ok(readOnlyInit, `${uri} R427: read-only host state needs initialize`)
+        readOnlyHarness.receive(
+          {
+            jsonrpc: '2.0',
+            id: readOnlyInit.data.id,
+            result: {
+              protocolVersion: '2026-01-26',
+              hostCapabilities: { viewState: { maxBytes: 512, readOnly: true } },
+              hostContext: { theme: 'dark', viewState: { version: 1, scrollY: 55 } },
+            },
+          },
+          readOnlyHarness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        assert.deepEqual(readOnlyHarness.scrollCalls[0], [0, 55], `${uri} R427: read-only state still restores`)
+        readOnlyHarness.windowStub.scrollY = 99
+        readOnlyHarness.dispatch('scroll')
+        assert.equal(
+          await readOnlyHarness.api.saveViewState(),
+          false,
+          `${uri} R427: read-only host state must not save`,
+        )
+        assert.equal(
+          readOnlyHarness.hostCalls.some((call) => call.data.method === 'ui/set-view-state'),
+          false,
+          `${uri} R427: read-only host must receive no ui/set-view-state request`,
+        )
+
+        // Oversized serialized state is rejected before any request; an
+        // oversized scroll value is clamped into the small state.
+        const smallCapHarness = makeViewHarness(view.html)
+        smallCapHarness.dispatch('DOMContentLoaded')
+        await flushMessages()
+        const smallInit = smallCapHarness.hostCalls.find((call) => call.data.method === 'ui/initialize')
+        assert.ok(smallInit, `${uri} R427: small-cap harness needs initialize`)
+        smallCapHarness.receive(
+          {
+            jsonrpc: '2.0',
+            id: smallInit.data.id,
+            result: {
+              protocolVersion: '2026-01-26',
+              hostCapabilities: { viewState: { maxBytes: 20 } },
+              hostContext: { theme: 'dark', viewState: null },
+            },
+          },
+          smallCapHarness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        assert.equal(
+          await smallCapHarness.api.saveViewState({ version: 1, scrollY: 140 }),
+          false,
+          `${uri} R427: state over the host maxBytes must be rejected`,
+        )
+        assert.equal(
+          smallCapHarness.hostCalls.some((call) => call.data.method === 'ui/set-view-state'),
+          false,
+          `${uri} R427: oversized state must not be sent to the host`,
+        )
+        assert.deepEqual(
+          JSON.parse(JSON.stringify(smallCapHarness.api.sanitizeViewState({ version: 1, scrollY: 999999999999 }))),
+          { version: 1, scrollY: 10000000 },
+          `${uri} R427: oversized scroll position must be clamped`,
+        )
+
+        // Corrupt or foreign-version state is rejected and ignored; the view
+        // still renders normally with no error and no scroll change.
+        for (const corrupt of [
+          null,
+          'corrupt',
+          [],
+          { version: 2, scrollY: 40 },
+          { version: '1', scrollY: 40 },
+          { version: 1, scrollY: '40' },
+          { version: 1, scrollY: -1 },
+          { version: 1, scrollY: NaN },
+        ]) {
+          assert.equal(
+            smallCapHarness.api.sanitizeViewState(corrupt),
+            null,
+            `${uri} R427: corrupt or foreign state must be ignored`,
+          )
+        }
+        for (const badState of [{ version: 99, scrollY: 400 }, { version: 1, scrollY: '<img src=x>' }, 'corrupt']) {
+          const corruptHarness = makeViewHarness(view.html)
+          corruptHarness.dispatch('DOMContentLoaded')
+          await flushMessages()
+          const corruptInit = corruptHarness.hostCalls.find((call) => call.data.method === 'ui/initialize')
+          assert.ok(corruptInit, `${uri} R427: corrupt-state harness needs initialize`)
+          corruptHarness.receive(
+            {
+              jsonrpc: '2.0',
+              id: corruptInit.data.id,
+              result: {
+                protocolVersion: '2026-01-26',
+                hostCapabilities: { viewState: { maxBytes: 512 } },
+                hostContext: { theme: 'light', viewState: badState },
+              },
+            },
+            corruptHarness.hostWindow,
+            hostOrigin,
+          )
+          await flushMessages()
+          assert.equal(
+            corruptHarness.scrollCalls.length,
+            0,
+            `${uri} R427: corrupt or foreign-version state must not change scroll`,
+          )
+          corruptHarness.receive(
+            { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { ok: true } } },
+            corruptHarness.hostWindow,
+            hostOrigin,
+          )
+          await flushMessages()
+          assert.equal(corruptHarness.renderCalls.length, 1, `${uri} R427: view must still render after bad state`)
+        }
+
+        // Host without viewState support gets today's behaviour: no request,
+        // no error, no scroll change and the normal tool result still renders.
+        const noCapHarness = makeViewHarness(view.html)
+        noCapHarness.dispatch('DOMContentLoaded')
+        await flushMessages()
+        const noCapInit = noCapHarness.hostCalls.find((call) => call.data.method === 'ui/initialize')
+        assert.ok(noCapInit, `${uri} R427: no-cap harness needs initialize`)
+        noCapHarness.receive(
+          {
+            jsonrpc: '2.0',
+            id: noCapInit.data.id,
+            result: {
+              protocolVersion: '2026-01-26',
+              hostCapabilities: {},
+              hostContext: { theme: 'light' },
+            },
+          },
+          noCapHarness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        noCapHarness.windowStub.scrollY = 88
+        noCapHarness.dispatch('scroll')
+        assert.equal(
+          await noCapHarness.api.saveViewState(),
+          false,
+          `${uri} R427: host without viewState must not save`,
+        )
+        assert.equal(
+          noCapHarness.hostCalls.some((call) => call.data.method === 'ui/set-view-state'),
+          false,
+          `${uri} R427: host without viewState must receive no ui/set-view-state request`,
+        )
+        noCapHarness.receive(
+          { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { ok: true } } },
+          noCapHarness.hostWindow,
+          hostOrigin,
+        )
+        await flushMessages()
+        assert.equal(noCapHarness.renderCalls.length, 1, `${uri} R427: view still renders without view state support`)
+        assert.equal(noCapHarness.scrollCalls.length, 0, `${uri} R427: no saved state means no scroll change`)
       }
     }
 
