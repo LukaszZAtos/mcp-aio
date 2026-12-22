@@ -426,7 +426,7 @@ async function main(): Promise<void> {
         algorithm: 'sha256',
         toolDescriptionsDigest: 'a'.repeat(64),
         skillsDigest: 'b'.repeat(64),
-        toolCount: 385,
+        toolCount: 386,
         skillCount: 6,
       }),
     )
@@ -468,7 +468,7 @@ async function main(): Promise<void> {
       'agent-env-mcp-server-0.2.0.tgz',
       'nested/notes.txt',
     ])
-    assert.equal(generatedManifest.surface?.toolCount, 385)
+    assert.equal(generatedManifest.surface?.toolCount, 386)
     assert.equal(generatedManifest.surface?.toolDescriptionsDigest, 'a'.repeat(64))
     assert.equal(
       generatedManifest.keyId,

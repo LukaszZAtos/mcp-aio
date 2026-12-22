@@ -3543,6 +3543,9 @@ export function buildMcpServerInstance(
       throw new Error('Use tool_dispatch with a verified upstream tool name.')
     }
     return stores.upstreams.call(target, args, stores.config.toolTimeoutMs)
+  }, {
+    auditFile: join(stores.config.home, 'audit', 'bridge-audit.json'),
+    auditPathLabel: 'audit/bridge-audit.json',
   })
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined
   const mountedBridgeNames = new Set<string>(handlerRegistry.keys())

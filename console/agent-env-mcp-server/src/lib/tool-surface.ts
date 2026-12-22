@@ -88,6 +88,7 @@ const CORE_OVERRIDES: Record<string, string> = {
   tool_dispatch: 'Invoke one permitted tool by name with validated arguments.',
   code_mode_exec: 'Run several MCP tool calls in one code-mode turn and return selected fields.',
   submit_feedback: 'Report a blocked task, missing capability, bug or unclear documentation.',
+  mcp_bridge_audit: 'Audit bridged upstreams read-only: pinned hashes, fresh or stale cached tools/list, poisoning risks and changed, added or removed tools.',
 }
 
 /**
@@ -117,6 +118,10 @@ const META_GUIDANCE: Record<string, { when: string; alt: string }> = {
   submit_feedback: {
     when: 'a task was blocked or made harder and no other tool fixes it',
     alt: 'not other tasks (use tool_search for a missing capability)',
+  },
+  mcp_bridge_audit: {
+    when: 'you need drift or injection review of bridged upstreams',
+    alt: 'not to repin or remove them (use mcp_bridge_repin after review)',
   },
 }
 

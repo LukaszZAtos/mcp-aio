@@ -1,7 +1,7 @@
 # R189: red CI jobs on `main` — `Packed tarball` and `Dependency and surface scan`
 
 Date: 2026-12-18. Base: `main` at `ab12e72d` (R183) after `git pull --rebase origin main`.
-Version stays 0.1.72, 385 tools / 52 groups / 88 suites.
+Version stays 0.1.72, 386 tools / 52 groups / 88 suites.
 
 ## 1. `Packed tarball`
 

@@ -84,8 +84,8 @@ hashes matched:
 
 | Build | Tools | Groups | Full-profile `tools/list` | Prefix hashes matching |
 | --- | --- | --- | --- | --- |
-| Image (`mcp-aio-console:ci`) | 382 | 52 | 385 tools | 7/7 |
-| Local build (`console/dist-server`) | 382 | 52 | 385 tools | 7/7 |
+| Image (`mcp-aio-console:ci`) | 382 | 52 | 386 tools | 7/7 |
+| Local build (`console/dist-server`) | 382 | 52 | 386 tools | 7/7 |
 
 Job log lines (timestamps removed):
 
@@ -130,7 +130,7 @@ that stay red on the deploy credential: `Page against the repository` and
 
 Extended the `Install matrix` section in `console/docs/hosts/README.md`: the
 container is built and run in the `Host install matrix` job; the check compares
-385 tools in 52 groups and all 7 prefix hashes between the image and the local
+386 tools in 52 groups and all 7 prefix hashes between the image and the local
 build; a skip happens only on a runner without a Docker daemon and says so.
 
 ## 5. Gates
@@ -141,7 +141,7 @@ Local gates for R397:
 - `npm run lint` (console): exit 0 (`tsc --noEmit`)
 - `npm run build` (console): exit 0
 - `npm run verify:docs` (`agent-env-mcp-server`): exit 0
-- `MCP_AIO_DIR=. npm run check:facts` (root): exit 0, 0.1.74 with 385 tools in
+- `MCP_AIO_DIR=. npm run check:facts` (root): exit 0, 0.1.74 with 386 tools in
   52 groups, 20 hosts, 88 suites, 7 profiles
 - `npm run verify:generated` (console): exit 0, 9/9 artifacts fresh
 - `npm run security:scan` (console, after rebase on origin): exit 0, high=0

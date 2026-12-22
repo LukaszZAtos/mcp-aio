@@ -5,7 +5,7 @@
 main`; R287 / T75 is `5060fcb8` and `b29d7594`), rebased onto `83fddf32` (R290
 / T79 and R291 baseline refresh) before push. Gates below ran on the rebased
 tree.
-**Facts:** console 0.1.72; 385 tools / 52 groups / 88 suites / 7 profiles / 20
+**Facts:** console 0.1.72; 386 tools / 52 groups / 88 suites / 7 profiles / 20
 hosts / 6 languages. No version bump, no new MCP tool, no new suite, no tool
 name or argument change.
 
@@ -97,9 +97,9 @@ Run from `console/` unless shown otherwise:
 - `npm test` — exit 0 (all 88 suites, including the focused suite).
 - `npm run lint` (`tsc --noEmit`) — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (29 files, 171
-  links, 59 anchors; console 385 tools in 52 groups, 88 suites).
+  links, 59 anchors; console 386 tools in 52 groups, 88 suites).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (`facts match: 0.1.72
-  with 385 tools in 52 groups, 88 test suites, 7 client profiles`).
+  with 386 tools in 52 groups, 88 test suites, 7 client profiles`).
 - `npm run security:scan` — exit 0 (`high=0 medium=85 files=320 packages=391`,
   `poisoningTools=382 poisoningSkills=6 poisoningBlocking=0`, surface pin and
   manifest match). The extra medium item is the R290

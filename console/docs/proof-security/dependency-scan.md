@@ -10,15 +10,15 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 114 |
+| Medium findings | 115 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 400 |
-| Source lines scanned | 202480 |
-| `server.registerTool(` registrations | 268 |
-| `fetch(` call sites | 126 |
+| Source files scanned | 402 |
+| Source lines scanned | 203702 |
+| `server.registerTool(` registrations | 269 |
+| `fetch(` call sites | 131 |
 | `shell: false` occurrences | 28 |
 | Files importing `node:child_process` | 53 |
 
@@ -125,6 +125,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/mcp-conformance-audit.mts:423,427,447` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/memory-load.mts:151,288` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/p8-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/proof-r456-bridge-audit.mts:154,247` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/protocol-proof.mts:90` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r327-check.mts:106` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r327-look-pass.mts:149` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -162,15 +163,15 @@ of behaviour with a reason, never a blocklist by tool name or ID.
 
 | Surface | Scanned | Blocking | Warnings |
 | --- | ---: | ---: | ---: |
-| Tool descriptions | 385 | 0 | 0 |
+| Tool descriptions | 386 | 0 | 0 |
 | Skill texts | 7 | 0 | 0 |
 | Bridge-pinned tools | 0 | 0 | 0 |
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`).
 
-- Tool descriptions digest: `830bf355aaf63e7f531f8e4eb2fd838dbb410e85295868e054e789e52eb369a9`
-- Skill texts digest: `78909cee43b8bb30040fb47b6e7b48c78304965ca247feaa3f0f1dacec848a7c`
+- Tool descriptions digest: `5b9585e6e8b50ea2a69920119d494615776ef37faed5da4935feb2c4092afe74`
+- Skill texts digest: `e0f756aae8c0e3ee309ccea56b1ed22b94e8fc51870ece7ba62e1544f0e484b1`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface
 - Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)

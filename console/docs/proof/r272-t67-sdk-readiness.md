@@ -149,7 +149,7 @@ cd /tmp/t67-260 && ./node_modules/.bin/tsc --noEmit --strict --target ES2022 --m
   `tsc --strict` type check of the 2.6 API exit 0.
 - No repo source, test, `package.json`, lockfile or version change: `git diff
   --stat` lists only the readiness doc, this proof and the CHANGELOG entry.
-  Suites are unaffected (88 suites, 385 tools, 52 groups, 7 profiles, 20 hosts
+  Suites are unaffected (88 suites, 386 tools, 52 groups, 7 profiles, 20 hosts
   unchanged); full `npm test` not run because no source changed.
 - `verify:docs`: see final gate output in the commit report.
 - `check:facts`: see final gate output in the commit report.

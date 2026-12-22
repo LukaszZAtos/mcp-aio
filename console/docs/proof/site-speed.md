@@ -9,7 +9,7 @@ feature commit; the conflict was text-only in
 `console/docs/proof-security/dependency-scan.md` and was resolved by running
 `npm run security:scan` again. Console version stays **0.1.75** (no bump, publish, tag, force push or
 release). No product code, server, budget, threshold, workflow, tool, host,
-profile or suite change: 385 tools in 52 groups, 20 hosts, 7 profiles, 88 test
+profile or suite change: 386 tools in 52 groups, 20 hosts, 7 profiles, 88 test
 suites. The companion context-cost section is recorded in
 `console/docs/proof/site-context-cost.md`.
 
@@ -54,7 +54,7 @@ The section reports the R417b proof honestly:
   `367.73 ms–604.48 ms`, and failed `callP95RegressionPct` with exit `1`.
 - **Docs link:** `console/docs/timing-gates.md` (no live console URL exists);
   proof link points at `console/docs/proof/r417b-p95-steady.md`.
-- **Footer snapshot:** `v0.1.75 · 385 tools in 52 groups · 88 suites · 20 hosts
+- **Footer snapshot:** `v0.1.75 · 386 tools in 52 groups · 88 suites · 20 hosts
   · 7 profiles`.
 
 ## Generated data and drift gate
@@ -146,7 +146,7 @@ Local runs on the tree built after the final section fix (2026-12-21).
 | `cd console && npm run build` | exit 0 |
 | `cd console && npm run i18n:gate` | exit 0 (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 (29 files, 171 links, 27 numbers, 88 tools/88 registered) |
-| root `npm run check:facts` | exit 0 (0.1.75, 385 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
+| root `npm run check:facts` | exit 0 (0.1.75, 386 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
 | `cd console && npm run verify:generated` | exit 0; **17/17** artifacts fresh, including `site-speed` and upstream `profile-token-cost` |
 | `cd console && npm run security:scan` | exit 0; high=0 medium=114 files=394 packages=391 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `git diff --check` | exit 0 |

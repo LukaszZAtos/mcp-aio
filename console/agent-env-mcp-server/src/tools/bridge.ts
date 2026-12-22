@@ -1,11 +1,21 @@
+import { join } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { auditBridgeUpstreams } from '../lib/bridge-audit.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { bridgeServersForModel, type McpBridgeService } from '../store/bridge.js'
+import { TOOL_GROUPS } from './env.js'
+
+export interface BridgeToolOptions {
+  auditFile?: string
+  auditPathLabel?: string
+  knownTools?: string[]
+}
 
 export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
   upstream?: (serverId: string, tool: string, args: Record<string, unknown>) => Promise<{ data: unknown; isError: boolean }>,
+  options?: BridgeToolOptions,
 ): void {
   server.registerTool(
     'mcp_bridge_list',
@@ -155,6 +165,44 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
           exposeNativeTools: args.exposeNativeTools,
         })
         return okJson({ server: bridgeServersForModel([updated])[0] })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'mcp_bridge_audit',
+    {
+      title: 'Audit bridged external MCP upstreams read-only',
+      description:
+        'Audit configured bridged MCP upstreams read-only: list pinned hashes, fetch fresh or cached tools/list, scan tool descriptions and server instructions for poisoning, and diff new, removed or changed tools. When to use: you need drift or injection review of bridged upstreams; not to repin, remove or call upstreams (use mcp_bridge_repin after review). Returns: compact summary by default, detail "full" for everything; side effects: writes the full audit log under the audit path only, never changes pins, removes or calls an upstream.',
+      inputSchema: z.object({
+        serverId: z.string().min(1).max(80).optional().describe('Audit only this bridged server ID; omit to audit every configured upstream'),
+        detail: z.enum(['compact', 'full']).default('compact').describe('compact summary (risk lines and drift) or full (all tools, hashes, instructions and findings)'),
+        refresh: z.boolean().default(true).describe('Try a fresh tools/list; false reads the cached copy only'),
+        timeoutMs: z.number().int().min(500).max(30_000).default(5_000).describe('Per-upstream live fetch timeout in milliseconds'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const report = await auditBridgeUpstreams(
+          {
+            list: () => bridge.list(),
+            probe: (record, probeOptions) => bridge.probeForAudit(record, probeOptions),
+            auditFile: options?.auditFile ?? join(process.cwd(), 'audit', 'bridge-audit.json'),
+            auditPathLabel: options?.auditPathLabel ?? 'audit/bridge-audit.json',
+            knownTools: options?.knownTools ?? TOOL_GROUPS.flatMap((group) => group.tools),
+          },
+          {
+            ...(args.serverId ? { serverId: args.serverId } : {}),
+            detail: args.detail,
+            refresh: args.refresh,
+            timeoutMs: args.timeoutMs,
+          },
+        )
+        return okJson(report)
       } catch (error) {
         return fail(describeError(error))
       }

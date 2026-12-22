@@ -1,7 +1,7 @@
 # R156 proof — `agentenv://setup` in the standalone package
 
 Date: 2026-12-18. Console version stays `0.1.72`, the standalone package stays
-`0.2.0`; 385 tools in 52 groups, 88 suites, no new dependency, no new tool, no
+`0.2.0`; 386 tools in 52 groups, 88 suites, no new dependency, no new tool, no
 publish. No tokens appear below.
 
 ## What changed
@@ -68,7 +68,7 @@ publish. No tokens appear below.
 | `cd console && npx tsx tests/server-card.test.ts` | pass, includes R144 card `_meta` and console `agentenv://setup` |
 | `cd console && npx tsx tests/site-start-data.test.ts` | pass |
 | `cd console && npx tsx tests/site-gallery-data.test.ts` | pass |
-| `npm run check:facts` (repo root) | pass, `0.1.72`, 385 tools / 52 groups / 88 suites / 7 client profiles |
+| `npm run check:facts` (repo root) | pass, `0.1.72`, 386 tools / 52 groups / 88 suites / 7 client profiles |
 | `cd console && npm run security:scan` | pass, `high=0 medium=74 files=281 packages=391`, fresh `dependency-scan.md` |
 
 ## CI

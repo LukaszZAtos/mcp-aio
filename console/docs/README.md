@@ -12,6 +12,7 @@ scripts and tests, with the real commands and limits.
 | [contributing.md](contributing.md) | Add a tool or a host, change a number, frozen probes, prefix hashes, limits never to change and the local command order before a push |
 | [research/federation-brief.md](research/federation-brief.md) | Federation of outside MCP servers behind one URL: upstream model, security, KPI impact, paths A and B, and the R352–R357 plan (R351 / T109) |
 | [hosts/README.md](hosts/README.md) | Host configurations, `setup`, `config <host>` and OAuth |
+| [upstream-probes.md](upstream-probes.md) | Federation probes, failure codes, approval, live upstream checks and the read-only `mcp_bridge_audit` report |
 | [host-matrix.md](host-matrix.md) | Host versions, extension support, checked dates and refresh checklist |
 | [timing-gates.md](timing-gates.md) | Startup, memory and p95 gates, sample policy and threshold rule |
 | [mcp-conformance.md](mcp-conformance.md) | Official MCP conformance audit and expected-failure baseline |

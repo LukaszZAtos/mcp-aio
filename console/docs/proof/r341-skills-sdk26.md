@@ -5,7 +5,7 @@ Date: 2026-12-19. Started from `main` at `387033d6` after
 (`_unused-keys.mjs` and `console/p3/` stay untracked and untouched). Product
 version stays **0.1.72**; no npm publish, tag, force push, tool/schema/count
 change or threshold change (cold start gate 675 ms, Lighthouse and p95 stay as
-they are). The surface stays 385 tools in 52 groups, 88 suites, 7 client
+they are). The surface stays 386 tools in 52 groups, 88 suites, 7 client
 profiles, 20 hosts and 6 languages.
 
 ## Package and lock check before change
@@ -145,7 +145,7 @@ events-extension.test.ts: failed AssertionError [ERR_ASSERTION]: events/poll wit
 | `cd agent-env-mcp-server && npm run build` | PASS: exit 0 |
 | `cd agent-env-mcp-server && npm test` | PASS: exit 0 (build, 42 gate tests, verify:registry, verify:docs, smoke `557 passed, 0 failed`) |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS: 29 files, 171 links, 59 anchors, every link/anchor/number matches |
-| `npm run check:facts` (repo root) | PASS: 0.1.72, 385 tools / 52 groups / 88 suites / 7 profiles; generated data fresh |
+| `npm run check:facts` (repo root) | PASS: 0.1.72, 386 tools / 52 groups / 88 suites / 7 profiles; generated data fresh |
 | `cd console && npm run security:scan` | PASS: high=0 medium=96 files=334 packages=391 poisoningBlocking=0 surfacePin=match |
 | `cd console && npm run verify:generated` | PASS: 6/6 artifacts fresh after `src/build-id.ts` refresh (`d39b65e4f8fd0c0c`) |
 | `git diff --check` | PASS: exit 0 |

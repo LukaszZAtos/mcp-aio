@@ -170,6 +170,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
       'mcp_bridge_list',
       'mcp_bridge_add',
       'mcp_bridge_sync',
+      'mcp_bridge_audit',
       'mcp_bridge_call',
       'mcp_bridge_toggle',
       'mcp_bridge_repin',

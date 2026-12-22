@@ -44,6 +44,7 @@ const EXTERNAL_CONTENT_TOOLS = new Set([
   'http_request',
   'tool_search',
   'mcp_bridge_call',
+  'mcp_bridge_audit',
   'agent_inbox',
   'artifact_list',
   'artifact_read',

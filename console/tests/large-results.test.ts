@@ -1616,7 +1616,7 @@ async function main(): Promise<void> {
       tools: Array<{ name: string; policy: { action: string; riskLevel: string }; stats: unknown }>
       groups: Array<{ group: string; tools: string[] }>
     }
-    assert.equal(catalogBody.tools.length, 385, 'the catalog keeps all 385 tools')
+    assert.equal(catalogBody.tools.length, 386, 'the catalog keeps all 386 tools')
     assert.equal(catalogBody.groups.length, 52, 'the catalog keeps all 52 groups')
     const sandbox = catalogBody.tools.find((tool) => tool.name === 'sandbox_exec')
     assert.equal(sandbox?.policy.action, 'require_approval', 'policies are still evaluated for every tool')

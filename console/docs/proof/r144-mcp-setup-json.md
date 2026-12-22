@@ -1,6 +1,6 @@
 # R144 proof — public `/.well-known/mcp-setup.json` recipe
 
-Date: 2026-12-17. Version stays 0.1.72, 385 tools in 52 groups, 88 suites, no
+Date: 2026-12-17. Version stays 0.1.72, 386 tools in 52 groups, 88 suites, no
 new dependency, no new tool, no site change. No tokens appear below.
 
 ## What changed
@@ -47,7 +47,7 @@ new dependency, no new tool, no site change. No tokens appear below.
 | `cd console && npx tsx tests/playbooks.test.ts` | pass |
 | `cd console && npm run i18n:gate` | pass, OK (103 UI files + server files) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass, 29 files |
-| `npm run check:facts` (root) | pass, 385 tools / 52 groups / 88 suites / 0.1.72 |
+| `npm run check:facts` (root) | pass, 386 tools / 52 groups / 88 suites / 0.1.72 |
 | `cd console && npm run security:scan` | pass, high=0 medium=73 files=280 packages=391, fresh `docs/proof-security/dependency-scan.md` |
 | `npm run build` (root) | pass |
 | `cd console && npm run build` | pass |

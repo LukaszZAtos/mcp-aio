@@ -5,7 +5,7 @@ description: "Use MCP AIO (hosted endpoint https://mcp.zielu.uk/mcp?profile=gate
 
 # MCP AIO agent skill
 
-MCP AIO is an all-in-one Model Context Protocol (MCP) server. One endpoint gives an agent memory, skills, workspace files, git, tests, a sandbox, web access, RAG, multi-agent orchestration, Docker and Cloudflare hosting, and an audit trail. The current server has 385 tools in 52 groups and 7 profiles.
+MCP AIO is an all-in-one Model Context Protocol (MCP) server. One endpoint gives an agent memory, skills, workspace files, git, tests, a sandbox, web access, RAG, multi-agent orchestration, Docker and Cloudflare hosting, and an audit trail. The current server has 386 tools in 52 groups and 7 profiles.
 
 Use this skill at the start of every session where MCP AIO is connected.
 
@@ -21,7 +21,7 @@ Use this skill at the start of every session where MCP AIO is connected.
 
 ### Local stdio
 
-Full MCP AIO (385 tools) from a checkout. Build once from the repository root:
+Full MCP AIO (386 tools) from a checkout. Build once from the repository root:
 
 ```sh
 cd console && npm ci && npm run build:server
@@ -63,13 +63,13 @@ Start with `gateway` and widen only when a task needs it. Select a profile with 
 
 | Profile | Tools | Best for |
 | --- | ---: | --- |
-| `gateway` | 5 | Default. `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec` and `submit_feedback` reach all 385 tools with the smallest context cost. |
+| `gateway` | 5 | Default. `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec` and `submit_feedback` reach all 386 tools with the smallest context cost. |
 | `minimal` | 21 | Small core set: environment, capability lookup, memory, skills and sources. |
 | `coding` | 40 | Files, git, tests, sandbox, memory, skills and artifacts. |
 | `orchestrator` | 58 | Multi-agent work: tasks, goals, graph, handovers and coordination. |
 | `research` | 180 | RAG, web, HTTP, sources, prompts, reflections and artifacts. |
-| `ops` | 227 | Operations: traces, workflows, automations, processes, SQLite, MCP bridge and governance. |
-| `full` | 385 | Every tool directly. Use only when repeated discovery costs more than the schema. |
+| `ops` | 228 | Operations: traces, workflows, automations, processes, SQLite, MCP bridge and governance. |
+| `full` | 386 | Every tool directly. Use only when repeated discovery costs more than the schema. |
 
 A token can be locked to a profile or group list. The server then clamps the requested profile and sends `X-MCP-Token-Policy-Clamped: true`. An unknown profile returns HTTP 400 with `PROFILE_UNKNOWN`; it does not fall back to `full`.
 

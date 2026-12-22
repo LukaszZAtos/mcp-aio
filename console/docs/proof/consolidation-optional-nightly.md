@@ -1,6 +1,6 @@
 # Optional nightly capabilities consolidated into main
 
-All capabilities ported from `nightly` are opt-in and leave the default console UI, views, themes, languages, version and tool surface unchanged (0.1.72, 385 tools, 52 groups, 7 profiles, 88 suites).
+All capabilities ported from `nightly` are opt-in and leave the default console UI, views, themes, languages, version and tool surface unchanged (0.1.72, 386 tools, 52 groups, 7 profiles, 88 suites).
 
 ## Flags
 

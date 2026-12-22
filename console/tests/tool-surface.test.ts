@@ -151,7 +151,7 @@ async function freshSurfaceClient(base: string): Promise<string> {
 async function main(): Promise<void> {
   const { TOOL_GROUPS } = await import('../agent-env-mcp-server/src/tools/env.js')
   const builtins = TOOL_GROUPS.flatMap(group => group.tools)
-  assert.equal(new Set(builtins).size, 385)
+  assert.equal(new Set(builtins).size, 386)
   const [github, wiki] = resolveUpstreamNames([
     { name: 'wiki', tools: [{ name: 'search' }] },
     { name: 'github', tools: ['create_issue', 'search', 'search', 'search__2'].map(name => ({ name })) },
@@ -361,7 +361,7 @@ async function main(): Promise<void> {
 
     // 6b. R423 / T151: retry-safety fields match the exact @ai-sdk/mcp 2.0.120
     // rule (annotations.readOnlyHint === true || annotations.idempotentHint === true),
-    // the spec field spellings, and the generated Retry safety text for all 385 tools.
+    // the spec field spellings, and the generated Retry safety text for all 386 tools.
     const retryText: Record<string, string> = {
       safe_read_only: 'Retry safety: safe_read_only.',
       safe_idempotent: 'Retry safety: safe_idempotent (same arguments have no extra effect).',
@@ -407,8 +407,19 @@ async function main(): Promise<void> {
       `Retry safety text must match the @ai-sdk/mcp 2.0.120 rule and annotation pair; fix: ${badRetryLabels.join(', ')}`,
     )
     assert.deepEqual(destructiveReadOnly, [], `read-only tools must not be destructive; fix: ${destructiveReadOnly.join(', ')}`)
-    assert.deepEqual(retryCounts, { safe_read_only: 177, safe_idempotent: 108, never_retry: 100 })
-    assert.equal(tools.length, 385, 'full profile must keep 385 tools')
+    assert.deepEqual(retryCounts, { safe_read_only: 178, safe_idempotent: 108, never_retry: 100 })
+    assert.equal(tools.length, 386, 'full profile must keep 386 tools')
+    const auditSurface = byName.get('mcp_bridge_audit')
+    assert.ok(auditSurface, 'mcp_bridge_audit must be listed in the full profile')
+    assert.equal(Object.keys(auditSurface.inputSchema?.properties ?? {}).length, 4, 'mcp_bridge_audit keeps 4 flat parameters')
+    assert.deepEqual(auditSurface.annotations, {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    })
+    assert.match(String(auditSurface.description), /pinned hashes/)
+    assert.match(String(auditSurface.description), /mcp_bridge_repin/)
     for (const [name, annotations] of Object.entries(RETRY_SAFETY_FROZEN_EXCEPTIONS)) {
       const tool = byName.get(name)
       assert.ok(tool, `pinned retry-safety exception ${name} disappeared`)
@@ -656,13 +667,13 @@ async function main(): Promise<void> {
     // is refreshed on purpose with: npx tsx scripts/host-schema-scan.mts --write
     const hostSchemaReport = await readFile(new URL('../docs/host-schema-scan.md', import.meta.url), 'utf8')
     const freshHostSchema = scanHostSchemas(tools)
-    assert.equal(tools.length, 385, 'host-schema scan must cover the 385-tool surface')
+    assert.equal(tools.length, 386, 'host-schema scan must cover the 386-tool surface')
     assert.equal(freshHostSchema.summary.tools, tools.length, 'host-schema scan summary tool count must match the surface')
-    assert.ok(hostSchemaReport.includes('| Tools scanned | 385 |'), 'host-schema report must exist and cover 385 tools')
+    assert.ok(hostSchemaReport.includes('| Tools scanned | 386 |'), 'host-schema report must exist and cover 386 tools')
     assert.equal(
       hostSchemaReport,
       renderHostSchemaReport(freshHostSchema),
-      'host-schema report differs from a fresh scan of the live 385-tool surface; refresh with: cd console && npx tsx scripts/host-schema-scan.mts --write',
+      'host-schema report differs from a fresh scan of the live 386-tool surface; refresh with: cd console && npx tsx scripts/host-schema-scan.mts --write',
     )
 
     console.log(

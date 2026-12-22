@@ -25850,8 +25850,8 @@
       ]
     },
     "ops": {
-      "count": 227,
-      "hash": "3b678debac36a9018dd7c42b71f57aca4b70eb3e1d362cc67ca79376bd688693",
+      "count": 228,
+      "hash": "eace9d30311756c881373afeea23a397d093de568b894d94613f0c2383f83373",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -34724,6 +34724,86 @@
           }
         },
         {
+          "name": "mcp_bridge_audit",
+          "title": "Audit bridged external MCP upstreams read-only",
+          "description": "Audit bridged upstreams read-only: pinned hashes, fresh or stale cached tools/list, poisoning risks and changed, added or removed tools. When to use: you need drift or injection review of bridged upstreams; not to repin or remove them (use mcp_bridge_repin after review). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "detail": {
+                "default": "compact",
+                "description": "compact summary (risk lines and drift) or full (all tools, hashes, instructions and findings)",
+                "enum": [
+                  "compact",
+                  "full"
+                ],
+                "type": "string"
+              },
+              "refresh": {
+                "default": true,
+                "description": "Try a fresh tools/list; false reads the cached copy only",
+                "type": "boolean"
+              },
+              "serverId": {
+                "description": "Audit only this bridged server ID; omit to audit every configured upstream Minimum length: 1. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "timeoutMs": {
+                "default": 5000,
+                "description": "Per-upstream live fetch timeout in milliseconds Minimum value: 500. Maximum value: 30000.",
+                "maximum": 30000,
+                "minimum": 500,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
           "name": "mcp_bridge_call",
           "title": "Invoke a tool on a bridged external MCP server",
           "description": "Forward a tool call to. When to use: run action; not other tasks (use mcp_bridge_add). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
@@ -42068,8 +42148,8 @@
       ]
     },
     "full": {
-      "count": 385,
-      "hash": "73c3d0a0b62cffb66cbaceb3dcd7cb774a7f569e970d45c7fe504befdfe3f487",
+      "count": 386,
+      "hash": "cdf11d2b77d7b361843299f9b85f1ac6dbf942eae65f43aaa514bc3dde6f97a9",
       "tools": [
         {
           "name": "agent_activity",
@@ -57298,6 +57378,86 @@
             "idempotentHint": false,
             "openWorldHint": true,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "mcp_bridge_audit",
+          "title": "Audit bridged external MCP upstreams read-only",
+          "description": "Audit bridged upstreams read-only: pinned hashes, fresh or stale cached tools/list, poisoning risks and changed, added or removed tools. When to use: you need drift or injection review of bridged upstreams; not to repin or remove them (use mcp_bridge_repin after review). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "detail": {
+                "default": "compact",
+                "description": "compact summary (risk lines and drift) or full (all tools, hashes, instructions and findings)",
+                "enum": [
+                  "compact",
+                  "full"
+                ],
+                "type": "string"
+              },
+              "refresh": {
+                "default": true,
+                "description": "Try a fresh tools/list; false reads the cached copy only",
+                "type": "boolean"
+              },
+              "serverId": {
+                "description": "Audit only this bridged server ID; omit to audit every configured upstream Minimum length: 1. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "timeoutMs": {
+                "default": 5000,
+                "description": "Per-upstream live fetch timeout in milliseconds Minimum value: 500. Maximum value: 30000.",
+                "maximum": 30000,
+                "minimum": 500,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {

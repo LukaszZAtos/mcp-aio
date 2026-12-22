@@ -1,6 +1,6 @@
 # R239 bug hunt — new code R223–R236 — proof
 
-Date: 2026-12-19. Branch: `main`. Version unchanged: `0.1.72`, 385 tools in
+Date: 2026-12-19. Branch: `main`. Version unchanged: `0.1.72`, 386 tools in
 52 groups, 88 suites, 7 client profiles, 20 hosts. No threshold, ranking,
 limit-set, profile, version or tool-surface change.
 
@@ -40,7 +40,7 @@ limit-set, profile, version or tool-surface change.
 | `cd console && npm run lint` | exit 0 (`tsc --noEmit`) |
 | `cd console && npm run build` | exit 0 (`build:server wrote dist-server/`) |
 | `cd console && npm run security:scan` | exit 0: high=0 medium=80 files=315 packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
-| `MCP_AIO_DIR=$PWD npm run check:facts` | exit 0: 0.1.72 with 385 tools in 52 groups, 88 test suites, 7 client profiles (local checkout) |
+| `MCP_AIO_DIR=$PWD npm run check:facts` | exit 0: 0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles (local checkout) |
 | `cd agent-env-mcp-server && npm test` | exit 0: 557 passed, 0 failed |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: links, anchors, registry numbers, console catalogue and unpublished versions agree |
 | `cd console && npm test` | exit 0: all test files in the test script pass (run in batches; no failure) |

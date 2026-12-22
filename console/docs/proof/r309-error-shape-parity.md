@@ -3,7 +3,7 @@
 Date: 2026-12-19. Started from `main` at `0c5b5eef` after
 `git pull --rebase origin main`; rebased onto `d04e42b2` before push (upstream
 R306, R307, R308 and two catalog/ranking commits, all kept). Version stays 0.1.72;
-385 tools in 52 groups, 88 test suites, 7 client profiles. No version bump, no
+386 tools in 52 groups, 88 test suites, 7 client profiles. No version bump, no
 threshold, `tools/list` shape, conformance baseline, git tool, console route
 path, workflow, `context-cost-check.mts` or context-cost hash changed. No
 decision from Lukasz was needed.
@@ -151,13 +151,13 @@ TRANSPORT CONFORMANCE SUITE PASSED
 
 - `cd console && npx tsx tests/transport-conformance.test.ts` -> exit 0; 5
   `R309 parity` lines printed; `TRANSPORT CONFORMANCE SUITE PASSED`.
-- `cd console && npm test` -> exit 0 (88 suites stay 88, 385 tools / 52 groups).
+- `cd console && npm test` -> exit 0 (88 suites stay 88, 386 tools / 52 groups).
 - `cd console && npm run lint` (`tsc --noEmit`) -> exit 0.
 - `cd agent-env-mcp-server && node scripts/verify-docs.mjs` -> exit 0.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (`0.1.72 with 385
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (`0.1.72 with 386
   tools in 52 groups, 88 test suites, 7 client profiles`).
 - `cd console && npm run security:scan` -> exit 0 after the rebase onto
-  `d04e42b2` (`high=0 medium=90 files=325 packages=391`, poisoning 385 tools /
+  `d04e42b2` (`high=0 medium=90 files=325 packages=391`, poisoning 386 tools /
   6 skills / 0 blocking, `surfacePin=match surfaceManifest=match`).
 - `cd console && npx tsx scripts/context-cost-check.mts --live` -> exit 0; 7
   profiles byte-identical across repeat and restart, tokens and prefix hashes

@@ -9,7 +9,7 @@
 This is a one-time sweep, not a CI gate. Decision D15 (whether a conformance
 job runs in CI, and whether it blocks) stays open. No workflow, threshold,
 gate, ranking, frozen set, product tool, profile or version changed. No
-fixture tool was added to the 385-tool catalogue. R278 did not edit the audit
+fixture tool was added to the 386-tool catalogue. R278 did not edit the audit
 helper `console/scripts/mcp-conformance-audit.mts` or the T66
 expected-failures baseline. R291 reran the pinned suite on current `main` and
 refreshed the baseline to the one remaining failure; the helper format,
@@ -145,7 +145,7 @@ R278 extends the audit-only adapter
 tools: `greet` (sync-only), `slow_compute`, `failing_job`,
 `protocol_error_job`, `confirm_delete`, `multi_input` and
 `test_tool_with_task`. The tools are registered only when
-`AGENT_ENV_CONFORMANCE_FIXTURES=1` and are not in the 385-tool product
+`AGENT_ENV_CONFORMANCE_FIXTURES=1` and are not in the 386-tool product
 catalogue.
 
 How the fixtures use the real product surface:
@@ -299,7 +299,7 @@ baseline.
   2/2; auth dpop draft 0/0 with 3 skips. Artifacts under
   `/tmp/mcp-conformance-ext-r278/`.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (0.1.72, 385 tools in 52
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (0.1.72, 386 tools in 52
   groups, 88 test suites, 7 profiles; npm package remains 0.2.0 = 88/22).
 - `cd console && npm run lint` (`tsc --noEmit`): exit 0.
 

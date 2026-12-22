@@ -44,6 +44,19 @@ export interface BridgedToolMeta {
   schemaHash?: string
 }
 
+/** R456: read-only audit probe keeps the raw description for hidden-character scanning. */
+export interface BridgeAuditProbeTool {
+  rawName: string
+  rawDescription: string
+  normalized: BridgedToolMeta
+  neutralization: DiscoveryNeutralizationFinding[]
+}
+
+export interface BridgeAuditProbeResult {
+  tools: BridgeAuditProbeTool[]
+  instructions: string | null
+}
+
 export interface BridgedServerRecord {
   id: string
   name: string
@@ -107,6 +120,34 @@ export function computeToolSchemaHash(tool: {
 
 export function computeServerToolsFingerprint(toolHashes: Record<string, string>): string {
   return createHash('sha256').update(canonicalJson(toolHashes)).digest('hex')
+}
+
+/** R456: one normalization path for sync and audit probes. */
+function normalizeIncomingTool(
+  rawName: string,
+  rawDescription: string,
+  rawSchema: Record<string, unknown> | undefined,
+  index: number,
+  findings: DiscoveryNeutralizationFinding[],
+): BridgedToolMeta {
+  const nameResult = neutralizeDiscoveryName(rawName, `tools[${index}].name`)
+  if (nameResult.finding) findings.push(nameResult.finding)
+  const descriptionResult = neutralizeDiscoveryText(
+    redactText(rawDescription),
+    `tools[${index}].description`,
+  )
+  if (descriptionResult.finding) findings.push(descriptionResult.finding)
+  const cleanSchema = rawSchema
+    ? neutralizeDiscoveryValue(rawSchema, `tools[${index}].inputSchema`, findings)
+    : undefined
+  const meta: BridgedToolMeta = {
+    name: nameResult.text,
+    ...(nameResult.text !== rawName ? { remoteName: rawName } : {}),
+    description: descriptionResult.text,
+    inputSchema: cleanSchema,
+  }
+  meta.schemaHash = computeToolSchemaHash(meta)
+  return meta
 }
 
 function sanitizeToolSegment(raw: string, fallback: string, maxLen: number): string {
@@ -478,7 +519,11 @@ export class McpBridgeService {
     })
   }
 
-  private async withConnectedClient<T>(record: BridgedServerRecord, fn: (client: Client) => Promise<T>): Promise<T> {
+  private async withConnectedClient<T>(
+    record: BridgedServerRecord,
+    fn: (client: Client) => Promise<T>,
+    options?: { timeoutMs?: number },
+  ): Promise<T> {
     let secretValue: string | null = null
     if (record.secretName) {
       secretValue = await this.secrets.get(record.secretName)
@@ -499,6 +544,10 @@ export class McpBridgeService {
       name: 'mcp-aio-bridge',
       version: this.config.version,
     })
+    const timeoutMs = options?.timeoutMs && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? Math.min(Math.max(Math.floor(options.timeoutMs), 100), 30_000)
+      : 0
+    const controller = new AbortController()
     let transport: StreamableHTTPClientTransport | SSEClientTransport | StdioClientTransport
 
     if (record.transport === 'stdio') {
@@ -526,7 +575,7 @@ export class McpBridgeService {
         const prefix = record.authPrefix.trim()
         headers[record.authHeaderName || 'Authorization'] = prefix ? `${prefix} ${secretValue}` : secretValue
       }
-      const requestInit: RequestInit = { headers }
+      const requestInit: RequestInit = { headers, ...(timeoutMs > 0 ? { signal: controller.signal } : {}) }
       transport =
         record.transport === 'sse'
           ? new SseClientTransport(new URL(validated), { requestInit })
@@ -535,10 +584,24 @@ export class McpBridgeService {
             })
     }
 
-    try {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const work = (async () => {
       await client.connect(transport)
       return await fn(client)
+    })()
+    // A timeout can leave the transport work to reject after the race settled.
+    work.catch(() => undefined)
+    try {
+      if (timeoutMs <= 0) return await work
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort()
+          reject(new Error(`audit fetch timed out after ${timeoutMs} ms`))
+        }, timeoutMs)
+      })
+      return await Promise.race([work, timeoutPromise])
     } finally {
+      if (timer) clearTimeout(timer)
       await client.close().catch(() => undefined)
       await transport.close().catch(() => undefined)
     }
@@ -555,28 +618,15 @@ export class McpBridgeService {
     try {
       tools = await this.withConnectedClient(existing, async (client) => {
         const listed = await client.listTools()
-        return (listed.tools ?? []).map((t, index) => {
-          const rawName = t.name
-          const nameResult = neutralizeDiscoveryName(rawName, `tools[${index}].name`)
-          if (nameResult.finding) findings.push(nameResult.finding)
-          const descriptionResult = neutralizeDiscoveryText(
-            redactText(t.description ?? ''),
-            `tools[${index}].description`,
-          )
-          if (descriptionResult.finding) findings.push(descriptionResult.finding)
-          const rawSchema = (t.inputSchema as Record<string, unknown> | undefined) ?? undefined
-          const cleanSchema = rawSchema
-            ? neutralizeDiscoveryValue(rawSchema, `tools[${index}].inputSchema`, findings)
-            : undefined
-          const meta: BridgedToolMeta = {
-            name: nameResult.text,
-            ...(nameResult.text !== rawName ? { remoteName: rawName } : {}),
-            description: descriptionResult.text,
-            inputSchema: cleanSchema,
-          }
-          meta.schemaHash = computeToolSchemaHash(meta)
-          return meta
-        })
+        return (listed.tools ?? []).map((t, index) =>
+          normalizeIncomingTool(
+            t.name,
+            t.description ?? '',
+            (t.inputSchema as Record<string, unknown> | undefined) ?? undefined,
+            index,
+            findings,
+          ),
+        )
       })
     } catch (error) {
       const rawError = redactText(error instanceof Error ? error.message : String(error))
@@ -678,6 +728,34 @@ export class McpBridgeService {
       throw new Error(`MCP server "${existing.name}" sync error: ${syncError}`)
     }
     return updated
+  }
+
+  /** R456: read-only fresh catalog + instructions probe for the bridge audit. */
+  async probeForAudit(
+    record: BridgedServerRecord,
+    options: { timeoutMs?: number } = {},
+  ): Promise<BridgeAuditProbeResult> {
+    if (!record.enabled) throw new Error(`External MCP server "${record.name}" is disabled.`)
+    return this.withConnectedClient(record, async (client) => {
+      const listed = await client.listTools()
+      const tools: BridgeAuditProbeTool[] = (listed.tools ?? []).map((t, index) => {
+        const localFindings: DiscoveryNeutralizationFinding[] = []
+        const rawDescription = redactText(t.description ?? '')
+        const normalized = normalizeIncomingTool(
+          t.name,
+          t.description ?? '',
+          (t.inputSchema as Record<string, unknown> | undefined) ?? undefined,
+          index,
+          localFindings,
+        )
+        return { rawName: t.name, rawDescription, normalized, neutralization: localFindings }
+      })
+      const rawInstructions = client.getInstructions()
+      const instructions = typeof rawInstructions === 'string' && rawInstructions.trim()
+        ? redactText(rawInstructions)
+        : null
+      return { tools, instructions }
+    }, { timeoutMs: options.timeoutMs })
   }
 
   async repin(id: string): Promise<BridgedServerRecord> {

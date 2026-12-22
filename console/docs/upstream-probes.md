@@ -161,3 +161,46 @@ a hard 20 s step timeout (exit 124 maps to SKIP/0) and a 12 h cache at
 console/.cache/live-upstream/probe.json (`actions/cache@v6`). A network miss
 logs `SKIP R379 PR live upstream ...` and exits 0; exit 1 is only a contract
 break. The nightly workflow keeps the full probe.
+
+## Federated bridge audit (R456 / T181)
+
+`mcp_bridge_audit` is a read-only tool in the existing `mcp_bridge` group (the
+group count stays 52; the full profile has 386 tools). It reports pin and
+poisoning drift for the configured bridged upstreams without changing them.
+The tool declares `readOnlyHint: true`, `destructiveHint: false`,
+`idempotentHint: true` and `openWorldHint: false`. It has four flat parameters:
+
+| Parameter | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `serverId` | string, 1..80 | all configured upstreams | Audit one bridged server ID |
+| `detail` | `compact` or `full` | `compact` | Compact summary or the complete report |
+| `refresh` | boolean | `true` | Try a fresh `tools/list`; `false` reads the cache only |
+| `timeoutMs` | integer, 500..30000 | `5000` | Per-upstream live fetch timeout |
+
+For every upstream it lists the saved `pinnedFingerprint`, pin status, pinned
+per-tool hashes and the cached `tools/list` metadata. When the network allows
+it fetches a fresh `tools/list` and the `initialize` server instructions; when
+the fetch fails it reports the error per upstream and falls back to the cached
+`tools/list` with `fetch.source: "cache"`, `cached: true`, `stale: true`,
+`ageSeconds`, `age`, `cachedAt`, `error` and a plain `note` such as
+`Fresh fetch failed (fetch failed); using cached tools/list from ... (cached, stale, age 1s).`
+The cache stores `tools/list` only, so instructions are marked unavailable on
+that path instead of being invented.
+
+Tool descriptions and server instructions are scanned with the existing
+poisoning/injection rules (`scanPoisoningText`). The pinned hashes are diffed
+against the fresh or cached tools and the report lists added, removed and
+changed tools, each with a risk line (changed description, hidden character or
+instruction to call another tool or server are examples). The complete report
+is written under `$AGENT_ENV_HOME/audit/bridge-audit.json`; the default response
+is a compact summary, and `detail: "full"` returns every pinned hash, cached
+and live tool list, instruction text, finding and risk line. External text is
+marked as untrusted data in the result.
+
+The audit never repins, removes or calls an upstream. Every result carries
+`readOnly: true`, an `action` block that names `mcp_bridge_repin`, and a
+`nextStep` that tells the operator to review the diff and run
+`mcp_bridge_repin` with the affected `serverId` only after approval. Pinning
+and removal stay with `mcp_bridge_repin` and `mcp_bridge_remove`. Proof with
+two local fixtures (clean and changed plus injection) is in
+[proof/r456-bridge-audit.md](proof/r456-bridge-audit.md).

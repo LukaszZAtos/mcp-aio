@@ -147,7 +147,7 @@ After raw values:
 - `npm run verify:docs` (from `agent-env-mcp-server`): exit 0; every link,
   anchor and documented count matches the registry.
 - `MCP_AIO_DIR=. npm run check:facts`: exit 0 on local checkout; facts match
-  0.1.73 with 385 tools in 52 groups, 88 test suites, 7 client profiles.
+  0.1.73 with 386 tools in 52 groups, 88 test suites, 7 client profiles.
 - `npm run security:scan`: exit 0, high=0, medium=104; generated report
   `console/docs/proof-security/dependency-scan.md` matches the scan.
 - `npm run verify:generated`: exit 0, 6/6 artifacts fresh.

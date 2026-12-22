@@ -3,7 +3,7 @@
 Date: 2026-12-20. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). No publish, tag or force
 push. Round-36 item T135 maps to R407 in the task table. Documentation and
-checks only: 385 tools in 52 groups, 88 suites, 20 hosts, host ids, setup
+checks only: 386 tools in 52 groups, 88 suites, 20 hosts, host ids, setup
 defaults and all gates/thresholds stay unchanged. Sampling stays off by
 default (`AGENT_ENV_SAMPLING_ENABLED=0`, decisions D7/D22).
 
@@ -76,7 +76,7 @@ T134 changes); the final results are:
 | `cd console && npm run build` | exit 0 |
 | `cd console && npm run i18n:gate` | exit 0 |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, every link/anchor/number matches, proof heading maps to R407 |
-| `MCP_AIO_DIR=. npm run check:facts` | exit 0; version 0.1.75, 385 tools / 52 groups, 20 hosts, 88 suites, 7 profiles |
+| `MCP_AIO_DIR=. npm run check:facts` | exit 0; version 0.1.75, 386 tools / 52 groups, 20 hosts, 88 suites, 7 profiles |
 | `cd console && npm run verify:generated` | exit 0 |
 | `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=381 packages=391 poisoningTools=382 surfacePin=match surfaceManifest=match |
 | `cd console && npx tsx scripts/bench-server.mts --startup-gate --no-write --json` | exit 0; coldStartMs=455.52 (limit 675), rssAfterStartMb=103.57 (limit 218), rssAfter100CallsMb=133.68 (limit 270) |

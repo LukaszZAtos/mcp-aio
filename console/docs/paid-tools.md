@@ -8,7 +8,7 @@ one-time consent and reports a provider challenge as `payment_required`.
 
 The switch is off by default (`AGENT_ENV_PAID_TOOLS_ENABLED=0`), so every
 existing tool keeps its old behaviour and no tool is added to `tools/list`
-(385 tools in 52 groups; gateway five entries, 2,533 measured tokens).
+(386 tools in 52 groups; gateway five entries, 2,533 measured tokens).
 
 ## Contract
 

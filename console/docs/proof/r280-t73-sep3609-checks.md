@@ -70,7 +70,7 @@ under `## 0.1.72 - 2026-12-16`.
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
 | Full suite | `cd console && npm test` | exit 0 (all suites pass) |
 | Docs | `cd agent-env-mcp-server && npm run verify:docs` | exit 0, every link/anchor resolves |
-| Facts | `npm run check:facts` | exit 0: 0.1.72 with 385 tools in 52 groups, 88 test suites, 7 client profiles |
+| Facts | `npm run check:facts` | exit 0: 0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles |
 
 ## Link wanted in `spec-2027-03-30.md` (T72 owns the file; not edited here)
 

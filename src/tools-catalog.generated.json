@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 385,
+    "tools": 386,
     "groups": 52,
-    "entries": 388
+    "entries": 389
   },
   "groups": [
     {
@@ -741,6 +741,10 @@
         {
           "name": "mcp_bridge_sync",
           "summary": "Refresh tool catalog from a bridged MCP server"
+        },
+        {
+          "name": "mcp_bridge_audit",
+          "summary": "Audit bridged external MCP upstreams read-only"
         },
         {
           "name": "mcp_bridge_call",

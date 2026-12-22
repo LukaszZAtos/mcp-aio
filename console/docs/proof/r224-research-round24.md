@@ -28,10 +28,10 @@
 
 ## Gates run for this round
 
-- `npm run check:facts` (root, `MCP_AIO_DIR=$(pwd)`): exit 0 — `facts match: 0.1.72 with 385 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`.
+- `npm run check:facts` (root, `MCP_AIO_DIR=$(pwd)`): exit 0 — `facts match: 0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`.
 - `npm run verify:docs` (`agent-env-mcp-server/`): exit 0 after fixing one cited-path typo in this proof.
 - `npm run security:scan` (`console/`): exit 0 — `high=0 medium=76 files=296 packages=391`; report in `console/docs/proof-security/dependency-scan.md`.
 
 ## Result
 
-Gates: check:facts 0, verify:docs 0, security:scan 0. Commit hash recorded in the final round message. Version stays 0.1.72, 385 tools in 52 groups, 88 suites, 7 profiles.
+Gates: check:facts 0, verify:docs 0, security:scan 0. Commit hash recorded in the final round message. Version stays 0.1.72, 386 tools in 52 groups, 88 suites, 7 profiles.

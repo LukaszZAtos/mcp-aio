@@ -150,10 +150,10 @@ cheapest profile that fits the job:
 | `gateway` | Hosts with a small context budget, or routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
 | `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
 | `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 72742 | 18186 | 7440 |
-| `orchestrator` | Multi-step work across tasks and agents | 57 | 1 | 116674 | 29169 | 11206 |
+| `orchestrator` | Multi-step work across tasks and agents | 58 | 1 | 119290 | 29823 | 11356 |
 | `research` | Research: search, RAG, web and sources | 180 | 1 | 308184 | 77046 | 37405 |
-| `ops` | Operations, hosting and governance | 227 | 1 | 389752 | 97438 | 46103 |
-| `full` | Only when a host really needs everything | 384 | 1 | 659400 | 164850 | 76967 |
+| `ops` | Operations, hosting and governance | 228 | 1 | 391988 | 97997 | 46452 |
+| `full` | Only when a host really needs everything | 386 | 1 | 664806 | 166202 | 77466 |
 
 Measured 2026-12-22 from the real `/mcp` `tools/list` on every profile; token
 estimate is `ceil(jsonChars / 4)`. Reproduce from `console/` with
