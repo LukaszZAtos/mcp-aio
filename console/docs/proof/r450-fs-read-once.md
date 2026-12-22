@@ -165,6 +165,7 @@ Focused and gate results are recorded after running them on the merged tree:
 | Generated artifacts | `cd console && npm run verify:generated` | PASS: 17/17 artifacts fresh after rebase (includes regenerated `src/build-id.ts` `69fa9c5e0799a433` and new upstream `site-speed`) |
 | Security scan | `cd console && npm run security:scan` | PASS: `high=0 medium=114 files=395 packages=391`, surface pin/manifest match, report fresh |
 | Whitespace | `git diff --check` | PASS (exit 0) |
+| CI on pushed head `a1d340fa` | [CI run 50935058181](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50935058181) | PASS: all 23 CI jobs green (Node 20/22/24, Documentation claims, Context cost live/claims, Agent UX evaluation, Dependency and surface scan, Operator console, Root site, Docker, Chromium, Registry, tarball, matrix, speed/memory). `Distribution`, `Server startup and memory gate` and `Lighthouse` also success; `Site version` failure is only the known deploy-token pair (`Deploy production site` / `Live site build matches main (blocking)`), same as before R450. First CI run on `5ca7406d` failed the docs claim count in the proof website note; fixed in `a1d340fa` before this green run. |
 
 ## 4. What the website should say
 
