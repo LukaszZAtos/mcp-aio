@@ -4935,6 +4935,7 @@ async function main(): Promise<void> {
   await testWorkspaceFileSymlink()
   await testLexicalPathGuardGate()
   await testMemoryPathSymlink()
+  await testPullRequestSymlinkScan()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5140,6 +5141,36 @@ async function testMemoryPathSymlink(): Promise<void> {
     const leak = await pathRefsForValue('see `leak.txt`', workspace)
     assert.deepEqual(leak, [], 'memory path fingerprints must ignore workspace symlinks')
     console.log('PASS memory path symlink: outside target not fingerprinted; normal workspace path still recorded')
+  } finally {
+    await rm(home, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+async function testPullRequestSymlinkScan(): Promise<void> {
+  const home = join('/tmp', `exec-sec-pr-symlink-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const repo = join(home, 'repo')
+  await mkdir(repo, { recursive: true })
+  const runGit = promisify(execFile)
+  const gitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' }
+  await runGit('git', ['init', '-b', 'main'], { cwd: repo, env: gitEnv })
+  await runGit('git', ['config', 'user.name', 'R459 Test'], { cwd: repo, env: gitEnv })
+  await runGit('git', ['config', 'user.email', 'r459@example.invalid'], { cwd: repo, env: gitEnv })
+  await writeFile(join(repo, 'base.txt'), 'base\n', 'utf8')
+  await runGit('git', ['add', 'base.txt'], { cwd: repo, env: gitEnv })
+  await runGit('git', ['commit', '-m', 'base'], { cwd: repo, env: gitEnv })
+  const outside = join(home, 'outside-secret.txt')
+  await writeFile(outside, 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890\n', 'utf8')
+  await symlink(outside, join(repo, 'leak.txt'))
+  const cfg = testConfig(home, repo)
+  const service = new PullRequestService(cfg, new GitService(cfg))
+  try {
+    const prepared = await service.prepare({ base: 'main', runGates: false })
+    assert.equal(prepared.isRepo, true)
+    const leak = prepared.files.find((file) => file.path === 'leak.txt')
+    assert.ok(leak, 'untracked symlink appears in changed files list')
+    assert.equal(leak.bytes, null, 'symlink target outside workspace must not be measured')
+    assert.equal(prepared.blocked.some((entry) => entry.path === 'leak.txt'), false, 'symlink target outside workspace must not be secret-scanned')
+    console.log('PASS pull request symlink scan: untracked symlink outside target neither measured nor scanned')
   } finally {
     await rm(home, { recursive: true, force: true }).catch(() => undefined)
   }

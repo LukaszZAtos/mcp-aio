@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Pull request secret scan refuses workspace symlinks
+
+- Fix `PullRequestService.blockedFiles` and `gates` in `console/agent-env-mcp-server/src/git/pull-request.ts`: changed-file paths and `package.json` are resolved with `resolveInsideReal` before `stat`/`readFile` instead of `join(this.workspace, path)` or absolute path passthrough. Previously an untracked workspace symlink (for example `leak.txt -> ../outside-secret.txt`) was measured and secret-scanned by `pr_prepare` (its outside size appeared in `files[].bytes` and a matching token pattern put it in `blocked`); a symlinked `package.json` was also read. Both now skip/empty with no outside read, while normal tracked/untracked files and package gates keep the same results. Regression `testPullRequestSymlinkScan` in existing `console/tests/execution-security.test.ts` (88 suites stay 88; no tool, profile, dependency or version change). Proof `console/docs/proof/pull-request-symlink-scan.md`.
+
 ### Frozen-set verification refuses workspace symlinks
 
 - Fix `ContinuousImprovementStore.verifyFrozenSet` in `console/agent-env-mcp-server/src/store/continuous-improvement.ts`: resolve `measurement.frozenSetPath` with `resolveInsideReal(this.workspaceDir, ...)` instead of lexical `resolve` + `relative` + segment checks. Previously a workspace symlink (for example `link.txt -> ../outside-frozen.txt`) passed containment, `readFile` followed it, and a matching supplied SHA-256 marked the experiment `frozenSetVerified: true`; a mismatching digest returned the outside file's actual SHA-256 in the mismatch error. Now symlinks/traversal return `frozenSetVerified: false` with no read and no digest leak; legitimate workspace files and the R239 sibling-prefix boundary test keep their behavior. Regression in existing `console/tests/continuous-improvement.test.ts` (88 suites stay 88; no tool, profile, dependency or version change). Proof `console/docs/proof/continuous-improvement-symlink.md`.

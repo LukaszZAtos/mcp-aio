@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { Config } from '../config.js'
 import { GitRemoteError, validateGitArgv, validateGitRemoteUrl } from '../lib/git-remote.js'
 import { redactText } from '../lib/redact.js'
+import { resolveInsideReal } from '../lib/fsx.js'
 import { buildLocalGitSafetyArgs, buildSafeGitEnv, type GitService, type GitStatusView } from './service.js'
 
 const execFileAsync = promisify(execFile)
@@ -425,7 +426,12 @@ export class PullRequestService {
         blocked.push({ path: file.path, reason: pathRule.reason, detail: 'the file name says it holds a credential' })
         continue
       }
-      const absolute = isAbsolute(file.path) ? file.path : join(this.workspace, file.path)
+      let absolute: string
+      try {
+        absolute = await resolveInsideReal(this.workspace, file.path)
+      } catch {
+        continue
+      }
       let info: Awaited<ReturnType<typeof stat>> | null = null
       try {
         info = await stat(absolute)
@@ -466,7 +472,8 @@ export class PullRequestService {
     const declared: string[] = []
     let scripts: Record<string, string> = {}
     try {
-      const raw = await readFile(join(this.workspace, 'package.json'), 'utf8')
+      const packagePath = await resolveInsideReal(this.workspace, 'package.json')
+      const raw = await readFile(packagePath, 'utf8')
       scripts = (JSON.parse(raw) as { scripts?: Record<string, string> }).scripts ?? {}
     } catch {
       scripts = {}
