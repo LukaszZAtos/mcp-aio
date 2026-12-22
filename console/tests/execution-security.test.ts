@@ -4931,6 +4931,7 @@ async function main(): Promise<void> {
   await testR469ClientConfigCheck()
   await testR471CoverageSummary()
   await testR454MemoryConsolidate()
+  await testWorkspaceFileSymlink()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -4940,6 +4941,33 @@ async function main(): Promise<void> {
   await testR379TrackedAttributesAndLfsAfter()
   await testR387StandardSha1LfsStore()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
+}
+
+async function testWorkspaceFileSymlink(): Promise<void> {
+  const home = join('/tmp', `exec-sec-workspace-file-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const outside = join(home, 'outside-secret.txt')
+  await writeFile(outside, 'TOP-SECRET-OUTSIDE-WORKSPACE', 'utf8')
+  await writeFile(join(workspace, 'normal.txt'), 'normal workspace file', 'utf8')
+  await symlink(outside, join(workspace, 'leak.txt'))
+  const app = await startApp(testConfig(home, workspace))
+  try {
+    const token = await claimAdmin(app.base)
+    const headers = { Authorization: `Bearer ${token}` }
+    const normal = await fetch(`${app.base}/api/workspace/file?path=normal.txt`, { headers })
+    assert.equal(normal.status, 200)
+    assert.equal(((await normal.json()) as { content?: string }).content, 'normal workspace file')
+    const leaked = await fetch(`${app.base}/api/workspace/file?path=leak.txt`, { headers })
+    assert.equal(leaked.status, 403, 'workspace symlink pointing outside must be refused')
+    const body = (await leaked.json()) as { error?: string }
+    assert.match(body.error ?? '', /symbolic link|escapes allowed root/)
+    assert.equal(JSON.stringify(body).includes('TOP-SECRET-OUTSIDE-WORKSPACE'), false)
+    console.log('PASS workspace file symlink: outside target refused with 403 and no content leak')
+  } finally {
+    await app.close()
+    await rm(home, { recursive: true, force: true }).catch(() => undefined)
+  }
 }
 
 async function testR163QuarantineAllStores(): Promise<void> {

@@ -7,7 +7,7 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypt
 import { existsSync, readFileSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
 import { createBrotliDecompress, createGunzip, createInflate, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
@@ -82,7 +82,7 @@ import {
 } from './src/server/legacy-mcp.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
-import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
+import { ensureDir, PathError, readTextFile, resolveInsideReal, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
 import { redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
 import { auditCsv, buildAudit, parseAuditQuery } from './audit.js'
@@ -7176,7 +7176,12 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const fullPath = resolveInside(stores.config.workspaceDir, relPath)
+      const fullPath = await resolveInsideReal(stores.config.workspaceDir, relPath)
+      const canonicalName = basename(fullPath)
+      if (canonicalName.includes('secrets.json') || canonicalName.startsWith('.env')) {
+        sendRedactedJson(res, 403, { error: 'Odczyt plików z sekretami przez eksplorator jest zablokowany.' })
+        return
+      }
       const content = await readTextFile(fullPath)
       if (content === null) {
         sendRedactedJson(res, 404, { error: 'Plik nie istnieje lub nie jest plikiem tekstowym.' })

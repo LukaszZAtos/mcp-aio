@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Workspace explorer symlink refusal (bug-hunt follow-up)
+
+- Fix `/api/workspace/file` so it resolves the requested path with `resolveInsideReal` (realpath root plus no-symlink-component check) instead of the lexical `resolveInside`, and re-check the canonical basename for `secrets.json`/`.env` before reading. Previously a workspace symlink such as `leak.txt -> ../outside-secret.txt` passed the lexical containment check and `readTextFile` followed it, returning 200 with content outside the workspace; it now returns 403 with a PathError message and no content leak. Legitimate workspace files still return 200. Regression `testWorkspaceFileSymlink` in existing `console/tests/execution-security.test.ts` (88 suites stay 88; no tool, profile, dependency or version change). Proof `console/docs/proof/workspace-file-symlink.md`.
+
 ### Async route rejection forwarding (bug-hunt follow-up)
 
 - Wrap every Express route and middleware handler registered via `get`, `post`, `put`, `patch`, `delete`, `all` and `use` so a rejected promise from an `async` route reaches the existing JSON error middleware via `next(error)`. Previously Express 4 ignored the returned promise: a rejected `/api/traces` store call left the request hanging until client timeout and surfaced as an unhandled rejection; no response or JSON error was sent. The wrapper leaves four-argument error middleware untouched and preserves handler arity and string form for route-table introspection. Adds no tool, profile, dependency or suite: 392 tools in 52 groups, 88 suites and version 0.1.75 unchanged. Regression `runAsyncRouteErrorTests` in existing `console/tests/token-budget.test.ts` stubs `stores.traces.read` to reject and asserts `/api/traces` returns 500 `{"error":"Wewnętrzny błąd serwera."}` with zero unhandled rejections. Proof `console/docs/proof/async-route-errors.md`.
