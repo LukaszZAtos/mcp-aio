@@ -245,3 +245,11 @@ Logs and artifacts: `/tmp/r40b-site-build.log`, `/tmp/r40b-qa2.log`,
 - This proof file is a `[skip ci]` commit added after CI on the product commit;
   no helper remains on `main` and no product change was added by any helper or
   by this proof.
+- Addendum: R456 (`d811d50f6e50ad9ecd85c02d3b731df7b138dcdb`) landed on `main`
+  after CI run `50962355669` and refreshed site facts, the Round 40 generated
+  claims, focused drift tests, the four source proofs and the build id from
+  385 to 386 tools. The 385-tool numbers, build id and initial closure size
+  above are measured on `a61704c8` + `ce664f06`, where this work was verified;
+  `ci.yml` run `50964124666` at `d811d50f` (includes both plus R456) is
+  **success, 23/23 jobs**, so the sections pass with the refreshed 386-tool
+  counts.
