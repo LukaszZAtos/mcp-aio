@@ -4932,6 +4932,7 @@ async function main(): Promise<void> {
   await testR471CoverageSummary()
   await testR454MemoryConsolidate()
   await testWorkspaceFileSymlink()
+  await testLexicalPathGuardGate()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -4941,6 +4942,185 @@ async function main(): Promise<void> {
   await testR379TrackedAttributesAndLfsAfter()
   await testR387StandardSha1LfsStore()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
+}
+
+async function testLexicalPathGuardGate(): Promise<void> {
+  const maskTsSource = (source: string): string => {
+    const chars = source.split('')
+    const blank = (start: number, end: number): void => {
+      for (let i = start; i < end; i++) {
+        if (chars[i] !== '\n' && chars[i] !== '\r') chars[i] = ' '
+      }
+    }
+    const maskCode = (start: number, stopAtCloseBrace: boolean): number => {
+      let i = start
+      let braceDepth = 0
+      while (i < source.length) {
+        const c = source[i]
+        const n = source[i + 1]
+        if (stopAtCloseBrace && c === '}' && braceDepth === 0) return i
+        if (c === '{') {
+          braceDepth++
+          i++
+          continue
+        }
+        if (c === '}') {
+          braceDepth--
+          i++
+          continue
+        }
+        if (c === '/' && n === '/') {
+          const s = i
+          while (i < source.length && source[i] !== '\n') i++
+          blank(s, i)
+          continue
+        }
+        if (c === '/' && n === '*') {
+          const s = i
+          i += 2
+          while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) i++
+          i = Math.min(i + 2, source.length)
+          blank(s, i)
+          continue
+        }
+        if (c === '/') {
+          let j = i - 1
+          while (j >= 0 && /\s/.test(source[j] ?? '')) j--
+          const prev = j >= 0 ? source[j] ?? '' : ''
+          let wordEnd = j
+          while (j >= 0 && /[A-Za-z0-9_$]/.test(source[j] ?? '')) j--
+          const word = source.slice(j + 1, wordEnd + 1)
+          const startsRegex =
+            prev === '' ||
+            '([{,:;=!?&|+-*%^~<>'.includes(prev) ||
+            /^(return|case|throw|typeof|instanceof|in|of|delete|void|new|yield|await|else|do)$/.test(word)
+          if (startsRegex) {
+            const start = i
+            i++
+            let inClass = false
+            while (i < source.length) {
+              if (source[i] === '\\') {
+                i += 2
+                continue
+              }
+              if (source[i] === '[') inClass = true
+              else if (source[i] === ']') inClass = false
+              else if (source[i] === '/' && !inClass) {
+                i++
+                break
+              } else if (source[i] === '\n') break
+              i++
+            }
+            while (i < source.length && /[A-Za-z]/.test(source[i] ?? '')) i++
+            blank(start, i)
+            continue
+          }
+        }
+        if (c === "'" || c === '"') {
+          const quote = c
+          const s = i
+          i++
+          while (i < source.length) {
+            if (source[i] === '\\') {
+              i += 2
+              continue
+            }
+            if (source[i] === quote) {
+              i++
+              break
+            }
+            i++
+          }
+          blank(s, i)
+          continue
+        }
+        if (c === '`') {
+          blank(i, i + 1)
+          i++
+          while (i < source.length) {
+            if (source[i] === '\\') {
+              blank(i, Math.min(i + 2, source.length))
+              i += 2
+              continue
+            }
+            if (source[i] === '`') {
+              blank(i, i + 1)
+              i++
+              break
+            }
+            if (source[i] === '$' && source[i + 1] === '{') {
+              blank(i, i + 2)
+              i = maskCode(i + 2, true)
+              if (i < source.length && source[i] === '}') {
+                blank(i, i + 1)
+                i++
+              }
+              continue
+            }
+            blank(i, i + 1)
+            i++
+          }
+          continue
+        }
+        i++
+      }
+      return i
+    }
+    maskCode(0, false)
+    return chars.join('')
+  }
+  const findUses = (source: string): Array<{ line: number; text: string }> => {
+    const masked = maskTsSource(source)
+    const originalLines = source.split('\n')
+    const maskedLines = masked.split('\n')
+    const hits: Array<{ line: number; text: string }> = []
+    for (let index = 0; index < maskedLines.length; index++) {
+      if (/\bresolveInside\b/.test(maskedLines[index]!)) {
+        hits.push({ line: index + 1, text: originalLines[index] ?? '' })
+      }
+    }
+    return hits
+  }
+  assert.equal(findUses("const p = resolveInside(root, 'a')").length, 1)
+  assert.equal(findUses("const p = 'resolveInside(' + \"resolveInside\"").length, 0)
+  assert.equal(findUses('// resolveInside(root)\n/* resolveInside(x) */').length, 0)
+  assert.equal(findUses('const p = resolveInsideReal(root, path)').length, 0)
+  assert.equal(findUses('const s = `resolveInside(`').length, 0)
+  assert.equal(findUses('const s = `${resolveInside(root, x)}`').length, 1)
+
+  const roots = ['console/server.ts', 'console/src', 'console/agent-env-mcp-server/src']
+  const files: string[] = []
+  const collect = async (relativePath: string): Promise<void> => {
+    const full = join(process.cwd(), '..', relativePath)
+    let info
+    try {
+      info = await stat(full)
+    } catch {
+      return
+    }
+    if (info.isFile()) {
+      if (/\.(ts|mts)$/.test(relativePath)) files.push(relativePath)
+      return
+    }
+    for (const entry of await readdir(full, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
+      await collect(`${relativePath}/${entry.name}`)
+    }
+  }
+  await Promise.all(roots.map((root) => collect(root)))
+  const violations: string[] = []
+  for (const file of files) {
+    const source = await readFile(join(process.cwd(), '..', file), 'utf8')
+    for (const hit of findUses(source)) {
+      if (file.endsWith('agent-env-mcp-server/src/lib/fsx.ts')) {
+        const trimmed = hit.text.trim()
+        if (trimmed.includes('export function resolveInside(') || trimmed === 'const candidate = resolveInside(rootDir, targetPath)') continue
+      }
+      violations.push(`${file}:${hit.line}: ${hit.text.trim()}`)
+    }
+  }
+  assert.deepEqual(violations, [], `lexical resolveInside must not be used for user paths; use resolveInsideReal: ${violations.join(' | ')}`)
+  console.log('PASS lexical path guard gate: 0 direct resolveInside uses outside fsx internal definition/call')
 }
 
 async function testWorkspaceFileSymlink(): Promise<void> {

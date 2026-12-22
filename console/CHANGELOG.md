@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Lexical path-guard regression gate
+
+- Add `testLexicalPathGuardGate` to existing `console/tests/execution-security.test.ts` (88 suites stay 88; no tool, profile, dependency or version change) so the recurring "lexical containment instead of `resolveInsideReal` for user paths" defect class cannot return. The gate masks TypeScript comments, strings, template literals and regex literals before matching the identifier `resolveInside`, proves both failing and accepted synthetic forms (bad call fails; string/comment/regex/`resolveInsideReal` pass; `${...}` expression still checked), walks `console/server.ts`, `console/src` and `console/agent-env-mcp-server/src`, and allows only the internal definition and the call inside `resolveInsideReal` in `console/agent-env-mcp-server/src/lib/fsx.ts`. A temporary probe file using `resolveInside` failed the gate (`__gate_probe.ts:1`) and was removed; the live tree passes with 0 uses outside the guard module. Proof `console/docs/proof/lexical-path-gate.md`.
+
 ### Workspace explorer symlink refusal (bug-hunt follow-up)
 
 - Fix `/api/workspace/file` so it resolves the requested path with `resolveInsideReal` (realpath root plus no-symlink-component check) instead of the lexical `resolveInside`, and re-check the canonical basename for `secrets.json`/`.env` before reading. Previously a workspace symlink such as `leak.txt -> ../outside-secret.txt` passed the lexical containment check and `readTextFile` followed it, returning 200 with content outside the workspace; it now returns 403 with a PathError message and no content leak. Legitimate workspace files still return 200. Regression `testWorkspaceFileSymlink` in existing `console/tests/execution-security.test.ts` (88 suites stay 88; no tool, profile, dependency or version change). Proof `console/docs/proof/workspace-file-symlink.md`.
