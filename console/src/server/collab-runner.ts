@@ -218,6 +218,7 @@ export class CollaborationRunnerManager {
 
       const messages: NormalizedChatMessage[] = [{ role: 'user', text: contextPrompt }]
       let finalAgentText = ''
+      let lastHopUsageTokens = 0
 
       // Allow up to 3 internal tool-calling hops within a single agent's collaborative turn
       for (let hop = 0; hop < 3; hop += 1) {
@@ -226,6 +227,20 @@ export class CollaborationRunnerManager {
         const latest = await this.collaborations.get(collab.id)
         if (latest && latest.tokensUsed >= collab.maxTokenBudget) {
           throw new Error(`The shared token budget of the session was exceeded (${latest.tokensUsed}/${collab.maxTokenBudget}).`)
+        }
+        // R467: do not start another model call that cannot fit the budget.
+        // The previous call's total usage is a conservative floor for the next
+        // call in the same turn, because the next prompt contains the previous
+        // prompt, the assistant reply and the tool results.
+        if (
+          latest &&
+          hop > 0 &&
+          lastHopUsageTokens > 0 &&
+          latest.tokensUsed + lastHopUsageTokens > collab.maxTokenBudget
+        ) {
+          throw new Error(
+            `The next model call would exceed the shared token budget of the session (${latest.tokensUsed} used + ${lastHopUsageTokens} estimated, limit ${collab.maxTokenBudget}).`,
+          )
         }
 
         const turn = await runInferenceChatTurn({
@@ -239,6 +254,7 @@ export class CollaborationRunnerManager {
           timeoutMs: this.stores.config.inferenceTimeoutMs,
           signal,
         })
+        lastHopUsageTokens = Math.max(0, Math.trunc(turn.usageTokens || 0))
 
         messages.push({
           role: 'assistant',
@@ -247,17 +263,19 @@ export class CollaborationRunnerManager {
           geminiRawContent: turn.geminiRawContent,
         })
 
+        let updatedCollab: CollaborationSessionRecord | null = null
         if (turn.text && turn.text.trim()) {
           finalAgentText = turn.text.trim()
           const isResolved = finalAgentText.includes('[COLLAB_RESOLVED]')
           const cleanDisplay = finalAgentText.replace('[COLLAB_RESOLVED]', '').trim()
-          const updatedCollab = await this.collaborations.appendTurn(collab.id, {
+          const turnTokens = Math.max(1, turn.usageTokens || Math.ceil(cleanDisplay.length / 4))
+          updatedCollab = await this.collaborations.appendTurn(collab.id, {
             round,
             speaker: agent.id,
             speakerName: `${agent.name} (${agent.role})`,
             kind: isResolved && turn.toolCalls.length === 0 ? 'synthesis' : 'reasoning',
             content: cleanDisplay,
-            tokens: Math.max(1, turn.usageTokens || Math.ceil(cleanDisplay.length / 4)),
+            tokens: turnTokens,
           })
           const turnIdx = updatedCollab.turns.at(-1)?.index ?? null
           await this.stores.interactionLogs.record({
@@ -270,11 +288,23 @@ export class CollaborationRunnerManager {
             speakerRole: agent.id,
             kind: isResolved && turn.toolCalls.length === 0 ? 'synthesis' : 'reasoning',
             content: cleanDisplay,
-            tokens: Math.max(1, turn.usageTokens || Math.ceil(cleanDisplay.length / 4)),
+            tokens: turnTokens,
             source: 'collab_runner',
           })
           this.hub.publish('collab_updated', { collabId: collab.id, round, speaker: agent.id })
           this.hub.publish('interaction_log_updated', { collaborationId: collab.id })
+        } else if (lastHopUsageTokens > 0) {
+          // Tool-call-only replies also cost provider tokens; count them so a
+          // loop of tool calls cannot bypass the budget.
+          updatedCollab = await this.collaborations.addTokenUsage(collab.id, lastHopUsageTokens)
+          this.hub.publish('collab_updated', { collabId: collab.id, round, speaker: agent.id })
+        }
+
+        const afterModel = updatedCollab ?? (await this.collaborations.get(collab.id))
+        if (afterModel && afterModel.tokensUsed >= collab.maxTokenBudget) {
+          throw new Error(
+            `The shared token budget of the session was exceeded after a model call (${afterModel.tokensUsed}/${collab.maxTokenBudget}).`,
+          )
         }
 
         if (turn.toolCalls.length === 0) {
@@ -387,6 +417,7 @@ export class CollaborationRunnerManager {
             tool: toolName,
             durationMs: durMs,
             tokens: tokEst,
+            countTowardBudget: false,
           })
           await this.stores.interactionLogs.record({
             collaborationId: collab.id,

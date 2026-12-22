@@ -162,7 +162,7 @@ export class CollaborationStore {
 
   async appendTurn(
     id: string,
-    turn: Omit<CollaborationTurnEntry, 'index' | 'ts'> & { ts?: string },
+    turn: Omit<CollaborationTurnEntry, 'index' | 'ts'> & { ts?: string; countTowardBudget?: boolean },
   ): Promise<CollaborationSessionRecord> {
     return withLock(this.lockDir, 'collaborations', async () => {
       const all = await this.loadAll()
@@ -170,6 +170,7 @@ export class CollaborationStore {
       if (!rec) throw new Error(`No collaboration session ${id} found.`)
       const now = turn.ts ?? new Date().toISOString()
       const cleanContent = redactText(turn.content).slice(0, 6000)
+      const countTowardBudget = turn.countTowardBudget !== false
       const entry: CollaborationTurnEntry = {
         index: rec.turns.length + 1,
         ts: now,
@@ -188,12 +189,33 @@ export class CollaborationStore {
       if (rec.turns.length > MAX_TURNS_STORED) {
         rec.turns = rec.turns.slice(-MAX_TURNS_STORED)
       }
-      if (turn.tokens && turn.tokens > 0) {
+      if (countTowardBudget && turn.tokens && turn.tokens > 0) {
         rec.tokensUsed += turn.tokens
       }
       rec.currentRound = Math.max(rec.currentRound, turn.round)
       rec.updatedAt = now
       await this.saveAll(all)
+      return rec
+    })
+  }
+
+  /**
+   * R467: record model usage for a response that carried tool calls and no text.
+   * Provider usage already includes the prompt (and any tool results sent in
+   * it), so tool_result turn estimates stay display-only and are never added
+   * here as well.
+   */
+  async addTokenUsage(id: string, tokens: number): Promise<CollaborationSessionRecord> {
+    const delta = Number.isFinite(tokens) ? Math.max(0, Math.trunc(tokens)) : 0
+    return withLock(this.lockDir, 'collaborations', async () => {
+      const all = await this.loadAll()
+      const rec = all.find((s) => s.id === id)
+      if (!rec) throw new Error(`No collaboration session ${id} found.`)
+      if (delta > 0) {
+        rec.tokensUsed += delta
+        rec.updatedAt = new Date().toISOString()
+        await this.saveAll(all)
+      }
       return rec
     })
   }

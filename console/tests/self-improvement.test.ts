@@ -301,6 +301,85 @@ async function checkConcurrentDecisions(path: string) {
   assert.equal(calls, 1)
 }
 
+async function runCollabBudgetGuardSuite(
+  base: string,
+  headers: Record<string, string>,
+  providerId: string,
+  getMockCalls: () => number,
+): Promise<void> {
+  interface GuardSession {
+    id: string
+    status: string
+    errorReason: string | null
+    tokensUsed: number
+    turns: Array<{ speaker: string; kind: string; tool?: string; tokens?: number }>
+  }
+  const startGuardCollab = async (problemPrompt: string): Promise<GuardSession> => {
+    const res = await fetch(`${base}/api/collaborations`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        title: 'Collab Budget Guard',
+        problemPrompt,
+        maxRounds: 1,
+        maxTokenBudget: 2000,
+        allowedToolGroups: ['memory', 'environment'],
+        agentAlpha: {
+          name: 'Agent Alpha',
+          role: 'Architekt',
+          personaPrompt: 'Sprawdź limit budżetu.',
+          skillSlug: null,
+          providerId,
+          model: 'mock-collab-model',
+        },
+        agentBeta: {
+          name: 'Agent Beta',
+          role: 'Weryfikator',
+          personaPrompt: 'Sprawdź limit budżetu.',
+          skillSlug: null,
+          providerId,
+          model: 'mock-collab-model',
+        },
+      }),
+    })
+    assert.equal(res.status, 201)
+    const created = (await res.json()) as { session: { id: string } }
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await new Promise((r) => setTimeout(r, 60))
+      const poll = await fetch(`${base}/api/collaborations/${created.session.id}`, { headers })
+      assert.equal(poll.status, 200)
+      const body = (await poll.json()) as { session: GuardSession }
+      if (['succeeded', 'failed', 'cancelled'].includes(body.session.status)) return body.session
+    }
+    throw new Error('Budget guard collaboration did not finish')
+  }
+
+  // R467 budget guard: a model response that exceeds the budget stops before
+  // any tool call and records the exact usage.
+  const overBudget = await startGuardCollab('BUDGET_GUARD_2500: przekrocz budżet jednym wywołaniem.')
+  assert.equal(overBudget.status, 'failed')
+  assert.equal(overBudget.tokensUsed, 2500)
+  assert.match(overBudget.errorReason ?? '', /2500\/2000/)
+  assert.equal(
+    overBudget.turns.filter((t) => t.kind === 'tool_call' || t.kind === 'tool_result').length,
+    0,
+    'no tool call runs after an over-budget model response',
+  )
+
+  const preflightBefore = getMockCalls()
+  const preflightGuard = await startGuardCollab(
+    'BUDGET_GUARD_PREFLIGHT: sprawdź prognozę następnego wywołania.',
+  )
+  assert.equal(preflightGuard.status, 'failed')
+  assert.equal(preflightGuard.tokensUsed, 1500, 'tool result estimates do not push tokensUsed up')
+  assert.match(preflightGuard.errorReason ?? '', /would exceed.*1500 used \+ 1500 estimated, limit 2000/)
+  assert.equal(getMockCalls() - preflightBefore, 1, 'the over-budget second model call is never sent')
+  assert.ok(
+    preflightGuard.turns.some((t) => t.kind === 'tool_call' && t.tool === 'memory_set'),
+    'the first tool call still ran inside the budget',
+  )
+}
+
 async function runTests(): Promise<void> {
   const tempRoot = await mkdtemp(join(tmpdir(), 'mcp-aio-test-'))
   try {
@@ -3324,6 +3403,12 @@ async function runTests(): Promise<void> {
                 .filter((m) => m.role === 'system')
                 .map((m) => m.content ?? '')
                 .join('\n')
+              const allText = JSON.stringify(payload.messages ?? [])
+              const budgetGuardUsage = allText.includes('BUDGET_GUARD_2500')
+                ? 2500
+                : allText.includes('BUDGET_GUARD_PREFLIGHT')
+                  ? 1500
+                  : null
 
               // Synthesis turn (no tools passed)
               if (!hasTools) {
@@ -3345,6 +3430,46 @@ async function runTests(): Promise<void> {
                       prompt_tokens: 45,
                       completion_tokens: 25,
                       total_tokens: 70,
+                    },
+                  }),
+                )
+                return
+              }
+
+              // R467 budget-guard probes: one tool call with a chosen provider usage.
+              if (budgetGuardUsage !== null) {
+                res.end(
+                  JSON.stringify({
+                    id: `cmpl_guard_${collabMockCalls}`,
+                    model: payload.model ?? 'mock-collab-model',
+                    choices: [
+                      {
+                        index: 0,
+                        message: {
+                          role: 'assistant',
+                          content: null,
+                          tool_calls: [
+                            {
+                              id: `call_guard_${collabMockCalls}`,
+                              type: 'function',
+                              function: {
+                                name: 'memory_set',
+                                arguments: JSON.stringify({
+                                  key: `collab/budget-guard-${budgetGuardUsage}`,
+                                  value: 'Budget guard probe value',
+                                  tags: ['collab-test'],
+                                }),
+                              },
+                            },
+                          ],
+                        },
+                        finish_reason: 'tool_calls',
+                      },
+                    ],
+                    usage: {
+                      prompt_tokens: budgetGuardUsage - 100,
+                      completion_tokens: 100,
+                      total_tokens: budgetGuardUsage,
                     },
                   }),
                 )
@@ -3484,7 +3609,10 @@ async function runTests(): Promise<void> {
               sessionId: string
               status: string
               sharedSynthesis: string | null
-              turns: Array<{ speaker: string; kind: string; tool?: string }>
+              errorReason: string | null
+              tokensUsed: number
+              maxTokenBudget: number
+              turns: Array<{ speaker: string; kind: string; tool?: string; tokens?: number }>
             }
             let finishedCollab: FinishedCollabSession | null = null
 
@@ -3516,6 +3644,19 @@ async function runTests(): Promise<void> {
                 (t) => t.speaker === 'beta' && t.kind === 'tool_call' && t.tool === 'memory_set',
               ),
             )
+            // R467: provider usage already includes the prompt (with tool results),
+            // so tool_result estimates stay display-only and are not added again.
+            assert.equal(
+              finishedCollab.tokensUsed,
+              304,
+              'tokensUsed equals model usage only (70+82 per agent), not tool result estimates',
+            )
+            const toolResultTokens = finishedCollab.turns
+              .filter((t) => t.kind === 'tool_result' || t.kind === 'error')
+              .reduce((sum, t) => sum + (t.tokens ?? 0), 0)
+            assert.ok(toolResultTokens > 0, 'tool_result turn keeps its token estimate for display')
+
+            await runCollabBudgetGuardSuite(base, authHeaders, collabProvId, () => collabMockCalls)
 
             // Verify shared synthesis was persisted in MemoryStore
             const persistedSynth = await stores.memory.get(`collab/${finishedCollab.id}/synthesis`)
@@ -5173,7 +5314,9 @@ async function runTests(): Promise<void> {
             collabSessions.length >= 1,
             'Expected at least 1 collaboration session from earlier dual-agent test',
           )
-          const targetCollab = collabSessions[0]!
+          // R467: budget-guard probes also create failed sessions; pick the
+          // completed one that carries the shared synthesis.
+          const targetCollab = collabSessions.find((s) => s.status === 'succeeded') ?? collabSessions[0]!
 
           const ilogAllRes = await fetch(`${base}/api/interaction-logs`, {
             headers: authHeaders,
