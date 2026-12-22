@@ -4701,3 +4701,14 @@ i nie dopisuje zdarzeń do historii uczenia. Odpowiedź
 `cutoff.removed`. Brak tej sekcji oznacza, że próg nie odrzucił żadnego
 kandydata lub zapytanie odpadło wcześniej. Zwykłe `tool_search` nadal
 zwraca jedynie liczbę odrzuconych wyników w polu `dropped`.
+
+## 62. Tryb QA opt-in: 11 narzędzi `verify_*` (R466 / T191, 2026-12-22)
+
+Domyślny serwer nie rejestruje rozszerzonych narzędzi weryfikacji. Ustawienie
+`AGENT_ENV_EXTENDED_VERIFY=1` (albo `AGENT_ENV_EXTENDED_WORKFLOWS=1`) w procesie
+serwera dodaje 11 narzędzi `verify_*` oraz `workflow_match_task`,
+`workflow_catalog_install`, `workflow_auto_execute` i `tool_recommend_plan`;
+domyślna powierzchnia zostaje 391 narzędzi w 52 grupach. Pełna lista, przykład
+hosta i ograniczenia są w [qa-mode.md](qa-mode.md). Część narzędzi uruchamia
+lokalne komendy (typecheck, testy, build) lub otwiera Chromium/HTTP, a
+`verify_accessibility` to sprawdzenie reguł DOM, a nie pełny axe-core.

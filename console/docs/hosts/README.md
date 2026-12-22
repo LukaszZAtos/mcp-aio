@@ -53,6 +53,16 @@ and site JSON: [../profile-token-cost.md](../profile-token-cost.md) and
 **Downside of `gateway`:** it needs `tool_search` called first, so it costs one
 extra round trip per unfamiliar tool.
 
+## Opt-in QA mode (R466 / T191, dated 2026-12-22)
+
+The extended verification tools are **opt-in**: set `AGENT_ENV_EXTENDED_VERIFY=1`
+(or `AGENT_ENV_EXTENDED_WORKFLOWS=1`) in the server process to add the 11
+`verify_*` tools plus three workflow tools and `tool_recommend_plan`. The
+default surface stays 391 tools in 52 groups. See
+[../qa-mode.md](../qa-mode.md) for the host environment example, the exact tool
+list and the limits: some checks run local commands or open Chromium/HTTP, and
+`verify_accessibility` is a DOM rule check, not full axe-core.
+
 ## GitHub MCP recipe (R459 / T184, dated 2026-12-22)
 
 To connect the official remote GitHub MCP Server as a bridged upstream, use the

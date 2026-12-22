@@ -16,6 +16,10 @@ All capabilities ported from `nightly` are opt-in and leave the default console 
 - Response payloads are redacted by the existing sender; API errors are JSON and not UI copy.
 - The dependency security scan reports zero high findings.
 
+## QA mode tool list
+
+- Dated note (2026-12-22, **R466 / T191**): the current opt-in QA switch, the 11 `verify_*` tools, their side effects and the `verify_accessibility` DOM-only limit are documented in [../qa-mode.md](../qa-mode.md). The default surface stays 391 tools in 52 groups.
+
 ## Local checks before push
 
 - `npx tsc --noEmit`
