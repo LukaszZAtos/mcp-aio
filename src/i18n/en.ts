@@ -388,11 +388,11 @@ export const en = {
     },
     languages: {
       title: 'Polish by default, six languages in the console',
-      subInline: 'One catalog per language, 7 827 keys, switched without a reload.',
+      subInline: 'One catalog per language, 7 888 keys, switched without a reload.',
       stats: [
-        { value: '7 827', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts, de.ts, es.ts, uk.ts and fr.ts each carry the same 7 827 keys.' },
+        { value: '7 888', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts, de.ts, es.ts, uk.ts and fr.ts each carry the same 7 888 keys.' },
         { value: '6', label: 'active languages', note: 'pl, en, de, es, uk and fr are wired in console/src/lib/i18n.ts.' },
-        { value: '50', label: 'console routes', note: 'All 50 routes were audited at 375/768/1024/1440 px in six languages with 0 overflow, 0 Polish text in English and 0 layout findings on 18 December 2026.' },
+        { value: '52', label: 'console routes', note: 'The console has 52 routes today; the 18 December 2026 audit covered 50 of them at 375/768/1024/1440 px in six languages with 0 overflow, 0 Polish text in English and 0 layout findings.' },
         { value: '14', label: 'Polish letters left in code', note: 'One file, src/server/trace-prompt-optimizer.ts. The backlog lets it fall, never rise.' },
       ],
       keysHeading: 'Keys in each active catalogue',
@@ -407,7 +407,7 @@ export const en = {
         { title: 'No reload', body: 'Settings → Language, a sidebar row and the login screen switch the language. App sets it before the tree renders and re-renders every view.' },
         { title: 'Server text follows too', body: 'console/src/server/i18n-server.ts resolves ?lang, then Accept-Language, then Polish, for pl, en, de, es, uk and fr. Seeded demo records and server text answer in that language.' },
         { title: 'Plurals and dates by Intl', body: 'plural() picks the form with Intl.PluralRules, and formatNumber, formatDate and formatRelative use pl-PL, en-GB, de-DE, es-ES, uk-UA or fr-FR, so a table footer and a chart axis agree.' },
-        { title: 'French joins with the polite form', body: 'French (“vous”) ships as the sixth catalog in console/src/lib/locales/fr.ts, with the language switch, ?lang=fr and the current 50-route width audit in console/docs/proof-i18n/widths.md.' },
+        { title: 'French joins with the polite form', body: 'French (“vous”) ships as the sixth catalog in console/src/lib/locales/fr.ts, with the language switch, ?lang=fr and the 18 December 2026 width audit of 50 routes in console/docs/proof-i18n/widths.md.' },
       ],
       sources: [
         { label: 'console/src/lib/i18n.ts', href: `${REPO}/blob/main/console/src/lib/i18n.ts` },

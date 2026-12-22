@@ -55,6 +55,7 @@ export type LazyCopy = {
   contextCost: (typeof lazyEn)['contextCost']
   browserIntelligence: (typeof lazyEn)['browserIntelligence']
   trust: (typeof lazyEn)['trust']
+  trustChecks: (typeof lazyEn)['trustChecks']
 }
 
 export const lazyEn = {
@@ -73,7 +74,7 @@ export const lazyEn = {
         { title: 'An empty state is not an error', body: 'No test run, no failures, no claims: those answer ok: true with an empty list and the step to take next. Only a real failure is an error.' },
         { title: 'Limits before the call', body: 'Minimum length, item count and required fields sit in the schema the client receives, so a bad call is visible before it is sent.' },
       ],
-      honest: 'The console UI ships Polish (default), English, German, Spanish, Ukrainian and French with 7 827 keys each. Only the text an agent reads is English in every language.',
+      honest: 'The console UI ships Polish (default), English, German, Spanish, Ukrainian and French with 7 888 keys each. Only the text an agent reads is English in every language.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -672,7 +673,7 @@ export const lazyEn = {
     heading: {
       eyebrow: 'The console',
       title: 'The best local view of a working agent',
-      sub: 'One command on loopback, 50 audited routes and a token printed exactly once.',
+      sub: 'One command on loopback, 52 routes and a token printed exactly once.',
     },
     sdk: {
       body: 'Skills use the official SDK 2.6 server extension: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` and `core` at 2.6.0, one `skill://{+path}` template and no deprecated `attach` call. SDK 2.6.1 stays blocked because npm serves 2.6.0.',
@@ -682,7 +683,7 @@ export const lazyEn = {
     loopback: 'loopback',
     preAria: 'The console command and its token line',
     adminTokenLine: 'admin token · printed once · stored hashed',
-    viewsLabel: '13 highlighted routes of 50',
+    viewsLabel: '13 highlighted routes of 52',
     copyCommand: 'Copy command',
     docsLink: { label: 'Console documentation', href: DOCS, suffix: 'covers every view, scope and token rule.' },
     tabs: [
@@ -2133,5 +2134,74 @@ export const lazyEn = {
     groundingChecks: 'URLs must come from explicitSourceUrls, recent artifact contents, args or previews, or recent http_request and web_fetch trace events. Missing outcome, test-run or artifact ids fail.',
     groundingUnverifiable: 'When a source store is unavailable, URLs or ids go to unverifiableReferences and sourceCoverage marks the source available: false instead of letting the claim pass.',
     groundingCaps: (refs: string, sentences: string, sentenceChars: string, urls: string, urlChars: string) => `Lists cap at ${refs} references per list, ${sentences} sentences and ${sentenceChars} characters per quoted sentence; explicitSourceUrls accepts up to ${urls} URLs of ${urlChars} characters. truncated and a bounded summary report any cap.`,
+  },
+  trustChecks: {
+    eyebrow: 'Check work before trust · R464–R468',
+    title: 'Check the work before you trust it',
+    sub: (version: string, tools: string, groups: string, suites: string) =>
+      `Five checks ship in the same server: secrets are found and masked, code hints stay hints, a mistaken request never leaves the machine, private addresses are blocked at every hop, and a poisoned tool definition fails CI. Version ${version}, ${tools} tools in ${groups} groups, ${suites} suites.`,
+    scanBadge: 'security:scan · CI gate',
+    scanTitle: 'The catalogue is scanned before it ships',
+    scanNote: (tools: string, skills: string) =>
+      `Every tool name, description and input schema string (${tools} tool definitions) and ${skills} published skills are scanned. One unexempted finding fails the build.`,
+    scanCaughtLabel: 'Attack samples caught',
+    scanBenignLabel: 'Benign samples flagged',
+    scanCaughtValue: (caught: string, total: string) => `${caught} / ${total}`,
+    scanBenignValue: (flagged: string, benign: string) => `${flagged} / ${benign}`,
+    scanChartAria: (caught: string, total: string, flagged: string, benign: string) =>
+      `Poisoning corpus: ${caught} of ${total} attack samples caught, ${flagged} of ${benign} benign samples flagged.`,
+    scanResult: (tools: string, skills: string, blocking: string, warnings: string) =>
+      `${tools} tool definitions and ${skills} skills scanned: ${blocking} blocking findings, ${warnings} warnings.`,
+    scanClasses: (classes: string) =>
+      `${classes} finding classes: instruction overrides, hidden text, secret requests, cross-tool references, exfiltration targets, URL fetch, conflicting approval notes, embedded URLs, absolute paths and near-duplicate or homoglyph names.`,
+    exemptionsTitle: 'Reviewed exemptions',
+    exemptionsNote: (exemptions: string) =>
+      `${exemptions} deliberate sibling pairs stay visible in the report with a written reason in console/surface-scan-exemptions.json:`,
+    exemptionHint: 'shadows',
+    scanLimits: 'The scan reads names, descriptions and schema strings, not runtime behaviour. An exemption matches one exact tool name, class and reason; wildcards are not accepted.',
+    secretBadge: 'R464 · read-only',
+    secretTitle: 'Find secrets, print them masked',
+    secretBody: (rules: string) =>
+      `Scans inline text, a workspace or sandbox file or directory, or the added lines of a staged git diff with ${rules} local rules: Google, Anthropic, OpenAI/provider, GitHub, AWS, Slack, private-key PEM, database URI with password and MCP-AIO bearer tokens.`,
+    secretSampleLabel: 'Redacted finding from the real proof run',
+    secretCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string, chars: string) =>
+      `Caps: ${files} files, ${kib} KiB per file, ${mib} MiB total, ${findings} findings (default ${defaultFindings}) and ${chars} characters of text. Skips .git, node_modules, binaries, oversized files and symlink entries.`,
+    secretNote: 'The full value never leaves the process: each finding carries a rule, line, severity and redactedMatch. Local rules do not catch every secret type or validate a live credential.',
+    healthBadge: 'R465 · read-only',
+    healthTitle: 'Static hints, never edits',
+    healthBody: (threshold: string) =>
+      `Four read-only actions on TypeScript, JavaScript and Python: dead_code (unreferenced exports and files), duplication (duplicate functions and blocks), cycles (import cycles via Tarjan SCC) and complexity (cyclomatic complexity above ${threshold}).`,
+    healthChangedTitle: 'Changed since a Git ref',
+    healthChangedBody: (ref: string, changedFiles: string) =>
+      `changedSince: "${ref}" keeps only findings in files changed since that ref. On the proof fixture it set changedFilesCount: ${changedFiles} and returned only the hints in the changed file.`,
+    healthHint: (spillChars: string, preview: string) =>
+      `Every finding carries hintOnly: true. Results can be false positives in dynamic code and never edit or delete code. Output over ${spillChars} characters spills to the artifact store with ${preview} preview findings inline.`,
+    healthCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string) =>
+      `Caps: ${files} files, ${kib} KiB per file, ${mib} MiB total, ${findings} findings; maxFindings 1–${findings}, default ${defaultFindings}.`,
+    contractBadge: 'R468 · dry run',
+    contractTitle: 'Validate the contract before the call',
+    contractBody: (versions: string, exampleVersion: string) =>
+      `openapiPath points at a workspace JSON OpenAPI ${versions} file (the proof fixture is ${exampleVersion}). http_request checks the method, path template, path, query and header parameters and the JSON body locally before any request is sent.`,
+    contractDryRun: 'dryRun: true runs the same check and returns a preview with sent: false. A request that fails validation returns ok: false, sent: false, status 0 and exact mismatches; nothing leaves the machine.',
+    contractSampleLabel: 'Dry run and rejected request on the proof fixture',
+    contractSampleValid: 'dryRun: true → ok: true · sent: false · request: valid',
+    contractSampleInvalidTitle: 'invalid → ok: false · sent: false · mismatches:',
+    contractResponse: 'validateResponse: true checks the response status, Content-Type and JSON body against the operation. Unsupported keywords such as format return status "unsupported" and valid: false, never a false pass.',
+    contractCaps: (specKib: string, mismatches: string) =>
+      `The spec is JSON only (YAML is rejected), capped at ${specKib} KiB and resolved inside the workspace with symlink refusal. Mismatches and unsupported entries are capped at ${mismatches}.`,
+    ssrfBadge: 'Round 42 · every hop',
+    ssrfTitle: 'Private targets stay out, at every hop',
+    ssrfBody: (_metadataHosts: string, maxRedirects: string) =>
+      `Before any connection, and again on every redirect hop (up to ${maxRedirects}), both tools check the URL, DNS answers and the resolved address. Private, loopback, link-local, metadata and reserved ranges are refused.`,
+    ssrfChipsLabel: 'Examples refused',
+    ssrfHosts: (hosts: string) =>
+      `${hosts} metadata hostnames are refused by name too, including metadata.google.internal and instance-data, plus trailing-dot localhost. A DNS answer with both public and private addresses is refused.`,
+    ssrfRedirect: (target: string, error: string) =>
+      `A public URL that redirects to ${target} is refused with ${error}; the transport is called once and the redirect is never followed.`,
+    sourcesTitle: 'Proofs and honest limits',
+    sourcesBody: 'Each number comes from a tracked proof written on 22 December 2026. Static checks are hints: the secret rules cover common credential formats only, code_health is a static parser that can flag dynamic code, and the poisoning scan reads metadata, not behaviour.',
+    sourcesLabel: 'Proofs',
+    snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
+      `Snapshot: v${version} · ${tools} tools in ${groups} groups · ${suites} suites · ${hosts} hosts · ${profiles} profiles.`,
   },
 }

@@ -63,6 +63,13 @@ const LazyBrowserIntelligence = deferred('browser-intelligence', 'scroll-mt-24 b
 
 /* The host configs and Docker snippets are another below-the-fold block whose
    data is several kilobytes of exact commands. */
+/* Verification before trust: poisoning scan, secret_scan, code_health,
+   OpenAPI dry run and SSRF bounds read generated data; its copy loads with
+   the lazy chunk. */
+const LazyTrustChecks = deferred('trust-checks', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/TrustChecks').then((m) => ({ default: m.TrustChecks })),
+)
+
 const LazyConnect = deferred('connect', 'scroll-mt-24 band-page rhythm-short', () =>
   import('../sections/Connect').then((m) => ({ default: m.Connect })),
 )
@@ -191,6 +198,7 @@ const RENDER: Record<string, () => ReactElement> = {
   troubleshooting: LazyTroubleshooting,
   speed: LazySpeed,
   'browser-intelligence': LazyBrowserIntelligence,
+  'trust-checks': LazyTrustChecks,
   'whats-new': LazyReleases,
   start: LazyStart,
   install: LazyInstall,

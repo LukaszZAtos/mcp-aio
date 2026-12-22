@@ -39,7 +39,7 @@ export const lazyUk: LazyCopy = {
         { title: 'Порожній стан — це не помилка', body: 'Немає запуску тестів, немає збоїв, немає заявок: вони відповідають ok: true із порожнім списком і кроком, що робити далі. Лише справжній збій — помилка.' },
         { title: 'Обмеження до виклику', body: 'Мінімальна довжина, кількість елементів і обов’язкові поля є у схемі, яку отримує клієнт, тож поганий виклик видно до його надсилання.' },
       ],
-      honest: 'Інтерфейс консолі постачається польською (типово), англійською, німецькою, іспанською, українською та французькою, по 7\u00A0827 ключів кожен. Лише текст, який читає агент, англійською в усіх мовах.',
+      honest: 'Інтерфейс консолі постачається польською (типово), англійською, німецькою, іспанською, українською та французькою, по 7\u00A0888 ключів кожен. Лише текст, який читає агент, англійською в усіх мовах.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -638,7 +638,7 @@ export const lazyUk: LazyCopy = {
     heading: {
       eyebrow: 'Консоль',
       title: 'Найкращий локальний вигляд працюючого агента',
-      sub: 'Одна команда на петльовому інтерфейсі, 50 перевірених маршрутів і токен, надрукований рівно один раз.',
+      sub: 'Одна команда на петльовому інтерфейсі, 52 маршрути і токен, надрукований рівно один раз.',
     },
     sdk: {
       body: 'Навички використовують офіційне розширення сервера SDK 2.6: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` і `core` версії 2.6.0, один шаблон `skill://{+path}` і без застарілого виклику `attach`. SDK 2.6.1 лишається заблокованим, бо npm віддає 2.6.0.',
@@ -648,7 +648,7 @@ export const lazyUk: LazyCopy = {
     loopback: 'петльовий інтерфейс',
     preAria: 'Команда консолі та її рядок токена',
     adminTokenLine: 'токен адміністратора · надруковано один раз · збережено хешем',
-    viewsLabel: '13 виділених маршрутів із 50',
+    viewsLabel: '13 виділених маршрутів із 52',
     copyCommand: 'Копіювати команду',
     docsLink: { label: 'Документація консолі', href: DOCS, suffix: 'охоплює кожне подання, область дії та правило токена.' },
     tabs: [
@@ -2099,5 +2099,74 @@ export const lazyUk: LazyCopy = {
     groundingChecks: 'URL мають походити з explicitSourceUrls, недавнього вмісту, аргументів чи попереднього перегляду артефактів або недавніх подій траси http_request і web_fetch. Відсутні id результатів, тестових запусків чи артефактів не проходять.',
     groundingUnverifiable: 'Коли сховище джерела недоступне, URL або id потрапляють до unverifiableReferences, а sourceCoverage позначає джерело available: false, замість того щоб пропустити твердження.',
     groundingCaps: (refs: string, sentences: string, sentenceChars: string, urls: string, urlChars: string) => `Списки обмежено до ${refs} посилань на список, ${sentences} речень і ${sentenceChars} символів на процитоване речення; explicitSourceUrls приймає до ${urls} URL по ${urlChars} символів. truncated і обмежений підсумок повідомляють про будь-яке обмеження.`,
+  },
+  trustChecks: {
+    eyebrow: 'Перевірка роботи перед довірою · R464–R468',
+    title: 'Перевірте роботу, перш ніж їй довіряти',
+    sub: (version: string, tools: string, groups: string, suites: string) =>
+      `П’ять перевірок живуть у тому самому сервері: секрети знаходяться й маскуються, підказки коду залишаються підказками, помилковий запит ніколи не залишає машину, приватні адреси блокуються на кожному переході, а отруєне визначення інструмента зупиняє CI. Версія ${version}, ${tools} інструментів у ${groups} групах, ${suites} наборів.`,
+    scanBadge: 'security:scan · ворота CI',
+    scanTitle: 'Каталог сканується перед випуском',
+    scanNote: (tools: string, skills: string) =>
+      `Скануються кожна назва, опис і рядок вхідної схеми (${tools} визначень інструментів) та ${skills} опублікованих навичок. Одне знаходження без винятку зупиняє збірку.`,
+    scanCaughtLabel: 'Зразки атак виявлено',
+    scanBenignLabel: 'Безпечні зразки позначено',
+    scanCaughtValue: (caught: string, total: string) => `${caught} / ${total}`,
+    scanBenignValue: (flagged: string, benign: string) => `${flagged} / ${benign}`,
+    scanChartAria: (caught: string, total: string, flagged: string, benign: string) =>
+      `Корпус отруєння: ${caught} із ${total} зразків атак виявлено, ${flagged} із ${benign} безпечних зразків позначено.`,
+    scanResult: (tools: string, skills: string, blocking: string, warnings: string) =>
+      `${tools} визначень інструментів і ${skills} навичок проскановано: ${blocking} блокуючих знахідок, ${warnings} попереджень.`,
+    scanClasses: (classes: string) =>
+      `${classes} класів знахідок: перевизначення інструкцій, прихований текст, запити секретів, перехресні посилання на інструменти, цілі витоку, завантаження URL, суперечливі нотатки схвалення, вбудовані URL, абсолютні шляхи та майже однакові або гомогліфні назви.`,
+    exemptionsTitle: 'Перевірені винятки',
+    exemptionsNote: (exemptions: string) =>
+      `${exemptions} навмисні пари-сусіди залишаються видимими у звіті з письмовою причиною в console/surface-scan-exemptions.json:`,
+    exemptionHint: 'тінь',
+    scanLimits: 'Скан читає назви, описи та рядки схем, а не поведінку під час виконання. Виняток збігається з однією точною назвою інструмента, класом і причиною; шаблони не приймаються.',
+    secretBadge: 'R464 · лише читання',
+    secretTitle: 'Знайти секрети й показати їх замаскованими',
+    secretBody: (rules: string) =>
+      `Сканує вбудований текст, файл або каталог робочої області чи пісочниці або додані рядки підготовленого git-дифа з ${rules} локальними правилами: Google, Anthropic, OpenAI/провайдер, GitHub, AWS, Slack, приватний ключ PEM, URI бази даних із паролем і bearer-токени MCP-AIO.`,
+    secretSampleLabel: 'Замаскована знахідка з реального прогону доказу',
+    secretCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string, chars: string) =>
+      `Межі: ${files} файлів, ${kib} KiB на файл, ${mib} MiB загалом, ${findings} знахідок (типово ${defaultFindings}) і ${chars} символів тексту. Пропускає .git, node_modules, бінарні файли, завеликі файли та символьні посилання.`,
+    secretNote: 'Повне значення ніколи не залишає процес: кожна знахідка має правило, рядок, важливість і redactedMatch. Локальні правила не ловлять усі типи секретів і не перевіряють справжні облікові дані.',
+    healthBadge: 'R465 · лише читання',
+    healthTitle: 'Статичні підказки, ніколи не зміни',
+    healthBody: (threshold: string) =>
+      `Чотири дії лише для читання для TypeScript, JavaScript і Python: dead_code (невикористані експорти та файли), duplication (дублікати функцій і блоків), cycles (цикли імпорту через Tarjan SCC) і complexity (цикломатична складність понад ${threshold}).`,
+    healthChangedTitle: 'Змінено від git-посилання',
+    healthChangedBody: (ref: string, changedFiles: string) =>
+      `changedSince: "${ref}" залишає лише знахідки у файлах, змінених від цього посилання. На фікстурі доказу він встановив changedFilesCount: ${changedFiles} і повернув лише підказки зміненого файлу.`,
+    healthHint: (spillChars: string, preview: string) =>
+      `Кожна знахідка має hintOnly: true. Результати можуть бути хибними спрацюваннями в динамічному коді й ніколи не редагують і не видаляють код. Вивід понад ${spillChars} символів потрапляє до сховища артефактів із ${preview} попередніми знахідками вбудовано.`,
+    healthCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string) =>
+      `Межі: ${files} файлів, ${kib} KiB на файл, ${mib} MiB загалом, ${findings} знахідок; maxFindings 1–${findings}, типово ${defaultFindings}.`,
+    contractBadge: 'R468 · пробний прогін',
+    contractTitle: 'Перевірте контракт перед викликом',
+    contractBody: (versions: string, exampleVersion: string) =>
+      `openapiPath вказує на JSON-файл OpenAPI ${versions} у робочій області (фікстура доказу — ${exampleVersion}). http_request локально перевіряє метод, шаблон шляху, параметри шляху, запиту й заголовків та JSON-тіло, перш ніж надіслати запит.`,
+    contractDryRun: 'dryRun: true виконує ту саму перевірку й повертає попередній перегляд із sent: false. Запит, що не пройшов перевірку, повертає ok: false, sent: false, status 0 і точні розбіжності; нічого не залишає машину.',
+    contractSampleLabel: 'Пробний прогін і відхилений запит із фікстури доказу',
+    contractSampleValid: 'dryRun: true → ok: true · sent: false · request: valid',
+    contractSampleInvalidTitle: 'недійсний → ok: false · sent: false · розбіжності:',
+    contractResponse: 'validateResponse: true перевіряє статус відповіді, Content-Type і JSON-тіло за операцією. Непідтримувані ключові слова, як-от format, повертають статус "unsupported" і valid: false, ніколи не хибний успіх.',
+    contractCaps: (specKib: string, mismatches: string) =>
+      `Специфікація лише JSON (YAML відхиляється), обмежена ${specKib} KiB і вирішується всередині робочої області з відмовою символьних посилань. Розбіжності й непідтримувані записи обмежені ${mismatches}.`,
+    ssrfBadge: 'Раунд 42 · кожен перехід',
+    ssrfTitle: 'Приватні цілі залишаються зовні, на кожному переході',
+    ssrfBody: (_metadataHosts: string, maxRedirects: string) =>
+      `Перед будь-яким з’єднанням і знову на кожному переході перенаправлення (до ${maxRedirects}) обидва інструменти перевіряють URL, відповіді DNS і розпізнану адресу. Приватні, loopback, link-local, метадані та зарезервовані діапазони відхиляються.`,
+    ssrfChipsLabel: 'Відхилені приклади',
+    ssrfHosts: (hosts: string) =>
+      `${hosts} імен хостів метаданих також відхиляються за назвою, зокрема metadata.google.internal та instance-data, а також localhost із крапкою в кінці. Відповідь DNS із публічними й приватними адресами відхиляється.`,
+    ssrfRedirect: (target: string, error: string) =>
+      `Публічний URL, що перенаправляє на ${target}, відхиляється з ${error}; транспорт викликається один раз, а перенаправлення ніколи не виконується.`,
+    sourcesTitle: 'Докази та чесні межі',
+    sourcesBody: 'Кожне число походить із відстежуваного доказу, написаного 22 грудня 2026 року. Статичні перевірки — це підказки: правила секретів покривають лише поширені формати, code_health є статичним аналізатором, який може позначати динамічний код, а скан отруєння читає метадані, а не поведінку.',
+    sourcesLabel: 'Докази',
+    snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
+      `Знімок: v${version} · ${tools} інструментів у ${groups} групах · ${suites} наборів · ${hosts} хостів · ${profiles} профілів.`,
   },
 }

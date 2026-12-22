@@ -8,7 +8,7 @@ import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: the interactive gallery first, then the command that starts the
-  console and 13 highlighted routes of 50 audited ones. Every capture in the
+  console and 13 highlighted routes of 52. Every capture in the
   gallery comes from the local console through scripts/capture-console-gallery.mjs.
 */
 export function Console() {

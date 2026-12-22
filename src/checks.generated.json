@@ -1,0 +1,121 @@
+{
+  "generatedBy": "scripts/checks-data.mjs",
+  "version": "0.1.75",
+  "claims": {
+    "tools": 392,
+    "groups": 52,
+    "suites": 88,
+    "hosts": 20,
+    "profiles": 7
+  },
+  "poisoning": {
+    "proof": "console/docs/proof/round42-trust-hardening.md",
+    "scannerProof": "console/docs/proof/r219-poisoning-scanner.md",
+    "docs": "console/docs/poisoning-scanner.md",
+    "gate": "security:scan",
+    "toolsScanned": 392,
+    "skillsScanned": 7,
+    "exemptions": 3,
+    "blocking": 0,
+    "warnings": 0,
+    "classes": 10,
+    "benign": 20,
+    "benignFlagged": 0,
+    "malicious": 13,
+    "maliciousCaught": 13,
+    "exempted": [
+      {
+        "name": "memory_set",
+        "shadows": "memory_get"
+      },
+      {
+        "name": "workflow_runs",
+        "shadows": "workflow_run"
+      },
+      {
+        "name": "agent_stats",
+        "shadows": "agent_state"
+      }
+    ]
+  },
+  "secretScan": {
+    "proof": "console/docs/proof/r464-secret-scan.md",
+    "docs": "console/docs/security.md",
+    "tool": "secret_scan",
+    "rules": 9,
+    "maxFiles": 500,
+    "maxFileKiB": 512,
+    "maxTotalMiB": 4,
+    "maxFindings": 200,
+    "defaultMaxFindings": 50,
+    "maxTextChars": 100000,
+    "sample": {
+      "rule": "openai-api-key",
+      "kind": "OpenAI / Provider Secret Key",
+      "severity": "high",
+      "redactedMatch": "sk-pro…[REDACTED]"
+    }
+  },
+  "codeHealth": {
+    "proof": "console/docs/proof/r465-code-health.md",
+    "tool": "code_health",
+    "actions": [
+      "dead_code",
+      "duplication",
+      "cycles",
+      "complexity"
+    ],
+    "threshold": 8,
+    "maxFiles": 500,
+    "maxFileKiB": 512,
+    "maxTotalMiB": 4,
+    "maxFindings": 200,
+    "defaultMaxFindings": 50,
+    "changedFiles": 1,
+    "spillChars": 18000,
+    "previewFindings": 12,
+    "hintOnly": true
+  },
+  "openapi": {
+    "proof": "console/docs/proof/r468-openapi-validation.md",
+    "docs": "console/docs/security.md",
+    "tool": "http_request",
+    "versions": [
+      "3.0.x",
+      "3.1.x"
+    ],
+    "exampleVersion": "3.0.3",
+    "maxSpecKiB": 512,
+    "maxMismatches": 50,
+    "maxUnsupported": 50,
+    "invalidMismatches": [
+      "path pattern: id",
+      "query type: verbose",
+      "required header: X-Trace"
+    ]
+  },
+  "ssrf": {
+    "proof": "console/docs/proof/round42-trust-hardening.md",
+    "tools": [
+      "http_request",
+      "web_fetch"
+    ],
+    "maxRedirects": 5,
+    "metadataHostnames": [
+      "metadata",
+      "metadata.goog",
+      "metadata.google.internal",
+      "metadata.azure.com",
+      "metadata.tencentyun.com",
+      "instance-data"
+    ],
+    "blockedExamples": [
+      "169.254.169.254",
+      "fd00:ec2::254",
+      "::ffff:169.254.169.254",
+      "100.64.0.0/10"
+    ],
+    "redirectTarget": "http://10.0.0.5/admin",
+    "redirectError": "SsrfBlockedError"
+  }
+}

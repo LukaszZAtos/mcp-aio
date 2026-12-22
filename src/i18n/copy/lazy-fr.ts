@@ -33,7 +33,7 @@ export const lazyFr: LazyCopy = {
         { title: 'Un état vide n’est pas une erreur', body: 'Pas d’exécution de test, pas d’échec, pas de demande\u00A0: ceux-là répondent ok: true avec une liste vide et l’étape à faire ensuite. Seul un vrai échec est une erreur.' },
         { title: 'Les limites avant l’appel', body: 'Longueur minimale, nombre d’éléments et champs requis figurent dans le schéma que reçoit le client, pour qu’un mauvais appel soit visible avant d’être envoyé.' },
       ],
-      honest: 'L’interface de la console est livrée en polonais (défaut), anglais, allemand, espagnol, ukrainien et français avec 7\u202F827 clés chacun. Seul le texte qu’un agent lit est en anglais dans toutes les langues.',
+      honest: 'L’interface de la console est livrée en polonais (défaut), anglais, allemand, espagnol, ukrainien et français avec 7\u202F888 clés chacun. Seul le texte qu’un agent lit est en anglais dans toutes les langues.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -632,7 +632,7 @@ export const lazyFr: LazyCopy = {
     heading: {
       eyebrow: 'La console',
       title: 'La meilleure vue locale d’un agent au travail',
-      sub: 'Une commande sur la boucle locale, 50 routes auditées et un jeton imprimé exactement une fois.',
+      sub: 'Une commande sur la boucle locale, 52 routes et un jeton imprimé exactement une fois.',
     },
     sdk: {
       body: 'Les compétences utilisent l’extension serveur officielle du SDK 2.6\u00A0: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` et `core` en 2.6.0, un modèle `skill://{+path}` et plus d’appel obsolète à `attach`. Le SDK 2.6.1 reste bloqué car npm sert 2.6.0.',
@@ -642,7 +642,7 @@ export const lazyFr: LazyCopy = {
     loopback: 'boucle locale',
     preAria: 'La commande de la console et sa ligne de jeton',
     adminTokenLine: 'jeton admin · imprimé une fois · stocké haché',
-    viewsLabel: '13 routes mises en avant sur 50',
+    viewsLabel: '13 routes mises en avant sur 52',
     copyCommand: 'Copier la commande',
     docsLink: { label: 'Documentation de la console', href: DOCS, suffix: 'couvre chaque vue, chaque portée et chaque règle de jeton.' },
     tabs: [
@@ -2093,5 +2093,74 @@ export const lazyFr: LazyCopy = {
     groundingChecks: 'Les URLs doivent venir de explicitSourceUrls, de contenus, arguments ou aperçus récents d’artefacts, ou d’événements récents de trace http_request et web_fetch. Un identifiant de résultat, d’exécution de test ou d’artefact absent échoue.',
     groundingUnverifiable: 'Quand un stockage de sources est indisponible, les URLs ou identifiants vont dans unverifiableReferences et sourceCoverage marque la source available: false au lieu de laisser passer l’affirmation.',
     groundingCaps: (refs: string, sentences: string, sentenceChars: string, urls: string, urlChars: string) => `Les listes sont plafonnées à ${refs} références par liste, ${sentences} phrases et ${sentenceChars} caractères par phrase citée ; explicitSourceUrls accepte jusqu’à ${urls} URLs de ${urlChars} caractères. truncated et un résumé borné signalent tout plafond.`,
+  },
+  trustChecks: {
+    eyebrow: 'Vérifier le travail avant de lui faire confiance · R464–R468',
+    title: 'Vérifiez le travail avant de lui faire confiance',
+    sub: (version: string, tools: string, groups: string, suites: string) =>
+      `Cinq contrôles voyagent dans le même serveur : les secrets sont trouvés et masqués, les indices de code restent des indices, une requête erronée ne quitte jamais la machine, les adresses privées sont bloquées à chaque saut et une définition d’outil empoisonnée fait échouer la CI. Version ${version}, ${tools} outils dans ${groups} groupes, ${suites} suites.`,
+    scanBadge: 'security:scan · porte de CI',
+    scanTitle: 'Le catalogue est analysé avant sa sortie',
+    scanNote: (tools: string, skills: string) =>
+      `Chaque nom, description et chaîne de schéma d’entrée (${tools} définitions d’outils) et ${skills} compétences publiées sont analysés. Un constat sans exemption fait échouer la construction.`,
+    scanCaughtLabel: 'Échantillons d’attaque détectés',
+    scanBenignLabel: 'Échantillons bénins signalés',
+    scanCaughtValue: (caught: string, total: string) => `${caught} / ${total}`,
+    scanBenignValue: (flagged: string, benign: string) => `${flagged} / ${benign}`,
+    scanChartAria: (caught: string, total: string, flagged: string, benign: string) =>
+      `Corpus d’empoisonnement : ${caught} échantillons d’attaque détectés sur ${total}, ${flagged} échantillons bénins signalés sur ${benign}.`,
+    scanResult: (tools: string, skills: string, blocking: string, warnings: string) =>
+      `${tools} définitions d’outils et ${skills} compétences analysées : ${blocking} constats bloquants, ${warnings} avertissements.`,
+    scanClasses: (classes: string) =>
+      `${classes} classes de constat : remplacement d’instructions, texte caché, demande de secrets, références croisées entre outils, cibles d’exfiltration, récupération d’URL, notes d’approbation contradictoires, URL intégrées, chemins absolus et noms quasi identiques ou homoglyphes.`,
+    exemptionsTitle: 'Exemptions revues',
+    exemptionsNote: (exemptions: string) =>
+      `${exemptions} paires sœurs volontaires restent visibles dans le rapport avec une raison écrite dans console/surface-scan-exemptions.json :`,
+    exemptionHint: 'masque',
+    scanLimits: 'L’analyse lit les noms, les descriptions et les chaînes de schéma, pas le comportement à l’exécution. Une exemption correspond à un nom d’outil, une classe et une raison exacts ; les jokers ne sont pas acceptés.',
+    secretBadge: 'R464 · lecture seule',
+    secretTitle: 'Trouver les secrets et les afficher masqués',
+    secretBody: (rules: string) =>
+      `Analyse un texte en ligne, un fichier ou un dossier de l’espace de travail ou du bac à sable, ou les lignes ajoutées d’un diff git indexé, avec ${rules} règles locales : Google, Anthropic, OpenAI/fournisseur, GitHub, AWS, Slack, clé privée PEM, URI de base de données avec mot de passe et jetons bearer MCP-AIO.`,
+    secretSampleLabel: 'Constat masqué issu de l’exécution réelle de la preuve',
+    secretCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string, chars: string) =>
+      `Plafonds : ${files} fichiers, ${kib} KiB par fichier, ${mib} MiB au total, ${findings} constats (par défaut ${defaultFindings}) et ${chars} caractères de texte. Ignore .git, node_modules, les binaires, les fichiers trop volumineux et les entrées de lien symbolique.`,
+    secretNote: 'La valeur complète ne quitte jamais le processus : chaque constat porte une règle, une ligne, une gravité et redactedMatch. Les règles locales ne détectent pas tous les types de secrets et ne valident pas un identifiant réel.',
+    healthBadge: 'R465 · lecture seule',
+    healthTitle: 'Des indices statiques, jamais d’édition',
+    healthBody: (threshold: string) =>
+      `Quatre actions en lecture seule sur TypeScript, JavaScript et Python : dead_code (exports et fichiers non référencés), duplication (fonctions et blocs en double), cycles (cycles d’import via Tarjan SCC) et complexity (complexité cyclomatique au-dessus de ${threshold}).`,
+    healthChangedTitle: 'Modifié depuis une référence Git',
+    healthChangedBody: (ref: string, changedFiles: string) =>
+      `changedSince: "${ref}" ne garde que les constats des fichiers modifiés depuis cette référence. Sur le fixture de la preuve, il a fixé changedFilesCount: ${changedFiles} et rendu seulement les indices du fichier modifié.`,
+    healthHint: (spillChars: string, preview: string) =>
+      `Chaque constat porte hintOnly: true. Les résultats peuvent être des faux positifs dans du code dynamique et n’éditent ni ne suppriment jamais de code. Une sortie de plus de ${spillChars} caractères passe dans le stockage d’artefacts avec ${preview} constats d’aperçu en ligne.`,
+    healthCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string) =>
+      `Plafonds : ${files} fichiers, ${kib} KiB par fichier, ${mib} MiB au total, ${findings} constats ; maxFindings 1–${findings}, par défaut ${defaultFindings}.`,
+    contractBadge: 'R468 · simulation',
+    contractTitle: 'Valider le contrat avant l’appel',
+    contractBody: (versions: string, exampleVersion: string) =>
+      `openapiPath pointe vers un fichier JSON OpenAPI ${versions} de l’espace de travail (le fixture de la preuve est ${exampleVersion}). http_request vérifie localement la méthode, le modèle de chemin, les paramètres de chemin, de requête et d’en-tête et le corps JSON avant d’envoyer une requête.`,
+    contractDryRun: 'dryRun: true exécute la même vérification et rend un aperçu avec sent: false. Une requête qui échoue à la validation rend ok: false, sent: false, status 0 et les écarts exacts ; rien ne quitte la machine.',
+    contractSampleLabel: 'Simulation et requête rejetée depuis le fixture de la preuve',
+    contractSampleValid: 'dryRun: true → ok: true · sent: false · request: valid',
+    contractSampleInvalidTitle: 'invalide → ok: false · sent: false · écarts :',
+    contractResponse: 'validateResponse: true vérifie le statut de la réponse, le Content-Type et le corps JSON par rapport à l’opération. Les mots-clés non pris en charge comme format rendent le statut "unsupported" et valid: false, jamais un faux succès.',
+    contractCaps: (specKib: string, mismatches: string) =>
+      `La spécification est JSON uniquement (YAML est rejeté), plafonnée à ${specKib} KiB et résolue dans l’espace de travail avec refus des liens symboliques. Les écarts et entrées non prises en charge sont plafonnés à ${mismatches}.`,
+    ssrfBadge: 'Série 42 · chaque saut',
+    ssrfTitle: 'Les cibles privées restent dehors, à chaque saut',
+    ssrfBody: (_metadataHosts: string, maxRedirects: string) =>
+      `Avant toute connexion, puis à chaque saut de redirection (jusqu’à ${maxRedirects}), les deux outils vérifient l’URL, les réponses DNS et l’adresse résolue. Les plages privées, loopback, link-local, de métadonnées et réservées sont refusées.`,
+    ssrfChipsLabel: 'Exemples refusés',
+    ssrfHosts: (hosts: string) =>
+      `${hosts} noms d’hôte de métadonnées sont aussi refusés par nom, dont metadata.google.internal et instance-data, plus localhost avec un point final. Une réponse DNS mêlant adresses publiques et privées est refusée.`,
+    ssrfRedirect: (target: string, error: string) =>
+      `Une URL publique qui redirige vers ${target} est refusée avec ${error} ; le transport est appelé une fois et la redirection n’est jamais suivie.`,
+    sourcesTitle: 'Preuves et limites honnêtes',
+    sourcesBody: 'Chaque nombre vient d’une preuve versionnée écrite le 22 décembre 2026. Les contrôles statiques sont des indices : les règles de secrets ne couvrent que les formats courants, code_health est un analyseur statique qui peut signaler du code dynamique, et l’analyse d’empoisonnement lit les métadonnées, pas le comportement.',
+    sourcesLabel: 'Preuves',
+    snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
+      `Instantané : v${version} · ${tools} outils dans ${groups} groupes · ${suites} suites · ${hosts} hôtes · ${profiles} profils.`,
   },
 }

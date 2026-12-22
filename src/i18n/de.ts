@@ -389,11 +389,11 @@ export const de: Copy = {
     },
     languages: {
       title: 'Polnisch als Standard, sechs Sprachen in der Konsole',
-      subInline: 'Ein Katalog je Sprache, 7 827 Schlüssel, gewechselt ohne Neuladen.',
+      subInline: 'Ein Katalog je Sprache, 7 888 Schlüssel, gewechselt ohne Neuladen.',
       stats: [
-        { value: '7 827', label: 'Schlüssel je Katalog', note: 'pl.ts ist die Schlüsselliste; en.ts, de.ts, es.ts, uk.ts und fr.ts tragen jeweils dieselben 7 827 Schlüssel.' },
+        { value: '7 888', label: 'Schlüssel je Katalog', note: 'pl.ts ist die Schlüsselliste; en.ts, de.ts, es.ts, uk.ts und fr.ts tragen jeweils dieselben 7 888 Schlüssel.' },
         { value: '6', label: 'aktive Sprachen', note: 'pl, en, de, es, uk und fr sind in console/src/lib/i18n.ts verdrahtet.' },
-        { value: '50', label: 'Konsolenrouten', note: 'Alle 50 Routen wurden bei 375/768/1024/1440 px in sechs Sprachen geprüft: 0 Überläufe, 0 polnischer Text auf Englisch und 0 Layout-Befunde am 18. Dezember 2026.' },
+        { value: '52', label: 'Konsolenrouten', note: 'Die Konsole hat heute 52 Routen; die Prüfung am 18. Dezember 2026 deckte 50 davon bei 375/768/1024/1440 px in sechs Sprachen ab: 0 Überläufe, 0 polnischer Text auf Englisch und 0 Layout-Befunde.' },
         { value: '14', label: 'polnische Buchstaben im Code', note: 'Eine Datei, src/server/trace-prompt-optimizer.ts. Der Backlog lässt die Zahl fallen, nie steigen.' },
       ],
       keysHeading: 'Schlüssel in jedem aktiven Katalog',
@@ -408,7 +408,7 @@ export const de: Copy = {
         { title: 'Ohne Neuladen', body: 'Einstellungen → Sprache, eine Zeile in der Seitenleiste und der Anmeldebildschirm wechseln die Sprache. Die App setzt sie, bevor der Baum rendert, und rendert jede Ansicht neu.' },
         { title: 'Servertexte folgen mit', body: 'console/src/server/i18n-server.ts löst zuerst ?lang, dann Accept-Language, dann Polnisch auf, für pl, en, de, es, uk und fr. Eingespielte Demo-Datensätze und Servertexte antworten in dieser Sprache.' },
         { title: 'Plural und Datum per Intl', body: 'plural() wählt die Form mit Intl.PluralRules, und formatNumber, formatDate und formatRelative nutzen pl-PL, en-GB, de-DE, es-ES, uk-UA oder fr-FR, sodass Tabellenfuß und Diagrammachse übereinstimmen.' },
-        { title: 'Französisch mit der höflichen Form', body: 'Französisch („vous“) kommt als sechster Katalog in console/src/lib/locales/fr.ts, mit Sprachwechsel, ?lang=fr und der aktuellen Prüfung von 50 Routen in console/docs/proof-i18n/widths.md.' },
+        { title: 'Französisch mit der höflichen Form', body: 'Französisch („vous“) kommt als sechster Katalog in console/src/lib/locales/fr.ts, mit Sprachwechsel, ?lang=fr und der Prüfung von 50 Routen vom 18. Dezember 2026 in console/docs/proof-i18n/widths.md.' },
       ],
       sources: [
         { label: 'console/src/lib/i18n.ts', href: `${REPO}/blob/main/console/src/lib/i18n.ts` },

@@ -31,7 +31,7 @@ export const lazyDe: LazyCopy = {
         { title: 'Ein leerer Zustand ist kein Fehler', body: 'Kein Testlauf, keine Fehlschläge, keine Beanspruchungen: Diese antworten ok: true mit einer leeren Liste und dem nächsten Schritt. Nur ein echter Fehler ist ein Fehler.' },
         { title: 'Limits vor dem Aufruf', body: 'Mindestlänge, Elementzahl und Pflichtfelder stehen im Schema, das der Client erhält, sodass ein schlechter Aufruf sichtbar ist, bevor er gesendet wird.' },
       ],
-      honest: 'Die Konsolenoberfläche kommt in Polnisch (Standard), Englisch, Deutsch, Spanisch, Ukrainisch und Französisch mit je 7 827 Schlüsseln. Nur der Text, den ein Agent liest, ist in jeder Sprache Englisch.',
+      honest: 'Die Konsolenoberfläche kommt in Polnisch (Standard), Englisch, Deutsch, Spanisch, Ukrainisch und Französisch mit je 7 888 Schlüsseln. Nur der Text, den ein Agent liest, ist in jeder Sprache Englisch.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -630,7 +630,7 @@ export const lazyDe: LazyCopy = {
     heading: {
       eyebrow: 'Die Konsole',
       title: 'Die beste lokale Sicht auf einen arbeitenden Agenten',
-      sub: 'Ein Befehl auf Loopback, 50 geprüfte Routen und ein Token, genau einmal angezeigt.',
+      sub: 'Ein Befehl auf Loopback, 52 Routen und ein Token, genau einmal angezeigt.',
     },
     sdk: {
       body: 'Skills nutzen die offizielle Servererweiterung des SDK 2.6: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` und `core` in 2.6.0, eine Vorlage `skill://{+path}` und keinen veralteten `attach`-Aufruf. SDK 2.6.1 bleibt blockiert, weil npm 2.6.0 ausliefert.',
@@ -640,7 +640,7 @@ export const lazyDe: LazyCopy = {
     loopback: 'Loopback',
     preAria: 'Der Konsolenbefehl und seine Token-Zeile',
     adminTokenLine: 'Admin-Token · einmal angezeigt · gehasht gespeichert',
-    viewsLabel: '13 hervorgehobene Routen von 50',
+    viewsLabel: '13 hervorgehobene Routen von 52',
     copyCommand: 'Befehl kopieren',
     docsLink: { label: 'Konsolendokumentation', href: DOCS, suffix: 'beschreibt jede Ansicht, jeden Scope und jede Token-Regel.' },
     tabs: [
@@ -2091,5 +2091,74 @@ export const lazyDe: LazyCopy = {
     groundingChecks: 'URLs müssen aus explicitSourceUrls, aktuellen Artefaktinhalten, Argumenten oder Vorschauen oder aktuellen http_request- und web_fetch-Trace-Events stammen. Fehlende Outcome-, Testlauf- oder Artefakt-IDs scheitern.',
     groundingUnverifiable: 'Ist ein Quellenspeicher nicht verfügbar, gehen URLs oder IDs in unverifiableReferences und sourceCoverage markiert die Quelle mit available: false, statt die Aussage durchzulassen.',
     groundingCaps: (refs: string, sentences: string, sentenceChars: string, urls: string, urlChars: string) => `Listen sind begrenzt auf ${refs} Referenzen pro Liste, ${sentences} Sätze und ${sentenceChars} Zeichen pro zitiertem Satz; explicitSourceUrls akzeptiert bis zu ${urls} URLs mit ${urlChars} Zeichen. truncated und eine begrenzte Zusammenfassung melden jede Grenze.`,
+  },
+  trustChecks: {
+    eyebrow: 'Arbeit prüfen, bevor sie Vertrauen verdient · R464–R468',
+    title: 'Prüfe die Arbeit, bevor du ihr vertraust',
+    sub: (version: string, tools: string, groups: string, suites: string) =>
+      `Fünf Prüfungen sind im selben Server enthalten: Geheimnisse werden gefunden und maskiert, Code-Hinweise bleiben Hinweise, eine fehlerhafte Anfrage verlässt nie den Rechner, private Adressen werden auf jedem Sprung blockiert, und eine vergiftete Werkzeugdefinition lässt CI scheitern. Version ${version}, ${tools} Werkzeuge in ${groups} Gruppen, ${suites} Suiten.`,
+    scanBadge: 'security:scan · CI-Gate',
+    scanTitle: 'Der Katalog wird vor der Auslieferung gescannt',
+    scanNote: (tools: string, skills: string) =>
+      `Jeder Werkzeugname, jede Beschreibung und jeder Eingabeschema-String (${tools} Werkzeugdefinitionen) sowie ${skills} veröffentlichte Skills werden gescannt. Ein nicht ausgenommenes Ergebnis lässt den Build scheitern.`,
+    scanCaughtLabel: 'Angriffsproben erkannt',
+    scanBenignLabel: 'Harmlose Proben markiert',
+    scanCaughtValue: (caught: string, total: string) => `${caught} / ${total}`,
+    scanBenignValue: (flagged: string, benign: string) => `${flagged} / ${benign}`,
+    scanChartAria: (caught: string, total: string, flagged: string, benign: string) =>
+      `Poisoning-Korpus: ${caught} von ${total} Angriffsproben erkannt, ${flagged} von ${benign} harmlosen Proben markiert.`,
+    scanResult: (tools: string, skills: string, blocking: string, warnings: string) =>
+      `${tools} Werkzeugdefinitionen und ${skills} Skills gescannt: ${blocking} blockierende Befunde, ${warnings} Warnungen.`,
+    scanClasses: (classes: string) =>
+      `${classes} Befundklassen: Anweisungs-Überschreibungen, verborgener Text, Geheimnisabfragen, Querverweise auf Werkzeuge, Exfiltrationsziele, URL-Abrufe, widersprüchliche Genehmigungshinweise, eingebettete URLs, absolute Pfade sowie nahezu doppelte oder Homoglyph-Namen.`,
+    exemptionsTitle: 'Geprüfte Ausnahmen',
+    exemptionsNote: (exemptions: string) =>
+      `${exemptions} absichtliche Geschwisterpaare bleiben im Bericht sichtbar, mit schriftlicher Begründung in console/surface-scan-exemptions.json:`,
+    exemptionHint: 'verdeckt',
+    scanLimits: 'Der Scan liest Namen, Beschreibungen und Schema-Strings, nicht das Laufzeitverhalten. Eine Ausnahme trifft genau einen Werkzeugnamen, eine Klasse und einen Grund; Wildcards werden nicht akzeptiert.',
+    secretBadge: 'R464 · schreibgeschützt',
+    secretTitle: 'Geheimnisse finden und maskiert ausgeben',
+    secretBody: (rules: string) =>
+      `Scannt Inline-Text, eine Arbeitsbereichs- oder Sandbox-Datei oder ein Verzeichnis oder die hinzugefügten Zeilen eines gestagten Git-Diffs mit ${rules} lokalen Regeln: Google, Anthropic, OpenAI/Anbieter, GitHub, AWS, Slack, PEM-Privatschlüssel, Datenbank-URI mit Passwort und MCP-AIO-Bearer-Tokens.`,
+    secretSampleLabel: 'Maskierter Befund aus dem echten Proof-Lauf',
+    secretCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string, chars: string) =>
+      `Grenzen: ${files} Dateien, ${kib} KiB pro Datei, ${mib} MiB gesamt, ${findings} Befunde (Standard ${defaultFindings}) und ${chars} Zeichen Text. Überspringt .git, node_modules, Binärdateien, zu große Dateien und Symlink-Einträge.`,
+    secretNote: 'Der vollständige Wert verlässt den Prozess nie: Jeder Befund trägt Regel, Zeile, Schweregrad und redactedMatch. Lokale Regeln finden nicht jeden Geheimnistyp und prüfen keine echten Zugangsdaten.',
+    healthBadge: 'R465 · schreibgeschützt',
+    healthTitle: 'Statische Hinweise, nie Änderungen',
+    healthBody: (threshold: string) =>
+      `Vier schreibgeschützte Aktionen für TypeScript, JavaScript und Python: dead_code (unreferenzierte Exporte und Dateien), duplication (doppelte Funktionen und Blöcke), cycles (Importzyklen per Tarjan-SCC) und complexity (zyklomatische Komplexität über ${threshold}).`,
+    healthChangedTitle: 'Geändert seit einem Git-Ref',
+    healthChangedBody: (ref: string, changedFiles: string) =>
+      `changedSince: "${ref}" behält nur Befunde in Dateien, die seit diesem Ref geändert wurden. In der Proof-Fixture setzte es changedFilesCount: ${changedFiles} und lieferte nur die Hinweise der geänderten Datei.`,
+    healthHint: (spillChars: string, preview: string) =>
+      `Jeder Befund trägt hintOnly: true. Ergebnisse können in dynamischem Code Fehlalarme sein und ändern oder löschen nie Code. Ausgaben über ${spillChars} Zeichen landen im Artifact-Store mit ${preview} Vorschau-Befunden inline.`,
+    healthCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string) =>
+      `Grenzen: ${files} Dateien, ${kib} KiB pro Datei, ${mib} MiB gesamt, ${findings} Befunde; maxFindings 1–${findings}, Standard ${defaultFindings}.`,
+    contractBadge: 'R468 · Probelauf',
+    contractTitle: 'Den Vertrag vor dem Aufruf prüfen',
+    contractBody: (versions: string, exampleVersion: string) =>
+      `openapiPath zeigt auf eine JSON-OpenAPI-Datei ${versions} im Arbeitsbereich (die Proof-Fixture ist ${exampleVersion}). http_request prüft Methode, Pfadvorlage, Pfad-, Query- und Header-Parameter sowie den JSON-Body lokal, bevor eine Anfrage gesendet wird.`,
+    contractDryRun: 'dryRun: true führt dieselbe Prüfung aus und liefert eine Vorschau mit sent: false. Eine Anfrage, die die Prüfung nicht besteht, liefert ok: false, sent: false, status 0 und exakte Abweichungen; nichts verlässt den Rechner.',
+    contractSampleLabel: 'Probelauf und abgelehnte Anfrage aus der Proof-Fixture',
+    contractSampleValid: 'dryRun: true → ok: true · sent: false · request: valid',
+    contractSampleInvalidTitle: 'ungültig → ok: false · sent: false · Abweichungen:',
+    contractResponse: 'validateResponse: true prüft Antwortstatus, Content-Type und JSON-Body gegen die Operation. Nicht unterstützte Schlüsselwörter wie format liefern Status "unsupported" und valid: false, nie einen falschen Erfolg.',
+    contractCaps: (specKib: string, mismatches: string) =>
+      `Die Spezifikation ist nur JSON (YAML wird abgelehnt), auf ${specKib} KiB begrenzt und wird mit Symlink-Ablehnung im Arbeitsbereich aufgelöst. Abweichungen und nicht unterstützte Einträge sind auf ${mismatches} begrenzt.`,
+    ssrfBadge: 'Runde 42 · jeder Sprung',
+    ssrfTitle: 'Private Ziele bleiben draußen, auf jedem Sprung',
+    ssrfBody: (_metadataHosts: string, maxRedirects: string) =>
+      `Vor jeder Verbindung und erneut auf jedem Weiterleitungssprung (bis zu ${maxRedirects}) prüfen beide Werkzeuge URL, DNS-Antworten und die aufgelöste Adresse. Private, Loopback-, Link-Local-, Metadaten- und reservierte Bereiche werden abgelehnt.`,
+    ssrfChipsLabel: 'Abgelehnte Beispiele',
+    ssrfHosts: (hosts: string) =>
+      `${hosts} Metadaten-Hostnamen werden auch dem Namen nach abgelehnt, darunter metadata.google.internal und instance-data, dazu localhost mit Punkt am Ende. Eine DNS-Antwort mit öffentlichen und privaten Adressen wird abgelehnt.`,
+    ssrfRedirect: (target: string, error: string) =>
+      `Eine öffentliche URL, die auf ${target} weiterleitet, wird mit ${error} abgelehnt; der Transport wird einmal aufgerufen und die Weiterleitung nie verfolgt.`,
+    sourcesTitle: 'Belege und ehrliche Grenzen',
+    sourcesBody: 'Jede Zahl stammt aus einem versionierten Proof vom 22. Dezember 2026. Statische Prüfungen sind Hinweise: Die Geheimnisregeln decken nur gängige Formate ab, code_health ist ein statischer Parser, der dynamischen Code melden kann, und der Poisoning-Scan liest Metadaten, nicht Verhalten.',
+    sourcesLabel: 'Belege',
+    snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
+      `Stand: v${version} · ${tools} Werkzeuge in ${groups} Gruppen · ${suites} Suiten · ${hosts} Hosts · ${profiles} Profile.`,
   },
 }

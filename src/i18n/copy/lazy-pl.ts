@@ -39,7 +39,7 @@ export const lazyPl: LazyCopy = {
         { title: 'Stan pusty to nie błąd', body: 'Brak biegu testów, brak błędów, brak roszczeń: to odpowiada ok: true z pustą listą i następnym krokiem. Tylko prawdziwa awaria jest błędem.' },
         { title: 'Limity przed wywołaniem', body: 'Minimalna długość, liczba elementów i wymagane pola są w schemacie, który dostaje klient, więc złe wywołanie widać przed wysłaniem.' },
       ],
-      honest: 'Interfejs konsoli jest dostarczany po polsku (domyślnie), angielsku, niemiecku, hiszpańsku, ukraińsku i francusku, z 7 827 kluczami w każdym języku. Tylko tekst, który czyta agent, jest po angielsku w każdym języku.',
+      honest: 'Interfejs konsoli jest dostarczany po polsku (domyślnie), angielsku, niemiecku, hiszpańsku, ukraińsku i francusku, z 7 888 kluczami w każdym języku. Tylko tekst, który czyta agent, jest po angielsku w każdym języku.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -638,7 +638,7 @@ export const lazyPl: LazyCopy = {
     heading: {
       eyebrow: 'Konsola',
       title: 'Najlepszy lokalny widok pracującego agenta',
-      sub: 'Jedna komenda na loopbacku, 50 sprawdzonych tras i token drukowany dokładnie raz.',
+      sub: 'Jedna komenda na loopbacku, 52 trasy i token drukowany dokładnie raz.',
     },
     sdk: {
       body: 'Umiejętności korzystają z oficjalnego rozszerzenia serwera SDK 2.6: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` i `core` w wersji 2.6.0, jeden szablon `skill://{+path}` i bez przestarzałego wywołania `attach`. SDK 2.6.1 pozostaje zablokowane, bo npm udostępnia 2.6.0.',
@@ -648,7 +648,7 @@ export const lazyPl: LazyCopy = {
     loopback: 'pętla zwrotna',
     preAria: 'Polecenie konsoli i jej linia tokenu',
     adminTokenLine: 'token administratora · drukowany raz · zapisany jako skrót',
-    viewsLabel: '13 wyróżnionych tras z 50',
+    viewsLabel: '13 wyr\u00f3\u017cnionych tras z 52',
     copyCommand: 'Kopiuj polecenie',
     docsLink: { label: 'Dokumentacja konsoli', href: DOCS, suffix: ' obejmuje każdy widok, zakres i regułę tokenu.' },
     tabs: [
@@ -2099,5 +2099,74 @@ export const lazyPl: LazyCopy = {
     groundingChecks: 'URL musz\u0105 pochodzi\u0107 z explicitSourceUrls, niedawnej tre\u015bci, argument\u00f3w lub podgl\u0105du artefakt\u00f3w albo niedawnych zdarze\u0144 \u015bladu http_request i web_fetch. Brakuj\u0105ce identyfikatory wyniku, przebiegu test\u00f3w lub artefaktu nie przechodz\u0105.',
     groundingUnverifiable: 'Gdy magazyn \u017ar\u00f3d\u0142a jest niedost\u0119pny, URL lub identyfikatory trafiaj\u0105 do unverifiableReferences, a sourceCoverage oznacza \u017ar\u00f3d\u0142o jako available: false, zamiast przepuszcza\u0107 twierdzenie.',
     groundingCaps: (refs: string, sentences: string, sentenceChars: string, urls: string, urlChars: string) => `Listy s\u0105 ograniczone do ${refs} referencji na list\u0119, ${sentences} zda\u0144 i ${sentenceChars} znak\u00f3w na cytowane zdanie; explicitSourceUrls przyjmuje do ${urls} URL po ${urlChars} znak\u00f3w. truncated i ograniczone podsumowanie zg\u0142aszaj\u0105 ka\u017cde ograniczenie.`,
+  },
+  trustChecks: {
+    eyebrow: 'Sprawd\u017a prac\u0119, zanim jej zaufasz · R464–R468',
+    title: 'Sprawd\u017a prac\u0119, zanim jej zaufasz',
+    sub: (version: string, tools: string, groups: string, suites: string) =>
+      `Pi\u0119\u0107 kontroli jedzie w tym samym serwerze: sekrety s\u0105 znajdowane i maskowane, podpowiedzi kodu pozostaj\u0105 podpowiedziami, b\u0142\u0119dne \u017c\u0105danie nigdy nie opuszcza maszyny, prywatne adresy s\u0105 blokowane na ka\u017cdym przeskoku, a zatruta definicja narz\u0119dzia zatrzymuje CI. Wersja ${version}, ${tools} narz\u0119dzi w ${groups} grupach, ${suites} zestaw\u00f3w.`,
+    scanBadge: 'security:scan · bramka CI',
+    scanTitle: 'Katalog jest skanowany przed wydaniem',
+    scanNote: (tools: string, skills: string) =>
+      `Skanowana jest ka\u017cda nazwa, opis i tekst schematu wej\u015bcia (${tools} definicji narz\u0119dzi) oraz ${skills} opublikowanych umiej\u0119tno\u015bci. Jedno nieobj\u0119te wyj\u0105tkiem znalezisko zatrzymuje budowanie.`,
+    scanCaughtLabel: 'Wykryte pr\u00f3bki atak\u00f3w',
+    scanBenignLabel: 'Oznaczone pr\u00f3bki nieszkodliwe',
+    scanCaughtValue: (caught: string, total: string) => `${caught} / ${total}`,
+    scanBenignValue: (flagged: string, benign: string) => `${flagged} / ${benign}`,
+    scanChartAria: (caught: string, total: string, flagged: string, benign: string) =>
+      `Korpus zatruwania: ${caught} z ${total} pr\u00f3bek atak\u00f3w wykrytych, ${flagged} z ${benign} pr\u00f3bek nieszkodliwych oznaczonych.`,
+    scanResult: (tools: string, skills: string, blocking: string, warnings: string) =>
+      `${tools} definicji narz\u0119dzi i ${skills} umiej\u0119tno\u015bci przeskanowanych: ${blocking} znalezisk blokuj\u0105cych, ${warnings} ostrze\u017ce\u0144.`,
+    scanClasses: (classes: string) =>
+      `${classes} klas znalezisk: nadpisywanie instrukcji, ukryty tekst, \u017c\u0105dania sekret\u00f3w, odwo\u0142ania mi\u0119dzy narz\u0119dziami, cele eksfiltracji, pobieranie URL, sprzeczne notatki zatwierdzenia, osadzone URL, \u015bcie\u017cki absolutne oraz niemal identyczne lub homoglifowe nazwy.`,
+    exemptionsTitle: 'Sprawdzone wyj\u0105tki',
+    exemptionsNote: (exemptions: string) =>
+      `${exemptions} celowe pary bli\u017aniacze pozostaj\u0105 widoczne w raporcie z zapisanym powodem w console/surface-scan-exemptions.json:`,
+    exemptionHint: 'przykrywa',
+    scanLimits: 'Skan czyta nazwy, opisy i teksty schemat\u00f3w, nie zachowanie w czasie dzia\u0142ania. Wyj\u0105tek pasuje do jednej dok\u0142adnej nazwy narz\u0119dzia, klasy i powodu; wieloznaczniki nie s\u0105 akceptowane.',
+    secretBadge: 'R464 · tylko odczyt',
+    secretTitle: 'Znajd\u017a sekrety i poka\u017c je zamaskowane',
+    secretBody: (rules: string) =>
+      `Skanuje tekst w linii, plik lub katalog obszaru roboczego albo piaskownicy, albo dodane linie przygotowanego diffa gita z ${rules} lokalnymi regu\u0142ami: Google, Anthropic, OpenAI/dostawca, GitHub, AWS, Slack, klucz prywatny PEM, URI bazy danych z has\u0142em i tokeny bearer MCP-AIO.`,
+    secretSampleLabel: 'Zamaskowane znalezisko z prawdziwego przebiegu dowodu',
+    secretCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string, chars: string) =>
+      `Limity: ${files} plik\u00f3w, ${kib} KiB na plik, ${mib} MiB \u0142\u0105cznie, ${findings} znalezisk (domy\u015blnie ${defaultFindings}) i ${chars} znak\u00f3w tekstu. Pomija .git, node_modules, pliki binarne, zbyt du\u017ce pliki i wpisy dowi\u0105za\u0144 symbolicznych.`,
+    secretNote: 'Pe\u0142na warto\u015b\u0107 nigdy nie opuszcza procesu: ka\u017cde znalezisko ma regu\u0142\u0119, lini\u0119, wag\u0119 i redactedMatch. Lokalne regu\u0142y nie \u0142api\u0105 ka\u017cdego typu sekretu i nie sprawdzaj\u0105 prawdziwych danych logowania.',
+    healthBadge: 'R465 · tylko odczyt',
+    healthTitle: 'Statyczne podpowiedzi, nigdy zmiany',
+    healthBody: (threshold: string) =>
+      `Cztery akcje tylko do odczytu dla TypeScript, JavaScript i Python: dead_code (nieu\u017cywane eksporty i pliki), duplication (zduplikowane funkcje i bloki), cycles (cykle import\u00f3w przez Tarjan SCC) i complexity (z\u0142o\u017cono\u015b\u0107 cyklomatyczna powy\u017cej ${threshold}).`,
+    healthChangedTitle: 'Zmienione od referencji gita',
+    healthChangedBody: (ref: string, changedFiles: string) =>
+      `changedSince: "${ref}" zostawia tylko znaleziska w plikach zmienionych od tej referencji. Na fiksturze dowodu ustawi\u0142 changedFilesCount: ${changedFiles} i zwr\u00f3ci\u0142 tylko podpowiedzi ze zmienionego pliku.`,
+    healthHint: (spillChars: string, preview: string) =>
+      `Ka\u017cde znalezisko ma hintOnly: true. Wyniki mog\u0105 by\u0107 fa\u0142szywymi alarmami w kodzie dynamicznym i nigdy nie edytuj\u0105 ani nie usuwaj\u0105 kodu. Wynik powy\u017cej ${spillChars} znak\u00f3w trafia do magazynu artefakt\u00f3w z ${preview} podgl\u0105dowymi znaleziskami w linii.`,
+    healthCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string) =>
+      `Limity: ${files} plik\u00f3w, ${kib} KiB na plik, ${mib} MiB \u0142\u0105cznie, ${findings} znalezisk; maxFindings 1–${findings}, domy\u015blnie ${defaultFindings}.`,
+    contractBadge: 'R468 · przebieg pr\u00f3bny',
+    contractTitle: 'Sprawd\u017a kontrakt przed wywo\u0142aniem',
+    contractBody: (versions: string, exampleVersion: string) =>
+      `openapiPath wskazuje na plik JSON OpenAPI ${versions} w obszarze roboczym (fikstura dowodu to ${exampleVersion}). http_request lokalnie sprawdza metod\u0119, szablon \u015bcie\u017cki, parametry \u015bcie\u017cki, zapytania i nag\u0142\u00f3wk\u00f3w oraz cia\u0142o JSON, zanim wy\u015ble \u017c\u0105danie.`,
+    contractDryRun: 'dryRun: true uruchamia t\u0119 sam\u0105 kontrol\u0119 i zwraca podgl\u0105d z sent: false. \u017b\u0105danie, kt\u00f3re nie przechodzi walidacji, zwraca ok: false, sent: false, status 0 i dok\u0142adne rozbie\u017cno\u015bci; nic nie opuszcza maszyny.',
+    contractSampleLabel: 'Przebieg pr\u00f3bny i odrzucone \u017c\u0105danie z fikstury dowodu',
+    contractSampleValid: 'dryRun: true → ok: true · sent: false · request: valid',
+    contractSampleInvalidTitle: 'nieprawid\u0142owe → ok: false · sent: false · rozbie\u017cno\u015bci:',
+    contractResponse: 'validateResponse: true sprawdza status odpowiedzi, Content-Type i cia\u0142o JSON wobec operacji. Nieobs\u0142ugiwane s\u0142owa kluczowe, jak format, zwracaj\u0105 status "unsupported" i valid: false, nigdy fa\u0142szywy sukces.',
+    contractCaps: (specKib: string, mismatches: string) =>
+      `Specyfikacja to tylko JSON (YAML jest odrzucany), ograniczona do ${specKib} KiB i rozwi\u0105zywana w obszarze roboczym z odmow\u0105 dowi\u0105za\u0144 symbolicznych. Rozbie\u017cno\u015bci i nieobs\u0142ugiwane wpisy s\u0105 ograniczone do ${mismatches}.`,
+    ssrfBadge: 'Runda 42 · ka\u017cdy przeskok',
+    ssrfTitle: 'Prywatne cele zostaj\u0105 na zewn\u0105trz, na ka\u017cdym przeskoku',
+    ssrfBody: (_metadataHosts: string, maxRedirects: string) =>
+      `Przed ka\u017cdym po\u0142\u0105czeniem i ponownie na ka\u017cdym przeskoku przekierowania (do ${maxRedirects}) oba narz\u0119dzia sprawdzaj\u0105 URL, odpowiedzi DNS i rozwi\u0105zany adres. Zakresy prywatne, loopback, link-local, metadanych i zarezerwowane s\u0105 odrzucane.`,
+    ssrfChipsLabel: 'Odrzucone przyk\u0142ady',
+    ssrfHosts: (hosts: string) =>
+      `Tak\u017ce ${hosts} nazw host\u00f3w metadanych jest odrzucanych po nazwie, w tym metadata.google.internal i instance-data, plus localhost z kropk\u0105 na ko\u0144cu. Odpowied\u017a DNS z adresami publicznymi i prywatnymi naraz jest odrzucana.`,
+    ssrfRedirect: (target: string, error: string) =>
+      `Publiczny URL, kt\u00f3ry przekierowuje na ${target}, jest odrzucany z ${error}; transport jest wywo\u0142ywany raz, a przekierowanie nigdy nie jest \u015bledzone.`,
+    sourcesTitle: 'Dowody i uczciwe granice',
+    sourcesBody: 'Ka\u017cda liczba pochodzi z wersjonowanego dowodu zapisanego 22 grudnia 2026. Kontrole statyczne s\u0105 podpowiedziami: regu\u0142y sekret\u00f3w obejmuj\u0105 tylko typowe formaty, code_health to statyczny parser, kt\u00f3ry mo\u017ce oznaczy\u0107 kod dynamiczny, a skan zatruwania czyta metadane, nie zachowanie.',
+    sourcesLabel: 'Dowody',
+    snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
+      `Migawka: v${version} · ${tools} narz\u0119dzi w ${groups} grupach · ${suites} zestaw\u00f3w · ${hosts} host\u00f3w · ${profiles} profili.`,
   },
 }

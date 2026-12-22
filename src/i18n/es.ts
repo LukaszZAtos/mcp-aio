@@ -395,11 +395,11 @@ export const es: Copy = {
     },
     languages: {
       title: 'Polaco por defecto, seis idiomas en la consola',
-      subInline: 'Un catálogo por idioma, 7.827 claves, cambio sin recargar.',
+      subInline: 'Un catálogo por idioma, 7.888 claves, cambio sin recargar.',
       stats: [
-        { value: '7.827', label: 'claves en cada catálogo', note: 'pl.ts es la lista de claves; en.ts, de.ts, es.ts, uk.ts y fr.ts llevan cada uno las mismas 7.827 claves.' },
+        { value: '7.888', label: 'claves en cada catálogo', note: 'pl.ts es la lista de claves; en.ts, de.ts, es.ts, uk.ts y fr.ts llevan cada uno las mismas 7.888 claves.' },
         { value: '6', label: 'idiomas activos', note: 'pl, en, de, es, uk y fr están conectados en console/src/lib/i18n.ts.' },
-        { value: '50', label: 'rutas de la consola', note: 'Las 50 rutas se auditaron a 375/768/1024/1440 px en seis idiomas con 0 desbordamientos, 0 texto polaco en inglés y 0 hallazgos de diseño el 18 de diciembre de 2026.' },
+        { value: '52', label: 'rutas de la consola', note: 'La consola tiene hoy 52 rutas; la auditoría del 18 de diciembre de 2026 cubrió 50 de ellas a 375/768/1024/1440 px en seis idiomas con 0 desbordamientos, 0 texto polaco en inglés y 0 hallazgos de diseño.' },
         { value: '14', label: 'letras polacas que quedan en el código', note: 'Un archivo, src/server/trace-prompt-optimizer.ts. El registro pendiente permite que baje, nunca que suba.' },
       ],
       keysHeading: 'Claves en cada catálogo activo',
@@ -414,7 +414,7 @@ export const es: Copy = {
         { title: 'Sin recarga', body: 'Ajustes → Idioma, una fila de la barra lateral y la pantalla de inicio de sesión cambian el idioma. App lo fija antes de que se dibuje el árbol y vuelve a dibujar cada vista.' },
         { title: 'El texto del servidor también sigue', body: 'console/src/server/i18n-server.ts resuelve ?lang, luego Accept-Language y luego polaco, para pl, en, de, es, uk y fr. Los registros de demostración sembrados y el texto del servidor responden en ese idioma.' },
         { title: 'Plurales y fechas por Intl', body: 'plural() elige la forma con Intl.PluralRules, y formatNumber, formatDate y formatRelative usan pl-PL, en-GB, de-DE, es-ES, uk-UA o fr-FR, para que el pie de una tabla y el eje de un gráfico coincidan.' },
-        { title: 'El francés se incorpora con la forma de cortesía', body: 'El francés («vous») llega como sexto catálogo en console/src/lib/locales/fr.ts, con el selector de idioma, ?lang=fr y la auditoría actual de 50 rutas en console/docs/proof-i18n/widths.md.' },
+        { title: 'El francés se incorpora con la forma de cortesía', body: 'El francés («vous») llega como sexto catálogo en console/src/lib/locales/fr.ts, con el selector de idioma, ?lang=fr y la auditoría de 50 rutas del 18 de diciembre de 2026 en console/docs/proof-i18n/widths.md.' },
       ],
       sources: [
         { label: 'console/src/lib/i18n.ts', href: `${REPO}/blob/main/console/src/lib/i18n.ts` },

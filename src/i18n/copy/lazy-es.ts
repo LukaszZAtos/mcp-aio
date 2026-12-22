@@ -36,7 +36,7 @@ export const lazyEs: LazyCopy = {
         { title: 'Un estado vacío no es un error', body: 'Sin ejecución de pruebas, sin fallos, sin reclamaciones: eso responde ok: true con una lista vacía y el siguiente paso. Solo un fallo real es un error.' },
         { title: 'Límites antes de la llamada', body: 'La longitud mínima, el número de elementos y los campos obligatorios están en el esquema que recibe el cliente, así que una llamada mala se ve antes de enviarla.' },
       ],
-      honest: 'La interfaz de la consola incluye polaco (por defecto), inglés, alemán, español, ucraniano y francés con 7.827 claves cada uno. Solo el texto que lee un agente está en inglés en todos los idiomas.',
+      honest: 'La interfaz de la consola incluye polaco (por defecto), inglés, alemán, español, ucraniano y francés con 7.888 claves cada uno. Solo el texto que lee un agente está en inglés en todos los idiomas.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -635,7 +635,7 @@ export const lazyEs: LazyCopy = {
     heading: {
       eyebrow: 'La consola',
       title: 'La mejor vista local de un agente trabajando',
-      sub: 'Un comando en loopback, 50 rutas auditadas y un token impreso exactamente una vez.',
+      sub: 'Un comando en loopback, 52 rutas y un token impreso exactamente una vez.',
     },
     sdk: {
       body: 'Las habilidades usan la extensión oficial del servidor SDK 2.6: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` y `core` en 2.6.0, una plantilla `skill://{+path}` y sin llamadas obsoletas a `attach`. SDK 2.6.1 sigue bloqueado porque npm sirve 2.6.0.',
@@ -645,7 +645,7 @@ export const lazyEs: LazyCopy = {
     loopback: 'loopback',
     preAria: 'El comando de la consola y su línea de token',
     adminTokenLine: 'token de administrador · impreso una vez · guardado como hash',
-    viewsLabel: '13 rutas destacadas de 50',
+    viewsLabel: '13 rutas destacadas de 52',
     copyCommand: 'Copiar comando',
     docsLink: { label: 'Documentación de la consola', href: DOCS, suffix: 'cubre cada vista, alcance y regla de token.' },
     tabs: [
@@ -2096,5 +2096,74 @@ export const lazyEs: LazyCopy = {
     groundingChecks: 'Las URLs deben provenir de explicitSourceUrls, contenidos, argumentos o vistas previas recientes de artefactos, o eventos recientes de traza http_request y web_fetch. Los ids de resultado, ejecución de pruebas o artefacto ausentes fallan.',
     groundingUnverifiable: 'Si un almacén de fuentes no está disponible, las URLs o ids van a unverifiableReferences y sourceCoverage marca la fuente con available: false en lugar de dejar pasar la afirmación.',
     groundingCaps: (refs: string, sentences: string, sentenceChars: string, urls: string, urlChars: string) => `Las listas se limitan a ${refs} referencias por lista, ${sentences} frases y ${sentenceChars} caracteres por frase citada; explicitSourceUrls acepta hasta ${urls} URLs de ${urlChars} caracteres. truncated y un resumen acotado informan de cualquier límite.`,
+  },
+  trustChecks: {
+    eyebrow: 'Comprobar el trabajo antes de confiar · R464–R468',
+    title: 'Comprueba el trabajo antes de confiar en él',
+    sub: (version: string, tools: string, groups: string, suites: string) =>
+      `Cinco comprobaciones viajan en el mismo servidor: los secretos se encuentran y se enmascaran, las pistas de código siguen siendo pistas, una petición equivocada nunca sale de la máquina, las direcciones privadas se bloquean en cada salto y una definición de herramienta envenenada hace fallar CI. Versión ${version}, ${tools} herramientas en ${groups} grupos, ${suites} suites.`,
+    scanBadge: 'security:scan · puerta de CI',
+    scanTitle: 'El catálogo se analiza antes de publicarse',
+    scanNote: (tools: string, skills: string) =>
+      `Se analizan cada nombre, descripción y texto del esquema de entrada (${tools} definiciones de herramientas) y ${skills} habilidades publicadas. Un hallazgo sin exención hace fallar la compilación.`,
+    scanCaughtLabel: 'Muestras de ataque detectadas',
+    scanBenignLabel: 'Muestras benignas marcadas',
+    scanCaughtValue: (caught: string, total: string) => `${caught} / ${total}`,
+    scanBenignValue: (flagged: string, benign: string) => `${flagged} / ${benign}`,
+    scanChartAria: (caught: string, total: string, flagged: string, benign: string) =>
+      `Corpus de envenenamiento: ${caught} de ${total} muestras de ataque detectadas, ${flagged} de ${benign} muestras benignas marcadas.`,
+    scanResult: (tools: string, skills: string, blocking: string, warnings: string) =>
+      `${tools} definiciones de herramientas y ${skills} habilidades analizadas: ${blocking} hallazgos bloqueantes, ${warnings} avisos.`,
+    scanClasses: (classes: string) =>
+      `${classes} clases de hallazgo: anulación de instrucciones, texto oculto, petición de secretos, referencias cruzadas entre herramientas, objetivos de exfiltración, descarga de URL, notas de aprobación contradictorias, URLs incrustadas, rutas absolutas y nombres casi duplicados o homoglifos.`,
+    exemptionsTitle: 'Exenciones revisadas',
+    exemptionsNote: (exemptions: string) =>
+      `${exemptions} pares hermanos deliberados siguen visibles en el informe con una razón escrita en console/surface-scan-exemptions.json:`,
+    exemptionHint: 'sombrea a',
+    scanLimits: 'El análisis lee nombres, descripciones y textos de esquema, no el comportamiento en ejecución. Una exención coincide con un nombre de herramienta, una clase y una razón exactos; no se aceptan comodines.',
+    secretBadge: 'R464 · solo lectura',
+    secretTitle: 'Encuentra secretos y los imprime enmascarados',
+    secretBody: (rules: string) =>
+      `Analiza texto en línea, un archivo o directorio del espacio de trabajo o la sandbox, o las líneas añadidas de un diff de git preparado, con ${rules} reglas locales: Google, Anthropic, OpenAI/proveedor, GitHub, AWS, Slack, clave PEM privada, URI de base de datos con contraseña y tokens bearer de MCP-AIO.`,
+    secretSampleLabel: 'Hallazgo enmascarado de la ejecución real de la prueba',
+    secretCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string, chars: string) =>
+      `Límites: ${files} archivos, ${kib} KiB por archivo, ${mib} MiB en total, ${findings} hallazgos (por defecto ${defaultFindings}) y ${chars} caracteres de texto. Omite .git, node_modules, binarios, archivos demasiado grandes y entradas de enlace simbólico.`,
+    secretNote: 'El valor completo nunca sale del proceso: cada hallazgo lleva regla, línea, gravedad y redactedMatch. Las reglas locales no detectan todo tipo de secreto ni validan una credencial viva.',
+    healthBadge: 'R465 · solo lectura',
+    healthTitle: 'Pistas estáticas, nunca ediciones',
+    healthBody: (threshold: string) =>
+      `Cuatro acciones de solo lectura en TypeScript, JavaScript y Python: dead_code (exportaciones y archivos sin referencias), duplication (funciones y bloques duplicados), cycles (ciclos de importación con Tarjan SCC) y complexity (complejidad ciclomática por encima de ${threshold}).`,
+    healthChangedTitle: 'Cambiado desde una referencia de Git',
+    healthChangedBody: (ref: string, changedFiles: string) =>
+      `changedSince: "${ref}" conserva solo los hallazgos en archivos cambiados desde esa referencia. En el fixture de la prueba fijó changedFilesCount: ${changedFiles} y devolvió solo las pistas del archivo cambiado.`,
+    healthHint: (spillChars: string, preview: string) =>
+      `Cada hallazgo lleva hintOnly: true. Los resultados pueden ser falsos positivos en código dinámico y nunca editan ni borran código. La salida de más de ${spillChars} caracteres pasa al almacén de artefactos con ${preview} hallazgos de vista previa en línea.`,
+    healthCaps: (files: string, kib: string, mib: string, findings: string, defaultFindings: string) =>
+      `Límites: ${files} archivos, ${kib} KiB por archivo, ${mib} MiB en total, ${findings} hallazgos; maxFindings 1–${findings}, por defecto ${defaultFindings}.`,
+    contractBadge: 'R468 · simulacro',
+    contractTitle: 'Valida el contrato antes de la llamada',
+    contractBody: (versions: string, exampleVersion: string) =>
+      `openapiPath apunta a un archivo JSON OpenAPI ${versions} del espacio de trabajo (el fixture de la prueba es ${exampleVersion}). http_request comprueba localmente método, plantilla de ruta, parámetros de ruta, consulta y cabecera, y el cuerpo JSON antes de enviar ninguna petición.`,
+    contractDryRun: 'dryRun: true ejecuta la misma comprobación y devuelve una vista previa con sent: false. Una petición que no pasa la validación devuelve ok: false, sent: false, status 0 y las discrepancias exactas; nada sale de la máquina.',
+    contractSampleLabel: 'Simulacro y petición rechazada del fixture de la prueba',
+    contractSampleValid: 'dryRun: true → ok: true · sent: false · request: valid',
+    contractSampleInvalidTitle: 'inválida → ok: false · sent: false · discrepancias:',
+    contractResponse: 'validateResponse: true comprueba el estado de la respuesta, el Content-Type y el cuerpo JSON contra la operación. Las palabras clave no admitidas como format devuelven el estado "unsupported" y valid: false, nunca un falso aprobado.',
+    contractCaps: (specKib: string, mismatches: string) =>
+      `La especificación es solo JSON (YAML se rechaza), tiene un límite de ${specKib} KiB y se resuelve dentro del espacio de trabajo rechazando enlaces simbólicos. Las discrepancias y entradas no admitidas se limitan a ${mismatches}.`,
+    ssrfBadge: 'Ronda 42 · cada salto',
+    ssrfTitle: 'Los destinos privados quedan fuera, en cada salto',
+    ssrfBody: (_metadataHosts: string, maxRedirects: string) =>
+      `Antes de cualquier conexión y de nuevo en cada salto de redirección (hasta ${maxRedirects}), ambas herramientas comprueban la URL, las respuestas DNS y la dirección resuelta. Se rechazan los rangos privados, loopback, link-local, de metadatos y reservados.`,
+    ssrfChipsLabel: 'Ejemplos rechazados',
+    ssrfHosts: (hosts: string) =>
+      `También se rechazan por nombre ${hosts} hosts de metadatos, incluidos metadata.google.internal e instance-data, además de localhost con punto final. Se rechaza una respuesta DNS con direcciones públicas y privadas a la vez.`,
+    ssrfRedirect: (target: string, error: string) =>
+      `Una URL pública que redirige a ${target} se rechaza con ${error}; el transporte se llama una vez y la redirección nunca se sigue.`,
+    sourcesTitle: 'Pruebas y límites honestos',
+    sourcesBody: 'Cada número proviene de una prueba versionada escrita el 22 de diciembre de 2026. Las comprobaciones estáticas son pistas: las reglas de secretos cubren solo formatos comunes, code_health es un analizador estático que puede marcar código dinámico y el análisis de envenenamiento lee metadatos, no comportamiento.',
+    sourcesLabel: 'Pruebas',
+    snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
+      `Instantánea: v${version} · ${tools} herramientas en ${groups} grupos · ${suites} suites · ${hosts} hosts · ${profiles} perfiles.`,
   },
 }

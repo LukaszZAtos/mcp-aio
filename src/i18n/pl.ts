@@ -399,11 +399,11 @@ export const pl: Copy = {
     },
     languages: {
       title: 'Domyślnie polski, sześć języków w konsoli',
-      subInline: 'Jeden katalog na język, 7 827 kluczy, przełączanie bez przeładowania.',
+      subInline: 'Jeden katalog na język, 7 888 kluczy, przełączanie bez przeładowania.',
       stats: [
-        { value: '7 827', label: 'kluczy w każdym katalogu', note: 'pl.ts jest listą kluczy; en.ts, de.ts, es.ts, uk.ts i fr.ts mają po tyle samo, 7 827 kluczy.' },
+        { value: '7 888', label: 'kluczy w każdym katalogu', note: 'pl.ts jest listą kluczy; en.ts, de.ts, es.ts, uk.ts i fr.ts mają po tyle samo, 7 888 kluczy.' },
         { value: '6', label: 'aktywnych języków', note: 'pl, en, de, es, uk i fr są podłączone w console/src/lib/i18n.ts.' },
-        { value: '50', label: 'tras konsoli', note: 'Wszystkie 50 tras sprawdzono przy 375/768/1024/1440 px w sześciu językach: 0 przepełnień, 0 polskiego tekstu po angielsku i 0 uwag układu 18 grudnia 2026.' },
+        { value: '52', label: 'tras konsoli', note: 'Konsola ma dzi\u015b 52 trasy; audyt z 18 grudnia 2026 obj\u0105\u0142 50 z nich przy 375/768/1024/1440 px w sze\u015bciu j\u0119zykach: 0 przepe\u0142nie\u0144, 0 polskiego tekstu po angielsku i 0 uwag uk\u0142adu.' },
         { value: '14', label: 'polskich liter w kodzie', note: 'Jeden plik, src/server/trace-prompt-optimizer.ts. Lista zaległości pozwala im maleć, nigdy rosnąć.' },
       ],
       keysHeading: 'Klucze w każdym aktywnym katalogu',
@@ -418,7 +418,7 @@ export const pl: Copy = {
         { title: 'Bez przeładowania', body: 'Ustawienia → Język, wiersz w panelu bocznym i ekran logowania przełączają język. Aplikacja ustawia go przed renderowaniem drzewa i ponownie renderuje każdy widok.' },
         { title: 'Tekst serwera też podąża', body: 'console/src/server/i18n-server.ts wybiera ?lang, potem Accept-Language, a na końcu polski, dla pl, en, de, es, uk i fr. Seedowane rekordy demonstracyjne i tekst serwera odpowiadają w tym języku.' },
         { title: 'Liczby mnogie i daty przez Intl', body: 'plural() wybiera formę przez Intl.PluralRules, a formatNumber, formatDate i formatRelative używają pl-PL, en-GB, de-DE, es-ES, uk-UA lub fr-FR, więc stopka tabeli i oś wykresu są zgodne.' },
-        { title: 'Francuski dołącza w formie grzecznościowej', body: 'Francuski („vous”) jest szóstym katalogiem w console/src/lib/locales/fr.ts, z przełącznikiem języka, ?lang=fr i bieżącym audytem 50 tras w console/docs/proof-i18n/widths.md.' },
+        { title: 'Francuski dołącza w formie grzecznościowej', body: 'Francuski („vous”) jest szóstym katalogiem w console/src/lib/locales/fr.ts, z przełącznikiem języka, ?lang=fr i audytem 50 tras z 18 grudnia 2026 w console/docs/proof-i18n/widths.md.' },
       ],
       sources: [
         { label: 'console/src/lib/i18n.ts', href: `${REPO}/blob/main/console/src/lib/i18n.ts` },

@@ -393,11 +393,11 @@ export const fr: Copy = {
     },
     languages: {
       title: 'Le polonais par défaut, six langues dans la console',
-      subInline: `Un catalogue par langue, ${fmt(7827)} clés, changées sans rechargement.`,
+      subInline: `Un catalogue par langue, ${fmt(7888)} clés, changées sans rechargement.`,
       stats: [
-        { value: fmt(7827), label: 'clés dans chaque catalogue', note: 'pl.ts est la liste des clés\u00A0; en.ts, de.ts, es.ts, uk.ts et fr.ts portent chacun les mêmes 7\u202F827 clés.' },
+        { value: fmt(7888), label: 'clés dans chaque catalogue', note: 'pl.ts est la liste des clés\u00A0; en.ts, de.ts, es.ts, uk.ts et fr.ts portent chacun les mêmes 7\u202F888 clés.' },
         { value: '6', label: 'langues actives', note: 'pl, en, de, es, uk et fr sont câblées dans console/src/lib/i18n.ts.' },
-        { value: '50', label: 'routes de la console', note: 'Les 50 routes ont été auditées à 375/768/1024/1440 px en six langues avec 0 débordement, 0 texte polonais en anglais et 0 constat de mise en page le 18 décembre 2026.' },
+        { value: '52', label: 'routes de la console', note: 'La console compte aujourd’hui 52 routes ; l’audit du 18 décembre 2026 en a couvert 50 à 375/768/1024/1440 px en six langues avec 0 débordement, 0 texte polonais en anglais et 0 constat de mise en page.' },
         { value: '14', label: 'lettres polonaises restantes dans le code', note: 'Un fichier, src/server/trace-prompt-optimizer.ts. Le carnet de retard les laisse baisser, jamais monter.' },
       ],
       keysHeading: 'Clés dans chaque catalogue actif',
@@ -412,7 +412,7 @@ export const fr: Copy = {
         { title: 'Aucun rechargement', body: 'Paramètres → Langue, une ligne de la barre latérale et l’écran de connexion changent la langue. App la fixe avant le rendu de l’arbre et rend à nouveau chaque vue.' },
         { title: 'Le texte du serveur suit aussi', body: 'console/src/server/i18n-server.ts résout ?lang, puis Accept-Language, puis le polonais, pour pl, en, de, es, uk et fr. Les enregistrements de démonstration et le texte du serveur répondent dans cette langue.' },
         { title: 'Pluriels et dates par Intl', body: 'plural() choisit la forme avec Intl.PluralRules, et formatNumber, formatDate et formatRelative utilisent pl-PL, en-GB, de-DE, es-ES, uk-UA ou fr-FR, pour qu’un pied de tableau et un axe de graphique s’accordent.' },
-        { title: 'Le français arrive avec la forme de politesse', body: 'Le français («\u00A0vous\u00A0») arrive comme sixième catalogue dans console/src/lib/locales/fr.ts, avec le sélecteur de langue, ?lang=fr et l’audit actuel des 50 routes dans console/docs/proof-i18n/widths.md.' },
+        { title: 'Le français arrive avec la forme de politesse', body: 'Le français («\u00A0vous\u00A0») arrive comme sixième catalogue dans console/src/lib/locales/fr.ts, avec le sélecteur de langue, ?lang=fr et l’audit des 50 routes du 18 décembre 2026 dans console/docs/proof-i18n/widths.md.' },
       ],
       sources: [
         { label: 'console/src/lib/i18n.ts', href: `${REPO}/blob/main/console/src/lib/i18n.ts` },
