@@ -3,7 +3,7 @@
 Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). No publish, tag or force push.
 Round-38 item T154 maps to R426 in the task table. The change adds dated
-documentation and an offline doc check; no product code changed. 384 tools in
+documentation and an offline doc check; no product code changed. 385 tools in
 52 groups, 88 suites, 20 hosts, 7 profiles, setup defaults, thresholds and
 prefix hashes stay unchanged.
 
@@ -42,7 +42,7 @@ with one thing to check and one fix:
    still rejects a schema, use the `gateway` profile so it loads the short
    list of discovery tools.
 5. **Host truncates or hides a long list (some hosts stop around 100
-   entries):** the full profile lists 384 tools. Check how many tools the host
+   entries):** the full profile lists 385 tools. Check how many tools the host
    shows and whether it stops at a fixed limit or has a hidden-tools or
    load-more setting. Fix: connect with the `gateway` profile
    (`?profile=gateway`). It keeps `tools/list` short: the discovery path is
@@ -91,7 +91,7 @@ All commands ran locally from the repository checkout on 2026-12-21 (Node
 | `cd console && npm test` | exit 0 | full suite passed (background run), exit code 0, 88 suites unchanged |
 | `cd console && npm run lint` | exit 0 | `tsc --noEmit` clean |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 | 29 files, 171 relative/repository links, 59 anchors, every link resolves, every number matches the registry |
-| `MCP_AIO_DIR=. npm run check:facts` | exit 0 | 0.1.75 with 384 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| `MCP_AIO_DIR=. npm run check:facts` | exit 0 | 0.1.75 with 385 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `cd console && npm run verify:generated` | exit 0 | `PASS verify:generated: 13/13 artifacts fresh` |
 | `cd console && npm run security:scan` | exit 0 | high=0 medium=113 files=388 packages=391 poisoningBlocking=0 surfacePin=match surfaceManifest=match; generated report unchanged |
 | `git diff --check` | exit 0 | clean |

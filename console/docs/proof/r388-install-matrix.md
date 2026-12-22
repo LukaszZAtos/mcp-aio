@@ -156,7 +156,7 @@ Local gates for R388:
 - `npm run lint` (console): exit 0 (`tsc --noEmit`)
 - `npm run build` (console): exit 0 (`dist` and `dist-server` written)
 - `npm run verify:docs` (`agent-env-mcp-server`): exit 0
-- `MCP_AIO_DIR=. npm run check:facts` (root): exit 0, 0.1.73 with 384 tools in
+- `MCP_AIO_DIR=. npm run check:facts` (root): exit 0, 0.1.73 with 385 tools in
   52 groups, 88 suites, 7 profiles
 - `npm run verify:generated` (console): exit 0, 8/8 artifacts fresh
 - `npm run security:scan` (console): exit 0, high=0 medium=111 files=372

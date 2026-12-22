@@ -1,6 +1,6 @@
 # R298 — generated docs follow the measured snapshot (proof)
 
-Date: 2026-12-19. Version stays 0.1.72; 384 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts, 6 languages. No threshold, query set, frozen probe file, `eval.json` hand edit, `runtime.ts`, git tool, console route, workflow, `context-cost-check.mts` or conformance baseline change. `console/p3/` was not touched.
+Date: 2026-12-19. Version stays 0.1.72; 385 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts, 6 languages. No threshold, query set, frozen probe file, `eval.json` hand edit, `runtime.ts`, git tool, console route, workflow, `context-cost-check.mts` or conformance baseline change. `console/p3/` was not touched.
 
 ## Cause
 

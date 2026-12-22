@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Scope: offline contract tests in the existing sweep test file
 and one smallest handler fix found by the new contract row. No live registry
-call, no new tool or tool count change (384 tools / 52 groups), no new
+call, no new tool or tool count change (385 tools / 52 groups), no new
 dependency, no version bump, no threshold or workflow change. The suite count
 stays 88; the table lives in `console/tests/server-card.test.ts` (suite 82)
 next to the R324 / T93 sweep cases.
@@ -73,7 +73,7 @@ the exact credential-less request.
 | V6 | Initialize result contract and optional session header | HTTP 200, id 1, no error, accepted protocol, non-empty serverInfo name/version, `capabilities.tools` object, valid `mcp-session-id` | Unsupported protocol, empty serverInfo name, missing tools capability and invalid session header are refused | verified |
 | V7 | Session reuse and `MCP-Protocol-Version` after initialize | Negotiated version and session are sent on the notification and `tools/list`; valid session + header is accepted; invalid protocol gets 400 | Sessionful `tools/list` without `MCP-Protocol-Version`: was 200 before fix, now 400 | verified |
 | V8 | `notifications/initialized` expects 202 and empty body | Handler answers 202 with a zero-byte body | Status 200 or a non-empty body is refused | verified |
-| V9 | `tools/list` non-empty and object input schemas | Handler returns the full 384-tool catalogue; every name is non-empty and every `inputSchema.type` is `object` | Empty tools array and `type: array` schema are refused | verified |
+| V9 | `tools/list` non-empty and object input schemas | Handler returns the full 385-tool catalogue; every name is non-empty and every `inputSchema.type` is `object` | Empty tools array and `type: array` schema are refused | verified |
 | V10 | Probe never calls a tool | Recorded request methods are exactly `initialize`, `notifications/initialized`, `tools/list`; no `tools/call` | - | verified |
 | V11 | 6 s probe timeout and no retries; slow answer fails | Full handshake completes below 6,000 ms with exactly three requests | Loopback fault route waits 6.5 s; request aborts at 6 s and checker refuses the slow answer | verified |
 | U1 | Public credential-less hosted probe | Credential-less `initialize` against `/mcp` answers 401 with a Bearer challenge; the endpoint stays unverified under D30; `server.json` remote is query-string ineligible | - | **unverified**: no live registry call; D30 keeps `/mcp` auth-protected, so a real sweep receives 401 and leaves it unverified |
@@ -118,7 +118,7 @@ All run on 2026-12-19 from the repository checkout after the fix:
 - `cd console && npm run lint` — exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (29 files,
   links, numerics, suite catalogue, task-loop labels and proof headings).
-- `npm run check:facts` — exit 0 (facts match 0.1.72, 384 tools / 52 groups,
+- `npm run check:facts` — exit 0 (facts match 0.1.72, 385 tools / 52 groups,
   88 suites, 7 client profiles).
 - `cd console && npm run verify:generated` — exit 0 (all 6 generated
   artifacts fresh). The dependency-scan report was refreshed after the

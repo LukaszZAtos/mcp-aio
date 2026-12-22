@@ -84,7 +84,7 @@ is not required for a private plugin used by one account or workspace.
   scopes on the console consent page with the operator passcode.
 - Revoke the `oauth:...` token in the console token list if the plugin is
   removed or a token leaks.
-- Confirm `tools/list` exposes the catalogue (384 tools in the default `full`
+- Confirm `tools/list` exposes the catalogue (385 tools in the default `full`
   profile; fewer if the URL or token pins a profile, for example
   `?profile=ops`).
 - Call `mcp_apps_status`, `mcp_apps_diff` (with `path`) and `mcp_apps_budget`;

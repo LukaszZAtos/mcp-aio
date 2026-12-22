@@ -8,6 +8,14 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 
 import type { Config } from '../config.js'
 import { readTextFile, resolveInsideReal, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
+import {
+  collectRepoPack,
+  compactRepoPackFiles,
+  REPO_PACK_MAX_BYTES,
+  REPO_PACK_MAX_BYTES_CAP,
+  REPO_PACK_MAX_FILES,
+  REPO_PACK_MAX_FILES_CAP,
+} from '../lib/repo-pack.js'
 import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 import type { ArtifactSpillStore } from '../store/artifacts.js'
@@ -435,6 +443,110 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
         }
         await rm(target, { recursive: args.recursive, force: true })
         return okJson({ scope: args.scope, path: args.path, deleted: true })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'repo_pack',
+    {
+      title: 'Pack a repository or directory into a redacted artifact with a symbol skeleton',
+      description:
+        'Pack a workspace or sandbox directory into one redacted artifact with an ignore-filtered symbol skeleton and full file contents for artifact_read and artifact_grep. Use fs_read for one file and symbol_search for one symbol.',
+      inputSchema: z.object({
+        path: z.string().max(400).optional().default('.'),
+        scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
+        ignore: z
+          .array(z.string().min(1).max(120))
+          .max(50)
+          .optional()
+          .describe('Extra ignore patterns (glob or name); node_modules, hidden files, .git and build output are always ignored.'),
+        maxFiles: z.number().int().min(1).max(REPO_PACK_MAX_FILES_CAP).optional().default(REPO_PACK_MAX_FILES),
+        maxBytes: z.number().int().min(1_000).max(REPO_PACK_MAX_BYTES_CAP).optional().default(REPO_PACK_MAX_BYTES),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (!options?.artifacts) return fail('repo_pack needs the artifact store, which is not available in this server configuration.')
+        const { root, target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
+        const secretValues = options.secrets ? await options.secrets.rawValues().catch(() => []) : []
+        const collected = await collectRepoPack({
+          root,
+          target,
+          pathLabel: args.path,
+          scope: args.scope,
+          maxFiles: args.maxFiles ?? REPO_PACK_MAX_FILES,
+          maxBytes: args.maxBytes ?? REPO_PACK_MAX_BYTES,
+          ignore: args.ignore ?? [],
+          secrets: secretValues,
+        })
+        const skeletonFiles = collected.files.map(({ redactedContent: _redactedContent, ...file }) => file)
+        const compactFiles = compactRepoPackFiles(skeletonFiles)
+        const skeleton = collected.skeletonText
+        const savedChars = Math.max(0, collected.rawChars - skeleton.length)
+        const savedPct = collected.rawChars > 0 ? Math.round((savedChars / collected.rawChars) * 1000) / 10 : 0
+        const sessionId = options.context?.sessionId ?? 'local'
+        const agent = options.context?.agent ?? 'unknown'
+        const ownerId = options.context?.ownerId ?? null
+        const spilled = await options.artifacts.spill({
+          tool: 'repo_pack',
+          sessionId,
+          agent,
+          ownerId,
+          argsPreview: JSON.stringify({ scope: args.scope, path: args.path }),
+          content: collected.artifactContent,
+          inlineCharsReturned: skeleton.length,
+        })
+        const artifact = spilled.artifact
+        return withResultLimit(
+          okJson(
+            {
+              scope: args.scope,
+              path: args.path,
+              fileCount: collected.files.length,
+              rawBytes: collected.rawBytes,
+              rawChars: collected.rawChars,
+              rawLines: collected.rawLines,
+              partial: collected.partial,
+              partialReasons: collected.partialReasons,
+              boundsHit: collected.boundsHit,
+              bounds: collected.bounds,
+              skipped: collected.skipped,
+              skippedCount: collected.skippedCount,
+              skippedTruncated: collected.skippedTruncated,
+              ignored: collected.ignored,
+              ignoredCount: collected.ignoredCount,
+              ignoredTruncated: collected.ignoredTruncated,
+              files: compactFiles.files,
+              skeleton,
+              skeletonTruncated: collected.skeletonTruncated,
+              skeletonTotalSymbols: collected.skeletonTotalSymbols,
+              skeletonReturnedSymbols: compactFiles.returnedSymbols,
+              skeletonChars: skeleton.length,
+              skeletonEstimatedTokens: Math.ceil(skeleton.length / 4),
+              rawEstimatedTokens: Math.ceil(collected.rawChars / 4),
+              savedChars,
+              savedEstimatedTokens: Math.ceil(savedChars / 4),
+              savedPct,
+              artifactId: artifact.id,
+              artifactUri: `agentenv://artifacts/${artifact.id}`,
+              artifactRead: `artifact_read({ artifactId: "${artifact.id}", offsetLine: 1, limitLines: 120 })`,
+              artifactGrep: `artifact_grep({ artifactId: "${artifact.id}", pattern: "<text to find>" })`,
+              artifactBytes: artifact.totalBytes,
+              artifactChars: artifact.totalChars,
+              artifactLines: artifact.totalLines,
+              artifactEstimatedTokens: Math.ceil(artifact.totalChars / 4),
+              artifactSavedChars: artifact.savedChars,
+              artifactSavedEstimatedTokens: artifact.savedEstimatedTokens,
+              warnings: collected.warnings,
+            },
+            secretValues,
+          ),
+          config.maxOutputChars,
+        )
       } catch (error) {
         return fail(describeError(error))
       }

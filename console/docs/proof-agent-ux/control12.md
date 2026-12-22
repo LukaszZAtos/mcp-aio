@@ -8,7 +8,7 @@ R84 control12: independent measurement set written with a new method (project an
 
 ## R84 first run (blind baseline)
 
-Measured on `main` commit `6f7ac87` (R83 included): 384 tools in 52 groups. Queries: 72 | top-1: 0.583 (42/72) | top-3: 0.722 | MRR: 0.641 | no-tool: 12/12 (6/6 consumer including 2 weather + 6/6 out-of-catalog) | misses: 30 | avg search tokens: 205 | max: 325
+Measured on `main` commit `6f7ac87` (R83 included): 385 tools in 52 groups. Queries: 72 | top-1: 0.583 (42/72) | top-3: 0.722 | MRR: 0.641 | no-tool: 12/12 (6/6 consumer including 2 weather + 6/6 out-of-catalog) | misses: 30 | avg search tokens: 205 | max: 325
 
 Status: **POMIAR — poniżej progu**. The file and checksum were not edited after this first run.
 

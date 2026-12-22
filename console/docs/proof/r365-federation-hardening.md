@@ -3,7 +3,7 @@
 Date: 2026-12-20. Base branch `main`; started from `e122d0c6` after
 `git pull --rebase origin main` and rebased on `origin/main` again before the
 commit. `main` moved while this work was in progress (R362 and related
-commits, latest `a9839190` before the commit); those commits are kept. Version stays **0.1.72**; **384 tools in 52 groups**, **88 suites**,
+commits, latest `a9839190` before the commit); those commits are kept. Version stays **0.1.72**; **385 tools in 52 groups**, **88 suites**,
 **7 client profiles** stay unchanged. No new dependency, MCP tool, OAuth or
 tenant was added; no publish, tag or force push. The R358 store, R361
 probe/state machine, R354 names, R355 discovery and R356 calls on `main` are
@@ -189,7 +189,7 @@ stays degraded until `approveDigest` matches; deletion removes the record.
 | Server memory load | `cd console && npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write` | pass on first run (exit 0; `rss100=133.11MB` ≤ 450, growth `3.34%` ≤ 15, `rssAfterGcVsStartPct=15.24%` ≤ 20; limits unchanged) |
 | Official client interoperability | `cd console && PYTHON_BIN=.venv-interop/bin/python NGINX_BIN=/tmp/nginx-root/usr/sbin/nginx CADDY_BIN=/tmp/caddy npm run test:interop` | pass (exit 0; TypeScript SDK 2.6.0 and Python SDK 2.3.0, HTTP 2026-07-28 / 2025-11-25 / stdio — all 6 client scenarios passed; nginx 1.24.0 and Caddy 2.10.2 proxy checks passed; injected-failure recovery 8/8 in 16.6 s). The VM had no Python SDK or proxy binaries; `.venv-interop` (`mcp==2.3.0`), extracted Ubuntu nginx and downloaded Caddy were installed only for the gate and are not committed |
 | Docs check | `cd agent-env-mcp-server && npm run verify:docs` | pass (exit 0; 29 files, 171 links, 27 claims, 88 documented tools) |
-| Facts check | `npm run check:facts` (from repository root) | pass (exit 0; 0.1.72 with 384 tools in 52 groups, 88 test suites, 7 client profiles) |
+| Facts check | `npm run check:facts` (from repository root) | pass (exit 0; 0.1.72 with 385 tools in 52 groups, 88 test suites, 7 client profiles) |
 | Security scan | `cd console && npm run security:scan` | pass (exit 0; high=0 medium=105 files=361 packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match). The one new medium is `plain-http-url` at `federation/validation.ts:151` for the `allowLocal` `127.0.0.1` test-only path; no high finding |
 | Generated check | `cd console && npm run verify:generated` | pass (exit 0; 6/6 artifacts fresh after scan) |
 | Context cost | `cd console && npx tsx scripts/context-cost-check.mts --check` | pass (exit 0; 116 USD figures in the model match 59 recomputed values within $0.01) |

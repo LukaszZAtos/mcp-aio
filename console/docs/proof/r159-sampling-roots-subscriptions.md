@@ -1,7 +1,7 @@
 # R159 — client sampling, roots and resource subscriptions (L7)
 
 Round 16, gap L7 from `console/docs/research/round16-2026-12.md`.
-Version stays 0.1.72, tool count stays 384 tools in 52 groups, dependencies are
+Version stays 0.1.72, tool count stays 385 tools in 52 groups, dependencies are
 unchanged, no new tool or test suite was added.
 
 ## What was done
@@ -105,7 +105,7 @@ PASS capability gaps: time_convert, doc_to_markdown, archive_read, R159 client p
 - `cd console && npm test` — pass (full 88-suite run; see log).
 - `cd agent-env-mcp-server && npm run verify:docs` — pass after citing full
   repository paths in `console/docs/operator-runbook.md`.
-- `npm run check:facts` — pass (384 tools / 52 groups / 88 suites / 0.1.72).
+- `npm run check:facts` — pass (385 tools / 52 groups / 88 suites / 0.1.72).
 - `cd console && npm run security:scan` — high 0, medium 74, 285 source files;
   `console/docs/proof-security/dependency-scan.md` refreshed (source file count
   from 282 to 285, no new dependency or package).

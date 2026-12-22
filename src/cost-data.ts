@@ -10,13 +10,13 @@ export type TaskCostId = 'gateway' | 'coding' | 'full'
 export type TaskCost = { id: TaskCostId; tokens: number; max: number }
 
 export const COST_PROFILES: CostProfile[] = [
-  { id: 'gateway', tools: 5, tokens: 2533, measured: true },
-  { id: 'minimal', tools: 21, tokens: 11476, measured: true },
-  { id: 'coding', tools: 40, tokens: 20601, measured: true },
-  { id: 'orchestrator', tools: 57, tokens: 32535, measured: true },
-  { id: 'research', tools: 180, tokens: 89258, measured: true },
-  { id: 'ops', tools: 227, tokens: 113439, measured: true },
-  { id: 'full', tools: 384, tokens: 188973, measured: true },
+  { id: 'gateway', tools: 5, tokens: 2554, measured: true },
+  { id: 'minimal', tools: 21, tokens: 11655, measured: true },
+  { id: 'coding', tools: 40, tokens: 20759, measured: true },
+  { id: 'orchestrator', tools: 58, tokens: 33847, measured: true },
+  { id: 'research', tools: 180, tokens: 87745, measured: true },
+  { id: 'ops', tools: 227, tokens: 111262, measured: true },
+  { id: 'full', tools: 385, tokens: 189707, measured: true },
 ]
 
 export const TASK_COSTS: TaskCost[] = [

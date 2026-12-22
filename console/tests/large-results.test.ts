@@ -1353,6 +1353,197 @@ async function main(): Promise<void> {
     assert.equal(fullFromCompactJson.unchanged, undefined, 'a full request after compact still gets the body')
     assert.equal(fullFromCompactJson.content, modifiedText)
 
+    // 10c. R452 / T177: repo_pack returns a compact symbol skeleton, keeps the
+    // full redacted contents in an artifact, applies ignore/bound rules honestly
+    // and refuses paths outside the workspace.
+    const repoDir = join(workspace, 'repo-pack-fixture')
+    await mkdir(join(repoDir, 'src'), { recursive: true })
+    await mkdir(join(repoDir, 'node_modules', 'pkg'), { recursive: true })
+    await mkdir(join(repoDir, 'dist'), { recursive: true })
+    await mkdir(join(repoDir, '.hidden'), { recursive: true })
+    const repoSecret = 'sk-proj-R452SECRETABCDEFGHIJKLMNOPQRSTUV'
+    const repoNeedle = 'R452_REPO_NEEDLE_42'
+    const repoPadding = Array.from(
+      { length: 120 },
+      (_, index) => `  const step${index} = items.length * TAX_RATE + ${index}`,
+    ).join('\n')
+    const checkoutSource = [
+      '/** Calculate the checkout total for a cart. */',
+      'export interface Item {',
+      '  sku: string',
+      '  price: number',
+      '}',
+      'export const TAX_RATE = 0.2',
+      '',
+      '/** Add one line item to the cart and return the new total. */',
+      'export function calculateTotal(items: Item[], tax = TAX_RATE): number {',
+      `  const trace = '${repoNeedle}'`,
+      repoPadding,
+      '  return items.reduce((sum, item) => sum + item.price, 0) * (1 + tax)',
+      '}',
+      '',
+      'export class Cart {',
+      '  private items: Item[] = []',
+      '  /** Append an item to this cart. */',
+      '  add(item: Item): void {',
+      '    this.items.push(item)',
+      '  }',
+      '}',
+      `const leaked = '${repoSecret}'`,
+      '',
+    ].join('\n')
+    const utilSource = [
+      '"""Small Python helpers for the repo pack fixture."""',
+      '',
+      'def slugify(value: str) -> str:',
+      '    """Turn a label into a URL slug."""',
+      '    return value.strip().lower().replace(" ", "-")',
+      '',
+      'class Helper:',
+      '    pass',
+      '',
+    ].join('\n')
+    const readmeSource = '# Repo pack fixture\n\nSmall README used by R452.\n'
+    await writeFile(join(repoDir, 'src', 'checkout.ts'), checkoutSource, 'utf8')
+    await writeFile(join(repoDir, 'src', 'util.py'), utilSource, 'utf8')
+    await writeFile(join(repoDir, 'README.md'), readmeSource, 'utf8')
+    await writeFile(join(repoDir, 'node_modules', 'pkg', 'index.js'), 'export const ignoredDependency = 1\n', 'utf8')
+    await writeFile(join(repoDir, 'dist', 'bundle.js'), 'export const ignoredBuild = 1\n', 'utf8')
+    await writeFile(join(repoDir, '.hidden', 'secret.txt'), 'hidden file\n', 'utf8')
+    const rawRepoChars = checkoutSource.length + utilSource.length + readmeSource.length
+    const rawRepoBytes = Buffer.byteLength(checkoutSource) + Buffer.byteLength(utilSource) + Buffer.byteLength(readmeSource)
+    const packed = await callTool(agentAToken, 'profile=full&session=r452-pack', 'repo_pack', { path: 'repo-pack-fixture' })
+    assert.equal(packed.result.isError, undefined, packed.text)
+    const packedJson = packed.result.structuredContent as Record<string, any>
+    assert.equal(packedJson.scope, 'workspace')
+    assert.equal(packedJson.fileCount, 3, 'three visible files are packed')
+    assert.equal(packedJson.rawBytes, rawRepoBytes)
+    assert.equal(packedJson.rawChars, rawRepoChars)
+    assert.equal(packedJson.partial, false, 'normal ignored dirs and hidden files do not make the pack partial')
+    const packedPaths = (packedJson.files as Array<{ path: string }>).map((file) => file.path)
+    assert.deepEqual(packedPaths, [
+      'repo-pack-fixture/README.md',
+      'repo-pack-fixture/src/checkout.ts',
+      'repo-pack-fixture/src/util.py',
+    ].sort((a, b) => a.localeCompare(b)))
+    assert.equal(JSON.stringify(packedJson.files).includes('node_modules'), false, 'node_modules is ignored')
+    assert.equal(JSON.stringify(packedJson.files).includes('dist/bundle'), false, 'build output is ignored')
+    assert.equal(JSON.stringify(packedJson.files).includes('.hidden'), false, 'hidden files are ignored')
+    assert.ok((packedJson.ignored as Array<{ path: string; rule: string }>).some((item) => item.rule === 'node_modules'))
+    assert.ok((packedJson.ignored as Array<{ path: string; rule: string }>).some((item) => item.rule === 'dist'))
+    const checkoutFile = (packedJson.files as Array<Record<string, any>>).find((file) => file.path.endsWith('checkout.ts'))
+    assert.ok(checkoutFile, 'checkout.ts is in the manifest')
+    assert.equal(checkoutFile!.language, 'typescript')
+    assert.ok((checkoutFile!.symbolCount as number) >= 5)
+    const skeletonText = String(packedJson.skeleton)
+    assert.ok(skeletonText.includes('calculateTotal'), 'skeleton text names exported symbols')
+    assert.ok(skeletonText.includes('Item'), 'skeleton text names exported interfaces')
+    assert.ok(skeletonText.includes('Cart'), 'skeleton text names exported classes')
+    assert.ok(skeletonText.includes('add'), 'skeleton text names public methods')
+    assert.match(skeletonText, /export function calculateTotal\(items: Item\[\], tax = TAX_RATE\): number/)
+    assert.match(skeletonText, /Add one line item/)
+    assert.ok(skeletonText.includes('slugify'), 'skeleton text covers Python')
+    assert.ok((packedJson.skeletonChars as number) < (packedJson.rawChars as number), 'skeleton is smaller than raw concatenation')
+    assert.ok(Buffer.byteLength(packed.text, 'utf8') < rawRepoChars, 'compact response is smaller than raw concatenation')
+    assert.ok((packedJson.savedChars as number) > 0, 'savedChars is positive')
+    assert.ok((packedJson.savedPct as number) > 0, 'savedPct is positive')
+    assert.ok((packedJson.savedEstimatedTokens as number) > 0)
+    assert.equal(packedJson.savedChars, packedJson.rawChars - packedJson.skeletonChars)
+    assert.match(String(packedJson.artifactId), /^art_[a-f0-9]{16}$/)
+    assert.equal(packedJson.artifactUri, `agentenv://artifacts/${packedJson.artifactId}`)
+    assert.ok(String(packedJson.artifactRead).includes('artifact_read'))
+    assert.ok(String(packedJson.artifactGrep).includes('artifact_grep'))
+    assert.ok((packedJson.artifactBytes as number) > (packedJson.rawBytes as number), 'artifact keeps the complete redacted content plus skeleton')
+    assert.equal(packed.text.includes(repoSecret), false, 'response must not leak the raw secret')
+    assert.equal(packed.text.includes('sk-proj-R452SECRET'), false, 'response redacts secret-looking text')
+
+    const packedArtifact = await callTool(agentAToken, 'profile=full&session=r452-pack', 'artifact_read', {
+      artifactId: packedJson.artifactId,
+      offsetLine: 1,
+      limitLines: 500,
+      maxChars: 48_000,
+    })
+    assert.equal(packedArtifact.result.isError, undefined, packedArtifact.text)
+    const packedArtifactJson = envelopeOf(packedArtifact)
+    assert.ok(String(packedArtifactJson.content).includes('## Symbol skeleton'), 'artifact starts with the full skeleton')
+    assert.ok(String(packedArtifactJson.content).includes(repoNeedle), 'artifact keeps the full rendered content')
+    assert.ok(String(packedArtifactJson.content).includes('slugify(value: str) -> str'), 'artifact skeleton covers Python')
+    assert.equal(String(packedArtifactJson.content).includes(repoSecret), false, 'artifact redacts the raw secret')
+    const packedGrep = await callTool(agentAToken, 'profile=full&session=r452-pack', 'artifact_grep', {
+      artifactId: packedJson.artifactId,
+      pattern: repoNeedle,
+    })
+    assert.equal(packedGrep.result.isError, undefined, packedGrep.text)
+    const packedGrepJson = envelopeOf(packedGrep)
+    assert.equal(packedGrepJson.totalMatches, 1, 'artifact_grep finds the needle in the saved full content')
+
+    // Bounds: maxFiles and maxBytes skip files honestly and list what was skipped.
+    const partialDir = join(workspace, 'repo-pack-partial')
+    await mkdir(partialDir, { recursive: true })
+    await writeFile(join(partialDir, 'binary.bin'), 'bin\0ary', 'utf8')
+    await writeFile(join(partialDir, 'a.txt'), 'alpha\n', 'utf8')
+    await writeFile(join(partialDir, 'b.txt'), 'beta\n', 'utf8')
+    await writeFile(join(partialDir, 'c.txt'), 'gamma\n', 'utf8')
+    const partialPack = await callTool(agentAToken, 'profile=full&session=r452-partial', 'repo_pack', {
+      path: 'repo-pack-partial',
+      maxFiles: 2,
+    })
+    assert.equal(partialPack.result.isError, undefined, partialPack.text)
+    const partialJson = partialPack.result.structuredContent as Record<string, any>
+    assert.equal(partialJson.partial, true, 'a bounded pack marks itself partial')
+    assert.equal(partialJson.fileCount, 2)
+    assert.ok((partialJson.boundsHit as string[]).includes('maxFiles'))
+    assert.ok((partialJson.partialReasons as string[]).includes('maxFiles'))
+    const partialSkipped = partialJson.skipped as Array<{ path: string; reason: string }>
+    assert.ok(partialSkipped.some((item) => item.path.endsWith('c.txt') && item.reason === 'max-files'))
+    assert.equal(partialJson.skippedCount, 2)
+    const binaryPack = await callTool(agentAToken, 'profile=full&session=r452-binary', 'repo_pack', {
+      path: 'repo-pack-partial',
+      maxFiles: 10,
+    })
+    assert.equal(binaryPack.result.isError, undefined, binaryPack.text)
+    const binaryJson = binaryPack.result.structuredContent as Record<string, any>
+    assert.equal(binaryJson.fileCount, 3, 'binary files are skipped, not packed')
+    assert.equal(binaryJson.partial, true, 'a skipped binary makes the pack partial')
+    assert.ok((binaryJson.skipped as Array<{ path: string; reason: string }>).some((item) => item.path.endsWith('binary.bin') && item.reason === 'binary'))
+
+    const bytesDir = join(workspace, 'repo-pack-bytes')
+    await mkdir(bytesDir, { recursive: true })
+    await writeFile(join(bytesDir, 'a.txt'), 'A'.repeat(700), 'utf8')
+    await writeFile(join(bytesDir, 'b.txt'), 'B'.repeat(700), 'utf8')
+    const bytesPack = await callTool(agentAToken, 'profile=full&session=r452-bytes', 'repo_pack', {
+      path: 'repo-pack-bytes',
+      maxBytes: 1000,
+    })
+    const bytesJson = bytesPack.result.structuredContent as Record<string, any>
+    assert.equal(bytesJson.partial, true)
+    assert.equal(bytesJson.fileCount, 1)
+    assert.ok((bytesJson.boundsHit as string[]).includes('maxBytes'))
+    assert.ok((bytesJson.skipped as Array<{ reason: string }>).some((item) => item.reason === 'max-bytes'))
+
+    const outsidePack = await callTool(agentAToken, 'profile=full&session=r452-outside', 'repo_pack', { path: '../outside-pack' })
+    assert.equal(outsidePack.result.isError, true, 'a path outside the workspace must fail')
+    const outsideJson = envelopeOf(outsidePack)
+    assert.equal(outsideJson.ok, false)
+    assert.match(String(outsideJson.message), /escapes allowed root/i)
+    assert.match(String(outsideJson.hint ?? ''), /relative path|allowed root/i)
+    const missingPack = await callTool(agentAToken, 'profile=full&session=r452-missing', 'repo_pack', { path: 'does-not-exist-452' })
+    assert.equal(missingPack.result.isError, true, 'a missing path must fail clearly')
+    assert.match(String(envelopeOf(missingPack).message), /was not found/i)
+
+    // Sandbox scope resolves under the sandbox root, not the workspace.
+    await mkdir(join(home, 'sandbox', 'sandbox-pack'), { recursive: true })
+    await writeFile(join(home, 'sandbox', 'sandbox-pack', 'note.ts'), 'export function sandboxNote(): string { return "ok" }\n', 'utf8')
+    const sandboxPack = await callTool(agentAToken, 'profile=full&session=r452-sandbox', 'repo_pack', {
+      path: 'sandbox-pack',
+      scope: 'sandbox',
+    })
+    assert.equal(sandboxPack.result.isError, undefined, sandboxPack.text)
+    const sandboxJson = sandboxPack.result.structuredContent as Record<string, any>
+    assert.equal(sandboxJson.scope, 'sandbox')
+    assert.equal(sandboxJson.fileCount, 1)
+    assert.ok(String(sandboxJson.skeleton).includes('sandboxNote'))
+
     // 11. R180: a trace log larger than the read budget is read from the tail
     // and trimmed, not loaded whole. The catalog still answers 200 with the same
     // tool shape, and the provider can be saved, edited and made default.
@@ -1425,7 +1616,7 @@ async function main(): Promise<void> {
       tools: Array<{ name: string; policy: { action: string; riskLevel: string }; stats: unknown }>
       groups: Array<{ group: string; tools: string[] }>
     }
-    assert.equal(catalogBody.tools.length, 384, 'the catalog keeps all 384 tools')
+    assert.equal(catalogBody.tools.length, 385, 'the catalog keeps all 385 tools')
     assert.equal(catalogBody.groups.length, 52, 'the catalog keeps all 52 groups')
     const sandbox = catalogBody.tools.find((tool) => tool.name === 'sandbox_exec')
     assert.equal(sandbox?.policy.action, 'require_approval', 'policies are still evaluated for every tool')

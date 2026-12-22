@@ -116,9 +116,9 @@ and DCR are unchanged; WIF is not implemented and not advertised (D19); D20
   (exit 0; the first parallel run hit the local 120 s chunk timeout, not a
   test failure). Final line: `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED`.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (29 files, 171
-  links, 384 tools in 52 groups, 88 suites).
+  links, 385 tools in 52 groups, 88 suites).
 - `node scripts/check-facts.mjs` from the repo root: exit 0 (`facts match:
-  0.1.72 with 384 tools in 52 groups, 88 test suites, 7 client profiles`).
+  0.1.72 with 385 tools in 52 groups, 88 test suites, 7 client profiles`).
 - `npm run security:scan` in `console`: exit 0 (`high=0 medium=84 files=317
   packages=391 surfacePin=match surfaceManifest=match`).
   `console/docs/proof-security/dependency-scan.md` was refreshed and is part

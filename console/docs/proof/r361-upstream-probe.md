@@ -3,7 +3,7 @@
 Date: 2026-12-20. Path A step 2, recorded as R361 so it does not clash with
 console R352 (the federation brief calls this step R353/T113). Base branch
 `main`; rebased on `origin/main` before commit. Version stays **0.1.72**;
-**384 tools in 52 groups**, **88 suites**, **7 client profiles** stay
+**385 tools in 52 groups**, **88 suites**, **7 client profiles** stay
 unchanged. No new dependency, MCP tool, OAuth or tenant was added; no publish,
 tag or force push. Prefix hashes and token thresholds are unchanged
 (`context-cost-check --check` and `--live` pass, `security:scan` reports
@@ -178,7 +178,7 @@ Probe outcomes and limits:
 | Console build | `cd console && npm run build` | pass (exit 0; client and server build, `server.mjs=2283.6KiB`) |
 | Server memory load | `cd console && npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write` | pass on first run (exit 0; `rss100=132.56MB` ≤ 450, growth `3.13%` ≤ 15, `rssAfterGcVsStartPct=14.83%` ≤ 20; limits unchanged) |
 | Docs check | `cd agent-env-mcp-server && npm run verify:docs` | pass (exit 0; every link, anchor and number matches the registry) |
-| Facts check | `npm run check:facts` | pass (exit 0; 0.1.72 with 384 tools in 52 groups, 88 test suites, 7 client profiles) |
+| Facts check | `npm run check:facts` | pass (exit 0; 0.1.72 with 385 tools in 52 groups, 88 test suites, 7 client profiles) |
 | Security scan | `cd console && npm run security:scan` | pass (exit 0; high=0 medium=104 files=360 packages=391 poisoningTools=382 poisoningSkills=6 surfacePin=match surfaceManifest=match) |
 | Generated check | `cd console && npm run verify:generated` | pass (exit 0; 6/6 artifacts fresh after scan) |
 | Context cost | `cd console && npx tsx scripts/context-cost-check.mts --check` | pass (exit 0; 116 USD figures match 59 recomputed values within $0.01) |
@@ -191,7 +191,7 @@ Probe outcomes and limits:
   upstream calls with the untrusted response boundary (R356) are now on `main`
   from parallel commits and use the snapshot/budget/client code. None of
   names, discovery or calls is missing after those commits; the static
-  `tools/list` stays at 384 tools in 52 groups, while ready upstream entries
+  `tools/list` stays at 385 tools in 52 groups, while ready upstream entries
   are discovered and dispatched through the guarded gateway. Path B per-user
   OAuth and tenants remain out of scope and blocked on D36.
 - A real upstream must support the MCP streamable-http handshake through the

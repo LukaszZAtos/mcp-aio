@@ -10,7 +10,7 @@ Date: 2026-12-20. Branch: `freebuff/bb59f0d4ce22f7a6dd9c433c`. Work started on `
 - `console/tests/transport-conformance.test.ts` section 12c (existing suite; 88 suites unchanged): real watchlist passes and reports counts 36 / 19 / 11 / 6, baseline stays one entry, no conformance workflow job, a watched row with no behavior cannot be marked resolved, empty or non-matching evidence is rejected, and a synthetic resolved row with real implementation and test evidence passes.
 - Cross-links in `console/docs/mcp-conformance.md`, `console/docs/spec-2027-03-30.md`, `console/docs/research/round36-2026-12.md`, `console/docs/continuous-improvement-tasks.json` (T136 landed, round 36 landed 4) and `console/CHANGELOG.md`.
 
-No product tool, tool group, workflow, threshold, budget, version or pinned baseline entry changed. 384 tools in 52 groups and 88 suites stay unchanged.
+No product tool, tool group, workflow, threshold, budget, version or pinned baseline entry changed. 385 tools in 52 groups and 88 suites stay unchanged.
 
 ## Upstream facts checked on 2026-12-20
 
@@ -30,8 +30,8 @@ No product tool, tool group, workflow, threshold, budget, version or pinned base
 | `npm run lint` | PASS: `tsc --noEmit` exit 0 |
 | `npm run build` | PASS: client vite build + server build (`dist-server/`) exit 0 |
 | `npm run i18n:gate` | PASS: OK (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
-| `npm run verify:docs` | PASS: 29 files, 171 links, 27 numbers, 88 tools/22 groups, 384 tools in 52 groups, 88 suites |
-| `MCP_AIO_DIR=. npm run check:facts` | PASS: facts match 0.1.75 with 384 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| `npm run verify:docs` | PASS: 29 files, 171 links, 27 numbers, 88 tools/22 groups, 385 tools in 52 groups, 88 suites |
+| `MCP_AIO_DIR=. npm run check:facts` | PASS: facts match 0.1.75 with 385 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `npm run verify:generated` | PASS: 11/11 artifacts fresh (after security scan refreshed `console/docs/proof-security/dependency-scan.md` for the new script file) |
 | `npm run security:scan` | PASS: high=0 medium=113 files=382 packages=391; surface/pin/manifest match; refreshed `console/docs/proof-security/dependency-scan.md` (382 files / 193197 lines) |
 | Startup gate | PASS: coldStartMs 350.54 (limit 675 in gate / 3000 bench), rssAfterStartMb 103.57 (limit 218 / 450), rssAfter100CallsMb 131.99 (limit 270 / 700), all thresholds pass |

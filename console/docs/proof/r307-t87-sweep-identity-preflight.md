@@ -3,7 +3,7 @@
 Date: **2026-12-19**. Dry run only: no publish, no registry write, no version
 bump, no package or `server.json` value change, no auth change, no route
 change, no threshold or conformance baseline change, no git tool change.
-Product stays 0.1.72 (384 tools in 52 groups, 88 test suites, 7 client
+Product stays 0.1.72 (385 tools in 52 groups, 88 test suites, 7 client
 profiles); standalone package stays 0.2.0.
 
 ## What changed
@@ -155,5 +155,5 @@ Commands run on 2026-12-19 from the repository root unless noted:
 | Tests | `cd console && npm test` | pass (exit 0, full 88-suite chain; first run showed the site build-id test fail after an unused `console/package.json` script edit, so that edit was removed and `src/build-id.ts` stayed at `1b72d5d21863fb2e`) |
 | Lint | `cd console && npm run lint` | pass (`tsc --noEmit`, exit 0) |
 | Docs | `cd agent-env-mcp-server && npm run verify:docs` | pass (29 files, 171 links, all numbers match, unpublished versions still unpublished) |
-| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | pass (0.1.72, 384 tools / 52 groups, 88 suites, 7 profiles) |
+| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | pass (0.1.72, 385 tools / 52 groups, 88 suites, 7 profiles) |
 | Security scan | `cd console && npm run security:scan` | pass (`high=0 medium=88 files=323 packages=391 poisoningBlocking=0 surfacePin=match surfaceManifest=match` after rebase on R308; only `console/docs/proof-security/dependency-scan.md` refreshed) |

@@ -57,7 +57,7 @@ Run from the repo root unless stated:
 
 No runtime test, lint or build is needed because only Markdown changed.
 
-Results on 2026-12-19: `verify:docs` exit 0 (`verify:docs 29 files`, 171 relative/repository links, 59 anchors, all claims match); `check:facts` exit 0 (`facts match: 0.1.72 with 384 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`). `git status --short` before staging showed `M console/CHANGELOG.md`, `M console/docs/spec-2027-03-30.md` and untouched untracked `console/p3/`; this proof is under the ignored `console/docs/proof/` directory and is added with `git add -f`.
+Results on 2026-12-19: `verify:docs` exit 0 (`verify:docs 29 files`, 171 relative/repository links, 59 anchors, all claims match); `check:facts` exit 0 (`facts match: 0.1.72 with 385 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`). `git status --short` before staging showed `M console/CHANGELOG.md`, `M console/docs/spec-2027-03-30.md` and untouched untracked `console/p3/`; this proof is under the ignored `console/docs/proof/` directory and is added with `git add -f`.
 
 ## CI check-runs
 

@@ -220,7 +220,7 @@ not run here; check on your side that a host reading `resource_link` follows
 ## Read-once and compact fs_read (R450 / T175)
 
 `fs_read` keeps its default full-body response and adds two optional arguments
-(no new tool; the registry stays at 384 tools in 52 groups):
+(no new tool; the registry stays at 385 tools in 52 groups):
 
 | Argument | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -278,7 +278,7 @@ The full file is still available in the compact artifact (line 58 needle found b
 ## Token impact and counting
 
 R86 itself changed no tool, schema, description or annotation. The tool
-catalogue stays at 384 tools in 52 groups; the gateway profile stays at five
+catalogue stays at 385 tools in 52 groups; the gateway profile stays at five
 tools and 2,533 measured schema tokens, and the `tools/list` snapshot hash is
 unchanged for R86. R450 later changes the `fs_read` schema and description (see
 the read-once section above) and deliberately re-pins the snapshot and prefix
@@ -286,3 +286,65 @@ hashes. The tokens of a small tool result are unchanged except for the new
 `sha256` and `contentId` fields; an over-limit result is replaced by the short
 envelope (about 3 KB with both previews) plus one `resource_link` block, and
 the full text lives in the artifact instead of the context.
+
+## Compressed repository pack: repo_pack (R452 / T177)
+
+`repo_pack` is a read-only, idempotent tool in the `files` group (available in
+`orchestrator` and `full`; `coding` stays at its 40-entry Cursor cap and
+`gateway` stays at 5 entries). One call walks a workspace or sandbox file or
+directory, applies ignore rules and strict bounds, returns a compact symbol
+skeleton with a small file manifest and stores the complete redacted pack in
+the artifact store for the existing `artifact_read` and `artifact_grep`.
+
+| Argument | Type | Required | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `path` | string, ≤400 | no | `.` | File or directory inside the selected root, relative or absolute |
+| `scope` | `workspace` or `sandbox` | no | `workspace` | Root that contains `path` |
+| `ignore` | string[], ≤50, each ≤120 | no | `[]` | Extra glob or name patterns to skip |
+| `maxFiles` | integer, 1–500 | no | `200` | Maximum packed files |
+| `maxBytes` | integer, 1,000–2,000,000 | no | `256000` | Maximum total raw file bytes |
+
+Default ignore rules skip `node_modules`, `.git`, `dist`, `dist-server`,
+`build`, `coverage`, `out`, `.next`, `.nuxt`, `.wrangler`, `__pycache__`,
+`.venv`, `venv`, `.agent-env`, `.cache`, `.turbo` and `.parcel-cache`.
+Hidden entries and symlinks are skipped. Ignored entries are listed
+separately from `skipped`; skipped entries carry `path`, `reason` and `bytes`
+for binary files, files over 128,000 bytes, unreadable files, discovery beyond
+5,000 entries, `max-files` and `max-bytes`. Any skip or bound sets
+`partial: true`, fills `partialReasons` and `boundsHit`, and caps the lists
+with `skippedTruncated`/`ignoredTruncated`. A path outside the workspace or
+sandbox returns a clear `TOOL_ERROR` with an allowed-root hint; a missing path
+fails clearly.
+
+The skeleton lists every packed file with path, language, byte size, line count
+and symbol purpose/signature where cheap to get. TypeScript/JavaScript/Python
+files expose exported top-level interfaces, types, classes, functions and
+consts plus public class methods, with signatures, line ranges and one-line
+purpose from the leading comment or docstring; Markdown files carry their first
+heading line. The response `files` manifest keeps only path, language, bytes,
+lines, `symbolCount` and purpose so the JSON stays compact; the skeleton text
+is capped at 48,000 chars and sets `skeletonTruncated` when cut. The response
+also returns `fileCount`, `rawBytes`, `rawChars`, `rawLines`, `savedChars`,
+`savedEstimatedTokens`, `savedPct`, `skeletonChars`, `skeletonEstimatedTokens`
+and the artifact fields.
+
+The artifact content holds a metadata header (`# repo_pack`), the complete
+skeleton and the complete redacted content of every packed file, in path
+order, for `artifact_read` and `artifact_grep`. Redaction uses the stored
+secrets and known secret patterns before the artifact is written; secrets never
+appear in the response or on disk.
+
+Measured on a small offline 5-file directory (TypeScript, Python, JavaScript,
+README and Markdown guide; 4,230 bytes, 112 lines; full-profile modern
+`tools/call`, real response/skeleton text measured with `gpt-tokenizer`
+`r50k_base@4.1.2`):
+
+| Output | Size | Measured tokens | Notes |
+| --- | ---: | ---: | --- |
+| Raw concatenation of the 5 files | 4,230 bytes | 1,366 | comparison baseline |
+| Symbol skeleton (`skeleton` text) | 1,236 chars | 398 | 70.8% chars saved, 70.9% tokens saved |
+| Complete `repo_pack` JSON response | 3,928 bytes | 1,664 | 7.1% fewer bytes than raw; wrapper metadata adds tokens on a tiny sample |
+| Complete artifact (skeleton + redacted files) | 6,196 bytes / 152 lines | 1,546 est. (`ceil(chars/4)`) | stays out of context; read/grep on demand |
+
+The response reports `savedChars = 2,994` and `savedPct = 70.8` against the raw
+file bytes. Proof and method: `console/docs/proof/r452-repo-pack.md`.

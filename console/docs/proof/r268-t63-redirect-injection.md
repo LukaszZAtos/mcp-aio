@@ -1,7 +1,7 @@
 # R268 / T63 — Redirect URI and consent-page injection audit (Sylius lesson)
 
 Date: 2026-12-19. Base: `main` at `ba86cee6` after `git pull --rebase origin main`.
-Version stays 0.1.72 with 384 tools in 52 groups, 88 test suites, 7 profiles and
+Version stays 0.1.72 with 385 tools in 52 groups, 88 test suites, 7 profiles and
 20 hosts. No default authorization setting, endpoint, tool, profile, threshold
 or version changed.
 
@@ -85,7 +85,7 @@ HTML escaping on login, consent and error pages:
   new `PASS OAuth injection audit` line).
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (all links, anchors
   and numbers match; 382/52/88/7/20, 0.1.72).
-- `npm run check:facts`: exit 0 (`facts match: 0.1.72 with 384 tools in 52
+- `npm run check:facts`: exit 0 (`facts match: 0.1.72 with 385 tools in 52
   groups, 88 test suites, 7 client profiles`).
 - `cd console && npm run security:scan`: exit 0
   (`high=0 medium=82 files=316 packages=391 poisoningTools=382 poisoningSkills=6

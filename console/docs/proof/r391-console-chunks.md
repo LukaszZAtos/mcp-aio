@@ -119,7 +119,7 @@ Run on the final rebased tree, from `console/` unless noted.
 | `npm run build` | PASS (exit 0) — Vite client plus `build:server` |
 | `npm run i18n:gate` | PASS (exit 0) — 115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths |
 | `npm run verify:docs` (`cd agent-env-mcp-server`) | PASS (exit 0) — every link, anchor, number and console catalogue check passed |
-| `MCP_AIO_DIR=. npm run check:facts` (repo root) | PASS (exit 0) — `facts match: 0.1.75 with 384 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles` |
+| `MCP_AIO_DIR=. npm run check:facts` (repo root) | PASS (exit 0) — `facts match: 0.1.75 with 385 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles` |
 | `npm run verify:generated` | PASS — 10/10 artifacts fresh (security-scan, capability-map, facts-files, tools-snapshot, context-cost, site-release-history, site-tools-catalog, site-hosts-catalog, site-install-matrix, site-build-id) |
 | `npm run security:scan` | PASS (exit 0) — `high=0 medium=112 files=377 packages=391`; report refreshed |
 | `node scripts/chunk-report.mjs --check-budget` | PASS — overview 317,702 B <= 333,587 B |

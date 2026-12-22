@@ -23,7 +23,7 @@ CI runs the same suite inside the `client-interop` job on Node 22 with a
 Every tool description in `tools/list` carries one `Retry safety:` field,
 derived from the tool's MCP annotations (`readOnlyHint`, `idempotentHint`):
 
-| Field | Rule | Count (384 tools) | Examples |
+| Field | Rule | Count (385 tools) | Examples |
 | --- | --- | ---: | --- |
 | `Retry safety: safe_read_only.` | Reads only; repeating has no state change. | 174 | `memory_get`, `web_fetch`, `fs_read`, `git_log`, `tool_search` |
 | `Retry safety: safe_idempotent (same arguments have no extra effect).` | Read/write whose repeated call with the same arguments has no extra effect. | 108 | `memory_set`, `task_add`, `fs_write`, `handover_save` |
@@ -38,7 +38,7 @@ a tool is repeatable when either field is `true`, and other tools are retried
 only when the connection could not open. Our `Retry safety:` labels and
 internal `retrySafetyFor` use the same rule. `console/tests/tool-surface.test.ts`
 and `console/tests/failure-recovery.test.ts` pin the four annotation names, that
-rule and the matching description text for all 384 tools offline.
+rule and the matching description text for all 385 tools offline.
 
 R423 fixed repeated `memory_set` append calls in the store so an identical
 append returns `duplicate` without changing the note. A few tools keep a known

@@ -250,15 +250,15 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   {
     id: 'files-workspace',
     category: 'Files and source navigation',
-    jobs: 'List, read, write, edit, grep and delete files inside the workspace or sandbox',
+    jobs: 'List, read, write, edit, grep, pack and delete files inside the workspace or sandbox',
     // i18n-data:
-    keywords: ['file', 'files', 'read', 'write', 'edit', 'grep', 'directory', 'path', 'workspace', 'sandbox', 'plik', 'pliki', 'czytaj', 'edytuj', 'szukaj w plikach', 'katalog'],
+    keywords: ['file', 'files', 'read', 'write', 'edit', 'grep', 'directory', 'path', 'workspace', 'sandbox', 'repo', 'repository', 'pack', 'skeleton', 'artifact', 'plik', 'pliki', 'czytaj', 'edytuj', 'szukaj w plikach', 'katalog', 'repozytorium', 'pakiet'],
     // i18n-data-end
-    tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'],
+    tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete', 'repo_pack'],
     status: 'full',
     group: 'files',
     source: '../agent-env-mcp-server/src/tools/workspace.ts',
-    limitation: 'File operations stay inside workspace and sandbox roots with path-traversal protection and write leases.',
+    limitation: 'File operations stay inside workspace and sandbox roots with path-traversal protection and write leases. repo_pack is read-only, skips hidden files, node_modules and build output, caps files and bytes, reports partial flags and skipped paths, and keeps full redacted contents in the artifact store for artifact_read and artifact_grep.',
   },
   {
     id: 'document-conversion',

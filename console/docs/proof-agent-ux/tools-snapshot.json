@@ -6406,8 +6406,8 @@
       ]
     },
     "orchestrator": {
-      "count": 57,
-      "hash": "29c99c87f5fd74e3c70a8635fc09aed8ac26ecb7ec653703138ecc9d1e578cb4",
+      "count": 58,
+      "hash": "dc6187ad5d9d21284080bb2e51c154c587e4937a406557005b044332fe695ff5",
       "tools": [
         {
           "name": "archive_read",
@@ -11075,6 +11075,156 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "repo_pack",
+          "title": "Pack a repository or directory into a redacted artifact with a symbol skeleton",
+          "description": "Pack a workspace. When to use: read data; not other tasks (use fs_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "ignore": {
+                "description": "Extra ignore patterns (glob or name); node_modules, hidden files, .git and build output are always ignored. Maximum items: 50.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 120.",
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              "maxBytes": {
+                "default": 256000,
+                "description": "Minimum value: 1000. Maximum value: 2000000.",
+                "maximum": 2000000,
+                "minimum": 1000,
+                "type": "integer"
+              },
+              "maxFiles": {
+                "default": 200,
+                "description": "Minimum value: 1. Maximum value: 500.",
+                "maximum": 500,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "path": {
+                "default": ".",
+                "description": "Maximum length: 400.",
+                "maxLength": 400,
+                "type": "string"
+              },
+              "scope": {
+                "default": "workspace",
+                "enum": [
+                  "workspace",
+                  "sandbox"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "properties": {
+              "artifactBytes": {
+                "type": "number"
+              },
+              "artifactChars": {
+                "type": "number"
+              },
+              "artifactEstimatedTokens": {
+                "type": "number"
+              },
+              "artifactGrep": {
+                "type": "string"
+              },
+              "artifactId": {
+                "type": "string"
+              },
+              "artifactLines": {
+                "type": "number"
+              },
+              "artifactRead": {
+                "type": "string"
+              },
+              "artifactUri": {
+                "type": "string"
+              },
+              "boundsHit": {
+                "items": {},
+                "type": "array"
+              },
+              "fileCount": {
+                "type": "number"
+              },
+              "files": {
+                "items": {},
+                "type": "array"
+              },
+              "ignored": {
+                "items": {},
+                "type": "array"
+              },
+              "partial": {
+                "type": "boolean"
+              },
+              "partialReasons": {
+                "items": {},
+                "type": "array"
+              },
+              "path": {
+                "type": "string"
+              },
+              "rawBytes": {
+                "type": "number"
+              },
+              "rawChars": {
+                "type": "number"
+              },
+              "rawLines": {
+                "type": "number"
+              },
+              "savedChars": {
+                "type": "number"
+              },
+              "savedEstimatedTokens": {
+                "type": "number"
+              },
+              "savedPct": {
+                "type": "number"
+              },
+              "scope": {
+                "type": "string"
+              },
+              "skeleton": {
+                "type": "string"
+              },
+              "skeletonChars": {
+                "type": "number"
+              },
+              "skeletonEstimatedTokens": {
+                "type": "number"
+              },
+              "skeletonTruncated": {
+                "type": "boolean"
+              },
+              "skipped": {
+                "items": {},
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {
@@ -41918,8 +42068,8 @@
       ]
     },
     "full": {
-      "count": 384,
-      "hash": "825e494ad8fb08cebee4db8038cfc5d4e04c1fd6bdd8e79d4e31a9312b5b8443",
+      "count": 385,
+      "hash": "73c3d0a0b62cffb66cbaceb3dcd7cb774a7f569e970d45c7fe504befdfe3f487",
       "tools": [
         {
           "name": "agent_activity",
@@ -63518,6 +63668,156 @@
               "trimmed": {
                 "const": true,
                 "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "repo_pack",
+          "title": "Pack a repository or directory into a redacted artifact with a symbol skeleton",
+          "description": "Pack a workspace. When to use: read data; not other tasks (use fs_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "ignore": {
+                "description": "Extra ignore patterns (glob or name); node_modules, hidden files, .git and build output are always ignored. Maximum items: 50.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 120.",
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              "maxBytes": {
+                "default": 256000,
+                "description": "Minimum value: 1000. Maximum value: 2000000.",
+                "maximum": 2000000,
+                "minimum": 1000,
+                "type": "integer"
+              },
+              "maxFiles": {
+                "default": 200,
+                "description": "Minimum value: 1. Maximum value: 500.",
+                "maximum": 500,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "path": {
+                "default": ".",
+                "description": "Maximum length: 400.",
+                "maxLength": 400,
+                "type": "string"
+              },
+              "scope": {
+                "default": "workspace",
+                "enum": [
+                  "workspace",
+                  "sandbox"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "properties": {
+              "artifactBytes": {
+                "type": "number"
+              },
+              "artifactChars": {
+                "type": "number"
+              },
+              "artifactEstimatedTokens": {
+                "type": "number"
+              },
+              "artifactGrep": {
+                "type": "string"
+              },
+              "artifactId": {
+                "type": "string"
+              },
+              "artifactLines": {
+                "type": "number"
+              },
+              "artifactRead": {
+                "type": "string"
+              },
+              "artifactUri": {
+                "type": "string"
+              },
+              "boundsHit": {
+                "items": {},
+                "type": "array"
+              },
+              "fileCount": {
+                "type": "number"
+              },
+              "files": {
+                "items": {},
+                "type": "array"
+              },
+              "ignored": {
+                "items": {},
+                "type": "array"
+              },
+              "partial": {
+                "type": "boolean"
+              },
+              "partialReasons": {
+                "items": {},
+                "type": "array"
+              },
+              "path": {
+                "type": "string"
+              },
+              "rawBytes": {
+                "type": "number"
+              },
+              "rawChars": {
+                "type": "number"
+              },
+              "rawLines": {
+                "type": "number"
+              },
+              "savedChars": {
+                "type": "number"
+              },
+              "savedEstimatedTokens": {
+                "type": "number"
+              },
+              "savedPct": {
+                "type": "number"
+              },
+              "scope": {
+                "type": "string"
+              },
+              "skeleton": {
+                "type": "string"
+              },
+              "skeletonChars": {
+                "type": "number"
+              },
+              "skeletonEstimatedTokens": {
+                "type": "number"
+              },
+              "skeletonTruncated": {
+                "type": "boolean"
+              },
+              "skipped": {
+                "items": {},
+                "type": "array"
               }
             },
             "type": "object"

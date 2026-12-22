@@ -211,7 +211,7 @@ All commands below run on the committed tree unless marked before commit.
 | `npm run build` | pass (client and server bundles written) |
 | `npm run i18n:gate` | pass (115 UI files + server files, 101 allowlisted texts) |
 | `npm run verify:docs` (from `agent-env-mcp-server/`) | pass (29 files, every link/anchor/number matches) |
-| `npm run check:facts` (from repo root, `MCP_AIO_DIR=.`) | pass (0.1.75, 384 tools / 52 groups, 88 suites) |
+| `npm run check:facts` (from repo root, `MCP_AIO_DIR=.`) | pass (0.1.75, 385 tools / 52 groups, 88 suites) |
 | `npm run verify:generated` | pass (17/17 artifacts fresh; `src/build-id.ts` refreshed) |
 | `npm run security:scan` | pass (high=0, medium=114, 395 files, 391 packages, surface pin/manifest match) |
 | `memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json` | 3/3 pass (rssAfter100Mb 133.74 MB / 450, growth 3.55% / 15, gc 16.12% / 20) |

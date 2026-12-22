@@ -2,7 +2,7 @@
 
 Date: 2026-12-18. Base: `c63f958c` ("Merge fix/external-skills into main and
 disambiguate webhook deliveries in tests") on top of the earlier R180–R197 work.
-Version stays 0.1.72, 384 tools in 52 groups, 88 suites, no new dependency.
+Version stays 0.1.72, 385 tools in 52 groups, 88 suites, no new dependency.
 
 ## What the three red jobs do
 
@@ -54,7 +54,7 @@ repairs, and R200 verifies them on the current `main` and records the evidence.
   webhooks) passes inside full `npm test`.
 - `npm run i18n:gate` passes with the six catalogs (`104 UI files + server
   files, 98 allowlisted texts, 3 allowlisted paths`).
-- `npm run check:facts` passes: `0.1.72 with 384 tools in 52 groups, 88 test
+- `npm run check:facts` passes: `0.1.72 with 385 tools in 52 groups, 88 test
   suites, 7 client profiles`.
 - `npm test` in `agent-env-mcp-server/` passes: `557 passed, 0 failed`.
 

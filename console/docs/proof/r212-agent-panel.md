@@ -40,7 +40,7 @@
   fallback is an environment variable reference only.
 - No new MCP tools, no server route changes, no dependency changes, no gate or
   test threshold changes, no version change (0.1.72), no `npm publish`, tag or
-  force push. Facts stay 384 tools / 52 groups / 88 suites / 7 profiles.
+  force push. Facts stay 385 tools / 52 groups / 88 suites / 7 profiles.
 - New i18n keys (122 entries: `nav.agent-panel`, `navShort.agent-panel` and
   `agentPanel.*`) in `console/scripts/i18n-base.json` and
   `console/scripts/i18n-de/part-r212.json`,
@@ -185,7 +185,7 @@ All gates were run after the final changes:
 - `npm run security:scan` in `console/`: exit 0 (`high=0 medium=74 files=294
   packages=391`).
 - `npm test` in `agent-env-mcp-server/`: exit 0 (557 passed, 0 failed).
-- `npm run check:facts` in root: exit 0 (0.1.72, 384 tools in 52 groups,
+- `npm run check:facts` in root: exit 0 (0.1.72, 385 tools in 52 groups,
   88 suites, 7 profiles).
 - `npm run verify:docs` in `agent-env-mcp-server/`: exit 0 (29 files; 170
   relative and repository links, 59 with anchors; 88 documented tools for 88

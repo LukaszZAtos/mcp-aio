@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 384,
+    "tools": 385,
     "groups": 52,
-    "entries": 387
+    "entries": 388
   },
   "groups": [
     {
@@ -439,6 +439,10 @@
         {
           "name": "symbol_search",
           "summary": "Search symbol definitions and usages in source files"
+        },
+        {
+          "name": "repo_pack",
+          "summary": "Pack a repository or directory into a redacted artifact with a symbol skeleton"
         }
       ]
     },

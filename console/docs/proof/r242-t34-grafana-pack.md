@@ -3,7 +3,7 @@
 Date: 2026-12-19. Version stays 0.1.72; 88 suites, 7 profiles, 20 hosts.
 Starting base facts were 381 entries in 52 groups on `e9bf8534`; the final commit
 is rebased onto R225 (`a252fc9c`), which added `context_optimizer`, so the
-repository fact after rebase is 384 tools in 52 groups. R242 changes no tool,
+repository fact after rebase is 385 tools in 52 groups. R242 changes no tool,
 version, suite, profile, host, limit, ranking, frozen set, threshold or UI.
 
 ## What was added
@@ -58,7 +58,7 @@ version, suite, profile, host, limit, ranking, frozen set, threshold or UI.
 - `cd agent-env-mcp-server && npm run verify:docs` → exit 0; 0 problems
   (all links, anchors, numeric claims and unpublished versions pass).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` → exit 0,
-  `facts match: 0.1.72 with 384 tools in 52 groups, 88 test suites, 7 client
+  `facts match: 0.1.72 with 385 tools in 52 groups, 88 test suites, 7 client
   profiles (local checkout)`.
 - Full `cd console && npm test`: exit 0; `ALL 88 ALL-IN-ONE MCP PLATFORM TEST
   SUITES PASSED` and `TEST_EXIT=0` (after rebase onto `a252fc9c`, including the

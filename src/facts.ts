@@ -7,7 +7,7 @@
 */
 export const FACTS = {
   version: '0.1.75',
-  tools: 384,
+  tools: 385,
   groups: 52,
   hosts: 20,
   suites: 88,
@@ -58,13 +58,13 @@ export const MEASURED = {
   ref: 'f9feaf6',
   date: '18 Dec 2026',
   manifest: {
-    gateway: { tools: 5, tokens: 2533 },
-    minimal: { tools: 21, tokens: 11476 },
-    coding: { tools: 40, groups: 8, tokens: 20601 },
-    orchestrator: { tools: 57, tokens: 32535 },
-    research: { tools: 180, tokens: 89258 },
-    ops: { tools: 227, tokens: 113439 },
-    full: { tools: 384, tokens: 188973 },
+    gateway: { tools: 5, tokens: 2554 },
+    minimal: { tools: 21, tokens: 11655 },
+    coding: { tools: 40, groups: 8, tokens: 20759 },
+    orchestrator: { tools: 58, tokens: 33847 },
+    research: { tools: 180, tokens: 87745 },
+    ops: { tools: 227, tokens: 111262 },
+    full: { tools: 385, tokens: 189707 },
   },
   selection: {
     ref: 'a051114',

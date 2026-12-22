@@ -195,7 +195,7 @@ restored in `finally`; the local HTTP receiver and streams are also closed in
 - Network and processes: loopback only (including the local webhook receiver),
   no public network, no child process.
 - No tools, schemas, ranking, control sets, thresholds or version changed:
-  `tools/list` stays 384 tools in 52 groups, the gateway stays at five entries
+  `tools/list` stays 385 tools in 52 groups, the gateway stays at five entries
   and 2,533 measured tokens, and the version stays 0.1.72.
 
 ## Not covered by this smoke

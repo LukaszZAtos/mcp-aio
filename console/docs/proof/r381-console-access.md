@@ -86,7 +86,7 @@ Run on the R381 tree after the last code edit, from `console/` unless noted.
 | `npm run build` | PASS (exit 0) — Vite client plus `build:server` |
 | `npm run i18n:gate` | PASS (exit 0) — `115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths` |
 | `npm run verify:docs` (`cd agent-env-mcp-server`) | PASS (exit 0) — 29 files, every link, anchor, number and console catalogue check passed. The earlier unrelated `r377-site-release-sync.md` warning was fixed on remote `main` by another chat before the final rebase; R381 did not edit that file. |
-| `MCP_AIO_DIR=. npm run check:facts` (repo root) | PASS (exit 0) — `0.1.73`, 384 tools in 52 groups, 88 suites, 7 profiles |
+| `MCP_AIO_DIR=. npm run check:facts` (repo root) | PASS (exit 0) — `0.1.73`, 385 tools in 52 groups, 88 suites, 7 profiles |
 | `npm run verify:generated` | PASS — 7/7 artifacts fresh (security-scan, capability-map, facts-files, tools-snapshot, context-cost, site-release-history, site-build-id) |
 | `npm run security:scan` | PASS (exit 0) — `high=0 medium=108 files=370 packages=391`; report refreshed |
 | `npx tsx scripts/r381-a11y-check.mts` | PASS (exit 0) — 0 axe nodes on 21 routes x 8 themes; 23 link checks; 33 screenshots |

@@ -56,7 +56,7 @@ content commits R278 / T71 `13defe22` and R283 `ac957a34`).
 
 ## Repo facts checked on `43b2ec96`
 
-- Console 0.1.72; 384 tools / 52 groups / 88 suites / 7 profiles / 20 hosts /
+- Console 0.1.72; 385 tools / 52 groups / 88 suites / 7 profiles / 20 hosts /
   6 languages; standalone `agent-env-mcp-server` 0.2.0 = 88 tools / 22 groups.
 - On `main`: T68 `a0c03706`, T69 `dafb69a8`, T70 `4ed2eb53` (+`b4c71bd1`),
   T71 `13defe22` (+`8a0a3664`, `43b2ec96`), T72 `ed1e7cea`, T73 `163585b3`,

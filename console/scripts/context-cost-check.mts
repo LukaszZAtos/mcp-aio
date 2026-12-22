@@ -37,7 +37,7 @@ export const READ_MULT = 0.10
 export const WRITE_PER_M = INPUT_PER_M * WRITE_MULT
 export const READ_PER_M = INPUT_PER_M * READ_MULT
 
-export const T55_FULL_SCHEMA = 188_973
+export const T55_FULL_SCHEMA = 189_707
 export const T55_GATEWAY_SCHEMA = 2_554
 export const R14_CODING_SCHEMA = 20_759
 
@@ -55,7 +55,7 @@ export const R14_TASKS = {
     schema: R14_CODING_SCHEMA,
   },
   full: {
-    input: [1_524_986, 1_524_935, 1_525_033, 1_525_061, 1_715_663],
+    input: [1_530_858, 1_530_807, 1_530_905, 1_530_933, 1_722_269],
     output: [2_346, 11_307, 2_997, 1_859, 1_466],
     calls: [8, 8, 8, 8, 9],
     schema: T55_FULL_SCHEMA,

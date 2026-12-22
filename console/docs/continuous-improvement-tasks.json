@@ -2254,7 +2254,7 @@
     {
       "round": 40,
       "planned": 12,
-      "landed": 4,
+      "landed": 5,
       "tasks": [
         {
           "taskIds": [
@@ -2355,8 +2355,8 @@
           "r": "R452",
           "class": "metadata/adopt",
           "planned": true,
-          "status": "planned",
-          "summary": "Compressed repo pack tool: repo_pack packs a workspace or sandbox directory into one AI-friendly artifact with ignore rules, line ranges, sizes and symbol skeleton, with token estimate and existing artifact read/grep; adds 1 tool",
+          "status": "landed",
+          "summary": "Compressed repo pack tool: read-only repo_pack packs a workspace or sandbox file or directory into one redacted artifact with ignore rules, file/byte bounds, partial flags, skipped list, line ranges, sizes and a compact symbol skeleton, with token estimates and existing artifact_read/artifact_grep; adds one tool",
           "tests": [
             "repo_pack respects sandbox and path rules and stores the complete pack as an artifact",
             "packed output is smaller than raw concatenation on a measured sample and says the real numbers",

@@ -11,7 +11,7 @@
  *      `dist-server/skills/mcp-aio/SKILL.md` matching the repository skill;
  *   3. with no host config present, `setup --print --json` detects no host and
  *      the installed MCP server still starts, completes `initialize`, returns
- *      384 tools in 52 groups, serves the Agent Skill over MCP (`skills/list`
+ *      385 tools in 52 groups, serves the Agent Skill over MCP (`skills/list`
  *      lists `mcp-aio`, `skills/get` returns its manifest with the repository
  *      SHA-256 and `resources/read` returns the exact repository bytes), saves
  *      a memory note and finds it with search, and creates `.agent-env` in the

@@ -70,8 +70,8 @@
 
 R273 changes docs only. Final results on 2026-12-19:
 
-- `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (`verify:docs 29 files`, 171 relative/repository links, console 384 tools in 52 groups / 88 suites, facts match).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (`facts match: 0.1.72 with 384 tools in 52 groups, 88 test suites, 7 client profiles`).
+- `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (`verify:docs 29 files`, 171 relative/repository links, console 385 tools in 52 groups / 88 suites, facts match).
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (`facts match: 0.1.72 with 385 tools in 52 groups, 88 test suites, 7 client profiles`).
 - `git status --short` before staging: `?? console/docs/research/round28-2026-12.md` and untracked `console/p3/`; this proof is under the ignored `console/docs/proof/` directory and is added with `git add -f`.
 
 No `npm test`, `npm run lint` or `security:scan` was run for this docs-only change; none is claimed as run in this proof.

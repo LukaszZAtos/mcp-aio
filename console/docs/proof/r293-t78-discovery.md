@@ -2,7 +2,7 @@
 
 Date: **2026-12-19**. Base commit: `a5b16d6983517f7102f03cd0f34f835a2c25ad7e`.
 Dry run only: no publish, tag, secret, registry entry or version bump. Product
-stays 0.1.72 (384 tools in 52 groups, 88 test suites, 7 client profiles);
+stays 0.1.72 (385 tools in 52 groups, 88 test suites, 7 client profiles);
 standalone package stays 0.2.0. No forbidden file was touched (`runtime.ts`,
 git tools, console route guards, `context-cost-check.mts`, timing gates,
 conformance baseline, fixture adapter all unchanged).
@@ -134,9 +134,9 @@ copy-to-snapshot drift check.
   (`PASS R82 ...`, `PASS R138 ...`, `PASS R293 discovery readiness ...`).
 - `cd console && npm run lint` -> **exit 0** (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> **exit 0** after this
-  proof file exists (see final line: 29 files, 171 links, 27 claims, 384 tools
+  proof file exists (see final line: 29 files, 171 links, 27 claims, 385 tools
   in 52 groups, 88 suites).
-- Root `npm run check:facts` -> **exit 0** (`facts match: 0.1.72 with 384
+- Root `npm run check:facts` -> **exit 0** (`facts match: 0.1.72 with 385
   tools in 52 groups, 88 test suites, 7 client profiles`).
 - `cd console && npm test` -> **exit 0** (full suite; log tail stored in
   `/tmp/r293-npmtest.log`; 88 suites unchanged).
