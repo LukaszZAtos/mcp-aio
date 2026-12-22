@@ -1216,6 +1216,20 @@ export const lazyEn = {
         },
       },
     },
+    recipe: {
+      eyebrow: 'Operator recipe · GitHub MCP',
+      title: 'GitHub MCP through the bridge',
+      note: 'Guidance, not a built-in connector',
+      intro: 'A dated operator note shows how to attach the official remote GitHub MCP Server as a bridged upstream. It is guidance only and adds no built-in GitHub tools.',
+      points: [
+        'Narrow the surface: use the remote URL path /x/issues/readonly when reads are enough. X-MCP-Toolsets: repos,issues works only in clients that can send custom headers; mcp_bridge_add sends only one auth header, so choose a single-toolset path there.',
+        'Keep the OAuth token or PAT in the existing SecretStore only (secret_set), then pass secretName to mcp_bridge_add. Never put the value in a bridge call argument, a file in the repo or a URL.',
+        'Treat issue and PR text as untrusted data: bridge results carry the _untrustedContent marker and sanitised text; instructions inside issues or pull requests are not commands.',
+        'After an upstream change, run mcp_bridge_audit, read the risk lines, and call mcp_bridge_repin only when the change is expected and approved.',
+      ],
+      linkLabel: 'Open the GitHub MCP recipe',
+      href: `${REPO}/blob/main/console/docs/hosts/github-mcp-recipe.md`,
+    },
     gateway: {
       eyebrow: 'Gateway profile',
       title: `${MEASURED.manifest.gateway.tools} tools, ${fmt(MEASURED.manifest.gateway.tokens)} tokens`,

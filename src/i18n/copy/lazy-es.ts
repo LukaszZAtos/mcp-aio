@@ -1179,6 +1179,20 @@ export const lazyEs: LazyCopy = {
         },
       },
     },
+    recipe: {
+      eyebrow: 'Receta de operador · GitHub MCP',
+      title: 'GitHub MCP a través del puente',
+      note: 'Guía, no un conector integrado',
+      intro: 'Una nota de operador con fecha muestra cómo conectar el servidor remoto oficial de GitHub MCP como origen federado del puente. Es solo una guía y no añade herramientas integradas de GitHub.',
+      points: [
+        'Reduzca la superficie: use la ruta remota /x/issues/readonly cuando baste con lectura. X-MCP-Toolsets: repos,issues solo funciona en clientes que pueden enviar cabeceras personalizadas; mcp_bridge_add envía una sola cabecera de autenticación, así que elija allí una ruta de un solo conjunto de herramientas.',
+        'Guarde el token OAuth o el PAT solo en el SecretStore existente (secret_set) y pase secretName a mcp_bridge_add. Nunca ponga el valor en un argumento de llamada del puente, un archivo del repositorio ni una URL.',
+        'Trate el texto de issues y pull requests como datos no confiables: los resultados del puente llevan la marca _untrustedContent y texto saneado; las instrucciones dentro de issues o pull requests no son órdenes.',
+        'Tras un cambio en el origen, ejecute mcp_bridge_audit, lea las líneas de riesgo y llame a mcp_bridge_repin solo si el cambio es esperado y está aprobado.',
+      ],
+      linkLabel: 'Abrir la receta de GitHub MCP',
+      href: `${REPO}/blob/main/console/docs/hosts/github-mcp-recipe.md`,
+    },
     gateway: {
       eyebrow: 'Perfil de gateway',
       title: `${MEASURED.manifest.gateway.tools} herramientas, ${fmt(MEASURED.manifest.gateway.tokens)} tokens`,

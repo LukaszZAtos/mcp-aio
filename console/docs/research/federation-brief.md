@@ -13,6 +13,12 @@ and Kong already do this. The earlier [R349 brief](../proof/r349-federation-deci
 covers per-user OAuth only (D36). This brief adds a smaller first path (A) and
 keeps per-user OAuth as path B.
 
+Worked example on that existing bridge path (dated 2026-12-22):
+[../hosts/github-mcp-recipe.md](../hosts/github-mcp-recipe.md) covers the
+official remote GitHub MCP Server with `/x/{toolset}` and `/readonly` URLs,
+SecretStore token placement, untrusted issue/PR text, and `mcp_bridge_audit`
+then `mcp_bridge_repin` when a change is expected (R459 / T184).
+
 MCP-AIO already has an MCP bridge (`mcp_bridge_*`, `bridge_*` tools, schema
 pinning, `drift_detected` quarantine, untrusted-content marking) in
 `console/agent-env-mcp-server/src/store/bridge.ts` and

@@ -53,6 +53,17 @@ and site JSON: [../profile-token-cost.md](../profile-token-cost.md) and
 **Downside of `gateway`:** it needs `tool_search` called first, so it costs one
 extra round trip per unfamiliar tool.
 
+## GitHub MCP recipe (R459 / T184, dated 2026-12-22)
+
+To connect the official remote GitHub MCP Server as a bridged upstream, use the
+dated operator recipe [github-mcp-recipe.md](github-mcp-recipe.md). It covers
+narrow toolset selection with `/x/{toolset}` URLs and the `X-MCP-Toolsets`
+header (including why `mcp_bridge_add` can send only its single auth header),
+when `/readonly` is the right default, putting the OAuth token or PAT in
+SecretStore only, untrusted issue and PR text, and `mcp_bridge_audit` followed
+by `mcp_bridge_sync` and `mcp_bridge_repin` when a change is expected. This is
+operator guidance, not a built-in GitHub connector, and it adds no MCP tools.
+
 ## Install matrix
 
 `console/scripts/install-matrix.mjs` tests the same rows from a throwaway

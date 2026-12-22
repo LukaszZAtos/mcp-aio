@@ -3414,6 +3414,72 @@ async function main(): Promise<void> {
     container.remove()
   }
 
+  // R459 / T184: dated GitHub MCP bridge recipe, operator guidance only. The
+  // Connect section carries a localized callout; the docs recipe keeps the
+  // toolset, /readonly, SecretStore, untrusted text, audit and failure notes.
+  const recipeDoc = await readFile(join(root, 'console', 'docs', 'hosts', 'github-mcp-recipe.md'), 'utf8')
+  for (const marker of [
+    '2026-12-22', 'T184 / R459', 'https://api.githubcopilot.com/mcp/', '/readonly',
+    'X-MCP-Toolsets', '/x/{toolset}', 'mcp_bridge_add', 'secretName', 'secret_set',
+    'SecretStore', 'untrusted', '_untrustedContent', 'mcp_bridge_audit', 'mcp_bridge_sync',
+    'mcp_bridge_repin', '401', '403', '404', '<GITHUB_TOKEN>', '<SERVER_ID>',
+    'No live GitHub', 'no general custom-header',
+  ]) {
+    assert.ok(recipeDoc.includes(marker), `R459 recipe doc mentions ${marker}`)
+  }
+  for (const [file, link] of [
+    ['hosts/README.md', 'github-mcp-recipe.md'],
+    ['upstream-probes.md', 'hosts/github-mcp-recipe.md'],
+    ['README.md', 'hosts/github-mcp-recipe.md'],
+    ['research/federation-brief.md', '../hosts/github-mcp-recipe.md'],
+  ]) {
+    const doc = await readFile(join(root, 'console', 'docs', file), 'utf8')
+    assert.ok(doc.includes(link), `${file} links the GitHub MCP recipe`)
+  }
+  const connectSource = await readFile(join(root, 'src', 'sections', 'Connect.tsx'), 'utf8')
+  for (const marker of [
+    'data-github-recipe', 'lazy.connect.recipe', 'recipe.points.map', 'recipe.linkLabel',
+    'recipe.href', 'target="_blank"', 'rel="noreferrer"',
+  ]) {
+    assert.ok(connectSource.includes(marker), `Connect section renders GitHub recipe with ${marker}`)
+  }
+  assert.ok(!/built-in GitHub connector/.test(recipeDoc), 'recipe doc does not claim a built-in GitHub connector')
+  const recipeNotes: Record<string, string> = {
+    en: 'Guidance, not a built-in connector',
+    pl: 'Wskaz\\u00f3wki, a nie wbudowany konektor',
+    de: 'Hinweis, kein eingebauter Konnektor',
+    es: 'Guía, no un conector integrado',
+    fr: 'Guide, pas un connecteur intégré',
+    uk: 'Настанова, не вбудований конектор',
+  }
+  for (const lang of LANGS) {
+    const copySource = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
+    const recipeStart = copySource.indexOf('    recipe: {')
+    assert.ok(recipeStart >= 0, `${lang} connect copy has the GitHub recipe`)
+    const recipeEnd = copySource.indexOf('\n    gateway: {', recipeStart)
+    assert.ok(recipeEnd > recipeStart, `${lang} GitHub recipe sits before the gateway copy`)
+    const block = copySource.slice(recipeStart, recipeEnd)
+    for (const marker of [
+      'GitHub MCP', '/x/issues/readonly', 'X-MCP-Toolsets', 'mcp_bridge_add', 'secret_set',
+      'secretName', '_untrustedContent', 'mcp_bridge_audit', 'mcp_bridge_repin',
+      'console/docs/hosts/github-mcp-recipe.md', 'note:', 'linkLabel:', 'href:',
+    ]) {
+      assert.ok(block.includes(marker), `${lang} GitHub recipe copy mentions ${marker}`)
+    }
+    assert.ok(block.includes(recipeNotes[lang]!), `${lang} GitHub recipe has its localized guidance note`)
+    assert.ok(!/gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(block), `${lang} GitHub recipe has no token value`)
+    if (lang === 'pl') {
+      assert.match(block, /\\u00f3/, 'pl GitHub recipe uses \\uXXXX escapes')
+      assert.equal(POLISH_RAW.test(block), false, 'pl GitHub recipe source has no raw Polish characters')
+    } else {
+      assert.equal(POLISH_ONLY.test(block), false, `${lang} GitHub recipe source has no Polish-only diacritics`)
+    }
+  }
+  const taskPlan = JSON.parse(await readFile(join(root, 'console', 'docs', 'continuous-improvement-tasks.json'), 'utf8'))
+  const planRound40 = taskPlan.rounds.find((entry: any) => entry.round === 40)
+  assert.equal(planRound40.landed, 8, 'Round 40 plan landed count includes T184')
+  assert.equal(planRound40.tasks.find((task: any) => task.taskIds.includes('T184')).status, 'landed', 'T184 is marked landed in the plan')
+
   const { Accuracy } = await import('../../src/sections/Accuracy.tsx')
   for (const lang of LANGS) {
     const container = win.document.createElement('div')

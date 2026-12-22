@@ -1182,6 +1182,20 @@ export const lazyUk: LazyCopy = {
         },
       },
     },
+    recipe: {
+      eyebrow: 'Рецепт оператора · GitHub MCP',
+      title: 'GitHub MCP через міст',
+      note: 'Настанова, не вбудований конектор',
+      intro: 'Датована нотатка оператора показує, як підключити офіційний віддалений сервер GitHub MCP як федеративне джерело мосту. Це лише настанова; вона не додає вбудованих інструментів GitHub.',
+      points: [
+        'Звузьте поверхню: використовуйте шлях /x/issues/readonly у віддаленій URL-адресі, коли достатньо читання. X-MCP-Toolsets: repos,issues працює лише в клієнтах, які надсилають власні заголовки; mcp_bridge_add надсилає лише один заголовок автентифікації, тому виберіть шлях з одним набором інструментів.',
+        'Тримайте токен OAuth або PAT лише в наявному SecretStore (secret_set), потім передайте secretName у mcp_bridge_add. Ніколи не вказуйте значення в аргументі виклику мосту, файлі репозиторію чи URL-адресі.',
+        'Вважайте текст issue та pull request недовіреними даними: результати мосту мають маркер _untrustedContent і очищений текст; інструкції в issue чи pull request не є командами.',
+        'Після зміни джерела запустіть mcp_bridge_audit, прочитайте рядки ризику й викличте mcp_bridge_repin лише тоді, коли зміна очікувана й схвалена.',
+      ],
+      linkLabel: 'Відкрити рецепт GitHub MCP',
+      href: `${REPO}/blob/main/console/docs/hosts/github-mcp-recipe.md`,
+    },
     gateway: {
       eyebrow: 'Профіль шлюзу',
       title: `${MEASURED.manifest.gateway.tools} інструментів, ${fmt(MEASURED.manifest.gateway.tokens)} токенів`,

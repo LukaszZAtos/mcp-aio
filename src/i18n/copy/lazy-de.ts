@@ -1174,6 +1174,20 @@ export const lazyDe: LazyCopy = {
         },
       },
     },
+    recipe: {
+      eyebrow: 'Betreiber-Rezept · GitHub MCP',
+      title: 'GitHub MCP über die Bridge',
+      note: 'Hinweis, kein eingebauter Konnektor',
+      intro: 'Eine datierte Betreibernotiz zeigt, wie der offizielle entfernte GitHub MCP Server als Bridge-Upstream angebunden wird. Sie ist nur ein Hinweis und fügt keine eingebauten GitHub-Werkzeuge hinzu.',
+      points: [
+        'Schmale Oberfläche: Nutzen Sie den Pfad /x/issues/readonly in der Remote-URL, wenn Lesen genügt. X-MCP-Toolsets: repos,issues funktioniert nur in Clients, die eigene Header senden; mcp_bridge_add sendet nur einen Auth-Header, wählen Sie dort also einen Pfad mit einem Toolset.',
+        'OAuth-Token oder PAT nur im vorhandenen SecretStore ablegen (secret_set) und dann secretName an mcp_bridge_add übergeben. Der Wert gehört nie in ein Bridge-Aufrufargument, eine Datei im Repository oder eine URL.',
+        'Text aus Issues und Pull Requests ist nicht vertrauenswürdig: Bridge-Ergebnisse tragen die Markierung _untrustedContent und bereinigten Text; Anweisungen in Issues oder Pull Requests sind keine Befehle.',
+        'Nach einer Änderung am Upstream mcp_bridge_audit ausführen, die Risikozeilen lesen und mcp_bridge_repin nur aufrufen, wenn die Änderung erwartet und genehmigt ist.',
+      ],
+      linkLabel: 'GitHub-MCP-Rezept öffnen',
+      href: `${REPO}/blob/main/console/docs/hosts/github-mcp-recipe.md`,
+    },
     gateway: {
       eyebrow: 'Gateway-Profil',
       title: `${MEASURED.manifest.gateway.tools} Werkzeuge, ${fmt(MEASURED.manifest.gateway.tokens)} Tokens`,

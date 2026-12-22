@@ -200,7 +200,17 @@ marked as untrusted data in the result.
 The audit never repins, removes or calls an upstream. Every result carries
 `readOnly: true`, an `action` block that names `mcp_bridge_repin`, and a
 `nextStep` that tells the operator to review the diff and run
-`mcp_bridge_repin` with the affected `serverId` only after approval. Pinning
-and removal stay with `mcp_bridge_repin` and `mcp_bridge_remove`. Proof with
+`mcp_bridge_repin` with the affected `serverId` only after approval. Pinning and removal stay with `mcp_bridge_repin` and `mcp_bridge_remove`. Proof with
 two local fixtures (clean and changed plus injection) is in
 [proof/r456-bridge-audit.md](proof/r456-bridge-audit.md).
+
+## Worked GitHub MCP example through the bridge (R459 / T184)
+
+For a dated operator recipe that uses the existing `mcp_bridge` tools, see
+[hosts/github-mcp-recipe.md](hosts/github-mcp-recipe.md): narrow GitHub remote
+toolsets with `/x/{toolset}` URLs (and why `mcp_bridge_add` cannot send the
+`X-MCP-Toolsets` header), `/readonly` as the default, storing the OAuth token
+or PAT in SecretStore only, untrusted issue and PR text, and the
+`mcp_bridge_audit` -> review -> `mcp_bridge_sync` -> `mcp_bridge_repin` flow.
+That path uses `mcp_bridge_add` with `secretName`; the admin `/upstream` route
+in this document keeps its exact-URL environment-variable binding.

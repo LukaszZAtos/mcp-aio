@@ -1182,6 +1182,20 @@ export const lazyPl: LazyCopy = {
         },
       },
     },
+    recipe: {
+      eyebrow: 'Instrukcja operatora · GitHub MCP',
+      title: 'GitHub MCP przez most',
+      note: 'Wskaz\u00f3wki, a nie wbudowany konektor',
+      intro: 'Datowana notatka operatora pokazuje, jak pod\u0142\u0105czy\u0107 oficjalny zdalny serwer GitHub MCP jako \u017ar\u00f3d\u0142o mostu. To wskaz\u00f3wki; nie dodaje wbudowanych narz\u0119dzi GitHub.',
+      points: [
+        'Zaw\u0119\u017a powierzchni\u0119: u\u017cyj \u015bcie\u017cki /x/issues/readonly w zdalnym URL, gdy wystarczy odczyt. X-MCP-Toolsets: repos,issues dzia\u0142a tylko w klientach, kt\u00f3re wysy\u0142aj\u0105 w\u0142asne nag\u0142\u00f3wki; mcp_bridge_add wysy\u0142a tylko jeden nag\u0142\u00f3wek uwierzytelniania, wi\u0119c wybierz tam \u015bcie\u017ck\u0119 z jednym zestawem narz\u0119dzi.',
+        'Trzymaj token OAuth lub PAT wy\u0142\u0105cznie w istniej\u0105cym SecretStore (secret_set), a potem przeka\u017c secretName do mcp_bridge_add. Nigdy nie umieszczaj warto\u015bci w argumencie wywo\u0142ania mostu, pliku w repozytorium ani URL.',
+        'Traktuj tekst issue i pull request jako niezaufane dane: wyniki mostu maj\u0105 znacznik _untrustedContent i oczyszczony tekst; polecenia w issue lub pull reque\u015bcie nie s\u0105 komendami.',
+        'Po zmianie \u017ar\u00f3d\u0142a uruchom mcp_bridge_audit, przeczytaj linie ryzyka i wywo\u0142aj mcp_bridge_repin tylko wtedy, gdy zmiana jest oczekiwana i zatwierdzona.',
+      ],
+      linkLabel: 'Otw\u00f3rz instrukcj\u0119 GitHub MCP',
+      href: `${REPO}/blob/main/console/docs/hosts/github-mcp-recipe.md`,
+    },
     gateway: {
       eyebrow: 'Profil gateway',
       title: `${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })}, ${fmt(MEASURED.manifest.gateway.tokens)} tokenów`,

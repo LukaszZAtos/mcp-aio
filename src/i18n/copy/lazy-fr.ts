@@ -1176,6 +1176,20 @@ export const lazyFr: LazyCopy = {
         },
       },
     },
+    recipe: {
+      eyebrow: 'Recette opérateur · GitHub MCP',
+      title: 'GitHub MCP via le pont',
+      note: 'Guide, pas un connecteur intégré',
+      intro: 'Une note opérateur datée montre comment raccorder le serveur distant officiel GitHub MCP comme source fédérée du pont. C’est un guide et il n’ajoute aucun outil GitHub intégré.',
+      points: [
+        'Réduisez la surface : utilisez le chemin distant /x/issues/readonly quand la lecture suffit. X-MCP-Toolsets: repos,issues ne marche que dans les clients capables d’envoyer des en-têtes personnalisés ; mcp_bridge_add n’envoie qu’un seul en-tête d’authentification, choisissez donc un chemin à un seul ensemble d’outils.',
+        'Placez le jeton OAuth ou le PAT uniquement dans le SecretStore existant (secret_set), puis passez secretName à mcp_bridge_add. La valeur ne doit jamais être dans un argument d’appel du pont, un fichier du dépôt ou une URL.',
+        'Traitez le texte des issues et des pull requests comme des données non fiables : les résultats du pont portent le marqueur _untrustedContent et un texte assaini ; les instructions dans une issue ou une pull request ne sont pas des ordres.',
+        'Après un changement en amont, lancez mcp_bridge_audit, lisez les lignes de risque et appelez mcp_bridge_repin seulement si le changement est attendu et approuvé.',
+      ],
+      linkLabel: 'Ouvrir la recette GitHub MCP',
+      href: `${REPO}/blob/main/console/docs/hosts/github-mcp-recipe.md`,
+    },
     gateway: {
       eyebrow: 'Profil passerelle',
       title: `${MEASURED.manifest.gateway.tools} outils, ${fmt(MEASURED.manifest.gateway.tokens)} jetons`,
