@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const CONSOLE_DIR = join(REPO_ROOT, 'console')
-const EXPECTED_TOOLS = 384
+const EXPECTED_TOOLS = 385
 const EXPECTED_GROUPS = 52
 const MEMORY_KEY = 'clean-machine/zero-config'
 const MEMORY_VALUE = 'clean home zero-config memory probe'

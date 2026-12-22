@@ -3,7 +3,7 @@
  * `console/docs/context-cost-model.md`.
  *
  * Internal check only. It is not an MCP tool and must never be added to the
- * 384-tool catalogue. It recomputes the T55 schema re-pricing, the R14
+ * 385-tool catalogue. It recomputes the T55 schema re-pricing, the R14
  * multi-step task view and the carried-history examples from the stated token
  * counts, prices and 1.25x / 0.10x cache multipliers.
  *
