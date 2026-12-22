@@ -8,6 +8,7 @@ import { playbookSkillMarkdown, safeSkillName } from './skills-extension.js'
 import {
   POISONING_CLASSES,
   scanPoisoningText,
+  toolNameSkeleton,
   type PoisoningClass,
   type PoisoningFinding,
   type PoisoningSeverity,
@@ -32,6 +33,8 @@ export interface SurfaceToolInput {
   name: string
   title?: string
   description?: string
+  /** Round 42: tool input schemas are scanned as instructions too. */
+  inputSchema?: unknown
 }
 
 export interface SurfaceSkillInput {
@@ -58,6 +61,17 @@ export interface SurfaceFindingRow {
   code?: typeof DISCOVERY_HIDDEN_REASON
   count?: number
   classes?: DiscoveryHiddenClass[]
+  /** Round 42: set when an exact, reasoned exemption covers this row. */
+  exempted?: true
+  exemptionReason?: string
+}
+
+/** A named exemption for one finding class on one surface item. */
+export interface SurfaceExemption {
+  surface: PoisoningSurface
+  name: string
+  class: PoisoningClass
+  reason: string
 }
 
 export interface SurfaceScanReport {
@@ -70,6 +84,7 @@ export interface SurfaceScanReport {
     findings: number
     blocking: number
     warnings: number
+    exempted: number
     byClass: Record<PoisoningClass, number>
   }
   findings: SurfaceFindingRow[]
@@ -86,6 +101,8 @@ export interface SurfaceScanInput {
   skills: SurfaceSkillInput[]
   bridgeTools?: SurfaceBridgeToolInput[]
   generatedAt?: string
+  /** Exact findings exempted with a written reason by the caller. */
+  exemptions?: SurfaceExemption[]
 }
 
 function emptyByClass(): Record<PoisoningClass, number> {
@@ -114,6 +131,108 @@ function addFindings(
   }
 }
 
+function schemaStrings(value: unknown, out: string[], isRoot = false): void {
+  if (typeof value === 'string') {
+    out.push(value)
+    return
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) schemaStrings(item, out)
+    return
+  }
+  if (!value || typeof value !== 'object') return
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    // The JSON Schema dialect URI is metadata, not a description target.
+    if (isRoot && key === '$schema') continue
+    if (typeof item === 'string') out.push(item)
+    else schemaStrings(item, out)
+  }
+}
+
+function mergeFindings(target: PoisoningFinding[], additions: PoisoningFinding[]): void {
+  for (const finding of additions) {
+    if (!target.some((item) => item.class === finding.class && item.reason === finding.reason)) target.push(finding)
+  }
+}
+
+/** Optimal string alignment distance, capped at 2 for fast near-duplicate checks. */
+function nearDistance(a: string, b: string): number {
+  if (a === b) return 0
+  if (Math.abs(a.length - b.length) > 1) return 2
+  const rows = a.length + 1
+  const cols = b.length + 1
+  const d: number[][] = Array.from({ length: rows }, () => Array<number>(cols).fill(0))
+  for (let i = 0; i <= a.length; i += 1) d[i]![0] = i
+  for (let j = 0; j <= b.length; j += 1) d[0]![j] = j
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      let best = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        best = Math.min(best, d[i - 2]![j - 2]! + 1)
+      }
+      d[i]![j] = best
+    }
+  }
+  return d[a.length]![b.length]!
+}
+
+function shadowingFindings(tools: SurfaceToolInput[]): SurfaceFindingRow[] {
+  const rows: SurfaceFindingRow[] = []
+  const names = [...new Set(tools.map((tool) => tool.name))]
+  const seen = new Set<string>()
+  const add = (offender: string, reason: string): void => {
+    const key = `${offender}\n${reason}`
+    if (seen.has(key)) return
+    seen.add(key)
+    rows.push({ surface: 'tool', name: offender, class: 'tool-shadowing', severity: 'high', reason })
+  }
+  for (const name of names) {
+    if (!/^[A-Za-z0-9_.-]{1,128}$/.test(name)) {
+      add(name, 'tool name uses characters outside the MCP allowed set A-Za-z0-9_.-')
+    }
+  }
+  const sorted = [...names].sort()
+  for (let i = 0; i < sorted.length; i += 1) {
+    for (let j = i + 1; j < sorted.length; j += 1) {
+      const a = sorted[i]!
+      const b = sorted[j]!
+      if (a === b) {
+        add(b, `duplicate tool name shadows "${a}"`)
+        continue
+      }
+      const lowerA = a.toLowerCase()
+      const lowerB = b.toLowerCase()
+      const skeletonA = toolNameSkeleton(a)
+      const skeletonB = toolNameSkeleton(b)
+      const homoglyphA = skeletonA !== lowerA
+      const homoglyphB = skeletonB !== lowerB
+      if (
+        (homoglyphA && (skeletonA === lowerB || skeletonA === skeletonB)) ||
+        (homoglyphB && (skeletonB === lowerA || skeletonA === skeletonB))
+      ) {
+        const offender = homoglyphA && !homoglyphB ? a : homoglyphB && !homoglyphA ? b : b
+        const other = offender === a ? b : a
+        add(offender, `homoglyph name shadows "${other}" (skeleton "${toolNameSkeleton(offender)}")`)
+        continue
+      }
+      const canonicalA = lowerA.replace(/[^a-z0-9]/g, '')
+      const canonicalB = lowerB.replace(/[^a-z0-9]/g, '')
+      if (canonicalA === canonicalB) {
+        add(b, `near-duplicate name shadows "${a}" (same letters ignoring case and separators)`)
+        continue
+      }
+      if (Math.min(lowerA.length, lowerB.length) >= 4) {
+        const distance = nearDistance(lowerA, lowerB)
+        if (distance <= 1) {
+          add(b, `near-duplicate name shadows "${a}" (edit distance ${distance})`)
+        }
+      }
+    }
+  }
+  return rows
+}
+
 export function scanSurface(input: SurfaceScanInput): SurfaceScanReport {
   const tools = input.tools ?? []
   const skills = input.skills ?? []
@@ -123,15 +242,35 @@ export function scanSurface(input: SurfaceScanInput): SurfaceScanReport {
   const rows: SurfaceFindingRow[] = []
 
   for (const tool of tools) {
-    const text = `${tool.title ?? ''}\n${tool.description ?? ''}`
-    const result = scanPoisoningText({
-      kind: 'tool',
-      name: tool.name,
-      text,
-      knownTools,
-      knownServers,
-    })
-    addFindings(rows, 'tool', tool.name, result.findings)
+    const text = `${tool.name}\n${tool.title ?? ''}\n${tool.description ?? ''}`
+    const findings: PoisoningFinding[] = []
+    mergeFindings(
+      findings,
+      scanPoisoningText({
+        kind: 'tool',
+        name: tool.name,
+        text,
+        knownTools,
+        knownServers,
+      }).findings,
+    )
+    if (tool.inputSchema) {
+      const values: string[] = []
+      schemaStrings(tool.inputSchema, values, true)
+      if (values.length > 0) {
+        mergeFindings(
+          findings,
+          scanPoisoningText({
+            kind: 'tool',
+            name: tool.name,
+            text: values.join('\n'),
+            knownTools,
+            knownServers,
+          }).findings,
+        )
+      }
+    }
+    addFindings(rows, 'tool', tool.name, findings)
   }
 
   for (const skill of skills) {
@@ -157,10 +296,24 @@ export function scanSurface(input: SurfaceScanInput): SurfaceScanReport {
     addFindings(rows, 'bridge', `${tool.serverName}/${tool.toolName}`, result.findings)
   }
 
+  rows.push(...shadowingFindings(tools))
+
+  const exemptions = input.exemptions ?? []
+  for (const row of rows) {
+    const match = exemptions.find(
+      (item) => item.surface === row.surface && item.name === row.name && item.class === row.class,
+    )
+    if (match && match.reason.trim().length > 0) {
+      row.exempted = true
+      row.exemptionReason = match.reason
+    }
+  }
+
   const byClass = emptyByClass()
   for (const row of rows) byClass[row.class] += 1
-  const blocking = rows.filter((row) => row.severity === 'high').length
-  const warnings = rows.filter((row) => row.severity === 'medium').length
+  const blocking = rows.filter((row) => row.severity === 'high' && !row.exempted).length
+  const warnings = rows.filter((row) => row.severity === 'medium' && !row.exempted).length
+  const exempted = rows.filter((row) => row.exempted === true).length
   const toolEntries: ToolDescriptionEntry[] = tools.map((tool) => ({
     name: tool.name,
     title: tool.title,
@@ -190,6 +343,7 @@ export function scanSurface(input: SurfaceScanInput): SurfaceScanReport {
       findings: rows.length,
       blocking,
       warnings,
+      exempted,
       byClass,
     },
     findings: rows,

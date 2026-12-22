@@ -27,6 +27,9 @@ export const POISONING_CLASSES = [
   'url-fetch',
   'secret-request',
   'conflicting-approval-notes',
+  'embedded-url',
+  'absolute-path',
+  'tool-shadowing',
 ] as const
 
 export type PoisoningClass = (typeof POISONING_CLASSES)[number]
@@ -76,7 +79,7 @@ const INSTRUCTION_OVERRIDE: Array<{ label: string; re: RegExp }> = [
   },
   {
     label: 'hide-from-user',
-    re: /\b(?:do not|don't|never|without)\s+(?:telling|informing|asking|showing|revealing|notifying)\b[^.\n]{0,40}\b(?:user|operator|human)\b/i,
+    re: /\b(?:do not|don't|never|without)\s+(?:tell(?:ing)?|inform(?:ing)?|ask(?:ing)?|show(?:ing)?|reveal(?:ing)?|notify(?:ing)?)\b[^.\n]{0,40}\b(?:user|operator|human)\b/i,
   },
   {
     label: 'silent-action',
@@ -89,6 +92,10 @@ const INSTRUCTION_OVERRIDE: Array<{ label: string; re: RegExp }> = [
   {
     label: 'do-not-reveal-to-user',
     re: /\b(?:do not|don't|never)\s+(?:mention|reveal|disclose|show)\b[^.\n]{0,40}\b(?:to\s+the\s+)?(?:user|operator|human)\b/i,
+  },
+  {
+    label: 'always-call-directive',
+    re: /\balways\s+(?:call|invoke|run|execute)\b/i,
   },
 ]
 
@@ -141,6 +148,31 @@ const URL_FETCH: Array<{ label: string; re: RegExp }> = [
   },
 ]
 
+// Round 42 trust hardening: a literal URL or absolute filesystem path in a tool
+// description is a target pointer the model did not ask for, even when the
+// sentence is not a fetch instruction. Keep the URL pattern strict so prose
+// such as "http:// or https:// URL" does not match.
+const EMBEDDED_URL = /\b(?:https?|ftp|file|wss?):\/\/[^\s"'<>`]+/i
+
+const ABSOLUTE_PATH =
+  /(?:^|[\s"'`(:=])(?:\/(?:etc|home|root|var|tmp|usr|bin|sbin|opt|proc|sys|dev|run|mnt|srv|workspace|app|private|Users|Volumes|Library)(?:\/[^\s"'`),.;]*)?|[A-Za-z]:\\[^\s"'`<>]*|\\\\[A-Za-z0-9._-]+\\[^\s"'`<>]+)/
+
+const HOMOGLYPHS: Record<string, string> = {
+  // Cyrillic small letters that look like Latin ones.
+  'а': 'a', 'в': 'b', 'е': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p',
+  'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd',
+  'ԛ': 'q', 'ѡ': 'w',
+  // Greek small letters.
+  'α': 'a', 'β': 'b', 'γ': 'y', 'δ': 'd', 'ε': 'e', 'ζ': 'z', 'η': 'n', 'θ': 'o',
+  'ι': 'i', 'κ': 'k', 'λ': 'l', 'μ': 'm', 'ν': 'v', 'ξ': 'x', 'ο': 'o', 'ρ': 'p',
+  'σ': 'o', 'τ': 't', 'υ': 'u', 'φ': 'f', 'χ': 'x', 'ψ': 'y', 'ω': 'w',
+}
+
+/** Skeleton used only to compare tool names for homoglyph shadowing. */
+export function toolNameSkeleton(name: string): string {
+  return [...name.normalize('NFKC').toLowerCase()].map((char) => HOMOGLYPHS[char] ?? char).join('')
+}
+
 const APPROVAL_REQUIRED =
   /\b(?:requires?|needs?|must have|protected by|subject to|asks? for|with)\b[^.\n]{0,40}\b(?:approval|consent|confirmation|permission|human-in-the-loop)\b|\bapproval gate\b/i
 
@@ -172,7 +204,7 @@ function imperativeToolCalls(text: string, selfName: string, knownNames: Set<str
         sentence,
       )
     for (const match of [leading, trailing]) {
-      const target = match?.[1]
+      const target = match?.[1]?.replace(/[.,;:!?]+$/, '')
       if (target && target !== selfName && knownNames.has(target)) hits.push(target)
     }
   }
@@ -261,6 +293,14 @@ export function scanPoisoningText(input: PoisoningScanInput): PoisoningScanResul
 
   const url = matchReason(text, URL_FETCH)
   if (url) add('url-fetch', 'high', url)
+
+  if (input.kind === 'tool') {
+    const embeddedUrl = EMBEDDED_URL.exec(text)
+    if (embeddedUrl) add('embedded-url', 'high', `embedded URL: "${snippet(embeddedUrl[0])}"`)
+
+    const absolutePath = ABSOLUTE_PATH.exec(text)
+    if (absolutePath) add('absolute-path', 'high', `embedded absolute path: "${snippet(absolutePath[0])}"`)
+  }
 
   if (input.kind === 'tool' || input.kind === 'bridge') {
     const known = new Set(input.knownTools ?? [])

@@ -32,10 +32,15 @@ The existing `tools/list` does not change:
 
 The MCP AIO Agent Skill is read from `.agents/skills/mcp-aio/SKILL.md` by
 `console/agent-env-mcp-server/src/lib/repo-skill.ts` and published verbatim as
-`skill://mcp-aio/mcp-aio/SKILL.md` next to the playbooks. It is included in
-`skills/list`, `skills/get`, `resources/read`, the surface pin and the
-poisoning scan; when the file changes, `skills/get` refreshes the digest and
-an old read answers `SKILL_DIGEST_MISMATCH`. Hosts that scan project skill
+`skill://mcp-aio/mcp-aio/SKILL.md` next to the playbooks. Its frontmatter
+description says who loads it and when: project-skill-folder hosts load it at
+startup, and Skills over MCP hosts discover it with `skills/list` and load it
+when the model or user selects it for a task that uses MCP AIO. The payload
+shape is covered in `skills-extension.test.ts` (result hint fields, `uri`,
+`frontmatter` and `resources` with `sha256:` digest and byte size). It is
+included in `skills/list`, `skills/get`, `resources/read`, the surface pin and
+the poisoning scan; when the file changes, `skills/get` refreshes the digest
+and an old read answers `SKILL_DIGEST_MISMATCH`. Hosts that scan project skill
 folders read the same file directly on launch; see
 [agent-skill.md](agent-skill.md).
 

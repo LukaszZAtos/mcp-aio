@@ -410,21 +410,178 @@ function testSsrfHelper(): void {
     '172.16.1.1',
     '192.168.1.1',
     '169.254.169.254',
+    '169.254.170.2',
     '100.64.0.1',
+    '100.100.100.200',
     '0.0.0.0',
     '224.0.0.1',
+    '239.255.255.250',
+    '255.255.255.255',
     '::1',
     '::',
     'fc00::1',
+    'fd00:ec2::254',
     'fd12:3456::1',
     'fe80::1',
     'ff02::1',
     '::ffff:127.0.0.1',
+    '::ffff:169.254.169.254',
+    '::ffff:a9fe:a9fe',
   ]
   for (const ip of blocked) assert.equal(isPrivateOrReservedIp(ip), true, `${ip} must be blocked`)
   assert.equal(isPrivateOrReservedIp('93.184.216.34'), false, 'public IPv4 must be allowed')
+  assert.equal(isPrivateOrReservedIp('8.8.8.8'), false, 'public IPv4 must be allowed')
   assert.equal(isPrivateOrReservedIp('2606:2800:220:1:248:1893:25c8:1946'), false, 'public IPv6 must be allowed')
   console.log('PASS SSRF address classifier: private, loopback, link-local and metadata ranges blocked')
+}
+
+async function testSsrfDnsAndRedirectBounds(): Promise<void> {
+  // Literal targets: metadata services, loopback aliases, multicast and
+  // link-local IPv6 are all refused before any connection is made.
+  for (const url of [
+    'http://169.254.169.254/latest/meta-data/',
+    'http://169.254.170.2/v2/credentials',
+    'http://100.100.100.200/latest/meta-data/',
+    'http://metadata.google.internal/computeMetadata/v1/',
+    'http://metadata.goog/computeMetadata/v1/',
+    'http://metadata.azure.com/metadata/instance',
+    'http://localhost./',
+    'http://[fd00:ec2::254]/latest/meta-data/',
+    'http://[fe80::1]/',
+    'http://[ff02::1]/',
+    'http://239.255.255.250/',
+  ]) {
+    await assert.rejects(
+      () => validateOutboundUrl(url),
+      (error: unknown) => error instanceof SsrfBlockedError && error.code === 'SSRF_BLOCKED',
+      `hard SSRF bound must refuse ${url}`,
+    )
+  }
+
+  // A DNS name that resolves to a private/loopback address is refused before
+  // the transport is called; the hostname check is not limited to literal IPs.
+  let transportCalls = 0
+  await assert.rejects(
+    () =>
+      fetchGuarded(
+        'https://private-name.example/mcp',
+        { timeoutMs: 1_000 },
+        {
+          resolveHost: async () => [{ address: '10.0.0.5', family: 4 }],
+          transport: async () => {
+            transportCalls += 1
+            return { status: 200, statusText: 'OK', headers: {}, body: Buffer.alloc(0) }
+          },
+        },
+      ),
+    (error: unknown) =>
+      error instanceof SsrfBlockedError &&
+      error.code === 'SSRF_BLOCKED' &&
+      /private-name\.example/.test(error.message) &&
+      /10\.0\.0\.5/.test(error.message),
+    'a DNS name resolving to a private address must be refused',
+  )
+  assert.equal(transportCalls, 0, 'a refused DNS answer must never reach the transport')
+
+  await assert.rejects(
+    () =>
+      validateOutboundUrl('https://metadata-name.example/latest/meta-data/', {
+        resolveHost: async () => [{ address: '169.254.169.254', family: 4 }],
+      }),
+    (error: unknown) =>
+      error instanceof SsrfBlockedError && error.reason === 'private_ip' && /169\.254\.169\.254/.test(error.message),
+    'a DNS name resolving to the metadata address must be refused',
+  )
+  await assert.rejects(
+    () =>
+      validateOutboundUrl('https://mixed.example/mcp', {
+        resolveHost: async () => [
+          { address: '93.184.216.34', family: 4 },
+          { address: '192.168.1.5', family: 4 },
+        ],
+      }),
+    (error: unknown) => error instanceof SsrfBlockedError && error.reason === 'private_ip',
+    'every DNS answer must be checked, not only the first',
+  )
+  await assert.rejects(
+    () =>
+      validateOutboundUrl('https://loopback-name.example/mcp', {
+        resolveHost: async () => [{ address: '127.0.0.1', family: 4 }],
+      }),
+    (error: unknown) => error instanceof SsrfBlockedError && error.reason === 'loopback',
+    'a DNS name resolving to loopback must be refused',
+  )
+
+  // Redirect into a private IPv4 address: the second hop is validated and
+  // refused before the transport is called again.
+  let redirectTransportCalls = 0
+  await assert.rejects(
+    () =>
+      fetchGuarded(
+        'https://public.example/start',
+        { timeoutMs: 1_000 },
+        {
+          resolveHost: async (host) => [
+            { address: host === 'public.example' ? '93.184.216.34' : '198.51.100.20', family: 4 },
+          ],
+          transport: async (url, pinnedAddress) => {
+            redirectTransportCalls += 1
+            assert.equal(url.hostname, 'public.example')
+            assert.equal(pinnedAddress, '93.184.216.34')
+            return {
+              status: 302,
+              statusText: 'Found',
+              headers: { location: 'http://10.0.0.5/admin' },
+              body: Buffer.alloc(0),
+            }
+          },
+        },
+      ),
+    (error: unknown) =>
+      error instanceof SsrfBlockedError &&
+      error.reason === 'private_ip' &&
+      /10\.0\.0\.5/.test(error.message),
+    'a redirect hop into a private address must be refused',
+  )
+  assert.equal(redirectTransportCalls, 1, 'the private redirect hop must never reach the transport')
+
+  // Redirect to a DNS name that resolves to a metadata address: the hop is
+  // resolved, checked, and refused with a clear SSRF error.
+  const resolvedHosts: string[] = []
+  let metadataRedirectTransportCalls = 0
+  await assert.rejects(
+    () =>
+      fetchGuarded(
+        'https://public.example/start',
+        { timeoutMs: 1_000 },
+        {
+          resolveHost: async (host) => {
+            resolvedHosts.push(host)
+            return [
+              { address: host === 'public.example' ? '93.184.216.34' : '169.254.169.254', family: 4 },
+            ]
+          },
+          transport: async () => {
+            metadataRedirectTransportCalls += 1
+            return {
+              status: 302,
+              statusText: 'Found',
+              headers: { location: 'http://metadata-alias.example/latest/meta-data/' },
+              body: Buffer.alloc(0),
+            }
+          },
+        },
+      ),
+    (error: unknown) =>
+      error instanceof SsrfBlockedError &&
+      error.reason === 'private_ip' &&
+      /metadata-alias\.example/.test(error.message) &&
+      /169\.254\.169\.254/.test(error.message),
+    'a redirect hop whose DNS name resolves to metadata must be refused',
+  )
+  assert.equal(metadataRedirectTransportCalls, 1, 'the metadata redirect hop must never reach the transport')
+  assert.deepEqual(resolvedHosts, ['public.example', 'metadata-alias.example'], 'every redirect hostname must be resolved and checked')
+  console.log('PASS SSRF hard bounds: metadata/multicast/link-local literals, DNS names and redirect hops refused before transport')
 }
 
 async function testSsrfIntegration(upstream: FakeUpstream): Promise<void> {
@@ -455,6 +612,44 @@ async function testSsrfIntegration(upstream: FakeUpstream): Promise<void> {
     assert.equal(blockedHttp.isError, true, 'http_request to loopback must be blocked')
     assert.equal(blockedHttp.json.code, 'SSRF_BLOCKED')
     assert.equal(upstream.state.okHits, before, 'a blocked request must never reach the upstream')
+    // R468 OpenAPI validation must coexist with the SSRF bounds: a request
+    // that matches the contract is still refused before any send, and a
+    // dryRun preview still reports the contract without sending.
+    await mkdir(join(workspace, 'spec'), { recursive: true })
+    await writeFile(
+      join(workspace, 'spec', 'openapi.json'),
+      JSON.stringify({
+        openapi: '3.0.3',
+        info: { title: 'Round 42 SSRF contract', version: '1.0.0' },
+        paths: {
+          '/items': {
+            get: {
+              operationId: 'getItems',
+              responses: { '200': { description: 'ok' } },
+            },
+          },
+        },
+      }),
+      'utf8',
+    )
+    const blockedContract = await call('http_request', {
+      method: 'GET',
+      url: 'http://169.254.169.254/items',
+      openapiPath: 'spec/openapi.json',
+    })
+    assert.equal(blockedContract.isError, true, 'validated request to metadata must still be refused')
+    assert.equal(blockedContract.json.code, 'SSRF_BLOCKED')
+    assert.equal(upstream.state.okHits, before, 'a refused contract request must never reach the upstream')
+    const dryRunContract = await call('http_request', {
+      method: 'GET',
+      url: 'https://api.example.com/items',
+      openapiPath: 'spec/openapi.json',
+      dryRun: true,
+    })
+    assert.equal(dryRunContract.isError, false, `R468 dryRun must keep working: ${dryRunContract.text}`)
+    assert.equal(dryRunContract.json.dryRun, true)
+    assert.equal(dryRunContract.json.sent, false)
+    assert.equal(dryRunContract.json.contract?.valid, true, 'OpenAPI request validation must still be reported in dryRun')
   } finally {
     await app.close()
     await rm(home, { recursive: true, force: true })
@@ -2192,6 +2387,7 @@ async function main(): Promise<void> {
   await testSandboxBudgetCancellation()
   await testFederationUpstreamAdmin()
   testSsrfHelper()
+  await testSsrfDnsAndRedirectBounds()
   const upstream = await startFakeUpstream()
   try {
     await testSsrfIntegration(upstream)

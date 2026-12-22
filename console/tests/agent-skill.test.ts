@@ -112,6 +112,10 @@ export async function runAgentSkillTest(): Promise<void> {
   assert.ok(!rawDescription!.includes('\\n'), 'description must stay on one line')
   const description = rawDescription!.startsWith('"') ? JSON.parse(rawDescription!) as string : rawDescription!
   assert.ok(typeof description === 'string' && description.length >= 20 && description.length <= 1024, 'description must be 20-1024 chars')
+  assert.match(description, /project skill folders/i, 'description must say which hosts load the skill at startup')
+  assert.match(description, /skills\/list/, 'description must say how Skills over MCP hosts discover it')
+  assert.match(description, /model or user selects it/i, 'description must say when the skill is loaded')
+  assert.match(description, /task that uses MCP AIO/i, 'description must say which tasks load the skill')
   assert.ok(skillText.split('\n').length < 500, 'skill must stay under ~500 lines')
   const body = skillText.slice(frontmatter[0].length)
 

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "exemptions": [
+    {
+      "surface": "tool",
+      "name": "memory_set",
+      "class": "tool-shadowing",
+      "reason": "Intentional near-duplicate sibling: memory_get reads one note and memory_set writes one note. Both are long-standing tools with distinct descriptions, annotations and tests; the read/write pair is not shadowing."
+    },
+    {
+      "surface": "tool",
+      "name": "workflow_runs",
+      "class": "tool-shadowing",
+      "reason": "Intentional near-duplicate sibling: workflow_run starts one saved workflow and workflow_runs lists saved runs. The plural name is the documented read-only list tool, not a shadow of workflow_run."
+    },
+    {
+      "surface": "tool",
+      "name": "agent_stats",
+      "class": "tool-shadowing",
+      "reason": "Intentional near-duplicate sibling: agent_state reads one agent's current state and agent_stats reads aggregated counters. Both are deliberate separate tools with distinct descriptions and tests."
+    }
+  ]
+}

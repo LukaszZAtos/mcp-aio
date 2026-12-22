@@ -9,7 +9,9 @@ product the moment it starts, with no manual configuration.
 - Claude Code mirror: `.claude/skills/mcp-aio/SKILL.md` (identical bytes;
   `tests/agent-skill.test.ts` fails if the copies drift).
 - Skill name: `mcp-aio`; frontmatter has `name` and a single-line
-  `description`, and the body stays under 500 lines.
+  `description` that says who loads it and when (project skill folders at
+  startup; Skills over MCP via `skills/list` when the model or user selects it
+  for a task that uses MCP AIO), and the body stays under 500 lines.
 
 The skill teaches the full loop: zero-config connection (OAuth on
 `https://mcp.zielu.uk/mcp?profile=gateway`, token fallback in `AENV_TOKEN`,

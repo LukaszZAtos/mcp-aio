@@ -421,7 +421,7 @@ async function main(): Promise<void> {
     assert.equal(listed.status, 200)
     assert.equal(listed.error, undefined, `skills/list failed: ${JSON.stringify(listed.error)}`)
     assert.equal(listed.result.resultType, 'complete')
-    assert.equal(typeof listed.result.ttlMs, 'number')
+    assert.equal(listed.result.ttlMs, 60_000)
     assert.equal(listed.result.cacheScope, 'private')
     const skills = listed.result.skills as Array<Record<string, any>>
     const names = skills.map((skill) => skill.frontmatter.name).sort()
@@ -459,17 +459,43 @@ async function main(): Promise<void> {
     const extraRead = await rpc('full', 'resources/read', { uri: extraUri })
     assert.equal(extraRead.result.contents?.[0]?.text, 'Use the staged rollout table.')
 
-    // The repository MCP AIO skill is served byte-for-byte from .agents/skills.
+    // The repository MCP AIO skill is served byte-for-byte from .agents/skills,
+    // in the documented SEP-2640 entry shape with a description that says who
+    // loads it and when.
     const mcpSkillEntry = skills.find((skill) => skill.frontmatter.name === 'mcp-aio')!
     assert.ok(mcpSkillEntry, 'the repository mcp-aio skill must be published')
     assert.equal(mcpSkillEntry.uri, 'skill://mcp-aio/mcp-aio/SKILL.md')
-    assert.ok(Array.isArray(mcpSkillEntry.resources))
-    const mcpSkillResource = (mcpSkillEntry.resources as Array<Record<string, any>>)[0]!
+    assert.equal(typeof mcpSkillEntry.uri, 'string')
+    assert.ok(mcpSkillEntry.frontmatter && typeof mcpSkillEntry.frontmatter === 'object', 'entry needs frontmatter')
+    assert.equal(mcpSkillEntry.frontmatter.name, 'mcp-aio')
+    const mcpSkillDescription = String(mcpSkillEntry.frontmatter.description ?? '')
+    assert.match(mcpSkillDescription, /project skill folders/i, 'description must say which hosts load it at startup')
+    assert.match(mcpSkillDescription, /skills\/list/, 'description must say how Skills over MCP hosts discover it')
+    assert.match(mcpSkillDescription, /model or user selects it/i, 'description must say when the skill is loaded')
+    assert.match(mcpSkillDescription, /task that uses MCP AIO/i, 'description must say which tasks load it')
+    assert.ok(Array.isArray(mcpSkillEntry.resources), 'entry needs a resources manifest')
+    for (const resource of mcpSkillEntry.resources as Array<Record<string, any>>) {
+      assert.equal(typeof resource.uri, 'string')
+      assert.match(String(resource.digest), /^sha256:[0-9a-f]{64}$/, 'every resource needs a sha256 digest')
+      assert.ok(Number.isInteger(resource.size) && resource.size > 0, 'every resource needs a byte size')
+    }
+    const mcpSkillResource = (mcpSkillEntry.resources as Array<Record<string, any>>).find(
+      (resource) => resource.uri === mcpSkillEntry.uri,
+    )!
+    assert.ok(mcpSkillResource, 'the entry must list its SKILL.md resource')
     const mcpSkillRead = await rpc('full', 'resources/read', { uri: mcpSkillResource.uri })
+    assert.equal(mcpSkillRead.result.contents?.[0]?.mimeType, 'text/markdown', 'SKILL.md must be served as text/markdown')
     const mcpSkillText = mcpSkillRead.result.contents?.[0]?.text as string
     const repoSkillFile = await readFile(join(consoleRoot, '..', '.agents', 'skills', 'mcp-aio', 'SKILL.md'), 'utf8')
     assert.equal(mcpSkillText, repoSkillFile, 'the served repository skill must equal the repo SKILL.md')
     assert.equal(`sha256:${createHash('sha256').update(mcpSkillText, 'utf8').digest('hex')}`, mcpSkillResource.digest)
+    const mcpGot = await rpc('full', 'skills/get', { uri: mcpSkillEntry.uri })
+    assert.equal(mcpGot.status, 200)
+    assert.equal(mcpGot.error, undefined, JSON.stringify(mcpGot.error))
+    assert.equal(mcpGot.result.resultType, 'complete')
+    assert.equal(mcpGot.result.ttlMs, 60_000)
+    assert.equal(mcpGot.result.cacheScope, 'private')
+    assert.deepEqual(mcpGot.result.skill, mcpSkillEntry, 'skills/get must return the same documented entry shape')
 
     // Playbook entry is readable and matches its manifest too.
     const playbookEntry = skills.find((skill) => skill.frontmatter.name === 'playbook-first-run')!

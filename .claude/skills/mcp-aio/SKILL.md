@@ -1,6 +1,6 @@
 ---
 name: mcp-aio
-description: "Use MCP AIO (hosted endpoint https://mcp.zielu.uk/mcp?profile=gateway or local stdio) as an agent working environment. Connect with zero config, start on the gateway profile, find tools with tool_search instead of guessing names, call tools with tool_describe and tool_dispatch or code_mode_exec, read results and _untrustedContent safely, and persist learning across sessions with memory, skills and handovers."
+description: "MCP AIO agent skill. Agent hosts that scan project skill folders load it at startup; hosts using Skills over MCP discover it with skills/list and load it when the model or user selects it for a task that uses MCP AIO. Use MCP AIO (hosted endpoint https://mcp.zielu.uk/mcp?profile=gateway or local stdio) as an agent working environment. Connect with zero config, start on the gateway profile, find tools with tool_search instead of guessing names, call tools with tool_describe and tool_dispatch or code_mode_exec, read results and _untrustedContent safely, and persist learning across sessions with memory, skills and handovers."
 ---
 
 # MCP AIO agent skill

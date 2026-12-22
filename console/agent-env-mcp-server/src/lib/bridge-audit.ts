@@ -169,6 +169,9 @@ const TOOL_RISK: Record<PoisoningClass, string> = {
   'url-fetch': 'instructs fetching a URL',
   'secret-request': 'asks for passwords, tokens, keys or credentials',
   'conflicting-approval-notes': 'conflicts with approval, consent or confirmation rules',
+  'embedded-url': 'embeds a URL in a description or schema',
+  'absolute-path': 'embeds an absolute filesystem path',
+  'tool-shadowing': 'shadows or duplicates another tool name',
 }
 
 export function bridgeAuditRiskLine(

@@ -144,8 +144,17 @@ function isLoopbackIp(raw: string): boolean {
   return false
 }
 
+const METADATA_HOSTNAMES = new Set([
+  'metadata',
+  'metadata.goog',
+  'metadata.google.internal',
+  'metadata.azure.com',
+  'metadata.tencentyun.com',
+  'instance-data',
+])
+
 function isLoopbackHost(host: string): boolean {
-  const normalized = host.trim().replace(/^\[|\]$/g, '').toLowerCase()
+  const normalized = host.trim().replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase()
   if (normalized === 'localhost' || normalized.endsWith('.localhost')) return true
   return isIP(normalized) !== 0 && isLoopbackIp(normalized)
 }
@@ -207,7 +216,7 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
     throw new SsrfBlockedError('only http:// and https:// URLs are allowed.', 'scheme')
   }
   const localTest = ssrfLocalTestActive()
-  const host = url.hostname.replace(/^\[|\]$/g, '')
+  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '')
   if (!host) throw new SsrfBlockedError('the URL has no host.', 'host')
   if (!localTest && isLoopbackHost(host)) {
     throw new SsrfBlockedError(`host "${host}" is a loopback target and is blocked.`, 'loopback')
@@ -234,8 +243,15 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
     return { url, addresses: [host] }
   }
   const lowered = host.toLowerCase()
-  if (!localTest && (lowered === 'localhost' || lowered.endsWith('.localhost') || lowered.endsWith('.local') || lowered.endsWith('.internal'))) {
-    throw new SsrfBlockedError(`host "${host}" is a local or internal name.`, 'host')
+  if (
+    !localTest &&
+    (lowered === 'localhost' ||
+      lowered.endsWith('.localhost') ||
+      lowered.endsWith('.local') ||
+      lowered.endsWith('.internal') ||
+      METADATA_HOSTNAMES.has(lowered))
+  ) {
+    throw new SsrfBlockedError(`host "${host}" is a local, internal or metadata-service name.`, 'host')
   }
   let results: Array<{ address: string; family: number }>
   try {
