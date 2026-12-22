@@ -2785,7 +2785,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "74d31e62af6f7697abb02436ec8588c2c8087c090c0b74afbc7957cac5f9008a",
+      "hash": "74dc1a197916267bb13119cc7ee01fd23b50e56b21c90510dcffc65032cf2901",
       "tools": [
         {
           "name": "artifact_delete",
@@ -4005,7 +4005,7 @@
         {
           "name": "git_status",
           "title": "Inspect Git repository status",
-          "description": "Return active Git branch. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Return Git status plus repoConfigRisk, a read-only report of risky Git config keys; it reports only and does not fix or run them. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -42292,7 +42292,7 @@
     },
     "full": {
       "count": 388,
-      "hash": "4acd47620c3980dd79a6965d2f93c022203b9eb4544422e9264c702e8d14d719",
+      "hash": "cfe01581d779e104364c82ebed40913a27cd3c281a66ee1ecaf93452090f643d",
       "tools": [
         {
           "name": "agent_activity",
@@ -53639,7 +53639,7 @@
         {
           "name": "git_status",
           "title": "Inspect Git repository status",
-          "description": "Return active Git branch. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Return Git status plus repoConfigRisk, a read-only report of risky Git config keys; it reports only and does not fix or run them. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,

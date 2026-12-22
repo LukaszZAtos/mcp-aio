@@ -14,7 +14,7 @@ export function registerGitTools(
     {
       title: 'Inspect Git repository status',
       description:
-        'Return active Git branch, ahead/behind counts, staged, unstaged, and untracked files in the workspace repository.',
+        'Return Git status plus repoConfigRisk, a read-only report of risky Git config keys; it reports only and does not fix or run them.',
       inputSchema: z.object({}),
       annotations: {
         readOnlyHint: true,

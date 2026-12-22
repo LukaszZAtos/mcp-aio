@@ -321,7 +321,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   {
     id: 'git-pr',
     category: 'Git and pull requests',
-    jobs: 'Inspect status, diff and log, create branches and commits, prepare and check pull requests',
+    jobs: 'Inspect status, diff and log, create branches and commits, prepare and check pull requests, and report risky repository Git config keys in git_status',
     // i18n-data:
     keywords: ['git', 'commit', 'branch', 'diff', 'log', 'pull request', 'pr', 'merge', 'repo', 'repository', 'github', 'commit', 'ga\u0142\u0105\u017a', 'pull request', 'repozytorium'],
     // i18n-data-end
@@ -329,7 +329,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     status: 'full',
     group: 'git',
     source: '../agent-env-mcp-server/src/tools/git.ts',
-    limitation: 'Covers local git work and the pull-request flow; remote GitHub issues, reviews and releases need repository credentials and are not covered.',
+    limitation: 'Covers local git work and the pull-request flow; git_status includes a read-only repoConfigRisk report for local .git/config, .gitmodules, root .gitattributes and hook names, masks token-like values, caps findings and text, does not follow includes, and reports only (it never changes config or runs reported commands); remote GitHub issues, reviews and releases need repository credentials and are not covered.',
   },
   {
     id: 'browser',

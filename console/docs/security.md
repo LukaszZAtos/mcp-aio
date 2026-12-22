@@ -20,6 +20,36 @@ two more matched files (including local loopback proof scripts), for 116 in 406 
 
 ## Protections
 
+### Git config risk report in git_status (R463 / T188)
+
+`git_status` now includes an always-on, read-only `repoConfigRisk` block. It
+reads the workspace repository's `.git/config`, `.gitmodules`, root
+`.gitattributes` (only to match filter or diff drivers named in config) and
+executable `.git/hooks/` file names, and reports keys that can run commands or
+point at an unexpected helper: `core.fsmonitor`, `core.sshCommand`, `core.pager`,
+`core.editor`, `core.hooksPath`, `core.attributesFile`, shell `alias.*`
+(`!` escapes), `include.path` and `includeIf.*.path` (reported, not followed),
+`url.*.insteadOf` and `url.*.pushInsteadOf`, `credential.helper`,
+`filter.*.clean`, `filter.*.smudge`, `filter.*.process`, `diff.*.textconv`,
+`diff.*.command`, `diff.external`, `gpg.program`, `lfs.*` helpers,
+`remote.*.url`/`pushurl` with `ext::`, shell submodule updates,
+`submodule.*.url` with `ext::` or embedded credentials, `merge.*.driver`,
+`mergetool.*.cmd`, `safe.directory` and present hook files. Each finding has
+`file`, `line`, `key`, a masked `value` and a short `risk` line.
+
+The report is local and read-only: it makes no network call, writes no file,
+does not run any reported command, and never executes Git config commands. It
+does not follow `include` paths. Values are shown, but token-like values and
+credential-bearing keys or URLs are masked before they enter the report; a
+credential is never printed. The report is capped at 40 findings, 160 characters
+per key or value, 2,000 scanned config entries and 512 KiB per file; when a cap
+is hit, `truncated` is `true` and `truncatedReason` says what was cut.
+`reportOnly: true`, `writes: false`, `executes: false` and `fixes: false` state
+the contract, and the tool description says it reports and does not fix. A
+clean repository has `findings: []` and no false alarms.
+
+Proof: `console/docs/proof/r463-git-config-guard.md`.
+
 ### Check package names before install (R458 / T183)
 
 `package_verify` is a read-only guard an agent runs before it installs

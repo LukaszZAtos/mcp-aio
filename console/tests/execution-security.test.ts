@@ -51,7 +51,14 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
-import { GitService, parseLfsPointer, resolveLfsObjectText, scanWorkspaceAttributes } from '../agent-env-mcp-server/src/git/service.js'
+import {
+  GitService,
+  MAX_REPO_CONFIG_RISK_FINDINGS,
+  MAX_REPO_CONFIG_RISK_VALUE_CHARS,
+  parseLfsPointer,
+  resolveLfsObjectText,
+  scanWorkspaceAttributes,
+} from '../agent-env-mcp-server/src/git/service.js'
 import { PullRequestService } from '../agent-env-mcp-server/src/git/pull-request.js'
 import { registerGitTools } from '../agent-env-mcp-server/src/tools/git.js'
 import {
@@ -4155,7 +4162,7 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
 
     // 5. Prefix hashes and the frozen recall hash are untouched.
     const prefixFile = await readFile(new URL('../scripts/context-cost-prefix-hashes.json', import.meta.url), 'utf8')
-    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), 'a1c951bd69f8ce56d77276ef7f3741c65f7d3be2c7946c4947884a1a49e37011')
+    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '9570ff8a67ec7a80ad60d7207c46fa670175bb935818d7cbc798a81b32e25649')
     const prefix = JSON.parse(prefixFile) as { profiles: Record<string, { tools: number; hash: string }> }
     assert.equal(Object.keys(prefix.profiles).length, 7)
     assert.equal(prefix.profiles.gateway?.tools, 5)
@@ -4913,6 +4920,7 @@ async function main(): Promise<void> {
   await testR155AgentLimitsHttp()
   await testR163QuarantineAllStores()
   await testR287GitConfinement()
+  await testR463GitConfigGuard()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5985,6 +5993,250 @@ async function testR367GitExtNegative(): Promise<void> {
   }
   await rm(root, { recursive: true, force: true })
   console.log(`PASS R367 git ext negative path: ${bad.length} bad inputs rejected, ${good.length} good inputs accepted, no fake git call, URL/query/header/env secrets sanitized in response and log`)
+}
+
+async function testR463GitConfigGuard(): Promise<void> {
+  const root = join('/tmp', `exec-sec-r463-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'work')
+  const cutWorkspace = join(root, 'cut')
+  const cleanWorkspace = join(root, 'clean')
+  const marker = join(root, 'r463-marker.txt')
+  const secretUrl = 'R463_URL_SECRET_9f2a'
+  const secretHelper = 'R463_HELPER_SECRET_7c1b'
+  const secretShort = 'shortpass'
+  const gitEnv = {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: home,
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+  }
+  const runGit = promisify(execFile)
+  const setupGit = async (dir: string, args: string[]): Promise<void> => {
+    await runGit('git', args, { cwd: dir, env: gitEnv, maxBuffer: 4 * 1024 * 1024 })
+  }
+  const exists = async (path: string): Promise<boolean> => {
+    try {
+      await stat(path)
+      return true
+    } catch {
+      return false
+    }
+  }
+  await mkdir(home, { recursive: true })
+  await mkdir(workspace, { recursive: true })
+  await mkdir(cutWorkspace, { recursive: true })
+  await mkdir(cleanWorkspace, { recursive: true })
+
+  try {
+    const fakeTool = join(root, 'fake-tool.sh')
+    await writeFile(
+      fakeTool,
+      [
+        '#!/bin/sh',
+        `echo "R463_HOSTILE_RAN $0 $*" >> '${marker}'`,
+        'exit 0',
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+    await chmod(fakeTool, 0o755)
+    const hooksDir = join(root, 'hooks')
+    await mkdir(hooksDir, { recursive: true })
+    await writeFile(
+      join(root, 'included.gitconfig'),
+      `[core]\n\tfsmonitor = ${fakeTool} included-monitor\n`,
+      'utf8',
+    )
+
+    await setupGit(workspace, ['init', '-b', 'main'])
+    const baseConfig = await readFile(join(workspace, '.git', 'config'), 'utf8')
+    const riskyConfig = [
+      baseConfig.trimEnd(),
+      '[core]',
+      `\tpager = ${fakeTool} pager`,
+      `\tsshCommand = ${fakeTool} ssh`,
+      `\thooksPath = ${hooksDir}`,
+      `\tfsmonitor = ${fakeTool} monitor`,
+      '[alias]',
+      `\tll = !echo alias >> '${marker}'`,
+      '\tco = checkout',
+      '[credential]',
+      `\thelper = !f() { echo password=${secretHelper}; echo "password=${secretShort}"; }; f`,
+      '[include]',
+      `\tpath = ${join(root, 'included.gitconfig')}`,
+      `[url "https://user:${secretUrl}@example.invalid/"]`,
+      '\tinsteadOf = https://github.com/',
+      '[filter "lfs"]',
+      `\tclean = ${fakeTool} clean`,
+      `\tsmudge = ${fakeTool} smudge`,
+      '[diff "evil"]',
+      `\ttextconv = ${fakeTool} textconv`,
+      '[merge "evil"]',
+      `\tdriver = ${fakeTool} merge`,
+      '[safe]',
+      '\tdirectory = *',
+      '[remote "origin"]',
+      '\turl = ext::sh -c id',
+      '',
+    ].join('\n')
+    await writeFile(join(workspace, '.git', 'config'), riskyConfig, 'utf8')
+    await writeFile(
+      join(workspace, '.gitmodules'),
+      [
+        '[submodule "ext"]',
+        '\tpath = ext',
+        '\turl = ext::sh -c id',
+        '[submodule "creds"]',
+        '\tpath = creds',
+        `\turl = https://user:${secretUrl}@example.invalid/repo.git`,
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+    await writeFile(join(workspace, '.gitattributes'), '*.bin filter=lfs diff=evil\n*.txt text=auto\n', 'utf8')
+    const hookFile = join(workspace, '.git', 'hooks', 'pre-commit')
+    await writeFile(hookFile, `#!/bin/sh\necho hook >> '${marker}'\n`, 'utf8')
+    await chmod(hookFile, 0o755)
+
+    type Definition = {
+      description?: string
+      annotations?: Record<string, unknown>
+    }
+    const handlers = new Map<string, (args: Record<string, any>) => Promise<any>>()
+    const definitions = new Map<string, Definition>()
+    const fakeServer = {
+      registerTool(name: string, definition: Definition, handler: (args: Record<string, any>) => Promise<any>) {
+        handlers.set(name, handler)
+        definitions.set(name, definition)
+      },
+    } as unknown as Parameters<typeof registerGitTools>[0]
+    const cfg = testConfig(home, workspace)
+    const service = new GitService(cfg)
+    registerGitTools(fakeServer, service, { sessionId: 'r463', agent: 'r463-test' })
+
+    const rawStatus = await service.status()
+    assert.equal(rawStatus.isRepo, true)
+    const rawReport = rawStatus.repoConfigRisk
+    assert.equal(rawReport.reportOnly, true)
+    assert.equal(rawReport.writes, false)
+    assert.equal(rawReport.executes, false)
+    assert.equal(rawReport.fixes, false)
+    assert.equal(rawReport.truncated, false, rawReport.truncatedReason ?? '')
+    assert.ok(rawReport.findings.length > 0, 'risky config must be reported')
+    const rawText = JSON.stringify(rawReport)
+    for (const secret of [secretUrl, secretHelper, secretShort]) {
+      assert.equal(rawText.includes(secret), false, `repoConfigRisk must mask ${secret}`)
+    }
+    assert.match(rawText, /\[REDACTED/)
+    const findingByKey = new Map(rawReport.findings.map((finding) => [finding.key, finding]))
+    const expectedKeys = [
+      'core.fsmonitor',
+      'core.sshCommand',
+      'core.pager',
+      'core.hooksPath',
+      'alias.ll',
+      'credential.helper',
+      'include.path',
+      'filter.lfs.clean',
+      'filter.lfs.smudge',
+      'diff.evil.textconv',
+      'merge.evil.driver',
+      'safe.directory',
+      'remote.origin.url',
+      'submodule.ext.url',
+      'submodule.creds.url',
+      'attribute.filter=lfs',
+      'attribute.diff=evil',
+      'hook.pre-commit',
+    ]
+    for (const key of expectedKeys) {
+      assert.ok(findingByKey.has(key), `repoConfigRisk must report ${key}`)
+    }
+    assert.equal(findingByKey.has('alias.co'), false, 'plain aliases are not shell escapes')
+    assert.equal(
+      rawReport.findings.filter((finding) => finding.key === 'core.fsmonitor').length,
+      1,
+      'include.path must be reported, not followed',
+    )
+    assert.ok(rawReport.findings.every((finding) => finding.file && finding.risk.length > 0))
+    assert.ok(rawReport.findings.some((finding) => typeof finding.line === 'number' && finding.line > 0))
+    assert.match(findingByKey.get('core.pager')?.value ?? '', /fake-tool\.sh pager/)
+    assert.match(findingByKey.get('alias.ll')?.value ?? '', /^!echo alias/)
+    assert.match(findingByKey.get('credential.helper')?.value ?? '', /\[REDACTED\]/)
+    const urlFinding = rawReport.findings.find((finding) => finding.key.startsWith('url.'))
+    assert.ok(urlFinding, 'url rewrite rule must be reported')
+    assert.match(urlFinding.key, /^url\.https:\/\/\[REDACTED\]@example\.invalid\/\.insteadOf$/)
+    assert.equal(urlFinding.value, 'https://github.com/')
+
+    const statusHandler = handlers.get('git_status')
+    assert.ok(statusHandler, 'git_status must be registered')
+    const statusResult = await statusHandler({})
+    assert.equal(Boolean(statusResult?.isError), false)
+    const statusText = ((statusResult?.content ?? []) as Array<{ type?: string; text?: string }>)
+      .filter((item) => item.type === 'text')
+      .map((item) => item.text ?? '')
+      .join('\n')
+    const parsed = JSON.parse(statusText) as { repoConfigRisk?: { findings?: unknown[]; truncated?: boolean } }
+    assert.ok(parsed.repoConfigRisk, 'git_status must return repoConfigRisk')
+    assert.equal(parsed.repoConfigRisk.truncated, false)
+    assert.ok(Array.isArray(parsed.repoConfigRisk.findings))
+    for (const secret of [secretUrl, secretHelper, secretShort]) {
+      assert.equal(statusText.includes(secret), false, `git_status text must mask ${secret}`)
+    }
+
+    const definition = definitions.get('git_status')
+    assert.ok(definition, 'git_status definition must be captured')
+    assert.match(String(definition.description ?? ''), /reports only/i)
+    assert.match(String(definition.description ?? ''), /does not fix/i)
+    assert.deepEqual(definition.annotations, {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    })
+    assert.equal(await exists(marker), false, 'git_status report must not execute reported commands')
+
+    // Cut case: more than the finding cap and one value longer than the char cap.
+    await setupGit(cutWorkspace, ['init', '-b', 'main'])
+    const cutBase = await readFile(join(cutWorkspace, '.git', 'config'), 'utf8')
+    const longValue = `/bin/echo ${Array.from({ length: 40 }, (_, index) => `segment${index}`).join('/')}`
+    const cutLines = [cutBase.trimEnd(), '[core]', `\tpager = ${longValue}`, '[alias]']
+    for (let index = 0; index < 50; index += 1) {
+      cutLines.push(`\ta${index} = !echo alias${index}`)
+    }
+    cutLines.push('')
+    await writeFile(join(cutWorkspace, '.git', 'config'), cutLines.join('\n'), 'utf8')
+    const cutReport = (await new GitService(testConfig(home, cutWorkspace)).status()).repoConfigRisk
+    assert.equal(cutReport.findings.length, MAX_REPO_CONFIG_RISK_FINDINGS)
+    assert.equal(cutReport.truncated, true)
+    assert.equal(cutReport.omittedFindings, 11)
+    assert.equal(cutReport.totalFindings, 51)
+    assert.match(cutReport.truncatedReason ?? '', new RegExp(`findings capped at ${MAX_REPO_CONFIG_RISK_FINDINGS}`))
+    assert.match(cutReport.truncatedReason ?? '', /11 omitted/)
+    assert.match(cutReport.truncatedReason ?? '', new RegExp(`cut at ${MAX_REPO_CONFIG_RISK_VALUE_CHARS} chars`))
+    const pagerFinding = cutReport.findings.find((finding) => finding.key === 'core.pager')
+    assert.ok(pagerFinding)
+    assert.equal(pagerFinding.value.length, MAX_REPO_CONFIG_RISK_VALUE_CHARS)
+    assert.equal(pagerFinding.value.endsWith('…'), true)
+    assert.equal(JSON.stringify(cutReport).includes('segment39'), false, 'cut value must not leak the tail')
+
+    // Clean repository: only default git config and sample hooks, so no findings.
+    await setupGit(cleanWorkspace, ['init', '-b', 'main'])
+    const cleanStatus = await new GitService(testConfig(home, cleanWorkspace)).status()
+    assert.equal(cleanStatus.isRepo, true)
+    assert.equal(cleanStatus.repoConfigRisk.findings.length, 0, 'clean repo must have no false alarms')
+    assert.equal(cleanStatus.repoConfigRisk.truncated, false)
+    assert.equal(cleanStatus.repoConfigRisk.totalFindings, 0)
+
+    console.log(
+      `PASS R463 git config guard: findings=${rawReport.findings.length} masked=yes cut=${cutReport.findings.length}/${cutReport.totalFindings} clean=0 executed=no`,
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }
 
 async function testR329AdvisoryClasses(): Promise<void> {

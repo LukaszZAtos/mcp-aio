@@ -91,6 +91,7 @@ const CORE_OVERRIDES: Record<string, string> = {
   submit_feedback: 'Report a blocked task, missing capability, bug or unclear documentation.',
   mcp_bridge_audit: 'Audit bridged upstreams read-only: pinned hashes, fresh or stale cached tools/list, poisoning risks and changed, added or removed tools.',
   package_verify: 'Verify package names via fixed npm or PyPI registry metadata; reports only, never installs, writes or refuses (policy gate decides).',
+  git_status: 'Return Git status plus repoConfigRisk, a read-only report of risky Git config keys; it reports only and does not fix or run them.',
 }
 
 /**

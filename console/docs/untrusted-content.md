@@ -341,7 +341,11 @@ The local tools `git_status`, `git_diff`, `git_log`, `git_branch` and `git_commi
 run git in the workspace, so R287 hardens their shared execution path in
 `console/agent-env-mcp-server/src/git/service.ts`. The pull-request service in
 `console/agent-env-mcp-server/src/git/pull-request.ts` uses the same fixed
-execution environment and flags for its git calls.
+execution environment and flags for its git calls. Since R463 / T188, `git_status`
+also returns a read-only `repoConfigRisk` report for local `.git/config`,
+`.gitmodules`, root `.gitattributes` and executable hook names; it masks
+token-like values, caps findings and text, reports includes without following
+them, and reports only (it never changes config or runs reported commands).
 
 What is isolated (R287):
 

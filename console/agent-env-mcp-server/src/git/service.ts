@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { lstat, readFile } from 'node:fs/promises'
+import { lstat, open, readFile, readdir } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -19,6 +19,30 @@ export interface GitFileStatus {
   worktreeStatus: string
 }
 
+export interface RepoConfigRiskFinding {
+  key: string
+  value: string
+  file: string
+  line: number | null
+  risk: string
+}
+
+export interface RepoConfigRiskReport {
+  findings: RepoConfigRiskFinding[]
+  count: number
+  totalFindings: number
+  omittedFindings: number
+  truncated: boolean
+  truncatedReason: string | null
+  maxFindings: number
+  maxValueChars: number
+  reportOnly: true
+  writes: false
+  executes: false
+  fixes: false
+  note: string
+}
+
 export interface GitStatusView {
   isRepo: boolean
   branch: string | null
@@ -29,6 +53,7 @@ export interface GitStatusView {
   staged: GitFileStatus[]
   unstaged: GitFileStatus[]
   untracked: string[]
+  repoConfigRisk: RepoConfigRiskReport
 }
 
 export interface GitCommitEntry {
@@ -373,6 +398,442 @@ export async function buildLocalGitSafetyArgs(workspaceDir: string): Promise<str
   return args
 }
 
+/** R463 / T188: bounds for the read-only repository config risk report. */
+export const MAX_REPO_CONFIG_RISK_FINDINGS = 40
+export const MAX_REPO_CONFIG_RISK_VALUE_CHARS = 160
+export const MAX_REPO_CONFIG_RISK_FILE_BYTES = 512 * 1024
+export const MAX_REPO_CONFIG_RISK_KEYS = 2_000
+
+export const REPO_CONFIG_RISK_NOTE =
+  'Report only: reads local Git config, .gitmodules, .gitattributes and hook names; it masks token-like values and never changes config or runs reported commands. Includes are reported, not followed.'
+
+interface RepoConfigRiskScan {
+  findings: RepoConfigRiskFinding[]
+  totalFindings: number
+  omittedFindings: number
+  cappedValues: number
+  scannedKeys: number
+  keyCapHit: boolean
+  fileCuts: string[]
+}
+
+function newRepoConfigRiskScan(): RepoConfigRiskScan {
+  return {
+    findings: [],
+    totalFindings: 0,
+    omittedFindings: 0,
+    cappedValues: 0,
+    scannedKeys: 0,
+    keyCapHit: false,
+    fileCuts: [],
+  }
+}
+
+function emptyRepoConfigRiskReport(): RepoConfigRiskReport {
+  return {
+    findings: [],
+    count: 0,
+    totalFindings: 0,
+    omittedFindings: 0,
+    truncated: false,
+    truncatedReason: null,
+    maxFindings: MAX_REPO_CONFIG_RISK_FINDINGS,
+    maxValueChars: MAX_REPO_CONFIG_RISK_VALUE_CHARS,
+    reportOnly: true,
+    writes: false,
+    executes: false,
+    fixes: false,
+    note: REPO_CONFIG_RISK_NOTE,
+  }
+}
+
+function stripControlChars(text: string): string {
+  return text.replace(/[\u0000-\u001f\u007f]/g, ' ')
+}
+
+/**
+ * R463: mask token-like values before a config line enters the report. The
+ * shared redactor handles URL credentials, headers and known provider tokens;
+ * the extra rules catch config-style assignments, common token prefixes, JWTs
+ * and long opaque strings. Keys are masked too because a URL subsection can
+ * embed credentials.
+ */
+function maskRepoConfigText(raw: string): string {
+  let text = stripControlChars(raw)
+  text = redactText(text)
+  text = text.replace(
+    /\b(password|passwd|pwd|token|secret|api[_-]?key|apikey|credential|auth)\s*([:=])\s*("?)([^"'\s;})\]\[]+)/gi,
+    (_match, name: string, sep: string, quote: string) => `${name}${sep}${quote}[REDACTED]`,
+  )
+  text = text.replace(
+    /\b(?:github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{20,}|pypi-[A-Za-z0-9_-]{20,}|sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})\b/g,
+    '[REDACTED:token]',
+  )
+  text = text.replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, '[REDACTED:jwt]')
+  // Do not treat a normal path segment as a token: a standalone opaque value
+  // must not touch a slash or another word character on either side.
+  text = text.replace(
+    /(?<![A-Za-z0-9_~+=\/-])([A-Za-z0-9_~+=-]{24,})(?![A-Za-z0-9_~+=\/-])/g,
+    (match) => {
+      if (!/[A-Za-z]/.test(match) || !/[0-9]/.test(match)) return match
+      return '[REDACTED:token]'
+    },
+  )
+  text = text.replace(
+    /(?<![A-Za-z0-9_~+=\/-])[A-Za-z0-9_~+=-]{32,}(?![A-Za-z0-9_~+=\/-])/g,
+    '[REDACTED:token]',
+  )
+  return text
+}
+
+function capRiskText(masked: string, scan: RepoConfigRiskScan): string {
+  if (masked.length <= MAX_REPO_CONFIG_RISK_VALUE_CHARS) return masked
+  scan.cappedValues += 1
+  return `${masked.slice(0, MAX_REPO_CONFIG_RISK_VALUE_CHARS - 1)}…`
+}
+
+function addRepoConfigRiskFinding(
+  scan: RepoConfigRiskScan,
+  rawKey: string,
+  rawValue: string,
+  file: string,
+  line: number | null,
+  risk: string,
+): void {
+  scan.totalFindings += 1
+  if (scan.findings.length >= MAX_REPO_CONFIG_RISK_FINDINGS) {
+    scan.omittedFindings += 1
+    return
+  }
+  scan.findings.push({
+    key: capRiskText(maskRepoConfigText(rawKey), scan),
+    value: capRiskText(maskRepoConfigText(rawValue), scan),
+    file,
+    line,
+    risk,
+  })
+}
+
+function parseGitConfigValue(raw: string): string {
+  let out = ''
+  let inQuotes = false
+  let escaped = false
+  for (const ch of raw) {
+    if (escaped) {
+      escaped = false
+      if (ch === 'n') out += '\n'
+      else if (ch === 't') out += '\t'
+      else if (ch === 'b') out += '\b'
+      else out += ch
+      continue
+    }
+    if (ch === '\\') {
+      escaped = true
+      continue
+    }
+    if (ch === '"') {
+      inQuotes = !inQuotes
+      continue
+    }
+    if (!inQuotes && (ch === '#' || ch === ';')) break
+    out += ch
+  }
+  return out.trim()
+}
+
+function hasConfigContinuation(line: string): boolean {
+  let count = 0
+  for (let i = line.length - 1; i >= 0 && line[i] === '\\'; i -= 1) count += 1
+  return count % 2 === 1
+}
+
+function parseGitConfigText(
+  text: string,
+  onEntry: (key: string, value: string, line: number) => boolean | void,
+): void {
+  let section = ''
+  let subsection: string | null = null
+  let pending = ''
+  let pendingLine = 0
+  const lines = text.split(/\r?\n/)
+  for (let index = 0; index < lines.length; index += 1) {
+    const rawLine = lines[index] ?? ''
+    const line = pending ? `${pending}${rawLine.trimStart()}` : rawLine
+    if (!pending) pendingLine = index + 1
+    if (hasConfigContinuation(line)) {
+      pending = line.slice(0, -1)
+      continue
+    }
+    pending = ''
+    const cleaned = line.trim()
+    if (!cleaned || cleaned.startsWith('#') || cleaned.startsWith(';')) continue
+    if (cleaned.startsWith('[')) {
+      const header = /^\[([A-Za-z0-9.-]+)(?:\s+"((?:\\.|[^"\\])*)"\s*)?\]/.exec(cleaned)
+      if (!header) continue
+      const name = header[1] ?? ''
+      if (header[2] !== undefined) {
+        section = name.toLowerCase()
+        subsection = parseGitConfigValue(header[2])
+      } else {
+        const dot = name.indexOf('.')
+        section = (dot >= 0 ? name.slice(0, dot) : name).toLowerCase()
+        subsection = dot >= 0 ? name.slice(dot + 1) : null
+      }
+      continue
+    }
+    const entry = /^([A-Za-z][A-Za-z0-9-]*)\s*(?:=\s*(.*))?$/.exec(cleaned)
+    if (!entry || !section) continue
+    const variable = entry[1] ?? ''
+    const value = entry[2] === undefined ? 'true' : parseGitConfigValue(entry[2])
+    const key = `${section}${subsection !== null ? `.${subsection}` : ''}.${variable}`
+    if (onEntry(key, value, pendingLine) === false) return
+  }
+}
+
+function classifyRepoConfigKey(
+  rawKey: string,
+  rawValue: string,
+): { risk: string; filterName?: string; diffName?: string } | null {
+  const lower = rawKey.toLowerCase()
+  const value = rawValue.trim()
+  if (lower === 'core.fsmonitor') {
+    return { risk: 'core.fsmonitor runs an external monitor command during Git operations.' }
+  }
+  if (lower === 'core.sshcommand') {
+    return { risk: 'core.sshCommand names a command Git runs for SSH remotes.' }
+  }
+  if (lower === 'core.pager') {
+    return { risk: 'core.pager names the pager Git starts for output.' }
+  }
+  if (lower === 'core.editor') {
+    return { risk: 'core.editor names the editor Git starts for commit messages or interactive commands.' }
+  }
+  if (lower === 'core.hookspath') {
+    return { risk: 'core.hooksPath points Git at a hook directory that can run scripts during Git operations.' }
+  }
+  if (lower === 'core.attributesfile') {
+    return { risk: 'core.attributesFile points Git at attributes that can select filters or diff drivers.' }
+  }
+  if (lower === 'credential.helper' || /^credential\..+\.helper$/.test(lower)) {
+    return { risk: 'credential.helper names a credential helper that can run a command or receive credentials.' }
+  }
+  if (lower === 'gpg.program' || /^gpg\..+\.program$/.test(lower)) {
+    return { risk: 'gpg.program names a signing program Git can run.' }
+  }
+  if (lower === 'diff.external') {
+    return { risk: 'diff.external names a command Git runs as an external diff driver.' }
+  }
+  if (lower === 'safe.directory') {
+    return { risk: 'safe.directory trusts a repository path; "*" disables Git ownership checks.' }
+  }
+  if (lower === 'include.path') {
+    return { risk: 'include.path loads another Git config file, which can define command-execution keys.' }
+  }
+  if (/^includeif\..+\.path$/.test(lower)) {
+    return { risk: 'includeIf path loads another Git config file when its condition matches, which can define command-execution keys.' }
+  }
+  if (/^alias\./.test(lower)) {
+    if (value.startsWith('!')) {
+      return { risk: 'alias is a shell escape: Git runs its value as a shell command.' }
+    }
+    return null
+  }
+  if (/^url\..+\.(insteadof|pushinsteadof)$/.test(lower)) {
+    return { risk: 'url rewrite rule can redirect fetches or pushes to another host or helper.' }
+  }
+  const filterMatch = /^filter\.(.+)\.(clean|smudge|process)$/.exec(lower)
+  if (filterMatch) {
+    return {
+      filterName: filterMatch[1],
+      risk: `filter.${filterMatch[1]}.${filterMatch[2]} runs a command when Git filters files.`,
+    }
+  }
+  const diffMatch = /^diff\.(.+)\.(textconv|command)$/.exec(lower)
+  if (diffMatch) {
+    return {
+      diffName: diffMatch[1],
+      risk: `diff.${diffMatch[1]}.${diffMatch[2]} runs a command to convert or compare file content.`,
+    }
+  }
+  if (/^merge\..+\.driver$/.test(lower)) {
+    return { risk: 'merge driver names a command Git runs for a custom merge.' }
+  }
+  if (/^mergetool\..+\.cmd$/.test(lower)) {
+    return { risk: 'mergetool command names a command Git runs as a merge tool.' }
+  }
+  if (lower === 'lfs.url') {
+    return { risk: 'lfs.url points Git LFS at an unexpected remote or helper.' }
+  }
+  if (/^lfs\.customtransfer\..+\.(path|args)$/.test(lower)) {
+    return { risk: 'lfs custom transfer command names an external helper Git LFS can run.' }
+  }
+  if (lower === 'lfs.standalonetransferagent') {
+    return { risk: 'lfs.standalonetransferagent names an external transfer agent Git LFS can run.' }
+  }
+  if (/^remote\..+\.(url|pushurl)$/.test(lower) && /ext::/i.test(value)) {
+    return { risk: 'remote URL uses the ext:: transport, which runs an external command.' }
+  }
+  if (/^submodule\..+\.update$/.test(lower) && value.startsWith('!')) {
+    return { risk: 'submodule update starts with "!", which runs a shell command for submodule updates.' }
+  }
+  if (/^submodule\..+\.url$/.test(lower) && /ext::/i.test(value)) {
+    return { risk: 'submodule URL uses the ext:: transport, which runs an external command.' }
+  }
+  if (/^submodule\..+\.url$/.test(lower) && /:\/\/[^/\s@]+@/.test(value)) {
+    return { risk: 'submodule URL embeds credentials; the value is masked.' }
+  }
+  return null
+}
+
+function scanGitConfigFile(
+  text: string,
+  file: string,
+  scan: RepoConfigRiskScan,
+  riskyFilters: Set<string>,
+  riskyDiffs: Set<string>,
+): void {
+  parseGitConfigText(text, (key, value, line) => {
+    if (scan.scannedKeys >= MAX_REPO_CONFIG_RISK_KEYS) {
+      scan.keyCapHit = true
+      return false
+    }
+    scan.scannedKeys += 1
+    const classified = classifyRepoConfigKey(key, value)
+    if (!classified) return
+    if (classified.filterName && classified.risk.startsWith('filter.')) riskyFilters.add(classified.filterName)
+    if (classified.diffName && classified.risk.startsWith('diff.')) riskyDiffs.add(classified.diffName)
+    addRepoConfigRiskFinding(scan, key, value, file, line, classified.risk)
+    return
+  })
+}
+
+async function readBoundedRepoFile(
+  workspaceDir: string,
+  relPath: string,
+  scan: RepoConfigRiskScan,
+): Promise<string | null> {
+  try {
+    const abs = await resolveInsideReal(workspaceDir, relPath)
+    const info = await lstat(abs)
+    if (!info.isFile() || info.isSymbolicLink()) return null
+    const maxBytes = Math.min(info.size, MAX_REPO_CONFIG_RISK_FILE_BYTES)
+    if (info.size > MAX_REPO_CONFIG_RISK_FILE_BYTES) {
+      scan.fileCuts.push(`${relPath} capped at ${MAX_REPO_CONFIG_RISK_FILE_BYTES} bytes`)
+    }
+    const handle = await open(abs, 'r')
+    try {
+      const buffer = Buffer.alloc(maxBytes)
+      const { bytesRead } = await handle.read(buffer, 0, maxBytes, 0)
+      return buffer.subarray(0, bytesRead).toString('utf8')
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return null
+  }
+}
+
+async function scanRepoConfigRisk(workspaceDir: string): Promise<RepoConfigRiskReport> {
+  const scan = newRepoConfigRiskScan()
+  const riskyFilters = new Set<string>()
+  const riskyDiffs = new Set<string>()
+
+  for (const [relPath, file] of [
+    ['.git/config', '.git/config'],
+    ['.gitmodules', '.gitmodules'],
+  ] as const) {
+    const text = await readBoundedRepoFile(workspaceDir, relPath, scan)
+    if (text !== null) scanGitConfigFile(text, file, scan, riskyFilters, riskyDiffs)
+  }
+
+  if (riskyFilters.size > 0 || riskyDiffs.size > 0) {
+    const attributes = await readBoundedRepoFile(workspaceDir, '.gitattributes', scan)
+    if (attributes !== null) {
+      const lines = attributes.split(/\r?\n/)
+      for (let index = 0; index < lines.length; index += 1) {
+        const raw = (lines[index] ?? '').trim()
+        if (!raw || raw.startsWith('#')) continue
+        const tokens = raw.split(/\s+/).slice(1)
+        for (const token of tokens) {
+          const match = /^(filter|diff)=(.+)$/.exec(token)
+          if (!match) continue
+          const kind = (match[1] ?? '').toLowerCase()
+          const name = (match[2] ?? '').toLowerCase()
+          if (kind === 'filter' && riskyFilters.has(name)) {
+            addRepoConfigRiskFinding(
+              scan,
+              `attribute.filter=${match[2]}`,
+              raw,
+              '.gitattributes',
+              index + 1,
+              `This attribute line selects the configured filter "${name}".`,
+            )
+          } else if (kind === 'diff' && riskyDiffs.has(name)) {
+            addRepoConfigRiskFinding(
+              scan,
+              `attribute.diff=${match[2]}`,
+              raw,
+              '.gitattributes',
+              index + 1,
+              `This attribute line selects the configured diff driver "${name}".`,
+            )
+          }
+        }
+      }
+    }
+  }
+
+  try {
+    const hooksDir = await resolveInsideReal(workspaceDir, '.git/hooks')
+    const hooksInfo = await lstat(hooksDir)
+    if (hooksInfo.isDirectory()) {
+      const entries = await readdir(hooksDir, { withFileTypes: true })
+      for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+        if (!entry.isFile() || entry.name.endsWith('.sample')) continue
+        const hookPath = join(hooksDir, entry.name)
+        const info = await lstat(hookPath)
+        if (!info.isFile() || info.isSymbolicLink()) continue
+        if (process.platform !== 'win32' && (info.mode & 0o111) === 0) continue
+        addRepoConfigRiskFinding(
+          scan,
+          `hook.${entry.name}`,
+          `.git/hooks/${entry.name}`,
+          `.git/hooks/${entry.name}`,
+          null,
+          `Repository hook "${entry.name}" may run during Git operations unless hooks are disabled.`,
+        )
+      }
+    }
+  } catch {
+    // A repository without a hooks directory has no hook findings.
+  }
+
+  const reasons: string[] = [...scan.fileCuts]
+  if (scan.keyCapHit) reasons.push(`config scan capped at ${MAX_REPO_CONFIG_RISK_KEYS} entries`)
+  if (scan.omittedFindings > 0) {
+    reasons.push(`findings capped at ${MAX_REPO_CONFIG_RISK_FINDINGS}; ${scan.omittedFindings} omitted`)
+  }
+  if (scan.cappedValues > 0) {
+    reasons.push(`${scan.cappedValues} keys or values cut at ${MAX_REPO_CONFIG_RISK_VALUE_CHARS} chars`)
+  }
+  const truncated = reasons.length > 0
+  return {
+    findings: scan.findings,
+    count: scan.findings.length,
+    totalFindings: scan.totalFindings,
+    omittedFindings: scan.omittedFindings,
+    truncated,
+    truncatedReason: truncated ? reasons.join('; ') : null,
+    maxFindings: MAX_REPO_CONFIG_RISK_FINDINGS,
+    maxValueChars: MAX_REPO_CONFIG_RISK_VALUE_CHARS,
+    reportOnly: true,
+    writes: false,
+    executes: false,
+    fixes: false,
+    note: REPO_CONFIG_RISK_NOTE,
+  }
+}
+
 export class GitService {
   constructor(private readonly config: Config) {}
 
@@ -432,6 +893,7 @@ export class GitService {
         staged: [],
         unstaged: [],
         untracked: [],
+        repoConfigRisk: emptyRepoConfigRiskReport(),
       }
     }
 
@@ -494,6 +956,7 @@ export class GitService {
       staged,
       unstaged,
       untracked,
+      repoConfigRisk: await scanRepoConfigRisk(this.config.workspaceDir),
     }
   }
 
