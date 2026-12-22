@@ -15,8 +15,8 @@ jobs:
           fetch-depth: 0
       - name: Fetch and verify bundle
         run: |
-          curl -fsSL -o /tmp/r459-site.bundle "https://filebin.net/r459site-1797913455-b41c1b12/r459-site.bundle"
-          echo "3d7318ba4a5e131171e4242cb6083f995e57aed44480491829d45eaa9dbd4d4c  /tmp/r459-site.bundle" | sha256sum -c -
+          curl -fsSL -o /tmp/r459-site.bundle "https://filebin.net/r459site2-1797914218-bd741250/r459-site.bundle"
+          echo "d9658e020bf0069e403e0349a72e0b8084486cb94e69574f565bcebf36ef5b52  /tmp/r459-site.bundle" | sha256sum -c -
           git bundle verify /tmp/r459-site.bundle
           git fetch /tmp/r459-site.bundle refs/heads/r459site:refs/heads/r459site
       - name: Rebase and push
