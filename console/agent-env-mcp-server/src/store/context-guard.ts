@@ -133,6 +133,9 @@ const CACHE_EXEMPT_TOOLS = new Set([
   'goal_resume_brief',
   'artifact_read',
   'artifact_grep',
+  // R450: fs_read keeps its own per-session mtime+SHA-256 read-once guard;
+  // a short-lived result cache could serve bytes after the file changed.
+  'fs_read',
   // These report the state of a tree, a zone or a site at this moment; a cached
   // copy would say "clean" right after a write. Roadmap A5 and A6.
   'pr_prepare',

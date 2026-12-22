@@ -191,11 +191,11 @@ fits the job:
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `gateway` | Hosts with a small context budget, or hosts that use routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
 | `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
-| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 71953 | 17989 | 7440 |
-| `orchestrator` | Multi-step work across tasks and agents | 57 | 1 | 115885 | 28972 | 11206 |
+| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 72742 | 18186 | 7440 |
+| `orchestrator` | Multi-step work across tasks and agents | 57 | 1 | 116674 | 29169 | 11206 |
 | `research` | Research: search, RAG, web and sources | 180 | 1 | 307954 | 76989 | 37407 |
 | `ops` | Operations, hosting and governance | 227 | 1 | 389522 | 97381 | 46105 |
-| `full` | Only when a host really needs everything | 382 | 1 | 654053 | 163514 | 76629 |
+| `full` | Only when a host really needs everything | 382 | 1 | 654842 | 163711 | 76629 |
 
 Numbers are measured from the real `/mcp` `tools/list` on 2026-12-21; token
 estimate is `ceil(jsonChars / 4)`. Reproduce with

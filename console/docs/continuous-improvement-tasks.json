@@ -1126,7 +1126,7 @@
     {
       "round": 40,
       "planned": 12,
-      "landed": 0,
+      "landed": 1,
       "tasks": [
         {
           "taskIds": [
@@ -1181,8 +1181,8 @@
           "r": "R450",
           "class": "metadata/adopt",
           "planned": true,
-          "status": "planned",
-          "summary": "Read-once fs_read: optional content-hash guard returns unchanged true with no body when the file hash matches, plus optional compact head/tail mode with the full file left in the artifact store; adds 0 tools",
+          "status": "landed",
+          "summary": "Read-once fs_read: optional sha256 content-hash guard returns unchanged true with no body when the same read is unchanged in this session (per-session mtime+SHA-256 metadata cache, no stale hits), plus optional compact head/tail mode with the full file in the artifact store; default read unchanged; adds 0 tools",
           "tests": [
             "unchanged file returns unchanged true and no body when the sent sha256 matches",
             "compact mode keeps the complete original in the artifact store and says how to read it",

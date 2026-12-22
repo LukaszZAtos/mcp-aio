@@ -17,15 +17,15 @@
     },
     "coding": {
       "tools": 40,
-      "tokens": 20559,
-      "bytes": 71963,
-      "hash": "ac9a4fd7e286e2d7044c8fbdf192dbbc1b08208c16aec7cc0d6a5680a964487f"
+      "tokens": 20759,
+      "bytes": 72752,
+      "hash": "c8e528f1b1d8f695ef02690a75f3b57e9e65ba08044ae0ccb27804d8156e20a3"
     },
     "orchestrator": {
       "tools": 57,
-      "tokens": 32913,
-      "bytes": 115899,
-      "hash": "6838e61194dede72bdfc304ce9cfa5d93067db74d495cb1bbf9ab461a4f4f130"
+      "tokens": 33113,
+      "bytes": 116688,
+      "hash": "cb56af08263833b5fefd484e9f8e1de61ae6681223bf7971050313e09c0531c0"
     },
     "research": {
       "tools": 180,
@@ -41,9 +41,9 @@
     },
     "full": {
       "tools": 382,
-      "tokens": 187409,
-      "bytes": 654069,
-      "hash": "17326dcb7b5a2dc4d3091038771f273f879628a54237362ae5aaad22ce700bd7"
+      "tokens": 187609,
+      "bytes": 654858,
+      "hash": "3302340f9d534aef125644606bb65b6b8be50db4cdc64ee9935b82e7aa1f5ae7"
     }
   }
 }

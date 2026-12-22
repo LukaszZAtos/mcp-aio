@@ -2785,7 +2785,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "70a83a926861c107d774027e41c31cfa58821c6394fabc16c9d4b3cb454578e8",
+      "hash": "74d31e62af6f7697abb02436ec8588c2c8087c090c0b74afbc7957cac5f9008a",
       "tools": [
         {
           "name": "artifact_delete",
@@ -3542,6 +3542,10 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "compact": {
+                "description": "Return head/tail key lines and store the full file in the artifact store for artifact_read and artifact_grep.",
+                "type": "boolean"
+              },
               "endLine": {
                 "description": "Minimum value: 1. Maximum value: 9007199254740991.",
                 "maximum": 9007199254740991,
@@ -3562,6 +3566,11 @@
                 ],
                 "type": "string"
               },
+              "sha256": {
+                "description": "Last full-file SHA-256 (hex or sha256:<hex>); if unchanged in this session, returns unchanged:true with no body. Maximum length: 80.",
+                "maxLength": 80,
+                "type": "string"
+              },
               "startLine": {
                 "description": "Minimum value: 1. Maximum value: 9007199254740991.",
                 "maximum": 9007199254740991,
@@ -3578,25 +3587,67 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": {},
             "properties": {
+              "artifactGrep": {
+                "type": "string"
+              },
+              "artifactId": {
+                "type": "string"
+              },
+              "artifactRead": {
+                "type": "string"
+              },
+              "artifactUri": {
+                "type": "string"
+              },
+              "bodyOmitted": {
+                "type": "boolean"
+              },
+              "compact": {
+                "type": "boolean"
+              },
               "content": {
+                "type": "string"
+              },
+              "contentId": {
                 "type": "string"
               },
               "endLine": {
                 "type": "number"
               },
+              "message": {
+                "type": "string"
+              },
+              "omittedLines": {
+                "type": "number"
+              },
               "path": {
                 "type": "string"
+              },
+              "savedChars": {
+                "type": "number"
+              },
+              "savedEstimatedTokens": {
+                "type": "number"
               },
               "scope": {
                 "type": "string"
               },
+              "sha256": {
+                "type": "string"
+              },
               "startLine": {
+                "type": "number"
+              },
+              "totalBytes": {
                 "type": "number"
               },
               "totalLines": {
                 "type": "number"
               },
               "truncated": {
+                "type": "boolean"
+              },
+              "unchanged": {
                 "type": "boolean"
               }
             },
@@ -6356,7 +6407,7 @@
     },
     "orchestrator": {
       "count": 57,
-      "hash": "721ae7020f7bcce70789a51f55da1931d96ff318ada47093694c361cf2d31ed9",
+      "hash": "29c99c87f5fd74e3c70a8635fc09aed8ac26ecb7ec653703138ecc9d1e578cb4",
       "tools": [
         {
           "name": "archive_read",
@@ -7496,6 +7547,10 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "compact": {
+                "description": "Return head/tail key lines and store the full file in the artifact store for artifact_read and artifact_grep.",
+                "type": "boolean"
+              },
               "endLine": {
                 "description": "Minimum value: 1. Maximum value: 9007199254740991.",
                 "maximum": 9007199254740991,
@@ -7516,6 +7571,11 @@
                 ],
                 "type": "string"
               },
+              "sha256": {
+                "description": "Last full-file SHA-256 (hex or sha256:<hex>); if unchanged in this session, returns unchanged:true with no body. Maximum length: 80.",
+                "maxLength": 80,
+                "type": "string"
+              },
               "startLine": {
                 "description": "Minimum value: 1. Maximum value: 9007199254740991.",
                 "maximum": 9007199254740991,
@@ -7532,25 +7592,67 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": {},
             "properties": {
+              "artifactGrep": {
+                "type": "string"
+              },
+              "artifactId": {
+                "type": "string"
+              },
+              "artifactRead": {
+                "type": "string"
+              },
+              "artifactUri": {
+                "type": "string"
+              },
+              "bodyOmitted": {
+                "type": "boolean"
+              },
+              "compact": {
+                "type": "boolean"
+              },
               "content": {
+                "type": "string"
+              },
+              "contentId": {
                 "type": "string"
               },
               "endLine": {
                 "type": "number"
               },
+              "message": {
+                "type": "string"
+              },
+              "omittedLines": {
+                "type": "number"
+              },
               "path": {
                 "type": "string"
+              },
+              "savedChars": {
+                "type": "number"
+              },
+              "savedEstimatedTokens": {
+                "type": "number"
               },
               "scope": {
                 "type": "string"
               },
+              "sha256": {
+                "type": "string"
+              },
               "startLine": {
+                "type": "number"
+              },
+              "totalBytes": {
                 "type": "number"
               },
               "totalLines": {
                 "type": "number"
               },
               "truncated": {
+                "type": "boolean"
+              },
+              "unchanged": {
                 "type": "boolean"
               }
             },
@@ -41797,7 +41899,7 @@
     },
     "full": {
       "count": 382,
-      "hash": "60c8115ace3e85137995ef3582b597f43c8b7b03cf0fcd0bbefe882cbeb754fb",
+      "hash": "deb639a7be008fb0160e8fd813383ed95bad4223c250e3d508c7f68aefd3b13d",
       "tools": [
         {
           "name": "agent_activity",
@@ -52413,6 +52515,10 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "compact": {
+                "description": "Return head/tail key lines and store the full file in the artifact store for artifact_read and artifact_grep.",
+                "type": "boolean"
+              },
               "endLine": {
                 "description": "Minimum value: 1. Maximum value: 9007199254740991.",
                 "maximum": 9007199254740991,
@@ -52433,6 +52539,11 @@
                 ],
                 "type": "string"
               },
+              "sha256": {
+                "description": "Last full-file SHA-256 (hex or sha256:<hex>); if unchanged in this session, returns unchanged:true with no body. Maximum length: 80.",
+                "maxLength": 80,
+                "type": "string"
+              },
               "startLine": {
                 "description": "Minimum value: 1. Maximum value: 9007199254740991.",
                 "maximum": 9007199254740991,
@@ -52449,25 +52560,67 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": {},
             "properties": {
+              "artifactGrep": {
+                "type": "string"
+              },
+              "artifactId": {
+                "type": "string"
+              },
+              "artifactRead": {
+                "type": "string"
+              },
+              "artifactUri": {
+                "type": "string"
+              },
+              "bodyOmitted": {
+                "type": "boolean"
+              },
+              "compact": {
+                "type": "boolean"
+              },
               "content": {
+                "type": "string"
+              },
+              "contentId": {
                 "type": "string"
               },
               "endLine": {
                 "type": "number"
               },
+              "message": {
+                "type": "string"
+              },
+              "omittedLines": {
+                "type": "number"
+              },
               "path": {
                 "type": "string"
+              },
+              "savedChars": {
+                "type": "number"
+              },
+              "savedEstimatedTokens": {
+                "type": "number"
               },
               "scope": {
                 "type": "string"
               },
+              "sha256": {
+                "type": "string"
+              },
               "startLine": {
+                "type": "number"
+              },
+              "totalBytes": {
                 "type": "number"
               },
               "totalLines": {
                 "type": "number"
               },
               "truncated": {
+                "type": "boolean"
+              },
+              "unchanged": {
                 "type": "boolean"
               }
             },

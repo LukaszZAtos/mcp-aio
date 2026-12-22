@@ -23,7 +23,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -1234,6 +1234,124 @@ async function main(): Promise<void> {
     } finally {
       await rm(unitDir, { recursive: true, force: true })
     }
+
+    // 10b. R450 / T175: read-once guard and compact head/tail mode.
+    const r450Lines: string[] = []
+    for (let i = 1; i <= 120; i += 1) {
+      r450Lines.push(
+        i === 58
+          ? `R450 line ${i}: R450_NEEDLE_42 payload=${'x'.repeat(60)}`
+          : `R450 line ${i}: payload=${'x'.repeat(60)}`,
+      )
+    }
+    const r450Text = `${r450Lines.join('\n')}\n`
+    const r450Path = join(workspace, 'r450.txt')
+    await writeFile(r450Path, r450Text, 'utf8')
+    const expectedSha = createHash('sha256').update(r450Text, 'utf8').digest('hex')
+    const firstRead = await callTool(agentAToken, 'profile=full&session=r450-once', 'fs_read', { path: 'r450.txt' })
+    assert.equal(firstRead.result.isError, undefined, firstRead.text)
+    const firstJson = firstRead.result.structuredContent as Record<string, any>
+    assert.equal(firstJson.content, r450Text)
+    assert.equal(firstJson.sha256, expectedSha, 'fs_read must return the full-file SHA-256')
+    assert.equal(firstJson.contentId, `sha256:${expectedSha}`)
+    assert.equal(firstJson.unchanged, undefined, 'default read stays a full body')
+
+    const secondRead = await callTool(agentAToken, 'profile=full&session=r450-once', 'fs_read', {
+      path: 'r450.txt',
+      sha256: firstJson.sha256,
+    })
+    assert.equal(secondRead.result.isError, undefined, secondRead.text)
+    const secondJson = secondRead.result.structuredContent as Record<string, any>
+    assert.equal(secondJson.unchanged, true, 'matching sha256 in the same session returns unchanged')
+    assert.equal(secondJson.bodyOmitted, true)
+    assert.equal(secondJson.content, undefined, 'unchanged read sends no body')
+    assert.equal(secondJson.sha256, firstJson.sha256)
+    assert.equal(secondJson.contentId, firstJson.contentId)
+    assert.equal(secondRead.text.includes('R450 line 58'), false, 'unchanged read must not repeat file bytes')
+    assert.ok(secondRead.text.length < firstRead.text.length / 5, 'unchanged note must be much smaller than the body')
+
+    // The cache is per session: the same hash in another session does not skip the body.
+    const otherSession = await callTool(agentAToken, 'profile=full&session=r450-other', 'fs_read', {
+      path: 'r450.txt',
+      sha256: firstJson.sha256,
+    })
+    const otherJson = otherSession.result.structuredContent as Record<string, any>
+    assert.equal(otherJson.unchanged, undefined, 'another session must not reuse this session cache')
+    assert.equal(otherJson.content, r450Text)
+
+    // Honest check: change bytes, keep the same size and restore the old mtime.
+    const beforeChange = await stat(r450Path)
+    const modifiedText = r450Text.replace('R450_NEEDLE_42', 'R450_NEEDLE_99')
+    assert.equal(Buffer.byteLength(modifiedText, 'utf8'), Buffer.byteLength(r450Text, 'utf8'))
+    await writeFile(r450Path, modifiedText, 'utf8')
+    await utimes(r450Path, beforeChange.atime, beforeChange.mtime)
+    const changedRead = await callTool(agentAToken, 'profile=full&session=r450-once', 'fs_read', {
+      path: 'r450.txt',
+      sha256: firstJson.sha256,
+    })
+    const changedJson = changedRead.result.structuredContent as Record<string, any>
+    assert.equal(changedJson.unchanged, undefined, 'hash check must catch a same-size mtime-restored change')
+    assert.equal(changedJson.content, modifiedText)
+    assert.notEqual(changedJson.sha256, firstJson.sha256)
+    assert.ok(changedRead.text.includes('R450_NEEDLE_99'))
+
+    const fullAgain = await callTool(agentAToken, 'profile=full&session=r450-once', 'fs_read', { path: 'r450.txt' })
+    const fullAgainJson = fullAgain.result.structuredContent as Record<string, any>
+    assert.equal(fullAgainJson.content, modifiedText, 'omitting sha256 still reads the full file')
+
+    // Compact mode returns head/tail key lines and stores the complete file.
+    const compactRead = await callTool(agentAToken, 'profile=full&session=r450-compact', 'fs_read', {
+      path: 'r450.txt',
+      compact: true,
+    })
+    assert.equal(compactRead.result.isError, undefined, compactRead.text)
+    const compactJson = compactRead.result.structuredContent as Record<string, any>
+    assert.equal(compactJson.compact, true)
+    assert.equal(compactJson.sha256, createHash('sha256').update(modifiedText, 'utf8').digest('hex'))
+    assert.ok(compactJson.content.includes('R450 line 1:'), 'compact mode keeps the head lines')
+    assert.ok(compactJson.content.includes('R450 line 120:'), 'compact mode keeps the tail lines')
+    assert.equal(compactJson.content.includes('R450_NEEDLE_99'), false, 'middle lines stay out of the compact preview')
+    assert.ok(compactJson.omittedLines > 0)
+    assert.match(String(compactJson.content), /lines omitted; full file available with artifact_read or artifact_grep/)
+    assert.match(String(compactJson.artifactId), /^art_[a-f0-9]{16}$/)
+    assert.equal(compactJson.artifactUri, `agentenv://artifacts/${compactJson.artifactId}`)
+    assert.ok(String(compactJson.artifactRead).includes('artifact_read'))
+    assert.ok(String(compactJson.artifactGrep).includes('artifact_grep'))
+
+    const artifactRead = await callTool(agentAToken, 'profile=full&session=r450-compact', 'artifact_read', {
+      artifactId: compactJson.artifactId,
+      offsetLine: 1,
+      limitLines: 500,
+    })
+    assert.equal(artifactRead.result.isError, undefined, artifactRead.text)
+    const artifactReadJson = envelopeOf(artifactRead)
+    assert.ok(String(artifactReadJson.content).includes('R450_NEEDLE_99'), 'artifact_read returns the complete original')
+    assert.ok(String(artifactReadJson.content).includes('R450 line 120:'), 'artifact_read returns the last line')
+    const artifactGrep = await callTool(agentAToken, 'profile=full&session=r450-compact', 'artifact_grep', {
+      artifactId: compactJson.artifactId,
+      pattern: 'R450_NEEDLE_99',
+    })
+    assert.equal(artifactGrep.result.isError, undefined, artifactGrep.text)
+    const artifactGrepJson = envelopeOf(artifactGrep)
+    assert.equal(artifactGrepJson.totalMatches, 1, 'artifact_grep finds the omitted middle line')
+    assert.equal((artifactGrepJson.matches as Array<Record<string, any>>)[0]?.lineNumber, 58)
+
+    const compactAgain = await callTool(agentAToken, 'profile=full&session=r450-compact', 'fs_read', {
+      path: 'r450.txt',
+      compact: true,
+      sha256: compactJson.sha256,
+    })
+    const compactAgainJson = compactAgain.result.structuredContent as Record<string, any>
+    assert.equal(compactAgainJson.unchanged, true, 'unchanged compact read returns no preview body')
+    assert.equal(compactAgainJson.content, undefined)
+    assert.equal(compactAgainJson.artifactId, compactJson.artifactId, 'unchanged compact read names the existing artifact')
+    const fullFromCompact = await callTool(agentAToken, 'profile=full&session=r450-compact', 'fs_read', {
+      path: 'r450.txt',
+      sha256: compactJson.sha256,
+    })
+    const fullFromCompactJson = fullFromCompact.result.structuredContent as Record<string, any>
+    assert.equal(fullFromCompactJson.unchanged, undefined, 'a full request after compact still gets the body')
+    assert.equal(fullFromCompactJson.content, modifiedText)
 
     // 11. R180: a trace log larger than the read budget is read from the tail
     // and trimmed, not loaded whole. The catalog still answers 200 with the same

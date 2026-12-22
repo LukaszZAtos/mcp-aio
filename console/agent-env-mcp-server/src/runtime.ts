@@ -139,6 +139,7 @@ import { ProcessManager } from './runtime/processes.js'
 import { AgentControlStore, checkDailyLimits } from './store/agent-control.js'
 import { AppStore } from './store/apps.js'
 import { ArtifactSpillStore } from './store/artifacts.js'
+import { FileReadSessionCache } from './store/file-read-cache.js'
 import { AutomationStore } from './store/automations.js'
 import { bridgedNativeToolName, buildBridgedToolZodSchema, McpBridgeService } from './store/bridge.js'
 import { UpstreamStore, type UpstreamStoreOptions, type UpstreamTarget } from './federation/store.js'
@@ -299,6 +300,7 @@ export interface UnifiedStores {
   dojoScheduler: DojoScheduleStore
   goals: GoalStore
   artifacts: ArtifactSpillStore
+  fileReadCache: FileReadSessionCache
   contextGuard: ContextGuardService
   optimizationJournal: OptimizationJournalStore
   continuousImprovement: ContinuousImprovementStore
@@ -1144,6 +1146,7 @@ export async function createUnifiedStores(
   const sweeperPrioritizer = new SweeperAndPrioritizerStore(cfg.home)
   const complianceBrainstorming = new ComplianceAndBrainstormingStore(join(cfg.home, 'compliance-brainstorming.json'))
   const coordinationHub = new AgentCoordinationAndEnvHubStore(join(cfg.home, 'agent-coordination-hub.json'))
+  const fileReadCache = new FileReadSessionCache()
 
   options?.startupPhase?.('setup')
   await Promise.all([
@@ -1276,6 +1279,7 @@ export async function createUnifiedStores(
     dojoScheduler,
     goals,
     artifacts,
+    fileReadCache,
     contextGuard,
     optimizationJournal,
     continuousImprovement,
@@ -3428,6 +3432,10 @@ export function buildMcpServerInstance(
   registerWebTools(server, stores.config)
   registerWorkspaceTools(server, stores.config, {
     clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
+    context,
+    artifacts: stores.artifacts,
+    secrets: stores.secrets,
+    readCache: stores.fileReadCache,
   })
   registerSymbolTools(server, stores.config)
   registerTimeTools(server)

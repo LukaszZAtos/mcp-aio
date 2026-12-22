@@ -217,11 +217,72 @@ unit-test directory in `finally`. Host client flows (Claude Code, VS Code) are
 not run here; check on your side that a host reading `resource_link` follows
 `resources/read` and that a host without resources shows the fallback text.
 
+## Read-once and compact fs_read (R450 / T175)
+
+`fs_read` keeps its default full-body response and adds two optional arguments
+(no new tool; the registry stays at 382 tools in 52 groups):
+
+| Argument | Type | Required | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `sha256` | string, ≤80 | no | | Last full-file hash from `fs_read`, as 64 hex or `sha256:<hex>`; unchanged returns no body |
+| `compact` | boolean | no | `false` | Head/tail key lines; the full file is stored in the artifact store |
+
+Every `fs_read` response now carries `sha256` (SHA-256 of the full UTF-8 file
+content) and `contentId` (`sha256:<hex>`), even for an explicit `startLine` /
+`endLine` range, so the caller has the hash for the next guard call. Omitting
+`sha256` keeps the old behaviour and returns the requested full content.
+
+With `sha256`:
+
+- the server stats the file, reads the current bytes and computes the full-file
+  SHA-256 on every call;
+- if this session already served the same shape (full file, the same line
+  range, or compact) and the mtime, size and SHA-256 still match, it returns
+  `{unchanged: true, bodyOmitted: true, sha256, contentId, message}` with no
+  `content` field; a compact repeat also carries the existing `artifactId`;
+- a changed file, a different line range or mode, a fresh session, or a
+  missing/evicted cache entry returns a normal body with the new hash;
+- the metadata cache is in memory per session (`FileReadSessionCache`), stores
+  no file bodies, and is bounded (128 sessions, 200 entries per session); the
+  generic 30-second Context Guard read cache exempts `fs_read`, so it cannot
+  serve bytes after a file changed.
+
+With `compact: true`:
+
+- the preview keeps the first 20 and last 10 lines of the requested slice
+  (the full file when no range is given), with an explicit omitted-line note;
+- `ArtifactSpillStore` keeps the complete original (redacted with stored
+  secrets, owner-scoped, deduplicated by owner + SHA-256, 24 h TTL and the
+  existing size/count caps), and the response names `artifactId`, `artifactUri`,
+  `artifactRead`, `artifactGrep`, `omittedLines`, `totalBytes`, `savedChars` and
+  `savedEstimatedTokens`;
+- read or grep the rest with the existing `artifact_read` and `artifact_grep`
+  tools; a full `fs_read` without `sha256` (or a different shape) still returns
+  the complete body.
+
+Measured on a small offline example (120-line, 11,784-byte TypeScript file,
+full-profile modern `tools/call`, real response text measured with
+`gpt-tokenizer` `r50k_base@4.1.2`):
+
+| Call | Response bytes | Measured tokens | Saving vs first read |
+| --- | ---: | ---: | ---: |
+| first full `fs_read` | 12,616 | 2,881 | — |
+| repeat with matching `sha256` | 601 | 283 | 2,598 tokens (90.2%) |
+| `compact: true` | 4,022 | 1,107 | 1,774 tokens (61.6%) |
+
+The full file is still available in the compact artifact (line 58 needle found by
+`artifact_grep`, and complete text returned by `artifact_read` in
+`console/tests/large-results.test.ts`). Proof and method:
+`console/docs/proof/r450-fs-read-once.md`.
+
 ## Token impact and counting
 
-No tool, schema, description or annotation changed. The tool catalogue stays
-at 382 tools in 52 groups; the gateway profile stays at five tools and 2,533
-measured schema tokens, and the `tools/list` snapshot hash is unchanged. The
-tokens of a small tool result are unchanged; an over-limit result is replaced
-by the short envelope (about 3 KB with both previews) plus one `resource_link`
-block, and the full text lives in the artifact instead of the context.
+R86 itself changed no tool, schema, description or annotation. The tool
+catalogue stays at 382 tools in 52 groups; the gateway profile stays at five
+tools and 2,533 measured schema tokens, and the `tools/list` snapshot hash is
+unchanged for R86. R450 later changes the `fs_read` schema and description (see
+the read-once section above) and deliberately re-pins the snapshot and prefix
+hashes. The tokens of a small tool result are unchanged except for the new
+`sha256` and `contentId` fields; an over-limit result is replaced by the short
+envelope (about 3 KB with both previews) plus one `resource_link` block, and
+the full text lives in the artifact instead of the context.

@@ -1,4 +1,5 @@
-import { rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { rm, stat } from 'node:fs/promises'
 import { relative } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -7,11 +8,28 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 
 import type { Config } from '../config.js'
 import { readTextFile, resolveInsideReal, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
+import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
+import type { ArtifactSpillStore } from '../store/artifacts.js'
+import { FileReadSessionCache } from '../store/file-read-cache.js'
 
 export interface WorkspaceToolOptions {
   /** R159: client roots from `roots/list`, an additional allowlist next to the workspace. */
   clientRoots?: () => string[]
+  /** R450: runtime context, artifact store and secrets used by compact fs_read. */
+  context?: { sessionId: string; agent: string; ownerId?: string | null; artifactOperator?: boolean }
+  artifacts?: ArtifactSpillStore
+  secrets?: { rawValues(): Promise<string[]> }
+  readCache?: FileReadSessionCache
+}
+
+const COMPACT_HEAD_LINES = 20
+const COMPACT_TAIL_LINES = 10
+
+function normalizeSha256(value: string): string | null {
+  const trimmed = value.trim().toLowerCase()
+  const hex = trimmed.startsWith('sha256:') ? trimmed.slice(7) : trimmed
+  return /^[a-f0-9]{64}$/.test(hex) ? hex : null
 }
 
 /** Resolve a path inside the configured root first, then any client root. */
@@ -37,6 +55,7 @@ async function resolveWorkspaceTarget(
 }
 
 export function registerWorkspaceTools(server: McpServer, config: Config, options?: WorkspaceToolOptions): void {
+  const localReadCache = new FileReadSessionCache()
   server.registerTool(
     'fs_list',
     {
@@ -66,12 +85,22 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
     'fs_read',
     {
       title: 'Read a file inside workspace or sandbox',
-      description: 'Read text contents of a file with optional line range.',
+      description:
+        'Read text contents of a file with optional line range, a SHA-256 unchanged guard and a compact head/tail mode that keeps the full file in the artifact store.',
       inputSchema: z.object({
         path: z.string().min(1).max(500),
         scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
         startLine: z.number().int().min(1).optional(),
         endLine: z.number().int().min(1).optional(),
+        sha256: z
+          .string()
+          .max(80)
+          .optional()
+          .describe('Last full-file SHA-256 (hex or sha256:<hex>); if unchanged in this session, returns unchanged:true with no body.'),
+        compact: z
+          .boolean()
+          .optional()
+          .describe('Return head/tail key lines and store the full file in the artifact store for artifact_read and artifact_grep.'),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -80,6 +109,8 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
         const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
         const content = await readTextFile(target)
         if (content === null) return fail(`File "${args.path}" not found.`)
+        const info = await stat(target).catch(() => null)
+        if (!info) return fail(`File "${args.path}" not found.`)
         // R338: a trailing newline ends the last line; it is not an extra
         // empty line. Empty files have zero lines. An explicit range keeps
         // the old line-slice form without a trailing newline.
@@ -91,6 +122,149 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
         const end = Math.min(totalLines, args.endLine ?? totalLines)
         const hasExplicitRange = args.startLine !== undefined || args.endLine !== undefined
         const slice = hasExplicitRange ? lines.slice(start - 1, end).join('\n') : content
+        const fullSha256 = createHash('sha256').update(content, 'utf8').digest('hex')
+        const contentId = `sha256:${fullSha256}`
+        const totalBytes = Buffer.byteLength(content, 'utf8')
+        const sessionId = options?.context?.sessionId ?? 'local'
+        const agent = options?.context?.agent ?? 'unknown'
+        const ownerId = options?.context?.ownerId ?? null
+        const readCache = options?.readCache ?? localReadCache
+        const cacheKey = `${args.scope}\0${target}`
+        const compact = args.compact === true
+        const servedMode: 'full' | 'compact' | 'range' = compact
+          ? 'compact'
+          : hasExplicitRange
+            ? 'range'
+            : 'full'
+        let guardSha: string | null = null
+        if (args.sha256 !== undefined) {
+          guardSha = normalizeSha256(args.sha256)
+          if (!guardSha) {
+            return fail(`sha256 must be a 64-character hex SHA-256 hash or contentId "sha256:<hex>" (got "${args.sha256.slice(0, 80)}").`)
+          }
+        }
+
+        // R450: read-once guard. The cache is per session and stores metadata
+        // only; the current file is stat'ed, read and hashed on every call, so
+        // a changed file is never answered from stale cache data.
+        if (guardSha !== null) {
+          const cached = readCache.get(sessionId, cacheKey)
+          const sameShape =
+            cached !== null &&
+            cached.served === servedMode &&
+            (servedMode !== 'range' || (cached.startLine === start && cached.endLine === end))
+          const sameFile =
+            cached !== null &&
+            cached.sha256 === fullSha256 &&
+            cached.mtimeMs === info.mtimeMs &&
+            cached.size === info.size
+          if (guardSha === fullSha256 && sameShape && sameFile && cached) {
+            return withResultLimit(
+              okJson({
+                scope: args.scope,
+                path: args.path,
+                totalLines,
+                startLine: start,
+                endLine: end,
+                truncated: false,
+                unchanged: true,
+                bodyOmitted: true,
+                sha256: fullSha256,
+                contentId,
+                message: 'Unchanged since last read in this session; body omitted. Omit sha256 to read in full.',
+                ...(cached.artifactId
+                  ? {
+                      artifactId: cached.artifactId,
+                      artifactUri: `agentenv://artifacts/${cached.artifactId}`,
+                      artifactRead: `artifact_read({ artifactId: "${cached.artifactId}", offsetLine: 1, limitLines: 120 })`,
+                      artifactGrep: `artifact_grep({ artifactId: "${cached.artifactId}", pattern: "<text to find>" })`,
+                    }
+                  : {}),
+              }),
+              config.maxOutputChars,
+            )
+          }
+        }
+
+        // R450: compact head/tail mode. The full original is stored as an
+        // immutable artifact; artifact_read and artifact_grep read it later.
+        if (compact) {
+          if (!options?.artifacts) return fail('Compact mode needs the artifact store, which is not available in this server configuration.')
+          const selectedLines = lines.slice(start - 1, end)
+          const compactBudget = COMPACT_HEAD_LINES + COMPACT_TAIL_LINES
+          let preview: string
+          let omittedLines = 0
+          if (selectedLines.length <= compactBudget) {
+            preview = selectedLines.join('\n')
+          } else {
+            const head = selectedLines.slice(0, COMPACT_HEAD_LINES)
+            const tail = selectedLines.slice(-COMPACT_TAIL_LINES)
+            omittedLines = selectedLines.length - compactBudget
+            preview = `${head.join('\n')}\n… [${omittedLines} lines omitted; full file available with artifact_read or artifact_grep] …\n${tail.join('\n')}`
+          }
+          const secretValues = options.secrets ? await options.secrets.rawValues().catch(() => []) : []
+          const storedContent = secretValues.length > 0 ? redactText(content, secretValues) : content
+          const spilled = await options.artifacts.spill({
+            tool: 'fs_read',
+            sessionId,
+            agent,
+            ownerId,
+            argsPreview: JSON.stringify({ scope: args.scope, path: args.path, compact: true }),
+            content: storedContent,
+            inlineCharsReturned: preview.length,
+          })
+          const artifact = spilled.artifact
+          const artifactUri = `agentenv://artifacts/${artifact.id}`
+          const artifactRead = `artifact_read({ artifactId: "${artifact.id}", offsetLine: 1, limitLines: 120 })`
+          const artifactGrep = `artifact_grep({ artifactId: "${artifact.id}", pattern: "<text to find>" })`
+          readCache.remember(sessionId, cacheKey, {
+            sha256: fullSha256,
+            contentId,
+            mtimeMs: info.mtimeMs,
+            size: info.size,
+            totalLines,
+            totalBytes,
+            served: 'compact',
+            startLine: start,
+            endLine: end,
+            artifactId: artifact.id,
+          })
+          return withResultLimit(
+            okJson({
+              scope: args.scope,
+              path: args.path,
+              totalLines,
+              startLine: start,
+              endLine: end,
+              truncated: false,
+              compact: true,
+              content: preview,
+              omittedLines,
+              sha256: fullSha256,
+              contentId,
+              artifactId: artifact.id,
+              artifactUri,
+              artifactRead,
+              artifactGrep,
+              totalBytes: artifact.totalBytes,
+              savedChars: artifact.savedChars,
+              savedEstimatedTokens: artifact.savedEstimatedTokens,
+            }),
+            config.maxOutputChars,
+          )
+        }
+
+        readCache.remember(sessionId, cacheKey, {
+          sha256: fullSha256,
+          contentId,
+          mtimeMs: info.mtimeMs,
+          size: info.size,
+          totalLines,
+          totalBytes,
+          served: servedMode,
+          startLine: start,
+          endLine: end,
+        })
         // R86: never cut here. The runtime stores the complete slice as an
         // artifact with resource_link when it exceeds the inline limit.
         return withResultLimit(
@@ -102,6 +276,8 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
             endLine: end,
             truncated: false,
             content: slice,
+            sha256: fullSha256,
+            contentId,
           }),
           config.maxOutputChars,
         )
