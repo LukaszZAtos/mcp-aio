@@ -3,7 +3,7 @@
 Date: 2026-12-19. Base: `main` at `9f1be7a6` (pulled and rebased before the
 push; conflict in `console/CHANGELOG.md` resolved by keeping upstream entries
 plus this one, and the generated scan proof was refreshed after rebase).
-Version stays 0.1.72 with 388 tools in 52 groups, 88 suites, 7 profiles
+Version stays 0.1.72 with 390 tools in 52 groups, 88 suites, 7 profiles
 and 20 hosts. No threshold, ranking, limit, tool surface, eval set, version,
 `src/` file or `console/p3/` change. R243, R245, R251 and R252 in-progress
 areas were not edited.
@@ -97,11 +97,11 @@ areas were not edited.
 - `cd console && npm run lint` — exit 0.
 - `cd console && npm run build` — exit 0 (client and server bundles written).
 - `cd console && npm run security:scan` — exit 0: `high=0 medium=82 files=316
-  packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
+  packages=393 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
   poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
   surfaceManifest=match` (rerun after the rebase; the report file is in the
   commit).
-- `MCP_AIO_DIR="$PWD" npm run check:facts` — exit 0: 0.1.72, 388 tools in 52
+- `MCP_AIO_DIR="$PWD" npm run check:facts` — exit 0: 0.1.72, 390 tools in 52
   groups, 88 test suites, 7 client profiles (local checkout).
 - `cd agent-env-mcp-server && npm test` — exit 0: 557 passed, 0 failed.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0: every link, anchor

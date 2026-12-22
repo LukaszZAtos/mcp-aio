@@ -23,7 +23,7 @@
   returns `tokenBudgets` (admin only), with localized text in all six
   languages (`en`, `pl`, `de`, `es`, `fr`, `uk`), 8 themes, axe 0 and
   horizontal overflow 0 at 1024 and 390 px.
-- Version stays **0.1.72**, **388 tools / 52 groups / 88 suites**, no new MCP
+- Version stays **0.1.72**, **390 tools / 52 groups / 88 suites**, no new MCP
   tools, no new dependency, no gate threshold changes, no `npm publish`, tag
   or force push.
 
@@ -152,10 +152,10 @@ All gates were run after the changes:
 - `npx tsx tests/token-budget.test.ts` in `console/`: exit 0.
 - full `npm test` in `console/`: exit 0 (88 suites).
 - `npm run security:scan` in `console/`: exit 0 (`high=0 medium=74 files=293
-  packages=391`).
+  packages=393`).
 - `npm test` in `agent-env-mcp-server/`: exit 0 (`build`, `test:gate`,
   `verify:registry`, `verify:docs`, `smoke`: **557 passed, 0 failed**).
-- `npm run check:facts` in root: exit 0 (`0.1.72`, 388 tools in 52 groups,
+- `npm run check:facts` in root: exit 0 (`0.1.72`, 390 tools in 52 groups,
   88 suites, 7 profiles).
 - `npm run verify:docs` in `agent-env-mcp-server/`: exit 0 (29 files, links,
   claims, reference, console, meta and release checks; all cited paths exist).

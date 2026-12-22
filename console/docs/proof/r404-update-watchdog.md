@@ -190,9 +190,9 @@ network call (its `fetch` override throws) and does not wait 12 hours. Output:
 - `npx tsx scripts/r404-update-watchdog-dry-run.mts` passed all three R404 runs.
 - `npm run i18n:gate` passed (`115 UI files + server files, 101 allowlisted
   texts, 4 allowlisted paths`).
-- `npm run security:scan` passed (`high=0 medium=113 files=379 packages=391`),
+- `npm run security:scan` passed (`high=0 medium=113 files=379 packages=393`),
   and `npm run verify:generated` passed (`11/11 artifacts fresh`).
-- `npm run check:facts` passed (`0.1.75 with 388 tools in 52 groups, 20 hosts,
+- `npm run check:facts` passed (`0.1.75 with 390 tools in 52 groups, 20 hosts,
   88 test suites, 7 client profiles`).
 - `npm run verify:docs` passed (all links, anchors, numbers and unpublished
   versions agree).

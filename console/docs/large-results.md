@@ -223,7 +223,7 @@ not run here; check on your side that a host reading `resource_link` follows
 ## Read-once and compact fs_read (R450 / T175)
 
 `fs_read` keeps its default full-body response and adds two optional arguments
-(no new tool; the registry stays at 388 tools in 52 groups):
+(no new tool; the registry stays at 390 tools in 52 groups):
 
 | Argument | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -281,7 +281,7 @@ The full file is still available in the compact artifact (line 58 needle found b
 ## Token impact and counting
 
 R86 itself changed no tool, schema, description or annotation. The tool
-catalogue stays at 388 tools in 52 groups; the gateway profile stays at five
+catalogue stays at 390 tools in 52 groups; the gateway profile stays at five
 tools and 2,533 measured schema tokens, and the `tools/list` snapshot hash is
 unchanged for R86. R450 later changes the `fs_read` schema and description (see
 the read-once section above) and deliberately re-pins the snapshot and prefix

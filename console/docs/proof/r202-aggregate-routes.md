@@ -88,7 +88,7 @@ Uruchomione na końcowym drzewie (2026-12-18):
 - `console`: pełne `npm test` (88 suit, w tym `self-improvement.test.ts` z
   produktem i ROI, `large-results.test.ts` i `usage-learning.test.ts`) — exit 0.
 - `console`: `npm run security:scan` — exit 0, `high=0 medium=74 files=288
-  packages=391`.
+  packages=393`.
 - `agent-env-mcp-server`: `PORT=39876 npm test` — exit 0 (557 passed,
   0 failed, w tym `verify:docs`).
 - `agent-env-mcp-server`: `npm run verify:docs` — exit 0 (29 files).

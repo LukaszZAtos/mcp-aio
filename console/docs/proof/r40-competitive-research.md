@@ -14,14 +14,14 @@ Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, starting commit `7256afa
 
 Next in order: T178 / R453 compaction faithfulness blind set (4.0, no tool, SAFE-PARALLEL), T179 / R454 memory consolidation and conflict report (3.9, 1 tool, MEMORY), T180 / R455 accessibility snapshot mode (3.8, no tool), T181 / R456 upstream bridge audit (3.7, 1 tool), T182 / R457 rubric evaluation (3.6, 1 tool), T183 / R458 package existence guard (3.5, 1 tool), T184 / R459 federated GitHub MCP recipe (3.3, no tool, SAFE-PARALLEL). Owner decisions: T185 / R460 web search adapter (4.1), T186 / R461 live docs lookup (3.8), T187 / R462 opt-in automatic session capture (3.5).
 
-Total: 15 candidates; 12 planned build-queue tasks add about 9 MCP tools (382 to about 391) over existing groups, 5 planned tasks change no tool, and 3 owner decisions add 0 MCP tools unless approved (web search +1, docs +2).
+Total: 15 candidates; 12 planned build-queue tasks add about 9 MCP tools (382 to about 393) over existing groups, 5 planned tasks change no tool, and 3 owner decisions add 0 MCP tools unless approved (web search +1, docs +2).
 
 ## What was read on 2026-12-22
 
 | Source | What was read | Date |
 | --- | --- | --- |
 | [Glama](https://glama.ai/), [Glama best list](https://glama.ai/mcp/best), [Glama best memory](https://glama.ai/mcp/best/memory), [Glama best observability](https://glama.ai/mcp/best/observability) | 149,555 servers, 77,240 connectors, 2,173,749 MCP tools, last indexed 2026-12-21; memory page (6,505 candidates; basic-memory 17 MCP tools; MCP Memory Service 29 MCP tools; codebase-memory-mcp 17 MCP tools; Graphify 13 MCP tools; AgentMemory 31,032 stars); observability page (Sentry 86 MCP tools, Nightingale 42, Radar 25, Prometheus 6); best list category picks and browser debugging entry. | read 2026-12-22 |
-| [PulseMCP directory](https://www.pulsemcp.com/servers?sort=popular-30-days-desc) | 21,388 servers updated daily; submissions paused while ingestion is reworked; top visitors Notion 1.6m, Zapier 995k, Supabase 667k; Playwright MCP 21.7m visitors/month top popular entry in search result. | read 2026-12-22 |
+| [PulseMCP directory](https://www.pulsemcp.com/servers?sort=popular-30-days-desc) | 21,390 servers updated daily; submissions paused while ingestion is reworked; top visitors Notion 1.6m, Zapier 995k, Supabase 667k; Playwright MCP 21.7m visitors/month top popular entry in search result. | read 2026-12-22 |
 | [best-of-mcp-servers](https://github.com/tolkonepiu/best-of-mcp-servers) | 620 servers, 2.6M combined stars, 37 categories, updated weekly. | read 2026-12-22 |
 | [mcp.so rankings](https://mcp.so/rankings/servers) | Top 100 names Playwright MCP, GitHub MCP, Figma Context and Chrome DevTools MCP first. | read 2026-12-22 |
 | [aianytime hosted-server test](https://aianytime.net/blog/awesome-mcp-servers) | Snapshot 2026-12-21: 858 hosted servers checked, 407 answered without credentials, median server about 2,300 tokens, heaviest 10% hold 72% of tool tokens. | read 2026-12-22 |

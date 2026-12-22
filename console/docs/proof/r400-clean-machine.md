@@ -63,8 +63,8 @@ OK env: fresh HOME; no AGENT_ENV_* variables were inherited; runtime env has 0 A
 OK package: mcp-aio-console-0.1.75.tgz (78 files, 4700 kB) installed as mcp-aio-console@0.1.75 from the tarball; entry is inside the clean install folder
 OK hosts none present: setup detected no host; listed 20 candidates and wrote nothing
 OK mcp initialize: handshake completed: server=io.github.LukaszZAtos/agent-env version=0.1.75 protocol=2025-06-18
-OK tools/list: 388 tools
-OK tool groups: env_overview reports 52 groups; tools/list returns 388 tools in 52 groups
+OK tools/list: 390 tools
+OK tool groups: env_overview reports 52 groups; tools/list returns 390 tools in 52 groups
 OK memory write: memory_set saved key=clean-machine/zero-config
 OK memory search: memory_search found key=clean-machine/zero-config back (hits=1)
 OK state folder: .agent-env was created in the new HOME without a manual step (23 files, 1 memory file(s); env_overview roots.home matches)
@@ -112,7 +112,7 @@ Found in the fresh empty home:
   `detectedHost=null`, 20 candidates listed, home still empty.
 - The installed stdio server started with no host and no `AGENT_ENV_*`
   variable. `initialize` completed with `io.github.LukaszZAtos/agent-env`
-  `0.1.75` protocol `2025-06-18`; `tools/list` returned **388 tools**;
+  `0.1.75` protocol `2025-06-18`; `tools/list` returned **390 tools**;
   `env_overview` listed **52 tool groups**.
 - `memory_set` saved `clean-machine/zero-config` and `memory_search` found it
   back (`hits=1`, matching key).
@@ -160,8 +160,8 @@ OK env: fresh HOME; no AGENT_ENV_* variables were inherited; runtime env has 0 A
 OK package: mcp-aio-console-0.1.75.tgz (78 files, 4698 kB) installed as mcp-aio-console@0.1.75 from the tarball; entry is inside the clean install folder
 OK hosts none present: setup detected no host; listed 20 candidates and wrote nothing
 OK mcp initialize: handshake completed: server=io.github.LukaszZAtos/agent-env version=0.1.75 protocol=2025-06-18
-OK tools/list: 388 tools
-OK tool groups: env_overview reports 52 groups; tools/list returns 388 tools in 52 groups
+OK tools/list: 390 tools
+OK tool groups: env_overview reports 52 groups; tools/list returns 390 tools in 52 groups
 OK memory write: memory_set saved key=clean-machine/zero-config
 OK memory search: memory_search found key=clean-machine/zero-config back (hits=1)
 OK state folder: .agent-env was created in the new HOME without a manual step (23 files, 1 memory file(s); env_overview roots.home matches)
@@ -190,11 +190,11 @@ Local gates for R400:
 - `npm run lint` (console): exit 0 (`tsc --noEmit`)
 - `npm run build` (console): exit 0
 - `npm run verify:docs` (`agent-env-mcp-server`): exit 0
-- `MCP_AIO_DIR=. npm run check:facts` (root): exit 0, 0.1.75 with 388 tools in
+- `MCP_AIO_DIR=. npm run check:facts` (root): exit 0, 0.1.75 with 390 tools in
   52 groups, 20 hosts, 88 suites, 7 profiles
 - `npm run verify:generated` (console): exit 0, 9/9 artifacts fresh
 - `npm run security:scan` (console, after rebase): exit 0, high=0 medium=112
-  files=375 packages=391 surfacePin=match surfaceManifest=match
+  files=375 packages=393 surfacePin=match surfaceManifest=match
 - `npm run i18n:gate` (console): exit 0
 - New script: `node console/scripts/clean-machine.mjs`: exit 0, 11 passed,
   0 failed, temp removed; `--json` exit 0 with valid JSON summary on stdout.

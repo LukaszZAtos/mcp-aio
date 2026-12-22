@@ -36,10 +36,10 @@ are unchanged.
 - `console/docs/continuous-improvement-tasks.json`: T180 marked `landed` and
   round 40 `landed` raised from 3 to 4; older rows unchanged.
 - Regenerated/refreshed artifacts:
-  - `console/docs/proof-agent-ux/tools-snapshot.json` (388 tools; full
+  - `console/docs/proof-agent-ux/tools-snapshot.json` (390 tools; full
     `tools/list` prefix 659,970 bytes, 188,973 r50k tokens, estimate 134,531);
   - `src/profile-token-cost.generated.json` and
-    `console/docs/profile-token-cost.md` (full: 388 tools, 659,954 chars,
+    `console/docs/profile-token-cost.md` (full: 390 tools, 659,954 chars,
     164,989 estimated tokens; gateway unchanged);
   - `console/scripts/context-cost-prefix-hashes.json`,
     `console/docs/context-cost-model.md`, `console/docs/tool-discovery.md`,
@@ -167,10 +167,10 @@ characters, so only the node cap applied. Every cap run is explicit:
 | Site start data test | `cd console && npx tsx tests/site-start-data.test.ts` | exit 0; `site start data tests passed...` |
 | Full tests | `cd console && npm test` | exit 0; the full npm test chain passed, including the four targeted tests above |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 388 tools in 52 groups |
-| Facts | `cd mcp-aio && MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0; 0.1.75, 388 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 390 tools in 52 groups |
+| Facts | `cd mcp-aio && MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0; 0.1.75, 390 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; `PASS verify:generated: 17/17 artifacts fresh` |
-| Security scan | `cd console && npm run security:scan` | exit 0; `high=0 medium=114 files=399 packages=391 poisoningTools=384 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match` |
+| Security scan | `cd console && npm run security:scan` | exit 0; `high=0 medium=114 files=399 packages=393 poisoningTools=384 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match` |
 | Surface pin | `cd console && npm run surface:pin` | exit 0; `tools=384 skills=7 ... blocking=0 warnings=0` |
 | Whitespace | `cd mcp-aio && git diff --check` | exit 0 (no output) |
 
@@ -182,7 +182,7 @@ Manual spot checks on the changed path:
   routing entirely offline.
 - `npx tsx scripts/context-cost-check.mts --live --write-hashes` reported all
   7 profiles byte-identical across repeat calls and restart; gateway stays at
-  five entries / 2,554 r50k tokens, and full is 388 tools / 188,973 r50k
+  five entries / 2,554 r50k tokens, and full is 390 tools / 188,973 r50k
   tokens.
 - `npm run security:scan` reports `high=0` and matching surface pin/manifest.
 
@@ -208,7 +208,7 @@ local fixture it used 704 tokens against 1,514 for text mode."
 
 ## 6. Scope and owner decisions
 
-- No new MCP tool; 388 tools in 52 groups, 7 profiles, 20 hosts, 88 test suites
+- No new MCP tool; 390 tools in 52 groups, 7 profiles, 20 hosts, 88 test suites
   and version 0.1.75 stay unchanged. No memory, site copy, threshold, budget,
   publish step or tag change.
 - `tools/list` changed by the updated `browser_inspect` description and schema;

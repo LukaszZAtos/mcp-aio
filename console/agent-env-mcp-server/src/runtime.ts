@@ -3438,7 +3438,7 @@ export function buildMcpServerInstance(
     secrets: stores.secrets,
     readCache: stores.fileReadCache,
   })
-  registerSymbolTools(server, stores.config)
+  registerSymbolTools(server, stores.config, stores.git)
   registerTimeTools(server)
   registerDocumentTools(server, stores.config)
   registerGitTools(server, stores.git, context)

@@ -3,7 +3,7 @@
 **Date:** 2026-12-19 (R283)
 **Base commit:** `163585b3` (`main` after R280/T73; R276/T70 is `4ed2eb53` and
 `b4c71bd1`)
-**Facts:** console 0.1.72; 388 tools / 52 groups / 88 suites / 7 profiles / 20
+**Facts:** console 0.1.72; 390 tools / 52 groups / 88 suites / 7 profiles / 20
 hosts / 6 languages. No version bump, no new MCP tool, no new suite, no limit
 change, no change to `console/agent-env-mcp-server/src/lib/fsx.ts` semantics.
 
@@ -90,7 +90,7 @@ Run from `console/` unless shown otherwise:
 - `npm run lint` (`tsc --noEmit`) — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (all links, anchors,
   numbers and versions match).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (`0.1.72 with 388 tools
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (`0.1.72 with 390 tools
   in 52 groups, 88 test suites, 7 client profiles`).
 
 ## Changes
@@ -117,7 +117,7 @@ with failure, 13 in progress at the read.
   source file (`Source files scanned` 319 -> 320, lines 173284 -> 173617), so
   the generated `console/docs/proof-security/dependency-scan.md` no longer
   matched the working tree. `npm run security:scan` refreshed the report
-  (`high=0 medium=84 files=320 packages=391`, exit 0). The refreshed report is
+  (`high=0 medium=84 files=320 packages=393`, exit 0). The refreshed report is
   in the follow-up commit.
 - `Server startup and memory gate` failed on cold-start time only:
   `coldStartMs=683.20 (limit 675)` (5 samples: 717.59, 683.2, 680.78, 679,

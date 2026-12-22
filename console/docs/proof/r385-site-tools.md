@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Repository `LukaszZAtos/mcp-aio`, branch `main`. Work
 started from `4f1e45b7` and was rebased onto the latest `main` before commit.
-Version stays **0.1.73** (no bump, publish, tag or force push). **388 tools in
+Version stays **0.1.73** (no bump, publish, tag or force push). **390 tools in
 52 groups**, **88 suites**, 7 client profiles, thresholds and limits stay
 unchanged.
 
@@ -16,14 +16,14 @@ by hand:
 
 - `scripts/lib/tools-catalog.mjs` parses `TOOL_GROUPS` in
   `console/agent-env-mcp-server/src/tools/env.ts` (the same source
-  `scripts/check-facts.mjs` counts to 388 tools in 52 groups) for every group,
+  `scripts/check-facts.mjs` counts to 390 tools in 52 groups) for every group,
   its order and its tool names.
 - The one-line summaries are the server's own tool titles from
   `console/docs/proof-agent-ux/tools-snapshot.json` (`profiles.full.tools`);
   the first sentence of the snapshot description is the fallback. A registry
   tool without a summary fails generation instead of shipping a blank line.
 - `scripts/tools-catalog.mjs` writes the file
-  (`388 tools in 52 groups, 385 group entries`) and `--check` fails when it is
+  (`390 tools in 52 groups, 385 group entries`) and `--check` fails when it is
   stale. The root `build` script runs it before `build-id --check`; the file is
   excluded from the site build id because the build rewrites it, the same rule
   as `src/release-history.generated.json`. It is also a `verify:generated`
@@ -55,7 +55,7 @@ closure.
   (`src/i18n/copy/lazy-{en,pl,de,es,fr,uk}.ts`), with real translations and no
   English fallback. The empty state is a plain `role="status"` paragraph that
   names the query. The result counter is a polite live region and shows
-  distinct tools (`52 groups · 388 tools`), matching the heading despite the
+  distinct tools (`52 groups · 390 tools`), matching the heading despite the
   385 group entries caused by a small number of tools that sit in more than one
   group.
 - Keyboard: the search input has a visible focus ring and label, Tab reaches
@@ -77,13 +77,13 @@ catalogues, the lazy import and absence of hand-kept tool names, all six lazy
 copy shapes and translations, and the gate red/green cases. One test adds
 `fake_r385_tool` to a copy of the registry and snapshot: the generated file
 changes to 383 tool entries / 52 groups / 386 group entries with the fake summary, and the
-gate reports the count mismatch against `check:facts` (388 tools / 52 groups).
+gate reports the count mismatch against `check:facts` (390 tools / 52 groups).
 A stale generated file is also rejected.
 
 ### Red fake-mismatch output
 
 Temporarily added `fake_r385_tool` to `src/tools-catalog.generated.json`
-(383 tool entries, 386 group entries) while `check:facts` still counted 388 tools in 52
+(383 tool entries, 386 group entries) while `check:facts` still counted 390 tools in 52
 groups, then ran `node scripts/check-release-sync.mjs` (never committed):
 
 ```text
@@ -100,7 +100,7 @@ Exit code 1. Restored the file with `node scripts/tools-catalog.mjs`
 ```text
 ok   CHANGELOG.md latest 0.1.73 (2026-12-20) is not newer than the site footer 0.1.73 (product 0.1.73)
 ok   history contains last two CHANGELOG entries: 0.1.73, 0.1.72
-ok   tools catalogue matches check:facts: 388 tools in 52 groups (385 group entries)
+ok   tools catalogue matches check:facts: 390 tools in 52 groups (385 group entries)
 ok   site tool count and context cost match check:facts (74 releases from CHANGELOG.md)
 Site release sync: PASS
 ```
@@ -148,7 +148,7 @@ requests. The EN 375 px and 1024 px screenshots were inspected
   Typing `fs_grep` opens `files` with the tool and its summary; the empty
   query `zzzz-no-such-tool` gives **0** groups, a visible plain empty state
   that names the query, and translated copy (not the English fallback) in
-  every non-EN language. The heading and counter show 388 tools and 52 groups.
+  every non-EN language. The heading and counter show 390 tools and 52 groups.
 - **Keyboard:** focus the search input, Tab lands on the first native
   `<summary>`, Enter opens that group and shows its tool rows.
 - **Axe:** `axe-core` run directly on `#tool-catalog` with no rules filtered,
@@ -168,15 +168,15 @@ requests. The EN 375 px and 1024 px screenshots were inspected
 | --- | --- |
 | Root `bun run build` | PASS — generated catalogue, release history, build id, `check-budget: within budget`; initial JS 98,691 B gzip |
 | Root `bun run typecheck` | PASS |
-| Root `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — 0.1.73, 388 tools / 52 groups, 88 suites, 7 profiles; `catalog 388 tools in 52 groups` |
-| `node scripts/tools-catalog.mjs --check` | PASS — `388 tools in 52 groups, 385 entries` |
+| Root `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — 0.1.73, 390 tools / 52 groups, 88 suites, 7 profiles; `catalog 390 tools in 52 groups` |
+| `node scripts/tools-catalog.mjs --check` | PASS — `390 tools in 52 groups, 385 entries` |
 | `node scripts/release-history.mjs --check` | PASS — 74 releases, latest 0.1.73 |
 | `node scripts/check-release-sync.mjs` | PASS — green above; red fake mismatch shown above |
 | `cd console && npm run lint` | PASS — `tsc --noEmit` |
 | `cd console && npm run i18n:gate` | PASS |
 | `cd console && npm run security:scan` | PASS — report refreshed for the one added scanned line (`188015`), no high findings; `security:scan --check` fresh |
 | `cd console && npm run verify:generated` | PASS — 8/8 artifacts fresh (includes `site-tools-catalog`) |
-| `cd agent-env-mcp-server && npm run verify:docs` | PASS — 29 files, 171 links, 27 numbers; console catalogue and meta 388 tools in 52 groups agree, proof numbers agree |
+| `cd agent-env-mcp-server && npm run verify:docs` | PASS — 29 files, 171 links, 27 numbers; console catalogue and meta 390 tools in 52 groups agree, proof numbers agree |
 | `cd console && npm test` | PASS — exit 0, `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` (includes `site-context-optimizer-data.test.ts` with R385 checks) |
 | Chromium 375/1024 six-language QA + axe | PASS — 12 cases, 60 axe scans, 0 violations |
 | `git pull --rebase origin main` before commit | PASS — run before commit (rebased onto latest `main`; no other chat commits reverted) |

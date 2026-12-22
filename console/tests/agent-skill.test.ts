@@ -119,7 +119,7 @@ export async function runAgentSkillTest(): Promise<void> {
   const tools = new Set(TOOL_GROUPS.flatMap((group) => group.tools as string[]))
   const groups = new Set(TOOL_GROUPS.map((group) => group.group as string))
   const profileIds = new Set(MCP_CLIENT_PROFILES.map((profile) => profile.id as string))
-  assert.equal(tools.size, 388, 'unexpected registry tool count; update the skill numbers if the registry changed')
+  assert.equal(tools.size, 390, 'unexpected registry tool count; update the skill numbers if the registry changed')
   assert.equal(groups.size, 52, 'unexpected registry group count; update the skill numbers if the registry changed')
   assert.equal(profileIds.size, 7, 'unexpected profile count')
   const identifiers = new Set([...skillText.matchAll(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g)].map((match) => match[0]))

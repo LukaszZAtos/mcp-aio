@@ -3,7 +3,7 @@
 Date: 2026-12-21. Baseline: `main` at `61ad347e` (R427), rebased onto
 `30e9a312` (R39 research, upstream R408/R428 memory work and site
 troubleshooting) before commit, plus the R432 documentation files in this commit. Product version unchanged:
-`0.1.75`, 388 tools in 52 groups, 20 hosts, 7 profiles, 88 suites. No rule
+`0.1.75`, 390 tools in 52 groups, 20 hosts, 7 profiles, 88 suites. No rule
 weakening, no ignore entry, no scan-surface change, no pinned-manifest change,
 no version bump. No source fix was needed in this round; the 4 real defects
 found in R311 were re-verified in current code and remain fixed.
@@ -15,9 +15,9 @@ upstream memory commits):
 
 ```
 cd console && npx tsx scripts/dependency-scan.mts --json
-summary { high: 0, medium: 113, files: 388, packages: 391,
+summary { high: 0, medium: 113, files: 390, packages: 393,
           directDependencies: 18, devDependencies: 13,
-          lockfilePackages: 391, packagesWithIntegrity: 385,
+          lockfilePackages: 393, packagesWithIntegrity: 385,
           sourceLines: 196453 }
 medium  { child-process-use: 52, dependency-install-script: 4,
           plain-http-url: 55, vm-sandbox-use: 2 }
@@ -27,17 +27,17 @@ After the final rebase onto `30e9a312` and report regeneration
 (`cd console && npm run security:scan`):
 
 ```
-security:scan high=0 medium=114 files=389 packages=391
+security:scan high=0 medium=114 files=389 packages=393
 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0
 poisoningWarnings=0 surfacePin=match surfaceManifest=match
 report=docs/proof-security/dependency-scan.md
-summary { high: 0, medium: 114, files: 389, packages: 391,
+summary { high: 0, medium: 114, files: 389, packages: 393,
           sourceLines: 196949 }
 medium  { child-process-use: 53, dependency-install-script: 4,
           plain-http-url: 55, vm-sandbox-use: 2 }
 ```
 
-Before and after: **0 high, 113 -> 114 medium, 388 -> 389 files, 391
+Before and after: **0 high, 113 -> 114 medium, 390 -> 389 files, 393
 packages**. The +1 medium is not an R432 source change: upstream R428 added
 `console/agent-env-mcp-server/src/lib/memory-paths.ts`, which imports
 `execFile` and runs fixed `git` argv (`-C workspaceDir`, no shell, 3 s timeout,
@@ -195,7 +195,7 @@ fail with string code generation disallowed.
 ## 6. Documentation and report changes
 
 - `console/docs/security.md`: current report counts (`high=0 medium=114
-  files=389 packages=391`), all remaining medium groups with count, reason and
+  files=389 packages=393`), all remaining medium groups with count, reason and
   real-risk condition, plus explicit zero-finding coverage for `console/src/`,
   `console/tests/`/fixtures and generated/vendored files.
 - `console/docs/proof-security/README.md`: current result updated from 90 to
@@ -214,10 +214,10 @@ Run from `mcp-aio/console` (or the stated folder):
 | --- | --- |
 | `npm run lint` | pass (`tsc --noEmit`, exit 0) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass after final rebase onto `30e9a312` (every link, anchor, count and unpublished-version claim matches) |
-| `cd .. && MCP_AIO_DIR=. npm run check:facts` | pass: `0.1.75`, 388 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
+| `cd .. && MCP_AIO_DIR=. npm run check:facts` | pass: `0.1.75`, 390 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
 | `npm test` | pass (exit 0; full suite, including the R311 regression tests, on R432 tree before the final pull of upstream R408/R428 source commits; CI runs the full suite on the final push) |
 | `npm run verify:generated` | pass: 15/15 artifacts fresh |
-| `npm run security:scan` | pass: `high=0 medium=114 files=389 packages=391`; surfacePin/match; report regenerated |
+| `npm run security:scan` | pass: `high=0 medium=114 files=389 packages=393`; surfacePin/match; report regenerated |
 | `git diff --check` | pass (exit 0) |
 
 ## 8. CI

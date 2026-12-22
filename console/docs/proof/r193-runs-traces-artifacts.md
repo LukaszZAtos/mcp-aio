@@ -50,7 +50,7 @@ Stan na 2026-12-18:
 - `npm run i18n:gate` (console) — exit 0 (`103 UI files`, 96 allowlisted texts,
   3 allowlisted paths).
 - `npm run security:scan` (console) — exit 0 (`high=0 medium=74 files=285
-  packages=391`); `docs/proof-security/dependency-scan.md` odświeżony.
+  packages=393`); `docs/proof-security/dependency-scan.md` odświeżony.
 - Pełne `npm test` w `console/` (88 suit) — exit 0 (`TEST_EXIT=0`).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, `test:gate`,
   `verify:registry`, `verify:docs`, smoke; 557 passed, 0 failed).

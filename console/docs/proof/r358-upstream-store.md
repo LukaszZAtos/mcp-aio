@@ -6,7 +6,7 @@ console R352 (the federation brief calls this step R352/T112). Base branch
 gate ran on base `e46c26b6`; the final rebase to `da4e1529` adds only an
 auto-update archive timeout change, and the quick gates plus both federation
 test suites were rerun on `da4e1529`. Version stays
-**0.1.72**; **388 tools in 52 groups**, **88 suites** and **7 client
+**0.1.72**; **390 tools in 52 groups**, **88 suites** and **7 client
 profiles** stay unchanged. No new dependency, MCP tool, OAuth, tenant, probe,
 name resolver, discovery or call path was added; no publish, tag or force push.
 Prefix hashes and token thresholds are unchanged (`context-cost-check --check`
@@ -91,9 +91,9 @@ passes and `security:scan` reports `surfacePin=match surfaceManifest=match`).
 | Console lint | `cd console && npm run lint` | pass (exit 0; `tsc --noEmit`) |
 | Console build | `cd console && npm run build` | pass (exit 0; client and server build, `server.mjs=3272.2KiB`) |
 | Docs check | `cd agent-env-mcp-server && npm run verify:docs` | pass (exit 0; every link, anchor and number matches the registry; rerun on `da4e1529`) |
-| Facts check | `npm run check:facts` | pass (exit 0; 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles) |
+| Facts check | `npm run check:facts` | pass (exit 0; 0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles) |
 | Generated check | `cd console && npm run verify:generated` | pass (exit 0; 6/6 artifacts fresh after scan) |
-| Security scan | `cd console && npm run security:scan` | pass (exit 0; high=0 medium=102 files=351 packages=391 poisoningTools=382 surfacePin=match surfaceManifest=match) |
+| Security scan | `cd console && npm run security:scan` | pass (exit 0; high=0 medium=102 files=351 packages=393 poisoningTools=382 surfacePin=match surfaceManifest=match) |
 | Context cost | `cd console && npx tsx scripts/context-cost-check.mts --check` | pass (exit 0; 116 USD figures match 59 recomputed values within $0.01) |
 | Context prefix live | `cd console && npx tsx scripts/context-cost-check.mts --live` | pass (exit 0; 7 profiles byte-identical across repeat and restart; gateway `20d5e3e16315a55b`, full `c8cf96e462519cd2` match `console/scripts/context-cost-prefix-hashes.json`) |
 | Whitespace | `git diff --check` | clean (exit 0) |

@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Base: `main` at `ba86cee6` after `git pull --rebase origin
 main` (R265 Round 27 plan; latest content commit `6445fed2` R261 plus R265
-report). Version stays 0.1.72; 388 tools in 52 groups, 88 suites, 7 profiles,
+report). Version stays 0.1.72; 390 tools in 52 groups, 88 suites, 7 profiles,
 20 hosts. No tool, ranking, threshold, limit, dependency, capability cell,
 protocol era or setup default changed. No version bump, publish, tag or
 force-push.
@@ -119,14 +119,14 @@ Run from the repository root unless stated, on 2026-12-19:
 - `cd console && npm run lint` (`tsc --noEmit`) -> exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0, 29 files, 171
   relative and repository links (59 anchors), 27 numbers, 88 documented tools
-  for 88 registered, console 388 tools in 52 groups with 88 suites, meta 388
+  for 88 registered, console 390 tools in 52 groups with 88 suites, meta 390
   tools in 52 groups, unpublished status unchanged. Rerun after adding this
   proof -> exit 0.
 - `npm run check:facts` at the repository root -> exit 0, `facts match: 0.1.72
-  with 388 tools in 52 groups, 88 test suites, 7 client profiles (github
+  with 390 tools in 52 groups, 88 test suites, 7 client profiles (github
   main)`.
 - `cd console && npm run security:scan` -> exit 0, `high=0 medium=82 files=316
-  packages=391`, `poisoningTools=382 poisoningSkills=6 poisoningBridge=0
+  packages=393`, `poisoningTools=382 poisoningSkills=6 poisoningBridge=0
   poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
   surfaceManifest=match`, report refreshed.
 - `cd agent-env-mcp-server && npm run build && node --test

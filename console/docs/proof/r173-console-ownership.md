@@ -62,7 +62,7 @@ Stan na 2026-12-18 (katalog `console/`):
 - `npm run i18n:gate` — exit 0.
 - `npx tsx tests/large-results.test.ts` — exit 0.
 - `npm test` — exit 0 (`TEST_EXIT=0`, wszystkie 88 suit).
-- `npm run security:scan` — exit 0 (`high=0 medium=74 files=285 packages=391`);
+- `npm run security:scan` — exit 0 (`high=0 medium=74 files=285 packages=393`);
   `console/docs/proof-security/dependency-scan.md` odświeżony przez skan i w
   commicie.
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, testy gate,

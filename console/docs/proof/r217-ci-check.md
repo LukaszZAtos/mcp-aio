@@ -104,7 +104,7 @@ gate` i `Scores against the budget` przeszły.
 - `console`: `npm run lint` — exit 0.
 - `console`: `npm run build` — exit 0.
 - `console`: pełne `npm test` (88 suit) — exit 0.
-- `console`: `npm run security:scan` — exit 0, `high=0 medium=74 files=294 packages=391`.
+- `console`: `npm run security:scan` — exit 0, `high=0 medium=74 files=294 packages=393`.
 - root: `npm run check:facts` — exit 0 (0.1.72, 378/52/88, 7 profili).
 - `agent-env-mcp-server`: `npm run verify:docs` — exit 0.
 - `agent-env-mcp-server`: `npm test` — exit 0 (557 passed, 0 failed).

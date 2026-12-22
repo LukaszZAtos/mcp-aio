@@ -235,9 +235,9 @@ Run on the final tree unless noted:
 | build | PASS |
 | `i18n:gate` | PASS (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | `verify:docs` | PASS |
-| `check:facts` | PASS (0.1.75 or later on main, 388 tools / 52 groups, 20 hosts, 88 suites) |
+| `check:facts` | PASS (0.1.75 or later on main, 390 tools / 52 groups, 20 hosts, 88 suites) |
 | `verify:generated` | PASS (11/11 artifacts fresh) |
-| `security:scan` | PASS high=0, medium=113, files=384, packages=391 |
+| `security:scan` | PASS high=0, medium=113, files=384, packages=393 |
 | memory load | PASS 3/3 (rssAfter100Mb=205.64/450, growthFinalVs100Pct=3.54/15, rssAfterGcVsStartPct=7.46/20) |
 | recall gate | PASS 4/4 (numbers in section 5) |
 | ASCII in agent-facing source | `rag.ts`, `rag-embed.ts`, `memory-recall-eval.mts`, `memory-scale-bench.mts` contain no non-ASCII byte |

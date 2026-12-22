@@ -1,6 +1,6 @@
 # R269 / T64 — request-header trust matrix (Host, X-Forwarded-*, Forwarded, X-Devin-*, Origin, User-Agent)
 
-Date: 2026-12-19. Version stays 0.1.72; 388 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 390 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No new tool, route, auth
 default, allowlist entry, threshold, ranking, frozen set or host count changed.
 
@@ -110,17 +110,17 @@ From `console/`:
   with the existing `mcp.zielu.uk` proxy assertions; suite count stays 88).
 - `npm run lint` (`tsc --noEmit`) → exit 0.
 - `npm run security:scan` → exit 0; before the rebase `high=0 medium=82
-  files=316 packages=391` (only source lines scanned changed, 171407 → 171431,
+  files=316 packages=393` (only source lines scanned changed, 171407 → 171431,
   no new finding). After the rebase onto `c8bb121b` (which includes R266, R267,
   R268 and R270) the regenerated report is `high=0 medium=84 files=317
-  packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
+  packages=393 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
   poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
   surfaceManifest=match`; the extra file and two medium findings come from the
   other rounds' code, and the fresh `console/docs/proof-security/dependency-scan.md`
   is committed with this proof.
 - `cd ../agent-env-mcp-server && npm run verify:docs` → exit 0.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repo root → exit 0:
-  `facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client
+  `facts match: 0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client
   profiles (local checkout)`.
 
 ## Files

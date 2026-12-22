@@ -1,6 +1,6 @@
 # R223 / T4 (G4) — Operator alerts, token/cost telemetry and forecast
 
-Date: 2026-12-18. Branch: `main`. Version: 0.1.72 (no bump; 388 tools / 52
+Date: 2026-12-18. Branch: `main`. Version: 0.1.72 (no bump; 390 tools / 52
 groups / 88 suites / 7 profiles unchanged).
 
 ## What was added
@@ -95,7 +95,7 @@ groups / 88 suites / 7 profiles unchanged).
 - Full `npm test` in `console/`: see gate log below (all suites listed).
 - `npm run lint` -> exit 0; `npm run build` -> exit 0; `npm run i18n:gate` ->
   exit 0 (no UI files changed); `npm run security:scan` -> high=0; `npm run
-  check:facts` -> 0.1.72, 388 tools in 52 groups, 88 suites, 7 profiles;
+  check:facts` -> 0.1.72, 390 tools in 52 groups, 88 suites, 7 profiles;
   `npm run verify:docs` (repo root `agent-env-mcp-server/`) -> exit 0.
 
 ## Notes

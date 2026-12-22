@@ -3,7 +3,7 @@
 Date: 2026-12-19. Base: `main` at `b5aa31db` (after R324; measured runtime built
 at `6086a2e3`; between them no server, entrypoint, Dockerfile or runtime source
 changed). Product version unchanged:
-`0.1.72`, 388 tools in 52 groups, 88 suites, 7 client profiles. No threshold,
+`0.1.72`, 390 tools in 52 groups, 88 suites, 7 client profiles. No threshold,
 startup gate, conformance baseline, server code or past proof changed.
 
 ## 1. What changed
@@ -59,11 +59,11 @@ the other, same root filesystem and same server bundle.
 | State | Runs | Median | p95 | Min | Max |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | No cache | 10 | 533.38 ms | 618.99 ms | 467.54 ms | 618.99 ms |
-| Pre-warmed cache | 10 | 431.40 ms | 454.46 ms | 388.08 ms | 454.46 ms |
+| Pre-warmed cache | 10 | 431.40 ms | 454.46 ms | 390.08 ms | 454.46 ms |
 | **Saving** | | **101.98 ms (19.1%)** | **164.53 ms (26.6%)** | | |
 
 Raw samples, cache (ms): 444.80, 454.46, 445.82, 406.02, 396.88, 424.48,
-451.36, 420.71, 388.08, 438.32.
+451.36, 420.71, 390.08, 438.32.
 Raw samples, no cache (ms): 493.20, 467.54, 509.53, 539.56, 512.17, 527.19,
 539.74, 539.94, 570.20, 618.99.
 
@@ -71,7 +71,7 @@ One validation pair before the recorded runs (not in the table) gave 451.65 ms
 with the cache and 534.81 ms without the cache. The container saving is in the
 same range as the R317 host measurement: a cold-total median saving of about
 102 ms and a p95 saving of about 165 ms on this VM. The no-cache p95 includes
-the slowest sample (618.99 ms); the cached samples stay tight (388 to 455 ms).
+the slowest sample (618.99 ms); the cached samples stay tight (390 to 455 ms).
 
 ## 3. Cache size, marker and version directory
 
@@ -142,8 +142,8 @@ unset.
 | `cd console && npm run lint` | pass (`tsc --noEmit`, exit 0) |
 | `cd console && npm test` | pass (exit 0; all suites) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass: links, numbers and versions match |
-| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | pass: 0.1.72, 388 tools / 52 groups, 88 suites, 7 profiles |
-| `cd console && npm run security:scan` | pass: `high=0 medium=91 files=329 packages=391`; no new finding from this change; report unchanged |
+| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | pass: 0.1.72, 390 tools / 52 groups, 88 suites, 7 profiles |
+| `cd console && npm run security:scan` | pass: `high=0 medium=91 files=329 packages=393`; no new finding from this change; report unchanged |
 | Image build and container smoke | CI `Console container image` job; result reported in chat |
 | Container starts and answers `initialize` | pass locally in the namespace runs above (HTTP 200) and in the CI smoke test |
 

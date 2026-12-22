@@ -1,6 +1,6 @@
 # R308 / T85 — SEP-3498 pre-review (proof)
 
-Date: 2026-12-19. Base commit: `96c22c3b` (`main`). Version stays 0.1.72; 388 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts, 6 languages. Docs only: no code, tool, threshold, startup gate, p95 limit, conformance baseline, git tool, console route or dependency changed. `console/p3/` was not touched.
+Date: 2026-12-19. Base commit: `96c22c3b` (`main`). Version stays 0.1.72; 390 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts, 6 languages. Docs only: no code, tool, threshold, startup gate, p95 limit, conformance baseline, git tool, console route or dependency changed. `console/p3/` was not touched.
 
 ## Source checked (2026-12-19)
 
@@ -17,7 +17,7 @@ Date: 2026-12-19. Base commit: `96c22c3b` (`main`). Version stays 0.1.72; 388 to
    - Records status, dates, the exact text version read and links.
    - Describes changes for a server, a host and a client.
    - Maps surfaces: transports (stdio, Streamable HTTP, legacy 2025-11-25, SSE/sessions), server card/discovery, `tools/list`, context prefix hashes, conformance baseline, docs and related code/tests.
-   - Answers the published-promise question plainly: implementing now puts the 7 prefix hashes, the 675 ms startup gate and the 1-entry conformance baseline at risk; it does not change 388 tools, 6 languages or 20 hosts. Nothing published breaks today because nothing is implemented.
+   - Answers the published-promise question plainly: implementing now puts the 7 prefix hashes, the 675 ms startup gate and the 1-entry conformance baseline at risk; it does not change 390 tools, 6 languages or 20 hosts. Nothing published breaks today because nothing is implemented.
    - Gap list: **9 gaps**, ordered by effort, total about **23.5 engineer-hours**; 1 gap (0.5 h) closed now, 8 open (about 23 h).
 2. The one no-cost action taken: one dated watch note added to `console/docs/spec-2027-03-30.md` (item 1 under "What needs work before 2027-03-30") linking to `console/docs/research/sep-3498-prereview.md` and recording the 2027-01-08 re-check: verify PR #3498 merge state and the final schema before any code.
 3. No code, test fixture, protocol-layer change, tool, dependency, threshold, baseline or version bump was made.
@@ -46,7 +46,7 @@ Date: 2026-12-19. Base commit: `96c22c3b` (`main`). Version stays 0.1.72; 388 to
 ## Gates
 
 - `cd console/agent-env-mcp-server && npm run verify:docs`: exit 0 (`verify:docs 29 files`; links, claims, console catalogue and unpublished-version checks pass).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (`facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`).
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (`facts match: 0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`).
 - `npm test` and `npm run lint`: not run because no code changed.
 - `git diff --check`: clean.
 - CI check-runs for the pushed commit are reported in the final message.

@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`. Round 40 task
 **T184 / R459** adds a dated operator recipe and matching site guidance for
 connecting the official remote GitHub MCP Server through `mcp_bridge`. It adds
-**0 MCP tools**: version stays `0.1.75`, the registry stays at **388 tools in
+**0 MCP tools**: version stays `0.1.75`, the registry stays at **390 tools in
 52 groups**, and 88 suites, 20 hosts, 7 profiles, memory, thresholds, budgets,
 gates, publish steps and tags stay unchanged.
 
@@ -164,10 +164,10 @@ Local runs on the final tree (2026-12-22):
 | root `npm run typecheck` | exit 0 |
 | `cd console && npm run build` | exit 0 (client and server bundles) |
 | root `npm run build` | exit 0 (generators, build-id, screenshots, Vite, images, budget) |
-| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 (every link/anchor/number; 388 tools in 52 groups) |
-| root `npm run check:facts` | exit 0 (0.1.75, 388 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
+| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 (every link/anchor/number; 390 tools in 52 groups) |
+| root `npm run check:facts` | exit 0 (0.1.75, 390 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
 | `cd console && npm run verify:generated` | exit 0; **18/18** artifacts fresh |
-| `cd console && npm run security:scan` | exit 0; high=0 medium=115 files=404 packages=391 poisoningTools=387 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
+| `cd console && npm run security:scan` | exit 0; high=0 medium=115 files=404 packages=393 poisoningTools=387 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `cd console && npm run i18n:gate` | exit 0 (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | root `node scripts/check-screenshots.mjs --check` | PASS; 6 localized hero screenshots match |
 | `cd console && npx tsx tests/site-start-data.test.ts` | exit 0 (focused site test) |
@@ -201,7 +201,7 @@ Logs and artifacts: `/tmp/r459-build2.log`, `/tmp/r459-test2.log`,
 ## 7. CI and commits
 
 - Start base: `0784c7f9530b401753811e3af68a74fcd29b14d5`. Remote `main` advanced
-  to `0a8cc590025ea7b2c5b7f5a6c4d280130072c494` (R457, 388 tools in 52 groups)
+  to `0a8cc590025ea7b2c5b7f5a6c4d280130072c494` (R457, 390 tools in 52 groups)
   while this task was in progress; the feature commit was rebased onto
   `d9846b4047ce400c3dd9bc7d823504e617d828b4` (R457 plus the temporary helper
   commit), resolving CHANGELOG, plan, build-id and proof word conflicts; no

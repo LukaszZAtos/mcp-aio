@@ -165,4 +165,4 @@ Existing `console/tests/gateway-observability.test.ts` still passes its log clip
 
 - `console/agent-env-mcp-server/src/tools/gateway.ts`: `omitLogsDuplicatingResult` removes captured log lines that equal the returned value (using the returned value's original type; strings compare directly, other JSON values compare with their JSON text) and feeds `logs` in both payload branches before `JSON.stringify`. No tail trimming of output and no change to the result type, truncation or artifact path.
 - Docs: `console/docs/agent-ux.md` (Code Mode payload and single-copy rule) and `console/docs/large-results.md` (dedupe before the inline limit; artifact path unchanged).
-- `console/CHANGELOG.md`: one entry. Tool count stays 388 in 52 groups; `tools/list`, descriptions, version 0.1.75, thresholds, budgets, site, memory and generated files stay unchanged.
+- `console/CHANGELOG.md`: one entry. Tool count stays 390 in 52 groups; `tools/list`, descriptions, version 0.1.75, thresholds, budgets, site, memory and generated files stay unchanged.

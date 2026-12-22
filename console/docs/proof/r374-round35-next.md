@@ -35,7 +35,7 @@ Final gate results:
 - `cd console && npm run build` — PASS (client Vite build + server bundle, exit 0)
 - `cd console && npm run i18n:gate` — PASS (`113 UI files + server files, 101 allowlisted texts, 4 allowlisted paths`)
 - `cd console && npm run verify:generated` — PASS (`6/6 artifacts fresh`)
-- `cd console && npm run security:scan` — PASS (`high=0 medium=106 files=367 packages=391 poisoningTools=382 poisoningSkills=6 ... surfacePin=match surfaceManifest=match`)
+- `cd console && npm run security:scan` — PASS (`high=0 medium=106 files=367 packages=393 poisoningTools=382 poisoningSkills=6 ... surfacePin=match surfaceManifest=match`)
 - `cd console && npx tsx scripts/context-cost-ci.mts --recorded` — PASS (exit 0; `7` prefix hashes and token totals, `116` USD figures and site cost data match; static prefix hashes unchanged)
 - `npm run check:facts` — PASS (`0.1.73`, `382` tools in `52` groups, `88` test suites, `7` profiles)
 - `cd agent-env-mcp-server && npm run verify:docs` — PASS (`29 files`, links, claims, reference, console, meta and status checks OK)

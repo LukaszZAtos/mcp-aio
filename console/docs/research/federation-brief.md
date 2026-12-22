@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-20. **Status:** decision brief only. No federation code,
 endpoint, dependency, tool or secret has been added. Version stays **0.1.72**;
-388 tools in 52 groups, 88 suites, 7 client profiles. Proof:
+390 tools in 52 groups, 88 suites, 7 client profiles. Proof:
 [`r351-federation-brief.md`](../proof/r351-federation-brief.md).
 
 This brief covers the market gap in
@@ -75,7 +75,7 @@ accounts) waits for D36.
 ### 2.1 Endpoints
 
 These are admin-scope console HTTP routes. They are not MCP tools, so the
-catalogue stays at 388 tools in 52 groups. They sit under the same auth and
+catalogue stays at 390 tools in 52 groups. They sit under the same auth and
 CSRF/header rules as other admin console routes.
 
 | Method and path | Body | Result |
@@ -201,7 +201,7 @@ From `console/scripts/context-cost-prefix-hashes.json` on version 0.1.72:
 | gateway | 5 | 2,525 | 9,006 | must stay `20d5e3e1…` |
 | full | 382 | 187,062 | 653,182 | must stay `c8cf96e4…` |
 
-All 7 profile prefix hashes and the 388 tools in 52 groups stay unchanged.
+All 7 profile prefix hashes and the 390 tools in 52 groups stay unchanged.
 Upstream tools do **not** enter `tools/list`. They exist only in the dynamic
 discovery overlay (`tool_search`, `tool_describe`, Code Mode `mcp.search`).
 This keeps the prompt-cache prefix stable and the gateway zero-upstream cost
@@ -324,7 +324,7 @@ Changing a limit needs a new proof and a decision; it is not a code tweak.
 
 Six separate tasks. Each task gets a proof in `console/docs/proof/`, keeps
 version 0.1.72, adds tests only to existing suites (88 suites stay 88), and
-does not change 388 tools in 52 groups, the 7 profiles or the static prefix
+does not change 390 tools in 52 groups, the 7 profiles or the static prefix
 hashes. Standard gates for every task: `cd console && npm test`,
 `cd console && npm run lint`, `cd agent-env-mcp-server && npm run verify:docs`,
 `npm run check:facts`, `cd console && npm run verify:generated`, plus

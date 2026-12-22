@@ -2,7 +2,7 @@
 
 Date: 2026-12-17. Scope: `console/src/server/oauth.ts`, `console/server.ts`,
 the existing `console/tests/oauth-discovery.test.ts` suite and docs. No new
-tool (388 tools in 52 groups, 88 suites unchanged), version stays 0.1.72, no
+tool (390 tools in 52 groups, 88 suites unchanged), version stays 0.1.72, no
 npm publish, tag, force push or nightly change.
 
 ## Change
@@ -83,13 +83,13 @@ Documentation and facts gates:
 
 ```text
 $ node agent-env-mcp-server/scripts/verify-docs.mjs
-exit 0 (29 files, 170 links, 388 tools in 52 groups, 88 suites)
+exit 0 (29 files, 170 links, 390 tools in 52 groups, 88 suites)
 
 $ MCP_AIO_DIR=. node scripts/check-facts.mjs
-facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)
+facts match: 0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)
 
 $ cd console && npm run security:scan
-security:scan high=0 medium=73 files=281 packages=391 report=docs/proof-security/dependency-scan.md
+security:scan high=0 medium=73 files=281 packages=393 report=docs/proof-security/dependency-scan.md
 ```
 
 After rebasing onto the parallel R144/R146 changes, the refreshed

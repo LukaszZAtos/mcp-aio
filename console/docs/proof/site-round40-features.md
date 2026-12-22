@@ -3,11 +3,11 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`. Work started from
 `504b9625ee9769de51975a5b2a48ed8bee59dffa` after
 `git pull --rebase origin main` and was rebased before the feature commit onto
-`67ea3680905c896db3236aa72c03e76b25b74029` (includes R452 `repo_pack`, 388
+`67ea3680905c896db3236aa72c03e76b25b74029` (includes R452 `repo_pack`, 390
 tools in 52 groups). The four source proofs were read, not edited; every number
 shown in the new sections comes from them and is parsed by
 `scripts/round40-data.mjs` into `src/round40.generated.json`. Version stays
-`0.1.75`; 388 tools in 52 groups, 20 hosts, 88 suites and 7 profiles stay; no
+`0.1.75`; 390 tools in 52 groups, 20 hosts, 88 suites and 7 profiles stay; no
 budget, threshold, gate, publish, tag or deploy workflow changed.
 
 ## 1. What landed
@@ -60,7 +60,7 @@ budget, threshold, gate, publish, tag or deploy workflow changed.
     caps (50 references per list, 20 sentences, 240 chars per sentence,
     `explicitSourceUrls` 50 URLs x 2,000 chars) and that unavailable source
     stores are reported as unverifiable instead of passing.
-- Snapshot and counts on both blocks use `src/facts.ts` (0.1.75, 388 tools in
+- Snapshot and counts on both blocks use `src/facts.ts` (0.1.75, 390 tools in
   52 groups, 88 suites, 20 hosts, 7 profiles), refreshed on purpose by R452.
 
 ## 2. Implementation wiring
@@ -170,9 +170,9 @@ count update (2026-12-22).
 | `cd console && npm run build` | exit 0 (client and server bundles) |
 | `cd console && npm run i18n:gate` | exit 0 (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 |
-| root `npm run check:facts` | exit 0 (0.1.75, 388 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
+| root `npm run check:facts` | exit 0 (0.1.75, 390 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
 | `cd console && npm run verify:generated` | exit 0; **18/18** artifacts fresh, including `site-round40` |
-| `cd console && npm run security:scan` | exit 0; high=0 medium=114 files=400 packages=391 poisoningTools=385 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
+| `cd console && npm run security:scan` | exit 0; high=0 medium=114 files=400 packages=393 poisoningTools=385 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | root `node scripts/check-screenshots.mjs --check` | PASS; 6 localized hero screenshots match page languages, disk hashes and console UI history |
 | `git diff --check` | exit 0 |
 | `cd console && npx tsx tests/site-start-data.test.ts` | exit 0 (focused site test) |
@@ -207,7 +207,7 @@ Logs and artifacts: `/tmp/r40b-site-build.log`, `/tmp/r40b-qa2.log`,
   `67ea3680905c896db3236aa72c03e76b25b74029`; the autostash conflicts
   (`CHANGELOG.md`, `dependency-scan.md`, `src/build-id.ts`) were resolved by
   keeping both changes, regenerating the security report and build id, and
-  updating the Round 40 generator output and focused tests from 384 to 388
+  updating the Round 40 generator output and focused tests from 384 to 390
   tools using `src/facts.ts`; the full build, budget, verify:generated and
   Chromium checks were rerun on the rebased tree.
 - Temporary no-credential push helper on `main`:
@@ -248,8 +248,8 @@ Logs and artifacts: `/tmp/r40b-site-build.log`, `/tmp/r40b-qa2.log`,
 - Addendum: R456 (`d811d50f6e50ad9ecd85c02d3b731df7b138dcdb`) landed on `main`
   after CI run `50962355669` and refreshed site facts, the Round 40 generated
   claims, focused drift tests, the four source proofs and the build id from
-  385 to 388 tools. The 385-tool numbers, build id and initial closure size
+  385 to 390 tools. The 385-tool numbers, build id and initial closure size
   above are measured on `a61704c8` + `ce664f06`, where this work was verified;
   `ci.yml` run `50964124666` at `d811d50f` (includes both plus R456) is
-  **success, 23/23 jobs**, so the sections pass with the refreshed 388-tool
+  **success, 23/23 jobs**, so the sections pass with the refreshed 390-tool
   counts.

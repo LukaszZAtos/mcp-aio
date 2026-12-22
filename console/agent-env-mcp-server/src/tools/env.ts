@@ -105,7 +105,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'web', tools: ['web_fetch', 'package_verify'] },
   {
     group: 'files',
-    tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete', 'doc_to_markdown', 'archive_read', 'symbol_search', 'repo_pack'],
+    tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete', 'doc_to_markdown', 'archive_read', 'symbol_search', 'symbol_trace', 'code_impact', 'repo_pack'],
   },
   {
     group: 'git',
@@ -496,7 +496,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     // profiles; leaving them out keeps this profile at the Cursor 40-tool cap.
     // discovery and tasks are not in this profile, so capability_lookup and
     // planning_notebook cannot enter it either.
-    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read', 'symbol_search', 'repo_pack', 'sandbox_info'],
+    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read', 'symbol_search', 'symbol_trace', 'code_impact', 'repo_pack', 'sandbox_info'],
     // R225: one context-optimizer tool keeps this profile at the 40-tool cap.
     extraTools: ['context_optimizer'],
     access: 'write',

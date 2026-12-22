@@ -60,12 +60,12 @@ Run from the repo root unless stated:
 - `cd console && npx tsx tests/host-smoke.test.ts`
 - `cd console && npm run lint`
 - `cd agent-env-mcp-server && npm run verify:docs`
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` (388 tools / 52 groups / 88
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` (390 tools / 52 groups / 88
   suites / 7 profiles / 20 hosts / 6 languages unchanged)
 
 Results on 2026-12-19: `host-smoke` exit 0 (`PASS R103 host smoke ... 6778 ms`),
 `lint` exit 0, `verify:docs` exit 0 (29 files, 171 links, claims match),
-`check:facts` exit 0 (`facts match: 0.1.72 with 388 tools in 52 groups, 88 test
+`check:facts` exit 0 (`facts match: 0.1.72 with 390 tools in 52 groups, 88 test
 suites, 7 client profiles`). One test run before the doc wording fix failed on
 `host-capabilities.md must reference D7/D22`; the page then used `D7/D22` and
 the rerun passed.

@@ -6,7 +6,7 @@ This round implements the three release-trust items from
 `console/docs/roadmap-2026-12-next.md` (research `console/docs/research/round24-2026-12.md`)
 that do not depend on decision D3. T11 (enforced release-manifest signature) is
 not started and still waits for D3. No new MCP tool was registered, the version
-stays 0.1.72, and the counts stay 388 tools / 52 groups / 88 suites / 7 profiles.
+stays 0.1.72, and the counts stay 390 tools / 52 groups / 88 suites / 7 profiles.
 Ranking, tool rules by ID or name, gate thresholds and auto-update/`upgrade`
 behavior are unchanged.
 
@@ -112,7 +112,7 @@ R223 and test-isolation fixes). The three commits were rebased on top without
 changing their scope. The only conflict was
 `console/docs/proof-security/dependency-scan.md`; it was resolved by taking the
 upstream report and regenerating it with `npm run security:scan` on the merged
-tree (`high=0 medium=78 files=305 packages=391 surfacePin=match
+tree (`high=0 medium=78 files=305 packages=393 surfacePin=match
 surfaceManifest=match`). The temporary workflow file and its debug file were
 removed from the tree as part of the push; `_unused-keys.mjs` and `console/p3/`
 were left untracked and not committed.
@@ -136,7 +136,7 @@ deferred.
 | `console/`: `npm run security:scan` | PASS, `high=0 medium=78`, `surfacePin=match surfaceManifest=match` |
 | `agent-env-mcp-server/`: `npm test` | PASS, 557 passed / 0 failed |
 | `agent-env-mcp-server/`: `npm run verify:docs` | PASS |
-| root: `npm run check:facts` | PASS (0.1.72, 388 tools in 52 groups, 88 test suites, 7 profiles) |
+| root: `npm run check:facts` | PASS (0.1.72, 390 tools in 52 groups, 88 test suites, 7 profiles) |
 
 Focused checks run during the work: `npx tsx tests/oauth-discovery.test.ts`
 (PASS all OAuth suites including new negative cases), `npx tsx

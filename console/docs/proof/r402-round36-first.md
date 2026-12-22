@@ -11,13 +11,13 @@
   - Wired through the real runtime tool-call path, the console approval API, the HTTP bridge approval path, MCP Apps decisions and the CLI consent command.
   - `console/tests/execution-security.test.ts`: real `memory_delete` OOB request and console decide flow checks `approval.requested` and `approval.decided` (approved and rejected), owner isolation and absence of secret/args/digest/note. `console/tests/events-extension.test.ts` and `console/tests/host-smoke.test.ts` check the 12-type `events/list` contract. No new suite (88 stays 88).
   - `console/docs/events.md`: type table, filters, privacy note and test notes updated.
-- No version bump, publish, tag, force push, threshold, frozen recall hash, prefix hash, release key, deploy workflow or site change. 388 tools in 52 groups and all existing tool schemas stay unchanged. Other chats' commits were not reverted.
+- No version bump, publish, tag, force push, threshold, frozen recall hash, prefix hash, release key, deploy workflow or site change. 390 tools in 52 groups and all existing tool schemas stay unchanged. Other chats' commits were not reverted.
 - Gates PASS: `npm test` (88 suites, exit 0), targeted
   `events-extension.test.ts`, `execution-security.test.ts`, `host-smoke.test.ts`,
   lint, build, `i18n:gate` (115 UI files, 101 allowlisted texts, 4 allowlisted
   paths), `security:scan` (`high=0 medium=112
-  files=377 packages=391`, surface pin and manifest match), `verify:docs` (29
-  files, all links and numbers), `check:facts` (0.1.75, 388 tools in 52 groups,
+  files=377 packages=393`, surface pin and manifest match), `verify:docs` (29
+  files, all links and numbers), `check:facts` (0.1.75, 390 tools in 52 groups,
   20 hosts, 88 test suites, 7 client profiles), `verify:generated` (10/10
   fresh after the rebase).
 - Memory load: `rssAfter100Mb=133.08`, `growth=3.09%`, `gc=15.61%`.

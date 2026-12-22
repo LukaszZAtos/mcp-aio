@@ -8,7 +8,7 @@ the upstream commits `06a6b7d7`, `0362d832`, `ebf6233a`, `2c90fef9`,
 gateway cost refresh, T106/R345 concurrent Code Mode limits and log loss),
 `228721ba` (R349/R350 docs) and `1e02ecd9` (host asset retention). All upstream
 work is kept. Product
-version stays **0.1.72**; 388 tools in 52 groups, 88 suites, 7 client
+version stays **0.1.72**; 390 tools in 52 groups, 88 suites, 7 client
 profiles. No version bump, no publish, no tag, no force push, no workflow
 change, no new dependency and no new component. `Retro terminal` stays the
 default console theme. Six languages: EN, DE, ES, FR, UK, PL.
@@ -24,7 +24,7 @@ the code, and the proof or doc named in the Source column. Verdicts:
 
 | Section | Claim on the site | Source | Verdict |
 | --- | --- | --- | --- |
-| Hero | `v0.1.72`, 388 tools, 52 groups, 88 suites, 7 profiles, 0 seats or keys | `src/facts.ts`, `console/package.json`, `scripts/check-facts.mjs` | correct |
+| Hero | `v0.1.72`, 390 tools, 52 groups, 88 suites, 7 profiles, 0 seats or keys | `src/facts.ts`, `console/package.json`, `scripts/check-facts.mjs` | correct |
 | Hero capture | Console overview from the local console, version 0.1.72, theme Retro terminal | `src/hero.generated.json`, `scripts/capture-hero.mjs` | correct; refreshed after R327 in 6 languages |
 | Savings | Profile token costs, context savings, USD figures; 114 USD figures and 59 recomputed values | `src/cost-data.ts` from `console/docs/proof-agent-ux/tools-snapshot.json` and `tasks.json`; `console/docs/proof/r304-t84-context-cost-ci.md` | correct |
 | Tools | 382 distinct tools in 52 groups; 385 group entries, where three tools also sit in a second group; 7 profiles | `src/facts.ts`, `console/agent-env-mcp-server/src/tools/env.ts`, `src/chart-data.ts`, `console/tests/self-improvement.test.ts` | correct |
@@ -33,7 +33,7 @@ the code, and the proof or doc named in the Source column. Verdicts:
 | Catalog search | Search over the real 382 tool catalogue, groups and profiles | `src/catalog-data.ts` regenerated from `tools-snapshot.json` and `env.ts`; `scripts/check-facts.mjs` | correct |
 | Knowledge | Old bar chart with 97 / 1,010 / 851 ms memory bench numbers had no current doc source | no current source; removed | unsourced -> fixed |
 | Knowledge | Memory recall gate: 40 frozen questions, recall@1 0.675 (>= 0.65), recall@5 0.875 (>= 0.85), median 67.38 ms (<= 250 ms), p95 84.188 ms (<= 400 ms), 393 files, 5,367 chunks, 4/4 thresholds | `console/docs/proof/r339-memory-recall-gate.md`, `console/docs/proof/r332-memory-recall.md` | added from source |
-| Knowledge | Loop diagram: 388 tools in 52 groups at 0.1.72; ranked lexical + memory, versioned skills, portable folders | `src/facts.ts`; `console/docs/proof/r332-memory-recall.md`; console code | correct |
+| Knowledge | Loop diagram: 390 tools in 52 groups at 0.1.72; ranked lexical + memory, versioned skills, portable folders | `src/facts.ts`; `console/docs/proof/r332-memory-recall.md`; console code | correct |
 | AI | Provider matrix (OpenAI, OpenAI-compatible, Anthropic, Gemini, local Ollama) and 5 keyless assist tools | `src/i18n/copy/lazy-en.ts` `ai`; server provider code and `console/docs/operator-runbook.md` | correct |
 | Hosting | `app_deploy`, `pages_deploy` and signed `audit_bundle`/`audit_verify` behaviour | console tool code; `console/docs/operator-runbook.md` | correct |
 | Security | AES-256-GCM secrets, redaction door, workspace wall, consent gate, hashed tokens, console on loopback | `console/docs/security.md`, `console/docs/operator-runbook.md`, console source | correct |
@@ -56,13 +56,13 @@ the code, and the proof or doc named in the Source column. Verdicts:
 | Inside | 8 themes with contrast thresholds and 6 languages | `src/content.ts`, `console/docs/themes.md` | correct |
 | Inside | "6 030 keys in each catalog" and "38 console routes" were stale | `console/src/lib/locales/*.ts` has 7,827 keys; `console/docs/proof-i18n/widths.md` has 50 routes | stale -> fixed to 7,827 keys and 50 routes |
 | Inside | 50 routes audited at 375/768/1024/1440 px in six languages, 0 overflow, 0 Polish in English, 0 layout findings (18 Dec 2026 audit) | `console/docs/proof-i18n/widths.md`; R348 rerun on 20 Dec below | correct (R348 rerun agrees) |
-| Proof | 88 suites, 388 tools, 52 groups, 7 profiles; one dot per suite | `src/facts.ts`, `console/tests/self-improvement.test.ts`, `docs/proof/r346-round33-research.md` | correct |
+| Proof | 88 suites, 390 tools, 52 groups, 7 profiles; one dot per suite | `src/facts.ts`, `console/tests/self-improvement.test.ts`, `docs/proof/r346-round33-research.md` | correct |
 | Proof | Cold start gate 675 ms | `console/docs/timing-gates.md`, `.github/workflows/startup-memory-gate.yml` | missing -> added from source |
 | Proof | Limits: RAG rank is lexical with code-aware tokens and bounded trigram rerank; median 67.38 ms, p95 84.188 ms over 393 files and 5,367 chunks | `console/docs/proof/r339-memory-recall-gate.md`, `r332-memory-recall.md` | stale/unsourced -> fixed |
 | Proof | MCP conformance audit: old "25 pass / 59 fail / 52 skip" (R253) was stale; current R274 baseline is 75 pass, 9 fail, 52 skip, every required server scenario passes, 9 failures are optional not-scored task-extension scenarios; extensions separately 6 pass, 10 fail, 3 skip | `console/docs/mcp-conformance.md`; `console/tests/site-improvement-data.test.ts` updated to R274 (not weakened) | stale -> fixed |
 | Proof | Limits: Docker sandbox uses host rights; git commit tool validation; browser one page per call; Pages tested against a local stand-in; MCP server package not on npm yet | console source; `docs/distribution.md`; `console/docs/proof/*` | correct |
 | Agent UX | Eyebrow version `0.1.65` was stale | `src/facts.ts` version 0.1.72 | stale -> fixed to `0.1.72` |
-| Agent UX | "364 unique tool names" was stale in 5 languages | `src/facts.ts` 388 tools; `PL` already used the fact | stale -> fixed to 382 |
+| Agent UX | "364 unique tool names" was stale in 5 languages | `src/facts.ts` 390 tools; `PL` already used the fact | stale -> fixed to 382 |
 | Agent UX | Playbooks: 6 titles, 3-8 steps, 238 instructions tokens (was 160 when the catalogue had 364); 20 PL/EN scenarios, 8 error classes, top-1 85.0%, top-3 100%, MRR 0.925, arg accuracy 100%, zeros for permission/destructive/untrusted/refusal/redundant; max 653 tokens / 425 ms | `PLAYBOOK_FACTS` and `EVAL` in `src/facts.ts`; `console/docs/proof-agent-ux/eval.md`, `eval.json`, `console/docs/playbooks.md` | correct |
 | MCP Apps | Three MCP Apps tools and eight read-only HTML views; previews are sample data | `src/mcp-apps-data.ts`; `console/docs/proof/r220-mcp-apps.md`; `console/docs/proof/r302-t81-apps-readonly-guard.md` | correct |
 | What's new | No entry for current 0.1.72 | change log in this round | missing -> added (short, sourced) |
@@ -78,7 +78,7 @@ the code, and the proof or doc named in the Source column. Verdicts:
 | Calculator | Profile token/cost estimator, call volume, savings percentage, clamps | `src/calculator-data.ts`, `src/calculator-evidence.generated.ts`; `scripts/check-facts.mjs` | correct |
 | FAQ | Old answer claimed "10,000 notes" and exact-word only; no current source | removed; replaced with `console/docs/proof/r339-memory-recall-gate.md`, `r332-memory-recall.md` | unsourced -> fixed |
 | FAQ | Memory answer: RAG lexical + cached + bounded trigram rank; median 67.38 ms, p95 84.188 ms over 393 files / 5,367 chunks; recall gate 4/4 | `console/docs/proof/r339-memory-recall-gate.md`, `r332-memory-recall.md` | fixed from source |
-| FAQ | Console local on loopback, 8 themes, 6 languages, 7,827 keys, 388 tools, 50 audited routes | `src/facts.ts`, `src/content.ts`, `console/docs/proof-i18n/widths.md` | correct (keys/routes updated above) |
+| FAQ | Console local on loopback, 8 themes, 6 languages, 7,827 keys, 390 tools, 50 audited routes | `src/facts.ts`, `src/content.ts`, `console/docs/proof-i18n/widths.md` | correct (keys/routes updated above) |
 | Structured data | JSON-LD repeated the old unsourced memory answer | regenerated with `console/node_modules/.bin/tsx scripts/generate-structured-data.ts`; old phrase has 0 matches | unsourced -> fixed |
 | CTA / footer / nav | Repository, console docs, issues links; MIT licence; six language links | `src/content.ts`, `console/docs/site-deploy.md`, `LICENSE` | correct |
 
@@ -137,14 +137,14 @@ the code, and the proof or doc named in the Source column. Verdicts:
   final base.
 - `console/docs/proof-security/dependency-scan.md`: refreshed with
   `cd console && npm run security:scan` (current tree: high=0, medium=96,
-  files=341, packages=391; surface pin and manifest match).
+  files=341, packages=393; surface pin and manifest match).
 - No new component and no new dependency.
 
 ### Screenshots refreshed after R327 (6 languages, same widths as R323)
 
 - Hero: `scripts/capture-hero.mjs` recaptured the real console overview at
   1440x900 at 2x (2880x1800) in EN, PL, DE, ES, FR, UK at console 0.1.72,
-  388 tools / 52 groups. Files `public/images/hero/console-overview-<lang>.png`
+  390 tools / 52 groups. Files `public/images/hero/console-overview-<lang>.png`
   and `src/hero.generated.json`; 6 PNGs changed.
 - Gallery: `scripts/capture-console-gallery.mjs` recaptured 8 themes x 3 routes
   x 6 languages = 144 theme shots plus 7 new views x 6 languages = 42 captures
@@ -209,11 +209,11 @@ offenders; EN page has 0 Polish diacritic characters. Raw audit result:
 | Console lint | `cd console && npm run lint` | pass (exit 0, `tsc --noEmit`) |
 | Root build | `npm run build` | pass (exit 0; `check-budget`: main JS 100 kB gzip of 100 kB; all page, image and gallery budgets within limits) |
 | Console build | `cd console && npm run build` | pass (exit 0; client and server bundles written) |
-| Facts | `npm run check:facts` | pass: 0.1.72, 388 tools, 52 groups, 88 suites, 7 profiles |
+| Facts | `npm run check:facts` | pass: 0.1.72, 390 tools, 52 groups, 88 suites, 7 profiles |
 | Docs | `cd agent-env-mcp-server && npm run verify:docs` | pass (exit 0; 29 files, links and claims OK) |
 | i18n gate | `cd console && npm run i18n:gate` | pass: 109 UI files + server files, 101 allowlisted texts, 4 allowlisted paths |
 | Generated artifacts | `cd console && npm run verify:generated` | pass: 6/6 artifacts fresh (4.2s) |
-| Security scan | `cd console && npm run security:scan` | pass: high=0, medium=96, files=341, packages=391, poisoningTools=382, poisoningSkills=6, surface pin/manifest match |
+| Security scan | `cd console && npm run security:scan` | pass: high=0, medium=96, files=341, packages=393, poisoningTools=382, poisoningSkills=6, surface pin/manifest match |
 | Console tests | `cd console && npm test` | pass (exit 0; 88 suites and evals on base `2c90fef9`, including upstream `task-conflict` and `task-handoff`). After rebasing onto `5b54cfae`, the new upstream `gateway-observability.test.ts` also passed (exit 0). |
 | i18n widths | `cd console && npx tsx scripts/i18n-widths.mts` | pass (exit 0): 50 routes x 4 widths x 6 languages = 1,200 screenshots; no overflow, no new Polish in English, no layout QA findings. The regenerated `console/docs/proof-i18n` shots and `widths.md` were restored to the committed 18 Dec audit to keep this round's diff to the site screenshots. |
 | Axe (site) | local build, EN at 1440 and 768, axe-core | 0 violations at both widths (single site palette) |

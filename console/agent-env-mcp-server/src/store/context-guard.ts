@@ -141,6 +141,9 @@ const CACHE_EXEMPT_TOOLS = new Set([
   'pr_prepare',
   'deploy_plan',
   'deploy_status',
+  // R449: a diff impact report must reflect the current git tree and index,
+  // including commits or edits made outside this MCP session.
+  'code_impact',
 ])
 
 function canonicalizeValue(value: unknown): unknown {

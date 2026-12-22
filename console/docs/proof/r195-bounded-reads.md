@@ -87,7 +87,7 @@ Stan na 2026-12-18:
 - `npm run lint` (console) — exit 0 (`tsc --noEmit`).
 - `npm run build` (console) — exit 0.
 - `npm run i18n:gate` (console) — exit 0 (`104 UI files + server files, 98 allowlisted texts, 3 allowlisted paths`).
-- `npm run security:scan` (console) — exit 0 (`high=0 medium=74 files=287 packages=391`); `docs/proof-security/dependency-scan.md` odświeżony.
+- `npm run security:scan` (console) — exit 0 (`high=0 medium=74 files=287 packages=393`); `docs/proof-security/dependency-scan.md` odświeżony.
 - Pełne `npm test` w `console/` (88 suit) — exit 0 (`CONSOLE_TEST_EXIT=0`).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, `test:gate`, `verify:registry`, `verify:docs`, smoke).
 - `npm run check:facts` w katalogu głównym repo — exit 0 (0.1.72, 382 narzędzia, 52 grupy, 88 suit, 7 profili).

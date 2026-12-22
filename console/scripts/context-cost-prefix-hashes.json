@@ -22,10 +22,10 @@
       "hash": "27d90c53cc31c474f56ae4ff7f982560a527ff001f6f4591b58908d78258fea3"
     },
     "orchestrator": {
-      "tools": 58,
-      "tokens": 33847,
-      "bytes": 119304,
-      "hash": "7a94c3fc24b764ad24dc1d9d341a4700a392d63fe586ac1aaf6887c8116a92c5"
+      "tools": 60,
+      "tokens": 36749,
+      "bytes": 130488,
+      "hash": "2bd13f2a520ee5b62e62bb52f1c1e6ec37a6b72f0a2e9b5df43618757a4dacd4"
     },
     "research": {
       "tools": 181,
@@ -40,10 +40,10 @@
       "hash": "872ddf219e0eec81bc7658c5783f31ad50fca22d0f827e826098b26fdc2fc71c"
     },
     "full": {
-      "tools": 388,
-      "tokens": 191508,
-      "bytes": 669214,
-      "hash": "476b593eddb87829d1629c5a8bf32438e1ddf1c17344099966e59c6603cc5f63"
+      "tools": 390,
+      "tokens": 194410,
+      "bytes": 680398,
+      "hash": "66927b27fd50b722adb1d905fb32e59980b8aa4c5f99aa3d1da2bcc35c6f9640"
     }
   }
 }

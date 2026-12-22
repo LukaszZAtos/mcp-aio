@@ -211,9 +211,9 @@ All commands below run on the committed tree unless marked before commit.
 | `npm run build` | pass (client and server bundles written) |
 | `npm run i18n:gate` | pass (115 UI files + server files, 101 allowlisted texts) |
 | `npm run verify:docs` (from `agent-env-mcp-server/`) | pass (29 files, every link/anchor/number matches) |
-| `npm run check:facts` (from repo root, `MCP_AIO_DIR=.`) | pass (0.1.75, 388 tools / 52 groups, 88 suites) |
+| `npm run check:facts` (from repo root, `MCP_AIO_DIR=.`) | pass (0.1.75, 390 tools / 52 groups, 88 suites) |
 | `npm run verify:generated` | pass (17/17 artifacts fresh; `src/build-id.ts` refreshed) |
-| `npm run security:scan` | pass (high=0, medium=114, 395 files, 391 packages, surface pin/manifest match) |
+| `npm run security:scan` | pass (high=0, medium=114, 395 files, 393 packages, surface pin/manifest match) |
 | `memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json` | 3/3 pass (rssAfter100Mb 133.74 MB / 450, growth 3.55% / 15, gc 16.12% / 20) |
 | Recall gate `memory-recall-eval.mts --gate --no-json` | pass, 4/4 (recall@1 0.750, recall@5 0.925, median 28.153 ms, p95 32.037 ms; 517 files / 6,105 chunks, frozen hash unchanged) |
 | Paraphrase set `memory-recall-eval.mts --set=paraphrase --label paraphrase-first --write docs/eval/memory-recall/run-paraphrase.json --no-json` | exit 0 (recall@1 0.300, recall@5 0.450, median 29.486 ms, p95 38.376 ms; 517 files / 6,105 chunks) |

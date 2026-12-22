@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-19 (R276 / round 28, T70)
 **Base commit:** `d65e6eb0` (`main` after R273 and R274/T66)
-**Facts:** console 0.1.72; 388 tools / 52 groups / 88 suites / 7 profiles / 20
+**Facts:** console 0.1.72; 390 tools / 52 groups / 88 suites / 7 profiles / 20
 hosts / 6 languages; `agent-env-mcp-server` 0.2.0 = 88 tools / 22 groups. No
 version bump, no new tool, no limit change, no ranking/frozen-set/eval change.
 
@@ -146,10 +146,10 @@ Run from `console/` unless shown otherwise:
 - `cd ../agent-env-mcp-server && npm run typecheck` (mirror copy) — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (171 links, 29
   files).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (0.1.72, 388 tools / 52
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (0.1.72, 390 tools / 52
   groups / 88 suites / 7 profiles; npm package 88 tools / 22 groups).
 - `npm run security:scan` — exit 0; report refreshed:
-  `high=0 medium=84 files=318 packages=391 poisoningTools=382 poisoningSkills=6
+  `high=0 medium=84 files=318 packages=393 poisoningTools=382 poisoningSkills=6
   poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
   surfaceManifest=match`.
 

@@ -58,7 +58,7 @@ Stan na 2026-12-18 (katalog `console/`, o ile nie podano inaczej):
 - `npm run i18n:gate` — pass (103 UI files + server files, 96 allowlisted
   texts, 3 allowlisted paths).
 - `npm test` — exit 0, pełne 88 suit, ostatnia linia `PASS R103 host smoke`.
-- `npm run security:scan` — pass (`high=0 medium=74 files=285 packages=391`);
+- `npm run security:scan` — pass (`high=0 medium=74 files=285 packages=393`);
   `console/docs/proof-security/dependency-scan.md` odświeżony (156559 linii).
 - `npm test` w `agent-env-mcp-server/` (katalog główny repo) — exit 0, build +
   `test:gate` + `verify:registry` + `verify:docs` + smoke: `557 passed, 0 failed`.

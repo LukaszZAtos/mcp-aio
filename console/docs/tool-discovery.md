@@ -8,7 +8,7 @@ Static historical text (round names, first-run and probe scores, the historical 
 
 Control sets `control1` (80 queries), `control2` (60 queries) and `control3` (40 queries) are **tuning/regression sets**. They were written before their first run, then general ranking fixes were made after looking at their misses. They are useful for catching regressions and for finding general ranking gaps, but their scores are no longer an unbiased estimate of what a new user sees: the fixes were chosen with these sets in view.
 
-`control4` (60 queries, 10 each in EN, DE, ES, FR, UK and PL, with typos and colloquial wording) was written from the perspective of someone who sees the 376-tool catalogue for the first time. It was frozen with SHA-256 `6e4447bb7d535e09d9adf37574dd1745fd5db0f9dc133c48a020242f4c5646f0` before its first run and measured top-1 0.433, top-3 0.683, MRR 0.556. Its 34 misses were then grouped into error classes and used as diagnostics for general ranking fixes, so its later 1.000 is an after-fix regression number, not an unseen-user estimate. It stays role `measurement`, is non-blocking, and its file is never edited.
+`control4` (60 queries, 10 each in EN, DE, ES, FR, UK and PL, with typos and colloquial wording) was written from the perspective of someone who sees the 376-tool catalogue for the first time. It was frozen with SHA-256 `6e4447bb7d535e09d9adf37574dd1745fd5db0f9dc133c48a020242f4c5646f0` before its first run and measured top-1 0.433, top-3 0.683, MRR 0.556. Its 34 misses were then grouped into error classes and used as diagnostics for general ranking fixes, so its later 0.983 is an after-fix regression number, not an unseen-user estimate. It stays role `measurement`, is non-blocking, and its file is never edited.
 
 `control5` (63 queries: 28 EN + 7 each DE, ES, FR, UK and PL; 35 non-English, 18 with typos or missing diacritics) is a **measurement-only set** written after control4 with a different method: short workflow-ticket lines derived from tool purpose descriptions rather than first-time-user chat. It was frozen with SHA-256 `3919237147819c86243a44d0e2cce7f8ab41053e65a3b4cb2bdce967e1de58eb` before its first run. Its first run was top-1 0.571, top-3 0.730, MRR 0.674, no-tool 4/5 (target top-1 >= 0.70 missed; 36/63 top-1, needs 45/63). No ranking change was made after that first result. In R51 its 27 misses were grouped into error classes and fixed with general ranking changes; control5 was rerun unchanged as an after-fix measurement: top-1 0.984 (62/63), top-3 1.000, MRR 0.992, no-tool 5/5, 1 miss. That after-fix value is a regression measurement, not unseen-user evidence; the file and checksum were not edited.
 
@@ -105,16 +105,16 @@ Query: `Check whether anyone has approved my latest changes yet.`
 
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
-| Tools in tools/list | 5 | 388 |
-| tools/list schema tokens | 1,876 | 136,519 |
+| Tools in tools/list | 5 | 390 |
+| tools/list schema tokens | 1,876 | 139,153 |
 | Average tool_search response tokens | 92 | 92 |
 | Max tool_search response tokens | 230 | 230 |
 | Average tool_describe response tokens | 278 | 278 |
 | Max tool_describe response tokens | 804 | 804 |
-| Average tokens per scenario | 2,270 | 136,531 |
-| Max tokens per scenario | 2,824 | 136,545 |
-| Total tokens for 48 scenarios | 108,954 | 6,553,489 |
-| Full / gateway cost ratio | 60.15x | 1x |
+| Average tokens per scenario | 2,270 | 139,165 |
+| Max tokens per scenario | 2,824 | 139,179 |
+| Total tokens for 48 scenarios | 108,954 | 6,679,921 |
+| Full / gateway cost ratio | 61.31x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -126,7 +126,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 60.15x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 61.31x fewer tokens per scenario.
 
 ## Formula
 
@@ -142,21 +142,21 @@ Calls, duplicate calls, status, duration and every token number come from the se
 
 | Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Znajdź plik i popraw błąd | gateway | 56,145 | 12,509 | 68,654 | 22 | 0 | 346 ms | ok |
-| Znajdź plik i popraw błąd | coding | 164,994 | 2,356 | 167,350 | 8 | 0 | 88 ms | ok |
-| Znajdź plik i popraw błąd | full | 1,522,754 | 2,346 | 1,525,100 | 8 | 0 | 83 ms | ok |
-| Sprawdź stan instalacji i napraw | gateway | 56,086 | 19,687 | 75,773 | 22 | 0 | 286 ms | ok |
-| Sprawdź stan instalacji i napraw | coding | 164,940 | 11,264 | 176,204 | 8 | 0 | 151 ms | ok |
-| Sprawdź stan instalacji i napraw | full | 1,522,703 | 11,307 | 1,534,010 | 8 | 0 | 147 ms | ok |
-| Uratuj pamięć i sprawdź jakość | gateway | 46,001 | 8,786 | 54,787 | 18 | 0 | 88 ms | ok |
-| Uratuj pamięć i sprawdź jakość | coding | 165,039 | 2,524 | 167,563 | 8 | 0 | 10 ms | ok |
-| Uratuj pamięć i sprawdź jakość | full | 1,522,801 | 2,997 | 1,525,798 | 8 | 0 | 13 ms | ok |
-| Przygotuj raport z dwóch źródeł | gateway | 51,123 | 9,927 | 61,050 | 20 | 0 | 100 ms | ok |
-| Przygotuj raport z dwóch źródeł | coding | 165,069 | 1,860 | 166,929 | 8 | 0 | 8 ms | ok |
-| Przygotuj raport z dwóch źródeł | full | 1,522,829 | 1,859 | 1,524,688 | 8 | 0 | 10 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | gateway | 43,490 | 6,403 | 49,893 | 17 | 0 | 76 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | coding | 185,672 | 1,483 | 187,155 | 9 | 0 | 13 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | full | 1,713,152 | 1,466 | 1,714,618 | 9 | 0 | 16 ms | ok |
+| Znajdź plik i popraw błąd | gateway | 56,606 | 8,876 | 65,482 | 22 | 0 | 461 ms | ok |
+| Znajdź plik i popraw błąd | coding | 166,465 | 2,084 | 168,549 | 8 | 0 | 133 ms | ok |
+| Znajdź plik i popraw błąd | full | 1,532,241 | 2,087 | 1,534,328 | 8 | 0 | 121 ms | ok |
+| Sprawdź stan instalacji i napraw | gateway | 56,546 | 16,604 | 73,150 | 22 | 0 | 381 ms | ok |
+| Sprawdź stan instalacji i napraw | coding | 166,410 | 11,427 | 177,837 | 8 | 0 | 259 ms | ok |
+| Sprawdź stan instalacji i napraw | full | 1,532,189 | 11,456 | 1,543,645 | 8 | 0 | 202 ms | ok |
+| Uratuj pamięć i sprawdź jakość | gateway | 46,374 | 6,634 | 53,008 | 18 | 0 | 159 ms | ok |
+| Uratuj pamięć i sprawdź jakość | coding | 166,506 | 2,949 | 169,455 | 8 | 0 | 19 ms | ok |
+| Uratuj pamięć i sprawdź jakość | full | 1,532,284 | 3,562 | 1,535,846 | 8 | 0 | 22 ms | ok |
+| Przygotuj raport z dwóch źródeł | gateway | 51,538 | 7,086 | 58,624 | 20 | 0 | 159 ms | ok |
+| Przygotuj raport z dwóch źródeł | coding | 166,536 | 1,858 | 168,394 | 8 | 0 | 21 ms | ok |
+| Przygotuj raport z dwóch źródeł | full | 1,532,312 | 1,846 | 1,534,158 | 8 | 0 | 17 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | gateway | 43,838 | 4,718 | 48,556 | 17 | 0 | 110 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | coding | 187,319 | 1,742 | 189,061 | 9 | 0 | 29 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | full | 1,723,817 | 1,725 | 1,725,542 | 9 | 0 | 35 ms | ok |
 
 Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.
 

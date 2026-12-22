@@ -3,7 +3,7 @@
  * `console/docs/context-cost-model.md`.
  *
  * Internal check only. It is not an MCP tool and must never be added to the
- * 388-tool catalogue. It recomputes the T55 schema re-pricing, the R14
+ * 390-tool catalogue. It recomputes the T55 schema re-pricing, the R14
  * multi-step task view and the carried-history examples from the stated token
  * counts, prices and 1.25x / 0.10x cache multipliers.
  *
@@ -37,26 +37,26 @@ export const READ_MULT = 0.10
 export const WRITE_PER_M = INPUT_PER_M * WRITE_MULT
 export const READ_PER_M = INPUT_PER_M * READ_MULT
 
-export const T55_FULL_SCHEMA = 191_508
+export const T55_FULL_SCHEMA = 194_410
 export const T55_GATEWAY_SCHEMA = 2_554
 export const R14_CODING_SCHEMA = 20_785
 
 export const R14_TASKS = {
   gateway: {
-    input: [56_145, 56_086, 46_001, 51_123, 43_490],
-    output: [12_509, 19_687, 8_786, 9_927, 6_403],
+    input: [56_607, 56_548, 46_379, 51_543, 43_847],
+    output: [8_879, 16_647, 6_652, 7_101, 4_733],
     calls: [22, 22, 18, 20, 17],
     schema: T55_GATEWAY_SCHEMA,
   },
   coding: {
-    input: [164_994, 164_940, 165_039, 165_069, 185_672],
-    output: [2_356, 11_264, 2_524, 1_860, 1_483],
+    input: [166_466, 166_412, 166_511, 166_541, 187_328],
+    output: [2_098, 11_475, 2_977, 1_873, 1_766],
     calls: [8, 8, 8, 8, 9],
     schema: R14_CODING_SCHEMA,
   },
   full: {
-    input: [1_545_058, 1_545_007, 1_545_105, 1_545_133, 1_738_244],
-    output: [2_346, 11_307, 2_997, 1_859, 1_466],
+    input: [1_555_458, 1_555_407, 1_555_505, 1_555_533, 1_749_944],
+    output: [2_085, 11_501, 3_609, 1_856, 1_742],
     calls: [8, 8, 8, 8, 9],
     schema: T55_FULL_SCHEMA,
   },

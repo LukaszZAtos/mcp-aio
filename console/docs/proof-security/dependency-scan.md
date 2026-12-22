@@ -15,9 +15,9 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 406 |
-| Source lines scanned | 205821 |
-| `server.registerTool(` registrations | 271 |
+| Source files scanned | 407 |
+| Source lines scanned | 207530 |
+| `server.registerTool(` registrations | 273 |
 | `fetch(` call sites | 135 |
 | `shell: false` occurrences | 28 |
 | Files importing `node:child_process` | 53 |
@@ -164,15 +164,15 @@ of behaviour with a reason, never a blocklist by tool name or ID.
 
 | Surface | Scanned | Blocking | Warnings |
 | --- | ---: | ---: | ---: |
-| Tool descriptions | 388 | 0 | 0 |
+| Tool descriptions | 390 | 0 | 0 |
 | Skill texts | 7 | 0 | 0 |
 | Bridge-pinned tools | 0 | 0 | 0 |
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`).
 
-- Tool descriptions digest: `d1b08934ab4c7f7fd08343b8b0e18409369732c36636f24f6b13853cd115a06e`
-- Skill texts digest: `4bd2f9e71a9ff2036c7c45f43d89c80651067df9cec5f5677cdd503c0a1af3a3`
+- Tool descriptions digest: `81e9554d7ae0bcaa27da2d31366881f645ad389694481f45683f10449d04d579`
+- Skill texts digest: `495f086c1d38ff24cf239f4c0fbe1481c68badb381acc7dfe4b614fff05f0a1e`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface
 - Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)

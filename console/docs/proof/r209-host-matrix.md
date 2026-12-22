@@ -8,7 +8,7 @@
 `setup --host` advice, and extend the consistency test in
 `console/tests/host-smoke.test.ts`.
 
-No new MCP tool, no dependency change, no version bump: 0.1.72, 388 tools in 52
+No new MCP tool, no dependency change, no version bump: 0.1.72, 390 tools in 52
 groups, 88 suites, 7 profiles.
 
 ## Matrix after R209
@@ -102,9 +102,9 @@ an `unknown` reason in its protocol note.
 - `npm run lint` (console): exit 0.
 - `npm run i18n:gate` (console): exit 0 (105 UI files + server files, 98 allowlisted texts, 4 allowlisted paths).
 - `npm test` (console): exit 0, final line `PASS R103 host smoke: real SDK client over Streamable HTTP, R96 surfaces, sources and webhooks, 5284 ms` (88 suites).
-- `npm run security:scan` (console): exit 0, `high=0 medium=74 files=290 packages=391`, report refreshed in `console/docs/proof-security/dependency-scan.md`.
+- `npm run security:scan` (console): exit 0, `high=0 medium=74 files=290 packages=393`, report refreshed in `console/docs/proof-security/dependency-scan.md`.
 - `npm test` (agent-env-mcp-server): exit 0; gate tests 40 pass / 0 fail, `verify:registry` ok, `verify:docs 29 files`, smoke `557 passed, 0 failed`.
-- `npm run check:facts` (root): exit 0, `facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles (github main)`.
+- `npm run check:facts` (root): exit 0, `facts match: 0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles (github main)`.
 - Manual check for the 8 hosts with `doctor --host <id> --json`: all exit 0 with `ok: true`, the expected `hostMatrix.support`, `defaultProtocolEra` and 4–7 recommendations each (claude-desktop 5, goose 4, hermes 5, windsurf 5, gemini-cli 7, copilot-cli 4, zed 4, continue 6).
 - Manual check for the 8 hosts with `setup --host <id> --dry-run --json`: all exit 0, no error, 6–9 notes each; windsurf with WINDSURF_CONFIG pointing to a temporary file plans to that path (6–7 notes) without guessing a path.
 - Focused check: `npx tsx tests/host-smoke.test.ts` exit 0 with the new R209 consistency assertions.

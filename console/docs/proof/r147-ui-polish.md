@@ -1,6 +1,6 @@
 # R147 proof — console UI polish (skills + MCP audit)
 
-Date: 2026-12-17. Version stays 0.1.72, 388 tools in 52 groups, 88 test
+Date: 2026-12-17. Version stays 0.1.72, 390 tools in 52 groups, 88 test
 suites, 6 languages and 8 themes. No new feature, tool or dependency. No
 tokens appear below.
 
@@ -100,13 +100,13 @@ tokens appear below.
 | `cd console && npx tsc --noEmit` (`npm run lint`) | pass |
 | `cd console && npm run i18n:gate` | see run log: pass, 103 UI files, 96 allowlisted texts |
 | `cd console && npm run build` | pass (`server.mjs=3533.4KiB`) |
-| `cd console && npx tsx tests/tool-surface.test.ts` | pass: 388 tools, descriptions 120–350 chars, 192 output schemas |
-| `cd console && npx tsx tests/tool-descriptions-scan.test.ts` | pass: 388 tools, hiddenChars=0, injection=0, crossToolOrders=0, secrets=0 |
+| `cd console && npx tsx tests/tool-surface.test.ts` | pass: 390 tools, descriptions 120–350 chars, 192 output schemas |
+| `cd console && npx tsx tests/tool-descriptions-scan.test.ts` | pass: 390 tools, hiddenChars=0, injection=0, crossToolOrders=0, secrets=0 |
 | `cd console && npx tsx tests/tool-search-quality.test.ts` | pass: data matches control.json, eval.md and agent-ux.md |
 | `cd console && npx tsx scripts/agent-ux-snapshot.mts` | pass: 7 profiles, 900 tool entries, hashes match |
 | `cd console && npx tsx tests/feedback-view.test.ts` | pass, includes R147 checks |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass: every link, anchor, number and unpublished-version claim matches |
-| `npm run check:facts` (root) | pass: 0.1.72, 388 tools in 52 groups, 88 test suites, 7 client profiles |
+| `npm run check:facts` (root) | pass: 0.1.72, 390 tools in 52 groups, 88 test suites, 7 client profiles |
 | `cd console && npm run security:scan` | fresh `console/docs/proof-security/dependency-scan.md` after the last rebase |
 | `cd console && AXE_THEME=all npx tsx scripts/axe-scan.mts` | pass: 0 violations on 50 routes × 8 themes (400 scans) |
 | Header/skip-link browser check (50 routes × 6 languages × 1440/1024/390) | 0 clipped titles, 0 horizontal overflow, 0 page errors; first Tab focuses the skip link and Enter moves focus to `main#main` |

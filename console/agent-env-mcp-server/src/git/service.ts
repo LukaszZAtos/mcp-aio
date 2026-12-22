@@ -871,6 +871,29 @@ export class GitService {
     }
   }
 
+  /**
+   * R449: read-only unified diff for code_impact. `range` is a validated git
+   * revset, never a raw option. Paths stay inside the workspace.
+   */
+  async rangeDiff(options: { range?: string; staged?: boolean; path?: string } = {}): Promise<string> {
+    const args = ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--unified=0']
+    if (options.staged) args.push('--cached')
+    const range = options.range?.trim()
+    if (range) {
+      if (range.length > 200 || range.startsWith('-') || !/^[A-Za-z0-9_./~^@{}+-]+$/.test(range)) {
+        throw new Error(`INVALID_RANGE: git range "${range}" is not a simple revset like HEAD~1..HEAD or main...HEAD.`)
+      }
+      args.push(range)
+    }
+    args.push('--')
+    const root = await resolveInsideReal(this.config.workspaceDir, '.')
+    const target = await resolveInsideReal(this.config.workspaceDir, options.path ?? '.')
+    const rel = toPosix(relative(root, target))
+    if (rel && rel !== '.') args.push(rel)
+    const { stdout } = await this.runGit(args, 30_000)
+    return stdout
+  }
+
   async initRepo(defaultBranch = 'main'): Promise<{ initialized: boolean; branch: string }> {
     const branch = validateBranchName(defaultBranch)
     if (await this.isRepo()) {

@@ -72,7 +72,7 @@ This is under the 30 s limit, so the command also runs in CI.
 `medium=90`; the current tree scans `files=329` and `medium=91` (scripts added
 since R313, including R315/R318 helpers and this task's script). Regenerated
 with `npm run security:scan` on the rebased tree: `high=0 medium=91 files=329
-packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
+packages=393 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`.
 
 ### 4.2 Context-cost report (changed by R314; refreshed by R320 in parallel)
@@ -128,9 +128,9 @@ suite count (88), version (0.1.72) or past proof changed.
 | Deliberate stale copy | `docs/capability-map.md` plus one line, restored | exit 1, 1/6 stale |
 | Console typecheck | `cd console && npm run lint` | exit 0 |
 | Documentation claims | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 (29 files, 171 links) |
-| Page facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 (`facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`) |
+| Page facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 (`facts match: 0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`) |
 | Contributor guide check | `cd console && npm run check:contributing-guide` | exit 0 (`commands=28 scripts=18 tsx=10 tsc=0`) |
-| Security scan | `cd console && npm run security:scan` | exit 0 (`high=0 medium=91 files=329 packages=391 ... surfacePin=match surfaceManifest=match`) |
+| Security scan | `cd console && npm run security:scan` | exit 0 (`high=0 medium=91 files=329 packages=393 ... surfacePin=match surfaceManifest=match`) |
 | Console suite | `cd console && npm test` | exit 0; 60 chained entries ran to the final `context-ci-hook.test.ts: ok`, no failures |
 | Site build identity | `node scripts/build-id.mjs --check` | exit 0 (`a568cdd8f29df048 matches src/build-id.ts`) |
 

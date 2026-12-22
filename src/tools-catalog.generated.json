@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 388,
+    "tools": 390,
     "groups": 52,
-    "entries": 391
+    "entries": 393
   },
   "groups": [
     {
@@ -443,6 +443,14 @@
         {
           "name": "symbol_search",
           "summary": "Search symbol definitions and usages in source files"
+        },
+        {
+          "name": "symbol_trace",
+          "summary": "Trace callers and callees of a symbol in source files"
+        },
+        {
+          "name": "code_impact",
+          "summary": "Map a git diff or revset range to symbols, files and likely tests"
         },
         {
           "name": "repo_pack",

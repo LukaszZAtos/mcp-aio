@@ -1,7 +1,7 @@
 # R371: stabilize `callP95Ms` at 50 clients and cold start — proof
 
 Date: 2026-12-20. Repository: `mcp-aio`, branch `main`, console version `0.1.73`
-(no version bump in R371). Thresholds, baseline files, tool count (388 tools /
+(no version bump in R371). Thresholds, baseline files, tool count (390 tools /
 52 groups), 88 suites and product behaviour are unchanged.
 
 ## 1. Scope and before values (R366, commit `daa26844`)
@@ -241,7 +241,7 @@ Local checks on `1ec58bc3` (2026-12-20, shared 4-vCPU VM, Node v24.22.1):
 | Memory load 10 runs | `npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json` | 10/10 exit 0 |
 | Recall gate 10 runs | `npx tsx scripts/memory-recall-eval.mts --gate --json` | 10/10 exit 0 |
 
-Thresholds, baseline files, tool count (388 tools / 52 groups), suite count and
+Thresholds, baseline files, tool count (390 tools / 52 groups), suite count and
 product behaviour are unchanged. `npm run bench:server` without `--no-write`
 was not used, so `startup.json` / `startup.md` were not rewritten. Manual CI
 dispatch and check-runs for the pushed commit are reported with the handoff.

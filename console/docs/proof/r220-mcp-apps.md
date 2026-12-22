@@ -16,7 +16,7 @@
   (`mcp_apps_status` → `server-status`, `mcp_apps_diff` → `diff`,
   `mcp_apps_budget` → `budget`), and the tools keep the same text +
   `structuredContent` fallback. No new MCP tool was registered; tool registry
-  stays 388 tools in 52 groups, 88 suites, 7 profiles.
+  stays 390 tools in 52 groups, 88 suites, 7 profiles.
 - Token budget and OOB approval data are admin-only. On HTTP `/mcp` the request
   state carries `isAdmin` (`admin` scope) and `callerLabel`; stdio/local
   without an HTTP state counts as the local admin operator. A non-admin caller
@@ -91,8 +91,8 @@ All commands ran from the final working tree:
 | `console/`: every suite in `npm test` | exit 0 (all suites run in batches; the single long pipeline hit the 5-minute terminal cap, so the same `tsx tests/...` commands were run in three batches, no test skipped or weakened) |
 | `console/`: `npx tsx tests/mcp-apps.test.ts` (after final view edit) | `ALL MCP APPS TESTS PASSED` |
 | `console/`: `npx tsx tests/lazy-tools.test.ts` | `PASS lazy tool schemas: full hash matches...` |
-| `console/`: `npm run security:scan` | exit 0, `high=0 medium=78 files=302 packages=391`, poisoning tools 378 / skills 6 / blocking 0 / warnings 0, `surfacePin=match` |
-| root: `npm run check:facts` | exit 0, `0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles` |
+| `console/`: `npm run security:scan` | exit 0, `high=0 medium=78 files=302 packages=393`, poisoning tools 378 / skills 6 / blocking 0 / warnings 0, `surfacePin=match` |
+| root: `npm run check:facts` | exit 0, `0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles` |
 | root: `npm run typecheck` | exit 0 |
 | root: `npm run build` | exit 0, `check-budget: within budget` |
 | root `agent-env-mcp-server/`: `npm run verify:docs` | exit 0 (checked after this proof was added) |

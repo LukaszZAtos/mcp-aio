@@ -113,7 +113,7 @@ Focused run: PASS R392 low-scoring section answer and ASCII-only rag-lexicon.ts.
 | `cd console && npm run build` | PASS (exit 0) |
 | `cd console && npm run i18n:gate` | PASS (exit 0) |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS (exit 0, 29 files; r377 proof issue does not reproduce on current main) |
-| `MCP_AIO_DIR=. npm run check:facts` | PASS (exit 0: 0.1.74, 388 tools / 52 groups, 20 hosts, 88 suites) |
+| `MCP_AIO_DIR=. npm run check:facts` | PASS (exit 0: 0.1.74, 390 tools / 52 groups, 20 hosts, 88 suites) |
 | `cd console && npm run verify:generated` | PASS 9/9 fresh (exit 0) |
 | `cd console && npm run security:scan` | PASS high=0 (exit 0; medium=111, report refreshed for main's line shifts) |
 | `cd console && npx tsx scripts/memory-recall-eval.mts --gate --no-json` | PASS 4/4 (exit 0) |

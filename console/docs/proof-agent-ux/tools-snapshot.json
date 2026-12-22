@@ -6406,8 +6406,8 @@
       ]
     },
     "orchestrator": {
-      "count": 58,
-      "hash": "dc6187ad5d9d21284080bb2e51c154c587e4937a406557005b044332fe695ff5",
+      "count": 60,
+      "hash": "28d2ac589be5feca127c66d2f0b5af174abcf8f450467eac6ccecbef96b08816",
       "tools": [
         {
           "name": "archive_read",
@@ -7043,6 +7043,480 @@
               "count",
               "matches",
               "hint"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "code_impact",
+          "title": "Map a git diff or revset range to symbols, files and likely tests",
+          "description": "Map a git diff or revset range to affected TypeScript, JavaScript and Python symbols, files and likely tests. When to use: read data; not other tasks (use fs_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "default": 50,
+                "description": "Minimum value: 1. Maximum value: 200.",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "offset": {
+                "default": 0,
+                "description": "Minimum value: 0. Maximum value: 10000.",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "default": ".",
+                "description": "Minimum length: 1. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
+              "range": {
+                "description": "Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "staged": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "affectedFiles": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "affectedSymbols": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "endLine": {
+                      "type": "number"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "function",
+                        "class",
+                        "interface",
+                        "type",
+                        "enum",
+                        "namespace",
+                        "const",
+                        "variable",
+                        "method",
+                        "module"
+                      ],
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "file",
+                    "line",
+                    "endLine"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "changedFiles": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "additions": {
+                      "type": "number"
+                    },
+                    "deletions": {
+                      "type": "number"
+                    },
+                    "language": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "typescript",
+                            "javascript",
+                            "python"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "added",
+                        "modified",
+                        "deleted",
+                        "renamed"
+                      ],
+                      "type": "string"
+                    },
+                    "symbols": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "status",
+                    "additions",
+                    "deletions",
+                    "language",
+                    "symbols"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "counts": {
+                "additionalProperties": false,
+                "properties": {
+                  "affectedFiles": {
+                    "type": "number"
+                  },
+                  "affectedSymbols": {
+                    "type": "number"
+                  },
+                  "changedFiles": {
+                    "type": "number"
+                  },
+                  "tests": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "changedFiles",
+                  "affectedSymbols",
+                  "affectedFiles",
+                  "tests"
+                ],
+                "type": "object"
+              },
+              "filesScanned": {
+                "type": "number"
+              },
+              "isRepo": {
+                "type": "boolean"
+              },
+              "mapped": {
+                "type": "boolean"
+              },
+              "mapping": {
+                "enum": [
+                  "mapped",
+                  "no_changes",
+                  "not_a_git_repo",
+                  "unsupported_language",
+                  "deleted_only",
+                  "no_symbols_mapped"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "noMapping": {
+                "type": "boolean"
+              },
+              "note": {
+                "type": "string"
+              },
+              "pagination": {
+                "additionalProperties": false,
+                "properties": {
+                  "affectedFiles": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  },
+                  "affectedSymbols": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  },
+                  "changedFiles": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  },
+                  "tests": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "changedFiles",
+                  "affectedSymbols",
+                  "affectedFiles",
+                  "tests"
+                ],
+                "type": "object"
+              },
+              "path": {
+                "type": "string"
+              },
+              "range": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "enum": [
+                  "working",
+                  "staged",
+                  "range"
+                ],
+                "type": "string"
+              },
+              "staged": {
+                "type": "boolean"
+              },
+              "tests": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "enum": [
+                        "imports_changed_file",
+                        "changed_test_file",
+                        "matching_name"
+                      ],
+                      "type": "string"
+                    },
+                    "targets": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "reason",
+                    "targets"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "unmappedReasons": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file",
+                    "reason"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "unsupportedFiles": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "source",
+              "range",
+              "staged",
+              "path",
+              "isRepo",
+              "mapped",
+              "noMapping",
+              "mapping",
+              "message",
+              "filesScanned",
+              "changedFiles",
+              "affectedSymbols",
+              "affectedFiles",
+              "tests",
+              "unsupportedFiles",
+              "unmappedReasons",
+              "counts",
+              "pagination",
+              "truncated",
+              "warnings",
+              "note"
             ],
             "type": "object"
           },
@@ -12231,6 +12705,499 @@
               "truncated",
               "matches",
               "warnings"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "symbol_trace",
+          "title": "Trace callers and callees of a symbol in source files",
+          "description": "Trace callers and callees of a TypeScript, JavaScript or Python function, class or method with bounded depth. When to use: read data; not other tasks (use fs_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "depth": {
+                "default": 2,
+                "description": "Minimum value: 1. Maximum value: 10.",
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "direction": {
+                "default": "both",
+                "enum": [
+                  "callers",
+                  "callees",
+                  "both"
+                ],
+                "type": "string"
+              },
+              "language": {
+                "default": "auto",
+                "enum": [
+                  "auto",
+                  "typescript",
+                  "javascript",
+                  "python"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "default": 50,
+                "description": "Minimum value: 1. Maximum value: 200.",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "offset": {
+                "default": 0,
+                "description": "Minimum value: 0. Maximum value: 10000.",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "default": ".",
+                "description": "Minimum length: 1. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
+              "scope": {
+                "default": "workspace",
+                "enum": [
+                  "workspace",
+                  "sandbox"
+                ],
+                "type": "string"
+              },
+              "symbol": {
+                "description": "Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "symbol"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "callees": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "callLine": {
+                      "type": "number"
+                    },
+                    "container": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "depth": {
+                      "type": "number"
+                    },
+                    "endLine": {
+                      "type": "number"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "function",
+                        "class",
+                        "interface",
+                        "type",
+                        "enum",
+                        "namespace",
+                        "const",
+                        "variable",
+                        "method",
+                        "module"
+                      ],
+                      "type": "string"
+                    },
+                    "language": {
+                      "enum": [
+                        "typescript",
+                        "javascript",
+                        "python"
+                      ],
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "enum": [
+                        "call",
+                        "method",
+                        "new",
+                        "extends",
+                        "static"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "file",
+                    "line",
+                    "endLine",
+                    "language",
+                    "container",
+                    "depth",
+                    "callLine",
+                    "relation"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "callers": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "callLine": {
+                      "type": "number"
+                    },
+                    "container": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "depth": {
+                      "type": "number"
+                    },
+                    "endLine": {
+                      "type": "number"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "function",
+                        "class",
+                        "interface",
+                        "type",
+                        "enum",
+                        "namespace",
+                        "const",
+                        "variable",
+                        "method",
+                        "module"
+                      ],
+                      "type": "string"
+                    },
+                    "language": {
+                      "enum": [
+                        "typescript",
+                        "javascript",
+                        "python"
+                      ],
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "enum": [
+                        "call",
+                        "method",
+                        "new",
+                        "extends",
+                        "static"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "file",
+                    "line",
+                    "endLine",
+                    "language",
+                    "container",
+                    "depth",
+                    "callLine",
+                    "relation"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "counts": {
+                "additionalProperties": false,
+                "properties": {
+                  "callees": {
+                    "type": "number"
+                  },
+                  "callers": {
+                    "type": "number"
+                  },
+                  "definitions": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "definitions",
+                  "callers",
+                  "callees"
+                ],
+                "type": "object"
+              },
+              "definitions": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "container": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "endLine": {
+                      "type": "number"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "function",
+                        "class",
+                        "interface",
+                        "type",
+                        "enum",
+                        "namespace",
+                        "const",
+                        "variable",
+                        "method",
+                        "module"
+                      ],
+                      "type": "string"
+                    },
+                    "language": {
+                      "enum": [
+                        "typescript",
+                        "javascript",
+                        "python"
+                      ],
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "file",
+                    "line",
+                    "endLine",
+                    "language",
+                    "container"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "depth": {
+                "type": "number"
+              },
+              "direction": {
+                "enum": [
+                  "callers",
+                  "callees",
+                  "both"
+                ],
+                "type": "string"
+              },
+              "filesScanned": {
+                "type": "number"
+              },
+              "found": {
+                "type": "boolean"
+              },
+              "limit": {
+                "type": "number"
+              },
+              "message": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "offset": {
+                "type": "number"
+              },
+              "pagination": {
+                "additionalProperties": false,
+                "properties": {
+                  "callees": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  },
+                  "callers": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "path": {
+                "type": "string"
+              },
+              "scope": {
+                "enum": [
+                  "workspace",
+                  "sandbox"
+                ],
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "traceable": {
+                "type": "boolean"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "unsupported": {
+                "additionalProperties": false,
+                "properties": {
+                  "fileCount": {
+                    "type": "number"
+                  },
+                  "languages": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "fileCount",
+                  "languages"
+                ],
+                "type": "object"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "symbol",
+              "scope",
+              "path",
+              "direction",
+              "depth",
+              "limit",
+              "offset",
+              "filesScanned",
+              "found",
+              "traceable",
+              "definitions",
+              "counts",
+              "pagination",
+              "truncated",
+              "unsupported",
+              "warnings",
+              "note",
+              "message"
             ],
             "type": "object"
           },
@@ -42291,8 +43258,8 @@
       ]
     },
     "full": {
-      "count": 388,
-      "hash": "cfe01581d779e104364c82ebed40913a27cd3c281a66ee1ecaf93452090f643d",
+      "count": 390,
+      "hash": "4e4801d29bb85bb833889b84f8a20fd2c2c1da75bd3418ca2d5e6343b8241c7d",
       "tools": [
         {
           "name": "agent_activity",
@@ -49097,6 +50064,480 @@
               "count",
               "matches",
               "hint"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "code_impact",
+          "title": "Map a git diff or revset range to symbols, files and likely tests",
+          "description": "Map a git diff or revset range to affected TypeScript, JavaScript and Python symbols, files and likely tests. When to use: read data; not other tasks (use fs_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "default": 50,
+                "description": "Minimum value: 1. Maximum value: 200.",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "offset": {
+                "default": 0,
+                "description": "Minimum value: 0. Maximum value: 10000.",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "default": ".",
+                "description": "Minimum length: 1. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
+              "range": {
+                "description": "Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "staged": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "affectedFiles": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "affectedSymbols": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "endLine": {
+                      "type": "number"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "function",
+                        "class",
+                        "interface",
+                        "type",
+                        "enum",
+                        "namespace",
+                        "const",
+                        "variable",
+                        "method",
+                        "module"
+                      ],
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "file",
+                    "line",
+                    "endLine"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "changedFiles": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "additions": {
+                      "type": "number"
+                    },
+                    "deletions": {
+                      "type": "number"
+                    },
+                    "language": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "typescript",
+                            "javascript",
+                            "python"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "added",
+                        "modified",
+                        "deleted",
+                        "renamed"
+                      ],
+                      "type": "string"
+                    },
+                    "symbols": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "status",
+                    "additions",
+                    "deletions",
+                    "language",
+                    "symbols"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "counts": {
+                "additionalProperties": false,
+                "properties": {
+                  "affectedFiles": {
+                    "type": "number"
+                  },
+                  "affectedSymbols": {
+                    "type": "number"
+                  },
+                  "changedFiles": {
+                    "type": "number"
+                  },
+                  "tests": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "changedFiles",
+                  "affectedSymbols",
+                  "affectedFiles",
+                  "tests"
+                ],
+                "type": "object"
+              },
+              "filesScanned": {
+                "type": "number"
+              },
+              "isRepo": {
+                "type": "boolean"
+              },
+              "mapped": {
+                "type": "boolean"
+              },
+              "mapping": {
+                "enum": [
+                  "mapped",
+                  "no_changes",
+                  "not_a_git_repo",
+                  "unsupported_language",
+                  "deleted_only",
+                  "no_symbols_mapped"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "noMapping": {
+                "type": "boolean"
+              },
+              "note": {
+                "type": "string"
+              },
+              "pagination": {
+                "additionalProperties": false,
+                "properties": {
+                  "affectedFiles": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  },
+                  "affectedSymbols": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  },
+                  "changedFiles": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  },
+                  "tests": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "changedFiles",
+                  "affectedSymbols",
+                  "affectedFiles",
+                  "tests"
+                ],
+                "type": "object"
+              },
+              "path": {
+                "type": "string"
+              },
+              "range": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "enum": [
+                  "working",
+                  "staged",
+                  "range"
+                ],
+                "type": "string"
+              },
+              "staged": {
+                "type": "boolean"
+              },
+              "tests": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "enum": [
+                        "imports_changed_file",
+                        "changed_test_file",
+                        "matching_name"
+                      ],
+                      "type": "string"
+                    },
+                    "targets": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "reason",
+                    "targets"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "unmappedReasons": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file",
+                    "reason"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "unsupportedFiles": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "source",
+              "range",
+              "staged",
+              "path",
+              "isRepo",
+              "mapped",
+              "noMapping",
+              "mapping",
+              "message",
+              "filesScanned",
+              "changedFiles",
+              "affectedSymbols",
+              "affectedFiles",
+              "tests",
+              "unsupportedFiles",
+              "unmappedReasons",
+              "counts",
+              "pagination",
+              "truncated",
+              "warnings",
+              "note"
             ],
             "type": "object"
           },
@@ -68575,6 +70016,499 @@
               "truncated",
               "matches",
               "warnings"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "symbol_trace",
+          "title": "Trace callers and callees of a symbol in source files",
+          "description": "Trace callers and callees of a TypeScript, JavaScript or Python function, class or method with bounded depth. When to use: read data; not other tasks (use fs_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "depth": {
+                "default": 2,
+                "description": "Minimum value: 1. Maximum value: 10.",
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "direction": {
+                "default": "both",
+                "enum": [
+                  "callers",
+                  "callees",
+                  "both"
+                ],
+                "type": "string"
+              },
+              "language": {
+                "default": "auto",
+                "enum": [
+                  "auto",
+                  "typescript",
+                  "javascript",
+                  "python"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "default": 50,
+                "description": "Minimum value: 1. Maximum value: 200.",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "offset": {
+                "default": 0,
+                "description": "Minimum value: 0. Maximum value: 10000.",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "default": ".",
+                "description": "Minimum length: 1. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
+              "scope": {
+                "default": "workspace",
+                "enum": [
+                  "workspace",
+                  "sandbox"
+                ],
+                "type": "string"
+              },
+              "symbol": {
+                "description": "Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "symbol"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "callees": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "callLine": {
+                      "type": "number"
+                    },
+                    "container": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "depth": {
+                      "type": "number"
+                    },
+                    "endLine": {
+                      "type": "number"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "function",
+                        "class",
+                        "interface",
+                        "type",
+                        "enum",
+                        "namespace",
+                        "const",
+                        "variable",
+                        "method",
+                        "module"
+                      ],
+                      "type": "string"
+                    },
+                    "language": {
+                      "enum": [
+                        "typescript",
+                        "javascript",
+                        "python"
+                      ],
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "enum": [
+                        "call",
+                        "method",
+                        "new",
+                        "extends",
+                        "static"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "file",
+                    "line",
+                    "endLine",
+                    "language",
+                    "container",
+                    "depth",
+                    "callLine",
+                    "relation"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "callers": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "callLine": {
+                      "type": "number"
+                    },
+                    "container": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "depth": {
+                      "type": "number"
+                    },
+                    "endLine": {
+                      "type": "number"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "function",
+                        "class",
+                        "interface",
+                        "type",
+                        "enum",
+                        "namespace",
+                        "const",
+                        "variable",
+                        "method",
+                        "module"
+                      ],
+                      "type": "string"
+                    },
+                    "language": {
+                      "enum": [
+                        "typescript",
+                        "javascript",
+                        "python"
+                      ],
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "enum": [
+                        "call",
+                        "method",
+                        "new",
+                        "extends",
+                        "static"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "file",
+                    "line",
+                    "endLine",
+                    "language",
+                    "container",
+                    "depth",
+                    "callLine",
+                    "relation"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "counts": {
+                "additionalProperties": false,
+                "properties": {
+                  "callees": {
+                    "type": "number"
+                  },
+                  "callers": {
+                    "type": "number"
+                  },
+                  "definitions": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "definitions",
+                  "callers",
+                  "callees"
+                ],
+                "type": "object"
+              },
+              "definitions": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "container": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "endLine": {
+                      "type": "number"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "function",
+                        "class",
+                        "interface",
+                        "type",
+                        "enum",
+                        "namespace",
+                        "const",
+                        "variable",
+                        "method",
+                        "module"
+                      ],
+                      "type": "string"
+                    },
+                    "language": {
+                      "enum": [
+                        "typescript",
+                        "javascript",
+                        "python"
+                      ],
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "file",
+                    "line",
+                    "endLine",
+                    "language",
+                    "container"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "depth": {
+                "type": "number"
+              },
+              "direction": {
+                "enum": [
+                  "callers",
+                  "callees",
+                  "both"
+                ],
+                "type": "string"
+              },
+              "filesScanned": {
+                "type": "number"
+              },
+              "found": {
+                "type": "boolean"
+              },
+              "limit": {
+                "type": "number"
+              },
+              "message": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "offset": {
+                "type": "number"
+              },
+              "pagination": {
+                "additionalProperties": false,
+                "properties": {
+                  "callees": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  },
+                  "callers": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "nextOffset": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "returned": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total",
+                      "returned",
+                      "hasMore",
+                      "nextOffset"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "path": {
+                "type": "string"
+              },
+              "scope": {
+                "enum": [
+                  "workspace",
+                  "sandbox"
+                ],
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "traceable": {
+                "type": "boolean"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "unsupported": {
+                "additionalProperties": false,
+                "properties": {
+                  "fileCount": {
+                    "type": "number"
+                  },
+                  "languages": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "fileCount",
+                  "languages"
+                ],
+                "type": "object"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "symbol",
+              "scope",
+              "path",
+              "direction",
+              "depth",
+              "limit",
+              "offset",
+              "filesScanned",
+              "found",
+              "traceable",
+              "definitions",
+              "counts",
+              "pagination",
+              "truncated",
+              "unsupported",
+              "warnings",
+              "note",
+              "message"
             ],
             "type": "object"
           },

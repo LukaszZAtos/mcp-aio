@@ -6,6 +6,7 @@
  *   npx tsx tests/capabilities.test.ts
  */
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -229,7 +230,7 @@ async function main(): Promise<void> {
   ) as { profiles: { full: { tools: Array<{ name: string; description?: string }> } } }
   const snapshotTools = new Set(snapshot.profiles.full.tools.map((tool) => tool.name))
   const mapTools = new Set(allCapabilityTools())
-  assert.equal(snapshotTools.size, 388, 'the full snapshot must list 388 tools')
+  assert.equal(snapshotTools.size, 390, 'the full snapshot must list 390 tools')
   for (const tool of mapTools) {
     assert.ok(snapshotTools.has(tool), `capability map lists "${tool}", which is missing from the snapshot`)
   }
@@ -256,7 +257,7 @@ async function main(): Promise<void> {
     assert.ok(profiles.includes('full'), `${tool} must be in the full profile`)
     assert.ok(profiles.includes('gateway'), `${tool} must be in the gateway profile`)
   }
-  for (const tool of ['capability_lookup', 'planning_notebook', 'symbol_search']) {
+  for (const tool of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact']) {
     assert.ok(mapTools.has(tool), `${tool} must have a capability category`)
     const profiles = profilesForTool(tool)
     assert.ok(profiles.includes('full'), `${tool} must be in the full profile`)
@@ -510,6 +511,131 @@ async function main(): Promise<void> {
     const unsupported = await full.call('symbol_search', { query: 'greet', path: 'src' })
     assert.equal(unsupported.isError, false)
 
+    // 7b. R449: symbol_trace and code_impact are read-only, bounded and honest.
+    const r449Tools = await full.listTools()
+    for (const name of ['symbol_trace', 'code_impact']) {
+      const tool = r449Tools.find((item) => item.name === name)
+      assert.ok(tool, `${name} must be registered in the full profile`)
+      assert.equal(tool.annotations?.readOnlyHint, true, `${name} is read-only`)
+      assert.equal(tool.annotations?.idempotentHint, true, `${name} is idempotent`)
+    }
+
+    await writeFile(join(workspace, 'src', 'second.ts'), "import { greet } from './a'\nexport function secondCaller(name: string) { return greet(name) }\n")
+    const traceBoth = await callOk(full, 'symbol_trace', { symbol: 'greet', path: 'src', direction: 'both', depth: 2 })
+    assert.equal(traceBoth.json.found, true)
+    assert.equal(traceBoth.json.traceable, true)
+    assert.ok(traceBoth.json.definitions.some((d: any) => d.name === 'greet' && d.language === 'typescript' && d.file === 'src/a.ts'))
+    assert.ok(traceBoth.json.callers.length >= 2, 'greet has method and top-level callers')
+    assert.ok(traceBoth.json.callers.some((hit: any) => hit.name === 'hello' && hit.file === 'src/a.ts'))
+    assert.ok(traceBoth.json.callers.some((hit: any) => hit.name === 'secondCaller' && hit.file === 'src/second.ts'))
+
+    const helloCallees = await callOk(full, 'symbol_trace', { symbol: 'hello', path: 'src/a.ts', direction: 'callees', depth: 1 })
+    assert.ok(helloCallees.json.definitions.some((d: any) => d.kind === 'method'))
+    assert.ok(helloCallees.json.callees.some((hit: any) => hit.name === 'greet' && hit.depth === 1))
+
+    const tracedPage = await callOk(full, 'symbol_trace', { symbol: 'greet', path: 'src', direction: 'callers', limit: 1 })
+    assert.equal(tracedPage.json.callers.length, 1)
+    assert.equal(tracedPage.json.pagination.callers.hasMore, true)
+    assert.equal(tracedPage.json.pagination.callers.nextOffset, 1)
+    assert.equal(tracedPage.json.truncated, true)
+    const tracedPage2 = await callOk(full, 'symbol_trace', { symbol: 'greet', path: 'src', direction: 'callers', limit: 1, offset: 1 })
+    assert.equal(tracedPage2.json.offset, 1)
+    assert.notDeepEqual(tracedPage2.json.callers, tracedPage.json.callers)
+
+    const jsTrace = await callOk(full, 'symbol_trace', { symbol: 'assist', path: 'src/b.js', direction: 'callers' })
+    assert.ok(jsTrace.json.definitions.some((d: any) => d.language === 'javascript' && d.name === 'assist'))
+    const pyTrace = await callOk(full, 'symbol_trace', { symbol: 'compute_total', path: 'src/c.py', direction: 'callers' })
+    assert.ok(pyTrace.json.definitions.some((d: any) => d.language === 'python'))
+    assert.ok(pyTrace.json.callers.some((hit: any) => hit.file === 'src/c.py'))
+
+    const badDepth = await full.call('symbol_trace', { symbol: 'greet', path: 'src', depth: 11 })
+    assert.equal(badDepth.isError, true)
+    await writeFile(join(workspace, 'src', 'docs.rs'), 'fn main() {}\n')
+    const unsupportedTrace = await callOk(full, 'symbol_trace', { symbol: 'main', path: 'src' })
+    assert.equal(unsupportedTrace.json.found, false)
+    assert.ok(unsupportedTrace.json.unsupported.fileCount >= 1)
+    assert.ok(unsupportedTrace.json.unsupported.languages.includes('Rust'))
+    assert.ok(unsupportedTrace.json.warnings.some((w: string) => w.includes('unsupported languages')))
+    const unsupportedFileTrace = await full.call('symbol_trace', { symbol: 'main', path: 'src/docs.rs' })
+    assert.equal(unsupportedFileTrace.isError, true)
+
+    const noRepoImpact = await callOk(full, 'code_impact', {})
+    assert.equal(noRepoImpact.json.mapping, 'not_a_git_repo')
+    assert.equal(noRepoImpact.json.noMapping, true)
+    assert.match(noRepoImpact.json.message, /No mapping/)
+
+    const git = (args: string[]) => execFileSync('git', args, { cwd: workspace, encoding: 'utf8' })
+    git(['init', '-b', 'main'])
+    git(['config', 'user.email', 'capabilities@example.test'])
+    git(['config', 'user.name', 'Capabilities Test'])
+    await writeFile(join(workspace, 'src', 'a.test.ts'), "import { greet } from './a'\nexport function testGreet() { return greet('x') }\n")
+    await writeFile(join(workspace, 'src', 'consumer.ts'), "import { greet } from './a'\nexport const used = greet('consumer')\n")
+    await writeFile(join(workspace, 'src', 'notes.txt'), 'initial\n')
+    await writeFile(join(workspace, 'src', 'old.ts'), 'export function oldThing() { return 1 }\n')
+    git(['add', 'src'])
+    git(['commit', '-m', 'initial'])
+    await writeFile(join(workspace, 'src', 'a.ts'), [
+      'export function greet(name: string): string {',
+      '  return `Hello ${name}!`',
+      '}',
+      'export class Greeter {',
+      '  hello(name: string) {',
+      '    return greet(name)',
+      '  }',
+      '}',
+      'const message = greet("world")',
+      'new Greeter().hello("world")',
+      'export function trap() {',
+      '  throw new Error("symbol_search must not execute project code")',
+      '}',
+    ].join('\n'))
+    await rm(join(workspace, 'src', 'old.ts'))
+    const workImpact = await callOk(full, 'code_impact', {})
+    assert.equal(workImpact.json.source, 'working')
+    assert.equal(workImpact.json.mapped, true)
+    assert.equal(workImpact.json.mapping, 'mapped')
+    assert.ok(workImpact.json.changedFiles.some((f: any) => f.path === 'src/a.ts' && f.status === 'modified' && f.symbols.includes('greet')))
+    assert.ok(workImpact.json.changedFiles.some((f: any) => f.path === 'src/old.ts' && f.status === 'deleted'))
+    assert.ok(workImpact.json.affectedSymbols.some((sym: any) => sym.name === 'greet' && sym.file === 'src/a.ts'))
+    assert.ok(workImpact.json.affectedFiles.includes('src/consumer.ts'))
+    assert.ok(workImpact.json.tests.some((t: any) => t.path === 'src/a.test.ts' && t.reason === 'imports_changed_file'))
+    assert.ok(workImpact.json.unmappedReasons.some((r: any) => r.file === 'src/old.ts' && r.reason === 'deleted_file'))
+
+    git(['add', 'src/a.ts', 'src/old.ts'])
+    const stagedImpact = await callOk(full, 'code_impact', { staged: true })
+    assert.equal(stagedImpact.json.source, 'staged')
+    assert.equal(stagedImpact.json.mapped, true)
+    const emptyWork = await callOk(full, 'code_impact', {})
+    assert.equal(emptyWork.json.mapping, 'no_changes')
+    assert.match(emptyWork.json.message, /No mapping: no working-tree changes/)
+    const bothInputs = await full.call('code_impact', { staged: true, range: 'HEAD~1..HEAD' })
+    assert.equal(bothInputs.isError, true)
+    git(['commit', '-m', 'change greet and delete old'])
+    const rangeImpact = await callOk(full, 'code_impact', { range: 'HEAD~1..HEAD' })
+    assert.equal(rangeImpact.json.source, 'range')
+    assert.equal(rangeImpact.json.range, 'HEAD~1..HEAD')
+    assert.equal(rangeImpact.json.mapped, true)
+    assert.ok(rangeImpact.json.affectedSymbols.some((sym: any) => sym.name === 'greet'))
+    const badRange = await full.call('code_impact', { range: '--no-index' })
+    assert.equal(badRange.isError, true)
+
+    await writeFile(join(workspace, 'src', 'notes.txt'), 'changed text\n')
+    const unsupportedImpact = await callOk(full, 'code_impact', {})
+    assert.equal(unsupportedImpact.json.mapping, 'unsupported_language')
+    assert.equal(unsupportedImpact.json.noMapping, true)
+    assert.deepEqual(unsupportedImpact.json.unsupportedFiles, ['src/notes.txt'])
+    assert.match(unsupportedImpact.json.message, /No mapping/)
+    git(['checkout', '--', 'src/notes.txt'])
+    await rm(join(workspace, 'src', 'src-deleted.ts'), { force: true })
+    await writeFile(join(workspace, 'src', 'deleted-only.ts'), 'export function gone() { return 1 }\n')
+    git(['add', 'src/deleted-only.ts'])
+    git(['commit', '-m', 'add deleted-only'])
+    await rm(join(workspace, 'src', 'deleted-only.ts'))
+    const deletedImpact = await callOk(full, 'code_impact', {})
+    assert.equal(deletedImpact.json.mapping, 'deleted_only')
+    assert.equal(deletedImpact.json.noMapping, true)
+    assert.match(deletedImpact.json.message, /deleted/)
+
     // 8. Profile budget: the real tools/list for coding and gateway excludes the new tools.
     const codingSelection = resolveMcpProfileSelection({ profile: 'coding' })
     const coding = await openServer(stores, {
@@ -521,7 +647,7 @@ async function main(): Promise<void> {
     try {
       const codingTools = (await coding.listTools()).map((tool) => tool.name)
       assert.equal(codingTools.length, 40, 'coding profile must stay at 40 tools')
-      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'doc_to_markdown', 'archive_read', 'time_convert']) {
+      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'doc_to_markdown', 'archive_read', 'time_convert']) {
         assert.equal(codingTools.includes(name), false, `coding profile must exclude ${name}`)
       }
     } finally {
@@ -538,7 +664,7 @@ async function main(): Promise<void> {
       const gatewayTools = (await gateway.listTools()).map((tool) => tool.name)
       assert.equal(gatewayTools.length, 5, 'gateway profile must expose 4 meta-tools and submit_feedback')
       assert.ok(gatewayTools.includes('tool_describe'), 'gateway profile must include tool_describe')
-      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search']) {
+      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact']) {
         assert.equal(gatewayTools.includes(name), false, `gateway profile must exclude ${name}`)
       }
     } finally {

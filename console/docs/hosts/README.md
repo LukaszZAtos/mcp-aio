@@ -36,10 +36,10 @@ hosts with a small context budget or for routed discovery; use this table:
 | `gateway` | Hosts with a small context budget, or routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
 | `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
 | `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 72846 | 18212 | 7544 |
-| `orchestrator` | Multi-step work across tasks and agents | 58 | 1 | 119290 | 29823 | 11356 |
+| `orchestrator` | Multi-step work across tasks and agents | 60 | 1 | 130474 | 32619 | 11840 |
 | `research` | Research: search, RAG, web and sources | 181 | 1 | 310323 | 77581 | 37728 |
 | `ops` | Operations, hosting and governance | 229 | 1 | 394137 | 98535 | 46758 |
-| `full` | Only when a host really needs everything | 388 | 1 | 669198 | 167300 | 78199 |
+| `full` | Only when a host really needs everything | 390 | 1 | 680382 | 170096 | 78683 |
 
 Measured 2026-12-22 from the real `/mcp` `tools/list`; token estimate is
 `ceil(jsonChars / 4)`. Reproduce with
@@ -104,7 +104,7 @@ Copilot generate remote or portal entries and have no local command in this
 matrix. The `npx` row runs `npx -y mcp-aio@0.1.73 --help`; because `mcp-aio@0.1.73`
 is not published on npm yet (E404), the script also runs the same clean npx
 flow against the packed local server tarball and records both results in the
-proof. The `Host install matrix` job builds the console image itself when Docker is available and runs the Docker rows for real: `docker run --rm mcp-aio-console:ci --help`, a real container start, and `/mcp` `tools/list` for all 7 profiles. The check compares the image with the local build: both must report **388 tools in 52 groups**, and all 7 prefix hashes (SHA-256 of the ordered `tools/list` per profile) must match. `console/scripts/docker-parity.sh` is the same check for a machine with Docker; `--dry` prints the local values and the Docker plan without calling Docker. The Docker rows skip only on a runner without a Docker daemon, and the log says so. When Docker is present, a missing image or a different result fails the job.
+proof. The `Host install matrix` job builds the console image itself when Docker is available and runs the Docker rows for real: `docker run --rm mcp-aio-console:ci --help`, a real container start, and `/mcp` `tools/list` for all 7 profiles. The check compares the image with the local build: both must report **390 tools in 52 groups**, and all 7 prefix hashes (SHA-256 of the ordered `tools/list` per profile) must match. `console/scripts/docker-parity.sh` is the same check for a machine with Docker; `--dry` prints the local values and the Docker plan without calling Docker. The Docker rows skip only on a runner without a Docker daemon, and the log says so. When Docker is present, a missing image or a different result fails the job.
 
 ## Agent setup: one command that detects the host
 

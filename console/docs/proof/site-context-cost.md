@@ -10,7 +10,7 @@ change was rebased onto `ab153fdb` before the feature commit; the conflict was
 text-only in `console/docs/proof-security/dependency-scan.md` and was resolved
 by running `npm run security:scan` again. Console version stays **0.1.75** (no
 bump, publish, tag, force push or release). No product code, server, budget,
-threshold, workflow, tool, host, profile or suite change: 388 tools in 52
+threshold, workflow, tool, host, profile or suite change: 390 tools in 52
 groups, 20 hosts, 7 profiles, 88 test suites. The companion speed section is
 recorded in `console/docs/proof/site-speed.md`.
 
@@ -55,10 +55,10 @@ measured `2026-12-21`):
 | GitHub MCP (scale comparison, different method) | 46 | 19,426 |
 
 - **Gateway · default profile:** tools 5, about **2,270** estimated tokens;
-  uses **98.6% fewer** estimated tokens than the full 388-tool / 163,514-token
+  uses **98.6% fewer** estimated tokens than the full 390-tool / 163,514-token
   profile; downside: call `tool_search` first, and each unfamiliar tool costs
   one extra round trip.
-- **Full · every tool:** 388 tools, about **163,514** estimated tokens; every
+- **Full · every tool:** 390 tools, about **163,514** estimated tokens; every
   tool the host lists is paid before the first question, whether or not the
   agent calls it.
 - **GitHub MCP for scale:** the 46-tool list, about **19,426** estimated tokens; the
@@ -141,9 +141,9 @@ Local runs on the tree built after the final section fix (2026-12-21).
 | `cd console && npm run build` | exit 0 |
 | `cd console && npm run i18n:gate` | exit 0 (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 (29 files, 171 links, 27 numbers, 88 tools/88 registered) |
-| root `npm run check:facts` | exit 0 (0.1.75, 388 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
+| root `npm run check:facts` | exit 0 (0.1.75, 390 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
 | `cd console && npm run verify:generated` | exit 0; **17/17** artifacts fresh, including `profile-token-cost`, `context-cost` and `site-speed` |
-| `cd console && npm run security:scan` | exit 0; high=0 medium=114 files=394 packages=391 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
+| `cd console && npm run security:scan` | exit 0; high=0 medium=114 files=394 packages=393 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `git diff --check` | exit 0 |
 | `cd console && npx tsx tests/site-start-data.test.ts` | exit 0 (focused site test) |
 | Playwright + axe at 1024 and 375 px in 6 languages | 0 violation, 0 overflow, 0 error; 12 context-cost screenshots |

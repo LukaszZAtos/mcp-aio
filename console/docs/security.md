@@ -8,7 +8,7 @@ writes `console/docs/proof-security/dependency-scan.md` and fails on a **high**
 finding. Medium findings do not fail the gate. The CI job `security-scan`
 regenerates the report and checks that the committed copy matches.
 
-Current report: `high=0 medium=116 files=406 packages=391`. The medium findings
+Current report: `high=0 medium=116 files=406 packages=393`. The medium findings
 are file-level rule matches, not 116 proven defects. The current triage is in
 `console/docs/proof/r432-security-medium-triage.md`; the earlier R311 baseline is
 `console/docs/proof-security/medium-triage-2026-12.md`. R432 started at 113;

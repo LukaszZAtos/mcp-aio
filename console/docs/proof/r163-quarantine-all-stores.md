@@ -84,7 +84,7 @@ Uruchomione w `console/` (po zmianach kodu i testów):
 - `npm run build` — pass: klient Vite OK; `dist-server/`:
   `server.mjs=3585.4KiB`, `server.mjs.map=3769.4KiB`, `stdio.mjs=5027.4KiB`,
   `stdio.mjs.map=5279.0KiB`.
-- `npm run security:scan` — pass: `high=0 medium=74 files=285 packages=391
+- `npm run security:scan` — pass: `high=0 medium=74 files=285 packages=393
   report=docs/proof-security/dependency-scan.md`; raport odświeżony (3 linie:
   liczba linii źródeł 156135 → 156206 i przesunięte numery linii w dwóch
   wpisach `plain-http-url`).

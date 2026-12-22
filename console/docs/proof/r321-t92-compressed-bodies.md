@@ -121,9 +121,9 @@ prints one line per case:
   `console/scripts/i18n-allow-hardcoded.json`, because they must stay
   byte-identical on every route and are JSON error text, not console UI copy.
   No locale or UI file changed.
-- `verify:docs`: PASS (exit 0; 29 files, 171 links, 388 tools / 52 groups, 88
+- `verify:docs`: PASS (exit 0; 29 files, 171 links, 390 tools / 52 groups, 88
   suites).
-- `check:facts`: PASS (exit 0; 388 tools / 52 groups / 7 profiles / 88 suites,
+- `check:facts`: PASS (exit 0; 390 tools / 52 groups / 7 profiles / 88 suites,
   version 0.1.72).
 - `security:scan`: PASS (exit 0; high=0; report regenerated after rebase for
   329 files, 178,377 lines).
@@ -135,5 +135,5 @@ prints one line per case:
   imported), so this is reported as runner variance, not a startup regression;
   no limit or sample policy changed.
 
-Counts unchanged: 0.1.72, 388 tools / 52 groups / 7 profiles, 88 suites, 20
+Counts unchanged: 0.1.72, 390 tools / 52 groups / 7 profiles, 88 suites, 20
 hosts, 6 languages; standalone package 0.2.0. No version bump.

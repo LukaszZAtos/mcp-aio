@@ -7,7 +7,7 @@ This round adds the evaluation-realism items from
 (G7): T27, a task-success harness for a real model on a frozen task set, and
 T28, the per-stage frozen-set rule in the documentation. No ranking change, no
 tool-ID/name rule, no threshold change, no new MCP tool, no version change
-(0.1.72, 388 tools in 52 groups, 88 suites, 7 profiles), no publish, tag or
+(0.1.72, 390 tools in 52 groups, 88 suites, 7 profiles), no publish, tag or
 force push. Existing R2/R221 sets were not edited.
 
 ## T27 — real-model task-success harness
@@ -112,7 +112,7 @@ and to the T27 task set/harness. First real-model result for the R231 set:
 | `console/`: full `npm test` | PASS, exit 0 on the merged tree (all suites, 69 `PASS` lines) |
 | `agent-env-mcp-server/`: `npm test` | PASS, 557 passed / 0 failed |
 | `console/`: `npm run security:scan` | PASS, `high=0 medium=80 files=307`, `surfacePin=match surfaceManifest=match` |
-| root: `npm run check:facts` | PASS (0.1.72, 388 tools in 52 groups, 88 test suites, 7 test profiles) |
+| root: `npm run check:facts` | PASS (0.1.72, 390 tools in 52 groups, 88 test suites, 7 test profiles) |
 | `agent-env-mcp-server/`: `npm run verify:docs` | PASS |
 
 Focused checks: `npx tsx tests/tool-search-quality.test.ts` PASS (including R231

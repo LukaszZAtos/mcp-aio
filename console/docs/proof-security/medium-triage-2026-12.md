@@ -1,7 +1,7 @@
 # Medium security-scan triage (R311) — proof
 
 Date: 2026-12-19. Baseline: `main` at `80c01f72` (R307), then rebased onto `114d388e` (R310/R312). Product version unchanged:
-`0.1.72`, 388 tools in 52 groups, 88 suites, 7 client profiles. No rule
+`0.1.72`, 390 tools in 52 groups, 88 suites, 7 client profiles. No rule
 weakening, no ignore entry, no scan-surface change, no pinned-manifest change,
 no version bump. `runtime.ts` error shapes, the transport gate, git confinement,
 the conformance baseline, the 675 ms startup gate, prefix hashes and frozen
@@ -23,9 +23,9 @@ The default run and `console/docs/proof-security/dependency-scan.md` are unchang
 Baseline dump (before the fixes):
 
 ```
-summary { high: 0, medium: 88, files: 323, packages: 391,
+summary { high: 0, medium: 88, files: 323, packages: 393,
           directDependencies: 18, devDependencies: 13,
-          lockfilePackages: 391, packagesWithIntegrity: 385,
+          lockfilePackages: 393, packagesWithIntegrity: 385,
           sourceLines: 176236 }
 medium  { child-process-use: 38, dependency-install-script: 4,
           plain-http-url: 44, vm-sandbox-use: 2 }
@@ -248,13 +248,13 @@ Run from the repository checkout after the fixes:
 | Gate | Result |
 | --- | --- |
 | `cd console && npm run lint` | pass (`tsc --noEmit`, exit 0) |
-| `MCP_AIO_DIR=. node console/scripts/check-facts.mjs` | pass: 0.1.72, 388 tools / 52 groups, 88 suites, 7 profiles |
+| `MCP_AIO_DIR=. node console/scripts/check-facts.mjs` | pass: 0.1.72, 390 tools / 52 groups, 88 suites, 7 profiles |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass: links, numbers and versions match |
 | `cd console && npm test` | pass (exit 0; all suites, including the new R311 tests in `console/tests/self-improvement.test.ts`) |
-| `cd console && npm run security:scan` | pass: `high=0 medium=90 files=325 packages=391`; surface pin and manifest match; report regenerated |
+| `cd console && npm run security:scan` | pass: `high=0 medium=90 files=325 packages=393`; surface pin and manifest match; report regenerated |
 
 The report summary after the fixes and the rebase: `high=0 medium=90 files=325
-packages=391` (the rules are file-level import/pattern checks;
+packages=393` (the rules are file-level import/pattern checks;
 `node:child_process` and `node:vm` remain in the fixed files, so the medium
 count does not drop).
 

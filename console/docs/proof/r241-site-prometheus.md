@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Base: `main` at a252fc9c (rebased from 6b8dce59 after
 upstream R225 context optimizer landed during the round). Version stays
-0.1.72: 388 tools in 52 groups after the upstream R225 tool, 88 suites,
+0.1.72: 390 tools in 52 groups after the upstream R225 tool, 88 suites,
 7 profiles, 20 hosts, 6 languages. R241 adds no tool, version, threshold,
 ranking, limit, publish, tag or force-push change.
 
@@ -102,7 +102,7 @@ Local checks on 2026-12-19 before commit:
   `site-learning-data`, `site-accuracy-data`, `site-start-data`,
   `site-calculator-data`, `site-gallery-data` and `site-structured-data`
   tests all exit 0.
-- root: `npm run check:facts` exit 0 (0.1.72, 388 tools in 52 groups, 88
+- root: `npm run check:facts` exit 0 (0.1.72, 390 tools in 52 groups, 88
   suites, 7 profiles); `npm run typecheck` exit 0; `npm run build` exit 0 and
   within budget. Main JS 99.4 kB gzip of 100 kB; EN page 111.7 kB gzip of
   120 kB; locale pages DE 125.7, ES 125.4, FR 125.8, UK 128.1, PL 126.1 kB
@@ -147,5 +147,5 @@ Live checks on the final deployment:
   three articles (R226 cycle, R223 alerts, R241 observability), R226, R223,
   R230, R225 and `context_optimizer` text, and the localized R225 hook title
   says the optimizer is on `main`; R232 has 8 iframes and the same 8 UI
-  resource URIs; 388 tools present, 381 absent; no Polish fallback or
+  resource URIs; 390 tools present, 381 absent; no Polish fallback or
   Polish-only diacritics outside PL.

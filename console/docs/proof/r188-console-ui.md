@@ -160,7 +160,7 @@ Skrypt `/tmp/r188-final-check.mjs` (wynik `/tmp/r188-final-check.json`) oraz
 | `npm run i18n:gate` | exit 0: `103 UI files + server files, 95 allowlisted texts, 3 allowlisted paths` |
 | `npx tsx tests/feedback-view.test.ts` | exit 0 (sekcja R188 OK) |
 | `npm test` (pełne, 45 plików testowych / 88 suit) | exit 0: `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED`, ostatni `host-smoke` PASS, 0 błędów |
-| `npm run security:scan` | exit 0: `high=0 medium=74 files=285 packages=391` |
+| `npm run security:scan` | exit 0: `high=0 medium=74 files=285 packages=393` |
 
 ## Czego nie sprawdzono bez logowania na `mcp.zielu.uk`
 

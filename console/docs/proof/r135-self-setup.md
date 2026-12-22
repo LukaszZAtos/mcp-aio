@@ -40,7 +40,7 @@ new dependency, no new tool. No tokens appear below.
 | `cd console && npm run lint` (`tsc --noEmit`) | pass |
 | `npx tsc --noEmit` (repository root) | pass |
 | `cd console && npm run i18n:gate` | pass, OK (103 UI files + server files) |
-| `npm run check:facts` | pass, 388 tools / 52 groups / 88 suites / 0.1.72 |
+| `npm run check:facts` | pass, 390 tools / 52 groups / 88 suites / 0.1.72 |
 | `cd console && npx tsx tests/playbooks.test.ts` | pass; instructions 160 before, 247 after (limit 400, growth 87/90) |
 | `cd console && npx tsx tests/server-card.test.ts` | pass; connection section equal in card, catalog and discover instructions |
 | `cd console && npx tsx tests/execution-security.test.ts` | pass; includes `PASS R135 first-contact errors` |
@@ -48,7 +48,7 @@ new dependency, no new tool. No tokens appear below.
 | `cd agent-env-mcp-server && npm run verify:docs` | pass after docs added |
 | `cd console && npm test` | all suites pass; the long background run reached 38 commands then the runner killed the process with 137 (environment), remaining commands passed individually (see below) |
 | `cd agent-env-mcp-server && npm run test:gate` | pass, 28/28 |
-| `cd console && npm run security:scan` | pass, high=0 medium=71 files=275 packages=391, fresh `docs/proof-security/dependency-scan.md` |
+| `cd console && npm run security:scan` | pass, high=0 medium=71 files=275 packages=393, fresh `docs/proof-security/dependency-scan.md` |
 | CI on pushed commit | checked after push in the agent report (23 checks expected) |
 
 ## Full test run note

@@ -95,7 +95,7 @@ The full client-visible table is in [failure-recovery.md](failure-recovery.md).
 ## Client-side MCP features (R159, L7)
 
 The server now uses the client side of the 2025/2026 protocol where it helps,
-without changing `tools/list` (388 tools in 52 groups) or adding a dependency.
+without changing `tools/list` (390 tools in 52 groups) or adding a dependency.
 
 - **Client roots (`roots/list`)** - on a 2025-era session the server asks once
   after `initialize` and refreshes on `notifications/roots/list_changed`. Only

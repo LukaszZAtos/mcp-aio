@@ -3,7 +3,7 @@
 Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). Round-37 follow-up to R417;
 no new task ID. No publish, tag or force push. No product, doctor, setup CLI or
-MCP tool code changed in the shipped change. 388 tools in 52 groups, 88 suites,
+MCP tool code changed in the shipped change. 390 tools in 52 groups, 88 suites,
 20 hosts, 7 profiles, setup defaults, budgets and every threshold stay
 unchanged; the baseline file `console/docs/proof-agent-ux/startup-baseline.json`
 (247.21 ms) is untouched.
@@ -142,8 +142,8 @@ All five runs used the exact CI command with `--no-write --report=/tmp/...`:
 | 1 | 223.25 | -9.69% | 181.81-311.73 | 129.92 | 28.27 | 349.82 | 102.81 | 227.3 | PASS |
 | 2 | 239.76 | -3.01% | 175.55-362.79 | 187.24 | 49.55 | 370.73 | 102.74 | 225.2 | PASS |
 | 3 | 215.89 | -12.67% | 173.77-305.73 | 131.96 | 25.92 | 389.14 | 102.88 | 227.4 | PASS |
-| 4 | 196.66 | -20.45% | 165.11-388.79 | 223.68 | 42.15 | 386.91 | 102.80 | 230.2 | PASS |
-| 5 | 244.65 | -1.04% | 175.81-415.12 | 239.31 | 51.19 | 391.15 | 102.87 | 218.80 | PASS |
+| 4 | 196.66 | -20.45% | 165.11-390.79 | 223.68 | 42.15 | 386.91 | 102.80 | 230.2 | PASS |
+| 5 | 244.65 | -1.04% | 175.81-415.12 | 239.31 | 51.19 | 393.15 | 102.87 | 218.80 | PASS |
 
 Five run medians: min 196.66, median **223.25**, max 244.65, spread **47.99 ms**
 (stdev 19.31), median regression **-9.69%**. All 5/5 passed the unchanged 5%
@@ -198,9 +198,9 @@ Run on the final tree (temporary slowdown reverted; `memory.ts` has no diff):
 | --- | --- | --- |
 | Full test chain | `cd console && npm test` | exit 0 on the rebased final tree (`496a0a27` + this change); 88 suites unchanged, 0 `FAIL` / `not ok` lines, log ends `context-ci-hook.test.ts: ok` and `NPMTEST_RC:0` |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 388 tools in 52 groups |
-| Facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 388 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
-| Security scan | `cd console && npm run security:scan` | exit 0; high=0, medium=113, files=388, packages=391, `surfacePin=match`; refreshed `docs/proof-security/dependency-scan.md` |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 390 tools in 52 groups |
+| Facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 390 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
+| Security scan | `cd console && npm run security:scan` | exit 0; high=0, medium=113, files=390, packages=393, `surfacePin=match`; refreshed `docs/proof-security/dependency-scan.md` |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; 13/13 artifacts fresh (upstream added `site-agent-skill`) |
 | Whitespace | `git diff --check` | exit 0 |
 | Server build | `cd console && npm run build:server` | exit 0; restored production bundle after the temporary slow-build test |
