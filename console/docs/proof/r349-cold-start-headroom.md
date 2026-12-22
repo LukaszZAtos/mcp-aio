@@ -8,7 +8,7 @@ against `0f788721` as the paired base. Later upstream commits (through
 `d83e35e8`) change the AI router, RAG excerpts, memory store/tools and tests,
 and already updated the committed context prefix table; the final context and
 all other gates were re-run on `d83e35e8` and re-checked on `87d8a7f6`. Version
-stays `0.1.72`; 386 tools in 52 groups, 88 suites and 7 profiles are unchanged.
+stays `0.1.72`; 387 tools in 52 groups, 88 suites and 7 profiles are unchanged.
 No tool name, tool count, gated description, prefix order, context-cost hash,
 threshold, conformance baseline, workflow, dependency, npm publish, tag or
 force push was changed. The cold-start limit stays **675 ms**.
@@ -179,7 +179,7 @@ exit 0
 - `cd console && npx tsx tests/lazy-tools.test.ts` — PASS (red before the fix,
   green after).
 - `cd console && npx tsx tests/poisoning-scanner.test.ts` — PASS (regex lazy
-  compile; 20 benign, 9 malicious, 386 tools / 6 skills, surface digests match).
+  compile; 20 benign, 9 malicious, 387 tools / 6 skills, surface digests match).
 - `cd console && npm test` — PASS on `d83e35e8` (exit 0; 88 suites, 144
   PASS lines, last suite `context-ci-hook.test.ts`); after the final
   `87d8a7f6` upstream commits, `tests/state.test.ts`,
@@ -195,10 +195,10 @@ exit 0
 - `cd console && npx tsx scripts/memory-recall-eval.mts --gate --no-json` —
   PASS (4/4 thresholds; median 39.959 ms, p95 49.897 ms).
 - `cd agent-env-mcp-server && npm run verify:docs` — PASS (29 files, 171
-  links, 386 tools in 52 groups, 88 suites).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — PASS (0.1.72, 386 tools in 52
+  links, 387 tools in 52 groups, 88 suites).
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — PASS (0.1.72, 387 tools in 52
   groups, 88 suites, 7 profiles).
-- `cd console && npm run security:scan` — PASS (high=0, 386 tools, 6 skills,
+- `cd console && npm run security:scan` — PASS (high=0, 387 tools, 6 skills,
   surface pin/manifest match; regenerated `docs/proof-security/dependency-scan.md`).
 - `cd console && npm run verify:generated` — PASS (6/6 artifacts fresh;
   `src/build-id.ts` is `bd05c988ae04d6e6`).

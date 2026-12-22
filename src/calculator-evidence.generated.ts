@@ -7,21 +7,21 @@
   a profile measurement changes.
 */
 export const CALCULATOR_EVIDENCE = {
-  facts: { tools: 386, groups: 52, profiles: 7 },
+  facts: { tools: 387, groups: 52, profiles: 7 },
   schemaRange: {
     gateway: 2554,
-    full: 190322,
+    full: 190888,
   },
   hardQueries: {
     queries: 48,
     generatedAt: "2026-12-22",
     schemaOnly: {
       gateway: 1876,
-      full: 135580,
+      full: 136039,
     },
     averageTask: {
       gateway: 2270,
-      full: 135592,
+      full: 136051,
     },
   },
   measuredAt: "2026-12-19",

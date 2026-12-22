@@ -80,7 +80,7 @@ the documented intended behavior.
   `PASS OAuth 2026-07-28 conformance: RFC 9207 iss matrix, RFC 8707 audience on all token paths, CIMD-first and DCR fallback`.
 - Docs verification: `cd agent-env-mcp-server && npm run verify:docs` — exit 0,
   29 files, 171 relative and repository links, 59 with an anchor, 26 numbers
-  matched, 88 documented tools for 88 registered, console 386 tools in 52
+  matched, 88 documented tools for 88 registered, console 387 tools in 52
   groups, 88 suites, version claims unaffected.
 - Security scan: `cd console && npm run security:scan` — exit 0,
   `high=0 medium=80 files=315 packages=391 poisoningTools=382 poisoningSkills=6`

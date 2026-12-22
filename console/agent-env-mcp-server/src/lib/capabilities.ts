@@ -428,7 +428,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     category: 'Skills, evaluation and learning',
     jobs: 'Create and search skills, versions and reflections, run evals, mine trajectories, create and restore state snapshots and promote skills through the gate',
     // i18n-data:
-    keywords: ['skill', 'skills', 'learn', 'learning', 'promote', 'promotion', 'eval', 'evaluation', 'reflection', 'benchmark', 'candidate', 'trajectory', 'backup', 'snapshot', 'snapshots', 'restore', 'recovery', 'zabezpieczenie', 'awaria', 'odzyskanie', 'umiej\u0119tno\u015bci', 'umiejetnosci', 'uczenie', 'ewaluacja', 'promocja', 'odzwierciedlenie'],
+    keywords: ['skill', 'skills', 'learn', 'learning', 'promote', 'promotion', 'eval', 'evaluation', 'judge', 'rubric', 'grade', 'advisory', 'model-graded', 'reflection', 'benchmark', 'candidate', 'trajectory', 'backup', 'snapshot', 'snapshots', 'restore', 'recovery', 'zabezpieczenie', 'awaria', 'odzyskanie', 'umiej\u0119tno\u015bci', 'umiejetnosci', 'uczenie', 'ewaluacja', 'promocja', 'odzwierciedlenie'],
     // i18n-data-end
     tools: unique(
       groupTools('skills'),
@@ -443,7 +443,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     status: 'full',
     group: 'skills',
     source: '../agent-env-mcp-server/src/tools/skills.ts',
-    limitation: 'Stores skills, evaluations and reflections as local files; it does not fine-tune models or publish skills to external marketplaces.',
+    limitation: 'Stores skills, evaluations and reflections as local files; it does not fine-tune models or publish skills to external marketplaces. eval_judge needs a configured AI provider and is advisory only; deterministic eval_run results win.',
   },
   {
     id: 'sandbox-execution',

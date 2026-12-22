@@ -2,7 +2,7 @@
   One generated, compact tool catalogue for the root site.
 
   Groups and tool names come from TOOL_GROUPS in the server's own registry
-  (the same source scripts/check-facts.mjs counts to 386 tools in 52 groups).
+  (the same source scripts/check-facts.mjs counts to 387 tools in 52 groups).
   The one-line summaries are the server's tool titles from the tools/list
   snapshot; a description's first sentence is the fallback. The generated file
   is imported only by the lazy Tools section, so it cannot drift from the

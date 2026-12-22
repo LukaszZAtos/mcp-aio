@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Base at start: `main` at `03a9d379`. `main` advanced during
 the round through `c1f47fde` (console 0.1.73), so the change was rebased onto
-that main and keeps 0.1.73; this change makes no version bump. 386 tools in 52 groups
+that main and keeps 0.1.73; this change makes no version bump. 387 tools in 52 groups
 and 88 suites are unchanged. No tool name, dependency, workflow, publish, tag
 or force push. Operator policy approvals
 and the `home_delete` consent were granted for the disposable workspace; the

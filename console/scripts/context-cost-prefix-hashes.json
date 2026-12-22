@@ -34,16 +34,16 @@
       "hash": "1aaf1d71e709998a8df8d16f69a4e58833d2e5d5d178466ec25f62414dbed82b"
     },
     "ops": {
-      "tools": 228,
-      "tokens": 111877,
-      "bytes": 392000,
-      "hash": "92c834e46d8ea50d9514ac389971de9cbe6bcac7299a56906deca7b54a52101f"
+      "tools": 229,
+      "tokens": 112443,
+      "bytes": 394149,
+      "hash": "872ddf219e0eec81bc7658c5783f31ad50fca22d0f827e826098b26fdc2fc71c"
     },
     "full": {
-      "tools": 386,
-      "tokens": 190322,
-      "bytes": 664822,
-      "hash": "26e62bbedf28f0530fd220773cc06ecabfc12f004c8ec0d64b3738f34f42ff5a"
+      "tools": 387,
+      "tokens": 190888,
+      "bytes": 666971,
+      "hash": "7bfaae8f662fa9df47259eb5c1d726a5b5238cb3fe0296c4fc06bbea342421f7"
     }
   }
 }

@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Base: `main` at `2a0601be` (after R230/R31 Prometheus
 metrics and R232 MCP Apps views landed during this round). Version stays
-0.1.72: 386 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages.
+0.1.72: 387 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages.
 No tool, threshold, ranking, limit, publish, tag or force-push change.
 
 ## What was added
@@ -107,7 +107,7 @@ Local checks on 2026-12-19 after rebasing onto `main` at `2a0601be`:
   0; `tests/site-improvement-data.test.ts`, `site-learning-data`,
   `site-accuracy-data`, `site-start-data`, `site-calculator-data`,
   `site-gallery-data` and `site-structured-data` all exit 0.
-- root: `npm run check:facts` exit 0 (0.1.72, 386 tools in 52 groups, 88
+- root: `npm run check:facts` exit 0 (0.1.72, 387 tools in 52 groups, 88
   suites, 7 profiles); `npm run typecheck` exit 0; `npm run build` exit 0 and
   within budget. Main JS 99.4 kB gzip of 100 kB; lazy Improvement chunk 4.1
   kB gzip; entry asset index-BShOD5Pn.js.
@@ -140,4 +140,4 @@ Live checks:
   violations 0, horizontal overflow 0, HTTP 200, page errors 0, both charts
   rendered (4 KPI rows, 2 forecast rows), localized headings and texts,
   demo values 1000 -> 760 and sample values 82%, 117.1%, 30%, 54.5% present,
-  386 tools present, 378 absent, no Polish-only diacritics outside PL.
+  387 tools present, 378 absent, no Polish-only diacritics outside PL.

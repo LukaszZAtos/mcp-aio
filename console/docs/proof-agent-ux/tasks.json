@@ -56,8 +56,8 @@
       "sessionId": "r15-schema-research-1797698298424"
     },
     "ops": {
-      "tools": 228,
-      "tokens": 111877,
+      "tools": 229,
+      "tokens": 112443,
       "tokensMeasured": true,
       "tokenizer": "gpt-tokenizer",
       "tokenizerEncoding": "r50k_base",
@@ -65,8 +65,8 @@
       "sessionId": "r15-schema-ops-1797698298424"
     },
     "full": {
-      "tools": 386,
-      "tokens": 190322,
+      "tools": 387,
+      "tokens": 190888,
       "tokensMeasured": true,
       "tokenizer": "gpt-tokenizer",
       "tokenizerEncoding": "r50k_base",
@@ -410,8 +410,8 @@
         },
         "full": {
           "sessionId": "r14-fix-bug-full-1797999999999",
-          "schemaTools": 386,
-          "schemaTokens": 190322,
+          "schemaTools": 387,
+          "schemaTokens": 190888,
           "steps": [
             {
               "tool": "fs_list",
@@ -835,8 +835,8 @@
         },
         "full": {
           "sessionId": "r14-repair-install-full-1797999999999",
-          "schemaTools": 386,
-          "schemaTokens": 190322,
+          "schemaTools": 387,
+          "schemaTokens": 190888,
           "steps": [
             {
               "tool": "env_overview",
@@ -1220,8 +1220,8 @@
         },
         "full": {
           "sessionId": "r14-rescue-memory-full-1797999999999",
-          "schemaTools": 386,
-          "schemaTokens": 190322,
+          "schemaTools": 387,
+          "schemaTokens": 190888,
           "steps": [
             {
               "tool": "memory_list",
@@ -1625,8 +1625,8 @@
         },
         "full": {
           "sessionId": "r14-two-source-report-full-1797999999999",
-          "schemaTools": 386,
-          "schemaTokens": 190322,
+          "schemaTools": 387,
+          "schemaTokens": 190888,
           "steps": [
             {
               "tool": "memory_list",
@@ -2009,8 +2009,8 @@
         },
         "full": {
           "sessionId": "r14-consent-action-full-1797999999999",
-          "schemaTools": 386,
-          "schemaTokens": 190322,
+          "schemaTools": 387,
+          "schemaTokens": 190888,
           "steps": [
             {
               "tool": "memory_set",

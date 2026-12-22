@@ -3502,6 +3502,8 @@ export function buildMcpServerInstance(
   registerEvaluationTools(server, {
     config: stores.config,
     skills: stores.skills,
+    inference: stores.inference,
+    outcomes: outcomeStore,
   })
   registerRoutingTools(server, {
     config: stores.config,

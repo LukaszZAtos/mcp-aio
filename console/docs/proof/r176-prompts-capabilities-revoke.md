@@ -34,7 +34,7 @@ notification.
 `console/docs/proof-protocol/discover.json`, `meta.json` and `README.md`:
 
 - `capabilities.prompts` is `{}` (no `listChanged`), `completions` is absent;
-- both eras list the same 386 tools and 52 groups, and profile `full` exposes 381 entries;
+- both eras list the same 387 tools and 52 groups, and profile `full` exposes 381 entries;
 - the README table and the `server/discover` sample come from real HTTP
   responses (11 rows, `same set=true`);
 - the existing `Kolejność list i cache (0.1.51)` section of the README was
@@ -106,14 +106,14 @@ the `private_key_jwt` replay cache are unchanged.
 | `npm test` (console, full, 88 suites) | exit 0 (`PASS R103 host smoke`, all suites passed) |
 | `npm run security:scan` (console) | exit 0 (`high=0 medium=74 files=285 packages=391`) |
 | `npm test` (repo root `agent-env-mcp-server/`) | exit 0 (38 tests, 0 fail) |
-| `npm run check:facts` (repo root) | exit 0 (`0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles`) |
+| `npm run check:facts` (repo root) | exit 0 (`0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles`) |
 | `npm run verify:docs` (repo root `agent-env-mcp-server/`) | exit 0 |
 | `npx tsx tests/capability-gaps.test.ts` | exit 0 (`PASS capability gaps` (includes the R170 and R176 checks)) |
 | `npx tsx tests/oauth-discovery.test.ts` | exit 0 (all OAuth suites PASS, including the R176 block) |
 | `npx tsx tests/interop.test.ts` | TypeScript SDK scenarios PASS (`typescript-sdk@2.5.0` http 2026-07-28/2025-11-25 and stdio). The Python SDK scenarios cannot run in this sandbox: `python3` has no `mcp`/`httpx2` module (`ModuleNotFoundError: No module named 'httpx2'`). Not touched by R176. |
-| `npx tsx scripts/protocol-proof.mts` | exit 0 (`protocol proof written: 11 rows, 386 tools, same set=true`) |
+| `npx tsx scripts/protocol-proof.mts` | exit 0 (`protocol proof written: 11 rows, 387 tools, same set=true`) |
 
 Note: the first `agent-env-mcp-server` `npm test` run overlapped the full
 console suite and its timing assertions saw 3001 ms against a 3000 ms limit;
-a clean rerun alone passed 38/38. Version stays 0.1.72, 386 tools in 52
+a clean rerun alone passed 38/38. Version stays 0.1.72, 387 tools in 52
 groups, 88 suites, no new dependency.

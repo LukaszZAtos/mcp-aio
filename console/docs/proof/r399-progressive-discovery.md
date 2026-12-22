@@ -53,7 +53,7 @@ Command: `cd console && npx tsx scripts/progressive-discovery-check.mts`
 - `npm test` (88 suites, exit 0), targeted
   `context-optimizer.test.ts` (`PASS R399 progressive discovery`), lint, build,
   `verify:docs` (29 files, all links and numbers), `check:facts` (0.1.75,
-  386 tools in 52 groups, 20 hosts, 88 test suites, 7 profiles),
+  387 tools in 52 groups, 20 hosts, 88 test suites, 7 profiles),
   `verify:generated` (9/9 fresh), `security:scan` (`high=0 medium=111 files=374
   packages=391`, surface pin and manifest match), `i18n:gate`.
 - Memory load: `rssAfter100Mb=133.38`, `growth=3.73%`, `gc=16.40%`.

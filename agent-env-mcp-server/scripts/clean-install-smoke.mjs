@@ -11,7 +11,7 @@
  *     stdio tools/list exposes exactly the same tool names;
  *   - the standalone package exposes 88 tools in 22 groups (see
  *     agent-env-mcp-server/docs/tools.md and the root README). The full
- *     console server has 385 tools in 52 groups; it is not this tarball.
+ *     console server has 387 tools in 52 groups; it is not this tarball.
  *
  * The remote gateway check is optional and never fails the job: the public
  * endpoint currently needs OAuth/Bearer, and a deployed version may lag the

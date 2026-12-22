@@ -873,7 +873,7 @@ async function main(): Promise<void> {
   }
   assert.equal(heroManifest.version, consolePkg.version, 'hero manifest matches the console version')
   assert.equal(heroManifest.version, manifest.version, 'hero and gallery describe the same release')
-  assert.equal(heroManifest.toolCount, 386, 'hero manifest keeps 386 distinct tools')
+  assert.equal(heroManifest.toolCount, 387, 'hero manifest keeps 387 distinct tools')
   assert.equal(heroManifest.groupCount, 52, 'hero manifest keeps 52 groups')
   assert.equal(heroManifest.theme, 'phosphor')
   assert.equal(heroManifest.route, 'overview')

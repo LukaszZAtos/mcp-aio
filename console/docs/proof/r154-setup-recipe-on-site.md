@@ -1,6 +1,6 @@
 # R154 proof — `/.well-known/mcp-setup.json` in the zero-config section
 
-Date: 2026-12-17. Version stays 0.1.72; 386 tools in 52 groups; 88 test suites.
+Date: 2026-12-17. Version stays 0.1.72; 387 tools in 52 groups; 88 test suites.
 Production: https://mcp-aio.freebuff.site (deployed 2026-12-17T23:37:31.187Z from
 commit `b7f1a92`, workflow cleanup `1478092`).
 
@@ -39,7 +39,7 @@ no `admin` promise), the fourth rendered `pre`/Copy button and the labelled
 | Main JS | `100 kB gzip of 100 kB` (unchanged) |
 | EN page | `112.2 kB gzip of 120 kB` (unchanged) |
 | PL page | `126.7 kB gzip of 155 kB` (unchanged) |
-| `npm run check:facts` | pass, 0.1.72 with 386 tools in 52 groups, 88 test suites |
+| `npm run check:facts` | pass, 0.1.72 with 387 tools in 52 groups, 88 test suites |
 | `cd console && npx tsx tests/site-start-data.test.ts` | pass: R141/R154 zero-config block, 4 documented command blocks, 6 languages, render, copy and keyboard checks |
 | `cd console && npm run lint && npm run i18n:gate` | pass, 96 allowlisted texts, 3 allowlisted paths |
 | `cd console && npm run security:scan` (after last rebase) | pass, high 0, medium 74, files 281, packages 391; `docs/proof-security/dependency-scan.md` regenerated and unchanged against HEAD |

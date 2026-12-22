@@ -1,6 +1,6 @@
 # R265 — research round 27 and next-stage plan
 
-Date: 2026-12-19. Starting base: `main` at `6445fed2` (`git pull --rebase origin main` reported already up to date). Version stays 0.1.72 (console) and 0.2.0 (standalone package); 386 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts, 8 themes, 6 languages. No application code, tool, view, version, gate threshold, ranking, frozen set, limit, dependency or CHANGELOG entry changed. R264 (local conformance fixture adapter) was in flight and not on `origin/main`; its files and the untracked `console/p3/` directory were not touched.
+Date: 2026-12-19. Starting base: `main` at `6445fed2` (`git pull --rebase origin main` reported already up to date). Version stays 0.1.72 (console) and 0.2.0 (standalone package); 387 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts, 8 themes, 6 languages. No application code, tool, view, version, gate threshold, ranking, frozen set, limit, dependency or CHANGELOG entry changed. R264 (local conformance fixture adapter) was in flight and not on `origin/main`; its files and the untracked `console/p3/` directory were not touched.
 
 ## What changed
 
@@ -22,7 +22,7 @@ No CHANGELOG entry (per the R265 brief), no version bump, no `npm publish`, no t
 - Repo evidence read: `console/docs/research/round26-2026-12.md`, `console/docs/proof/r250-research-round26.md`, `console/docs/proof/r263-conformance-refresh.md`, `console/docs/proof/r259-t56-cost-per-answer.md`, `console/docs/proof/r258-t55-prompt-cache.md`, `console/docs/proof/r262-site-refresh.md`, `console/docs/spec-2027-03-30.md`, `console/docs/mcp-conformance.md`, `console/docs/transport-conformance.md`, `console/docs/oauth-conformance.md`, `console/docs/host-matrix.md`, `console/docs/tool-search-quality.md`, `console/docs/skills-over-mcp.md`, `console/agent-env-mcp-server/src/lib/skills-extension.ts`, `console/package.json`, `.github/workflows/ci.yml`, `console/scripts/task-cost-eval.mts`; searches for skills, compression, redaction, cache/cost fields, conformance helper and SDK dependencies.
 - Web sources checked 2026-12-19 and listed in the report; access date is 2026-12-19 for every URL.
 - Docs gate after adding this report and proof: `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (links, anchors and numeric claims pass).
-- Facts after adding the files: `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (`facts match: 0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles`).
+- Facts after adding the files: `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (`facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles`).
 - No full test suite was run for R265: only two new documentation files were added; no code, test, site, workflow or package file changed.
 
 ## Files

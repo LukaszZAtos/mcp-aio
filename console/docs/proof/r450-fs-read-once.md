@@ -2,7 +2,7 @@
 
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, starting commit
 `8d2cff19`, rebased onto upstream `3efbe6d4` (R40 site sections) before commit.
-Console version stays `0.1.75`; 386 tools in 52 groups, 20 hosts, 7 profiles and
+Console version stays `0.1.75`; 387 tools in 52 groups, 20 hosts, 7 profiles and
 88 suites stay unchanged. Adds 0 MCP tools (schema and description change only
 on the existing `fs_read`). No publish, tag, force push, deploy, gate, budget or
 threshold change.
@@ -154,13 +154,13 @@ Focused and gate results are recorded after running them on the merged tree:
 | --- | --- | --- |
 | Lint / typecheck | `cd console && npm run lint` | PASS (exit 0) |
 | Focused large-results tests | `cd console && npx tsx tests/large-results.test.ts` | PASS (`large-results.test.ts: ok`) |
-| Tool surface + host-schema pin | `cd console && npx tsx tests/tool-surface.test.ts` | PASS (386 tools, descriptions 120–350, maxParams 8, outputSchemas 194, hostSchemaDepth 9, hostSchemaMaxBytes 4616) |
+| Tool surface + host-schema pin | `cd console && npx tsx tests/tool-surface.test.ts` | PASS (387 tools, descriptions 120–350, maxParams 8, outputSchemas 194, hostSchemaDepth 9, hostSchemaMaxBytes 4616) |
 | Context cost live | `cd console && npx tsx scripts/context-cost-check.mts --live` | PASS: 7 profiles byte-identical across repeat/restart, tokens match README table within 1, hashes match |
 | Context cost recorded | `cd console && npx tsx scripts/context-cost-ci.mts --recorded` | PASS: 7 profile hashes/tokens, 116 USD figures, site cost data match |
 | Site calculator data | `cd console && npx tsx tests/site-calculator-data.test.ts` | PASS: 7 profiles, arithmetic, 6 languages, refreshed 133,418 / 133,430 pins |
 | Site start data (after rebase) | root `node_modules` link then `cd console && npx tsx tests/site-start-data.test.ts` | PASS: six languages render the R40 site sections and refreshed context-cost pins 163,711 / 18,186 / 29,169 |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | PASS: 29 files, 171 links, 59 anchors, 27 numbers, 88/88 tools, 386 tools in 52 groups |
-| Facts | `MCP_AIO_DIR=. npm run check:facts` | PASS: 0.1.75, 386 tools in 52 groups, 20 hosts, 88 suites, 7 profiles; all generated data fresh |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | PASS: 29 files, 171 links, 59 anchors, 27 numbers, 88/88 tools, 387 tools in 52 groups |
+| Facts | `MCP_AIO_DIR=. npm run check:facts` | PASS: 0.1.75, 387 tools in 52 groups, 20 hosts, 88 suites, 7 profiles; all generated data fresh |
 | Full test suite | `cd console && npm test` | PASS on rebased tree: exit 0, full 88-suite chain, 0 failures (with the deliberate R403 prefix-hash pin and R40 site pins updated) |
 | Generated artifacts | `cd console && npm run verify:generated` | PASS: 17/17 artifacts fresh after rebase (includes regenerated `src/build-id.ts` `69fa9c5e0799a433` and new upstream `site-speed`) |
 | Security scan | `cd console && npm run security:scan` | PASS: `high=0 medium=114 files=395 packages=391`, surface pin/manifest match, report fresh |
@@ -182,7 +182,7 @@ The website is owned by another chat; these are content notes, not site edits:
   when the same read is unchanged in this session, and optional `compact` to
   get head/tail key lines while `artifact_read` and `artifact_grep` keep the
   complete original. Default `fs_read` is still the full file; omitting
-  `sha256` always returns the body. No new tool: 386 tools in 52 groups stay
+  `sha256` always returns the body. No new tool: 387 tools in 52 groups stay
   unchanged.
 - Host / setup guidance: recommend passing back the `sha256`/`contentId` from
   the first read on repeat reads, and using `compact: true` before reading a
@@ -193,7 +193,7 @@ The website is owned by another chat; these are content notes, not site edits:
   reads `src/profile-token-cost.generated.json` directly. After R450 it shows
   the refreshed real values without editing the component: gateway (5 entries)
   / 2,270 tokens, minimal 21 / 10,289, coding 40 / 18,186, orchestrator 57 /
-  29,169, research 180 / 76,989, ops 227 / 97,381, full (385 entries) / 164,793;
+  29,169, research 180 / 76,989, ops 227 / 97,381, full (387 entries) / 164,793;
   gateway is still 98.6% smaller than full and ~8.6x smaller than the 46-tool
   GitHub MCP comparison. Refresh any static copies of the old full figure
   (163,514) or old coding/orchestrator figures; the generated report and

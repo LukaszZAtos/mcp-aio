@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 386,
+    "tools": 387,
     "groups": 52,
-    "entries": 389
+    "entries": 390
   },
   "groups": [
     {
@@ -628,6 +628,10 @@
         {
           "name": "eval_run",
           "summary": "Run the golden tasks for one scope and record the result"
+        },
+        {
+          "name": "eval_judge",
+          "summary": "Grade a draft against a rubric with an advisory model judge"
         },
         {
           "name": "eval_compare",

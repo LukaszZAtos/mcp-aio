@@ -55,7 +55,7 @@ needed a change from R322; the new id on main is the one R323 generated from
 | Build-id check | `node scripts/build-id.mjs --check` | exit 0: `build-id: ce8fa0ae3d08012d matches src/build-id.ts` |
 | Site build | `bun run build` | exit 0: `check-budget: within budget`; the build ran the build-id check before Vite |
 | Console site test | `cd console && npx tsx tests/site-structured-data.test.ts` | exit 0: `site structured data: 6 languages, 4 types each, 10 FAQ questions per language, version 0.1.72`; includes the page build identity assertion |
-| Page facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0: `facts match: 0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)` |
+| Page facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0: `facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)` |
 | Documentation claims | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: every link, anchor, number and unpublished-version claim matches |
 
 `bun run build` rewrote `src/product.ts` only to change `checked` from

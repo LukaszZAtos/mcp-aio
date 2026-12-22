@@ -50,14 +50,14 @@ Date: 2026-12-19. Current released specification: 2026-07-28. Next revision:
   relative and repository links resolve, all anchors exist and every number
   matches the registry.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0; `facts match: 0.1.72
-  with 386 tools in 52 groups, 88 test suites, 7 client profiles (local
+  with 387 tools in 52 groups, 88 test suites, 7 client profiles (local
   checkout)`.
 - GitHub CI on the pushed commit — see result below.
 
 ## Gate results
 
 Both local gates passed: `verify:docs` exit 0 and `check-facts` exit 0 with
-unchanged counts (386 tools, 52 groups, 88 suites, 7 profiles, version 0.1.72).
+unchanged counts (387 tools, 52 groups, 88 suites, 7 profiles, version 0.1.72).
 No runtime or test code changed; no test suite or build was needed for this
 documentation-only task. CI check on the pushed commit is recorded below.
 

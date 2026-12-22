@@ -40,7 +40,7 @@ deploy workflows, release keys or site code were touched to make this pass.
     specific portal/app-only reason with the documented URL.
 - `console/agent-env-mcp-server/src/tools/env.ts` (and the root copy): adds
   `manualSetup` / `manual_setup` with one line per no-write-plan host. No new
-  tool, no new group; `tools/list` stays at 386 tools in 52 groups.
+  tool, no new group; `tools/list` stays at 387 tools in 52 groups.
 - `console/scripts/clean-machine.mjs`: seeds fake config files for `windsurf`,
   `inspector`, `openclaw` and `opencode`; prints the full 20-host table in JSON
   with `writePlanKind` (`direct merge`, `host CLI`, `none`), `writePlanReason`
@@ -96,8 +96,8 @@ OK env: fresh HOME; no AGENT_ENV_* variables were inherited; runtime env has 0 A
 OK package: mcp-aio-console-0.1.75.tgz (78 files, 4713 kB) installed as mcp-aio-console@0.1.75 from the tarball; entry is inside the clean install folder
 OK hosts none present: setup detected no host; listed 20 candidates and wrote nothing
 OK mcp initialize: handshake completed: server=io.github.LukaszZAtos/agent-env version=0.1.75 protocol=2025-06-18
-OK tools/list: 386 tools
-OK tool groups: env_overview reports 52 groups; tools/list returns 386 tools in 52 groups
+OK tools/list: 387 tools
+OK tool groups: env_overview reports 52 groups; tools/list returns 387 tools in 52 groups
 OK env_overview manual setup: env_overview lists one manual line each for hosts with no write plan (microsoft-365-copilot, postman); no new tool or group
 OK memory write: memory_set saved key=clean-machine/zero-config
 OK memory search: memory_search found key=clean-machine/zero-config back (hits=1)
@@ -146,8 +146,8 @@ Local gates (2026-12-20):
 - `cd console && npm run lint` — exit 0.
 - `cd console && npm run build` — exit 0 (client and server).
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (29 files, 171
-  relative/repository links, 386 tools in 52 groups, 88 suites).
-- `cd .. && MCP_AIO_DIR=. npm run check:facts` — exit 0 (386 tools, 52 groups,
+  relative/repository links, 387 tools in 52 groups, 88 suites).
+- `cd .. && MCP_AIO_DIR=. npm run check:facts` — exit 0 (387 tools, 52 groups,
   20 hosts, 88 suites, version 0.1.75).
 - `cd console && npm run verify:generated` — exit 0, 11/11 artifacts fresh
   (after `npm run security:scan` refreshed the security report).

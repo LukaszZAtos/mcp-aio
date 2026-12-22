@@ -1,15 +1,36 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { completeWithConfiguredProvider } from '../ai/complete.js'
 import type { Config } from '../config.js'
-import { describeError, fail, okJson } from '../lib/result.js'
+import {
+  buildJudgePrompt,
+  EVAL_JUDGE_KIND,
+  EVAL_JUDGE_SOURCE,
+  findDeterministicEvidence,
+  JUDGE_DRAFT_MAX_CHARS,
+  JUDGE_MIN_OUTPUT_TOKENS,
+  JUDGE_RUBRIC_MAX_CHARS,
+  JUDGE_SCORE_SCALE,
+  JUDGE_TOKEN_BUDGET_DEFAULT,
+  JUDGE_TOKEN_BUDGET_MAX,
+  JUDGE_TOKEN_BUDGET_MIN,
+  parseJudgeResponse,
+  sha256Text,
+} from '../eval/judge.js'
 import { goldenPaths, runGoldenSuite } from '../eval/nightly.js'
+import { redactText } from '../lib/redact.js'
+import { describeError, fail, failCode, okJson } from '../lib/result.js'
 import { REGRESSION_LIMIT, type GoldenRun, type GoldenScope } from '../store/golden.js'
+import type { InferenceProviderStore } from '../store/inference.js'
+import type { OutcomeStore } from '../store/outcomes.js'
 import type { SkillStore } from '../store/skills.js'
 
 export interface EvaluationDeps {
   config: Config
   skills: SkillStore
+  inference: InferenceProviderStore
+  outcomes: OutcomeStore
 }
 
 export { REGRESSION_LIMIT }
@@ -39,7 +60,7 @@ function runSummary(run: GoldenRun | null) {
 }
 
 export function registerEvaluationTools(server: McpServer, deps: EvaluationDeps): void {
-  const { config, skills } = deps
+  const { config, skills, inference, outcomes } = deps
 
   server.registerTool(
     'golden_task_list',
@@ -247,6 +268,238 @@ export function registerEvaluationTools(server: McpServer, deps: EvaluationDeps)
           ...(immediate ? { lastRunAt: (immediate.run as GoldenRun).at, lastRunId: (immediate.run as GoldenRun).id } : {}),
         })
         return okJson({ ok: true, schedule: next, file: schedule.filePath, ...(immediate ? { immediate } : {}) })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'eval_judge',
+    {
+      title: 'Grade a draft against a rubric with an advisory model judge',
+      description:
+        'Grade a draft output against a caller rubric with a configured inference provider and store an advisory judge receipt (judge model, prompt hash, rubric, score, reasons, quoted evidence, usage tokens) in the outcome ledger as source "eval_judge". Use eval_run for deterministic checks, which always win over this advisory score; use eval_judge only for rubric feedback when a provider is configured. Returns the receipt, outcome id and deterministic evidence for the same output; spends provider tokens and writes an outcome, and is off with a clear error when no provider is configured.',
+      inputSchema: z.object({
+        rubric: z
+          .string()
+          .min(1)
+          .describe(`Rubric text that defines the grading criteria; at most ${JUDGE_RUBRIC_MAX_CHARS.toLocaleString('en-US')} characters`),
+        draft: z
+          .string()
+          .min(1)
+          .describe(`Draft output to grade; at most ${JUDGE_DRAFT_MAX_CHARS.toLocaleString('en-US')} characters`),
+        tokenBudget: z
+          .number()
+          .int()
+          .min(JUDGE_TOKEN_BUDGET_MIN)
+          .max(JUDGE_TOKEN_BUDGET_MAX)
+          .default(JUDGE_TOKEN_BUDGET_DEFAULT)
+          .describe(
+            `Maximum tokens for the judge call, prompt estimate plus output cap (${JUDGE_TOKEN_BUDGET_MIN}-${JUDGE_TOKEN_BUDGET_MAX.toLocaleString('en-US')}, default ${JUDGE_TOKEN_BUDGET_DEFAULT.toLocaleString('en-US')})`,
+          ),
+        providerId: z.string().max(80).optional().describe('Optional provider ID from ai_provider_list; defaults to the active default provider'),
+        model: z.string().max(160).optional().describe('Optional judge model override; defaults to the provider default model'),
+        taskId: z.string().max(120).optional().describe('Optional task id used to find deterministic outcome evidence for the same output'),
+        runId: z.string().max(80).optional().describe('Optional run id used to find deterministic outcome evidence for the same output'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        if (!args.rubric.trim()) {
+          return failCode('EVAL_JUDGE_RUBRIC_EMPTY', 'The rubric is empty. Give the grading criteria, then retry.')
+        }
+        if (args.rubric.length > JUDGE_RUBRIC_MAX_CHARS) {
+          return failCode(
+            'EVAL_JUDGE_RUBRIC_TOO_LONG',
+            `The rubric is ${args.rubric.length} characters; the limit is ${JUDGE_RUBRIC_MAX_CHARS} characters. Shorten the rubric and retry.`,
+            `Send at most ${JUDGE_RUBRIC_MAX_CHARS} characters for rubric.`,
+          )
+        }
+        if (!args.draft.trim()) {
+          return failCode('EVAL_JUDGE_DRAFT_EMPTY', 'The draft is empty. Give the draft output to grade, then retry.')
+        }
+        if (args.draft.length > JUDGE_DRAFT_MAX_CHARS) {
+          return failCode(
+            'EVAL_JUDGE_DRAFT_TOO_LONG',
+            `The draft is ${args.draft.length} characters; the limit is ${JUDGE_DRAFT_MAX_CHARS} characters. Shorten the draft and retry.`,
+            `Send at most ${JUDGE_DRAFT_MAX_CHARS} characters for draft.`,
+          )
+        }
+
+        const prompt = buildJudgePrompt({
+          rubric: args.rubric,
+          draft: args.draft,
+          tokenBudget: args.tokenBudget,
+        })
+        if (prompt.estimatedPromptTokens + JUDGE_MIN_OUTPUT_TOKENS > args.tokenBudget) {
+          return failCode(
+            'EVAL_JUDGE_BUDGET_EXCEEDED',
+            `The judge prompt needs about ${prompt.estimatedPromptTokens} tokens plus at least ${JUDGE_MIN_OUTPUT_TOKENS} output tokens, but tokenBudget is ${args.tokenBudget}. Shorten the rubric or draft, or raise tokenBudget up to ${JUDGE_TOKEN_BUDGET_MAX}.`,
+            'Reduce the rubric or draft, or raise tokenBudget (256-8192). No provider tokens were spent.',
+          )
+        }
+
+        const providerState = await inference.list()
+        if (!providerState.anyConfigured) {
+          return failCode(
+            'EVAL_JUDGE_NO_PROVIDER',
+            'eval_judge is off because no inference provider is configured with a usable API key. No score was produced. Configure a provider first: open ai_provider_list, save its key in Settings > Secrets (or with secret_set) or set the provider environment variable (GEMINI_API_KEY for the built-in Gemini provider, for example OPENAI_API_KEY for OpenAI), then retry eval_judge.',
+            'Use ai_provider_list to see providers and credentialSource; add or edit a provider in the operator console or REST API, then save the API key in Settings > Secrets or the server environment. eval_judge does not accept an API key argument.',
+          )
+        }
+
+        let completion: Awaited<ReturnType<typeof completeWithConfiguredProvider>>
+        try {
+          completion = await completeWithConfiguredProvider({
+            inference,
+            config,
+            prompt: prompt.user,
+            system: prompt.system,
+            providerId: args.providerId,
+            model: args.model,
+            maxOutputTokens: prompt.maxOutputTokens,
+            jsonMode: true,
+          })
+        } catch (error) {
+          const message = describeError(error)
+          if (/no .*api[_ ]?key|no gemini_api_key|not found|disabled/i.test(message)) {
+            return failCode(
+              'EVAL_JUDGE_NO_PROVIDER',
+              `eval_judge is off because the configured provider is not usable: ${message} No score was produced. Configure the provider key in Settings > Secrets (or the server secret store) or pick a configured provider from ai_provider_list, then retry.`,
+              'Check ai_provider_list for configured providers and credentialSource; save the API key in Settings > Secrets or the provider environment variable, then retry.',
+            )
+          }
+          return failCode(
+            'EVAL_JUDGE_PROVIDER_ERROR',
+            `The judge provider call failed: ${message} No score was recorded.`,
+            'Check the provider endpoint, model and key with ai_provider_test, then retry once; do not loop.',
+          )
+        }
+
+        const parsed = parseJudgeResponse(completion.text)
+        if (!parsed.ok) {
+          return failCode(
+            'EVAL_JUDGE_RESPONSE_INVALID',
+            `The judge model did not return a valid rubric verdict: ${parsed.reason}. No score was recorded.`,
+            'Retry once with a model that follows JSON instructions, or lower the token budget pressure; never use an invented score.',
+          )
+        }
+
+        const draftHash = sha256Text(args.draft)
+        const safeRubric = redactText(args.rubric)
+        const safeReasons = parsed.verdict.reasons.map((item) => redactText(item))
+        const safeEvidence = parsed.verdict.evidence.map((item) => redactText(item))
+        const judgeModel = redactText(completion.model)
+        const providerName = redactText(completion.providerName)
+        const at = new Date().toISOString()
+        const deterministicEvidence = findDeterministicEvidence((await outcomes.all()).records, {
+          draftHash,
+          ...(args.taskId ? { taskId: args.taskId } : {}),
+          ...(args.runId ? { runId: args.runId } : {}),
+        })
+        const usage = {
+          promptTokens: completion.promptTokens ?? null,
+          completionTokens: completion.completionTokens ?? null,
+          totalTokens: completion.usageTokens,
+        }
+        const receipt = {
+          source: EVAL_JUDGE_SOURCE,
+          advisory: true,
+          judgeModel,
+          model: judgeModel,
+          providerId: completion.providerId,
+          providerName,
+          promptHash: prompt.promptHash,
+          promptHashAlgorithm: 'sha256',
+          rubric: safeRubric,
+          rubricChars: args.rubric.length,
+          rubricHash: sha256Text(args.rubric),
+          draftHash,
+          draftChars: args.draft.length,
+          score: parsed.verdict.score,
+          scoreScale: JUDGE_SCORE_SCALE,
+          reasons: safeReasons,
+          evidence: safeEvidence,
+          usage,
+          tokenBudget: args.tokenBudget,
+          estimatedPromptTokens: prompt.estimatedPromptTokens,
+          maxOutputTokens: prompt.maxOutputTokens,
+          withinTokenBudget: completion.usageTokens <= args.tokenBudget,
+          durationMs: completion.durationMs,
+          at,
+        }
+        const stored = await outcomes.record({
+          source: EVAL_JUDGE_SOURCE,
+          kind: EVAL_JUDGE_KIND,
+          outcome: 'unknown',
+          ...(args.taskId ? { taskId: args.taskId } : {}),
+          evidence: {
+            evalType: 'model_graded',
+            advisory: true,
+            deterministicWins: true,
+            judgeModel,
+            model: judgeModel,
+            providerId: completion.providerId,
+            providerName,
+            promptHash: prompt.promptHash,
+            promptHashAlgorithm: 'sha256',
+            rubric: safeRubric,
+            rubricChars: receipt.rubricChars,
+            rubricHash: receipt.rubricHash,
+            draftHash,
+            draftChars: receipt.draftChars,
+            score: receipt.score,
+            scoreScale: JUDGE_SCORE_SCALE,
+            reasons: safeReasons,
+            quotedEvidence: safeEvidence,
+            evidence: safeEvidence,
+            usage,
+            tokenBudget: args.tokenBudget,
+            estimatedPromptTokens: prompt.estimatedPromptTokens,
+            maxOutputTokens: prompt.maxOutputTokens,
+            withinTokenBudget: receipt.withinTokenBudget,
+            durationMs: completion.durationMs,
+            deterministicEvidence,
+            note: 'Advisory model-graded score; deterministic checks win. Not a deterministic eval.',
+          },
+        })
+
+        return okJson({
+          ok: true,
+          source: EVAL_JUDGE_SOURCE,
+          advisory: true,
+          deterministicWins: true,
+          statement: deterministicEvidence.statement,
+          outcomeId: stored.record.id,
+          stored: stored.ok,
+          ...(stored.error ? { outcomeError: stored.error } : {}),
+          receipt,
+          judgeModel,
+          model: judgeModel,
+          providerId: completion.providerId,
+          providerName,
+          promptHash: prompt.promptHash,
+          promptHashAlgorithm: 'sha256',
+          rubric: safeRubric,
+          rubricChars: receipt.rubricChars,
+          rubricHash: receipt.rubricHash,
+          draftHash,
+          draftChars: receipt.draftChars,
+          score: receipt.score,
+          scoreScale: JUDGE_SCORE_SCALE,
+          reasons: safeReasons,
+          evidence: safeEvidence,
+          usage,
+          tokenBudget: args.tokenBudget,
+          estimatedPromptTokens: prompt.estimatedPromptTokens,
+          maxOutputTokens: prompt.maxOutputTokens,
+          withinTokenBudget: receipt.withinTokenBudget,
+          durationMs: completion.durationMs,
+          deterministicEvidence,
+          file: outcomes.filePath,
+        })
       } catch (error) {
         return fail(describeError(error))
       }

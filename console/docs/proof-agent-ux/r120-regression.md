@@ -52,7 +52,7 @@ last rebase):
 | `console`: `npx tsc --noEmit` | PASS |
 | root: `npm run typecheck` | not available: root has no `node_modules` (no `@cloudflare/workers-types` / `vite/client`, TS 7 rejects obsolete `baseUrl`) |
 | `agent-env-mcp-server`: `npm run verify:docs` | PASS (links, anchors, registry, version checks) |
-| root: `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS (0.1.72, 386 tools / 52 groups, 88 suites, 7 profiles) |
+| root: `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS (0.1.72, 387 tools / 52 groups, 88 suites, 7 profiles) |
 | `console`: `npm run i18n:gate` | PASS (101 UI files + server files, 129 allowlisted texts, 1 allowlisted path) |
 | `console`: `npm test` command list (44 commands) | PASS; all 44 commands exit 0 (run in chunks because of the 5-minute command limit; one transient exit 137 in `deliveries-view` passed on rerun) |
 | `console`: `npm run security:scan` | PASS: high=0 medium=71 files=274 packages=391; fresh `console/docs/proof-security/dependency-scan.md` committed |

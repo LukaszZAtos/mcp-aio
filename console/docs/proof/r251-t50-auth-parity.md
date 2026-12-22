@@ -1,6 +1,6 @@
 # R251 / T50 — auth parity matrix on every HTTP path
 
-Date: 2026-12-19. Version stays 0.1.72; 386 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 387 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts. No tool, route, auth default, threshold,
 limit, ranking, frozen set or version changed.
 
@@ -96,7 +96,7 @@ From `console/`:
 - `cd ../agent-env-mcp-server && npm run verify:docs` → exit 0; every link,
   anchor and numeric claim passes.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repo root → exit 0:
-  `facts match: 0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client
+  `facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client
   profiles (local checkout)`.
 
 ## Files

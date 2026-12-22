@@ -125,7 +125,10 @@ async function main(): Promise<void> {
   const workspace = join(home, 'workspace')
   await mkdir(workspace, { recursive: true })
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stores, stopBackground } = await createMcpAioApp(homeConfig(home, workspace), { disableScheduler: true })
+  const { app, stores, stopBackground } = await createMcpAioApp(homeConfig(home, workspace), {
+    disableScheduler: true,
+    allowLocalInference: true,
+  })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -1544,6 +1547,213 @@ async function main(): Promise<void> {
     assert.equal(sandboxJson.fileCount, 1)
     assert.ok(String(sandboxJson.skeleton).includes('sandboxNote'))
 
+    // 10d. R457 / T182: eval_judge records an advisory model-graded rubric
+    // receipt, stays off without a configured provider, rejects over-limit
+    // input before spending tokens, and lists deterministic evidence for the
+    // same output.
+    const noProviderJudge = await callTool(
+      agentAToken,
+      'profile=full&session=r457-no-provider',
+      'eval_judge',
+      {
+        rubric: 'The draft must answer the question in one sentence. [2 points]',
+        draft: 'The answer is forty-two.',
+      },
+    )
+    assert.equal(noProviderJudge.result.isError, true, 'eval_judge must be off when no provider is configured')
+    const noProviderJson = envelopeOf(noProviderJudge)
+    assert.equal(noProviderJson.code, 'EVAL_JUDGE_NO_PROVIDER')
+    assert.match(String(noProviderJson.message), /no inference provider/i)
+    assert.match(String(noProviderJson.message), /ai_provider_list|Settings > Secrets|secret_set/i)
+    assert.equal('score' in noProviderJson, false, 'the off path must not invent a score')
+    const noJudgeLedger = await callTool(agentAToken, 'profile=full&session=r457-no-ledger', 'outcome_query', {
+      source: 'eval_judge',
+      includeTrend: false,
+    })
+    assert.equal((noJudgeLedger.result.structuredContent as Record<string, any>).total, 0)
+
+    let judgeRequests = 0
+    const judgeBodies: Record<string, any>[] = []
+    const judgeMock = createServer((req: any, res: any) => {
+      let body = ''
+      req.on('data', (chunk: any) => {
+        body += chunk
+      })
+      req.on('end', () => {
+        judgeRequests += 1
+        try {
+          judgeBodies.push(JSON.parse(body) as Record<string, any>)
+        } catch {
+          // Ignore a malformed test request body; the assertions below catch it.
+        }
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  role: 'assistant',
+                  content: JSON.stringify({
+                    score: 86,
+                    reasons: ['Names the required quote token and the rollback step.'],
+                    evidence: ['The draft names R457_QUOTE_TOKEN and the rollback step.'],
+                  }),
+                },
+                finish_reason: 'stop',
+              },
+            ],
+            usage: { prompt_tokens: 321, completion_tokens: 57, total_tokens: 378 },
+          }),
+        )
+      })
+    })
+    await new Promise<void>((done) => judgeMock.listen(0, '127.0.0.1', () => done()))
+    localServers.push(judgeMock)
+    const judgeMockPort = (judgeMock.address() as { port: number }).port
+    const judgeProviderRes = await fetch(`${base}/api/inference/providers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        presetId: 'nous',
+        name: 'R457 Mock Judge',
+        apiFormat: 'openai-compatible',
+        baseUrl: `http://127.0.0.1:${judgeMockPort}/v1`,
+        defaultModel: 'r457-mock-judge',
+        apiKey: 'sk-r457-test-key-1234567890',
+        setAsDefault: true,
+        enabled: true,
+      }),
+    })
+    assert.equal(judgeProviderRes.status, 201, 'the R457 mock judge provider must be saved through the operator API')
+
+    const tooLongRubric = await callTool(agentAToken, 'profile=full&session=r457-rubric-limit', 'eval_judge', {
+      rubric: 'r'.repeat(8_001),
+      draft: 'The answer is forty-two.',
+    })
+    assert.equal(tooLongRubric.result.isError, true)
+    const tooLongRubricJson = envelopeOf(tooLongRubric)
+    assert.equal(tooLongRubricJson.code, 'EVAL_JUDGE_RUBRIC_TOO_LONG')
+    assert.match(String(tooLongRubricJson.message), /8,?000/)
+    const tooLongDraft = await callTool(agentAToken, 'profile=full&session=r457-draft-limit', 'eval_judge', {
+      rubric: 'The draft must answer the question in one sentence. [2 points]',
+      draft: 'd'.repeat(16_001),
+    })
+    assert.equal(tooLongDraft.result.isError, true)
+    const tooLongDraftJson = envelopeOf(tooLongDraft)
+    assert.equal(tooLongDraftJson.code, 'EVAL_JUDGE_DRAFT_TOO_LONG')
+    assert.match(String(tooLongDraftJson.message), /16,?000/)
+    const overBudget = await callTool(agentAToken, 'profile=full&session=r457-budget', 'eval_judge', {
+      rubric: 'The draft must answer the question in one sentence. [2 points]',
+      draft: 'detailed draft material '.repeat(80),
+      tokenBudget: 256,
+    })
+    assert.equal(overBudget.result.isError, true)
+    const overBudgetJson = envelopeOf(overBudget)
+    assert.equal(overBudgetJson.code, 'EVAL_JUDGE_BUDGET_EXCEEDED')
+    assert.match(String(overBudgetJson.message), /tokenBudget|token budget/i)
+    assert.equal(judgeRequests, 0, 'over-limit requests must not call the provider')
+
+    const judgeRubric = 'The output must name R457_QUOTE_TOKEN and the rollback step. [2 points]'
+    const judgeDraft = 'The draft names R457_QUOTE_TOKEN and the rollback step. It also states the checks passed.'
+    const judgeDraftHash = createHash('sha256').update(judgeDraft, 'utf8').digest('hex')
+    const deterministicRecord = await callTool(
+      agentAToken,
+      'profile=full&session=r457-deterministic',
+      'outcome_record',
+      {
+        outcome: 'success',
+        source: 'test',
+        kind: 'test_run',
+        taskId: 'r457-task',
+        note: 'R457 deterministic fixture',
+        evidence: { outputHash: judgeDraftHash, runId: 'r457-run' },
+      },
+    )
+    assert.equal(deterministicRecord.result.isError, undefined, deterministicRecord.text)
+
+    const judged = await callTool(agentAToken, 'profile=full&session=r457-judge', 'eval_judge', {
+      rubric: judgeRubric,
+      draft: judgeDraft,
+      taskId: 'r457-task',
+      runId: 'r457-run',
+      tokenBudget: 2_048,
+    })
+    assert.equal(judged.result.isError, undefined, judged.text)
+    const judgedJson = judged.result.structuredContent as Record<string, any>
+    assert.equal(judgedJson.ok, true)
+    assert.equal(judgedJson.source, 'eval_judge')
+    assert.equal(judgedJson.advisory, true)
+    assert.equal(judgedJson.deterministicWins, true)
+    assert.match(String(judgedJson.statement), /advisory/i)
+    assert.match(String(judgedJson.statement), /deterministic evidence wins/i)
+    assert.equal(judgedJson.receipt.source, 'eval_judge')
+    assert.equal(judgedJson.receipt.advisory, true)
+    assert.equal(judgedJson.receipt.judgeModel, 'r457-mock-judge')
+    assert.equal(judgedJson.receipt.model, 'r457-mock-judge')
+    assert.equal(judgedJson.judgeModel, 'r457-mock-judge')
+    assert.equal(judgedJson.model, 'r457-mock-judge')
+    assert.match(String(judgedJson.promptHash), /^[a-f0-9]{64}$/)
+    assert.equal(judgedJson.promptHash, judgedJson.receipt.promptHash)
+    assert.equal(judgedJson.promptHashAlgorithm, 'sha256')
+    assert.equal(judgedJson.rubric, judgeRubric)
+    assert.equal(judgedJson.receipt.rubric, judgeRubric)
+    assert.equal(judgedJson.score, 86)
+    assert.equal(judgedJson.receipt.score, 86)
+    assert.deepEqual(judgedJson.reasons, ['Names the required quote token and the rollback step.'])
+    assert.deepEqual(judgedJson.evidence, ['The draft names R457_QUOTE_TOKEN and the rollback step.'])
+    assert.deepEqual(judgedJson.receipt.reasons, judgedJson.reasons)
+    assert.deepEqual(judgedJson.receipt.evidence, judgedJson.evidence)
+    assert.deepEqual(judgedJson.usage, { promptTokens: 321, completionTokens: 57, totalTokens: 378 })
+    assert.equal(judgedJson.receipt.usage.totalTokens, 378)
+    assert.equal(judgedJson.withinTokenBudget, true)
+    assert.equal(judgedJson.receipt.tokenBudget, 2_048)
+    assert.ok(judgedJson.receipt.maxOutputTokens > 0 && judgedJson.receipt.maxOutputTokens <= 2_048)
+    assert.ok(judgedJson.outcomeId, 'the outcome id must be returned')
+    assert.equal(judgedJson.stored, true)
+    assert.equal(judgedJson.file, join(home, 'outcomes', 'outcomes.jsonl'))
+    assert.equal(judgedJson.deterministicEvidence.advisoryOnly, true)
+    assert.equal(judgedJson.deterministicEvidence.deterministicWins, true)
+    assert.equal(judgedJson.deterministicEvidence.count, 1)
+    assert.equal(judgedJson.deterministicEvidence.records[0].source, 'test')
+    assert.equal(judgedJson.deterministicEvidence.records[0].kind, 'test_run')
+    assert.match(String(judgedJson.deterministicEvidence.statement), /deterministic evidence wins/i)
+    assert.equal(judged.text.includes('sk-r457-test-key'), false, 'the receipt must not echo the provider key')
+
+    assert.equal(judgeRequests, 1, 'the successful judge call makes exactly one provider request')
+    assert.equal(judgeBodies.length, 1, 'the mock judge must receive a request body')
+    const judgeBody = judgeBodies[0]!
+    const requestMessages = JSON.stringify(judgeBody.messages)
+    assert.ok(requestMessages.includes('R457_QUOTE_TOKEN'), 'the judge prompt carries the draft')
+    assert.ok(requestMessages.includes(judgeRubric), 'the judge prompt carries the rubric')
+    assert.equal(judgeBody.max_tokens > 0 && judgeBody.max_tokens <= 2_048, true)
+    assert.equal(judgeBody.response_format?.type, 'json_object')
+
+    const judgeLedger = await callTool(agentAToken, 'profile=full&session=r457-ledger', 'outcome_query', {
+      source: 'eval_judge',
+      detail: 'full',
+      includeTrend: false,
+    })
+    const judgeLedgerJson = judgeLedger.result.structuredContent as Record<string, any>
+    assert.equal(judgeLedgerJson.total, 1)
+    const judgeRecord = judgeLedgerJson.records[0]
+    assert.equal(judgeRecord.id, judgedJson.outcomeId)
+    assert.equal(judgeRecord.source, 'eval_judge')
+    assert.equal(judgeRecord.kind, 'eval_judge')
+    assert.equal(judgeRecord.outcome, 'unknown', 'an advisory judge score is not a deterministic pass or fail')
+    assert.equal(judgeRecord.evidence.judgeModel, 'r457-mock-judge')
+    assert.equal(judgeRecord.evidence.promptHash, judgedJson.promptHash)
+    assert.equal(judgeRecord.evidence.rubric, judgeRubric)
+    assert.equal(judgeRecord.evidence.score, 86)
+    assert.deepEqual(judgeRecord.evidence.reasons, judgedJson.reasons)
+    assert.deepEqual(judgeRecord.evidence.quotedEvidence, judgedJson.evidence)
+    assert.deepEqual(judgeRecord.evidence.evidence, judgedJson.evidence)
+    assert.equal(judgeRecord.evidence.advisory, true)
+    assert.equal(judgeRecord.evidence.deterministicWins, true)
+    assert.equal(judgeRecord.evidence.usage.totalTokens, 378)
+    const rawOutcomes = await readFile(judgeLedgerJson.file, 'utf8')
+    assert.equal(rawOutcomes.includes('sk-r457-test-key'), false, 'the ledger must not store the provider key')
+    assert.ok(rawOutcomes.includes('R457_QUOTE_TOKEN'), 'the ledger keeps the rubric and quoted evidence')
+
     // 11. R180: a trace log larger than the read budget is read from the tail
     // and trimmed, not loaded whole. The catalog still answers 200 with the same
     // tool shape, and the provider can be saved, edited and made default.
@@ -1616,7 +1826,7 @@ async function main(): Promise<void> {
       tools: Array<{ name: string; policy: { action: string; riskLevel: string }; stats: unknown }>
       groups: Array<{ group: string; tools: string[] }>
     }
-    assert.equal(catalogBody.tools.length, 386, 'the catalog keeps all 386 tools')
+    assert.equal(catalogBody.tools.length, 387, 'the catalog keeps all 387 tools')
     assert.equal(catalogBody.groups.length, 52, 'the catalog keeps all 52 groups')
     const sandbox = catalogBody.tools.find((tool) => tool.name === 'sandbox_exec')
     assert.equal(sandbox?.policy.action, 'require_approval', 'policies are still evaluated for every tool')

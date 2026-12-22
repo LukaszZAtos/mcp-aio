@@ -77,7 +77,7 @@ they are. No ranking, telemetry or data logic changed.
 | `npm test` (console, full) | exit 0 (`PASS R103 host smoke: real SDK client over Streamable HTTP, R96 surfaces, sources and webhooks, 13523 ms`) |
 | `npx tsx scripts/i18n-widths.mts` (console, real Chromium 141.0.7390.37; the package has no `widths` script) | exit 0 — 50 routes × 375/768/1024/1440 px × en/pl/de/es/uk/fr = 1200 measurements; `Overflow: 0 of 1200`, `Polish in English: 0 words and 0 letters on 0 routes (50 routes read clean)`, `Layout QA: 0 findings on 0 of 1200 views (3600 checks: overlap, clipped label, chrome height)`; `Width proof passed` |
 | `npm run verify:docs` (repo root `agent-env-mcp-server/`) | exit 0 |
-| `npm run check:facts` (repo root) | exit 0 (`0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles`) |
+| `npm run check:facts` (repo root) | exit 0 (`0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles`) |
 
 The Chromium run used Playwright's Chromium 141 headless shell with the local
 system libraries and fonts loaded through `LD_LIBRARY_PATH`/`FONTCONFIG_FILE`

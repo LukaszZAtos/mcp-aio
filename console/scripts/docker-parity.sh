@@ -173,7 +173,7 @@ import { readFileSync } from 'node:fs'
 
 const [localPath, imagePath, mode] = process.argv.slice(2)
 const local = JSON.parse(readFileSync(localPath, 'utf8'))
-const expectedTools = 386
+const expectedTools = 387
 const expectedGroups = 52
 const expectedProfiles = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full']
 let failed = false

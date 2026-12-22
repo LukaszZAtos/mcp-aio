@@ -17,7 +17,7 @@
     ],
     "optIn": true,
     "productionToolsOptIn": 0,
-    "existingTools": 386,
+    "existingTools": 387,
     "existingMcpAppsTools": 11,
     "refusal": {
       "code": "APP_ONLY_TOOL",

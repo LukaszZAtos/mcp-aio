@@ -128,7 +128,7 @@ was already current in this workspace; the job runs the same step and
 - `cd console && npm test`: exit code `0` (`npmtest=0`; 88 suites, final line
   `context-ci-hook.test.ts: ok ...`).
 - `cd console && npm run lint`: exit code `0` (`tsc --noEmit`).
-- `npm run check:facts`: exit code `0` (`facts match: 0.1.72 with 386 tools in
+- `npm run check:facts`: exit code `0` (`facts match: 0.1.72 with 387 tools in
   52 groups, 88 test suites, 7 client profiles`).
 - Workflow YAML parsed with `js-yaml`: `yaml-ok`.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit code `0` (`verify:docs  29 files`, every link/anchor resolves, every number matches).

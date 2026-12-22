@@ -50,7 +50,7 @@ The section covers the R426 checklist in `console/docs/self-setup.md`:
   (`https://mcp.zielu.uk/mcp?profile=gateway`), with the real five tools in
   order: `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`,
   `submit_feedback`; the section says **five**, never three, and notes the full
-  profile has 386 tools. A source line links `console/docs/self-setup.md`.
+  profile has 387 tools. A source line links `console/docs/self-setup.md`.
 - **Honest `doctor` boundary:** `doctor` can check config, token, reachability
   and the `tools/list` count; it cannot see host-side caching, host schema
   validation or truncation.
@@ -149,7 +149,7 @@ Local runs on the rebased feature tree (2026-12-21).
 | `cd console && npm run build` | exit 0 |
 | `cd console && npm run i18n:gate` | exit 0 |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 |
-| root `npm run check:facts` | exit 0 (0.1.75, 386 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
+| root `npm run check:facts` | exit 0 (0.1.75, 387 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
 | `cd console && npm run verify:generated` | exit 0; **15/15** artifacts fresh |
 | `cd console && npm run security:scan` | exit 0; high=0 medium=114 files=389 packages=391 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `git diff HEAD --check` | exit 0 |

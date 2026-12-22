@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Starting base: `main` at `481fe10c` (after R245 OAuth
 conformance and R249 site OAuth conformance block). Version stays 0.1.72
-(console) and 0.2.0 (standalone package); 386 tools in 52 groups, 88 test
+(console) and 0.2.0 (standalone package); 387 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 8 themes, 6 languages. No application
 code, tool, view, version, gate threshold, ranking, frozen set, limit,
 dependency or CHANGELOG entry changed.
@@ -76,7 +76,7 @@ no tags, no product code.
   `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (links, anchors
   and numeric claims pass).
 - Facts after rebase: `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0
-  (`0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles
+  (`0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles
   (local checkout)`).
 - No full test suite was run for R250: only documentation changed.
 

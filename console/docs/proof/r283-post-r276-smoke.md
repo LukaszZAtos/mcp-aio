@@ -3,7 +3,7 @@
 **Date:** 2026-12-19 (R283)
 **Base commit:** `163585b3` (`main` after R280/T73; R276/T70 is `4ed2eb53` and
 `b4c71bd1`)
-**Facts:** console 0.1.72; 386 tools / 52 groups / 88 suites / 7 profiles / 20
+**Facts:** console 0.1.72; 387 tools / 52 groups / 88 suites / 7 profiles / 20
 hosts / 6 languages. No version bump, no new MCP tool, no new suite, no limit
 change, no change to `console/agent-env-mcp-server/src/lib/fsx.ts` semantics.
 
@@ -90,7 +90,7 @@ Run from `console/` unless shown otherwise:
 - `npm run lint` (`tsc --noEmit`) — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (all links, anchors,
   numbers and versions match).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (`0.1.72 with 386 tools
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (`0.1.72 with 387 tools
   in 52 groups, 88 test suites, 7 client profiles`).
 
 ## Changes

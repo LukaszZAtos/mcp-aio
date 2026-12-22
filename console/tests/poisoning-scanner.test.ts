@@ -6,7 +6,7 @@
  * - malicious samples for instruction override, hidden text, secret request,
  *   cross-tool and cross-server references, exfiltration, URL fetch and
  *   conflicting approval notes;
- * - the real full-profile corpus (386 tool descriptions and the published
+ * - the real full-profile corpus (387 tool descriptions and the published
  *   skill texts) with 0 blocking findings;
  * - bridge-pinned descriptions;
  * - the surface pin digest and mismatch warning.
@@ -141,14 +141,14 @@ async function main(): Promise<void> {
     assert.equal(result.warnOnly, true)
   }
 
-  // 3. Our own corpus: 386 tool descriptions and the published skill texts.
+  // 3. Our own corpus: 387 tool descriptions and the published skill texts.
   const { report, pin } = await collectRepoSurface()
-  assert.equal(report.counts.tools, 386, `expected 386 tool descriptions, got ${report.counts.tools}`)
+  assert.equal(report.counts.tools, 387, `expected 387 tool descriptions, got ${report.counts.tools}`)
   assert.ok(report.counts.skills >= 6, `expected at least 6 skill texts, got ${report.counts.skills}`)
   assert.equal(report.counts.blocking, 0, `our corpus must have 0 blocking findings: ${JSON.stringify(report.findings)}`)
   assert.equal(report.counts.warnings, 0, `our corpus must have 0 warnings: ${JSON.stringify(report.findings)}`)
   assert.equal(report.warnOnly, true)
-  assert.equal(pin.toolCount, 386)
+  assert.equal(pin.toolCount, 387)
   assert.equal(pin.skillCount, report.counts.skills)
 
   // 4. Bridge-pinned descriptions: benign clean, malicious detected.

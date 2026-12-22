@@ -63,7 +63,7 @@ Stan na 2026-12-18:
   narzędzi dla 88 zarejestrowanych, konsola i strona zgodne (382 narzędzia w
   52 grupach, 88 suit), statusy niepublikowanych wersji OK.
 - `npm run check:facts` w katalogu głównym — exit 0:
-  `facts match: 0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles (github main)`.
+  `facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles (github main)`.
 - `grep` w bieżącej dokumentacji poza historycznymi `console/docs/proof-agent-ux/`
   i `console/docs/research/`: brak fraz `3-tool`, `three tools`,
   `three meta-tools`, `3 narzędzia` i `4 meta-tools` jako liczby wszystkich

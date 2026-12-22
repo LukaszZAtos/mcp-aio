@@ -3131,7 +3131,7 @@ async function testR365ProbeRealSocketAndErrors(): Promise<void> {
  * Two fake upstreams are probed through the real store and HTTP gateway: probing,
  * degraded and disabled records stay hidden; ready tools appear in tool_search,
  * tool_describe, tool_dispatch and Code Mode; the duplicate tool name resolves to
- * `__2`; the untrusted marker and canary redaction hold; the static 386/52
+ * `__2`; the untrusted marker and canary redaction hold; the static 387/52
  * surface, 7 prefix hashes and federation budget caps stay unchanged.
  */
 async function testR374FederationEndToEnd(): Promise<void> {
@@ -3267,9 +3267,9 @@ async function testR374FederationEndToEnd(): Promise<void> {
     const gateway = rpcCall(app.base, agentToken, 'gateway')
     const fullBefore = await full('tools/list')
     const fullToolsBefore = ((fullBefore.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
-    assert.equal(fullToolsBefore.length, 386, 'full profile keeps 386 static tools')
+    assert.equal(fullToolsBefore.length, 387, 'full profile keeps 387 static tools')
     assert.equal(TOOL_GROUPS.length, 52, 'tool groups stay 52')
-    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 386, 'tool registry stays 386 unique names')
+    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 387, 'tool registry stays 387 unique names')
     const gatewayBefore = await gatewayAdmin('tools/list')
     const gatewayToolsBefore = ((gatewayBefore.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
     assert.equal(gatewayToolsBefore.length, 5, 'gateway profile keeps 5 meta-tools')
@@ -3278,7 +3278,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
     }
     assert.equal(Object.keys(prefixHashes.profiles).length, 7, '7 context prefix profiles stay recorded')
     assert.equal(prefixHashes.profiles.gateway?.tools, 5)
-    assert.equal(prefixHashes.profiles.full?.tools, 386)
+    assert.equal(prefixHashes.profiles.full?.tools, 387)
     for (const [name, profile] of Object.entries(prefixHashes.profiles)) {
       assert.match(profile.hash, /^[a-f0-9]{64}$/, `${name} prefix hash must be SHA-256`)
     }
@@ -3403,7 +3403,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
 
     const fullAfter = await full('tools/list')
     const fullToolsAfter = ((fullAfter.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
-    assert.deepEqual(fullToolsAfter, fullToolsBefore, 'federation must not change the 386-tool static surface')
+    assert.deepEqual(fullToolsAfter, fullToolsBefore, 'federation must not change the 387-tool static surface')
     const gatewayAfter = await gatewayAdmin('tools/list')
     const gatewayToolsAfter = ((gatewayAfter.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
     assert.deepEqual(gatewayToolsAfter, gatewayToolsBefore, 'federation must not change the 5-tool gateway surface')
@@ -3507,7 +3507,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
     if (app) await app.close()
     await rm(home, { recursive: true, force: true })
   }
-  console.log('PASS R374 federation end to end: two offline upstreams, __2 collision, hidden probing/degraded/disabled, tool_search/describe/dispatch/Code Mode, untrusted markers, canary redaction, budget caps and static 386/52 + 7 hashes')
+  console.log('PASS R374 federation end to end: two offline upstreams, __2 collision, hidden probing/degraded/disabled, tool_search/describe/dispatch/Code Mode, untrusted markers, canary redaction, budget caps and static 387/52 + 7 hashes')
 }
 
 async function testR379TrackedAttributesAndLfsAfter(): Promise<void> {
@@ -3695,7 +3695,7 @@ async function testR387StandardSha1LfsStore(): Promise<void> {
  * tokens. Each race pauses both transports at tools/list, then releases them
  * together. Commit serialization must admit exactly one and reject the other
  * with the exact global failure code. Ready totals and the 10,000-token
- * one-step worst case stay inside their caps; the static 386/52 registry stays.
+ * one-step worst case stay inside their caps; the static 387/52 registry stays.
  */
 async function testR389ConcurrentProbeBudget(): Promise<void> {
   const json = (payload: unknown): RawPinnedResponse => ({
@@ -3715,7 +3715,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
   })
   assert.deepEqual(FEDERATION_CONTEXT_LIMITS, { gateway: 600, tool_search: 4_000, full: 8_000, worstCase: 10_000 })
   assert.equal(TOOL_GROUPS.length, 52, 'local tool groups stay 52')
-  assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 386, 'local tools stay 386')
+  assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 387, 'local tools stay 387')
   assert.ok(TOOL_GROUPS.some(group => group.tools.includes('tool_search')), 'local tool_search stays registered')
 
   const race = async (
@@ -3808,7 +3808,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
       assert.ok(cost.worstCase.tokens <= 10_000, `${label}: one-step worst case stays <= 10,000 tokens`)
       assert.equal(cost.readyTools, expectedReadyTools)
       assert.equal(TOOL_GROUPS.length, 52)
-      assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 386)
+      assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 387)
     } finally {
       await rm(home, { recursive: true, force: true }).catch(() => undefined)
     }
@@ -3826,7 +3826,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
     [{ name: 'tokena', host: 'tokena.r389.test', tools: sizedTools(1, 500) },
      { name: 'tokenb', host: 'tokenb.r389.test', tools: sizedTools(1, 500) }],
     'global_budget_exceeded', 1, 18, 7_990)
-  console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 386/52 stay')
+  console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 387/52 stay')
 }
 
 async function testR403DiscoveryNeutralization(): Promise<void> {
@@ -4065,7 +4065,7 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
     const fullTools = (((fullList.payload.result ?? {}) as { tools?: Array<Record<string, unknown>> }).tools ?? [])
     const bridgeNative = fullTools.filter((tool) => String(tool.name ?? '').startsWith('bridge_'))
     assert.equal(bridgeNative.length, 3, 'three clean native bridge tools must be registered')
-    assert.equal(fullTools.length - bridgeNative.length, 386, 'full profile keeps 386 static tools')
+    assert.equal(fullTools.length - bridgeNative.length, 387, 'full profile keeps 387 static tools')
     const fullText = JSON.stringify(fullTools)
     assert.equal(scanDiscoveryHiddenText(fullText).count, 0, 'tools/list must not carry hidden characters')
     assert.equal(fullText.includes('remoteName'), false)
@@ -4147,13 +4147,13 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
 
     // 5. Prefix hashes and the frozen recall hash are untouched.
     const prefixFile = await readFile(new URL('../scripts/context-cost-prefix-hashes.json', import.meta.url), 'utf8')
-    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), 'b1ca3980f3a1dbb5346b5171aea91f898f3c012cb68310f42bf3caa80500680b')
+    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '421e0516ce93a5fbbeae14850881ecafee478b2e5a2731ff9c43e7750df3103c')
     const prefix = JSON.parse(prefixFile) as { profiles: Record<string, { tools: number; hash: string }> }
     assert.equal(Object.keys(prefix.profiles).length, 7)
     assert.equal(prefix.profiles.gateway?.tools, 5)
-    assert.equal(prefix.profiles.full?.tools, 386)
+    assert.equal(prefix.profiles.full?.tools, 387)
     assert.equal(TOOL_GROUPS.length, 52)
-    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 386)
+    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 387)
     const recallFile = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json', import.meta.url), 'utf8')
     const recallSidecar = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json.sha256', import.meta.url), 'utf8')
     const recallHash = createHash('sha256').update(recallFile).digest('hex')

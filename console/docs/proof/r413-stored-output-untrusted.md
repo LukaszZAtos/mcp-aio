@@ -3,7 +3,7 @@
 Date: 2026-12-20. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). No publish, tag or force
 push. Round-37 item T141 maps to R413 in the task table. The change extends
-the existing untrusted boundary; 386 tools in 52 groups, 88 suites, 20 hosts,
+the existing untrusted boundary; 387 tools in 52 groups, 88 suites, 20 hosts,
 7 profiles, setup defaults, thresholds and prefix hashes stay unchanged.
 
 ## 1. Sources checked (all read 2026-12-20)
@@ -68,8 +68,8 @@ All commands ran locally from the repository checkout on 2026-12-20 (Node
 | `cd console && npm run i18n:gate` | exit 0 | 115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths |
 | `cd console && npm run security:scan` | exit 0 | high=0 medium=113 files=382 packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match; tracked `console/docs/proof-security/dependency-scan.md` refreshed |
 | `cd console && npm run verify:generated` | exit 0 | 11/11 artifacts fresh |
-| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 | 29 files, 171 links, 27 numbers, 88/88 documented tools, 386 tools in 52 groups |
-| `cd mcp-aio && MCP_AIO_DIR=. npm run check:facts` | exit 0 | 386 tools, 52 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
+| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 | 29 files, 171 links, 27 numbers, 88/88 documented tools, 387 tools in 52 groups |
+| `cd mcp-aio && MCP_AIO_DIR=. npm run check:facts` | exit 0 | 387 tools, 52 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
 | `cd console && npx tsx scripts/bench-server.mts --startup-gate --no-write --json` | exit 0 | coldStartMs=364.87 (limit 675), rssAfterStartMb=103.88 (limit 218), rssAfter100CallsMb=132.86 (limit 270); rssAfterStartGcMb median=103.66 diagnostic; thresholds unchanged |
 | `cd console && npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json` | exit 0 | rssAfter100Mb=133.32 (limit 450), growthFinalVs100Pct=4.40 (limit 15), rssAfterGcVsStartPct=15.38 (limit 20), 5 samples |
 | `cd console && npx tsx scripts/memory-recall-eval.mts --gate --no-json` | exit 0 | GATE PASS 4/4: rag recall@1=0.75 (>=0.65), recall@5=0.9 (>=0.85), median=27.245 ms (<=250), p95=30.13 ms (<=400); frozen_set_sha256=c625de1d6a2f10ca977195f543f52d9ea81966b86e968814947da6509435758c unchanged |

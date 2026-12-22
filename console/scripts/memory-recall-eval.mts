@@ -5,7 +5,7 @@
  *
  * Measures recall@1, recall@5, median latency and p95 latency for:
  * - the RAG index over the workspace docs, proofs, source files and memory notes
- * - tool_search over the full 386-tool catalogue (tool-finding questions)
+ * - tool_search over the full 387-tool catalogue (tool-finding questions)
  *
  * The script verifies the frozen question-set SHA-256 before it runs any query.
  * It never changes the question file. Thresholds live in

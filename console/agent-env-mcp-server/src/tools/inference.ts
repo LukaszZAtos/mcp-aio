@@ -1,7 +1,8 @@
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
-import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from '../ai/router.js'
+import { completeWithConfiguredProvider } from '../ai/complete.js'
+import { fetchProviderModels, testInferenceProvider } from '../ai/router.js'
 import type { Config } from '../config.js'
 import { samplingFallback } from '../lib/client-sampling.js'
 import { redactText } from '../lib/redact.js'
@@ -105,24 +106,21 @@ export function registerInferenceTools(
     async (args, ctx?: ServerContext) => {
       const started = Date.now()
       try {
-        const resolved = await inference.resolveActiveProvider(args.providerId)
-        const chosenModel = args.model?.trim() || resolved.provider.defaultModel
-        const turn = await runInferenceChatTurn({
-          provider: resolved.provider,
-          apiKey: resolved.apiKey,
-          model: chosenModel,
-          systemInstruction: args.system?.trim() || 'You are a concise, accurate engineering assistant.',
-          messages: [{ role: 'user', text: args.prompt }],
-          allowLoopback: inference.allowLoopback,
-          timeoutMs: config.inferenceTimeoutMs,
+        const completion = await completeWithConfiguredProvider({
+          inference,
+          config,
+          prompt: args.prompt,
+          system: args.system,
+          providerId: args.providerId,
+          model: args.model,
         })
         return okJson({
-          providerId: resolved.provider.id,
-          providerName: resolved.provider.name,
-          model: chosenModel,
+          providerId: completion.providerId,
+          providerName: completion.providerName,
+          model: completion.model,
           durationMs: Date.now() - started,
-          usageTokens: turn.usageTokens,
-          text: redactText(turn.text),
+          usageTokens: completion.usageTokens,
+          text: redactText(completion.text),
         })
       } catch (error) {
         if (config.samplingEnabled && !args.providerId) {

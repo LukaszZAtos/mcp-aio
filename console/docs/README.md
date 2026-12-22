@@ -21,6 +21,7 @@ scripts and tests, with the real commands and limits.
 | [vector-memory.md](vector-memory.md) | R408 local embedder, int8 vector storage, fusion rule, cost and the visibility command and check |
 | [agent-ux.md](agent-ux.md) | Agent UX baseline and blind control sets |
 | [browser.md](browser.md) | Browser inspection: default text mode, `mode: "aria"` accessibility snapshot, node cap/maxChars truncation and `@eN` refs |
+| [eval-judge.md](eval-judge.md) | R457 `eval_judge`: advisory model-graded rubric evaluation, configured-provider requirement, bounds, receipt and deterministic evidence |
 | [tool-discovery.md](tool-discovery.md) | Gateway discovery cost and measured schema tokens |
 | [profile-token-cost.md](profile-token-cost.md) | R447 real `tools/list` cost per profile, which profile to connect and reproduction command |
 | [context-cost-model.md](context-cost-model.md) | Context cost figures, cache formula and prefix hash check |

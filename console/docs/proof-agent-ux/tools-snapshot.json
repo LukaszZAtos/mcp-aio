@@ -25850,8 +25850,8 @@
       ]
     },
     "ops": {
-      "count": 228,
-      "hash": "eace9d30311756c881373afeea23a397d093de568b894d94613f0c2383f83373",
+      "count": 229,
+      "hash": "65ccb0aa36d25f150d134efdadbd65862a7f04e857be10894444607da3015c61",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -33377,6 +33377,66 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "eval_judge",
+          "title": "Grade a draft against a rubric with an advisory model judge",
+          "description": "Grade a draft output against a caller rubric with a configured inference provider and record an advisory receipt. When to use: run action; not other tasks (use eval_run). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "draft": {
+                "description": "Draft output to grade; at most 16,000 characters Minimum length: 1.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "model": {
+                "description": "Optional judge model override; defaults to the provider default model Maximum length: 160.",
+                "maxLength": 160,
+                "type": "string"
+              },
+              "providerId": {
+                "description": "Optional provider ID from ai_provider_list; defaults to the active default provider Maximum length: 80.",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "rubric": {
+                "description": "Rubric text that defines the grading criteria; at most 8,000 characters Minimum length: 1.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "runId": {
+                "description": "Optional run id used to find deterministic outcome evidence for the same output Maximum length: 80.",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "taskId": {
+                "description": "Optional task id used to find deterministic outcome evidence for the same output Maximum length: 120.",
+                "maxLength": 120,
+                "type": "string"
+              },
+              "tokenBudget": {
+                "default": 2048,
+                "description": "Maximum tokens for the judge call, prompt estimate plus output cap (256-8,192, default 2,048) Minimum value: 256. Maximum value: 8192.",
+                "maximum": 8192,
+                "minimum": 256,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "rubric",
+              "draft"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
           }
         },
         {
@@ -42148,8 +42208,8 @@
       ]
     },
     "full": {
-      "count": 386,
-      "hash": "cdf11d2b77d7b361843299f9b85f1ac6dbf942eae65f43aaa514bc3dde6f97a9",
+      "count": 387,
+      "hash": "8467eac2254f6450c60e8734732f3ec28c746c456db17bc36f82adf0cc001068",
       "tools": [
         {
           "name": "agent_activity",
@@ -52337,6 +52397,66 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "eval_judge",
+          "title": "Grade a draft against a rubric with an advisory model judge",
+          "description": "Grade a draft output against a caller rubric with a configured inference provider and record an advisory receipt. When to use: run action; not other tasks (use eval_run). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "draft": {
+                "description": "Draft output to grade; at most 16,000 characters Minimum length: 1.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "model": {
+                "description": "Optional judge model override; defaults to the provider default model Maximum length: 160.",
+                "maxLength": 160,
+                "type": "string"
+              },
+              "providerId": {
+                "description": "Optional provider ID from ai_provider_list; defaults to the active default provider Maximum length: 80.",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "rubric": {
+                "description": "Rubric text that defines the grading criteria; at most 8,000 characters Minimum length: 1.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "runId": {
+                "description": "Optional run id used to find deterministic outcome evidence for the same output Maximum length: 80.",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "taskId": {
+                "description": "Optional task id used to find deterministic outcome evidence for the same output Maximum length: 120.",
+                "maxLength": 120,
+                "type": "string"
+              },
+              "tokenBudget": {
+                "default": 2048,
+                "description": "Maximum tokens for the judge call, prompt estimate plus output cap (256-8,192, default 2,048) Minimum value: 256. Maximum value: 8192.",
+                "maximum": 8192,
+                "minimum": 256,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "rubric",
+              "draft"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
           }
         },
         {

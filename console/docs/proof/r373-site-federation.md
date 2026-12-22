@@ -3,7 +3,7 @@
 Date: 2026-12-20. Repository `LukaszZAtos/mcp-aio`, branch `main`. Work
 started from `db3aebe2`; `git pull --rebase origin main` replayed it onto
 `780b0ab7` while keeping all incoming commits. Version stays **0.1.73** (no bump, publish, tag or force push).
-**386 tools in 52 groups**, **88 suites**, 7 client profiles, thresholds,
+**387 tools in 52 groups**, **88 suites**, 7 client profiles, thresholds,
 context-cost prefix hashes and federation limits stay unchanged: 10 records,
 15 upstream tools per server, 30 upstream tools total, 600 tokens per tool description, 4,000 per
 server, 8,000 total and 10,000 discovery/worst-case tokens.
@@ -173,7 +173,7 @@ route weight. Gallery payloads remain within their budgets (max ES lazy set
 | Console `npm run security:scan` | pass (`high=0 medium=106`, report updated for the new capture script) |
 | Console `npm run verify:generated` | pass (`6/6 artifacts fresh`) |
 | `agent-env-mcp-server` `npm run verify:docs` | pass — 29 files, links/claims/reference/console/meta checks pass |
-| Root `check:facts` | pass (`0.1.73`, 386 tools, 52 groups, 88 suites, 7 profiles; all data fresh) |
+| Root `check:facts` | pass (`0.1.73`, 387 tools, 52 groups, 88 suites, 7 profiles; all data fresh) |
 | Site 375 px check | pass in 6 languages, 0 clipped/own-clipped/scrolled |
 | R373 captures + audit | 48 captures, 0 failures, phosphor default |
 

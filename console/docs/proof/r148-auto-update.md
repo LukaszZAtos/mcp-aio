@@ -1,6 +1,6 @@
 # R148 proof — automatic update from GitHub every 12 h
 
-Date: 2026-12-17. Version stays 0.1.72, 386 tools in 52 groups, 88 suites, no
+Date: 2026-12-17. Version stays 0.1.72, 387 tools in 52 groups, 88 suites, no
 new dependency, no new tool, no site change. No tokens or env values appear
 below.
 
@@ -69,6 +69,6 @@ in both `state.json` and the log lines.
 | `cd console && npx tsx tests/restart-continuity.test.ts` | pass (includes R148) |
 | `cd console && npm run i18n:gate` | pass, OK (103 UI files + server files, 3 allowlisted paths) |
 | `cd console && npm run build` | pass |
-| root `npm run check:facts` | pass, 386 tools / 52 groups / 88 suites / 0.1.72 |
+| root `npm run check:facts` | pass, 387 tools / 52 groups / 88 suites / 0.1.72 |
 | `cd console && npm run security:scan` | pass, high=0 medium=74 files=281 packages=391, fresh `docs/proof-security/dependency-scan.md` |
 | CI on the pushed commit | reported in the agent message after push |

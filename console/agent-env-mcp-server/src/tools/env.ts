@@ -146,7 +146,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   {
     group: 'evaluation',
-    tools: ['golden_task_list', 'golden_task_save', 'eval_run', 'eval_compare', 'eval_schedule'],
+    tools: ['golden_task_list', 'golden_task_save', 'eval_run', 'eval_judge', 'eval_compare', 'eval_schedule'],
   },
   {
     group: 'routing',

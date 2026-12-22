@@ -248,6 +248,7 @@ async function runGeminiTurn(input: {
   messages: NormalizedChatMessage[]
   tools: NormalizedToolDef[]
   timeoutMs: number
+  maxOutputTokens?: number | undefined
   signal?: AbortSignal
 }): Promise<ChatTurnResult> {
   const functionDeclarations: FunctionDeclaration[] = input.tools.map((tool) => ({
@@ -288,6 +289,7 @@ async function runGeminiTurn(input: {
     contents,
     config: {
       systemInstruction: input.systemInstruction,
+      ...(input.maxOutputTokens ? { maxOutputTokens: input.maxOutputTokens } : {}),
       ...(functionDeclarations.length > 0 ? { tools: [{ functionDeclarations }] } : {}),
     },
   })
@@ -340,6 +342,7 @@ async function runOpenAiCompatibleTurn(input: {
   tools: NormalizedToolDef[]
   allowLoopback: boolean
   timeoutMs: number
+  maxOutputTokens?: number | undefined
   signal?: AbortSignal
   jsonMode?: boolean
 }): Promise<ChatTurnResult> {
@@ -391,6 +394,7 @@ async function runOpenAiCompatibleTurn(input: {
   const body: Record<string, unknown> = {
     model: input.model,
     messages: openAiMessages,
+    ...(input.maxOutputTokens ? { max_tokens: input.maxOutputTokens } : {}),
     ...(openAiTools.length > 0 ? { tools: openAiTools, tool_choice: 'auto' } : {}),
     ...(input.jsonMode ? { response_format: { type: 'json_object' } } : {}),
   }
@@ -465,6 +469,7 @@ async function runAnthropicTurn(input: {
   tools: NormalizedToolDef[]
   allowLoopback: boolean
   timeoutMs: number
+  maxOutputTokens?: number | undefined
   signal?: AbortSignal
 }): Promise<ChatTurnResult> {
   const baseUrl = await validateInferenceBaseUrl(input.provider.baseUrl, input.allowLoopback)
@@ -521,7 +526,7 @@ async function runAnthropicTurn(input: {
     },
     body: JSON.stringify({
       model: input.model,
-      max_tokens: 4096,
+      max_tokens: input.maxOutputTokens ?? 4096,
       system: input.systemInstruction,
       messages: anthropicMessages,
       ...(anthropicTools.length > 0 ? { tools: anthropicTools } : {}),
@@ -576,6 +581,7 @@ export async function runInferenceChatTurn(input: {
   tools?: NormalizedToolDef[]
   allowLoopback?: boolean
   timeoutMs?: number
+  maxOutputTokens?: number | undefined
   signal?: AbortSignal
   jsonMode?: boolean
 }): Promise<ChatTurnResult> {
@@ -591,6 +597,7 @@ export async function runInferenceChatTurn(input: {
       messages: input.messages,
       tools,
       timeoutMs,
+      ...(input.maxOutputTokens ? { maxOutputTokens: input.maxOutputTokens } : {}),
       signal: input.signal,
     })
   }
@@ -604,6 +611,7 @@ export async function runInferenceChatTurn(input: {
       tools,
       allowLoopback: Boolean(input.allowLoopback),
       timeoutMs,
+      ...(input.maxOutputTokens ? { maxOutputTokens: input.maxOutputTokens } : {}),
       signal: input.signal,
     })
   }
@@ -616,6 +624,7 @@ export async function runInferenceChatTurn(input: {
     tools,
     allowLoopback: Boolean(input.allowLoopback),
     timeoutMs,
+    ...(input.maxOutputTokens ? { maxOutputTokens: input.maxOutputTokens } : {}),
     signal: input.signal,
     jsonMode: input.jsonMode,
   })

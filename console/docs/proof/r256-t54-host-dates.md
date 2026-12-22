@@ -1,6 +1,6 @@
 # R256 / T54 — per-row host dates and unknown reasons
 
-Date: 2026-12-19. Version stays 0.1.72; 386 tools in 52 groups, 88 test suites,
+Date: 2026-12-19. Version stays 0.1.72; 387 tools in 52 groups, 88 test suites,
 7 profiles, 20 hosts. No threshold, tool, ranking, setup default or host count
 change.
 
@@ -56,7 +56,7 @@ From `console/` unless stated:
 - `cd ../agent-env-mcp-server && npm run verify:docs` → exit 0 (29 files,
   171 links, 27 numbers, 88 documented tools for 88 registered).
 - `npm run check:facts` at the repository root → exit 0,
-  `facts match: 0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client
+  `facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client
   profiles (github main)`.
 - `cd agent-env-mcp-server && npm run build && node --test
   scripts/doctor-config.test.mjs` → 17 pass, 0 fail (the build refreshes the

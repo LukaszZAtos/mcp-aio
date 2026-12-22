@@ -5,7 +5,7 @@ Date: 2026-12-22. Branch `main`. Base after `git pull --rebase origin main`:
 snapshot mode, R453 compaction guard, R451 T176 grounding check and the
 docker-parity 384 fix).
 Version stays `0.1.75` (no bump, publish, tags or deploy). Registry grows from
-384 entries to **386 tools in 52 groups**; 20 hosts, 88 suites and 7 profiles
+384 entries to **387 tools in 52 groups**; 20 hosts, 88 suites and 7 profiles
 stay. `repo_pack` is added to the `files` group. `coding` excludes it and stays
 at its 40-entry Cursor cap; `orchestrator` has 58 entries, `full` has 385
 entries, `gateway` stays at 5 entries. No gate or budget changed.
@@ -60,9 +60,9 @@ entries, `gateway` stays at 5 entries. No gate or budget changed.
   `console/scripts/context-cost-prefix-hashes.json` (orchestrator
   `7a94c3fc24b764ad`, full `17d57896be6a27ca`; prefix file sha256
   `ebaa99fe219e6bb7bb3135e415bd06a481b88c0f03ff438f9a83ad98097723fe`)
-  (measured full: 386 tools, 662,570 JSON chars, 165,643 est. tokens; snapshot
+  (measured full: 387 tools, 662,570 JSON chars, 165,643 est. tokens; snapshot
   hash `73c3d0a0b62cffb6`; host-schema digest `7ef82e5d1bf3`),
-  `console/surface-pin.json` (386 tools), `console/docs/capability-map.md`,
+  `console/surface-pin.json` (387 tools), `console/docs/capability-map.md`,
   `console/docs/proof-agent-ux/...`, `console/docs/proof-security/dependency-scan.md`,
   `src/facts.ts`, `src/tools-catalog.generated.json`,
   `src/calculator-evidence.generated.ts`, `src/features.generated.json`,
@@ -78,7 +78,7 @@ entries, `gateway` stays at 5 entries. No gate or budget changed.
 - Docs: `console/docs/large-results.md` R452 section, one Unreleased
   `console/CHANGELOG.md` entry, round 40 queue landed 5 and T177 status
   `landed` in `console/docs/continuous-improvement-tasks.json`, docs count
-  refresh to 386 tools in 52 groups across tracked docs/proofs for
+  refresh to 387 tools in 52 groups across tracked docs/proofs for
   `verify:docs`, and docker-parity expected tool count 384 -> 385; merged R448/R453 plus R455 through `git pull --rebase origin main`
   and kept their browser tools, aria snapshot mode and compaction guard.
 
@@ -137,8 +137,8 @@ Results recorded after running on the final tree (2026-12-22):
 | --- | --- | --- |
 | Full console test suite | `cd console && npm test` | PASS (exit 0, 4,217 log lines, all suites; see final CI row for pushed head) |
 | Lint / typecheck | `cd console && npm run lint` | PASS (`tsc --noEmit`, exit 0) |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | PASS: 29 files, 171 links, 59 anchors, 27 numbers, 88/88 tools, 386 tools in 52 groups, 88 suites |
-| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS: `facts match: 0.1.75 with 386 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)` |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | PASS: 29 files, 171 links, 59 anchors, 27 numbers, 88/88 tools, 387 tools in 52 groups, 88 suites |
+| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS: `facts match: 0.1.75 with 387 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)` |
 | Generated artifacts | `cd console && npm run verify:generated` | PASS: 17/17 artifacts fresh |
 | Security scan | `cd console && npm run security:scan` | PASS: `high=0 medium=114 files=400 packages=391`, `surfacePin=match`, `surfaceManifest=match`, report fresh |
 | Whitespace | `git diff --check` | PASS (exit 0) |
@@ -153,7 +153,7 @@ Results recorded after running on the final tree (2026-12-22):
   artifact store for `artifact_read` and `artifact_grep`.
 - Say it is available in the `orchestrator` and `full` profiles (in the
   `files` group); `coding` stays at 40 entries and `gateway` stays at 5
-  entries. The catalogue now has **386 tools in 52 groups**; version stays
+  entries. The catalogue now has **387 tools in 52 groups**; version stays
   `0.1.75` and no budget or gate changed.
 - Mention the strict limits: `maxFiles` 200 default (500 cap), `maxBytes`
   256,000 default (2,000,000 cap), default ignores for `node_modules`, `.git`

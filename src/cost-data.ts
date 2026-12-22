@@ -15,8 +15,8 @@ export const COST_PROFILES: CostProfile[] = [
   { id: 'coding', tools: 40, tokens: 20759, measured: true },
   { id: 'orchestrator', tools: 58, tokens: 33847, measured: true },
   { id: 'research', tools: 180, tokens: 87745, measured: true },
-  { id: 'ops', tools: 228, tokens: 111877, measured: true },
-  { id: 'full', tools: 386, tokens: 190322, measured: true },
+  { id: 'ops', tools: 229, tokens: 112443, measured: true },
+  { id: 'full', tools: 387, tokens: 190888, measured: true },
 ]
 
 export const TASK_COSTS: TaskCost[] = [

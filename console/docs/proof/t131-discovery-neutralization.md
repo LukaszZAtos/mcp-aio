@@ -40,7 +40,7 @@ One shared boundary module `console/agent-env-mcp-server/src/lib/discovery-neutr
 - `tools/list`, `mcp_bridge_list`, `tool_search`, `tool_describe`, `tool_dispatch`, JSON-RPC error text, console bridge list/catalog and console prompts/resources all free of hidden characters and confusables;
 - raw-name call routing to the stub for `look\u200Bup` and `p\u0430ypal`;
 - operator views show escaped originals and no `remoteName`;
-- static 386 tools in 52 groups, 7 prefix hashes and frozen recall hash unchanged;
+- static 387 tools in 52 groups, 7 prefix hashes and frozen recall hash unchanged;
 - latency: 2,000 neutralization passes over a representative 3-entry discovery response average **0.0291 ms per response** (Node v24.22.1; an earlier load run measured 0.0600 ms). This is below 0.1 ms and below the test limit of 1 ms per response; the single pass is deterministic and idempotent.
 
 ## Prefix hashes and frozen recall hash
@@ -57,7 +57,7 @@ Gates PASS on the final tree:
 - `npm run build`: exit 0 (client and server built).
 - `npm run i18n:gate`: OK (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths).
 - `verify:docs`: 29 files, 171 relative and repository links, 59 anchors, every number matches the registry.
-- `check:facts`: 0.1.75, 386 tools in 52 groups, 20 hosts, 88 suites, 7 client profiles.
+- `check:facts`: 0.1.75, 387 tools in 52 groups, 20 hosts, 88 suites, 7 client profiles.
 - `verify:generated`: 11/11 artifacts fresh.
 - `security:scan`: `high=0 medium=113 files=380 packages=391`, surface pin and manifest match; report regenerated.
 - Memory load: `rssAfter100Mb=133.35`, `growth=4.63%`, `gc=16.15%`; checks pass.

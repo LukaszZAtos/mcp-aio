@@ -80,7 +80,7 @@ plural `private_key_jwt`; the suite then passed.
 | Typecheck / lint | `cd console && npm run lint` (`tsc --noEmit`) | exit 0 |
 | Full test suite | `cd console && npm test` | exit 0 (all suites pass) |
 | Docs | `cd agent-env-mcp-server && npm run verify:docs` | exit 0, no problems |
-| Facts | `npm run check:facts` (repo root) | exit 0: 0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles |
+| Facts | `npm run check:facts` (repo root) | exit 0: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles |
 
 `git status` before commit: only `console/CHANGELOG.md`,
 `console/docs/oauth-conformance.md`, `console/docs/proof/r277-t69-cimd-plural-auth.md`,

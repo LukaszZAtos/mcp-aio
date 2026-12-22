@@ -2,7 +2,7 @@
 
 Date: 2026-12-18. Base: `main` after `git pull --rebase origin main`
 (`deb8a167`, R210; includes `711ce260` R209, `9cec7c03` R211 and `deb8a167` R210).
-Version stays 0.1.72, 386 tools / 52 groups / 88 suites. Site code in the
+Version stays 0.1.72, 387 tools / 52 groups / 88 suites. Site code in the
 repository root; no site source file changed in this round.
 
 ## Build and deploy (2026-12-18)
@@ -69,7 +69,7 @@ Raw results: `console/docs/proof/r214-results.json`. Screenshots (24 files):
 | `npm run build` (console client + server) | exit 0 |
 | `npm run i18n:gate` (console) | OK (105 UI files + server, 98 allowlisted texts, 4 allowlisted paths) |
 | `npm run security:scan` (console) | exit 0, `high=0 medium=74 files=293 packages=391`, committed report unchanged |
-| `bun run check:facts` (root) | exit 0 (`0.1.72 with 386 tools in 52 groups, 88 test suites, 7 client profiles`) |
+| `bun run check:facts` (root) | exit 0 (`0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles`) |
 | `npm run verify:docs` (`agent-env-mcp-server/`) | exit 0 |
 
 No thresholds, budgets, tools, suites or version were changed; no `npm publish`,

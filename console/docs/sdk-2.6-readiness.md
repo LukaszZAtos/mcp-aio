@@ -32,7 +32,7 @@ release. The manifests stay on `^2.6.0` and the lockfiles stay on 2.6.0. See
 | Skills wiring in `console/agent-env-mcp-server/src/lib/skills-extension.ts` | `new SkillsExtension({...})`, then `extension.attach(server)`; called from `runtime.ts` after `new McpServer(...)` |
 | Tasks and Events wiring in `runtime.ts` | custom `ServerExtension` objects (`createTasksExtension`, `createEventsExtension`) already passed in `extensions: serverExtensions` |
 | Deprecated `attach` uses | one: `extension.attach(server)` in `console/agent-env-mcp-server/src/lib/skills-extension.ts` |
-| Published surface | console 0.1.72, 386 tools / 52 groups / 88 suites / 7 profiles / 20 hosts; standalone 0.2.0, 88 tools / 22 groups |
+| Published surface | console 0.1.72, 387 tools / 52 groups / 88 suites / 7 profiles / 20 hosts; standalone 0.2.0, 88 tools / 22 groups |
 
 ## Scratch spike (outside the tracked lockfile)
 

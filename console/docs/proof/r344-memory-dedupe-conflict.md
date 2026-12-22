@@ -2,13 +2,13 @@
 
 Date: 2026-12-19. Starting point: `main` after `git pull --rebase origin main`
 (see the pushed commit for the final base). Other chats' changes (R332–R343)
-were kept. Console version stays `0.1.72`; 386 tools in 52 groups, 88 suites,
+were kept. Console version stays `0.1.72`; 387 tools in 52 groups, 88 suites,
 7 client profiles, 20 hosts, 6 languages. R344 had no row in
 `console/docs/continuous-improvement-tasks.json`, so it was assigned the next
 free task ID `T111` (`defect-fix`, `planned: false`, `status: landed`, no change
 to the planned/landed counts). No version bump, no npm publish, no tag, no
 force push and no threshold relaxation. No tool was added, removed or renamed
-(386 tools stay 382; `memory_set` is the save tool and `memory_search` is the
+(387 tools stay 382; `memory_set` is the save tool and `memory_search` is the
 search tool).
 
 Frozen 40-question set and hash untouched:

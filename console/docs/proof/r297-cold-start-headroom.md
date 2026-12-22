@@ -134,10 +134,10 @@ the profile table exactly; prefix hashes match
 `console/scripts/context-cost-prefix-hashes.json`: gateway
 `405cf328b4faf311`, minimal `79d39769844f613c`, coding `357ccfe989dbf7dd`,
 orchestrator `aded917e6d6df408`, research `7b2726e73c20d58b`, ops
-`6c81bc205ebe62f5`, full `d75fae293f7ec99b`. Full profile: 386 tools,
+`6c81bc205ebe62f5`, full `d75fae293f7ec99b`. Full profile: 387 tools,
 669,625 bytes.
 
-386 tools / 52 groups / 7 profiles / 88 suites unchanged. No version bump.
+387 tools / 52 groups / 7 profiles / 88 suites unchanged. No version bump.
 
 ## 5. Gates
 
@@ -146,7 +146,7 @@ orchestrator `aded917e6d6df408`, research `7b2726e73c20d58b`, ops
 - `npm test` (console): exit 0.
 - `npm run lint` (console): exit 0.
 - `verify:docs` (`agent-env-mcp-server`): exit 0.
-- `check:facts` (`MCP_AIO_DIR=. node scripts/check-facts.mjs`): exit 0; 0.1.72, 386 tools / 52 groups / 88 suites / 7 profiles.
+- `check:facts` (`MCP_AIO_DIR=. node scripts/check-facts.mjs`): exit 0; 0.1.72, 387 tools / 52 groups / 88 suites / 7 profiles.
 - `npm run security:scan` (console): exit 0; high=0, poisoningTools=382, surfacePin=match; `docs/proof-security/dependency-scan.md` source-line count updated for the new lines.
 - Host test run: `execution-security.test.ts` and `lazy-tools.test.ts` passed; `npm test` covers all 88 suites.
 
