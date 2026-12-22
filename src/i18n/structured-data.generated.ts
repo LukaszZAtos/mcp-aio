@@ -14,7 +14,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MCP-AIO",
-        "description": "One MCP server with 382 tools in 52 groups: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.",
+        "description": "One MCP server with 384 tools in 52 groups: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
         "softwareVersion": "0.1.75",
@@ -103,7 +103,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "How do I keep the context small?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Pick a client profile: coding keeps 40 tools from 8 groups in context, gateway keeps 5 tools instead of 382. Every result is also capped, so one long log cannot fill the window."
+              "text": "Pick a client profile: coding keeps 40 tools from 8 groups in context, gateway keeps 5 tools instead of 384. Every result is also capped, so one long log cannot fill the window."
             }
           },
           {
@@ -145,7 +145,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "MCP-AIO",
-        "description": "One MCP server with 382 tools in 52 groups: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.",
+        "description": "One MCP server with 384 tools in 52 groups: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.",
         "url": "https://mcp-aio.freebuff.site/",
         "inLanguage": "en"
       }
@@ -158,7 +158,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MCP-AIO",
-        "description": "Ein MCP-Server mit 382 Werkzeugen in 52 Gruppen: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.",
+        "description": "Ein MCP-Server mit 384 Werkzeugen in 52 Gruppen: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
         "softwareVersion": "0.1.75",
@@ -247,7 +247,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Wie halte ich den Kontext klein?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Wählen Sie ein Client-Profil: coding hält 40 Werkzeuge aus 8 Gruppen im Kontext, gateway hält 5 Werkzeuge statt 382. Jedes Ergebnis ist zudem gedeckelt, sodass ein langes Log das Fenster nicht füllen kann."
+              "text": "Wählen Sie ein Client-Profil: coding hält 40 Werkzeuge aus 8 Gruppen im Kontext, gateway hält 5 Werkzeuge statt 384. Jedes Ergebnis ist zudem gedeckelt, sodass ein langes Log das Fenster nicht füllen kann."
             }
           },
           {
@@ -289,7 +289,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "MCP-AIO",
-        "description": "Ein MCP-Server mit 382 Werkzeugen in 52 Gruppen: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.",
+        "description": "Ein MCP-Server mit 384 Werkzeugen in 52 Gruppen: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.",
         "url": "https://mcp-aio.freebuff.site/?lang=de",
         "inLanguage": "de"
       }
@@ -302,7 +302,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MCP-AIO",
-        "description": "Un servidor MCP con 382 herramientas en 52 grupos: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.",
+        "description": "Un servidor MCP con 384 herramientas en 52 grupos: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
         "softwareVersion": "0.1.75",
@@ -391,7 +391,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "¿Cómo mantengo pequeño el contexto?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Elija un perfil de cliente: programación mantiene 40 herramientas de 8 grupos en contexto, gateway mantiene 5 herramientas en lugar de 382. Cada resultado también está limitado, así que un registro largo no puede llenar la ventana."
+              "text": "Elija un perfil de cliente: programación mantiene 40 herramientas de 8 grupos en contexto, gateway mantiene 5 herramientas en lugar de 384. Cada resultado también está limitado, así que un registro largo no puede llenar la ventana."
             }
           },
           {
@@ -433,7 +433,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "MCP-AIO",
-        "description": "Un servidor MCP con 382 herramientas en 52 grupos: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.",
+        "description": "Un servidor MCP con 384 herramientas en 52 grupos: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.",
         "url": "https://mcp-aio.freebuff.site/?lang=es",
         "inLanguage": "es"
       }
@@ -446,7 +446,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MCP-AIO",
-        "description": "Un serveur MCP avec 382 outils dans 52 groupes : mémoire, compétences, fichiers, bac à sable, objectifs, orchestrateur, RAG, hébergement Docker et Cloudflare, inférence et une console avec attribution des coûts et portail de consentement.",
+        "description": "Un serveur MCP avec 384 outils dans 52 groupes : mémoire, compétences, fichiers, bac à sable, objectifs, orchestrateur, RAG, hébergement Docker et Cloudflare, inférence et une console avec attribution des coûts et portail de consentement.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
         "softwareVersion": "0.1.75",
@@ -535,7 +535,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Comment garder le contexte petit ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Choisissez un profil client : programmation garde 40 outils de 8 groupes en contexte, passerelle garde 5 outils au lieu de 382. Chaque résultat est aussi plafonné, pour qu’un long journal ne puisse pas remplir la fenêtre."
+              "text": "Choisissez un profil client : programmation garde 40 outils de 8 groupes en contexte, passerelle garde 5 outils au lieu de 384. Chaque résultat est aussi plafonné, pour qu’un long journal ne puisse pas remplir la fenêtre."
             }
           },
           {
@@ -577,7 +577,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "MCP-AIO",
-        "description": "Un serveur MCP avec 382 outils dans 52 groupes : mémoire, compétences, fichiers, bac à sable, objectifs, orchestrateur, RAG, hébergement Docker et Cloudflare, inférence et une console avec attribution des coûts et portail de consentement.",
+        "description": "Un serveur MCP avec 384 outils dans 52 groupes : mémoire, compétences, fichiers, bac à sable, objectifs, orchestrateur, RAG, hébergement Docker et Cloudflare, inférence et une console avec attribution des coûts et portail de consentement.",
         "url": "https://mcp-aio.freebuff.site/?lang=fr",
         "inLanguage": "fr"
       }
@@ -590,7 +590,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MCP-AIO",
-        "description": "Один сервер MCP із 382 інструментами в 52 групах: пам’ять, навички, файли, пісочниця, цілі, оркестратор, RAG, хостинг Docker і Cloudflare, виведення та консоль із розподілом витрат і шлюзом згоди.",
+        "description": "Один сервер MCP із 384 інструментами в 52 групах: пам’ять, навички, файли, пісочниця, цілі, оркестратор, RAG, хостинг Docker і Cloudflare, виведення та консоль із розподілом витрат і шлюзом згоди.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
         "softwareVersion": "0.1.75",
@@ -679,7 +679,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Як тримати контекст малим?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Виберіть клієнтський профіль: програмування тримає в контексті 40 інструментів із 8 груп, шлюз — 5 інструментів замість 382. Кожен результат також обмежено, тож один довгий лог не заповнить вікно."
+              "text": "Виберіть клієнтський профіль: програмування тримає в контексті 40 інструментів із 8 груп, шлюз — 5 інструментів замість 384. Кожен результат також обмежено, тож один довгий лог не заповнить вікно."
             }
           },
           {
@@ -721,7 +721,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "MCP-AIO",
-        "description": "Один сервер MCP із 382 інструментами в 52 групах: пам’ять, навички, файли, пісочниця, цілі, оркестратор, RAG, хостинг Docker і Cloudflare, виведення та консоль із розподілом витрат і шлюзом згоди.",
+        "description": "Один сервер MCP із 384 інструментами в 52 групах: пам’ять, навички, файли, пісочниця, цілі, оркестратор, RAG, хостинг Docker і Cloudflare, виведення та консоль із розподілом витрат і шлюзом згоди.",
         "url": "https://mcp-aio.freebuff.site/?lang=uk",
         "inLanguage": "uk"
       }
@@ -734,7 +734,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MCP-AIO",
-        "description": "Jeden serwer MCP z 382 narzędziami w 52 grupach: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.",
+        "description": "Jeden serwer MCP z 384 narzędziami w 52 grupach: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Cloud",
         "softwareVersion": "0.1.75",
@@ -823,7 +823,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Jak utrzymać mały kontekst?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Wybierz profil klienta: coding utrzymuje 40 narzędzi z 8 grup w kontekście, gateway utrzymuje 5 narzędzi zamiast 382. Każdy wynik ma też limit, więc jeden długi log nie wypełni okna."
+              "text": "Wybierz profil klienta: coding utrzymuje 40 narzędzi z 8 grup w kontekście, gateway utrzymuje 5 narzędzi zamiast 384. Każdy wynik ma też limit, więc jeden długi log nie wypełni okna."
             }
           },
           {
@@ -865,7 +865,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "MCP-AIO",
-        "description": "Jeden serwer MCP z 382 narzędziami w 52 grupach: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.",
+        "description": "Jeden serwer MCP z 384 narzędziami w 52 grupach: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.",
         "url": "https://mcp-aio.freebuff.site/?lang=pl",
         "inLanguage": "pl"
       }

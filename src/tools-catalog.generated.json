@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 382,
+    "tools": 384,
     "groups": 52,
-    "entries": 385
+    "entries": 387
   },
   "groups": [
     {
@@ -998,6 +998,14 @@
         {
           "name": "browser_inspect",
           "summary": "Inspect DOM text and interactive elements of a browser session"
+        },
+        {
+          "name": "browser_performance",
+          "summary": "Measure page performance and Core Web Vitals"
+        },
+        {
+          "name": "browser_network",
+          "summary": "List network requests and console messages of a browser session"
         },
         {
           "name": "browser_session_close",

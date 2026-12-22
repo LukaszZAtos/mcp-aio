@@ -88,7 +88,7 @@ oraz lista `excludedDirs` w eksporcie i powiązanych wynikach. Wersja 0.1.72,
 | `cd agent-env-mcp-server && npm run build && node --test scripts/state-cli.test.mjs` | pass (1/1) |
 | `cd console && npm test` | pass — exit 0 (88 suit, log `/tmp/r161-test.log`) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass |
-| `npm run check:facts` (root) | pass — 0.1.72, 382 tools / 52 groups, 88 suites, 7 profiles |
+| `npm run check:facts` (root) | pass — 0.1.72, 384 tools / 52 groups, 88 suites, 7 profiles |
 | `cd console && npm run security:scan` | pass — high 0, medium 74, files 282, packages 391; `console/docs/proof-security/dependency-scan.md` regenerated |
 
 ## CI

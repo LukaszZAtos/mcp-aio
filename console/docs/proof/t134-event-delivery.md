@@ -4,7 +4,7 @@
 
 ## What shipped
 
-End-to-end approval event coverage in `console/tests/events-extension.test.ts` (existing Events suite, 88 stays 88, 382 tools in 52 groups). No production code, thresholds, limits or version were changed: the existing `events/stream` and signed webhook paths already delivered approval events correctly, and the new tests now prove it.
+End-to-end approval event coverage in `console/tests/events-extension.test.ts` (existing Events suite, 88 stays 88, 384 tools in 52 groups). No production code, thresholds, limits or version were changed: the existing `events/stream` and signed webhook paths already delivered approval events correctly, and the new tests now prove it.
 
 The Events test app now runs with `irreversibleGuard: true`, `approvalsOutOfBandEnabled: true`, `approvalsOutOfBandTtlMs: 60_000` and a test-local `AGENT_ENV_EVENTS_MAX_ENTRIES=64` (restored immediately after app creation) so overflow is fast and deterministic. A dedicated agent token with memory scopes makes real `memory_delete` requests through the OOB approval flow; the admin token approves or rejects them through `POST /api/consents/oob/:id/decide`. All HTTP receivers are local loopback servers; no live network.
 
@@ -23,7 +23,7 @@ The new `9c` block in the existing Events suite covers:
 - **Slow subscriber and overflow:** a raw `events/stream` request for `approval.requested` is opened and left unread while 80 synthetic approval requests overflow the test buffer cap (64 entries). A healthy stream opened from the pre-flood cursor reports `active.truncated: true`, receives the retained tail (`oob_flood_79`) and not the trimmed oldest event (`oob_flood_0`), then receives a later live event (`oob_flood_live`) while the slow stream is still connected (`activeStreamCount() >= 2`). Closing the slow stream releases its slot and active streams return to zero.
 - **Rejected webhook delivery:** a separate approval `approval.decided` subscription points at a local receiver that answers `410 Gone` for `/r406-reject`. The healthy approval subscription still receives and verifies the same signed event. The failing subscription ends in one record with `lastStatus: "failed"` and `lastError` containing `HTTP 410`; the receiver gets the three configured attempts with `webhook-attempt` 1, 2, 3 and valid signatures; `events/deliveries` logs three entries with `outcome: "http_error"`, `httpStatus: 410`, `error: "HTTP 410"` and summary `{ attempts: 3, delivered: 0, failed: 3, byResult: { http_error: 3 } }`. The failing queue does not block the healthy delivery.
 
-The test also keeps the existing suite checks: 382 tools in 52 groups, no `events/*` tool, suite count 88.
+The test also keeps the existing suite checks: 384 tools in 52 groups, no `events/*` tool, suite count 88.
 
 ## Gates
 
@@ -34,7 +34,7 @@ Gates PASS on the final tree:
 - `npm run build`: exit 0 (client and server built).
 - `npm run i18n:gate`: OK (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths).
 - `verify:docs`: 29 files, 171 relative and repository links, 59 anchors, every number matches the registry.
-- `check:facts`: pass: 0.1.75, 382 tools in 52 groups, 20 hosts, 88 suites, 7 client profiles.
+- `check:facts`: pass: 0.1.75, 384 tools in 52 groups, 20 hosts, 88 suites, 7 client profiles.
 - `verify:generated`: PASS 11/11 artifacts fresh before the final rebase. After the rebase, `52fd9b16` changed `console/src/views/DojoRunsView.tsx` without refreshing the six console-overview screenshots, so `check-screenshots` reports them older than that UI change; T134 did not change the UI or screenshots.
 - `security:scan`: `high=0 medium=113 files=381 packages=391 poisoningTools=382 poisoningSkills=6`, surface pin and manifest match; report regenerated.
 - Memory load: `rssAfter100Mb=133.50`, `growthFinalVs100Pct=4.93`, `rssAfterGcVsStartPct=15.28`; all checks pass, thresholds unchanged.

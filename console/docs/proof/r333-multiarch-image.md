@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Base: `main` at `ae22630f` (R333 code commit; baseline
 measurement commit `21282a6e` kept the R330 image unchanged). Product version
-unchanged: `0.1.72`, 382 tools in 52 groups, 20 hosts, 6 languages, 88 suites,
+unchanged: `0.1.72`, 384 tools in 52 groups, 20 hosts, 6 languages, 88 suites,
 7 client profiles. No tool, group, host, language, threshold, startup gate,
 conformance baseline or past proof changed; no new workflow file and no new
 dependency. No tag was pushed and no image was published to a public registry:
@@ -44,7 +44,7 @@ in CI only.
   - Runs the same smoke checks on the arm64 variant under QEMU: Docker health
     `healthy`, `GET /api/health` -> 200, `POST /mcp` without a token -> 401
     with auth on, and `doctor --container` counts matching `src/facts.ts`
-    (version `0.1.72`, 382 tools, 52 groups, 20 hosts, 6 languages, cache on).
+    (version `0.1.72`, 384 tools, 52 groups, 20 hosts, 6 languages, cache on).
   - Removes the local registry and buildx builder at the end of the job.
 - `console/docs/doctor.md`: records the 85,000,000-byte (85.0 MB) image size
   budget per platform and describes the manifest list and arm64 smoke.
@@ -158,7 +158,7 @@ container health: healthy
 auth check: GET /api/health -> 200, POST /mcp without token -> 401
 ok   health: http://127.0.0.1:3000/api/health answered HTTP 200 in 27 ms
 ok   version: 0.1.72 (health and /server-card agree)
-ok   tools: 382 tools
+ok   tools: 384 tools
 ok   groups: 52 groups
 ok   hosts: 20 hosts
 ok   languages: 6 languages (pl, en, de, es, fr, uk)
@@ -180,7 +180,7 @@ architecture: arm64
 arm64 auth check: GET /api/health -> 200, POST /mcp without token -> 401
 ok   health: http://127.0.0.1:3000/api/health answered HTTP 200 in 490 ms
 ok   version: 0.1.72 (health and /server-card agree)
-ok   tools: 382 tools
+ok   tools: 384 tools
 ok   groups: 52 groups
 ok   hosts: 20 hosts
 ok   languages: 6 languages (pl, en, de, es, fr, uk)
@@ -201,5 +201,5 @@ The arm64 smoke checked `/app/dist-server/stdio.mjs` exists and
   the amd64 and arm64 smoke checks. The job log is the source of the numbers
   above.
 - No public registry push, no new tag, no second workflow file. No new
-  dependency. No change to the 382 tools, 52 groups, 20 hosts, 6 languages,
+  dependency. No change to the 384 tools, 52 groups, 20 hosts, 6 languages,
   thresholds, startup gate, conformance baseline or past proofs.

@@ -1,6 +1,6 @@
 # R422 (T150): negative PKCE authorization request checks
 
-Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version `0.1.75` (measured by `check:facts`; not bumped). No publish, tag or force push. Round-38 item T150 maps to R422 in the task table. The change adds negative PKCE authorization request checks from conformance PR #641; no product code changed, no defect was found; 382 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, setup defaults, thresholds and prefix hashes stay unchanged.
+Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version `0.1.75` (measured by `check:facts`; not bumped). No publish, tag or force push. Round-38 item T150 maps to R422 in the task table. The change adds negative PKCE authorization request checks from conformance PR #641; no product code changed, no defect was found; 384 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, setup defaults, thresholds and prefix hashes stay unchanged.
 
 ## 1. Sources checked (read 2026-12-21)
 
@@ -34,7 +34,7 @@ Full gates on 2026-12-21 on the pre-rebase tree `88ede1f0` (tree after all edits
 - `cd console && npm test` -> exit 0 (`NPM_TEST_EXIT:0`; all suites passed, including the new negative PKCE block in `oauth-discovery.test.ts`).
 - `cd console && npm run lint` -> exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171 relative and repository links, 59 anchors, every link resolves, every number matches the registry).
-- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 382 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`).
+- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 384 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`).
 - `cd console && npm run verify:generated` -> exit 0 (`PASS verify:generated: 12/12 artifacts fresh`).
 - `cd console && npm run security:scan` -> exit 0 (`security:scan high=0 medium=113 files=386 packages=391 ... surfacePin=match surfaceManifest=match`).
 

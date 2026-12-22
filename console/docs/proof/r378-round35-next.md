@@ -39,7 +39,7 @@ All commands were run locally on the tree based on `107ad515` (after a required 
 | `npm run security:scan` | PASS | `high=0 medium=106 files=367 packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`; exit 0 |
 | `npx tsx scripts/context-cost-ci.mts --recorded` | PASS | `PASS context-cost CI (recorded)`; exit 0 |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS | links, anchors, numbers and unpublished-version checks OK; exit 0 |
-| `npm run check:facts` | PASS | `facts match: 0.1.73 with 382 tools in 52 groups, 88 test suites, 7 client profiles`; exit 0 |
+| `npm run check:facts` | PASS | `facts match: 0.1.73 with 384 tools in 52 groups, 88 test suites, 7 client profiles`; exit 0 |
 | `npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write --json` | PASS | rssAfter100Mb=132.75 (limit 450), growthFinalVs100Pct=4.10 (limit 15), rssAfterGcVsStartPct=15.97 (limit 20); exit 0 (final tree) |
 | `npx tsx scripts/bench-server.mts --startup-gate --no-write --json` | PASS | coldStartMs=372.14 (limit 675), rssAfterStartMb=103.07 (limit 218), rssAfter100CallsMb=132.40 (limit 270); exit 0 (final tree) |
 

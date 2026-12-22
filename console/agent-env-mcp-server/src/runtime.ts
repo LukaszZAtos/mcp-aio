@@ -3662,7 +3662,7 @@ export function buildMcpServerInstance(
   }, context)
   registerAppTools(server, stores.apps)
   registerCloudflareTools(server, stores.pages, stores.traces, stores.graph, context)
-  registerBrowserTools(server, stores.config, stores.browserSessions)
+  registerBrowserTools(server, stores.config, stores.browserSessions, { artifacts: stores.artifacts, context })
   if (process.env.AGENT_ENV_EXTENDED_VERIFY === '1' || process.env.AGENT_ENV_EXTENDED_WORKFLOWS === '1') {
     registerVerificationAndWorkflowCatalogTools(
       server,

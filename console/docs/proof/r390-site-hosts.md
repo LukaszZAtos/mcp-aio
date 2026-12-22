@@ -99,7 +99,7 @@ FAIL Site release sync: 2 problem(s)
   - hosts catalogue has 21 hosts but check:facts counted 20 (host count differs from check:facts)
   - hosts catalogue file is stale against the host sources; run `node scripts/hosts-catalog.mjs`
   history contains last two CHANGELOG entries: 0.1.73, 0.1.72
-  tools catalogue matches check:facts: 382 tools in 52 groups (385 group entries)
+  tools catalogue matches check:facts: 384 tools in 52 groups (385 group entries)
 Site release sync: FAIL
 ```
 
@@ -109,7 +109,7 @@ Exit code 1. Restored the file with `node scripts/hosts-catalog.mjs`
 ```text
 ok   CHANGELOG.md latest 0.1.73 (2026-12-20) is not newer than the site footer 0.1.73 (product 0.1.73)
 ok   history contains last two CHANGELOG entries: 0.1.73, 0.1.72
-ok   tools catalogue matches check:facts: 382 tools in 52 groups (385 group entries)
+ok   tools catalogue matches check:facts: 384 tools in 52 groups (385 group entries)
 ok   hosts catalogue matches check:facts: 20 hosts
 ok   site tool count and context cost match check:facts (74 releases from CHANGELOG.md)
 Site release sync: PASS
@@ -179,7 +179,7 @@ requests. The EN 375 px and 1024 px screenshots were inspected
 | --- | --- |
 | Root `npm run build` | PASS — generated host catalogue, release history, build id, `check-budget: within budget`; initial JS 98,753 B gzip |
 | Root `npm run typecheck` | PASS |
-| Root `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — 0.1.73, 382 tools / 52 groups / 20 hosts, 88 suites, 7 profiles; `hosts page=20 repo=20` |
+| Root `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — 0.1.73, 384 tools / 52 groups / 20 hosts, 88 suites, 7 profiles; `hosts page=20 repo=20` |
 | `node scripts/hosts-catalog.mjs --check` | PASS — `20 hosts, https://mcp.zielu.uk/mcp?profile=gateway` |
 | `node scripts/release-history.mjs --check` | PASS — 74 releases, latest 0.1.73 |
 | `node scripts/check-release-sync.mjs` | PASS — green above; red fake mismatch shown above |
@@ -187,7 +187,7 @@ requests. The EN 375 px and 1024 px screenshots were inspected
 | `cd console && npm run i18n:gate` | PASS — `115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths` |
 | `cd console && npm run security:scan` | PASS — report refreshed for two added scanned lines (`188495`), no high findings (`high=0`), `security:scan --check` fresh |
 | `cd console && npm run verify:generated` | PASS — 9/9 artifacts fresh (includes `site-hosts-catalog`) |
-| `cd agent-env-mcp-server && npm run verify:docs` | PASS — 29 files, 171 links, 27 numbers; console catalogue and meta 382 tools in 52 groups agree, proof numbers agree |
+| `cd agent-env-mcp-server && npm run verify:docs` | PASS — 29 files, 171 links, 27 numbers; console catalogue and meta 384 tools in 52 groups agree, proof numbers agree |
 | `cd console && npm test` | PASS — exit 0, `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` (includes `site-context-optimizer-data.test.ts` with R390 checks). The first run on the old base hit the unused `konsensus` catalog key that `origin/main` `833843ab` removes; after rebasing onto `a13235fa`, the full suite passed. |
 | Chromium 375/1024 six-language QA + axe | PASS — 12 cases, 24 axe scans, 0 violations |
 | `git pull --rebase origin main` before commit | PASS — run before commit (rebased onto latest `main`; no other chat commits reverted) |

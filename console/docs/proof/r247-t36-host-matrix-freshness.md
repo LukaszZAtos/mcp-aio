@@ -1,6 +1,6 @@
 # R247 / T36 — host matrix freshness test and refresh checklist
 
-Date: 2026-12-19. Version stays 0.1.72; 382 tools in 52 groups, 88 test suites,
+Date: 2026-12-19. Version stays 0.1.72; 384 tools in 52 groups, 88 test suites,
 7 client profiles, 20 hosts. No host, setup, tool, threshold, limit, ranking or
 version change.
 
@@ -55,7 +55,7 @@ From `console/`:
   `Every link resolves, every anchor exists, every number matches the
   registry, ...`.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` → exit 0,
-  `facts match: 0.1.72 with 382 tools in 52 groups, 88 test suites, 7 client
+  `facts match: 0.1.72 with 384 tools in 52 groups, 88 test suites, 7 client
   profiles (local checkout)`.
 
 ## CI after push

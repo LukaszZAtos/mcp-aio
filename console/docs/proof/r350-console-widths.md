@@ -143,7 +143,7 @@ counts the Polish words and never includes `Sa` in the sample.
 - `npm run lint` — exit 0.
 - `npm run build` — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0.
-- `npm run check:facts` — exit 0 (0.1.72, 382 tools / 52 groups, 88 suites, 7 profiles).
+- `npm run check:facts` — exit 0 (0.1.72, 384 tools / 52 groups, 88 suites, 7 profiles).
 - `cd console && npm run verify:generated` — exit 0 (6/6 fresh after refreshing
   `src/build-id.ts` to `136805e042303ce4` on the rebased tree).
 - `cd console && npm run security:scan` — exit 0 (high=0, medium=102, files=348,

@@ -1,7 +1,7 @@
 # R303 / T83 — wire and error parity checks (proof)
 
 Date: 2026-12-19. Started from `main` at `3d263b14` (round 30 research)
-after `git pull --rebase origin main`. Version stays 0.1.72; 382 tools in
+after `git pull --rebase origin main`. Version stays 0.1.72; 384 tools in
 52 groups, 88 test suites, 7 client profiles, 6 languages. No version bump, no
 threshold, `tools/list` shape, git tool, console route path, workflow,
 conformance baseline or `context-cost-check.mts` change. No decision from
@@ -140,7 +140,7 @@ All commands run from the repository checkout after the final edits:
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (every link
   resolves, every anchor exists, every number matches the registry).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (`facts match: 0.1.72
-  with 382 tools in 52 groups, 88 test suites, 7 client profiles`).
+  with 384 tools in 52 groups, 88 test suites, 7 client profiles`).
 - `cd console && npm run security:scan` -> exit 0 after the rebase onto
   `3d4fe4e9` (`high=0 medium=86 files=321 packages=391 poisoningTools=382
   poisoningSkills=6 poisoningBlocking=0 surfacePin=match surfaceManifest=match`;

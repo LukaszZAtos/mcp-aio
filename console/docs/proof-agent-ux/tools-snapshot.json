@@ -41898,8 +41898,8 @@
       ]
     },
     "full": {
-      "count": 382,
-      "hash": "deb639a7be008fb0160e8fd813383ed95bad4223c250e3d508c7f68aefd3b13d",
+      "count": 384,
+      "hash": "04aeee2ec0c69c0a1502152552b8c0ba60971bbf33b6b3adffc220d2c3a2f092",
       "tools": [
         {
           "name": "agent_activity",
@@ -47584,6 +47584,108 @@
           }
         },
         {
+          "name": "browser_network",
+          "title": "List network requests and console messages of a browser session",
+          "description": "List network requests. When to use: read data; not other tasks (use browser_sessions_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "cursor": {
+                "description": "Maximum length: 512.",
+                "maxLength": 512,
+                "type": "string"
+              },
+              "failedOnly": {
+                "default": false,
+                "description": "Keep only failed requests and HTTP 4xx/5xx responses",
+                "type": "boolean"
+              },
+              "filter": {
+                "description": "Case-insensitive text filter on URL, method, type, status or message Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "kind": {
+                "default": "requests",
+                "description": "Return requests or console messages",
+                "enum": [
+                  "requests",
+                  "console"
+                ],
+                "type": "string"
+              },
+              "level": {
+                "default": "all",
+                "description": "Console level filter",
+                "enum": [
+                  "all",
+                  "log",
+                  "info",
+                  "warn",
+                  "error",
+                  "debug"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "description": "Rows per page, default 50, max 200 Minimum value: 1. Maximum value: 200.",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "sessionId": {
+                "description": "Browser session ID; optional when exactly one session is open Minimum length: 1. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
           "name": "browser_open",
           "title": "Open a page in a headless browser",
           "description": "Load a web page in a real. When to use: read data; not other tasks (use browser_sessions_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
@@ -47661,6 +47763,86 @@
             "destructiveHint": false,
             "idempotentHint": false,
             "openWorldHint": true,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "browser_performance",
+          "title": "Measure page performance and Core Web Vitals",
+          "description": "Measure Core Web Vitals. When to use: read data; not other tasks (use browser_sessions_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "detail": {
+                "default": "compact",
+                "description": "compact returns top 5 lists; full returns top 10",
+                "enum": [
+                  "compact",
+                  "full"
+                ],
+                "type": "string"
+              },
+              "reload": {
+                "default": false,
+                "description": "Reload the page before measuring so observers capture the full load",
+                "type": "boolean"
+              },
+              "sessionId": {
+                "description": "Browser session ID; optional when exactly one session is open Minimum length: 1. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "waitMs": {
+                "default": 800,
+                "description": "Settle time after reload or before collecting, in ms Minimum value: 0. Maximum value: 15000.",
+                "maximum": 15000,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
             "readOnlyHint": true
           }
         },

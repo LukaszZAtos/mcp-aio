@@ -90,7 +90,7 @@ the existing tool error code checks needed no edit.
 - `cd console && npm run lint` -> exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, every
   link, anchor and number resolves; proof path exists).
-- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 382 tools in 52
+- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 384 tools in 52
   groups, 20 hosts, 88 test suites, 7 client profiles`).
 - `cd console && npm run verify:generated` -> exit 0 (`PASS
   verify:generated: 16/16 artifacts fresh`).

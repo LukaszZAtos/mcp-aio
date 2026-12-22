@@ -81,7 +81,7 @@ publish, tag or force push.
 | `console/`: full `npm test` | PASS, exit 0 on the merged tree (all suites, 69 `PASS` lines) |
 | `agent-env-mcp-server/`: `npm test` | PASS, 557 passed / 0 failed |
 | `console/`: `npm run security:scan` | PASS, `high=0 medium=80 files=310`, `surfacePin=match surfaceManifest=match` |
-| root: `npm run check:facts` | PASS (0.1.72, 382 tools in 52 groups, 88 test suites, 7 profiles; upstream R226 moved the tool count to 381, this round changed no counts) |
+| root: `npm run check:facts` | PASS (0.1.72, 384 tools in 52 groups, 88 test suites, 7 profiles; upstream R226 moved the tool count to 381, this round changed no counts) |
 | `agent-env-mcp-server/`: `npm run verify:docs` | PASS |
 | root site: `npm run build` | PASS (vite build, postbuild, image checks, budget: `within budget`) |
 

@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Started from `main`, then rebased the site changes onto
 `ec3bf45b` (upstream R310–R318, R314/R315 included, all kept); no upstream
-file was reverted. Version stays `0.1.72`; 382 tools in 52 groups, 88 test
+file was reverted. Version stays `0.1.72`; 384 tools in 52 groups, 88 test
 suites, 7 profiles. CHANGELOG entry is under `## 0.1.72` in
 `console/CHANGELOG.md`. No version bump, no server code, test, threshold or
 workflow change, no new dependency, no new section, and no copy rewrite beyond
@@ -95,7 +95,7 @@ iframe and code blocks (`overflow-x-auto`).
 - `npm run typecheck` -> exit 0.
 - `bun run build` -> exit 0; `check-budget: within budget`; `src/product.ts`
   restored afterward.
-- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 382
+- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 384
   tools in 52 groups, 88 test suites, 7 client profiles`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files).
 - Build identity `ca752ef0468682a6`; entry `/assets/index-BsLV8tla.js`.

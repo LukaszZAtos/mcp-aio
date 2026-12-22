@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "algorithm": "sha256",
-  "toolDescriptionsDigest": "b27c08bea2dd94fc1cbee4cbc3f5cc1d704449809a77f41764f385eeb6117713",
-  "skillsDigest": "a3cb3dee621cc4b2e57ea5cb15204cc4d87cf9ef9bfe9819b21954cb318e7355",
-  "toolCount": 382,
+  "toolDescriptionsDigest": "425222536b2c13f8ffa1151cc9bf50a2af075f0eca140c9033c50055ebb0055e",
+  "skillsDigest": "364d5aa939af17649abca17156084b1476abd327f0f387fd548571a3466396f7",
+  "toolCount": 384,
   "skillCount": 7
 }

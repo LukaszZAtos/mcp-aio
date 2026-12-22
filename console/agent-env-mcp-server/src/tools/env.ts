@@ -234,6 +234,8 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
       'browser_click',
       'browser_type',
       'browser_inspect',
+      'browser_performance',
+      'browser_network',
       'browser_session_close',
     ],
   },

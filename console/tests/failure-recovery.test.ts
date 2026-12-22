@@ -268,7 +268,7 @@ async function scenarioRetrySafety(base: string, token: string): Promise<void> {
     cursor = page.nextCursor
     if (!cursor) break
   }
-  assert.equal(tools.length, 382, `expected the full catalogue of 382 tools, got ${tools.length} tools`)
+  assert.equal(tools.length, 384, `expected the full catalogue of 384 tools, got ${tools.length} tools`)
   const counts: Record<string, number> = { safe_read_only: 0, safe_idempotent: 0, never_retry: 0 }
   const retryText: Record<string, string> = {
     safe_read_only: 'Retry safety: safe_read_only.',

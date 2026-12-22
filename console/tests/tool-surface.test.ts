@@ -151,7 +151,7 @@ async function freshSurfaceClient(base: string): Promise<string> {
 async function main(): Promise<void> {
   const { TOOL_GROUPS } = await import('../agent-env-mcp-server/src/tools/env.js')
   const builtins = TOOL_GROUPS.flatMap(group => group.tools)
-  assert.equal(new Set(builtins).size, 382)
+  assert.equal(new Set(builtins).size, 384)
   const [github, wiki] = resolveUpstreamNames([
     { name: 'wiki', tools: [{ name: 'search' }] },
     { name: 'github', tools: ['create_issue', 'search', 'search', 'search__2'].map(name => ({ name })) },
@@ -361,7 +361,7 @@ async function main(): Promise<void> {
 
     // 6b. R423 / T151: retry-safety fields match the exact @ai-sdk/mcp 2.0.120
     // rule (annotations.readOnlyHint === true || annotations.idempotentHint === true),
-    // the spec field spellings, and the generated Retry safety text for all 382 tools.
+    // the spec field spellings, and the generated Retry safety text for all 384 tools.
     const retryText: Record<string, string> = {
       safe_read_only: 'Retry safety: safe_read_only.',
       safe_idempotent: 'Retry safety: safe_idempotent (same arguments have no extra effect).',
@@ -407,8 +407,8 @@ async function main(): Promise<void> {
       `Retry safety text must match the @ai-sdk/mcp 2.0.120 rule and annotation pair; fix: ${badRetryLabels.join(', ')}`,
     )
     assert.deepEqual(destructiveReadOnly, [], `read-only tools must not be destructive; fix: ${destructiveReadOnly.join(', ')}`)
-    assert.deepEqual(retryCounts, { safe_read_only: 174, safe_idempotent: 108, never_retry: 100 })
-    assert.equal(tools.length, 382, 'full profile must keep 382 tools')
+    assert.deepEqual(retryCounts, { safe_read_only: 176, safe_idempotent: 108, never_retry: 100 })
+    assert.equal(tools.length, 384, 'full profile must keep 384 tools')
     for (const [name, annotations] of Object.entries(RETRY_SAFETY_FROZEN_EXCEPTIONS)) {
       const tool = byName.get(name)
       assert.ok(tool, `pinned retry-safety exception ${name} disappeared`)
@@ -656,13 +656,13 @@ async function main(): Promise<void> {
     // is refreshed on purpose with: npx tsx scripts/host-schema-scan.mts --write
     const hostSchemaReport = await readFile(new URL('../docs/host-schema-scan.md', import.meta.url), 'utf8')
     const freshHostSchema = scanHostSchemas(tools)
-    assert.equal(tools.length, 382, 'host-schema scan must cover the 382-tool surface')
+    assert.equal(tools.length, 384, 'host-schema scan must cover the 384-tool surface')
     assert.equal(freshHostSchema.summary.tools, tools.length, 'host-schema scan summary tool count must match the surface')
-    assert.ok(hostSchemaReport.includes('| Tools scanned | 382 |'), 'host-schema report must exist and cover 382 tools')
+    assert.ok(hostSchemaReport.includes('| Tools scanned | 384 |'), 'host-schema report must exist and cover 384 tools')
     assert.equal(
       hostSchemaReport,
       renderHostSchemaReport(freshHostSchema),
-      'host-schema report differs from a fresh scan of the live 382-tool surface; refresh with: cd console && npx tsx scripts/host-schema-scan.mts --write',
+      'host-schema report differs from a fresh scan of the live 384-tool surface; refresh with: cd console && npx tsx scripts/host-schema-scan.mts --write',
     )
 
     console.log(

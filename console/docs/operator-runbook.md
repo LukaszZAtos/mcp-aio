@@ -4211,7 +4211,7 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
   `ui://mcp-aio/token-budget` on `mcp_apps_budget` and
   `ui://mcp-aio/oob-approvals` on `mcp_apps_status` (five `ui://` resources in
   total). The existing `_meta.ui.resourceUri` mapping of the three tools is
-  unchanged and no new MCP tool is registered (382 tools in 52 groups).
+  unchanged and no new MCP tool is registered (384 tools in 52 groups).
 - The server-status and budget views include the new sections: pending OOB
   approvals on `mcp_apps_status` and per-token budgets with `forecast` on
   `mcp_apps_budget`. Token budget data and OOB approval data are returned only
@@ -4351,7 +4351,7 @@ delivery per threshold per period with HMAC verification, payload redaction,
 forecast in `_meta` and status/event, SLO aggregation, admin-only read,
 resource access, OTel names/attributes), plus updated Events list counts in
 `events-extension.test.ts` and `host-smoke.test.ts`. Proof:
-`console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (382 tools,
+`console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (384 tools,
 52 groups, 88 suites, 7 profiles).
 
 ### Prometheus `/metrics` (R230 / R31 T21)

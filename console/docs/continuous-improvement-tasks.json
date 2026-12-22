@@ -1,7 +1,13 @@
 {
   "schema": "continuous-improvement-tasks/v1",
   "purpose": "One place for task classes, R-number keys and task IDs for the Continuous Improvement loop (R326).",
-  "classes": ["defect-fix", "guard/test", "evidence/docs", "process/CI", "metadata/adopt"],
+  "classes": [
+    "defect-fix",
+    "guard/test",
+    "evidence/docs",
+    "process/CI",
+    "metadata/adopt"
+  ],
   "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof; round 35 planned tasks from console/docs/research/round35-2026-12.md (R364 measurement and research); round 36 planned tasks from console/docs/research/round36-2026-12.md (R402 research and first delivery); round 37 planned tasks from console/docs/research/round37-2026-12.md (R412 research and first delivery); round 38 planned tasks from console/docs/research/round38-2026-12.md (R422 research and first delivery).",
   "legacyProofLabels": [
     {
@@ -16,18 +22,110 @@
       "planned": 8,
       "landed": 8,
       "tasks": [
-        { "taskIds": ["T50"], "r": "R251", "class": "guard/test", "planned": true, "status": "landed", "summary": "Transport auth parity matrix across every HTTP path" },
-        { "taskIds": ["T51"], "r": "R252", "class": "guard/test", "planned": true, "status": "landed", "summary": "MCP Apps relay, CSP and cross-origin regression tests" },
-        { "taskIds": ["T52"], "r": "R253", "alsoR": ["R263"], "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Official MCP conformance audit (refreshed in R263)" },
-        { "taskIds": ["T53"], "r": "R254", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "2027-03-30 readiness watchlist" },
-        { "taskIds": ["T54"], "r": "R256", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Per-row host dates and unknown reasons" },
-        { "taskIds": ["T55"], "r": "R258", "class": "guard/test", "planned": true, "status": "landed", "summary": "Prompt-cache and tool-tax stability test and USD table" },
-        { "taskIds": ["T56"], "r": "R259", "class": "guard/test", "planned": true, "status": "landed", "summary": "Cost-per-correct-answer fields in the real-model harness" },
-        { "taskIds": ["T57"], "r": "R255", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Supply-chain incident playbook" },
-        { "taskIds": [], "r": "R260", "class": "defect-fix", "planned": false, "status": "landed", "summary": "CIMD draft-03 gaps (not planned; 4 confirmed fixes in the window are R260 plus 3 in R261)" },
-        { "taskIds": [], "r": "R261", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Bug hunt: three confirmed defects repaired (not planned)" }
+        {
+          "taskIds": [
+            "T50"
+          ],
+          "r": "R251",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Transport auth parity matrix across every HTTP path"
+        },
+        {
+          "taskIds": [
+            "T51"
+          ],
+          "r": "R252",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "MCP Apps relay, CSP and cross-origin regression tests"
+        },
+        {
+          "taskIds": [
+            "T52"
+          ],
+          "r": "R253",
+          "alsoR": [
+            "R263"
+          ],
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "Official MCP conformance audit (refreshed in R263)"
+        },
+        {
+          "taskIds": [
+            "T53"
+          ],
+          "r": "R254",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "2027-03-30 readiness watchlist"
+        },
+        {
+          "taskIds": [
+            "T54"
+          ],
+          "r": "R256",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "landed",
+          "summary": "Per-row host dates and unknown reasons"
+        },
+        {
+          "taskIds": [
+            "T55"
+          ],
+          "r": "R258",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Prompt-cache and tool-tax stability test and USD table"
+        },
+        {
+          "taskIds": [
+            "T56"
+          ],
+          "r": "R259",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Cost-per-correct-answer fields in the real-model harness"
+        },
+        {
+          "taskIds": [
+            "T57"
+          ],
+          "r": "R255",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "Supply-chain incident playbook"
+        },
+        {
+          "taskIds": [],
+          "r": "R260",
+          "class": "defect-fix",
+          "planned": false,
+          "status": "landed",
+          "summary": "CIMD draft-03 gaps (not planned; 4 confirmed fixes in the window are R260 plus 3 in R261)"
+        },
+        {
+          "taskIds": [],
+          "r": "R261",
+          "class": "defect-fix",
+          "planned": false,
+          "status": "landed",
+          "summary": "Bug hunt: three confirmed defects repaired (not planned)"
+        }
       ],
-      "fixes": ["R260", "R261"],
+      "fixes": [
+        "R260",
+        "R261"
+      ],
       "notes": "0 planned real defect fixes; R260 and R261 were not planned."
     },
     {
@@ -35,14 +133,89 @@
       "planned": 8,
       "landed": 8,
       "tasks": [
-        { "taskIds": ["T60"], "r": "R266", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Host matrix refresh for 18 December releases" },
-        { "taskIds": ["T61"], "r": "R267", "class": "guard/test", "planned": true, "status": "landed", "summary": "Auth extension evidence and DPoP/WIF tests" },
-        { "taskIds": ["T62"], "r": "R271", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Conformance extension and draft scenario sweep" },
-        { "taskIds": ["T63"], "r": "R268", "class": "guard/test", "planned": true, "status": "landed", "summary": "Redirect URI and consent-page injection audit" },
-        { "taskIds": ["T64"], "r": "R269", "class": "guard/test", "planned": true, "status": "landed", "summary": "Request-header trust matrix" },
-        { "taskIds": ["T65"], "r": "R270", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Cache-aware context cost addendum" },
-        { "taskIds": ["T66"], "r": "R274", "alsoR": ["R291"], "class": "guard/test", "planned": true, "status": "landed", "summary": "Expected-failures baseline for the conformance audit (refreshed in R291)" },
-        { "taskIds": ["T67"], "r": "R272", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "SDK 2.6.0 Skills/Tasks migration readiness" }
+        {
+          "taskIds": [
+            "T60"
+          ],
+          "r": "R266",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "landed",
+          "summary": "Host matrix refresh for 18 December releases"
+        },
+        {
+          "taskIds": [
+            "T61"
+          ],
+          "r": "R267",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Auth extension evidence and DPoP/WIF tests"
+        },
+        {
+          "taskIds": [
+            "T62"
+          ],
+          "r": "R271",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "Conformance extension and draft scenario sweep"
+        },
+        {
+          "taskIds": [
+            "T63"
+          ],
+          "r": "R268",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Redirect URI and consent-page injection audit"
+        },
+        {
+          "taskIds": [
+            "T64"
+          ],
+          "r": "R269",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Request-header trust matrix"
+        },
+        {
+          "taskIds": [
+            "T65"
+          ],
+          "r": "R270",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "Cache-aware context cost addendum"
+        },
+        {
+          "taskIds": [
+            "T66"
+          ],
+          "r": "R274",
+          "alsoR": [
+            "R291"
+          ],
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Expected-failures baseline for the conformance audit (refreshed in R291)"
+        },
+        {
+          "taskIds": [
+            "T67"
+          ],
+          "r": "R272",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "SDK 2.6.0 Skills/Tasks migration readiness"
+        }
       ],
       "fixes": [],
       "notes": "0 planned real defect fixes. R264 local conformance fixture adapter is test infrastructure, not a product defect; it cleared 50 of 59 fixture failures."
@@ -52,16 +225,90 @@
       "planned": 7,
       "landed": 7,
       "tasks": [
-        { "taskIds": ["T68"], "r": "R279", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Host harness capability addendum and sampling deprecation note" },
-        { "taskIds": ["T69"], "r": "R277", "class": "defect-fix", "planned": true, "status": "landed", "summary": "CIMD plural auth-method compatibility (SEP-3149 transition)" },
-        { "taskIds": ["T70"], "r": "R276", "class": "defect-fix", "planned": true, "status": "landed", "summary": "Workspace symlink and TOCTOU containment" },
-        { "taskIds": ["T71"], "r": "R278", "class": "guard/test", "planned": true, "status": "landed", "summary": "Tasks fixture adapter and extension re-sweep" },
-        { "taskIds": ["T72"], "r": "R281", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Watchlist refresh and conformance-PR map" },
-        { "taskIds": ["T73"], "r": "R280", "class": "guard/test", "planned": true, "status": "landed", "summary": "SEP-3609 pre-merge request-security checks" },
-        { "taskIds": ["T74"], "r": "R282", "class": "guard/test", "planned": true, "status": "landed", "summary": "Executable context-cost checks and carried history" },
-        { "taskIds": [], "r": "R285", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Task input resume (answer delivery and partial fulfillment), found by T71" }
+        {
+          "taskIds": [
+            "T68"
+          ],
+          "r": "R279",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "landed",
+          "summary": "Host harness capability addendum and sampling deprecation note"
+        },
+        {
+          "taskIds": [
+            "T69"
+          ],
+          "r": "R277",
+          "class": "defect-fix",
+          "planned": true,
+          "status": "landed",
+          "summary": "CIMD plural auth-method compatibility (SEP-3149 transition)"
+        },
+        {
+          "taskIds": [
+            "T70"
+          ],
+          "r": "R276",
+          "class": "defect-fix",
+          "planned": true,
+          "status": "landed",
+          "summary": "Workspace symlink and TOCTOU containment"
+        },
+        {
+          "taskIds": [
+            "T71"
+          ],
+          "r": "R278",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Tasks fixture adapter and extension re-sweep"
+        },
+        {
+          "taskIds": [
+            "T72"
+          ],
+          "r": "R281",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "Watchlist refresh and conformance-PR map"
+        },
+        {
+          "taskIds": [
+            "T73"
+          ],
+          "r": "R280",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "SEP-3609 pre-merge request-security checks"
+        },
+        {
+          "taskIds": [
+            "T74"
+          ],
+          "r": "R282",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Executable context-cost checks and carried history"
+        },
+        {
+          "taskIds": [],
+          "r": "R285",
+          "class": "defect-fix",
+          "planned": false,
+          "status": "landed",
+          "summary": "Task input resume (answer delivery and partial fulfillment), found by T71"
+        }
       ],
-      "fixes": ["R277", "R276", "R285"],
+      "fixes": [
+        "R277",
+        "R276",
+        "R285"
+      ],
       "notes": "3 real defect fixes: T69/R277, T70/R276 and T71/R285. R283 smoke is verification, not a defect."
     },
     {
@@ -69,13 +316,67 @@
       "planned": 6,
       "landed": 6,
       "tasks": [
-        { "taskIds": ["T75"], "proofAliases": ["T75b"], "r": "R287", "alsoR": ["R292"], "class": "defect-fix", "planned": true, "status": "landed", "summary": "Git workspace command-execution confinement; R292 adds filter-driver confinement (T75b)" },
-        { "taskIds": ["T76"], "r": "R288", "class": "guard/test", "planned": true, "status": "landed", "summary": "Console route path-normalization authorization matrix" },
-        { "taskIds": ["T77"], "r": "R289", "class": "process/CI", "planned": true, "status": "landed", "summary": "Timing-gate spread diagnostics and gate evidence" },
-        { "taskIds": ["T78", "T80"], "r": "R293", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Discovery readiness (T78) and stale Continuous Improvement docs sentence (T80)" },
-        { "taskIds": ["T79"], "r": "R290", "class": "guard/test", "planned": true, "status": "landed", "summary": "Live schema-prefix stability and per-profile token check" }
+        {
+          "taskIds": [
+            "T75"
+          ],
+          "proofAliases": [
+            "T75b"
+          ],
+          "r": "R287",
+          "alsoR": [
+            "R292"
+          ],
+          "class": "defect-fix",
+          "planned": true,
+          "status": "landed",
+          "summary": "Git workspace command-execution confinement; R292 adds filter-driver confinement (T75b)"
+        },
+        {
+          "taskIds": [
+            "T76"
+          ],
+          "r": "R288",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Console route path-normalization authorization matrix"
+        },
+        {
+          "taskIds": [
+            "T77"
+          ],
+          "r": "R289",
+          "class": "process/CI",
+          "planned": true,
+          "status": "landed",
+          "summary": "Timing-gate spread diagnostics and gate evidence"
+        },
+        {
+          "taskIds": [
+            "T78",
+            "T80"
+          ],
+          "r": "R293",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "Discovery readiness (T78) and stale Continuous Improvement docs sentence (T80)"
+        },
+        {
+          "taskIds": [
+            "T79"
+          ],
+          "r": "R290",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Live schema-prefix stability and per-profile token check"
+        }
       ],
-      "fixes": ["R287"],
+      "fixes": [
+        "R287"
+      ],
       "notes": "1 real defect fix: T75/R287 + R292. R283 timing-gate failures led to R289 diagnostics and the R297 cold-start performance fix, not a correctness defect."
     },
     {
@@ -83,17 +384,98 @@
       "planned": 7,
       "landed": 7,
       "tasks": [
-        { "taskIds": ["T81"], "r": "R302", "class": "guard/test", "planned": true, "status": "landed", "summary": "MCP Apps read-only guard" },
-        { "taskIds": ["T82"], "r": "R305", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "ext-apps 2.2.0 display-mode resource metadata" },
-        { "taskIds": ["T83"], "r": "R303", "class": "defect-fix", "planned": true, "status": "landed", "summary": "Host/Origin parity checks and argument-echo redaction" },
-        { "taskIds": ["T84"], "r": "R304", "class": "process/CI", "planned": true, "status": "landed", "summary": "Context-cost checks in CI" },
-        { "taskIds": ["T85"], "r": "R308", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "SEP-3498 pre-review" },
-        { "taskIds": ["T86"], "r": "R306", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Post-R297 cold-start phase profile (measure only)" },
-        { "taskIds": ["T87"], "r": "R307", "class": "process/CI", "planned": true, "status": "landed", "summary": "Identity and hosted-sweep preflight" },
-        { "taskIds": [], "r": "R301", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Lock heartbeat atomic-rename race (outside the planned table)" },
-        { "taskIds": [], "r": "R309", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Lazy-bundle and console API unknown-name error shape (follow-up to R303 parity tests)" }
+        {
+          "taskIds": [
+            "T81"
+          ],
+          "r": "R302",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "MCP Apps read-only guard"
+        },
+        {
+          "taskIds": [
+            "T82"
+          ],
+          "r": "R305",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "landed",
+          "summary": "ext-apps 2.2.0 display-mode resource metadata"
+        },
+        {
+          "taskIds": [
+            "T83"
+          ],
+          "r": "R303",
+          "class": "defect-fix",
+          "planned": true,
+          "status": "landed",
+          "summary": "Host/Origin parity checks and argument-echo redaction"
+        },
+        {
+          "taskIds": [
+            "T84"
+          ],
+          "r": "R304",
+          "class": "process/CI",
+          "planned": true,
+          "status": "landed",
+          "summary": "Context-cost checks in CI"
+        },
+        {
+          "taskIds": [
+            "T85"
+          ],
+          "r": "R308",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "SEP-3498 pre-review"
+        },
+        {
+          "taskIds": [
+            "T86"
+          ],
+          "r": "R306",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "Post-R297 cold-start phase profile (measure only)"
+        },
+        {
+          "taskIds": [
+            "T87"
+          ],
+          "r": "R307",
+          "class": "process/CI",
+          "planned": true,
+          "status": "landed",
+          "summary": "Identity and hosted-sweep preflight"
+        },
+        {
+          "taskIds": [],
+          "r": "R301",
+          "class": "defect-fix",
+          "planned": false,
+          "status": "landed",
+          "summary": "Lock heartbeat atomic-rename race (outside the planned table)"
+        },
+        {
+          "taskIds": [],
+          "r": "R309",
+          "class": "defect-fix",
+          "planned": false,
+          "status": "landed",
+          "summary": "Lazy-bundle and console API unknown-name error shape (follow-up to R303 parity tests)"
+        }
       ],
-      "fixes": ["R303", "R301", "R309"],
+      "fixes": [
+        "R303",
+        "R301",
+        "R309"
+      ],
       "notes": "3 real defect fixes: T83/R303, R301 and R309. R309 proof keeps its old T85 label as a documented legacy mismatch; T85 belongs to R308."
     },
     {
@@ -101,11 +483,56 @@
       "planned": 5,
       "landed": 5,
       "tasks": [
-        { "taskIds": ["T90"], "r": "R317", "class": "process/CI", "planned": true, "status": "landed", "summary": "Opt-in V8 compile cache flush for server start" },
-        { "taskIds": ["T91"], "r": "R318", "class": "process/CI", "planned": true, "status": "landed", "summary": "Identity preflight green on known D29 gaps only" },
-        { "taskIds": ["T92"], "r": "R321", "class": "guard/test", "planned": true, "status": "landed", "summary": "Compressed request-body and content-coding parity after TS SDK 1.32.3" },
-        { "taskIds": ["T93"], "r": "R324", "class": "guard/test", "planned": true, "status": "landed", "summary": "Registry v1.8.40 sweep rules in offline tests" },
-        { "taskIds": ["T94"], "r": "R319", "class": "process/CI", "planned": true, "status": "landed", "summary": "Local generated-truth check before push" }
+        {
+          "taskIds": [
+            "T90"
+          ],
+          "r": "R317",
+          "class": "process/CI",
+          "planned": true,
+          "status": "landed",
+          "summary": "Opt-in V8 compile cache flush for server start"
+        },
+        {
+          "taskIds": [
+            "T91"
+          ],
+          "r": "R318",
+          "class": "process/CI",
+          "planned": true,
+          "status": "landed",
+          "summary": "Identity preflight green on known D29 gaps only"
+        },
+        {
+          "taskIds": [
+            "T92"
+          ],
+          "r": "R321",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Compressed request-body and content-coding parity after TS SDK 1.32.3"
+        },
+        {
+          "taskIds": [
+            "T93"
+          ],
+          "r": "R324",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Registry v1.8.40 sweep rules in offline tests"
+        },
+        {
+          "taskIds": [
+            "T94"
+          ],
+          "r": "R319",
+          "class": "process/CI",
+          "planned": true,
+          "status": "landed",
+          "summary": "Local generated-truth check before push"
+        }
       ],
       "fixes": [],
       "notes": "No research report lists a round 31 real defect fix (0). Landed status comes from proofs on main: R317/T90, R318/T91, R321/T92, R324/T93 and R319/T94."
@@ -115,21 +542,143 @@
       "planned": 5,
       "landed": 5,
       "tasks": [
-        { "taskIds": ["T95"], "r": "R335", "class": "defect-fix", "planned": true, "status": "landed", "summary": "Fetch response body cap at 5 MiB while streaming (D35-A, GHSA-hv7x-73r7-c6pf pattern); proof r335-fetch-response-cap.md" },
-        { "taskIds": ["T96"], "r": "R336", "class": "guard/test", "planned": true, "status": "landed", "summary": "Git hostile-repository negative paths from v2.7.0-v2.9.0 advisories (17 rows, 7 paths fixed); proof r336-git-hostile-config-paths.md" },
-        { "taskIds": ["T97"], "r": "R340", "class": "guard/test", "planned": true, "status": "landed", "summary": "Registry v1.8.37-v1.8.40 hosted-probe offline contract tests (14 rows; V7 handler fix); proof r340-registry-hosted-probe.md" },
-        { "taskIds": ["T98"], "r": "R341", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "TS SDK 2.6.0 Skills extension migration landed in 08001e21; proof r341-skills-sdk26.md" },
-        { "taskIds": ["T99"], "r": "R342", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Registry ledger hash chain with append/verify/report and existing-suite tests; proof r342-registry-ledger.md; dated v1.8.41 ledger gap carried to R348" },
-        { "taskIds": ["T100"], "r": "R331", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Gateway self-use fixes (log line after success, repeated untrusted notice, scope default, stray patch file); proof r331-gateway-self-use.md" },
-        { "taskIds": ["T101"], "r": "R332", "class": "evidence/docs", "planned": false, "status": "landed", "summary": "Knowledge store recall@1/@5 and latency on 40 frozen questions; proof r332-memory-recall.md" },
-        { "taskIds": ["T102"], "r": "R333", "class": "process/CI", "planned": false, "status": "landed", "summary": "Multiarch amd64/arm64 container image with a size budget; proof r333-multiarch-image.md" },
-        { "taskIds": ["T103"], "r": "R337", "class": "process/CI", "planned": false, "status": "landed", "summary": "Site deploy follows main and Page waits for deploy; proof r337-site-deploy-follows-main.md" },
-        { "taskIds": ["T104"], "r": "R338", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Second round of gateway self-use findings; proof r338-gateway-self-use-2.md" },
-        { "taskIds": ["T105"], "r": "R339", "class": "process/CI", "planned": false, "status": "landed", "summary": "Fixed memory recall regression gate (RAG recall@1/@5 and latency thresholds) in CI; proof r339-memory-recall-gate.md" },
-        { "taskIds": [], "r": "R343", "class": "guard/test", "planned": false, "status": "landed", "summary": "Close registry contract U2 and U3 offline (13 verified, 1 unverified U1 D30); fixes HTTP 425 retry and registry transport guard; proof r343-registry-contract-u2-u3.md" },
-        { "taskIds": ["T111"], "r": "R344", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Memory save dedupe and contradiction supersede with memory_search includeSuperseded flag; proof r344-memory-dedupe-conflict.md" }
+        {
+          "taskIds": [
+            "T95"
+          ],
+          "r": "R335",
+          "class": "defect-fix",
+          "planned": true,
+          "status": "landed",
+          "summary": "Fetch response body cap at 5 MiB while streaming (D35-A, GHSA-hv7x-73r7-c6pf pattern); proof r335-fetch-response-cap.md"
+        },
+        {
+          "taskIds": [
+            "T96"
+          ],
+          "r": "R336",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Git hostile-repository negative paths from v2.7.0-v2.9.0 advisories (17 rows, 7 paths fixed); proof r336-git-hostile-config-paths.md"
+        },
+        {
+          "taskIds": [
+            "T97"
+          ],
+          "r": "R340",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Registry v1.8.37-v1.8.40 hosted-probe offline contract tests (14 rows; V7 handler fix); proof r340-registry-hosted-probe.md"
+        },
+        {
+          "taskIds": [
+            "T98"
+          ],
+          "r": "R341",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "landed",
+          "summary": "TS SDK 2.6.0 Skills extension migration landed in 08001e21; proof r341-skills-sdk26.md"
+        },
+        {
+          "taskIds": [
+            "T99"
+          ],
+          "r": "R342",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "landed",
+          "summary": "Registry ledger hash chain with append/verify/report and existing-suite tests; proof r342-registry-ledger.md; dated v1.8.41 ledger gap carried to R348"
+        },
+        {
+          "taskIds": [
+            "T100"
+          ],
+          "r": "R331",
+          "class": "defect-fix",
+          "planned": false,
+          "status": "landed",
+          "summary": "Gateway self-use fixes (log line after success, repeated untrusted notice, scope default, stray patch file); proof r331-gateway-self-use.md"
+        },
+        {
+          "taskIds": [
+            "T101"
+          ],
+          "r": "R332",
+          "class": "evidence/docs",
+          "planned": false,
+          "status": "landed",
+          "summary": "Knowledge store recall@1/@5 and latency on 40 frozen questions; proof r332-memory-recall.md"
+        },
+        {
+          "taskIds": [
+            "T102"
+          ],
+          "r": "R333",
+          "class": "process/CI",
+          "planned": false,
+          "status": "landed",
+          "summary": "Multiarch amd64/arm64 container image with a size budget; proof r333-multiarch-image.md"
+        },
+        {
+          "taskIds": [
+            "T103"
+          ],
+          "r": "R337",
+          "class": "process/CI",
+          "planned": false,
+          "status": "landed",
+          "summary": "Site deploy follows main and Page waits for deploy; proof r337-site-deploy-follows-main.md"
+        },
+        {
+          "taskIds": [
+            "T104"
+          ],
+          "r": "R338",
+          "class": "defect-fix",
+          "planned": false,
+          "status": "landed",
+          "summary": "Second round of gateway self-use findings; proof r338-gateway-self-use-2.md"
+        },
+        {
+          "taskIds": [
+            "T105"
+          ],
+          "r": "R339",
+          "class": "process/CI",
+          "planned": false,
+          "status": "landed",
+          "summary": "Fixed memory recall regression gate (RAG recall@1/@5 and latency thresholds) in CI; proof r339-memory-recall-gate.md"
+        },
+        {
+          "taskIds": [],
+          "r": "R343",
+          "class": "guard/test",
+          "planned": false,
+          "status": "landed",
+          "summary": "Close registry contract U2 and U3 offline (13 verified, 1 unverified U1 D30); fixes HTTP 425 retry and registry transport guard; proof r343-registry-contract-u2-u3.md"
+        },
+        {
+          "taskIds": [
+            "T111"
+          ],
+          "r": "R344",
+          "class": "defect-fix",
+          "planned": false,
+          "status": "landed",
+          "summary": "Memory save dedupe and contradiction supersede with memory_search includeSuperseded flag; proof r344-memory-dedupe-conflict.md"
+        }
       ],
-      "fixes": ["R331", "R335", "R336", "R338", "R340", "R343"],
+      "fixes": [
+        "R331",
+        "R335",
+        "R336",
+        "R338",
+        "R340",
+        "R343"
+      ],
       "notes": "Round 32 completes 5/5: T95/R335, T96/R336, T97/R340, T98/R341 and T99/R342 all landed with proofs. Parallel T100-T105 and unplanned R343 are landed too. T99/R342 delivered a hash-chain registry ledger, not the dated v1.8.37-v1.8.41 release ledger; R348 carries that gap. R347 (parallel blocker proof r347-sdk-2-6-1.md) and Codex commits 80ee4ca0/cfae6ae4 have no round 32 task row; R344/T111 (memory save dedupe and contradiction supersede, proof r344-memory-dedupe-conflict.md) is landed unplanned too."
     },
     {
@@ -137,13 +686,64 @@
       "planned": 5,
       "landed": 4,
       "tasks": [
-        { "taskIds": ["T106"], "r": "R345", "class": "defect-fix", "planned": true, "status": "landed", "summary": "Third gateway self-use findings: drive /mcp?profile=gateway with official client, fix reproduced output/logging findings with before/after; proof r345-gateway-self-use-3.md" },
-        { "taskIds": ["T107"], "r": "R347", "class": "metadata/adopt", "planned": true, "status": "open", "summary": "SDK 2.6.1 upgrade blocked on npm (only 2.6.0 published); reopen when 2.6.1 exists, add delayed async extension setup client test, upgrade both packages and rerun prefix hashes, recall gate, cold start and p95; blocker proof r347-sdk-2-6-1.md exists" },
-        { "taskIds": ["T108"], "r": "R348", "class": "guard/test", "planned": true, "status": "landed", "summary": "Registry v1.8.40/v1.8.41 offline rules and dated ledger: add v1.8.41 known-malware website-reference manual-review refusal test and update discovery-readiness ledger; proof r348-registry-v1-8-41.md" },
-        { "taskIds": ["T109"], "r": "R349", "alsoR": ["R351"], "brief": "console/docs/research/federation-brief.md", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Federation decision brief: other remote MCP servers behind one URL. R349 covers per-user OAuth (D36). R351 adds the full decision brief at research/federation-brief.md: path A first (one owner, env-var secrets, no per-user OAuth), path B later (D36), model, security, KPI limits and six planned tasks R352-R357/T112-T117. Briefs only; proofs r349-federation-decision.md and r351-federation-brief.md" },
-        { "taskIds": ["T110"], "r": "R350", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Per-user app connectors decision brief (Composio/Arcade/Pipedream/Zapier); needs Lukasz decision D37 on provider, keys, scopes and retention; brief only, proof r350-app-connectors-decision.md" }
+        {
+          "taskIds": [
+            "T106"
+          ],
+          "r": "R345",
+          "class": "defect-fix",
+          "planned": true,
+          "status": "landed",
+          "summary": "Third gateway self-use findings: drive /mcp?profile=gateway with official client, fix reproduced output/logging findings with before/after; proof r345-gateway-self-use-3.md"
+        },
+        {
+          "taskIds": [
+            "T107"
+          ],
+          "r": "R347",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "open",
+          "summary": "SDK 2.6.1 upgrade blocked on npm (only 2.6.0 published); reopen when 2.6.1 exists, add delayed async extension setup client test, upgrade both packages and rerun prefix hashes, recall gate, cold start and p95; blocker proof r347-sdk-2-6-1.md exists"
+        },
+        {
+          "taskIds": [
+            "T108"
+          ],
+          "r": "R348",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Registry v1.8.40/v1.8.41 offline rules and dated ledger: add v1.8.41 known-malware website-reference manual-review refusal test and update discovery-readiness ledger; proof r348-registry-v1-8-41.md"
+        },
+        {
+          "taskIds": [
+            "T109"
+          ],
+          "r": "R349",
+          "alsoR": [
+            "R351"
+          ],
+          "brief": "console/docs/research/federation-brief.md",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "landed",
+          "summary": "Federation decision brief: other remote MCP servers behind one URL. R349 covers per-user OAuth (D36). R351 adds the full decision brief at research/federation-brief.md: path A first (one owner, env-var secrets, no per-user OAuth), path B later (D36), model, security, KPI limits and six planned tasks R352-R357/T112-T117. Briefs only; proofs r349-federation-decision.md and r351-federation-brief.md"
+        },
+        {
+          "taskIds": [
+            "T110"
+          ],
+          "r": "R350",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "landed",
+          "summary": "Per-user app connectors decision brief (Composio/Arcade/Pipedream/Zapier); needs Lukasz decision D37 on provider, keys, scopes and retention; brief only, proof r350-app-connectors-decision.md"
+        }
       ],
-      "fixes": ["R345"],
+      "fixes": [
+        "R345"
+      ],
       "notes": "Round 33 planned 5 tasks (T106-T110), landed 4 (T106 gateway fixes, T108 offline guard, T109 and T110 decision briefs only). R-number reconciliation: R346 is this research (no task row); R345 records the third gateway self-use findings; R347 is already owned by the parallel blocker proof r347-sdk-2-6-1.md on main and stays open pending npm 2.6.1; R344 is not present on measured main c13d021b (no commit, proof or row) and is not claimed; T108 uses R348 as assigned in round 33. The unrelated site sync at 77102713 also used R348 and has a separate proof r348-site-sync.md. Task IDs continue at T106. Classes: 1 defect-fix, 1 guard/test, 3 metadata/adopt, 0 evidence/docs or process/CI. R349/R350 briefs landed. Implementation waits on Lukasz D36/D37 (OAuth provider, keys, provider choice, scopes, retention); no implementation. R351 is a follow-up under T109 (alsoR) for the federation decision brief at console/docs/research/federation-brief.md; T109 stays keyed by R349 while alsoR covers R351. Codex commits 80ee4ca0 and cfae6ae4 have no R-number row."
     },
     {
@@ -152,76 +752,198 @@
       "landed": 6,
       "tasks": [
         {
-          "taskIds": ["T112"],
+          "taskIds": [
+            "T112"
+          ],
           "r": "R352",
-          "alsoR": ["R358"],
+          "alsoR": [
+            "R358"
+          ],
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Path A upstream store and admin API: POST /upstream, GET /upstream, DELETE /upstream/:id, optional env-backed auth header, lifecycle probing/ready/degraded/disabled, validation and persistence across restart; no MCP tool or raw secret; landed as R358 for step 1 (store and admin API only; probe, names, discovery and calls remain R353-R357)",
-          "tests": ["create/update/list/delete contract", "env-only auth and no secret echo", "validation of every field", "lifecycle and disabled transitions", "record cap", "raw secret refused", "no secret in responses or logs", "restart persistence"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "create/update/list/delete contract",
+            "env-only auth and no secret echo",
+            "validation of every field",
+            "lifecycle and disabled transitions",
+            "record cap",
+            "raw secret refused",
+            "no secret in responses or logs",
+            "restart persistence"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd console && npm run build",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T113"],
+          "taskIds": [
+            "T113"
+          ],
           "r": "R353",
-          "alsoR": ["R361"],
+          "alsoR": [
+            "R361"
+          ],
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Path A SSRF-safe probe: POST /upstream/:id/probe with registryProbe guard (HTTPS, port 443, no query/fragment, private networks and DNS rebinding blocked), redirect refusal, timeout, 5 MiB cap, pinned snapshot and degraded state; no live network in tests",
-          "tests": ["fake-upstream probe", "SSRF matrix and redirect refusal", "DNS pinning", "oversized/timeout/TLS failure", "broken upstream degraded", "digest drift quarantine", "restart re-probe"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "fake-upstream probe",
+            "SSRF matrix and redirect refusal",
+            "DNS pinning",
+            "oversized/timeout/TLS failure",
+            "broken upstream degraded",
+            "digest drift quarantine",
+            "restart re-probe"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T114"],
+          "taskIds": [
+            "T114"
+          ],
           "r": "R354",
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Path A name resolver: upstream tools get name__ prefix, reserved-set collision check against 382 built-ins and prior upstreams, collisions become name__2/name__3, invalid or oversized names skipped, deterministic restart-stable map; no TOOL_GROUPS change",
-          "tests": ["name__ prefix", "built-in collision becomes name__2", "duplicate upstream tool collision", "invalid/oversized name skipped", "restart stability"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "name__ prefix",
+            "built-in collision becomes name__2",
+            "duplicate upstream tool collision",
+            "invalid/oversized name skipped",
+            "restart stability"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T115"],
+          "taskIds": [
+            "T115"
+          ],
           "r": "R355",
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Path A gateway discovery: tool_search indexes ready upstream tools in virtual group upstream, tool_describe returns capped sanitized schemas, static tools/list and 7 prefix hashes unchanged, hostile descriptions data-only, token policy ceiling applies",
-          "tests": ["tool_search finds ready upstream tool", "group upstream and describe cap", "probing/degraded/disabled hidden", "hostile description sanitized", "policy denial", "static prefix and 7 hashes unchanged", "frozen sets unchanged with no upstream"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "tool_search finds ready upstream tool",
+            "group upstream and describe cap",
+            "probing/degraded/disabled hidden",
+            "hostile description sanitized",
+            "policy denial",
+            "static prefix and 7 hashes unchanged",
+            "frozen sets unchanged with no upstream"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T116"],
+          "taskIds": [
+            "T116"
+          ],
           "r": "R356",
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Path A upstream calls: tool_dispatch and Code Mode route resolved names with header allowlist, env-only auth, timeout/result caps, untrusted response boundary, prompt-injection neutralization and secret redaction; broken/disabled upstream fails closed and keeps local tools working",
-          "tests": ["call routing and recorded headers", "canary secret redacted", "prompt-injection response untrusted", "oversized/timeout/broken/disabled fail safely", "local tools stay available", "approval and policy gates"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "call routing and recorded headers",
+            "canary secret redacted",
+            "prompt-injection response untrusted",
+            "oversized/timeout/broken/disabled fail safely",
+            "local tools stay available",
+            "approval and policy gates"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T117"],
+          "taskIds": [
+            "T117"
+          ],
           "r": "R357",
           "class": "process/CI",
           "planned": true,
           "status": "landed",
           "summary": "Path A context-cost accounting and cap guard: count upstream describe payloads with r50k_base, enforce 600 tokens per upstream tool, 15 upstream tools per server/4,000 tokens, 30 upstream tools total/8,000 tokens, keep one-step discovery under 10,000 tokens and 7 static prefix hashes unchanged; extend CI/check",
-          "tests": ["r50k token counting matches describe payload", "600/4,000/8,000 token caps", "15/30 count caps", "10,000-token worst case", "over-cap degraded", "static 2,525 gateway prefix and 7 hashes unchanged", "context-cost-check --check and --live"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "r50k token counting matches describe payload",
+            "600/4,000/8,000 token caps",
+            "15/30 count caps",
+            "10,000-token worst case",
+            "over-cap degraded",
+            "static 2,525 gateway prefix and 7 hashes unchanged",
+            "context-cost-check --check and --live"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T129"],
+          "taskIds": [
+            "T129"
+          ],
           "r": "R359",
           "class": "evidence/docs",
           "planned": false,
           "status": "landed",
           "summary": "Frozen-set RAG recall ranking: BM25F title/heading fields, same-file and short-quoted keyword-list penalties, section-boundary chunk trimming, query-only PL->EN map and two general synonym groups, light-stem backoff, deterministic tie-break and RAG_MIN_SCORE threshold; recall@1 0.675->0.725, recall@5 0.875->0.925, hash and thresholds unchanged; proof r359-memory-recall.md",
-          "tests": ["stable ranking and cache rebuild", "section-boundary trimming at heading line", "Polish query matches English document", "latest/recent and const/constant synonym matching", "RAG_MIN_SCORE just-above/just-below boundary"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd console && npx tsx scripts/memory-recall-eval.mts --gate --no-json", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "stable ranking and cache rebuild",
+            "section-boundary trimming at heading line",
+            "Polish query matches English document",
+            "latest/recent and const/constant synonym matching",
+            "RAG_MIN_SCORE just-above/just-below boundary"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd console && npm run build",
+            "cd console && npx tsx scripts/memory-recall-eval.mts --gate --no-json",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         }
       ],
       "fixes": [],
@@ -233,114 +955,269 @@
       "landed": 0,
       "tasks": [
         {
-          "taskIds": ["T118"],
+          "taskIds": [
+            "T118"
+          ],
           "r": "R365",
           "class": "guard/test",
           "planned": true,
           "status": "planned",
           "summary": "Negative-path git ext:: remote-helper and credential-leak regression from GHSA-3vc8-qc33-7g2j in existing execution-security tests; no new git tool or dependency",
-          "tests": ["ext:: remote helper blocked", "hostile remote URL refused without secret echo", "R336 rows stay green", "0 helper processes and 0 credential leaks"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "ext:: remote helper blocked",
+            "hostile remote URL refused without secret echo",
+            "R336 rows stay green",
+            "0 helper processes and 0 credential leaks"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T119"],
+          "taskIds": [
+            "T119"
+          ],
           "r": "R366",
           "class": "guard/test",
           "planned": true,
           "status": "planned",
           "summary": "Finish ListState coverage on remaining panels (AgentPanelView, LearningView, McpAppsPreviewView, QualityView, OverviewView) and document the four R352 local-section exceptions; no data or route change",
-          "tests": ["ListState coverage at least 47/51 views", "error role alert with retry", "empty role status with action", "i18n gate green", "existing console-views and console-find tests pass"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "ListState coverage at least 47/51 views",
+            "error role alert with retry",
+            "empty role status with action",
+            "i18n gate green",
+            "existing console-views and console-find tests pass"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T120"],
+          "taskIds": [
+            "T120"
+          ],
           "r": "R367",
           "class": "guard/test",
           "planned": true,
           "status": "planned",
           "summary": "Deterministic offline federation flow across steps 3-6: probe two fake upstreams, name collision, search/describe, dispatch/Code Mode, untrusted boundary, secret redaction and budget accounting",
-          "tests": ["ready-only discovery and call", "name__2 collision", "canary secret redacted", "untrusted marker present", "600/4000/8000 and 15/30 caps", "static 382/52 and 7 hashes unchanged"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "ready-only discovery and call",
+            "name__2 collision",
+            "canary secret redacted",
+            "untrusted marker present",
+            "600/4000/8000 and 15/30 caps",
+            "static 382/52 and 7 hashes unchanged"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T121"],
+          "taskIds": [
+            "T121"
+          ],
           "r": "R368",
           "class": "defect-fix",
           "planned": true,
           "status": "planned",
           "summary": "Exercise startup reprobeEnabled through a real listen with injected fake transport: enabled records probe in background, disabled skipped, health answers before probe resolves",
-          "tests": ["health before background probe", "enabled reaches ready or degraded with same pin/names", "disabled skipped", "one probe per enabled record", "start does not block"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "health before background probe",
+            "enabled reaches ready or degraded with same pin/names",
+            "disabled skipped",
+            "one probe per enabled record",
+            "start does not block"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T122"],
+          "taskIds": [
+            "T122"
+          ],
           "r": "R369",
           "class": "defect-fix",
           "planned": true,
           "status": "planned",
           "summary": "Make federation upstream store operations observe the latest persisted record across replicas and test two store instances without restart",
-          "tests": ["second instance sees create/update/disable/delete", "concurrent delete not resurrected", "10-record cap", "no secret on disk or responses"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "second instance sees create/update/disable/delete",
+            "concurrent delete not resurrected",
+            "10-record cap",
+            "no secret on disk or responses"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T123"],
+          "taskIds": [
+            "T123"
+          ],
           "r": "R370",
           "class": "guard/test",
           "planned": true,
           "status": "planned",
           "summary": "Sanitized upstream probe failure taxonomy for redirect, timeout, oversize body/list, TLS error, invalid JSON and auth binding; no redirect follow and no secret echo",
-          "tests": ["distinct documented failure codes", "redirect 0 second-origin requests", "5 MiB body, 1 MiB list, 500 entries and timeout caps stay unchanged", "sanitized errors"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "distinct documented failure codes",
+            "redirect 0 second-origin requests",
+            "5 MiB body, 1 MiB list, 500 entries and timeout caps stay unchanged",
+            "sanitized errors"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T124"],
+          "taskIds": [
+            "T124"
+          ],
           "r": "R371",
           "class": "defect-fix",
           "planned": true,
           "status": "planned",
           "summary": "Document AGENT_ENV_UPSTREAM_AUTH_URLS URL binding migration and cover bound, unbound, mismatched-host and malformed binding cases offline",
-          "tests": ["bound case succeeds offline", "unbound and mismatch return sanitized code with no request", "malformed binding refused", "no env value in response/log/disk"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "bound case succeeds offline",
+            "unbound and mismatch return sanitized code with no request",
+            "malformed binding refused",
+            "no env value in response/log/disk"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T125"],
+          "taskIds": [
+            "T125"
+          ],
           "r": "R372",
           "class": "guard/test",
           "planned": true,
           "status": "planned",
           "summary": "Deterministic concurrent-probe budget race under the 30-tool / 8,000-token global caps; loser degraded and ready totals never exceed caps",
-          "tests": ["one probe wins last slot", "loser degraded global_tool_limit or global_budget_exceeded", "ready totals <= 30 upstream tools / 8000 tokens", "one-step worst case <= 10000 tokens"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "one probe wins last slot",
+            "loser degraded global_tool_limit or global_budget_exceeded",
+            "ready totals <= 30 upstream tools / 8000 tokens",
+            "one-step worst case <= 10000 tokens"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T126"],
+          "taskIds": [
+            "T126"
+          ],
           "r": "R373",
           "class": "evidence/docs",
           "planned": true,
           "status": "planned",
           "summary": "Refresh MCP 2027-03-30 watchlist before the 2027-01-15 soft freeze with dated 2026-12-20 read of spec, SEPs, conformance 0.2.0 and next review date 2027-01-08",
-          "tests": ["every open row has date/source/status", "no stale latest claim", "verify:docs links and anchors pass"],
-          "gates": ["cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "every open row has date/source/status",
+            "no stale latest claim",
+            "verify:docs links and anchors pass"
+          ],
+          "gates": [
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T127"],
+          "taskIds": [
+            "T127"
+          ],
           "r": "R374",
           "class": "process/CI",
           "planned": true,
           "status": "planned",
           "summary": "Make official conformance audit summary reproducible and machine-checked with a summary/exit check and parser test for pinned 0.2.0 baseline; keep live suite manual until D15",
-          "tests": ["parser accepts 192/1 + 82/0 + auth 2/2 + baseline 1 matched", "synthetic unexpected failure rejected", "docs give one copyable command", "no workflow job or baseline change"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "parser accepts 192/1 + 82/0 + auth 2/2 + baseline 1 matched",
+            "synthetic unexpected failure rejected",
+            "docs give one copyable command",
+            "no workflow job or baseline change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T128"],
+          "taskIds": [
+            "T128"
+          ],
           "r": "R375",
           "class": "guard/test",
           "planned": true,
           "status": "planned",
           "summary": "Host-practice progressive discovery regression: gateway schema stays in 1%-5% of 200k window, upstream discovery keeps static tools/list order and 7 hashes, discovered tools append through search/describe",
-          "tests": ["gateway <= 5% of 200k and >= 1%", "7 static prefix hashes byte-identical with zero upstream", "tool_search 8-hit delta bounded", "deterministic order across repeats and restarts"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "gateway <= 5% of 200k and >= 1%",
+            "7 static prefix hashes byte-identical with zero upstream",
+            "tool_search 8-hit delta bounded",
+            "deterministic order across repeats and restarts"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         }
       ],
       "fixes": [],
@@ -352,67 +1229,165 @@
       "landed": 4,
       "tasks": [
         {
-          "taskIds": ["T130"],
+          "taskIds": [
+            "T130"
+          ],
           "r": "R402",
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Out-of-band approval lifecycle events: approval.requested and approval.decided in the Events extension with tool/status filters, requester/operator visibility only, and no args, digest, note or secrets; shipped in round 36 first delivery",
-          "tests": ["real OOB request records approval.requested", "real decision records approval.decided approved and rejected", "another token cannot see the event", "no args, digest, note, secret or token in event data", "events/list exposes 12 types with schemas"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
+          "tests": [
+            "real OOB request records approval.requested",
+            "real decision records approval.decided approved and rejected",
+            "another token cannot see the event",
+            "no args, digest, note, secret or token in event data",
+            "events/list exposes 12 types with schemas"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd console && npm run build",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan",
+            "cd console && npm run i18n:gate"
+          ]
         },
         {
-          "taskIds": ["T131"],
+          "taskIds": [
+            "T131"
+          ],
           "r": "R403",
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Upstream discovery Unicode-tag and invisible-control neutralization at one shared boundary; reason code discovery_hidden_chars with count and classes in scan and operator report; mixed-script names cleaned, raw name kept only for call routing; shipped in round 36 second delivery",
-          "tests": ["Unicode tag, zero-width, bidi and variation-selector characters removed without changing visible text", "mixed-script name pаypal maps to paypal and clean input stays byte-identical", "real local MCP stub checks bridge, federation, tool_search, tool_describe, tools/list, error path and console endpoints", "operator report shows removed characters as escapes only", "static 382 tools in 52 groups, 7 prefix hashes and frozen recall hash unchanged", "neutralization is idempotent and averages under 0.1 ms per discovery response"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
+          "tests": [
+            "Unicode tag, zero-width, bidi and variation-selector characters removed without changing visible text",
+            "mixed-script name pаypal maps to paypal and clean input stays byte-identical",
+            "real local MCP stub checks bridge, federation, tool_search, tool_describe, tools/list, error path and console endpoints",
+            "operator report shows removed characters as escapes only",
+            "static 382 tools in 52 groups, 7 prefix hashes and frozen recall hash unchanged",
+            "neutralization is idempotent and averages under 0.1 ms per discovery response"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd console && npm run build",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan",
+            "cd console && npm run i18n:gate"
+          ]
         },
         {
-          "taskIds": ["T132"],
+          "taskIds": [
+            "T132"
+          ],
           "r": "R404",
           "class": "guard/test",
           "planned": true,
           "status": "planned",
           "summary": "MCP Apps app-only tool visibility contract: support _meta.ui.visibility [app] and app-initiator calls without changing existing visible tools or model tools/list",
-          "tests": ["app-only visibility metadata accepted and validated", "existing 12 app tools stay model and app visible", "app-initiator context keeps the read-only guard", "host without MCP Apps still gets no _meta.ui", "382 tools and 7 prefix hashes unchanged"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "app-only visibility metadata accepted and validated",
+            "existing 12 app tools stay model and app visible",
+            "app-initiator context keeps the read-only guard",
+            "host without MCP Apps still gets no _meta.ui",
+            "382 tools and 7 prefix hashes unchanged"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T133"],
+          "taskIds": [
+            "T133"
+          ],
           "r": "R405",
           "class": "metadata/adopt",
           "planned": true,
           "status": "planned",
           "summary": "Host matrix refresh for 17-18 December releases: Goose 1.64.0, Codex lazy stdio tool cache and Claude Code app-only tools; keep 20 hosts and setup defaults",
-          "tests": ["Goose verified version and Unicode-tag note match host-matrix.ts", "Codex lazy stdio note dated 2026-12-17", "Claude Code app-only note dated 2026-12-18", "both matrix copies and host pages agree"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "Goose verified version and Unicode-tag note match host-matrix.ts",
+            "Codex lazy stdio note dated 2026-12-17",
+            "Claude Code app-only note dated 2026-12-18",
+            "both matrix copies and host pages agree"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T134"],
+          "taskIds": [
+            "T134"
+          ],
           "r": "R406",
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Approval events over events/stream and signed webhook delivery with tool/status filters, exact schema fields, no note/argument/secret leakage, reconnect/resume, slow-stream overflow and failed-webhook reporting; shipped in round 36 third delivery",
-          "tests": ["real OOB approval.requested and approval.decided arrive as live events/stream frames and signed webhooks", "tool/status filters separate approved and rejected decisions; unmatched filters deliver nothing on stream and webhook", "stream data and webhook bodies carry only approval schema fields; canary in memory key/value and decision note never leaks", "approval stream reconnect resumes backlog then live via cursor and Last-Event-ID", "unread slow stream does not block a healthy stream; reconnect past the trimmed buffer reports truncated and skips the oldest event", "410 receiver ends in one failed subscription state with HTTP 410, three logged http_error attempts, while the healthy approval webhook receives the event"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
+          "tests": [
+            "real OOB approval.requested and approval.decided arrive as live events/stream frames and signed webhooks",
+            "tool/status filters separate approved and rejected decisions; unmatched filters deliver nothing on stream and webhook",
+            "stream data and webhook bodies carry only approval schema fields; canary in memory key/value and decision note never leaks",
+            "approval stream reconnect resumes backlog then live via cursor and Last-Event-ID",
+            "unread slow stream does not block a healthy stream; reconnect past the trimmed buffer reports truncated and skips the oldest event",
+            "410 receiver ends in one failed subscription state with HTTP 410, three logged http_error attempts, while the healthy approval webhook receives the event"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd console && npm run build",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan",
+            "cd console && npm run i18n:gate"
+          ]
         },
         {
-          "taskIds": ["T135"],
+          "taskIds": [
+            "T135"
+          ],
           "r": "R407",
           "class": "evidence/docs",
           "planned": true,
           "status": "planned",
           "summary": "Host capability addendum refresh for December live tool-list, Events beta and app-only tool changes with dated sources and host issues",
-          "tests": ["20 host rows keep 8 columns", "dated sources cite Goose, VS Code #349603 and Cursor", "sampling stays off by default", "no host count or setup default change"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "tests": [
+            "20 host rows keep 8 columns",
+            "dated sources cite Goose, VS Code #349603 and Cursor",
+            "sampling stays off by default",
+            "no host count or setup default change"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
-                {
-          "taskIds": ["T136"],
+        {
+          "taskIds": [
+            "T136"
+          ],
           "r": "R408",
           "class": "process/CI",
           "planned": true,
@@ -425,39 +1400,61 @@
             "no workflow job added while D15 is open",
             "a row marked resolved without implementation and test evidence is rejected"
           ],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T137"],
+          "taskIds": [
+            "T137"
+          ],
           "r": "R409",
           "class": "metadata/adopt",
           "planned": false,
           "status": "owner_decision",
           "ownerDecision": true,
           "summary": "Owner decision D4/D10/D29/D30/D33: publish npm package and MCP Registry entry",
-          "tests": ["owner decision recorded before build", "no publish without explicit owner approval"],
+          "tests": [
+            "owner decision recorded before build",
+            "no publish without explicit owner approval"
+          ],
           "gates": []
         },
         {
-          "taskIds": ["T138"],
+          "taskIds": [
+            "T138"
+          ],
           "r": "R410",
           "class": "metadata/adopt",
           "planned": false,
           "status": "owner_decision",
           "ownerDecision": true,
           "summary": "Owner decision D6: implement SEP-3635 file uploads/downloads after the experimental contract stabilizes",
-          "tests": ["owner decision recorded before build", "no file-upload work on the draft wire"],
+          "tests": [
+            "owner decision recorded before build",
+            "no file-upload work on the draft wire"
+          ],
           "gates": []
         },
         {
-          "taskIds": ["T139"],
+          "taskIds": [
+            "T139"
+          ],
           "r": "R411",
           "class": "metadata/adopt",
           "planned": false,
           "status": "owner_decision",
           "ownerDecision": true,
           "summary": "Owner decision D36/D37: per-user OAuth and per-user app connectors for shared gateways",
-          "tests": ["owner decision recorded before build", "no path B tenant or credential change"],
+          "tests": [
+            "owner decision recorded before build",
+            "no path B tenant or credential change"
+          ],
           "gates": []
         }
       ],
@@ -470,27 +1467,66 @@
       "landed": 7,
       "tasks": [
         {
-          "taskIds": ["T140"],
+          "taskIds": [
+            "T140"
+          ],
           "r": "R412",
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Untrusted boundary for local command, test and git outputs: git_status, git_diff, git_log, test_detect, test_run, test_failures, test_rerun_failed, sandbox_exec, sandbox_run and sandbox_vm_eval sanitized and marked; shipped in round 37 first delivery",
-          "tests": ["all ten command, test and git output tools are in the external-content list", "JSON outputs keep keys and add one compact _untrustedContent marker with source and hash", "plain text outputs append one UNTRUSTED_CONTENT marker at the last line", "injection phrases, fake tool headers and [SYSTEM] labels are neutralised in command, test and git output", "end-to-end sandbox_exec and test_run outputs carry source sandbox_exec and test_run", "382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
+          "tests": [
+            "all ten command, test and git output tools are in the external-content list",
+            "JSON outputs keep keys and add one compact _untrustedContent marker with source and hash",
+            "plain text outputs append one UNTRUSTED_CONTENT marker at the last line",
+            "injection phrases, fake tool headers and [SYSTEM] labels are neutralised in command, test and git output",
+            "end-to-end sandbox_exec and test_run outputs carry source sandbox_exec and test_run",
+            "382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd console && npm run build",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan",
+            "cd console && npm run i18n:gate"
+          ]
         },
         {
-          "taskIds": ["T141"],
+          "taskIds": [
+            "T141"
+          ],
           "r": "R413",
           "class": "guard/test",
           "planned": true,
           "status": "landed",
           "summary": "Untrusted boundary for stored trace, interaction-log and outcome query outputs: trace_query, interaction_log_query and outcome_query sanitised and marked; shipped in round 37 second delivery",
-          "tests": ["all three stored query tools are in the external-content list", "one compact _untrustedContent marker with dataOnly, source and 64-hex hash per result", "plain text output ends with one UNTRUSTED_CONTENT marker line", "end-to-end trace_query keeps event keys/order and meta while neutralising args", "end-to-end interaction_log_query keeps entry keys/order and memory/partition arrays while neutralising content and argsSummary", "end-to-end outcome_query keeps record/evidence keys/order, summary, failures and nested details while neutralising note and messages", "382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
+          "tests": [
+            "all three stored query tools are in the external-content list",
+            "one compact _untrustedContent marker with dataOnly, source and 64-hex hash per result",
+            "plain text output ends with one UNTRUSTED_CONTENT marker line",
+            "end-to-end trace_query keeps event keys/order and meta while neutralising args",
+            "end-to-end interaction_log_query keeps entry keys/order and memory/partition arrays while neutralising content and argsSummary",
+            "end-to-end outcome_query keeps record/evidence keys/order, summary, failures and nested details while neutralising note and messages",
+            "382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"
+          ],
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd console && npm run build",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan",
+            "cd console && npm run i18n:gate"
+          ]
         },
         {
-          "taskIds": ["T142"],
+          "taskIds": [
+            "T142"
+          ],
           "r": "R414",
           "class": "guard/test",
           "planned": true,
@@ -504,10 +1540,21 @@
             "a second upstream and cursor/link follow-ups never carry another upstream's credential",
             "382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"
           ],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd console && npm run build",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan",
+            "cd console && npm run i18n:gate"
+          ]
         },
         {
-          "taskIds": ["T143"],
+          "taskIds": [
+            "T143"
+          ],
           "r": "R415",
           "class": "guard/test",
           "planned": true,
@@ -518,10 +1565,19 @@
             "no navigation action bypasses host approval: no location, window.open, anchor, form, meta refresh or history navigation in view HTML; a host advertising downloadFile/openLinks receives only initialize, initialized and read-only tools/call, never ui/open-link or ui/download-file",
             "host without approval capability receives no file action: hostCapabilities {} receives no ui/download-file or ui/open-link after a hostile tool result; view API exposes no downloadFile, download or openLink; 382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"
           ],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T144"],
+          "taskIds": [
+            "T144"
+          ],
           "r": "R416",
           "class": "process/CI",
           "planned": true,
@@ -534,10 +1590,19 @@
             "no workflow job added while D15 is open",
             "parser rejects a PR #521 row with a wrong date or missing row"
           ],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T145"],
+          "taskIds": [
+            "T145"
+          ],
           "r": "R417",
           "class": "evidence/docs",
           "planned": true,
@@ -548,10 +1613,19 @@
             "offline doc check fails when the advisory id or the 'Inspector 2.20.0 or newer is the minimum safe version' sentence is removed",
             "20 hosts, host ids, matrix rows, doctor output, setup defaults, 382 tools in 52 groups, 88 suites and verify:docs links and anchors stay unchanged"
           ],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T146"],
+          "taskIds": [
+            "T146"
+          ],
           "r": "R418",
           "class": "metadata/adopt",
           "planned": true,
@@ -564,43 +1638,67 @@
             "host matrix and host page agree; 20 hosts, host ids and setup defaults stay unchanged",
             "PR #521 watch row date is fixed to the real API updated_at 2026-12-20 in doc, JSON and parser test"
           ],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "gates": [
+            "cd console && npm test",
+            "cd console && npm run lint",
+            "cd agent-env-mcp-server && npm run verify:docs",
+            "npm run check:facts",
+            "cd console && npm run verify:generated",
+            "cd console && npm run security:scan"
+          ]
         },
         {
-          "taskIds": ["T147"],
+          "taskIds": [
+            "T147"
+          ],
           "r": "R419",
           "class": "metadata/adopt",
           "planned": false,
           "status": "owner_decision",
           "ownerDecision": true,
           "summary": "Owner decision D23: call statements (SEP-9997, Agents IG #31, conformance #640) signing key, storage and audit policy",
-          "tests": ["owner decision recorded before build", "no call-statement key or wire behavior without explicit approval"],
+          "tests": [
+            "owner decision recorded before build",
+            "no call-statement key or wire behavior without explicit approval"
+          ],
           "gates": []
         },
         {
-          "taskIds": ["T148"],
+          "taskIds": [
+            "T148"
+          ],
           "r": "R420",
           "class": "metadata/adopt",
           "planned": false,
           "status": "owner_decision",
           "ownerDecision": true,
           "summary": "Owner decision D38: upstream MCP OAuth client with pinned issuer/authorization server and endpoint allowlist",
-          "tests": ["owner decision recorded before build", "no upstream OAuth or credential storage change without explicit approval"],
+          "tests": [
+            "owner decision recorded before build",
+            "no upstream OAuth or credential storage change without explicit approval"
+          ],
           "gates": []
         },
         {
-          "taskIds": ["T149"],
+          "taskIds": [
+            "T149"
+          ],
           "r": "R421",
           "class": "metadata/adopt",
           "planned": false,
           "status": "owner_decision",
           "ownerDecision": true,
           "summary": "Owner decision D39: allow MCP App views external links or file downloads with per-action host approval",
-          "tests": ["owner decision recorded before build", "no view download or external-link action without explicit approval"],
+          "tests": [
+            "owner decision recorded before build",
+            "no view download or external-link action without explicit approval"
+          ],
           "gates": []
         }
       ],
-      "fixes": ["R417"],
+      "fixes": [
+        "R417"
+      ],
       "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted), T141/R413 in the second delivery (stored trace, interaction-log and outcome query outputs marked untrusted), T142/R414 in the third delivery (offline guard for upstream federation exact URL binding, redirect refusal, no OAuth discovery fetch and no credential forwarding), T143/R415 in the fourth delivery (MCP Apps view action guard: no download-file or openLink action, no navigation bypass and no file action for a host without approval capability), T144/R416 in the fifth delivery (Events conformance PR #521 watch row in the watchlist doc and JSON, with a deterministic parser check that pins the PR title, link and real updated date 2026-12-20 and keeps the one-entry 0.2.0 baseline and no workflow job while D15 is open), T145/R417 in the sixth delivery (dated Inspector GHSA-pm8r-w6jq-59hg advisory guidance with affected range, 2.20.0 fix and minimum safe version in the security and host docs, plus an offline doc check that fails if the id or 2.20.0 minimum disappears), and T146/R418 in the seventh delivery (Claude Code 2.1.353 operator notes in the matrix row, doctor advice and host page: mcp_tool hooks disconnect by default with \"onFailure\": \"continue\" as the opt-out, and /mcp sign-in confirmation default; PR #521 watch row date fixed to the real API updated_at 2026-12-20). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change. R417b follow-up fixed the R417-observed p95 CI flake: 50-client trials raised 15 -> 45 split across 3 fresh latency processes (15 each) and excluded warm-up 300 -> 600 calls per level, median of all trials kept against the unchanged 5% limit and 247.21 ms baseline; proof console/docs/proof/r417b-p95-steady.md."
     },
     {
@@ -845,7 +1943,9 @@
           "gates": []
         }
       ],
-      "fixes": ["R423"],
+      "fixes": [
+        "R423"
+      ],
       "notes": "Round 38 is planned from console/docs/research/round38-2026-12.md after round 37 closed (T146/R418 landed upstream; owner decisions open). 10 tasks T150-T159 (R422-R431): 7 planned build-queue tasks T150-T156 and 3 owner-decision tasks T157-T159 (D4/D10 publish, D40 memory egress, D23 call statements) kept out of the build queue with planned=false and status owner_decision. T150/R422 landed in the round 38 first delivery (negative PKCE authorization request checks from conformance PR #641 in the existing oauth-discovery suite; no product defect found, no product code change). T152/R424 landed in the second delivery (Events Mcp-Name minimum client SDK 2.6.0 dated note in events.md and client-compatibility.md with an offline doc check in the existing events-extension suite; no product code change). T154/R426 landed in the fourth delivery (Connected but no tools checklist in self-setup.md with five causes, doctor coverage limits, gateway profile pointer and dated sources, plus an offline doc check in the existing site-start-data suite; no product code change). T151/R423 landed in the third delivery: audited all 382 tools against @ai-sdk/mcp 2.0.120 (readOnlyHint === true || idempotentHint === true), fixed repeated memory_set append to return duplicate without writing, pinned exact annotation keys, rule parity, generated Retry safety text, counts and side-effect guards in tool-surface.test.ts and failure-recovery.test.ts, and recorded six manifest-frozen annotation exceptions for the next release decision (workflow_dojo_routing_flowchart, mcp_fleet_health_probe, mcp_fleet_heartbeat_poll, ai_complete, ai_provider_test, mcp_apps_status). T153/R425 landed in the fifth delivery (dated per-host skills availability table in host-capabilities.md with project skill folders and Skills over MCP values for all 20 hosts, matching host pages and matrix Skills column, Claude Code 2.1.353 GA, OpenCode 2.6.0 server skills by default, Codex 0.179.0 local skills, VS Code Skills over MCP partial; offline host-smoke check rejects an undated support claim or a matrix/host page disagreement; no host or setup default change). T155/R427 landed in the sixth delivery: all eight MCP Apps views save opt-in versioned scroll state through ui/set-view-state only when hostCapabilities.viewState is advertised (2048-byte local cap limited by host maxBytes, readOnly never saved), restore it from hostContext.viewState and treat it as untrusted (corrupt/foreign ignored, no support keeps today's behaviour), and nine real tools callable with {} declare _meta.ui.entrypoints [{type:global}] while mcp_apps_diff and knowledge_context declare none; offline checks are in mcp-apps.test.ts. Classes: 2 guard/test (T150, T151), 1 evidence/docs (T152), 4 metadata/adopt (T153-T156); evidence/docs + process/CI total 1. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change. T156/R428 landed in the seventh delivery (read-only stale workspace path hints on memory_get and memory_search for backticked workspace paths: stale flag plus one plain sentence naming the nearest current path from same-name same-size/SHA-256 content or a local git rename, or saying the stored path is gone with value/snippet kept; memory_set refreshes the stored path on re-save; offline temp-workspace tests in state.test.ts cover moved, gone, fresh, re-save, different-content same-name and git rename; no new tool, ranking change, vector/index, corpus, frozen-set or threshold change)."
     },
     {
@@ -854,7 +1954,9 @@
       "landed": 2,
       "tasks": [
         {
-          "taskIds": ["T160"],
+          "taskIds": [
+            "T160"
+          ],
           "r": "R433",
           "class": "guard/test",
           "planned": true,
@@ -875,7 +1977,9 @@
           ]
         },
         {
-          "taskIds": ["T161"],
+          "taskIds": [
+            "T161"
+          ],
           "r": "R434",
           "class": "metadata/adopt",
           "planned": true,
@@ -896,7 +2000,9 @@
           ]
         },
         {
-          "taskIds": ["T162"],
+          "taskIds": [
+            "T162"
+          ],
           "r": "R435",
           "class": "metadata/adopt",
           "planned": true,
@@ -917,7 +2023,9 @@
           ]
         },
         {
-          "taskIds": ["T163"],
+          "taskIds": [
+            "T163"
+          ],
           "r": "R436",
           "class": "guard/test",
           "planned": true,
@@ -938,7 +2046,9 @@
           ]
         },
         {
-          "taskIds": ["T164"],
+          "taskIds": [
+            "T164"
+          ],
           "r": "R437",
           "class": "metadata/adopt",
           "planned": true,
@@ -959,7 +2069,9 @@
           ]
         },
         {
-          "taskIds": ["T165"],
+          "taskIds": [
+            "T165"
+          ],
           "r": "R438",
           "class": "metadata/adopt",
           "planned": true,
@@ -980,7 +2092,9 @@
           ]
         },
         {
-          "taskIds": ["T166"],
+          "taskIds": [
+            "T166"
+          ],
           "r": "R439",
           "class": "process/CI",
           "planned": true,
@@ -1001,7 +2115,9 @@
           ]
         },
         {
-          "taskIds": ["T167"],
+          "taskIds": [
+            "T167"
+          ],
           "r": "R440",
           "class": "guard/test",
           "planned": true,
@@ -1022,7 +2138,9 @@
           ]
         },
         {
-          "taskIds": ["T168"],
+          "taskIds": [
+            "T168"
+          ],
           "r": "R441",
           "class": "guard/test",
           "planned": true,
@@ -1043,7 +2161,9 @@
           ]
         },
         {
-          "taskIds": ["T169"],
+          "taskIds": [
+            "T169"
+          ],
           "r": "R442",
           "class": "metadata/adopt",
           "planned": true,
@@ -1064,7 +2184,9 @@
           ]
         },
         {
-          "taskIds": ["T170"],
+          "taskIds": [
+            "T170"
+          ],
           "r": "R443",
           "class": "evidence/docs",
           "planned": true,
@@ -1085,7 +2207,9 @@
           ]
         },
         {
-          "taskIds": ["T171"],
+          "taskIds": [
+            "T171"
+          ],
           "r": "R444",
           "class": "metadata/adopt",
           "planned": true,
@@ -1106,7 +2230,9 @@
           ]
         },
         {
-          "taskIds": ["T172"],
+          "taskIds": [
+            "T172"
+          ],
           "r": "R445",
           "class": "metadata/adopt",
           "planned": false,
@@ -1120,13 +2246,15 @@
           "gates": []
         }
       ],
-      "fixes": ["R441"],
+      "fixes": [
+        "R441"
+      ],
       "notes": "Round 39 research is recorded in console/docs/research/round39-2026-12.md (sources read 2026-12-22; starting main 61ad347e). T168/R441 landed in the round 39 first delivery: unexpected /mcp tool handler and route exceptions return generic JSON-RPC -32603 Internal server error with a 16-character hex correlation id in error.data.correlationId, the full redacted error with the same id stays in the server log, and intentional validation, not-found, auth, rate-limit and -32020 header-mismatch errors keep their codes and messages; offline section 17 in console/tests/transport-conformance.test.ts covers both transports, thrown string and thrown non-Error object cases, no new tool, and no tools/list, version, host, profile, suite-count, threshold or prefix-hash change. Proof: console/docs/proof/r441-safe-error-detail.md. 13 candidates T160-T172 (R433-R445): 12 build-queue tasks T160-T171 with planned=true and status planned (the existing schema has no queued status), and 1 owner decision T172/R445 with planned=false and status owner_decision. Classes: 4 guard/test (T160, T163, T167, T168), 6 metadata/adopt planned (T161, T162, T164, T165, T169, T171), 1 process/CI (T166), 1 evidence/docs (T170) plus the metadata/adopt owner decision T172; evidence/docs + process/CI total 2, within the loop cap. No task landed in the research delivery; T168/R441 later landed in the first delivery. Parallel-safety notes: T167 is held out with the vector engine owner and must not edit vector engine files, frozen recall set or thresholds; T164 touches tools/list bytes, surface snapshot and all 7 prefix hashes and needs an owner decision; T166 touches the site workflow; T160 and T168 touch the /mcp transport path; all other tasks are docs or read-only checks. The round-38 tracking row R446 was added for the red Memory recall gate from R408 vector work with planned=false and status in_progress; it was renumbered from R432 to avoid the upstream R432 security medium triage entry; existing round-38 rows were not changed. T163/R436 landed in the first delivery: read-only host-schema scan over the real 382-tool wire surface with generated console/docs/host-schema-scan.md (26 propertyNames tools/27 occurrences, 29 anyOf tools/49 occurrences, 0 oneOf/allOf/$ref, 3 pattern tools, open-ended objects 26/27, depth 9 in goal_create and goal_update, largest schema 4,616 bytes in continuous_improvement_experiment), dated host-limit table with URLs read 2026-12-22 and unknown cells, safe rewrite candidates not applied, report pin in existing tool-surface.test.ts (88 suites stay 88), host-capabilities schema-compatibility section, one CHANGELOG line and proof r436-host-schema-scan.md; no tools/list byte, schema, description, snapshot, prefix hash, tool count, host count, profile count, suite count, version or frozen recall set change. No version, tool count, host count, profile count, suite count, threshold, prefix hash, workflow, deploy setting or frozen recall set change."
     },
     {
       "round": 40,
       "planned": 12,
-      "landed": 1,
+      "landed": 2,
       "tasks": [
         {
           "taskIds": [
@@ -1135,7 +2263,7 @@
           "r": "R448",
           "class": "metadata/adopt",
           "planned": true,
-          "status": "planned",
+          "status": "landed",
           "summary": "Browser performance trace and network/console diagnostics in browser group: add browser_performance (trace start/stop/analyze, LCP/INP/CLS insights) and browser_network (requests, console messages) on existing local Chromium CDP sessions; adds 2 tools",
           "tests": [
             "browser_performance returns measured trace insights and can save the raw trace",
@@ -1457,7 +2585,7 @@
         }
       ],
       "fixes": [],
-      "notes": "Round 40 competitive research is recorded in console/docs/research/round40-2026-12.md (sources read 2026-12-22; starting main 7256afa5). 15 candidates T173-T187 (R448-R462): 12 build-queue tasks T173-T184 with planned=true and status planned, and 3 owner decisions T185-T187 with planned=false and status owner_decision. R447/T172 were already used on main, so this round starts at T173/R448. Classes in the build queue: 4 guard/test (T176, T178, T181, T183) and 8 metadata/adopt (T173, T174, T175, T177, T179, T180, T182, T184); the 3 owner decisions are metadata/adopt (T185-T187); no evidence/docs or process/CI rows. Estimated registry growth if all planned tasks land: about 9 MCP tools (382 to about 391) in existing groups, with 5 planned tasks changing no tool (T175, T176, T178, T180, T184). Parallel-safety: T173, T174, T175, T176, T177, T180, T181, T182 and T183 touch tools/list bytes, surface snapshot and 7 prefix hashes and need a deliberate surface re-pin; T179 and T187 touch memory and are held out with the memory/vector chat; T178 and T184 are safe in parallel; owner decisions T185 and T186 touch tools/list only if approved. No version, tool count today, host count, profile count, suite count, threshold, prefix hash, budget, gate, workflow or site change in this delivery; existing rows were not changed."
+      "notes": "Round 40 competitive research is recorded in console/docs/research/round40-2026-12.md (sources read 2026-12-22; starting main 7256afa5). 15 candidates T173-T187 (R448-R462): 12 build-queue tasks T173-T184 with planned=true and status planned, and 3 owner decisions T185-T187 with planned=false and status owner_decision. R447/T172 were already used on main, so this round starts at T173/R448. Classes in the build queue: 4 guard/test (T176, T178, T181, T183) and 8 metadata/adopt (T173, T174, T175, T177, T179, T180, T182, T184); the 3 owner decisions are metadata/adopt (T185-T187); no evidence/docs or process/CI rows. Estimated registry growth if all planned tasks land: about 9 MCP tools (382 to about 391) in existing groups, with 5 planned tasks changing no tool (T175, T176, T178, T180, T184). Parallel-safety: T173, T174, T175, T176, T177, T180, T181, T182 and T183 touch tools/list bytes, surface snapshot and 7 prefix hashes and need a deliberate surface re-pin; T179 and T187 touch memory and are held out with the memory/vector chat; T178 and T184 are safe in parallel; owner decisions T185 and T186 touch tools/list only if approved. No version, tool count today, host count, profile count, suite count, threshold, prefix hash, budget, gate, workflow or site change in this delivery; existing rows were not changed. T173/R448 landed in the first delivery: browser_performance and browser_network added in the browser group (384 tools in 52 groups, gateway stays 5, 88 suites and 0.1.75 unchanged), with raw trace artifact spill, redaction, pagination/filter bounds, strict schemas, offline tests in console/tests/browser-probe.test.ts, regenerated snapshot/profile token cost/surface pin/prefix hashes/site facts, one CHANGELOG entry and proof console/docs/proof/r448-browser-tools.md."
     }
   ]
 }

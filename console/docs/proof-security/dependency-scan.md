@@ -15,8 +15,8 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 395 |
-| Source lines scanned | 198553 |
+| Source files scanned | 396 |
+| Source lines scanned | 199584 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 126 |
 | `shell: false` occurrences | 28 |
@@ -89,7 +89,7 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/fsevents` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
 | plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:68,102` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:428` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:429` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/config.ts:450` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/container-doctor.ts:65` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts:432` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -162,15 +162,15 @@ of behaviour with a reason, never a blocklist by tool name or ID.
 
 | Surface | Scanned | Blocking | Warnings |
 | --- | ---: | ---: | ---: |
-| Tool descriptions | 382 | 0 | 0 |
+| Tool descriptions | 384 | 0 | 0 |
 | Skill texts | 7 | 0 | 0 |
 | Bridge-pinned tools | 0 | 0 | 0 |
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`).
 
-- Tool descriptions digest: `b27c08bea2dd94fc1cbee4cbc3f5cc1d704449809a77f41764f385eeb6117713`
-- Skill texts digest: `a3cb3dee621cc4b2e57ea5cb15204cc4d87cf9ef9bfe9819b21954cb318e7355`
+- Tool descriptions digest: `425222536b2c13f8ffa1151cc9bf50a2af075f0eca140c9033c50055ebb0055e`
+- Skill texts digest: `364d5aa939af17649abca17156084b1476abd327f0f387fd548571a3466396f7`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface
 - Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)

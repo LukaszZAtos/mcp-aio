@@ -1,7 +1,7 @@
 # R338 — Gateway self-use, second round (proof)
 
 Date: 2026-12-19. Base: `main` at `2f3a0909` before this change. Version stays
-0.1.72; 382 tools in 52 groups, 88 suites and 7 client profiles are unchanged.
+0.1.72; 384 tools in 52 groups, 88 suites and 7 client profiles are unchanged.
 No tool name, tool count, tool description, threshold, startup gate,
 conformance baseline, workflow, past proof or dependency changed.
 

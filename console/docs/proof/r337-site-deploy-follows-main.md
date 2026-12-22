@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Started from `main` at `20f4d6cc` after
 `git pull --rebase origin main`; other chats' changes were kept. No version
-bump; 382 tools in 52 groups, 88 suites, 7 client profiles, 6 languages. No
+bump; 384 tools in 52 groups, 88 suites, 7 client profiles, 6 languages. No
 site design, page content, tool, count, threshold, Lighthouse budget or past
 proof was changed. Version stays 0.1.72 and the new CHANGELOG entry is under
 `## 0.1.72`.
@@ -83,7 +83,7 @@ whenever production lagged behind `main`:
 | `GITHUB_TOKEN=dry-run-token node scripts/deploy-site.mjs` | expected FAIL (exit 1): prints `BLOCKED` and missing Freebuff Sites production deploy permission |
 | mock live-page wait test | PASS: `--wait-for-live` picked the matching build on attempt 2; missing meta still failed; default one-fetch mismatch still failed |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS: 29 files, 171 links, 59 anchors, every link/anchor/number matches |
-| `MCP_AIO_DIR=. npm run check:facts` | PASS: 0.1.72, 382 tools / 52 groups / 88 suites / 7 profiles; generated data fresh |
+| `MCP_AIO_DIR=. npm run check:facts` | PASS: 0.1.72, 384 tools / 52 groups / 88 suites / 7 profiles; generated data fresh |
 | `cd console && npm run verify:generated` | PASS: 6/6 artifacts fresh |
 | `cd console && npm test` | PASS (exit 0): full suite completed through `context-ci-hook.test.ts: ok` on the rebased tree |
 | `git diff --check` | PASS |

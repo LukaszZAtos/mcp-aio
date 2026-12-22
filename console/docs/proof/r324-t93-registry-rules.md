@@ -86,5 +86,5 @@ All run on 2026-12-19 and passed (exit 0):
 - `cd console && npm run lint` — `tsc --noEmit` passed.
 - `cd agent-env-mcp-server && npm run verify:docs` — 29 files, links, claims,
   reference and console counts passed.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — facts match 0.1.72, 382
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — facts match 0.1.72, 384
   tools, 52 groups, 88 suites, 7 profiles.

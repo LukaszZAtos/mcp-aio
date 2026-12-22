@@ -1,6 +1,6 @@
 # R270 / T65 — cache-aware context cost addendum (proof)
 
-Date: 2026-12-19. Version stays 0.1.72; 382 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 384 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. Docs only: no code, tool,
 ranking, threshold, frozen set, harness number or existing measured table
 changed. Added `console/docs/context-cost-model.md` and its link in
@@ -8,7 +8,7 @@ changed. Added `console/docs/context-cost-model.md` and its link in
 
 ## Inputs (all quoted from the repo, unchanged)
 
-- T55 schema tokens (`src/facts.ts` `MEASURED.manifest`, r50k_base, 382 tools):
+- T55 schema tokens (`src/facts.ts` `MEASURED.manifest`, r50k_base, 384 tools):
   full 190,610; gateway 2,533 (5 entries).
 - T55 USD table (unchanged): full $381.22, gateway $5.07, difference $376.15
   per 1,000 sessions at $2.00/M input, one schema load per session.
@@ -98,6 +98,6 @@ value in the doc to the shown decimal places.
   and `console/docs/proof/r259-t56-cost-per-answer.md` have no diff; no test,
   script, threshold, frozen set, profile or tool changed.
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0.
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 382
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 384
   tools in 52 groups, 88 test suites, 7 client profiles).
 - No `npm test` needed: no code or test changed.

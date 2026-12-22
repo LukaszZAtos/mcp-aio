@@ -7,7 +7,7 @@
 */
 export const FACTS = {
   version: '0.1.75',
-  tools: 382,
+  tools: 384,
   groups: 52,
   hosts: 20,
   suites: 88,
@@ -49,7 +49,7 @@ export const PROTECTIONS = {
   Tool-selection accuracy is the R2 run in console/docs/proof-agent-ux/surface.md
   (15 Dec 2026, commit a051114). The registry lists 385 entries in 52 groups
   because three tools (agent_inbox, agent_command_ack, agent_command_result)
-  sit in two groups, so the full profile answers with 382 distinct tools.
+  sit in two groups, so the full profile answers with 384 distinct tools.
   `resultCap` and `embedding` are defaults read from
   console/agent-env-mcp-server/src/config.ts. CI is not pinned here: the page
   says only that the suites run on every push to main.
@@ -64,7 +64,7 @@ export const MEASURED = {
     orchestrator: { tools: 57, tokens: 32535 },
     research: { tools: 180, tokens: 89258 },
     ops: { tools: 227, tokens: 113439 },
-    full: { tools: 382, tokens: 190601 },
+    full: { tools: 384, tokens: 188786 },
   },
   selection: {
     ref: 'a051114',

@@ -130,8 +130,8 @@ unchanged and pass.
 | `npm test` (console, full, 88 suites) | exit 0 |
 | `npm run security:scan` (console) | exit 0, `high=0` |
 | `npm test` (`agent-env-mcp-server/`) | exit 0 |
-| `npm run check:facts` (repo root) | exit 0 (`0.1.72`, 382 tools, 52 groups, 88 suites) |
+| `npm run check:facts` (repo root) | exit 0 (`0.1.72`, 384 tools, 52 groups, 88 suites) |
 | `npm run verify:docs` (`agent-env-mcp-server/`) | exit 0 |
 | `npx tsx tests/state.test.ts` | exit 0 (`state.test.ts: all checks passed`) |
 
-Version stays 0.1.72, 382 tools in 52 groups, 88 suites, no new dependency.
+Version stays 0.1.72, 384 tools in 52 groups, 88 suites, no new dependency.

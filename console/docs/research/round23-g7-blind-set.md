@@ -21,7 +21,7 @@ Run from `console/`:
 npx tsx scripts/agent-ux-r221-blind.mts
 ```
 
-Catalog: 382 tools in 52 groups, 7 profiles; version 0.1.72.
+Catalog: 384 tools in 52 groups, 7 profiles; version 0.1.72.
 
 ## First-run result (blind baseline)
 

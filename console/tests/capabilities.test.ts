@@ -229,7 +229,7 @@ async function main(): Promise<void> {
   ) as { profiles: { full: { tools: Array<{ name: string; description?: string }> } } }
   const snapshotTools = new Set(snapshot.profiles.full.tools.map((tool) => tool.name))
   const mapTools = new Set(allCapabilityTools())
-  assert.equal(snapshotTools.size, 382, 'the full snapshot must list 382 tools')
+  assert.equal(snapshotTools.size, 384, 'the full snapshot must list 384 tools')
   for (const tool of mapTools) {
     assert.ok(snapshotTools.has(tool), `capability map lists "${tool}", which is missing from the snapshot`)
   }

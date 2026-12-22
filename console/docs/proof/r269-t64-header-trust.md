@@ -1,6 +1,6 @@
 # R269 / T64 — request-header trust matrix (Host, X-Forwarded-*, Forwarded, X-Devin-*, Origin, User-Agent)
 
-Date: 2026-12-19. Version stays 0.1.72; 382 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 384 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No new tool, route, auth
 default, allowlist entry, threshold, ranking, frozen set or host count changed.
 
@@ -120,7 +120,7 @@ From `console/`:
   is committed with this proof.
 - `cd ../agent-env-mcp-server && npm run verify:docs` → exit 0.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repo root → exit 0:
-  `facts match: 0.1.72 with 382 tools in 52 groups, 88 test suites, 7 client
+  `facts match: 0.1.72 with 384 tools in 52 groups, 88 test suites, 7 client
   profiles (local checkout)`.
 
 ## Files

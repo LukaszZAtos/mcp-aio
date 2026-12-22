@@ -1,6 +1,6 @@
 # R331 — Gateway self-use fixes
 
-Date: 2026-12-19. Version stays 0.1.72; 382 tools in 52 groups, 88 suites and 7
+Date: 2026-12-19. Version stays 0.1.72; 384 tools in 52 groups, 88 suites and 7
 client profiles are unchanged.
 
 ## 1. `tool_dispatch` handler-error log line

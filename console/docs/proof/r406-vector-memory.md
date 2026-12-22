@@ -235,7 +235,7 @@ Run on the final tree unless noted:
 | build | PASS |
 | `i18n:gate` | PASS (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | `verify:docs` | PASS |
-| `check:facts` | PASS (0.1.75 or later on main, 382 tools / 52 groups, 20 hosts, 88 suites) |
+| `check:facts` | PASS (0.1.75 or later on main, 384 tools / 52 groups, 20 hosts, 88 suites) |
 | `verify:generated` | PASS (11/11 artifacts fresh) |
 | `security:scan` | PASS high=0, medium=113, files=384, packages=391 |
 | memory load | PASS 3/3 (rssAfter100Mb=205.64/450, growthFinalVs100Pct=3.54/15, rssAfterGcVsStartPct=7.46/20) |

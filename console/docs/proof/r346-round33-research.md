@@ -74,7 +74,7 @@ Verified on the final tree:
 - `npm test` — exit 0 on the final rebased tree (includes the parallel Codex tests); 88 suites; no new test file was added by R346.
 - `npm run lint` — exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0; includes the R326 task-loop check on the updated JSON and proofs.
-- `npm run check:facts` — exit 0 (0.1.72, 382 tools / 52 groups, 88 suites, 7 profiles).
+- `npm run check:facts` — exit 0 (0.1.72, 384 tools / 52 groups, 88 suites, 7 profiles).
 - `cd console && npm run verify:generated` — exit 0 (6/6 fresh after refreshing `src/build-id.ts` to `a7bed548507018cb` on the rebased tree; measured scan lines 180,919 after rebase).
 - `cd console && npm run security:scan` — exit 0 (high=0, medium=96, files=340, packages=391; `dependency-scan.md` refreshed +55 lines from post-measurement Codex changes).
 - Focused loop-rule check (`checkTaskLoopRules(repoRoot)`) — 0 problems; round 32 planned 5 / landed 5; round 33 planned 5 / landed 0; T106–T110 unique; R345/R347–R350 unique; proof headers consistent.

@@ -1,6 +1,6 @@
 # R260 — CIMD draft-03 gaps: jwks/jwks_uri, private keys, secrets and software_statement
 
-Date: 2026-12-19. Version stays 0.1.72; 382 tools, 52 groups, 88 suites,
+Date: 2026-12-19. Version stays 0.1.72; 384 tools, 52 groups, 88 suites,
 7 profiles, 20 hosts. No default authorization setting, tool, profile,
 threshold or version changed.
 
@@ -77,7 +77,7 @@ Other gates:
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (29 files, 171
   links, all numeric claims match the 382/52/88/7/20 facts).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (`facts match: 0.1.72`,
-  382 tools in 52 groups, 88 test suites, 7 client profiles).
+  384 tools in 52 groups, 88 test suites, 7 client profiles).
 - `cd console && npm run security:scan` — exit 0 (`high=0 medium=82
   files=316 packages=391`); `console/docs/proof-security/dependency-scan.md`
   did not change, so no report refresh was needed.

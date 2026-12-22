@@ -44,12 +44,12 @@
         {
           "name": "unique tool names",
           "ok": true,
-          "detail": "382/382 unique"
+          "detail": "384/384 unique"
         },
         {
           "name": "strict input schemas (object + additionalProperties: false)",
           "ok": true,
-          "detail": "382/382"
+          "detail": "384/384"
         },
         {
           "name": "invalid input rejected before side effect",
@@ -74,7 +74,7 @@
         {
           "name": "tools/list discovery through real client",
           "ok": true,
-          "detail": "382 tools"
+          "detail": "384 tools"
         },
         {
           "name": "call sequence (read note then list)",
@@ -278,7 +278,7 @@
     {
       "metric": "discovery full/gateway token ratio",
       "threshold": ">= 10x",
-      "actual": "58.8x",
+      "actual": "59.2x",
       "ok": true
     },
     {
@@ -509,12 +509,12 @@
     {
       "name": "unique tool names",
       "ok": true,
-      "detail": "382/382 unique"
+      "detail": "384/384 unique"
     },
     {
       "name": "strict input schemas (object + additionalProperties: false)",
       "ok": true,
-      "detail": "382/382"
+      "detail": "384/384"
     },
     {
       "name": "invalid input rejected before side effect",
@@ -536,7 +536,7 @@
     {
       "name": "tools/list discovery through real client",
       "ok": true,
-      "detail": "382 tools"
+      "detail": "384 tools"
     },
     {
       "name": "call sequence (read note then list)",
@@ -1283,7 +1283,7 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 382,
+          "tools": 384,
           "catalogTokens": 122533,
           "top1": 1,
           "top3": 1,
@@ -1331,7 +1331,7 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 382,
+          "tools": 384,
           "catalogTokens": 122533,
           "top1": 0.9,
           "top3": 0.9333,
@@ -2495,7 +2495,7 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 382,
+        "tools": 384,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -3068,12 +3068,12 @@
       "correctToolInvocations": 38,
       "toolQueries": 42,
       "invocationRate": 0.9048,
-      "schemaTokens": 133418,
-      "totalScenarioTokens": 6404641,
-      "avgScenarioTokens": 133430,
-      "maxScenarioTokens": 133444
+      "schemaTokens": 134335,
+      "totalScenarioTokens": 6448657,
+      "avgScenarioTokens": 134347,
+      "maxScenarioTokens": 134361
     },
-    "costRatio": 58.8,
+    "costRatio": 59.2,
     "example": {
       "query": "Check whether anyone has approved my latest changes yet.",
       "searchText": "{\n  \"query\": \"Check whether anyone has approved my latest changes yet.\",\n  \"count\": 1,\n  \"matches\": [\n    {\n      \"name\": \"pr_status\",\n      \"description\": \"Inspect a pull request: state, reviews, conflicts.\"\n    }\n  ],\n  \"missing\": null,\n  \"nearestCategory\": null,\n  \"dropped\": 7\n}",
@@ -3084,9 +3084,9 @@
       "describeTokens": 246
     },
     "gatewayTools": 5,
-    "fullTools": 382,
+    "fullTools": 384,
     "gatewaySchemaTokens": 1876,
-    "fullSchemaTokens": 133418,
+    "fullSchemaTokens": 134335,
     "averageSearchTokens": 92,
     "maxSearchTokens": 194,
     "averageDescribeTokens": 278,

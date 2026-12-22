@@ -8,6 +8,7 @@ import type { Config } from '../config.js'
 import { hostEnv, parseCommandLine } from '../lib/cmdline.js'
 import { ensureDir, resolveInsideReal, slugify } from '../lib/fsx.js'
 import { capText } from '../lib/result.js'
+import { BROWSER_PERF_COLLECT_EXPRESSION, BROWSER_PERF_INIT_SCRIPT, type BrowserPerformanceRaw } from './diagnostics.js'
 import {
   assertSafeBrowserUrl,
   browserInfo,
@@ -665,6 +666,9 @@ export class InteractiveBrowserManager {
       await cdp.send('Runtime.enable')
       await cdp.send('Network.enable')
       await cdp.send('Log.enable').catch(() => undefined)
+      // Install the performance observers before the first navigation so LCP,
+      // CLS, long tasks and event timing see the whole load.
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: BROWSER_PERF_INIT_SCRIPT }).catch(() => undefined)
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width,
         height,
@@ -1457,6 +1461,44 @@ export class InteractiveBrowserManager {
       networkLogs: networkLogs.slice(-limit),
       cookies,
       historyUrls: [...session.historyUrls],
+    }
+  }
+
+  async getSessionDiagnostics(sessionId: string): Promise<{
+    sessionId: string
+    url: string
+    title: string
+    consoleLogs: BrowserConsoleEntry[]
+    networkLogs: BrowserNetworkEntry[]
+    historyUrls: string[]
+  }> {
+    const session = this.getLiveSession(sessionId)
+    return {
+      sessionId: session.id,
+      url: session.url,
+      title: session.title,
+      consoleLogs: [...session.consoleLogs],
+      networkLogs: [...session.networkLogs],
+      historyUrls: [...session.historyUrls],
+    }
+  }
+
+  async collectPerformance(sessionId: string, input: { reload?: boolean; waitMs?: number }): Promise<BrowserPerformanceRaw> {
+    const session = this.getLiveSession(sessionId)
+    const waitMs = Math.max(0, Math.min(Math.floor(input.waitMs ?? 800), 15_000))
+    if (input.reload) {
+      await session.cdp.send('Page.reload', { ignoreCache: false })
+    }
+    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs))
+    try {
+      const raw = await session.cdp.evalJson<string>(BROWSER_PERF_COLLECT_EXPRESSION)
+      const parsed = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : raw
+      return parsed as BrowserPerformanceRaw
+    } catch (error) {
+      throw new BrowserError(
+        `Could not read performance metrics from the page: ${error instanceof Error ? error.message : String(error)}`,
+        'Reload the page with browser_performance reload=true, or open the URL again with browser_navigate.',
+      )
     }
   }
 

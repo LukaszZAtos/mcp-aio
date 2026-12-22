@@ -6,7 +6,7 @@ rebased before push onto `5de051ac` (R280-R284 from other chats). Rebase
 conflicts were only in `console/CHANGELOG.md` (kept all upstream entries above
 the R278 entry) and `console/docs/proof-security/dependency-scan.md`
 (regenerated with `npm run security:scan`; `files=319` after upstream added a
-source file). Version stays 0.1.72; 382 tools in 52 groups, 88 test
+source file). Version stays 0.1.72; 384 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages; standalone package
 `agent-env-mcp-server` stays 0.2.0 = 88 tools / 22 groups.
 Suite: `@modelcontextprotocol/conformance@0.2.0`, package gitHead
@@ -41,7 +41,7 @@ Suite: `@modelcontextprotocol/conformance@0.2.0`, package gitHead
     extension they return the synchronous result). The adapter skips a fixture
     tool that the console's registration cache already replayed on a later
     request.
-  - No fixture tool was added to the 382-tool catalogue. `TASK_TOOLS` and all
+  - No fixture tool was added to the 384-tool catalogue. `TASK_TOOLS` and all
     product code were not changed. No CI gate, threshold, ranking, frozen set,
     profile or version changed. The T66 baseline and the audit helper
     `console/scripts/mcp-conformance-audit.mts` were not edited.
@@ -232,7 +232,7 @@ weakened or modified. Since decision D15 is still open, no CI gate was added.
 | Standard helper with `--expected-failures` | exit 1 on baseline check; entries=27 matched=1 unexpected=1 stale=26; baseline unchanged and needs update |
 | `cd console && npm run lint` | exit 0 (`tsc --noEmit`) |
 | `cd agent-env-mcp-server && npm run verify:docs` from repo root | exit 0 (rerun after this proof was added) |
-| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 (`facts match: 0.1.72`, 382 tools in 52 groups, 88 test suites, 7 client profiles) |
+| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 (`facts match: 0.1.72`, 384 tools in 52 groups, 88 test suites, 7 client profiles) |
 | `cd console && npm run security:scan` | exit 0; `high=0 medium=84 files=319 packages=391`; report regenerated after rebase |
 
 No product code or test changed; `npm test` was not run. `verify:docs` failed

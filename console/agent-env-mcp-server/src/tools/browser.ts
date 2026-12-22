@@ -5,6 +5,12 @@ import { z } from 'zod'
 
 import type { BrowserMacroStep, InteractiveBrowserManager } from '../browser/cdp.js'
 import {
+  analyzeBrowserPerformance,
+  buildBrowserNetworkPage,
+  redactBrowserText,
+  redactBrowserUrl,
+} from '../browser/diagnostics.js'
+import {
   assertSafeBrowserUrl,
   browserInfo,
   BrowserError,
@@ -17,8 +23,9 @@ import {
 } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { ensureDir, PathError, resolveInsideReal, slugify } from '../lib/fsx.js'
-import { capText, describeError, fail, okJson, withResultLimit } from '../lib/result.js'
+import { capText, describeError, fail, okJson, withResultLimit, type ToolTextResult } from '../lib/result.js'
 import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
+import type { ArtifactSpillStore } from '../store/artifacts.js'
 
 interface HttpProbe {
   status: number | null
@@ -96,7 +103,49 @@ const macroStepSchema = z.object({
   waitMs: z.number().int().min(50).max(15_000).optional(),
 })
 
-export function registerBrowserTools(server: McpServer, config: Config, sessions?: InteractiveBrowserManager): void {
+export interface BrowserDiagnosticsDeps {
+  artifacts?: ArtifactSpillStore
+  context?: { sessionId: string; agent: string; ownerId?: string | null }
+}
+
+function resolveBrowserSession(
+  sessions: InteractiveBrowserManager | undefined,
+  requested?: string,
+): { id: string } | { error: ToolTextResult } {
+  if (!sessions) {
+    return {
+      error: fail(
+        'No browser session is attached.',
+        'Start one with browser_session_start first, then pass its sessionId (or omit sessionId when exactly one session is open).',
+      ),
+    }
+  }
+  const trimmed = requested?.trim()
+  if (trimmed) return { id: trimmed }
+  const open = sessions.listSessions()
+  if (open.length === 0) {
+    return {
+      error: fail(
+        'No browser session is attached.',
+        'Start one with browser_session_start({ url: "https://..." }), then call this tool again.',
+      ),
+    }
+  }
+  if (open.length === 1) return { id: open[0]!.id }
+  return {
+    error: fail(
+      `More than one browser session is open (${open.length}).`,
+      'Pass sessionId from browser_sessions_list to choose the page.',
+    ),
+  }
+}
+
+export function registerBrowserTools(
+  server: McpServer,
+  config: Config,
+  sessions?: InteractiveBrowserManager,
+  deps?: BrowserDiagnosticsDeps,
+): void {
   server.registerTool(
     'browser_open',
     {
@@ -221,6 +270,138 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
       } catch (error) {
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error), 'Check that the folder is writable and the URL answers.')
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_performance',
+    {
+      title: 'Measure page performance and Core Web Vitals',
+      description:
+        'Measure Core Web Vitals (LCP, INP, CLS, TTFB), render-blocking resources, largest elements and long tasks on the attached page and return actionable fixes. Use browser_network for requests and console messages; use browser_inspect for page text. Returns metrics, ratings, insights and the raw trace artifact id. Side effects: read-only on the attached browser session.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80).optional().describe('Browser session ID; optional when exactly one session is open'),
+        reload: z.boolean().default(false).describe('Reload the page before measuring so observers capture the full load'),
+        waitMs: z.number().int().min(0).max(15_000).default(800).describe('Settle time after reload or before collecting, in ms'),
+        detail: z.enum(['compact', 'full']).default('compact').describe('compact returns top 5 lists; full returns top 10'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      const resolved = resolveBrowserSession(sessions, args.sessionId)
+      if ('error' in resolved) return resolved.error
+      if (!sessions) {
+        return fail('No browser session is attached.', 'Start one with browser_session_start first.')
+      }
+      try {
+        const raw = await sessions.collectPerformance(resolved.id, { reload: args.reload, waitMs: args.waitMs })
+        const report = analyzeBrowserPerformance(raw, { detail: args.detail })
+        const rawJson = redactBrowserText(JSON.stringify(raw, null, 2))
+        let rawTrace: Record<string, unknown>
+        if (deps?.artifacts) {
+          try {
+            const stored = await deps.artifacts.spill({
+              tool: 'browser_performance',
+              sessionId: deps.context?.sessionId ?? resolved.id,
+              agent: deps.context?.agent ?? 'browser',
+              ownerId: deps.context?.ownerId ?? null,
+              argsPreview: JSON.stringify({ sessionId: resolved.id, reload: args.reload, waitMs: args.waitMs }),
+              content: rawJson,
+              inlineCharsReturned: 0,
+              previewHeadChars: 600,
+              previewTailChars: 200,
+            })
+            const artifact = stored.artifact
+            rawTrace = {
+              saved: true,
+              artifact_id: artifact.id,
+              resource_uri: `agentenv://artifacts/${artifact.id}`,
+              bytes: artifact.totalBytes,
+              lines: artifact.totalLines,
+              sha256: artifact.sha256,
+              read_with: `artifact_read({ artifactId: "${artifact.id}", offsetLine: 1, limitLines: 120 })`,
+            }
+          } catch (error) {
+            rawTrace = { saved: false, reason: describeError(error) }
+          }
+        } else {
+          rawTrace = { saved: false, reason: 'The artifact store is not attached.' }
+        }
+        return withResultLimit(
+          okJson({
+            sessionId: resolved.id,
+            ...report,
+            raw_trace: rawTrace,
+          }),
+          config.maxOutputChars,
+        )
+      } catch (error) {
+        if (error instanceof BrowserError) {
+          const hint = error.hint ?? 'Start a fresh session with browser_session_start and try again.'
+          return fail(error.message, hint)
+        }
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_network',
+    {
+      title: 'List network requests and console messages of a browser session',
+      description:
+        'List network requests (method, URL, status, size, duration, failures) or console messages from the attached browser session, with filtering and cursor pagination. Use browser_performance for Core Web Vitals; use browser_inspect for page text. Returns one page of redacted rows with counts and the next cursor. Side effects: read-only on the attached browser session.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80).optional().describe('Browser session ID; optional when exactly one session is open'),
+        kind: z.enum(['requests', 'console']).default('requests').describe('Return requests or console messages'),
+        filter: z.string().max(200).optional().describe('Case-insensitive text filter on URL, method, type, status or message'),
+        level: z.enum(['all', 'log', 'info', 'warn', 'error', 'debug']).default('all').describe('Console level filter'),
+        failedOnly: z.boolean().default(false).describe('Keep only failed requests and HTTP 4xx/5xx responses'),
+        cursor: cursorField,
+        limit: z.number().int().min(1).max(200).optional().describe('Rows per page, default 50, max 200'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      const resolved = resolveBrowserSession(sessions, args.sessionId)
+      if ('error' in resolved) return resolved.error
+      if (!sessions) {
+        return fail('No browser session is attached.', 'Start one with browser_session_start first.')
+      }
+      try {
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, limit: args.limit },
+          { defaultLimit: 50, maxLimit: 200 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const logs = await sessions.getSessionDiagnostics(resolved.id)
+        const page = buildBrowserNetworkPage({
+          kind: args.kind,
+          requests: logs.networkLogs,
+          console: logs.consoleLogs,
+          filter: args.filter,
+          level: args.level,
+          failedOnly: args.failedOnly,
+          limit: pageArgs.window.limit,
+          offset: pageArgs.window.offset,
+        })
+        return withResultLimit(
+          okJson({
+            sessionId: resolved.id,
+            url: redactBrowserUrl(logs.url),
+            title: redactBrowserText(logs.title),
+            history: logs.historyUrls.slice(-10).map(redactBrowserUrl),
+            ...page,
+          }),
+          config.maxOutputChars,
+        )
+      } catch (error) {
+        if (error instanceof BrowserError) {
+          const hint = error.hint ?? 'Start a fresh session with browser_session_start and try again.'
+          return fail(error.message, hint)
+        }
+        return fail(describeError(error))
       }
     },
   )
