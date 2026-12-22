@@ -286,11 +286,32 @@ Observed limits and honest behaviour in this run:
 Pre-push gates on the final tree: all items in section 2 passed with exit 0
 (including full `npm test`, lint, `verify:docs`, `check:facts`,
 `verify:generated` 18/18 fresh, `security:scan` high=0 with surface pin and
-manifest matching, and `git diff --check`). No version bump, publish, tag or
-deploy was done. `src/hero.generated.json` was refreshed to the final 390-tool/393-entry surface and current commit metadata for the read-only gate checks; the six hero PNGs were not recaptured because site visuals are owned by the site chat (the only console/src diff was a palette-search comment, restored).
+manifest matching, `git diff --check`, and `npm run eval:task-cost` exit 0
+with 15/15 checks). No version bump, publish, tag or deploy was done.
+`src/hero.generated.json` was refreshed to the final 390-tool/393-entry
+surface and current commit metadata for the read-only gate checks; the six
+hero PNGs were not recaptured because site visuals are owned by the site chat
+(the only console/src diff was a palette-search comment, restored).
 
-CI record after push is added below by the follow-up proof commit when the
-GitHub Actions runs finish:
+CI record for pushed HEAD `988e0cf8`:
+
+- CI run `51086669285` — success (all jobs green, including Operator console,
+  Official client interoperability, Dependency and surface scan, Host install
+  matrix, Root site, Documentation claims and Context cost checks).
+- Server startup and memory gate `51086669167` — success.
+- Distribution `51086669315` — success.
+- Site images `51086669427` — success.
+- Lighthouse `51086669381` — success.
+- Site version `51086669385` — failure in `Deploy production site` /
+  `Live site build matches main`; the same workflow failed on the preceding
+  main commit `af9927f7` (run `51066059940`), so this is a pre-existing
+  deployment/environment failure, not an R449 regression.
+
+The earlier commit `9c943ef5` CI run `51078770419` exposed three missed
+non-suite checks; all were fixed in `38de6718` and `988e0cf8`:
+failure-recovery retry count (`safe_read_only` 179 -> 181), Docker parity
+expected tools 388 -> 390, and the stale screenshot gate caused by an
+unintended comment edit in `console/src/lib/palette-search.ts` (restored).
 
 ## 6. What the website should say
 
