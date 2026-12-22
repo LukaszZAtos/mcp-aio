@@ -206,7 +206,10 @@ the same.
 - complete mode returns the full result with `complete: true`,
   `omittedBytes: 0` and the `resource_link`;
 - `http_request` and `code_mode_exec` over the limit use the same envelope and
-  no longer return `preview`/`truncated` cuts;
+  no longer return `preview`/`truncated` cuts; `code_mode_exec` omits a
+  captured `console.log` line that duplicates the returned value from its
+  payload before the limit is applied, so a large returned payload still uses
+  the same complete-or-artifact path and the returned value keeps its type;
 - a second token cannot read or list the artifact, while the operator endpoint
   can;
 - artifact TTL, per-artifact cap, total store cap, safe names and owner-scoped

@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 406 |
-| Source lines scanned | 205320 |
+| Source lines scanned | 205346 |
 | `server.registerTool(` registrations | 271 |
 | `fetch(` call sites | 135 |
 | `shell: false` occurrences | 28 |
@@ -146,7 +146,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/verify-sandbox-container.ts:300` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:403,417,419,789` | node:vm context is used for the JavaScript sandbox. |
-| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:735,745` | node:vm context is used for the JavaScript sandbox. |
+| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:757,767` | node:vm context is used for the JavaScript sandbox. |
 
 ## Dependency notes
 

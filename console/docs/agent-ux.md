@@ -1218,6 +1218,18 @@ profile; the projected result still passes through the existing
 `code_mode_exec` inline result limit (above it the complete text is stored as an
 artifact with a `resource_link`, as in [large-results.md](large-results.md)).
 
+`code_mode_exec` returns an object with `ok`, `result` (or top-level
+`isError`/`data`/`text` for one `mcp.call` envelope), `logs`, `callsCount`, an
+optional `calls` array when two or more calls ran, `durationMs` and an optional
+`logLoss`. The `logs` array captures `console.log`, `console.warn` and
+`console.error` output. When a script prints a value and also returns the same
+value, the payload builder omits the duplicate log line before serialization:
+the returned value appears once in `result` with its original type (string,
+number, boolean, object or array). A print that is the only output stays in
+`logs`, distinct prints stay in order, and a script that returns nothing keeps
+`result: null` and its captured `logs`. The existing inline limit and artifact
+path in [large-results.md](large-results.md) are unchanged.
+
 ## Events: poll with a cursor (R89)
 
 R89 closes gap L2 from the round 11 research. `server/discover` and

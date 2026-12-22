@@ -1089,6 +1089,76 @@ async function main(): Promise<void> {
       }
     }
 
+    // R460: code_mode_exec returns one answer when a script prints and
+    // returns the same value, while keeping print-only, two prints, no return
+    // and large-result artifact behaviour.
+    {
+      const echoString = await call('code_mode_exec', {
+        code: `console.log('R460-ECHO'); return 'R460-ECHO';`,
+      })
+      assert.equal(echoString.isError, false, echoString.text)
+      assert.equal(echoString.json.ok, true)
+      assert.equal(echoString.json.result, 'R460-ECHO', 'R460 returned string keeps its value')
+      assert.deepEqual(echoString.json.logs, [], 'R460 print equal to returned string is not repeated in logs')
+      assert.equal((echoString.text.match(/R460-ECHO/g) ?? []).length, 1, 'R460 echoed value appears once in payload')
+
+      const echoNumber = await call('code_mode_exec', {
+        code: `console.log(42); return 42;`,
+      })
+      assert.equal(echoNumber.isError, false, echoNumber.text)
+      assert.strictEqual(echoNumber.json.result, 42, 'R460 returned number keeps number type')
+      assert.deepEqual(echoNumber.json.logs, [], 'R460 print equal to returned number is not repeated in logs')
+
+      const echoObject = await call('code_mode_exec', {
+        code: `const value = { key: 'R460-OBJ', n: 7 }; console.log(value); return value;`,
+      })
+      assert.equal(echoObject.isError, false, echoObject.text)
+      assert.deepEqual(echoObject.json.result, { key: 'R460-OBJ', n: 7 }, 'R460 returned object keeps its shape and type')
+      assert.deepEqual(echoObject.json.logs, [], 'R460 print equal to returned object is not repeated in logs')
+
+      const distinct = await call('code_mode_exec', {
+        code: `console.log('R460-LOG'); return 'R460-RESULT';`,
+      })
+      assert.equal(distinct.isError, false, distinct.text)
+      assert.equal(distinct.json.result, 'R460-RESULT', 'R460 distinct returned value is kept')
+      assert.deepEqual(distinct.json.logs, ['R460-LOG'], 'R460 distinct printed line is kept')
+
+      const printOnly = await call('code_mode_exec', {
+        code: `console.log('R460-PRINT-ONLY');`,
+      })
+      assert.equal(printOnly.isError, false, printOnly.text)
+      assert.equal(printOnly.json.result, null, 'R460 print-only script keeps null result')
+      assert.deepEqual(printOnly.json.logs, ['R460-PRINT-ONLY'], 'R460 print-only output is captured')
+
+      const twoPrints = await call('code_mode_exec', {
+        code: `console.log('R460-FIRST'); console.log('R460-SECOND');`,
+      })
+      assert.equal(twoPrints.isError, false, twoPrints.text)
+      assert.equal(twoPrints.json.result, null)
+      assert.deepEqual(twoPrints.json.logs, ['R460-FIRST', 'R460-SECOND'], 'R460 two prints keep both lines in order')
+
+      const noReturn = await call('code_mode_exec', {
+        code: `const unused = 1 + 1;`,
+      })
+      assert.equal(noReturn.isError, false, noReturn.text)
+      assert.equal(noReturn.json.result, null, 'R460 script that returns nothing keeps result null')
+      assert.deepEqual(noReturn.json.logs, [], 'R460 script that returns nothing keeps logs empty')
+      assert.equal(noReturn.json.callsCount, 0)
+
+      const largeResult = await call(
+        'code_mode_exec',
+        { code: `return 'R460-HEAD-' + 'x'.repeat(5000) + '-R460-TAIL';` },
+        {},
+        'profile=gateway&maxOutputChars=1000',
+      )
+      assert.equal(largeResult.isError, false, largeResult.text)
+      assert.equal(largeResult.json.spilledToArtifact, true, 'R460 large result still spills to artifact')
+      assert.equal(largeResult.json.complete, false, 'R460 large result keeps incomplete inline envelope')
+      assert.equal(largeResult.json.resourceLink?.type, 'resource_link', 'R460 large result keeps resource_link')
+      assert.match(String(largeResult.json.message ?? ''), /stored as artifact/, 'R460 large result keeps artifact message')
+      console.log('PASS R460 code mode single output: print+return once, print-only captured, two prints, no return and large artifact path')
+    }
+
     console.log('ALL GATEWAY 2.0 TESTS PASSED')
   } finally {
     await stopBackground()

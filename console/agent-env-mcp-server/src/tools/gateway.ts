@@ -108,6 +108,28 @@ function formatLogArg(val: unknown): string {
   }
 }
 
+// R460: a script that both prints and returns the same value must not repeat it
+// in the payload. Compare the rendered log line with the returned value before
+// serialization, keep the returned value in its original type and drop only
+// identical captured log lines.
+function omitLogsDuplicatingResult(logs: string[], result: unknown): string[] {
+  if (result === null || result === undefined) return logs
+  let rendered: string | null = null
+  if (typeof result === 'string') {
+    rendered = result
+  } else {
+    try {
+      const serialized = JSON.stringify(result)
+      rendered = typeof serialized === 'string' ? serialized : null
+    } catch {
+      rendered = null
+    }
+  }
+  if (rendered === null) return logs
+  const kept = logs.filter((line) => line !== rendered)
+  return kept.length === logs.length ? logs : kept
+}
+
 function safeCloneJson(value: unknown): unknown {
   // R86: never cut the code-mode result into a silent preview. The runtime
   // stores the complete payload as an artifact with resource_link when it is
@@ -763,6 +785,10 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         // the top level instead of repeating ok under result. The calls array
         // stays only when two or more calls make it more than a repeat.
         const callEnvelope = asCodeModeCallEnvelope(cloned)
+        const returnedValue = callEnvelope
+          ? (Object.prototype.hasOwnProperty.call(callEnvelope, 'data') ? callEnvelope.data : callEnvelope.text)
+          : cloned
+        const visibleLogs = omitLogsDuplicatingResult(logs, returnedValue)
         const reportedCalls = calls.length >= 2 ? { calls } : {}
         const finalPayload = callEnvelope
           ? {
@@ -770,7 +796,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
               isError: callEnvelope.isError,
               ...(Object.prototype.hasOwnProperty.call(callEnvelope, 'data') ? { data: callEnvelope.data } : {}),
               ...(callEnvelope.text !== undefined ? { text: callEnvelope.text } : {}),
-              logs,
+              logs: visibleLogs,
               ...logSummary(),
               callsCount: calls.length,
               ...reportedCalls,
@@ -779,7 +805,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           : {
               ok: true,
               result: cloned,
-              logs,
+              logs: visibleLogs,
               ...logSummary(),
               callsCount: calls.length,
               ...reportedCalls,
