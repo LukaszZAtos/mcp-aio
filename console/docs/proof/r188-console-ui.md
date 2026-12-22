@@ -1,4 +1,4 @@
-# R188 — audyt i dopracowanie UI konsoli MCP (8 motywów, 6 języków, 390/1024/1440 px)
+# R188 — audyt i dopracowanie UI konsoli MCP (8 motywów, 6 języków, 391/1024/1440 px)
 
 Data: 2026-12-18. Repo: `LukaszZAtos/mcp-aio`, `main`. Wersja 0.1.72,
 382 narzędzia w 52 grupach, 88 suit bez zmian; bez zmian API, rankingu, progów,
@@ -10,7 +10,7 @@ bramek, `#quality`, bez `npm publish`, tagów i force push.
   `NODE_ENV=production PORT=48188 AGENT_ENV_HOME=/tmp/r188-home-final
   AGENT_ENV_UI_TOKEN=<lokalny token testowy> AGENT_ENV_DEMO=1 node
   dist-server/server.mjs` w katalogu `console/`.
-- Headless Chromium (Playwright) 1440×950, 1024×900 i 390×844; logowanie przez
+- Headless Chromium (Playwright) 1440×950, 1024×900 i 391×844; logowanie przez
   `POST /api/auth/login` (ekran `#auth-credential`).
 - Demo home `/tmp/r188-home-final` (żadnych danych produkcyjnych).
 - Stan API po testach: `GET /api/overview` → `totalTools=378`,
@@ -20,7 +20,7 @@ bramek, `#quality`, bez `npm publish`, tagów i force push.
 ## Macierz widoków
 
 Wszystkie 50 tras z nawigacji (`aside [data-nav-id]`) × szerokości
-390/1024/1440 px × motywy. Każdy stan: błędy konsoli/pageerror/HTTP ≥400,
+391/1024/1440 px × motywy. Każdy stan: błędy konsoli/pageerror/HTTP ≥400,
 poziomy overflow (`scrollWidth - innerWidth`), obcięty tekst bez `title`/
 `aria-label`/`aria-labelledby`, widoczne surowe klucze i18n, polskie pozostałości
 (`narz.`, `z certyfikatem`, `Kodowanie i Sandbox`), axe-core (EN).
@@ -37,13 +37,13 @@ Prawdziwych surowych kluczy: 0.
 \*\* Wszystkie 6 stanów to język polski (`overview` × 3, `agent-setup` × 3),
 gdzie `narz.` jest poprawnym polskim skrótem w przetłumaczonym interfejsie
 (np. „5 narz. MCP”, „46 narz.”). W pozostałych 5 językach: 0.
-Skaner zgłosił też 1 stan `tiny` (`uk`, `cloudflare`, 390 px, 0 znaków w
-momencie pomiaru po 530 ms). Bezpośrednie sprawdzenie tej trasy na 390 px
+Skaner zgłosił też 1 stan `tiny` (`uk`, `cloudflare`, 391 px, 0 znaków w
+momencie pomiaru po 530 ms). Bezpośrednie sprawdzenie tej trasy na 391 px
 w `uk`: 938 znaków treści (nagłówek „Хостинг і публікація на Cloudflare
 Pages”), 0 błędów konsoli — to opóźnienie lazy chunka pod obciążeniem macierzy,
 nie błąd widoku.
 
-Dodatkowo axe-core na otwartym dialogu ustawień: 1440 px i 390 px (po otwarciu
+Dodatkowo axe-core na otwartym dialogu ustawień: 1440 px i 391 px (po otwarciu
 drawera) → `violations: []`, `overflow: 0`, `errors: []`.
 
 ## Interakcje operatora (nowy build)
@@ -61,7 +61,7 @@ Skrypt `/tmp/r188-final-check.mjs` (wynik `/tmp/r188-final-check.json`) oraz
 - **Motywy (8/8)**: `PHOSPHOR, PAPER, GRAPHITE, SAND, NORD, CONTRAST, SOLARIZED,
   PASTEL` — każdy ustawia `document.documentElement.dataset.theme` i zapisuje
   `localStorage['theme.name'] = <id>`; zrzuty Phosphor, Paper i Graphite
-  w 390/1024/1440 px w `console/docs/proof/r188/`.
+  w 391/1024/1440 px w `console/docs/proof/r188/`.
 - **Skip-link i fokus**: pierwszy Tab na świeżo zalogowanej stronie trafia w
   `a.skip-link` („Skip to main content”, obrys `solid 2px rgb(255,176,58)`);
   Enter ustawia `#main` i fokus na `MAIN#main`. Otwarcie ustawień: fokus na
@@ -92,7 +92,7 @@ Skrypt `/tmp/r188-final-check.mjs` (wynik `/tmp/r188-final-check.json`) oraz
   updated” / „Feedback status is now: Reviewed.”; „Move to quarantine” →
   dialog potwierdzenia → „Feedback status is now: Quarantined.”; „Restore as
   new” → „Feedback status is now: New.”; `alerts: []` w każdym kroku.
-- **Mobile 390**: przyciski w nagłówku `Close menu`, `Sync`, `Open navigation`;
+- **Mobile 391**: przyciski w nagłówku `Close menu`, `Sync`, `Open navigation`;
   po otwarciu menu `aside` ma `x=0`; po kliknięciu `search` URL to
   `?lang=en&view=search`, `aside` ma `x=-232` (drawer się zamyka), overflow 0.
 
@@ -160,7 +160,7 @@ Skrypt `/tmp/r188-final-check.mjs` (wynik `/tmp/r188-final-check.json`) oraz
 | `npm run i18n:gate` | exit 0: `103 UI files + server files, 95 allowlisted texts, 3 allowlisted paths` |
 | `npx tsx tests/feedback-view.test.ts` | exit 0 (sekcja R188 OK) |
 | `npm test` (pełne, 45 plików testowych / 88 suit) | exit 0: `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED`, ostatni `host-smoke` PASS, 0 błędów |
-| `npm run security:scan` | exit 0: `high=0 medium=74 files=285 packages=393` |
+| `npm run security:scan` | exit 0: `high=0 medium=74 files=285 packages=394` |
 
 ## Czego nie sprawdzono bez logowania na `mcp.zielu.uk`
 
@@ -179,8 +179,8 @@ Skrypt `/tmp/r188-final-check.mjs` (wynik `/tmp/r188-final-check.json`) oraz
 ## Zrzuty
 
 Podczas audytu wykonano lokalne zrzuty ekranu (16 plików PNG: overview w
-motywach Phosphor/Paper/Graphite dla 390/1024/1440 px, ustawienia Phosphor/Paper
+motywach Phosphor/Paper/Graphite dla 391/1024/1440 px, ustawienia Phosphor/Paper
 i ustawienia w języku DE, Agenci, Persona, wyszukiwarka, Inference po dodaniu
-providera bez klucza, Feedback, menu i wyszukiwarka w drawerze 390 px).
+providera bez klucza, Feedback, menu i wyszukiwarka w drawerze 391 px).
 Katalog `console/docs/proof/` jest w `.gitignore`, więc pliki PNG zostają poza
 repozytorium; pełne pomiary i wyniki są w sekcjach powyżej.

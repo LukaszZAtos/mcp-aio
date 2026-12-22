@@ -5,7 +5,7 @@ threshold change.
 
 ## Goal
 
-The console has 390 tools and 50 routes. Search by name alone was not enough.
+The console has 391 tools and 50 routes. Search by name alone was not enough.
 This pass makes the palette reach every tool by description, every client
 profile, every tool group, every route and the settings, opens the result from
 the keyboard, gives every route and tool a stable link, and gives list views a
@@ -133,7 +133,7 @@ Run on the R352 tree after the last code edit, in `console/` unless noted.
 | axe — `npx tsx scripts/r352-check.mts` | 0 violations in palette, deep link and empty state in all 6 languages at 1440, 0 controls under 32 px in the new states |
 | axe — `npx tsx scripts/r327b-check.mts` | 0 violations on 11 views × 2 themes × 2 widths; 32 px table controls ok |
 | `npm run verify:generated` | 0 (6/6 artifacts fresh, after `node scripts/build-id.mjs --write`) |
-| `npm run check:facts` | 0 (`0.1.72`, 390 tools in 52 groups, 88 suites) |
+| `npm run check:facts` | 0 (`0.1.72`, 391 tools in 52 groups, 88 suites) |
 | `npm run verify:docs` (`cd agent-env-mcp-server`) | 0 |
 | `npm run security:scan` | 0 (`high=0 medium=104`, report refreshed for the new `scripts/r352-check.mts`) |
 

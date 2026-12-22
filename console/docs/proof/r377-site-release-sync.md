@@ -3,7 +3,7 @@
 Date: 2026-12-20. Repository `LukaszZAtos/mcp-aio`, branch `main`. Work
 started from `b41b83f0`; `git pull --rebase origin main` replayed it onto
 `a09343cd` while keeping the incoming R374/R376/R378 commits. Version stays
-**0.1.73** (no bump, publish, tag or force push). **390 tools in 52 groups**,
+**0.1.73** (no bump, publish, tag or force push). **391 tools in 52 groups**,
 **88 suites**, 7 client profiles, thresholds, context-cost prefix hashes and
 federation limits stay unchanged.
 
@@ -134,7 +134,7 @@ languages (12 cases): document scroll width equals the viewport, the
 | `bun run typecheck` (root) | PASS |
 | `cd console && npm run lint` | PASS |
 | `cd console && npm run i18n:gate` | PASS (113 UI files, 101 allowlisted texts) |
-| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS (0.1.73, 390 tools / 52 groups, 88 suites, 7 profiles) |
+| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS (0.1.73, 391 tools / 52 groups, 88 suites, 7 profiles) |
 | `node scripts/release-history.mjs --check` | PASS (74 releases, latest 0.1.73) |
 | `node scripts/check-release-sync.mjs` | PASS (green above; red shown above) |
 | `cd console && npm run verify:generated` | PASS (7/7 artifacts fresh) |

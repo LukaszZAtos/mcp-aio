@@ -1,7 +1,7 @@
 # R249 site: R245 OAuth conformance block
 
 Date: 2026-12-19. Base: `main` at 49041fb2 (R245 / T33). Version stays
-0.1.72: 390 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages.
+0.1.72: 391 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages.
 R249 adds no tool, version, threshold, ranking, limit, publish, tag or
 force-push change, and does not touch OAuth code or defaults.
 
@@ -87,7 +87,7 @@ Local checks on 2026-12-19 before commit:
   `site-context-optimizer-data` all exit 0; `npx tsx
   scripts/i18n-hardcoded-gate.mts` exit 0 (108 UI files plus server files,
   98 allowlisted texts, 4 allowlisted paths).
-- root: `npm run typecheck` exit 0; `npm run check:facts` exit 0 (0.1.72, 390
+- root: `npm run typecheck` exit 0; `npm run check:facts` exit 0 (0.1.72, 391
   tools in 52 groups, 88 suites, 7 profiles, github main); `npm run build` exit
   0 and within budget. Main JS 99.4 kB gzip of 100 kB; EN page 111.7 kB gzip of
   120 kB; locale pages DE 125.7, ES 125.5, FR 125.8, UK 128.1, PL 126.1 kB
@@ -114,10 +114,10 @@ Live checks after the deployment:
   `{"ok":true}`; live HTML in all six languages serves entry asset
   `index-DigSA2Wh.js`; `Control-DNNyL5Uk.js` HTTP 200 `text/javascript` and
   contains the new `oauth-conformance` section.
-- Browser live checks in all six languages at 1440, 1024 and 390 px: axe
+- Browser live checks in all six languages at 1440, 1024 and 391 px: axe
   violations 0 in `#security`, horizontal overflow 0, page errors 0; localized
   R249 card title, 11 `[data-oauth-point]` checklist rows, chart areas
   `rfc9207:4`, `rfc8707:5`, `cimd:2`, positive 11 and negative 11 split rows,
   `11/11` coverage, RFC 9207 / RFC 8707 / CIMD / DCR / MCP 2026-07-28 / R245
-  terms, no-bug note present; 390 tools present and 381 absent; no Polish-only
+  terms, no-bug note present; 391 tools present and 381 absent; no Polish-only
   diacritics outside PL.

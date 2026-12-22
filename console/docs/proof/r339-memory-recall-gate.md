@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Final base: `main` at `0cf58edf` after
 `git pull --rebase origin main`; other chats' changes (R332, R333, R335, R337,
-R338, R340, R341) were kept. Console version stays `0.1.72`; 390 tools in 52
+R338, R340, R341) were kept. Console version stays `0.1.72`; 391 tools in 52
 groups, 88 suites, 7 client profiles, 20 hosts, 6 languages. R339 had no row in
 `console/docs/continuous-improvement-tasks.json`, so it was assigned the next
 free task ID, `T105` (`process/CI`, `planned: false`, `status: landed`, no
@@ -69,7 +69,7 @@ Command, timed locally:
 cd console && npx tsx scripts/memory-recall-eval.mts --gate --no-json
 ```
 
-Result: exit 0, local step duration **81.076 s** (indexing the 393-file /
+Result: exit 0, local step duration **81.076 s** (indexing the 394-file /
 5,367-chunk corpus dominates the step).
 
 ```
@@ -77,7 +77,7 @@ label=run
 rag recall@1=0.675 recall@5=0.875 median=67.38ms p95=84.188ms
 tool_search recall@1=0.9 recall@5=0.9 median=8.199ms p95=17.202ms
 frozen_set_sha256=c625de1d6a2f10ca977195f543f52d9ea81966b86e968814947da6509435758c
-corpus_files=393 corpus_chunks=5367
+corpus_files=394 corpus_chunks=5367
 GATE rag recall@1: actual=0.675 limit>=0.65 PASS
 GATE rag recall@5: actual=0.875 limit>=0.85 PASS
 GATE rag median latency: actual=67.38 limit<=250 PASS

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-19 (R289 / T77)
 **Base commit:** `a4cc1d8a` (`main` after R286, R283 and R278)
-**Facts:** console 0.1.72; 390 tools / 52 groups / 88 suites / 7 profiles / 20
+**Facts:** console 0.1.72; 391 tools / 52 groups / 88 suites / 7 profiles / 20
 hosts / 6 languages. No version bump, no new MCP tool, no new suite, no change
 to test assertions, suite counts, `context-cost-check.mts`, `runtime.ts` or git
 tools. No threshold, baseline, `gate-integrity` or retry policy change.
@@ -26,7 +26,7 @@ red run. No threshold moved.
 | `console/scripts/bench-server-config.json` | `trialsPerLevel` 3 -> 5 only. `callsPerLevel` stays 300, `warmupCalls` 20, `coldStartRuns` 3, and all five thresholds stay unchanged (3000 ms / 450 MB / 700 MB / 1000 ms / 5%). Reason: `callP95Ms` and `callP95RegressionPct` judge the median of trial p95 values at 50 clients; a median of 3 trial values can be moved by one noisy trial (the R283 failure). Median of 5 tolerates two noisy trials. |
 | `console/docs/timing-gates.md` | New reference: what each gate measures, sample policy, report schema, observed spread, how to read a red run, threshold rule, reproduce commands. |
 | `console/CHANGELOG.md` | Short R289 entry under `## 0.1.72`. |
-| `console/docs/proof-security/dependency-scan.md` | Refreshed by `npm run security:scan` after the rebase onto R285, R287 and R288: source lines scanned 173973 (173885 before those rounds landed), bench-server line references moved, `high=0` / `medium=84` / `files=320` / `packages=393`. |
+| `console/docs/proof-security/dependency-scan.md` | Refreshed by `npm run security:scan` after the rebase onto R285, R287 and R288: source lines scanned 173973 (173885 before those rounds landed), bench-server line references moved, `high=0` / `medium=84` / `files=320` / `packages=394`. |
 | `console/docs/proof/r289-t77-timing-diagnostics.md` | This proof. |
 
 Not touched: `.github/workflows/ci.yml`,
@@ -142,10 +142,10 @@ Commands from `console/` unless shown otherwise:
 - `npm test` — exit 0, all existing suites pass (88 stay 88).
 - `npm run lint` (`tsc --noEmit`) — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0.
-- `npm run check:facts` (from repository root) — exit 0 (`0.1.72 with 390 tools
+- `npm run check:facts` (from repository root) — exit 0 (`0.1.72 with 391 tools
   in 52 groups, 88 test suites, 7 client profiles`).
 
-`npm run security:scan` — exit 0 (`high=0 medium=84 files=320 packages=393
+`npm run security:scan` — exit 0 (`high=0 medium=84 files=320 packages=394
 poisoningTools=382 poisoningSkills=6 surfacePin=match surfaceManifest=match`);
 the committed scan report was refreshed because the edited `bench-server.mts`
 changed the scanned line count and its line references. No new source file was

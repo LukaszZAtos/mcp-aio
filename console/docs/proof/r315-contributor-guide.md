@@ -71,8 +71,8 @@ Run from the repository root on the uncommitted change:
 | Check | Command | Result |
 | --- | --- | --- |
 | Contributor guide check | `cd console && npm run check:contributing-guide` | exit 0: `PASS contributing guide: commands=27 scripts=17 tsx=10 tsc=0 all named in package.json or a workflow` |
-| Documentation contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: 29 files, 171 links, 59 anchors, 27 numbers, 390 tools in 52 groups, 88 suites, no problems |
-| Page facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0: facts match 0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles (local checkout) |
+| Documentation contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: 29 files, 171 links, 59 anchors, 27 numbers, 391 tools in 52 groups, 88 suites, no problems |
+| Page facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0: facts match 0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles (local checkout) |
 | Console typecheck | `cd console && npm run lint` | exit 0 |
 
 No heavy gate was added. No workflow, threshold, conformance baseline or past
@@ -110,7 +110,7 @@ tool `outputSchema` and left the prefix hashes, README token totals and
 `context-cost-prefix-hashes.json`. R315 changed no tool, description or token.
 - `Dependency and surface scan`: the committed scan report was stale after
   R314/R318 and the new check script. The follow-up commit refreshes it by
-  running `npm run security:scan` (`high=0 medium=90 files=328 packages=393
+  running `npm run security:scan` (`high=0 medium=90 files=328 packages=394
   surfacePin=match surfaceManifest=match`), not by editing it.
 - `Operator console`: assertion `page build identity matches the value in the
   repo`; the root site job says `src/build-id.ts is stale` after R314/R318.

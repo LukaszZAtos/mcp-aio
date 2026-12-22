@@ -3428,7 +3428,7 @@ export function buildMcpServerInstance(
     },
     context,
   )
-  registerSecretTools(server, stores.secrets, stores.traces, context)
+  registerSecretTools(server, stores.secrets, stores.traces, context, stores.config, stores.git)
   registerHttpTools(server, stores.secrets, stores.config)
   registerWebTools(server, stores.config)
   registerWorkspaceTools(server, stores.config, {

@@ -74,7 +74,7 @@ przycinania; odczyty (`readFile`) wczytywały cały plik.
 - `npm run build` (`console/`) → exit 0 (`server.mjs=3613.2KiB`, `stdio.mjs=5066.3KiB`).
 - `npm run i18n:gate` (`console/`) → exit 0.
 - pełne `npm test` (`console/`, 88 suit) → exit 0 (`PASS R103 host smoke`, `state.test.ts: all checks passed`).
-- `npm run security:scan` (`console/`) → exit 0 (`high=0 medium=74 files=290 packages=393`).
+- `npm run security:scan` (`console/`) → exit 0 (`high=0 medium=74 files=290 packages=394`).
 - `npm test` w `agent-env-mcp-server/` → exit 0 (`557 passed, 0 failed`, build + test:gate + verify:registry + verify:docs + smoke).
 - `npm run check:facts` (root) → exit 0 (0.1.72, 382 narzędzia / 52 grupy, 88 suit).
 - `npm run verify:docs` (`agent-env-mcp-server/`) → exit 0.

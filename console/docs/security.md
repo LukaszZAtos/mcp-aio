@@ -8,7 +8,7 @@ writes `console/docs/proof-security/dependency-scan.md` and fails on a **high**
 finding. Medium findings do not fail the gate. The CI job `security-scan`
 regenerates the report and checks that the committed copy matches.
 
-Current report: `high=0 medium=116 files=406 packages=393`. The medium findings
+Current report: `high=0 medium=116 files=406 packages=394`. The medium findings
 are file-level rule matches, not 116 proven defects. The current triage is in
 `console/docs/proof/r432-security-medium-triage.md`; the earlier R311 baseline is
 `console/docs/proof-security/medium-triage-2026-12.md`. R432 started at 113;
@@ -49,6 +49,10 @@ the contract, and the tool description says it reports and does not fix. A
 clean repository has `findings: []` and no false alarms.
 
 Proof: `console/docs/proof/r463-git-config-guard.md`.
+
+### Local secret scan (R464 / T189)
+
+`secret_scan` scans inline text, a workspace or sandbox file or directory, or the added lines of the staged Git diff for common credential formats. It uses one shared local rule set (Google, Anthropic, OpenAI/provider, GitHub, AWS, Slack, private-key PEM, database URI with password and MCP-AIO bearer tokens) and returns only `rule`, `kind`, `severity`, `line`, `file` and a masked `redactedMatch`; the full secret value is never printed. It reads only inside the allowed workspace or sandbox root, rejects symlink paths and skips symlink entries, `.git`, `node_modules` and binary or oversized files, caps findings, files and bytes, makes no network call and changes no file. Findings are untrusted data and the local rules do not catch every secret type. Hidden extended QA tools use the same shared rules. Proof: `console/docs/proof/r464-secret-scan.md`.
 
 ### Check package names before install (R458 / T183)
 

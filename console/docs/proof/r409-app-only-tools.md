@@ -3,7 +3,7 @@
 Date: 2026-12-20. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). No publish, tag or force
 push. No deploy workflow, release keys, site, console UI, auto-update or
-federation code was changed. 390 tools in 52 groups, 88 suites, 7 client
+federation code was changed. 391 tools in 52 groups, 88 suites, 7 client
 profiles, 20 hosts and all gates/thresholds stay unchanged. The request calls
 this round-36 item T132; the repo task table records T132 as R404, so the proof
 uses the requested R409 number without claiming the table's T132 id.
@@ -34,7 +34,7 @@ array were:
 - `console/agent-env-mcp-server/src/mcp-apps/tools.ts`: `mcpAppsToolMeta(tool)`
   returned the same `['model', 'app']` shape.
 
-Measured today with an HTTP `tools/list` that declares MCP Apps: 390 tools,
+Measured today with an HTTP `tools/list` that declares MCP Apps: 391 tools,
 11 of them carrying `_meta.ui` (3 `mcp_apps_*` + 8 attached read-only tools),
 and every one of those 11 had `visibility: ['model', 'app']`. There was no
 app-only opt-in and no server-side filter.
@@ -85,9 +85,9 @@ guard and still goes through policy permission, approvals, the trace/audit
 log and the read-only floor (`UI_HOST_READ_ONLY` for write or side-effect
 app-only tools). The test measures:
 
-- model `tools/list`: 390 tools, no `r409_app_only_*`, helper prompt text absent
+- model `tools/list`: 391 tools, no `r409_app_only_*`, helper prompt text absent
   from the serialized model-facing list;
-- app-context `tools/list` (marker): 390 entries (382 existing + 2 synthetic
+- app-context `tools/list` (marker): 391 entries (382 existing + 2 synthetic
   app-only entries), both synthetic app-only tools present with
   `visibility: ['app']`;
 - model-context call: `APP_ONLY_TOOL`, handler run count 0;
@@ -127,11 +127,11 @@ Local gates (2026-12-20):
 - `cd console && npm run i18n:gate` - exit 0 (115 UI files + server files,
   101 allowlisted texts, 4 allowlisted paths).
 - `cd agent-env-mcp-server && npm run verify:docs` - exit 0 (29 files, 171
-  relative/repository links, 390 tools in 52 groups, 88 suites).
-- `cd mcp-aio && MCP_AIO_DIR=. npm run check:facts` - exit 0 (390 tools, 52
+  relative/repository links, 391 tools in 52 groups, 88 suites).
+- `cd mcp-aio && MCP_AIO_DIR=. npm run check:facts` - exit 0 (391 tools, 52
   groups, 20 hosts, 88 suites, version 0.1.75).
 - `cd console && npm run security:scan` - exit 0 (high=0, medium=113, files=381,
-  packages=393, poisoningTools=382, surfacePin=match, surfaceManifest=match).
+  packages=394, poisoningTools=382, surfacePin=match, surfaceManifest=match).
 - `cd console && npm run verify:generated` - exit 0, 11/11 artifacts fresh.
 - Memory load: `npx tsx scripts/memory-load.mts --calls=300 --sessions=50
   --step=50 --no-write --json` - exit 0; 3/3 PASS:

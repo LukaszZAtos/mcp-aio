@@ -3,7 +3,7 @@
 Date: 2026-12-20. Repository `LukaszZAtos/mcp-aio`, branch `main`. Started from
 `main` at `4d5e18d7` with `git pull --rebase origin main`; synced again to
 `origin/main` (`f3dfbc4a`) before the commit. The version stays **0.1.73** (no
-bump, publish, tag or force push). **390 tools in 52 groups**, **88 suites**,
+bump, publish, tag or force push). **391 tools in 52 groups**, **88 suites**,
 **7 client profiles**, all thresholds and the context-cost prefix hashes stay
 unchanged. Other chats' commits are kept.
 
@@ -92,10 +92,10 @@ returns no matching files), and the fast console gates were rechecked on
 | `npm run build` (console) | Exit 0. |
 | `npm test` (console, existing 88-suite command) | Passed on `54056742`: exit 0, log line `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` (88 suites, existing command). |
 | `memory-recall-eval.mts --gate --no-json` (console CI) | Exit 0: `GATE PASS: 4/4 thresholds met`. |
-| `verify:docs` (`agent-env-mcp-server`) | Exit 0; 390 tools/52 groups/88 suites and every link/anchor match. |
-| `check:facts` (root) | Exit 0: `facts match: 0.1.73 with 390 tools in 52 groups, 88 test suites, 7 client profiles (github main)`. |
+| `verify:docs` (`agent-env-mcp-server`) | Exit 0; 391 tools/52 groups/88 suites and every link/anchor match. |
+| `check:facts` (root) | Exit 0: `facts match: 0.1.73 with 391 tools in 52 groups, 88 test suites, 7 client profiles (github main)`. |
 | `verify:generated` (console) | Exit 0: `PASS verify:generated: 6/6 artifacts fresh`. |
-| `security:scan` (console) | Exit 0: `high=0 medium=104 files=364 packages=393 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`. |
+| `security:scan` (console) | Exit 0: `high=0 medium=104 files=364 packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`. |
 
 The proof commit was pushed to `main` and `.github/workflows/ci.yml` was
 dispatched by hand; the CI check-runs on the final commit are reported with

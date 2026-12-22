@@ -102,7 +102,7 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 
 **Ryzyko:** Niskie: tylko odczyt i istniejące akcje; nie ujawniać surowych tokenów ani sekretów; przestrzegać `requireAdminScope`.
 
-**Kryteria akceptacji:** Widok działa dla admina, token bez `admin` dostaje 403 na trasach; pokazuje wyłącznie dane widoczne dla operatora; 0 naruszeń axe i 0 overflow na 1024/1440/390 px w 6 językach; brak nowych narzędzi (382 narzędzia w 52 grupach, 88 suit); proof w `console/docs/proof/`.
+**Kryteria akceptacji:** Widok działa dla admina, token bez `admin` dostaje 403 na trasach; pokazuje wyłącznie dane widoczne dla operatora; 0 naruszeń axe i 0 overflow na 1024/1440/391 px w 6 językach; brak nowych narzędzi (382 narzędzia w 52 grupach, 88 suit); proof w `console/docs/proof/`.
 
 ### G5 — Zdarzenia Events dla zgód OOB i zadań (F3)
 
@@ -176,7 +176,7 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 
 **Z3 (R25) — Zdarzenia zgód i zadań (G5, F3).** „Dodaj do Events źródła `approval.requested`, `approval.decided`, `approval.expired`, `approval.consumed` oraz `task.working`, `task.input_required` (albo `task.status_changed` ze statusem) obok `task.finished`. Izolacja właściciel/operator jak w Events; dane tylko triage (id, typ, narzędzie, status, czas), bez treści argumentów i pytań; respektuj TTL, cap, limity strumieni, rate limit i SSRF webhooków (webhooki nadal domyślnie off). Zaktualizuj `console/docs/events.md`, testy w `console/tests/events-extension.test.ts`, proof i `console/CHANGELOG.md`. Wymaga decyzji D1; bez niej nie ruszaj widoczności między tokenami. Bez nowych narzędzi; bramki jak w Z1; commit i push `main`."
 
-**Z4 (R26) — Agent panel (G4).** „Dodaj widok `AgentPanelView` (albo rozszerz `OverviewView`) w `console/src/views/`: wybór tokenu/hosta, tożsamość (nazwa, rola, zakresy, profil, ostatnia aktywność), zużycie i budżet (R199, po Z2), oczekujące zgody OOB z akcją, aktywne zadania i strumienie Events, ostatnie błędy z kodem, przycisk kopiowania konfiguracji hosta z `console/docs/hosts/` i tworzenia/odwołania tokenu. Tylko `admin`; dane z istniejących tras; teksty przez i18n w 6 językach; 8 motywów; dostępność klawiaturowa; 0 naruszeń axe i 0 overflow na 1024/1440/390 px. Proof w `console/docs/proof/`, wpis w `console/CHANGELOG.md`. Bez nowych narzędzi MCP; bramki jak w Z1 plus `npm run i18n:gate` w `console/`; commit i push `main`."
+**Z4 (R26) — Agent panel (G4).** „Dodaj widok `AgentPanelView` (albo rozszerz `OverviewView`) w `console/src/views/`: wybór tokenu/hosta, tożsamość (nazwa, rola, zakresy, profil, ostatnia aktywność), zużycie i budżet (R199, po Z2), oczekujące zgody OOB z akcją, aktywne zadania i strumienie Events, ostatnie błędy z kodem, przycisk kopiowania konfiguracji hosta z `console/docs/hosts/` i tworzenia/odwołania tokenu. Tylko `admin`; dane z istniejących tras; teksty przez i18n w 6 językach; 8 motywów; dostępność klawiaturowa; 0 naruszeń axe i 0 overflow na 1024/1440/391 px. Proof w `console/docs/proof/`, wpis w `console/CHANGELOG.md`. Bez nowych narzędzi MCP; bramki jak w Z1 plus `npm run i18n:gate` w `console/`; commit i push `main`."
 
 **Z5 (R26) — MCP Apps i strona (G6 początek).** „Dodaj widoki MCP Apps (`io.modelcontextprotocol/ui`) dla kosztu per token i oczekujących zgód, podpięte pod istniejące narzędzia read-only, z tym samym fallbackiem text + `structuredContent`, CSP bez CDN, `prefers-reduced-motion` i przełącznikiem `AGENT_ENV_MCP_APPS=off`. Zaktualizuj `console/docs/mcp-apps.md`, stronę (`src/` i `src/i18n/` w 6 językach) oraz `README.md` o nowe widoki i liczbę narzędzi (bez zmian: 382 narzędzia w 52 grupach). Testy w `console/tests/mcp-apps.test.ts`; proof i `console/CHANGELOG.md`. Bramki jak w Z1; commit i push `main`."
 
@@ -245,7 +245,7 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 
 ## Summary
 
-What we have: version 0.1.72, 390 tools in 52 groups, 88 suites, 7 profiles, 8 themes, 6 languages, 14 hosts, per-token budgets, agent panel, Events, Tasks, Skills over MCP, MCP Apps, OAuth 2.1 (CIMD/CC/DPoP/EMA), signed audit/snapshots, bridge schema pinning, Code Mode measured at 91.9% fewer tokens than the gateway dispatch loop on chains and fan-out. Still missing: public distribution, enforced release integrity, new 2026 hosts, forecast/Prometheus metrics, typed Code Mode projections, a real-model task-success KPI and x402 v2 shape.
+What we have: version 0.1.72, 391 tools in 52 groups, 88 suites, 7 profiles, 8 themes, 6 languages, 14 hosts, per-token budgets, agent panel, Events, Tasks, Skills over MCP, MCP Apps, OAuth 2.1 (CIMD/CC/DPoP/EMA), signed audit/snapshots, bridge schema pinning, Code Mode measured at 91.9% fewer tokens than the gateway dispatch loop on chains and fan-out. Still missing: public distribution, enforced release integrity, new 2026 hosts, forecast/Prometheus metrics, typed Code Mode projections, a real-model task-success KPI and x402 v2 shape.
 
 | # | Gap / opportunity | Priority | Decision | Round |
 | --- | --- | --- | --- | --- |

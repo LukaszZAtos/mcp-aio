@@ -544,15 +544,15 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   {
     id: 'governance-security',
     category: 'Governance, security and audit',
-    jobs: 'Check policies, simulate rules, manage secrets and tokens, build and verify audit bundles, scan compliance and provider injection risks',
+    jobs: 'Check policies, simulate rules, manage secrets and tokens, scan text, files or a staged diff for credentials, build and verify audit bundles, scan compliance and provider injection risks',
     // i18n-data:
-    keywords: ['governance', 'security', 'audit', 'policy', 'policies', 'secret', 'secrets', 'token', 'tokens', 'permission', 'compliance', 'injection', 'scan', 'drift', 'health', 'bezpiecze\u0144stwo', 'bezpieczenstwo', 'polityka', 'audyt', 'sekret', 'uprawnienia', 'zgodno\u015b\u0107'],
+    keywords: ['governance', 'security', 'audit', 'policy', 'policies', 'secret', 'secrets', 'token', 'tokens', 'permission', 'compliance', 'injection', 'scan', 'credential', 'credentials', 'leak', 'staged diff', 'secret scan', 'drift', 'health', 'bezpiecze\u0144stwo', 'bezpieczenstwo', 'polityka', 'audyt', 'sekret', 'uprawnienia', 'zgodno\u015b\u0107'],
     // i18n-data-end
     tools: unique(groupTools('governance'), groupTools('audit'), groupTools('secrets'), groupTools('tokens'), OPT_SECURITY),
     status: 'full',
     group: 'governance',
     source: '../agent-env-mcp-server/src/tools/secrets.ts',
-    limitation: 'Policies, secrets and audit bundles stay local to this server; there is no external identity provider, SIEM or secrets vault.',
+    limitation: 'Policies, secrets and audit bundles stay local to this server; there is no external identity provider, SIEM or secrets vault. secret_scan uses local static rules for common credential formats, returns redacted findings only and does not catch every secret type.',
   },
   {
     id: 'live-docs',

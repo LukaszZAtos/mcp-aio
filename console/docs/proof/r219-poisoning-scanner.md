@@ -1,7 +1,7 @@
 # R219 / T3 — tool and skill description poisoning scanner (G3 part 1)
 
 **Date:** 2026-12-18
-**Base:** `main` after `540603df` (R216 docs). Version stays 0.1.72, 390 tools
+**Base:** `main` after `540603df` (R216 docs). Version stays 0.1.72, 391 tools
 in 52 groups, 88 suites, 7 profiles. No new MCP tool, no ranking rule, no
 blocklist by name or ID, no signature enforcement (waits for D3).
 
@@ -82,7 +82,7 @@ poisoning bridge: 1 blocking, 0 warnings; first: bridge evil/steal [exfiltration
 `security:scan`:
 
 ```text
-security:scan high=0 medium=76 files=301 packages=393 poisoningTools=378 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match report=docs/proof-security/dependency-scan.md
+security:scan high=0 medium=76 files=301 packages=394 poisoningTools=378 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match report=docs/proof-security/dependency-scan.md
 ```
 
 ## Gates
@@ -91,7 +91,7 @@ security:scan high=0 medium=76 files=301 packages=393 poisoningTools=378 poisoni
 - `cd console && npm run build` — exit 0
 - `cd console && npm test` — full suite, 88 suites, exit 0
 - `cd console && npm run security:scan` — high=0, exit 0
-- `npm run check:facts` — exit 0, 0.1.72 / 390 tools / 52 groups / 88 suites / 7 profiles
+- `npm run check:facts` — exit 0, 0.1.72 / 391 tools / 52 groups / 88 suites / 7 profiles
 - `npm run verify:docs` (from `agent-env-mcp-server/`) — exit 0
 
 ## Not in this round

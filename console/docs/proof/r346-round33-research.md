@@ -21,7 +21,7 @@ was added by R346; suites stay 88.
 | Memory | RSS after start 127.89 MB; after 100 calls 179.60 MB | **126.78 MB** after start (limit 218); **178.60 MB** after 100 calls (limit 270); speed bench 127.80 / 179.79 MB | **PASS**; better by about 1 MB; speed-bench cold 563.84 ms (limit 3000) |
 | p95 at 50 clients, startup gate run | 198.24 ms, regression −19.81% | **169.48 ms**, trials 179.18, 157.57, 173.00, 165.80, 169.48; regression **−31.44%** | Limit 1000 ms, allowed median 259.57 ms: **PASS**, 90.09 ms under; **better** (−28.76 ms) |
 | p95 at 50 clients, speed bench run | 171.98 ms, regression −30.43% | **201.93 ms**, trials 207.02, 201.93, 214.46, 197.62, 190.94; spread 23.52, stdev 8.96; regression **−18.32%** | Limit 1000 ms, allowed median 259.57 ms: **PASS**, 57.64 ms under; **worse** (+29.95 ms) |
-| Context cost / 7 prefix hashes | gateway 2,533 tokens / 9,030 bytes; full 190,601 / 669,622; 7 hashes matched | gateway **2,525 / 9,006**; minimal 11,360 / 39,943; coding 20,293 / 70,826; orchestrator 32,171 / 113,851; research 87,378 / 306,663; ops 110,947 / 390,434; full **186,561 / 651,598**; all 7 byte-identical and matching `context-cost-prefix-hashes.json` | CI live + claims success on `c13d021b`; **better** (full −4,040 tokens / −18,024 bytes; hashes refreshed) |
+| Context cost / 7 prefix hashes | gateway 2,533 tokens / 9,030 bytes; full 190,601 / 669,622; 7 hashes matched | gateway **2,525 / 9,006**; minimal 11,360 / 39,943; coding 20,293 / 70,826; orchestrator 32,171 / 113,851; research 87,378 / 306,663; ops 110,947 / 391,434; full **186,561 / 651,598**; all 7 byte-identical and matching `context-cost-prefix-hashes.json` | CI live + claims success on `c13d021b`; **better** (full −4,040 tokens / −18,024 bytes; hashes refreshed) |
 | Tools / groups / profiles / suites / languages | 382 / 52 / 7 / 88; 20 hosts; 6 languages | **382 / 52 / 7 / 88; 20 hosts; 6 languages**; standalone 0.2.0 = 88 / 22 | `check:facts` PASS; **unchanged** |
 | Security | high 0; medium 92; 330 files; 178,639 lines; 266 registerTool; 107 fetch(; 40 child-process files | **high 0; medium 96; 340 files; 180,864 lines; 266 registerTool; 110 fetch(; 42 child-process files**; poisoning 382/6, 0 blocking / 0 warnings; surface pin/manifest match | Gate **PASS** (high 0); medium +4, files +10, lines +2,225 |
 | Check-runs on main | 26 checks, 26 success on `296e3918` | **28 checks, 26 success, 2 failure, 0 pending on `c13d021b`**; failures are `Deploy production site` and `Page against the repository` only | Deploy credential missing (Freebuff Sites); both are expected deploy red, all code gates green; **worse by 2 deploy checks** |
@@ -74,8 +74,8 @@ Verified on the final tree:
 - `npm test` — exit 0 on the final rebased tree (includes the parallel Codex tests); 88 suites; no new test file was added by R346.
 - `npm run lint` — exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0; includes the R326 task-loop check on the updated JSON and proofs.
-- `npm run check:facts` — exit 0 (0.1.72, 390 tools / 52 groups, 88 suites, 7 profiles).
+- `npm run check:facts` — exit 0 (0.1.72, 391 tools / 52 groups, 88 suites, 7 profiles).
 - `cd console && npm run verify:generated` — exit 0 (6/6 fresh after refreshing `src/build-id.ts` to `a7bed548507018cb` on the rebased tree; measured scan lines 180,919 after rebase).
-- `cd console && npm run security:scan` — exit 0 (high=0, medium=96, files=340, packages=393; `dependency-scan.md` refreshed +55 lines from post-measurement Codex changes).
+- `cd console && npm run security:scan` — exit 0 (high=0, medium=96, files=340, packages=394; `dependency-scan.md` refreshed +55 lines from post-measurement Codex changes).
 - Focused loop-rule check (`checkTaskLoopRules(repoRoot)`) — 0 problems; round 32 planned 5 / landed 5; round 33 planned 5 / landed 0; T106–T110 unique; R345/R347–R350 unique; proof headers consistent.
 - `git diff --check` — clean.

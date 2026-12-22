@@ -144,6 +144,8 @@ const CACHE_EXEMPT_TOOLS = new Set([
   // R449: a diff impact report must reflect the current git tree and index,
   // including commits or edits made outside this MCP session.
   'code_impact',
+  // R464: a secret scan must reflect edits and staged changes immediately.
+  'secret_scan',
 ])
 
 function canonicalizeValue(value: unknown): unknown {

@@ -19,6 +19,7 @@ import {
   type WorkspaceAttributeScanResult,
 } from '../git/service.js'
 import { validateGitArgv } from '../lib/git-remote.js'
+import { SECRET_GIT_GREP_REGEX, SECRET_RULES, isLikelyTestFixture, maskSecretMatch } from '../lib/secret-scan.js'
 import {
   matchProfessionalWorkflows,
   PROFESSIONAL_WORKFLOW_CATALOG,
@@ -158,13 +159,13 @@ const SECURITY_PATTERNS: Array<{
   detail: string
   excludePaths?: RegExp
 }> = [
-  {
-    rule: 'hardcoded-api-key',
-    severity: 'high',
-    regex: /\b(?:AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9]{24,}|ghp_[A-Za-z0-9]{30,}|xox[baprs]-[0-9A-Za-z-]{20,})\b/,
-    detail: 'Potential hardcoded API key or token found.',
+  ...SECRET_RULES.map((rule) => ({
+    rule: rule.id,
+    severity: rule.severity,
+    regex: rule.regex,
+    detail: rule.detail,
     excludePaths: /(?:test|spec|\.test\.|\.example)/i,
-  },
+  })),
   {
     rule: 'unsafe-html-sink',
     severity: 'high',
@@ -1230,34 +1231,6 @@ export interface RepoHygieneAuditReport {
   gitAttributesScan: WorkspaceAttributeScanResult
 }
 
-const REPO_SECRET_PATTERNS: Array<{ kind: string; regex: RegExp }> = [
-  { kind: 'Google API Key', regex: /\bAIza[0-9A-Za-z_-]{30,}\b/ },
-  { kind: 'OpenAI / Provider Secret Key', regex: /\bsk-[A-Za-z0-9_-]{20,}\b/ },
-  { kind: 'Anthropic API Key', regex: /\bsk-ant-[A-Za-z0-9_-]{15,}\b/ },
-  { kind: 'GitHub Personal Access Token', regex: /\b(?:ghp_[A-Za-z0-9]{25,}|gho_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,})\b/ },
-  { kind: 'AWS Access Key ID', regex: /\bAKIA[0-9A-Z]{16}\b/ },
-  { kind: 'Slack Token', regex: /\bxox[baprs]-[0-9A-Za-z-]{15,}\b/ },
-  { kind: 'Private Key PEM Block', regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/ },
-  { kind: 'Database URI with Password', regex: /\b(?:postgres(?:ql)?|mongodb(?:\+srv)?|mysql):\/\/[^/\s:@]+:[^/\s@]+@[^\s"'<>]+/ },
-  { kind: 'MCP-AIO Bearer Token', regex: /\baenv_[0-9a-f]{24,}\b/ },
-]
-
-function maskSecretMatch(raw: string): string {
-  if (raw.length <= 10) return '[REDACTED]'
-  return `${raw.slice(0, 6)}…[REDACTED]`
-}
-
-function isLikelyTestFixture(path: string, lineText: string): boolean {
-  const lowerPath = path.toLowerCase()
-  const lowerLine = lineText.toLowerCase()
-  if (lowerPath.includes('test') || lowerPath.includes('spec') || lowerPath.includes('smoke') || lowerPath.includes('.example')) {
-    if (/(?:test|dummy|mock|fake|example|sample|placeholder|fixture|should-not-leak|not-leak|redact|999|777|123)/.test(lowerLine)) {
-      return true
-    }
-  }
-  return false
-}
-
 export async function runRepoSecretsAndHygieneAudit(
   workspaceDir: string,
   options?: { scanGitHistory?: boolean; maxFiles?: number },
@@ -1387,7 +1360,7 @@ export async function runRepoSecretsAndHygieneAudit(
         const lines = content.split('\n')
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i]!
-          for (const pat of REPO_SECRET_PATTERNS) {
+          for (const pat of SECRET_RULES) {
             const match = pat.regex.exec(line)
             if (match) {
               const fixture = isLikelyTestFixture(rel, line)
@@ -1450,8 +1423,7 @@ export async function runRepoSecretsAndHygieneAudit(
     }
 
     if (options?.scanGitHistory !== false && commits.length > 0) {
-      const historyPattern =
-        '(AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9_-]{20,}|sk-ant-[A-Za-z0-9_-]{15,}|ghp_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|aenv_[0-9a-f]{24,})'
+      const historyPattern = SECRET_GIT_GREP_REGEX
       try {
         const grepArgs = ['grep', '-nIE', historyPattern, ...commits.slice(0, 30), '--', ':!bun.lock', ':!package-lock.json']
         validateGitArgv(grepArgs)
@@ -1478,7 +1450,7 @@ export async function runRepoSecretsAndHygieneAudit(
           const dedupKey = `git:${filePath}:${lineNo}:${fixture ? 'f' : 'r'}`
           if (seenSecretKeys.has(dedupKey)) continue
           seenSecretKeys.add(dedupKey)
-          const matchedToken = REPO_SECRET_PATTERNS.map((p) => ({ kind: p.kind, m: p.regex.exec(snippet) })).find((x) => x.m)
+          const matchedToken = SECRET_RULES.map((p) => ({ kind: p.kind, m: p.regex.exec(snippet) })).find((x) => x.m)
           secretFindings.push({
             severity: fixture ? 'warning' : 'critical',
             kind: matchedToken?.kind ?? 'Token / Secret in Git History',

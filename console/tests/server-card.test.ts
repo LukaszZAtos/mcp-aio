@@ -1313,7 +1313,7 @@ async function main(): Promise<void> {
       // R228/T14: the signed card carries the surface digests from surface-pin.json.
       assert.match(String(signedCard.surface?.toolDescriptionsDigest), /^[a-f0-9]{64}$/)
       assert.match(String(signedCard.surface?.skillsDigest), /^[a-f0-9]{64}$/)
-      assert.equal(signedCard.surface?.toolCount, 390)
+      assert.equal(signedCard.surface?.toolCount, 391)
       assert.equal(signedCard.surface?.skillCount, 7)
       for (const field of ['manifestFormat', 'toolsDigest', 'signature', 'keyId', 'algorithm', 'publicKeyPem', 'publicKeyFingerprint']) {
         assert.equal(signedWellKnown[field], signedCard[field], `card and well-known must share ${field}`)

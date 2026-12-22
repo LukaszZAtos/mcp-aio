@@ -7,7 +7,7 @@ upstream CHANGELOG entries next to the R261 entry; R260 had already updated
 the CIMD draft-03 row in the watchlist and R263 refreshed the official audit
 document, so the R261 watchlist edit keeps the R260 row, cites the R263
 refresh and fixes the T52 audit claims. Version stays 0.1.72 with
-390 tools in 52 groups, 88 suites, 7 client profiles and 20 hosts. No threshold,
+391 tools in 52 groups, 88 suites, 7 client profiles and 20 hosts. No threshold,
 gate, ranking, frozen set, profile, tool or `src/` change. `console/p3/` was not
 touched.
 
@@ -115,7 +115,7 @@ touched.
 - `console/docs/spec-2027-03-30.md`
 - `console/docs/proof-security/dependency-scan.md` (regenerated on the
   rebased tree: source lines 171389 -> 171407; `high=0 medium=82 files=316
-  packages=393 surfacePin=match`)
+  packages=394 surfacePin=match`)
 - `console/CHANGELOG.md` (entry under 0.1.72)
 - `console/docs/proof/r261-bug-hunt.md` (this proof)
 
@@ -130,10 +130,10 @@ touched.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0; 29 files, 171
   links, 59 anchors, every link resolves, every number matches the registry.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` (root) — exit 0; `facts match:
-  0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles (local
+  0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles (local
   checkout)`.
 - `cd console && npm run security:scan` — exit 0; `high=0 medium=82 files=316
-  packages=393 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
+  packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
   poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
   surfaceManifest=match`; report refreshed in the commit.
 - `cd console && npm test` — exit 0; `ALL 88 ALL-IN-ONE MCP PLATFORM TEST

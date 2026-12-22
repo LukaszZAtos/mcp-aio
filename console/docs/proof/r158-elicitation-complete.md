@@ -58,7 +58,7 @@ Stan na 2026-12-18 (Node 24.22.1, katalog `console/`):
 - `npm run verify:docs` (z `agent-env-mcp-server/`) — exit 0 (29 plików,
   170 linków, 88 narzędzi, 382 narzędzia w 52 grupach).
 - `npm run check:facts` — exit 0.
-- `npm run security:scan` — exit 0 (`high=0 medium=74 files=282 packages=393`);
+- `npm run security:scan` — exit 0 (`high=0 medium=74 files=282 packages=394`);
   odświeżony `console/docs/proof-security/dependency-scan.md` jest w commicie.
 
 Bez nowej suity (88), bez nowego narzędzia (378/52), bez nowej zależności,

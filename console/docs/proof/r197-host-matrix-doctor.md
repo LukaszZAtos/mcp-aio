@@ -1,7 +1,7 @@
 # R197 — host support matrix and extension-aware doctor/setup (F2)
 
 Date: 2026-12-18. Repo `LukaszZAtos/mcp-aio`, branch `main`. Version 0.1.72,
-390 tools / 52 groups / 88 suites unchanged; no new MCP tools, no gate or
+391 tools / 52 groups / 88 suites unchanged; no new MCP tools, no gate or
 threshold changes, no publish/tag/force push.
 
 ## What changed
@@ -64,13 +64,13 @@ list Apps only; Hermes lists Events webhook only.
 - `cd console && npm run i18n:gate` — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (`29 files`,
   links/anchors/claims/console counts pass).
-- `npm run check:facts` — exit 0 (0.1.72, 390 tools in 52 groups, 88 suites).
+- `npm run check:facts` — exit 0 (0.1.72, 391 tools in 52 groups, 88 suites).
 
 - Full `npm test` in `console/` — exit 0 on the pre-rebase tree and again after
   the rebase on `5de68a59` (R194/R198/R200 and the site deploy proof), 88 suites
   (`PASS R103 host smoke` at the end; `p3` removed after the run).
 - `cd console && npm run security:scan` — exit 0
-  (`high=0 medium=74 files=288 packages=393` after the rebase on `5de68a59`;
+  (`high=0 medium=74 files=288 packages=394` after the rebase on `5de68a59`;
   the baseline files were 287/288 on the updated main).
 - `cd agent-env-mcp-server && npm test` — exit 0 (build, `test:gate` with
   `doctor-config.test.mjs`, `verify:registry`, `verify:docs` with 29 files,

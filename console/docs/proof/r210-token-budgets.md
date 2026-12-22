@@ -22,8 +22,8 @@
 - `CostsView.tsx` shows a per-token budgets section only when `/api/costs`
   returns `tokenBudgets` (admin only), with localized text in all six
   languages (`en`, `pl`, `de`, `es`, `fr`, `uk`), 8 themes, axe 0 and
-  horizontal overflow 0 at 1024 and 390 px.
-- Version stays **0.1.72**, **390 tools / 52 groups / 88 suites**, no new MCP
+  horizontal overflow 0 at 1024 and 391 px.
+- Version stays **0.1.72**, **391 tools / 52 groups / 88 suites**, no new MCP
   tools, no new dependency, no gate threshold changes, no `npm publish`, tag
   or force push.
 
@@ -123,7 +123,7 @@ enforced/warning, enforced/ok, report/stop, and no budget), Playwright cloud
 browser, operator passcode login for the admin matrix and a non-admin token
 login for the D1 isolation check.
 
-- 6 languages (`en`, `pl`, `de`, `es`, `fr`, `uk`) × 2 widths (`1024`, `390`
+- 6 languages (`en`, `pl`, `de`, `es`, `fr`, `uk`) × 2 widths (`1024`, `391`
   px) × 8 themes (`phosphor`, `paper`, `graphite`, `sand`, `nord`, `contrast`,
   `solarized`, `pastel`) = **96 checks** on the Costs view with budgets.
 - axe-core (WCAG 2.0/2.1 A + AA): **0 violations** in all 96 checks.
@@ -152,10 +152,10 @@ All gates were run after the changes:
 - `npx tsx tests/token-budget.test.ts` in `console/`: exit 0.
 - full `npm test` in `console/`: exit 0 (88 suites).
 - `npm run security:scan` in `console/`: exit 0 (`high=0 medium=74 files=293
-  packages=393`).
+  packages=394`).
 - `npm test` in `agent-env-mcp-server/`: exit 0 (`build`, `test:gate`,
   `verify:registry`, `verify:docs`, `smoke`: **557 passed, 0 failed**).
-- `npm run check:facts` in root: exit 0 (`0.1.72`, 390 tools in 52 groups,
+- `npm run check:facts` in root: exit 0 (`0.1.72`, 391 tools in 52 groups,
   88 suites, 7 profiles).
 - `npm run verify:docs` in `agent-env-mcp-server/`: exit 0 (29 files, links,
   claims, reference, console, meta and release checks; all cited paths exist).

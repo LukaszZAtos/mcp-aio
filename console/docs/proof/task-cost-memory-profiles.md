@@ -286,7 +286,7 @@ R15 vs R14 average total tokens per task: gateway 58,355 → 59,681 (+2.3%); cod
 | Znajdź plik i popraw błąd | gateway | 56606 | 8874 | 65480 | 22 | 0 | 411 ms | ok |
 | Znajdź plik i popraw błąd | coding | 166257 | 2147 | 168404 | 8 | 0 | 154 ms | FAIL: fix note was not saved |
 | Znajdź plik i popraw błąd | full | 1532033 | 2131 | 1534164 | 8 | 0 | 114 ms | FAIL: fix note was not saved |
-| Sprawdź stan instalacji i napraw | gateway | 56546 | 16555 | 73101 | 22 | 0 | 390 ms | ok |
+| Sprawdź stan instalacji i napraw | gateway | 56546 | 16555 | 73101 | 22 | 0 | 391 ms | ok |
 | Sprawdź stan instalacji i napraw | coding | 166202 | 11321 | 177523 | 8 | 0 | 190 ms | FAIL: memory_get: {
   "ok": false,
   "code": "TOOL_ERROR",
@@ -1130,7 +1130,7 @@ This was not a stale expectation or a harness-only store leak: `memory_set` itse
 ## Fix
 
 - `console/agent-env-mcp-server/src/store/memory.ts`: add `memoryKeyNamespace(key)` (the substring before the last `/`, or `""` for a single-segment key) and filter the `active` set used by duplicate detection and contradiction supersession to records with the same namespace. Same-key overwrite/append behavior, thresholds and R344 rules are unchanged.
-- No assertion weakened, no case skipped and no budget or threshold changed. Tool count stays 390 in 52 groups; tool descriptions and schema/profile/site generated files are unchanged. `console/docs/proof-security/dependency-scan.md` was refreshed only for the source-line count (`205,346` -> `205,357`) after adding the helper lines.
+- No assertion weakened, no case skipped and no budget or threshold changed. Tool count stays 391 in 52 groups; tool descriptions and schema/profile/site generated files are unchanged. `console/docs/proof-security/dependency-scan.md` was refreshed only for the source-line count (`205,346` -> `205,357`) after adding the helper lines.
 - `console/docs/memory-recall.md`: document namespace-scoped duplicate/supersession and profile isolation.
 - `console/docs/context-cost-model.md`: note the R461 namespace fix and the passing task-cost run while keeping the recorded R15 table numbers.
 - `console/CHANGELOG.md`: one R461 entry.

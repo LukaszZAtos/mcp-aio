@@ -48,7 +48,7 @@ the exact fixture responses that the official scenario documentation asks the
 server under test to implement (text/image/audio/embedded/mixed content,
 logging, progress, errors, sampling/elicitation, MRTR input requests and signed
 state, JSON Schema 2020-12 tool, resources, prompts and completion). The adapter
-is not part of the 390-tool product catalogue.
+is not part of the 391-tool product catalogue.
 
 From `console/`:
 

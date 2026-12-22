@@ -347,6 +347,8 @@ also returns a read-only `repoConfigRisk` report for local `.git/config`,
 token-like values, caps findings and text, reports includes without following
 them, and reports only (it never changes config or runs reported commands).
 
+`secret_scan` findings, file paths and messages can echo workspace or staged-diff text, so its results are marked as untrusted data as well; matched secret values stay redacted.
+
 What is isolated (R287):
 
 - Local and pull-request git calls get `GIT_CONFIG_NOSYSTEM=1` and

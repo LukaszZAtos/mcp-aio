@@ -1,7 +1,7 @@
 # R342 — Registry ledger (offline audit trail)
 
 Date: 2026-12-19. Started from `main` at `0cf58edf`; rebased onto upstream main before commit. Version stays
-0.1.72; 390 tools in 52 groups, 88 suites and 7 profiles are unchanged. No tool
+0.1.72; 391 tools in 52 groups, 88 suites and 7 profiles are unchanged. No tool
 name, count, threshold, workflow, dependency, npm publish, tag or force push
 was added or changed.
 
@@ -174,7 +174,7 @@ All run on the final tree:
 - `cd console && npm test` — PASS.
 - `cd console && npm run lint` — PASS.
 - `cd agent-env-mcp-server && npm run verify:docs` — PASS.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — PASS (0.1.72, 390 tools in 52
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — PASS (0.1.72, 391 tools in 52
   groups, 88 suites, 7 profiles).
 - `cd console && npm run security:scan` — PASS, then `npm run verify:generated`
   — PASS (6/6 artifacts fresh).

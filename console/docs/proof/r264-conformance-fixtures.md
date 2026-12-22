@@ -49,7 +49,7 @@ log `/tmp/mcp-conformance-audit-r264.log`.
     are faked.
 - The tested server remains the real `/mcp` runtime and SDK transport. No
   production server code, tool list, profile, threshold, gate, version or fact
-  changed (390 tools, 52 groups, 88 suites, 7 profiles, 20 hosts; version
+  changed (391 tools, 52 groups, 88 suites, 7 profiles, 20 hosts; version
   0.1.72).
 - One fixture timing adjustment: `elicitation-sep1330-enums` waits 100 ms
   before its legacy server-to-client push elicitation request. When the
@@ -61,7 +61,7 @@ log `/tmp/mcp-conformance-audit-r264.log`.
 ## Baseline grouping of the 59 failures (R253/R263)
 
 Before R264, 50 of 59 failing scenarios failed because the official suite calls
-fixed fixture names that were absent from the production 390-tool catalogue:
+fixed fixture names that were absent from the production 391-tool catalogue:
 
 - **2026-07-28 required, 26 fail:** `server-stateless` 4 not-testable
   diagnostic checks (`test_missing_capability`,
@@ -166,6 +166,6 @@ No CI gate, threshold, tool, profile, ranking, version or fact changed; facts
 - `cd console && npm run lint`: exit 0.
 - `cd console/agent-env-mcp-server && npm run verify:docs`: exit 0.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (`facts match: 0.1.72`,
-  390 tools in 52 groups, 88 test suites, 7 client profiles).
+  391 tools in 52 groups, 88 test suites, 7 client profiles).
 - `cd console && npm run security:scan`: exit 0; report refreshed only if the
   generated report changed.

@@ -25,7 +25,7 @@ entries.
   six env rows, no secrets, no Polish text outside PL, and keyboard/overflow
   classes.
 - **axe-core 4.14.1**: 0 violations and 0 failing nodes on the page at
-  `#security` in 6 languages × 3 widths (1440, 390, 320) = 18 scans. The R121
+  `#security` in 6 languages × 3 widths (1440, 391, 320) = 18 scans. The R121
   card remains in place and the R129 card is not duplicated in `#start`.
 - **Overflow**: 0 px document overflow and 0 px card overflow in all 18 cases.
 - **Console errors**: 0 console errors, 0 page errors and 0 failed responses in

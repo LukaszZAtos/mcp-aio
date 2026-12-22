@@ -11,7 +11,7 @@ Base commit: `62373b89` on `main` (after `git pull --rebase origin main`; includ
 ## Rules kept
 
 - Documents only: no application code, test, tool, view, translation, version, dependency, threshold, ranking, frozen set, limit, workflow, `context-cost-check.mts`, conformance baseline or CHANGELOG change.
-- No new MCP tool; 390 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages unchanged; version 0.1.72 (console) and 0.2.0 (`agent-env-mcp-server`).
+- No new MCP tool; 391 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages unchanged; version 0.1.72 (console) and 0.2.0 (`agent-env-mcp-server`).
 - Did not touch `console/agent-env-mcp-server/src/runtime.ts`, git tools, console routes, workflows, `console/scripts/context-cost-check.mts`, `console/scripts/mcp-conformance-expected-failures.yaml`, frozen probe files, old proofs or `console/p3/`.
 
 ## KPI numbers recorded from repo measurements (2026-12-19)
@@ -20,9 +20,9 @@ Base commit: `62373b89` on `main` (after `git pull --rebase origin main`; includ
 - p95: limit 1000 ms, regression limit 5% against baseline 247.21 ms (`console/docs/proof-agent-ux/startup-baseline.json`). `62373b89` CI `callP95Ms=131.17` median of 5 trials (range 125.02–150.79), regression **−46.94%** (job 155781423299, run 50487105015). R14 `startup.json` p95 at 50 clients 168.11 ms (trials 175 / 168.11 / 160.48).
 - Context cost: `console/docs/context-cost-model.md` §5 live run, all 7 profiles byte-identical across repeat calls and restart; tokens gateway 2,533; minimal 11,485; coding 20,601; orchestrator 32,544; research 89,267; ops 113,448; full 190,610; hashes match `console/scripts/context-cost-prefix-hashes.json`.
 - Schema tokens: `console/docs/proof-agent-ux/eval.json` discovery block gateway 1,861, full 137,109, ratio 52.51×; `console/docs/tool-discovery.md` line 145 matches 1,861 / 137,109.
-- Facts: 390 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages; standalone 0.2.0 = 88 / 22 (`src/facts.ts`, `console/package.json`, `agent-env-mcp-server/package.json`).
+- Facts: 391 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages; standalone 0.2.0 = 88 / 22 (`src/facts.ts`, `console/package.json`, `agent-env-mcp-server/package.json`).
 - Conformance: extension sweep 15 pass / 1 fail / 3 skip on 19 scenarios (115 passed / 1 failed / 10 skipped checks); Tasks 8/1/1; baseline 1 entry (`tasks-required-task-error`); required 2026-07-28 192 passed / 1 failed checks, 2025-11-25 82 passed / 0 failed; transport 14 requirements pass; R251 119 rows; R269/R280 81 rows; R288 11,206 route requests pass.
-- Security: `console/docs/proof-security/dependency-scan.md` high 0, medium 85 (was 84 in R289), lockfile packages 393, files 320, source lines 174,698, poisoning 390 tools / 6 skills / 0 blocking, surface pin matches.
+- Security: `console/docs/proof-security/dependency-scan.md` high 0, medium 85 (was 84 in R289), lockfile packages 394, files 320, source lines 174,698, poisoning 391 tools / 6 skills / 0 blocking, surface pin matches.
 - Checks on `main` (`62373b89`, 12:38 UTC): 23 check-runs, **23 success**, 0 failed, 0 in progress (12:25 UTC read: 22 success + `Console widths` in progress). The list is in the report section 1.
 - Live: `https://mcp.zielu.uk/api/health` 200; `/server-card` 200; `/.well-known/ai-catalog.json` 200; `npm view agent-env-mcp-server version` 404.
 

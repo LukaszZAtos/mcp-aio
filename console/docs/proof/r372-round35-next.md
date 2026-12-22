@@ -49,7 +49,7 @@ Final gate results (filled after the full gate run):
 - `cd console && npm run build` — PASS (client Vite build + server bundle, exit 0)
 - `cd console && npm run i18n:gate` — PASS (`112 UI files + server files, 101 allowlisted texts, 4 allowlisted paths`)
 - `cd console && npm run verify:generated` — PASS (`6/6 artifacts fresh`)
-- `cd console && npm run security:scan` — PASS (`high=0 medium=104 files=365 packages=393 ... surfacePin=match surfaceManifest=match`)
+- `cd console && npm run security:scan` — PASS (`high=0 medium=104 files=365 packages=394 ... surfacePin=match surfaceManifest=match`)
 - `npm run check:facts` — PASS (`0.1.73`, `382` tools in `52` groups, `88` test suites, `7` profiles)
 - `cd agent-env-mcp-server && npm run verify:docs` — PASS after the proof file exists (`29 files`, links/claims/reference/console/meta checks OK)
 - Targeted affected suites — PASS: `usage-learning-view.test.ts`, `console-find.test.ts`, `console-views.test.ts`, `tool-search-quality.test.ts`, `overview-recovery.test.ts`, `agent-ux-scenario.test.ts`

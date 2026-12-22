@@ -6,7 +6,7 @@ Date: 2026-12-18. Base: `main` at `37f25c6` (R175; R173/R174/R175 present);
 regenerated `console/docs/proof-security/dependency-scan.md` merged; tests and
 scan were rerun on the merged tree). Scope: add Kiro
 (AWS IDE and CLI, the successor to Amazon Q Developer CLI) as a full host like
-Hermes Agent (R149/R156). Version stays 0.1.72, 390 tools in 52 groups, 88
+Hermes Agent (R149/R156). Version stays 0.1.72, 391 tools in 52 groups, 88
 suites, no new dependency.
 
 ## Sources checked (2026-12-18)
@@ -84,9 +84,9 @@ suites, no new dependency.
 | `cd console && npm run build` | exit 0 (`server.mjs=3590.3KiB`, `stdio.mjs=5038.8KiB`) |
 | `cd console && npm run i18n:gate` | exit 0 (96 allowlisted texts, 3 allowlisted paths) |
 | `cd console && npm test` | exit 0, full suite (88 suites as before); includes `site-start-data.test.ts`, `host-smoke.test.ts` and `self-improvement.test.ts` |
-| `cd console && npm run security:scan` | exit 0; `high=0 medium=74 files=285 packages=393`; `console/docs/proof-security/dependency-scan.md` refreshed |
+| `cd console && npm run security:scan` | exit 0; `high=0 medium=74 files=285 packages=394`; `console/docs/proof-security/dependency-scan.md` refreshed |
 | `cd agent-env-mcp-server && npm test` | exit 0; `557 passed, 0 failed` (build, `test:gate`, `verify:registry`, `verify:docs`, `smoke`) |
-| root `npm run check:facts` | exit 0: `0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles` |
+| root `npm run check:facts` | exit 0: `0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles` |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: links, anchors, numbers, registry and unpublished versions OK |
 | root `bun run typecheck` (site) | exit 0 |
 | root `bun run build` (site) | exit 0, `check-budget: within budget`; EN page 112.2 kB of 120 kB, PL page 126.6 kB of 155 kB; no threshold changed |

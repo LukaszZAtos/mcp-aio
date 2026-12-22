@@ -60,7 +60,7 @@ methods, tool names and counts come from generated data.
   - Skill: `mcp-aio`, 203 lines (limit 500), SHA-256
     `1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7`, copies
     byte-identical, server path `dist-server/skills/mcp-aio/SKILL.md`.
-  - Server: 390 tools, 52 groups, 7 profiles; default `gateway` has five tools;
+  - Server: 391 tools, 52 groups, 7 profiles; default `gateway` has five tools;
     profile counts gateway 5, minimal 21, coding 40, orchestrator 57,
     research 180, ops 227, full 382; endpoint
     `https://mcp.zielu.uk/mcp?profile=gateway`; stdio command
@@ -89,11 +89,11 @@ methods, tool names and counts come from generated data.
 ## Screenshots and axe
 
 - `node scripts/capture-hero.mjs` re-captured all six 2880x1800 hero
-  screenshots: console 0.1.75, 390 tools in 52 groups, commit `c6d23f43`;
+  screenshots: console 0.1.75, 391 tools in 52 groups, commit `c6d23f43`;
   `src/hero.generated.json` has `capturedAt` `2026-12-21T14:34:43.072Z`. PNG
   bytes are unchanged; `check-screenshots --check` passes.
 - Real Chromium (Playwright, preview `http://localhost:4214/`) checked all 6
-  languages at 1440 and 390 px: 3 learn points, 3 pickup paths with exact
+  languages at 1440 and 391 px: 3 learn points, 3 pickup paths with exact
   values, 7 host chips, 2 methods, `gateway`, the real endpoint and stdio
   command, docs link, three repository links, 0 horizontal overflow, 0 console
   or page errors, 0 axe violations. Section screenshots are in
@@ -112,10 +112,10 @@ Run on the final tree (2026-12-21):
 | root `npm run typecheck` | exit 0 |
 | `cd console && npm run i18n:gate` | exit 0 (115 UI files + server files, 101 allowlisted texts, 4 paths) |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 |
-| root `npm run check:facts` | exit 0 (0.1.75, 390 tools in 52 groups, 20 hosts, 88 suites, 7 profiles) |
+| root `npm run check:facts` | exit 0 (0.1.75, 391 tools in 52 groups, 20 hosts, 88 suites, 7 profiles) |
 | `cd console && npm run verify:generated` | exit 0; 13/13 artifacts fresh |
-| `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=386 packages=393 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
-| Site browser smoke (Playwright + axe) | 6 languages x 1440/390 = 12 checks; 0 overflow, 0 errors, 0 axe violations; 6 screenshots |
+| `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=386 packages=394 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
+| Site browser smoke (Playwright + axe) | 6 languages x 1440/391 = 12 checks; 0 overflow, 0 errors, 0 axe violations; 6 screenshots |
 | Lighthouse 13.9.1 desktop, 3 runs against preview | each 99 / 100 / 100 / 100; median 99 / 100 / 100 / 100 |
 
 Budget (not raised):

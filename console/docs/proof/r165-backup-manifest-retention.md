@@ -94,7 +94,7 @@ Bez zmian wersji (0.1.72), narzędzi (378/52), suit (88), zależności, rankingu
   `server.mjs=3582.3KiB`, `server.mjs.map=3764.3KiB`, `stdio.mjs=5032.3KiB`,
   `stdio.mjs.map=5283.7KiB`.
 - `npm run security:scan` (w `console/`) — pass: `high=0 medium=74 files=285
-  packages=393`; raport `console/docs/proof-security/dependency-scan.md`
+  packages=394`; raport `console/docs/proof-security/dependency-scan.md`
   odświeżony po rebase na R164 (liczba linii źródeł 156412).
 - `npm run check:facts` (w katalogu głównym) — pass: 382 narzędzia, 52 grupy,
   88 suit, 7 profili, 0.1.72; dane świeże.

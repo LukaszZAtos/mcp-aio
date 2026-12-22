@@ -4,7 +4,7 @@
 **Base commit:** `d2ca41b1` (`main` after `git pull --rebase origin main`);
 rebased onto `a37036a0` (R328) after other chats landed R330 and the console
 stream recovery commits. All other chats' changes were kept.
-**Facts:** console 0.1.72; 390 tools / 52 groups / 88 suites / 7 profiles / 20
+**Facts:** console 0.1.72; 391 tools / 52 groups / 88 suites / 7 profiles / 20
 hosts / 6 languages. No version bump, no new MCP tool, no new suite, no tool
 name, description, schema or count change, no threshold or workflow change, no
 past proof change.
@@ -94,9 +94,9 @@ Run from `console/` unless shown otherwise:
 - `npm run lint` (`tsc --noEmit`) — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (every link,
   anchor and number matches; unpublished versions intact).
-- `MCP_AIO_DIR=. npm run check:facts` — exit 0 (`facts match: 0.1.72 with 390
+- `MCP_AIO_DIR=. npm run check:facts` — exit 0 (`facts match: 0.1.72 with 391
   tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`).
-- `npm run security:scan` — exit 0 (`high=0 medium=92 files=330 packages=393`,
+- `npm run security:scan` — exit 0 (`high=0 medium=92 files=330 packages=394`,
   `poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocks=0`,
   surface pin and manifest match); report refreshed.
 - `npm run verify:generated` — exit 0 (`PASS verify:generated: 6/6 artifacts

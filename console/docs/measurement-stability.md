@@ -41,7 +41,7 @@ reported gate value of each run.
 
 | Gate | Metric | Limit | Min | Median | Max | Spread | Stdev | Runs over limit |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Server startup and memory gate | `coldStartMs` (ms) | 675 | 355.57 | 390.14 | 486.63 | 131.06 | 39.34 | 0/10 |
+| Server startup and memory gate | `coldStartMs` (ms) | 675 | 355.57 | 391.14 | 486.63 | 131.06 | 39.34 | 0/10 |
 | Server startup and memory gate | `rssAfterStartMb` (MB) | 218 | 102.00 | 102.46 | 103.49 | 1.49 | 0.52 | 0/10 |
 | Server startup and memory gate | `rssAfter100CallsMb` (MB) | 270 | 144.25 | 147.07 | 149.03 | 4.78 | 1.62 | 0/10 |
 | Server speed and memory | `coldStartMs` (ms) | 3000 | 319.20 | 373.46 | 440.63 | 121.43 | 41.06 | 0/10 |
@@ -136,7 +136,7 @@ within-run trial spread reached 165.63 ms in run 6).
 
 After these ten runs, parallel main commits were pulled onto base `8b349b95`
 (corpus 431 files / 5899 chunks). One final sequential gate run on that tree
-passed all thresholds: startup cold 393.09 ms, start RSS 103.03 MB, RSS100
+passed all thresholds: startup cold 394.09 ms, start RSS 103.03 MB, RSS100
 131.59 MB; speed cold 355.18 ms, RSS100 131.48 MB, p95 220.38 ms, regression
 -10.85%; memory load 132.48 MB / 3.79% / 15.64%; recall@1 0.675, recall@5
 0.875, median 43.032 ms, p95 49.569 ms.

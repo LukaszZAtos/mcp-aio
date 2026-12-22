@@ -1,6 +1,6 @@
 # R304 — context-cost checks in CI (T84 proof)
 
-Date: 2026-12-19. Version stays 0.1.72; 390 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 391 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No version bump, no
 threshold or hash change, and no USD figure changed. Did not touch
 `console/scripts/context-cost-check.mts`, `runtime.ts`, git tools, console

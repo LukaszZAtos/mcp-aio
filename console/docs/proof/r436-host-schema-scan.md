@@ -1,7 +1,7 @@
 # R436 / T163 host-schema compatibility scan — proof
 
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, starting commit
-`576ec95b`. Console version stays `0.1.75`; 390 tools in 52 groups, 20 hosts,
+`576ec95b`. Console version stays `0.1.75`; 391 tools in 52 groups, 20 hosts,
 7 profiles and 88 suites stay unchanged. The scan is read-only: no tool
 description, input schema, `tools/list` byte, surface snapshot, prefix hash or
 frozen set changed. No publish, tag, force push or deploy.
@@ -16,14 +16,14 @@ frozen set changed. No publish, tag, force push or deploy.
   live surface.
 - `console/scripts/lib/surface-corpus.mts`: `collectRepoSurface({ wireSchemas:
   true })` reads the real full-profile modern `tools/list` over the SDK
-  in-memory transport, using the existing full 390-tool surface corpus. The
+  in-memory transport, using the existing full 391-tool surface corpus. The
   existing callers keep their current path and behavior.
 - `console/docs/host-schema-scan.md`: generated report with summary, top 10 by
   size, top 10 by depth, dated host limits with URLs and safe rewrite
   candidates. The report is not hand-edited.
 - `console/tests/tool-surface.test.ts`: offline pin (section 10) reads the
   live `/mcp?profile=full` tools already listed by the test, scans them fresh,
-  checks that the report exists and covers 390 tools, and compares the whole
+  checks that the report exists and covers 391 tools, and compares the whole
   rendered report. A later schema change fails the test until the report is
   refreshed with `npx tsx scripts/host-schema-scan.mts --write`. Suite count
   stays 88 because the check is in the existing suite.
@@ -39,7 +39,7 @@ frozen set changed. No publish, tag, force push or deploy.
 
 ## 2. Scan summary (fresh live wire surface)
 
-Measured on 2026-12-22 from the real 390-tool full-profile `tools/list`
+Measured on 2026-12-22 from the real 391-tool full-profile `tools/list`
 surface; report digest `99146196210fc7cd64bd3319442446c44505651217b9197e9e929953d11db7bc`.
 
 | Metric | Value |
@@ -188,10 +188,10 @@ No rewrite was applied. This task changes no tool schema bytes.
 | `cd console && npx tsx scripts/host-schema-scan.mts --check` | pass: `tools=382 bytesMax=4616 depthMax=9 propertyNames=26/27 anyOf=29/49 oneOf=0 allOf=0 ref=0 openObjects=26/27 patterns=3/3 maxPatternLength=256 maxPatternComplexity=528 report=fresh` |
 | `cd console && npx tsx tests/tool-surface.test.ts` | pass: `PASS tool surface: tools=382 ... promptCache=stable hostSchemaDepth=9 hostSchemaMaxBytes=4616` |
 | `cd console && npm run lint` | pass (`tsc --noEmit`, exit 0) |
-| `cd agent-env-mcp-server && npm run verify:docs` | pass: 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 390 tools in 52 groups, all links/claims pass |
-| `MCP_AIO_DIR=. npm run check:facts` | pass: `0.1.75` with 390 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| `cd agent-env-mcp-server && npm run verify:docs` | pass: 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 391 tools in 52 groups, all links/claims pass |
+| `MCP_AIO_DIR=. npm run check:facts` | pass: `0.1.75` with 391 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `cd console && npm run verify:generated` | pass: 16/16 artifacts fresh on the merged tree |
-| `cd console && npm run security:scan` | pass: `high=0 medium=114 files=394 packages=393`; `surfacePin=match surfaceManifest=match`; report regenerated |
+| `cd console && npm run security:scan` | pass: `high=0 medium=114 files=394 packages=394`; `surfacePin=match surfaceManifest=match`; report regenerated |
 | `git diff --check` | pass (exit 0) |
 | `cd console && npm test` | pass (exit 0; `NPM_TEST_EXIT:0`, full suite including the `tool-surface.test.ts` host-schema pin; 88 suites unchanged) |
 

@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 390,
+    "tools": 391,
     "groups": 52,
-    "entries": 393
+    "entries": 394
   },
   "groups": [
     {
@@ -380,6 +380,10 @@
         {
           "name": "secret_remove",
           "summary": "Remove a secret"
+        },
+        {
+          "name": "secret_scan",
+          "summary": "Scan text, files or a staged diff for credentials"
         }
       ]
     },

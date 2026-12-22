@@ -56,7 +56,7 @@ Zestaw ma zbyt mało trudnych przykładów, żeby zmierzyć wzrost trafności pi
 ### Katalog i wdrożenia
 
 - Aplikacja przechowuje tylko definicje narzędzi wewnętrznego katalogu do 10 sekund bezczynności i maksymalnie przez minutę. Zmiana wzbogaconego opisu unieważnia wpis. Aktywne makra i natywne narzędzia mostków omijają pamięć podręczną. Polityki, historia i statystyki nadal są obliczane dla każdego żądania.
-- W lokalnym teście 30 kolejnych odczytów mediana spadła z 375 ms do 222 i 195 ms w dwóch seriach. P95 wyniosło odpowiednio 532, 621 i 292 ms. Przy większym obciążeniu trzecia seria po zmianie dała medianę 390 ms, p95 1854 ms i pierwszy odczyt 6044 ms. Obciążenie hosta zmieniało się, więc te pomiary nie dowodzą trwałej poprawy p95.
+- W lokalnym teście 30 kolejnych odczytów mediana spadła z 375 ms do 222 i 195 ms w dwóch seriach. P95 wyniosło odpowiednio 532, 621 i 292 ms. Przy większym obciążeniu trzecia seria po zmianie dała medianę 391 ms, p95 1854 ms i pierwszy odczyt 6044 ms. Obciążenie hosta zmieniało się, więc te pomiary nie dowodzą trwałej poprawy p95.
 - Podczas wymiany procesu Caddy może przez krótki czas czekać na powrót backendu. Na hoście wdrożono poniższy fragment w bloku witryny MCP-AIO. Adres dopasuj do swojego serwera. Reguła dotyczy wyłącznie wymienionych odczytów. Przywrócenie poprzedniego zachowania wymaga pozostawienia tylko ostatniej dyrektywy reverse_proxy i przeładowania konfiguracji.
 
 ```caddyfile

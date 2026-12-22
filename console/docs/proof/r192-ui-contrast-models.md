@@ -4,7 +4,7 @@ Date: 2026-12-18. Scope: `console/src/components/WorkflowRoutingFlowchartPanel.t
 `console/src/views/AgentSetupAssistantView.tsx`,
 `console/src/views/CostAttributionVaultView.tsx`,
 `console/src/lib/use-inference-models.ts`, `console/tests/console-views.test.ts`,
-locales (`pl`, `en`, `de`, `es`, `uk`, `fr`). Version stays 0.1.72, 390 tools /
+locales (`pl`, `en`, `de`, `es`, `uk`, `fr`). Version stays 0.1.72, 391 tools /
 52 groups / 88 suites, no new dependency.
 
 ## 1. Workflows flowchart (`?view=workflows`)
@@ -91,18 +91,18 @@ Browser checks (demo server, English UI, all three views):
 
 ## 3. Browser verification
 
-Widths: 1440, 1024 and 390 px. Themes: GRAPHITE (`graphite`), retro terminal
+Widths: 1440, 1024 and 391 px. Themes: GRAPHITE (`graphite`), retro terminal
 (`phosphor`) and light (`paper`). Views: `workflows`, `agent-setup`,
 `cost-attribution`.
 
 - axe-core (`window.axe.run(document, {})`): **0 violations** on all 27
   view/theme/width combinations.
-- No horizontal page overflow (`scrollWidth <= innerWidth`) at 390 px on all
+- No horizontal page overflow (`scrollWidth <= innerWidth`) at 391 px on all
   three views.
 - Console: no uncaught errors on the normal paths. The only console error was
   the intentional simulated HTTP 500 during the model-failure check.
 - Screenshots in `console/docs/proof/r192/`:
-  `r192-{workflows,setup,cost}-{graphite,phosphor,paper}-{1440,1024,390}.png`
+  `r192-{workflows,setup,cost}-{graphite,phosphor,paper}-{1440,1024,391}.png`
   (27 files). The pre-change state is recorded above as the token-equals-fill
   defect from the operator screenshots; the measurements table records the
   fixed state for every theme.

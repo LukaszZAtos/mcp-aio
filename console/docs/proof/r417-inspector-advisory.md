@@ -4,7 +4,7 @@ Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). Round-37 item T145 maps to
 R417 in the task table. No publish, tag or force push. No product, doctor or
 setup CLI code changed: the change adds dated documentation and an offline doc
-check. 390 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, host ids,
+check. 391 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, host ids,
 setup defaults, thresholds and prefix hashes stay unchanged.
 
 ## 1. Advisory facts read 2026-12-21
@@ -72,10 +72,10 @@ All commands ran locally from the repository checkout on 2026-12-21 (Node
 | `cd console && npx tsx tests/host-smoke.test.ts` | exit 0 | `PASS R103 host smoke: real SDK client over Streamable HTTP, R96 surfaces, sources and webhooks, 4485 ms` |
 | `cd console && npm test` | exit 0 | `NPMTEST_RC:0`; full suite passed, 88 suites unchanged |
 | `cd console && npm run lint` | exit 0 | `tsc --noEmit` clean |
-| `cd console && npm run security:scan` | exit 0 | high=0 medium=113 files=385 packages=393 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
+| `cd console && npm run security:scan` | exit 0 | high=0 medium=113 files=385 packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `cd console && npm run verify:generated` | exit 0 | 12/12 artifacts fresh |
-| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 | 29 files, 171 relative/repository links, 59 with an anchor, 27 numbers, 88/88 documented tools, 390 tools in 52 groups |
-| `MCP_AIO_DIR=. npm run check:facts` | exit 0 | 390 tools, 52 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
+| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 | 29 files, 171 relative/repository links, 59 with an anchor, 27 numbers, 88/88 documented tools, 391 tools in 52 groups |
+| `MCP_AIO_DIR=. npm run check:facts` | exit 0 | 391 tools, 52 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
 | `git diff --check` | exit 0 | clean |
 
 ## 5. CI

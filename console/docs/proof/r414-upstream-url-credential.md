@@ -3,7 +3,7 @@
 Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). Round-37 item T142 maps to
 R414 in the task table. No publish, tag or force push. No product code changed:
-the four offline tests pin behavior that already held. 390 tools in 52 groups,
+the four offline tests pin behavior that already held. 391 tools in 52 groups,
 88 suites, 20 hosts, 7 profiles, setup defaults, thresholds and prefix hashes
 stay unchanged. No upstream OAuth client, credential storage or discovery was
 added (D38 stays out).
@@ -59,10 +59,10 @@ All commands ran locally from the repository checkout on 2026-12-21 (Node
 | `cd console && npm run lint` | exit 0 | `tsc --noEmit` clean |
 | `cd console && npm run build` | exit 0 | client and server builds completed; `server.mjs=2326.7KiB` |
 | `cd console && npm run i18n:gate` | exit 0 | 115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths |
-| `cd console && npm run security:scan` | exit 0 | high=0 medium=113 files=385 packages=393 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
+| `cd console && npm run security:scan` | exit 0 | high=0 medium=113 files=385 packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `cd console && npm run verify:generated` | exit 0 | 11/11 artifacts fresh |
-| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 | 29 files, 171 links, 27 numbers, 88/88 documented tools, 390 tools in 52 groups |
-| `MCP_AIO_DIR=. npm run check:facts` | exit 0 | 390 tools, 52 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
+| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 | 29 files, 171 links, 27 numbers, 88/88 documented tools, 391 tools in 52 groups |
+| `MCP_AIO_DIR=. npm run check:facts` | exit 0 | 391 tools, 52 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
 | `git diff --check` | exit 0 | clean |
 
 The known three site checks that need a missing deploy credential were not

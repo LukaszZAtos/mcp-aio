@@ -120,9 +120,9 @@ The causes and the general fixes were:
   a bare `run` when recurring wording appears. Negation, status nouns and
   approval cues keep their existing general rules.
 
-### Latency budget (390 tools)
+### Latency budget (391 tools)
 
-Measured on the rebased full snapshot (390 tools, 52 groups), warm query pool
+Measured on the rebased full snapshot (391 tools, 52 groups), warm query pool
 of 146 queries, compact payload with `limit: 5`, p50/p95 in milliseconds:
 
 | Queries | Before p50 | Before p95 | After p50 | After p95 |
@@ -172,7 +172,7 @@ measurement because it calls the same payload shape on the same catalog.
 `console/scripts/agent-ux-scale.mts` and `scripts/lib/agent-ux-scale.mts` replay the
 same 20 evaluation scenarios and the 60-query R1 benchmark against catalogs
 artificially enlarged by x3 and x5. The base catalog is the checked full-profile
-`tools-snapshot.json` (390 tools). Extra entries are near-duplicate siblings in the
+`tools-snapshot.json` (391 tools). Extra entries are near-duplicate siblings in the
 same group with the same title and description and a rotated action verb in the
 name (`*_list` vs `*_get`), which simulates new tools competing for the same words.
 
@@ -188,13 +188,13 @@ Before R8b the same harness measured, on the 20 scenarios, x1 0.850 / 1.000 / 0.
 x3 0.650 / 0.850 / 0.788 and x5 0.600 / 0.850 / 0.692; on the 60-query benchmark,
 x1 0.817 / 0.950 / 0.876, x3 0.583 / 0.750 / 0.689 and x5 0.550 / 0.750 / 0.646.
 The search payload did not grow with catalog size: the same compact limit of five
-hits is returned, at about the same token cost. After R57 the benchmark measures 0.850 / 0.917 / 0.889 at x1, 0.867 / 0.900 / 0.899 at x3 and 0.867 / 0.917 / 0.901 at x5; the average search tokens are 228/226/224 at x1/x3/x5 (max 376/376/351). The result stays close across x1, x3 and x5. The catalog now has 390 tools after the upstream capability/discovery merges (was 375 at R8b). The table's x1 row is the frozen earlier 378-tool measurement; x3 and x5 scale from that same run.
+hits is returned, at about the same token cost. After R57 the benchmark measures 0.850 / 0.917 / 0.889 at x1, 0.867 / 0.900 / 0.899 at x3 and 0.867 / 0.917 / 0.901 at x5; the average search tokens are 228/226/224 at x1/x3/x5 (max 376/376/351). The result stays close across x1, x3 and x5. The catalog now has 391 tools after the upstream capability/discovery merges (was 375 at R8b). The table's x1 row is the frozen earlier 378-tool measurement; x3 and x5 scale from that same run.
 
 ## Hard human query set (R8b follow-up, extended 66)
 
 Sets: `console/scripts/agent-ux-hard-queries.json` holds 66 human-written queries in five kinds: `paraphrase` (12), `multilingual` (26: PL/DE/FR/ES/UK plus the newer IT/PT/NL/CZ sets, with missing diacritics, typos, apostrophes and conjugation variants), `sibling` (8), `goal` (14: the original 8 plus 6 operator goals for saving a skill, leaving a handover note, creating an incoming webhook, saving a workflow, pausing a schedule and recording a goal checkpoint) and `no_tool` (6). Languages: PL 26, EN 17, DE 3, ES 3, UK 3, IT 3, PT 3, NL 3, CS 3, FR 2. The evaluation code is in `console/scripts/lib/agent-ux-hard.mts`; the standalone report is `npx tsx scripts/agent-ux-hard.mts` (`hard.md`, `hard.json`), and the same section is embedded in `eval.md` and `scale.md`.
 
-Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `count: 0` (no confident match); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **390 tools in 52 groups** (x3 1,131; x5 1,885). Origins of each kind, recorded in the JSON `origins` field:
+Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `count: 0` (no confident match); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **391 tools in 52 groups** (x3 1,131; x5 1,885). Origins of each kind, recorded in the JSON `origins` field:
 
 | Kind | Origin |
 | --- | --- |
@@ -204,7 +204,7 @@ Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 sce
 | `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server, save reusable knowledge, automate a workflow, pause a schedule, record a goal checkpoint); no tool name appears in the request. |
 | `no_tool` | Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches. |
 
-Before/after the scaling fixes (before = the previous ranking on the same rebased 376-tool snapshot, measured on this final 66-query extended set; current = after the later general ranking fixes for the blind control sets and the upstream R13 capability boost merged from main). The scaling-fix ranking measured 1.000 / 1.000 / 1.000 at x1, x3 and x5; the current ranking measures the values below on 390 tools. Hard thresholds did not change:
+Before/after the scaling fixes (before = the previous ranking on the same rebased 376-tool snapshot, measured on this final 66-query extended set; current = after the later general ranking fixes for the blind control sets and the upstream R13 capability boost merged from main). The scaling-fix ranking measured 1.000 / 1.000 / 1.000 at x1, x3 and x5; the current ranking measures the values below on 391 tools. Hard thresholds did not change:
 
 | Metric | Before scaling fixes | Current ranking |
 | --- | ---: | ---: |
@@ -496,7 +496,7 @@ control10 are in `scripts/agent-ux-r68-probes.json` (SHA-256
 
 `control11` is an eighth **measurement-only set**: 70 outcome-described everyday work and life requests. Its authoring method differs from control4 (first-time-user prompts), control5 (workflow tickets), control6 (conversational chat), control7 (command-bar/search-log fragments), control8 (voice dictation), control9 (support-chat shorthand) and control10 (README/product-doc paraphrases): a user describes the result they want, without a tool name, in short contextual commands ("before I commit, check..."), "how..." questions, single-action requests and multi-sentence requests, set in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES). It was frozen with file checksum `d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05` (also in `agent-ux-control11-queries.json.sha256` and config `sha256`) **before its first run**, then run once without tuning. First-run result: top-1 0.743 (52/70; below the shared 0.85), top-3 0.814, MRR 0.777, no-tool 9/10 (5/6 consumer and 4/4 out-of-catalog), 18 misses. All three shared thresholds are missed (margins -0.107 / -0.106 / -0.073), so the status is `POMIAR — poniżej progu` (measurement-only, never blocks CI). No ranking change was made after that first run in R77; the file and checksum were not edited and the 18 misses stay recorded as the first-run baseline. By language (first run, top-1 / top-3 / MRR): EN 0.750 / 0.833 / 0.792 (12 queries), PL 0.833 / 0.833 / 0.833 (12), DE 0.667 / 0.667 / 0.667 (12), ES 0.833 / 0.917 / 0.875 (12), FR 0.727 / 0.818 / 0.776 (11), UK 0.636 / 0.818 / 0.712 (11).
 
-`control12` is a ninth **measurement-only set**: 72 queries written with a new method after R80 (project and life context plus new-feature requests: reporting bugs or missing features to the agent, asking about feedback, and discovering what the MCP server can do). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 27 with a realistic typo or missing diacritics), 6 everyday consumer no-tool requests (2 weather and 4 other consumer tasks) and 6 out-of-catalog concept requests (one per language). It was frozen with file checksum `dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852` (also in `agent-ux-control12-queries.json.sha256` and config `sha256`) **before its first run**, then run once without tuning on `main` commit `6f7ac87` (R78/R82/R83 included, 390 tools in 52 groups). First-run result: top-1 0.583 (42/72; below the shared 0.85), top-3 0.722, MRR 0.641, no-tool 12/12 (6/6 consumer including 2/2 weather and 6/6 out-of-catalog), 30 misses. All three shared thresholds are missed (margins -0.267 / -0.198 / -0.209), so the status is `POMIAR — poniżej progu` (measurement-only, never blocks CI). The file and checksum were not edited after the first run and the 30 misses stay recorded as the first-run baseline. By language (first run, top-1 / top-3 / MRR): EN 0.333 / 0.667 / 0.472 (12 queries), PL 0.750 / 0.750 / 0.750 (12), DE 0.667 / 0.833 / 0.736 (12), ES 0.583 / 0.667 / 0.625 (12), FR 0.500 / 0.750 / 0.597 (12), UK 0.667 / 0.667 / 0.667 (12).
+`control12` is a ninth **measurement-only set**: 72 queries written with a new method after R80 (project and life context plus new-feature requests: reporting bugs or missing features to the agent, asking about feedback, and discovering what the MCP server can do). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 27 with a realistic typo or missing diacritics), 6 everyday consumer no-tool requests (2 weather and 4 other consumer tasks) and 6 out-of-catalog concept requests (one per language). It was frozen with file checksum `dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852` (also in `agent-ux-control12-queries.json.sha256` and config `sha256`) **before its first run**, then run once without tuning on `main` commit `6f7ac87` (R78/R82/R83 included, 391 tools in 52 groups). First-run result: top-1 0.583 (42/72; below the shared 0.85), top-3 0.722, MRR 0.641, no-tool 12/12 (6/6 consumer including 2/2 weather and 6/6 out-of-catalog), 30 misses. All three shared thresholds are missed (margins -0.267 / -0.198 / -0.209), so the status is `POMIAR — poniżej progu` (measurement-only, never blocks CI). The file and checksum were not edited after the first run and the 30 misses stay recorded as the first-run baseline. By language (first run, top-1 / top-3 / MRR): EN 0.333 / 0.667 / 0.472 (12 queries), PL 0.750 / 0.750 / 0.750 (12), DE 0.667 / 0.833 / 0.736 (12), ES 0.583 / 0.667 / 0.625 (12), FR 0.500 / 0.750 / 0.597 (12), UK 0.667 / 0.667 / 0.667 (12).
 
 
 ### Control11 first-run error classes (18 misses, diagnosed in R77, fixed generally in R80)
@@ -1162,7 +1162,7 @@ under `skill://mcp-aio/...`, and a changed file answers
 `SKILL_DIGEST_MISMATCH` until `skills/get` refreshes the manifest. All skill
 content is scanned with the audit secret patterns; a skill with a hit is
 excluded completely. No tool is added to `tools/list`: the catalogue stays at
-390 tools in 52 groups, gateway at five tools and 2,533 measured tokens, and
+391 tools in 52 groups, gateway at five tools and 2,533 measured tokens, and
 minimal at twenty-one tools. `skills/list` and `skills/get` are methods, not tools;
 tool names cannot contain `/`. Full contract, secret-scan result and host
 checklist: [skills-over-mcp.md](skills-over-mcp.md).
@@ -1189,7 +1189,7 @@ where the rest is. `?largeResults=complete` (or
 result too large for the store is an explicit `RESULT_TOO_LARGE` error, not a
 preview. Artifacts have a TTL (24 h), a per-artifact cap (24 MB), a total cap
 (128 MB), 200 entries, the audit redactor and owner-only access: a token sees
-only its own artifacts; the operator sees all. `tools/list` is unchanged: 390
+only its own artifacts; the operator sees all. `tools/list` is unchanged: 391
 tools in 52 groups, gateway five entries and 2,533 measured tokens. Full
 contract, covered tools, limits and protocol checks:
 [large-results.md](large-results.md).
@@ -1247,5 +1247,5 @@ and a 512 KiB cap; a cursor older than the window answers `truncated: true`.
 A token sees its own events and shared system events; the operator sees all.
 Push and webhook are deferred in the research order (poll → push → webhook)
 and stay off; no half-working webhook is shipped. `tools/list` is unchanged:
-390 tools in 52 groups, gateway five entries and 2,533 measured tokens. Full
+391 tools in 52 groups, gateway five entries and 2,533 measured tokens. Full
 contract, sources and limits: [events.md](events.md).

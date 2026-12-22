@@ -1,6 +1,6 @@
 # R141 proof — zero-config agent setup in `#start`
 
-Date: 2026-12-17. Version stays 0.1.72; 390 tools in 52 groups; 88 test suites.
+Date: 2026-12-17. Version stays 0.1.72; 391 tools in 52 groups; 88 test suites.
 Production: https://mcp-aio.freebuff.site (deployed 2026-12-17T19:29:44.835Z from
 commit `e9f23d6`, workflow cleanup `7eda8fc`).
 
@@ -48,10 +48,10 @@ no Polish diacritics.
 | Main JS | `100 kB gzip of 100 kB` (unchanged) |
 | EN page | `112.2 kB gzip of 120 kB` (unchanged) |
 | PL page | `126.7 kB gzip of 155 kB` (unchanged) |
-| `npm run check:facts` | pass, 0.1.72 with 390 tools in 52 groups, 88 test suites |
+| `npm run check:facts` | pass, 0.1.72 with 391 tools in 52 groups, 88 test suites |
 | `cd console && npx tsx tests/site-start-data.test.ts` | pass: R141 zero-config block, 3 documented command blocks, 6 languages, render, copy and keyboard checks |
 | `cd console && npm run lint && npm run i18n:gate` | pass, 96 allowlisted texts, 2 allowlisted paths |
-| `cd console && npm run security:scan` (after last rebase) | pass, high 0, medium 73, files 280, packages 393; `docs/proof-security/dependency-scan.md` regenerated and unchanged against HEAD |
+| `cd console && npm run security:scan` (after last rebase) | pass, high 0, medium 73, files 280, packages 394; `docs/proof-security/dependency-scan.md` regenerated and unchanged against HEAD |
 
 ## Live checks
 
@@ -61,7 +61,7 @@ Run on 2026-12-17 against https://mcp-aio.freebuff.site with headless Chromium
 | Check | Result |
 | --- | --- |
 | `node r141-proof.mjs https://mcp-aio.freebuff.site` | pass, 6/6 rows (`ok: true`, `failed: 0`) |
-| EN/PL at 1440 and 390 | axe 0, page overflow 0, zero-config overflow 0, `#start` overflow 0; exact 3 command blocks, 3 agent steps, 3 copy buttons, localized title, human approval note, no raw token, no `npx`, no Polish diacritics outside PL |
+| EN/PL at 1440 and 391 | axe 0, page overflow 0, zero-config overflow 0, `#start` overflow 0; exact 3 command blocks, 3 agent steps, 3 copy buttons, localized title, human approval note, no raw token, no `npx`, no Polish diacritics outside PL |
 | 1024 px EN/PL | `#start` overflow 0, zero-config 48–976 px, zero-config overflow 0, two columns side by side (73–500 and 524–951 px). Page-level overflow 73 px EN / 188 px PL comes from the existing header below `lg` (out of scope, same as R134) |
 | `node qa-r133.mjs https://mcp-aio.freebuff.site --worker-preload` | `totalChecks: 19`, `failed: 0`, `overflowMax: 0`, `consoleErrors: 0`; hero language switch passes (18/18 page cases plus switch) |
 | Lighthouse run [50138756117](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50138756117) (workflow_dispatch on `7eda8fc`, production deployed) | success, 7/7 URLs within budget (Performance 95, Accessibility 100, Best practices 100, SEO 100) |
@@ -76,4 +76,4 @@ Run on 2026-12-17 against https://mcp-aio.freebuff.site with headless Chromium
 
 Screenshots were inspected: at 1440 the block shows the agent steps and the
 human approval note on the left and the three command blocks with Copy buttons
-on the right; at 390 the content stacks and long commands wrap inside the `pre`.
+on the right; at 391 the content stacks and long commands wrap inside the `pre`.

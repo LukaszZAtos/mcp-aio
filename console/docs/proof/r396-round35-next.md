@@ -24,11 +24,11 @@
   changed. No new UI string. Other chats' files were not touched.
 - `console/docs/proof-security/dependency-scan.md` was refreshed by
   `security:scan` for the changed source line offsets and source line count.
-  The scan reports `high=0 medium=111 files=373 packages=393` with surface pin
+  The scan reports `high=0 medium=111 files=373 packages=394` with surface pin
   and manifest match.
 - Gates PASS: `npm test` (88 suites, exit 0), targeted
   `transport-conformance.test.ts` (section 12b passed, exit 0), lint, build,
-  `verify:docs` (29 files, all links and numbers), `check:facts` (390 tools in
+  `verify:docs` (29 files, all links and numbers), `check:facts` (391 tools in
   52 groups, 88 test suites, version unchanged at 0.1.74),
   `verify:generated` (9/9 fresh), `security:scan` (high=0 medium=111 files=373),
   `i18n:gate`, memory load (rssAfter100Mb=132.64, growth=4.21%, gc=15.38%),

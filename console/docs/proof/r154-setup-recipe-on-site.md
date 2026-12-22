@@ -1,6 +1,6 @@
 # R154 proof — `/.well-known/mcp-setup.json` in the zero-config section
 
-Date: 2026-12-17. Version stays 0.1.72; 390 tools in 52 groups; 88 test suites.
+Date: 2026-12-17. Version stays 0.1.72; 391 tools in 52 groups; 88 test suites.
 Production: https://mcp-aio.freebuff.site (deployed 2026-12-17T23:37:31.187Z from
 commit `b7f1a92`, workflow cleanup `1478092`).
 
@@ -39,10 +39,10 @@ no `admin` promise), the fourth rendered `pre`/Copy button and the labelled
 | Main JS | `100 kB gzip of 100 kB` (unchanged) |
 | EN page | `112.2 kB gzip of 120 kB` (unchanged) |
 | PL page | `126.7 kB gzip of 155 kB` (unchanged) |
-| `npm run check:facts` | pass, 0.1.72 with 390 tools in 52 groups, 88 test suites |
+| `npm run check:facts` | pass, 0.1.72 with 391 tools in 52 groups, 88 test suites |
 | `cd console && npx tsx tests/site-start-data.test.ts` | pass: R141/R154 zero-config block, 4 documented command blocks, 6 languages, render, copy and keyboard checks |
 | `cd console && npm run lint && npm run i18n:gate` | pass, 96 allowlisted texts, 3 allowlisted paths |
-| `cd console && npm run security:scan` (after last rebase) | pass, high 0, medium 74, files 281, packages 393; `docs/proof-security/dependency-scan.md` regenerated and unchanged against HEAD |
+| `cd console && npm run security:scan` (after last rebase) | pass, high 0, medium 74, files 281, packages 394; `docs/proof-security/dependency-scan.md` regenerated and unchanged against HEAD |
 
 ## Live checks
 
@@ -52,7 +52,7 @@ Run on 2026-12-17 against https://mcp-aio.freebuff.site with headless Chromium
 | Check | Result |
 | --- | --- |
 | `node r154-proof.mjs https://mcp-aio.freebuff.site` | pass, 6/6 rows (`ok: true`, `failed: 0`) |
-| EN/PL at 1440 and 390 | axe 0, page overflow 0, zero-config overflow 0, `#start` overflow 0; exact 4 command blocks, 3 agent steps, 4 copy buttons, localized title, recipe sentence present, human approval note, no raw token, no `npx`, no Polish diacritics outside PL |
+| EN/PL at 1440 and 391 | axe 0, page overflow 0, zero-config overflow 0, `#start` overflow 0; exact 4 command blocks, 3 agent steps, 4 copy buttons, localized title, recipe sentence present, human approval note, no raw token, no `npx`, no Polish diacritics outside PL |
 | 1024 px EN/PL | `#start` overflow 0, zero-config 48–976 px, zero-config overflow 0, two columns side by side (73–500 and 524–951 px). Page-level overflow 73 px EN / 188 px PL comes from the existing header below `lg` (out of scope, same as R134) |
 | `node qa-r133.mjs https://mcp-aio.freebuff.site --worker-preload` | `totalChecks: 19`, `failed: 0`, `overflowMax: 0`, `consoleErrors: 0`, `axe: 0`; language switch passes |
 | Lighthouse run [50185066406](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50185066406) (workflow_dispatch on `1478092`, production deployed) | success, 7/7 URLs within budget (`lighthouserc.json` assertions pass) |
@@ -72,5 +72,5 @@ directly (connect timed out at proof time); the route fields are checked in
 
 Screenshots were inspected: the recipe sentence sits under the intro paragraph
 and the fourth block (`.well-known/mcp-setup.json` with `curl -s ...` and its
-Copy button) sits under the Hermes block; at 390 the content stacks and the
+Copy button) sits under the Hermes block; at 391 the content stacks and the
 long curl command wraps inside the `pre`.

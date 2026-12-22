@@ -157,9 +157,9 @@ pushed tree.
 | `cd console && npm run build` | exit 0 |
 | `cd console && npm run i18n:gate` | exit 0 (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 |
-| root `npm run check:facts` | exit 0 (0.1.75, 390 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
+| root `npm run check:facts` | exit 0 (0.1.75, 391 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
 | `cd console && npm run verify:generated` | exit 0; 14/14 artifacts fresh |
-| `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=390 packages=393 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
+| `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=391 packages=394 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `git diff --check` | exit 0 |
 | `cd console && npm test` | exit 0; `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` |
 | Playwright + axe at 1024 and 375 px in 6 languages | 0 violation, 0 overflow, 0 error; 12 screenshots |

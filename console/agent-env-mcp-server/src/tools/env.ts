@@ -100,7 +100,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
       'swarm_status',
     ],
   },
-  { group: 'secrets', tools: ['secret_set', 'secret_list', 'secret_remove'] },
+  { group: 'secrets', tools: ['secret_set', 'secret_list', 'secret_remove', 'secret_scan'] },
   { group: 'http', tools: ['http_request'] },
   { group: 'web', tools: ['web_fetch', 'package_verify'] },
   {

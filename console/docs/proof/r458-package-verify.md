@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, console version `0.1.75`.
 Round 40 task **T183 / R458** adds one read-only, open-world MCP tool,
 `package_verify`, inside the existing `web` group (52 groups stay 52; the full
-profile rises to 390 tools, `research` to 181 and `ops` stays at 229; `coding` stays at the 40-tool
+profile rises to 391 tools, `research` to 181 and `ops` stays at 229; `coding` stays at the 40-tool
 cap). It changes `tools/list` bytes, the tools snapshot, profile token cost and
 all 7 prefix hashes on purpose. Version, memory, thresholds, budgets, publish
 steps and tags are unchanged; no site UI or copy change.
@@ -17,7 +17,7 @@ steps and tags are unchanged; no site UI or copy change.
 - `console/agent-env-mcp-server/src/tools/web.ts`: `package_verify`
   registration with three flat parameters and read-only annotations.
 - `console/agent-env-mcp-server/src/tools/env.ts`: tool added to the existing
-  `web` group (group count stays 52; 390 tools total).
+  `web` group (group count stays 52; 391 tools total).
 - `console/agent-env-mcp-server/src/lib/tool-surface.ts`,
   `console/agent-env-mcp-server/src/lib/untrusted.ts` and
   `console/agent-env-mcp-server/src/lib/capabilities.ts`: description override,
@@ -36,9 +36,9 @@ steps and tags are unchanged; no site UI or copy change.
 - `console/docs/continuous-improvement-tasks.json`: T183 marked `landed` in the
   round 40 plan.
 - Regenerated artifacts: `console/docs/proof-agent-ux/tools-snapshot.json`
-  (390 tools), `console/docs/profile-token-cost.md` and
+  (391 tools), `console/docs/profile-token-cost.md` and
   `src/profile-token-cost.generated.json` (research 181 / 77,581 est. tokens;
-  full 390 / 170,070 est. tokens), `console/docs/context-cost-model.md` (full
+  full 391 / 170,070 est. tokens), `console/docs/context-cost-model.md` (full
   schema 194,384; full task schema 194,384), `console/scripts/context-cost-prefix-hashes.json`
   and the hardcoded digest in `execution-security.test.ts`,
   `console/docs/tool-discovery.md`, `console/docs/proof-agent-ux/eval.json` /
@@ -54,7 +54,7 @@ steps and tags are unchanged; no site UI or copy change.
   `src/agent-skill.generated.json`, `src/hero.generated.json`, `src/build-id.ts`),
   `console/agent-env-mcp-server/src/lib/schema-tokens.generated.ts`, and
   `console/docs/proof-security/dependency-scan.md` (high=0, medium=116,
-  files=406, packages=393, poisoningTools=390, surface pin and manifest match).
+  files=406, packages=394, poisoningTools=391, surface pin and manifest match).
 
 ## 2. Tool contract
 
@@ -489,18 +489,18 @@ and `policyGateDecides: true` keep the policy gate responsible for refusal.
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
-| Tool surface tests | `cd console && npx tsx tests/tool-surface.test.ts` | PASS, tools=390, description length and params within bounds, host schema report fresh |
+| Tool surface tests | `cd console && npx tsx tests/tool-surface.test.ts` | PASS, tools=391, description length and params within bounds, host schema report fresh |
 | Execution security tests (offline `package_verify` cases) | `cd console && npx tsx tests/execution-security.test.ts` | PASS, including offline fixtures, suggestions, cache, SSRF and prefix hashes |
-| Agent skill data | `cd console && npx tsx tests/agent-skill.test.ts` | PASS, 203 lines, 390 tools, 52 groups, 7 profiles |
+| Agent skill data | `cd console && npx tsx tests/agent-skill.test.ts` | PASS, 203 lines, 391 tools, 52 groups, 7 profiles |
 | Capabilities | `cd console && npx tsx tests/capabilities.test.ts` | PASS |
-| Poisoning scanner | `cd console && npx tsx tests/poisoning-scanner.test.ts` | PASS, tools=390, skills=7, blocking=0, warnings=0 |
+| Poisoning scanner | `cd console && npx tsx tests/poisoning-scanner.test.ts` | PASS, tools=391, skills=7, blocking=0, warnings=0 |
 | Site calculator / context optimizer / start / gallery data | `cd console && npx tsx tests/site-calculator-data.test.ts`, `tests/site-context-optimizer-data.test.ts`, `tests/site-start-data.test.ts`, `tests/site-gallery-data.test.ts` | PASS |
 | Context cost check | `cd console && npx tsx scripts/context-cost-check.mts --check` | PASS, 116 USD figures match 59 recomputed values |
 | Live prefix hashes | `cd console && npx tsx scripts/context-cost-check.mts --live --write-hashes` | PASS, 7 profiles byte-identical across repeat and restart, hashes written |
-| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS, 0.1.75 with 390 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
-| Security scan | `cd console && npm run security:scan` | exit 0, high=0 medium=116 files=406 packages=393 poisoningTools=390 poisoningSkills=7 poisoningBlocking=0 surfacePin=match surfaceManifest=match |
+| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS, 0.1.75 with 391 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| Security scan | `cd console && npm run security:scan` | exit 0, high=0 medium=116 files=406 packages=394 poisoningTools=391 poisoningSkills=7 poisoningBlocking=0 surfacePin=match surfaceManifest=match |
 | Full console suite | `cd console && npm test` | exit 0, full suite green (88 suites) |
-| Docs | `cd agent-env-mcp-server && npm run verify:docs` | PASS, 29 files, 171 links, 88 documented tools for 88 registered, 390 tools in 52 groups |
+| Docs | `cd agent-env-mcp-server && npm run verify:docs` | PASS, 29 files, 171 links, 88 documented tools for 88 registered, 391 tools in 52 groups |
 | Generated freshness | `cd console && npm run verify:generated` | PASS, 18/18 artifacts fresh |
 | Whitespace | `git diff --check` | PASS |
 

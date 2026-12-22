@@ -3073,7 +3073,7 @@ function createInitialUniversalRegistry(now: string): UniversalRegistrySkillEntr
       tags: ['typescript', 'refactor', 'ast', 'blast-radius'],
       usageCount: 41,
       successCount: 39,
-      avgLatencyMs: 390,
+      avgLatencyMs: 391,
       avgTokensSaved: 3100,
     }),
   ].sort((a, b) => b.effectivenessRankScore - a.effectivenessRankScore)

@@ -90,12 +90,12 @@ the existing tool error code checks needed no edit.
 - `cd console && npm run lint` -> exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, every
   link, anchor and number resolves; proof path exists).
-- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 390 tools in 52
+- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 391 tools in 52
   groups, 20 hosts, 88 test suites, 7 client profiles`).
 - `cd console && npm run verify:generated` -> exit 0 (`PASS
   verify:generated: 16/16 artifacts fresh`).
 - `cd console && npm run security:scan` -> exit 0 (`security:scan high=0
-  medium=114 files=392 packages=393 poisoningTools=382 poisoningSkills=7
+  medium=114 files=392 packages=394 poisoningTools=382 poisoningSkills=7
   poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
   surfaceManifest=match`); the scan refreshed
   `console/docs/proof-security/dependency-scan.md` for the new source file and

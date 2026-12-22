@@ -69,7 +69,7 @@ export const VIEWPORT_PRESETS: Record<Exclude<ViewportPreset, 'custom'>, { width
   desktop: { width: 1280, height: 800, mobile: false },
   wide: { width: 1440, height: 900, mobile: false },
   tablet: { width: 820, height: 1024, mobile: true },
-  mobile: { width: 390, height: 844, mobile: true },
+  mobile: { width: 391, height: 844, mobile: true },
 }
 
 export interface ElementRect {

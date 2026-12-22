@@ -71,7 +71,7 @@ Stan na 2026-12-18:
 - `npx tsx tests/large-results.test.ts` — exit 0.
 - `npm test` (console, pełne 88 suit) — exit 0 (`TEST_EXIT=0`).
 - `npm run security:scan` (console) — exit 0
-  (`high=0 medium=74 files=285 packages=393`); `docs/proof-security/dependency-scan.md`
+  (`high=0 medium=74 files=285 packages=394`); `docs/proof-security/dependency-scan.md`
   odświeżony (156 697 linii źródła).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, `test:gate`,
   `verify:registry`, `verify:docs`, smoke; 557 testów).

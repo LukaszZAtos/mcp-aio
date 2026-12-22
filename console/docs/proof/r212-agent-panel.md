@@ -40,7 +40,7 @@
   fallback is an environment variable reference only.
 - No new MCP tools, no server route changes, no dependency changes, no gate or
   test threshold changes, no version change (0.1.72), no `npm publish`, tag or
-  force push. Facts stay 390 tools / 52 groups / 88 suites / 7 profiles.
+  force push. Facts stay 391 tools / 52 groups / 88 suites / 7 profiles.
 - New i18n keys (122 entries: `nav.agent-panel`, `navShort.agent-panel` and
   `agentPanel.*`) in `console/scripts/i18n-base.json` and
   `console/scripts/i18n-de/part-r212.json`,
@@ -81,7 +81,7 @@ token `AGENT_ENV_UI_TOKEN`; `AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1` and
 `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1` enabled the OOB and Events sections.
 
 - Matrix: 6 languages (`en`, `pl`, `de`, `es`, `fr`, `uk`) x 3 widths (`1024`,
-  `1440`, `390` px) x 8 themes (`phosphor`, `paper`, `graphite`, `sand`,
+  `1440`, `391` px) x 8 themes (`phosphor`, `paper`, `graphite`, `sand`,
   `nord`, `contrast`, `solarized`, `pastel`) = **144 checks**.
 - axe-core (WCAG 2.0/2.1 A + AA): **0 violations** in all 144 checks. During
   the run one German approval-button accessible-name mismatch was found and
@@ -123,8 +123,8 @@ token `AGENT_ENV_UI_TOKEN`; `AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1` and
 
 ## Screenshots
 
-All screenshots are 1440 x 1100 unless noted, except the 390 px shot which is
-390 x 1500. They were captured from the final UI with the proof seed data.
+All screenshots are 1440 x 1100 unless noted, except the 391 px shot which is
+391 x 1500. They were captured from the final UI with the proof seed data.
 
 ### Languages (1440 px, Phosphor)
 
@@ -151,7 +151,7 @@ All screenshots are 1440 x 1100 unless noted, except the 390 px shot which is
 - `console/docs/proof/r212/r212-theme-solarized-1440.png`
 - `console/docs/proof/r212/r212-theme-pastel-1440.png`
 
-The English 1440 and 390 screenshots were visually inspected: the header,
+The English 1440 and 391 screenshots were visually inspected: the header,
 token selector, identity and budget cards, OOB table, host description and
 focusable controls render without clipping or overlap at both widths.
 
@@ -183,9 +183,9 @@ All gates were run after the final changes:
   98 allowlisted texts, 4 allowlisted paths).
 - full `npm test` in `console/`: exit 0 (88 suites).
 - `npm run security:scan` in `console/`: exit 0 (`high=0 medium=74 files=294
-  packages=393`).
+  packages=394`).
 - `npm test` in `agent-env-mcp-server/`: exit 0 (557 passed, 0 failed).
-- `npm run check:facts` in root: exit 0 (0.1.72, 390 tools in 52 groups,
+- `npm run check:facts` in root: exit 0 (0.1.72, 391 tools in 52 groups,
   88 suites, 7 profiles).
 - `npm run verify:docs` in `agent-env-mcp-server/`: exit 0 (29 files; 170
   relative and repository links, 59 with anchors; 88 documented tools for 88

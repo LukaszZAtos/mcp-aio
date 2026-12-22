@@ -1,6 +1,6 @@
 # Profile token cost from real `tools/list`
 
-Generated 2026-12-22T13:48:00.169Z by `cd console && npx tsx scripts/profile-token-cost.mts --write` (the full `npx tsx scripts/agent-ux-bench.mts` run also refreshes this report). Real `/mcp` on a local ephemeral port, protocol 2026-07-28. Site data: `src/profile-token-cost.generated.json`.
+Generated 2026-12-22T15:59:36.542Z by `cd console && npx tsx scripts/profile-token-cost.mts --write` (the full `npx tsx scripts/agent-ux-bench.mts` run also refreshes this report). Real `/mcp` on a local ephemeral port, protocol 2026-07-28. Site data: `src/profile-token-cost.generated.json`.
 
 Token estimate = `ceil(jsonChars / 4)`. JSON chars = UTF-16 length of `JSON.stringify(tools)` across all pages of the `tools/list` result. Description chars = sum of `tool.description.length` for the profile.
 
@@ -16,7 +16,7 @@ Token estimate = `ceil(jsonChars / 4)`. JSON chars = UTF-16 length of `JSON.stri
 | `orchestrator` | Multi-step work across tasks and agents | 60 | 1 | 130474 | 32619 | 11840 |
 | `research` | Research: search, RAG, web and sources | 181 | 1 | 310323 | 77581 | 37728 |
 | `ops` | Operations, hosting and governance | 229 | 1 | 394137 | 98535 | 46758 |
-| `full` | Only when a host really needs everything | 390 | 1 | 680382 | 170096 | 78683 |
+| `full` | Only when a host really needs everything | 391 | 1 | 683827 | 170957 | 79029 |
 
 **Downside of `gateway`:** it needs `tool_search` called first, so it costs one extra round trip per unfamiliar tool.
 
@@ -30,4 +30,4 @@ npx tsx scripts/profile-token-cost.mts --profile gateway          # print one pr
 npx tsx scripts/agent-ux-bench.mts                                # full benchmark also refreshes this report
 ```
 
-Select one profile with `--profile <id>` (or, against a server, `?profile=<id>` / `X-MCP-Profile: <id>`). Measured values for 7 profiles: `gateway` 5 entries / 2270 est. tokens, `minimal` 21 entries / 10289 est. tokens, `coding` 40 entries / 18212 est. tokens, `orchestrator` 60 entries / 32619 est. tokens, `research` 181 entries / 77581 est. tokens, `ops` 229 entries / 98535 est. tokens, `full` 390 entries / 170096 est. tokens.
+Select one profile with `--profile <id>` (or, against a server, `?profile=<id>` / `X-MCP-Profile: <id>`). Measured values for 7 profiles: `gateway` 5 entries / 2270 est. tokens, `minimal` 21 entries / 10289 est. tokens, `coding` 40 entries / 18212 est. tokens, `orchestrator` 60 entries / 32619 est. tokens, `research` 181 entries / 77581 est. tokens, `ops` 229 entries / 98535 est. tokens, `full` 391 entries / 170957 est. tokens.

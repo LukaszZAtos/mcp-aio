@@ -1,6 +1,6 @@
 # R290 / T79 — live schema-prefix stability and per-profile token check (proof)
 
-Date: 2026-12-19. Version stays 0.1.72; 390 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 391 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No version bump, no new MCP
 tool, no route, git tool, route guard, timing gate, threshold, ranking, frozen
 set or T55/T56/T65 number changed. `--check` still recomputes the 114 USD

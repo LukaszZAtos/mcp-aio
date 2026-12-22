@@ -1,7 +1,7 @@
 # R232 / T30 — MCP Apps third wave: approvals and tasks, memory explorer, test and sandbox inspector
 
 Date: 2026-12-18. Version stays 0.1.72; no tool count change from this round
-(main carries 390 tools in 52 groups after the parallel R226 merge), 88 suites,
+(main carries 391 tools in 52 groups after the parallel R226 merge), 88 suites,
 7 profiles, 20 hosts, 8 themes, 6 languages.
 
 ## Scope delivered
@@ -85,11 +85,11 @@ All run on 2026-12-18/19 unless noted; exit codes 0:
   `site-start-data.test.ts`, `site-structured-data.test.ts`,
   `site-gallery-data.test.ts`, `lazy-tools.test.ts`).
 - `console`: `npm run security:scan` -> `high=0 medium=80 files=311
-  packages=393 poisoningTools=381 poisoningSkills=6 poisoningBridge=0
+  packages=394 poisoningTools=381 poisoningSkills=6 poisoningBridge=0
   poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
   surfaceManifest=match` (rebuilt report included).
 - root: `MCP_AIO_DIR=$(pwd) npm run check:facts` -> 0 after rebase onto
-  1cbe81b8 (`facts match: 0.1.72 with 390 tools in 52 groups, 88 test suites,
+  1cbe81b8 (`facts match: 0.1.72 with 391 tools in 52 groups, 88 test suites,
   7 client profiles (local checkout)`; `server schema tokens fresh`).
 - `agent-env-mcp-server`: `npm test` -> 0 (`557 passed, 0 failed` after build,
   gate, registry, docs, smoke); `npm run verify:docs` -> 0 ("Every link

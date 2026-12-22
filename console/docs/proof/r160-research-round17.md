@@ -69,7 +69,7 @@ Uruchomione po korekcie plików, w `console/`:
 - `npm run build` — pass: klient Vite OK; `dist-server/`:
   `server.mjs=3583.1KiB`, `server.mjs.map=3767.8KiB`, `stdio.mjs=5020.3KiB`,
   `stdio.mjs.map=5269.9KiB`.
-- `npm run security:scan` — pass: `high=0 medium=74 files=285 packages=393
+- `npm run security:scan` — pass: `high=0 medium=74 files=285 packages=394
   report=docs/proof-security/dependency-scan.md`; raport
   `console/docs/proof-security/dependency-scan.md` bez zmian w git.
 - `npm run verify:docs` (w `agent-env-mcp-server`) — pass: 29 files, 170

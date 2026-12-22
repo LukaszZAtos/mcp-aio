@@ -1,6 +1,6 @@
 # R295 — tool-discovery cost table and agent-UX baseline refresh (proof)
 
-Date: 2026-12-19. Version stays 0.1.72; 390 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 391 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No version bump, no new MCP
 tool, no route, git tool, route guard, timing gate, conformance baseline or
 workflow change. `runtime.ts`, the `console/p3/` folder and the workflow
@@ -33,7 +33,7 @@ was changed.
 | tools/list schema tokens | 1,744 | 1,861 | 133,135 | 137,109 |
 | Average tokens per scenario | 2,494 | 2,611 | 133,147 | 137,121 |
 | Max tokens per scenario | 3,185 | 3,302 | 133,161 | 137,135 |
-| Total tokens for 48 scenarios | 119,721 | 125,341 | 6,393,057 | 6,581,809 |
+| Total tokens for 48 scenarios | 119,721 | 125,341 | 6,394,057 | 6,581,809 |
 | Full / gateway cost ratio | 53.38x | 52.51x | 1x | 1x |
 
 Unchanged in that table: tools in `tools/list` 5 / 382, average `tool_search`
@@ -55,7 +55,7 @@ Refreshed by the same generator run:
 - Discovery block: `gateway.schemaTokens` 1,744 -> 1,861, `full.schemaTokens`
   133,135 -> 137,109, `gateway.avgScenarioTokens` 2,494 -> 2,611,
   `full.avgScenarioTokens` 133,147 -> 137,121, max 3,185 / 133,161 ->
-  3,302 / 137,135, total 119,721 / 6,393,057 -> 125,341 / 6,581,809,
+  3,302 / 137,135, total 119,721 / 6,394,057 -> 125,341 / 6,581,809,
   `costRatio` 53.38 -> 52.51; `gatewayTools` / `fullTools` 5 / 382 unchanged.
 - `summary.maxScenarioMs` 216 -> 163; scenario durations and trace timings
   refreshed (tokens, calls, ranks, safety counters, `thresholdPass: true`
@@ -130,7 +130,7 @@ drift from R290.
 - `cd console && npm run lint` -> exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171
   links).
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 390
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 391
   tools in 52 groups, 88 suites, 7 profiles; calculator evidence fresh;
   discovery doc matches eval.json 1,861 / 137,109).
 

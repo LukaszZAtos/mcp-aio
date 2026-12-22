@@ -19,7 +19,7 @@
 - Added a regression check in `self-improvement.test.ts` (`runI18nSuite`):
   non-Polish catalogs are scanned for Polish-only letters and Polish guard
   words, and `localizeSeed` is tested on legacy Polish product data.
-- Version stays **0.1.72**, **390 tools / 52 groups / 88 suites**, no new
+- Version stays **0.1.72**, **391 tools / 52 groups / 88 suites**, no new
   dependency, no gate thresholds weakened, no `npm publish`, tag or force push.
 
 ## Found places and changes
@@ -143,7 +143,7 @@ opened through the preview URL, token login (`r208-token`), language switched
 through the console language dialog. For each language, 8 views were opened:
 Coordination hub (`tab=bundles`) + Brainstorm, Arena, Batches, Sandboxes,
 Training, Orchestrator, Eval (at least 5 other views). Each view was checked at
-**1024 px** and **390 px** (`96` view × width checks in total).
+**1024 px** and **391 px** (`96` view × width checks in total).
 
 Results for all six languages (`en`, `pl`, `de`, `es`, `fr`, `uk`):
 
@@ -165,7 +165,7 @@ Screenshots in `console/docs/proof/r208/` (60 PNG files):
   (`coordination-hub`, `brainstorming`, `dojo`, `batches`, `sandboxes`,
   `training`, `orchestrator`, `agent-ux-eval`). Coordination hub screenshots
   are full-page so all role-pack/playbook cards are visible.
-- 6 languages × 2 views at 390 px:
+- 6 languages × 2 views at 391 px:
   `<lang>-coordination-hub-390.png`, `<lang>-brainstorming-390.png`.
 
 ## Gates
@@ -177,7 +177,7 @@ All local gates exit 0:
 - `npm run i18n:gate` (`OK`, 105 UI files, 98 allowlisted texts, 4 allowlisted
   paths)
 - full `npm test` in `console/` (88 suites)
-- `npm run security:scan` (`high=0 medium=74 files=291 packages=393`)
+- `npm run security:scan` (`high=0 medium=74 files=291 packages=394`)
 - `npm test` in `agent-env-mcp-server/` (`557 passed, 0 failed`)
-- root `npm run check:facts` (`0.1.72`, 390 tools in 52 groups, 88 suites)
+- root `npm run check:facts` (`0.1.72`, 391 tools in 52 groups, 88 suites)
 - `npm run verify:docs` in `agent-env-mcp-server/` (`29 files`)

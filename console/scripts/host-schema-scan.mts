@@ -1,6 +1,6 @@
 /**
  * R436 / T163: generate or check console/docs/host-schema-scan.md from the
- * real 390-tool surface. Read-only over schemas: this script changes no tools,
+ * real 391-tool surface. Read-only over schemas: this script changes no tools,
  * descriptions, schemas, snapshot or prefix hashes.
  *
  *   cd console

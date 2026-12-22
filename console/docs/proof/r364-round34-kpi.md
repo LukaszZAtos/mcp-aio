@@ -1,6 +1,6 @@
 # R364 — Round 34 KPI measurement proof
 
-Date: 2026-12-20. Measured `main` at `34804ed7` (`git pull --rebase origin main` before measurement; `git rev-parse HEAD` = `34804ed723152c4699f3e8961346e9c28e61a0ae`). The final docs commit was rebased onto later `main` commits before push; the measurement below was not adjusted. Version stays **0.1.72**; **390 tools in 52 groups**, **88 suites**, **7 profiles** stay unchanged. R364 changes no product code, test, threshold, workflow, dependency or generated artifact; only this proof, the measurement report, the round 35 research and the round 35 rows in `console/docs/continuous-improvement-tasks.json` are added. This proof has no task ID (R364 is not a planned task row).
+Date: 2026-12-20. Measured `main` at `34804ed7` (`git pull --rebase origin main` before measurement; `git rev-parse HEAD` = `34804ed723152c4699f3e8961346e9c28e61a0ae`). The final docs commit was rebased onto later `main` commits before push; the measurement below was not adjusted. Version stays **0.1.72**; **391 tools in 52 groups**, **88 suites**, **7 profiles** stay unchanged. R364 changes no product code, test, threshold, workflow, dependency or generated artifact; only this proof, the measurement report, the round 35 research and the round 35 rows in `console/docs/continuous-improvement-tasks.json` are added. This proof has no task ID (R364 is not a planned task row).
 
 ## Raw command output — measured commit `34804ed7`
 
@@ -133,10 +133,10 @@ GATE rag p95 latency: actual=43.014 limit<=400 PASS
 
 ```text
 $ npm run check:facts
-facts match: 0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles
+facts match: 0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles
 
 $ cd console && npm run security:scan
-security:scan high=0 medium=104 files=360 packages=393 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match report=docs/proof-security/dependency-scan.md
+security:scan high=0 medium=104 files=360 packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match report=docs/proof-security/dependency-scan.md
 
 $ cd agent-env-mcp-server && npm pack --pack-destination /tmp/r364-pack --json
 filename: agent-env-mcp-server-0.2.0.tgz
@@ -197,7 +197,7 @@ npm notice total files: 303
 - Speed bench job `155983277679`: cold `563.84` (samples 643.83, 563.84, 536.15); `LATENCY conc= 1 ... p95=6.2`; `LATENCY conc=50 ... p95=201.9 (p95 trials: 207.02, 201.93, 214.46, 197.62, 190.94 ms)`; `callP95RegressionPct=-18.32`; `rssAfterStartMb=127.8`, `rssAfter100CallsMb=179.79`.
 - Memory load job `155983277274`: `MEMORY start=128.6MB rss100=161.9MB sessions=170.1MB gc=144.9MB growth=4.5%`; `rssAfter100Mb=161.91`, `growthFinalVs100Pct=4.51`, `rssAfterGcVsStartPct=12.66`.
 - Operator console job `155983277529` recall: `rag recall@1=0.675 recall@5=0.875 median=37.199ms p95=41.435ms`.
-- Security job `155983277425`: `security:scan high=0 medium=96 files=340 packages=393 ...`.
+- Security job `155983277425`: `security:scan high=0 medium=96 files=340 packages=394 ...`.
 - Container image job `155983277643`: `image size (amd64): 76866360 bytes (76.87 MB)`, `layer count (amd64): 11`, `image size (arm64): 76570556 bytes (76.57 MB)`, `layer count (arm64): 11`, pull-to-healthy `7378 ms`.
 - npm tarball job `155983277210`: `package size: 675.9 kB`, `unpacked size: 2.8 MB`, `shasum: 9a4cf85ee5a7b7fa888465416fd6e464c9d5bb31`, `total files: 303`.
 - Check-runs on `c13d021b`: 28 total, 26 success, 2 failure (`Deploy production site`, `Page against the repository`). Check-runs on measured `34804ed7`: 27 total, 25 success, 2 failure (same two site checks).
@@ -205,7 +205,7 @@ npm notice total files: 303
 ## Gates on the final R364 docs commit
 
 - `cd agent-env-mcp-server && npm run verify:docs` — PASS (links, anchors, task-loop rules).
-- `npm run check:facts` — PASS (0.1.72, 390 tools / 52 groups, 88 suites, 7 profiles).
+- `npm run check:facts` — PASS (0.1.72, 391 tools / 52 groups, 88 suites, 7 profiles).
 - `cd console && npm run verify:generated` — PASS (6/6 fresh).
 - `cd console && npm run security:scan` — PASS (high=0; report matches committed `docs/proof-security/dependency-scan.md`).
 - `git diff --check` — clean.

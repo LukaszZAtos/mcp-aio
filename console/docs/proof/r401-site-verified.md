@@ -71,7 +71,7 @@ initial)`. The generated data file `src/verified.generated.json` is 1,146 B.
   `node scripts/install-matrix-data.mjs --check` exit 1 with
   `install-matrix-data: src/verified.generated.json is stale against console/scripts/install-matrix-spec.json, src/tools-catalog.generated.json and src/facts.ts.`
   and the fix hint `node scripts/install-matrix-data.mjs`; restoring the file
-  gave exit 0 with `20 hosts, 5 config kinds, 390 tools in 52 groups`.
+  gave exit 0 with `20 hosts, 5 config kinds, 391 tools in 52 groups`.
 - **Local matrix run after the spec refactor:**
   `node console/scripts/install-matrix.mjs` exited 0 with
   `SUMMARY passed=22 failed=0 temp=removed`. The 20 host rows all passed:
@@ -105,7 +105,7 @@ counted as host passes. A skipped row is not a pass.` Two cards follow:
   image and runs the container rows.` Command:
   `docker run --rm mcp-aio-console:ci --help`.
 
-The container block says `mcp-aio-console:ci matches the local build: 390
+The container block says `mcp-aio-console:ci matches the local build: 391
 tools in 52 groups.`, `7 of 7 profile prefix hashes match.` and `The container
 rows run in the Host install matrix job when Docker is available.`
 
@@ -182,11 +182,11 @@ All three runs pass every threshold.
 | --- | --- |
 | Root `npm run build` | PASS — generator fresh, `check-budget: within budget`; initial JS 90,086 B gzip |
 | Root `npm run typecheck` | PASS — `tsc --noEmit` |
-| Root `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — `facts match: 0.1.75 with 390 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles` |
+| Root `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — `facts match: 0.1.75 with 391 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles` |
 | Root `node scripts/check-release-sync.mjs` | PASS — `Site release sync: PASS` |
 | `cd console && npm run lint` | PASS — `tsc --noEmit` |
 | `cd console && npm run i18n:gate` | PASS — `115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths` |
-| `cd console && npm run security:scan` | PASS — `high=0 medium=112 files=376 packages=393 poisoningTools=382 poisoningSkills=6 ... surfacePin=match surfaceManifest=match`; report refreshed in `console/docs/proof-security/dependency-scan.md` |
+| `cd console && npm run security:scan` | PASS — `high=0 medium=112 files=376 packages=394 poisoningTools=382 poisoningSkills=6 ... surfacePin=match surfaceManifest=match`; report refreshed in `console/docs/proof-security/dependency-scan.md` |
 | `cd console && npm run verify:generated` | PASS — `10/10 artifacts fresh` (includes `site-install-matrix`) |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS — every link, anchor and number matches the registry; verified after this proof update |
 | `cd console && npm test` | PASS — exit 0, `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` |

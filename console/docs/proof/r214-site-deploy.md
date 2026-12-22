@@ -2,7 +2,7 @@
 
 Date: 2026-12-18. Base: `main` after `git pull --rebase origin main`
 (`deb8a167`, R210; includes `711ce260` R209, `9cec7c03` R211 and `deb8a167` R210).
-Version stays 0.1.72, 390 tools / 52 groups / 88 suites. Site code in the
+Version stays 0.1.72, 391 tools / 52 groups / 88 suites. Site code in the
 repository root; no site source file changed in this round.
 
 ## Build and deploy (2026-12-18)
@@ -31,7 +31,7 @@ HTTP checks (2026-12-18):
   and `<title>` match the language.
 
 Browser checks (Playwright Chromium + axe-core, live site, 6 languages × 1024,
-1440 and 390 px = 18 loads). For every load:
+1440 and 391 px = 18 loads). For every load:
 
 - HTTP 200, page horizontal overflow 0 (`documentElement.scrollWidth - innerWidth`).
 - axe-core WCAG 2.0/2.1 A + AA full document scan: 0 violations.
@@ -68,8 +68,8 @@ Raw results: `console/docs/proof/r214-results.json`. Screenshots (24 files):
 | `npm run lint` (console) | exit 0 |
 | `npm run build` (console client + server) | exit 0 |
 | `npm run i18n:gate` (console) | OK (105 UI files + server, 98 allowlisted texts, 4 allowlisted paths) |
-| `npm run security:scan` (console) | exit 0, `high=0 medium=74 files=293 packages=393`, committed report unchanged |
-| `bun run check:facts` (root) | exit 0 (`0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles`) |
+| `npm run security:scan` (console) | exit 0, `high=0 medium=74 files=293 packages=394`, committed report unchanged |
+| `bun run check:facts` (root) | exit 0 (`0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles`) |
 | `npm run verify:docs` (`agent-env-mcp-server/`) | exit 0 |
 
 No thresholds, budgets, tools, suites or version were changed; no `npm publish`,

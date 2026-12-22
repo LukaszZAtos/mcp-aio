@@ -753,7 +753,7 @@ if (ENABLED) {
 
     // Registered through the running server's registerTool wrapper so the
     // product handler registry knows these fixture names (tasks/update can
-    // dispatch them) without adding them to the 390-tool catalogue.
+    // dispatch them) without adding them to the 391-tool catalogue.
     const registerRuntimeTool = (name, config, handler) => {
       // The console caches registrations per profile and replays them on later
       // requests. Skip a fixture tool that the replay already added.

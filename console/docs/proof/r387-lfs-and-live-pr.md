@@ -100,9 +100,9 @@ Local gates for R387:
 - `npm run lint` (console): exit 0 (`tsc --noEmit`)
 - `npm run build` (console): exit 0 (dist + dist-server written)
 - `npm run verify:docs` (`agent-env-mcp-server`): exit 0
-- `MCP_AIO_DIR=. npm run check:facts` (root): exit 0, 0.1.73 with 390 tools in 52 groups, 88 suites, 7 profiles
+- `MCP_AIO_DIR=. npm run check:facts` (root): exit 0, 0.1.73 with 391 tools in 52 groups, 88 suites, 7 profiles
 - `npm run verify:generated` (console): exit 0, 7/7 artifacts fresh
-- `npm run security:scan` (console): exit 0, high=0 medium=106 files=369 packages=393 surfacePin=match surfaceManifest=match
+- `npm run security:scan` (console): exit 0, high=0 medium=106 files=369 packages=394 surfacePin=match surfaceManifest=match
 - `npm run i18n:gate` (console): exit 0
 - Focused `tests/execution-security.test.ts`: exit 0, including both new
   standard SHA-1 LFS store layouts and the missing case.

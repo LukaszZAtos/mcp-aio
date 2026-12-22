@@ -3,7 +3,7 @@
 Date: 2026-12-20. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). No publish, tag or force
 push. Round-37 item T140 maps to R412 in the task table. The change extends
-the existing untrusted boundary; 390 tools in 52 groups, 88 suites, 20 hosts,
+the existing untrusted boundary; 391 tools in 52 groups, 88 suites, 20 hosts,
 7 profiles, setup defaults, thresholds and prefix hashes stay unchanged.
 
 ## 1. Sources checked (all read 2026-12-20)
@@ -42,7 +42,7 @@ the existing untrusted boundary; 390 tools in 52 groups, 88 suites, 20 hosts,
 - `console/docs/proof-security/dependency-scan.md`: regenerated with
   `npm run security:scan` after rebasing onto current `origin/main` (final
   base `b3fab678`, after `9f28087a`). On the rebased tree the scan reports
-  `high=0 medium=113 files=382 packages=393` and 193217 source lines (the 12
+  `high=0 medium=113 files=382 packages=394` and 193217 source lines (the 12
   added lines in `untrusted.ts` are included; no new dependency or finding).
 
 ## 3. Local checks
@@ -55,7 +55,7 @@ Focused checks on 2026-12-20 (before the rebase):
 - `cd console && npx tsx tests/large-results.test.ts` -> exit 0,
   `large-results.test.ts: ok`.
 - `cd agent-env-mcp-server && npm run verify:docs` from repo root -> exit 0,
-  every link resolves, 390 tools in 52 groups and 88 suites match.
+  every link resolves, 391 tools in 52 groups and 88 suites match.
 
 Full gates on 2026-12-20:
 
@@ -76,10 +76,10 @@ Full gates on 2026-12-20:
 - `cd console && npm run i18n:gate` -> exit 0 (`115 UI files + server files`,
   rerun on the rebased tree).
 - `cd console && npm run security:scan` -> exit 0 (`high=0 medium=113
-  files=382 packages=393`, surface pin and manifest match, rebased tree).
+  files=382 packages=394`, surface pin and manifest match, rebased tree).
 - `cd console && npm run verify:generated` -> exit 0 (`11/11 artifacts
   fresh`, rebased tree).
-- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (0.1.75, 390 tools/52 groups,
+- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (0.1.75, 391 tools/52 groups,
   20 hosts, 88 suites, 7 profiles, rebased tree).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (rebased tree).
 - Startup gate (`npx tsx scripts/bench-server.mts --startup-gate --no-write

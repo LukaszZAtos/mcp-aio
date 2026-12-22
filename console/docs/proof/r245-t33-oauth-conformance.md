@@ -80,10 +80,10 @@ the documented intended behavior.
   `PASS OAuth 2026-07-28 conformance: RFC 9207 iss matrix, RFC 8707 audience on all token paths, CIMD-first and DCR fallback`.
 - Docs verification: `cd agent-env-mcp-server && npm run verify:docs` — exit 0,
   29 files, 171 relative and repository links, 59 with an anchor, 26 numbers
-  matched, 88 documented tools for 88 registered, console 390 tools in 52
+  matched, 88 documented tools for 88 registered, console 391 tools in 52
   groups, 88 suites, version claims unaffected.
 - Security scan: `cd console && npm run security:scan` — exit 0,
-  `high=0 medium=80 files=315 packages=393 poisoningTools=382 poisoningSkills=6`
+  `high=0 medium=80 files=315 packages=394 poisoningTools=382 poisoningSkills=6`
   `poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`.
 - Console lint: `cd console && npm run lint` (`tsc --noEmit`) — exit 0.
 - Console build: `cd console && npm run build` — exit 0; Vite client build

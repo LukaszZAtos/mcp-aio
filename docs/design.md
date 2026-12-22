@@ -156,7 +156,7 @@ under `prefers-reduced-motion: reduce`. The hook is
 | Figure | Component | Data | Source |
 | --- | --- | --- | --- |
 | How the agent works | `src/components/diagrams/AgentLoop.tsx` | the loop a session follows | `src/facts.ts`, `docs/` |
-| One connection, 52 groups | `src/components/diagrams/OneServer.tsx` | 7 profiles, 390 tools, 52 groups | `src/profile-data.ts`, `src/facts.ts` |
+| One connection, 52 groups | `src/components/diagrams/OneServer.tsx` | 7 profiles, 391 tools, 52 groups | `src/profile-data.ts`, `src/facts.ts` |
 | Consent and trail | `src/components/diagrams/ConsentTrace.tsx` | request, policy, action, receipt | consent gate, receipts |
 | Schema weight per profile | `src/components/charts/Bars.tsx` (`log`) | 86 403 / 7 908 / 840 tokens | `src/facts.ts`, `tools/list` at 852fd7f |
 | Groups by tools per group | `src/components/charts/Bars.tsx` | 8 / 27 / 9 / 2 / 1 = 47 | `src/chart-data.ts` |

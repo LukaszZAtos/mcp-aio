@@ -166,7 +166,7 @@ ponownie na końcowym drzewie:
   `main` wniosło takie samo odświeżenie, więc w końcowym commicie snapshot nie
   ma diffu względem `main`.
 - `console`: `npm run security:scan` — exit 0, `high=0 medium=74 files=286
-  packages=393`, odświeżony `console/docs/proof-security/dependency-scan.md`.
+  packages=394`, odświeżony `console/docs/proof-security/dependency-scan.md`.
 - `agent-env-mcp-server`: `npm test` — exit 0 (`PORT=39876 npm test`; na
   współdzielonej VM port 3000 trzyma obcy statyczny serwer HTTP, więc bez
   nadpisania `PORT` dwa testy `doctor` dostają HTTP 501 zamiast ostrzeżenia;

@@ -8,7 +8,7 @@ release and distribution workflows, release manifest and signature, release
 docs, and MCPB/OCI packaging. No `npm publish`, no tag, no version bump, no
 threshold/ranking/set/limit change, no force push. The package version stays
 `0.2.0` (`agent-env-mcp-server/package.json` and `server.json`); the console
-version stays `0.1.72` (390 tools / 52 groups / 88 suites / 7 profiles).
+version stays `0.1.72` (391 tools / 52 groups / 88 suites / 7 profiles).
 Decisions D3 (mandatory manifest signature), D4 and D10 (npm, MCP Registry,
 AI Catalog, one 0.2.0 line) remain with Lukasz.
 
@@ -31,7 +31,7 @@ AI Catalog, one 0.2.0 line) remain with Lukasz.
   the stdio MCP handshake: 88 tools in the package server, the coding subset
   has 53 entries, `memory_set`/`memory_get` work, and the dashboard login token
   flow works. This is the package-level 88 tools / 22 groups registry, separate from
-  the console catalog (390 tools).
+  the console catalog (391 tools).
 - `npm run verify:registry` (offline): exit 0; 11 checks agree that
   `package.json` and `server.json` describe
   `io.github.LukaszZAtos/agent-env-mcp-server` = `agent-env-mcp-server@0.2.0`
@@ -206,7 +206,7 @@ Do not run the tag step until D3/D4/D10 are answered.
 - [ ] `cd console && npm run lint && npm run build && npm run i18n:gate && npm
       test && npm run security:scan`; from repo root
       `MCP_AIO_DIR=$(pwd) npm run check:facts` — expect high=0, surface pins
-      match, 390 tools / 52 groups / 88 suites / 7 profiles.
+      match, 391 tools / 52 groups / 88 suites / 7 profiles.
 
 ### C. Tag and npm release
 
@@ -260,14 +260,14 @@ Do not run the tag step until D3/D4/D10 are answered.
 - Console: `npm run lint` exit 0, `npm run build` exit 0,
   `npm run i18n:gate` exit 0, full `npm test` exit 0 (including
   `release-manifest.test.ts` with R240 tests), `npm run security:scan` exit 0:
-  `high=0 medium=80 files=315 packages=393 poisoningTools=382 poisoningSkills=6
+  `high=0 medium=80 files=315 packages=394 poisoningTools=382 poisoningSkills=6
   poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0
   surfacePin=match surfaceManifest=match`.
 - Package: `npm test` exit 0 (557 passed, 0 failed; build, test gate,
   `verify:registry`, `verify:docs`, smoke), `npm run verify:install` exit 0,
   `npm run verify:registry` exit 0, SBOM generate/validate exit 0,
   `npm publish --dry-run` exit 0, `publish:registry --dry-run` exit 0.
-- Root: `MCP_AIO_DIR=$(pwd) npm run check:facts` exit 0: 0.1.72, 390 tools in
+- Root: `MCP_AIO_DIR=$(pwd) npm run check:facts` exit 0: 0.1.72, 391 tools in
   52 groups, 88 test suites, 7 client profiles (local checkout).
 - Not checked here: Docker build/run (no Docker in workspace), live GitHub
   Actions run of release/distribution workflows, live npm publish / registry

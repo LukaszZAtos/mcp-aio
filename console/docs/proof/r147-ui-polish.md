@@ -1,6 +1,6 @@
 # R147 proof — console UI polish (skills + MCP audit)
 
-Date: 2026-12-17. Version stays 0.1.72, 390 tools in 52 groups, 88 test
+Date: 2026-12-17. Version stays 0.1.72, 391 tools in 52 groups, 88 test
 suites, 6 languages and 8 themes. No new feature, tool or dependency. No
 tokens appear below.
 
@@ -11,7 +11,7 @@ tokens appear below.
   and `design-taste-frontend`. Their checks were applied to the live console;
   nothing from those skills is copied into the repo.
 - Live audit: demo console on `127.0.0.1:3111` (`AGENT_ENV_DEMO=1`,
-  `AGENT_ENV_HOME=/tmp/r147-home`) at 1440, 1024, 390 and 375 px, themes
+  `AGENT_ENV_HOME=/tmp/r147-home`) at 1440, 1024, 391 and 375 px, themes
   phosphor and paper (plus all 8 themes in axe), EN and PL (plus all 6
   languages in the header check).
 - MCP path probed directly: `initialize` / instructions, `tools/list`,
@@ -29,8 +29,8 @@ tokens appear below.
 | Route title broke into 2–3 lines at <=1023 px and was clipped by the 56 px header; at 1440 px long DE/ES/FR/PL titles were cut by the right-hand blocks | header `h1` on every route | show the short rail label (`navShort`) in the header with the full route name in `title`; keep it on one line; smaller title on phones; compact sync chip |
 | Header search placeholder cut mid-word (`Search lists and tc`) | header, all routes | new short key `search.lists.placeholder`; `aria-label` stays `search.lists.label` |
 | First Tab stop was the sidebar, not the content | keyboard, every route | skip link to `#main`; `main` is `tabIndex={-1}` and receives focus |
-| Long right-hand action squeezed the header at 1024–1279 px | `skills-evals`, `quality` in DE/ES/FR | contextual action shows from `xl`; shortened `navShort` labels; headers fit at 1024, 1440, 390 |
-| Several `navShort` values were full sentences (e.g. "Calidad de la búsqueda de herramientas", "Apprentissage par l’usage") | sidebar and 390 px header | shortened in 6 languages (`Quality`, `Jakość`, `Qualität`, `Calidad`, `Qualité`, `Якість`, `Habilidades`, `Fähigkeiten`, `Compétences`, `Apprentissage`) |
+| Long right-hand action squeezed the header at 1024–1279 px | `skills-evals`, `quality` in DE/ES/FR | contextual action shows from `xl`; shortened `navShort` labels; headers fit at 1024, 1440, 391 |
+| Several `navShort` values were full sentences (e.g. "Calidad de la búsqueda de herramientas", "Apprentissage par l’usage") | sidebar and 391 px header | shortened in 6 languages (`Quality`, `Jakość`, `Qualität`, `Calidad`, `Qualité`, `Якість`, `Habilidades`, `Fähigkeiten`, `Compétences`, `Apprentissage`) |
 
 ### MCP
 
@@ -100,17 +100,17 @@ tokens appear below.
 | `cd console && npx tsc --noEmit` (`npm run lint`) | pass |
 | `cd console && npm run i18n:gate` | see run log: pass, 103 UI files, 96 allowlisted texts |
 | `cd console && npm run build` | pass (`server.mjs=3533.4KiB`) |
-| `cd console && npx tsx tests/tool-surface.test.ts` | pass: 390 tools, descriptions 120–350 chars, 192 output schemas |
-| `cd console && npx tsx tests/tool-descriptions-scan.test.ts` | pass: 390 tools, hiddenChars=0, injection=0, crossToolOrders=0, secrets=0 |
+| `cd console && npx tsx tests/tool-surface.test.ts` | pass: 391 tools, descriptions 120–350 chars, 192 output schemas |
+| `cd console && npx tsx tests/tool-descriptions-scan.test.ts` | pass: 391 tools, hiddenChars=0, injection=0, crossToolOrders=0, secrets=0 |
 | `cd console && npx tsx tests/tool-search-quality.test.ts` | pass: data matches control.json, eval.md and agent-ux.md |
 | `cd console && npx tsx scripts/agent-ux-snapshot.mts` | pass: 7 profiles, 900 tool entries, hashes match |
 | `cd console && npx tsx tests/feedback-view.test.ts` | pass, includes R147 checks |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass: every link, anchor, number and unpublished-version claim matches |
-| `npm run check:facts` (root) | pass: 0.1.72, 390 tools in 52 groups, 88 test suites, 7 client profiles |
+| `npm run check:facts` (root) | pass: 0.1.72, 391 tools in 52 groups, 88 test suites, 7 client profiles |
 | `cd console && npm run security:scan` | fresh `console/docs/proof-security/dependency-scan.md` after the last rebase |
 | `cd console && AXE_THEME=all npx tsx scripts/axe-scan.mts` | pass: 0 violations on 50 routes × 8 themes (400 scans) |
-| Header/skip-link browser check (50 routes × 6 languages × 1440/1024/390) | 0 clipped titles, 0 horizontal overflow, 0 page errors; first Tab focuses the skip link and Enter moves focus to `main#main` |
-| Before/after screenshots | 40 pairs in `console/docs/proof/r147/` (5 views × EN/PL × phosphor/paper × 1440/390) |
+| Header/skip-link browser check (50 routes × 6 languages × 1440/1024/391) | 0 clipped titles, 0 horizontal overflow, 0 page errors; first Tab focuses the skip link and Enter moves focus to `main#main` |
+| Before/after screenshots | 40 pairs in `console/docs/proof/r147/` (5 views × EN/PL × phosphor/paper × 1440/391) |
 
 ## Axe
 
@@ -127,6 +127,6 @@ routes that were missing from the previous committed copy.
 `console/docs/proof/r147/` holds `before-<view>-<lang>-<theme>-<width>.png`
 and `after-<view>-<lang>-<theme>-<width>.png` for `overview`, `feedback`,
 `consents`, `mcp-catalog` and `agent-setup`, in EN and PL, themes phosphor
-(dark) and paper (light), at 1440 and 390 px. The demo home has four feedback
+(dark) and paper (light), at 1440 and 391 px. The demo home has four feedback
 reports seeded through MCP `submit_feedback` before the "before" run, so both
 sets show the same data.

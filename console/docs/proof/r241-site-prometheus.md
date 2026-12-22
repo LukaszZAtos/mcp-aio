@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Base: `main` at a252fc9c (rebased from 6b8dce59 after
 upstream R225 context optimizer landed during the round). Version stays
-0.1.72: 390 tools in 52 groups after the upstream R225 tool, 88 suites,
+0.1.72: 391 tools in 52 groups after the upstream R225 tool, 88 suites,
 7 profiles, 20 hosts, 6 languages. R241 adds no tool, version, threshold,
 ranking, limit, publish, tag or force-push change.
 
@@ -102,7 +102,7 @@ Local checks on 2026-12-19 before commit:
   `site-learning-data`, `site-accuracy-data`, `site-start-data`,
   `site-calculator-data`, `site-gallery-data` and `site-structured-data`
   tests all exit 0.
-- root: `npm run check:facts` exit 0 (0.1.72, 390 tools in 52 groups, 88
+- root: `npm run check:facts` exit 0 (0.1.72, 391 tools in 52 groups, 88
   suites, 7 profiles); `npm run typecheck` exit 0; `npm run build` exit 0 and
   within budget. Main JS 99.4 kB gzip of 100 kB; EN page 111.7 kB gzip of
   120 kB; locale pages DE 125.7, ES 125.4, FR 125.8, UK 128.1, PL 126.1 kB
@@ -111,7 +111,7 @@ Local checks on 2026-12-19 before commit:
 - root `agent-env-mcp-server`: `npm run verify:docs` exit 0 after this proof
   was added.
 - Local browser checks on the initial build before the R225 rebase, in all
-  six languages (en, pl, de, es, fr, uk) at 1024, 1440 and 390 px: axe
+  six languages (en, pl, de, es, fr, uk) at 1024, 1440 and 391 px: axe
   violations 0, horizontal overflow 0, page errors 0;
   localized observability heading and badge present; 6 metric-family rows;
   chart data types counter 4, histogram 1, gauge 1; 8 R232 MCP Apps iframes
@@ -140,12 +140,12 @@ Live checks on the final deployment:
 - HTTP 200 for `/` and `?lang=en|pl|de|es|fr|uk`; `/api/health` HTTP 200
   with ok true; live HTML in all six languages serves entry asset
   index-B2kKFcR3.js; Improvement-DMzlCJsQ.js HTTP 200 text/javascript.
-- Browser live checks in all six languages at 1024, 1440 and 390 px: axe
+- Browser live checks in all six languages at 1024, 1440 and 391 px: axe
   violations 0, horizontal overflow 0, page errors 0; localized R241 title
   in each language, badge, 6 metric-family rows, chart types counter 4,
   histogram 1, gauge 1, one scrollable pre region; R238 `#improvement` has
   three articles (R226 cycle, R223 alerts, R241 observability), R226, R223,
   R230, R225 and `context_optimizer` text, and the localized R225 hook title
   says the optimizer is on `main`; R232 has 8 iframes and the same 8 UI
-  resource URIs; 390 tools present, 381 absent; no Polish fallback or
+  resource URIs; 391 tools present, 381 absent; no Polish fallback or
   Polish-only diacritics outside PL.

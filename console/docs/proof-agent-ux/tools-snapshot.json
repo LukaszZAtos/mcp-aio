@@ -43258,8 +43258,8 @@
       ]
     },
     "full": {
-      "count": 390,
-      "hash": "4e4801d29bb85bb833889b84f8a20fd2c2c1da75bd3418ca2d5e6343b8241c7d",
+      "count": 391,
+      "hash": "1bf7cfe1de11012125b403126496cc89033111f7dea569d92c0473b28b49e522",
       "tools": [
         {
           "name": "agent_activity",
@@ -67064,6 +67064,236 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "secret_scan",
+          "title": "Scan text, files or a staged diff for credentials",
+          "description": "Scan text, files or the staged Git diff for credentials and return redacted matches. When to use: you need to check proposed text, files or a staged diff for credentials before writing or committing; not for storing or rotating secrets (use secret_set or secret_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "maxFindings": {
+                "default": 50,
+                "description": "Maximum findings to return (1-200). Minimum value: 1. Maximum value: 200.",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "path": {
+                "description": "File or directory inside the workspace or sandbox; defaults to the workspace root. Minimum length: 1. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
+              "staged": {
+                "default": false,
+                "description": "Scan added lines in the Git staged diff instead of files.",
+                "type": "boolean"
+              },
+              "text": {
+                "description": "Inline text to scan. Do not combine with path or staged. Maximum length: 100000.",
+                "maxLength": 100000,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "bytesScanned": {
+                "type": "number"
+              },
+              "clean": {
+                "type": "boolean"
+              },
+              "counts": {
+                "additionalProperties": false,
+                "properties": {
+                  "findings": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "findings"
+                ],
+                "type": "object"
+              },
+              "findings": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "file": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "likelyTestFixture": {
+                      "type": "boolean"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "redactedMatch": {
+                      "type": "string"
+                    },
+                    "rule": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "enum": [
+                        "high",
+                        "medium"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "enum": [
+                        "text",
+                        "workspace",
+                        "staged"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "file",
+                    "line",
+                    "rule",
+                    "kind",
+                    "severity",
+                    "redactedMatch",
+                    "likelyTestFixture"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "maxFindings": {
+                "type": "number"
+              },
+              "message": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "scannedFiles": {
+                "type": "number"
+              },
+              "scannedLines": {
+                "type": "number"
+              },
+              "scope": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "workspace",
+                      "sandbox"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "skippedFiles": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "reason"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "source": {
+                "enum": [
+                  "text",
+                  "workspace",
+                  "staged"
+                ],
+                "type": "string"
+              },
+              "staged": {
+                "type": "boolean"
+              },
+              "targetKind": {
+                "enum": [
+                  "file",
+                  "directory",
+                  "text",
+                  "staged"
+                ],
+                "type": "string"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "source",
+              "scope",
+              "path",
+              "targetKind",
+              "staged",
+              "maxFindings",
+              "scannedFiles",
+              "scannedLines",
+              "bytesScanned",
+              "clean",
+              "truncated",
+              "counts",
+              "findings",
+              "skippedFiles",
+              "warnings",
+              "note",
+              "message"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {

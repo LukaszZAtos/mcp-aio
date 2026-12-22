@@ -25,7 +25,7 @@ unchanged limits.
 
 | Gate | Metric | Limit | Min | Median | P95 | Max | Spread | Stdev | Crossings |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Server startup and memory gate | `coldStartMs` (ms) | 675 | 355.57 | 390.14 | 486.63 | 486.63 | 131.06 | 39.34 | 0/10 |
+| Server startup and memory gate | `coldStartMs` (ms) | 675 | 355.57 | 391.14 | 486.63 | 486.63 | 131.06 | 39.34 | 0/10 |
 | Server startup and memory gate | `rssAfterStartMb` (MB) | 218 | 102.00 | 102.46 | 103.49 | 103.49 | 1.49 | 0.52 | 0/10 |
 | Server startup and memory gate | `rssAfter100CallsMb` (MB) | 270 | 144.25 | 147.07 | 149.03 | 149.03 | 4.78 | 1.62 | 0/10 |
 | Server speed and memory | `coldStartMs` (ms) | 3000 | 319.20 | 373.46 | 440.63 | 440.63 | 121.43 | 41.06 | 0/10 |
@@ -109,7 +109,7 @@ passed (see Checks below).
 
 After raw values:
 
-- Startup `coldStartMs`: 410.67, 393.90, 356.20, 381.26, 458.29, 458.07, 466.18, 358.27, 412.67, 447.84. Within-run sample spreads: 205.97, 86.94, 21.10, 62.69, 112.89, 113.83, 183.28, 48.22, 74.95, 141.34 ms.
+- Startup `coldStartMs`: 410.67, 394.90, 356.20, 381.26, 458.29, 458.07, 466.18, 358.27, 412.67, 447.84. Within-run sample spreads: 205.97, 86.94, 21.10, 62.69, 112.89, 113.83, 183.28, 48.22, 74.95, 141.34 ms.
 - Startup `rssAfter100CallsMb`: 131.37, 131.20, 132.70, 131.57, 130.39, 131.54, 130.95, 131.92, 131.93, 131.86.
 - Speed `coldStartMs`: 430.22, 352.36, 330.57, 335.64, 358.44, 419.54, 349.17, 315.77, 343.62, 345.54.
 - Speed `callP95Ms`: 249.31, 139.43, 147.86, 169.89, 208.56, 248.28, 158.91, 156.34, 180.86, 182.96. Within-run trial spreads: 28.84, 41.57, 33.77, 77.32, 123.71, 165.63, 60.52, 42.55, 68.31, 57.61 ms.
@@ -147,12 +147,12 @@ After raw values:
 - `npm run verify:docs` (from `agent-env-mcp-server`): exit 0; every link,
   anchor and documented count matches the registry.
 - `MCP_AIO_DIR=. npm run check:facts`: exit 0 on local checkout; facts match
-  0.1.73 with 390 tools in 52 groups, 88 test suites, 7 client profiles.
+  0.1.73 with 391 tools in 52 groups, 88 test suites, 7 client profiles.
 - `npm run security:scan`: exit 0, high=0, medium=104; generated report
   `console/docs/proof-security/dependency-scan.md` matches the scan.
 - `npm run verify:generated`: exit 0, 6/6 artifacts fresh.
 - Final sequential measuring gates on `8b349b95` plus R366 changes:
-  - Startup gate: PASS cold 393.09 ms (limit 675), start RSS 103.03 MB (218),
+  - Startup gate: PASS cold 394.09 ms (limit 675), start RSS 103.03 MB (218),
     RSS100 131.59 MB (270).
   - Server speed and memory: PASS cold 355.18 ms (3000), start RSS 101.86 MB
     (450), first-call RSS 113.13 MB (700), RSS100 131.48 MB (700), p95 220.38

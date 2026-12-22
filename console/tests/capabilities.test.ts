@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -230,7 +230,7 @@ async function main(): Promise<void> {
   ) as { profiles: { full: { tools: Array<{ name: string; description?: string }> } } }
   const snapshotTools = new Set(snapshot.profiles.full.tools.map((tool) => tool.name))
   const mapTools = new Set(allCapabilityTools())
-  assert.equal(snapshotTools.size, 390, 'the full snapshot must list 390 tools')
+  assert.equal(snapshotTools.size, 391, 'the full snapshot must list 391 tools')
   for (const tool of mapTools) {
     assert.ok(snapshotTools.has(tool), `capability map lists "${tool}", which is missing from the snapshot`)
   }
@@ -257,7 +257,7 @@ async function main(): Promise<void> {
     assert.ok(profiles.includes('full'), `${tool} must be in the full profile`)
     assert.ok(profiles.includes('gateway'), `${tool} must be in the gateway profile`)
   }
-  for (const tool of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact']) {
+  for (const tool of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'secret_scan']) {
     assert.ok(mapTools.has(tool), `${tool} must have a capability category`)
     const profiles = profilesForTool(tool)
     assert.ok(profiles.includes('full'), `${tool} must be in the full profile`)
@@ -636,6 +636,81 @@ async function main(): Promise<void> {
     assert.equal(deletedImpact.json.noMapping, true)
     assert.match(deletedImpact.json.message, /deleted/)
 
+    // 7c. R464: secret_scan is local, read-only, bounded and never leaks the raw secret.
+    const r464Tools = await full.listTools()
+    const secretScanTool = r464Tools.find((item) => item.name === 'secret_scan')
+    assert.ok(secretScanTool, 'secret_scan must be registered in the full profile')
+    assert.equal(secretScanTool.annotations?.readOnlyHint, true, 'secret_scan is read-only')
+    assert.equal(secretScanTool.annotations?.idempotentHint, true, 'secret_scan is idempotent')
+    assert.equal(secretScanTool.annotations?.destructiveHint, false, 'secret_scan is not destructive')
+    assert.equal(secretScanTool.annotations?.openWorldHint, false, 'secret_scan stays local')
+
+    const fakeGithub = `ghp_${'A'.repeat(36)}`
+    const fakeAws = `AKIA${'B'.repeat(16)}`
+    const inlineSecret = await callOk(full, 'secret_scan', {
+      text: ['first line', `const token = "${fakeGithub}"`, 'plain line'].join('\n'),
+      maxFindings: 5,
+    })
+    assert.equal(inlineSecret.json.source, 'text')
+    assert.equal(inlineSecret.json.clean, false)
+    assert.equal(inlineSecret.json.findings.length, 1)
+    assert.equal(inlineSecret.json.findings[0].file, null)
+    assert.equal(inlineSecret.json.findings[0].line, 2)
+    assert.equal(inlineSecret.json.findings[0].rule, 'github-token')
+    assert.equal(inlineSecret.json.findings[0].severity, 'high')
+    assert.match(inlineSecret.json.findings[0].redactedMatch, /REDACTED/)
+    assert.equal(inlineSecret.text.includes(fakeGithub), false, 'secret_scan must not print the full token')
+    assert.equal(inlineSecret.raw.structuredContent?._untrustedContent?.dataOnly, true, 'secret_scan result is marked untrusted data')
+
+    const boundedSecret = await callOk(full, 'secret_scan', {
+      text: [fakeGithub, fakeAws, 'postgres://user:password@localhost/app'].join('\n'),
+      maxFindings: 1,
+    })
+    assert.equal(boundedSecret.json.findings.length, 1)
+    assert.equal(boundedSecret.json.truncated, true)
+    assert.match(boundedSecret.json.message, /Stopped|Found|maxFindings/i)
+
+    const cleanSecret = await callOk(full, 'secret_scan', { text: 'const answer = 40 + 2\n' })
+    assert.equal(cleanSecret.json.clean, true)
+    assert.equal(cleanSecret.json.findings.length, 0)
+    const combinedInputs = await full.call('secret_scan', { text: 'x', path: 'src/a.ts' })
+    assert.equal(combinedInputs.isError, true)
+    assert.match(combinedInputs.text, /INVALID_ARGUMENTS|text cannot be combined/i)
+
+    await writeFile(join(workspace, 'src', 'leak.env'), ['SAFE=1', `TOKEN=${fakeGithub}`].join('\n'))
+    const fileSecret = await callOk(full, 'secret_scan', { path: 'src/leak.env' })
+    assert.equal(fileSecret.json.source, 'workspace')
+    assert.equal(fileSecret.json.targetKind, 'file')
+    assert.equal(fileSecret.json.path, 'src/leak.env')
+    assert.ok(fileSecret.json.findings.some((f: any) => f.file === 'src/leak.env' && f.line === 2 && f.rule === 'github-token'))
+    assert.equal(fileSecret.text.includes(fakeGithub), false, 'file scan must not print the full token')
+
+    await mkdir(join(workspace, 'node_modules', 'ignored'), { recursive: true })
+    await writeFile(join(workspace, 'node_modules', 'ignored', 'secret.env'), `TOKEN=${fakeAws}\n`)
+    await writeFile(join(workspace, 'src', 'binary.bin'), Buffer.concat([Buffer.from([0, 1, 2]), Buffer.from(fakeAws)]))
+    const outsideFile = join(root, 'outside-secret.env')
+    await writeFile(outsideFile, `OUTSIDE=${fakeAws}\n`)
+    await symlink(outsideFile, join(workspace, 'src', 'escape.env'))
+    const directorySecret = await callOk(full, 'secret_scan', { path: 'src' })
+    assert.ok(directorySecret.json.findings.some((f: any) => f.file === 'src/leak.env'))
+    assert.ok(directorySecret.json.findings.every((f: any) => !f.file.includes('node_modules') && f.file !== 'src/binary.bin' && f.file !== 'src/escape.env'))
+    assert.ok(directorySecret.json.skippedFiles.some((f: any) => f.path === 'src/escape.env' && /symlink/i.test(f.reason)))
+    assert.ok(directorySecret.json.skippedFiles.some((f: any) => f.path === 'src/binary.bin' && f.reason === 'binary'))
+    const escapedPath = await full.call('secret_scan', { path: 'src/escape.env' })
+    assert.equal(escapedPath.isError, true)
+    assert.match(escapedPath.text, /symbolic link|escapes/i)
+
+    const stagedLeakFile = 'src/staged-leak.env'
+    await writeFile(join(workspace, stagedLeakFile), `AWS=${fakeAws}\n`)
+    git(['add', stagedLeakFile])
+    const stagedSecret = await callOk(full, 'secret_scan', { staged: true })
+    assert.equal(stagedSecret.json.source, 'staged')
+    assert.equal(stagedSecret.json.staged, true)
+    assert.ok(stagedSecret.json.findings.some((f: any) => f.file === stagedLeakFile && f.line === 1 && f.rule === 'aws-access-key'))
+    assert.equal(stagedSecret.text.includes(fakeAws), false, 'staged scan must not print the full token')
+    git(['reset', '-q', '--', stagedLeakFile])
+    await rm(join(workspace, stagedLeakFile), { force: true })
+
     // 8. Profile budget: the real tools/list for coding and gateway excludes the new tools.
     const codingSelection = resolveMcpProfileSelection({ profile: 'coding' })
     const coding = await openServer(stores, {
@@ -647,7 +722,7 @@ async function main(): Promise<void> {
     try {
       const codingTools = (await coding.listTools()).map((tool) => tool.name)
       assert.equal(codingTools.length, 40, 'coding profile must stay at 40 tools')
-      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'doc_to_markdown', 'archive_read', 'time_convert']) {
+      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'secret_scan', 'doc_to_markdown', 'archive_read', 'time_convert']) {
         assert.equal(codingTools.includes(name), false, `coding profile must exclude ${name}`)
       }
     } finally {
@@ -664,7 +739,7 @@ async function main(): Promise<void> {
       const gatewayTools = (await gateway.listTools()).map((tool) => tool.name)
       assert.equal(gatewayTools.length, 5, 'gateway profile must expose 4 meta-tools and submit_feedback')
       assert.ok(gatewayTools.includes('tool_describe'), 'gateway profile must include tool_describe')
-      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact']) {
+      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'secret_scan']) {
         assert.equal(gatewayTools.includes(name), false, `gateway profile must exclude ${name}`)
       }
     } finally {

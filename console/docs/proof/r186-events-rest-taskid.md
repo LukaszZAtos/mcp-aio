@@ -74,7 +74,7 @@ kształt odpowiedzi `tasks/get`, `tasks/update`, `tasks/cancel` i REST
 | `npm run build` (console) | exit 0 |
 | `npm run i18n:gate` (console) | exit 0 |
 | pełne `npm test` (console, 88 suit) | exit 0 |
-| `npm run security:scan` | exit 0, `high=0` (medium=74, files=285, packages=393) |
+| `npm run security:scan` | exit 0, `high=0` (medium=74, files=285, packages=394) |
 | `npm test` (agent-env-mcp-server) | exit 0 |
 | `npm run check:facts` | exit 0 |
 | `npm run verify:docs` (agent-env-mcp-server) | exit 0 |

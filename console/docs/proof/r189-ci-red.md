@@ -1,7 +1,7 @@
 # R189: red CI jobs on `main` — `Packed tarball` and `Dependency and surface scan`
 
 Date: 2026-12-18. Base: `main` at `ab12e72d` (R183) after `git pull --rebase origin main`.
-Version stays 0.1.72, 390 tools / 52 groups / 88 suites.
+Version stays 0.1.72, 391 tools / 52 groups / 88 suites.
 
 ## 1. `Packed tarball`
 
@@ -41,12 +41,12 @@ one field: it recorded `Source lines scanned | 156697`, while `npm run security:
 that tree counts `156843` (the source changed in R180/R182 and the report was not
 regenerated). The workflow runs `npm run security:scan` and then
 `git diff --exit-code -- docs/proof-security/dependency-scan.md`, so this one-line mismatch
-failed the job. No high finding exists (high=0, medium=74, files=285, packages=393).
+failed the job. No high finding exists (high=0, medium=74, files=285, packages=394).
 
 ### Fix
 
 On current `main` (`ab12e72d`, R183) the report is already refreshed; `npm run security:scan`
-on the current tree exits 0 with `high=0 medium=74 files=285 packages=393` and produces
+on the current tree exits 0 with `high=0 medium=74 files=285 packages=394` and produces
 **no diff** against the committed report. No change to the report or thresholds is needed
 in this task.
 
@@ -56,7 +56,7 @@ in this task.
 | --- | --- |
 | `agent-env-mcp-server`: `npm run verify:install` against installed tarball | exit 0 |
 | `agent-env-mcp-server`: `npm run smoke` against installed copy | exit 0 (557 passed) |
-| `console`: `npm run security:scan` | exit 0, high=0 medium=74 files=285 packages=393, no report diff |
+| `console`: `npm run security:scan` | exit 0, high=0 medium=74 files=285 packages=394, no report diff |
 | `console`: `npm test` (88 suites) | exit 0 |
 | `agent-env-mcp-server`: `npm test` | exit 0 (the timing checks in `doctor-config.test.mjs` need an idle machine; one concurrent run hit the 3 s limit, rerun alone passed) |
 | `console`: `npm run lint` | exit 0 |

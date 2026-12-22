@@ -1,6 +1,6 @@
 # R451 / T176 — grounded draft citations
 
-**Date:** 2026-12-22. **Version:** 0.1.75; 390 tools in 52 groups, 88 suites,
+**Date:** 2026-12-22. **Version:** 0.1.75; 391 tools in 52 groups, 88 suites,
 20 hosts, 7 profiles. **Adds no tools.** No version bump, publish, tag, gate or
 budget change. Base includes the earlier R448 / R450 changes on `main`.
 
@@ -70,7 +70,7 @@ budget change. Base includes the earlier R448 / R450 changes on `main`.
 - `cd console && npm run lint` — PASS (exit 0).
 - `cd agent-env-mcp-server && npm run verify:docs` — PASS (29 files, 88
   registered tools).
-- `MCP_AIO_DIR=. npm run check:facts` — PASS (`0.1.75`, 390 tools in 52 groups,
+- `MCP_AIO_DIR=. npm run check:facts` — PASS (`0.1.75`, 391 tools in 52 groups,
   20 hosts, 88 suites, 7 profiles; local checkout mode used by
   `verify:generated`; plain `npm run check:facts` reads GitHub `main` and only
   sees these files after push).
@@ -92,7 +92,7 @@ budget change. Base includes the earlier R448 / R450 changes on `main`.
   descriptions=120-350 chars maxParams=8 promptCache=stable hostSchemaDepth=9
   hostSchemaMaxBytes=4616`).
 - `cd console && npm run security:scan` — PASS (`high=0 medium=114 files=398
-  packages=393 poisoningTools=384 poisoningSkills=7 poisoningBlocking=0
+  packages=394 poisoningTools=384 poisoningSkills=7 poisoningBlocking=0
   poisoningWarnings=0 surfacePin=match surfaceManifest=match`).
 - `cd console && npm test` — PASS (`ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES
   PASSED`, exit 0).

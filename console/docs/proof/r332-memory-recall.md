@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Starting point: `main` at `4f3a3d85` after
 `git pull --rebase origin main`; other chats' changes were kept. Console
-version stays `0.1.72`; 390 tools in 52 groups, 88 suites, 7 client profiles,
+version stays `0.1.72`; 391 tools in 52 groups, 88 suites, 7 client profiles,
 20 hosts, 6 languages. Task ID `T101` is the row for `R332` in
 `console/docs/continuous-improvement-tasks.json`. No new MCP tool, no new
 dependency, no threshold change and no new workflow. No version bump.
@@ -41,7 +41,7 @@ corpus is used in both runs.
 
 - **RAG index**: all 40 questions, `rag_search` equivalent with `limit: 5`.
   Recall is against the hit `sourcePath`.
-- **tool_search**: the 10 tool-finding questions against the full 390-tool
+- **tool_search**: the 10 tool-finding questions against the full 391-tool
   `console/docs/proof-agent-ux/tools-snapshot.json` catalogue with `limit: 5`.
   Recall is against the top hit names. `tool_search` cannot answer doc, proof
   or constant questions, so those 10 questions are its applicable subset.
@@ -200,7 +200,7 @@ EXIT:0
   `MCP_AIO_DIR=.` local setting passes and `verify:generated` runs it fresh).
 - `cd console && npm run verify:generated` — PASS (6/6 artifacts fresh, exit 0).
 - `cd console && npm run security:scan` — ran because source changed;
-  `high=0 medium=96 files=335 packages=393`, poisoning 390 tools / 6 skills,
+  `high=0 medium=96 files=335 packages=394`, poisoning 391 tools / 6 skills,
   0 blocking / 0 warnings, surface pin and manifest match; refreshed
   `console/docs/proof-security/dependency-scan.md`.
 

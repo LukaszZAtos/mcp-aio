@@ -2,7 +2,7 @@
 
 Cel: człowiek nie musi nic konfigurować ani czytać dokumentacji przed
 pierwszym połączeniem. Serwer sam mówi agentowi, jak się podłączyć, i prowadzi
-go przy pierwszym kontakcie. Bez nowego narzędzia (390 narzędzi w 52 grupach)
+go przy pierwszym kontakcie. Bez nowego narzędzia (391 narzędzi w 52 grupach)
 i bez nowej zależności; wersja zostaje 0.1.72.
 
 ## 1. `instructions` w `initialize` i `server/discover`
@@ -160,7 +160,7 @@ five causes in order. Each cause has one thing to check and one fix.
    still rejects a schema, use the `gateway` profile below so it loads the
    short list of discovery tools.
 5. **A host that truncates or hides a long list (some hosts stop around 100
-   entries).** The full profile lists 390 tools. Check how many tools the host
+   entries).** The full profile lists 391 tools. Check how many tools the host
    shows and whether it stops at a fixed limit or has a hidden-tools or
    load-more setting. Fix: connect with the `gateway` profile
    (`?profile=gateway`). It keeps `tools/list` short: the discovery path is
@@ -195,7 +195,7 @@ fits the job:
 | `orchestrator` | Multi-step work across tasks and agents | 58 | 1 | 119290 | 32619 | 11356 |
 | `research` | Research: search, RAG, web and sources | 181 | 1 | 310323 | 77581 | 37728 |
 | `ops` | Operations, hosting and governance | 229 | 1 | 394137 | 98535 | 46758 |
-| `full` | Only when a host really needs everything | 390 | 1 | 669094 | 170096 | 78095 |
+| `full` | Only when a host really needs everything | 391 | 1 | 669094 | 170957 | 78095 |
 
 Numbers are measured from the real `/mcp` `tools/list` on 2026-12-22; token
 estimate is `ceil(jsonChars / 4)`. Reproduce with

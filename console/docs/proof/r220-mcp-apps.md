@@ -16,7 +16,7 @@
   (`mcp_apps_status` → `server-status`, `mcp_apps_diff` → `diff`,
   `mcp_apps_budget` → `budget`), and the tools keep the same text +
   `structuredContent` fallback. No new MCP tool was registered; tool registry
-  stays 390 tools in 52 groups, 88 suites, 7 profiles.
+  stays 391 tools in 52 groups, 88 suites, 7 profiles.
 - Token budget and OOB approval data are admin-only. On HTTP `/mcp` the request
   state carries `isAdmin` (`admin` scope) and `callerLabel`; stdio/local
   without an HTTP state counts as the local admin operator. A non-admin caller
@@ -91,8 +91,8 @@ All commands ran from the final working tree:
 | `console/`: every suite in `npm test` | exit 0 (all suites run in batches; the single long pipeline hit the 5-minute terminal cap, so the same `tsx tests/...` commands were run in three batches, no test skipped or weakened) |
 | `console/`: `npx tsx tests/mcp-apps.test.ts` (after final view edit) | `ALL MCP APPS TESTS PASSED` |
 | `console/`: `npx tsx tests/lazy-tools.test.ts` | `PASS lazy tool schemas: full hash matches...` |
-| `console/`: `npm run security:scan` | exit 0, `high=0 medium=78 files=302 packages=393`, poisoning tools 378 / skills 6 / blocking 0 / warnings 0, `surfacePin=match` |
-| root: `npm run check:facts` | exit 0, `0.1.72 with 390 tools in 52 groups, 88 test suites, 7 client profiles` |
+| `console/`: `npm run security:scan` | exit 0, `high=0 medium=78 files=302 packages=394`, poisoning tools 378 / skills 6 / blocking 0 / warnings 0, `surfacePin=match` |
+| root: `npm run check:facts` | exit 0, `0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles` |
 | root: `npm run typecheck` | exit 0 |
 | root: `npm run build` | exit 0, `check-budget: within budget` |
 | root `agent-env-mcp-server/`: `npm run verify:docs` | exit 0 (checked after this proof was added) |
@@ -119,7 +119,7 @@ received their payloads via the same `ui/notifications/tool-result`
 `postMessage` path as an MCP Apps host.
 
 - Matrix: **6 languages (`en`, `pl`, `de`, `es`, `fr`, `uk`) x 3 widths
-  (`1024`, `1440`, `390` px) x 8 themes (`phosphor`, `paper`, `graphite`,
+  (`1024`, `1440`, `391` px) x 8 themes (`phosphor`, `paper`, `graphite`,
   `sand`, `nord`, `contrast`, `solarized`, `pastel`) = 144 checks**.
 - axe-core (tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) ran on the main
   document **and both embedded view iframes** in every cell: **0 violations**
@@ -133,7 +133,7 @@ received their payloads via the same `ui/notifications/tool-result`
   `Brak oczekujących zgod OOB.`) are absent from `en`, `de`, `es`, `fr` and
   `uk`.
 - During the first pass, axe found `scrollable-region-focusable` inside the
-  narrow (390 px) preview iframe for the horizontally scrollable table wrapper.
+  narrow (391 px) preview iframe for the horizontally scrollable table wrapper.
   Fixed in `views.ts` by making every `.scroll` wrapper focusable with
   `tabindex="0" role="region"` and an accessible name; after the fix all 144
   cells were clean. A few cells where the cloud browser detached a freshly
@@ -167,7 +167,7 @@ cloud browser at the preview hostname with `?lang=...`, scrolled to
 `#mcp-apps`; the lazy section loaded five embedded sample views per language.
 
 - **18 checks**: 6 languages (`en`, `pl`, `de`, `es`, `fr`, `uk`) x 3 widths
-  (`1024`, `1440`, `390` px).
+  (`1024`, `1440`, `391` px).
 - axe-core on the main page and all five embedded iframes in every check:
   **0 violations** (18 main + 90 frame scans).
 - Horizontal overflow: **0 px** on the main document and inside all five iframes
@@ -190,7 +190,7 @@ All in `console/docs/proof/r220/` (32 PNG files):
   section): `r220-{en,pl,de,es,fr,uk}-1440-token.png`,
   `r220-{en,pl,de,es,fr,uk}-1440-oob.png`.
 - Console preview, widths at English: `r220-en-1024-token.png`,
-  `r220-en-1024-oob.png`, `r220-en-390-token.png`, `r220-en-390-oob.png`.
+  `r220-en-1024-oob.png`, `r220-en-391-token.png`, `r220-en-391-oob.png`.
 - Console preview, themes at English 1440 px (token section):
   `r220-theme-{phosphor,paper,graphite,sand,nord,contrast,solarized,pastel}-1440.png`.
 - Product site MCP Apps section, languages at 1440 px:

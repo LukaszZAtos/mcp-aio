@@ -25,7 +25,7 @@
   English only; Polish keywords/regex/transliteration tables are query-matching
   data and never returned. All console server error strings are mapped in
   `console/src/server/error-sources.json` for non-Polish responses.
-- Counts unchanged: **390 tools / 52 groups / 7 profiles / 88 suites**, version
+- Counts unchanged: **391 tools / 52 groups / 7 profiles / 88 suites**, version
   `0.1.72`. No tool names, order, groups, workflows or site changes.
 - Proof: `console/docs/proof/r314-no-polish-leftovers.md` (`git add -f`).
 
@@ -223,8 +223,8 @@ Run from `console/` unless noted:
 - `npm test` — exit 0 (all suites, including R314 capabilities scan)
 - `npm run capability-map` — fresh (map regenerated)
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (facts match 0.1.72, 390 tools / 52 groups / 88 suites / 7 profiles)
-- `npm run security:scan` — exit 0 (`high=0 medium=90 files=326 packages=393`, surfacePin=match)
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (facts match 0.1.72, 391 tools / 52 groups / 88 suites / 7 profiles)
+- `npm run security:scan` — exit 0 (`high=0 medium=90 files=326 packages=394`, surfacePin=match)
 
 ## R320: prefix hash and token table refresh (accepted)
 

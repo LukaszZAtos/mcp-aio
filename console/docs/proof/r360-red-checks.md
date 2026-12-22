@@ -1,7 +1,7 @@
 # R360 — Red server gates: memory after GC and client cancellation
 
 Date: 2026-12-20. Version stays `0.1.72`. No gate limit, threshold,
-conformance baseline, tool name/count (390 tools in 52 groups), prefix hash or
+conformance baseline, tool name/count (391 tools in 52 groups), prefix hash or
 workflow was changed. No publish, tag or force push.
 
 The two red gates were reproduced with the CI commands locally. On CI at
