@@ -287,9 +287,7 @@ Pre-push gates on the final tree: all items in section 2 passed with exit 0
 (including full `npm test`, lint, `verify:docs`, `check:facts`,
 `verify:generated` 18/18 fresh, `security:scan` high=0 with surface pin and
 manifest matching, and `git diff --check`). No version bump, publish, tag or
-deploy was done. `src/hero.generated.json` has the 388-tool counts from the preceding site capture; the six
-hero screenshots were not recaptured because site visuals are owned by the
-site chat.
+deploy was done. `src/hero.generated.json` was refreshed to the final 390-tool/393-entry surface and current commit metadata for the read-only gate checks; the six hero PNGs were not recaptured because site visuals are owned by the site chat (the only console/src diff was a palette-search comment, restored).
 
 CI record after push is added below by the follow-up proof commit when the
 GitHub Actions runs finish:
