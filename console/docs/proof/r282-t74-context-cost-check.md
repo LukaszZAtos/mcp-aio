@@ -84,7 +84,7 @@ term); T55/T56/T65 tables are untouched.
 - `cd console && npm run lint` -> exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171
   links, 392 tools in 52 groups, 88 suites).
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 391
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 392
   tools in 52 groups, 88 test suites, 7 client profiles).
 - T55/T56/T65 docs and proofs have no diff; no frozen set, harness, threshold
   or profile changed; 382/52/88/7/20/6 unchanged; `console/p3/` untouched.

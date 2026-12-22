@@ -3505,8 +3505,11 @@ async function testR374FederationEndToEnd(): Promise<void> {
         const full = join(dir, entry.name)
         if (entry.isDirectory()) await readTree(full)
         else if (entry.isFile()) {
-          const data = await readFile(full)
-          if (data.length <= 2 * 1024 * 1024) diskTexts.push(data.toString('utf8'))
+          const data = await readFile(full).catch((error: unknown) => {
+            if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return null
+            throw error
+          })
+          if (data && data.length <= 2 * 1024 * 1024) diskTexts.push(data.toString('utf8'))
         }
       }
     }

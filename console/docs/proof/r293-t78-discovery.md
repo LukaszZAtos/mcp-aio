@@ -136,7 +136,7 @@ copy-to-snapshot drift check.
 - `cd agent-env-mcp-server && npm run verify:docs` -> **exit 0** after this
   proof file exists (see final line: 29 files, 171 links, 27 claims, 392 tools
   in 52 groups, 88 suites).
-- Root `npm run check:facts` -> **exit 0** (`facts match: 0.1.72 with 391
+- Root `npm run check:facts` -> **exit 0** (`facts match: 0.1.72 with 392
   tools in 52 groups, 88 test suites, 7 client profiles`).
 - `cd console && npm test` -> **exit 0** (full suite; log tail stored in
   `/tmp/r293-npmtest.log`; 88 suites unchanged).

@@ -6,7 +6,7 @@ import { join, normalize, relative, resolve } from 'node:path'
 import type { Config } from '../config.js'
 import { byteLimitFromEnv, readTextFileCapped } from '../lib/bounded-read.js'
 import { assertStateReadable, readJsonStateFile } from '../lib/json-store.js'
-import { writeFileAtomic } from '../lib/fsx.js'
+import { resolveInsideReal, toPosix, writeFileAtomic } from '../lib/fsx.js'
 import { TOOL_GROUPS } from '../tools/env.js'
 import type { ArtifactSpillStore } from './artifacts.js'
 import type { KnowledgeVaultStore } from './cost-attribution-vault.js'
@@ -406,13 +406,16 @@ function collectGroundingUrls(text: string, into: Set<string>, limit = 200): voi
   }
 }
 
-function resolveGroundingExistingPath(cfg: Config, filePath: string): string | null {
-  const workspaceRoot = cfg.workspaceDir || process.cwd()
-  const safeRel = normalize(filePath).replace(/^(\.\.(\/|\\|$))+/, '')
-  const workspaceCandidate = resolve(workspaceRoot, safeRel)
-  if (existsSync(workspaceCandidate)) return workspaceCandidate
-  const cwdCandidate = resolve(process.cwd(), safeRel)
-  if (existsSync(cwdCandidate)) return cwdCandidate
+async function resolveGroundingExistingPath(cfg: Config, filePath: string): Promise<string | null> {
+  const roots = [...new Set([cfg.workspaceDir || process.cwd(), process.cwd()])]
+  for (const root of roots) {
+    try {
+      const resolved = await resolveInsideReal(root, filePath)
+      if (statSync(resolved).isFile()) return resolved
+    } catch {
+      // Try the next allowed root; outside paths and symlinks stay rejected.
+    }
+  }
   return null
 }
 
@@ -603,17 +606,14 @@ export class AgentEfficiencyHubStore {
     },
   ): Promise<FuzzyPatchResult> {
     const workspaceRoot = cfg.workspaceDir || process.cwd()
-    const safeRelPath = normalize(input.path).replace(/^(\.\.(\/|\\|$))+/, '')
-    const absPath = resolve(workspaceRoot, safeRelPath)
-    const relCheck = relative(workspaceRoot, absPath)
-    const isInsideWorkspace = !relCheck.startsWith('..') && !relCheck.startsWith('/')
+    const realWorkspace = await resolveInsideReal(workspaceRoot, '.')
+    const absPath = await resolveInsideReal(workspaceRoot, input.path)
+    const safeRelPath = toPosix(relative(realWorkspace, absPath)) || '.'
 
     const fileMaxBytes = byteLimitFromEnv('AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES', 1024 * 1024)
     let sourceContent = input.inlineSourceContent ?? ''
-    if (!sourceContent && isInsideWorkspace && existsSync(absPath)) {
+    if (!sourceContent && existsSync(absPath)) {
       sourceContent = (await readTextFileCapped(absPath, fileMaxBytes, 'AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES')) ?? ''
-    } else if (!sourceContent && existsSync(resolve(process.cwd(), safeRelPath))) {
-      sourceContent = (await readTextFileCapped(resolve(process.cwd(), safeRelPath), fileMaxBytes, 'AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES')) ?? ''
     }
 
     const sourceLines = sourceContent.split('\n')
@@ -695,7 +695,7 @@ export class AgentEfficiencyHubStore {
     }
 
     let appliedToDisk = false
-    if (matched && input.applyToDisk && isInsideWorkspace && existsSync(absPath)) {
+    if (matched && input.applyToDisk && existsSync(absPath)) {
       await writeFile(absPath, updatedContent, 'utf8')
       appliedToDisk = true
     }
@@ -746,17 +746,14 @@ export class AgentEfficiencyHubStore {
     },
   ): Promise<SymbolSkeletonResult> {
     const workspaceRoot = cfg.workspaceDir || process.cwd()
-    const safeRelPath = normalize(input.path).replace(/^(\.\.(\/|\\|$))+/, '')
-    const absPath = resolve(workspaceRoot, safeRelPath)
-    const relCheck = relative(workspaceRoot, absPath)
-    const isInsideWorkspace = !relCheck.startsWith('..') && !relCheck.startsWith('/')
+    const realWorkspace = await resolveInsideReal(workspaceRoot, '.')
+    const absPath = await resolveInsideReal(workspaceRoot, input.path)
+    const safeRelPath = toPosix(relative(realWorkspace, absPath)) || '.'
 
     const fileMaxBytes = byteLimitFromEnv('AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES', 1024 * 1024)
     let content = input.inlineSourceContent ?? ''
-    if (!content && isInsideWorkspace && existsSync(absPath)) {
+    if (!content && existsSync(absPath)) {
       content = (await readTextFileCapped(absPath, fileMaxBytes, 'AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES')) ?? ''
-    } else if (!content && existsSync(resolve(process.cwd(), safeRelPath))) {
-      content = (await readTextFileCapped(resolve(process.cwd(), safeRelPath), fileMaxBytes, 'AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES')) ?? ''
     }
 
     const lines = content.split('\n')
@@ -940,8 +937,12 @@ export class AgentEfficiencyHubStore {
       let fileExistsOnDisk: boolean | null = null
       if (safePath) {
         const workspaceRoot = deps.cfg.workspaceDir || process.cwd()
-        const abs = resolve(workspaceRoot, safePath)
-        fileExistsOnDisk = existsSync(abs) || existsSync(resolve(process.cwd(), safePath))
+        try {
+          const abs = await resolveInsideReal(workspaceRoot, rawPath ?? safePath)
+          fileExistsOnDisk = existsSync(abs)
+        } catch {
+          fileExistsOnDisk = false
+        }
       }
 
       const estimatedTokens = 320 + JSON.stringify(step.args).length * 2
@@ -1392,7 +1393,7 @@ export class AgentEfficiencyHubStore {
     const rawUnverifiable: GroundingReferenceCheck[] = []
 
     for (const filePath of plainPaths) {
-      const existing = resolveGroundingExistingPath(deps.cfg, filePath)
+      const existing = await resolveGroundingExistingPath(deps.cfg, filePath)
       if (existing) {
         rawVerified.push({
           refType: 'file_path',
@@ -1413,7 +1414,7 @@ export class AgentEfficiencyHubStore {
     }
 
     for (const citation of lineCitations) {
-      const existing = resolveGroundingExistingPath(deps.cfg, citation.filePath)
+      const existing = await resolveGroundingExistingPath(deps.cfg, citation.filePath)
       if (!existing) {
         rawUnsupported.push({
           refType: 'file_line',

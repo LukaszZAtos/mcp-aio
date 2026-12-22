@@ -5,6 +5,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, truncate, utim
 import { hostname, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
+import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
 import { TokenStore } from '../agent-env-mcp-server/src/store/tokens.js'
 import { EventStore } from '../agent-env-mcp-server/src/store/events.js'
 import { WebhookService } from '../agent-env-mcp-server/src/store/webhooks.js'
@@ -2444,6 +2445,22 @@ let sourceHome = ''
   assert.equal((await memory.list()).length, 5, 'no extra note was created by path refresh')
   assert.equal((await gitMemory.list()).length, 1, 'git rename test uses one note')
   console.log('PASS R428 stale memory path hints: moved, gone, fresh, re-save refresh, different-content same-name and git rename')
+
+  // Regression: two instances creating the master key at the same time must
+  // agree on one key instead of encrypting one write with a discarded key.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const raceFile = join(root, `secret-race-${attempt}`, 'secrets.json')
+    const firstStore = new SecretStore(raceFile)
+    const secondStore = new SecretStore(raceFile)
+    await Promise.all([
+      firstStore.set({ name: 'alpha', value: 'first-secret-value' }),
+      secondStore.set({ name: 'beta', value: 'second-secret-value' }),
+    ])
+    const reader = new SecretStore(raceFile)
+    const [alpha, beta] = await Promise.all([reader.get('alpha'), reader.get('beta')])
+    assert.equal(alpha, 'first-secret-value', `attempt ${attempt}: alpha must decrypt after concurrent key creation`)
+    assert.equal(beta, 'second-secret-value', `attempt ${attempt}: beta must decrypt after concurrent key creation`)
+  }
 }
 
 await rm(root, { recursive: true, force: true })

@@ -48,7 +48,7 @@ ALL EXECUTION SECURITY TESTS PASSED            # EXIT:0
 ```
 
 `testR471CoverageSummary` covers a two-file lcov report (2/6 lines = 33.33%,
-changed lines 2 and 3 in `src/a.ts`, line 1 in `src/b.ts` -> 1 covered, 2
+changed lines 2 and 3 in the first fixture file and line 1 in the second fixture file -> 1 covered, 2
 uncovered, 33.33% changed coverage), a Cobertura report where a `<methods>` line
 is ignored (1/2 = 50%), no-git and not-a-repo paths (`available:false` with
 reason), unsupported text, missing file and a report outside allowed roots

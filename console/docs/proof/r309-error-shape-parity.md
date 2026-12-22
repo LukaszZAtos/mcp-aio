@@ -154,7 +154,7 @@ TRANSPORT CONFORMANCE SUITE PASSED
 - `cd console && npm test` -> exit 0 (88 suites stay 88, 392 tools / 52 groups).
 - `cd console && npm run lint` (`tsc --noEmit`) -> exit 0.
 - `cd agent-env-mcp-server && node scripts/verify-docs.mjs` -> exit 0.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (`0.1.72 with 391
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (`0.1.72 with 392
   tools in 52 groups, 88 test suites, 7 client profiles`).
 - `cd console && npm run security:scan` -> exit 0 after the rebase onto
   `d04e42b2` (`high=0 medium=90 files=325 packages=394`, poisoning 392 tools /

@@ -674,6 +674,12 @@ async function main(): Promise<void> {
     // 10. R436 / T163: offline pin for the host-schema compatibility report.
     // A later schema change changes this fresh scan and fails until the report
     // is refreshed on purpose with: npx tsx scripts/host-schema-scan.mts --write
+    const cleanMachineSource = await readFile(new URL('../scripts/clean-machine.mjs', import.meta.url), 'utf8')
+    assert.match(
+      cleanMachineSource,
+      new RegExp(`const EXPECTED_TOOLS = ${tools.length}\\b`),
+      'clean-machine expected tool count must match the live registry',
+    )
     const hostSchemaReport = await readFile(new URL('../docs/host-schema-scan.md', import.meta.url), 'utf8')
     const freshHostSchema = scanHostSchemas(tools)
     assert.equal(tools.length, 392, 'host-schema scan must cover the 392-tool surface')

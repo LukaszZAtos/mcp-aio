@@ -104,7 +104,7 @@ with the sticky header hidden for the crop:
 - `npm run typecheck` -> exit 0.
 - `bun run build` -> exit 0; `check-budget: within budget`; `src/product.ts`
   restored afterward.
-- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 391
+- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 392
   tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files).
 - `cd console && npx tsx tests/site-structured-data.test.ts` -> exit 0.

@@ -1189,7 +1189,7 @@ where the rest is. `?largeResults=complete` (or
 result too large for the store is an explicit `RESULT_TOO_LARGE` error, not a
 preview. Artifacts have a TTL (24 h), a per-artifact cap (24 MB), a total cap
 (128 MB), 200 entries, the audit redactor and owner-only access: a token sees
-only its own artifacts; the operator sees all. `tools/list` is unchanged: 391
+only its own artifacts; the operator sees all. `tools/list` is unchanged: 392
 tools in 52 groups, gateway five entries and 2,533 measured tokens. Full
 contract, covered tools, limits and protocol checks:
 [large-results.md](large-results.md).

@@ -273,7 +273,7 @@ export function scanStagedDiffSecrets(diffText: string, maxFindings: number): Se
       newLine = 0
       continue
     }
-    if (rawLine.startsWith('+++ ')) {
+    if (rawLine.startsWith('+++ ') && !inHunk) {
       currentFile = decodeDiffPath(rawLine.slice(4))
       continue
     }

@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`. Work started from
 `504b9625ee9769de51975a5b2a48ed8bee59dffa` after
 `git pull --rebase origin main` and was rebased before the feature commit onto
-`67ea3680905c896db3236aa72c03e76b25b74029` (includes R452 `repo_pack`, 391
+`67ea3680905c896db3236aa72c03e76b25b74029` (includes R452 `repo_pack`, 392
 tools in 52 groups). The four source proofs were read, not edited; every number
 shown in the new sections comes from them and is parsed by
 `scripts/round40-data.mjs` into `src/round40.generated.json`. Version stays
@@ -207,7 +207,7 @@ Logs and artifacts: `/tmp/r40b-site-build.log`, `/tmp/r40b-qa2.log`,
   `67ea3680905c896db3236aa72c03e76b25b74029`; the autostash conflicts
   (`CHANGELOG.md`, `dependency-scan.md`, `src/build-id.ts`) were resolved by
   keeping both changes, regenerating the security report and build id, and
-  updating the Round 40 generator output and focused tests from 384 to 391
+  updating the Round 40 generator output and focused tests from 384 to 392
   tools using `src/facts.ts`; the full build, budget, verify:generated and
   Chromium checks were rerun on the rebased tree.
 - Temporary no-credential push helper on `main`:

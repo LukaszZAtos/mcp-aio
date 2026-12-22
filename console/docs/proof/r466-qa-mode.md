@@ -64,7 +64,7 @@ lists the actual 11 and keeps the honest limitation wording.
   only registration gate for this block.
 - `cd console && npx tsx scripts/verify-generated.mts` → `PASS
   verify:generated: 18/18 artifacts fresh` (generated data unaffected by docs).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → facts match 0.1.75 with 391
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → facts match 0.1.75 with 392
   tools in 52 groups, 20 hosts, 88 suites, 7 client profiles.
 - `git diff --stat` for this commit touches only Markdown files.
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, truncate, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -70,6 +70,45 @@ try {
     else process.env.AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES = prevLimit
   }
 
+  // Regression: workspace path guards must refuse symlinks and absolute paths
+  // outside the workspace for fuzzy patch, skeleton extraction and dry-run.
+  const outsideSource = 'export function outsideCode() { return 1 }\n'
+  const outsidePath = join(home, 'outside-code.ts')
+  await writeFile(outsidePath, outsideSource, 'utf8')
+  await symlink(outsidePath, join(workspace, 'escape.ts'))
+  const guardedCfg = { ...config, workspaceDir: workspace }
+  await assert.rejects(
+    () =>
+      migrated.fuzzyPatchFile(guardedCfg, {
+        path: 'escape.ts',
+        targetBlock: 'export function outsideCode() { return 1 }',
+        replacementBlock: 'export function outsideCode() { return 2 }',
+        applyToDisk: true,
+      }),
+    (error: unknown) => error instanceof Error && /symbolic link|escapes allowed root/i.test(error.message),
+    'fuzzy patch must not follow a workspace symlink',
+  )
+  assert.equal(await readFile(outsidePath, 'utf8'), outsideSource, 'a rejected fuzzy patch must not change the outside file')
+  await assert.rejects(
+    () => migrated.extractSymbolSkeleton(guardedCfg, { path: 'escape.ts' }),
+    (error: unknown) => error instanceof Error && /symbolic link|escapes allowed root/i.test(error.message),
+    'symbol skeleton must not follow a workspace symlink',
+  )
+  await assert.rejects(
+    () => migrated.extractSymbolSkeleton(guardedCfg, { path: outsidePath }),
+    (error: unknown) => error instanceof Error && /symbolic link|escapes allowed root/i.test(error.message),
+    'symbol skeleton must not read an absolute path outside the workspace',
+  )
+  const dryRun = await (await load()).simulateDryRunPlan(
+    {
+      cfg: guardedCfg,
+      policies: { evaluateToolCall: async () => ({ action: 'allow', riskLevel: 'low', rule: { description: 'allowed' } }) } as never,
+      orchestrator: { checkWriteAccess: async () => ({ allowed: true }) } as never,
+    },
+    { plannedSteps: [{ tool: 'fs_read', args: { path: outsidePath } }] },
+  )
+  assert.equal(dryRun.steps[0]?.fileExistsOnDisk, false, 'dry-run must not confirm files outside the workspace')
+
   // R451 / T176: grounding verifier checks path:line, turn URLs, outcome ids and unsupported sentences offline.
   const groundingHub = await load()
   const groundingWorkspace = join(home, 'grounding-workspace')
@@ -122,6 +161,21 @@ try {
   assert.equal(legacyGrounding.unsupportedCount, 0)
   assert.equal(legacyGrounding.unsupportedSentences.length, 0)
   assert.equal(legacyGrounding.isSafeToPublish, true)
+
+  const groundingOutside = join(home, 'grounding-outside.ts')
+  await writeFile(groundingOutside, 'line one\nline two\n', 'utf8')
+  await symlink(groundingOutside, join(groundingWorkspace, 'outside-link.ts'))
+  const pathEscapeReport = await groundingHub.verifyReferenceGrounding(groundingDeps, {
+    draftText: 'Files checked.',
+    explicitFilePaths: ['outside-link.ts', groundingOutside],
+  })
+  assert.equal(
+    pathEscapeReport.verifiedReferences.filter((ref) => ref.refType === 'file_path').length,
+    0,
+    'grounding must not verify symlinks or absolute paths outside the workspace',
+  )
+  assert.ok(pathEscapeReport.hallucinatedReferences.some((ref) => ref.refType === 'file_path' && ref.rawReference === 'outside-link.ts'))
+  assert.ok(pathEscapeReport.hallucinatedReferences.some((ref) => ref.refType === 'file_path' && ref.rawReference === groundingOutside))
   assert.equal(
     legacyGrounding.summary,
     `All references (${legacyGrounding.verifiedCount}/${legacyGrounding.totalReferencesChecked}) were confirmed in the workspace and the MCP registries.`,

@@ -115,7 +115,7 @@ Local checks on 2026-12-19 before commit:
   `site-calculator-data`, `site-gallery-data`, `site-structured-data` all
   exit 0; `npx tsx scripts/i18n-hardcoded-gate.mts` exit 0 (108 UI files plus
   server files, 98 allowlisted texts, 4 allowlisted paths).
-- root: `npm run typecheck` exit 0; `npm run check:facts` exit 0 (0.1.72, 391
+- root: `npm run typecheck` exit 0; `npm run check:facts` exit 0 (0.1.72, 392
   tools in 52 groups, 88 suites, 7 profiles, github main); `npm run build` exit
   0 and within budget. Main JS 99.4 kB gzip of 100 kB; EN page 111.7 kB gzip of
   120 kB; locale pages DE 125.7, ES 125.4, FR 125.8, UK 128.1, PL 126.1 kB

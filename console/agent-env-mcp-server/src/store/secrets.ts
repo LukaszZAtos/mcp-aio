@@ -56,16 +56,22 @@ export class SecretStore {
       this.cachedKey = createHash('sha256').update(this.configuredKey.trim(), 'utf8').digest()
       return this.cachedKey
     }
-    const existing = await readTextFile(this.keyFilePath)
-    if (existing && existing.trim().length >= 32) {
-      this.cachedKey = createHash('sha256').update(existing.trim(), 'utf8').digest()
+    // Two processes starting on a fresh home can both reach this point. Lock
+    // the key file creation and re-read inside the lock so every process
+    // encrypts with the key that actually stays on disk.
+    return withLock(this.lockDir, 'secret-key', async () => {
+      if (this.cachedKey) return this.cachedKey
+      const existing = await readTextFile(this.keyFilePath)
+      if (existing && existing.trim().length >= 32) {
+        this.cachedKey = createHash('sha256').update(existing.trim(), 'utf8').digest()
+        return this.cachedKey
+      }
+      const generated = randomBytes(32).toString('hex')
+      await writeFileAtomic(this.keyFilePath, generated, { mode: 0o600 })
+      await chmod(this.keyFilePath, 0o600).catch(() => {})
+      this.cachedKey = createHash('sha256').update(generated, 'utf8').digest()
       return this.cachedKey
-    }
-    const generated = randomBytes(32).toString('hex')
-    await writeFileAtomic(this.keyFilePath, generated)
-    await chmod(this.keyFilePath, 0o600).catch(() => {})
-    this.cachedKey = createHash('sha256').update(generated, 'utf8').digest()
-    return this.cachedKey
+    })
   }
 
   private normalizeName(name: string): string {

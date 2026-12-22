@@ -105,7 +105,7 @@ counted as host passes. A skipped row is not a pass.` Two cards follow:
   image and runs the container rows.` Command:
   `docker run --rm mcp-aio-console:ci --help`.
 
-The container block says `mcp-aio-console:ci matches the local build: 391
+The container block says `mcp-aio-console:ci matches the local build: 392
 tools in 52 groups.`, `7 of 7 profile prefix hashes match.` and `The container
 rows run in the Host install matrix job when Docker is available.`
 

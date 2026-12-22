@@ -64,7 +64,7 @@ ineligible remote, and neither is in the allowlist.
 - `check:facts` (`MCP_AIO_DIR=. node scripts/check-facts.mjs`): exit **0**
   (`0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles`).
 - `security:scan` (`cd console && npm run security:scan`): exit **0**
-  (`high=0 medium=90 files=327 packages=394` after rebase onto R314; all 391
+  (`high=0 medium=90 files=327 packages=394` after rebase onto R314; all 392
   tools / 6 skills, 0 blocking).
 - `npm test` (from `console/`): exit **0**; all suites passed, including the
 extended `server-card.test.ts`.

@@ -3,7 +3,7 @@
 Date: 2026-12-22. Branch `main`. Work started from `495fab89`; while this task
 was in progress R456 (T181, `mcp_bridge_audit`) landed on `origin/main` at
 `0784c7f9`. The work was rebased onto `origin/main` before commit and every
-generated file was regenerated for the combined surface. Final tree: **391
+generated file was regenerated for the combined surface. Final tree: **392
 tools in 52 groups** (R457 adds one tool, `eval_judge`, in the existing
 `evaluation` group; R456 added `mcp_bridge_audit`). `ops` now has 229 entries
 and `full` has 391; gateway 5, minimal 21, coding 40, orchestrator 58 and

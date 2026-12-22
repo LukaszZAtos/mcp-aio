@@ -104,7 +104,7 @@ older proof or product code change. No new test file; the suite count stays 88.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (`verify:docs 29
   files`; links, claims, console catalogue and unpublished-version checks
   pass, including the new task-loop check).
-- `MCP_AIO_DIR=. npm run check:facts`: exit 0 (`facts match: 0.1.72 with 391
+- `MCP_AIO_DIR=. npm run check:facts`: exit 0 (`facts match: 0.1.72 with 392
   tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`).
 - `git diff --check`: clean.
 - No older proof, research report, threshold, workflow or product code was

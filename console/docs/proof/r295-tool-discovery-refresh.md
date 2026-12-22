@@ -130,7 +130,7 @@ drift from R290.
 - `cd console && npm run lint` -> exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171
   links).
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 391
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 392
   tools in 52 groups, 88 suites, 7 profiles; calculator evidence fresh;
   discovery doc matches eval.json 1,861 / 137,109).
 

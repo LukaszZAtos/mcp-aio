@@ -94,7 +94,7 @@ Run from `console/` unless shown otherwise:
 - `npm run lint` (`tsc --noEmit`) — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (every link,
   anchor and number matches; unpublished versions intact).
-- `MCP_AIO_DIR=. npm run check:facts` — exit 0 (`facts match: 0.1.72 with 391
+- `MCP_AIO_DIR=. npm run check:facts` — exit 0 (`facts match: 0.1.72 with 392
   tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`).
 - `npm run security:scan` — exit 0 (`high=0 medium=92 files=330 packages=394`,
   `poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocks=0`,

@@ -113,7 +113,7 @@ hostCoverage: {"hosts":20,"configEntries":20,"docPages":20,"missingConfig":[],"m
 - `cd console && npm run lint` -> exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171
   links, claims and reference counts unchanged).
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 391
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 392
   tools in 52 groups, 88 suites, 7 profiles).
 - `cd console && npm run security:scan` -> exit 0: `high=0 medium=90 files=325
   packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0

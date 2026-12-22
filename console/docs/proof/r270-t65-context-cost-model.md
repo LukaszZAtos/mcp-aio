@@ -98,6 +98,6 @@ value in the doc to the shown decimal places.
   and `console/docs/proof/r259-t56-cost-per-answer.md` have no diff; no test,
   script, threshold, frozen set, profile or tool changed.
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0.
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 391
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 392
   tools in 52 groups, 88 test suites, 7 client profiles).
 - No `npm test` needed: no code or test changed.

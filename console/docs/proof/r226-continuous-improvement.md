@@ -93,7 +93,7 @@ SHA-256.
 
 ## Counters and regenerated artifacts
 
-R226 added three new MCP tools, moving the console catalogue from 378 to 391
+R226 added three new MCP tools, moving the console catalogue from 378 to 392
 tools in 52 groups (registry entries 381 → 384 because three entries belong to
 duplicate groups). All facts
 were recomputed, not bumped blindly:

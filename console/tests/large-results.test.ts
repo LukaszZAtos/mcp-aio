@@ -1234,6 +1234,21 @@ async function main(): Promise<void> {
       assert.equal(stats.totalBytesStored <= 100, true, `total bytes ${stats.totalBytesStored} must fit the cap`)
       assert.ok(stats.totalArtifacts <= 2)
       assert.ok(third.artifact.id)
+      // Regression: a single line longer than maxChars must still respect the cap.
+      const longLineStore = new ArtifactSpillStore(unitDir, { ttlMs: 60_000, maxArtifactBytes: 20_000, maxTotalBytes: 40_000, maxEntries: 10 })
+      await longLineStore.init()
+      const longLine = await longLineStore.spill({
+        tool: 'unit',
+        sessionId: 's',
+        agent: 'a',
+        argsPreview: '{}',
+        content: 'x'.repeat(5000),
+        inlineCharsReturned: 0,
+      })
+      const clipped = await longLineStore.readLines(longLine.artifact.id, { maxChars: 500 })
+      assert.ok(clipped)
+      assert.ok(clipped.content.length <= 500, `maxChars=500 must cap a long first line, got ${clipped.content.length}`)
+      assert.equal(clipped.returnedLines, 1, 'the long line still counts as returned')
     } finally {
       await rm(unitDir, { recursive: true, force: true })
     }

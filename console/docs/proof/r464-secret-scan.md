@@ -88,7 +88,7 @@ Run from the repository root unless noted.
 - `cd console && npm test` — final full run exit 0 (88 suites).
 - `cd console && npm run lint` — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0.
-- `MCP_AIO_DIR=. bun run check:facts` — exit 0: facts match 0.1.75 with 391
+- `MCP_AIO_DIR=. bun run check:facts` — exit 0: facts match 0.1.75 with 392
   tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles.
 - `cd console && npm run verify:generated` — PASS 18/18 artifacts fresh.
 - `cd console && npm run security:scan` — exit 0: high=0 medium=116

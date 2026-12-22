@@ -58,7 +58,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (50 Console Views)](#2-platform-modules-50-console-views)
-3. [MCP Tool Catalog (391 Tools Across 52 Groups)](#3-mcp-tool-catalog-392-tools-across-52-groups)
+3. [MCP Tool Catalog (392 Tools Across 52 Groups)](#3-mcp-tool-catalog-392-tools-across-52-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -149,7 +149,7 @@ The console sidebar has 50 views. This list keeps the 27 core modules described 
 
 ---
 
-## 3. MCP Tool Catalog (391 Tools Across 52 Groups)
+## 3. MCP Tool Catalog (392 Tools Across 52 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |

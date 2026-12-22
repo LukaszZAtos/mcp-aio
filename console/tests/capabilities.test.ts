@@ -712,6 +712,20 @@ async function main(): Promise<void> {
     git(['reset', '-q', '--', stagedLeakFile])
     await rm(join(workspace, stagedLeakFile), { force: true })
 
+    // Regression: an added line that starts with "++ " appears as "+++ ..."
+    // inside the hunk and must not be mistaken for a file header.
+    const stagedPlusFile = 'src/staged-plus.env'
+    await writeFile(join(workspace, stagedPlusFile), `++ ${fakeGithub}\n`)
+    git(['add', stagedPlusFile])
+    const stagedPlusSecret = await callOk(full, 'secret_scan', { staged: true })
+    assert.ok(
+      stagedPlusSecret.json.findings.some((f: any) => f.file === stagedPlusFile && f.line === 1 && f.rule === 'github-token'),
+      'staged scan must find a secret on an added line starting with ++',
+    )
+    assert.equal(stagedPlusSecret.text.includes(fakeGithub), false, 'staged ++ line scan must not print the full token')
+    git(['reset', '-q', '--', stagedPlusFile])
+    await rm(join(workspace, stagedPlusFile), { force: true })
+
     // 7d. R465: code_health static hints for dead code, duplication, cycles and complexity.
     const r465Tools = await full.listTools()
     assert.equal(r465Tools.some((item) => item.name === 'mcp_booster_blast_radius'), false, 'retired blast radius tool is not listed')

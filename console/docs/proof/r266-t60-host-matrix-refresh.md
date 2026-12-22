@@ -119,7 +119,7 @@ Run from the repository root unless stated, on 2026-12-19:
 - `cd console && npm run lint` (`tsc --noEmit`) -> exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0, 29 files, 171
   relative and repository links (59 anchors), 27 numbers, 88 documented tools
-  for 88 registered, console 392 tools in 52 groups with 88 suites, meta 391
+  for 88 registered, console 392 tools in 52 groups with 88 suites, meta 392
   tools in 52 groups, unpublished status unchanged. Rerun after adding this
   proof -> exit 0.
 - `npm run check:facts` at the repository root -> exit 0, `facts match: 0.1.72

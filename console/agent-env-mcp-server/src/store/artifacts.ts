@@ -456,9 +456,12 @@ export class ArtifactSpillStore {
     let out = ''
     let actualLines = 0
     for (let i = 0; i < slice.length; i += 1) {
-      const lineText = `${startIdx + i + 1}: ${slice[i]}`
+      let lineText = `${startIdx + i + 1}: ${slice[i]}`
       if (out.length > 0 && out.length + lineText.length + 1 > maxChars) {
         break
+      }
+      if (out.length === 0 && lineText.length > maxChars) {
+        lineText = `${lineText.slice(0, Math.max(0, maxChars - 1))}…`
       }
       out += (out.length > 0 ? '\n' : '') + lineText
       actualLines += 1
