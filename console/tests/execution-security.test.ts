@@ -29,6 +29,7 @@ import {
   neutralizeDiscoveryValue,
   scanDiscoveryHiddenText,
 } from '../agent-env-mcp-server/src/lib/discovery-neutralize.js'
+import { pathRefsForValue } from '../agent-env-mcp-server/src/lib/memory-paths.js'
 import { probeUpstream, type ProbeClock } from '../agent-env-mcp-server/src/federation/probe.js'
 import { callUpstream } from '../agent-env-mcp-server/src/federation/call.js'
 import { assessUpstreamCatalog, FEDERATION_CONTEXT_LIMITS, measureFederationContextCost, readyUsage, UPSTREAM_BUDGET } from '../agent-env-mcp-server/src/federation/budget.js'
@@ -4933,6 +4934,7 @@ async function main(): Promise<void> {
   await testR454MemoryConsolidate()
   await testWorkspaceFileSymlink()
   await testLexicalPathGuardGate()
+  await testMemoryPathSymlink()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5121,6 +5123,26 @@ async function testLexicalPathGuardGate(): Promise<void> {
   }
   assert.deepEqual(violations, [], `lexical resolveInside must not be used for user paths; use resolveInsideReal: ${violations.join(' | ')}`)
   console.log('PASS lexical path guard gate: 0 direct resolveInside uses outside fsx internal definition/call')
+}
+
+async function testMemoryPathSymlink(): Promise<void> {
+  const home = join('/tmp', `exec-sec-memory-path-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  await writeFile(join(home, 'outside.txt'), 'outside-secret-content', 'utf8')
+  await writeFile(join(workspace, 'normal.txt'), 'normal-content', 'utf8')
+  await symlink(join(home, 'outside.txt'), join(workspace, 'leak.txt'))
+  try {
+    const normal = await pathRefsForValue('see `normal.txt`', workspace)
+    assert.equal(normal.length, 1)
+    assert.equal(normal[0]?.path, 'normal.txt')
+    assert.equal(normal[0]?.size, 'normal-content'.length)
+    const leak = await pathRefsForValue('see `leak.txt`', workspace)
+    assert.deepEqual(leak, [], 'memory path fingerprints must ignore workspace symlinks')
+    console.log('PASS memory path symlink: outside target not fingerprinted; normal workspace path still recorded')
+  } finally {
+    await rm(home, { recursive: true, force: true }).catch(() => undefined)
+  }
 }
 
 async function testWorkspaceFileSymlink(): Promise<void> {

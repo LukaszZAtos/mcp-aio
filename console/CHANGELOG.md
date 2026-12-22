@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Memory path fingerprints refuse workspace symlinks
+
+- Fix `console/agent-env-mcp-server/src/lib/memory-paths.ts`: `pathExists` and `fingerprintForPath` now resolve the workspace-relative path with `resolveInsideReal` instead of lexical `resolve(workspaceDir, relPath)`. Previously a memory note naming a workspace symlink (for example `leak.txt -> ../outside.txt`) made `pathRefsForValue` read the outside target and store its size and SHA-256 as an internal path fingerprint, and `analyzeMemoryPaths` treated the symlink target as an existing path. Both helpers now return false/null on a `PathError` (symlink, traversal, or outside root), while normal workspace files keep the same fingerprints and stale-path hints. Regression `testMemoryPathSymlink` in existing `console/tests/execution-security.test.ts` (88 suites stay 88; no tool, profile, dependency or version change); existing `state.test.ts` R428 coverage stays green. Proof `console/docs/proof/memory-path-symlink.md`.
+
 ### Lexical path-guard regression gate
 
 - Add `testLexicalPathGuardGate` to existing `console/tests/execution-security.test.ts` (88 suites stay 88; no tool, profile, dependency or version change) so the recurring "lexical containment instead of `resolveInsideReal` for user paths" defect class cannot return. The gate masks TypeScript comments, strings, template literals and regex literals before matching the identifier `resolveInside`, proves both failing and accepted synthetic forms (bad call fails; string/comment/regex/`resolveInsideReal` pass; `${...}` expression still checked), walks `console/server.ts`, `console/src` and `console/agent-env-mcp-server/src`, and allows only the internal definition and the call inside `resolveInsideReal` in `console/agent-env-mcp-server/src/lib/fsx.ts`. A temporary probe file using `resolveInside` failed the gate (`__gate_probe.ts:1`) and was removed; the live tree passes with 0 uses outside the guard module. Proof `console/docs/proof/lexical-path-gate.md`.

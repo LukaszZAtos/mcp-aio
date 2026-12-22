@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { resolveInsideReal } from './fsx.js'
 import { existsSync } from 'node:fs'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
@@ -115,7 +116,8 @@ export function extractWorkspacePathRefs(value: string, workspaceDir: string | u
 
 async function pathExists(workspaceDir: string, relPath: string): Promise<boolean> {
   try {
-    const info = await stat(resolve(workspaceDir, relPath))
+    const abs = await resolveInsideReal(workspaceDir, relPath)
+    const info = await stat(abs)
     return info.isFile() || info.isDirectory()
   } catch {
     return false
@@ -124,7 +126,7 @@ async function pathExists(workspaceDir: string, relPath: string): Promise<boolea
 
 async function fingerprintForPath(workspaceDir: string, relPath: string): Promise<StoredPathRef | null> {
   try {
-    const abs = resolve(workspaceDir, relPath)
+    const abs = await resolveInsideReal(workspaceDir, relPath)
     const info = await stat(abs)
     if (!info.isFile()) return null
     const data = await readFile(abs)
