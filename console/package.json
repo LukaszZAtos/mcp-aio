@@ -15,6 +15,7 @@
     "test:interop": "tsx tests/interop.test.ts && tsx tests/proxy-interop.test.ts && tsx tests/failure-recovery.test.ts",
     "test:failure-recovery": "tsx tests/failure-recovery.test.ts",
     "eval:agent-ux": "tsx scripts/agent-ux-eval.mts",
+    "eval:compaction-faithfulness": "tsx scripts/compaction-faithfulness.mts",
     "eval:usage-ambiguous": "tsx scripts/usage-ranking-eval.mts --ambiguous",
     "eval:usage-ranking": "tsx scripts/usage-ranking-eval.mts",
     "eval:outcomes": "tsx scripts/agent-ux-bench.mts --outcomes",

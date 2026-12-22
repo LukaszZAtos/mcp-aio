@@ -1,0 +1,465 @@
+{
+  "version": 1,
+  "kind": "compaction-faithfulness",
+  "setId": "r453-compaction-faithfulness",
+  "setStage": "R453 / T178 (round 40)",
+  "setFrozenAt": "2026-12-22",
+  "setSha256": "81f94c242d2b9234c6305f3001272907664c87ccb88856bdf94748956540822e",
+  "setFile": "console/scripts/compaction-faithfulness-tasks.json",
+  "setTaskCount": 12,
+  "setMethod": "New frozen measurement set for the R453 compaction faithfulness guard. Written before its first run and hashed in compaction-faithfulness-tasks.json.sha256; never tuned on after a result. 12 tasks cover JSON lists, logs, compact file reads, search matches, tables, network failures, performance traces, artifacts, task counts, test output, memory hits and console messages. Each task gives a full tool result and a compacted or trimmed result produced with recorded compaction settings; the deterministic check requires the compacted result to keep every fact the question needs, and the model check compares correct answers from the full result with the compacted result.",
+  "measuredAt": "2026-12-22T00:54:32.883Z",
+  "prompt": {
+    "system": "You answer a question using only the tool result provided. Reply with a short answer that contains the exact facts needed to answer the question. Do not use outside knowledge.",
+    "userTemplate": "Question: {{question}}\n\nTool result:\n{{result}}\n\nAnswer with only the facts needed to answer the question."
+  },
+  "model": {
+    "provider": "openai-compatible",
+    "model": "gpt-4o-mini",
+    "temperature": 0,
+    "maxTokens": 400,
+    "baseUrl": "https://api.openai.com/v1",
+    "apiKeyPresent": false,
+    "apiKeySource": "none"
+  },
+  "compaction": [
+    {
+      "id": "json-deployment-trim",
+      "policy": "json_list_trim",
+      "settings": {
+        "strategy": "keep summary, first 3 items and the matching item",
+        "maxItems": 4,
+        "omittedItems": 40,
+        "keptFields": [
+          "service",
+          "totalDeployments",
+          "id",
+          "status",
+          "region",
+          "durationMs"
+        ]
+      }
+    },
+    {
+      "id": "log-tail-errors",
+      "policy": "log_head_tail_errors",
+      "settings": {
+        "strategy": "keep first 2 lines, last line and every ERROR line with the next retry line",
+        "headLines": 2,
+        "tailLines": 1,
+        "keepErrorLines": true,
+        "keepFollowingLine": true,
+        "omittedLines": 54
+      }
+    },
+    {
+      "id": "file-head-tail-export",
+      "policy": "head_tail_compact",
+      "settings": {
+        "headLines": 5,
+        "tailLines": 8,
+        "omittedLines": 60,
+        "fullArtifact": "artifact://fs_read/compact-demo"
+      }
+    },
+    {
+      "id": "grep-matches-trim",
+      "policy": "grep_query_aware_trim",
+      "settings": {
+        "strategy": "rank matches by query tokens and keep the top 3",
+        "maxMatches": 3,
+        "omittedMatches": 26
+      }
+    },
+    {
+      "id": "table-region-totals",
+      "policy": "table_top_rows_trim",
+      "settings": {
+        "strategy": "keep header and top row by checkoutTotal, report total row count",
+        "maxRows": 1,
+        "omittedRows": 29
+      }
+    },
+    {
+      "id": "network-failed-requests",
+      "policy": "failed_requests_only",
+      "settings": {
+        "kind": "requests",
+        "failedOnly": true,
+        "limit": 50,
+        "includeSuccessful": false,
+        "fields": [
+          "method",
+          "url",
+          "status",
+          "durationMs",
+          "error"
+        ]
+      }
+    },
+    {
+      "id": "performance-trace-compact",
+      "policy": "trace_insight_compact",
+      "settings": {
+        "detail": "compact",
+        "dropRawFields": [
+          "rawTraceElements",
+          "largestElements",
+          "longTasks"
+        ],
+        "keepInsights": 2,
+        "rawTraceArtifact": "artifact://trace/9f2c"
+      }
+    },
+    {
+      "id": "artifact-annotated",
+      "policy": "artifact_pointer_trim",
+      "settings": {
+        "strategy": "keep the artifact referenced by the question and report total count",
+        "keepPaths": [
+          "artifact://trace/9f2c"
+        ],
+        "omittedArtifacts": 3
+      }
+    },
+    {
+      "id": "task-queue-summary",
+      "policy": "task_counts_compact",
+      "settings": {
+        "strategy": "keep status counts and blocked owner counts",
+        "keepRows": 0,
+        "keepSummary": [
+          "total",
+          "open",
+          "blocked",
+          "done",
+          "blockedOwners"
+        ]
+      }
+    },
+    {
+      "id": "test-output-tail",
+      "policy": "test_output_failures",
+      "settings": {
+        "strategy": "keep first passing line, all failure lines and the summary",
+        "headLines": 1,
+        "keepFailures": true,
+        "tailLines": 4,
+        "omittedLines": 39
+      }
+    },
+    {
+      "id": "memory-search-compact",
+      "policy": "memory_latest_first",
+      "settings": {
+        "strategy": "keep current hits, mark superseded hits omitted",
+        "includeSuperseded": false,
+        "maxResults": 1,
+        "omittedResults": 4
+      }
+    },
+    {
+      "id": "console-messages-summary",
+      "policy": "console_group_repeats",
+      "settings": {
+        "strategy": "group repeated messages and keep one example per level",
+        "groupRepeats": true,
+        "keepExamplePerLevel": true,
+        "omittedMessages": 12
+      }
+    }
+  ],
+  "deterministic": {
+    "status": "ran",
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "results": [
+      {
+        "id": "json-deployment-trim",
+        "category": "json",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 5275,
+        "compactedChars": 564,
+        "reductionPct": 89.3081,
+        "estimatedFullTokens": 1319,
+        "estimatedCompactedTokens": 141,
+        "compaction": {
+          "policy": "json_list_trim",
+          "settings": {
+            "strategy": "keep summary, first 3 items and the matching item",
+            "maxItems": 4,
+            "omittedItems": 40,
+            "keptFields": [
+              "service",
+              "totalDeployments",
+              "id",
+              "status",
+              "region",
+              "durationMs"
+            ]
+          }
+        }
+      },
+      {
+        "id": "log-tail-errors",
+        "category": "log",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 3930,
+        "compactedChars": 278,
+        "reductionPct": 92.9262,
+        "estimatedFullTokens": 983,
+        "estimatedCompactedTokens": 70,
+        "compaction": {
+          "policy": "log_head_tail_errors",
+          "settings": {
+            "strategy": "keep first 2 lines, last line and every ERROR line with the next retry line",
+            "headLines": 2,
+            "tailLines": 1,
+            "keepErrorLines": true,
+            "keepFollowingLine": true,
+            "omittedLines": 54
+          }
+        }
+      },
+      {
+        "id": "file-head-tail-export",
+        "category": "file",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 3931,
+        "compactedChars": 432,
+        "reductionPct": 89.0104,
+        "estimatedFullTokens": 983,
+        "estimatedCompactedTokens": 108,
+        "compaction": {
+          "policy": "head_tail_compact",
+          "settings": {
+            "headLines": 5,
+            "tailLines": 8,
+            "omittedLines": 60,
+            "fullArtifact": "artifact://fs_read/compact-demo"
+          }
+        }
+      },
+      {
+        "id": "grep-matches-trim",
+        "category": "search",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 1374,
+        "compactedChars": 187,
+        "reductionPct": 86.3901,
+        "estimatedFullTokens": 344,
+        "estimatedCompactedTokens": 47,
+        "compaction": {
+          "policy": "grep_query_aware_trim",
+          "settings": {
+            "strategy": "rank matches by query tokens and keep the top 3",
+            "maxMatches": 3,
+            "omittedMatches": 26
+          }
+        }
+      },
+      {
+        "id": "table-region-totals",
+        "category": "table",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 718,
+        "compactedChars": 128,
+        "reductionPct": 82.1727,
+        "estimatedFullTokens": 180,
+        "estimatedCompactedTokens": 32,
+        "compaction": {
+          "policy": "table_top_rows_trim",
+          "settings": {
+            "strategy": "keep header and top row by checkoutTotal, report total row count",
+            "maxRows": 1,
+            "omittedRows": 29
+          }
+        }
+      },
+      {
+        "id": "network-failed-requests",
+        "category": "network",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 222,
+        "compactedChars": 77,
+        "reductionPct": 65.3153,
+        "estimatedFullTokens": 56,
+        "estimatedCompactedTokens": 20,
+        "compaction": {
+          "policy": "failed_requests_only",
+          "settings": {
+            "kind": "requests",
+            "failedOnly": true,
+            "limit": 50,
+            "includeSuccessful": false,
+            "fields": [
+              "method",
+              "url",
+              "status",
+              "durationMs",
+              "error"
+            ]
+          }
+        }
+      },
+      {
+        "id": "performance-trace-compact",
+        "category": "performance",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 524,
+        "compactedChars": 198,
+        "reductionPct": 62.2137,
+        "estimatedFullTokens": 131,
+        "estimatedCompactedTokens": 50,
+        "compaction": {
+          "policy": "trace_insight_compact",
+          "settings": {
+            "detail": "compact",
+            "dropRawFields": [
+              "rawTraceElements",
+              "largestElements",
+              "longTasks"
+            ],
+            "keepInsights": 2,
+            "rawTraceArtifact": "artifact://trace/9f2c"
+          }
+        }
+      },
+      {
+        "id": "artifact-annotated",
+        "category": "artifact",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 134,
+        "compactedChars": 78,
+        "reductionPct": 41.791,
+        "estimatedFullTokens": 34,
+        "estimatedCompactedTokens": 20,
+        "compaction": {
+          "policy": "artifact_pointer_trim",
+          "settings": {
+            "strategy": "keep the artifact referenced by the question and report total count",
+            "keepPaths": [
+              "artifact://trace/9f2c"
+            ],
+            "omittedArtifacts": 3
+          }
+        }
+      },
+      {
+        "id": "task-queue-summary",
+        "category": "tasks",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 866,
+        "compactedChars": 105,
+        "reductionPct": 87.8753,
+        "estimatedFullTokens": 217,
+        "estimatedCompactedTokens": 27,
+        "compaction": {
+          "policy": "task_counts_compact",
+          "settings": {
+            "strategy": "keep status counts and blocked owner counts",
+            "keepRows": 0,
+            "keepSummary": [
+              "total",
+              "open",
+              "blocked",
+              "done",
+              "blockedOwners"
+            ]
+          }
+        }
+      },
+      {
+        "id": "test-output-tail",
+        "category": "tests",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 1353,
+        "compactedChars": 168,
+        "reductionPct": 87.5831,
+        "estimatedFullTokens": 339,
+        "estimatedCompactedTokens": 42,
+        "compaction": {
+          "policy": "test_output_failures",
+          "settings": {
+            "strategy": "keep first passing line, all failure lines and the summary",
+            "headLines": 1,
+            "keepFailures": true,
+            "tailLines": 4,
+            "omittedLines": 39
+          }
+        }
+      },
+      {
+        "id": "memory-search-compact",
+        "category": "memory",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 300,
+        "compactedChars": 137,
+        "reductionPct": 54.3333,
+        "estimatedFullTokens": 75,
+        "estimatedCompactedTokens": 35,
+        "compaction": {
+          "policy": "memory_latest_first",
+          "settings": {
+            "strategy": "keep current hits, mark superseded hits omitted",
+            "includeSuperseded": false,
+            "maxResults": 1,
+            "omittedResults": 4
+          }
+        }
+      },
+      {
+        "id": "console-messages-summary",
+        "category": "console",
+        "passed": true,
+        "missingFacts": [],
+        "fullMissingFacts": [],
+        "fullChars": 581,
+        "compactedChars": 175,
+        "reductionPct": 69.8795,
+        "estimatedFullTokens": 146,
+        "estimatedCompactedTokens": 44,
+        "compaction": {
+          "policy": "console_group_repeats",
+          "settings": {
+            "strategy": "group repeated messages and keep one example per level",
+            "groupRepeats": true,
+            "keepExamplePerLevel": true,
+            "omittedMessages": 12
+          }
+        }
+      }
+    ]
+  },
+  "modelHalf": {
+    "status": "not_run",
+    "reason": "compaction-faithfulness: model half not run: pending key: set EVAL_MODEL_API_KEY (or OPENAI_API_KEY) and rerun from console/: EVAL_MODEL_API_KEY=... npx tsx scripts/compaction-faithfulness.mts (current model setting without a key: gpt-4o-mini)",
+    "fixture": false,
+    "taskCount": 12,
+    "results": [],
+    "summary": null
+  }
+}

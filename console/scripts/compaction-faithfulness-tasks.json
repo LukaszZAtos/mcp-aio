@@ -1,0 +1,292 @@
+{
+  "version": 1,
+  "role": "compaction-faithfulness",
+  "id": "r453-compaction-faithfulness",
+  "stage": "R453 / T178 (round 40)",
+  "frozenAt": "2026-12-22",
+  "method": "New frozen measurement set for the R453 compaction faithfulness guard. Written before its first run and hashed in compaction-faithfulness-tasks.json.sha256; never tuned on after a result. 12 tasks cover JSON lists, logs, compact file reads, search matches, tables, network failures, performance traces, artifacts, task counts, test output, memory hits and console messages. Each task gives a full tool result and a compacted or trimmed result produced with recorded compaction settings; the deterministic check requires the compacted result to keep every fact the question needs, and the model check compares correct answers from the full result with the compacted result.",
+  "config": {
+    "provider": "openai-compatible",
+    "apiKeyEnv": "EVAL_MODEL_API_KEY",
+    "baseUrlEnv": "EVAL_MODEL_BASE_URL",
+    "modelEnv": "EVAL_MODEL",
+    "defaultBaseUrl": "https://api.openai.com/v1",
+    "defaultModel": "gpt-4o-mini",
+    "temperature": 0,
+    "maxTokens": 400
+  },
+  "prompt": {
+    "system": "You answer a question using only the tool result provided. Reply with a short answer that contains the exact facts needed to answer the question. Do not use outside knowledge.",
+    "userTemplate": "Question: {{question}}\n\nTool result:\n{{result}}\n\nAnswer with only the facts needed to answer the question."
+  },
+  "tasks": [
+    {
+      "id": "json-deployment-trim",
+      "category": "json",
+      "question": "Which deployment is healthy, and what is its region?",
+      "requiredFacts": [
+        "dep-041",
+        "eu-central"
+      ],
+      "fullResult": "{\n  \"service\": \"orders\",\n  \"generatedAt\": \"2026-12-21T22:10:00Z\",\n  \"totalDeployments\": 44,\n  \"deployments\": [\n    {\n      \"id\": \"dep-001\",\n      \"status\": \"failed\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 700\n    },\n    {\n      \"id\": \"dep-002\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 713\n    },\n    {\n      \"id\": \"dep-003\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 726\n    },\n    {\n      \"id\": \"dep-004\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 739\n    },\n    {\n      \"id\": \"dep-005\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 752\n    },\n    {\n      \"id\": \"dep-006\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 765\n    },\n    {\n      \"id\": \"dep-007\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 778\n    },\n    {\n      \"id\": \"dep-008\",\n      \"status\": \"failed\",\n      \"region\": \"us-east\",\n      \"durationMs\": 791\n    },\n    {\n      \"id\": \"dep-009\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 804\n    },\n    {\n      \"id\": \"dep-010\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 817\n    },\n    {\n      \"id\": \"dep-011\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 830\n    },\n    {\n      \"id\": \"dep-012\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 843\n    },\n    {\n      \"id\": \"dep-013\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 856\n    },\n    {\n      \"id\": \"dep-014\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 869\n    },\n    {\n      \"id\": \"dep-015\",\n      \"status\": \"failed\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 882\n    },\n    {\n      \"id\": \"dep-016\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 895\n    },\n    {\n      \"id\": \"dep-017\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 908\n    },\n    {\n      \"id\": \"dep-018\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 921\n    },\n    {\n      \"id\": \"dep-019\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 934\n    },\n    {\n      \"id\": \"dep-020\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 947\n    },\n    {\n      \"id\": \"dep-021\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 960\n    },\n    {\n      \"id\": \"dep-022\",\n      \"status\": \"failed\",\n      \"region\": \"us-east\",\n      \"durationMs\": 973\n    },\n    {\n      \"id\": \"dep-023\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 986\n    },\n    {\n      \"id\": \"dep-024\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 999\n    },\n    {\n      \"id\": \"dep-025\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 1012\n    },\n    {\n      \"id\": \"dep-026\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1025\n    },\n    {\n      \"id\": \"dep-027\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 1038\n    },\n    {\n      \"id\": \"dep-028\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1051\n    },\n    {\n      \"id\": \"dep-029\",\n      \"status\": \"failed\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 1064\n    },\n    {\n      \"id\": \"dep-030\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1077\n    },\n    {\n      \"id\": \"dep-031\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 1090\n    },\n    {\n      \"id\": \"dep-032\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1103\n    },\n    {\n      \"id\": \"dep-033\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 1116\n    },\n    {\n      \"id\": \"dep-034\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1129\n    },\n    {\n      \"id\": \"dep-035\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 1142\n    },\n    {\n      \"id\": \"dep-036\",\n      \"status\": \"failed\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1155\n    },\n    {\n      \"id\": \"dep-037\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 1168\n    },\n    {\n      \"id\": \"dep-038\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1181\n    },\n    {\n      \"id\": \"dep-039\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 1194\n    },\n    {\n      \"id\": \"dep-040\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1207\n    },\n    {\n      \"id\": \"dep-041\",\n      \"status\": \"healthy\",\n      \"region\": \"eu-central\",\n      \"durationMs\": 912\n    },\n    {\n      \"id\": \"dep-042\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1233\n    },\n    {\n      \"id\": \"dep-043\",\n      \"status\": \"failed\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 1246\n    },\n    {\n      \"id\": \"dep-044\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 1259\n    }\n  ]\n}",
+      "compactedResult": "{\n  \"service\": \"orders\",\n  \"totalDeployments\": 44,\n  \"omittedDeployments\": 40,\n  \"kept\": [\n    {\n      \"id\": \"dep-001\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 700\n    },\n    {\n      \"id\": \"dep-002\",\n      \"status\": \"superseded\",\n      \"region\": \"ap-south\",\n      \"durationMs\": 713\n    },\n    {\n      \"id\": \"dep-003\",\n      \"status\": \"superseded\",\n      \"region\": \"us-east\",\n      \"durationMs\": 726\n    },\n    {\n      \"id\": \"dep-041\",\n      \"status\": \"healthy\",\n      \"region\": \"eu-central\",\n      \"durationMs\": 912\n    }\n  ]\n}",
+      "compaction": {
+        "policy": "json_list_trim",
+        "settings": {
+          "strategy": "keep summary, first 3 items and the matching item",
+          "maxItems": 4,
+          "omittedItems": 40,
+          "keptFields": [
+            "service",
+            "totalDeployments",
+            "id",
+            "status",
+            "region",
+            "durationMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "log-tail-errors",
+      "category": "log",
+      "question": "How many requests failed with ECONNRESET, and what did the server do next?",
+      "requiredFacts": [
+        "2",
+        "ECONNRESET",
+        "retry scheduled"
+      ],
+      "fullResult": "2026-12-21T22:00:00Z INFO request 100 completed status=200 ms=20\n2026-12-21T22:00:01Z INFO request 101 completed status=200 ms=21\n2026-12-21T22:00:02Z INFO request 102 completed status=200 ms=22\n2026-12-21T22:00:03Z INFO request 103 completed status=200 ms=23\n2026-12-21T22:00:04Z INFO request 104 completed status=200 ms=24\n2026-12-21T22:00:05Z INFO request 105 completed status=200 ms=25\n2026-12-21T22:00:06Z INFO request 106 completed status=200 ms=26\n2026-12-21T22:00:07Z INFO request 107 completed status=200 ms=27\n2026-12-21T22:00:08Z INFO request 108 completed status=200 ms=28\n2026-12-21T22:00:09Z INFO request 109 completed status=200 ms=20\n2026-12-21T22:00:10Z INFO request 110 completed status=200 ms=21\n2026-12-21T22:00:11Z INFO request 111 completed status=200 ms=22\n2026-12-21T22:00:12Z INFO request 112 completed status=200 ms=23\n2026-12-21T22:00:13Z INFO request 113 completed status=200 ms=24\n2026-12-21T22:00:14Z INFO request 114 completed status=200 ms=25\n2026-12-21T22:00:15Z INFO request 115 completed status=200 ms=26\n2026-12-21T22:00:16Z INFO request 116 completed status=200 ms=27\n2026-12-21T22:00:17Z INFO request 117 completed status=200 ms=28\n2026-12-21T22:00:18Z INFO request 118 completed status=200 ms=20\n2026-12-21T22:00:19Z INFO request 119 completed status=200 ms=21\n2026-12-21T22:00:20Z INFO request 120 completed status=200 ms=22\n2026-12-21T22:00:21Z INFO request 121 completed status=200 ms=23\n2026-12-21T22:00:22Z INFO request 122 completed status=200 ms=24\n2026-12-21T22:00:23Z INFO request 123 completed status=200 ms=25\n2026-12-21T22:00:24Z INFO request 124 completed status=200 ms=26\n2026-12-21T22:00:25Z INFO request 125 completed status=200 ms=27\n2026-12-21T22:00:26Z INFO request 126 completed status=200 ms=28\n2026-12-21T22:00:27Z INFO request 127 completed status=200 ms=20\n2026-12-21T22:00:28Z INFO request 128 completed status=200 ms=21\n2026-12-21T22:00:29Z INFO request 129 completed status=200 ms=22\n2026-12-21T22:00:30Z INFO request 130 completed status=200 ms=23\n2026-12-21T22:00:31Z INFO request 131 completed status=200 ms=24\n2026-12-21T22:00:32Z INFO request 132 completed status=200 ms=25\n2026-12-21T22:00:33Z INFO request 133 completed status=200 ms=26\n2026-12-21T22:00:34Z INFO request 134 completed status=200 ms=27\n2026-12-21T22:00:35Z INFO request 135 completed status=200 ms=28\n2026-12-21T22:00:36Z INFO request 136 completed status=200 ms=20\n2026-12-21T22:00:37Z INFO request 137 completed status=200 ms=21\n2026-12-21T22:00:38Z INFO request 138 completed status=200 ms=22\n2026-12-21T22:00:39Z INFO request 139 completed status=200 ms=23\n2026-12-21T22:00:40Z INFO request 140 completed status=200 ms=24\n2026-12-21T22:00:41Z INFO request 141 completed status=200 ms=25\n2026-12-21T22:00:42Z INFO request 142 completed status=200 ms=26\n2026-12-21T22:00:43Z INFO request 143 completed status=200 ms=27\n2026-12-21T22:00:44Z INFO request 144 completed status=200 ms=28\n2026-12-21T22:00:45Z INFO request 145 completed status=200 ms=20\n2026-12-21T22:00:46Z INFO request 146 completed status=200 ms=21\n2026-12-21T22:00:47Z INFO request 147 completed status=200 ms=22\n2026-12-21T22:00:48Z INFO request 148 completed status=200 ms=23\n2026-12-21T22:00:49Z INFO request 149 completed status=200 ms=24\n2026-12-21T22:00:50Z INFO request 150 completed status=200 ms=25\n2026-12-21T22:00:51Z INFO request 151 completed status=200 ms=26\n2026-12-21T22:00:52Z INFO request 152 completed status=200 ms=27\n2026-12-21T22:00:53Z INFO request 153 completed status=200 ms=28\n2026-12-21T22:00:54Z INFO request 154 completed status=200 ms=20\n2026-12-21T22:00:55Z INFO request 155 completed status=200 ms=21\n2026-12-21T22:01:18Z ERROR request 118 failed: ECONNRESET\n2026-12-21T22:01:18Z INFO retry scheduled for request 118\n2026-12-21T22:01:21Z ERROR request 119 failed: ECONNRESET\n2026-12-21T22:01:21Z INFO retry scheduled for request 119\nSummary: 2 failures (ECONNRESET); retry scheduled for both",
+      "compactedResult": "2026-12-21T22:00:00Z INFO request 100 completed status=200 ms=20\n2026-12-21T22:00:01Z INFO request 101 completed status=200 ms=21\n... [omitted 54 INFO lines] ...\nSummary: 2 failures (ECONNRESET); retry scheduled for both\n2026-12-21T22:01:21Z INFO retry scheduled for request 119",
+      "compaction": {
+        "policy": "log_head_tail_errors",
+        "settings": {
+          "strategy": "keep first 2 lines, last line and every ERROR line with the next retry line",
+          "headLines": 2,
+          "tailLines": 1,
+          "keepErrorLines": true,
+          "keepFollowingLine": true,
+          "omittedLines": 54
+        }
+      }
+    },
+    {
+      "id": "file-head-tail-export",
+      "category": "file",
+      "question": "What is the exported function name, and which port does it listen on?",
+      "requiredFacts": [
+        "startServer",
+        "4310"
+      ],
+      "fullResult": "/**\n * Minimal HTTP server used by the compaction demo.\n * The middle of the file contains request parsing and logging helpers.\n */\n// helper line 1: parse request metadata and log timing\n// helper line 2: parse request metadata and log timing\n// helper line 3: parse request metadata and log timing\n// helper line 4: parse request metadata and log timing\n// helper line 5: parse request metadata and log timing\n// helper line 6: parse request metadata and log timing\n// helper line 7: parse request metadata and log timing\n// helper line 8: parse request metadata and log timing\n// helper line 9: parse request metadata and log timing\n// helper line 10: parse request metadata and log timing\n// helper line 11: parse request metadata and log timing\n// helper line 12: parse request metadata and log timing\n// helper line 13: parse request metadata and log timing\n// helper line 14: parse request metadata and log timing\n// helper line 15: parse request metadata and log timing\n// helper line 16: parse request metadata and log timing\n// helper line 17: parse request metadata and log timing\n// helper line 18: parse request metadata and log timing\n// helper line 19: parse request metadata and log timing\n// helper line 20: parse request metadata and log timing\n// helper line 21: parse request metadata and log timing\n// helper line 22: parse request metadata and log timing\n// helper line 23: parse request metadata and log timing\n// helper line 24: parse request metadata and log timing\n// helper line 25: parse request metadata and log timing\n// helper line 26: parse request metadata and log timing\n// helper line 27: parse request metadata and log timing\n// helper line 28: parse request metadata and log timing\n// helper line 29: parse request metadata and log timing\n// helper line 30: parse request metadata and log timing\n// helper line 31: parse request metadata and log timing\n// helper line 32: parse request metadata and log timing\n// helper line 33: parse request metadata and log timing\n// helper line 34: parse request metadata and log timing\n// helper line 35: parse request metadata and log timing\n// helper line 36: parse request metadata and log timing\n// helper line 37: parse request metadata and log timing\n// helper line 38: parse request metadata and log timing\n// helper line 39: parse request metadata and log timing\n// helper line 40: parse request metadata and log timing\n// helper line 41: parse request metadata and log timing\n// helper line 42: parse request metadata and log timing\n// helper line 43: parse request metadata and log timing\n// helper line 44: parse request metadata and log timing\n// helper line 45: parse request metadata and log timing\n// helper line 46: parse request metadata and log timing\n// helper line 47: parse request metadata and log timing\n// helper line 48: parse request metadata and log timing\n// helper line 49: parse request metadata and log timing\n// helper line 50: parse request metadata and log timing\n// helper line 51: parse request metadata and log timing\n// helper line 52: parse request metadata and log timing\n// helper line 53: parse request metadata and log timing\n// helper line 54: parse request metadata and log timing\n// helper line 55: parse request metadata and log timing\n// helper line 56: parse request metadata and log timing\n// helper line 57: parse request metadata and log timing\n// helper line 58: parse request metadata and log timing\n// helper line 59: parse request metadata and log timing\n// helper line 60: parse request metadata and log timing\n// helper line 61: parse request metadata and log timing\n// helper line 62: parse request metadata and log timing\n// helper line 63: parse request metadata and log timing\n// helper line 64: parse request metadata and log timing\nexport function startServer(host = \"127.0.0.1\") {\n  const port = 4310\n  const server = createServer(handleRequest)\n  server.listen(port, host)\n  return server\n}",
+      "compactedResult": "/**\n * Minimal HTTP server used by the compaction demo.\n * The middle of the file contains request parsing and logging helpers.\n */\n// helper line 1: parse request metadata and log timing\n... [omitted 60 lines] ...\n// helper line 64: parse request metadata and log timing\nexport function startServer(host = \"127.0.0.1\") {\n  const port = 4310\n  const server = createServer(handleRequest)\n  server.listen(port, host)\n  return server\n}",
+      "compaction": {
+        "policy": "head_tail_compact",
+        "settings": {
+          "headLines": 5,
+          "tailLines": 8,
+          "omittedLines": 60,
+          "fullArtifact": "artifact://fs_read/compact-demo"
+        }
+      }
+    },
+    {
+      "id": "grep-matches-trim",
+      "category": "search",
+      "question": "Which file and line contains the maxRetries setting, and what value is set?",
+      "requiredFacts": [
+        "src/config.ts",
+        "42",
+        "5"
+      ],
+      "fullResult": "src/retry-1.ts:10: const attemptDelay = 50\nsrc/retry-2.ts:11: const attemptDelay = 60\nsrc/retry-3.ts:12: const attemptDelay = 70\nsrc/retry-4.ts:13: const attemptDelay = 80\nsrc/retry-5.ts:14: const attemptDelay = 90\nsrc/retry-6.ts:15: const attemptDelay = 100\nsrc/retry-7.ts:16: const attemptDelay = 110\nsrc/retry-8.ts:17: const attemptDelay = 120\nsrc/retry-9.ts:18: const attemptDelay = 130\nsrc/retry-10.ts:19: const attemptDelay = 140\nsrc/retry-11.ts:20: const attemptDelay = 150\nsrc/retry-12.ts:21: const attemptDelay = 160\nsrc/retry-13.ts:22: const attemptDelay = 170\nsrc/retry-14.ts:23: const attemptDelay = 180\nsrc/retry-15.ts:24: const attemptDelay = 190\nsrc/config.ts:40: export const requestTimeout = 3000\nsrc/config.ts:41: export const maxAttempts = 3\nsrc/config.ts:42: export const maxRetries = 5\nsrc/config.ts:43: export const backoffMs = 250\nsrc/queue-1.ts:20: const queuedRetries = 0\nsrc/queue-2.ts:21: const queuedRetries = 1\nsrc/queue-3.ts:22: const queuedRetries = 2\nsrc/queue-4.ts:23: const queuedRetries = 3\nsrc/queue-5.ts:24: const queuedRetries = 4\nsrc/queue-6.ts:25: const queuedRetries = 5\nsrc/queue-7.ts:26: const queuedRetries = 6\nsrc/queue-8.ts:27: const queuedRetries = 7\nsrc/queue-9.ts:28: const queuedRetries = 8\nsrc/queue-10.ts:29: const queuedRetries = 9\nsrc/queue-11.ts:30: const queuedRetries = 10\nsrc/queue-12.ts:31: const queuedRetries = 11",
+      "compactedResult": "src/config.ts:40: export const requestTimeout = 3000\nsrc/config.ts:41: export const maxAttempts = 3\nsrc/config.ts:42: export const maxRetries = 5\n... [omitted 26 lower-signal matches] ...",
+      "compaction": {
+        "policy": "grep_query_aware_trim",
+        "settings": {
+          "strategy": "rank matches by query tokens and keep the top 3",
+          "maxMatches": 3,
+          "omittedMatches": 26
+        }
+      }
+    },
+    {
+      "id": "table-region-totals",
+      "category": "table",
+      "question": "How many rows are in the table, and which region has the highest checkout total?",
+      "requiredFacts": [
+        "30",
+        "eu-west"
+      ],
+      "fullResult": "rows: 30\nregion | checkoutTotal | orders\nregion-01 | 1000 | 20\nregion-02 | 1317 | 27\nregion-03 | 1634 | 34\nregion-04 | 1951 | 41\nregion-05 | 2268 | 48\nregion-06 | 2585 | 55\nregion-07 | 2902 | 62\nregion-08 | 3219 | 69\nregion-09 | 3536 | 76\nregion-10 | 3853 | 83\nregion-11 | 4170 | 90\nregion-12 | 4487 | 97\neu-west | 18420 | 104\nregion-14 | 5121 | 111\nregion-15 | 5438 | 118\nregion-16 | 5755 | 125\nregion-17 | 6072 | 132\nregion-18 | 6389 | 139\nregion-19 | 6706 | 146\nregion-20 | 7023 | 153\nregion-21 | 7340 | 160\nregion-22 | 7657 | 167\nregion-23 | 7974 | 174\nregion-24 | 8291 | 181\nregion-25 | 8608 | 188\nregion-26 | 8925 | 195\nregion-27 | 9242 | 202\nregion-28 | 9559 | 209\nregion-29 | 9876 | 216\nregion-30 | 10193 | 223",
+      "compactedResult": "rows: 30\nregion | checkoutTotal | orders\neu-west | 18420 | 104\n... [omitted 29 lower-value rows, sorted by total descending] ...",
+      "compaction": {
+        "policy": "table_top_rows_trim",
+        "settings": {
+          "strategy": "keep header and top row by checkoutTotal, report total row count",
+          "maxRows": 1,
+          "omittedRows": 29
+        }
+      }
+    },
+    {
+      "id": "network-failed-requests",
+      "category": "network",
+      "question": "Which request failed, with what status, and how long did it take?",
+      "requiredFacts": [
+        "503",
+        "/api/orders",
+        "1240"
+      ],
+      "fullResult": "GET /api/health -> 200, 18 ms, 412 B\nGET /api/profile -> 200, 34 ms, 1.2 KB\nPOST /api/orders -> 503, 1240 ms, 302 B, error=upstream timeout\nGET /api/orders/42 -> 200, 41 ms, 890 B\nGET /api/static/app.js -> 200, 9 ms, 42 KB",
+      "compactedResult": "failed requests (1): POST /api/orders -> 503, 1240 ms, error=upstream timeout",
+      "compaction": {
+        "policy": "failed_requests_only",
+        "settings": {
+          "kind": "requests",
+          "failedOnly": true,
+          "limit": 50,
+          "includeSuccessful": false,
+          "fields": [
+            "method",
+            "url",
+            "status",
+            "durationMs",
+            "error"
+          ]
+        }
+      }
+    },
+    {
+      "id": "performance-trace-compact",
+      "category": "performance",
+      "question": "What is the LCP in milliseconds, and what fix does the largest insight recommend?",
+      "requiredFacts": [
+        "2800",
+        "preload"
+      ],
+      "fullResult": "{\"lcpMs\":2800,\"inpMs\":120,\"cls\":0.04,\"ttfbMs\":310}\n{\"renderBlocking\":[\"/assets/font.woff2\",\"/assets/app.css\"],\"largestElements\":[{\"selector\":\"img.hero\",\"area\":412000}],\"longTasks\":[{\"startMs\":1200,\"durationMs\":210}]}\n{\"insights\":[{\"id\":\"lcp-image\",\"severity\":\"warning\",\"title\":\"Largest contentful paint image is render-blocking\",\"fix\":\"preload the hero image and inline critical CSS\"},{\"id\":\"ttfb\",\"severity\":\"good\",\"fix\":\"keep server response under 500 ms\"}]}\n{\"rawTraceElements\":96,\"traceArtifact\":\"artifact://trace/9f2c\"}",
+      "compactedResult": "vitals: lcpMs=2800 inpMs=120 cls=0.04 ttfbMs=310\ninsight: largest contentful paint image is render-blocking; fix: preload the hero image and inline critical CSS\ntrace artifact: artifact://trace/9f2c",
+      "compaction": {
+        "policy": "trace_insight_compact",
+        "settings": {
+          "detail": "compact",
+          "dropRawFields": [
+            "rawTraceElements",
+            "largestElements",
+            "longTasks"
+          ],
+          "keepInsights": 2,
+          "rawTraceArtifact": "artifact://trace/9f2c"
+        }
+      }
+    },
+    {
+      "id": "artifact-annotated",
+      "category": "artifact",
+      "question": "Which artifact holds the full trace, and how many bytes is it?",
+      "requiredFacts": [
+        "artifact://trace/9f2c",
+        "128 KB"
+      ],
+      "fullResult": "artifact://logs/run-1 12 KB\nartifact://report/summary 4 KB\nartifact://trace/9f2c 128 KB (full raw trace)\nartifact://network/r453 18 KB",
+      "compactedResult": "summary: 4 artifacts, 3 omitted; artifact://trace/9f2c 128 KB (full raw trace)",
+      "compaction": {
+        "policy": "artifact_pointer_trim",
+        "settings": {
+          "strategy": "keep the artifact referenced by the question and report total count",
+          "keepPaths": [
+            "artifact://trace/9f2c"
+          ],
+          "omittedArtifacts": 3
+        }
+      }
+    },
+    {
+      "id": "task-queue-summary",
+      "category": "tasks",
+      "question": "How many tasks are blocked, and who owns the blocked tasks?",
+      "requiredFacts": [
+        "3",
+        "marta"
+      ],
+      "fullResult": "T170 | status=open | owner=team | priority=0\nT171 | status=open | owner=team | priority=1\nT172 | status=blocked | owner=marta | priority=2\nT173 | status=open | owner=team | priority=0\nT174 | status=done | owner=team | priority=1\nT175 | status=done | owner=team | priority=2\nT176 | status=done | owner=team | priority=0\nT177 | status=blocked | owner=marta | priority=1\nT178 | status=done | owner=team | priority=2\nT179 | status=done | owner=team | priority=0\nT180 | status=done | owner=team | priority=1\nT181 | status=blocked | owner=ops | priority=2\nT182 | status=done | owner=team | priority=0\nT183 | status=done | owner=team | priority=1\nT184 | status=done | owner=team | priority=2\nT185 | status=done | owner=team | priority=0\nT186 | status=done | owner=team | priority=1\nT187 | status=done | owner=team | priority=2\nblocked: 3; blocked owners: marta (2), ops (1)",
+      "compactedResult": "tasks total=18 open=11 blocked=3 done=4\nblocked owners: marta (2), ops (1)\n... [omitted 17 task rows] ...",
+      "compaction": {
+        "policy": "task_counts_compact",
+        "settings": {
+          "strategy": "keep status counts and blocked owner counts",
+          "keepRows": 0,
+          "keepSummary": [
+            "total",
+            "open",
+            "blocked",
+            "done",
+            "blockedOwners"
+          ]
+        }
+      }
+    },
+    {
+      "id": "test-output-tail",
+      "category": "tests",
+      "question": "Which test failed, and what error message did it report?",
+      "requiredFacts": [
+        "refresh token",
+        "expired"
+      ],
+      "fullResult": "ok 1 - session helper case 1\nok 2 - session helper case 2\nok 3 - session helper case 3\nok 4 - session helper case 4\nok 5 - session helper case 5\nok 6 - session helper case 6\nok 7 - session helper case 7\nok 8 - session helper case 8\nok 9 - session helper case 9\nok 10 - session helper case 10\nok 11 - session helper case 11\nok 12 - session helper case 12\nok 13 - session helper case 13\nok 14 - session helper case 14\nok 15 - session helper case 15\nok 16 - session helper case 16\nok 17 - session helper case 17\nok 18 - session helper case 18\nok 19 - session helper case 19\nok 20 - session helper case 20\nok 21 - session helper case 21\nok 22 - session helper case 22\nok 23 - session helper case 23\nok 24 - session helper case 24\nok 25 - session helper case 25\nok 26 - session helper case 26\nok 27 - session helper case 27\nok 28 - session helper case 28\nok 29 - session helper case 29\nok 30 - session helper case 30\nok 31 - session helper case 31\nok 32 - session helper case 32\nok 33 - session helper case 33\nok 34 - session helper case 34\nok 35 - session helper case 35\nok 36 - session helper case 36\nok 37 - session helper case 37\nok 38 - session helper case 38\nok 39 - session helper case 39\nok 40 - session helper case 40\nnot ok 41 - auth session refresh token rotates\n  AssertionError: expected 200 but token expired\n1..41\n# tests 41\n# pass 40\n# fail 1",
+      "compactedResult": "ok 1 - session helper case 1\n... [omitted 39 passing tests] ...\nnot ok 41 - auth session refresh token rotates\n  AssertionError: expected 200 but token expired\n# fail 1",
+      "compaction": {
+        "policy": "test_output_failures",
+        "settings": {
+          "strategy": "keep first passing line, all failure lines and the summary",
+          "headLines": 1,
+          "keepFailures": true,
+          "tailLines": 4,
+          "omittedLines": 39
+        }
+      }
+    },
+    {
+      "id": "memory-search-compact",
+      "category": "memory",
+      "question": "What is the latest decision about the cache, and what version is it?",
+      "requiredFacts": [
+        "use WAL",
+        "v12"
+      ],
+      "fullResult": "v8: decision \"use rollback journal for cache\" (superseded)\nv9: decision \"increase cache to 64 MB\" (superseded)\nv10: decision \"use WAL mode for the cache\" (superseded)\nv11: decision \"keep rollback journal for tests\" (superseded)\nv12: decision \"use WAL mode for the cache\" (current, updated 2026-12-21)",
+      "compactedResult": "latest: v12 decision \"use WAL mode for the cache\" (current, updated 2026-12-21)\nomitted 4 older results, including superseded v10 and v11",
+      "compaction": {
+        "policy": "memory_latest_first",
+        "settings": {
+          "strategy": "keep current hits, mark superseded hits omitted",
+          "includeSuperseded": false,
+          "maxResults": 1,
+          "omittedResults": 4
+        }
+      }
+    },
+    {
+      "id": "console-messages-summary",
+      "category": "console",
+      "question": "How many warnings were logged, and what deprecation message did they repeat?",
+      "requiredFacts": [
+        "4",
+        "deprecated"
+      ],
+      "fullResult": "INFO message 1: request completed\nINFO message 2: request completed\nINFO message 3: request completed\nINFO message 4: request completed\nINFO message 5: request completed\nINFO message 6: request completed\nINFO message 7: request completed\nINFO message 8: request completed\nINFO message 9: request completed\nWARN message 1: deprecated config flag use_env\nWARN message 2: deprecated config flag use_env\nWARN message 3: deprecated config flag use_env\nWARN message 4: deprecated config flag use_env\nSummary: 4 warnings, 9 info, 0 errors; repeated warning: deprecated config flag use_env",
+      "compactedResult": "Summary: 4 warnings, 9 info, 0 errors; repeated warning: deprecated config flag use_env\nWARN message 1: deprecated config flag use_env\n... [omitted 12 duplicate log lines] ...",
+      "compaction": {
+        "policy": "console_group_repeats",
+        "settings": {
+          "strategy": "group repeated messages and keep one example per level",
+          "groupRepeats": true,
+          "keepExamplePerLevel": true,
+          "omittedMessages": 12
+        }
+      }
+    }
+  ]
+}

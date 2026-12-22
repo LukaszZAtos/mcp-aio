@@ -91,6 +91,55 @@ R231 / T27 harness: `scripts/real-model-eval.mts` (core in
 `console/` with `EVAL_MODEL_API_KEY=... npx tsx scripts/real-model-eval.mts
 --mode gateway` (or `--mode direct`).
 
+## Compaction faithfulness guard (R453 / T178)
+
+Before a cost-saving compaction or trimming change ships, this guard measures
+whether a model still answers correctly from the compacted tool result versus
+the full result. It adds no MCP tools and does not touch `tools/list`, memory,
+prefix hashes or the site.
+
+- **New frozen set:** `scripts/compaction-faithfulness-tasks.json` with
+  `scripts/compaction-faithfulness-tasks.json.sha256`, written before its first
+  run and never tuned on afterwards. The 12 tasks cover JSON lists, logs,
+  compact file reads, search matches, tables, network failures, performance
+  traces, artifacts, task counts, test output, memory hits and console
+  messages. Each task records the question, the hidden required facts, the
+  full result, the compacted or trimmed result and the exact compaction policy
+  and settings. No existing measurement set is edited.
+- **Harness:** `scripts/lib/compaction-faithfulness.mts` holds the checks and
+  `scripts/compaction-faithfulness.mts` is the CLI, wired as
+  `npm run eval:compaction-faithfulness` from `console/`. Every run verifies
+  the set's `.sha256` sidecar first and refuses a changed set.
+- **Deterministic half:** checks that every compacted or trimmed result keeps
+  every fact the question needs (and that the full result has those facts),
+  and records the frozen compaction settings, character counts, reduction
+  percentages and estimated tokens (`ceil(chars / 4)`).
+- **Model half:** sends the exact recorded prompt template and model settings
+  to an OpenAI-compatible chat model twice per task, once with the full result
+  and once with the compacted result. It records the exact prompt, model,
+  temperature, max tokens, base URL, answers, token counts and durations, then
+  reports full and compacted pass rates with 95% Wilson intervals plus the
+  paired retention rate on tasks the full result got right. Failures stay next
+  to the averages.
+- **Honest pending state:** without a key (`EVAL_MODEL_API_KEY` or
+  `OPENAI_API_KEY`, optional `EVAL_MODEL` and `EVAL_MODEL_BASE_URL`) the report
+  says plainly **Model half: NOT RUN** with a `pending key` message and the
+  rerun command, keeps the complete deterministic half, and invents no model
+  score. A provider error does the same with the error reason. A fake fixture
+  is labelled as a fixture and is never reported as a model result.
+- **First run:** published unchanged to
+  `docs/proof-agent-ux/compaction-faithfulness.json` and
+  `docs/proof-agent-ux/compaction-faithfulness.md`. The deterministic half
+  passed 12/12 tasks; the model half was not run because no provider key was
+  configured, so the first model result stays pending a key. This is a
+  regression guard, not a new-user estimate, and the frozen-set rule stays
+  visible above.
+- **Wiring and proof:** `tests/tool-search-quality.test.ts` (part of
+  `npm test`, 88 suites stay 88) checks the sidecar, tamper refusal,
+  deterministic checks, Wilson math, the no-key pending report, a labelled fake
+  model run, the committed first report and this section. Proof:
+  `console/docs/proof/r453-compaction-faithfulness.md`.
+
 ## Cost per correct answer (R259 / T56)
 
 The result JSON and Markdown report carry these fields next to the pass counts:

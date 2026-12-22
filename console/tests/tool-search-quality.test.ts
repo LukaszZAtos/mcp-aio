@@ -31,6 +31,21 @@ import {
   type RealModelTaskSet,
 } from '../scripts/lib/real-model-eval.mts'
 
+import {
+  buildCompactionPrompt,
+  formatCompactionMarkdown,
+  missingFacts,
+  pendingCompactionKeyMessage,
+  resolveCompactionModelSettings,
+  runCompactionFaithfulness,
+  runDeterministicCheck,
+  validateCompactionReport,
+  verifyCompactionSetChecksum,
+  wilsonInterval,
+  type CompactionComplete,
+  type CompactionReport,
+  type CompactionSet,
+} from '../scripts/lib/compaction-faithfulness.mts'
 import { buildToolSearchQuality, renderQualityModule } from '../scripts/lib/tool-search-quality.mts'
 import {
   TOOL_SEARCH_QUALITY_GENERATED_AT,
@@ -311,3 +326,234 @@ const { upstreamSearchEntry, searchToolCatalog } = await import('../agent-env-mc
 const external = upstreamSearchEntry(upstreamDescription)
 assert.equal(searchToolCatalog([external], { query: external.name, group: 'upstream', limit: 1 }).matches[0]?.name, external.name)
 assert.equal(searchToolCatalog([external], { query: external.name, group: 'memory', limit: 1 }).count, 0)
+
+// R453 / T178: compaction faithfulness blind set, deterministic half, Wilson
+// intervals, no-key pending state, labelled fake model run and committed first
+// report. The set is new and frozen before its first run; no existing set is
+// edited.
+const compactionPath = join(consoleRoot, 'scripts', 'compaction-faithfulness-tasks.json')
+const compactionText = readFileSync(compactionPath, 'utf8')
+const compactionSidecar = readFileSync(`${compactionPath}.sha256`, 'utf8').trim().split(/\s+/)[0] ?? ''
+const compactionSet = JSON.parse(compactionText) as CompactionSet
+assert.equal(compactionSet.role, 'compaction-faithfulness')
+assert.equal(compactionSet.version, 1)
+assert.equal(compactionSidecar, sha256Hex(compactionText), 'the compaction set sidecar must match the frozen set bytes')
+assert.ok(compactionSet.tasks.length >= 12 && compactionSet.tasks.length <= 20, 'the compaction set has 12-20 tasks')
+assert.equal(
+  new Set(compactionSet.tasks.map((task) => task.category)).size,
+  compactionSet.tasks.length,
+  'each compaction task covers a distinct category',
+)
+assert.ok(
+  compactionSet.tasks.every((task) => task.compactedResult.length < task.fullResult.length),
+  'every compacted result must be smaller than its full result',
+)
+assert.ok(
+  compactionSet.prompt.userTemplate.includes('{{question}}') && compactionSet.prompt.userTemplate.includes('{{result}}'),
+  'the recorded prompt template must contain the question and result placeholders',
+)
+const verifiedCompactionSet = await verifyCompactionSetChecksum(compactionPath)
+assert.equal(verifiedCompactionSet.sha256, compactionSidecar)
+assert.equal(verifiedCompactionSet.set.id, compactionSet.id)
+assert.equal(verifiedCompactionSet.set.tasks.length, compactionSet.tasks.length)
+
+const compactionTamperDir = mkdtempSync(join(tmpdir(), 'r453-compaction-set-'))
+try {
+  const tamperPath = join(compactionTamperDir, 'tasks.json')
+  copyFileSync(compactionPath, tamperPath)
+  copyFileSync(`${compactionPath}.sha256`, `${tamperPath}.sha256`)
+  writeFileSync(tamperPath, `${compactionText}\n`, 'utf8')
+  let rejected = false
+  try {
+    await verifyCompactionSetChecksum(tamperPath)
+  } catch {
+    rejected = true
+  }
+  assert.equal(rejected, true, 'a changed compaction set must fail the checksum before any run')
+} finally {
+  rmSync(compactionTamperDir, { recursive: true, force: true })
+}
+
+const deterministic = runDeterministicCheck(compactionSet)
+assert.equal(deterministic.status, 'ran')
+assert.equal(deterministic.total, compactionSet.tasks.length)
+assert.equal(deterministic.passed, compactionSet.tasks.length, 'every compacted result keeps the facts its question needs')
+assert.equal(deterministic.failed, 0)
+for (const row of deterministic.results) {
+  assert.deepEqual(row.missingFacts, [], `${row.id} has no missing compacted facts`)
+  assert.deepEqual(row.fullMissingFacts, [], `${row.id} has no missing full facts`)
+  assert.ok(row.fullChars > row.compactedChars, `${row.id} really compacts`)
+  assert.ok(row.reductionPct > 0, `${row.id} has a positive reduction`)
+  assert.ok(row.estimatedFullTokens >= row.estimatedCompactedTokens, `${row.id} has token estimates`)
+  assert.ok(row.compaction.policy.length > 0 && Object.keys(row.compaction.settings).length > 0)
+}
+const missingFactSet = JSON.parse(JSON.stringify(compactionSet)) as CompactionSet
+missingFactSet.tasks[0]!.requiredFacts.push('fact-that-is-not-in-any-result')
+const missingFactRun = runDeterministicCheck(missingFactSet)
+assert.equal(missingFactRun.passed, compactionSet.tasks.length - 1, 'a missing required fact fails the deterministic check')
+assert.equal(missingFactRun.failed, 1)
+assert.deepEqual(missingFactRun.results[0]!.missingFacts, ['fact-that-is-not-in-any-result'])
+assert.deepEqual(missingFacts('The answer has ALPHA and 42', ['alpha', '42']), [])
+assert.deepEqual(missingFacts('The answer has alpha only', ['alpha', '42']), ['42'])
+
+const wilsonSixOfSix = wilsonInterval(6, 6)
+assert.ok(wilsonSixOfSix.lower !== null && Math.abs(wilsonSixOfSix.lower - 0.6097) < 0.0002, 'Wilson 6/6 lower bound')
+assert.equal(wilsonSixOfSix.upper, 1)
+const wilsonFiveOfTen = wilsonInterval(5, 10)
+assert.ok(wilsonFiveOfTen.lower !== null && Math.abs(wilsonFiveOfTen.lower - 0.2366) < 0.0002, 'Wilson 5/10 lower bound')
+assert.ok(wilsonFiveOfTen.upper !== null && wilsonFiveOfTen.upper > 0.7 && wilsonFiveOfTen.upper < 0.8)
+assert.deepEqual(wilsonInterval(0, 0), { lower: null, upper: null })
+assert.deepEqual(wilsonInterval(2, 1), { lower: null, upper: null })
+
+const noKeyCompactionSettings = resolveCompactionModelSettings(compactionSet, {})
+assert.equal(noKeyCompactionSettings.apiKeyPresent, false)
+assert.equal(noKeyCompactionSettings.apiKeySource, 'none')
+assert.match(pendingCompactionKeyMessage(noKeyCompactionSettings), /model half not run: pending key: set EVAL_MODEL_API_KEY/)
+const keyedCompactionSettings = resolveCompactionModelSettings(compactionSet, {
+  EVAL_MODEL_API_KEY: 'test-key-not-a-secret',
+  EVAL_MODEL_BASE_URL: 'https://eval.example.test/v1/',
+  EVAL_MODEL: 'pinned-compaction-model',
+})
+assert.equal(keyedCompactionSettings.model, 'pinned-compaction-model')
+assert.equal(keyedCompactionSettings.baseUrl, 'https://eval.example.test/v1')
+assert.equal(keyedCompactionSettings.temperature, compactionSet.config.temperature)
+assert.equal(keyedCompactionSettings.maxTokens, compactionSet.config.maxTokens)
+assert.equal(keyedCompactionSettings.apiKeyPresent, true)
+assert.equal(keyedCompactionSettings.apiKeySource, 'EVAL_MODEL_API_KEY')
+const openAiKeyCompactionSettings = resolveCompactionModelSettings(compactionSet, { OPENAI_API_KEY: 'test-key-not-a-secret' })
+assert.equal(openAiKeyCompactionSettings.apiKeyPresent, true)
+assert.equal(openAiKeyCompactionSettings.apiKeySource, 'OPENAI_API_KEY')
+
+const pendingCompactionReport = await runCompactionFaithfulness({
+  set: compactionSet,
+  setSha256: compactionSidecar,
+  setFile: 'console/scripts/compaction-faithfulness-tasks.json',
+  settings: noKeyCompactionSettings,
+  measuredAt: '2026-12-22T00:00:00.000Z',
+})
+assert.equal(pendingCompactionReport.deterministic.passed, compactionSet.tasks.length)
+assert.equal(pendingCompactionReport.modelHalf.status, 'not_run', 'no key leaves the model half not run')
+assert.match(pendingCompactionReport.modelHalf.reason ?? '', /pending key: set EVAL_MODEL_API_KEY/)
+assert.match(pendingCompactionReport.modelHalf.reason ?? '', /not run/i)
+assert.equal(pendingCompactionReport.modelHalf.results.length, 0, 'a not-run model half has no invented results')
+assert.equal(pendingCompactionReport.modelHalf.summary, null, 'a not-run model half has no invented score')
+assert.deepEqual(validateCompactionReport(pendingCompactionReport, compactionSet, compactionSidecar), [])
+const pendingCompactionMarkdown = formatCompactionMarkdown(pendingCompactionReport)
+assert.match(pendingCompactionMarkdown, /Model half: NOT RUN/)
+assert.match(pendingCompactionMarkdown, /pending key/)
+assert.ok(pendingCompactionMarkdown.includes(compactionSidecar))
+
+const committedCompactionReport = JSON.parse(
+  readFileSync(join(consoleRoot, 'docs', 'proof-agent-ux', 'compaction-faithfulness.json'), 'utf8'),
+) as CompactionReport
+assert.deepEqual(
+  validateCompactionReport(committedCompactionReport, compactionSet, compactionSidecar),
+  [],
+  'the committed first-run report must match the frozen set, deterministic half and settings',
+)
+assert.equal(committedCompactionReport.setSha256, compactionSidecar)
+assert.equal(committedCompactionReport.deterministic.passed, compactionSet.tasks.length)
+assert.equal(committedCompactionReport.deterministic.failed, 0)
+assert.equal(committedCompactionReport.modelHalf.status, 'not_run', 'the first run records the model half as not run without a key')
+assert.equal(committedCompactionReport.modelHalf.fixture, false)
+assert.match(committedCompactionReport.modelHalf.reason ?? '', /pending key/)
+assert.equal(committedCompactionReport.modelHalf.results.length, 0)
+assert.equal(committedCompactionReport.modelHalf.summary, null)
+assert.equal(committedCompactionReport.prompt.userTemplate, compactionSet.prompt.userTemplate)
+assert.equal(committedCompactionReport.model.apiKeyPresent, false)
+assert.deepEqual(
+  committedCompactionReport.compaction,
+  compactionSet.tasks.map((task) => ({ id: task.id, policy: task.compaction.policy, settings: task.compaction.settings })),
+  'the first-run report records the exact compaction settings',
+)
+const committedCompactionMarkdown = readFileSync(
+  join(consoleRoot, 'docs', 'proof-agent-ux', 'compaction-faithfulness.md'),
+  'utf8',
+)
+assert.match(committedCompactionMarkdown, /Model half: NOT RUN/)
+assert.ok(committedCompactionMarkdown.includes(compactionSidecar))
+
+const fakeCompactionComplete: CompactionComplete = async (request) => {
+  const task = compactionSet.tasks.find((item) => item.id === request.taskId)
+  assert.ok(task, `unknown compaction task ${request.taskId}`)
+  assert.deepEqual(request.messages, buildCompactionPrompt(compactionSet, task, request.condition))
+  if (request.condition === 'full') {
+    assert.ok(request.messages[1]!.content.includes(task.fullResult))
+    assert.ok(!request.messages[1]!.content.includes('{{result}}'))
+    return { text: task.requiredFacts.join(' '), tokens: { input: 10, output: 2, total: 12 } }
+  }
+  assert.ok(request.messages[1]!.content.includes(task.compactedResult))
+  if (task.id === 'artifact-annotated') {
+    return { text: 'artifact://trace/9f2c', tokens: { input: 7, output: 1, total: 8 } }
+  }
+  return { text: task.requiredFacts.join(' '), tokens: { input: 8, output: 2, total: 10 } }
+}
+const fakeCompactionReport = await runCompactionFaithfulness({
+  set: compactionSet,
+  setSha256: compactionSidecar,
+  setFile: 'console/scripts/compaction-faithfulness-tasks.json',
+  settings: keyedCompactionSettings,
+  complete: fakeCompactionComplete,
+  fixture: true,
+  measuredAt: '2026-12-22T00:00:00.000Z',
+})
+assert.equal(fakeCompactionReport.modelHalf.status, 'ran')
+assert.equal(fakeCompactionReport.modelHalf.fixture, true)
+assert.equal(fakeCompactionReport.modelHalf.results.length, compactionSet.tasks.length)
+assert.equal(fakeCompactionReport.modelHalf.results[0]!.prompts.full.length, 2)
+assert.equal(fakeCompactionReport.modelHalf.results[0]!.prompts.full[0]!.content, compactionSet.prompt.system)
+const fakeSummary = fakeCompactionReport.modelHalf.summary
+assert.ok(fakeSummary)
+assert.equal(fakeSummary.full.correct, compactionSet.tasks.length)
+assert.equal(fakeSummary.compacted.correct, compactionSet.tasks.length - 1)
+assert.equal(fakeSummary.full.rate, 1)
+assert.equal(fakeSummary.paired.bothCorrect, compactionSet.tasks.length - 1)
+assert.equal(fakeSummary.paired.fullOnlyCorrect, 1)
+assert.equal(fakeSummary.paired.lost, 1)
+assert.equal(fakeSummary.paired.compactedOnlyCorrect, 0)
+assert.equal(fakeSummary.paired.faithfulnessRate, Math.round(((compactionSet.tasks.length - 1) / compactionSet.tasks.length) * 10000) / 10000)
+assert.deepEqual(fakeSummary.full.wilson95, wilsonInterval(compactionSet.tasks.length, compactionSet.tasks.length))
+assert.deepEqual(fakeSummary.compacted.wilson95, wilsonInterval(compactionSet.tasks.length - 1, compactionSet.tasks.length))
+assert.deepEqual(fakeSummary.paired.faithfulnessWil95, wilsonInterval(compactionSet.tasks.length - 1, compactionSet.tasks.length))
+assert.equal(fakeSummary.tokens.full.total, compactionSet.tasks.length * 12)
+assert.equal(fakeSummary.tokens.compacted.total, (compactionSet.tasks.length - 1) * 10 + 8)
+assert.equal(fakeCompactionReport.model.temperature, 0)
+assert.equal(fakeCompactionReport.model.maxTokens, 400)
+assert.deepEqual(validateCompactionReport(fakeCompactionReport, compactionSet, compactionSidecar), [])
+const fakeCompactionMarkdown = formatCompactionMarkdown(fakeCompactionReport)
+assert.match(fakeCompactionMarkdown, /Wilson 95% interval/)
+assert.match(fakeCompactionMarkdown, /FAKE fixture, not a real model measurement/)
+assert.match(fakeCompactionMarkdown, /Lost tasks/)
+assert.match(fakeCompactionMarkdown, /artifact-annotated/)
+
+const failedProviderReport = await runCompactionFaithfulness({
+  set: compactionSet,
+  setSha256: compactionSidecar,
+  setFile: 'console/scripts/compaction-faithfulness-tasks.json',
+  settings: keyedCompactionSettings,
+  complete: async () => {
+    throw new Error('provider offline')
+  },
+  measuredAt: '2026-12-22T00:00:00.000Z',
+})
+assert.equal(failedProviderReport.deterministic.passed, compactionSet.tasks.length)
+assert.equal(failedProviderReport.modelHalf.status, 'not_run', 'a provider error leaves the model half not run')
+assert.match(failedProviderReport.modelHalf.reason ?? '', /provider call failed: provider offline/)
+assert.equal(failedProviderReport.modelHalf.results.length, 0)
+assert.deepEqual(validateCompactionReport(failedProviderReport, compactionSet, compactionSidecar), [])
+
+const compactionQualityDoc = readFileSync(join(consoleRoot, 'docs', 'tool-search-quality.md'), 'utf8')
+assert.match(compactionQualityDoc, /Compaction faithfulness guard \(R453 \/ T178\)/)
+assert.match(compactionQualityDoc, /compaction-faithfulness-tasks\.json/)
+assert.match(compactionQualityDoc, /95% Wilson intervals/)
+assert.match(compactionQualityDoc, /Model half: NOT RUN/)
+assert.match(compactionQualityDoc, /regression guard, not a new-user estimate/)
+assert.match(compactionQualityDoc, /eval:compaction-faithfulness/)
+const compactionPackage = JSON.parse(readFileSync(join(consoleRoot, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
+assert.equal(compactionPackage.scripts['eval:compaction-faithfulness'], 'tsx scripts/compaction-faithfulness.mts')
+const compactionProof = readFileSync(join(consoleRoot, 'docs', 'proof', 'r453-compaction-faithfulness.md'), 'utf8')
+assert.match(compactionProof, /12\/12/)
+assert.match(compactionProof, /Model half: NOT RUN|model half is NOT RUN|model half not run/i)
+assert.match(compactionProof, /What the website should say/i)
+assert.match(compactionProof, /regression guard, not a new-user estimate/i)
+console.log(`PASS R453 T178 compaction faithfulness: set ${compactionSidecar.slice(0, 12)}, deterministic ${deterministic.passed}/${deterministic.total}, first run model half ${committedCompactionReport.modelHalf.status}, fake fixture ${fakeSummary.full.correct}/${fakeSummary.compacted.correct}`)
