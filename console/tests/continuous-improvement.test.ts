@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -177,6 +177,15 @@ async function main(): Promise<void> {
       measurement: { ...boundaryBase.measurement, frozenSetPath: '../ws2/frozen.txt', frozenSetSha256: siblingSha },
     })
     assert.equal(siblingRecord.measurement.frozenSetVerified, false, 'a sibling directory sharing the workspace prefix is outside workspaceDir')
+    await writeFile(join(dir, 'outside-frozen.txt'), 'outside\n', 'utf8')
+    await symlink(join(dir, 'outside-frozen.txt'), join(dir, 'ws', 'link.txt'))
+    const outsideLinkSha = createHash('sha256').update('outside\n').digest('hex')
+    const linkRecord = await boundaryStore.record({
+      ...boundaryBase,
+      title: 'Symlinked frozen set',
+      measurement: { ...boundaryBase.measurement, frozenSetPath: 'link.txt', frozenSetSha256: outsideLinkSha },
+    })
+    assert.equal(linkRecord.measurement.frozenSetVerified, false, 'a workspace symlink pointing outside must not verify a frozen set')
 
     // 3. Decision rules: cannot decide before measure; non-improving cannot be adopted; revert needs rollback.
     const earlyDecide = await tools.get('continuous_improvement_experiment')!.handler({

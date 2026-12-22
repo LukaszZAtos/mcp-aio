@@ -19,9 +19,9 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
-import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, resolveInsideReal, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactMessage, redactText } from '../lib/redact.js'
@@ -897,9 +897,12 @@ export class ContinuousImprovementStore {
       throw new Error('measurement.frozenSetSha256 must be a 64-character SHA-256 hex digest recorded before the first run')
     }
     if (measurement.frozenSetPath && this.workspaceDir) {
-      const full = resolve(this.workspaceDir, measurement.frozenSetPath)
-      const rel = relative(this.workspaceDir, full)
-      if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return false
+      let full: string
+      try {
+        full = await resolveInsideReal(this.workspaceDir, measurement.frozenSetPath)
+      } catch {
+        return false
+      }
       try {
         const bytes = await readFile(full)
         const actual = createHash('sha256').update(bytes).digest('hex')

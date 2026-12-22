@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Frozen-set verification refuses workspace symlinks
+
+- Fix `ContinuousImprovementStore.verifyFrozenSet` in `console/agent-env-mcp-server/src/store/continuous-improvement.ts`: resolve `measurement.frozenSetPath` with `resolveInsideReal(this.workspaceDir, ...)` instead of lexical `resolve` + `relative` + segment checks. Previously a workspace symlink (for example `link.txt -> ../outside-frozen.txt`) passed containment, `readFile` followed it, and a matching supplied SHA-256 marked the experiment `frozenSetVerified: true`; a mismatching digest returned the outside file's actual SHA-256 in the mismatch error. Now symlinks/traversal return `frozenSetVerified: false` with no read and no digest leak; legitimate workspace files and the R239 sibling-prefix boundary test keep their behavior. Regression in existing `console/tests/continuous-improvement.test.ts` (88 suites stay 88; no tool, profile, dependency or version change). Proof `console/docs/proof/continuous-improvement-symlink.md`.
+
 ### Events watch refuses directory symlinks
 
 - Fix `snapshotFile` in `console/agent-env-mcp-server/src/lib/events-extension.ts`: `file.changed` watches now resolve the requested workspace/sandbox path with `resolveInsideReal` instead of lexical `resolve` + `inside` + `lstat`. Previously a workspace directory symlink (for example `linked -> /outside/dir`) followed by `linked/secret.txt` passed the lexical containment check because `lstat` follows parent symlinks, so the watch read the outside file and returned its size and 16-hex SHA-256 prefix in a baseline. It now returns a protocol error (`file.changed path must name a regular file inside the workspace or sandbox`) with no read or digest leak; normal workspace files and `../outside.txt` refusal stay unchanged. Regression extends existing `console/tests/events-extension.test.ts` (88 suites stay 88; no tool, profile, dependency or version change). Proof `console/docs/proof/events-watch-symlink.md`.
