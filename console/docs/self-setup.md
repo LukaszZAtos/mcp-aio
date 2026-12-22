@@ -195,7 +195,7 @@ fits the job:
 | `orchestrator` | Multi-step work across tasks and agents | 58 | 1 | 119290 | 32619 | 11356 |
 | `research` | Research: search, RAG, web and sources | 181 | 1 | 310323 | 77581 | 37728 |
 | `ops` | Operations, hosting and governance | 229 | 1 | 394137 | 98535 | 46758 |
-| `full` | Only when a host really needs everything | 391 | 1 | 669094 | 171531 | 78095 |
+| `full` | Only when a host really needs everything | 391 | 1 | 669094 | 171748 | 78095 |
 
 Numbers are measured from the real `/mcp` `tools/list` on 2026-12-22; token
 estimate is `ceil(jsonChars / 4)`. Reproduce with

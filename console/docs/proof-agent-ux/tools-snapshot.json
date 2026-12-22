@@ -14155,7 +14155,7 @@
     },
     "research": {
       "count": 180,
-      "hash": "5053791c86734efe9d0169bf4b6e0d37eb7a2ae032fbe6e7acf6030838375363",
+      "hash": "8858ff40742dda0ef733e2bc172bad5e75441711695cb17156438b2238400a89",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -20563,41 +20563,68 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "body": {
-                "description": "Maximum length: 200000.",
-                "maxLength": 200000,
-                "type": "string"
-              },
-              "headers": {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "propertyNames": {
-                  "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "body": {
+                    "description": "Maximum length: 200000.",
+                    "maxLength": 200000,
+                    "type": "string"
+                  },
+                  "dryRun": {
+                    "description": "Validate against openapiPath and return a preview without sending any HTTP request",
+                    "type": "boolean"
+                  },
+                  "headers": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "includeHeaders": {
+                    "description": "Return response headers even on a successful response with a body",
+                    "type": "boolean"
+                  },
+                  "method": {
+                    "default": "GET",
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "PUT",
+                      "PATCH",
+                      "DELETE",
+                      "HEAD"
+                    ],
+                    "type": "string"
+                  },
+                  "openapiPath": {
+                    "description": "Workspace-relative JSON OpenAPI 3.0/3.1 file; YAML is not supported in phase 1 Minimum length: 1. Maximum length: 400.",
+                    "maxLength": 400,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "operationId": {
+                    "description": "OpenAPI operationId to validate instead of matching method and path Minimum length: 1. Maximum length: 200.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "timeoutMs": {
+                    "description": "Minimum value: 500. Maximum value: 120000.",
+                    "maximum": 120000,
+                    "minimum": 500,
+                    "type": "integer"
+                  },
+                  "validateResponse": {
+                    "description": "Validate the response status, Content-Type and JSON body against the OpenAPI operation",
+                    "type": "boolean"
+                  }
                 },
                 "type": "object"
-              },
-              "includeHeaders": {
-                "description": "Return response headers even on a successful response with a body",
-                "type": "boolean"
-              },
-              "method": {
-                "default": "GET",
-                "enum": [
-                  "GET",
-                  "POST",
-                  "PUT",
-                  "PATCH",
-                  "DELETE",
-                  "HEAD"
-                ],
-                "type": "string"
-              },
-              "timeoutMs": {
-                "description": "Minimum value: 500. Maximum value: 120000.",
-                "maximum": 120000,
-                "minimum": 500,
-                "type": "integer"
               },
               "url": {
                 "description": "Minimum length: 1. Maximum length: 2000.",
@@ -43442,7 +43469,7 @@
     },
     "full": {
       "count": 391,
-      "hash": "1156f2330d0c3cc1da5add73a2a01d977a93adf485e640817019d75046d193a5",
+      "hash": "cf485272123c554bbc6c770aac432cb492dce2587c90f6d0168f4f76d144f88b",
       "tools": [
         {
           "name": "agent_activity",
@@ -57149,41 +57176,68 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "body": {
-                "description": "Maximum length: 200000.",
-                "maxLength": 200000,
-                "type": "string"
-              },
-              "headers": {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "propertyNames": {
-                  "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "body": {
+                    "description": "Maximum length: 200000.",
+                    "maxLength": 200000,
+                    "type": "string"
+                  },
+                  "dryRun": {
+                    "description": "Validate against openapiPath and return a preview without sending any HTTP request",
+                    "type": "boolean"
+                  },
+                  "headers": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "includeHeaders": {
+                    "description": "Return response headers even on a successful response with a body",
+                    "type": "boolean"
+                  },
+                  "method": {
+                    "default": "GET",
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "PUT",
+                      "PATCH",
+                      "DELETE",
+                      "HEAD"
+                    ],
+                    "type": "string"
+                  },
+                  "openapiPath": {
+                    "description": "Workspace-relative JSON OpenAPI 3.0/3.1 file; YAML is not supported in phase 1 Minimum length: 1. Maximum length: 400.",
+                    "maxLength": 400,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "operationId": {
+                    "description": "OpenAPI operationId to validate instead of matching method and path Minimum length: 1. Maximum length: 200.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "timeoutMs": {
+                    "description": "Minimum value: 500. Maximum value: 120000.",
+                    "maximum": 120000,
+                    "minimum": 500,
+                    "type": "integer"
+                  },
+                  "validateResponse": {
+                    "description": "Validate the response status, Content-Type and JSON body against the OpenAPI operation",
+                    "type": "boolean"
+                  }
                 },
                 "type": "object"
-              },
-              "includeHeaders": {
-                "description": "Return response headers even on a successful response with a body",
-                "type": "boolean"
-              },
-              "method": {
-                "default": "GET",
-                "enum": [
-                  "GET",
-                  "POST",
-                  "PUT",
-                  "PATCH",
-                  "DELETE",
-                  "HEAD"
-                ],
-                "type": "string"
-              },
-              "timeoutMs": {
-                "description": "Minimum value: 500. Maximum value: 120000.",
-                "maximum": 120000,
-                "minimum": 500,
-                "type": "integer"
               },
               "url": {
                 "description": "Minimum length: 1. Maximum length: 2000.",

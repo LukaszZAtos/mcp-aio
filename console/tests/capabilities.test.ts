@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -814,6 +815,304 @@ async function main(): Promise<void> {
     const largeHealth = await callOk(full, 'code_health', { action: 'dead_code', maxFindings: 200 })
     assert.match(String(largeHealth.json.artifactId ?? ''), /^art_[0-9a-f]{16}$/, 'large code_health output is stored as an artifact')
     assert.equal(largeHealth.json.artifactUri, `agentenv://artifacts/${largeHealth.json.artifactId}`)
+
+    // 7e. T192: local OpenAPI JSON validation and dryRun preview in http_request.
+    {
+      await mkdir(join(workspace, 'spec'), { recursive: true })
+      const openapiSpec = {
+        openapi: '3.0.3',
+        info: { title: 'R468 demo', version: '1.0.0' },
+        paths: {
+          '/items/{id}': {
+            get: {
+              operationId: 'getItem',
+              parameters: [
+                { name: 'id', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-z0-9-]+$' } },
+                { name: 'verbose', in: 'query', schema: { type: 'boolean' } },
+                { name: 'X-Trace', in: 'header', required: true, schema: { type: 'string', minLength: 2 } },
+              ],
+              responses: {
+                '200': {
+                  description: 'ok',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        required: ['id', 'name', 'nested'],
+                        additionalProperties: false,
+                        properties: {
+                          id: { type: 'string' },
+                          name: { type: 'string' },
+                          nested: {
+                            type: 'object',
+                            required: ['count'],
+                            additionalProperties: false,
+                            properties: { count: { type: 'integer' } },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                '404': {
+                  description: 'missing',
+                  content: { 'application/json': { schema: { type: 'object', required: ['error'], properties: { error: { type: 'string' } } } } },
+                },
+              },
+            },
+            post: {
+              operationId: 'updateItem',
+              parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+              requestBody: {
+                required: true,
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['name'],
+                      additionalProperties: false,
+                      properties: {
+                        name: { type: 'string', minLength: 2 },
+                        tags: { type: 'array', items: { type: 'string' }, maxItems: 2 },
+                        meta: {
+                          type: 'object',
+                          required: ['kind'],
+                          additionalProperties: false,
+                          properties: { kind: { type: 'string', enum: ['a', 'b'] } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              responses: {
+                '200': {
+                  description: 'ok',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        required: ['ok'],
+                        additionalProperties: false,
+                        properties: { ok: { type: 'boolean' } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }
+      const unsupportedSpec = {
+        openapi: '3.1.0',
+        info: { title: 'R468 unsupported', version: '1.0.0' },
+        paths: {
+          '/u': {
+            post: {
+              operationId: 'unsupportedOp',
+              requestBody: {
+                required: true,
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: { x: { type: 'string', format: 'uuid' } },
+                    },
+                  },
+                },
+              },
+              responses: { '200': { description: 'ok' } },
+            },
+          },
+        },
+      }
+      await writeFile(join(workspace, 'spec', 'openapi.json'), JSON.stringify(openapiSpec))
+      await writeFile(join(workspace, 'spec', 'unsupported.json'), JSON.stringify(unsupportedSpec))
+      await writeFile(join(workspace, 'spec', 'spec.yaml'), 'openapi: 3.0.3\npaths: {}\n')
+
+      let hits = 0
+      const server = createServer((req, res) => {
+        hits += 1
+        const chunks: Buffer[] = []
+        req.on('data', (chunk) => chunks.push(chunk as Buffer))
+        req.on('end', () => {
+          const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+          const send = (status: number, payload: unknown) => {
+            res.writeHead(status, { 'content-type': 'application/json' })
+            res.end(JSON.stringify(payload))
+          }
+          if (url.pathname === '/items/abc' && req.method === 'GET') {
+            return send(200, { id: 'abc', name: 'Widget', nested: { count: 2 } })
+          }
+          if (url.pathname === '/items/bad' && req.method === 'GET') {
+            return send(200, { id: 'bad', name: 123, extra: true, nested: {} })
+          }
+          if (url.pathname === '/items/abc' && req.method === 'POST') {
+            return send(200, { ok: true })
+          }
+          return send(404, { error: 'not found' })
+        })
+      })
+      await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+      const address = server.address()
+      const port = address && typeof address === 'object' ? address.port : 0
+      const base = `http://127.0.0.1:${port}`
+      try {
+        const dryValid = await callOk(full, 'http_request', {
+          url: `${base}/items/abc?verbose=true`,
+          headers: { 'X-Trace': 'tr' },
+          openapiPath: 'spec/openapi.json',
+          dryRun: true,
+        })
+        assert.equal(dryValid.json.ok, true)
+        assert.equal(dryValid.json.dryRun, true)
+        assert.equal(dryValid.json.sent, false)
+        assert.equal(dryValid.json.contract.request.status, 'valid')
+        assert.equal(dryValid.json.contract.operationId, 'getItem')
+        assert.equal(dryValid.json.contract.pathTemplate, '/items/{id}')
+        assert.equal(dryValid.json.contract.openapiVersion, '3.0.3')
+        assert.equal(hits, 0, 'dryRun must not send the HTTP request')
+
+        const dryInvalid = await callOk(full, 'http_request', {
+          url: `${base}/items/BAD?verbose=maybe`,
+          headers: {},
+          openapiPath: 'spec/openapi.json',
+          dryRun: true,
+        })
+        assert.equal(dryInvalid.json.ok, false)
+        assert.equal(dryInvalid.json.sent, false)
+        assert.equal(dryInvalid.json.contract.request.status, 'invalid')
+        const invalidMismatches = dryInvalid.json.contract.request.mismatches as Array<Record<string, any>>
+        assert.ok(invalidMismatches.some((m) => m.location === 'path' && m.path === 'id' && m.keyword === 'pattern'))
+        assert.ok(invalidMismatches.some((m) => m.location === 'query' && m.path === 'verbose' && m.keyword === 'type'))
+        assert.ok(invalidMismatches.some((m) => m.location === 'header' && m.path === 'X-Trace' && m.keyword === 'required'))
+        assert.equal(hits, 0, 'invalid dryRun must not send')
+
+        const blocked = await callOk(full, 'http_request', {
+          url: `${base}/items/abc?verbose=true`,
+          headers: {},
+          openapiPath: 'spec/openapi.json',
+          validateResponse: true,
+        })
+        assert.equal(blocked.json.ok, false)
+        assert.equal(blocked.json.sent, false)
+        assert.equal(blocked.json.contract.request.status, 'invalid')
+        assert.equal(hits, 0, 'invalid request must be refused before sending')
+
+        const validGet = await callOk(full, 'http_request', {
+          url: `${base}/items/abc?verbose=true`,
+          headers: { 'X-Trace': 'tr' },
+          openapiPath: 'spec/openapi.json',
+          validateResponse: true,
+        })
+        assert.equal(validGet.json.sent, true)
+        assert.equal(validGet.json.contract.request.status, 'valid')
+        assert.equal(validGet.json.contract.response.status, 'valid')
+        assert.equal(validGet.json.contract.valid, true)
+        assert.equal(JSON.parse(validGet.json.body).name, 'Widget')
+        assert.equal(hits, 1)
+
+        const badResponse = await callOk(full, 'http_request', {
+          url: `${base}/items/bad`,
+          headers: { 'x-trace': 'tr' },
+          openapiPath: 'spec/openapi.json',
+          validateResponse: true,
+        })
+        assert.equal(badResponse.json.ok, true)
+        assert.equal(badResponse.json.sent, true)
+        assert.equal(badResponse.json.contract.request.status, 'valid')
+        assert.equal(badResponse.json.contract.response.status, 'invalid')
+        assert.equal(badResponse.json.contract.valid, false)
+        const responseMismatches = badResponse.json.contract.response.mismatches as Array<Record<string, any>>
+        assert.ok(responseMismatches.some((m) => m.location === 'response.body' && m.path === '$.name' && m.keyword === 'type'))
+        assert.ok(responseMismatches.some((m) => m.location === 'response.body' && m.path === '$.nested.count' && m.keyword === 'required'))
+        assert.ok(responseMismatches.some((m) => m.location === 'response.body' && m.path === '$.extra' && m.keyword === 'additionalProperties'))
+        assert.equal(hits, 2)
+
+        const postValid = await callOk(full, 'http_request', {
+          url: `${base}/items/abc`,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'New', tags: ['x'], meta: { kind: 'a' } }),
+          openapiPath: 'spec/openapi.json',
+          operationId: 'updateItem',
+          validateResponse: true,
+        })
+        assert.equal(postValid.json.sent, true)
+        assert.equal(postValid.json.contract.operationId, 'updateItem')
+        assert.equal(postValid.json.contract.request.status, 'valid')
+        assert.equal(postValid.json.contract.response.status, 'valid')
+        assert.equal(postValid.json.contract.valid, true)
+        assert.equal(hits, 3)
+
+        const postInvalid = await callOk(full, 'http_request', {
+          url: `${base}/items/abc`,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'N', meta: { kind: 'c' } }),
+          openapiPath: 'spec/openapi.json',
+          operationId: 'updateItem',
+          dryRun: true,
+        })
+        assert.equal(postInvalid.json.ok, false)
+        assert.equal(postInvalid.json.sent, false)
+        const postMismatches = postInvalid.json.contract.request.mismatches as Array<Record<string, any>>
+        assert.ok(postMismatches.some((m) => m.location === 'body' && m.path === '$.name' && m.keyword === 'minLength'))
+        assert.ok(postMismatches.some((m) => m.location === 'body' && m.path === '$.meta.kind' && m.keyword === 'enum'))
+        assert.equal(hits, 3)
+
+        const unsupported = await callOk(full, 'http_request', {
+          url: `${base}/u`,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ x: 'abc' }),
+          openapiPath: 'spec/unsupported.json',
+          operationId: 'unsupportedOp',
+          dryRun: true,
+        })
+        assert.equal(unsupported.json.ok, false)
+        assert.equal(unsupported.json.sent, false)
+        assert.equal(unsupported.json.contract.request.status, 'unsupported')
+        assert.equal(unsupported.json.contract.request.valid, false)
+        assert.ok((unsupported.json.contract.request.unsupported as Array<Record<string, any>>).some((item) => item.keyword === 'format'))
+
+        const missingSpec = await full.call('http_request', { url: `${base}/items/abc`, dryRun: true })
+        assert.equal(missingSpec.isError, true)
+        assert.equal(missingSpec.json.code, 'OPENAPI_REQUIRED')
+        const yamlSpec = await full.call('http_request', {
+          url: `${base}/items/abc`,
+          openapiPath: 'spec/spec.yaml',
+          dryRun: true,
+        })
+        assert.equal(yamlSpec.isError, true)
+        assert.equal(yamlSpec.json.code, 'OPENAPI_INVALID')
+        const resetHttpCircuit = await callOk(full, 'http_request', {
+          url: `${base}/items/abc?verbose=true`,
+          headers: { 'X-Trace': 'tr' },
+          openapiPath: 'spec/openapi.json',
+          dryRun: true,
+        })
+        assert.equal(resetHttpCircuit.json.contract.request.status, 'valid', 'a success resets the HTTP circuit breaker')
+        const escapedSpec = await full.call('http_request', {
+          url: `${base}/items/abc`,
+          openapiPath: '../outside.json',
+          dryRun: true,
+        })
+        assert.equal(escapedSpec.isError, true)
+        assert.equal(escapedSpec.json.code, 'OPENAPI_PATH_INVALID')
+        const missingOp = await full.call('http_request', {
+          url: `${base}/items/abc`,
+          openapiPath: 'spec/openapi.json',
+          operationId: 'missingOp',
+          dryRun: true,
+        })
+        assert.equal(missingOp.isError, true)
+        assert.equal(missingOp.json.code, 'OPENAPI_OPERATION_NOT_FOUND')
+      } finally {
+        await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+      }
+    }
 
     // 8. Profile budget: the real tools/list for coding and gateway excludes the new tools.
     const codingSelection = resolveMcpProfileSelection({ profile: 'coding' })

@@ -2,17 +2,40 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
+import {
+  loadOpenApiSpec,
+  OpenApiError,
+  selectOpenApiOperation,
+  validateOpenApiRequest,
+  validateOpenApiResponse,
+  type OpenApiContractCheck,
+  type SelectedOperation,
+} from '../lib/openapi-validate.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
 import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError } from '../lib/ssrf.js'
 import { runWithSsrfLocalTest } from '../lib/ssrf-test-hook.js'
 import type { SecretStore } from '../store/secrets.js'
+
+interface ContractReport {
+  openapiPath: string
+  openapiVersion: string
+  operationId: string | null
+  method: string
+  pathTemplate: string
+  dryRun: boolean
+  request: OpenApiContractCheck
+  response?: OpenApiContractCheck
+  responseSkipped?: string
+  valid: boolean
+}
 
 export function registerHttpTools(server: McpServer, secrets: SecretStore, config: Config): void {
   server.registerTool(
     'http_request',
     {
       title: 'Perform an HTTP API request',
-      description: 'Send an HTTP request with optional {{secret:name}} placeholder substitution in URL, headers, or body. Secret values are automatically scrubbed from outputs.',
+      description:
+        'Send an HTTP request with optional {{secret:name}} substitution in URL, headers, or body. Optional openapiPath (workspace JSON OpenAPI 3.0/3.1), operationId, validateResponse and dryRun check the request and response locally; secrets are scrubbed from outputs.',
       inputSchema: z.object({
         url: z.string().min(1).max(2000),
         method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']).optional().default('GET'),
@@ -23,12 +46,41 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
           .boolean()
           .optional()
           .describe('Return response headers even on a successful response with a body'),
+        openapiPath: z
+          .string()
+          .min(1)
+          .max(400)
+          .optional()
+          .describe('Workspace-relative JSON OpenAPI 3.0/3.1 file; YAML is not supported in phase 1'),
+        operationId: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe('OpenAPI operationId to validate instead of matching method and path'),
+        validateResponse: z
+          .boolean()
+          .optional()
+          .describe('Validate the response status, Content-Type and JSON body against the OpenAPI operation'),
+        dryRun: z
+          .boolean()
+          .optional()
+          .describe('Validate against openapiPath and return a preview without sending any HTTP request'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     async (args) => {
       const usedSecrets: string[] = []
       try {
+        const dryRun = args.dryRun === true
+        if ((dryRun || args.validateResponse === true || args.operationId !== undefined) && !args.openapiPath) {
+          return failCode(
+            'OPENAPI_REQUIRED',
+            `${dryRun ? 'dryRun' : args.validateResponse === true ? 'validateResponse' : 'operationId'} requires openapiPath.`,
+            'Pass a workspace-relative JSON OpenAPI file in openapiPath, or remove the OpenAPI option.',
+          )
+        }
+
         const resolvedUrl = await secrets.resolvePlaceholders(args.url)
         usedSecrets.push(...resolvedUrl.usedSecrets)
 
@@ -57,6 +109,84 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
         }
 
         const started = Date.now()
+        let selected: SelectedOperation | undefined
+        let contract: ContractReport | undefined
+        if (args.openapiPath) {
+          const loaded = await loadOpenApiSpec(config.workspaceDir, args.openapiPath)
+          selected = selectOpenApiOperation(loaded, args.method, parsedUrl, args.operationId)
+          const requestCheck = validateOpenApiRequest(loaded, selected, {
+            method: args.method,
+            url: parsedUrl,
+            headers: resolvedHeaders,
+            ...(resolvedBody !== undefined ? { bodyText: resolvedBody } : {}),
+          })
+          contract = {
+            openapiPath: loaded.path,
+            openapiVersion: loaded.version,
+            operationId: selected.operationId,
+            method: selected.method.toUpperCase(),
+            pathTemplate: selected.pathTemplate,
+            dryRun,
+            request: requestCheck,
+            valid: requestCheck.valid,
+          }
+          if (dryRun) {
+            return withResultLimit(
+              okJson(
+                {
+                  ok: requestCheck.status === 'valid',
+                  dryRun: true,
+                  sent: false,
+                  status: 0,
+                  statusText: 'dry run',
+                  durationMs: Date.now() - started,
+                  url: parsedUrl.toString(),
+                  body: '',
+                  truncated: false,
+                  bytes: 0,
+                  preview: {
+                    method: selected.method.toUpperCase(),
+                    url: parsedUrl.toString(),
+                    pathTemplate: selected.pathTemplate,
+                    operationId: selected.operationId,
+                    headerCount: Object.keys(resolvedHeaders).length,
+                    bodyBytes: resolvedBody === undefined ? 0 : Buffer.byteLength(resolvedBody, 'utf8'),
+                    requestValid: requestCheck.valid,
+                  },
+                  contract: {
+                    ...contract,
+                    ...(args.validateResponse === true ? { responseSkipped: 'dryRun does not send a request' } : {}),
+                  },
+                },
+                usedSecrets,
+              ),
+              config.maxOutputChars,
+            )
+          }
+          if (requestCheck.status === 'invalid') {
+            return withResultLimit(
+              okJson(
+                {
+                  ok: false,
+                  dryRun: false,
+                  sent: false,
+                  status: 0,
+                  statusText: 'contract validation failed',
+                  durationMs: Date.now() - started,
+                  url: parsedUrl.toString(),
+                  body: '',
+                  truncated: false,
+                  bytes: 0,
+                  message: 'Request does not match the OpenAPI operation; no HTTP request was sent.',
+                  contract,
+                },
+                usedSecrets,
+              ),
+              config.maxOutputChars,
+            )
+          }
+        }
+
         const sendRequest = () => fetchGuarded(
           parsedUrl.toString(),
           {
@@ -76,6 +206,15 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
         const keepHeaders =
           args.includeHeaders === true || args.method === 'HEAD' || !response.ok || rawText.length === 0
 
+        if (contract && selected && args.validateResponse === true) {
+          contract.response = validateOpenApiResponse(selected, {
+            status: response.status,
+            headers: responseHeaders,
+            bodyText: rawText,
+          })
+          contract.valid = contract.request.valid && contract.response.valid
+        }
+
         return withResultLimit(
           okJson(
             {
@@ -84,6 +223,8 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
               statusText: response.statusText,
               durationMs: Date.now() - started,
               url: finalUrl,
+              ...(args.openapiPath ? { sent: true } : {}),
+              ...(contract ? { contract } : {}),
               ...(keepHeaders ? { headers: responseHeaders } : {}),
               body: rawText,
               truncated: false,
@@ -94,6 +235,9 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
           config.maxOutputChars,
         )
       } catch (error) {
+        if (error instanceof OpenApiError) {
+          return failCode(error.code, error.message, error.hint, usedSecrets)
+        }
         if (error instanceof SsrfBlockedError) {
           return failCode(
             'SSRF_BLOCKED',

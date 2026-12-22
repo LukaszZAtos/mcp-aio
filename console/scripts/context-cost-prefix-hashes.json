@@ -29,9 +29,9 @@
     },
     "research": {
       "tools": 180,
-      "tokens": 87982,
-      "bytes": 309130,
-      "hash": "c66c07191abc0d42cc3156b6e4def4c21338eba460c1dba1a63799a57b903746"
+      "tokens": 88174,
+      "bytes": 310000,
+      "hash": "76231f601a2648408a1a2a2ed7e9f8dfda923db51e5f58a2d73a28bce51c69a4"
     },
     "ops": {
       "tools": 228,
@@ -41,9 +41,9 @@
     },
     "full": {
       "tools": 391,
-      "tokens": 195888,
-      "bytes": 686137,
-      "hash": "c6c9ceb376ad2b94d3b2041d1d1534979a804aff22d0cc99d671e9bede1d60cf"
+      "tokens": 196080,
+      "bytes": 687007,
+      "hash": "55df06fc652add6d2bd9ee61ea357f33dbc31260c6a1eb985fab1eeb0f581452"
     }
   }
 }

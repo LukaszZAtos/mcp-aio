@@ -225,7 +225,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     status: 'full',
     group: 'web',
     source: '../agent-env-mcp-server/src/tools/web.ts',
-    limitation: 'Fetches caller-supplied URLs with web_fetch/http_request and only fixed npm or PyPI registry metadata with package_verify; there is no search index or automatic page discovery.',
+    limitation: 'Fetches caller-supplied URLs with web_fetch/http_request and only fixed npm or PyPI registry metadata with package_verify; http_request can validate local JSON OpenAPI 3.0/3.1 files and preview with dryRun (YAML unsupported), with no search index or automatic page discovery.',
   },
   {
     id: 'web-search',
