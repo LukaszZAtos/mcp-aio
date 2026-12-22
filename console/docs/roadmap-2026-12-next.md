@@ -245,7 +245,7 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 
 ## Summary
 
-What we have: version 0.1.72, 391 tools in 52 groups, 88 suites, 7 profiles, 8 themes, 6 languages, 14 hosts, per-token budgets, agent panel, Events, Tasks, Skills over MCP, MCP Apps, OAuth 2.1 (CIMD/CC/DPoP/EMA), signed audit/snapshots, bridge schema pinning, Code Mode measured at 91.9% fewer tokens than the gateway dispatch loop on chains and fan-out. Still missing: public distribution, enforced release integrity, new 2026 hosts, forecast/Prometheus metrics, typed Code Mode projections, a real-model task-success KPI and x402 v2 shape.
+What we have: version 0.1.72, 392 tools in 52 groups, 88 suites, 7 profiles, 8 themes, 6 languages, 14 hosts, per-token budgets, agent panel, Events, Tasks, Skills over MCP, MCP Apps, OAuth 2.1 (CIMD/CC/DPoP/EMA), signed audit/snapshots, bridge schema pinning, Code Mode measured at 91.9% fewer tokens than the gateway dispatch loop on chains and fan-out. Still missing: public distribution, enforced release integrity, new 2026 hosts, forecast/Prometheus metrics, typed Code Mode projections, a real-model task-success KPI and x402 v2 shape.
 
 | # | Gap / opportunity | Priority | Decision | Round |
 | --- | --- | --- | --- | --- |

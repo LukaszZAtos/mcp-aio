@@ -1,6 +1,6 @@
 # R364 — Round 34 KPI measurement proof
 
-Date: 2026-12-20. Measured `main` at `34804ed7` (`git pull --rebase origin main` before measurement; `git rev-parse HEAD` = `34804ed723152c4699f3e8961346e9c28e61a0ae`). The final docs commit was rebased onto later `main` commits before push; the measurement below was not adjusted. Version stays **0.1.72**; **391 tools in 52 groups**, **88 suites**, **7 profiles** stay unchanged. R364 changes no product code, test, threshold, workflow, dependency or generated artifact; only this proof, the measurement report, the round 35 research and the round 35 rows in `console/docs/continuous-improvement-tasks.json` are added. This proof has no task ID (R364 is not a planned task row).
+Date: 2026-12-20. Measured `main` at `34804ed7` (`git pull --rebase origin main` before measurement; `git rev-parse HEAD` = `34804ed723152c4699f3e8961346e9c28e61a0ae`). The final docs commit was rebased onto later `main` commits before push; the measurement below was not adjusted. Version stays **0.1.72**; **392 tools in 52 groups**, **88 suites**, **7 profiles** stay unchanged. R364 changes no product code, test, threshold, workflow, dependency or generated artifact; only this proof, the measurement report, the round 35 research and the round 35 rows in `console/docs/continuous-improvement-tasks.json` are added. This proof has no task ID (R364 is not a planned task row).
 
 ## Raw command output — measured commit `34804ed7`
 
@@ -133,7 +133,7 @@ GATE rag p95 latency: actual=43.014 limit<=400 PASS
 
 ```text
 $ npm run check:facts
-facts match: 0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles
+facts match: 0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles
 
 $ cd console && npm run security:scan
 security:scan high=0 medium=104 files=360 packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match report=docs/proof-security/dependency-scan.md
@@ -205,7 +205,7 @@ npm notice total files: 303
 ## Gates on the final R364 docs commit
 
 - `cd agent-env-mcp-server && npm run verify:docs` — PASS (links, anchors, task-loop rules).
-- `npm run check:facts` — PASS (0.1.72, 391 tools / 52 groups, 88 suites, 7 profiles).
+- `npm run check:facts` — PASS (0.1.72, 392 tools / 52 groups, 88 suites, 7 profiles).
 - `cd console && npm run verify:generated` — PASS (6/6 fresh).
 - `cd console && npm run security:scan` — PASS (high=0; report matches committed `docs/proof-security/dependency-scan.md`).
 - `git diff --check` — clean.

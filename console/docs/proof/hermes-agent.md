@@ -69,11 +69,11 @@ Playwright; axe-core 4.14.1 from the console dependencies.
   suites, no new suite), `npm run build` with `check-images` and
   `check-budget` (main JS 100/100 kB gzip; EN page 112.2/120 kB; PL page
   126.7/155 kB; page images per language unchanged), `npm run check:facts`
-  (0.1.72, 391 tools in 52 groups, 88 suites), console `npm run security:scan`
+  (0.1.72, 392 tools in 52 groups, 88 suites), console `npm run security:scan`
   after the last rebase (high 0, medium 72, 279 files, 394 packages; the
   report `console/docs/proof-security/dependency-scan.md` is current and
   unchanged because no dependency changed), and `agent-env-mcp-server`
-  `npm run verify:docs`. Version stays 0.1.72, 391 tools, 52 groups; no budget
+  `npm run verify:docs`. Version stays 0.1.72, 392 tools, 52 groups; no budget
   or gate threshold was raised; no publish, tag or force push.
 - **Lighthouse** (`lighthouse.yml`, run
   [50114108451](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50114108451),

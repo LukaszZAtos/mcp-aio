@@ -4,7 +4,7 @@
 **Base commit:** `d2ca41b1` (`main` after `git pull --rebase origin main`);
 rebased onto `a37036a0` (R328) after other chats landed R330 and the console
 stream recovery commits. All other chats' changes were kept.
-**Facts:** console 0.1.72; 391 tools / 52 groups / 88 suites / 7 profiles / 20
+**Facts:** console 0.1.72; 392 tools / 52 groups / 88 suites / 7 profiles / 20
 hosts / 6 languages. No version bump, no new MCP tool, no new suite, no tool
 name, description, schema or count change, no threshold or workflow change, no
 past proof change.

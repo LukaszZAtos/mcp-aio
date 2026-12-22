@@ -4,7 +4,7 @@ Date: 2026-12-20. Repository `LukaszZAtos/mcp-aio`, branch `main`. Started from
 `03a9d379` after fetching `origin/main`; rebased onto latest `origin/main`
 (`cfcff0bd`) before the commit. Other chats' commits are kept; another chat
 advanced `main` to **0.1.73** while the work ran (the task started at 0.1.72)
-and this change does not revert or bump that version. **391 tools in 52 groups**,
+and this change does not revert or bump that version. **392 tools in 52 groups**,
 **88 suites**, **7 client profiles** stay unchanged. Federation limits stay
 unchanged: 10 records, 15 entries per server, 30 entries total, 600 tokens per
 entry, 4,000 per server, 8,000 global and 10,000 discovery/worst-case. No
@@ -38,8 +38,8 @@ The new tests were written first on the unchanged tree before implementation
 | `npm run build` | Exit 0; `server.mjs=2274.8KiB` on the rebased 0.1.73 tree. |
 | `Server memory load` (`scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write`) | Exit 0: `rss100=132.7MB`, `growth=4.76%` (limit 15), `rssAfterGcVsStartPct=16.48%` (limit 20), `rssAfter100Mb=132.70` (limit 450). |
 | `Official client interoperability` | Exit 0 with local `mcp==2.3.0`: TypeScript SDK 2.6.0 + Python SDK 2.3.0, 6/6 scenarios; nginx 1.24.0 + Caddy 2.10.2 proxies; failure recovery 8/8 in 16,486 ms. |
-| `verify:docs` | Exit 0 (`391 tools in 52 groups`, `88 suites`, links, anchors, claims). |
-| `check:facts` | Exit 0: `0.1.73 with 391 tools in 52 groups, 88 test suites, 7 client profiles`. |
+| `verify:docs` | Exit 0 (`392 tools in 52 groups`, `88 suites`, links, anchors, claims). |
+| `check:facts` | Exit 0: `0.1.73 with 392 tools in 52 groups, 88 test suites, 7 client profiles`. |
 | `verify:generated` | Exit 0 after regenerating the scan report: `6/6 artifacts fresh`. |
 | `security:scan` | Exit 0: `high=0 medium=104 files=364 packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`; committed report refreshed. |
 | Context cost `--check` | Exit 0: 7 profile prefix hashes and token totals, 116 USD figures / 59 recomputed values, site data match. |

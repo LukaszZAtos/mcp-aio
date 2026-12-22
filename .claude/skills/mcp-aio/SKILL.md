@@ -5,7 +5,7 @@ description: "Use MCP AIO (hosted endpoint https://mcp.zielu.uk/mcp?profile=gate
 
 # MCP AIO agent skill
 
-MCP AIO is an all-in-one Model Context Protocol (MCP) server. One endpoint gives an agent memory, skills, workspace files, git, tests, a sandbox, web access, RAG, multi-agent orchestration, Docker and Cloudflare hosting, and an audit trail. The current server has 391 tools in 52 groups and 7 profiles.
+MCP AIO is an all-in-one Model Context Protocol (MCP) server. One endpoint gives an agent memory, skills, workspace files, git, tests, a sandbox, web access, RAG, multi-agent orchestration, Docker and Cloudflare hosting, and an audit trail. The current server has 392 tools in 52 groups and 7 profiles.
 
 Use this skill at the start of every session where MCP AIO is connected.
 
@@ -21,7 +21,7 @@ Use this skill at the start of every session where MCP AIO is connected.
 
 ### Local stdio
 
-Full MCP AIO (391 tools) from a checkout. Build once from the repository root:
+Full MCP AIO (392 tools) from a checkout. Build once from the repository root:
 
 ```sh
 cd console && npm ci && npm run build:server
@@ -63,13 +63,13 @@ Start with `gateway` and widen only when a task needs it. Select a profile with 
 
 | Profile | Tools | Best for |
 | --- | ---: | --- |
-| `gateway` | 5 | Default. `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec` and `submit_feedback` reach all 391 tools with the smallest context cost. |
-| `minimal` | 21 | Small core set: environment, capability lookup, memory, skills and sources. |
+| `gateway` | 5 | Default. `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec` and `submit_feedback` reach all 392 tools with the smallest context cost. |
+| `minimal` | 22 | Small core set: environment, capability lookup, memory, skills and sources. |
 | `coding` | 40 | Files, git, tests, sandbox, memory, skills and artifacts. |
-| `orchestrator` | 61 | Multi-agent work: tasks, goals, graph, handovers and coordination. |
-| `research` | 180 | RAG, web, HTTP, sources, prompts, reflections and artifacts. |
-| `ops` | 228 | Operations: traces, workflows, automations, processes, SQLite, MCP bridge and governance. |
-| `full` | 391 | Every tool directly. Use only when repeated discovery costs more than the schema. |
+| `orchestrator` | 62 | Multi-agent work: tasks, goals, graph, handovers and coordination. |
+| `research` | 181 | RAG, web, HTTP, sources, prompts, reflections and artifacts. |
+| `ops` | 229 | Operations: traces, workflows, automations, processes, SQLite, MCP bridge and governance. |
+| `full` | 392 | Every tool directly. Use only when repeated discovery costs more than the schema. |
 
 A token can be locked to a profile or group list. The server then clamps the requested profile and sends `X-MCP-Token-Policy-Clamped: true`. An unknown profile returns HTTP 400 with `PROFILE_UNKNOWN`; it does not fall back to `full`.
 
@@ -129,7 +129,7 @@ State is shared by every agent that uses the same `AGENT_ENV_HOME`, and each wri
 
 ### Memory and secrets
 
-- Save durable facts with `memory_set({ "key": "project/stack", "value": "...", "tags": ["project"] })`. Read them with `memory_get`, `memory_search` and `memory_list`; remove them with `memory_delete`. Search ranks an exact key above a tag and a tag above the body, and needs every query word to match.
+- Save durable facts with `memory_set({ "key": "project/stack", "value": "...", "tags": ["project"] })`. Read them with `memory_get`, `memory_search` and `memory_list`; remove them with `memory_delete`. `memory_consolidate` reports near-duplicates, contradictions, stale notes and superseded chains read-only (mode report) and consolidates explicit duplicate keys only after a dry-run preview. Search ranks an exact key above a tag and a tag above the body, and needs every query word to match.
 - Keep passwords, API keys and tokens out of memory and workspace files. Use `secret_set`; `secret_list` shows names and lengths only, never values. Reference a secret in `http_request` headers or body as `{{secret:name}}`; the server resolves it in-process and redacts it from the answer.
 
 ### Skills

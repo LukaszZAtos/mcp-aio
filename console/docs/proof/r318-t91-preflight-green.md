@@ -2,7 +2,7 @@
 
 Date: **2026-12-19**. Scope: D32 option A (known-decision preflight policy).
 No identity, version, npm publish, registry write, auth, tool, threshold or
-conformance baseline change. Product stays 0.1.72 (391 tools in 52 groups,
+conformance baseline change. Product stays 0.1.72 (392 tools in 52 groups,
 88 test suites, 7 client profiles, 20 hosts, 6 languages); standalone package
 stays 0.2.0. No D29 or D30 choice was made.
 
@@ -62,7 +62,7 @@ ineligible remote, and neither is in the allowlist.
 - `npm run lint`: exit **0**.
 - `verify:docs` (`cd agent-env-mcp-server && npm run verify:docs`): exit **0**.
 - `check:facts` (`MCP_AIO_DIR=. node scripts/check-facts.mjs`): exit **0**
-  (`0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles`).
+  (`0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles`).
 - `security:scan` (`cd console && npm run security:scan`): exit **0**
   (`high=0 medium=90 files=327 packages=394` after rebase onto R314; all 391
   tools / 6 skills, 0 blocking).

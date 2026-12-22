@@ -58,7 +58,7 @@ npx tsx scripts/coldstart-profile.mts --runs=20 --report=/tmp/r306.json
 
 Times are ms: **median / p95**.
 
-| Phase | gateway (5 entries) | full (391 tools) |
+| Phase | gateway (5 entries) | full (392 tools) |
 | --- | ---: | ---: |
 | **module load** (spawn → modules-loaded) | **588.30 / 783.80** | **618.90 / 740.80** |
 | ↳ config and env parsing (isolated probe, inside load) | 33.42 / 40.32 | 33.42 / 40.32 |
@@ -82,7 +82,7 @@ parsing is a subset of module load, not an extra row to add.
 The tool registry cost is visible per profile. Legacy `initialize` returns
 metadata only; the first `tools/list` builds/returns the catalogue.
 
-| First `tools/list` | gateway (5 entries, 9,106 bytes) | full (391 tools, 669,702 bytes) |
+| First `tools/list` | gateway (5 entries, 9,106 bytes) | full (392 tools, 669,702 bytes) |
 | --- | ---: | ---: |
 | wall client round trip | 95.36 / 136.00 | 309.38 / 400.36 |
 | tool registry build (CPU attributed) | 11.24 / 15.14 | 12.82 / 17.83 |
@@ -231,7 +231,7 @@ profiler's spawn-to-initialize definition.
 `npx tsx scripts/context-cost-check.mts --live` from `console/`: exit **0**.
 All 7 profiles are byte-identical across repeat calls and restart; tokens
 match the README table; prefix hashes match
-`console/scripts/context-cost-prefix-hashes.json`; full profile 391 tools,
+`console/scripts/context-cost-prefix-hashes.json`; full profile 392 tools,
 669,625 prefix bytes, 190,610 r50k tokens. No startup source, bundle output,
 tool definition or USD figure changed. The top-cost recommendation (compile
 cache) would not change these numbers; it is not implemented here.
@@ -247,7 +247,7 @@ cache) would not change these numbers; it is not implemented here.
 - `npm run lint` (console): exit **0**.
 - `verify:docs` (`agent-env-mcp-server`): exit **0**.
 - `check:facts` (`MCP_AIO_DIR=. npm run check:facts`): exit **0**; 0.1.72,
-  391 tools in 52 groups, 88 test suites, 7 client profiles.
+  392 tools in 52 groups, 88 test suites, 7 client profiles.
 - `npm run security:scan` (console): exit **0**; high 0, medium 90, source files
   325, `surfacePin=match` (after rebasing on the other round 30 commits; the
   generated report was refreshed once more for the new `catalog-cache.ts` file

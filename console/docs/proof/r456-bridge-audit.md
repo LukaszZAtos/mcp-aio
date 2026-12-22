@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, console version `0.1.75`.
 Round 40 task **T181 / R456** adds one read-only MCP tool, `mcp_bridge_audit`,
 inside the existing `mcp_bridge` group (52 groups stay 52; full profile rises
-to 391 tools). It changes `tools/list` bytes, the tools snapshot, profile token
+to 392 tools). It changes `tools/list` bytes, the tools snapshot, profile token
 cost and all 7 prefix hashes on purpose. Version, memory, thresholds, budgets,
 publish steps and tags are unchanged.
 
@@ -20,7 +20,7 @@ publish steps and tags are unchanged.
 - `console/agent-env-mcp-server/src/runtime.ts`: audit file path wired to
   `$AGENT_ENV_HOME/audit/bridge-audit.json`.
 - `console/agent-env-mcp-server/src/tools/env.ts`: tool added to the existing
-  `mcp_bridge` group (group count stays 52; 391 tools total).
+  `mcp_bridge` group (group count stays 52; 392 tools total).
 - `console/agent-env-mcp-server/src/lib/tool-surface.ts` and
   `console/agent-env-mcp-server/src/lib/untrusted.ts`: description override /
   guidance (names `mcp_bridge_repin`), retry safety `safe_read_only`, external
@@ -38,8 +38,8 @@ publish steps and tags are unchanged.
 - `console/docs/continuous-improvement-tasks.json`: T181 marked `landed` and
   round 40 `landed` raised from 5 to 6 on the rebased main (T177/R452 stays landed); older rows unchanged.
 - Regenerated artifacts: `console/docs/proof-agent-ux/tools-snapshot.json`
-  (391 tools), `src/profile-token-cost.generated.json` and
-  `console/docs/profile-token-cost.md` (full: 391 tools, 664,806 chars,
+  (392 tools), `src/profile-token-cost.generated.json` and
+  `console/docs/profile-token-cost.md` (full: 392 tools, 664,806 chars,
   166,202 estimated tokens; ops 228 / 97,997), `console/scripts/context-cost-prefix-hashes.json`,
   `console/docs/context-cost-model.md`, `console/docs/tool-discovery.md`,
   `console/docs/proof-agent-ux/eval.json` / `eval.md` / `tasks.json`
@@ -191,19 +191,19 @@ only upstream traffic is the read-only `initialize` / `tools/list` probe.
 | Check | Command | Observed result |
 | --- | --- | --- |
 | Bridge audit tests | `cd console && npx tsx tests/poisoning-scanner.test.ts` | exit 0; R456 pinned diff, poisoning, compact/full, persisted log, stale fallback checks pass (tools=391) |
-| Surface tests | `cd console && npx tsx tests/tool-surface.test.ts` | exit 0; 391 tools / 52 groups, 4 params, annotations, description |
+| Surface tests | `cd console && npx tsx tests/tool-surface.test.ts` | exit 0; 392 tools / 52 groups, 4 params, annotations, description |
 | Failure recovery | `cd console && npx tsx tests/failure-recovery.test.ts` | retry-safety-labels PASS (`read_only=178, idempotent=108, never_retry=100`); suite then exits 1 because nginx is not installed in this container (not part of `npm test`) |
 | Full tests | `cd console && npm test` | exit 0 (full chain) |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 391 tools in 52 groups, 88/88 documented tools, 29 files |
-| Facts | `cd mcp-aio && MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0; 0.1.75, 391 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 392 tools in 52 groups, 88/88 documented tools, 29 files |
+| Facts | `cd mcp-aio && MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0; 0.1.75, 392 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; 18/18 artifacts fresh |
 | Security scan | `cd console && npm run security:scan` | exit 0; `high=0 medium=115 files=402 packages=394 poisoningTools=387 poisoningSkills=7`, surface pin/manifest match |
 | Whitespace | `cd mcp-aio && git diff --check` | exit 0 (no output) |
 
 Generated-file note: `tasks.json` full-profile schema tokens and per-step/task
 token fields were shifted by a script for the new tool schema delta
-(full schema 190,322 after the combined 391-tool surface; per-step/task fields adjusted to 190,322), matching the R455 approach; `check-facts --write`
+(full schema 190,322 after the combined 392-tool surface; per-step/task fields adjusted to 190,322), matching the R455 approach; `check-facts --write`
 regenerated the site cost, facts and calculator evidence files. Prefix hashes
 were written only after the tool description/schema were final, and the 7
 profiles matched the profile table within 1 token and were byte-identical

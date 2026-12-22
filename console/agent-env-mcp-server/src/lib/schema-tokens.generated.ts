@@ -14,10 +14,10 @@ export interface MeasuredSchemaTokens {
 
 export const MEASURED_SCHEMA_TOKENS: Record<string, MeasuredSchemaTokens> = {
   gateway: { tools: 5, tokens: 2554, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  minimal: { tools: 21, tokens: 11785, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  minimal: { tools: 22, tokens: 12337, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
   coding: { tools: 40, tokens: 20995, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  orchestrator: { tools: 61, tokens: 37806, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  research: { tools: 180, tokens: 88304, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  ops: { tools: 228, tokens: 112216, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  full: { tools: 391, tokens: 196290, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  orchestrator: { tools: 62, tokens: 38358, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  research: { tools: 181, tokens: 88856, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  ops: { tools: 229, tokens: 112768, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  full: { tools: 392, tokens: 196842, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
 }

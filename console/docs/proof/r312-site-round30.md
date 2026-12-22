@@ -5,7 +5,7 @@ rebased onto `8865540d` before the final build. R309 (`7ad77f78`, `fix(errors):
 one shape for unknown tool, resource, prompt names (R309 / T85)`) landed on
 `main` while this task was in progress; it is included. The R312 change landed
 as `cea0ef5e`; the temporary transfer workflow `9272c48b` was restored by
-`97091a13`. Version stays `0.1.72`; 391 tools in 52 groups, 88 test suites, 7
+`97091a13`. Version stays `0.1.72`; 392 tools in 52 groups, 88 test suites, 7
 client profiles. No version bump, no server code, test, threshold or workflow
 change, and no new dependency; `.github/workflows/site-captures.yml` ends with
 the original blob `4f2a3079`.

@@ -29,7 +29,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'discovery', tools: ['capability_lookup'] },
   {
     group: 'memory',
-    tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'],
+    tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete', 'memory_consolidate'],
   },
   {
     group: 'skills',
@@ -496,7 +496,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     // profiles; leaving them out keeps this profile at the Cursor 40-tool cap.
     // discovery and tasks are not in this profile, so capability_lookup and
     // planning_notebook cannot enter it either.
-    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read', 'symbol_search', 'symbol_trace', 'code_impact', 'code_health', 'repo_pack', 'sandbox_info'],
+    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read', 'symbol_search', 'symbol_trace', 'code_impact', 'code_health', 'repo_pack', 'sandbox_info', 'memory_consolidate'],
     // R225: one context-optimizer tool keeps this profile at the 40-tool cap.
     extraTools: ['context_optimizer'],
     access: 'write',

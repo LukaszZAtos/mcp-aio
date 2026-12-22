@@ -53,6 +53,8 @@ import { promisify } from 'node:util'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { checkClientConfigs } from '../agent-env-mcp-server/src/lib/client-config-check.js'
 import { CoverageError, parseCoverageReport, summarizeCoverageReport } from '../agent-env-mcp-server/src/lib/coverage-report.js'
+import { analyzeMemoryConsolidation } from '../agent-env-mcp-server/src/lib/memory-consolidate.js'
+import { MemoryStore } from '../agent-env-mcp-server/src/store/memory.js'
 import {
   GitService,
   MAX_REPO_CONFIG_RISK_FINDINGS,
@@ -3148,7 +3150,7 @@ async function testR365ProbeRealSocketAndErrors(): Promise<void> {
  * Two fake upstreams are probed through the real store and HTTP gateway: probing,
  * degraded and disabled records stay hidden; ready tools appear in tool_search,
  * tool_describe, tool_dispatch and Code Mode; the duplicate tool name resolves to
- * `__2`; the untrusted marker and canary redaction hold; the static 391/52
+ * `__2`; the untrusted marker and canary redaction hold; the static 392/52
  * surface, 7 prefix hashes and federation budget caps stay unchanged.
  */
 async function testR374FederationEndToEnd(): Promise<void> {
@@ -3284,9 +3286,9 @@ async function testR374FederationEndToEnd(): Promise<void> {
     const gateway = rpcCall(app.base, agentToken, 'gateway')
     const fullBefore = await full('tools/list')
     const fullToolsBefore = ((fullBefore.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
-    assert.equal(fullToolsBefore.length, 391, 'full profile keeps 391 static tools')
+    assert.equal(fullToolsBefore.length, 392, 'full profile keeps 392 static tools')
     assert.equal(TOOL_GROUPS.length, 52, 'tool groups stay 52')
-    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 391, 'tool registry stays 391 unique names')
+    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 392, 'tool registry stays 392 unique names')
     const gatewayBefore = await gatewayAdmin('tools/list')
     const gatewayToolsBefore = ((gatewayBefore.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
     assert.equal(gatewayToolsBefore.length, 5, 'gateway profile keeps 5 meta-tools')
@@ -3295,7 +3297,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
     }
     assert.equal(Object.keys(prefixHashes.profiles).length, 7, '7 context prefix profiles stay recorded')
     assert.equal(prefixHashes.profiles.gateway?.tools, 5)
-    assert.equal(prefixHashes.profiles.full?.tools, 391)
+    assert.equal(prefixHashes.profiles.full?.tools, 392)
     for (const [name, profile] of Object.entries(prefixHashes.profiles)) {
       assert.match(profile.hash, /^[a-f0-9]{64}$/, `${name} prefix hash must be SHA-256`)
     }
@@ -3420,7 +3422,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
 
     const fullAfter = await full('tools/list')
     const fullToolsAfter = ((fullAfter.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
-    assert.deepEqual(fullToolsAfter, fullToolsBefore, 'federation must not change the 391-tool static surface')
+    assert.deepEqual(fullToolsAfter, fullToolsBefore, 'federation must not change the 392-tool static surface')
     const gatewayAfter = await gatewayAdmin('tools/list')
     const gatewayToolsAfter = ((gatewayAfter.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
     assert.deepEqual(gatewayToolsAfter, gatewayToolsBefore, 'federation must not change the 5-tool gateway surface')
@@ -3524,7 +3526,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
     if (app) await app.close()
     await rm(home, { recursive: true, force: true })
   }
-  console.log('PASS R374 federation end to end: two offline upstreams, __2 collision, hidden probing/degraded/disabled, tool_search/describe/dispatch/Code Mode, untrusted markers, canary redaction, budget caps and static 391/52 + 7 hashes')
+  console.log('PASS R374 federation end to end: two offline upstreams, __2 collision, hidden probing/degraded/disabled, tool_search/describe/dispatch/Code Mode, untrusted markers, canary redaction, budget caps and static 392/52 + 7 hashes')
 }
 
 async function testR379TrackedAttributesAndLfsAfter(): Promise<void> {
@@ -3712,7 +3714,7 @@ async function testR387StandardSha1LfsStore(): Promise<void> {
  * tokens. Each race pauses both transports at tools/list, then releases them
  * together. Commit serialization must admit exactly one and reject the other
  * with the exact global failure code. Ready totals and the 10,000-token
- * one-step worst case stay inside their caps; the static 391/52 registry stays.
+ * one-step worst case stay inside their caps; the static 392/52 registry stays.
  */
 async function testR389ConcurrentProbeBudget(): Promise<void> {
   const json = (payload: unknown): RawPinnedResponse => ({
@@ -3732,7 +3734,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
   })
   assert.deepEqual(FEDERATION_CONTEXT_LIMITS, { gateway: 600, tool_search: 4_000, full: 8_000, worstCase: 10_000 })
   assert.equal(TOOL_GROUPS.length, 52, 'local tool groups stay 52')
-  assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 391, 'local tools stay 391')
+  assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 392, 'local tools stay 392')
   assert.ok(TOOL_GROUPS.some(group => group.tools.includes('tool_search')), 'local tool_search stays registered')
 
   const race = async (
@@ -3825,7 +3827,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
       assert.ok(cost.worstCase.tokens <= 10_000, `${label}: one-step worst case stays <= 10,000 tokens`)
       assert.equal(cost.readyTools, expectedReadyTools)
       assert.equal(TOOL_GROUPS.length, 52)
-      assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 391)
+      assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 392)
     } finally {
       await rm(home, { recursive: true, force: true }).catch(() => undefined)
     }
@@ -3843,7 +3845,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
     [{ name: 'tokena', host: 'tokena.r389.test', tools: sizedTools(1, 500) },
      { name: 'tokenb', host: 'tokenb.r389.test', tools: sizedTools(1, 500) }],
     'global_budget_exceeded', 1, 18, 7_990)
-  console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 391/52 stay')
+  console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 392/52 stay')
 }
 
 async function testR403DiscoveryNeutralization(): Promise<void> {
@@ -4082,7 +4084,7 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
     const fullTools = (((fullList.payload.result ?? {}) as { tools?: Array<Record<string, unknown>> }).tools ?? [])
     const bridgeNative = fullTools.filter((tool) => String(tool.name ?? '').startsWith('bridge_'))
     assert.equal(bridgeNative.length, 3, 'three clean native bridge tools must be registered')
-    assert.equal(fullTools.length - bridgeNative.length, 391, 'full profile keeps 391 static tools')
+    assert.equal(fullTools.length - bridgeNative.length, 392, 'full profile keeps 392 static tools')
     const fullText = JSON.stringify(fullTools)
     assert.equal(scanDiscoveryHiddenText(fullText).count, 0, 'tools/list must not carry hidden characters')
     assert.equal(fullText.includes('remoteName'), false)
@@ -4164,13 +4166,13 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
 
     // 5. Prefix hashes and the frozen recall hash are untouched.
     const prefixFile = await readFile(new URL('../scripts/context-cost-prefix-hashes.json', import.meta.url), 'utf8')
-    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '10d98e5378404ef8cc6dcaf0283bc61ec0dd05e42a62a33e6bc9ff19e439d959')
+    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '9b9021cae981857bceaae0ade257fed2da5192cb8b006c0be6df573509f88773')
     const prefix = JSON.parse(prefixFile) as { profiles: Record<string, { tools: number; hash: string }> }
     assert.equal(Object.keys(prefix.profiles).length, 7)
     assert.equal(prefix.profiles.gateway?.tools, 5)
-    assert.equal(prefix.profiles.full?.tools, 391)
+    assert.equal(prefix.profiles.full?.tools, 392)
     assert.equal(TOOL_GROUPS.length, 52)
-    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 391)
+    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 392)
     const recallFile = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json', import.meta.url), 'utf8')
     const recallSidecar = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json.sha256', import.meta.url), 'utf8')
     const recallHash = createHash('sha256').update(recallFile).digest('hex')
@@ -4925,6 +4927,7 @@ async function main(): Promise<void> {
   await testR463GitConfigGuard()
   await testR469ClientConfigCheck()
   await testR471CoverageSummary()
+  await testR454MemoryConsolidate()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -6493,6 +6496,111 @@ async function testR471CoverageSummary(): Promise<void> {
     assert.throws(() => parseCoverageReport('TF: something else\n', workspace), /Unsupported coverage format/)
     console.log(
       `PASS R471 coverage summary: lcov=${lcovResult.percentage}% cobertura=${coberturaResult.percentage}% changedUncovered=${lcovResult.changed.uncoveredChangedLines}`,
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+async function testR454MemoryConsolidate(): Promise<void> {
+  const root = join('/tmp', `mcp-memory-consolidate-${Date.now()}`)
+  const memoryDir = join(root, 'memory')
+  const now = new Date('2026-12-22T12:00:00.000Z')
+  const writeRecord = async (record: Record<string, unknown>): Promise<void> => {
+    const file = `${Buffer.from(String(record.key), 'utf8').toString('base64url')}.json`
+    await writeFile(join(memoryDir, file), JSON.stringify(record, null, 2), 'utf8')
+  }
+  const baseRecord = (key: string, value: string, tags: string[], updatedAt: string, extra: Record<string, unknown> = {}) => ({
+    key,
+    value,
+    tags,
+    author: 'tester',
+    authors: ['tester'],
+    sessionId: null,
+    createdAt: updatedAt,
+    updatedAt,
+    supersededBy: null,
+    ...extra,
+  })
+  try {
+    await mkdir(memoryDir, { recursive: true })
+    // Three near-identical active notes in one namespace.
+    await writeRecord(
+      baseRecord('ops/deploy', 'Deploy uses port 8080 for staging', ['deploy', 'alpha'], '2026-12-20T00:00:00.000Z'),
+    )
+    await writeRecord(
+      baseRecord('ops/deploy-b', 'Deploy uses port 8080 in staging', ['deploy', 'beta'], '2026-12-21T00:00:00.000Z'),
+    )
+    await writeRecord(
+      baseRecord('ops/deploy-c', 'Deploy uses port 8080 with staging', ['gamma'], '2026-12-19T00:00:00.000Z'),
+    )
+    // Active contradiction with a shared tag (different namespace), and a stale active note.
+    await writeRecord(
+      baseRecord('other/limit', 'The limit is 10', ['shared'], '2026-12-18T00:00:00.000Z'),
+    )
+    await writeRecord(
+      baseRecord('other/limit-2', 'The limit is 20', ['shared'], '2026-12-18T00:00:00.000Z'),
+    )
+    await writeRecord(
+      baseRecord('old/note', 'Older unrelated fact for staleness', ['old'], '2025-01-01T00:00:00.000Z'),
+    )
+    // Superseded chain a -> b (active) and a dangling link.
+    await writeRecord(
+      baseRecord('chain/b', 'Current chain value', [], '2026-12-20T00:00:00.000Z'),
+    )
+    await writeRecord(
+      baseRecord('chain/a', 'Old chain value', [], '2026-12-19T00:00:00.000Z', { supersededBy: 'chain/b' }),
+    )
+    await writeRecord(
+      baseRecord('chain/dangling', 'Dangling chain value', [], '2026-12-19T00:00:00.000Z', {
+        supersededBy: 'chain/missing',
+      }),
+    )
+    const memory = new MemoryStore(memoryDir)
+    await memory.init()
+    const records = await memory.list()
+    const analysis = analyzeMemoryConsolidation(records, { now, staleDays: 90, limit: 20 })
+    assert.equal(analysis.counts.active, 7)
+    assert.equal(analysis.counts.superseded, 2)
+    assert.equal(analysis.counts.nearDuplicateGroups, 1)
+    const group = analysis.nearDuplicateGroups[0]!
+    assert.equal(group.keepKey, 'ops/deploy-b')
+    assert.deepEqual([...group.duplicateKeys].sort(), ['ops/deploy', 'ops/deploy-c'])
+    assert.ok(analysis.counts.contradictions >= 1)
+    assert.ok(analysis.contradictions.some((pair) => pair.leftKey.startsWith('other/limit') || pair.rightKey.startsWith('other/limit')))
+    assert.equal(analysis.counts.staleNotes, 1)
+    assert.equal(analysis.staleNotes[0]!.key, 'old/note')
+    assert.ok(analysis.supersededChains.some((chain) => chain.startKey === 'chain/a' && chain.terminalKey === 'chain/b' && chain.terminalActive))
+    assert.ok(analysis.supersededChains.some((chain) => chain.startKey === 'chain/dangling' && chain.dangling))
+    const beforeBytes = await readFile(join(memoryDir, `${Buffer.from('ops/deploy', 'utf8').toString('base64url')}.json`), 'utf8')
+    assert.match(beforeBytes, /"supersededBy": null/)
+    assert.equal(analysis.contradictions.length >= 1, true)
+
+    const applied = await memory.consolidateDuplicates('ops/deploy-b', ['ops/deploy', 'ops/deploy-c'], {
+      author: 'consolidator',
+    })
+    assert.deepEqual(applied.superseded.sort(), ['ops/deploy', 'ops/deploy-c'])
+    assert.ok(applied.target.tags.includes('alpha'))
+    assert.ok(applied.target.tags.includes('gamma'))
+    assert.ok(applied.target.tags.includes('beta'))
+    assert.ok(applied.target.authors.includes('consolidator'))
+    const supersededDeploy = await memory.get('ops/deploy')
+    assert.equal(supersededDeploy?.supersededBy, 'ops/deploy-b')
+    const kept = await memory.get('ops/deploy-b')
+    assert.equal(kept?.supersededBy, null)
+    assert.ok(kept?.tags.includes('alpha'))
+    // The duplicate file is still on disk (not deleted) and now part of a chain.
+    const afterFile = await readFile(join(memoryDir, `${Buffer.from('ops/deploy', 'utf8').toString('base64url')}.json`), 'utf8')
+    assert.match(afterFile, /"supersededBy": "ops\/deploy-b"/)
+    const after = analyzeMemoryConsolidation(await memory.list(), { now, staleDays: 90, limit: 20 })
+    assert.equal(after.counts.nearDuplicateGroups, 0)
+    assert.ok(after.counts.superseded >= 4)
+    await assert.rejects(
+      () => memory.consolidateDuplicates('ops/deploy-b', ['ops/deploy']),
+      /already superseded/,
+    )
+    console.log(
+      `PASS R454 memory consolidate: groups=${analysis.counts.nearDuplicateGroups} contradictions=${analysis.counts.contradictions} chains=${analysis.counts.supersededChains} stale=${analysis.counts.staleNotes} applied=superseded2`,
     )
   } finally {
     await rm(root, { recursive: true, force: true })

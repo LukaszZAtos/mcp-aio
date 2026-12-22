@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Started from `main`, then rebased the site changes onto
 `ec3bf45b` (upstream R310–R318, R314/R315 included, all kept); no upstream
-file was reverted. Version stays `0.1.72`; 391 tools in 52 groups, 88 test
+file was reverted. Version stays `0.1.72`; 392 tools in 52 groups, 88 test
 suites, 7 profiles. CHANGELOG entry is under `## 0.1.72` in
 `console/CHANGELOG.md`. No version bump, no server code, test, threshold or
 workflow change, no new dependency, no new section, and no copy rewrite beyond

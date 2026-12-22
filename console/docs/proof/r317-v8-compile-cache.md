@@ -4,7 +4,7 @@ Date: 2026-12-19. Base: `main` at `f1cbbe51` (after R320; includes R310 to
 R320). The measured bundle was built at `dfe8479f` just before the rebase;
 between `dfe8479f` and `f1cbbe51` only `schema-tokens.generated.ts` changed in
 server sources (10 lines), so the startup structure is the same. Product
-version unchanged: `0.1.72`, 391 tools in 52 groups, 88 suites, 7 client
+version unchanged: `0.1.72`, 392 tools in 52 groups, 88 suites, 7 client
 profiles. The 675 ms startup limit, p95 limits,
 `console/scripts/context-cost-check.mts`, conformance baseline, past proofs
 and workflows are unchanged.
@@ -224,7 +224,7 @@ Local gates after the change:
 | `cd console && npm run lint` | pass (`tsc --noEmit`, exit 0) |
 | `cd console && npm test` | pass (exit 0; all suites, including context-cost and site build identity tests) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass: links, numbers and versions match |
-| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | pass: 0.1.72, 391 tools / 52 groups, 88 suites, 7 profiles |
+| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | pass: 0.1.72, 392 tools / 52 groups, 88 suites, 7 profiles |
 | `cd console && npm run security:scan` | pass: `high=0 medium=90 files=328 packages=394`; surface pin and manifest match; report regenerated |
 
 The startup gate (`Server startup and memory gate`) runs in CI with the cache

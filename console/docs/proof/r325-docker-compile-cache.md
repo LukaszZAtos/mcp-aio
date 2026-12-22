@@ -3,7 +3,7 @@
 Date: 2026-12-19. Base: `main` at `b5aa31db` (after R324; measured runtime built
 at `6086a2e3`; between them no server, entrypoint, Dockerfile or runtime source
 changed). Product version unchanged:
-`0.1.72`, 391 tools in 52 groups, 88 suites, 7 client profiles. No threshold,
+`0.1.72`, 392 tools in 52 groups, 88 suites, 7 client profiles. No threshold,
 startup gate, conformance baseline, server code or past proof changed.
 
 ## 1. What changed
@@ -142,7 +142,7 @@ unset.
 | `cd console && npm run lint` | pass (`tsc --noEmit`, exit 0) |
 | `cd console && npm test` | pass (exit 0; all suites) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass: links, numbers and versions match |
-| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | pass: 0.1.72, 391 tools / 52 groups, 88 suites, 7 profiles |
+| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | pass: 0.1.72, 392 tools / 52 groups, 88 suites, 7 profiles |
 | `cd console && npm run security:scan` | pass: `high=0 medium=91 files=329 packages=394`; no new finding from this change; report unchanged |
 | Image build and container smoke | CI `Console container image` job; result reported in chat |
 | Container starts and answers `initialize` | pass locally in the namespace runs above (HTTP 200) and in the CI smoke test |

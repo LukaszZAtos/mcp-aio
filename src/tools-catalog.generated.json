@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 391,
+    "tools": 392,
     "groups": 52,
-    "entries": 394
+    "entries": 395
   },
   "groups": [
     {
@@ -56,6 +56,10 @@
         {
           "name": "memory_delete",
           "summary": "Delete a memory note"
+        },
+        {
+          "name": "memory_consolidate",
+          "summary": "Report and consolidate duplicate memory notes"
         }
       ]
     },

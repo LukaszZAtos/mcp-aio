@@ -3,7 +3,7 @@
 Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). Round-37 item T143 maps to
 R415 in the task table. No publish, tag or force push. No product code changed:
-the three offline tests pin behavior that already held. 391 tools in 52 groups,
+the three offline tests pin behavior that already held. 392 tools in 52 groups,
 88 suites, 20 hosts, 7 profiles, setup defaults, thresholds and prefix hashes
 stay unchanged. No approval mechanism or host capability was added or widened
 (D39 stays out).
@@ -61,8 +61,8 @@ All commands ran locally from the repository checkout on 2026-12-21 (Node
 | `cd console && npm run lint` | exit 0 | `tsc --noEmit` clean |
 | `cd console && npm run security:scan` | exit 0 | high=0 medium=113 files=385 packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `cd console && npm run verify:generated` | exit 0 | 12/12 artifacts fresh |
-| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 | 29 files, 171 links, 27 numbers, 88/88 documented tools, 391 tools in 52 groups |
-| `MCP_AIO_DIR=. npm run check:facts` | exit 0 | 391 tools, 52 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
+| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 | 29 files, 171 links, 27 numbers, 88/88 documented tools, 392 tools in 52 groups |
+| `MCP_AIO_DIR=. npm run check:facts` | exit 0 | 392 tools, 52 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
 | `git diff --check` | exit 0 | clean |
 
 The known site checks that need a missing deploy credential were not touched.

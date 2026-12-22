@@ -34,12 +34,12 @@ hosts with a small context budget or for routed discovery; use this table:
 | Profile | Connect it when | Tools | Pages | JSON chars | Est. tokens | Description chars |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `gateway` | Hosts with a small context budget, or routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
-| `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41659 | 10415 | 4003 |
+| `minimal` | Daily coding work with the smallest useful core set | 22 | 1 | 43688 | 10922 | 4216 |
 | `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 73743 | 18436 | 7544 |
-| `orchestrator` | Multi-step work across tasks and agents | 61 | 1 | 134477 | 33620 | 12168 |
-| `research` | Research: search, RAG, web and sources | 180 | 1 | 310492 | 77623 | 37497 |
-| `ops` | Operations, hosting and governance | 228 | 1 | 393436 | 98359 | 46527 |
-| `full` | Only when a host really needs everything | 391 | 1 | 687888 | 171972 | 79126 |
+| `orchestrator` | Multi-step work across tasks and agents | 62 | 1 | 136506 | 34127 | 12381 |
+| `research` | Research: search, RAG, web and sources | 181 | 1 | 312521 | 78131 | 37710 |
+| `ops` | Operations, hosting and governance | 229 | 1 | 395465 | 98867 | 46740 |
+| `full` | Only when a host really needs everything | 392 | 1 | 689917 | 172480 | 79339 |
 
 Measured 2026-12-22 from the real `/mcp` `tools/list`; token estimate is
 `ceil(jsonChars / 4)`. Reproduce with
@@ -87,7 +87,7 @@ a clean result is not proof that a file has no secrets. This keeps 0 new tools
 The extended verification tools are **opt-in**: set `AGENT_ENV_EXTENDED_VERIFY=1`
 (or `AGENT_ENV_EXTENDED_WORKFLOWS=1`) in the server process to add the 11
 `verify_*` tools plus three workflow tools and `tool_recommend_plan`. The
-default surface stays 391 tools in 52 groups. See
+default surface stays 392 tools in 52 groups. See
 [../qa-mode.md](../qa-mode.md) for the host environment example, the exact tool
 list and the limits: some checks run local commands or open Chromium/HTTP, and
 `verify_accessibility` is a DOM rule check, not full axe-core.
@@ -143,7 +143,7 @@ Copilot generate remote or portal entries and have no local command in this
 matrix. The `npx` row runs `npx -y mcp-aio@0.1.73 --help`; because `mcp-aio@0.1.73`
 is not published on npm yet (E404), the script also runs the same clean npx
 flow against the packed local server tarball and records both results in the
-proof. The `Host install matrix` job builds the console image itself when Docker is available and runs the Docker rows for real: `docker run --rm mcp-aio-console:ci --help`, a real container start, and `/mcp` `tools/list` for all 7 profiles. The check compares the image with the local build: both must report **391 tools in 52 groups**, and all 7 prefix hashes (SHA-256 of the ordered `tools/list` per profile) must match. `console/scripts/docker-parity.sh` is the same check for a machine with Docker; `--dry` prints the local values and the Docker plan without calling Docker. The Docker rows skip only on a runner without a Docker daemon, and the log says so. When Docker is present, a missing image or a different result fails the job.
+proof. The `Host install matrix` job builds the console image itself when Docker is available and runs the Docker rows for real: `docker run --rm mcp-aio-console:ci --help`, a real container start, and `/mcp` `tools/list` for all 7 profiles. The check compares the image with the local build: both must report **392 tools in 52 groups**, and all 7 prefix hashes (SHA-256 of the ordered `tools/list` per profile) must match. `console/scripts/docker-parity.sh` is the same check for a machine with Docker; `--dry` prints the local values and the Docker plan without calling Docker. The Docker rows skip only on a runner without a Docker daemon, and the log says so. When Docker is present, a missing image or a different result fails the job.
 
 ## Agent setup: one command that detects the host
 

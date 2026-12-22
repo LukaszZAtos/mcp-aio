@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Base: `main` at `b5aa31db` (`docs(proof): record R322 build
 identity check`), after `git pull --rebase origin main`; all other chats'
-changes were kept. Console version stays `0.1.72`; 391 tools in 52 groups, 88
+changes were kept. Console version stays `0.1.72`; 392 tools in 52 groups, 88
 suites, 7 client profiles, 20 hosts, 6 languages. No version bump, no CHANGELOG
 entry (no documented number moved), no threshold, workflow, research report,
 older proof or product code change. No new test file; the suite count stays 88.

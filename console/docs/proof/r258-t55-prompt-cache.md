@@ -1,6 +1,6 @@
 # R258 / T55 — prompt-cache stability of `tools/list` and schema cost in USD
 
-Date: 2026-12-19. Version stays 0.1.72; 391 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 392 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No ranking, tool description,
 profile, default setting, threshold or tool change (D18 stays open, so setup
 defaults are not changed). No new test file: `console/tests/tool-surface.test.ts`
@@ -41,7 +41,7 @@ descriptions was changed. The test is evidence only.
 ## Measured schema token table
 
 Source of token numbers: `src/facts.ts` `MEASURED.manifest` (measured with
-`gpt-tokenizer` r50k_base against the current repository snapshot, 391 tools;
+`gpt-tokenizer` r50k_base against the current repository snapshot, 392 tools;
 the same values `check:facts` verifies). One schema listing per session is
 assumed for the USD column; the formula and assumptions are stated below the
 table so the numbers are not read as a bill.
@@ -86,7 +86,7 @@ From `console/`:
 - `npm test` → exit 0 (all 88 suites).
 - `npm run lint` (`tsc --noEmit`) → exit 0.
 - `cd ../agent-env-mcp-server && npm run verify:docs` → exit 0.
-- root `npm run check:facts` → exit 0, 0.1.72 with 391 tools in 52 groups,
+- root `npm run check:facts` → exit 0, 0.1.72 with 392 tools in 52 groups,
   88 test suites, 7 client profiles (`github main`).
 - `npm run security:scan` → exit 0, `high=0 medium=82 files=316
   packages=394`, `surfacePin=match surfaceManifest=match`; the report

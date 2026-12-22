@@ -1,7 +1,7 @@
 # R249 site: R245 OAuth conformance block
 
 Date: 2026-12-19. Base: `main` at 49041fb2 (R245 / T33). Version stays
-0.1.72: 391 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages.
+0.1.72: 392 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages.
 R249 adds no tool, version, threshold, ranking, limit, publish, tag or
 force-push change, and does not touch OAuth code or defaults.
 
@@ -119,5 +119,5 @@ Live checks after the deployment:
   R249 card title, 11 `[data-oauth-point]` checklist rows, chart areas
   `rfc9207:4`, `rfc8707:5`, `cimd:2`, positive 11 and negative 11 split rows,
   `11/11` coverage, RFC 9207 / RFC 8707 / CIMD / DCR / MCP 2026-07-28 / R245
-  terms, no-bug note present; 391 tools present and 381 absent; no Polish-only
+  terms, no-bug note present; 392 tools present and 381 absent; no Polish-only
   diacritics outside PL.

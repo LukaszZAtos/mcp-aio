@@ -23,6 +23,11 @@ import {
   readPageWindow,
   resolveDetail,
 } from '../lib/tool-results.js'
+import {
+  analyzeMemoryConsolidation,
+  canChooseKeepKey,
+  MEMORY_CONSOLIDATE_DEFAULT_STALE_DAYS,
+} from '../lib/memory-consolidate.js'
 import type { MemoryRecord, MemoryStore } from '../store/memory.js'
 
 function publicRecord(record: MemoryRecord): Omit<MemoryRecord, 'pathRefs'> {
@@ -263,6 +268,153 @@ export function registerMemoryTools(
       try {
         const deleted = await memory.delete(args.key)
         return okJson({ key: args.key, deleted })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'memory_consolidate',
+    {
+      title: 'Report and consolidate duplicate memory notes',
+      description:
+        'Read-only by default (mode report): counts near-duplicate groups, active contradictions, stale notes and superseded chains without writing. mode preview shows an explicit-key plan; mode apply requires keys, a dry-run preview and dryRun:false, merges tags and marks only those duplicate keys supersededBy the kept key (files stay on disk).',
+      inputSchema: z.object({
+        mode: z
+          .enum(['report', 'preview', 'apply'])
+          .optional()
+          .default('report')
+          .describe('report is read-only; preview and apply work on explicit keys; apply needs dryRun:false.'),
+        keys: z
+          .array(z.string().min(1).max(200))
+          .min(2)
+          .max(50)
+          .optional()
+          .describe('Explicit near-duplicate memory keys to preview or consolidate; required for preview/apply.'),
+        keepKey: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe('Optional key to keep instead of the newest member of the explicit group.'),
+        dryRun: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe('Read-only preview; apply requires false together with explicit keys.'),
+        staleDays: z
+          .number()
+          .int()
+          .min(1)
+          .max(3650)
+          .optional()
+          .default(MEMORY_CONSOLIDATE_DEFAULT_STALE_DAYS)
+          .describe('Age in days after which an active note is reported as stale.'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .default(20)
+          .describe('Maximum near-duplicate groups returned.'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const records = await memory.list()
+        const analysis = analyzeMemoryConsolidation(records, {
+          staleDays: args.staleDays,
+          limit: 50,
+        })
+        const groups = analysis.nearDuplicateGroups.slice(0, args.limit)
+        const base = {
+          generatedAt: analysis.generatedAt,
+          staleDays: analysis.staleDays,
+          counts: analysis.counts,
+          nearDuplicateGroups: groups,
+          contradictions: analysis.contradictions,
+          supersededChains: analysis.supersededChains,
+          staleNotes: analysis.staleNotes,
+          truncated: {
+            ...analysis.truncated,
+            nearDuplicateGroups: analysis.truncated.nearDuplicateGroups || analysis.nearDuplicateGroups.length > args.limit,
+          },
+          limits: { ...analysis.limits, groups: args.limit },
+        }
+        if (args.mode === 'report') {
+          return okJson({ mode: 'report', readOnly: true, writes: false, applied: false, ...base })
+        }
+        const keys = args.keys ?? []
+        if (keys.length < 2) {
+          return fail('mode preview/apply requires explicit keys: at least two near-duplicate memory keys.')
+        }
+        const group = analysis.nearDuplicateGroups.find((candidate) => {
+          const members = new Set([candidate.keepKey, ...candidate.duplicateKeys])
+          return keys.every((key) => members.has(key))
+        })
+        if (!group) {
+          return fail(
+            'The explicit keys do not form one near-duplicate group in the current report. Run mode "report" to list groups; no note was changed.',
+          )
+        }
+        const keepKey = args.keepKey ?? group.keepKey
+        if (!keys.includes(keepKey) || !canChooseKeepKey(records, keepKey)) {
+          return fail(`keepKey "${keepKey}" must be one active key in the explicit keys list; no note was changed.`)
+        }
+        const duplicateKeys = keys.filter((key) => key !== keepKey)
+        const memberByKey = new Map(group.members.map((member) => [member.key, member]))
+        const keepRecord = records.find((record) => record.key === keepKey)
+        const preview = {
+          keepKey,
+          duplicateKeys,
+          members: keys.map((key) => memberByKey.get(key)).filter(Boolean),
+          mergedTags: Array.from(
+            new Set([
+              ...(keepRecord?.tags ?? []),
+              ...keys.flatMap((key) => records.find((record) => record.key === key)?.tags ?? []),
+            ]),
+          ),
+        }
+        if (args.mode === 'preview' || args.dryRun !== false) {
+          return okJson({
+            mode: args.mode === 'apply' ? 'apply' : 'preview',
+            readOnly: true,
+            writes: false,
+            applied: false,
+            dryRun: true,
+            ...base,
+            preview,
+            message:
+              args.mode === 'apply'
+                ? 'dryRun=true: preview only, nothing was written. Repeat with dryRun:false to mark the listed duplicate keys supersededBy the kept key.'
+                : 'Preview only: nothing was written. Use mode apply with the same keys and dryRun:false to apply.',
+          })
+        }
+        const result = await memory.consolidateDuplicates(keepKey, duplicateKeys, {
+          author: context.agent,
+        })
+        const after = analyzeMemoryConsolidation(await memory.list(), {
+          staleDays: args.staleDays,
+          limit: 50,
+        })
+        return okJson({
+          mode: 'apply',
+          readOnly: false,
+          writes: true,
+          applied: true,
+          dryRun: false,
+          generatedAt: after.generatedAt,
+          keepKey,
+          duplicateKeys,
+          target: publicRecord(result.target),
+          superseded: result.superseded,
+          mergedTags: result.target.tags,
+          counts: after.counts,
+          message: `Kept "${keepKey}", merged tags and marked ${result.superseded.length} duplicate key(s) supersededBy "${keepKey}"; no file was deleted.`,
+        })
       } catch (error) {
         return fail(describeError(error))
       }

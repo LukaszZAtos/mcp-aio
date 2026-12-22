@@ -1,6 +1,6 @@
 # R230 / R31 (G4) — Prometheus `/metrics` and alert/forecast checks (T21, T23)
 
-Date: 2026-12-18. Branch: `main`. Version: 0.1.72 (no bump; 391 tools / 52
+Date: 2026-12-18. Branch: `main`. Version: 0.1.72 (no bump; 392 tools / 52
 groups / 88 suites / 7 profiles / 20 hosts / 6 languages unchanged).
 
 ## Scope
@@ -103,7 +103,7 @@ All gates ran on 2026-12-18 on this change:
   5 minutes; the three `test:interop` files are separate).
 - `npm test` in `agent-env-mcp-server/`: exit 0 (557 passed, 0 failed).
 - `npm run security:scan` in `console/`: high=0.
-- `npm run check:facts` in `console/`: 0.1.72, 391 tools in 52 groups, 88
+- `npm run check:facts` in `console/`: 0.1.72, 392 tools in 52 groups, 88
   suites, 7 profiles (20 hosts, 6 languages unchanged).
 - `npm run verify:docs` in `agent-env-mcp-server/` (repo root): exit 0.
 

@@ -1,6 +1,6 @@
 # R295 — tool-discovery cost table and agent-UX baseline refresh (proof)
 
-Date: 2026-12-19. Version stays 0.1.72; 391 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 392 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No version bump, no new MCP
 tool, no route, git tool, route guard, timing gate, conformance baseline or
 workflow change. `runtime.ts`, the `console/p3/` folder and the workflow

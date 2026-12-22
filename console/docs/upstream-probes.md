@@ -165,7 +165,7 @@ break. The nightly workflow keeps the full probe.
 ## Federated bridge audit (R456 / T181)
 
 `mcp_bridge_audit` is a read-only tool in the existing `mcp_bridge` group (the
-group count stays 52; the full profile has 391 tools). It reports pin and
+group count stays 52; the full profile has 392 tools). It reports pin and
 poisoning drift for the configured bridged upstreams without changing them.
 The tool declares `readOnlyHint: true`, `destructiveHint: false`,
 `idempotentHint: true` and `openWorldHint: false`. It has four flat parameters:

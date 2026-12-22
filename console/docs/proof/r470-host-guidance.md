@@ -1,7 +1,7 @@
 # T195 / R470 dated host guidance refresh — proof
 
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, based on `5d2b3023`
-(R471 / T193 already landed). Version stays `0.1.75`, 391 tools in 52 groups,
+(R471 / T193 already landed). Version stays `0.1.75`, 392 tools in 52 groups,
 88 suites, 7 profiles, 20 hosts.
 
 ## 1. Task

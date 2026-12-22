@@ -1,7 +1,7 @@
 # R313 — one-command setup for every documented host (proof)
 
 Date: 2026-12-19. Base: `main` after `git pull --rebase origin main` at
-`97091a13`. Version stays 0.1.72; 391 tools in 52 groups, 88 test suites, 7
+`97091a13`. Version stays 0.1.72; 392 tools in 52 groups, 88 test suites, 7
 client profiles, 20 hosts, 6 languages. No server behaviour, host list,
 threshold, conformance baseline, site or console UI change. `runtime.ts`, git
 tools, console routes, workflows, `context-cost-check.mts` and frozen probe

@@ -21,7 +21,7 @@ proof that records past numbers.
    `console/agent-env-mcp-server/src/tools/env.ts`. Add its group to the
    profiles that must expose it in `MCP_CLIENT_PROFILES` in the same file.
    Some tools sit in more than one group; counts use distinct names (the full
-   profile lists 391 tools in 52 groups). A new group needs a row in the catalogue
+   profile lists 392 tools in 52 groups). A new group needs a row in the catalogue
    table in `console/README.md`.
 
 ### Description template
@@ -211,7 +211,7 @@ npm run verify:docs
 ```
 
 It checks every relative link and `#anchor`, every cited repository path,
-tool count claims (391 tools, 52 groups), suite and profile counts, the console
+tool count claims (392 tools, 52 groups), suite and profile counts, the console
 README heading and catalogue rows, pending suite rows in
 `console/docs/suite-catalog.md`, the meta description in `index.html`, the
 counts in `docs/all-in-one-plan.md`, runbook SLO rows and unpublished version

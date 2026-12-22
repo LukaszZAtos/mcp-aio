@@ -679,6 +679,62 @@ export class MemoryStore {
     })
   }
 
+  /**
+   * R454 / T179: consolidate an explicit duplicate group by keeping one active
+   * target note and marking only the listed duplicate keys supersededBy it.
+   * Values stay on disk (no delete), tags are merged into the target, and the
+   * whole read/modify/write runs under the existing writer lock.
+   */
+  async consolidateDuplicates(
+    keepKey: string,
+    duplicateKeys: string[],
+    options: { tags?: string[]; author?: string } = {},
+  ): Promise<{ target: MemoryRecord; superseded: string[] }> {
+    const keep = this.normalizeKey(keepKey)
+    const duplicates = Array.from(new Set(duplicateKeys.map((key) => this.normalizeKey(key)))).filter(
+      (key) => key !== keep,
+    )
+    if (duplicates.length === 0) throw new Error('At least one duplicate key is required.')
+    return this.withWriter(async () => {
+      const all = await this.readRecords(true)
+      const byKey = new Map(all.map((record) => [record.key, record]))
+      const target = byKey.get(keep)
+      if (!target || target.supersededBy) {
+        throw new Error(`Keep key "${keep}" is missing or already superseded.`)
+      }
+      const namespace = memoryKeyNamespace(keep)
+      for (const key of duplicates) {
+        const record = byKey.get(key)
+        if (!record) throw new Error(`Duplicate key "${key}" was not found.`)
+        if (record.supersededBy) throw new Error(`Duplicate key "${key}" is already superseded.`)
+        if (memoryKeyNamespace(key) !== namespace) {
+          throw new Error(`Duplicate key "${key}" is in a different namespace than "${keep}".`)
+        }
+      }
+      const mergedTags = unionStrings(target.tags, [
+        ...(options.tags ?? []),
+        ...duplicates.flatMap((key) => byKey.get(key)?.tags ?? []),
+      ])
+      const mergedAuthors = options.author
+        ? unionStrings(target.authors, [options.author])
+        : target.authors
+      const updatedTarget: MemoryRecord = {
+        ...target,
+        tags: mergedTags,
+        author: options.author ?? target.author,
+        authors: mergedAuthors,
+        updatedAt: nextTimestamp(target.updatedAt),
+      }
+      await writeFileAtomic(join(this.dir, keyToFileName(keep)), JSON.stringify(updatedTarget, null, 2))
+      for (const key of duplicates) {
+        const record = byKey.get(key)!
+        const updated: MemoryRecord = { ...record, supersededBy: keep }
+        await writeFileAtomic(join(this.dir, keyToFileName(key)), JSON.stringify(updated, null, 2))
+      }
+      return { target: updatedTarget, superseded: duplicates }
+    })
+  }
+
   // The committed manifest remains intact while files move into place.
   // Recovery skips completed moves and retries cleanup before admitting writes.
   private async finishRestore(): Promise<void> {

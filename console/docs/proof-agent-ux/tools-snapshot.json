@@ -377,8 +377,8 @@
       ]
     },
     "minimal": {
-      "count": 21,
-      "hash": "c530722e97d7d385cab22f904d2367568151c3aba4bb2c2f3f009f868ac2c6a3",
+      "count": 22,
+      "hash": "fadb8d693d126af3c1e52613e8404e882031525a0b7879c0339ee1c7e09ac0d3",
       "tools": [
         {
           "name": "capability_lookup",
@@ -650,6 +650,72 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "memory_consolidate",
+          "title": "Report and consolidate duplicate memory notes",
+          "description": "Read-only by default. When to use: remove state; not other tasks (use memory_get). Returns: target and status. Side effects: destructive write. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "dryRun": {
+                "default": true,
+                "description": "Read-only preview; apply requires false together with explicit keys.",
+                "type": "boolean"
+              },
+              "keepKey": {
+                "description": "Optional key to keep instead of the newest member of the explicit group. Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "keys": {
+                "description": "Explicit near-duplicate memory keys to preview or consolidate; required for preview/apply. Minimum items: 2. Maximum items: 50.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 200.",
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 2,
+                "type": "array"
+              },
+              "limit": {
+                "default": 20,
+                "description": "Maximum near-duplicate groups returned. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "mode": {
+                "default": "report",
+                "description": "report is read-only; preview and apply work on explicit keys; apply needs dryRun:false.",
+                "enum": [
+                  "report",
+                  "preview",
+                  "apply"
+                ],
+                "type": "string"
+              },
+              "staleDays": {
+                "default": 90,
+                "description": "Age in days after which an active note is reported as stale. Minimum value: 1. Maximum value: 3650.",
+                "maximum": 3650,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
           }
         },
         {
@@ -6436,8 +6502,8 @@
       ]
     },
     "orchestrator": {
-      "count": 61,
-      "hash": "774407a8b5e1658787cd10ef00c87da8ba04717de6b749b39bba9d4f3b09b193",
+      "count": 62,
+      "hash": "8f904f0bc0e9492b5bc463f31a94e1b6655195658a134e7fc29c702521bf74e6",
       "tools": [
         {
           "name": "archive_read",
@@ -10041,6 +10107,72 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "memory_consolidate",
+          "title": "Report and consolidate duplicate memory notes",
+          "description": "Read-only by default. When to use: remove state; not other tasks (use memory_get). Returns: target and status. Side effects: destructive write. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "dryRun": {
+                "default": true,
+                "description": "Read-only preview; apply requires false together with explicit keys.",
+                "type": "boolean"
+              },
+              "keepKey": {
+                "description": "Optional key to keep instead of the newest member of the explicit group. Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "keys": {
+                "description": "Explicit near-duplicate memory keys to preview or consolidate; required for preview/apply. Minimum items: 2. Maximum items: 50.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 200.",
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 2,
+                "type": "array"
+              },
+              "limit": {
+                "default": 20,
+                "description": "Maximum near-duplicate groups returned. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "mode": {
+                "default": "report",
+                "description": "report is read-only; preview and apply work on explicit keys; apply needs dryRun:false.",
+                "enum": [
+                  "report",
+                  "preview",
+                  "apply"
+                ],
+                "type": "string"
+              },
+              "staleDays": {
+                "default": 90,
+                "description": "Age in days after which an active note is reported as stale. Minimum value: 1. Maximum value: 3650.",
+                "maximum": 3650,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
           }
         },
         {
@@ -14196,8 +14328,8 @@
       ]
     },
     "research": {
-      "count": 180,
-      "hash": "0f5d94e0cf462ca2b69e466a3d035be57034f59e227899c797d6eac35edb7d34",
+      "count": 181,
+      "hash": "fe395ef64aac2e7e85b423d9d18db0759051503ea946f0a34e0ba135d682bb50",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -22464,6 +22596,72 @@
           }
         },
         {
+          "name": "memory_consolidate",
+          "title": "Report and consolidate duplicate memory notes",
+          "description": "Read-only by default. When to use: remove state; not other tasks (use memory_get). Returns: target and status. Side effects: destructive write. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "dryRun": {
+                "default": true,
+                "description": "Read-only preview; apply requires false together with explicit keys.",
+                "type": "boolean"
+              },
+              "keepKey": {
+                "description": "Optional key to keep instead of the newest member of the explicit group. Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "keys": {
+                "description": "Explicit near-duplicate memory keys to preview or consolidate; required for preview/apply. Minimum items: 2. Maximum items: 50.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 200.",
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 2,
+                "type": "array"
+              },
+              "limit": {
+                "default": 20,
+                "description": "Maximum near-duplicate groups returned. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "mode": {
+                "default": "report",
+                "description": "report is read-only; preview and apply work on explicit keys; apply needs dryRun:false.",
+                "enum": [
+                  "report",
+                  "preview",
+                  "apply"
+                ],
+                "type": "string"
+              },
+              "staleDays": {
+                "default": 90,
+                "description": "Age in days after which an active note is reported as stale. Minimum value: 1. Maximum value: 3650.",
+                "maximum": 3650,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
           "name": "memory_delete",
           "title": "Delete a memory note",
           "description": "Permanently delete. When to use: remove state; not other tasks (use memory_get). Returns: outputSchema. Side effects: destructive write. Retry safety: safe_idempotent (same arguments have no extra effect).",
@@ -27198,8 +27396,8 @@
       ]
     },
     "ops": {
-      "count": 228,
-      "hash": "a3b38c6c012cf13302800e56c8988545de03b2af1e0702210963e40717131ead",
+      "count": 229,
+      "hash": "689177f78d430614619232f7e01938717301b01bbb0c22582f9640e67d2d2f1a",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -37229,6 +37427,72 @@
           }
         },
         {
+          "name": "memory_consolidate",
+          "title": "Report and consolidate duplicate memory notes",
+          "description": "Read-only by default. When to use: remove state; not other tasks (use memory_get). Returns: target and status. Side effects: destructive write. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "dryRun": {
+                "default": true,
+                "description": "Read-only preview; apply requires false together with explicit keys.",
+                "type": "boolean"
+              },
+              "keepKey": {
+                "description": "Optional key to keep instead of the newest member of the explicit group. Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "keys": {
+                "description": "Explicit near-duplicate memory keys to preview or consolidate; required for preview/apply. Minimum items: 2. Maximum items: 50.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 200.",
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 2,
+                "type": "array"
+              },
+              "limit": {
+                "default": 20,
+                "description": "Maximum near-duplicate groups returned. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "mode": {
+                "default": "report",
+                "description": "report is read-only; preview and apply work on explicit keys; apply needs dryRun:false.",
+                "enum": [
+                  "report",
+                  "preview",
+                  "apply"
+                ],
+                "type": "string"
+              },
+              "staleDays": {
+                "default": 90,
+                "description": "Age in days after which an active note is reported as stale. Minimum value: 1. Maximum value: 3650.",
+                "maximum": 3650,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
           "name": "memory_delete",
           "title": "Delete a memory note",
           "description": "Permanently delete. When to use: remove state; not other tasks (use memory_get). Returns: outputSchema. Side effects: destructive write. Retry safety: safe_idempotent (same arguments have no extra effect).",
@@ -43534,8 +43798,8 @@
       ]
     },
     "full": {
-      "count": 391,
-      "hash": "e82727928010126f528d1fe0788229b5378e5eb70eec7b4f245f314e70d6cf05",
+      "count": 392,
+      "hash": "0f184dae6fec15b99ca5a554e074f53d2acba380774e3e610e94ec074085cdb9",
       "tools": [
         {
           "name": "agent_activity",
@@ -60671,6 +60935,72 @@
           "annotations": {
             "destructiveHint": false,
             "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "memory_consolidate",
+          "title": "Report and consolidate duplicate memory notes",
+          "description": "Read-only by default. When to use: remove state; not other tasks (use memory_get). Returns: target and status. Side effects: destructive write. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "dryRun": {
+                "default": true,
+                "description": "Read-only preview; apply requires false together with explicit keys.",
+                "type": "boolean"
+              },
+              "keepKey": {
+                "description": "Optional key to keep instead of the newest member of the explicit group. Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "keys": {
+                "description": "Explicit near-duplicate memory keys to preview or consolidate; required for preview/apply. Minimum items: 2. Maximum items: 50.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 200.",
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 2,
+                "type": "array"
+              },
+              "limit": {
+                "default": 20,
+                "description": "Maximum near-duplicate groups returned. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "mode": {
+                "default": "report",
+                "description": "report is read-only; preview and apply work on explicit keys; apply needs dryRun:false.",
+                "enum": [
+                  "report",
+                  "preview",
+                  "apply"
+                ],
+                "type": "string"
+              },
+              "staleDays": {
+                "default": 90,
+                "description": "Age in days after which an active note is reported as stale. Minimum value: 1. Maximum value: 3650.",
+                "maximum": 3650,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false,
             "readOnlyHint": false
           }

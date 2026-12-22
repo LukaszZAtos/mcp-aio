@@ -104,12 +104,12 @@ verify:docs  29 files
   links      170 relative and repository links, 59 with an anchor
   claims     25 numbers (88 tools, 22 groups)
   reference  88 documented tools for 88 registered
-  console    391 tools in 52 groups in console/README.md, 88 suites in the suite name, the root README, ci.yml and the console README
-  meta       391 tools in 52 groups in index.html meta description
+  console    392 tools in 52 groups in console/README.md, 88 suites in the suite name, the root README, ci.yml and the console README
+  meta       392 tools in 52 groups in index.html meta description
   status     2 sections claim an unpublished version (0.2.0, 0.1.0), judged against the 0 tags on origin and the npm registry
 
 $ npm run check:facts
-facts match: 0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles (github main)
+facts match: 0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles (github main)
 
 $ cd console && npm run security:scan
 security:scan high=0 medium=73 files=280 packages=394 report=docs/proof-security/dependency-scan.md

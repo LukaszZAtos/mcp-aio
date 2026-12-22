@@ -7,7 +7,7 @@
 */
 export const FACTS = {
   version: '0.1.75',
-  tools: 391,
+  tools: 392,
   groups: 52,
   hosts: 20,
   suites: 88,
@@ -47,9 +47,9 @@ export const PROTECTIONS = {
   `check:facts` compares every entry with the measured schema tokens in tasks.json and regenerates
   src/cost-data.ts, so a profile change cannot leave these numbers stale.
   Tool-selection accuracy is the R2 run in console/docs/proof-agent-ux/surface.md
-  (15 Dec 2026, commit a051114). The registry lists 394 entries in 52 groups
+  (15 Dec 2026, commit a051114). The registry lists 395 entries in 52 groups
   because three tools (agent_inbox, agent_command_ack, agent_command_result)
-  sit in two groups, so the full profile answers with 391 distinct tools.
+  sit in two groups, so the full profile answers with 392 distinct tools.
   `resultCap` and `embedding` are defaults read from
   console/agent-env-mcp-server/src/config.ts. CI is not pinned here: the page
   says only that the suites run on every push to main.
@@ -59,12 +59,12 @@ export const MEASURED = {
   date: '18 Dec 2026',
   manifest: {
     gateway: { tools: 5, tokens: 2554 },
-    minimal: { tools: 21, tokens: 11785 },
+    minimal: { tools: 22, tokens: 12337 },
     coding: { tools: 40, groups: 8, tokens: 20995 },
-    orchestrator: { tools: 61, tokens: 37806 },
-    research: { tools: 180, tokens: 88304 },
-    ops: { tools: 228, tokens: 112216 },
-    full: { tools: 391, tokens: 196290 },
+    orchestrator: { tools: 62, tokens: 38358 },
+    research: { tools: 181, tokens: 88856 },
+    ops: { tools: 229, tokens: 112768 },
+    full: { tools: 392, tokens: 196842 },
   },
   selection: {
     ref: 'a051114',

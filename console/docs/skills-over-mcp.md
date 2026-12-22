@@ -24,7 +24,7 @@ The existing `tools/list` does not change:
 - `skills/list` and `skills/get` are MCP JSON-RPC methods from SEP-2640, not
   tools. MCP tool names also cannot contain `/` (`TOOL_NAME_PATTERN` is
   `A-Za-z0-9_.-`), so the documented slash names are methods.
-- Result: 391 tools in 52 groups, gateway still five tools and 2,533 measured
+- Result: 392 tools in 52 groups, gateway still five tools and 2,533 measured
   schema tokens, minimal still twenty-one tools. No profile gained or lost a tool.
 - `USAGE_META_TOOLS` is unchanged because no meta-tool was added.
 

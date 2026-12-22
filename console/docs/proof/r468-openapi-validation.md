@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, starting commit
 `a0fe7e24` (T192 built on top of R467 upstream collaboration budget fix,
 R465/T190, R466/T191, R464/T189, R463/T188 and earlier). Console version stays
-`0.1.75` (not bumped). No publish, tag or deploy. Final surface: **391 tools in
+`0.1.75` (not bumped). No publish, tag or deploy. Final surface: **392 tools in
 52 groups** (394 group entries); T192 adds no tool and no dependency. Profiles,
 hosts (20), suites (88) and version stay unchanged. The planned number R467 was
 taken by the upstream collaboration budget fix, so this delivery uses the next
@@ -199,7 +199,7 @@ Run from the repository root unless noted.
 - `cd console && npx tsc --noEmit` — exit 0.
 - `cd console && npm run lint` — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — PASS.
-- `MCP_AIO_DIR=. bun run check:facts` — PASS: 0.1.75 with 391 tools in 52
+- `MCP_AIO_DIR=. bun run check:facts` — PASS: 0.1.75 with 392 tools in 52
   groups, 20 hosts, 88 test suites, 7 client profiles.
 - `cd console && npx tsx scripts/context-cost-check.mts --recorded --check-doc`
   — PASS.
@@ -225,7 +225,7 @@ Run from the repository root unless noted.
   keyword subset, `unsupported` status for keywords such as `format`, no YAML
   parser, no new dependency and no new tool.
 - Mention `http_request` validation in the **web/http** and **full** profile
-  context (391 tools, 52 groups); do not claim full OpenAPI 3.1 JSON Schema
+  context (392 tools, 52 groups); do not claim full OpenAPI 3.1 JSON Schema
   2020-12 coverage or validation of every media type.
 
 ## 7. Push and CI record

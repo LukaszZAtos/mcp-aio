@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, starting commit
 `50403529` (R464/T189 built on top of R463/T188, R461, R458, R457, R456,
 R455, R453, R452, R451, R450 and R449). Console version stays `0.1.75` (not
-bumped). No publish, tag or deploy. Final surface: **391 tools in 52 groups**
+bumped). No publish, tag or deploy. Final surface: **392 tools in 52 groups**
 (394 group entries); R464 adds one read-only tool and leaves the other six
 profile counts unchanged. 88 suites, 20 hosts and 7 profiles stay unchanged.
 
@@ -55,7 +55,7 @@ profile counts unchanged. 88 suites, 20 hosts and 7 profiles stay unchanged.
   scan, directory scan skipping node_modules/binary/symlink, symlink escape
   error, staged diff scan, redaction (full token never in response), untrusted
   marker, capability map and coding/gateway exclusion (88 suites stay 88).
-- Generated/re-pinned artifacts for the 391-tool surface: profile token cost,
+- Generated/re-pinned artifacts for the 392-tool surface: profile token cost,
   tools snapshot, eval/discovery, task-cost and context-cost model, 7 prefix
   hashes, host-schema scan, capability map, surface pin/manifest, security
   report, site facts/catalogues/structured data/build id and mirrored counts;
@@ -207,14 +207,14 @@ Observed limits and honest behaviour in this run:
 - Hidden extended QA tools remain behind their opt-in env switch; only the
   shared rule code changed for them.
 - The six hero PNGs were not recaptured; the read-only hero manifest metadata
-  was updated to the final 391-tool/394-entry surface for the gate checks.
+  was updated to the final 392-tool/394-entry surface for the gate checks.
 
 ## 6. What the website should say
 
 - Add a small **Protections** example with a fake key, a redacted finding
   shape (`rule`, `line`, `severity`, `redactedMatch`) and an explicit
   offline/local note; state that local rules do not catch every secret type.
-- Mention `secret_scan` in the **full** profile (391 tools, 52 groups); it is
+- Mention `secret_scan` in the **full** profile (392 tools, 52 groups); it is
   read-only, local, bounded and never prints the full secret.
 - Do not claim full secret coverage, entropy analysis, credential validation or
   automatic secret rotation/removal.

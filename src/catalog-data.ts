@@ -235,6 +235,7 @@ export const CATALOG_TOOLS: CatalogTool[] = [
   { name: "mcp_universal_registry_register", description: "Register or update. When to use: modify state; not other tasks (use mcp_universal_registry_verify). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).", groups: ["optimization_journal"], profiles: ["research","ops","full"] },
   { name: "mcp_universal_registry_resolve_deps", description: "Compute the full. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).", groups: ["optimization_journal"], profiles: ["research","ops","full"] },
   { name: "mcp_universal_registry_verify", description: "Let an agent from. When to use: modify state; related tasks use mcp_universal_registry_query or mcp_universal_registry_register, not this tool. Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).", groups: ["optimization_journal"], profiles: ["research","ops","full"] },
+  { name: "memory_consolidate", description: "Read-only by default. When to use: remove state; not other tasks (use memory_get). Returns: target and status. Side effects: destructive write. Retry safety: never_retry (retry only with the same Idempotency-Key).", groups: ["memory"], profiles: ["minimal","orchestrator","research","ops","full"] },
   { name: "memory_cross_pollinate", description: "Clone or synthesize. When to use: modify state; not other tasks (use reflection_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).", groups: ["evolution"], profiles: ["full"] },
   { name: "memory_delete", description: "Permanently delete. When to use: remove state; not other tasks (use memory_get). Returns: outputSchema. Side effects: destructive write. Retry safety: safe_idempotent (same arguments have no extra effect).", groups: ["memory"], profiles: ["minimal","coding","orchestrator","research","ops","full"] },
   { name: "memory_get", description: "Retrieve the full value. When to use: read data; not other tasks (use memory_set). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.", groups: ["memory"], profiles: ["minimal","coding","orchestrator","research","ops","full"] },
@@ -404,7 +405,7 @@ export const CATALOG_TOOLS: CatalogTool[] = [
 export const CATALOG_GROUPS: CatalogGroup[] = [
   { id: "environment", tools: 3 },
   { id: "discovery", tools: 1 },
-  { id: "memory", tools: 5 },
+  { id: "memory", tools: 6 },
   { id: "skills", tools: 5 },
   { id: "evolution", tools: 15 },
   { id: "graph", tools: 3 },

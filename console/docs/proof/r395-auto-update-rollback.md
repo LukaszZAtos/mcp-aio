@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-20
 **Repo:** `LukaszZAtos/mcp-aio`, `main` at `33fd65f9` before this round, rebased
-onto `85cfc4e0` (console `0.1.75`, unchanged by this round; 391 tools in 52
+onto `85cfc4e0` (console `0.1.75`, unchanged by this round; 392 tools in 52
 groups, 88 suites, 6 languages). No version bump, publish, tag, force push, release-key change, site
 change, deploy workflow change, console UI change or RAG change.
 **CI:** recorded after the push and the manual `ci.yml` dispatch (see the final

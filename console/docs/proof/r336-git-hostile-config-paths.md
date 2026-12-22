@@ -139,7 +139,7 @@ All ran on the fixed tree after the final edit.
 - `cd console && npm test` → exit 0; last lines `context-ci-hook.test.ts: ok ...`, `NPM_TEST_EXIT=0`. Existing `A5 pull request tools` suite passed (normal PR push output works with the safety args).
 - `cd console && npm run lint` → exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` → exit 0.
-- `MCP_AIO_DIR=. npm run check:facts` → exit 0 (`facts match: 0.1.72 with 391 tools in 52 groups, 88 test suites, 7 client profiles`).
+- `MCP_AIO_DIR=. npm run check:facts` → exit 0 (`facts match: 0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles`).
 - `cd console && npm run security:scan` → exit 0 on the final rebased tree (`high=0 medium=96 files=338 packages=394 poisoningTools=382 ... surfacePin=match surfaceManifest=match`); `console/docs/proof-security/dependency-scan.md` refreshed by the scan.
 - `cd console && npm run verify:generated` → exit 0 (`PASS verify:generated: 6/6 artifacts fresh`).
 - Focused suite rerun after the rebase: exit 0, `ALL EXECUTION SECURITY TESTS PASSED`.

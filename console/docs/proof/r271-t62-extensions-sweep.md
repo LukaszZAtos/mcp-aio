@@ -1,7 +1,7 @@
 # R271 / T62 — conformance extension and draft scenario sweep (proof)
 
 Date: 2026-12-19. Base commit: `45259575` (`main` after R270). Version stays
-0.1.72; 391 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts;
+0.1.72; 392 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts;
 standalone package facts unchanged (0.2.0, 88 tools, 22 groups). Docs only: no
 code, test, helper, workflow, threshold, frozen set, profile, tool or version
 changed. Files added: `console/docs/mcp-conformance-extensions.md`, this
@@ -90,7 +90,7 @@ scenario. DPoP has the draft authorization `dpop` scenario and client-leg
 
 - Missing suite fixture: all 27 failed Tasks checks and the
   `json-schema-2020-12` check (fixed fixture tool names absent from the
-  391-tool product catalogue; no fixture tools were added).
+  392-tool product catalogue; no fixture tools were added).
 - Product bug found by this sweep: none. Mandatory Skills scenarios pass
   (32/32 and 6/6 checks); pending header-validation scenarios pass (14/14 and
   10/10); authorization metadata passes 2/2.
@@ -105,7 +105,7 @@ scenario. DPoP has the draft authorization `dpop` scenario and client-leg
 | --- | --- |
 | Pinned suite run | exit 0 for the runner; server `--suite all` 53 scenarios, 158 passed / 57 failed checks; `--suite draft` 0 scenarios; auth metadata 2/2; auth dpop 0/0 with 3 skips |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 |
-| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 (`facts match: 0.1.72`, 391 tools in 52 groups, 88 test suites, 7 client profiles) |
+| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 (`facts match: 0.1.72`, 392 tools in 52 groups, 88 test suites, 7 client profiles) |
 | `cd console && npm run lint` | exit 0 (`tsc --noEmit`) |
 
 No test or code changed; `npm test` was not run.
