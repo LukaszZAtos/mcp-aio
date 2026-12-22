@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Skills extension refuses symlinked extra-file directories
+
+- Fix `buildPublishedSkills` and `createSkillsSource().read` in `console/agent-env-mcp-server/src/lib/skills-extension.ts`: extra skill files now resolve through `resolveInsideReal(record.dir, rel)` instead of lexical `join` + `inside` before `lstat`/`readFile`. Previously a promoted skill whose extra-file path went through a workspace/skills directory symlink (for example a mocked record listing `linked/extra.md` with `linked -> outside`) was published with the outside file's bytes and manifest resource; a directory symlink could also be served live. It now excludes the skill/entry with no outside read; normal extra files and resources stay byte-identical. Test added in existing `console/tests/skills-extension.test.ts` (88 suites stay 88; no tool, profile, dependency or version change). Proof `console/docs/proof/skills-extension-symlink.md`.
+
 ### Pull request secret scan refuses workspace symlinks
 
 - Fix `PullRequestService.blockedFiles` and `gates` in `console/agent-env-mcp-server/src/git/pull-request.ts`: changed-file paths and `package.json` are resolved with `resolveInsideReal` before `stat`/`readFile` instead of `join(this.workspace, path)` or absolute path passthrough. Previously an untracked workspace symlink (for example `leak.txt -> ../outside-secret.txt`) was measured and secret-scanned by `pr_prepare` (its outside size appeared in `files[].bytes` and a matching token pattern put it in `blocked`); a symlinked `package.json` was also read. Both now skip/empty with no outside read, while normal tracked/untracked files and package gates keep the same results. Regression `testPullRequestSymlinkScan` in existing `console/tests/execution-security.test.ts` (88 suites stay 88; no tool, profile, dependency or version change). Proof `console/docs/proof/pull-request-symlink-scan.md`.

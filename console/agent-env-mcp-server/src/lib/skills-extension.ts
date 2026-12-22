@@ -21,12 +21,12 @@
  */
 import { createHash } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
 
 import { ProtocolError } from '@modelcontextprotocol/server'
 import { SkillsExtension, skillEntry } from '@modelcontextprotocol/server/ext/skills'
 import type { Skill, SkillReadResult, SkillSource } from '@modelcontextprotocol/server/ext/skills'
 
+import { resolveInsideReal } from './fsx.js'
 import { approvedVersion } from './skill-vectors.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
@@ -129,12 +129,6 @@ function safeRelative(relPath: string): string | null {
   return parts.join('/')
 }
 
-function inside(baseDir: string, candidate: string): boolean {
-  const root = resolve(baseDir)
-  const full = resolve(candidate)
-  return full === root || full.startsWith(`${root}${sep}`)
-}
-
 interface BuiltCatalog {
   entries: Skill[]
   meta: Map<string, SkillMeta>
@@ -215,8 +209,10 @@ export async function buildPublishedSkills(
         excluded = true
         break
       }
-      const full = join(record.dir, ...rel.split('/'))
-      if (!inside(record.dir, full)) {
+      let full: string
+      try {
+        full = await resolveInsideReal(record.dir, rel)
+      } catch {
         excluded = true
         break
       }
@@ -321,8 +317,12 @@ export function createSkillsSource(deps: SkillsExtensionDeps, options: { include
       return new TextEncoder().encode(promotedSkillMarkdown(meta.name, record.description, record.instructions))
     }
     if (!record.files.includes(rel)) return undefined
-    const full = join(record.dir, ...rel.split('/'))
-    if (!inside(record.dir, full)) return undefined
+    let full: string
+    try {
+      full = await resolveInsideReal(record.dir, rel)
+    } catch {
+      return undefined
+    }
     try {
       const stat = await lstat(full)
       if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_SKILL_FILE_BYTES) return undefined

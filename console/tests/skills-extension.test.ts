@@ -19,7 +19,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -256,6 +256,43 @@ async function main(): Promise<void> {
   const described = describeError(new Error(`token ${RAW_AENV_TOKEN} secret ${STORE_SECRET}`), [STORE_SECRET])
   assert.equal(described.includes(RAW_AENV_TOKEN), false, 'describeError must redact aenv_ tokens')
   assert.equal(described.includes(STORE_SECRET), false, 'describeError must redact extraSecrets')
+
+  // A promoted skill extra-file path through a directory symlink must not be read.
+  {
+    const symlinkHome = join('/tmp', `skills-extension-symlink-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+    const recordDir = join(symlinkHome, 'skills', 'linked-skill')
+    const outsideDir = join(symlinkHome, 'outside')
+    await mkdir(recordDir, { recursive: true })
+    await mkdir(outsideDir, { recursive: true })
+    await writeFile(join(outsideDir, 'extra.md'), 'OUTSIDE-EXTRA-CONTENT', 'utf8')
+    await symlink(outsideDir, join(recordDir, 'linked'))
+    const updatedAt = new Date(Date.now() - 60_000).toISOString()
+    const promotedAt = new Date().toISOString()
+    const record = {
+      name: 'Linked Skill',
+      slug: 'linked-skill',
+      description: 'Skill with a symlinked extra directory',
+      instructions: 'Do the linked skill work.',
+      updatedAt,
+      latestVersion: 'v1',
+      files: ['SKILL.md', 'linked/extra.md'],
+      dir: recordDir,
+    }
+    const symlinkDeps = {
+      skills: { read: async () => record },
+      skillGate: {
+        report: async () => ({
+          promoted: [{ slug: 'linked-skill', skill: 'linked-skill', promotedAt, skillVersion: 'v1', skillUpdatedAt: updatedAt }],
+        }),
+      },
+    } as unknown as Parameters<typeof buildPublishedSkills>[0]
+    try {
+      const built = await buildPublishedSkills(symlinkDeps, { includePlaybooks: false })
+      assert.equal(built.entries.length, 0, 'promoted skill with symlinked extra directory must be excluded')
+    } finally {
+      await rm(symlinkHome, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
 
   // Repository playbooks pass the secret scan.
   const playbookDocs = PLAYBOOKS.map((playbook) => playbookSkillMarkdown(playbook))
