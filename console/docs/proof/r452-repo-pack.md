@@ -79,7 +79,7 @@ entries, `gateway` stays at 5 entries. No gate or budget changed.
   `console/CHANGELOG.md` entry, round 40 queue landed 5 and T177 status
   `landed` in `console/docs/continuous-improvement-tasks.json`, docs count
   refresh to 385 tools in 52 groups across tracked docs/proofs for
-  `verify:docs`; merged R448/R453 plus R455 through `git pull --rebase origin main`
+  `verify:docs`, and docker-parity expected tool count 384 -> 385; merged R448/R453 plus R455 through `git pull --rebase origin main`
   and kept their browser tools, aria snapshot mode and compaction guard.
 
 ## 2. Measured size numbers (small offline directory)
