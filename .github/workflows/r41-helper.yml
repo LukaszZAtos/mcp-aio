@@ -18,7 +18,7 @@ jobs:
           curl -fsSL -o /tmp/r40b-site.bundle "https://filebin.net/d9if77996epb5cbv/r40b-site.bundle"
           echo "65e309f7a005f2659a4d41dc2212395c69dc6f36b9e9e4645d17722c4f9bc34e  /tmp/r40b-site.bundle" | sha256sum -c -
           git bundle verify /tmp/r40b-site.bundle
-          git fetch /tmp/r40b-site.bundle HEAD:refs/heads/r40site
+          git fetch /tmp/r40b-site.bundle refs/heads/main:refs/heads/r40site
       - name: Rebase and push
         run: |
           git config user.name "Freebuff"
