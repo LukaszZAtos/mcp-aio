@@ -230,4 +230,17 @@ Run from the repository root unless noted.
 
 ## 7. Push and CI record
 
-Pending push.
+Pushed to `main` as `c4f41cbc`. GitHub Actions runs for that commit:
+
+- CI run `51137379433` — success (all jobs green, including Operator console,
+  Official client interoperability, Dependency and surface scan, Host install
+  matrix, Root site, Documentation claims and Context cost checks).
+- Server startup and memory gate `51137379276` — success.
+- Distribution `51137379448` — success.
+- Site images `51137379498` — success.
+- Lighthouse `51137379469` — success.
+- Site version `51137379360` — failure in the site deployment/version workflow;
+  the same workflow failed on preceding main commits (pre-existing
+  deployment/environment failure, not an R468 regression).
+
+No version bump, publish, tag or deploy was done.
