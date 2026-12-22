@@ -12787,7 +12787,7 @@
     },
     "research": {
       "count": 180,
-      "hash": "f039d3002d24f897e51174dc9cfa8731d231063f109a98ad2e725b8c83ceb23c",
+      "hash": "dbe17dfc284ced16c7bf6de184621cfa37079f93e44a412ff690cfa7ef7105ce",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -14247,8 +14247,8 @@
         },
         {
           "name": "agent_efficiency_verify_grounding",
-          "title": "Verify file paths, MCP tool names, and memory keys against hallucinations (#6)",
-          "description": "Scan an agent draft plan. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "title": "Verify draft citations, line ranges, URLs, outcome ids and unsupported sentences (#6)",
+          "description": "Verify draft citations. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -14273,6 +14273,16 @@
                   "maxLength": 200,
                   "type": "string"
                 },
+                "type": "array"
+              },
+              "explicitSourceUrls": {
+                "description": "URLs given to this turn (web results or prompt sources). Maximum items: 50.",
+                "items": {
+                  "description": "Maximum length: 2000.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "maxItems": 50,
                 "type": "array"
               },
               "explicitToolNames": {
@@ -25691,7 +25701,7 @@
     },
     "ops": {
       "count": 227,
-      "hash": "c933b631e19cb69ed1bdc043f5f51a300b770e6cdebefad8a07dafeb4b256a7e",
+      "hash": "3b678debac36a9018dd7c42b71f57aca4b70eb3e1d362cc67ca79376bd688693",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -27151,8 +27161,8 @@
         },
         {
           "name": "agent_efficiency_verify_grounding",
-          "title": "Verify file paths, MCP tool names, and memory keys against hallucinations (#6)",
-          "description": "Scan an agent draft plan. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "title": "Verify draft citations, line ranges, URLs, outcome ids and unsupported sentences (#6)",
+          "description": "Verify draft citations. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -27177,6 +27187,16 @@
                   "maxLength": 200,
                   "type": "string"
                 },
+                "type": "array"
+              },
+              "explicitSourceUrls": {
+                "description": "URLs given to this turn (web results or prompt sources). Maximum items: 50.",
+                "items": {
+                  "description": "Maximum length: 2000.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "maxItems": 50,
                 "type": "array"
               },
               "explicitToolNames": {
@@ -41899,7 +41919,7 @@
     },
     "full": {
       "count": 384,
-      "hash": "04aeee2ec0c69c0a1502152552b8c0ba60971bbf33b6b3adffc220d2c3a2f092",
+      "hash": "6bdb0bcf262afb4b5afd62155401894d0f893093c44b48bcbd9504c2708ac808",
       "tools": [
         {
           "name": "agent_activity",
@@ -43774,8 +43794,8 @@
         },
         {
           "name": "agent_efficiency_verify_grounding",
-          "title": "Verify file paths, MCP tool names, and memory keys against hallucinations (#6)",
-          "description": "Scan an agent draft plan. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "title": "Verify draft citations, line ranges, URLs, outcome ids and unsupported sentences (#6)",
+          "description": "Verify draft citations. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -43800,6 +43820,16 @@
                   "maxLength": 200,
                   "type": "string"
                 },
+                "type": "array"
+              },
+              "explicitSourceUrls": {
+                "description": "URLs given to this turn (web results or prompt sources). Maximum items: 50.",
+                "items": {
+                  "description": "Maximum length: 2000.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "maxItems": 50,
                 "type": "array"
               },
               "explicitToolNames": {

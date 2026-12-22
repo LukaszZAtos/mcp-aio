@@ -24,7 +24,7 @@ default is `gateway`, which exposes five tools: four meta-tools (`tool_search`,
   same skill from the server as `skill://mcp-aio/mcp-aio/SKILL.md`. No manual
   copy is needed; see [../agent-skill.md](../agent-skill.md).
 
-## Which profile to connect (R447, measured 2026-12-21)
+## Which profile to connect (R447, measured 2026-12-22)
 
 **Every tool the host lists is paid for before the first question.** The host
 loads the whole `tools/list` into the model context before the conversation
@@ -37,11 +37,11 @@ hosts with a small context budget or for routed discovery; use this table:
 | `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
 | `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 72742 | 18186 | 7440 |
 | `orchestrator` | Multi-step work across tasks and agents | 57 | 1 | 116674 | 29169 | 11206 |
-| `research` | Research: search, RAG, web and sources | 180 | 1 | 307954 | 76989 | 37407 |
-| `ops` | Operations, hosting and governance | 227 | 1 | 389522 | 97381 | 46105 |
-| `full` | Only when a host really needs everything | 384 | 1 | 659170 | 164793 | 76969 |
+| `research` | Research: search, RAG, web and sources | 180 | 1 | 308184 | 77046 | 37405 |
+| `ops` | Operations, hosting and governance | 227 | 1 | 389752 | 97438 | 46103 |
+| `full` | Only when a host really needs everything | 384 | 1 | 659400 | 164850 | 76967 |
 
-Measured 2026-12-21 from the real `/mcp` `tools/list`; token estimate is
+Measured 2026-12-22 from the real `/mcp` `tools/list`; token estimate is
 `ceil(jsonChars / 4)`. Reproduce with
 `cd console && npx tsx scripts/profile-token-cost.mts --write` (all profiles)
 or one profile with the profile flag

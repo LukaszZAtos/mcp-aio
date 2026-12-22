@@ -1482,7 +1482,7 @@
         },
         {
           "name": "agent_efficiency_verify_grounding",
-          "summary": "Verify file paths, MCP tool names, and memory keys against hallucinations (#6)"
+          "summary": "Verify draft citations, line ranges, URLs, outcome ids and unsupported sentences (#6)"
         },
         {
           "name": "agent_efficiency_model_tier_route",
