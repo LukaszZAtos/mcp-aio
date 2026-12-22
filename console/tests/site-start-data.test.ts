@@ -2827,18 +2827,18 @@ async function main(): Promise<void> {
   const tokenCostData = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
   assert.equal(tokenCostData.script, 'console/scripts/profile-token-cost.mts')
   assert.equal(tokenCostData.tokenEstimate, 'ceil(jsonChars / 4)')
-  assert.equal(tokenCostData.generatedAt, '2026-12-22T18:10:17.469Z')
+  assert.equal(tokenCostData.generatedAt, '2026-12-22T18:38:37.408Z')
   assert.equal(tokenCostData.profiles.length, 7)
   assert.deepEqual(
     tokenCostData.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
     [
       ['gateway', 5, 2270],
-      ['minimal', 21, 10289],
-      ['coding', 40, 18212],
-      ['orchestrator', 61, 33494],
-      ['research', 180, 77497],
-      ['ops', 228, 98233],
-      ['full', 391, 171748],
+      ['minimal', 21, 10415],
+      ['coding', 40, 18338],
+      ['orchestrator', 61, 33620],
+      ['research', 180, 77623],
+      ['ops', 228, 98359],
+      ['full', 391, 171874],
     ],
     'profile token cost artifact has all seven profiles in order',
   )
@@ -2977,14 +2977,14 @@ async function main(): Promise<void> {
     assert.ok(chart, `${lang}: context-cost chart has an accessible label`)
     const chartLabel = chart?.getAttribute('aria-label') ?? ''
     const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
-    const savingPct = `${fmt((1 - 2270 / 171748) * 100, 1)}%`
+    const savingPct = `${fmt((1 - 2270 / 171874) * 100, 1)}%`
     const timesSmaller = fmt(19426 / 2270, 1)
-    for (const term of [fmt(2270), fmt(171748), fmt(19426), fmt(391), fmt(46)]) {
+    for (const term of [fmt(2270), fmt(171874), fmt(19426), fmt(391), fmt(46)]) {
       assert.ok(chartLabel.includes(term), `${lang}: context-cost chart label includes ${term}`)
     }
     const contextRendered = container.textContent ?? ''
     for (const term of [
-      fmt(5), fmt(2270), fmt(391), fmt(171748), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
+      fmt(5), fmt(2270), fmt(391), fmt(171874), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
       'console/docs/profile-token-cost.md', 'console/docs/proof/r447-profile-token-cost.md',
       'console/scripts/profile-token-cost.mts', 'console/docs/research/round20-2026-12.md',
       'Corsair · 2026-12-18', '2026-12-22',
@@ -3000,7 +3000,7 @@ async function main(): Promise<void> {
     assert.ok(contextRendered.includes(copy.docsLink), `${lang}: rendered context-cost docs link is localized`)
     assert.ok(contextRendered.includes(copy.compareNote('Corsair · 2026-12-18')), `${lang}: rendered GitHub MCP note matches copy`)
     assert.ok(contextRendered.includes(copy.compareCaveat), `${lang}: rendered comparison caveat matches copy`)
-    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(171748))), `${lang}: rendered gateway body matches copy`)
+    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(171874))), `${lang}: rendered gateway body matches copy`)
     assert.ok(contextRendered.includes(copy.githubBody(timesSmaller)), `${lang}: rendered GitHub MCP body matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine1(7)), `${lang}: rendered context-cost method line 1 matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine2('ceil(jsonChars / 4)')), `${lang}: rendered context-cost method line 2 matches copy`)

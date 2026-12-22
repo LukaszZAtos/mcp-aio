@@ -378,7 +378,7 @@
     },
     "minimal": {
       "count": 21,
-      "hash": "eafae70d623f764ea1f87b6f088ee1f86073090a664c58a6dea6b0ae8e8392a9",
+      "hash": "c530722e97d7d385cab22f904d2367568151c3aba4bb2c2f3f009f868ac2c6a3",
       "tools": [
         {
           "name": "capability_lookup",
@@ -567,7 +567,19 @@
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
-            "properties": {},
+            "properties": {
+              "clientConfigPaths": {
+                "description": "Optional read-only check of MCP client configs: stale \"servers\" key, unsupported ${input:...} variables, envFile, duplicate server names and likely plaintext secrets (values never echoed). Maximum items: 10.",
+                "items": {
+                  "description": "Workspace-relative (or absolute inside an allowed root) MCP client config path, e.g. .vscode/mcp.json or .mcp.json. Minimum length: 1. Maximum length: 300.",
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              }
+            },
             "type": "object"
           },
           "outputSchema": {
@@ -2785,7 +2797,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "74dc1a197916267bb13119cc7ee01fd23b50e56b21c90510dcffc65032cf2901",
+      "hash": "22d06dd68cce507e94033d4ffdb0da31605d8a17df964758b6a736cac0ab8d17",
       "tools": [
         {
           "name": "artifact_delete",
@@ -3141,7 +3153,19 @@
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
-            "properties": {},
+            "properties": {
+              "clientConfigPaths": {
+                "description": "Optional read-only check of MCP client configs: stale \"servers\" key, unsupported ${input:...} variables, envFile, duplicate server names and likely plaintext secrets (values never echoed). Maximum items: 10.",
+                "items": {
+                  "description": "Workspace-relative (or absolute inside an allowed root) MCP client config path, e.g. .vscode/mcp.json or .mcp.json. Minimum length: 1. Maximum length: 300.",
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              }
+            },
             "type": "object"
           },
           "outputSchema": {
@@ -6407,7 +6431,7 @@
     },
     "orchestrator": {
       "count": 61,
-      "hash": "3be0a2105bd32d3e859f3d4d34f45cb4d1fa3e5867eac8b670e555b31f7eb3a5",
+      "hash": "774407a8b5e1658787cd10ef00c87da8ba04717de6b749b39bba9d4f3b09b193",
       "tools": [
         {
           "name": "archive_read",
@@ -7871,7 +7895,19 @@
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
-            "properties": {},
+            "properties": {
+              "clientConfigPaths": {
+                "description": "Optional read-only check of MCP client configs: stale \"servers\" key, unsupported ${input:...} variables, envFile, duplicate server names and likely plaintext secrets (values never echoed). Maximum items: 10.",
+                "items": {
+                  "description": "Workspace-relative (or absolute inside an allowed root) MCP client config path, e.g. .vscode/mcp.json or .mcp.json. Minimum length: 1. Maximum length: 300.",
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              }
+            },
             "type": "object"
           },
           "outputSchema": {
@@ -14155,7 +14191,7 @@
     },
     "research": {
       "count": 180,
-      "hash": "8858ff40742dda0ef733e2bc172bad5e75441711695cb17156438b2238400a89",
+      "hash": "0f5d94e0cf462ca2b69e466a3d035be57034f59e227899c797d6eac35edb7d34",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -20190,7 +20226,19 @@
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
-            "properties": {},
+            "properties": {
+              "clientConfigPaths": {
+                "description": "Optional read-only check of MCP client configs: stale \"servers\" key, unsupported ${input:...} variables, envFile, duplicate server names and likely plaintext secrets (values never echoed). Maximum items: 10.",
+                "items": {
+                  "description": "Workspace-relative (or absolute inside an allowed root) MCP client config path, e.g. .vscode/mcp.json or .mcp.json. Minimum length: 1. Maximum length: 300.",
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              }
+            },
             "type": "object"
           },
           "outputSchema": {
@@ -27145,7 +27193,7 @@
     },
     "ops": {
       "count": 228,
-      "hash": "082216a42793aaa0937e9c48f36f808107d06570a1757a793c75b5b6b27efcb1",
+      "hash": "a3b38c6c012cf13302800e56c8988545de03b2af1e0702210963e40717131ead",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -34395,7 +34443,19 @@
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
-            "properties": {},
+            "properties": {
+              "clientConfigPaths": {
+                "description": "Optional read-only check of MCP client configs: stale \"servers\" key, unsupported ${input:...} variables, envFile, duplicate server names and likely plaintext secrets (values never echoed). Maximum items: 10.",
+                "items": {
+                  "description": "Workspace-relative (or absolute inside an allowed root) MCP client config path, e.g. .vscode/mcp.json or .mcp.json. Minimum length: 1. Maximum length: 300.",
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              }
+            },
             "type": "object"
           },
           "outputSchema": {
@@ -43469,7 +43529,7 @@
     },
     "full": {
       "count": 391,
-      "hash": "cf485272123c554bbc6c770aac432cb492dce2587c90f6d0168f4f76d144f88b",
+      "hash": "1c057184fca235c30e22fbfa7560732d116ed8c9fe540b291c949deb6848971e",
       "tools": [
         {
           "name": "agent_activity",
@@ -54106,7 +54166,19 @@
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
-            "properties": {},
+            "properties": {
+              "clientConfigPaths": {
+                "description": "Optional read-only check of MCP client configs: stale \"servers\" key, unsupported ${input:...} variables, envFile, duplicate server names and likely plaintext secrets (values never echoed). Maximum items: 10.",
+                "items": {
+                  "description": "Workspace-relative (or absolute inside an allowed root) MCP client config path, e.g. .vscode/mcp.json or .mcp.json. Minimum length: 1. Maximum length: 300.",
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              }
+            },
             "type": "object"
           },
           "outputSchema": {

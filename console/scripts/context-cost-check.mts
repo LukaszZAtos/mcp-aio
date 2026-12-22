@@ -37,26 +37,26 @@ export const READ_MULT = 0.10
 export const WRITE_PER_M = INPUT_PER_M * WRITE_MULT
 export const READ_PER_M = INPUT_PER_M * READ_MULT
 
-export const T55_FULL_SCHEMA = 196_080
+export const T55_FULL_SCHEMA = 196_210
 export const T55_GATEWAY_SCHEMA = 2_554
-export const R14_CODING_SCHEMA = 20_785
+export const R14_CODING_SCHEMA = 20_915
 
 export const R14_TASKS = {
   gateway: {
     input: [56_606, 56_546, 46_374, 51_538, 43_838],
-    output: [8_870, 16_681, 6_635, 7_089, 4_720],
+    output: [8_873, 16_980, 6_636, 7_085, 4_707],
     calls: [22, 22, 18, 20, 17],
     schema: T55_GATEWAY_SCHEMA,
   },
   coding: {
-    input: [166_465, 166_410, 166_506, 166_536, 187_319],
-    output: [2_092, 11_461, 2_945, 1_857, 1_744],
+    input: [167_505, 167_450, 167_546, 167_576, 188_489],
+    output: [2_089, 11_487, 2_942, 1_858, 1_724],
     calls: [8, 8, 8, 8, 9],
     schema: R14_CODING_SCHEMA,
   },
   full: {
-    input: [1_568_817, 1_568_765, 1_568_860, 1_568_888, 1_764_965],
-    output: [2_074, 11_490, 3_562, 1_841, 1_725],
+    input: [1_569_857, 1_569_805, 1_569_900, 1_569_928, 1_766_135],
+    output: [2_072, 11_516, 3_568, 1_841, 1_714],
     calls: [8, 8, 8, 8, 9],
     schema: T55_FULL_SCHEMA,
   },

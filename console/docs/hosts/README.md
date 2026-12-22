@@ -34,12 +34,12 @@ hosts with a small context budget or for routed discovery; use this table:
 | Profile | Connect it when | Tools | Pages | JSON chars | Est. tokens | Description chars |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `gateway` | Hosts with a small context budget, or routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
-| `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
-| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 72846 | 18212 | 7544 |
-| `orchestrator` | Multi-step work across tasks and agents | 61 | 1 | 133973 | 33494 | 12168 |
-| `research` | Research: search, RAG, web and sources | 180 | 1 | 309988 | 77497 | 37497 |
-| `ops` | Operations, hosting and governance | 228 | 1 | 392932 | 98233 | 46527 |
-| `full` | Only when a host really needs everything | 391 | 1 | 686991 | 171748 | 79126 |
+| `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41659 | 10415 | 4003 |
+| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 73350 | 18338 | 7544 |
+| `orchestrator` | Multi-step work across tasks and agents | 61 | 1 | 134477 | 33620 | 12168 |
+| `research` | Research: search, RAG, web and sources | 180 | 1 | 310492 | 77623 | 37497 |
+| `ops` | Operations, hosting and governance | 228 | 1 | 393436 | 98359 | 46527 |
+| `full` | Only when a host really needs everything | 391 | 1 | 687495 | 171874 | 79126 |
 
 Measured 2026-12-22 from the real `/mcp` `tools/list`; token estimate is
 `ceil(jsonChars / 4)`. Reproduce with
@@ -52,6 +52,35 @@ and site JSON: [../profile-token-cost.md](../profile-token-cost.md) and
 
 **Downside of `gateway`:** it needs `tool_search` called first, so it costs one
 extra round trip per unfamiliar tool.
+
+## Checking an existing host config (R469 / T194)
+
+VS Code and GitHub Copilot moved MCP configs to `.mcp.json` or
+`~/.copilot/mcp-config.json` under the `mcpServers` key; the old `.vscode/mcp.json`
+`servers` key belongs to the Local harness removed in February 2027. Pass one
+or more **workspace-relative** config paths (at most 10) to `env_check` and it
+adds a read-only `clientConfigCheck` block without writing files or using the
+network:
+
+```json
+{ "name": "env_check", "arguments": { "clientConfigPaths": [".vscode/mcp.json", ".mcp.json"] } }
+```
+
+It reports, never echoing values:
+
+- `stale_servers_key` when the config still uses `servers` instead of `mcpServers`;
+- `unsupported_input_variable` for `${input:...}` variables VS Code does not resolve
+  in MCP configs, and `unsupported_env_file` for `envFile` entries;
+- `duplicate_server_name` for names repeated (case-insensitive) across or inside
+  `mcpServers` / `servers`;
+- `likely_plaintext_secret` for token-like values in env/args/headers/URLs, with a
+  masked match such as `ghp_AB…[REDACTED]` and the field path only;
+- `not_found`, `outside_allowed_roots` (workspace/sandbox confinement, including
+  symbolic links), `too_large` over 256 KiB and JSON `parse_error`.
+
+Paths outside the allowed workspace/sandbox roots are refused. Local rules only:
+a clean result is not proof that a file has no secrets. This keeps 0 new tools
+(391 in 52 groups).
 
 ## Opt-in QA mode (R466 / T191, dated 2026-12-22)
 

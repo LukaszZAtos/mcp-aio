@@ -13,7 +13,7 @@ surface snapshot, prefix hash, tool count or version.
 | Metric | Value |
 | --- | --- |
 | Tools scanned | 391 |
-| Total schema bytes | 246654 bytes |
+| Total schema bytes | 247158 bytes |
 | `$schema` declared | 391 tools (draft 2020-12: 391; other: 0) |
 | `propertyNames` | 26 schemas / 27 occurrences |
 | `anyOf` | 29 schemas / 49 occurrences |
@@ -24,15 +24,15 @@ surface snapshot, prefix hash, tool count or version.
 | `additionalProperties: false` | 457 object nodes |
 | `additionalProperties: <schema>` | 27 object nodes |
 | `additionalProperties: true` or other | 0 object nodes |
-| Schema `description` keywords | 1477 |
-| Schemas with numeric/length/item bounds | 333 schemas |
+| Schema `description` keywords | 1479 |
+| Schemas with numeric/length/item bounds | 334 schemas |
 | Regex `pattern` | 3 schemas / 3 occurrences; max length 256; max complexity 528 |
 | Nested object properties (object inside an object property) | 14 schemas / 23 properties |
 | `anyOf` integer/null | 4 schemas |
 | `anyOf` string/object | 1 schema |
 | Maximum schema depth | 9 (`goal_create`, `goal_update`) |
 | Largest schema | 4616 bytes (`continuous_improvement_experiment`) |
-| Metrics digest (SHA-256) | `385f2c83042143c5962529a9c1d00f0a027fa4f2209c46f0b69c35774f2c8cc5` |
+| Metrics digest (SHA-256) | `5f8107b29cb5a4370dcf52c0705ae9a39ae62b23bfc797612d00aa13f2ae4d23` |
 
 Depth is the maximum JSON nesting below the root input schema (root = 0;
 every nested object or array, including `properties` maps and `anyOf`
@@ -115,7 +115,7 @@ host-facing schema use plain object/type properties and descriptions.
 - **VS Code string/object `anyOf` (1 schema):** `audit_verify`. Choose one JSON type at the schema level (string or object), keep the union handling in the description and handler, or split the operation into two schemas.
 - **claude.ai nested object properties (14 schemas):** `agent_blackboard_upsert`, `agent_efficiency_dry_run_simulate`, `agent_setup_apply_profile`, `continuous_improvement_experiment`, `cron_create`, `dojo_template_save`, `goal_create`, `goal_update`, `http_request`, `outcome_record`, `pattern_analyzer_promote_macro`, `policy_simulate`, `skill_builder_sandbox_validate`, `workflow_save`. Flatten nested object or array-of-object properties to top-level scalar fields (or simple arrays of scalars) and validate the structure server-side; this is a workaround for the reported open connector issue, not a documented Claude Code limit.
 - **Codex silent constraint loss (no rejection, size below budget):** 26 `propertyNames` schemas plus 3 `pattern` schemas (`golden_task_save`, `task_remove`, `task_update`); move regex/key constraints into descriptions or rely on server-side validation. No schema exceeds Codex's 5,000-byte compact budget on this surface.
-- **Anthropic strict tool use (if a host enables it):** the docs do not support string length, numeric bounds, complex array bounds or `additionalProperties` other than false. 333 schemas carry min/max/minLength/maxLength/minItems/maxItems bounds and 26 schemas have open objects; flatten to basic types/enums and move bounds and open-object validation into the description and server handler. Claude Code does not require this rewrite for its documented default path.
+- **Anthropic strict tool use (if a host enables it):** the docs do not support string length, numeric bounds, complex array bounds or `additionalProperties` other than false. 334 schemas carry min/max/minLength/maxLength/minItems/maxItems bounds and 26 schemas have open objects; flatten to basic types/enums and move bounds and open-object validation into the description and server handler. Claude Code does not require this rewrite for its documented default path.
 
 ## Reproduction
 

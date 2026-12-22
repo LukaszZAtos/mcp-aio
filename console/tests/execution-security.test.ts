@@ -51,6 +51,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
+import { checkClientConfigs } from '../agent-env-mcp-server/src/lib/client-config-check.js'
 import {
   GitService,
   MAX_REPO_CONFIG_RISK_FINDINGS,
@@ -4162,7 +4163,7 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
 
     // 5. Prefix hashes and the frozen recall hash are untouched.
     const prefixFile = await readFile(new URL('../scripts/context-cost-prefix-hashes.json', import.meta.url), 'utf8')
-    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '1c940d55a85746f41ff046797b36fdbe979ed05fed6c1204f543bed56dd2154b')
+    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '7774d2cb076c4f1121379e4a503b5d9293dc57dea44a44c6c1320617b0660fbc')
     const prefix = JSON.parse(prefixFile) as { profiles: Record<string, { tools: number; hash: string }> }
     assert.equal(Object.keys(prefix.profiles).length, 7)
     assert.equal(prefix.profiles.gateway?.tools, 5)
@@ -4921,6 +4922,7 @@ async function main(): Promise<void> {
   await testR163QuarantineAllStores()
   await testR287GitConfinement()
   await testR463GitConfigGuard()
+  await testR469ClientConfigCheck()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -6258,6 +6260,96 @@ async function testR329AdvisoryClasses(): Promise<void> {
   }
   if (failures.length > 0) {
     throw new Error(`R329 December advisory classes failed: ${failures.join(' | ')}`)
+  }
+}
+
+async function testR469ClientConfigCheck(): Promise<void> {
+  const root = join('/tmp', `mcp-client-config-r469-${Date.now()}`)
+  const workspace = join(root, 'workspace')
+  const sandbox = join(root, 'sandbox')
+  const outside = join(root, 'outside-secret.json')
+  const fakeGitHubToken = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'
+  const fakeHeaderValue = 'SENTINEL_HEADER_VALUE_1234567890'
+  try {
+    await mkdir(join(workspace, '.vscode'), { recursive: true })
+    await mkdir(sandbox, { recursive: true })
+    await writeFile(
+      outside,
+      JSON.stringify({ mcpServers: { outside: { env: { TOKEN: fakeGitHubToken } } } }),
+      'utf8',
+    )
+    await symlink(outside, join(workspace, 'linked.json'))
+    const legacyPath = join(workspace, '.vscode', 'mcp.json')
+    const legacyRaw = JSON.stringify(
+      {
+        servers: {
+          GitHub: {
+            command: 'npx',
+            args: ['-y', `token=${fakeGitHubToken}`],
+            envFile: '.env',
+          },
+          'github': { url: 'https://example.invalid/mcp', env: { API_KEY: fakeGitHubToken } },
+        },
+        mcpServers: {
+          GitHub: {
+            url: 'https://example.invalid/mcp',
+            headers: { Authorization: `Bearer ${fakeHeaderValue}` },
+          },
+          docs: { url: 'https://docs.example.invalid/mcp?x=${input:workspaceFolder}' },
+        },
+      },
+      null,
+      2,
+    )
+    await writeFile(legacyPath, legacyRaw, 'utf8')
+
+    const check = await checkClientConfigs(
+      { workspaceDir: workspace, sandboxDir: sandbox } as Config,
+      [
+        '.vscode/mcp.json',
+        'missing.json',
+        outside,
+        'linked.json',
+        '.vscode/../../outside-secret.json',
+      ],
+    )
+    assert.equal(check.readOnly, true)
+    assert.equal(check.writes, false)
+    assert.equal(check.network, false)
+    assert.equal(check.counts.files, 5)
+    assert.equal(check.counts.staleServersKeys, 1)
+    assert.ok(check.counts.inputVariables >= 1)
+    assert.ok(check.counts.duplicateServerNames >= 1)
+    assert.ok(check.counts.likelySecrets >= 2)
+    assert.equal(check.counts.unsupportedEnvFiles, 1)
+
+    const legacy = check.files[0]!
+    assert.equal(legacy.ok, true)
+    assert.ok(legacy.findings.some((f) => f.kind === 'stale_servers_key' && f.field === 'servers'))
+    assert.ok(legacy.findings.some((f) => f.kind === 'unsupported_input_variable'))
+    assert.ok(
+      legacy.findings.some((f) => f.kind === 'unsupported_input_variable' && f.message.includes('${input:')),
+    )
+    assert.ok(legacy.findings.some((f) => f.kind === 'unsupported_env_file'))
+    assert.ok(
+      legacy.findings.some((f) => f.kind === 'duplicate_server_name' && f.server === 'github'),
+    )
+    const secretFindings = legacy.findings.filter((f) => f.kind === 'likely_plaintext_secret')
+    assert.ok(secretFindings.length >= 2)
+    assert.ok(secretFindings.every((f) => f.maskedMatch && !f.message.includes(fakeGitHubToken)))
+    assert.ok(secretFindings.some((f) => f.maskedMatch?.includes('[REDACTED]')))
+    assert.equal(check.files[1]!.findings[0]!.kind, 'not_found')
+    assert.equal(check.files[2]!.findings[0]!.kind, 'outside_allowed_roots')
+    assert.equal(check.files[3]!.findings[0]!.kind, 'not_found')
+    assert.equal(check.files[4]!.findings[0]!.kind, 'outside_allowed_roots')
+    const serialized = JSON.stringify(check)
+    assert.equal(serialized.includes(fakeGitHubToken), false, 'raw GitHub token never echoed')
+    assert.equal(serialized.includes(fakeHeaderValue), false, 'raw header credential never echoed')
+    console.log(
+      `PASS R469 client config check: files=${check.counts.files} findings=${check.counts.findings} secrets=${check.counts.likelySecrets} masked=yes writes=no`,
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 }
 

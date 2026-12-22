@@ -7,6 +7,7 @@ import { manualSetupByHost } from '../setup-installer.js'
 import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
 import { checkToolchain } from '../env/toolchain.js'
+import { CLIENT_CONFIG_MAX_PATHS, checkClientConfigs } from '../lib/client-config-check.js'
 import { walk } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { corruptionSummary } from '../store/quarantine.js'
@@ -979,7 +980,23 @@ export function registerEnvTools(
       title: 'Check available CLI runtimes and headless browser',
       description:
         'Probe node, git, docker, python, compilers, and headless Chromium availability on the host machine.',
-      inputSchema: z.object({}),
+      inputSchema: z.object({
+        clientConfigPaths: z
+          .array(
+            z
+              .string()
+              .min(1)
+              .max(300)
+              .describe(
+                'Workspace-relative (or absolute inside an allowed root) MCP client config path, e.g. .vscode/mcp.json or .mcp.json.',
+              ),
+          )
+          .max(CLIENT_CONFIG_MAX_PATHS)
+          .optional()
+          .describe(
+            'Optional read-only check of MCP client configs: stale "servers" key, unsupported ${input:...} variables, envFile, duplicate server names and likely plaintext secrets (values never echoed).',
+          ),
+      }),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -987,13 +1004,18 @@ export function registerEnvTools(
         openWorldHint: false,
       },
     },
-    async () => {
+    async (args) => {
       try {
         const result = await checkToolchain({
           browserCommand: config.browserBin,
           browserTimeoutMs: Math.min(config.browserTimeoutMs, 15_000),
           required: config.requiredTools,
         })
+        const clientConfigPaths = args?.clientConfigPaths
+        if (clientConfigPaths && clientConfigPaths.length > 0) {
+          const clientConfigCheck = await checkClientConfigs(config, clientConfigPaths)
+          return okJson({ ...result, clientConfigCheck })
+        }
         return okJson(result)
       } catch (error) {
         return fail(describeError(error))
