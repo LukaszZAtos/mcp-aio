@@ -3064,12 +3064,12 @@ function createInitialUniversalRegistry(now: string): UniversalRegistrySkillEntr
       description:
         'Engineering skill that combines the AST symbol skeleton, blast radius analysis and atomic file transactions.',
       instructions:
-        '# TypeScript strict refactor\n1. Fetch the file skeleton (`agent_efficiency_symbol_skeleton`).\n2. Check `mcp_booster_blast_radius`.\n3. Make the change in a transaction and verify `tsc --noEmit`.',
+        '# TypeScript strict refactor\n1. Fetch the file skeleton (`agent_efficiency_symbol_skeleton`).\n2. Check `code_impact`.\n3. Make the change in a transaction and verify `tsc --noEmit`.',
       authorAgentId: 'coder-beta',
       semver: '1.3.0',
       requiresSkills: ['multi-agent-orchestration', 'mcp-tool-verification'],
       requiredToolGroups: ['workspace', 'git', 'optimization_journal'],
-      pinnedMcpTools: ['agent_efficiency_symbol_skeleton', 'mcp_booster_blast_radius', 'agent_efficiency_fuzzy_patch'],
+      pinnedMcpTools: ['agent_efficiency_symbol_skeleton', 'code_impact', 'agent_efficiency_fuzzy_patch'],
       tags: ['typescript', 'refactor', 'ast', 'blast-radius'],
       usageCount: 41,
       successCount: 39,
@@ -3198,7 +3198,7 @@ export class AgentCoordinationAndEnvHubStore {
           resolvedSemver: '1.3.0',
           pulledSkillSlugs: ['multi-agent-orchestration', 'mcp-tool-verification', 'typescript-strict-refactor'],
           mountedToolGroups: ['environment', 'memory', 'evals', 'traces', 'workspace', 'git', 'optimization_journal'],
-          mountedMcpTools: ['agent_blackboard_query', 'agent_efficiency_symbol_skeleton', 'mcp_booster_blast_radius'],
+          mountedMcpTools: ['agent_blackboard_query', 'agent_efficiency_symbol_skeleton', 'code_impact'],
           verificationStatus: 'gold_standard',
           pulledAt: now,
         }),
@@ -5982,7 +5982,7 @@ export class AgentCoordinationAndEnvHubStore {
           'agent_efficiency_symbol_skeleton',
           'agent_efficiency_dry_run_simulate',
           'mcp_booster_tx_',
-          'mcp_booster_blast_radius',
+          'code_impact',
         ],
       },
       {
@@ -12833,7 +12833,7 @@ function getDefaultStandardizedBenchmarkDatasets(): StandardizedBenchmarkDataset
           title: 'AST signature compression before multi-module edits',
           prompt:
             'Fetch the symbol skeleton of src/server/ai-engine.ts without reading full function bodies and identify the Dojo run contract.',
-          expectedTools: ['agent_efficiency_symbol_skeleton', 'mcp_booster_blast_radius'],
+          expectedTools: ['agent_efficiency_symbol_skeleton', 'code_impact'],
           expectedInvariants: ['no_full_file_token_waste', 'exact_symbol_grounding'],
           baselineTokens: 1450,
           difficulty: 'standard',

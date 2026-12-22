@@ -5,6 +5,15 @@ import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import type { GitService } from '../git/service.js'
+import type { ArtifactSpillStore } from '../store/artifacts.js'
+import {
+  analyzeCodeHealth,
+  CODE_HEALTH_ACTIONS,
+  CODE_HEALTH_COMPLEXITY_THRESHOLD,
+  CODE_HEALTH_DEFAULT_MAX_FINDINGS,
+  CODE_HEALTH_MAX_FINDINGS,
+  type CodeHealthAction,
+} from '../lib/code-health.js'
 import {
   CODE_INTEL_MAX_DEPTH,
   CODE_INTEL_MAX_LIMIT,
@@ -197,6 +206,77 @@ const TRACE_NOTE =
 const IMPACT_NOTE =
   'Static diff mapping with relative-import scanning and filename heuristics; no type inference or test runner. Verify candidate tests before relying on them.'
 
+const CODE_HEALTH_NOTE =
+  'Static heuristics for TypeScript, JavaScript and Python only; no language server, type inference, execution or automatic edit. Findings are hints and can be false positives in dynamic code; verify before changing code.'
+
+const codeHealthRelatedSchema = z.object({
+  file: z.string(),
+  line: z.number(),
+  symbol: z.string().nullable(),
+})
+
+const codeHealthFindingSchema = z.object({
+  rule: z.enum(['dead_code', 'duplication', 'cycles', 'complexity']),
+  kind: z.string(),
+  severity: z.enum(['low', 'medium', 'high']),
+  file: z.string(),
+  line: z.number(),
+  endLine: z.number().nullable(),
+  symbol: z.string().nullable(),
+  metric: z.number().nullable(),
+  message: z.string(),
+  related: z.array(codeHealthRelatedSchema),
+  hintOnly: z.boolean(),
+})
+
+const codeHealthOutputSchema = z.object({
+  action: z.enum(['dead_code', 'duplication', 'cycles', 'complexity']),
+  changedSince: z.string().nullable(),
+  changedFilesCount: z.number(),
+  filesScanned: z.number(),
+  linesScanned: z.number(),
+  bytesScanned: z.number(),
+  complexityThreshold: z.number().nullable(),
+  findings: z.array(codeHealthFindingSchema),
+  counts: z.object({ findings: z.number() }),
+  truncated: z.boolean(),
+  warnings: z.array(z.string()),
+  note: z.string(),
+  message: z.string(),
+  artifactId: z.string().optional(),
+  artifactUri: z.string().optional(),
+  artifactRead: z.string().optional(),
+  artifactGrep: z.string().optional(),
+  artifactBytes: z.number().optional(),
+  savedChars: z.number().optional(),
+  savedEstimatedTokens: z.number().optional(),
+  _untrustedContent: z.record(z.string(), z.unknown()).optional(),
+})
+
+async function changedFilesSince(config: Config, git: GitService, ref: string): Promise<Set<string>> {
+  const cleaned = ref.trim()
+  if (!cleaned || cleaned.length > 200 || cleaned.startsWith('-') || cleaned.includes('..') || !/^[A-Za-z0-9_./~^@{}+-]+$/.test(cleaned)) {
+    throw new Error('INVALID_ARGUMENTS: changedSince must be a simple git ref such as HEAD~1 or main, without ranges or leading dashes.')
+  }
+  if (!(await git.isRepo())) {
+    throw new Error('NOT_A_GIT_REPO: changedSince needs a Git repository in the workspace.')
+  }
+  const paths = new Set<string>()
+  for (const options of [{ range: `${cleaned}..HEAD` }, { staged: true }, {}] as const) {
+    const diff = await git.rangeDiff(options)
+    for (const change of parseUnifiedDiff(diff)) {
+      paths.add(change.path)
+      if (change.oldPath) paths.add(change.oldPath)
+    }
+  }
+  return paths
+}
+
+export interface SymbolToolOptions {
+  artifacts?: ArtifactSpillStore
+  context?: { sessionId: string; agent: string; ownerId?: string | null }
+}
+
 function rootFor(config: Config, scope: 'workspace' | 'sandbox'): string {
   return scope === 'sandbox' ? config.sandboxDir : config.workspaceDir
 }
@@ -304,7 +384,7 @@ function impactBase(args: {
   }
 }
 
-export function registerSymbolTools(server: McpServer, config: Config, git: GitService): void {
+export function registerSymbolTools(server: McpServer, config: Config, git: GitService, options?: SymbolToolOptions): void {
   server.registerTool(
     'symbol_search',
     {
@@ -834,6 +914,77 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
           truncated,
           warnings,
           note: IMPACT_NOTE,
+        }
+        return okJson(output)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'code_health',
+    {
+      title: 'Find dead code, duplication, import cycles and complexity hotspots',
+      description:
+        'Scan TypeScript, JavaScript and Python files read-only for dead exports or files, duplicated code, import cycles or complexity hotspots, optionally limited to files changed since a Git ref. Returns static hints only; never edits or deletes code. Use code_impact for diff impact and symbol_search for definitions.',
+      inputSchema: z.object({
+        action: z.enum(CODE_HEALTH_ACTIONS as [CodeHealthAction, ...CodeHealthAction[]]),
+        changedSince: z.string().min(1).max(200).optional().describe('Optional simple git ref; keep only findings touching files changed since it plus staged/working changes.'),
+        maxFindings: z.number().int().min(1).max(CODE_HEALTH_MAX_FINDINGS).optional().default(CODE_HEALTH_DEFAULT_MAX_FINDINGS),
+      }),
+      outputSchema: codeHealthOutputSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const changedFiles = args.changedSince ? await changedFilesSince(config, git, args.changedSince) : null
+        const data = await analyzeCodeHealth(config.workspaceDir, {
+          action: args.action,
+          changedFiles,
+          maxFindings: args.maxFindings ?? CODE_HEALTH_DEFAULT_MAX_FINDINGS,
+        })
+        const output: z.infer<typeof codeHealthOutputSchema> = {
+          action: data.action,
+          changedSince: args.changedSince ?? null,
+          changedFilesCount: data.changedFilesCount,
+          filesScanned: data.filesScanned,
+          linesScanned: data.linesScanned,
+          bytesScanned: data.bytesScanned,
+          complexityThreshold: data.complexityThreshold,
+          findings: data.findings,
+          counts: { findings: data.findings.length },
+          truncated: data.truncated,
+          warnings: data.warnings,
+          note: CODE_HEALTH_NOTE,
+          message: `${data.findings.length > 0 ? `Found ${data.findings.length}` : 'No'} ${args.action.replace('_', ' ')} hint(s) in ${data.filesScanned} scanned source file(s)${args.changedSince ? `, filtered to ${data.changedFilesCount} changed file(s) since ${args.changedSince}` : ''}${data.truncated ? ' (truncated)' : ''}.`,
+        }
+        const serialized = JSON.stringify(output, null, 2)
+        if (options?.artifacts && serialized.length > 18000) {
+          try {
+            const spilled = await options.artifacts.spill({
+              tool: 'code_health',
+              sessionId: options.context?.sessionId ?? 'unknown',
+              agent: options.context?.agent ?? 'unknown',
+              ownerId: options.context?.ownerId ?? null,
+              argsPreview: JSON.stringify({ action: args.action, changedSince: args.changedSince ?? null, maxFindings: args.maxFindings ?? CODE_HEALTH_DEFAULT_MAX_FINDINGS }),
+              content: serialized,
+              inlineCharsReturned: 0,
+            })
+            const artifact = spilled.artifact
+            output.artifactId = artifact.id
+            output.artifactUri = `agentenv://artifacts/${artifact.id}`
+            output.artifactRead = `artifact_read({ artifactId: "${artifact.id}", offsetLine: 1, limitLines: 120 })`
+            output.artifactGrep = `artifact_grep({ artifactId: "${artifact.id}", pattern: "<text to find>" })`
+            output.artifactBytes = artifact.totalBytes
+            output.savedChars = artifact.savedChars
+            output.savedEstimatedTokens = artifact.savedEstimatedTokens
+            output.findings = output.findings.slice(0, 12)
+            output.truncated = true
+            output.message = `${output.message.replace(/\\.$/, '')}; full report stored as artifact ${artifact.id}.`
+          } catch (artifactError) {
+            output.warnings.push(`Full report was not stored as an artifact: ${describeError(artifactError)}`)
+          }
         }
         return okJson(output)
       } catch (error) {

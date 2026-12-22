@@ -257,7 +257,7 @@ async function main(): Promise<void> {
     assert.ok(profiles.includes('full'), `${tool} must be in the full profile`)
     assert.ok(profiles.includes('gateway'), `${tool} must be in the gateway profile`)
   }
-  for (const tool of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'secret_scan']) {
+  for (const tool of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'secret_scan', 'code_health']) {
     assert.ok(mapTools.has(tool), `${tool} must have a capability category`)
     const profiles = profilesForTool(tool)
     assert.ok(profiles.includes('full'), `${tool} must be in the full profile`)
@@ -711,6 +711,110 @@ async function main(): Promise<void> {
     git(['reset', '-q', '--', stagedLeakFile])
     await rm(join(workspace, stagedLeakFile), { force: true })
 
+    // 7d. R465: code_health static hints for dead code, duplication, cycles and complexity.
+    const r465Tools = await full.listTools()
+    assert.equal(r465Tools.some((item) => item.name === 'mcp_booster_blast_radius'), false, 'retired blast radius tool is not listed')
+    const codeHealthTool = r465Tools.find((item) => item.name === 'code_health')
+    assert.ok(codeHealthTool, 'code_health must be registered in the full profile')
+    assert.equal(codeHealthTool.annotations?.readOnlyHint, true, 'code_health is read-only')
+    assert.equal(codeHealthTool.annotations?.idempotentHint, true, 'code_health is idempotent')
+    assert.equal(codeHealthTool.annotations?.destructiveHint, false, 'code_health is not destructive')
+    assert.equal(codeHealthTool.annotations?.openWorldHint, false, 'code_health stays local')
+
+    await mkdir(join(workspace, 'src', 'health'), { recursive: true })
+    await writeFile(
+      join(workspace, 'src', 'health', 'a.ts'),
+      [
+        "import { beta } from './b'",
+        'export function alpha(values: number[]) {',
+        '  let total = 0',
+        '  for (const value of values) {',
+        '    total += value * 2',
+        '  }',
+        '  return total + beta(values).length',
+        '}',
+        'export function unusedHealth(x: number) { return x + 1 }',
+        'export function dupAlpha(values: number[]) {',
+        '  let total = 0',
+        '  for (const value of values) {',
+        '    total += value * 2',
+        '  }',
+        '  return total',
+        '}',
+      ].join('\n'),
+    )
+    await writeFile(
+      join(workspace, 'src', 'health', 'b.ts'),
+      [
+        "import { alpha } from './a'",
+        'export function beta(values: number[]) { return alpha([]) }',
+        'export function dupBeta(values: number[]) {',
+        '  let total = 0',
+        '  for (const value of values) {',
+        '    total += value * 2',
+        '  }',
+        '  return total',
+        '}',
+        'export function complexHealth(x: number): number {',
+        '  let y = x',
+        '  if (x > 1) { y += 1 }',
+        '  if (x > 2) { y += 1 }',
+        '  if (x > 3) { y += 1 }',
+        '  if (x > 4) { y += 1 }',
+        '  if (x > 5) { y += 1 }',
+        '  if (x > 6) { y += 1 }',
+        '  if (x > 7) { y += 1 }',
+        '  if (x > 8) { y += 1 }',
+        '  return y',
+        '}',
+      ].join('\n'),
+    )
+    await writeFile(join(workspace, 'src', 'health', 'orphan.ts'), 'export function orphanExport() { return 1 }\n')
+    await writeFile(join(workspace, 'src', 'health', 'old.ts'), 'export function oldDeadHealth() { return 1 }\n')
+    await writeFile(join(workspace, 'src', 'health', 'new.ts'), 'export function newDeadHealth() { return 1 }\n')
+    git(['add', 'src/health'])
+    git(['commit', '-m', 'add code health fixture'])
+    await writeFile(
+      join(workspace, 'src', 'health', 'new.ts'),
+      ['export function newDeadHealth() { return 1 }', 'export function newDeadHealthTwo() { return 2 }'].join('\n'),
+    )
+
+    const deadHealth = await callOk(full, 'code_health', { action: 'dead_code', maxFindings: 50 })
+    assert.equal(deadHealth.json.action, 'dead_code')
+    assert.ok(deadHealth.json.filesScanned >= 5)
+    assert.ok(deadHealth.json.findings.some((f: any) => f.kind === 'dead_export' && f.file === 'src/health/a.ts' && f.symbol === 'unusedHealth' && f.hintOnly === true))
+    assert.ok(deadHealth.json.findings.some((f: any) => f.kind === 'dead_file' && f.file === 'src/health/orphan.ts'))
+    assert.equal(deadHealth.raw.structuredContent?._untrustedContent?.dataOnly, true, 'code_health result is marked untrusted data')
+
+    const changedHealth = await callOk(full, 'code_health', { action: 'dead_code', changedSince: 'HEAD', maxFindings: 50 })
+    assert.equal(changedHealth.json.changedSince, 'HEAD')
+    assert.ok(changedHealth.json.changedFilesCount >= 1)
+    assert.ok(changedHealth.json.findings.some((f: any) => f.file === 'src/health/new.ts' && f.symbol === 'newDeadHealthTwo'))
+    assert.ok(changedHealth.json.findings.every((f: any) => f.file !== 'src/health/old.ts'), 'changedSince filters unchanged files')
+    const badChanged = await full.call('code_health', { action: 'dead_code', changedSince: '--no-index' })
+    assert.equal(badChanged.isError, true)
+
+    const dupHealth = await callOk(full, 'code_health', { action: 'duplication', maxFindings: 50 })
+    assert.ok(dupHealth.json.findings.some((f: any) => f.kind === 'duplicate_function' && f.file === 'src/health/b.ts' && f.symbol === 'dupBeta' && f.related.some((r: any) => r.file === 'src/health/a.ts' && r.symbol === 'dupAlpha')))
+
+    const cycleHealth = await callOk(full, 'code_health', { action: 'cycles', maxFindings: 50 })
+    assert.ok(cycleHealth.json.findings.some((f: any) => f.kind === 'import_cycle' && f.related.some((r: any) => r.file === 'src/health/a.ts') && f.related.some((r: any) => r.file === 'src/health/b.ts')))
+
+    const complexHealth = await callOk(full, 'code_health', { action: 'complexity', maxFindings: 50 })
+    assert.equal(complexHealth.json.complexityThreshold, 8)
+    assert.ok(complexHealth.json.findings.some((f: any) => f.kind === 'complexity_hotspot' && f.file === 'src/health/b.ts' && f.symbol === 'complexHealth' && f.metric >= 8))
+
+    const boundedHealth = await callOk(full, 'code_health', { action: 'dead_code', maxFindings: 1 })
+    assert.equal(boundedHealth.json.findings.length, 1)
+    assert.equal(boundedHealth.json.truncated, true)
+
+    const manyDeadLines: string[] = []
+    for (let i = 0; i < 45; i += 1) manyDeadLines.push(`export function manyDead${i}() { return ${i} }`)
+    await writeFile(join(workspace, 'src', 'health', 'many.ts'), manyDeadLines.join('\n') + '\n')
+    const largeHealth = await callOk(full, 'code_health', { action: 'dead_code', maxFindings: 200 })
+    assert.match(String(largeHealth.json.artifactId ?? ''), /^art_[0-9a-f]{16}$/, 'large code_health output is stored as an artifact')
+    assert.equal(largeHealth.json.artifactUri, `agentenv://artifacts/${largeHealth.json.artifactId}`)
+
     // 8. Profile budget: the real tools/list for coding and gateway excludes the new tools.
     const codingSelection = resolveMcpProfileSelection({ profile: 'coding' })
     const coding = await openServer(stores, {
@@ -722,7 +826,7 @@ async function main(): Promise<void> {
     try {
       const codingTools = (await coding.listTools()).map((tool) => tool.name)
       assert.equal(codingTools.length, 40, 'coding profile must stay at 40 tools')
-      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'secret_scan', 'doc_to_markdown', 'archive_read', 'time_convert']) {
+      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'code_health', 'secret_scan', 'doc_to_markdown', 'archive_read', 'time_convert']) {
         assert.equal(codingTools.includes(name), false, `coding profile must exclude ${name}`)
       }
     } finally {
@@ -739,7 +843,7 @@ async function main(): Promise<void> {
       const gatewayTools = (await gateway.listTools()).map((tool) => tool.name)
       assert.equal(gatewayTools.length, 5, 'gateway profile must expose 4 meta-tools and submit_feedback')
       assert.ok(gatewayTools.includes('tool_describe'), 'gateway profile must include tool_describe')
-      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'secret_scan']) {
+      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'symbol_trace', 'code_impact', 'code_health', 'secret_scan']) {
         assert.equal(gatewayTools.includes(name), false, `gateway profile must exclude ${name}`)
       }
     } finally {

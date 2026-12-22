@@ -151,7 +151,6 @@ const OPT_SECURITY = [
   'auto_compliance_auditor_remediate',
   'auto_compliance_auditor_status',
   'mcp_booster_scan_injection',
-  'mcp_booster_blast_radius',
   'mcp_booster_verify_contracts',
   'agent_health_guardian_scan',
   'agent_health_guardian_reset_retry',
@@ -295,15 +294,15 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   {
     id: 'code-intelligence',
     category: 'Code intelligence and symbol search',
-    jobs: 'Find symbol definitions and usages, trace callers and callees, map a diff to affected symbols, files and likely tests, read a file outline, patch code safely and verify draft citations offline',
+    jobs: 'Find symbol definitions and usages, trace callers and callees, map a diff to affected symbols, files and likely tests, find dead code, duplication, import cycles and complexity hints, read a file outline, patch code safely and verify draft citations offline',
     // i18n-data:
-    keywords: ['symbol', 'symbols', 'definition', 'definitions', 'usage', 'usages', 'reference', 'references', 'function', 'class', 'method', 'caller', 'callers', 'callee', 'callees', 'trace', 'impact', 'diff', 'revset', 'affected', 'tests', 'typescript', 'javascript', 'python', 'code', 'outline', 'skeleton', 'definicja', 'definicje', 'u\u017cycie', 'u\u017cycia', 'uzycia', 'funkcja', 'funkcji', 'kod', 'szukaj symboli', 'znajd\u017a symbol'],
+    keywords: ['symbol', 'symbols', 'definition', 'definitions', 'usage', 'usages', 'reference', 'references', 'function', 'class', 'method', 'caller', 'callers', 'callee', 'callees', 'trace', 'impact', 'diff', 'revset', 'affected', 'tests', 'dead code', 'dead export', 'unused', 'duplication', 'duplicate', 'clone', 'cycle', 'cycles', 'complexity', 'hotspot', 'health', 'typescript', 'javascript', 'python', 'code', 'outline', 'skeleton', 'definicja', 'definicje', 'u\u017cycie', 'u\u017cycia', 'uzycia', 'funkcja', 'funkcji', 'kod', 'szukaj symboli', 'znajd\u017a symbol'],
     // i18n-data-end
-    tools: unique(['symbol_search', 'symbol_trace', 'code_impact'], OPT_CODE),
+    tools: unique(['symbol_search', 'symbol_trace', 'code_impact', 'code_health'], OPT_CODE),
     status: 'full',
     group: 'files',
     source: '../agent-env-mcp-server/src/tools/symbols.ts',
-    limitation: 'Static text parsing for TypeScript, JavaScript and Python only; name-based call graph and diff mapping without type inference, language server or support for other languages. agent_efficiency_verify_grounding checks paths, path:line ranges, tools, memory keys, URLs, outcome/test-run/artifact ids and unsupported sentences offline against explicit turn URLs, recent artifacts, web/http traces and the outcome ledger; it does not fetch live URLs or verify unseen sources.',
+    limitation: 'Static text parsing for TypeScript, JavaScript and Python only; name-based call graph, diff mapping and code-health hints without type inference, language server or support for other languages; dead-code and clone findings are hints and can be false positives in dynamic code, with no automatic edit. agent_efficiency_verify_grounding checks paths, path:line ranges, tools, memory keys, URLs, outcome/test-run/artifact ids and unsupported sentences offline against explicit turn URLs, recent artifacts, web/http traces and the outcome ledger; it does not fetch live URLs or verify unseen sources.',
   },
   {
     id: 'time-timezones',

@@ -17,7 +17,7 @@ AGENT_ENV_EXTENDED_WORKFLOWS=1
 ```
 
 Both flags register the same block in `agent-env-mcp-server/src/runtime.ts`
-(`registerVerificationAndWorkflowCatalogTools`) and add **15 tools** to the
+(`registerVerificationAndWorkflowCatalogTools`) and add **15 additional tools** to the
 live list of whichever profile that token/connection uses: the 11 `verify_*`
 tools below, plus `workflow_match_task`, `workflow_catalog_install`,
 `workflow_auto_execute` and `tool_recommend_plan`. With the flag off, the

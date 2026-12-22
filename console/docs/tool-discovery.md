@@ -20,7 +20,7 @@ Control sets `control1` (80 queries), `control2` (60 queries) and `control3` (40
 
 `control9` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 19 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a sixth method: clipped internal support-chat snippets and runbook FAQ questions in team shorthand with jargon and abbreviations, different from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log keyword fragments and control8 voice dictation. It was frozen with SHA-256 `97a1a11b1ce84a1d60ea629e06b270ceb2b398a7594e727636708ed176967a1e` before its first run and run once without tuning. First-run result: top-1 0.900 (54/60; meets the R57 >= 0.80 target), top-3 0.967, MRR 0.934, no-tool 6/6, 6 misses. All three shared thresholds pass with margins +0.050 / +0.047 / +0.084, so the status was `POMIAR` with no near-boundary warning. No ranking change was made after that first run. In R61 its 6 misses were grouped into error classes and fixed with general ranking changes (uncommitted/working-tree and commit-log vocabulary and typo forms, imperative note/read/open actions, French change nouns, capability-lookup French function-word stopwords, and no-tool guards for a pure action wrapper and one-word French `pas` negation); 36 consumer no-tool probes across six languages return no match. control9 was rerun unchanged as an after-fix measurement: top-1 0.983 (59/60), top-3 1.000, MRR 0.992, no-tool 6/6, 1 miss. That after-fix value is a regression measurement, not unseen-user evidence; its file and checksum were not edited.
 
-`control10` (70 queries) is a seventh **measurement-only set** written with a seventh method: README and product-documentation paraphrases. It has 60 task paraphrases (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES), all written as a user who read the README and docs and does not know tool names. It was frozen with SHA-256 `cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab` before its first run and run once without tuning. First-run result: top-1 0.571 (40/70; below the R66 >= 0.80 target), top-3 0.729, MRR 0.659, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog; the R66 consumer target 6/6 is met), 30 misses; all three shared thresholds are missed (margins -0.279 / -0.191 / -0.191), so the status is `POMIAR — poniżej progu` and it never blocks. No ranking change was made after that first run; its file and checksum were not edited. In R68 its 30 misses were grouped into seven general error classes (question/list framing, participles as states, git presence vs diff, multilingual vocabulary, German separable verbs, shared-plan phrases, short question-word typo) and fixed with general ranking changes. control10 was rerun unchanged as an after-fix measurement: top-1 1.000 (70/70), top-3 1.000, MRR 1.000, no-tool 10/10, 0 misses; that is a regression measurement, not unseen-user evidence. The 28 new probes outside control10 in `scripts/agent-ux-r68-probes.json` (SHA-256 `a7dc5f2000ef7caee1cf5627965fce8ab0e6aa024f8fe465d701ff8cddd85c86`) cover the same classes and measured top-1 1.000 / top-3 1.000 / MRR 1.000; they are not in controlSets and do not gate CI.
+`control10` (70 queries) is a seventh **measurement-only set** written with a seventh method: README and product-documentation paraphrases. It has 60 task paraphrases (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES), all written as a user who read the README and docs and does not know tool names. It was frozen with SHA-256 `cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab` before its first run and run once without tuning. First-run result: top-1 0.571 (40/70; below the R66 >= 0.80 target), top-3 0.729, MRR 0.659, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog; the R66 consumer target 6/6 is met), 30 misses; all three shared thresholds are missed (margins -0.279 / -0.191 / -0.191), so the status is `POMIAR — poniżej progu` and it never blocks. No ranking change was made after that first run; its file and checksum were not edited. In R68 its 30 misses were grouped into seven general error classes (question/list framing, participles as states, git presence vs diff, multilingual vocabulary, German separable verbs, shared-plan phrases, short question-word typo) and fixed with general ranking changes. control10 was rerun unchanged as an after-fix measurement: top-1 0.986 (69/70), top-3 0.986, MRR 0.986, no-tool 9/10, 1 miss; that is a regression measurement, not unseen-user evidence. The 28 new probes outside control10 in `scripts/agent-ux-r68-probes.json` (SHA-256 `a7dc5f2000ef7caee1cf5627965fce8ab0e6aa024f8fe465d701ff8cddd85c86`) cover the same classes and measured top-1 1.000 / top-3 1.000 / MRR 1.000; they are not in controlSets and do not gate CI.
 
 `control11` (70 queries) is an eighth **measurement-only set** written with an eighth method: outcome-described everyday work and life requests without tool names, as short contextual commands, "how..." questions, single-action requests and multi-sentence requests, in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES). It was frozen with SHA-256 `d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05` before its first run and run once without tuning. First-run result: top-1 0.743 (52/70), top-3 0.814, MRR 0.777, no-tool 9/10 (5/6 consumer and 4/4 out-of-catalog), 18 misses; all three shared thresholds are missed (margins -0.107 / -0.106 / -0.073), so the status is `POMIAR — poniżej progu` and it never blocks. No ranking change was made after that first run in R77; its file and checksum were not edited. In R80 the 18 misses were grouped into six classes and fixed with general ranking changes; control11 was rerun unchanged as an after-fix measurement (`control11-after-fix`): top-1 1.000 (70/70), top-3 1.000, MRR 1.000, no-tool 10/10, 0 misses, status `POMIAR`, while the first run stays the blind value. New probes outside control11 in `scripts/agent-ux-r80-probes.json` (24 probes, same six classes, six languages, SHA-256 `3645bb7eda306c1883459512ec93b07b190d44ea949483ba8441eb50b77cd658`, not in controlSets) measured top-1 1.000 (24/24), top-3 1.000, MRR 1.000, no-tool 6/6 after general fixes.
 `control12` (72 queries) is a ninth **measurement-only set** written with a new method after R80: project and life context plus new-feature requests (reporting a bug or missing feature to the agent, asking about feedback, and discovering what the MCP server can do). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 27 with a realistic typo or missing diacritics), 6 everyday consumer no-tool requests (2 weather and 4 other consumer tasks) and 6 out-of-catalog concept requests (one per language). It was frozen with SHA-256 `dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852` before its first run on `main` commit `6f7ac87` (R78/R82/R83 included; catalogue before R225/R226 growth) and run once without tuning. First-run result: top-1 0.583 (42/72), top-3 0.722, MRR 0.641, no-tool 12/12 (6/6 consumer including 2/2 weather and 6/6 out-of-catalog), 30 misses; all three shared thresholds are missed (margins -0.267 / -0.198 / -0.209), so the status is `POMIAR — poniżej progu` and it never blocks. The file and checksum were not edited after that first run. In the R84 after-fix round the 30 misses were grouped into nine classes and fixed with general ranking and vocabulary changes; control12 was rerun unchanged as an after-fix measurement (`control12-after-fix`): top-1 1.000 (72/72), top-3 1.000, MRR 1.000, no-tool 12/12, 0 misses, status `POMIAR`, while the first run stays the blind value. Reports: `control12.*`; the first-run error classes and fix list are in `docs/agent-ux.md`.
@@ -106,15 +106,15 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
 | Tools in tools/list | 5 | 391 |
-| tools/list schema tokens | 1,876 | 139,932 |
+| tools/list schema tokens | 1,876 | 140,501 |
 | Average tool_search response tokens | 92 | 92 |
 | Max tool_search response tokens | 230 | 230 |
 | Average tool_describe response tokens | 278 | 278 |
 | Max tool_describe response tokens | 804 | 804 |
-| Average tokens per scenario | 2,270 | 139,944 |
-| Max tokens per scenario | 2,824 | 139,958 |
-| Total tokens for 48 scenarios | 108,954 | 6,717,313 |
-| Full / gateway cost ratio | 61.65x | 1x |
+| Average tokens per scenario | 2,270 | 140,513 |
+| Max tokens per scenario | 2,824 | 140,527 |
+| Total tokens for 48 scenarios | 108,954 | 6,744,625 |
+| Full / gateway cost ratio | 61.9x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -126,7 +126,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 61.65x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 61.9x fewer tokens per scenario.
 
 ## Formula
 
@@ -142,21 +142,21 @@ Calls, duplicate calls, status, duration and every token number come from the se
 
 | Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Znajdź plik i popraw błąd | gateway | 56,607 | 8,880 | 65,487 | 22 | 0 | 702 ms | ok |
-| Znajdź plik i popraw błąd | coding | 166,466 | 2,095 | 168,561 | 8 | 0 | 240 ms | ok |
-| Znajdź plik i popraw błąd | full | 1,562,762 | 2,085 | 1,564,847 | 8 | 0 | 282 ms | ok |
-| Sprawdź stan instalacji i napraw | gateway | 56,548 | 16,660 | 73,208 | 22 | 0 | 662 ms | ok |
-| Sprawdź stan instalacji i napraw | coding | 166,412 | 11,484 | 177,896 | 8 | 0 | 318 ms | ok |
-| Sprawdź stan instalacji i napraw | full | 1,562,711 | 11,514 | 1,574,225 | 8 | 0 | 317 ms | ok |
-| Uratuj pamięć i sprawdź jakość | gateway | 46,379 | 6,656 | 53,035 | 18 | 0 | 164 ms | ok |
-| Uratuj pamięć i sprawdź jakość | coding | 166,511 | 2,979 | 169,490 | 8 | 0 | 38 ms | ok |
-| Uratuj pamięć i sprawdź jakość | full | 1,562,809 | 3,608 | 1,566,417 | 8 | 0 | 37 ms | ok |
-| Przygotuj raport z dwóch źródeł | gateway | 51,543 | 7,100 | 58,643 | 20 | 0 | 205 ms | ok |
-| Przygotuj raport z dwóch źródeł | coding | 166,541 | 1,873 | 168,414 | 8 | 0 | 32 ms | ok |
-| Przygotuj raport z dwóch źródeł | full | 1,562,837 | 1,856 | 1,564,693 | 8 | 0 | 43 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | gateway | 43,847 | 4,743 | 48,590 | 17 | 0 | 156 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | coding | 187,328 | 1,757 | 189,085 | 9 | 0 | 40 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | full | 1,758,161 | 1,743 | 1,759,904 | 9 | 0 | 57 ms | ok |
+| Znajdź plik i popraw błąd | gateway | 56,606 | 8,870 | 65,476 | 22 | 0 | 512 ms | ok |
+| Znajdź plik i popraw błąd | coding | 166,465 | 2,088 | 168,553 | 8 | 0 | 156 ms | ok |
+| Znajdź plik i popraw błąd | full | 1,567,345 | 2,084 | 1,569,429 | 8 | 0 | 142 ms | ok |
+| Sprawdź stan instalacji i napraw | gateway | 56,546 | 16,681 | 73,227 | 22 | 0 | 456 ms | ok |
+| Sprawdź stan instalacji i napraw | coding | 166,410 | 11,465 | 177,875 | 8 | 0 | 237 ms | ok |
+| Sprawdź stan instalacji i napraw | full | 1,567,293 | 11,494 | 1,578,787 | 8 | 0 | 241 ms | ok |
+| Uratuj pamięć i sprawdź jakość | gateway | 46,374 | 6,630 | 53,004 | 18 | 0 | 135 ms | ok |
+| Uratuj pamięć i sprawdź jakość | coding | 166,506 | 2,943 | 169,449 | 8 | 0 | 27 ms | ok |
+| Uratuj pamięć i sprawdź jakość | full | 1,567,388 | 3,562 | 1,570,950 | 8 | 0 | 25 ms | ok |
+| Przygotuj raport z dwóch źródeł | gateway | 51,538 | 7,084 | 58,622 | 20 | 0 | 154 ms | ok |
+| Przygotuj raport z dwóch źródeł | coding | 166,536 | 1,861 | 168,397 | 8 | 0 | 23 ms | ok |
+| Przygotuj raport z dwóch źródeł | full | 1,567,416 | 1,844 | 1,569,260 | 8 | 0 | 23 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | gateway | 43,838 | 4,729 | 48,567 | 17 | 0 | 124 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | coding | 187,319 | 1,738 | 189,057 | 9 | 0 | 43 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | full | 1,763,309 | 1,723 | 1,765,032 | 9 | 0 | 35 ms | ok |
 
 Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.
 

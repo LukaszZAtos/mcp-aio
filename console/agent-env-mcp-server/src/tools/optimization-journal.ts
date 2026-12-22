@@ -934,35 +934,6 @@ export function registerOptimizationJournalTools(
   )
 
   server.registerTool(
-    'mcp_booster_blast_radius',
-    {
-      title: 'Analyze pre-mutation blast radius, reverse import dependencies, and workstream lease collisions',
-      description:
-        'Evaluate target file paths before refactoring to discover dependent TypeScript/JavaScript modules, active multi-agent workstream lease collisions, impacted shared contracts, and required verification test commands.',
-      inputSchema: z.object({
-        targetPaths: z.array(z.string().min(1).max(240)).min(1).max(25),
-      }),
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
-    },
-    async (args) => {
-      try {
-        const analysis = await deps.mcpValueBooster.analyzeBlastRadius(args, {
-          workspaceDir: deps.config.workspaceDir,
-          orchestrator: deps.orchestrator,
-        })
-        return okJson({ analysis })
-      } catch (error) {
-        return fail(describeError(error))
-      }
-    },
-  )
-
-  server.registerTool(
     'mcp_booster_semantic_route',
     {
       title: 'Route a task semantically to the optimal model tier and least-privilege MCP profile',

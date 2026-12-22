@@ -94,6 +94,7 @@ const CORE_OVERRIDES: Record<string, string> = {
   mcp_bridge_audit: 'Audit bridged upstreams read-only: pinned hashes, fresh or stale cached tools/list, poisoning risks and changed, added or removed tools.',
   package_verify: 'Verify package names via fixed npm or PyPI registry metadata; reports only, never installs, writes or refuses (policy gate decides).',
   secret_scan: 'Scan text, files or the staged Git diff for credentials and return redacted matches.',
+  code_health: 'Find dead code, duplication, import cycles and complexity hotspots as read-only hints.',
   git_status: 'Return Git status plus repoConfigRisk, a read-only report of risky Git config keys; it reports only and does not fix or run them.',
 }
 
@@ -136,6 +137,10 @@ const META_GUIDANCE: Record<string, { when: string; alt: string }> = {
   secret_scan: {
     when: 'you need to check proposed text, files or a staged diff for credentials before writing or committing',
     alt: 'not for storing or rotating secrets (use secret_set or secret_list)',
+  },
+  code_health: {
+    when: 'you need static dead-code, clone, cycle or complexity hints before refactoring',
+    alt: 'not for diff impact or definitions (use code_impact or symbol_search)',
   },
 }
 

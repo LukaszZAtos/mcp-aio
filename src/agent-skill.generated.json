@@ -14,7 +14,7 @@
     "identical": true,
     "lineCount": 203,
     "maxLines": 500,
-    "sha256": "973a250c23d11432e16bd23fd1f9cae2653f51ae1953a06efdd95330146fee96",
+    "sha256": "3385edfcd662401fa7420e166362e6da2c23d61219012cb54e0f7fab5d70f7bc",
     "packagePath": "dist-server/skills/mcp-aio/SKILL.md"
   },
   "server": {
@@ -27,9 +27,9 @@
       "gateway": 5,
       "minimal": 21,
       "coding": 40,
-      "orchestrator": 60,
-      "research": 181,
-      "ops": 229,
+      "orchestrator": 61,
+      "research": 180,
+      "ops": 228,
       "full": 391
     },
     "searchTool": "tool_search",

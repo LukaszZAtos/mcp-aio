@@ -6,10 +6,10 @@
 export type GroupCount = { group: string; tools: number }
 
 export const GROUP_COUNTS: GroupCount[] = [
-  { group: 'optimization_journal', tools: 134 },
+  { group: 'optimization_journal', tools: 133 },
   { group: 'agents', tools: 19 },
   { group: 'evolution', tools: 15 },
-  { group: 'files', tools: 12 },
+  { group: 'files', tools: 13 },
   { group: 'browser', tools: 11 },
   { group: 'orchestrator', tools: 10 },
   { group: 'sandbox', tools: 9 },

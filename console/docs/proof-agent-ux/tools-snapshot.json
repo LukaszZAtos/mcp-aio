@@ -6406,8 +6406,8 @@
       ]
     },
     "orchestrator": {
-      "count": 60,
-      "hash": "28d2ac589be5feca127c66d2f0b5af174abcf8f450467eac6ccecbef96b08816",
+      "count": 61,
+      "hash": "3be0a2105bd32d3e859f3d4d34f45cb4d1fa3e5867eac8b670e555b31f7eb3a5",
       "tools": [
         {
           "name": "archive_read",
@@ -7043,6 +7043,257 @@
               "count",
               "matches",
               "hint"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "code_health",
+          "title": "Find dead code, duplication, import cycles and complexity hotspots",
+          "description": "Find dead code, duplication, import cycles and complexity hotspots as read-only hints. When to use: you need static dead-code, clone, cycle or complexity hints before refactoring; not for diff impact or definitions (use code_impact or symbol_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "dead_code",
+                  "duplication",
+                  "cycles",
+                  "complexity"
+                ],
+                "type": "string"
+              },
+              "changedSince": {
+                "description": "Optional simple git ref; keep only findings touching files changed since it plus staged/working changes. Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxFindings": {
+                "default": 50,
+                "description": "Minimum value: 1. Maximum value: 200.",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "action": {
+                "enum": [
+                  "dead_code",
+                  "duplication",
+                  "cycles",
+                  "complexity"
+                ],
+                "type": "string"
+              },
+              "artifactBytes": {
+                "type": "number"
+              },
+              "artifactGrep": {
+                "type": "string"
+              },
+              "artifactId": {
+                "type": "string"
+              },
+              "artifactRead": {
+                "type": "string"
+              },
+              "artifactUri": {
+                "type": "string"
+              },
+              "bytesScanned": {
+                "type": "number"
+              },
+              "changedFilesCount": {
+                "type": "number"
+              },
+              "changedSince": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "complexityThreshold": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "counts": {
+                "additionalProperties": false,
+                "properties": {
+                  "findings": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "findings"
+                ],
+                "type": "object"
+              },
+              "filesScanned": {
+                "type": "number"
+              },
+              "findings": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "endLine": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "hintOnly": {
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "metric": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "related": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "symbol": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "line",
+                          "symbol"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "rule": {
+                      "enum": [
+                        "dead_code",
+                        "duplication",
+                        "cycles",
+                        "complexity"
+                      ],
+                      "type": "string"
+                    },
+                    "severity": {
+                      "enum": [
+                        "low",
+                        "medium",
+                        "high"
+                      ],
+                      "type": "string"
+                    },
+                    "symbol": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "rule",
+                    "kind",
+                    "severity",
+                    "file",
+                    "line",
+                    "endLine",
+                    "symbol",
+                    "metric",
+                    "message",
+                    "related",
+                    "hintOnly"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "linesScanned": {
+                "type": "number"
+              },
+              "message": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "savedChars": {
+                "type": "number"
+              },
+              "savedEstimatedTokens": {
+                "type": "number"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "action",
+              "changedSince",
+              "changedFilesCount",
+              "filesScanned",
+              "linesScanned",
+              "bytesScanned",
+              "complexityThreshold",
+              "findings",
+              "counts",
+              "truncated",
+              "warnings",
+              "note",
+              "message"
             ],
             "type": "object"
           },
@@ -13903,8 +14154,8 @@
       ]
     },
     "research": {
-      "count": 181,
-      "hash": "dccb81a321b9db8ac5761c8190245aaff8b64fd141dc82ce99e22be96c20381a",
+      "count": 180,
+      "hash": "5053791c86734efe9d0169bf4b6e0d37eb7a2ae032fbe6e7acf6030838375363",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -20918,40 +21169,6 @@
           }
         },
         {
-          "name": "mcp_booster_blast_radius",
-          "title": "Analyze pre-mutation blast radius, reverse import dependencies, and workstream lease collisions",
-          "description": "Evaluate target file. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
-          "inputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "additionalProperties": false,
-            "properties": {
-              "targetPaths": {
-                "description": "Minimum items: 1. Maximum items: 25.",
-                "items": {
-                  "description": "Minimum length: 1. Maximum length: 240.",
-                  "maxLength": 240,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "maxItems": 25,
-                "minItems": 1,
-                "type": "array"
-              }
-            },
-            "required": [
-              "targetPaths"
-            ],
-            "type": "object"
-          },
-          "outputSchema": null,
-          "annotations": {
-            "destructiveHint": false,
-            "idempotentHint": true,
-            "openWorldHint": false,
-            "readOnlyHint": false
-          }
-        },
-        {
           "name": "mcp_booster_compact_session",
           "title": "Compact noisy session history into a structured high-signal continuation packet",
           "description": "Distill execution traces. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
@@ -26900,8 +27117,8 @@
       ]
     },
     "ops": {
-      "count": 229,
-      "hash": "65ccb0aa36d25f150d134efdadbd65862a7f04e857be10894444607da3015c61",
+      "count": 228,
+      "hash": "082216a42793aaa0937e9c48f36f808107d06570a1757a793c75b5b6b27efcb1",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -35315,40 +35532,6 @@
           }
         },
         {
-          "name": "mcp_booster_blast_radius",
-          "title": "Analyze pre-mutation blast radius, reverse import dependencies, and workstream lease collisions",
-          "description": "Evaluate target file. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
-          "inputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "additionalProperties": false,
-            "properties": {
-              "targetPaths": {
-                "description": "Minimum items: 1. Maximum items: 25.",
-                "items": {
-                  "description": "Minimum length: 1. Maximum length: 240.",
-                  "maxLength": 240,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "maxItems": 25,
-                "minItems": 1,
-                "type": "array"
-              }
-            },
-            "required": [
-              "targetPaths"
-            ],
-            "type": "object"
-          },
-          "outputSchema": null,
-          "annotations": {
-            "destructiveHint": false,
-            "idempotentHint": true,
-            "openWorldHint": false,
-            "readOnlyHint": false
-          }
-        },
-        {
           "name": "mcp_booster_compact_session",
           "title": "Compact noisy session history into a structured high-signal continuation packet",
           "description": "Distill execution traces. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
@@ -43259,7 +43442,7 @@
     },
     "full": {
       "count": 391,
-      "hash": "1bf7cfe1de11012125b403126496cc89033111f7dea569d92c0473b28b49e522",
+      "hash": "1156f2330d0c3cc1da5add73a2a01d977a93adf485e640817019d75046d193a5",
       "tools": [
         {
           "name": "agent_activity",
@@ -50064,6 +50247,257 @@
               "count",
               "matches",
               "hint"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "code_health",
+          "title": "Find dead code, duplication, import cycles and complexity hotspots",
+          "description": "Find dead code, duplication, import cycles and complexity hotspots as read-only hints. When to use: you need static dead-code, clone, cycle or complexity hints before refactoring; not for diff impact or definitions (use code_impact or symbol_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "dead_code",
+                  "duplication",
+                  "cycles",
+                  "complexity"
+                ],
+                "type": "string"
+              },
+              "changedSince": {
+                "description": "Optional simple git ref; keep only findings touching files changed since it plus staged/working changes. Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxFindings": {
+                "default": 50,
+                "description": "Minimum value: 1. Maximum value: 200.",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "action": {
+                "enum": [
+                  "dead_code",
+                  "duplication",
+                  "cycles",
+                  "complexity"
+                ],
+                "type": "string"
+              },
+              "artifactBytes": {
+                "type": "number"
+              },
+              "artifactGrep": {
+                "type": "string"
+              },
+              "artifactId": {
+                "type": "string"
+              },
+              "artifactRead": {
+                "type": "string"
+              },
+              "artifactUri": {
+                "type": "string"
+              },
+              "bytesScanned": {
+                "type": "number"
+              },
+              "changedFilesCount": {
+                "type": "number"
+              },
+              "changedSince": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "complexityThreshold": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "counts": {
+                "additionalProperties": false,
+                "properties": {
+                  "findings": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "findings"
+                ],
+                "type": "object"
+              },
+              "filesScanned": {
+                "type": "number"
+              },
+              "findings": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "endLine": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "hintOnly": {
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "metric": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "related": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "symbol": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "line",
+                          "symbol"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "rule": {
+                      "enum": [
+                        "dead_code",
+                        "duplication",
+                        "cycles",
+                        "complexity"
+                      ],
+                      "type": "string"
+                    },
+                    "severity": {
+                      "enum": [
+                        "low",
+                        "medium",
+                        "high"
+                      ],
+                      "type": "string"
+                    },
+                    "symbol": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "rule",
+                    "kind",
+                    "severity",
+                    "file",
+                    "line",
+                    "endLine",
+                    "symbol",
+                    "metric",
+                    "message",
+                    "related",
+                    "hintOnly"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "linesScanned": {
+                "type": "number"
+              },
+              "message": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "savedChars": {
+                "type": "number"
+              },
+              "savedEstimatedTokens": {
+                "type": "number"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "action",
+              "changedSince",
+              "changedFilesCount",
+              "filesScanned",
+              "linesScanned",
+              "bytesScanned",
+              "complexityThreshold",
+              "findings",
+              "counts",
+              "truncated",
+              "warnings",
+              "note",
+              "message"
             ],
             "type": "object"
           },
@@ -58503,40 +58937,6 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
-          }
-        },
-        {
-          "name": "mcp_booster_blast_radius",
-          "title": "Analyze pre-mutation blast radius, reverse import dependencies, and workstream lease collisions",
-          "description": "Evaluate target file. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
-          "inputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "additionalProperties": false,
-            "properties": {
-              "targetPaths": {
-                "description": "Minimum items: 1. Maximum items: 25.",
-                "items": {
-                  "description": "Minimum length: 1. Maximum length: 240.",
-                  "maxLength": 240,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "maxItems": 25,
-                "minItems": 1,
-                "type": "array"
-              }
-            },
-            "required": [
-              "targetPaths"
-            ],
-            "type": "object"
-          },
-          "outputSchema": null,
-          "annotations": {
-            "destructiveHint": false,
-            "idempotentHint": true,
-            "openWorldHint": false,
-            "readOnlyHint": false
           }
         },
         {

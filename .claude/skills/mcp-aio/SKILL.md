@@ -66,9 +66,9 @@ Start with `gateway` and widen only when a task needs it. Select a profile with 
 | `gateway` | 5 | Default. `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec` and `submit_feedback` reach all 391 tools with the smallest context cost. |
 | `minimal` | 21 | Small core set: environment, capability lookup, memory, skills and sources. |
 | `coding` | 40 | Files, git, tests, sandbox, memory, skills and artifacts. |
-| `orchestrator` | 60 | Multi-agent work: tasks, goals, graph, handovers and coordination. |
-| `research` | 181 | RAG, web, HTTP, sources, prompts, reflections and artifacts. |
-| `ops` | 229 | Operations: traces, workflows, automations, processes, SQLite, MCP bridge and governance. |
+| `orchestrator` | 61 | Multi-agent work: tasks, goals, graph, handovers and coordination. |
+| `research` | 180 | RAG, web, HTTP, sources, prompts, reflections and artifacts. |
+| `ops` | 228 | Operations: traces, workflows, automations, processes, SQLite, MCP bridge and governance. |
 | `full` | 391 | Every tool directly. Use only when repeated discovery costs more than the schema. |
 
 A token can be locked to a profile or group list. The server then clamps the requested profile and sends `X-MCP-Token-Policy-Clamped: true`. An unknown profile returns HTTP 400 with `PROFILE_UNKNOWN`; it does not fall back to `full`.

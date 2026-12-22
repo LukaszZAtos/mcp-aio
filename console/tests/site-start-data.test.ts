@@ -1885,7 +1885,7 @@ async function main(): Promise<void> {
   assert.equal(skillData.server.profiles, 7)
   assert.equal(skillData.server.defaultProfile, 'gateway')
   assert.equal(skillData.server.gatewayTools, 5)
-  assert.deepEqual(skillData.server.profileCounts, { gateway: 5, minimal: 21, coding: 40, orchestrator: 60, research: 181, ops: 229, full: 391 })
+  assert.deepEqual(skillData.server.profileCounts, { gateway: 5, minimal: 21, coding: 40, orchestrator: 61, research: 180, ops: 228, full: 391 })
   assert.equal(skillData.server.searchTool, 'tool_search')
   assert.equal(skillData.server.describeTool, 'tool_describe')
   assert.equal(skillData.server.dispatchTool, 'tool_dispatch')
@@ -2827,7 +2827,7 @@ async function main(): Promise<void> {
   const tokenCostData = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
   assert.equal(tokenCostData.script, 'console/scripts/profile-token-cost.mts')
   assert.equal(tokenCostData.tokenEstimate, 'ceil(jsonChars / 4)')
-  assert.equal(tokenCostData.generatedAt, '2026-12-22T15:59:36.542Z')
+  assert.equal(tokenCostData.generatedAt, '2026-12-22T17:18:12.304Z')
   assert.equal(tokenCostData.profiles.length, 7)
   assert.deepEqual(
     tokenCostData.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
@@ -2835,10 +2835,10 @@ async function main(): Promise<void> {
       ['gateway', 5, 2270],
       ['minimal', 21, 10289],
       ['coding', 40, 18212],
-      ['orchestrator', 60, 32619],
-      ['research', 181, 77581],
-      ['ops', 229, 98535],
-      ['full', 391, 170957],
+      ['orchestrator', 61, 33494],
+      ['research', 180, 77280],
+      ['ops', 228, 98233],
+      ['full', 391, 171531],
     ],
     'profile token cost artifact has all seven profiles in order',
   )
@@ -2902,7 +2902,7 @@ async function main(): Promise<void> {
     if (code !== 'en') assert.notEqual(copy.title, contextCopies.en.title, `${code} contextCost title is translated`)
     const contextText = [
       JSON.stringify(copy),
-      copy.sub('5 tools', '2,270', '391 tools', '170,957'),
+      copy.sub('5 tools', '2,270', '391 tools', '171,531'),
       copy.chartNote('ceil(jsonChars / 4)'),
       copy.rowTools('5'),
       copy.compareNote('Corsair · 2026-12-18'),
@@ -2977,14 +2977,14 @@ async function main(): Promise<void> {
     assert.ok(chart, `${lang}: context-cost chart has an accessible label`)
     const chartLabel = chart?.getAttribute('aria-label') ?? ''
     const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
-    const savingPct = `${fmt((1 - 2270 / 170957) * 100, 1)}%`
+    const savingPct = `${fmt((1 - 2270 / 171531) * 100, 1)}%`
     const timesSmaller = fmt(19426 / 2270, 1)
-    for (const term of [fmt(2270), fmt(170957), fmt(19426), fmt(391), fmt(46)]) {
+    for (const term of [fmt(2270), fmt(171531), fmt(19426), fmt(391), fmt(46)]) {
       assert.ok(chartLabel.includes(term), `${lang}: context-cost chart label includes ${term}`)
     }
     const contextRendered = container.textContent ?? ''
     for (const term of [
-      fmt(5), fmt(2270), fmt(391), fmt(170957), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
+      fmt(5), fmt(2270), fmt(391), fmt(171531), fmt(46), fmt(19426), 'ceil(jsonChars / 4)', 'GitHub MCP',
       'console/docs/profile-token-cost.md', 'console/docs/proof/r447-profile-token-cost.md',
       'console/scripts/profile-token-cost.mts', 'console/docs/research/round20-2026-12.md',
       'Corsair · 2026-12-18', '2026-12-22',
@@ -3000,7 +3000,7 @@ async function main(): Promise<void> {
     assert.ok(contextRendered.includes(copy.docsLink), `${lang}: rendered context-cost docs link is localized`)
     assert.ok(contextRendered.includes(copy.compareNote('Corsair · 2026-12-18')), `${lang}: rendered GitHub MCP note matches copy`)
     assert.ok(contextRendered.includes(copy.compareCaveat), `${lang}: rendered comparison caveat matches copy`)
-    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(170957))), `${lang}: rendered gateway body matches copy`)
+    assert.ok(contextRendered.includes(copy.gatewayBody(savingPct, fmt(171531))), `${lang}: rendered gateway body matches copy`)
     assert.ok(contextRendered.includes(copy.githubBody(timesSmaller)), `${lang}: rendered GitHub MCP body matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine1(7)), `${lang}: rendered context-cost method line 1 matches copy`)
     assert.ok(contextRendered.includes(copy.methodLine2('ceil(jsonChars / 4)')), `${lang}: rendered context-cost method line 2 matches copy`)

@@ -47,6 +47,7 @@ const EXTERNAL_CONTENT_TOOLS = new Set([
   'mcp_bridge_audit',
   'package_verify',
   'secret_scan',
+  'code_health',
   'agent_inbox',
   'artifact_list',
   'artifact_read',

@@ -35,7 +35,7 @@ around `registerVerificationAndWorkflowCatalogTools`) and the
   `workflow_catalog_install`, `workflow_auto_execute`,
   `tool_recommend_plan`.
 
-Total: 15 tools added when the switch is on; none registered when it is off.
+Total: 15 additional tools added when the switch is on; none registered when it is off.
 The round 41 research row said "10 `verify_*`" (an older count); this note
 lists the actual 11 and keeps the honest limitation wording.
 

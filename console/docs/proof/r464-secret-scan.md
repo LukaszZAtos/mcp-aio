@@ -110,8 +110,8 @@ Run from the repository root unless noted.
 
 Final measured `tools/list` profile tokens: gateway 5 / 2,554; minimal 21 /
 11,655; coding 40 / 20,785; orchestrator 60 / 36,749; research 181 / 88,339;
-ops 229 / 112,443; full 391 / 195,318. Snapshot-style estimates
-(`ceil(chars/4)`): full 391 / 170,957; other estimates unchanged.
+ops 229 / 112,443; full 391 / 195,888. Snapshot-style estimates
+(`ceil(chars/4)`): full 391 / 171,531; other estimates unchanged.
 
 ## 4. Real run (reproduced on the built server)
 

@@ -1,6 +1,6 @@
 # Profile token cost from real `tools/list`
 
-Generated 2026-12-22T15:59:36.542Z by `cd console && npx tsx scripts/profile-token-cost.mts --write` (the full `npx tsx scripts/agent-ux-bench.mts` run also refreshes this report). Real `/mcp` on a local ephemeral port, protocol 2026-07-28. Site data: `src/profile-token-cost.generated.json`.
+Generated 2026-12-22T17:18:12.304Z by `cd console && npx tsx scripts/profile-token-cost.mts --write` (the full `npx tsx scripts/agent-ux-bench.mts` run also refreshes this report). Real `/mcp` on a local ephemeral port, protocol 2026-07-28. Site data: `src/profile-token-cost.generated.json`.
 
 Token estimate = `ceil(jsonChars / 4)`. JSON chars = UTF-16 length of `JSON.stringify(tools)` across all pages of the `tools/list` result. Description chars = sum of `tool.description.length` for the profile.
 
@@ -13,10 +13,10 @@ Token estimate = `ceil(jsonChars / 4)`. JSON chars = UTF-16 length of `JSON.stri
 | `gateway` | Hosts with a small context budget, or hosts that use routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
 | `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
 | `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 72846 | 18212 | 7544 |
-| `orchestrator` | Multi-step work across tasks and agents | 60 | 1 | 130474 | 32619 | 11840 |
-| `research` | Research: search, RAG, web and sources | 181 | 1 | 310323 | 77581 | 37728 |
-| `ops` | Operations, hosting and governance | 229 | 1 | 394137 | 98535 | 46758 |
-| `full` | Only when a host really needs everything | 391 | 1 | 683827 | 170957 | 79029 |
+| `orchestrator` | Multi-step work across tasks and agents | 61 | 1 | 133973 | 33494 | 12168 |
+| `research` | Research: search, RAG, web and sources | 180 | 1 | 309118 | 77280 | 37497 |
+| `ops` | Operations, hosting and governance | 228 | 1 | 392932 | 98233 | 46527 |
+| `full` | Only when a host really needs everything | 391 | 1 | 686121 | 171531 | 79126 |
 
 **Downside of `gateway`:** it needs `tool_search` called first, so it costs one extra round trip per unfamiliar tool.
 
@@ -30,4 +30,4 @@ npx tsx scripts/profile-token-cost.mts --profile gateway          # print one pr
 npx tsx scripts/agent-ux-bench.mts                                # full benchmark also refreshes this report
 ```
 
-Select one profile with `--profile <id>` (or, against a server, `?profile=<id>` / `X-MCP-Profile: <id>`). Measured values for 7 profiles: `gateway` 5 entries / 2270 est. tokens, `minimal` 21 entries / 10289 est. tokens, `coding` 40 entries / 18212 est. tokens, `orchestrator` 60 entries / 32619 est. tokens, `research` 181 entries / 77581 est. tokens, `ops` 229 entries / 98535 est. tokens, `full` 391 entries / 170957 est. tokens.
+Select one profile with `--profile <id>` (or, against a server, `?profile=<id>` / `X-MCP-Profile: <id>`). Measured values for 7 profiles: `gateway` 5 entries / 2270 est. tokens, `minimal` 21 entries / 10289 est. tokens, `coding` 40 entries / 18212 est. tokens, `orchestrator` 61 entries / 33494 est. tokens, `research` 180 entries / 77280 est. tokens, `ops` 228 entries / 98233 est. tokens, `full` 391 entries / 171531 est. tokens.

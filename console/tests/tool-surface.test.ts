@@ -407,7 +407,7 @@ async function main(): Promise<void> {
       `Retry safety text must match the @ai-sdk/mcp 2.0.120 rule and annotation pair; fix: ${badRetryLabels.join(', ')}`,
     )
     assert.deepEqual(destructiveReadOnly, [], `read-only tools must not be destructive; fix: ${destructiveReadOnly.join(', ')}`)
-    assert.deepEqual(retryCounts, { safe_read_only: 182, safe_idempotent: 108, never_retry: 101 })
+    assert.deepEqual(retryCounts, { safe_read_only: 183, safe_idempotent: 107, never_retry: 101 })
     assert.equal(tools.length, 391, 'full profile must keep 391 tools')
     const auditSurface = byName.get('mcp_bridge_audit')
     assert.ok(auditSurface, 'mcp_bridge_audit must be listed in the full profile')

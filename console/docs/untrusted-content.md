@@ -349,6 +349,8 @@ them, and reports only (it never changes config or runs reported commands).
 
 `secret_scan` findings, file paths and messages can echo workspace or staged-diff text, so its results are marked as untrusted data as well; matched secret values stay redacted.
 
+`code_health` findings, symbols, file paths and messages can echo workspace source code, so its results are marked as untrusted data as well; every finding is a static hint (`hintOnly: true`) and never an instruction to edit or delete code.
+
 What is isolated (R287):
 
 - Local and pull-request git calls get `GIT_CONFIG_NOSYSTEM=1` and

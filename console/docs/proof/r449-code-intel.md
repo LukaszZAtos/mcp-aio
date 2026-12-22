@@ -141,9 +141,9 @@ explicitly requires consistent hashes now). The seven prefix hashes,
 
 Final measured profile tokens (`tools/list`, `r50k_base`): gateway 5 / 2,554;
 minimal 21 / 11,655; coding 40 / 20,785; orchestrator 60 / 36,749; research
-181 / 88,339; ops 229 / 112,443; full 391 / 195,318. Snapshot-style estimates
+181 / 88,339; ops 229 / 112,443; full 391 / 195,888. Snapshot-style estimates
 (`ceil(chars/4)`): gateway 2,270; minimal 10,289; coding 18,186; orchestrator
-32,619; research 77,581; ops 98,535; full 170,957.
+32,619; research 77,581; ops 98,535; full 171,531.
 
 The site generated data (`src/*.generated.*`, `src/facts.ts`, catalog, chart,
 profile, cost, calculator evidence, build id) was refreshed so `check:facts`,

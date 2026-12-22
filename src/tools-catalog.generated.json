@@ -457,6 +457,10 @@
           "summary": "Map a git diff or revset range to symbols, files and likely tests"
         },
         {
+          "name": "code_health",
+          "summary": "Find dead code, duplication, import cycles and complexity hotspots"
+        },
+        {
           "name": "repo_pack",
           "summary": "Pack a repository or directory into a redacted artifact with a symbol skeleton"
         }
@@ -1379,10 +1383,6 @@
         {
           "name": "mcp_booster_scan_injection",
           "summary": "Scan untrusted external tool payloads for Indirect Prompt Injection and Lethal-Trifecta exfiltration"
-        },
-        {
-          "name": "mcp_booster_blast_radius",
-          "summary": "Analyze pre-mutation blast radius, reverse import dependencies, and workstream lease collisions"
         },
         {
           "name": "mcp_booster_semantic_route",

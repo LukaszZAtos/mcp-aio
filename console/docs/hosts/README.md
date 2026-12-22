@@ -36,10 +36,10 @@ hosts with a small context budget or for routed discovery; use this table:
 | `gateway` | Hosts with a small context budget, or routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
 | `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
 | `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 72846 | 18212 | 7544 |
-| `orchestrator` | Multi-step work across tasks and agents | 60 | 1 | 130474 | 32619 | 11840 |
-| `research` | Research: search, RAG, web and sources | 181 | 1 | 310323 | 77581 | 37728 |
-| `ops` | Operations, hosting and governance | 229 | 1 | 394137 | 98535 | 46758 |
-| `full` | Only when a host really needs everything | 391 | 1 | 680382 | 170957 | 78683 |
+| `orchestrator` | Multi-step work across tasks and agents | 61 | 1 | 133973 | 33494 | 12168 |
+| `research` | Research: search, RAG, web and sources | 180 | 1 | 309118 | 77280 | 37497 |
+| `ops` | Operations, hosting and governance | 228 | 1 | 392932 | 98233 | 46527 |
+| `full` | Only when a host really needs everything | 391 | 1 | 686121 | 171531 | 79126 |
 
 Measured 2026-12-22 from the real `/mcp` `tools/list`; token estimate is
 `ceil(jsonChars / 4)`. Reproduce with
