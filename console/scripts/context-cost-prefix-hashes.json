@@ -29,21 +29,21 @@
     },
     "research": {
       "tools": 180,
-      "tokens": 87690,
-      "bytes": 307966,
-      "hash": "0467a85b576ca48078077c39290f324cc6f4c8092d2e42eae9f59a2ef4012d8a"
+      "tokens": 87745,
+      "bytes": 308196,
+      "hash": "1aaf1d71e709998a8df8d16f69a4e58833d2e5d5d178466ec25f62414dbed82b"
     },
     "ops": {
       "tools": 227,
-      "tokens": 111207,
-      "bytes": 389534,
-      "hash": "88866905384b06c694b90141a862418916497b64cd99289c9a296111e658db36"
+      "tokens": 111262,
+      "bytes": 389764,
+      "hash": "32ea07d8873b362d22975e1a9deaea43d7c4871eb27cce4e94ef4dccf057670f"
     },
     "full": {
       "tools": 384,
-      "tokens": 188786,
-      "bytes": 659186,
-      "hash": "ec42e95f654d76ba844f66f932cf6a541f43f712edc6e193beb7d66912bc3f57"
+      "tokens": 188841,
+      "bytes": 659416,
+      "hash": "7f918f8ab54ee7a70a7c0e6e245384427a06755d3551d0442749bd3cfa17eac2"
     }
   }
 }

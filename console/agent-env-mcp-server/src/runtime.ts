@@ -3366,6 +3366,7 @@ export function buildMcpServerInstance(
         return caller ? caller.guardianOperator === true : options?.guardianOperator === true
       },
       efficiencyHub: stores.efficiencyHub,
+      outcomes: outcomeStore,
       dojoMultimodalDrift: stores.dojoMultimodalDrift,
       sweeperPrioritizer: stores.sweeperPrioritizer,
       complianceBrainstorming: stores.complianceBrainstorming,

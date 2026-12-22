@@ -295,7 +295,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   {
     id: 'code-intelligence',
     category: 'Code intelligence and symbol search',
-    jobs: 'Find symbol definitions and usages in TypeScript, JavaScript and Python files, read a file outline, patch code safely',
+    jobs: 'Find symbol definitions and usages in TypeScript, JavaScript and Python files, read a file outline, patch code safely and verify draft citations offline',
     // i18n-data:
     keywords: ['symbol', 'symbols', 'definition', 'definitions', 'usage', 'usages', 'reference', 'references', 'function', 'class', 'typescript', 'javascript', 'python', 'code', 'outline', 'skeleton', 'definicja', 'definicje', 'u\u017cycie', 'u\u017cycia', 'uzycia', 'funkcja', 'funkcji', 'kod', 'szukaj symboli', 'znajd\u017a symbol'],
     // i18n-data-end
@@ -303,7 +303,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     status: 'full',
     group: 'files',
     source: '../agent-env-mcp-server/src/tools/symbols.ts',
-    limitation: 'Static text parsing for TypeScript, JavaScript and Python only; there is no type inference, call graph, language server or support for other languages.',
+    limitation: 'Static text parsing for TypeScript, JavaScript and Python only; there is no type inference, call graph, language server or support for other languages. agent_efficiency_verify_grounding checks paths, path:line ranges, tools, memory keys, URLs, outcome/test-run/artifact ids and unsupported sentences offline against explicit turn URLs, recent artifacts, web/http traces and the outcome ledger; it does not fetch live URLs or verify unseen sources.',
   },
   {
     id: 'time-timezones',

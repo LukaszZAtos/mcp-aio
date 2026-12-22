@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readSync, statSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join, normalize, relative, resolve } from 'node:path'
 
@@ -8,12 +8,15 @@ import { byteLimitFromEnv, readTextFileCapped } from '../lib/bounded-read.js'
 import { assertStateReadable, readJsonStateFile } from '../lib/json-store.js'
 import { writeFileAtomic } from '../lib/fsx.js'
 import { TOOL_GROUPS } from '../tools/env.js'
+import type { ArtifactSpillStore } from './artifacts.js'
 import type { KnowledgeVaultStore } from './cost-attribution-vault.js'
 import type { GoalStore } from './goals.js'
 import type { MemoryStore } from './memory.js'
 import type { OrchestratorStore } from './orchestrator.js'
+import type { OutcomeStore } from './outcomes.js'
 import type { PolicyStore } from './policies.js'
 import type { SkillStore } from './skills.js'
+import type { TraceStore } from './traces.js'
 
 // ============================================================================
 // AUDIT & 10 PILLARS OF AI AGENT EFFICIENCY (AgentEfficiencyHubStore)
@@ -164,12 +167,41 @@ export interface BudgetedContextPackResult {
 }
 
 // #6: Anti-Hallucination Reference & Grounding Verifier
+export type GroundingReferenceType =
+  | 'file_path'
+  | 'file_line'
+  | 'mcp_tool'
+  | 'memory_or_vault_key'
+  | 'url'
+  | 'outcome_id'
+  | 'test_run_id'
+  | 'artifact_id'
+
 export interface GroundingReferenceCheck {
-  refType: 'file_path' | 'mcp_tool' | 'memory_or_vault_key'
+  refType: GroundingReferenceType
   rawReference: string
   exists: boolean
   closestValidSuggestion: string | null
   verificationSource: string
+  line?: number
+  endLine?: number
+  lineCount?: number
+  reason?: string
+}
+
+export interface GroundingUnsupportedSentence {
+  sentence: string
+  status: 'unsupported'
+  reason: string
+  truncated?: boolean
+}
+
+export interface GroundingSourceCoverage {
+  source: 'artifact' | 'http_trace' | 'web_result' | 'outcome_ledger'
+  available: boolean
+  itemsScanned: number
+  urlsFound: number
+  idsFound: number
 }
 
 export interface GroundingVerificationReport {
@@ -178,9 +210,16 @@ export interface GroundingVerificationReport {
   totalReferencesChecked: number
   verifiedCount: number
   hallucinatedCount: number
+  unsupportedCount: number
+  unverifiableCount: number
   isSafeToPublish: boolean
   verifiedReferences: GroundingReferenceCheck[]
   hallucinatedReferences: GroundingReferenceCheck[]
+  unsupportedReferences: GroundingReferenceCheck[]
+  unsupportedSentences: GroundingUnsupportedSentence[]
+  unverifiableReferences: GroundingReferenceCheck[]
+  sourceCoverage: GroundingSourceCoverage[]
+  truncated: boolean
   summary: string
   createdAt: string
 }
@@ -342,6 +381,101 @@ function levenshteinDistance(a: string, b: string): number {
     }
   }
   return dp[s1.length][s2.length]
+}
+
+const GROUNDING_MAX_ITEMS = 50
+const GROUNDING_MAX_SENTENCES = 20
+const GROUNDING_MAX_SENTENCE_CHARS = 240
+const GROUNDING_MAX_ARTIFACTS = 20
+const GROUNDING_MAX_ARTIFACT_SCAN_CHARS = 200_000
+const GROUNDING_MAX_TRACES = 100
+const GROUNDING_URL_PATTERN = /https?:\/\/[^\s<>\"'`]+/gi
+const GROUNDING_LINE_CITATION_PATTERN =
+  /(?<![A-Za-z0-9_./:-])((?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:ts|tsx|js|mjs|cjs|json|md|yml|yaml|css|html|py)):(\d+)(?:-(\d+))?\b/g
+
+function normalizeGroundingUrl(raw: string): string {
+  return raw.trim().replace(/[)\].,;:!?]+$/g, '')
+}
+
+function collectGroundingUrls(text: string, into: Set<string>, limit = 200): void {
+  if (!text) return
+  for (const match of text.matchAll(new RegExp(GROUNDING_URL_PATTERN.source, 'gi'))) {
+    if (into.size >= limit) break
+    const url = normalizeGroundingUrl(match[0])
+    if (url) into.add(url)
+  }
+}
+
+function resolveGroundingExistingPath(cfg: Config, filePath: string): string | null {
+  const workspaceRoot = cfg.workspaceDir || process.cwd()
+  const safeRel = normalize(filePath).replace(/^(\.\.(\/|\\|$))+/, '')
+  const workspaceCandidate = resolve(workspaceRoot, safeRel)
+  if (existsSync(workspaceCandidate)) return workspaceCandidate
+  const cwdCandidate = resolve(process.cwd(), safeRel)
+  if (existsSync(cwdCandidate)) return cwdCandidate
+  return null
+}
+
+function countGroundingFileLines(filePath: string): number | null {
+  let fd: number | null = null
+  try {
+    if (!statSync(filePath).isFile()) return null
+    fd = openSync(filePath, 'r')
+    const buffer = Buffer.allocUnsafe(64 * 1024)
+    let totalBytes = 0
+    let newlines = 0
+    let lastByte = -1
+    for (;;) {
+      const read = readSync(fd, buffer, 0, buffer.length, null)
+      if (read <= 0) break
+      totalBytes += read
+      for (let i = 0; i < read; i += 1) {
+        if (buffer[i] === 10) newlines += 1
+      }
+      lastByte = buffer[read - 1] ?? lastByte
+    }
+    if (totalBytes === 0) return 0
+    return lastByte === 10 ? newlines : newlines + 1
+  } catch {
+    return null
+  } finally {
+    if (fd !== null) {
+      try {
+        closeSync(fd)
+      } catch {
+        // best effort
+      }
+    }
+  }
+}
+
+function splitGroundingSentences(text: string): string[] {
+  const sentences: string[] = []
+  const normalized = text.replace(/\r\n?/g, '\n')
+  for (const rawLine of normalized.split(/\n+/)) {
+    const line = rawLine.trim()
+    if (!line || /^#{1,6}\s/.test(line)) continue
+    const cleaned = line.replace(/^(?:[-*+]|\d+[.)])\s+/, '')
+    for (const rawSentence of cleaned.split(/(?<=[.!?])\s+/)) {
+      const sentence = rawSentence.trim()
+      if (!sentence || !/[A-Za-z0-9\u00C0-\uFFFF]/.test(sentence)) continue
+      sentences.push(sentence)
+      if (sentences.length >= GROUNDING_MAX_SENTENCES * 4) return sentences
+    }
+  }
+  return sentences
+}
+
+function quoteGroundingSentence(sentence: string): { sentence: string; truncated: boolean } {
+  if (sentence.length <= GROUNDING_MAX_SENTENCE_CHARS) return { sentence, truncated: false }
+  return { sentence: `${sentence.slice(0, GROUNDING_MAX_SENTENCE_CHARS - 3)}...`, truncated: true }
+}
+
+function sentenceContainsGroundingReference(sentence: string, value: string): boolean {
+  if (!value) return false
+  const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`(^|[^A-Za-z0-9_/:-])${escaped}(?![A-Za-z0-9_/:-])`)
+  return pattern.test(sentence)
 }
 
 function isEfficiencyHubFile(value: unknown): boolean {
@@ -1145,12 +1279,16 @@ export class AgentEfficiencyHubStore {
       cfg: Config
       memory: MemoryStore
       knowledgeVault: KnowledgeVaultStore
+      outcomes?: OutcomeStore
+      artifacts?: ArtifactSpillStore
+      traces?: TraceStore
     },
     input: {
       draftText: string
       explicitFilePaths?: string[]
       explicitToolNames?: string[]
       explicitMemoryKeys?: string[]
+      explicitSourceUrls?: string[]
     },
   ): Promise<GroundingVerificationReport> {
     const allRegisteredTools = TOOL_GROUPS.flatMap((g) => g.tools)
@@ -1160,28 +1298,6 @@ export class AgentEfficiencyHubStore {
     const vaultEntries = await deps.knowledgeVault.listEntries()
     const knownKeys = [...memories.map((m) => m.key), ...vaultEntries.map((v) => v.slug)]
     const knownKeySet = new Set(knownKeys)
-
-    // Extract candidate file paths from draftText + explicitFilePaths
-    const pathRegex =
-      /\b((?:src|agent-env-mcp-server|tests)\/[A-Za-z0-9_./-]+\.(?:ts|tsx|js|json|md)|server\.ts|package\.json|CONTEXT\.md|tsconfig\.json)\b/g
-    const extractedPaths = new Set<string>(input.explicitFilePaths ?? [])
-    let m: RegExpExecArray | null
-    while ((m = pathRegex.exec(input.draftText)) !== null) {
-      extractedPaths.add(m[1])
-    }
-
-    // Extract candidate MCP tool names (snake_case identifiers matching common tool prefixes)
-    const toolRegex =
-      /\b((?:env|memory|skill|fs|git|db|mcp_bridge|mcp_booster|sandbox|trace|handover|goal|artifact|orchestrator|dojo|workflow|prompt|rag|roi|cost_attribution|cost_predictor|knowledge_vault|resource_notification|agent_setup|agent_health_guardian|agent_efficiency|agent_executive|tool)_[a-z0-9_]+)\b/g
-    const extractedTools = new Set<string>(input.explicitToolNames ?? [])
-    while ((m = toolRegex.exec(input.draftText)) !== null) {
-      extractedTools.add(m[1])
-    }
-
-    const extractedKeys = new Set<string>(input.explicitMemoryKeys ?? [])
-
-    const verifiedReferences: GroundingReferenceCheck[] = []
-    const hallucinatedReferences: GroundingReferenceCheck[] = []
 
     const knownCommonFiles = [
       'server.ts',
@@ -1197,13 +1313,88 @@ export class AgentEfficiencyHubStore {
       'tests/self-improvement.test.ts',
     ]
 
-    for (const filePath of extractedPaths) {
-      const workspaceRoot = deps.cfg.workspaceDir || process.cwd()
-      const safeRel = normalize(filePath).replace(/^(\.\.(\/|\\|$))+/, '')
-      const abs = resolve(workspaceRoot, safeRel)
-      const exists = existsSync(abs) || existsSync(resolve(process.cwd(), safeRel))
-      if (exists) {
-        verifiedReferences.push({
+    const nearestCommonFile = (filePath: string): string => {
+      let bestCand = knownCommonFiles[0] ?? 'package.json'
+      let bestDist = Infinity
+      for (const cand of knownCommonFiles) {
+        const d = levenshteinDistance(filePath, cand)
+        if (d < bestDist) {
+          bestDist = d
+          bestCand = cand
+        }
+      }
+      return bestCand
+    }
+
+    // Extract candidate file paths from draftText + explicitFilePaths. A path
+    // with `:line` or `:start-end` is checked by the line verifier below.
+    const plainPaths = new Set<string>()
+    const lineCitations: Array<{ rawReference: string; filePath: string; line: number; endLine?: number }> = []
+    const seenLineCitations = new Set<string>()
+    const addExplicitPath = (rawPath: string): void => {
+      const trimmed = rawPath.trim()
+      if (!trimmed) return
+      const lineMatch = /^(.+?):(\d+)(?:-(\d+))?$/.exec(trimmed)
+      if (lineMatch) {
+        if (seenLineCitations.has(trimmed)) return
+        seenLineCitations.add(trimmed)
+        const endLine = lineMatch[3] !== undefined ? Number.parseInt(lineMatch[3], 10) : undefined
+        lineCitations.push({
+          rawReference: trimmed,
+          filePath: lineMatch[1] ?? trimmed,
+          line: Number.parseInt(lineMatch[2] ?? '0', 10),
+          ...(endLine !== undefined ? { endLine } : {}),
+        })
+      } else {
+        plainPaths.add(trimmed)
+      }
+    }
+    for (const rawPath of input.explicitFilePaths ?? []) addExplicitPath(rawPath)
+
+    const lineCitationRegex = new RegExp(GROUNDING_LINE_CITATION_PATTERN.source, 'g')
+    let m: RegExpExecArray | null
+    while ((m = lineCitationRegex.exec(input.draftText)) !== null) {
+      const rawReference = m[0]
+      if (seenLineCitations.has(rawReference)) continue
+      seenLineCitations.add(rawReference)
+      const endLine = m[3] !== undefined ? Number.parseInt(m[3], 10) : undefined
+      lineCitations.push({
+        rawReference,
+        filePath: m[1] ?? rawReference,
+        line: Number.parseInt(m[2] ?? '0', 10),
+        ...(endLine !== undefined ? { endLine } : {}),
+      })
+    }
+
+    const pathRegex =
+      /\b((?:src|agent-env-mcp-server|tests)\/[A-Za-z0-9_./-]+\.(?:ts|tsx|js|json|md)|server\.ts|package\.json|CONTEXT\.md|tsconfig\.json)\b/g
+    while ((m = pathRegex.exec(input.draftText)) !== null) {
+      const after = input.draftText.slice(m.index + m[0].length)
+      if (/^:\d+(?:-\d+)?\b/.test(after)) continue
+      plainPaths.add(m[1] ?? '')
+    }
+    plainPaths.delete('')
+
+    // Extract candidate MCP tool names (snake_case identifiers matching common tool prefixes)
+    const toolRegex =
+      /\b((?:env|memory|skill|fs|git|db|mcp_bridge|mcp_booster|sandbox|trace|handover|goal|artifact|orchestrator|dojo|workflow|prompt|rag|roi|cost_attribution|cost_predictor|knowledge_vault|resource_notification|agent_setup|agent_health_guardian|agent_efficiency|agent_executive|tool)_[a-z0-9_]+)\b/g
+    const extractedTools = new Set<string>(input.explicitToolNames ?? [])
+    while ((m = toolRegex.exec(input.draftText)) !== null) {
+      extractedTools.add(m[1] ?? '')
+    }
+    extractedTools.delete('')
+
+    const extractedKeys = new Set<string>(input.explicitMemoryKeys ?? [])
+
+    const rawVerified: GroundingReferenceCheck[] = []
+    const rawHallucinated: GroundingReferenceCheck[] = []
+    const rawUnsupported: GroundingReferenceCheck[] = []
+    const rawUnverifiable: GroundingReferenceCheck[] = []
+
+    for (const filePath of plainPaths) {
+      const existing = resolveGroundingExistingPath(deps.cfg, filePath)
+      if (existing) {
+        rawVerified.push({
           refType: 'file_path',
           rawReference: filePath,
           exists: true,
@@ -1211,21 +1402,69 @@ export class AgentEfficiencyHubStore {
           verificationSource: 'workspace_fs',
         })
       } else {
-        let bestCand = knownCommonFiles[0]
-        let bestDist = Infinity
-        for (const cand of knownCommonFiles) {
-          const d = levenshteinDistance(filePath, cand)
-          if (d < bestDist) {
-            bestDist = d
-            bestCand = cand
-          }
-        }
-        hallucinatedReferences.push({
+        rawHallucinated.push({
           refType: 'file_path',
           rawReference: filePath,
           exists: false,
-          closestValidSuggestion: bestCand,
+          closestValidSuggestion: nearestCommonFile(filePath),
           verificationSource: 'workspace_fs',
+        })
+      }
+    }
+
+    for (const citation of lineCitations) {
+      const existing = resolveGroundingExistingPath(deps.cfg, citation.filePath)
+      if (!existing) {
+        rawUnsupported.push({
+          refType: 'file_line',
+          rawReference: citation.rawReference,
+          exists: false,
+          closestValidSuggestion: nearestCommonFile(citation.filePath),
+          verificationSource: 'workspace_fs',
+          line: citation.line,
+          ...(citation.endLine !== undefined ? { endLine: citation.endLine } : {}),
+          reason: 'file_missing',
+        })
+        continue
+      }
+      const lineCount = countGroundingFileLines(existing)
+      if (lineCount === null) {
+        rawUnsupported.push({
+          refType: 'file_line',
+          rawReference: citation.rawReference,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: 'workspace_fs',
+          line: citation.line,
+          ...(citation.endLine !== undefined ? { endLine: citation.endLine } : {}),
+          reason: 'file_unreadable',
+        })
+        continue
+      }
+      const endLine = citation.endLine ?? citation.line
+      const valid = citation.line >= 1 && endLine >= citation.line && endLine <= lineCount
+      if (valid) {
+        rawVerified.push({
+          refType: 'file_line',
+          rawReference: citation.rawReference,
+          exists: true,
+          closestValidSuggestion: null,
+          verificationSource: 'workspace_fs',
+          line: citation.line,
+          ...(citation.endLine !== undefined ? { endLine: citation.endLine } : {}),
+          lineCount,
+        })
+      } else {
+        rawUnsupported.push({
+          refType: 'file_line',
+          rawReference: citation.rawReference,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: 'workspace_fs',
+          line: citation.line,
+          ...(citation.endLine !== undefined ? { endLine: citation.endLine } : {}),
+          lineCount,
+          reason: 'line_out_of_range',
         })
       }
     }
@@ -1233,7 +1472,7 @@ export class AgentEfficiencyHubStore {
     for (const toolName of extractedTools) {
       const exists = registeredToolSet.has(toolName) || toolName.startsWith('agent_efficiency_')
       if (exists) {
-        verifiedReferences.push({
+        rawVerified.push({
           refType: 'mcp_tool',
           rawReference: toolName,
           exists: true,
@@ -1250,7 +1489,7 @@ export class AgentEfficiencyHubStore {
             bestTool = cand
           }
         }
-        hallucinatedReferences.push({
+        rawHallucinated.push({
           refType: 'mcp_tool',
           rawReference: toolName,
           exists: false,
@@ -1263,7 +1502,7 @@ export class AgentEfficiencyHubStore {
     for (const memKey of extractedKeys) {
       const exists = knownKeySet.has(memKey)
       if (exists) {
-        verifiedReferences.push({
+        rawVerified.push({
           refType: 'memory_or_vault_key',
           rawReference: memKey,
           exists: true,
@@ -1280,7 +1519,7 @@ export class AgentEfficiencyHubStore {
             bestKey = cand
           }
         }
-        hallucinatedReferences.push({
+        rawHallucinated.push({
           refType: 'memory_or_vault_key',
           rawReference: memKey,
           exists: false,
@@ -1290,14 +1529,402 @@ export class AgentEfficiencyHubStore {
       }
     }
 
-    const totalReferencesChecked = verifiedReferences.length + hallucinatedReferences.length
-    const groundingScorePct =
-      totalReferencesChecked > 0 ? Math.round((verifiedReferences.length / totalReferencesChecked) * 100) : 100
-    const isSafeToPublish = hallucinatedReferences.length === 0
+    // Collect URL sources: explicit turn URLs (web results), local artifacts and
+    // recent http/web fetch trace events. Absent or failed sources are reported
+    // as unavailable instead of being treated as verified.
+    const explicitSourceUrlsProvided = Array.isArray(input.explicitSourceUrls)
+    const explicitUrls = new Set<string>()
+    for (const rawUrl of input.explicitSourceUrls ?? []) {
+      const url = normalizeGroundingUrl(rawUrl)
+      if (url) explicitUrls.add(url)
+    }
+    const artifactUrls = new Set<string>()
+    const artifactIdsFound = new Set<string>()
+    let artifactCoverage: GroundingSourceCoverage = {
+      source: 'artifact',
+      available: false,
+      itemsScanned: 0,
+      urlsFound: 0,
+      idsFound: 0,
+    }
+    if (deps.artifacts) {
+      try {
+        const records = await deps.artifacts.list({ limit: GROUNDING_MAX_ARTIFACTS })
+        for (const record of records) {
+          artifactIdsFound.add(record.id)
+          collectGroundingUrls(record.argsPreview, artifactUrls)
+          collectGroundingUrls(record.previewHead, artifactUrls)
+          collectGroundingUrls(record.previewTail, artifactUrls)
+          try {
+            const full = await deps.artifacts.readFull(record.id)
+            if (full) {
+              collectGroundingUrls(full.content.slice(0, GROUNDING_MAX_ARTIFACT_SCAN_CHARS), artifactUrls)
+            }
+          } catch {
+            // An unreadable artifact stays indexed but contributes no URLs.
+          }
+        }
+        artifactCoverage = {
+          source: 'artifact',
+          available: true,
+          itemsScanned: records.length,
+          urlsFound: artifactUrls.size,
+          idsFound: artifactIdsFound.size,
+        }
+      } catch {
+        artifactCoverage = { source: 'artifact', available: false, itemsScanned: 0, urlsFound: 0, idsFound: 0 }
+      }
+    }
 
-    const summary = isSafeToPublish
-      ? `All references (${verifiedReferences.length}/${totalReferencesChecked}) were confirmed in the workspace and the MCP registries.`
-      : `Detected ${hallucinatedReferences.length} invented references (${hallucinatedReferences.map((h) => `"${h.rawReference}" -> did you mean "${h.closestValidSuggestion}"?`).join('; ')}).`
+    const traceUrls = new Set<string>()
+    let traceCoverage: GroundingSourceCoverage = {
+      source: 'http_trace',
+      available: false,
+      itemsScanned: 0,
+      urlsFound: 0,
+      idsFound: 0,
+    }
+    if (deps.traces) {
+      try {
+        const events = await deps.traces.read({ limit: GROUNDING_MAX_TRACES })
+        const relevant = events.filter((event) => event.tool === 'http_request' || event.tool === 'web_fetch')
+        for (const event of relevant) {
+          collectGroundingUrls(event.args ?? '', traceUrls)
+          if (event.meta) {
+            try {
+              collectGroundingUrls(JSON.stringify(event.meta), traceUrls)
+            } catch {
+              // Ignore malformed trace metadata.
+            }
+          }
+        }
+        traceCoverage = {
+          source: 'http_trace',
+          available: true,
+          itemsScanned: relevant.length,
+          urlsFound: traceUrls.size,
+          idsFound: 0,
+        }
+      } catch {
+        traceCoverage = { source: 'http_trace', available: false, itemsScanned: 0, urlsFound: 0, idsFound: 0 }
+      }
+    }
+
+    const urlSourceLabels = new Map<string, string[]>()
+    const addUrlSource = (url: string, label: string): void => {
+      const labels = urlSourceLabels.get(url) ?? []
+      if (!labels.includes(label)) labels.push(label)
+      urlSourceLabels.set(url, labels)
+    }
+    for (const url of explicitUrls) addUrlSource(url, 'explicitSourceUrls')
+    for (const url of artifactUrls) addUrlSource(url, 'artifact_store')
+    for (const url of traceUrls) addUrlSource(url, 'http_trace')
+
+    const draftUrls = new Set<string>()
+    collectGroundingUrls(input.draftText, draftUrls, GROUNDING_MAX_ITEMS)
+    const availableUrlSources = [
+      explicitSourceUrlsProvided ? 'explicitSourceUrls' : null,
+      artifactCoverage.available ? 'artifact_store' : null,
+      traceCoverage.available ? 'http_trace' : null,
+    ].filter((label): label is string => label !== null)
+    const missingUrlSources = [
+      explicitSourceUrlsProvided ? null : 'explicitSourceUrls',
+      artifactCoverage.available ? null : 'artifact_store',
+      traceCoverage.available ? null : 'http_trace',
+    ].filter((label): label is string => label !== null)
+    const urlSourcesComplete =
+      explicitSourceUrlsProvided || (artifactCoverage.available && traceCoverage.available)
+    for (const url of draftUrls) {
+      const matched = urlSourceLabels.get(url)
+      if (matched && matched.length > 0) {
+        rawVerified.push({
+          refType: 'url',
+          rawReference: url,
+          exists: true,
+          closestValidSuggestion: null,
+          verificationSource: matched.join('+'),
+        })
+      } else if (availableUrlSources.length === 0) {
+        rawUnverifiable.push({
+          refType: 'url',
+          rawReference: url,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: 'unavailable',
+          reason: 'url_sources_unavailable',
+        })
+      } else if (urlSourcesComplete) {
+        rawUnsupported.push({
+          refType: 'url',
+          rawReference: url,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: availableUrlSources.join('+'),
+          reason: 'url_not_in_turn_sources',
+        })
+      } else {
+        rawUnverifiable.push({
+          refType: 'url',
+          rawReference: url,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: `checked:${availableUrlSources.join('+')}`,
+          reason: `url_not_found_in_available_sources; unavailable:${missingUrlSources.join('+')}`,
+        })
+      }
+    }
+
+    const outcomeIds = new Set<string>()
+    const testRunIds = new Set<string>()
+    let outcomeCoverage: GroundingSourceCoverage = {
+      source: 'outcome_ledger',
+      available: false,
+      itemsScanned: 0,
+      urlsFound: 0,
+      idsFound: 0,
+    }
+    if (deps.outcomes) {
+      try {
+        const { records } = await deps.outcomes.all()
+        for (const record of records) {
+          outcomeIds.add(record.id)
+          if (typeof record.evidence?.runId === 'string' && record.evidence.runId) {
+            testRunIds.add(record.evidence.runId)
+          }
+        }
+        outcomeCoverage = {
+          source: 'outcome_ledger',
+          available: true,
+          itemsScanned: records.length,
+          urlsFound: 0,
+          idsFound: outcomeIds.size + testRunIds.size,
+        }
+      } catch {
+        outcomeCoverage = { source: 'outcome_ledger', available: false, itemsScanned: 0, urlsFound: 0, idsFound: 0 }
+      }
+    }
+
+    const idSearchText = input.draftText.replace(new RegExp(GROUNDING_URL_PATTERN.source, 'gi'), ' ')
+    const extractIds = (pattern: RegExp): string[] => {
+      const found = new Set<string>()
+      for (const match of idSearchText.matchAll(pattern)) {
+        const value = match[0]
+        if (found.has(value)) continue
+        found.add(value)
+        if (found.size >= GROUNDING_MAX_ITEMS) break
+      }
+      return [...found]
+    }
+    const draftOutcomeIds = extractIds(/\bout_[A-Za-z0-9]{4,40}\b/g)
+    const draftRunIds = extractIds(/\btrun_[A-Za-z0-9_]{4,60}\b/g)
+    const draftArtifactIds = extractIds(/\bart_[A-Za-z0-9]{4,40}\b/g)
+
+    for (const outcomeId of draftOutcomeIds) {
+      if (!outcomeCoverage.available) {
+        rawUnverifiable.push({
+          refType: 'outcome_id',
+          rawReference: outcomeId,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: 'unavailable:outcome_ledger',
+          reason: 'outcome_ledger_unavailable',
+        })
+      } else if (outcomeIds.has(outcomeId)) {
+        rawVerified.push({
+          refType: 'outcome_id',
+          rawReference: outcomeId,
+          exists: true,
+          closestValidSuggestion: null,
+          verificationSource: 'outcome_ledger',
+        })
+      } else {
+        rawUnsupported.push({
+          refType: 'outcome_id',
+          rawReference: outcomeId,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: 'outcome_ledger',
+          reason: 'outcome_id_not_found',
+        })
+      }
+    }
+
+    for (const runId of draftRunIds) {
+      if (!outcomeCoverage.available) {
+        rawUnverifiable.push({
+          refType: 'test_run_id',
+          rawReference: runId,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: 'unavailable:outcome_ledger',
+          reason: 'outcome_ledger_unavailable',
+        })
+      } else if (testRunIds.has(runId)) {
+        rawVerified.push({
+          refType: 'test_run_id',
+          rawReference: runId,
+          exists: true,
+          closestValidSuggestion: null,
+          verificationSource: 'outcome_ledger',
+        })
+      } else {
+        rawUnsupported.push({
+          refType: 'test_run_id',
+          rawReference: runId,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: 'outcome_ledger',
+          reason: 'test_run_id_not_found',
+        })
+      }
+    }
+
+    for (const artifactId of draftArtifactIds) {
+      if (!artifactCoverage.available || !deps.artifacts) {
+        rawUnverifiable.push({
+          refType: 'artifact_id',
+          rawReference: artifactId,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: 'unavailable:artifact_store',
+          reason: 'artifact_store_unavailable',
+        })
+        continue
+      }
+      let found = false
+      try {
+        found = (await deps.artifacts.get(artifactId)) !== null
+      } catch {
+        found = false
+      }
+      if (found) {
+        rawVerified.push({
+          refType: 'artifact_id',
+          rawReference: artifactId,
+          exists: true,
+          closestValidSuggestion: null,
+          verificationSource: 'artifact_store',
+        })
+      } else {
+        rawUnsupported.push({
+          refType: 'artifact_id',
+          rawReference: artifactId,
+          exists: false,
+          closestValidSuggestion: null,
+          verificationSource: 'artifact_store',
+          reason: 'artifact_id_not_found',
+        })
+      }
+    }
+
+    const supportValues = rawVerified.map((ref) => ref.rawReference)
+    const rawUnsupportedSentences: GroundingUnsupportedSentence[] = []
+    let sentencesDropped = false
+    for (const sentence of splitGroundingSentences(input.draftText)) {
+      if (supportValues.some((value) => sentenceContainsGroundingReference(sentence, value))) continue
+      if (rawUnsupportedSentences.length >= GROUNDING_MAX_SENTENCES) {
+        sentencesDropped = true
+        continue
+      }
+      const quoted = quoteGroundingSentence(sentence)
+      rawUnsupportedSentences.push({
+        sentence: quoted.sentence,
+        status: 'unsupported',
+        reason: 'no_verified_reference_in_turn_sources',
+        ...(quoted.truncated ? { truncated: true } : {}),
+      })
+    }
+
+    let truncated = sentencesDropped
+    const capItems = (items: GroundingReferenceCheck[]): GroundingReferenceCheck[] => {
+      if (items.length <= GROUNDING_MAX_ITEMS) return items
+      truncated = true
+      return items.slice(0, GROUNDING_MAX_ITEMS)
+    }
+    const verifiedReferences = capItems(rawVerified)
+    const hallucinatedReferences = capItems(rawHallucinated)
+    const unsupportedReferences = capItems(rawUnsupported)
+    const unverifiableReferences = capItems(rawUnverifiable)
+    const unsupportedSentences = rawUnsupportedSentences
+    const unsupportedCount = unsupportedReferences.length + unsupportedSentences.length
+    const unverifiableCount = unverifiableReferences.length
+    const totalReferencesChecked =
+      verifiedReferences.length +
+      hallucinatedReferences.length +
+      unsupportedReferences.length +
+      unverifiableReferences.length
+    const groundingScorePct =
+      totalReferencesChecked > 0
+        ? Math.round((verifiedReferences.length / totalReferencesChecked) * 100)
+        : unsupportedSentences.length > 0
+          ? 0
+          : 100
+    const isSafeToPublish =
+      hallucinatedReferences.length === 0 &&
+      unsupportedCount === 0 &&
+      unverifiableCount === 0 &&
+      !truncated
+
+    const capList = (values: string[], max = 5): string =>
+      values.length > max ? `${values.slice(0, max).join('; ')}; +${values.length - max} more` : values.join('; ')
+    const issues: string[] = []
+    if (hallucinatedReferences.length > 0) {
+      const items = hallucinatedReferences.map(
+        (h) => `"${h.rawReference}" -> did you mean "${h.closestValidSuggestion}"?`,
+      )
+      issues.push(`Detected ${hallucinatedReferences.length} invented references (${capList(items)}).`)
+    }
+    if (unsupportedReferences.length > 0) {
+      issues.push(
+        `Unsupported references (${unsupportedReferences.length}): ${capList(
+          unsupportedReferences.map((item) => `"${item.rawReference}" (${item.reason ?? 'not_found'})`),
+        )}.`,
+      )
+    }
+    if (unverifiableReferences.length > 0) {
+      issues.push(
+        `Unverifiable references (${unverifiableReferences.length}): ${capList(
+          unverifiableReferences.map((item) => `"${item.rawReference}" (${item.reason ?? 'source_unavailable'})`),
+        )}.`,
+      )
+    }
+    if (unsupportedSentences.length > 0) {
+      issues.push(
+        `Unsupported sentences (${unsupportedSentences.length}): ${capList(
+          unsupportedSentences.map((item) => `"${item.sentence}"`),
+        )}.`,
+      )
+    }
+    if (truncated) {
+      issues.push(
+        `Report lists are capped at ${GROUNDING_MAX_ITEMS} references and ${GROUNDING_MAX_SENTENCES} sentences.`,
+      )
+    }
+    const legacyOnlyVerified = verifiedReferences.every(
+      (ref) =>
+        ref.refType === 'file_path' ||
+        ref.refType === 'mcp_tool' ||
+        ref.refType === 'memory_or_vault_key',
+    )
+    const summary =
+      issues.length > 0
+        ? issues.join(' ')
+        : legacyOnlyVerified
+          ? `All references (${verifiedReferences.length}/${totalReferencesChecked}) were confirmed in the workspace and the MCP registries.`
+          : `All references (${verifiedReferences.length}/${totalReferencesChecked}) were confirmed in the workspace, MCP registries and turn sources.`
+
+    const sourceCoverage: GroundingSourceCoverage[] = [
+      artifactCoverage,
+      traceCoverage,
+      {
+        source: 'web_result',
+        available: explicitSourceUrlsProvided,
+        itemsScanned: input.explicitSourceUrls?.length ?? 0,
+        urlsFound: explicitUrls.size,
+        idsFound: 0,
+      },
+      outcomeCoverage,
+    ]
 
     const report: GroundingVerificationReport = {
       id: `ground_${Date.now().toString(36)}`,
@@ -1305,19 +1932,27 @@ export class AgentEfficiencyHubStore {
       totalReferencesChecked,
       verifiedCount: verifiedReferences.length,
       hallucinatedCount: hallucinatedReferences.length,
+      unsupportedCount,
+      unverifiableCount,
       isSafeToPublish,
       verifiedReferences,
       hallucinatedReferences,
+      unsupportedReferences,
+      unsupportedSentences,
+      unverifiableReferences,
+      sourceCoverage,
+      truncated,
       summary,
       createdAt: new Date().toISOString(),
     }
 
     this.state.recentGroundingReports = [report, ...this.state.recentGroundingReports].slice(0, 20)
-    this.bumpPillarStat(
-      'anti_hallucination_grounding',
-      hallucinatedReferences.length * 950 + 250,
-      hallucinatedReferences.length,
-    )
+    const issueCount =
+      hallucinatedReferences.length +
+      unsupportedReferences.length +
+      unverifiableReferences.length +
+      unsupportedSentences.length
+    this.bumpPillarStat('anti_hallucination_grounding', issueCount * 950 + 250, issueCount)
     await this.persist()
     return report
   }
@@ -1857,10 +2492,10 @@ export class AgentEfficiencyHubStore {
         mcpToolName: 'agent_efficiency_verify_grounding',
         apiEndpoint: 'POST /api/agent-efficiency/verify-grounding',
         agentPainPoint:
-          'LLM models can cite a nonexistent file path, an invented MCP tool name or a nonexistent memory key in a plan or report.',
+          'LLM models can cite an invented file path, an out-of-range line, a URL that was never given to the turn, a missing outcome id or an unsupported sentence in a report.',
         implementedMechanism:
-          'Text scanner that extracts paths, tool names and memory keys, verifies that they exist and suggests the closest existing entity (Levenshtein).',
-        measurableImpact: 'Removes path and tool hallucinations before a report is published or a plan runs.',
+          'Deterministic scanner for paths, path:line ranges, tool names, memory keys, URLs from explicit turn sources or local artifacts/http/web traces, outcome/test-run/artifact ids and unsupported sentences, with Levenshtein suggestions and truthful source coverage for missing stores.',
+        measurableImpact: 'Removes invented references and unsupported sentences before a report is published or a plan runs.',
         ...stat('anti_hallucination_grounding'),
         status: 'active_enforced',
       },

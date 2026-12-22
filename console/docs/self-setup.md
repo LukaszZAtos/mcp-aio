@@ -180,7 +180,7 @@ Sources (read 2026-12-21):
 - [datamcp.app: MCP server tools not showing](https://datamcp.app/blog/mcp-server-tools-not-showing) (2026-12-20): cached or dropped tool lists, schema failures and deferred loading that hides listed tools.
 - [AutoGPT PR #18419](https://github.com/Significant-Gravitas/AutoGPT/pull/18419) (2026-12-20): a host saw only the first 100 entries of a 275-entry list.
 
-## Which profile to connect (R447, measured 2026-12-21)
+## Which profile to connect (R447, measured 2026-12-22)
 
 **Every tool the host lists is paid for before the first question.** The host
 loads the whole `tools/list` into the model context before the conversation
@@ -193,11 +193,11 @@ fits the job:
 | `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41155 | 10289 | 4003 |
 | `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 72742 | 18186 | 7440 |
 | `orchestrator` | Multi-step work across tasks and agents | 57 | 1 | 116674 | 29169 | 11206 |
-| `research` | Research: search, RAG, web and sources | 180 | 1 | 307954 | 76989 | 37407 |
-| `ops` | Operations, hosting and governance | 227 | 1 | 389522 | 97381 | 46105 |
-| `full` | Only when a host really needs everything | 384 | 1 | 659170 | 164793 | 76969 |
+| `research` | Research: search, RAG, web and sources | 180 | 1 | 308184 | 77046 | 37405 |
+| `ops` | Operations, hosting and governance | 227 | 1 | 389752 | 97438 | 46103 |
+| `full` | Only when a host really needs everything | 384 | 1 | 659400 | 164850 | 76967 |
 
-Numbers are measured from the real `/mcp` `tools/list` on 2026-12-21; token
+Numbers are measured from the real `/mcp` `tools/list` on 2026-12-22; token
 estimate is `ceil(jsonChars / 4)`. Reproduce with
 `cd console && npx tsx scripts/profile-token-cost.mts --write` (all seven
 profiles) or print one profile with the profile flag

@@ -19,6 +19,7 @@ import type { McpValueBoosterStore } from '../store/mcp-value-booster.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { OptimizationJournalStore, SkillOptimizationCategory } from '../store/optimization-journal.js'
 import type { OrchestratorStore } from '../store/orchestrator.js'
+import type { OutcomeStore } from '../store/outcomes.js'
 import type { AgentPatternAnalyzerStore } from '../store/pattern-analyzer.js'
 import type { PolicyStore } from '../store/policies.js'
 import type { GlobalResourceGovernor } from '../store/resource-governor.js'
@@ -79,6 +80,7 @@ export function registerOptimizationJournalTools(
     guardianOperator: () => boolean
     healthGuardian?: AgentHealthGuardianStore
     efficiencyHub?: AgentEfficiencyHubStore
+    outcomes?: OutcomeStore
     dojoMultimodalDrift?: DojoMultimodalDriftStore
     sweeperPrioritizer?: SweeperAndPrioritizerStore
     complianceBrainstorming?: ComplianceAndBrainstormingStore
@@ -2254,14 +2256,19 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_efficiency_verify_grounding',
     {
-      title: 'Verify file paths, MCP tool names, and memory keys against hallucinations (#6)',
+      title: 'Verify draft citations, line ranges, URLs, outcome ids and unsupported sentences (#6)',
       description:
-        'Scan an agent draft plan or report for mentioned file paths, MCP tools, and memory/vault keys, verify their physical existence, and return closest valid suggestions for any hallucinated reference.',
+        'Verify draft citations against real sources: file paths and path:line ranges, MCP tool names, memory/vault keys, URLs from turn sources, outcome/test-run/artifact ids, and unsupported sentences quoted. Uses workspace files, explicit source URLs, recent artifacts and http/web fetch traces, and the outcome ledger; reports unavailable source types instead of passing them.',
       inputSchema: z.object({
         draftText: z.string().min(1).max(20_000),
         explicitFilePaths: z.array(z.string().max(300)).optional(),
         explicitToolNames: z.array(z.string().max(140)).optional(),
         explicitMemoryKeys: z.array(z.string().max(200)).optional(),
+        explicitSourceUrls: z
+          .array(z.string().max(2000))
+          .max(50)
+          .optional()
+          .describe('URLs given to this turn (web results or prompt sources).'),
       }),
       annotations: {
         readOnlyHint: true,
@@ -2280,6 +2287,9 @@ export function registerOptimizationJournalTools(
             cfg: deps.config,
             memory: deps.memory,
             knowledgeVault: deps.knowledgeVault,
+            outcomes: deps.outcomes,
+            artifacts: deps.artifacts,
+            traces: deps.traces,
           },
           args,
         )

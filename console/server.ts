@@ -12478,6 +12478,7 @@ export async function createMcpAioApp(
       explicitFilePaths: z.array(z.string().max(300)).optional(),
       explicitToolNames: z.array(z.string().max(140)).optional(),
       explicitMemoryKeys: z.array(z.string().max(200)).optional(),
+      explicitSourceUrls: z.array(z.string().max(2000)).max(50).optional(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -12490,6 +12491,9 @@ export async function createMcpAioApp(
           cfg: stores.config,
           memory: stores.memory,
           knowledgeVault: stores.knowledgeVault,
+          outcomes: new OutcomeStore(stores.config.outcomesFile),
+          artifacts: stores.artifacts,
+          traces: stores.traces,
         },
         parsed.data,
       )
