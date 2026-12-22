@@ -90,6 +90,7 @@ const CORE_OVERRIDES: Record<string, string> = {
   code_mode_exec: 'Run several MCP tool calls in one code-mode turn and return selected fields.',
   submit_feedback: 'Report a blocked task, missing capability, bug or unclear documentation.',
   mcp_bridge_audit: 'Audit bridged upstreams read-only: pinned hashes, fresh or stale cached tools/list, poisoning risks and changed, added or removed tools.',
+  package_verify: 'Verify package names via fixed npm or PyPI registry metadata; reports only, never installs, writes or refuses (policy gate decides).',
 }
 
 /**
@@ -123,6 +124,10 @@ const META_GUIDANCE: Record<string, { when: string; alt: string }> = {
   mcp_bridge_audit: {
     when: 'you need drift or injection review of bridged upstreams',
     alt: 'not to repin or remove them (use mcp_bridge_repin after review)',
+  },
+  package_verify: {
+    when: 'you need to check package names before installing',
+    alt: 'not other tasks (use web_fetch for a known URL)',
   },
 }
 

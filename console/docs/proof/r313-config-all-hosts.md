@@ -1,7 +1,7 @@
 # R313 — one-command setup for every documented host (proof)
 
 Date: 2026-12-19. Base: `main` after `git pull --rebase origin main` at
-`97091a13`. Version stays 0.1.72; 387 tools in 52 groups, 88 test suites, 7
+`97091a13`. Version stays 0.1.72; 388 tools in 52 groups, 88 test suites, 7
 client profiles, 20 hosts, 6 languages. No server behaviour, host list,
 threshold, conformance baseline, site or console UI change. `runtime.ts`, git
 tools, console routes, workflows, `context-cost-check.mts` and frozen probe
@@ -113,7 +113,7 @@ hostCoverage: {"hosts":20,"configEntries":20,"docPages":20,"missingConfig":[],"m
 - `cd console && npm run lint` -> exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171
   links, claims and reference counts unchanged).
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 387
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 388
   tools in 52 groups, 88 suites, 7 profiles).
 - `cd console && npm run security:scan` -> exit 0: `high=0 medium=90 files=325
   packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0

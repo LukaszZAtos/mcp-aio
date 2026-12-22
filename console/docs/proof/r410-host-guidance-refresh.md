@@ -3,7 +3,7 @@
 Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). No publish, tag or force
 push. No deploy workflow, release keys, site, console UI, auto-update or
-federation code was changed. 387 tools in 52 groups, 88 suites, 7 client
+federation code was changed. 388 tools in 52 groups, 88 suites, 7 client
 profiles, 20 hosts and all gates/thresholds stay unchanged. The request calls
 this round-36 item T133; the task table records T133 as R405, so this proof
 uses the requested R410 number without changing the task table id.
@@ -131,7 +131,7 @@ Focused check: `cd console && npx tsx tests/host-smoke.test.ts` - exit 0
 | `cd console && npm run build` | exit 0 |
 | `cd console && npm run i18n:gate` | exit 0 |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 |
-| `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 387 tools / 52 groups, 20 hosts, 88 suites, 7 profiles |
+| `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 388 tools / 52 groups, 20 hosts, 88 suites, 7 profiles |
 | `cd console && npm run verify:generated` | exit 0, 11/11 artifacts fresh |
 | `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=385 packages=391 poisoningTools=382 surfacePin=match surfaceManifest=match |
 | `cd console && npm test` | exit 0; 88 suites (CI result below) |

@@ -1,7 +1,7 @@
 # R243 proof: R225 context optimizer -> R226 Continuous Improvement
 
 Base: `main` after R225 (`a252fc9c`). Version stays 0.1.72; no new MCP tools
-(387 tools, 52 groups, 88 suites, 7 profiles), no threshold, frozen set, limit
+(388 tools, 52 groups, 88 suites, 7 profiles), no threshold, frozen set, limit
 or ranking change, no `src/` change, no publish or tag.
 
 ## What was connected
@@ -91,7 +91,7 @@ Run on the final tree after rebase onto `origin/main` (`481fe10c`):
   packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
   poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
   surfaceManifest=match`; report regenerated
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (387 tools in 52
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (388 tools in 52
   groups, 88 suites, 7 profiles, version 0.1.72, local checkout)
 - `agent-env-mcp-server` `npm run verify:docs`: exit 0 (29 files, 171 links,
   console catalogue agrees)

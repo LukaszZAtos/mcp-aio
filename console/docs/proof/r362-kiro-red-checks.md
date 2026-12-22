@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Base: `main` at `59316a21` after `git pull --rebase origin
 main` and before the commit (including parallel commits through `82277836` and
-`59316a21`). Version stays `0.1.72`; 387 tools in 52 groups, 88 suites,
+`59316a21`). Version stays `0.1.72`; 388 tools in 52 groups, 88 suites,
 7 profiles, prefix hashes and all thresholds are unchanged. No new MCP tool, no
 publish, no tag and no force push.
 
@@ -31,7 +31,7 @@ generated artifacts are fresh on the current tree.
 | `npm run lint` (console `tsc --noEmit`) | Green | PASS (exit 0) | exit 0 | — |
 | `npm run build` (console) | Green | PASS (exit 0; `server.mjs=2284.8KiB`, `stdio.mjs=5207.0KiB`) | exit 0 | — |
 | `verify:docs` (`agent-env-mcp-server`) | Green | PASS: every link resolves, every anchor exists, every number matches the registry, the console catalogue agrees with its registry, unpublished versions stay unpublished | exit 0 | — |
-| `check:facts` (`MCP_AIO_DIR=. node scripts/check-facts.mjs`) | Green | PASS: `facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`; `catalog 387 tools in 52 groups`; `output cap 24000` | exit 0 | — |
+| `check:facts` (`MCP_AIO_DIR=. node scripts/check-facts.mjs`) | Green | PASS: `facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`; `catalog 388 tools in 52 groups`; `output cap 24000` | exit 0 | — |
 | `security:scan` (console) | Green | PASS (exit 0; `high=0 medium=104 files=360 packages=391`, surface pin/manifest match, report unchanged) | exit 0; high=0; report matches | — |
 | context `--check` (`cd console && npx tsx scripts/context-cost-check.mts --check`) | Green | PASS: `116 USD figures in console/docs/context-cost-model.md match 59 recomputed values within $0.01` | exit 0 | — |
 
@@ -74,7 +74,7 @@ Docs, facts and context:
 
 ```
 Every link resolves, every anchor exists, every number matches the registry, the console catalogue agrees with its own registry and every unpublished version is still unpublished.
-facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)
+facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)
 PASS context cost check: 116 USD figures in .../console/docs/context-cost-model.md match 59 recomputed values within $0.01
 ```
 

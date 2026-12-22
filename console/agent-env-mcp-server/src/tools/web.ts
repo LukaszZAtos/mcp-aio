@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { extractLinks, extractTitle, htmlToText, normalizeUrl } from '../browser/engine.js'
 import type { Config } from '../config.js'
+import { verifyPackages } from '../lib/package-verify.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
 import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError } from '../lib/ssrf.js'
 import { runWithSsrfLocalTest } from '../lib/ssrf-test-hook.js'
@@ -67,6 +68,44 @@ export function registerWebTools(server: McpServer, config: Config): void {
             'The response body is capped at 5 MiB (5,242,880 bytes) while streaming. Fetch a smaller resource, or use range/pagination when the server supports it.',
           )
         }
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'package_verify',
+    {
+      title: 'Verify package names in npm or PyPI before installing',
+      description:
+        'Check npm or PyPI registry metadata for package names; reports only and never installs, writes or refuses (the policy gate decides).',
+      inputSchema: z.object({
+        packages: z
+          .array(z.string().min(1).max(214))
+          .min(1)
+          .max(10)
+          .describe('One or more package names (at most 10) to verify in the registry.'),
+        ecosystem: z.enum(['npm', 'pypi']).describe('Registry to query: npm or pypi.'),
+        version: z
+          .string()
+          .min(1)
+          .max(128)
+          .optional()
+          .describe('Optional expected version to compare with the registry latest version.'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        const result = await verifyPackages(
+          { packages: args.packages, ecosystem: args.ecosystem, ...(args.version ? { version: args.version } : {}) },
+          {
+            timeoutMs: config.fetchTimeoutMs,
+            userAgent: `${config.name}/${config.version} package_verify`,
+          },
+        )
+        return withResultLimit(okJson(result), 120_000)
+      } catch (error) {
         return fail(describeError(error))
       }
     },

@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Base: `main` at `ae22630f` (includes the R-number reconciliation
 commit `290f1dbf` and concurrent upstream commits through R333; product version
-unchanged: `0.1.72`, 387 tools in 52 groups, 88 suites, 7 client profiles). No new dependency, no new MCP tool, no tool-schema change, no
+unchanged: `0.1.72`, 388 tools in 52 groups, 88 suites, 7 client profiles). No new dependency, no new MCP tool, no tool-schema change, no
 version bump and no threshold moved. D35 was approved as option A: cap the
 streaming response body at **5 MiB (5,242,880 bytes)**; the existing 64 KiB
 request/form cap and every other published threshold stay unchanged.
@@ -93,16 +93,16 @@ path decompresses a response, so an encoded payload cannot expand past the cap.
 - `npm run lint` — exit 0 (`tsc --noEmit`).
 - `verify:docs` — exit 0 (links, claims, task-loop labels and proof keys pass;
   R335/T95 is mapped in `console/docs/continuous-improvement-tasks.json`).
-- `check:facts` — exit 0 (`facts match: 0.1.72 with 387 tools in 52 groups,
+- `check:facts` — exit 0 (`facts match: 0.1.72 with 388 tools in 52 groups,
   88 test suites, 7 client profiles`).
 - `npm run security:scan` — refreshed the scan report: high findings stay 0,
   medium 92, 332 source files / 178,856 lines, 108 `fetch(` sites, 391 lockfile
-  packages, poisoning 387 tools / 6 skills / 0 blocking; no new dependency,
+  packages, poisoning 388 tools / 6 skills / 0 blocking; no new dependency,
   no new tool.
 
 ## 5. Published guarantees
 
-- Tool surface: **387 tools in 52 groups**; no `registerTool` added or changed;
+- Tool surface: **388 tools in 52 groups**; no `registerTool` added or changed;
   tool schemas, order, descriptions and the 7 prefix hashes are unchanged.
 - Existing thresholds unchanged: 675 ms startup limit, p95 limit/regression,
   1 MiB JSON / 64 KiB form request caps, 512,000-byte `webMaxBytes`, 24,000

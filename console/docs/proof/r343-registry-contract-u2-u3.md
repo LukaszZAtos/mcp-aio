@@ -1,7 +1,7 @@
 # R343: close U2 and U3 from the registry hosted-probe contract
 
 Date: 2026-12-19. Scope: offline only. No network in any test, no live registry
-call, no new tool or tool count change (387 tools / 52 groups), no new
+call, no new tool or tool count change (388 tools / 52 groups), no new
 dependency, no version bump, no publish, no tag and no threshold or workflow
 change. The suite count stays 88; the contract rows remain in
 `console/tests/server-card.test.ts` (suite 82).
@@ -84,7 +84,7 @@ After-fix runs on 2026-12-19:
 - `cd console && npm test` — exit 0 (88 suites).
 - `cd console && npm run lint` — exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0.
-- `npm run check:facts` — exit 0 (0.1.72, 387 tools / 52 groups, 88 suites,
+- `npm run check:facts` — exit 0 (0.1.72, 388 tools / 52 groups, 88 suites,
   7 profiles).
 - `cd console && npm run verify:generated` — exit 0 (6/6 fresh after the
   security scan refresh).

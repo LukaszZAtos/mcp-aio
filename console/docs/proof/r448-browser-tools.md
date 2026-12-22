@@ -62,14 +62,14 @@ budget change, and the site copy is left for the site chat as requested.
 - Regenerated artifacts:
   - `console/docs/proof-agent-ux/tools-snapshot.json` (full 385);
   - `src/profile-token-cost.generated.json` and
-    `console/docs/profile-token-cost.md` (full: 387 tools, 659,170 chars,
+    `console/docs/profile-token-cost.md` (full: 388 tools, 659,170 chars,
     164,793 estimated tokens);
   - `console/scripts/context-cost-prefix-hashes.json` and
     `console/docs/context-cost-model.md` / `console/docs/tool-discovery.md` /
     `README.md` profile table (full: 385 entries, 659,186 bytes, 188,786 r50k
     tokens, snapshot estimate 134,335);
   - `console/docs/capability-map.md`, `console/docs/host-schema-scan.md`
-    (387 tools, 26 `propertyNames`, 29 `anyOf`, depth 9, max 4,616 bytes);
+    (388 tools, 26 `propertyNames`, 29 `anyOf`, depth 9, max 4,616 bytes);
   - `console/surface-pin.json` and security scan report
     (`poisoningTools=385`, `surfacePin=match`, `surfaceManifest=match`,
     high=0);
@@ -78,7 +78,7 @@ budget change, and the site copy is left for the site chat as requested.
     `src/cost-data.ts`, `src/calculator-evidence.generated.ts`,
     `src/accuracy-data.ts`, `src/learning-data.ts`,
     `console/agent-env-mcp-server/src/lib/schema-tokens.generated.ts`,
-    `src/tools-catalog.generated.json` (387 group entries for 385 distinct
+    `src/tools-catalog.generated.json` (388 group entries for 385 distinct
     tools), `src/features.generated.json`, `src/agent-skill.generated.json`,
     `src/troubleshooting.generated.json`, `src/verified.generated.json`,
     `src/i18n/structured-data.generated.ts`, `src/build-id.ts`, and counts in
@@ -113,8 +113,8 @@ budget change, and the site copy is left for the site chat as requested.
 | Browser diagnostics test | `cd console && npx tsx tests/browser-probe.test.ts` | exit 0; `PASS browser diagnostics...` |
 | Full tests | `cd console && npm test` | exit 0; all 88 all-in-one MCP platform test suites passed, including the extended browser diagnostics test |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 387 tools in 52 groups |
-| Facts | `cd mcp-aio && MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 387 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 388 tools in 52 groups |
+| Facts | `cd mcp-aio && MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 388 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; 17/17 fresh after the final security scan |
 | Security scan | `cd console && npm run security:scan` | exit 0; `high=0 medium=114 files=396 packages=391 poisoningTools=385 poisoningSkills=7 surfacePin=match surfaceManifest=match` |
 | Whitespace | `cd mcp-aio && git diff --check` | exit 0 (no output) |
@@ -126,7 +126,7 @@ Manual spot checks on the new code path:
   error entirely offline.
 - `npx tsx scripts/context-cost-check.mts --live --write-hashes` reported all
   7 profiles byte-identical across repeat calls and restart; gateway stays at
-  five entries / 2,554 r50k tokens, full is 387 tools / 188,786 r50k tokens.
+  five entries / 2,554 r50k tokens, full is 388 tools / 188,786 r50k tokens.
 - `npm run surface:pin` reported `tools=385 skills=7 blocking=0 warnings=0`.
 
 ## 4. What the website should say
@@ -150,7 +150,7 @@ does not edit the site copy (the site chat owns it). Suggested wording:
   annotations are honest (`readOnlyHint: true`, `idempotentHint: true`), input
   schemas are strict and bounded, and the tools give a clear
   `No browser session is attached.` error.
-- **Tool count and profile.** 387 tools in 52 groups (up from 382); the two
+- **Tool count and profile.** 388 tools in 52 groups (up from 382); the two
   tools are in the `browser` group and the `full` profile, while `gateway`
   stays at its five entries and version 0.1.75 is unchanged.
 - **Example and score rule.** Show one real trace example with LCP/INP/CLS and

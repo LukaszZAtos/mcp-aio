@@ -4,7 +4,7 @@ Date: 2026-12-19
 Base commit: `c841a1b9` (`main` after R271/T62, R275 and R272/T67; tracked tree clean except R274 changes and untracked `console/p3/`)
 Suite: `@modelcontextprotocol/conformance@0.2.0`, package gitHead `42652fa94e5797dab97380c765564ecb2d4ccbbe`
 Requirements sets: `2026-07-28` and `2025-11-25`
-Facts: console 0.1.72, 387 tools / 52 groups / 88 suites / 7 profiles / 20 hosts; npm `agent-env-mcp-server` 0.2.0 = 88 tools / 22 groups
+Facts: console 0.1.72, 388 tools / 52 groups / 88 suites / 7 profiles / 20 hosts; npm `agent-env-mcp-server` 0.2.0 = 88 tools / 22 groups
 
 ## Baseline file
 
@@ -183,7 +183,7 @@ new baseline YAML, `mcp-conformance.md`, `CHANGELOG.md`, regenerated
 - `cd agent-env-mcp-server && npm run verify:docs` (from repo root, the package
   with the docs script): exit 0.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` from repo root: exit 0
-  (`facts match: 0.1.72`, 387 tools in 52 groups, 88 test suites, 7 profiles;
+  (`facts match: 0.1.72`, 388 tools in 52 groups, 88 test suites, 7 profiles;
   npm package remains 0.2.0 = 88/22).
 - `cd console && npm run security:scan`: exit 0; report content changed only in
   source line counts and audit-helper line references (`files=318`, `high=0`,

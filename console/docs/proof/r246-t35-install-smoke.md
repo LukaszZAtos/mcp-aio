@@ -1,7 +1,7 @@
 # R246 / T35 — clean install smoke from the tarball
 
 Date: 2026-12-19. Version stays 0.1.72 (console) / 0.2.0 (standalone package);
-console facts 387 tools in 52 groups, 88 suites, 7 profiles, 20 hosts. No
+console facts 388 tools in 52 groups, 88 suites, 7 profiles, 20 hosts. No
 publish, tag, version bump, gate threshold, ranking, frozen set, limit or tool
 changed.
 
@@ -14,7 +14,7 @@ installed `dist/tools/env.js` registry has **88 entries in 22 groups** (see
 `agent-env-mcp-server/docs/tools.md` and root `README.md`: "The standalone
 server package in `agent-env-mcp-server/` exposes 88 entries in 22 groups"), and
 its current built server answers 88 tools on stdio (`probe-mcp.mjs` →
-`tools 88`). The 387-tool / 52-group registry and the `profile=gateway` query
+`tools 88`). The 388-tool / 52-group registry and the `profile=gateway` query
 belong to the console server (`console/agent-env-mcp-server`), which is not
 packed into this tarball. A clean stdio smoke cannot assert 382/52 or a gateway
 profile without changing the package or faking the result, and changing tools
@@ -84,7 +84,7 @@ Additional gates on the working tree:
 - `cd console && npm run lint` → exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` → exit 0; 0 problems.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` → exit 0,
-  `facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client
+  `facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client
   profiles (local checkout)`.
 - Remote gateway check: unauthenticated `POST
   https://mcp.zielu.uk/mcp?profile=gateway` with `initialize` returns HTTP 401

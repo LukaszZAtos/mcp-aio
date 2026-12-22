@@ -218,15 +218,15 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   {
     id: 'web-fetch-http',
     category: 'Web fetch and HTTP requests',
-    jobs: 'Fetch a known page, call an HTTP API, download a file',
+    jobs: 'Fetch a known page, call an HTTP API, download a file, verify package names in the npm or PyPI registry',
     // i18n-data:
     keywords: ['web', 'fetch', 'http', 'url', 'download', 'api', 'page', 'request', 'pobierz', 'pobieranie', 'strona', '\u017c\u0105danie', 'zadanie http'],
     // i18n-data-end
-    tools: ['web_fetch', 'http_request'],
+    tools: ['web_fetch', 'http_request', 'package_verify'],
     status: 'full',
     group: 'web',
     source: '../agent-env-mcp-server/src/tools/web.ts',
-    limitation: 'Fetches only URLs supplied by the caller; there is no search index or automatic page discovery.',
+    limitation: 'Fetches caller-supplied URLs with web_fetch/http_request and only fixed npm or PyPI registry metadata with package_verify; there is no search index or automatic page discovery.',
   },
   {
     id: 'web-search',

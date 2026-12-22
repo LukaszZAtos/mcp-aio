@@ -116,8 +116,8 @@ stay 88):
 | Profile report freshness | `cd console && npx tsx scripts/profile-token-cost.mts --check` | exit 0; 7 profiles fresh |
 | Offline artifact/doctor test | `cd console && npx tsx tests/context-ci-hook.test.ts` | exit 0 |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 387 tools in 52 groups |
-| Facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 387 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 388 tools in 52 groups |
+| Facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 388 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
 | Security scan | `cd console && npm run security:scan` | exit 0; `high=0 medium=114 files=391 packages=391`, surface pin and manifest match |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; `16/16 artifacts fresh` including `profile-token-cost` |
 | Full test chain | `cd console && npm test` | exit 0 (`NPMTEST_RC:0`); all suites pass, 88 suites unchanged |

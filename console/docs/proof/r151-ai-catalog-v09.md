@@ -1,6 +1,6 @@
 # R151 proof — AI Catalog v0.9 publisher, version, card digest and Trust Manifest
 
-Date: 2026-12-17. Version stays 0.1.72, 387 tools in 52 groups, 88 suites, no
+Date: 2026-12-17. Version stays 0.1.72, 388 tools in 52 groups, 88 suites, no
 new dependency, no new tool, no ranking change, no site change. No tokens or
 private keys appear below.
 
@@ -66,7 +66,7 @@ signature.
 | `cd console && npx tsx tests/server-card.test.ts` | pass (R82 + R138 + R151 catalog assertions) |
 | `cd console && npm run i18n:gate` | pass, OK (103 UI files + server files, 3 allowlisted paths) |
 | `cd console && npm run build` | pass |
-| root `npm run check:facts` | pass, 387 tools / 52 groups / 88 suites / 0.1.72 |
+| root `npm run check:facts` | pass, 388 tools / 52 groups / 88 suites / 0.1.72 |
 | `cd console && npm run security:scan` | pass, high=0 medium=74 files=281 packages=391, fresh `docs/proof-security/dependency-scan.md` |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass, 29 files, every link and anchor resolves |
 | CI on the pushed commit | reported in the agent message after push |

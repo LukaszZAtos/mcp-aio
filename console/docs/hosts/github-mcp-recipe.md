@@ -3,7 +3,7 @@
 **Date:** 2026-12-22. **Status:** dated operator guidance, not a built-in
 GitHub connector and not a product claim. This note adds **0 MCP tools** and
 changes no memory, version, threshold, budget, profile or workflow. The
-registry stays at **387 tools in 52 groups**, version stays **0.1.75**, and the
+registry stays at **388 tools in 52 groups**, version stays **0.1.75**, and the
 site shows this recipe only as guidance in the Connect section.
 
 This note walks through connecting the official remote GitHub MCP Server as a

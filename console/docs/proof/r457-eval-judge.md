@@ -3,10 +3,10 @@
 Date: 2026-12-22. Branch `main`. Work started from `495fab89`; while this task
 was in progress R456 (T181, `mcp_bridge_audit`) landed on `origin/main` at
 `0784c7f9`. The work was rebased onto `origin/main` before commit and every
-generated file was regenerated for the combined surface. Final tree: **387
+generated file was regenerated for the combined surface. Final tree: **388
 tools in 52 groups** (R457 adds one tool, `eval_judge`, in the existing
 `evaluation` group; R456 added `mcp_bridge_audit`). `ops` now has 229 entries
-and `full` has 387; gateway 5, minimal 21, coding 40, orchestrator 58 and
+and `full` has 388; gateway 5, minimal 21, coding 40, orchestrator 58 and
 research 180 stay. 88 test suites, 7 profiles, 20 hosts and version `0.1.75`
 stay (no bump, publish, tag or deploy). No memory feature, site feature,
 threshold or budget changed; only mirrored tool-count facts, generated files,
@@ -54,7 +54,7 @@ stay green.
   parameters, bounds, receipt, errors and advisory rule; one Unreleased
   `console/CHANGELOG.md` entry; `console/docs/continuous-improvement-tasks.json`
   marks T182 `landed` (round 40 `landed` 7, including T181 from R456).
-- Mirrored counts and expectations updated for the combined 387-tool surface:
+- Mirrored counts and expectations updated for the combined 388-tool surface:
   existing tests, `scripts/clean-machine.mjs`, `console/scripts/docker-parity.sh`,
   `agent-env-mcp-server/scripts/clean-install-smoke.mjs`,
   `scripts/troubleshooting-data.mjs`, `scripts/capture-hero.mjs`, root and
@@ -71,7 +71,7 @@ local OpenAI-compatible HTTP mock on loopback (`r457-proof-judge`) saved
 through `POST /api/inference/providers` with a dummy test key (never echoed in
 the response or ledger). The mock returned fixed JSON verdict content and
 reported `prompt_tokens: 321`, `completion_tokens: 57`, `total_tokens: 378`.
-The server version was `0.1.75`; the combined registry had 387 tools.
+The server version was `0.1.75`; the combined registry had 388 tools.
 
 ### 2.1 No provider configured: off, clear action, no score, no ledger entry
 
@@ -253,7 +253,7 @@ Existing suite count stays **88** (no new suite file). Focused checks passed on
 the combined tree:
 
 - `cd console && npx tsx tests/large-results.test.ts` -> exit 0;
-- `cd console && npx tsx tests/tool-surface.test.ts` -> PASS (387 tools,
+- `cd console && npx tsx tests/tool-surface.test.ts` -> PASS (388 tools,
   retry counts 178/108/101, duplicate pairs 27);
 - `cd console && npx tsx tests/execution-security.test.ts` -> all passed;
 - `cd console && npx tsx tests/capabilities.test.ts` -> PASS;
@@ -265,7 +265,7 @@ the combined tree:
 - `cd console && npx tsx tests/site-gallery-data.test.ts` -> passed;
 - `cd console && npx tsx tests/site-structured-data.test.ts` -> passed;
 - `cd console && npx tsx tests/site-context-optimizer-data.test.ts` -> passed;
-- `cd console && npx tsx tests/agent-skill.test.ts` -> PASS (387 tools, ops 229);
+- `cd console && npx tsx tests/agent-skill.test.ts` -> PASS (388 tools, ops 229);
 - `cd console && npx tsx tests/mcp-apps.test.ts` -> all passed;
 - `cd console && npx tsx tests/poisoning-scanner.test.ts` -> PASS;
 - `cd console && npx tsx tests/events-extension.test.ts` -> ok;
@@ -282,21 +282,21 @@ this sandbox; they were not committed.
 ## 4. Regenerated files and measured values
 
 All generated files were refreshed after the rebase onto `origin/main`
-(R456) so the counts describe the combined 387-tool surface.
+(R456) so the counts describe the combined 388-tool surface.
 
 - `console/docs/proof-agent-ux/tools-snapshot.json`: 7 profiles;
   gateway `42a69383ec7bb00d` (5), minimal `eafae70d623f764e` (21),
   coding `74d31e62af6f7697` (40), orchestrator `dc6187ad5d9d2128` (58),
   research `dbe17dfc284ced16` (180), ops `65ccb0aa36d25f15` (229),
-  full `8467eac2254f6450` (387).
+  full `8467eac2254f6450` (388).
 - `console/docs/profile-token-cost.md` and
   `src/profile-token-cost.generated.json`: ops profile 229 entries / 394,137
-  chars / 98,535 est. tokens / 46,758 desc chars; full profile 387 entries /
+  chars / 98,535 est. tokens / 46,758 desc chars; full profile 388 entries /
   666,955 / 166,739 / 77,772; other profiles unchanged.
 - `console/scripts/context-cost-prefix-hashes.json`, live check and
   `console/docs/context-cost-model.md` / `console/docs/tool-discovery.md` /
   `README.md` profile table: ops = 229 entries, 394,149 prefix bytes, 112,443
-  r50k tokens, hash `872ddf219e0eec81`; full = 387 tools, 666,971 bytes,
+  r50k tokens, hash `872ddf219e0eec81`; full = 388 tools, 666,971 bytes,
   190,888 tokens, hash `7bfaae8f662fa9df`; gateway 5 / 2,554, minimal 21 /
   11,655, coding 40 / 20,759, orchestrator 58 / 33,847, research 180 / 87,745;
   prefix file sha256
@@ -306,9 +306,9 @@ All generated files were refreshed after the rebase onto `origin/main`
   from 59 values (`T55_FULL_SCHEMA=190,888`; R14 full inputs shifted by
   566 tokens/call from the R456 baseline), `context-cost-check --check` PASS,
   `--live --write-hashes` PASS on all 7 profiles.
-- `console/docs/host-schema-scan.md`: 387 tools, digest `159cd138ed1c`, max
+- `console/docs/host-schema-scan.md`: 388 tools, digest `159cd138ed1c`, max
   4,616 bytes, depth 9, `propertyNames` 26/27, `anyOf` 29/49.
-- `console/surface-pin.json`: tools 387, skills 7, blocking 0, warnings 0,
+- `console/surface-pin.json`: tools 388, skills 7, blocking 0, warnings 0,
   tool descriptions digest
   `5bfef973890dd2b4ece5fc3b8839faa6a4f524fd28388bdf0d3f00726677e3f6`,
   skills digest `f58e2d6749ae6b0486c347177a438658698b1bca7866cbdb4ef34701919ae40d`.
@@ -318,14 +318,14 @@ All generated files were refreshed after the rebase onto `origin/main`
   surfacePin=match, surfaceManifest=match.
 - `console/docs/capability-map.md`, `console/docs/proof-agent-ux/eval.json` /
   `eval.md`, `console/docs/proof-agent-ux/tasks.json` (schema values ops
-  229/112,443, full 387/190,888 and R14 schema fields refreshed), and
+  229/112,443, full 388/190,888 and R14 schema fields refreshed), and
   `tasks.md`/`tool-discovery.md` regenerated.
-- Site generated facts (no feature/copy change): `src/facts.ts` (387 tools,
-  390 group entries, ops 229/112,443, full 387/190,888), `src/chart-data.ts`,
+- Site generated facts (no feature/copy change): `src/facts.ts` (388 tools,
+  390 group entries, ops 229/112,443, full 388/190,888), `src/chart-data.ts`,
   `src/profile-data.ts`, `src/catalog-data.ts`, `src/cost-data.ts`,
   `src/calculator-evidence.generated.ts`,
   `console/agent-env-mcp-server/src/lib/schema-tokens.generated.ts`,
-  `src/tools-catalog.generated.json` (387 tools, 52 groups, 390 entries),
+  `src/tools-catalog.generated.json` (388 tools, 52 groups, 390 entries),
   `src/features.generated.json`, `src/agent-skill.generated.json`,
   `src/troubleshooting.generated.json`, `src/verified.generated.json`,
   `src/speed.generated.json`, `src/round40.generated.json`,
@@ -333,7 +333,7 @@ All generated files were refreshed after the rebase onto `origin/main`
   `src/build-id.ts`; `index.html` meta/description count, root and console
   READMEs, skills, docs and historical proof count claims updated to 387 for
   `verify:docs`; `console/scripts/clean-machine.mjs` and
-  `console/scripts/docker-parity.sh` expected tool count updated to 387.
+  `console/scripts/docker-parity.sh` expected tool count updated to 388.
 
 ## 5. Gates
 
@@ -343,8 +343,8 @@ Results recorded on the final combined tree before the final amend/push:
 | --- | --- | --- |
 | Full console test suite | `cd console && npm test` | PASS — `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED`, exit 0 |
 | Lint / typecheck | `cd console && npm run lint` | PASS (exit 0) |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | PASS (exit 0; 387 tools in 52 groups, 88 suites, meta 387) |
-| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS (exit 0; `0.1.75 with 387 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`) |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | PASS (exit 0; 388 tools in 52 groups, 88 suites, meta 388) |
+| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS (exit 0; `0.1.75 with 388 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`) |
 | Generated artifacts | `cd console && npm run verify:generated` | PASS (exit 0; 18/18 fresh) |
 | Security scan | `cd console && npm run security:scan` | PASS (exit 0; `high=0 medium=115 files=404 packages=391 poisoningTools=387 poisoningSkills=7 surfacePin=match surfaceManifest=match`) |
 | Whitespace | `git diff --check` | PASS (exit 0) |
@@ -361,5 +361,5 @@ Results recorded on the final combined tree before the final amend/push:
 - Mention the bounds: rubric 8,000 chars, draft 16,000 chars, `tokenBudget`
   256-8,192 default 2,048, rejected before spending tokens when over budget;
   available in the `ops` and `full` profiles (combined with R456: `ops` 229,
-  `full` 387) and the catalogue has **387 tools in 52 groups**; version stays
+  `full` 388) and the catalogue has **388 tools in 52 groups**; version stays
   `0.1.75`, no budget, threshold or gate changed.

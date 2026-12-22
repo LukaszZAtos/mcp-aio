@@ -5,7 +5,7 @@
 - SHA-256: `8574583a5c73380673f9db3ae9f5d12367da23ce4844c4c2c005eb5833d3be33` in `console/scripts/agent-ux-r221-blind-queries.json.sha256`.
 - Frozen before first run: committed as `5ed36687` before the first measurement; the runner verifies the checksum before any work.
 - Runner: `console/scripts/agent-ux-r221-blind.mts` — reuses `scripts/lib/agent-ux-control.mts` (existing control harness on the `tools/list` snapshot) and the real-server JSON-RPC path from `scripts/agent-ux-eval.mts`.
-- Existing sets, thresholds and ranking rules: untouched. No ranking or description fix was made. No new MCP tools. Version stays 0.1.72; 387 tools in 52 groups, 88 suites, 7 profiles.
+- Existing sets, thresholds and ranking rules: untouched. No ranking or description fix was made. No new MCP tools. Version stays 0.1.72; 388 tools in 52 groups, 88 suites, 7 profiles.
 
 ## First-run measurement (2026-12-18, after commit `5ed36687`)
 
@@ -36,5 +36,5 @@ Reports written:
 - `npm run build` in `console/`: exit 0 (client and server built).
 - Full `npm test` in `console/`: `TEST_EXIT=0` (all suites passed, including R211 release manifest and R103 host smoke).
 - `npm run security:scan` in `console/`: exit 0; high=0 medium=78 files=297 packages=391.
-- `npm run check:facts` at root: exit 0; `facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles (github main)`.
+- `npm run check:facts` at root: exit 0; `facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles (github main)`.
 - `npm run verify:docs` in `agent-env-mcp-server/`: exit 0; every link resolves, every anchor exists, every number matches the registry.

@@ -1,7 +1,7 @@
 # R416 / T144 proof — Events conformance PR #521 watch row
 
 Date: 2026-12-21. Repository: `mcp-aio`, branch `main`. Base at start:
-`d5c72bce`. No version bump, publish, tag or force push. 88 suites, 387 tools
+`d5c72bce`. No version bump, publish, tag or force push. 88 suites, 388 tools
 in 52 groups, 20 hosts, host ids and setup defaults stay unchanged.
 
 ## What shipped
@@ -68,7 +68,7 @@ in 52 groups, 20 hosts, host ids and setup defaults stay unchanged.
 | Focused existing suite `cd console && npx tsx tests/transport-conformance.test.ts` | exit 0; `TRANSPORT CONFORMANCE SUITE PASSED`, including section 12c PR #521 assertions |
 | `cd console && npm run lint` | exit 0 |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; every link, anchor and number matches |
-| `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 387 tools / 52 groups, 20 hosts, 88 suites, 7 profiles |
+| `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 388 tools / 52 groups, 20 hosts, 88 suites, 7 profiles |
 | `cd console && npm run verify:generated` | exit 0; 12/12 artifacts fresh |
 | `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=385 packages=391 poisoningTools=382 surfacePin=match surfaceManifest=match |
 | `cd console && npm test` | exit 0; 88 suites (CI result below) |

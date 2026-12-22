@@ -4,7 +4,7 @@ Date: 2026-12-18. Scope: `console/src/components/WorkflowRoutingFlowchartPanel.t
 `console/src/views/AgentSetupAssistantView.tsx`,
 `console/src/views/CostAttributionVaultView.tsx`,
 `console/src/lib/use-inference-models.ts`, `console/tests/console-views.test.ts`,
-locales (`pl`, `en`, `de`, `es`, `uk`, `fr`). Version stays 0.1.72, 387 tools /
+locales (`pl`, `en`, `de`, `es`, `uk`, `fr`). Version stays 0.1.72, 388 tools /
 52 groups / 88 suites, no new dependency.
 
 ## 1. Workflows flowchart (`?view=workflows`)

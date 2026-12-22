@@ -8,14 +8,77 @@ writes `console/docs/proof-security/dependency-scan.md` and fails on a **high**
 finding. Medium findings do not fail the gate. The CI job `security-scan`
 regenerates the report and checks that the committed copy matches.
 
-Current report: `high=0 medium=114 files=389 packages=391`. The medium findings
-are file-level rule matches, not 114 proven defects. The current triage is in
+Current report: `high=0 medium=116 files=406 packages=391`. The medium findings
+are file-level rule matches, not 116 proven defects. The current triage is in
 `console/docs/proof/r432-security-medium-triage.md`; the earlier R311 baseline is
 `console/docs/proof-security/medium-triage-2026-12.md`. R432 started at 113;
 the final rebase added one upstream R428 file (`memory-paths.ts`, accepted
 fixed-argv `git` use), for 114 total. That is 24 more than R311: 13 new scripts,
 9 new local-script URLs, `console/agent-env-mcp-server/src/container-doctor.ts`
-and `console/agent-env-mcp-server/src/lib/memory-paths.ts`.
+and `console/agent-env-mcp-server/src/lib/memory-paths.ts`. Later rounds added
+two more matched files (including local loopback proof scripts), for 116 in 406 source files.
+
+## Protections
+
+### Check package names before install (R458 / T183)
+
+`package_verify` is a read-only guard an agent runs before it installs
+something, so an invented package name stops before it reaches a shell. It
+accepts 1-10 package names, `ecosystem: "npm"` or `"pypi"`, and an optional
+expected `version` (three flat parameters). The registry host is a fixed
+allowlist: `https://registry.npmjs.org/<name>` for npm and
+`https://pypi.org/pypi/<name>/json` for PyPI; no caller-supplied URL is accepted.
+Each lookup uses the existing `fetchGuarded` SSRF guard with DNS pinning,
+HTTPS/443 enforcement, no redirects, a 5 MiB metadata cap and the existing
+`AGENT_ENV_FETCH_TIMEOUT_MS` timeout. Results are cached for 5 minutes (errors
+for 30 seconds), so a repeated call does not hammer the registry.
+
+Per name the tool returns `exists` (`true`, `false`, or `null` when
+unverified), latest version, publish age of the latest version, licence when
+the registry provides it, and for a missing name the closest real package from
+the same registry. It never installs, writes or refuses on its own: the result
+says `installs: false`, `writes: false`, `refuses: false`,
+`policyGateDecides: true`, and the policy gate decides what may run.
+
+Example check before install:
+
+```json
+{
+  "packages": ["lodash", "loadsh"],
+  "ecosystem": "npm",
+  "version": "4.17.21"
+}
+```
+
+The existing `lodash` entry reports `exists: true`, its latest version, publish
+age and licence; `loadsh` reports `exists: false`, `status: "missing"` and a
+near-match suggestion `lodash` from the npm registry. A different expected
+version returns `versionMatch: false`, `versionStatus: "mismatch"` and a note
+with both versions.
+
+When the network is offline or blocked, the tool never returns a false
+`exists: false` and never passes silently. Each name gets an actionable error
+and `status: "unverified"`:
+
+```json
+{
+  "name": "loadsh",
+  "exists": null,
+  "status": "unverified",
+  "error": {
+    "code": "REGISTRY_UNREACHABLE",
+    "message": "Registry registry.npmjs.org could not be reached for \"loadsh\" (connection failed; transport details were omitted); the package name is unverified. Check network access and retry before installing.",
+    "action": "Check network access, proxy or DNS/SSRF policy, then retry package_verify. Do not install the package or treat the name as missing until verification succeeds."
+  }
+}
+```
+
+The tool call stays report-only (`ok: false` means at least one name is
+unverified); the top-level result states: `Reports only: never installs, writes
+or refuses a package; the policy gate decides. Unverified means the registry
+could not be reached: do not install or treat the name as missing.` Offline
+tests are in `console/tests/execution-security.test.ts`; the real run is in
+`console/docs/proof/r458-package-verify.md`.
 
 ## Host security: MCP Inspector advisory (read 2026-12-21)
 

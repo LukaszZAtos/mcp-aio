@@ -1,7 +1,7 @@
 # R327b — console look pass follow-up (proof)
 
 Date: 2026-12-20. Started from `main` at `fb550d9e` after `git pull --rebase
-origin main`; rebased on `main` at `228721ba` before the commit. Version stays `0.1.72`; 387 tools in 52 groups, 88 test suites, 7 client
+origin main`; rebased on `main` at `228721ba` before the commit. Version stays `0.1.72`; 388 tools in 52 groups, 88 test suites, 7 client
 profiles. No theme name, palette, i18n key, locale, layout language, threshold,
 server request path, workflow or test change. No new UI string. `console/p3/`
 is untracked and was not staged. Default theme is Phosphor; all captures use
@@ -123,7 +123,7 @@ under 32 px and `scrollWidth == viewport` at every captured width.
 - `cd console && npm run verify:generated` → exit 0 (`PASS verify:generated:
   6/6 artifacts fresh`).
 - `MCP_AIO_DIR=. npm run check:facts` at repo root → exit 0 (`facts match:
-  0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles`).
+  0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles`).
 - `cd agent-env-mcp-server && npm run verify:docs` → exit 0 (every link,
   anchor and registry number matches).
 - `cd console && npm test` → exit 0 (60-suite chain passed; log ends at

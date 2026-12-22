@@ -46,7 +46,7 @@ publish, no tag).
 | Check | Command | Result |
 | --- | --- | --- |
 | Typecheck | `cd console && npx tsc --noEmit` | exit 0 |
-| Agent skill standalone | `cd console && npx tsx tests/agent-skill.test.ts` | PASS: 204 lines, 387 tools, 52 groups, 7 profiles, 21 paths, 5 commands |
+| Agent skill standalone | `cd console && npx tsx tests/agent-skill.test.ts` | PASS: 204 lines, 388 tools, 52 groups, 7 profiles, 21 paths, 5 commands |
 | Playbooks suite (runs agent skill test) | `cd console && npx tsx tests/playbooks.test.ts` | PASS (final skill edit) |
 | Skills extension | `cd console && npx tsx tests/skills-extension.test.ts` | PASS |
 | Console build | `cd console && npm run build` | exit 0; `dist-server/skills/mcp-aio/SKILL.md` written and byte-identical to `.agents/skills/mcp-aio/SKILL.md` (sha256 `1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7`) |
@@ -55,7 +55,7 @@ publish, no tag).
 | Security scan | `cd console && npm run security:scan` | high=0, medium=113, files=386, packages=391, poisoningBlocking=0, surfacePin=match, surfaceManifest=match |
 | i18n check | `cd console && npx tsx scripts/i18n-build.mts --check` | 7888 keys, 0 gaps in all 5 translations; no UI text added |
 | Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | PASS (after proof file added) |
-| Site facts | `MCP_AIO_DIR=$PWD node scripts/check-facts.mjs` | PASS: 0.1.75, 387 tools, 52 groups, 7 profiles, 88 suites |
+| Site facts | `MCP_AIO_DIR=$PWD node scripts/check-facts.mjs` | PASS: 0.1.75, 388 tools, 52 groups, 7 profiles, 88 suites |
 | Generated artifacts | `cd console && npm run verify:generated` | PASS: 12/12 artifacts fresh |
 | Hardcoded i18n gate | `cd console && npm run i18n:gate` | OK (115 UI files + server files) |
 

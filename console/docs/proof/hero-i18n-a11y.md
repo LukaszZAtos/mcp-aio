@@ -1,7 +1,7 @@
 # Localized hero console captures: live axe, widths and network (R133)
 
 R133 replaces the shared Polish hero screenshot with six localized overview
-captures of console 0.1.72 (387 tools in 52 groups, 381 group entries) in the
+captures of console 0.1.72 (388 tools in 52 groups, 381 group entries) in the
 phosphor theme: EN, PL, DE, ES, FR and UK. `scripts/capture-hero.mjs` captures
 them at 1440x900 with device scale 2 (2880x1800 PNG) and records checksums,
 bytes, dimensions, version and facts in `src/hero.generated.json`.
@@ -73,9 +73,9 @@ axe-core 4.14.1 from the console dependencies.
   checksummed in `dist/client`), `check-budget` (main JS 100.0/100 kB gzip =
   102386/102400 bytes; EN page 112.2/120 kB; PL page 126.7/155 kB; page images
   per language EN 486.2, PL 489.3, DE 490.0, ES 494.9, FR 493.8, UK 490.9 kB of
-  1200 kB), `npm run check:facts` (0.1.72, 387 tools in 52 groups, 88 suites),
+  1200 kB), `npm run check:facts` (0.1.72, 388 tools in 52 groups, 88 suites),
   console `npm run security:scan` (high 0, medium 71, 275 files, 391 packages;
   the report `console/docs/proof-security/dependency-scan.md` is current and
   unchanged because no dependency changed), and `agent-env-mcp-server`
-  `npm run verify:docs`. Version stays 0.1.72, 387 tools, 52 groups; no budget
+  `npm run verify:docs`. Version stays 0.1.72, 388 tools, 52 groups; no budget
   or gate threshold was raised; no publish, tag or force push.

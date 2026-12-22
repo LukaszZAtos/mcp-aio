@@ -316,7 +316,7 @@ async function main(): Promise<void> {
       return (reply.result.tools as Array<{ name: string }>) ?? []
     }
     assert.equal((await toolsOf('gateway')).length, 5)
-    assert.equal((await toolsOf('full')).length, 387)
+    assert.equal((await toolsOf('full')).length, 388)
     assert.equal((await toolsOf('full')).some((tool) => tool.name.startsWith('events/')), false, 'events methods are not tools')
 
     // R341: SDK 2.6 requires Mcp-Name on events/* in createMcpHandler (400 / -32020).
@@ -958,7 +958,7 @@ async function main(): Promise<void> {
       for (const type of listEnabled.result.events as Array<Record<string, any>>) {
         assert.deepEqual(type.delivery, ['poll', 'stream', 'webhook'])
       }
-      assert.equal((await toolsOf('full')).length, 387, 'webhook methods add no tools')
+      assert.equal((await toolsOf('full')).length, 388, 'webhook methods add no tools')
 
       // Subscribe: secret shown once, stored only as a digest, URL and TTL set.
       const mainSub = await subscribeWebhook(agentA, {

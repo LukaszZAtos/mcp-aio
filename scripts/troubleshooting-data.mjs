@@ -143,7 +143,7 @@ for (const marker of [
 
 const oauthUrl = mustMatch(section, /`(https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway)`/, DOCS)[1]
 const fullProfileTools = Number(mustMatch(causesRegion, /The full profile lists (\d+) tools\./, DOCS)[1])
-if (fullProfileTools !== 387) {
+if (fullProfileTools !== 388) {
   fail(`${DOCS}: the full profile tool count changed to ${fullProfileTools}; update the site copy and this generator`)
 }
 

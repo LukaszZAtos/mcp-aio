@@ -5,7 +5,7 @@ rebased onto `8865540d` before the final build. R309 (`7ad77f78`, `fix(errors):
 one shape for unknown tool, resource, prompt names (R309 / T85)`) landed on
 `main` while this task was in progress; it is included. The R312 change landed
 as `cea0ef5e`; the temporary transfer workflow `9272c48b` was restored by
-`97091a13`. Version stays `0.1.72`; 387 tools in 52 groups, 88 test suites, 7
+`97091a13`. Version stays `0.1.72`; 388 tools in 52 groups, 88 test suites, 7
 client profiles. No version bump, no server code, test, threshold or workflow
 change, and no new dependency; `.github/workflows/site-captures.yml` ends with
 the original blob `4f2a3079`.
@@ -104,7 +104,7 @@ with the sticky header hidden for the crop:
 - `npm run typecheck` -> exit 0.
 - `bun run build` -> exit 0; `check-budget: within budget`; `src/product.ts`
   restored afterward.
-- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 387
+- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 388
   tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files).
 - `cd console && npx tsx tests/site-structured-data.test.ts` -> exit 0.

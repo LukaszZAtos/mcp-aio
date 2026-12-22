@@ -1,6 +1,6 @@
 # R301 — remove the lock-heartbeat flake in state.test.ts (proof)
 
-Date: 2026-12-19. Version stays 0.1.72; 387 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts, 6 languages. No threshold, other test, `runtime.ts`, git tool, console route, workflow, `context-cost-check.mts` or conformance baseline change. `console/p3/` was not touched.
+Date: 2026-12-19. Version stays 0.1.72; 388 tools in 52 groups, 88 test suites, 7 client profiles, 20 hosts, 6 languages. No threshold, other test, `runtime.ts`, git tool, console route, workflow, `context-cost-check.mts` or conformance baseline change. `console/p3/` was not touched.
 
 ## Reproduce before the fix
 

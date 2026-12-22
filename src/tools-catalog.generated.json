@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 387,
+    "tools": 388,
     "groups": 52,
-    "entries": 390
+    "entries": 391
   },
   "groups": [
     {
@@ -398,6 +398,10 @@
         {
           "name": "web_fetch",
           "summary": "Fetch and extract readable text from a web page"
+        },
+        {
+          "name": "package_verify",
+          "summary": "Verify package names in npm or PyPI before installing"
         }
       ]
     },

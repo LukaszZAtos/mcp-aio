@@ -1,6 +1,6 @@
 # R423 (T151): retry-safety annotation consistency for @ai-sdk/mcp 2.0.120
 
-Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version `0.1.75` (not bumped). No publish, tag or force push. Round-38 item T151 maps to R423 in the task table. The audit checked all 387 tools in 52 groups against `@ai-sdk/mcp` 2.0.120 and the MCP annotation fields; one retry side effect was fixed in product code (`MemoryStore.save` repeated append), exact annotation keys and generated retry-safety text are pinned offline, and six manifest-frozen annotation exceptions are recorded for the next release decision. 387 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, setup defaults, thresholds and prefix hashes stay unchanged.
+Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version `0.1.75` (not bumped). No publish, tag or force push. Round-38 item T151 maps to R423 in the task table. The audit checked all 388 tools in 52 groups against `@ai-sdk/mcp` 2.0.120 and the MCP annotation fields; one retry side effect was fixed in product code (`MemoryStore.save` repeated append), exact annotation keys and generated retry-safety text are pinned offline, and six manifest-frozen annotation exceptions are recorded for the next release decision. 388 tools in 52 groups, 88 suites, 20 hosts, 7 profiles, setup defaults, thresholds and prefix hashes stay unchanged.
 
 ## 1. Client rule and field names checked
 
@@ -29,14 +29,14 @@ Counts on this tree match `console/docs/agent-ux.md`: 174 `safe_read_only`, 108 
 | `mcp_apps_status` | readOnly true, idempotent true -> `safe_read_only` | Optional admin `approvalId` + `decision` decides one pending OOB approval and writes it; a retry returns `CONSENT_ALREADY_DECIDED` with no second state change. | Reviewed conditional exception already documented in `UI_CONDITIONAL_SIDE_EFFECT_ARGS`; kept and pinned so it cannot widen without a test update. |
 | `browser_open` | readOnly true, idempotent false -> `safe_read_only` | Loads a remote page in headless browser; no local state change, page contents/time are not repeatable. | Reviewed read-only page view exception (same class as `web_fetch`, with `idempotentHint: false`); kept and covered by the rule-parity test. |
 
-No tool name/annotation spelling drift was found: every one of the 387 tools uses exactly the four camelCase fields and all values are boolean. No tool is both read-only and destructive. All 11 destructive non-idempotent tools are `never_retry`; destructive idempotent tools (for example `fs_delete`, `memory_delete`, `workflow_delete`) stay `safe_idempotent` because a repeated delete has no extra effect.
+No tool name/annotation spelling drift was found: every one of the 388 tools uses exactly the four camelCase fields and all values are boolean. No tool is both read-only and destructive. All 11 destructive non-idempotent tools are `never_retry`; destructive idempotent tools (for example `fs_delete`, `memory_delete`, `workflow_delete`) stay `safe_idempotent` because a repeated delete has no extra effect.
 
 ## 3. Changes shipped
 
 - `console/agent-env-mcp-server/src/store/memory.ts`: repeated append duplicate detection in `save()` (no tools/list change; `memory_set` annotation and generated description stay byte-identical, so all 7 prefix hashes stay unchanged).
 - `console/agent-env-mcp-server/src/lib/tool-surface.ts`: exported `RETRY_SAFETY_FROZEN_EXCEPTIONS` with the exact four-boolean pairs for the six manifest-frozen tools, so tests pin the reviewed exceptions.
 - `console/tests/state.test.ts`: R423 append check in the existing R344 memory harness: first append creates, repeated same append returns duplicate with same value and `updatedAt`, a different append still appends, and only one note exists.
-- `console/tests/tool-surface.test.ts`: new section 6b running offline against the in-process server `tools/list` (covered by `npm test`): exact four-key annotations, local `@ai-sdk/mcp` repeat rule parity with `retrySafetyFor`, exact generated `Retry safety:` text on all 387 tools, counts 174/108/100, no read-only+destructive tool, destructive non-idempotent side-effect guards and pinned frozen exceptions.
+- `console/tests/tool-surface.test.ts`: new section 6b running offline against the in-process server `tools/list` (covered by `npm test`): exact four-key annotations, local `@ai-sdk/mcp` repeat rule parity with `retrySafetyFor`, exact generated `Retry safety:` text on all 388 tools, counts 174/108/100, no read-only+destructive tool, destructive non-idempotent side-effect guards and pinned frozen exceptions.
 - `console/tests/failure-recovery.test.ts`: strengthened `scenarioRetrySafety` with the same exact-key, rule-parity, exact-text, count, destructive non-idempotent guard and frozen-exception checks.
 - `console/docs/failure-recovery.md`: corrected counts to 174/108/100, added the dated `@ai-sdk/mcp` 2.0.120 field/rule note and documented the R423 append fix and exception list.
 - `console/docs/continuous-improvement-tasks.json`: T151 / R423 marked `landed`; round 38 landed count 2, fixes `["R423"]`, accurate tests and notes.
@@ -58,7 +58,7 @@ Full gates on 2026-12-21 on the tree after all edits (before the final rebase):
 - `cd console && npm test` -> exit 0 (`NPM_TEST_EXIT:0`; all suites passed, including the new R423 section in `tool-surface.test.ts` and the R423 append case in `state.test.ts`).
 - `cd console && npm run lint` -> exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171 relative and repository links, 59 anchors, all numbers match).
-- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 387 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`).
+- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 388 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`).
 - `cd console && npm run verify:generated` -> exit 0 (`PASS verify:generated: 12/12 artifacts fresh`).
 - `cd console && npm run security:scan` -> exit 0 (`security:scan high=0 medium=113 files=386 packages=391 ... surfacePin=match surfaceManifest=match`); it refreshed `console/docs/proof-security/dependency-scan.md` source lines, committed with this change.
 

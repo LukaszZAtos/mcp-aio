@@ -112,8 +112,8 @@ OK mcp initialize: handshake completed: server=io.github.LukaszZAtos/agent-env v
 OK skills/list: skills/list lists mcp-aio at skill://mcp-aio/mcp-aio/SKILL.md (7 published skills)
 OK skills/get: skills/get returned skill://mcp-aio/mcp-aio/SKILL.md with digest=sha256:1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7 size=19712 (matches repository SHA-256)
 OK resources/read: resources/read returned exact bytes for skill://mcp-aio/mcp-aio/SKILL.md (19712 bytes, sha256=1e9ab0e84be3db4caa6b83c7c3bb1cbd768d6a1dad9d982941973182c0f4b0a7, mime=text/markdown)
-OK tools/list: 387 tools
-OK tool groups: env_overview reports 52 groups; tools/list returns 387 tools in 52 groups
+OK tools/list: 388 tools
+OK tool groups: env_overview reports 52 groups; tools/list returns 388 tools in 52 groups
 OK env_overview manual setup: env_overview lists one manual line each for hosts with no write plan (microsoft-365-copilot, postman); no new tool or group
 OK memory write: memory_set saved key=clean-machine/zero-config
 OK memory search: memory_search found key=clean-machine/zero-config back (hits=1)
@@ -155,7 +155,7 @@ Local gates (console unless noted):
   `agent-env-mcp-server`): exit 0 (`Every link resolves, every anchor exists,
   every number matches the registry...`)
 - `check:facts` (`MCP_AIO_DIR=$PWD node scripts/check-facts.mjs` from repo
-  root): exit 0, `0.1.75 with 387 tools in 52 groups, 20 hosts, 88 test
+  root): exit 0, `0.1.75 with 388 tools in 52 groups, 20 hosts, 88 test
   suites, 7 client profiles`
 - `verify:generated`: exit 0, `12/12 artifacts fresh`
 - `security:scan`: exit 0, `high=0 medium=113 files=386 packages=391

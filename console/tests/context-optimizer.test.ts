@@ -551,7 +551,7 @@ async function main(): Promise<void> {
       )
       assert.ok(costCheck.docFigures.length > 50, 'the doc carries the USD figures')
       assert.ok(costDoc.includes('context-cost-check.mts'), 'the doc names the internal check script')
-      assert.ok(costDoc.includes('387-tool catalogue'), 'the doc keeps the script out of the tool catalogue')
+      assert.ok(costDoc.includes('388-tool catalogue'), 'the doc keeps the script out of the tool catalogue')
       assert.ok(costDoc.includes('T56 stays linear until D13'), 'T56 stays linear until D13')
     }
 
@@ -581,7 +581,7 @@ async function main(): Promise<void> {
         assert.equal(row.tools, profileTable[profile]?.tools, `${profile} entries match the README profile table`)
       }
       assert.equal(discoveryCost.gatewayTools, 5, 'tool-discovery.md gateway tools parse')
-      assert.equal(discoveryCost.fullTools, 387, 'tool-discovery.md full tools parse')
+      assert.equal(discoveryCost.fullTools, 388, 'tool-discovery.md full tools parse')
 
       const measurements: ProfileMeasurement[] = PROFILE_IDS.map((profile) => ({
         profile,

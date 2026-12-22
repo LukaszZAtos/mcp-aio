@@ -3,7 +3,7 @@
 Date: 2026-12-20. Base branch `main`; work is rebased on `origin/main`
 `c2312f56` before the final commit (this includes R344 / T111). No
 implementation, no version bump (0.1.72), no publish, no tag, no force push,
-no new dependency or MCP tool; 387 tools in 52 groups, 88 suites and 7 client
+no new dependency or MCP tool; 388 tools in 52 groups, 88 suites and 7 client
 profiles stay unchanged.
 
 ## What was made
@@ -47,8 +47,8 @@ shown:
 | --- | --- | --- |
 | Console tests | `cd console && npm test` | pass (exit 0; full suite and evals; 88 suites stay 88; run with the same R351 docs/tasks changes on base `d83e35e8`) |
 | Console lint | `cd console && npm run lint` | pass (exit 0; `tsc --noEmit`) |
-| Docs check | `cd agent-env-mcp-server && npm run verify:docs` | pass (exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 387 tools in 52 groups) |
-| Facts check | `npm run check:facts` | pass (exit 0; 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles) |
+| Docs check | `cd agent-env-mcp-server && npm run verify:docs` | pass (exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 388 tools in 52 groups) |
+| Facts check | `npm run check:facts` | pass (exit 0; 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles) |
 | Generated check | `cd console && npm run verify:generated` | pass (exit 0; 6/6 artifacts fresh on base `c2312f56`) |
 | Whitespace | `git diff --check` | clean (exit 0) |
 

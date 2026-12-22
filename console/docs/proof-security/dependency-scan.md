@@ -10,15 +10,15 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 115 |
+| Medium findings | 116 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 404 |
-| Source lines scanned | 204267 |
-| `server.registerTool(` registrations | 270 |
-| `fetch(` call sites | 131 |
+| Source files scanned | 406 |
+| Source lines scanned | 205320 |
+| `server.registerTool(` registrations | 271 |
+| `fetch(` call sites | 135 |
 | `shell: false` occurrences | 28 |
 | Files importing `node:child_process` | 53 |
 
@@ -126,6 +126,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/memory-load.mts:151,288` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/p8-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/proof-r456-bridge-audit.mts:154,247` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/proof-r458-package-verify.mts:155` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/protocol-proof.mts:90` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r327-check.mts:106` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r327-look-pass.mts:149` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -163,15 +164,15 @@ of behaviour with a reason, never a blocklist by tool name or ID.
 
 | Surface | Scanned | Blocking | Warnings |
 | --- | ---: | ---: | ---: |
-| Tool descriptions | 387 | 0 | 0 |
+| Tool descriptions | 388 | 0 | 0 |
 | Skill texts | 7 | 0 | 0 |
 | Bridge-pinned tools | 0 | 0 | 0 |
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`).
 
-- Tool descriptions digest: `5bfef973890dd2b4ece5fc3b8839faa6a4f524fd28388bdf0d3f00726677e3f6`
-- Skill texts digest: `f58e2d6749ae6b0486c347177a438658698b1bca7866cbdb4ef34701919ae40d`
+- Tool descriptions digest: `405524743de982bd6daa549dc95a0a777b766693f6d47870a23c45f64b93dccf`
+- Skill texts digest: `4bd2f9e71a9ff2036c7c45f43d89c80651067df9cec5f5677cdd503c0a1af3a3`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface
 - Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)

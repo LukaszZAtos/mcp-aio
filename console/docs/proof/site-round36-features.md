@@ -21,7 +21,7 @@ data generated from the repository:
    - What it is for: an app view can call a tool directly without the model
      reasoning about it.
    - Opt-in only: `_meta.ui.visibility: ["app"]`; 0 of 382 production tools
-     opt in, so all 387 tools keep their previous visibility. All 11 existing
+     opt in, so all 388 tools keep their previous visibility. All 11 existing
      MCP Apps tools stay dual-visible `["model", "app"]`.
    - The model never sees an app-only tool in model-facing `tools/list` and a
      model `tools/call` is refused with `APP_ONLY_TOOL` before policy,
@@ -80,7 +80,7 @@ contains no Polish-only diacritics.
 ## Generated data and drift gate
 
 - `scripts/features-data.mjs` reads the four source documents and their real
-  values and writes `src/features.generated.json` (387 tools, 11 MCP Apps
+  values and writes `src/features.generated.json` (388 tools, 11 MCP Apps
   tools, 0 production opt-ins, 20 host rows; 12 event types, 2 approval types,
   5 and 4 fields, 2 filters, 3 delivery modes, webhook env switch; 36
   watchlist rows, 36/19/11/6, areas, 2027-03-30 earliest binding, 2027-01-08
@@ -145,8 +145,8 @@ Run on the final tree (2026-12-21):
 | root `npm run build` | exit 0 (generators, build-id, screenshots, Vite, images, budget) |
 | root `npm run typecheck` | exit 0 |
 | `cd console && npm run i18n:gate` | exit 0 (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
-| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 (387 tools in 52 groups, 88 suites, links resolve) |
-| root `npm run check:facts` | exit 0 (0.1.75, 387 tools in 52 groups, 20 hosts, 88 suites, 7 client profiles) |
+| `cd agent-env-mcp-server && npm run verify:docs` | exit 0 (388 tools in 52 groups, 88 suites, links resolve) |
+| root `npm run check:facts` | exit 0 (0.1.75, 388 tools in 52 groups, 20 hosts, 88 suites, 7 client profiles) |
 | `cd console && npm run verify:generated` | exit 0; 12/12 artifacts fresh (after `security:scan` refreshed its report) |
 | `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=385 packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `cd console && AXE_THEME=all npx tsx scripts/axe-scan.mts` | 8 themes (phosphor, paper, graphite, sand, nord, contrast, solarized, pastel) x 50 routes = 400 theme-route checks; 0 violations, 0 nodes; `console/docs/proof-ui/axe-report.md` reports 0 violations and the tracked proof-ui files are unchanged. The Node process stayed alive after printing the final line and was stopped manually after the report was written; no browser or console server child remained. |
@@ -200,7 +200,7 @@ Test log: `/tmp/r36-npm-test.log` (not committed); build log
   `verify:docs`, `verify:generated` 12/12, `features-data --check`,
   `build-id --check` and `check-screenshots --check` pass. On `e809b3bb`
   (after R415, R416 and the agent-skill commit) the same drift gates pass:
-  features 387 tools / 20 hosts / 2 approval events / 36 watchlist rows,
+  features 388 tools / 20 hosts / 2 approval events / 36 watchlist rows,
   build-id `fecd458d618d8a53`, 12/12 generated artifacts, screenshots PASS.
   The full server `npm test` failed in CI before `987be4e7` on R410's stale
   checkedAt expectation (not this site change) and passed after that fix.

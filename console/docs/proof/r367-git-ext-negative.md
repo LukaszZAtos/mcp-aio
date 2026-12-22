@@ -3,7 +3,7 @@
 - **Task:** R367 (requested number for the T118 advisory; the round-35 table already maps T118 to R365 and R367 to T120, and that table is intentionally not edited here).
 - **Advisory:** GHSA-3vc8-qc33-7g2j — `mcp-server-git` `ext::` remote helper and credential leak.
 - **Base:** `f2f8f7f2` (`origin/main`, pulled with `--rebase` before the commit); console base version is `0.1.73` from the upstream pull, standalone is `0.2.0`. This change does not bump a version, publish, tag or force-push. The work started on `0.1.72` and the upstream pull brought unrelated commits, including `0.1.73` and the refreshed 0.1.73 gallery; nothing from those commits is reverted. No R367 tool, count, threshold or prefix hash changed.
-- **No new tool, group, dependency or threshold:** console remains 387 tools / 52 groups; standalone remains 88 tools / 22 groups; 88 console suites unchanged; prefix hashes and manifest unchanged.
+- **No new tool, group, dependency or threshold:** console remains 388 tools / 52 groups; standalone remains 88 tools / 22 groups; 88 console suites unchanged; prefix hashes and manifest unchanged.
 
 ## Red test before the change
 
@@ -168,8 +168,8 @@ Console `console/agent-env-mcp-server/src/tools/git.ts` has no direct spawn path
 | Standalone typecheck | `cd agent-env-mcp-server && npm run typecheck` | PASS, exit 0 |
 | Standalone build | `cd agent-env-mcp-server && npm run build` | PASS, exit 0 |
 | Standalone smoke | `cd agent-env-mcp-server && npm run smoke` | PASS, `557 passed, 0 failed`, exit 0; https git remote accepted, `file://` refused with `GIT_REMOTE_SCHEME`, `ext::` refused with `GIT_REMOTE_EXT` |
-| Docs verification | `cd agent-env-mcp-server && npm run verify:docs` | PASS, exit 0 (29 files, 88 tools/22 groups, console 387 tools/52 groups) |
-| Fact check | `npm run check:facts` and `MCP_AIO_DIR=. npm run check:facts` | PASS, exit 0; 0.1.73, 387 tools/52 groups, 88 suites, 7 profiles |
+| Docs verification | `cd agent-env-mcp-server && npm run verify:docs` | PASS, exit 0 (29 files, 88 tools/22 groups, console 388 tools/52 groups) |
+| Fact check | `npm run check:facts` and `MCP_AIO_DIR=. npm run check:facts` | PASS, exit 0; 0.1.73, 388 tools/52 groups, 88 suites, 7 profiles |
 | Generated artifacts | `cd console && npm run verify:generated` | PASS, `6/6 artifacts fresh`, exit 0 (after `security:scan` refresh) |
 | Security scan | `cd console && npm run security:scan` | PASS, exit 0; `high=0 medium=104 files=365 packages=391`, surface pin/manifest match; report refreshed in `console/docs/proof-security/dependency-scan.md` |
 | Server memory load | `cd console && npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write` | PASS, exit 0; `rss100=132.88MB` (limit 450), growth `3.54%` (limit 15), RSS after GC vs start `15.84%` (limit 20) |

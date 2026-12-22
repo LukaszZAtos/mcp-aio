@@ -8,7 +8,7 @@ repository and the product site facts. No code, tests, thresholds, version or
 
 - Version: `console/package.json` is `0.1.72`; root `README.md` badge and the
   site `src/facts.ts` state `0.1.72`; the standalone package stays `0.2.0`.
-- Counts: 387 tools in 52 groups, 88 suites, 7 profiles (`src/facts.ts`,
+- Counts: 388 tools in 52 groups, 88 suites, 7 profiles (`src/facts.ts`,
   `console/package.json`, `README.md`, `console/README.md`,
   `agent-env-mcp-server/README.md` 88 tools in 22 groups, `SETUP_HOSTS` 14).
 - Hosts: `SETUP_HOSTS` has 14 hosts (`claude-code`, `codex`, `cursor`, `vscode`,

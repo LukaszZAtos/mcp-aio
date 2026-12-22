@@ -102,7 +102,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   { group: 'secrets', tools: ['secret_set', 'secret_list', 'secret_remove'] },
   { group: 'http', tools: ['http_request'] },
-  { group: 'web', tools: ['web_fetch'] },
+  { group: 'web', tools: ['web_fetch', 'package_verify'] },
   {
     group: 'files',
     tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete', 'doc_to_markdown', 'archive_read', 'symbol_search', 'repo_pack'],

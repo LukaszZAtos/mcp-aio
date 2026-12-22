@@ -50,7 +50,7 @@
   "container": {
     "image": "mcp-aio-console:ci",
     "matchesLocal": true,
-    "tools": 387,
+    "tools": 388,
     "groups": 52,
     "profiles": 7,
     "prefixHashesMatched": 7

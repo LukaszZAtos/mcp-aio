@@ -3,7 +3,7 @@
 Date: 2026-12-21. Baseline: `main` at `61ad347e` (R427), rebased onto
 `30e9a312` (R39 research, upstream R408/R428 memory work and site
 troubleshooting) before commit, plus the R432 documentation files in this commit. Product version unchanged:
-`0.1.75`, 387 tools in 52 groups, 20 hosts, 7 profiles, 88 suites. No rule
+`0.1.75`, 388 tools in 52 groups, 20 hosts, 7 profiles, 88 suites. No rule
 weakening, no ignore entry, no scan-surface change, no pinned-manifest change,
 no version bump. No source fix was needed in this round; the 4 real defects
 found in R311 were re-verified in current code and remain fixed.
@@ -214,7 +214,7 @@ Run from `mcp-aio/console` (or the stated folder):
 | --- | --- |
 | `npm run lint` | pass (`tsc --noEmit`, exit 0) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass after final rebase onto `30e9a312` (every link, anchor, count and unpublished-version claim matches) |
-| `cd .. && MCP_AIO_DIR=. npm run check:facts` | pass: `0.1.75`, 387 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
+| `cd .. && MCP_AIO_DIR=. npm run check:facts` | pass: `0.1.75`, 388 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
 | `npm test` | pass (exit 0; full suite, including the R311 regression tests, on R432 tree before the final pull of upstream R408/R428 source commits; CI runs the full suite on the final push) |
 | `npm run verify:generated` | pass: 15/15 artifacts fresh |
 | `npm run security:scan` | pass: `high=0 medium=114 files=389 packages=391`; surfacePin/match; report regenerated |

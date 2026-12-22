@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Starting base: `main` at `d7a4610c` (R230). Commit base
 after rebase: `6b8dce59` (R238 site/proof work). Version stays 0.1.72;
-387 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 8 themes, 6 languages.
+388 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 8 themes, 6 languages.
 No application code, tool, UI, version, gate threshold, ranking, frozen set,
 dependency or CHANGELOG entry changed.
 

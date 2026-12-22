@@ -71,8 +71,8 @@ Run from the repository root on the uncommitted change:
 | Check | Command | Result |
 | --- | --- | --- |
 | Contributor guide check | `cd console && npm run check:contributing-guide` | exit 0: `PASS contributing guide: commands=27 scripts=17 tsx=10 tsc=0 all named in package.json or a workflow` |
-| Documentation contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: 29 files, 171 links, 59 anchors, 27 numbers, 387 tools in 52 groups, 88 suites, no problems |
-| Page facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0: facts match 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles (local checkout) |
+| Documentation contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: 29 files, 171 links, 59 anchors, 27 numbers, 388 tools in 52 groups, 88 suites, no problems |
+| Page facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0: facts match 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles (local checkout) |
 | Console typecheck | `cd console && npm run lint` | exit 0 |
 
 No heavy gate was added. No workflow, threshold, conformance baseline or past

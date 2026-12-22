@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Version stays `0.1.73` on the rebased tree (no version bump,
 publish, tag or force push in this change). No gate threshold, frozen question
-set, tool name/count (387 tools in 52 groups), `memory_search` response shape
+set, tool name/count (388 tools in 52 groups), `memory_search` response shape
 or workflow was changed.
 
 Frozen question set SHA-256 stays

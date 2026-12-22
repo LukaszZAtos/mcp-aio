@@ -105,16 +105,16 @@ Query: `Check whether anyone has approved my latest changes yet.`
 
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
-| Tools in tools/list | 5 | 387 |
-| tools/list schema tokens | 1,876 | 136,039 |
+| Tools in tools/list | 5 | 388 |
+| tools/list schema tokens | 1,876 | 136,493 |
 | Average tool_search response tokens | 92 | 92 |
 | Max tool_search response tokens | 230 | 230 |
 | Average tool_describe response tokens | 278 | 278 |
 | Max tool_describe response tokens | 804 | 804 |
-| Average tokens per scenario | 2,270 | 136,051 |
-| Max tokens per scenario | 2,824 | 136,065 |
-| Total tokens for 48 scenarios | 108,954 | 6,530,449 |
-| Full / gateway cost ratio | 59.94x | 1x |
+| Average tokens per scenario | 2,270 | 136,505 |
+| Max tokens per scenario | 2,824 | 136,519 |
+| Total tokens for 48 scenarios | 108,954 | 6,552,241 |
+| Full / gateway cost ratio | 60.14x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -126,7 +126,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 59.94x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 60.14x fewer tokens per scenario.
 
 ## Formula
 

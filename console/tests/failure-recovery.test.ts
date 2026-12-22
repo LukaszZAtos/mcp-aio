@@ -268,7 +268,7 @@ async function scenarioRetrySafety(base: string, token: string): Promise<void> {
     cursor = page.nextCursor
     if (!cursor) break
   }
-  assert.equal(tools.length, 387, `expected the full catalogue of 387 tools, got ${tools.length} tools`)
+  assert.equal(tools.length, 388, `expected the full catalogue of 388 tools, got ${tools.length} tools`)
   const counts: Record<string, number> = { safe_read_only: 0, safe_idempotent: 0, never_retry: 0 }
   const retryText: Record<string, string> = {
     safe_read_only: 'Retry safety: safe_read_only.',
@@ -296,7 +296,7 @@ async function scenarioRetrySafety(base: string, token: string): Promise<void> {
     assert.ok(description.includes(retryText[expected]), `tool ${tool.name} must say "${retryText[expected]}"`)
     assert.ok(description.length <= 350, `tool ${tool.name} description grew to ${description.length} chars`)
   }
-  assert.deepEqual(counts, { safe_read_only: 178, safe_idempotent: 108, never_retry: 101 })
+  assert.deepEqual(counts, { safe_read_only: 179, safe_idempotent: 108, never_retry: 101 })
   for (const [name, annotations] of Object.entries(RETRY_SAFETY_FROZEN_EXCEPTIONS)) {
     const tool = tools.find((entry) => entry.name === name)
     assert.ok(tool, `pinned retry-safety exception ${name} disappeared`)

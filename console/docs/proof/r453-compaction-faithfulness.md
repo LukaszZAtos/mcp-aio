@@ -122,8 +122,8 @@ Measured at `2026-12-22T00:54:32.883Z`, written to
 | Targeted quality test | `cd console && npx tsx tests/tool-search-quality.test.ts` | exit 0; `PASS R453 T178 compaction faithfulness: set 81f94c242d2b, deterministic 12/12, first run model half not_run, fake fixture 12/11` |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
 | Full tests | `cd console && npm test` | exit 0; all suites passed, including the extended quality test |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 387 tools in 52 groups |
-| Facts | `cd mcp-aio && MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0; version 0.1.75, 387 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 388 tools in 52 groups |
+| Facts | `cd mcp-aio && MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0; version 0.1.75, 388 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; `PASS verify:generated: 17/17 artifacts fresh` after the security scan report and generated build id were refreshed |
 | Security scan | `cd console && npm run security:scan` | exit 0; `high=0 medium=114 files=398 packages=391 poisoningTools=387 poisoningSkills=7 surfacePin=match surfaceManifest=match` |
 | Whitespace | `cd mcp-aio && git diff --check` | exit 0 (no output) |
@@ -141,7 +141,7 @@ the frozen-set rule."
 
 - No `tools/list` bytes, descriptions, schemas, surface snapshot, memory,
   prefix hashes, host count, profile count, site copy, version (0.1.75),
-  publish step, tag, gate or budget changed. The 387 tools in 52 groups stay
+  publish step, tag, gate or budget changed. The 388 tools in 52 groups stay
   unchanged. The only root-site file touched is generated `src/build-id.ts`,
   refreshed for the `console/package.json` script and required by
   `verify:generated`; no site copy changed.

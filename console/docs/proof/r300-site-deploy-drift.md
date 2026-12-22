@@ -4,7 +4,7 @@ Date: 2026-12-19. Started from `main` at `c2f09ea0` after `git pull --rebase
 origin main`; while this round ran, R296/R298 pushed `be94f67b`, `3fe01429`,
 `457d7336`, `62373b89` to `main`. The R300 commit was rebased onto
 `62373b89` and the build id regenerated (R296/R298 changed `scripts/`), so
-nothing from the other chats was reverted. Version stays 0.1.72; 387 tools in
+nothing from the other chats was reverted. Version stays 0.1.72; 388 tools in
 52 groups, 88 test suites, 7 client profiles, 6 languages. No version bump, no
 language, calculator number, chart data, page budget or threshold change.
 `runtime.ts`, git tools, console route guards, `context-cost-check.mts`,
@@ -109,7 +109,7 @@ calculator showed the older numbers until the manual R295 deploy.
 | root `npm run typecheck` | PASS |
 | console `npm run lint` | PASS |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS (29 files, 171 links), also with the ignored og-image output absent as in a clean checkout |
-| `MCP_AIO_DIR=. npm run check:facts` | PASS (0.1.72, 387 tools / 52 groups / 88 suites / 7 profiles; calculator evidence fresh; discovery doc matches 1,861 / 137,109) |
+| `MCP_AIO_DIR=. npm run check:facts` | PASS (0.1.72, 388 tools / 52 groups / 88 suites / 7 profiles; calculator evidence fresh; discovery doc matches 1,861 / 137,109) |
 | console `npm test` | PASS, exit 0 (88 suites, full chain to `context-ci-hook.test.ts: ok (pack -> feedback -> cycle, real experiment deltas, KPI report, failure handling)`) |
 | stale build-id negative test: `src/build-id.ts` set to `0000000000000000`, `cd console && npx tsx tests/site-structured-data.test.ts` | FAIL, exit 1 (`page build identity matches the value in the repo`: expected `1b72d5d21863fb2e`, got `0000000000000000`), then restored and `node scripts/build-id.mjs --check` PASS |
 

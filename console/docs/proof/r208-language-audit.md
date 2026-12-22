@@ -19,7 +19,7 @@
 - Added a regression check in `self-improvement.test.ts` (`runI18nSuite`):
   non-Polish catalogs are scanned for Polish-only letters and Polish guard
   words, and `localizeSeed` is tested on legacy Polish product data.
-- Version stays **0.1.72**, **387 tools / 52 groups / 88 suites**, no new
+- Version stays **0.1.72**, **388 tools / 52 groups / 88 suites**, no new
   dependency, no gate thresholds weakened, no `npm publish`, tag or force push.
 
 ## Found places and changes
@@ -179,5 +179,5 @@ All local gates exit 0:
 - full `npm test` in `console/` (88 suites)
 - `npm run security:scan` (`high=0 medium=74 files=291 packages=391`)
 - `npm test` in `agent-env-mcp-server/` (`557 passed, 0 failed`)
-- root `npm run check:facts` (`0.1.72`, 387 tools in 52 groups, 88 suites)
+- root `npm run check:facts` (`0.1.72`, 388 tools in 52 groups, 88 suites)
 - `npm run verify:docs` in `agent-env-mcp-server/` (`29 files`)

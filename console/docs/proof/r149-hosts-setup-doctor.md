@@ -75,7 +75,7 @@ After rebasing on `origin/main` at `f46849d` (R151; includes R148/R144/R145):
 | `cd console && npm run lint` (`tsc --noEmit`) | exit 0 |
 | `cd console && npm run typecheck` (`tsc --noEmit`) | exit 0 |
 | `cd console && npm run build` | exit 0 (`dist-server/` rebuilt) |
-| root `npm run check:facts` | exit 0: `facts match: 0.1.72 with 387 tools in 52 groups, 88 test suites, 7 client profiles (github main)` |
+| root `npm run check:facts` | exit 0: `facts match: 0.1.72 with 388 tools in 52 groups, 88 test suites, 7 client profiles (github main)` |
 | `cd console && npm run security:scan` (after the last rebase) | exit 0; `high=0 medium=74 files=281 packages=391 report=docs/proof-security/dependency-scan.md`; fresh report committed (source lines 153602 -> 153804) |
 | `cd console && npm test` | Not run in full on this VM (the full console suite exceeds the 5-minute command window); changes in `console/agent-env-mcp-server/src` compile/typecheck and CI runs the full suite. |
 

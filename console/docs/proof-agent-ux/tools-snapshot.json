@@ -12936,8 +12936,8 @@
       ]
     },
     "research": {
-      "count": 180,
-      "hash": "dbe17dfc284ced16c7bf6de184621cfa37079f93e44a412ff690cfa7ef7105ce",
+      "count": 181,
+      "hash": "dccb81a321b9db8ac5761c8190245aaff8b64fd141dc82ce99e22be96c20381a",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -22305,6 +22305,89 @@
             "idempotentHint": false,
             "openWorldHint": false,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "package_verify",
+          "title": "Verify package names in npm or PyPI before installing",
+          "description": "Verify package names via fixed npm or PyPI registry metadata; reports only, never installs, writes or refuses (policy gate decides). When to use: you need to check package names before installing; not other tasks (use web_fetch for a known URL). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "ecosystem": {
+                "description": "Registry to query: npm or pypi.",
+                "enum": [
+                  "npm",
+                  "pypi"
+                ],
+                "type": "string"
+              },
+              "packages": {
+                "description": "One or more package names (at most 10) to verify in the registry. Minimum items: 1. Maximum items: 10.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 214.",
+                  "maxLength": 214,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              "version": {
+                "description": "Optional expected version to compare with the registry latest version. Minimum length: 1. Maximum length: 128.",
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "packages",
+              "ecosystem"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
           }
         },
         {
@@ -42208,8 +42291,8 @@
       ]
     },
     "full": {
-      "count": 387,
-      "hash": "8467eac2254f6450c60e8734732f3ec28c746c456db17bc36f82adf0cc001068",
+      "count": 388,
+      "hash": "4acd47620c3980dd79a6965d2f93c022203b9eb4544422e9264c702e8d14d719",
       "tools": [
         {
           "name": "agent_activity",
@@ -61158,6 +61241,89 @@
             "destructiveHint": false,
             "idempotentHint": true,
             "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "package_verify",
+          "title": "Verify package names in npm or PyPI before installing",
+          "description": "Verify package names via fixed npm or PyPI registry metadata; reports only, never installs, writes or refuses (policy gate decides). When to use: you need to check package names before installing; not other tasks (use web_fetch for a known URL). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "ecosystem": {
+                "description": "Registry to query: npm or pypi.",
+                "enum": [
+                  "npm",
+                  "pypi"
+                ],
+                "type": "string"
+              },
+              "packages": {
+                "description": "One or more package names (at most 10) to verify in the registry. Minimum items: 1. Maximum items: 10.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 214.",
+                  "maxLength": 214,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              "version": {
+                "description": "Optional expected version to compare with the registry latest version. Minimum length: 1. Maximum length: 128.",
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "packages",
+              "ecosystem"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
             "readOnlyHint": true
           }
         },

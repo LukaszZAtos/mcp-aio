@@ -61,6 +61,14 @@ import {
 import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/workspace.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { fetchGuarded, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import {
+  PACKAGE_VERIFY_NOTE,
+  clearPackageVerifyCache,
+  isValidPackageName,
+  packageMetadataUrl,
+  suggestionCandidates,
+  verifyPackages,
+} from '../agent-env-mcp-server/src/lib/package-verify.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID } from '../agent-env-mcp-server/src/lib/tools-digest.js'
 import {
   UNTRUSTED_MARKER_PREFIX,
@@ -3131,7 +3139,7 @@ async function testR365ProbeRealSocketAndErrors(): Promise<void> {
  * Two fake upstreams are probed through the real store and HTTP gateway: probing,
  * degraded and disabled records stay hidden; ready tools appear in tool_search,
  * tool_describe, tool_dispatch and Code Mode; the duplicate tool name resolves to
- * `__2`; the untrusted marker and canary redaction hold; the static 387/52
+ * `__2`; the untrusted marker and canary redaction hold; the static 388/52
  * surface, 7 prefix hashes and federation budget caps stay unchanged.
  */
 async function testR374FederationEndToEnd(): Promise<void> {
@@ -3267,9 +3275,9 @@ async function testR374FederationEndToEnd(): Promise<void> {
     const gateway = rpcCall(app.base, agentToken, 'gateway')
     const fullBefore = await full('tools/list')
     const fullToolsBefore = ((fullBefore.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
-    assert.equal(fullToolsBefore.length, 387, 'full profile keeps 387 static tools')
+    assert.equal(fullToolsBefore.length, 388, 'full profile keeps 388 static tools')
     assert.equal(TOOL_GROUPS.length, 52, 'tool groups stay 52')
-    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 387, 'tool registry stays 387 unique names')
+    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 388, 'tool registry stays 388 unique names')
     const gatewayBefore = await gatewayAdmin('tools/list')
     const gatewayToolsBefore = ((gatewayBefore.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
     assert.equal(gatewayToolsBefore.length, 5, 'gateway profile keeps 5 meta-tools')
@@ -3278,7 +3286,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
     }
     assert.equal(Object.keys(prefixHashes.profiles).length, 7, '7 context prefix profiles stay recorded')
     assert.equal(prefixHashes.profiles.gateway?.tools, 5)
-    assert.equal(prefixHashes.profiles.full?.tools, 387)
+    assert.equal(prefixHashes.profiles.full?.tools, 388)
     for (const [name, profile] of Object.entries(prefixHashes.profiles)) {
       assert.match(profile.hash, /^[a-f0-9]{64}$/, `${name} prefix hash must be SHA-256`)
     }
@@ -3403,7 +3411,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
 
     const fullAfter = await full('tools/list')
     const fullToolsAfter = ((fullAfter.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
-    assert.deepEqual(fullToolsAfter, fullToolsBefore, 'federation must not change the 387-tool static surface')
+    assert.deepEqual(fullToolsAfter, fullToolsBefore, 'federation must not change the 388-tool static surface')
     const gatewayAfter = await gatewayAdmin('tools/list')
     const gatewayToolsAfter = ((gatewayAfter.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
     assert.deepEqual(gatewayToolsAfter, gatewayToolsBefore, 'federation must not change the 5-tool gateway surface')
@@ -3507,7 +3515,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
     if (app) await app.close()
     await rm(home, { recursive: true, force: true })
   }
-  console.log('PASS R374 federation end to end: two offline upstreams, __2 collision, hidden probing/degraded/disabled, tool_search/describe/dispatch/Code Mode, untrusted markers, canary redaction, budget caps and static 387/52 + 7 hashes')
+  console.log('PASS R374 federation end to end: two offline upstreams, __2 collision, hidden probing/degraded/disabled, tool_search/describe/dispatch/Code Mode, untrusted markers, canary redaction, budget caps and static 388/52 + 7 hashes')
 }
 
 async function testR379TrackedAttributesAndLfsAfter(): Promise<void> {
@@ -3695,7 +3703,7 @@ async function testR387StandardSha1LfsStore(): Promise<void> {
  * tokens. Each race pauses both transports at tools/list, then releases them
  * together. Commit serialization must admit exactly one and reject the other
  * with the exact global failure code. Ready totals and the 10,000-token
- * one-step worst case stay inside their caps; the static 387/52 registry stays.
+ * one-step worst case stay inside their caps; the static 388/52 registry stays.
  */
 async function testR389ConcurrentProbeBudget(): Promise<void> {
   const json = (payload: unknown): RawPinnedResponse => ({
@@ -3715,7 +3723,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
   })
   assert.deepEqual(FEDERATION_CONTEXT_LIMITS, { gateway: 600, tool_search: 4_000, full: 8_000, worstCase: 10_000 })
   assert.equal(TOOL_GROUPS.length, 52, 'local tool groups stay 52')
-  assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 387, 'local tools stay 387')
+  assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 388, 'local tools stay 388')
   assert.ok(TOOL_GROUPS.some(group => group.tools.includes('tool_search')), 'local tool_search stays registered')
 
   const race = async (
@@ -3808,7 +3816,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
       assert.ok(cost.worstCase.tokens <= 10_000, `${label}: one-step worst case stays <= 10,000 tokens`)
       assert.equal(cost.readyTools, expectedReadyTools)
       assert.equal(TOOL_GROUPS.length, 52)
-      assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 387)
+      assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 388)
     } finally {
       await rm(home, { recursive: true, force: true }).catch(() => undefined)
     }
@@ -3826,7 +3834,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
     [{ name: 'tokena', host: 'tokena.r389.test', tools: sizedTools(1, 500) },
      { name: 'tokenb', host: 'tokenb.r389.test', tools: sizedTools(1, 500) }],
     'global_budget_exceeded', 1, 18, 7_990)
-  console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 387/52 stay')
+  console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 388/52 stay')
 }
 
 async function testR403DiscoveryNeutralization(): Promise<void> {
@@ -4065,7 +4073,7 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
     const fullTools = (((fullList.payload.result ?? {}) as { tools?: Array<Record<string, unknown>> }).tools ?? [])
     const bridgeNative = fullTools.filter((tool) => String(tool.name ?? '').startsWith('bridge_'))
     assert.equal(bridgeNative.length, 3, 'three clean native bridge tools must be registered')
-    assert.equal(fullTools.length - bridgeNative.length, 387, 'full profile keeps 387 static tools')
+    assert.equal(fullTools.length - bridgeNative.length, 388, 'full profile keeps 388 static tools')
     const fullText = JSON.stringify(fullTools)
     assert.equal(scanDiscoveryHiddenText(fullText).count, 0, 'tools/list must not carry hidden characters')
     assert.equal(fullText.includes('remoteName'), false)
@@ -4147,13 +4155,13 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
 
     // 5. Prefix hashes and the frozen recall hash are untouched.
     const prefixFile = await readFile(new URL('../scripts/context-cost-prefix-hashes.json', import.meta.url), 'utf8')
-    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '421e0516ce93a5fbbeae14850881ecafee478b2e5a2731ff9c43e7750df3103c')
+    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), 'a1c951bd69f8ce56d77276ef7f3741c65f7d3be2c7946c4947884a1a49e37011')
     const prefix = JSON.parse(prefixFile) as { profiles: Record<string, { tools: number; hash: string }> }
     assert.equal(Object.keys(prefix.profiles).length, 7)
     assert.equal(prefix.profiles.gateway?.tools, 5)
-    assert.equal(prefix.profiles.full?.tools, 387)
+    assert.equal(prefix.profiles.full?.tools, 388)
     assert.equal(TOOL_GROUPS.length, 52)
-    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 387)
+    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 388)
     const recallFile = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json', import.meta.url), 'utf8')
     const recallSidecar = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json.sha256', import.meta.url), 'utf8')
     const recallHash = createHash('sha256').update(recallFile).digest('hex')
@@ -4601,6 +4609,245 @@ async function testR414NoCredentialForwarding(): Promise<void> {
   console.log('PASS R414 no credential forwarding: a second upstream gets no first-upstream credential, cursor follow-up stays on the bound URL, and result links or cursors trigger no fetch')
 }
 
+async function testPackageVerifyOffline(): Promise<void> {
+  const nowIso = '2026-12-22T00:00:00.000Z'
+  const nowMs = Date.parse(nowIso)
+  const publicAddresses: Record<string, string> = {
+    'registry.npmjs.org': '104.16.24.34',
+    'pypi.org': '151.101.0.223',
+  }
+  const resolveHost = async (host: string) => {
+    const address = publicAddresses[host]
+    assert.ok(address, `package_verify must only resolve allowlisted registry hosts, got ${host}`)
+    return [{ address, family: 4 }]
+  }
+  const makeTransport = (
+    calls: Array<{ method: string; url: string; maxBytes: number | undefined }>,
+    handler: (url: URL, method: string) => { status: number; body?: unknown } | undefined,
+  ) => async (url: URL, pinnedAddress: string, init: { method: string; maxBytes?: number }): Promise<RawPinnedResponse> => {
+    assert.equal(pinnedAddress, publicAddresses[url.hostname])
+    assert.equal(url.protocol, 'https:')
+    assert.equal(url.port, '')
+    assert.equal(url.search, '')
+    assert.equal(url.hash, '')
+    calls.push({ method: init.method, url: url.toString(), maxBytes: init.maxBytes })
+    const entry = handler(url, init.method)
+    if (!entry) return { status: 404, statusText: 'Not Found', headers: {}, body: Buffer.from('') }
+    const body =
+      entry.body === undefined
+        ? Buffer.from('')
+        : Buffer.from(typeof entry.body === 'string' ? entry.body : JSON.stringify(entry.body))
+    return { status: entry.status, statusText: entry.status === 200 ? 'OK' : 'Not Found', headers: {}, body }
+  }
+  const baseOptions = {
+    timeoutMs: 1_500,
+    userAgent: 'mcp-aio-test/1.0 package_verify',
+    now: () => nowMs,
+    resolveHost,
+  }
+
+  // Existing npm and PyPI packages: metadata fields, age, licence and version mismatch.
+  const existingCalls: Array<{ method: string; url: string; maxBytes: number | undefined }> = []
+  const existingTransport = makeTransport(existingCalls, (url) => {
+    if (url.toString() === 'https://registry.npmjs.org/zod') {
+      return {
+        status: 200,
+        body: {
+          name: 'zod',
+          'dist-tags': { latest: '4.6.7' },
+          time: { '4.6.7': '2026-10-12T16:29:37.778Z' },
+          license: 'MIT',
+        },
+      }
+    }
+    if (url.toString() === 'https://pypi.org/pypi/requests/json') {
+      return {
+        status: 200,
+        body: {
+          info: { version: '2.34.2', license: 'Apache-2.0' },
+          urls: [{ upload_time_iso_8601: '2026-12-01T00:00:00.000Z' }],
+        },
+      }
+    }
+    return undefined
+  })
+  const npmExisting = await verifyPackages(
+    { packages: ['zod'], ecosystem: 'npm', version: '4.6.6' },
+    { ...baseOptions, cache: new Map(), transport: existingTransport },
+  )
+  assert.equal(npmExisting.ok, true)
+  assert.equal(npmExisting.readOnly, true)
+  assert.equal(npmExisting.installs, false)
+  assert.equal(npmExisting.writes, false)
+  assert.equal(npmExisting.refuses, false)
+  assert.equal(npmExisting.policyGateDecides, true)
+  assert.equal(npmExisting.note, PACKAGE_VERIFY_NOTE)
+  assert.match(npmExisting.note, /never installs, writes or refuses/)
+  assert.match(npmExisting.note, /policy gate decides/)
+  const npmEntry = npmExisting.packages[0]!
+  assert.equal(npmEntry.exists, true)
+  assert.equal(npmEntry.status, 'exists')
+  assert.equal(npmEntry.latestVersion, '4.6.7')
+  assert.equal(npmEntry.license, 'MIT')
+  assert.equal(npmEntry.publishAge, '70d')
+  assert.equal(npmEntry.publishAgeSeconds, Math.floor((nowMs - Date.parse('2026-10-12T16:29:37.778Z')) / 1000))
+  assert.equal(npmEntry.versionMatch, false)
+  assert.equal(npmEntry.versionStatus, 'mismatch')
+  assert.match(npmEntry.note ?? '', /Expected version 4\.6\.6 does not match the registry latest version 4\.6\.7/)
+
+  const pypiExisting = await verifyPackages(
+    { packages: ['requests'], ecosystem: 'pypi', version: '2.34.2' },
+    { ...baseOptions, cache: new Map(), transport: existingTransport },
+  )
+  const pypiEntry = pypiExisting.packages[0]!
+  assert.equal(pypiEntry.exists, true)
+  assert.equal(pypiEntry.latestVersion, '2.34.2')
+  assert.equal(pypiEntry.license, 'Apache-2.0')
+  assert.equal(pypiEntry.publishAge, '21d')
+  assert.equal(pypiEntry.versionMatch, true)
+  assert.equal(pypiEntry.versionStatus, 'match')
+  assert.match(pypiEntry.note ?? '', /matches the registry latest version/)
+
+  // Invented npm and PyPI names: exists false plus closest real package from the same registry, verified with HEAD probes.
+  const missingCalls: Array<{ method: string; url: string; maxBytes: number | undefined }> = []
+  const missingTransport = makeTransport(missingCalls, (url, method) => {
+    if (url.toString() === 'https://registry.npmjs.org/loadsh' && method === 'GET') return { status: 404 }
+    if (url.toString() === 'https://registry.npmjs.org/lodash' && method === 'HEAD') return { status: 200 }
+    if (url.toString() === 'https://pypi.org/pypi/requsts/json' && method === 'GET') return { status: 404 }
+    if (url.toString() === 'https://pypi.org/pypi/requests/json' && method === 'HEAD') return { status: 200 }
+    return undefined
+  })
+  const missing = await verifyPackages(
+    { packages: ['loadsh'], ecosystem: 'npm' },
+    { ...baseOptions, cache: new Map(), transport: missingTransport },
+  )
+  const missingEntry = missing.packages[0]!
+  assert.equal(missingEntry.exists, false)
+  assert.equal(missingEntry.status, 'missing')
+  assert.equal(missingEntry.latestVersion, null)
+  assert.equal(missingEntry.suggestion, 'lodash')
+  assert.deepEqual(missingEntry.suggestions, ['lodash'])
+  assert.match(missingEntry.note ?? '', /closest real npm package: lodash/)
+  const pypiMissing = await verifyPackages(
+    { packages: ['requsts'], ecosystem: 'pypi' },
+    { ...baseOptions, cache: new Map(), transport: missingTransport },
+  )
+  const pypiMissingEntry = pypiMissing.packages[0]!
+  assert.equal(pypiMissingEntry.exists, false)
+  assert.equal(pypiMissingEntry.status, 'missing')
+  assert.equal(pypiMissingEntry.suggestion, 'requests')
+  assert.ok(suggestionCandidates('npm', 'loadsh').includes('lodash'))
+  assert.ok(suggestionCandidates('pypi', 'requsts').includes('requests'))
+  assert.ok(missingCalls.every((call) => call.url.startsWith('https://registry.npmjs.org/') || call.url.startsWith('https://pypi.org/pypi/')))
+
+  // Cache: repeated call inside the TTL makes no new registry requests; expiry refreshes.
+  let cacheNow = nowMs
+  const cacheCalls: Array<{ method: string; url: string; maxBytes: number | undefined }> = []
+  const cacheTransport = makeTransport(cacheCalls, (url) => {
+    if (url.toString() === 'https://registry.npmjs.org/zod') {
+      return { status: 200, body: { 'dist-tags': { latest: '4.6.7' }, time: { '4.6.7': '2026-10-12T16:29:37.778Z' }, license: 'MIT' } }
+    }
+    return undefined
+  })
+  const cache = new Map()
+  const first = await verifyPackages({ packages: ['zod'], ecosystem: 'npm' }, { ...baseOptions, now: () => cacheNow, cache, transport: cacheTransport })
+  assert.equal(first.packages[0]!.cached, false)
+  assert.equal(cacheCalls.length, 1)
+  cacheNow += 60_000
+  const second = await verifyPackages({ packages: ['zod'], ecosystem: 'npm' }, { ...baseOptions, now: () => cacheNow, cache, transport: cacheTransport })
+  assert.equal(second.packages[0]!.cached, true)
+  assert.equal(second.packages[0]!.latestVersion, '4.6.7')
+  assert.equal(cacheCalls.length, 1)
+  cacheNow += 10 * 60_000
+  const third = await verifyPackages({ packages: ['zod'], ecosystem: 'npm' }, { ...baseOptions, now: () => cacheNow, cache, transport: cacheTransport })
+  assert.equal(third.packages[0]!.cached, false)
+  assert.equal(cacheCalls.length, 2)
+  clearPackageVerifyCache()
+
+  // Offline / blocked network: per-name unverified error, never exists:false and never a silent pass.
+  const offlineCalls: string[] = []
+  const offlineTransport = async (url: URL): Promise<RawPinnedResponse> => {
+    offlineCalls.push(url.toString())
+    throw new Error('connect ECONNREFUSED 104.16.24.34:443')
+  }
+  const offline = await verifyPackages(
+    { packages: ['zod', 'loadsh'], ecosystem: 'npm' },
+    { ...baseOptions, cache: new Map(), transport: offlineTransport },
+  )
+  assert.equal(offline.ok, false)
+  assert.equal(offline.count, 2)
+  assert.equal(offline.verified, 0)
+  assert.equal(offline.unverified, 2)
+  for (const entry of offline.packages) {
+    assert.equal(entry.exists, null, 'offline must not report false existence')
+    assert.equal(entry.status, 'unverified')
+    assert.equal(entry.latestVersion, null)
+    assert.equal(entry.error?.code, 'REGISTRY_UNREACHABLE')
+    assert.match(entry.error?.message ?? '', /could not be reached/)
+    assert.match(entry.error?.message ?? '', /unverified/)
+    assert.doesNotMatch(entry.error?.message ?? '', /does not exist/i)
+    assert.doesNotMatch(entry.note ?? '', /does not exist/i)
+    assert.match(entry.error?.action ?? '', /retry package_verify/i)
+    assert.equal(entry.error?.message.includes('ECONNREFUSED'), false, 'raw transport details stay out of the tool error')
+  }
+  assert.equal(offlineCalls.length, 2)
+
+  // Blocked by SSRF guard before any transport connection.
+  const blockedCalls: string[] = []
+  const blocked = await verifyPackages(
+    { packages: ['zod'], ecosystem: 'npm' },
+    {
+      ...baseOptions,
+      cache: new Map(),
+      resolveHost: async () => [{ address: '127.0.0.1', family: 4 }],
+      transport: async (url) => {
+        blockedCalls.push(url.toString())
+        return { status: 200, statusText: 'OK', headers: {}, body: Buffer.from('{}') }
+      },
+    },
+  )
+  assert.equal(blocked.ok, false)
+  assert.equal(blocked.packages[0]!.exists, null)
+  assert.equal(blocked.packages[0]!.status, 'unverified')
+  assert.equal(blocked.packages[0]!.error?.code, 'REGISTRY_BLOCKED')
+  assert.match(blocked.packages[0]!.error?.message ?? '', /could not be reached/)
+  assert.match(blocked.packages[0]!.error?.message ?? '', /unverified/)
+  assert.equal(blockedCalls.length, 0, 'SSRF guard must block before transport')
+
+  // HTTP failure, malformed metadata and invalid names are unverified, never a false missing result.
+  const failingTransport = makeTransport([], (url) => {
+    if (url.toString() === 'https://registry.npmjs.org/limited') return { status: 429 }
+    if (url.toString() === 'https://registry.npmjs.org/broken') return { status: 200, body: '{not-json' }
+    if (url.toString() === 'https://registry.npmjs.org/zod') throw new Error('connect ETIMEDOUT 104.16.24.34:443')
+    return undefined
+  })
+  const failures = await verifyPackages(
+    { packages: ['limited', 'broken', 'evil.example/path', 'zod'], ecosystem: 'npm' },
+    { ...baseOptions, cache: new Map(), transport: failingTransport },
+  )
+  assert.equal(failures.unverified, 4)
+  assert.equal(failures.packages[0]!.error?.code, 'REGISTRY_RATE_LIMITED')
+  assert.equal(failures.packages[1]!.error?.code, 'REGISTRY_BAD_RESPONSE')
+  assert.equal(failures.packages[2]!.error?.code, 'INVALID_PACKAGE_NAME')
+  assert.equal(failures.packages[3]!.error?.code, 'REGISTRY_UNREACHABLE')
+  for (const entry of failures.packages) {
+    assert.equal(entry.exists, null)
+    assert.equal(entry.status, 'unverified')
+    assert.match(entry.error?.message ?? '', /unverified/)
+  }
+
+  // Fixed allowlist: URLs always stay on the registry host; bad names cannot escape it.
+  assert.equal(packageMetadataUrl('npm', 'zod'), 'https://registry.npmjs.org/zod')
+  assert.equal(packageMetadataUrl('npm', '@types/node'), 'https://registry.npmjs.org/%40types%2Fnode')
+  assert.equal(packageMetadataUrl('pypi', 'requests'), 'https://pypi.org/pypi/requests/json')
+  assert.equal(isValidPackageName('npm', 'evil.example/path'), false)
+  assert.equal(isValidPackageName('npm', '../evil'), false)
+  assert.equal(isValidPackageName('pypi', 'requests;rm -rf /'), false)
+  assert.throws(() => packageMetadataUrl('npm', 'evil.example/path'), /Invalid npm package name/)
+
+  console.log('PASS R458 package_verify offline: npm/pypi metadata, age/licence, near-match suggestions, version mismatch, cache TTL, offline/HTTP/SSRF unverified errors and fixed registry allowlist')
+}
+
 async function main(): Promise<void> {
   for (const limit of [1024 * 1024, 5 * 1024 * 1024]) {
     await assert.rejects(fetchGuarded('https://docs.example.com/mcp', {
@@ -4629,6 +4876,7 @@ async function main(): Promise<void> {
   assert.throws(() => resolveUpstreamNames([{ name: 'bad__prefix', tools: [] }]))
   assert.throws(() => resolveUpstreamNames(Array(2).fill({ name: 'duplicate', tools: [] })))
 
+  await testPackageVerifyOffline()
   await testR361UpstreamProbeHardening()
   await testR384ProbeFailureTaxonomy()
   await testR365ProbeRealSocketAndErrors()
