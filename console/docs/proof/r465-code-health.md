@@ -242,3 +242,23 @@ Run from the repository root unless noted.
   automatic deletion.
 - Note that `mcp_booster_blast_radius` was retired into `code_impact`; do not
   advertise the old tool name as available.
+
+## 7. Push and CI record
+
+Pushed to `main` as `176713ae` after rebasing onto upstream `6f404f47` (R467);
+the CHANGELOG conflict keeps both R467 and R465 entries, and the dependency
+scan report was regenerated for the rebased tree. GitHub Actions runs for
+`176713ae`:
+
+- CI run `51126411572` — success (all jobs green, including Operator console,
+  Official client interoperability, Dependency and surface scan, Host install
+  matrix, Root site, Documentation claims and Context cost checks).
+- Server startup and memory gate `51126411528` — success.
+- Distribution `51126411708` — success.
+- Site images `51126411457` — success.
+- Lighthouse `51126411604` — success.
+- Site version `51126411544` — failure in the site deployment/version workflow;
+  the same workflow failed on preceding main commits (pre-existing
+  deployment/environment failure, not an R465 regression).
+
+No version bump, publish, tag or deploy was done.
