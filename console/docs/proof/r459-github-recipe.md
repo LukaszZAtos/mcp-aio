@@ -209,3 +209,10 @@ Logs and artifacts: `/tmp/r459-build2.log`, `/tmp/r459-test2.log`,
   guidance, tests, plan update, changelog, proof and refreshed build id. Commit
   SHA and the GitHub Actions result are recorded in the addendum after the
   run.
+
+## 8. Addendum after push and CI
+
+- Temporary no-credential push helper on `main`: `.github/workflows/r459-helper.yml` added in `d9846b4047ce400c3dd9bc7d823504e617d828b4` (`[skip ci]`), bundle URL and hash updated in `65f89a34c9d909a8a22c399b9cf0e04f8eff0289` (`[skip ci]`), dispatched as helper run `50973603927` (success), and removed in `16aedb5c06e3454d3e1753a859fd9b6d635cd2ef` (`[skip ci]`). The helper added and removed no product change.
+- Feature commit on `main`: `a29e464e573b62bf2a5a5b3de93585efe27a4b61` (rebased by the helper onto `65f89a34` from local `fa46e36c913bf3b5e0f8b7d008fbe18252d5fcd4`).
+- `ci.yml` run `50973736908` on `main` (dispatch at `16aedb5c`): completed **success**, **23/23 jobs success** — `Agent UX evaluation`, `Console chunk budget`, `Console container image`, `Console widths`, `Context cost claims`, `Context cost live measurement`, `Dependency and surface scan`, `Documentation claims`, `Host install matrix`, `Identity and sweep preflight`, `MCP Registry entry`, `Node 20`, `Node 22`, `Node 24`, `Official client interoperability`, `Operator console`, `Packed tarball`, `Real Chromium`, `Real Docker`, `Root site`, `Server memory load`, `Server speed and memory`, `Site release sync`.
+- Remote `main` tip after helper removal: `16aedb5c06e3454d3e1753a859fd9b6d635cd2ef`; this addendum is committed with `[skip ci]`.
