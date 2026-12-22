@@ -38,7 +38,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
-import { resolve, sep } from 'node:path'
+import { resolveInsideReal } from './fsx.js'
 
 import { ProtocolError, type ServerContext, type ServerExtension } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -521,16 +521,14 @@ function occurrence(event: EventRecord): Record<string, unknown> {
   }
 }
 
-function inside(root: string, target: string): boolean {
-  const base = resolve(root)
-  const resolved = resolve(target)
-  return resolved === base || resolved.startsWith(`${base}${sep}`)
-}
-
 async function snapshotFile(root: string, relPath: string): Promise<WatchSnapshot | null> {
   if (!relPath || relPath.includes('\0') || relPath.length > 400) return null
-  const target = resolve(root, relPath)
-  if (!inside(root, target)) return null
+  let target: string
+  try {
+    target = await resolveInsideReal(root, relPath)
+  } catch {
+    return null
+  }
   try {
     const stat = await lstat(target)
     if (!stat.isFile() || stat.isSymbolicLink()) return null

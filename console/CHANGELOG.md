@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Events watch refuses directory symlinks
+
+- Fix `snapshotFile` in `console/agent-env-mcp-server/src/lib/events-extension.ts`: `file.changed` watches now resolve the requested workspace/sandbox path with `resolveInsideReal` instead of lexical `resolve` + `inside` + `lstat`. Previously a workspace directory symlink (for example `linked -> /outside/dir`) followed by `linked/secret.txt` passed the lexical containment check because `lstat` follows parent symlinks, so the watch read the outside file and returned its size and 16-hex SHA-256 prefix in a baseline. It now returns a protocol error (`file.changed path must name a regular file inside the workspace or sandbox`) with no read or digest leak; normal workspace files and `../outside.txt` refusal stay unchanged. Regression extends existing `console/tests/events-extension.test.ts` (88 suites stay 88; no tool, profile, dependency or version change). Proof `console/docs/proof/events-watch-symlink.md`.
+
 ### Memory path fingerprints refuse workspace symlinks
 
 - Fix `console/agent-env-mcp-server/src/lib/memory-paths.ts`: `pathExists` and `fingerprintForPath` now resolve the workspace-relative path with `resolveInsideReal` instead of lexical `resolve(workspaceDir, relPath)`. Previously a memory note naming a workspace symlink (for example `leak.txt -> ../outside.txt`) made `pathRefsForValue` read the outside target and store its size and SHA-256 as an internal path fingerprint, and `analyzeMemoryPaths` treated the symlink target as an existing path. Both helpers now return false/null on a `PathError` (symlink, traversal, or outside root), while normal workspace files keep the same fingerprints and stale-path hints. Regression `testMemoryPathSymlink` in existing `console/tests/execution-security.test.ts` (88 suites stay 88; no tool, profile, dependency or version change); existing `state.test.ts` R428 coverage stays green. Proof `console/docs/proof/memory-path-symlink.md`.

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -476,6 +476,14 @@ async function main(): Promise<void> {
       name: 'file.changed', cursor: cursorWatchA, arguments: { path: '../outside.txt', scope: 'workspace' },
     })
     assert.ok(escape.error, 'a path outside the workspace must be refused')
+    const outsideDir = join(home, 'outside-dir')
+    await mkdir(outsideDir, { recursive: true })
+    await writeFile(join(outsideDir, 'secret.txt'), 'OUTSIDE-SECRET-WATCHED', 'utf8')
+    await symlink(outsideDir, join(workspace, 'linked'))
+    const symlinkEscape = await rpc(agentA, 'profile=full', 'events/poll', {
+      name: 'file.changed', cursor: cursorWatchA, arguments: { path: 'linked/secret.txt', scope: 'workspace' },
+    })
+    assert.ok(symlinkEscape.error, 'a workspace path through a directory symlink must be refused')
 
     // 7. Promoted skill: real SkillGateService transition hook.
     const cursorSkill = await start(adminToken, 'skill.promoted')
