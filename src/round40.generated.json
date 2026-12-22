@@ -1,0 +1,215 @@
+{
+  "generatedBy": "scripts/round40-data.mjs",
+  "sources": {
+    "browser": "console/docs/proof/r448-browser-tools.md",
+    "aria": "console/docs/proof/r455-aria-snapshot.md",
+    "compaction": "console/docs/proof/r453-compaction-faithfulness.md",
+    "grounding": "console/docs/proof/r451-grounding-check.md",
+    "groundingTests": "console/tests/efficiency-integrity.test.ts",
+    "facts": "src/facts.ts",
+    "package": "console/package.json"
+  },
+  "version": "0.1.75",
+  "claims": {
+    "tools": 385,
+    "groups": 52,
+    "suites": 88,
+    "hosts": 20,
+    "profiles": 7
+  },
+  "browser": {
+    "proof": "console/docs/proof/r448-browser-tools.md",
+    "docs": "console/docs/browser.md",
+    "tools": [
+      "browser_performance",
+      "browser_network"
+    ],
+    "performance": {
+      "tool": "browser_performance",
+      "vitals": [
+        "LCP",
+        "INP",
+        "CLS",
+        "TTFB"
+      ],
+      "reloadDefault": false,
+      "waitMinMs": 0,
+      "waitMaxMs": 15000,
+      "waitDefaultMs": 800,
+      "detailModes": [
+        "compact",
+        "full"
+      ]
+    },
+    "network": {
+      "tool": "browser_network",
+      "kinds": [
+        "requests",
+        "console"
+      ],
+      "defaultLimit": 50,
+      "maxLimit": 200,
+      "filterMaxChars": 200
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "noSession": "No browser session is attached.",
+    "offlineOnly": true,
+    "liveScoreClaimed": false
+  },
+  "aria": {
+    "proof": "console/docs/proof/r455-aria-snapshot.md",
+    "docs": "console/docs/browser.md",
+    "tool": "browser_inspect",
+    "defaultMode": "text",
+    "ariaMode": "aria",
+    "browser": "Chromium Headless Shell 141.0.7390.37",
+    "fixtureTitle": "R455 accessibility fixture",
+    "totalNodes": 23,
+    "returnedNodes": 23,
+    "truncated": false,
+    "defaultMaxNodes": 200,
+    "maxNodes": 400,
+    "defaultMaxChars": 8000,
+    "maxChars": 50000,
+    "text": {
+      "chars": 5042,
+      "tokens": 1514,
+      "textChars": 721,
+      "markdownChars": 792,
+      "interactiveElements": 11
+    },
+    "aria": {
+      "chars": 2364,
+      "tokens": 704
+    },
+    "fewerChars": 2678,
+    "fewerCharsPct": 53.1,
+    "fewerTokens": 810,
+    "fewerTokensPct": 53.5,
+    "refs": {
+      "clickRef": "@e8",
+      "clickName": "Place order",
+      "typeRef": "@e3",
+      "typeName": "Email address",
+      "typedValue": "buyer@example.test"
+    },
+    "sampleNodes": [
+      {
+        "role": "heading",
+        "name": "Checkout accessibility fixture",
+        "ref": null,
+        "state": "level: 1"
+      },
+      {
+        "role": "textbox",
+        "name": "Email address",
+        "ref": "@e3",
+        "state": "disabled: false, required: true, readonly: false"
+      },
+      {
+        "role": "checkbox",
+        "name": "Accept the terms",
+        "ref": "@e6",
+        "state": "disabled: false, checked: false, required: false, readonly: false"
+      },
+      {
+        "role": "button",
+        "name": "Place order",
+        "ref": "@e8",
+        "state": "disabled: false"
+      }
+    ],
+    "truncation": [
+      {
+        "id": "node-cap",
+        "maxNodes": 6,
+        "maxChars": 8000,
+        "returned": 6,
+        "total": 23,
+        "chars": 953,
+        "tokens": 299,
+        "reason": "node_cap"
+      },
+      {
+        "id": "max-chars",
+        "maxNodes": 200,
+        "maxChars": 1200,
+        "returned": 8,
+        "total": 23,
+        "chars": 1122,
+        "tokens": 346,
+        "reason": "max_chars"
+      },
+      {
+        "id": "combined",
+        "maxNodes": 5,
+        "maxChars": 900,
+        "returned": 5,
+        "total": 23,
+        "chars": 886,
+        "tokens": 278,
+        "reason": "node_cap"
+      }
+    ]
+  },
+  "compaction": {
+    "proof": "console/docs/proof/r453-compaction-faithfulness.md",
+    "reportJson": "console/docs/proof-agent-ux/compaction-faithfulness.json",
+    "reportMd": "console/docs/proof-agent-ux/compaction-faithfulness.md",
+    "frozenSet": "console/scripts/compaction-faithfulness-tasks.json",
+    "frozenAt": "2026-12-22",
+    "firstRunAt": "2026-12-22T00:54:32.883Z",
+    "setSha256": "81f94c242d2b9234c6305f3001272907664c87ccb88856bdf94748956540822e",
+    "tasks": 12,
+    "deterministicPassed": 12,
+    "deterministicTotal": 12,
+    "charsFull": 19208,
+    "charsCompacted": 2527,
+    "charsReductionPct": 86.84,
+    "perTaskMinReductionPct": 41.79,
+    "perTaskMaxReductionPct": 92.93,
+    "tokensFull": 4807,
+    "tokensCompacted": 636,
+    "modelStatus": "not_run",
+    "modelKeyVars": [
+      "EVAL_MODEL_API_KEY",
+      "OPENAI_API_KEY"
+    ]
+  },
+  "grounding": {
+    "proof": "console/docs/proof/r451-grounding-check.md",
+    "tests": "console/tests/efficiency-integrity.test.ts",
+    "tool": "agent_efficiency_verify_grounding",
+    "caps": {
+      "referencesPerList": 50,
+      "sentences": 20,
+      "sentenceChars": 240,
+      "explicitSourceUrls": 50,
+      "explicitSourceUrlChars": 2000
+    },
+    "example": {
+      "passRefs": [
+        "src/demo.ts:2",
+        "src/demo.ts:1-3"
+      ],
+      "badLine": "src/demo.ts:99",
+      "badLineReason": "line_out_of_range",
+      "lineCount": 3,
+      "badRange": "src/demo.ts:2-8",
+      "missingFile": "src/missing.ts:1",
+      "missingReason": "file_missing",
+      "quotedSentence": "Broken line src/demo.ts:99.",
+      "plainSentence": "This plain claim has no matching source in the turn.",
+      "badUrl": "https://invented.example.com/fake",
+      "badUrlReason": "url_not_in_turn_sources",
+      "badUrlSentence": "See https://invented.example.com/fake for data.",
+      "unavailableUrlReason": "url_sources_unavailable",
+      "unavailableOutcomeReason": "outcome_ledger_unavailable"
+    }
+  }
+}

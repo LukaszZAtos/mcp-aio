@@ -19,6 +19,7 @@
  * - src/auto-update.generated.json                (root site auto-update data)
  * - src/troubleshooting.generated.json            (root site troubleshooting data)
  * - src/speed.generated.json                      (root site speed data)
+ * - src/round40.generated.json                    (root site Round 40 browser and trust data)
  * - context-cost report (prefix hashes, README table, tool-discovery,
  *   context-cost-model.md and the site cost data)
  * - src/build-id.ts (root site build identity)
@@ -113,6 +114,7 @@ const checks: ArtifactCheck[] = [
   { id: 'site-auto-update', artifact: 'src/auto-update.generated.json', fix: 'node scripts/auto-update-data.mjs', command: 'node scripts/auto-update-data.mjs --check', args: [join(repoRoot, 'scripts', 'auto-update-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-troubleshooting', artifact: 'src/troubleshooting.generated.json', fix: 'node scripts/troubleshooting-data.mjs', command: 'node scripts/troubleshooting-data.mjs --check', args: [join(repoRoot, 'scripts', 'troubleshooting-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-speed', artifact: 'src/speed.generated.json', fix: 'node scripts/speed-data.mjs', command: 'node scripts/speed-data.mjs --check', args: [join(repoRoot, 'scripts', 'speed-data.mjs'), '--check'], cwd: repoRoot },
+  { id: 'site-round40', artifact: 'src/round40.generated.json', fix: 'node scripts/round40-data.mjs', command: 'node scripts/round40-data.mjs --check', args: [join(repoRoot, 'scripts', 'round40-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-screenshots', artifact: 'src/hero.generated.json, public/images/hero/console-overview-<lang>.png', fix: 'node scripts/capture-hero.mjs', command: 'node scripts/check-screenshots.mjs --check', args: [join(repoRoot, 'scripts', 'check-screenshots.mjs'), '--check'], cwd: repoRoot },
   {
     id: 'site-build-id',

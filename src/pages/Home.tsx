@@ -55,6 +55,11 @@ const LazyTroubleshooting = deferred('troubleshooting', 'scroll-mt-24 band-page 
 const LazySpeed = deferred('speed', 'scroll-mt-24 band-page rhythm-tall', () =>
   import('../sections/Speed').then((m) => ({ default: m.Speed })),
 )
+/* Round 40 browser intelligence: performance, network and ARIA snapshot
+   measurements read generated data; its copy loads with the lazy chunk. */
+const LazyBrowserIntelligence = deferred('browser-intelligence', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/BrowserIntelligence').then((m) => ({ default: m.BrowserIntelligence })),
+)
 
 /* The host configs and Docker snippets are another below-the-fold block whose
    data is several kilobytes of exact commands. */
@@ -185,6 +190,7 @@ const RENDER: Record<string, () => ReactElement> = {
   'auto-update': LazyAutoUpdate,
   troubleshooting: LazyTroubleshooting,
   speed: LazySpeed,
+  'browser-intelligence': LazyBrowserIntelligence,
   'whats-new': LazyReleases,
   start: LazyStart,
   install: LazyInstall,

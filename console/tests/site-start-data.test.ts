@@ -3010,7 +3010,494 @@ async function main(): Promise<void> {
     container.remove()
   }
 
-  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
+  // Round 40 site: browser intelligence (R448/T173 + R455/T180) in a new lazy
+  // section and trust/honesty (R453/T178 + R451/T176) inside Accuracy. Every
+  // figure comes from src/round40.generated.json, generated from the four
+  // proofs and the R451 fixture test by scripts/round40-data.mjs.
+  const round40 = JSON.parse(await readFile(join(root, 'src', 'round40.generated.json'), 'utf8'))
+  assert.equal(round40.generatedBy, 'scripts/round40-data.mjs')
+  assert.deepEqual(round40.sources, {
+    browser: 'console/docs/proof/r448-browser-tools.md',
+    aria: 'console/docs/proof/r455-aria-snapshot.md',
+    compaction: 'console/docs/proof/r453-compaction-faithfulness.md',
+    grounding: 'console/docs/proof/r451-grounding-check.md',
+    groundingTests: 'console/tests/efficiency-integrity.test.ts',
+    facts: 'src/facts.ts',
+    package: 'console/package.json',
+  })
+  assert.equal(round40.version, '0.1.75')
+  assert.deepEqual(round40.claims, { tools: 385, groups: 52, suites: 88, hosts: 20, profiles: 7 })
+  assert.deepEqual(round40.browser.tools, ['browser_performance', 'browser_network'])
+  assert.equal(round40.browser.docs, 'console/docs/browser.md')
+  assert.deepEqual(round40.browser.performance, {
+    tool: 'browser_performance',
+    vitals: ['LCP', 'INP', 'CLS', 'TTFB'],
+    reloadDefault: false,
+    waitMinMs: 0,
+    waitMaxMs: 15000,
+    waitDefaultMs: 800,
+    detailModes: ['compact', 'full'],
+  })
+  assert.deepEqual(round40.browser.network, {
+    tool: 'browser_network',
+    kinds: ['requests', 'console'],
+    defaultLimit: 50,
+    maxLimit: 200,
+    filterMaxChars: 200,
+  })
+  assert.deepEqual(round40.browser.annotations, {
+    readOnlyHint: true,
+    idempotentHint: true,
+    destructiveHint: false,
+    openWorldHint: false,
+  })
+  assert.equal(round40.browser.noSession, 'No browser session is attached.')
+  assert.equal(round40.browser.offlineOnly, true)
+  assert.equal(round40.browser.liveScoreClaimed, false)
+  assert.equal(round40.aria.browser, 'Chromium Headless Shell 141.0.7390.37')
+  assert.equal(round40.aria.fixtureTitle, 'R455 accessibility fixture')
+  assert.equal(round40.aria.tool, 'browser_inspect')
+  assert.equal(round40.aria.ariaMode, 'aria')
+  assert.equal(round40.aria.defaultMaxNodes, 200)
+  assert.equal(round40.aria.maxNodes, 400)
+  assert.equal(round40.aria.defaultMaxChars, 8000)
+  assert.equal(round40.aria.maxChars, 50000)
+  assert.deepEqual(round40.aria.text, { chars: 5042, tokens: 1514, textChars: 721, markdownChars: 792, interactiveElements: 11 })
+  assert.deepEqual(round40.aria.aria, { chars: 2364, tokens: 704 })
+  assert.equal(round40.aria.totalNodes, 23)
+  assert.equal(round40.aria.returnedNodes, 23)
+  assert.equal(round40.aria.truncated, false)
+  assert.equal(round40.aria.fewerChars, 2678)
+  assert.equal(round40.aria.fewerCharsPct, 53.1)
+  assert.equal(round40.aria.fewerTokens, 810)
+  assert.equal(round40.aria.fewerTokensPct, 53.5)
+  assert.deepEqual(round40.aria.refs, {
+    clickRef: '@e8',
+    clickName: 'Place order',
+    typeRef: '@e3',
+    typeName: 'Email address',
+    typedValue: 'buyer@example.test',
+  })
+  assert.deepEqual(round40.aria.truncation, [
+    { id: 'node-cap', maxNodes: 6, maxChars: 8000, returned: 6, total: 23, chars: 953, tokens: 299, reason: 'node_cap' },
+    { id: 'max-chars', maxNodes: 200, maxChars: 1200, returned: 8, total: 23, chars: 1122, tokens: 346, reason: 'max_chars' },
+    { id: 'combined', maxNodes: 5, maxChars: 900, returned: 5, total: 23, chars: 886, tokens: 278, reason: 'node_cap' },
+  ])
+  assert.equal(round40.compaction.proof, 'console/docs/proof/r453-compaction-faithfulness.md')
+  assert.equal(round40.compaction.reportJson, 'console/docs/proof-agent-ux/compaction-faithfulness.json')
+  assert.equal(round40.compaction.reportMd, 'console/docs/proof-agent-ux/compaction-faithfulness.md')
+  assert.equal(round40.compaction.frozenSet, 'console/scripts/compaction-faithfulness-tasks.json')
+  assert.equal(round40.compaction.frozenAt, '2026-12-22')
+  assert.equal(round40.compaction.firstRunAt, '2026-12-22T00:54:32.883Z')
+  assert.equal(round40.compaction.setSha256, '81f94c242d2b9234c6305f3001272907664c87ccb88856bdf94748956540822e')
+  assert.equal(round40.compaction.tasks, 12)
+  assert.equal(round40.compaction.deterministicPassed, 12)
+  assert.equal(round40.compaction.deterministicTotal, 12)
+  assert.equal(round40.compaction.charsFull, 19208)
+  assert.equal(round40.compaction.charsCompacted, 2527)
+  assert.equal(round40.compaction.charsReductionPct, 86.84)
+  assert.equal(round40.compaction.perTaskMinReductionPct, 41.79)
+  assert.equal(round40.compaction.perTaskMaxReductionPct, 92.93)
+  assert.equal(round40.compaction.tokensFull, 4807)
+  assert.equal(round40.compaction.tokensCompacted, 636)
+  assert.equal(round40.compaction.modelStatus, 'not_run')
+  assert.deepEqual(round40.compaction.modelKeyVars, ['EVAL_MODEL_API_KEY', 'OPENAI_API_KEY'])
+  assert.equal(round40.grounding.proof, 'console/docs/proof/r451-grounding-check.md')
+  assert.equal(round40.grounding.tests, 'console/tests/efficiency-integrity.test.ts')
+  assert.equal(round40.grounding.tool, 'agent_efficiency_verify_grounding')
+  assert.deepEqual(round40.grounding.caps, {
+    referencesPerList: 50,
+    sentences: 20,
+    sentenceChars: 240,
+    explicitSourceUrls: 50,
+    explicitSourceUrlChars: 2000,
+  })
+  assert.deepEqual(round40.grounding.example, {
+    passRefs: ['src/demo.ts:2', 'src/demo.ts:1-3'],
+    badLine: 'src/demo.ts:99',
+    badLineReason: 'line_out_of_range',
+    lineCount: 3,
+    badRange: 'src/demo.ts:2-8',
+    missingFile: 'src/missing.ts:1',
+    missingReason: 'file_missing',
+    quotedSentence: 'Broken line src/demo.ts:99.',
+    plainSentence: 'This plain claim has no matching source in the turn.',
+    badUrl: 'https://invented.example.com/fake',
+    badUrlReason: 'url_not_in_turn_sources',
+    badUrlSentence: 'See https://invented.example.com/fake for data.',
+    unavailableUrlReason: 'url_sources_unavailable',
+    unavailableOutcomeReason: 'outcome_ledger_unavailable',
+  })
+  assert.equal(POLISH_RAW.test(JSON.stringify(round40)), false, 'generated Round 40 data has no Polish diacritics')
+
+  const round40Generator = join(root, 'scripts', 'round40-data.mjs')
+  const round40Fresh = spawnSync(process.execPath, [round40Generator, '--check'], { cwd: root, encoding: 'utf8' })
+  assert.equal(round40Fresh.status, 0, `round40-data --check passes: ${round40Fresh.stderr}`)
+  assert.match(round40Fresh.stdout, /round40-data: .*matches the repository \(aria 704 vs 1514 tokens on 23 nodes, compaction 12\/12 deterministic, model not_run, grounding caps 50\/20\/240, 0\.1\.75 \/ 385 tools in 52 groups\)/)
+  const round40DriftDir = await mkdtemp(join(tmpdir(), 'r40-round40-drift-'))
+  try {
+    const round40Inputs = [
+      'console/docs/proof/r448-browser-tools.md',
+      'console/docs/proof/r455-aria-snapshot.md',
+      'console/docs/proof/r453-compaction-faithfulness.md',
+      'console/docs/proof/r451-grounding-check.md',
+      'console/tests/efficiency-integrity.test.ts',
+      'console/docs/browser.md',
+      'console/docs/proof-agent-ux/compaction-faithfulness.json',
+      'console/docs/proof-agent-ux/compaction-faithfulness.md',
+      'console/scripts/compaction-faithfulness-tasks.json',
+      'src/facts.ts',
+      'console/package.json',
+      'src/round40.generated.json',
+    ]
+    for (const rel of round40Inputs) {
+      await mkdir(dirname(join(round40DriftDir, rel)), { recursive: true })
+      await copyFile(join(root, rel), join(round40DriftDir, rel))
+    }
+    const runRound40Check = () => spawnSync(process.execPath, [round40Generator, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: round40DriftDir },
+    })
+    assert.equal(runRound40Check().status, 0, 'round40 generator --check passes in the temporary tree')
+    const ariaProofPath = join(round40DriftDir, 'console/docs/proof/r455-aria-snapshot.md')
+    const ariaProofOriginal = await readFile(ariaProofPath, 'utf8')
+    const ariaTokenDrift = ariaProofOriginal.replace('| 5,042 | 1,514 |', '| 5,042 | 1,515 |')
+    assert.notEqual(ariaTokenDrift, ariaProofOriginal, 'the negative test changes the text-mode token figure')
+    await writeFile(ariaProofPath, ariaTokenDrift)
+    const ariaTokenRun = runRound40Check()
+    assert.notEqual(ariaTokenRun.status, 0, 'round40 generator --check fails when aria tokens drift')
+    assert.match(ariaTokenRun.stderr, /round40-data: .*fewer tokens does not match response tokens/, 'generator names the aria token drift')
+    await writeFile(ariaProofPath, ariaProofOriginal)
+
+    const compactionProofPath = join(round40DriftDir, 'console/docs/proof/r453-compaction-faithfulness.md')
+    const compactionProofOriginal = await readFile(compactionProofPath, 'utf8')
+    const reductionDrift = compactionProofOriginal.replace('19,208 to 2,527 (86.84% reduction', '19,208 to 2,527 (86.85% reduction')
+    assert.notEqual(reductionDrift, compactionProofOriginal, 'the negative test changes the character reduction')
+    await writeFile(compactionProofPath, reductionDrift)
+    const reductionRun = runRound40Check()
+    assert.notEqual(reductionRun.status, 0, 'round40 generator --check fails when character reduction drifts')
+    assert.match(reductionRun.stderr, /round40-data: .*character reduction does not match/, 'generator names the reduction drift')
+    await writeFile(compactionProofPath, compactionProofOriginal)
+
+    const groundingProofPath = join(round40DriftDir, 'console/docs/proof/r451-grounding-check.md')
+    const groundingProofOriginal = await readFile(groundingProofPath, 'utf8')
+    const capsDrift = groundingProofOriginal.replace('20 sentences, 240 characters per', '20 sentences, per')
+    assert.notEqual(capsDrift, groundingProofOriginal, 'the negative test removes a grounding cap')
+    await writeFile(groundingProofPath, capsDrift)
+    const capsRun = runRound40Check()
+    assert.notEqual(capsRun.status, 0, 'round40 generator --check fails when a grounding cap is lost')
+    assert.match(capsRun.stderr, /round40-data: .*R451 list caps: expected figure is missing/, 'generator names the missing grounding cap')
+    await writeFile(groundingProofPath, groundingProofOriginal)
+
+    const browserProofPath = join(round40DriftDir, 'console/docs/proof/r448-browser-tools.md')
+    const browserProofOriginal = await readFile(browserProofPath, 'utf8')
+    const versionDrift = browserProofOriginal.replace('console version `0.1.75`', 'console version `0.1.76`')
+    assert.notEqual(versionDrift, browserProofOriginal, 'the negative test changes the version claim')
+    await writeFile(browserProofPath, versionDrift)
+    const versionRun = runRound40Check()
+    assert.notEqual(versionRun.status, 0, 'round40 generator --check fails on a version drift')
+    assert.match(versionRun.stderr, /round40-data: .*version claim 0\.1\.76 drifted from src\/facts\.ts version 0\.1\.75/, 'generator names the version drift')
+  } finally {
+    await rm(round40DriftDir, { recursive: true, force: true })
+  }
+
+  assert.ok(packageJson.scripts.build.includes('node scripts/round40-data.mjs'), 'site build regenerates Round 40 data')
+  assert.ok(packageJson.scripts.build.indexOf('round40-data.mjs') > packageJson.scripts.build.indexOf('speed-data.mjs'), 'Round 40 data runs after speed data')
+  assert.ok(packageJson.scripts.build.indexOf('round40-data.mjs') < packageJson.scripts.build.indexOf('agent-skill-data.mjs'), 'Round 40 data runs before agent-skill data')
+  assert.ok(verifyGenerated.includes("id: 'site-round40'"), 'verify:generated includes the Round 40 gate')
+  assert.ok(verifyGenerated.includes("artifact: 'src/round40.generated.json'"), 'verify:generated names round40.generated.json')
+  assert.ok(verifyGenerated.includes("command: 'node scripts/round40-data.mjs --check'"), 'verify:generated runs the Round 40 generator check')
+  assert.ok(layoutsSource.includes("s('browser-intelligence', 'BrowserIntelligence', 'duo', 'tall'"), 'layouts metadata includes browser-intelligence as a duo tall section')
+  assert.ok(homeSource.includes("deferred('browser-intelligence'"), 'Home lazy-loads browser-intelligence')
+  assert.ok(homeSource.includes("import('../sections/BrowserIntelligence')"), 'Home imports BrowserIntelligence on demand')
+  assert.ok(homeSource.includes("'browser-intelligence': LazyBrowserIntelligence"), 'Home renders browser-intelligence')
+  assert.ok(!homeSource.includes('import { BrowserIntelligence }'), 'BrowserIntelligence is not a static import')
+  assert.ok(pos('browser-intelligence') > pos('speed') && pos('browser-intelligence') < pos('whats-new'), 'browser-intelligence sits after speed before whats-new')
+  const browserNavSource = await readFile(join(root, 'src', 'sections', 'Nav.tsx'), 'utf8')
+  assert.ok(browserNavSource.includes('const SECTION_IDS = [') && browserNavSource.includes("'browser-intelligence'"), 'Nav tracks the browser-intelligence section')
+  const browserSource = await readFile(join(root, 'src', 'sections', 'BrowserIntelligence.tsx'), 'utf8')
+  assert.equal(POLISH_RAW.test(browserSource), false, 'browser-intelligence section source has no Polish diacritics')
+  assert.ok(browserSource.includes("from '../round40.generated.json'"), 'BrowserIntelligence reads the generated Round 40 data')
+  assert.ok(browserSource.includes('useLazyCopy'), 'BrowserIntelligence uses six-language lazy copy')
+  assert.ok(browserSource.includes('useDraw'), 'BrowserIntelligence uses the shared draw animation hook')
+  assert.ok(browserSource.includes('aria-labelledby='), 'BrowserIntelligence has an accessible section heading')
+  for (const marker of [
+    'data-browser-aria-bar=',
+    'data-browser-aria-chart',
+    'data-browser-aria-cost',
+    'data-browser-aria-sample',
+    'data-browser-truncation-row=',
+    'data-browser-performance',
+    'data-browser-network',
+    'data-browser-aria',
+    'data-browser-limits',
+    'data-browser-docs',
+    'data-browser-proof-perf',
+    'data-browser-proof-aria',
+    'data-browser-snapshot',
+    'b.proof',
+    'a.proof',
+  ]) {
+    assert.ok(browserSource.includes(marker), `BrowserIntelligence.tsx has ${marker}`)
+  }
+  const accuracySource = await readFile(join(root, 'src', 'sections', 'Accuracy.tsx'), 'utf8')
+  for (const marker of [
+    "from '../round40.generated.json'",
+    'data-quality-trust',
+    'data-trust-compaction',
+    'data-trust-compaction-chart',
+    'data-trust-compaction-bar=',
+    'data-trust-compaction-model',
+    'data-trust-compaction-model',
+    'data-trust-grounding',
+    'data-trust-grounding-pass',
+    'data-trust-grounding-fail',
+    'data-trust-grounding-output',
+    'data-trust-grounding-caps',
+    'data-trust-proof-grounding',
+    'useDraw',
+    'lazy.trust',
+  ]) {
+    assert.ok(accuracySource.includes(marker), `Accuracy.tsx trust block has ${marker}`)
+  }
+  assert.ok(lazyEnSource.includes("browserIntelligence: (typeof lazyEn)['browserIntelligence']"), 'LazyCopy type includes browserIntelligence')
+  assert.ok(lazyEnSource.includes("trust: (typeof lazyEn)['trust']"), 'LazyCopy type includes trust')
+
+  const browserCopies: Record<string, any> = {}
+  const trustCopies: Record<string, any> = {}
+  for (const code of LANGS) {
+    browserCopies[code] = (await lazyFor(code)).browserIntelligence
+    trustCopies[code] = (await lazyFor(code)).trust
+  }
+  assert.ok(browserCopies.en && trustCopies.en, 'English lazy copy has browserIntelligence and trust')
+  const browserShape = featureShape(browserCopies.en)
+  const trustShape = featureShape(trustCopies.en)
+  for (const code of LANGS) {
+    const copy = browserCopies[code]
+    assert.ok(copy, `${code} lazy copy has browserIntelligence`)
+    assert.deepEqual(featureShape(copy), browserShape, `${code} browserIntelligence copy has the same shape as EN`)
+    assert.ok(typeof copy.title === 'string' && copy.title.trim().length > 0, `${code} browserIntelligence title is present`)
+    assert.ok(typeof copy.eyebrow === 'string' && copy.eyebrow.trim().length > 0, `${code} browserIntelligence eyebrow is present`)
+    if (code !== 'en') assert.notEqual(copy.title, browserCopies.en.title, `${code} browserIntelligence title is translated`)
+    const browserText = [
+      JSON.stringify(copy),
+      copy.sub('0.1.75', 385, 52),
+      copy.ariaChartNote('Chromium Headless Shell 141.0.7390.37', 23),
+      copy.ariaSaving('53.5%', '53.1%'),
+      copy.ariaCharsStat('5,042', '2,364', '2,678'),
+      copy.ariaTokensStat('1,514', '704', '810'),
+      copy.ariaRefsBody('@e8', '@e3', 'buyer@example.test'),
+      copy.perfBody('LCP, INP, CLS, TTFB', 800, 15000),
+      copy.networkBody(50, 200, 200),
+      copy.ariaBody(200, 400, '8000', '50000'),
+      copy.ariaCapsBody(23, 23),
+      copy.ariaTruncationRow('maxNodes 6', 6, 23, '953', '299', 'node_cap'),
+      copy.limitsBody('Chromium Headless Shell 141.0.7390.37'),
+      copy.snapshot('0.1.75', 385, 52, 88, 20, 7),
+    ].join(' ')
+    for (const term of [
+      'browser_performance', 'browser_network', 'browser_inspect', '@eN', 'LCP, INP, CLS, TTFB', '@e8', '@e3',
+      'buyer@example.test', 'Core Web Vitals', 'maxNodes', 'maxChars', '200', '400', '8000', '50000',
+      'truncated: true', 'omittedNodes', 'nextCursor',
+      'Chromium Headless Shell 141.0.7390.37', '0.1.75', '385', '52', '88', '20', '7',
+    ]) {
+      assert.ok(browserText.includes(term), `${code} browserIntelligence copy keeps ${term}`)
+    }
+
+    const trCopy = trustCopies[code]
+    assert.ok(trCopy, `${code} lazy copy has trust`)
+    assert.deepEqual(featureShape(trCopy), trustShape, `${code} trust copy has the same shape as EN`)
+    assert.ok(typeof trCopy.title === 'string' && trCopy.title.trim().length > 0, `${code} trust title is present`)
+    assert.ok(typeof trCopy.eyebrow === 'string' && trCopy.eyebrow.trim().length > 0, `${code} trust eyebrow is present`)
+    if (code !== 'en') assert.notEqual(trCopy.title, trustCopies.en.title, `${code} trust title is translated`)
+    const trustText = [
+      JSON.stringify(trCopy),
+      trCopy.compactionBody(12, '2026-12-22'),
+      trCopy.compactionChartNote('41.8%', '92.9%'),
+      trCopy.compactionSaving('86.84%'),
+      trCopy.compactionDeterministic(12, 12),
+      trCopy.compactionTokens('4,807', '636'),
+      trCopy.compactionPerTask('41.8%', '92.9%'),
+      trCopy.compactionFrozen('2026-12-22', '81f94c242d2b'),
+      trCopy.compactionModelBody('EVAL_MODEL_API_KEY', 'OPENAI_API_KEY'),
+      trCopy.groundingCaps('50', '20', '240', '50', '2000'),
+    ].join(' ')
+    for (const term of [
+      'R453 · T178', 'R451 · T176', 'agent_efficiency_verify_grounding', 'path:line', 'path:start-end', 'explicitSourceUrls',
+      'out_...', 'trun_...', 'art_...', 'unverifiableReferences', 'sourceCoverage', 'available: false', 'truncated',
+      '12', 'EVAL_MODEL_API_KEY', 'OPENAI_API_KEY', 'pending key', '50', '20', '240', '2000', '2026-12-22',
+    ]) {
+      assert.ok(trustText.includes(term), `${code} trust copy keeps ${term}`)
+    }
+    if (code !== 'pl') {
+      assert.equal(POLISH_ONLY.test(browserText), false, `${code} browserIntelligence copy has no Polish-only diacritics`)
+      assert.equal(POLISH_ONLY.test(trustText), false, `${code} trust copy has no Polish-only diacritics`)
+    }
+  }
+  const round40PlSource = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')
+  const round40PlBlock = round40PlSource.slice(round40PlSource.indexOf('  browserIntelligence: {'))
+  assert.ok(round40PlBlock.length > 0 && round40PlBlock.includes('  trust: {'), 'Polish lazy copy source has browserIntelligence and trust blocks')
+  assert.equal(POLISH_RAW.test(round40PlBlock), false, 'Polish Round 40 copy source uses only \\uXXXX escapes')
+  assert.ok(/\\u[0-9a-f]{4}/.test(round40PlBlock), 'Polish Round 40 copy source carries unicode escapes')
+
+  const { BrowserIntelligence } = await import('../../src/sections/BrowserIntelligence.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(BrowserIntelligence),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (
+      let attempt = 0;
+      attempt < 40 &&
+      (container.querySelectorAll('[data-browser-aria-bar]').length !== 2 || container.querySelectorAll('[data-browser-truncation-row]').length !== 3);
+      attempt++
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#browser-intelligence[data-browser-intelligence]'), `${lang}: browser-intelligence section renders`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-browser-aria-bar]')).map((el) => el.getAttribute('data-browser-aria-bar')),
+      ['text', 'aria'],
+      `${lang}: text and aria token bars render in order`,
+    )
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-browser-truncation-row]')).map((el) => el.getAttribute('data-browser-truncation-row')),
+      ['node-cap', 'max-chars', 'combined'],
+      `${lang}: three truncation runs render`,
+    )
+    const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
+    const chart = container.querySelector('[data-browser-aria-chart] [role="img"]')
+    assert.ok(chart, `${lang}: browser-intelligence chart has an accessible label`)
+    const chartLabel = chart?.getAttribute('aria-label') ?? ''
+    for (const term of [fmt(1514), fmt(704), browserCopies[lang].ariaTextLabel, browserCopies[lang].ariaAriaLabel]) {
+      assert.ok(chartLabel.includes(term), `${lang}: browser chart label includes ${term}`)
+    }
+    const sample = container.querySelector('[data-browser-aria-sample]')
+    assert.equal(sample?.getAttribute('role'), 'region', `${lang}: aria sample is a keyboard-focusable region`)
+    assert.equal(sample?.getAttribute('tabindex'), '0', `${lang}: aria sample is focusable`)
+    const sampleText = sample?.textContent ?? ''
+    for (const term of ['heading', 'Checkout accessibility fixture', 'textbox', '@e3', 'Email address', 'checkbox', '@e6', 'button', '@e8', 'Place order']) {
+      assert.ok(sampleText.includes(term), `${lang}: aria sample includes ${term}`)
+    }
+    assert.equal(container.querySelector('[data-browser-docs]')?.getAttribute('href'), 'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/browser.md')
+    assert.equal(container.querySelector('[data-browser-proof-perf]')?.getAttribute('href'), 'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/proof/r448-browser-tools.md')
+    assert.equal(container.querySelector('[data-browser-proof-aria]')?.getAttribute('href'), 'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/proof/r455-aria-snapshot.md')
+    const rendered = container.textContent ?? ''
+    for (const term of [
+      fmt(1514), fmt(704), fmt(5042), fmt(2364), fmt(2678), fmt(810), `${fmt(53.5, 1)}%`, `${fmt(53.1, 1)}%`,
+      fmt(23), fmt(200), fmt(400), fmt(8000), fmt(50000), fmt(953), fmt(299), fmt(1122), fmt(346), fmt(886), fmt(278),
+      'node_cap', 'max_chars', 'browser_performance', 'browser_network', 'browser_inspect', '@e8', '@e3',
+      'buyer@example.test', 'No browser session is attached.', 'Chromium Headless Shell 141.0.7390.37',
+      'console/docs/browser.md', 'console/docs/proof/r448-browser-tools.md', 'console/docs/proof/r455-aria-snapshot.md',
+      'LCP, INP, CLS, TTFB', 'maxNodes', 'maxChars', 'truncated: true', 'omittedNodes', 'nextCursor',
+    ]) {
+      assert.ok(rendered.includes(term), `${lang}: rendered browser-intelligence section mentions ${term}`)
+    }
+    const copy = browserCopies[lang]
+    assert.ok(rendered.includes(copy.title), `${lang}: rendered browser-intelligence title is localized`)
+    assert.ok(rendered.includes(copy.ariaChartTitle), `${lang}: rendered browser chart title is localized`)
+    assert.ok(rendered.includes(copy.perfTitle) && rendered.includes(copy.networkTitle), `${lang}: tool headings are present`)
+    assert.ok(rendered.includes(copy.limitsTitle) && rendered.includes(copy.limitsBody(round40.aria.browser)), `${lang}: limits copy matches`)
+    assert.ok(rendered.includes(copy.snapshot('0.1.75', 385, 52, 88, 20, 7)), `${lang}: snapshot copy matches`)
+    assert.ok(rendered.includes(copy.ariaTruncationRow(copy.ariaTruncNodeLabel, 6, 23, fmt(953), fmt(299), 'node_cap')), `${lang}: node-cap truncation row matches`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(rendered), false, `${lang}: rendered browser section has no Polish-only diacritics`)
+    await act(async () => { rootEl.unmount() })
+    container.remove()
+  }
+
+  const { Accuracy } = await import('../../src/sections/Accuracy.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(Accuracy),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (
+      let attempt = 0;
+      attempt < 40 && container.querySelectorAll('[data-trust-compaction-bar]').length !== 2;
+      attempt++
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#quality'), `${lang}: quality section renders`)
+    assert.ok(container.querySelector('#quality [data-quality-trust]'), `${lang}: trust block renders inside quality`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-trust-compaction-bar]')).map((el) => el.getAttribute('data-trust-compaction-bar')),
+      ['full', 'compacted'],
+      `${lang}: compaction bars render in order`,
+    )
+    const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
+    const trustDate = new Date('2026-12-22T00:00:00Z').toLocaleDateString(
+      { en: 'en-US', pl: 'pl-PL', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', uk: 'uk-UA' }[lang],
+      { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+    )
+    const chart = container.querySelector('[data-trust-compaction-chart] [role="img"]')
+    assert.ok(chart, `${lang}: trust chart has an accessible label`)
+    const chartLabel = chart?.getAttribute('aria-label') ?? ''
+    for (const term of [fmt(19208), fmt(2527), trustCopies[lang].compactionOriginalLabel, trustCopies[lang].compactionCompactedLabel]) {
+      assert.ok(chartLabel.includes(term), `${lang}: compaction chart label includes ${term}`)
+    }
+    const failOutput = container.querySelector('[data-trust-grounding-output]')?.textContent ?? ''
+    for (const term of [
+      'Broken line src/demo.ts:99.', 'src/demo.ts:99', 'line_out_of_range', 'lineCount', '3',
+      'unsupportedSentences', 'status', 'unsupported', 'This plain claim has no matching source in the turn.',
+    ]) {
+      assert.ok(failOutput.includes(term), `${lang}: grounding failure output includes ${term}`)
+    }
+    const passOutput = container.querySelector('[data-trust-grounding-pass]')?.textContent ?? ''
+    for (const term of ['src/demo.ts:2', 'src/demo.ts:1-3', 'verifiedReferences']) {
+      assert.ok(passOutput.includes(term), `${lang}: grounding pass output includes ${term}`)
+    }
+    assert.equal(
+      container.querySelector('[data-trust-proof-grounding]')?.getAttribute('href'),
+      'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/proof/r451-grounding-check.md',
+      `${lang}: grounding proof link renders`,
+    )
+    const rendered = container.textContent ?? ''
+    for (const term of [
+      fmt(19208), fmt(2527), fmt(4807), fmt(636), `${fmt(86.84, 2)}%`, `${fmt(41.79, 1)}%`, `${fmt(92.93, 1)}%`,
+      '12/12', trustDate, 'EVAL_MODEL_API_KEY', 'OPENAI_API_KEY', 'pending key', '81f94c242d2b',
+      'src/demo.ts:99', 'line_out_of_range', 'lineCount', 'Broken line src/demo.ts:99.', 'unsupportedSentences',
+      'status', 'unsupported', 'unverifiableReferences', 'sourceCoverage', 'available: false',
+      'explicitSourceUrls', 'console/docs/proof/r453-compaction-faithfulness.md',
+      'console/docs/proof-agent-ux/compaction-faithfulness.md', 'console/docs/proof/r451-grounding-check.md',
+      fmt(50), fmt(20), fmt(240), fmt(2000),
+    ]) {
+      assert.ok(rendered.includes(term), `${lang}: rendered trust block mentions ${term}`)
+    }
+    const trCopy = trustCopies[lang]
+    assert.ok(rendered.includes(trCopy.title), `${lang}: rendered trust title is localized`)
+    assert.ok(rendered.includes(trCopy.compactionModelTitle), `${lang}: rendered model-half title is localized`)
+    assert.ok(rendered.includes(trCopy.compactionModelStatus), `${lang}: rendered model-half status is localized`)
+    assert.ok(rendered.includes(trCopy.compactionModelPending), `${lang}: rendered model-half honesty note matches`)
+    assert.ok(rendered.includes(trCopy.groundingTitle), `${lang}: rendered grounding title is localized`)
+    assert.ok(rendered.includes(trCopy.groundingCaps(fmt(50), fmt(20), fmt(240), fmt(50), fmt(2000))), `${lang}: rendered grounding caps match`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(rendered), false, `${lang}: rendered trust block has no Polish-only diacritics`)
+    await act(async () => { rootEl.unmount() })
+    container.remove()
+  }
+
+  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, copy and keyboard checks')
 }
 
 main().catch((error) => {
