@@ -51,8 +51,10 @@ budget change. Base includes the earlier R448 / R450 changes on `main`.
   `console/docs/proof-security/dependency-scan.md`,
   `console/scripts/context-cost-check.mts` (`T55_FULL_SCHEMA = 188_841`),
   `console/tests/execution-security.test.ts` (pinned prefix-file digest
-  updated), `console/scripts/docker-parity.sh` (stale expected tool count
-  382 -> 384 from the base R448 addition), `console/tests/site-start-data.test.ts` and
+  updated), `console/scripts/docker-parity.sh` and `console/scripts/clean-machine.mjs`
+  (stale expected tool count 382 -> 384 from the base R448 addition),
+  `console/tests/failure-recovery.test.ts` (stale retry-safety count
+  174 -> 176 safe_read_only tools after R448), `console/tests/site-start-data.test.ts` and
   `console/tests/site-calculator-data.test.ts` (measured value refresh), plus
   the generated site data files required by the existing gates:
   `src/catalog-data.ts`, `src/calculator-evidence.generated.ts`,
