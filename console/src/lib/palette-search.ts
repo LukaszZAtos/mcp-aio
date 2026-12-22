@@ -3,7 +3,7 @@
  * groups, settings and recent audit calls.
  *
  * Everything here is synchronous and bounded: no network calls per keystroke,
- * no timers and no state, so typing stays cheap on 50 routes and 386 tools and
+ * no timers and no state, so typing stays cheap on 50 routes and 382 tools and
  * a keyboard selection maps to one URL in one step. Matching is fuzzy on the
  * name and on the description: all query words must hit one field (or a close
  * spelling of a word), and a hit in the name ranks above a hit only in the
