@@ -142,7 +142,7 @@ Results recorded after running on the final tree (2026-12-22):
 | Generated artifacts | `cd console && npm run verify:generated` | PASS: 17/17 artifacts fresh |
 | Security scan | `cd console && npm run security:scan` | PASS: `high=0 medium=114 files=400 packages=391`, `surfacePin=match`, `surfaceManifest=match`, report fresh |
 | Whitespace | `git diff --check` | PASS (exit 0) |
-| CI on pushed head | pending push | pending |
+| CI on pushed code head | GitHub Actions `67ea3680` (run 50959634442) | PASS: CI success (all jobs, including Host install matrix, Root site, Dependency and surface scan, Operator console, Console widths); Distribution, Lighthouse and Site images success; Site version failure is the known deploy-token job. Current `main` `17006251` contains `67ea3680`; this proof update is `[skip ci]`. |
 
 ## 5. What the website should say
 
