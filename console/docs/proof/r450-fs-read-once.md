@@ -190,9 +190,9 @@ The website is owned by another chat; these are content notes, not site edits:
   stale bytes.
 - The R40 site context-cost section (`src/sections/ContextCost.tsx`) already
   reads `src/profile-token-cost.generated.json` directly. After R450 it shows
-  the refreshed real values without editing the component: gateway 5 tools /
-  2,270 tokens, minimal 21 / 10,289, coding 40 / 18,186, orchestrator 57 /
-  29,169, research 180 / 76,989, ops 227 / 97,381, full 382 / 163,711;
+  the refreshed real values without editing the component: gateway (5 entries)
+  / 2,270 tokens, minimal 21 / 10,289, coding 40 / 18,186, orchestrator 57 /
+  29,169, research 180 / 76,989, ops 227 / 97,381, full (382 entries) / 163,711;
   gateway is still 98.6% smaller than full and ~8.6x smaller than the 46-tool
   GitHub MCP comparison. Refresh any static copies of the old full figure
   (163,514) or old coding/orchestrator figures; the generated report and
