@@ -122,6 +122,25 @@ in a file written by `setup`.
 Source: <https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers>
 Source: <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference>
 
+## Copilot CLI 1.0.125 timeouts and secret scoping (read 2026-12-22)
+
+[Copilot CLI 1.0.125](https://github.com/github/copilot-cli/releases/tag/v1.0.125)
+(2026-12-11) changes MCP waiting and credentials:
+
+- **Timeouts:** MCP tool calls no longer hang indefinitely while a server
+  starts, restarts or re-authorizes; stalled waits time out and cancellation
+  takes effect promptly. Stalled Microsoft Entra MCP sign-in renewals time out
+  after 45 seconds instead of blocking later sign-in attempts for the same
+  server. Remote MCP servers stay connected when a subscription OAuth access
+  token expires and can be refreshed.
+- **Secret scoping:** MCP servers from repository plugins or project agents
+  cannot read your stored MCP secrets; user-configured servers keep access.
+  Keep `mcp-aio` user-configured if it needs a stored credential, or use OAuth
+  or a header reference from the environment (`${env:AENV_TOKEN}`).
+- `1.0.125+` also fixes Gemini sessions failing with HTTP 400 when MCP tools use
+  complex parameter schemas. Versions, minimums and the 1.0.129 notes in the
+  Host support section below are unchanged.
+
 ## Host support (2026-12-21)
 
 - Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP partial; 1.0.129+ loads `.copilot/skills/` in trusted workspaces; Skills over MCP needs `--experimental` and per-skill consent (source: Copilot CLI 1.0.129 2026-12-18, read 2026-12-21).

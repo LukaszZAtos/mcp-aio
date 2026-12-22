@@ -93,6 +93,43 @@ node agent-env-mcp-server/dist/index.js config claude-code --oauth --token-env A
 
 The first form prints the remote entry for `https://mcp.zielu.uk/mcp?profile=gateway` with OAuth. The second adds the Bearer header as an `AENV_TOKEN` environment reference, never a token value. Without `--oauth`, `config claude-code` prints the local `node` command line and `.mcp.json` snippet instead.
 
+## Claude Code MCP limits and permission caveats (read 2026-12-22)
+
+These facts are from the Claude Code MCP and permissions docs read 2026-12-22
+and Claude Code 2.1.353 (2026-12-18); they do not change the setup above.
+
+- **Tool search is on by default.** Only tool names and server instructions load
+  at session start; `ENABLE_TOOL_SEARCH=false`, a gateway/model that rejects
+  tool search, or `_meta["anthropic/alwaysLoad"]` loads tools upfront. Upfront
+  server instructions and tool descriptions are cut at 4,096 characters;
+  descriptions loaded through tool search are cut at 16,384 characters
+  (`CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` overrides both, v2.1.280+).
+- **Output limits:** the default `MAX_MCP_OUTPUT_TOKENS` limit is 25,000 tokens;
+  a foreground successful text result over 50,000 characters is saved under
+  `~/.claude/projects/.../tool-results/` and replaced by a file reference
+  (`_meta["anthropic/maxResultSizeChars"]` raises the character threshold up to
+  500,000 without changing the token limit). HTTP/SSE responses over 16 MiB
+  after decompression fail, and a WebSocket message over 16 MiB closes the
+  connection. Error text over about 11,000 characters keeps the first and last
+  5,000 characters.
+- **Tasks and skills:** MCP tasks need v2.1.304+; a main-conversation MCP call
+  running past two minutes moves to a background task (Code Mode waits up to ten
+  minutes) and is managed in `/tasks`. Skills over MCP needs v2.1.331+
+  (claude.ai connectors v2.1.347+) and is generally available in 2.1.353; each
+  server shows up to 100 skills, scanned skills are limited to 16 MiB and 512
+  files, and `.zip` archives or system files fail to load. Events remain
+  opt-in beta from v2.1.349 (`CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, 2026-07-28
+  HTTP/stdio).
+- **Do not rely on settings-file MCP parameter rules.** MCP parameter rules
+  work only through the `--disallowedTools` CLI flag; when loading settings
+  files, Claude Code skips any `mcp__` rule that has parentheses and reports it
+  in the invalid-settings dialog and `claude doctor`. Use `--disallowedTools`,
+  whole-tool rules such as `mcp__<server>__<tool>`, or `/permissions` for
+  allow/ask/deny.
+- Sources: [Claude Code MCP docs](https://code.claude.com/docs/en/mcp) and
+  [Claude Code permissions](https://code.claude.com/docs/en/permissions.md)
+  (read 2026-12-22); [Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353).
+
 ## Host support (2026-12-21)
 
 - Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP yes; Skills over MCP needs 2.1.332+ (docs list 2.1.331; claude.ai connectors 2.1.347+), generally available in 2.1.353; project `.claude/skills/` (source: Claude Code 2.1.353 2026-12-18; Claude Code skills and MCP docs read 2026-12-21).

@@ -1,6 +1,6 @@
 # Host capability addendum (harness features)
 
-Source date: **2026-12-21**.
+Source date: **2026-12-22**.
 
 First checked on **2026-12-19** (R279 / T68); refreshed on **2026-12-20**
 (R407 / T135); re-read on **2026-12-21** by R410 / T133 with no capability
@@ -174,6 +174,73 @@ on 2026-12-20. No host documents it, so every App-origin marker cell below is
 `undocumented`; Claude Code's `{ asApp: true }` is a local Mods API option, not
 a documented wire marker. `undocumented` means no dated source names the
 feature; it is not a claim that the host lacks it.
+
+## Host guidance refresh (T195 / R470, read 2026-12-22)
+
+These dated limits and setup notes supplement the host matrix. They change no
+tool, default, host row or setup command; every statement names the host
+version and read date.
+
+- **Claude Code 2.1.353 (2026-12-18; MCP and permissions docs read 2026-12-22):**
+  - **Tool search is on by default and defers MCP tool definitions.** Only tool
+    names and server instructions load at session start;
+    `ENABLE_TOOL_SEARCH=false`, a model/gateway that rejects tool search, or
+    `_meta["anthropic/alwaysLoad"]` loads tools upfront. Upfront server
+    instructions and tool descriptions are cut at 4,096 characters and
+    tool-search-loaded descriptions at 16,384 characters
+    (`CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` overrides both, v2.1.280+).
+  - **Output persistence and caps:** the default
+    `MAX_MCP_OUTPUT_TOKENS` limit is 25,000 tokens; a foreground successful text
+    result over 50,000 characters is saved under
+    `~/.claude/projects/.../tool-results/` and replaced by a file reference
+    (`_meta["anthropic/maxResultSizeChars"]` raises that character threshold up
+    to 500,000 without changing the token limit). An HTTP/SSE response body over
+    16 MiB after decompression fails; a WebSocket message over 16 MiB closes the
+    connection. Error text over about 11,000 characters keeps the first and last
+    5,000 characters.
+  - **Tasks and skills limits:** MCP tasks need v2.1.304+; a main-conversation
+    MCP call running past two minutes moves to a background task (Code Mode
+    waits up to ten minutes), managed in `/tasks`. Skills over MCP needs
+    v2.1.331+ (claude.ai connectors v2.1.347+), generally available in 2.1.353;
+    each server shows up to 100 skills, scanned skills are limited to 16 MiB and
+    512 files, and `.zip` archives or system files fail to load. Events stay
+    opt-in beta from v2.1.349 with `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1` on
+    2026-07-28 HTTP/stdio.
+  - **Permission caveat:** MCP **parameter** rules work only through the
+    `--disallowedTools` CLI flag. When loading settings files, Claude Code skips
+    any `mcp__` rule that has parentheses (shown in the invalid-settings dialog
+    and `claude doctor`). Do not rely on a settings-file parameter rule; use
+    `--disallowedTools`, whole-tool rules such as `mcp__<server>__<tool>`, or
+    `/permissions` for allow/ask/deny decisions.
+- **VS Code 1.147 (2026-11-18; release notes read 2026-12-22):**
+  Skills over MCP (SEP-2640) is enabled by default in 1.147; the first connection
+  to a server that provides skills asks for consent, and the opt-out is
+  `chat.agentHost.mcpSkills.enabled`. The Local harness is deprecated and will
+  be removed in February 2027: use `.mcp.json` or
+  `~/.copilot/mcp-config.json` with `mcpServers`; `.vscode/mcp.json` with
+  `servers` is the legacy Local-harness shape (`env_check` with
+  `clientConfigPaths` reports it). The matrix row stays at the 1.151.1 docs read
+  2026-12-21 that describe MCP skills as experimental and off by default; check
+  the setting in the installed build before assuming either default.
+- **Copilot CLI 1.0.125 (2026-12-11; release notes read 2026-12-22):**
+  - **Timeouts:** MCP tool calls no longer wait indefinitely for a server to
+    start, restart or re-authorize; stalled waits time out and cancellation
+    takes effect promptly. Stalled Microsoft Entra MCP sign-in renewals time out
+    after 45 seconds instead of blocking later sign-in attempts for that server.
+  - **Secret scoping:** MCP servers from repository plugins and project agents
+    cannot access the user's stored MCP secrets; user-configured servers keep
+    access. Keep `mcp-aio` user-configured when it needs a stored credential, or
+    use OAuth or a header reference from the environment
+    (`${env:AENV_TOKEN}`).
+  - `1.0.125+` also keeps a remote MCP server connected when a subscription OAuth
+    access token expires and can be refreshed, and no longer fails Gemini
+    sessions with HTTP 400 on complex MCP tool parameter schemas.
+
+Sources (read 2026-12-22): [Claude Code MCP docs](https://code.claude.com/docs/en/mcp),
+[Claude Code permissions](https://code.claude.com/docs/en/permissions.md),
+[Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353),
+[VS Code 1.147](https://code.visualstudio.com/updates/v1_147),
+[Copilot CLI v1.0.125](https://github.com/github/copilot-cli/releases/tag/v1.0.125).
 
 ## Inspector download approval advisory (read 2026-12-21)
 
@@ -357,7 +424,7 @@ or server-side validation); none is applied in R436.
 - These are client-side harness capabilities. They do not change what the MCP
   server offers or how `doctor`/`setup` behave, and they do not add host rows.
 
-## Sources (checked 2026-12-19, refreshed 2026-12-20, skills read 2026-12-21)
+## Sources (checked 2026-12-19, refreshed 2026-12-22, skills read 2026-12-21)
 
 - [Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)
   (2026-12-18) and [Claude Code MCP docs](https://code.claude.com/docs/en/mcp)

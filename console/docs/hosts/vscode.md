@@ -84,6 +84,24 @@ node agent-env-mcp-server/dist/index.js config vscode --oauth --token-env AENV_T
 
 The first form prints a `.vscode/mcp.json` `servers` entry with `type: "http"` and the remote URL with OAuth. The second adds a `promptString` input and a `${input:aenv-token}` header reference instead of a token value. Without `--oauth`, `config vscode` prints the local `node` command line and `servers` snippet instead.
 
+## VS Code 1.147 skills default and config migration (read 2026-12-22)
+
+[VS Code 1.147](https://code.visualstudio.com/updates/v1_147) (2026-11-18)
+enables Skills over MCP (SEP-2640) by default: the first connection to a server
+that provides skills asks for consent, and the opt-out is
+`chat.agentHost.mcpSkills.enabled`. The same release reminds that the Local
+harness is deprecated and will be removed in February 2027.
+
+- Use the workspace `.mcp.json` (or `~/.copilot/mcp-config.json`) with
+  `mcpServers` on current builds; `.vscode/mcp.json` with `servers` is the
+  legacy Local-harness shape and will stop loading.
+- Check an existing file with `env_check` and `clientConfigPaths`; it reports
+  stale `servers`, duplicate names, `${input:...}` variables, `envFile` and
+  likely plaintext secrets without echoing values (R469 / T194).
+- The 1.151.1 row below keeps the 2026-12-21 docs wording that MCP skills are
+  experimental and off by default; verify `chat.agentHost.mcpSkills.enabled` in
+  the installed build before assuming either default.
+
 ## Host support (2026-12-21)
 
 - Skills availability (read 2026-12-21): project skill folders yes; Skills over MCP partial; local project and user skill folders; MCP skills experimental and off by default (chat.agentHost.mcpSkills.enabled, Copilot harness only) (source: VS Code Agent Skills docs read 2026-12-21; 1.151.1 2026-12-19).

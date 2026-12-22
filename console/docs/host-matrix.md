@@ -83,6 +83,36 @@ Skills from MCP servers is experimental and off by default
 (`chat.agentHost.mcpSkills.enabled`, Copilot harness only). Host count, host
 ids and setup defaults stay unchanged.
 
+## Host guidance refresh (T195 / R470, read 2026-12-22)
+
+Dated limits and caveats that do not change the table rows above:
+
+- **Claude Code 2.1.353 (2026-12-18):** tool search is on by default and defers
+  MCP tool definitions (only tool names and server instructions load at start;
+  upfront descriptions cap at 4,096 characters, deferred descriptions at 16,384);
+  the default MCP output cap is 25,000 tokens and a successful text result over
+  50,000 characters is persisted to `~/.claude/projects/.../tool-results/` and
+  replaced by a file reference; HTTP/SSE responses over 16 MiB fail; MCP tasks
+  need v2.1.304+ (a main-conversation call past two minutes moves to `/tasks`);
+  MCP skills need v2.1.331+ and are generally available in 2.1.353 (up to 100
+  skills per server, scanned skill limits 16 MiB / 512 files); events remain
+  opt-in beta v2.1.349+. MCP parameter rules work only via `--disallowedTools`;
+  settings files skip any `mcp__` rule with parentheses (shown in the
+  invalid-settings dialog and `claude doctor`). Read 2026-12-22 from the Claude
+  Code MCP and permissions docs.
+- **VS Code 1.147 (2026-11-18):** Skills over MCP is enabled by default (first
+  connection asks for consent; opt-out `chat.agentHost.mcpSkills.enabled`), and
+  the Local harness is deprecated and removed in February 2027. Use the workspace
+  `.mcp.json` or `~/.copilot/mcp-config.json` with `mcpServers`; `.vscode/mcp.json`
+  with `servers` is legacy. The 1.151.1 row above keeps the 2026-12-21 docs
+  wording (experimental, off by default) until the installed build is checked.
+- **Copilot CLI 1.0.125 (2026-12-11):** stalled MCP calls no longer wait
+  indefinitely (timeouts and prompt cancellation); Entra MCP sign-in renewal
+  stalls time out after 45 seconds; MCP servers from repository plugins or
+  project agents cannot read the user's stored MCP secrets while user-configured
+  servers keep access; 1.0.125+ keeps remote MCP connections on OAuth token
+  refresh. Read 2026-12-22 from the v1.0.125 release notes.
+
 ## Dated source reads (R410 / T133, read 2026-12-21)
 
 Each row was checked against its own release page or changelog on 2026-12-21.
@@ -556,6 +586,7 @@ without an explicit reason: an allowed entry has the reason in `unknownReason`
 - [Microsoft 365 Copilot MCP Apps](https://learn.microsoft.com/en-us/microsoft-365-copilot/extensibility/plugin-mcp-apps), [Copilot Studio MCP Apps](https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/mcp-apps), [Copilot Studio MCP server](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent) and [Copilot Studio update](https://www.microsoft.com/en-us/copilot/blog/copilot-studio/new-and-improved-mcp-apps-msagent-cli-and-other-powerful-agent-capabilities-in-microsoft-copilot-studio/)
 
 - R410 sources (all read 2026-12-21): [Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353), [Codex changelog](https://developers.openai.com/codex/changelog), [Codex 0.172.0](https://github.com/openai/codex/releases/tag/rust-v0.172.0), [Codex 0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0), [Goose v1.64.0](https://github.com/aaif-goose/goose/releases/tag/v1.64.0), [VS Code 1.151](https://code.visualstudio.com/updates/v1_151), [Copilot CLI v1.0.129](https://github.com/github/copilot-cli/releases/tag/v1.0.129), [OpenClaw v2026.12.17](https://github.com/openclaw/openclaw/releases/tag/v2026.12.17), [OpenClaw v2026.12.16](https://github.com/openclaw/openclaw/releases/tag/v2026.12.16), [OpenCode changelog](https://opencode.ai/changelog), [Antigravity CLI 1.6.1](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.1), [Claude Desktop changelog](https://claude.com/docs/cowork/changelog), [Hermes Agent v1.0.8](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8), [Gemini CLI v0.74.1](https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1), [Zed v1.33.0](https://github.com/zed-industries/zed/releases/tag/v1.33.0), [Inspector 2.20.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0), [Grok Build changelog](https://x.ai/build/changelog).
+- T195 sources (read 2026-12-22): [Claude Code MCP docs](https://code.claude.com/docs/en/mcp), [Claude Code permissions](https://code.claude.com/docs/en/permissions.md), [Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353), [VS Code 1.147](https://code.visualstudio.com/updates/v1_147), [Copilot CLI v1.0.125](https://github.com/github/copilot-cli/releases/tag/v1.0.125).
 
 The global checked date is stored in `HOST_MATRIX_CHECKED`; a row can override
 it with `checkedAt`, and a refreshed row records `coversThrough` and optional

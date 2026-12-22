@@ -543,6 +543,45 @@ async function main(): Promise<void> {
   assert.match(capabilityDoc, /Cursor IDE 3\.31/, 'host-capabilities.md must cite Cursor release notes')
   assert.match(capabilityDoc, /_meta\.ui\.visibility/, 'host-capabilities.md must cover _meta.ui.visibility')
   assert.match(capabilityDoc, /App-origin marker/, 'host-capabilities.md must cover the app-origin marker')
+  // R470 (T195): dated host guidance refresh (read 2026-12-22) must keep the
+  // version dates and exact limits; the check is offline and reads only docs.
+  const t195CapabilityMust = [
+    /Host guidance refresh \(T195 \/ R470, read 2026-12-22\)/,
+    /Claude Code 2\.1\.353 \(2026-12-18; MCP and permissions docs read 2026-12-22\)/,
+    /tool search is on by default/i,
+    /50,000 characters/,
+    /25,000 tokens/,
+    /16 MiB/,
+    /--disallowedTools/,
+    /skips[\s\S]*?mcp__[\s\S]*?parentheses/,
+    /VS Code 1\.147 \(2026-11-18; release notes read 2026-12-22\)/,
+    /chat\.agentHost\.mcpSkills\.enabled/,
+    /Copilot CLI 1\.0\.125 \(2026-12-11; release notes read 2026-12-22\)/,
+    /45 seconds/,
+    /stored MCP secrets/,
+  ]
+  for (const pattern of t195CapabilityMust) {
+    assert.match(capabilityDoc, pattern, `host-capabilities.md R470 dated guidance missing ${pattern}`)
+  }
+  assert.match(hostMatrixDoc, /Host guidance refresh \(T195 \/ R470, read 2026-12-22\)/)
+  assert.match(hostMatrixDoc, /VS Code 1\.147 \(2026-11-18\)/)
+  assert.match(hostMatrixDoc, /Copilot CLI 1\.0\.125 \(2026-12-11\)/)
+  assert.match(hostMatrixDoc, /--disallowedTools/)
+  const t195ClaudeDoc = await readFile(join(process.cwd(), 'docs', 'hosts', 'claude-code.md'), 'utf8')
+  const t195VscodeDoc = await readFile(join(process.cwd(), 'docs', 'hosts', 'vscode.md'), 'utf8')
+  const t195CopilotDoc = await readFile(join(process.cwd(), 'docs', 'hosts', 'copilot-cli.md'), 'utf8')
+  assert.match(t195ClaudeDoc, /## Claude Code MCP limits and permission caveats \(read 2026-12-22\)/)
+  assert.match(t195ClaudeDoc, /50,000 characters/)
+  assert.match(t195ClaudeDoc, /25,000 tokens/)
+  assert.match(t195ClaudeDoc, /--disallowedTools/)
+  assert.match(t195ClaudeDoc, /skips[\s\S]*?parentheses/)
+  assert.match(t195VscodeDoc, /## VS Code 1\.147 skills default and config migration \(read 2026-12-22\)/)
+  assert.match(t195VscodeDoc, /2026-11-18/)
+  assert.match(t195VscodeDoc, /chat\.agentHost\.mcpSkills\.enabled/)
+  assert.match(t195CopilotDoc, /## Copilot CLI 1\.0\.125 timeouts and secret scoping \(read 2026-12-22\)/)
+  assert.match(t195CopilotDoc, /2026-12-11/)
+  assert.match(t195CopilotDoc, /45 seconds/)
+  assert.match(t195CopilotDoc, /stored MCP secrets/)
   assert.match(capabilityDoc, /Structured output/, 'host-capabilities.md must cover structured output')
   assert.match(capabilityDoc, /undocumented/, 'host-capabilities.md must mark undocumented capabilities')
   assert.match(capabilityDoc, /ext-apps\/issues\/738/, 'host-capabilities.md must cite ext-apps issue #738')
