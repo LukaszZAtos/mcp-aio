@@ -3444,7 +3444,7 @@ export function buildMcpServerInstance(
   registerGitTools(server, stores.git, context)
   registerPullRequestTools(server, new PullRequestService(stores.config, stores.git))
   registerDeployTools(server, new DeploymentService(stores.config, stores.git))
-  registerTestTools(server, stores.config, outcomeStore)
+  registerTestTools(server, stores.config, outcomeStore, stores.git)
   registerOutcomeTools(server, outcomeStore)
   registerContinuousImprovementTools(server, {
     config: stores.config,

@@ -2797,7 +2797,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "22d06dd68cce507e94033d4ffdb0da31605d8a17df964758b6a736cac0ab8d17",
+      "hash": "36f698f5980f5c981515df94ae71842b252363c4048418f06051990c6eba04e9",
       "tools": [
         {
           "name": "artifact_delete",
@@ -6232,6 +6232,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "coveragePath": {
+                "description": "Optional lcov or Cobertura XML coverage report inside the workspace or sandbox. Adds a bounded coverage summary: total percentage, top uncovered files and uncovered changed lines against the workspace git diff. Unsupported formats fail explicitly; no percentage is guessed. Minimum length: 1. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
               "cursor": {
                 "description": "Maximum length: 512.",
                 "maxLength": 512,
@@ -43529,7 +43535,7 @@
     },
     "full": {
       "count": 391,
-      "hash": "1c057184fca235c30e22fbfa7560732d116ed8c9fe540b291c949deb6848971e",
+      "hash": "e82727928010126f528d1fe0788229b5378e5eb70eec7b4f245f314e70d6cf05",
       "tools": [
         {
           "name": "agent_activity",
@@ -71926,6 +71932,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "coveragePath": {
+                "description": "Optional lcov or Cobertura XML coverage report inside the workspace or sandbox. Adds a bounded coverage summary: total percentage, top uncovered files and uncovered changed lines against the workspace git diff. Unsupported formats fail explicitly; no percentage is guessed. Minimum length: 1. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
               "cursor": {
                 "description": "Maximum length: 512.",
                 "maxLength": 512,

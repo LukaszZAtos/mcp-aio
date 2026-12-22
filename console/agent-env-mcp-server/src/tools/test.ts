@@ -5,6 +5,8 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
+import type { GitService } from '../git/service.js'
+import { summarizeCoverageReport } from '../lib/coverage-report.js'
 import { resolveInsideReal } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
@@ -102,7 +104,7 @@ async function appendRunOutcome(
   }
 }
 
-export function registerTestTools(server: McpServer, config: Config, outcomes: OutcomeStore): void {
+export function registerTestTools(server: McpServer, config: Config, outcomes: OutcomeStore, git?: GitService): void {
   const runsDir = config.testRunsDir
 
   server.registerTool(
@@ -207,6 +209,14 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
         cursor: cursorField,
         limit: limitField,
         offset: offsetField,
+        coveragePath: z
+          .string()
+          .min(1)
+          .max(400)
+          .optional()
+          .describe(
+            'Optional lcov or Cobertura XML coverage report inside the workspace or sandbox. Adds a bounded coverage summary: total percentage, top uncovered files and uncovered changed lines against the workspace git diff. Unsupported formats fail explicitly; no percentage is guessed.',
+          ),
       }),
       _meta: mcpAppsAttachedMeta('test_failures'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -219,6 +229,9 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
         )
         if (pageArgs.error) return pageArgs.error
         const detail = resolveDetail(args.detail)
+        const coverage = args.coveragePath
+          ? await summarizeCoverageReport({ config, git, path: args.coveragePath })
+          : null
         const stored = await readLastRun(runsDir)
         if (!stored) {
           const empty = { items: [], offset: 0, limit: pageArgs.window.limit, total: 0, returned: 0, nextCursor: null }
@@ -231,6 +244,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
             returned: 0,
             detail,
             ...pageMeta(empty),
+            ...(coverage ? { coverage } : {}),
             next: MESSAGES.testFailuresEmptyNext,
           })
         }
@@ -265,6 +279,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
                 outputTail: stored.outputTail,
               }
             : {}),
+          ...(coverage ? { coverage } : {}),
           failures,
         })
       } catch (error) {

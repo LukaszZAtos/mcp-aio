@@ -149,7 +149,7 @@ cheapest profile that fits the job:
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `gateway` | Hosts with a small context budget, or routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
 | `minimal` | Daily coding work with the smallest useful core set | 21 | 1 | 41659 | 10415 | 4003 |
-| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 73350 | 18338 | 7544 |
+| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 73743 | 18436 | 7544 |
 | `orchestrator` | Multi-step work across tasks and agents | 61 | 1 | 134477 | 33620 | 12168 |
 | `research` | Research: search, RAG, web and sources | 180 | 1 | 310492 | 77623 | 37497 |
 | `ops` | Operations, hosting and governance | 228 | 1 | 393436 | 98359 | 46527 |

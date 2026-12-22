@@ -52,6 +52,7 @@ import { promisify } from 'node:util'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { checkClientConfigs } from '../agent-env-mcp-server/src/lib/client-config-check.js'
+import { CoverageError, parseCoverageReport, summarizeCoverageReport } from '../agent-env-mcp-server/src/lib/coverage-report.js'
 import {
   GitService,
   MAX_REPO_CONFIG_RISK_FINDINGS,
@@ -4163,7 +4164,7 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
 
     // 5. Prefix hashes and the frozen recall hash are untouched.
     const prefixFile = await readFile(new URL('../scripts/context-cost-prefix-hashes.json', import.meta.url), 'utf8')
-    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '7774d2cb076c4f1121379e4a503b5d9293dc57dea44a44c6c1320617b0660fbc')
+    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '10d98e5378404ef8cc6dcaf0283bc61ec0dd05e42a62a33e6bc9ff19e439d959')
     const prefix = JSON.parse(prefixFile) as { profiles: Record<string, { tools: number; hash: string }> }
     assert.equal(Object.keys(prefix.profiles).length, 7)
     assert.equal(prefix.profiles.gateway?.tools, 5)
@@ -4923,6 +4924,7 @@ async function main(): Promise<void> {
   await testR287GitConfinement()
   await testR463GitConfigGuard()
   await testR469ClientConfigCheck()
+  await testR471CoverageSummary()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -6347,6 +6349,150 @@ async function testR469ClientConfigCheck(): Promise<void> {
     assert.equal(serialized.includes(fakeHeaderValue), false, 'raw header credential never echoed')
     console.log(
       `PASS R469 client config check: files=${check.counts.files} findings=${check.counts.findings} secrets=${check.counts.likelySecrets} masked=yes writes=no`,
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+async function testR471CoverageSummary(): Promise<void> {
+  const root = join('/tmp', `mcp-coverage-r471-${Date.now()}`)
+  const workspace = join(root, 'workspace')
+  const sandbox = join(root, 'sandbox')
+  const lcov = [
+    'TN:',
+    'SF:src/a.ts',
+    'DA:1,2',
+    'DA:2,0',
+    'DA:3,1',
+    'DA:4,0',
+    'LF:4',
+    'LH:2',
+    'end_of_record',
+    'SF:src/b.ts',
+    'DA:1,0',
+    'DA:2,0',
+    'LF:2',
+    'LH:0',
+    'end_of_record',
+    '',
+  ].join('\n')
+  const cobertura = `<?xml version="1.0"?>
+<coverage line-rate="0.5" lines-valid="2" lines-covered="1">
+  <packages><package name="p"><classes>
+    <class name="A" filename="src/a.ts">
+      <methods><method name="m"><lines><line number="1" hits="99"/></lines></method></methods>
+      <lines><line number="1" hits="1"/><line number="2" hits="0"/></lines>
+    </class>
+  </classes></package></packages>
+</coverage>
+`
+  const diffA = [
+    'diff --git a/src/a.ts b/src/a.ts',
+    '--- a/src/a.ts',
+    '+++ b/src/a.ts',
+    '@@ -2,2 +2,2 @@',
+    '+changed',
+    '+changed',
+  ].join('\n')
+  const diffB = [
+    'diff --git a/src/b.ts b/src/b.ts',
+    '--- a/src/b.ts',
+    '+++ b/src/b.ts',
+    '@@ -1,1 +1,1 @@',
+    '+changed',
+  ].join('\n')
+  const fakeGit = {
+    diff: async (options?: { staged?: boolean }) => ({
+      isRepo: true,
+      staged: Boolean(options?.staged),
+      path: null,
+      diff: options?.staged ? '' : `${diffA}\n${diffB}\n`,
+      truncated: false,
+      originalChars: 0,
+    }),
+  } as unknown as Parameters<typeof summarizeCoverageReport>[0]['git']
+  const notRepoGit = {
+    diff: async () => ({
+      isRepo: false,
+      staged: false,
+      path: null,
+      diff: '',
+      truncated: false,
+      originalChars: 0,
+    }),
+  } as unknown as Parameters<typeof summarizeCoverageReport>[0]['git']
+  try {
+    await mkdir(join(workspace, 'coverage'), { recursive: true })
+    await mkdir(sandbox, { recursive: true })
+    await writeFile(join(workspace, 'coverage', 'lcov.info'), lcov, 'utf8')
+    await writeFile(join(workspace, 'coverage', 'cobertura.xml'), cobertura, 'utf8')
+    await writeFile(join(workspace, 'coverage', 'notes.txt'), 'this is not a coverage report\n', 'utf8')
+    const outsidePath = join(root, 'outside-lcov.info')
+    await writeFile(outsidePath, lcov, 'utf8')
+    const cfg = { workspaceDir: workspace, sandboxDir: sandbox } as Config
+
+    const lcovResult = await summarizeCoverageReport({
+      config: cfg,
+      git: fakeGit,
+      path: 'coverage/lcov.info',
+    })
+    assert.equal(lcovResult.format, 'lcov')
+    assert.equal(lcovResult.totalLines, 6)
+    assert.equal(lcovResult.coveredLines, 2)
+    assert.equal(lcovResult.percentage, 33.33)
+    assert.equal(lcovResult.files, 2)
+    assert.equal(lcovResult.readOnly, true)
+    assert.equal(lcovResult.writes, false)
+    assert.equal(lcovResult.network, false)
+    assert.equal(lcovResult.changed.available, true)
+    assert.equal(lcovResult.changed.totalChangedLines, 3)
+    assert.equal(lcovResult.changed.coveredChangedLines, 1)
+    assert.equal(lcovResult.changed.uncoveredChangedLines, 2)
+    assert.equal(lcovResult.changed.percentage, 33.33)
+    assert.deepEqual(lcovResult.changed.uncoveredLines, [
+      { file: 'src/a.ts', line: 2 },
+      { file: 'src/b.ts', line: 1 },
+    ])
+    assert.equal(lcovResult.changed.files.length, 2)
+    assert.ok(lcovResult.topUncoveredFiles.every((file) => file.uncoveredLines > 0))
+
+    const coberturaResult = await summarizeCoverageReport({
+      config: cfg,
+      git: fakeGit,
+      path: 'coverage/cobertura.xml',
+    })
+    assert.equal(coberturaResult.format, 'cobertura')
+    assert.equal(coberturaResult.totalLines, 2)
+    assert.equal(coberturaResult.coveredLines, 1)
+    assert.equal(coberturaResult.percentage, 50)
+
+    const noGit = await summarizeCoverageReport({ config: cfg, path: 'coverage/lcov.info' })
+    assert.equal(noGit.changed.available, false)
+    assert.match(noGit.changed.reason ?? '', /git service unavailable/)
+    const notRepo = await summarizeCoverageReport({
+      config: cfg,
+      git: notRepoGit,
+      path: 'coverage/lcov.info',
+    })
+    assert.equal(notRepo.changed.available, false)
+    assert.match(notRepo.changed.reason ?? '', /not a git repository/)
+
+    await assert.rejects(
+      () => summarizeCoverageReport({ config: cfg, git: fakeGit, path: 'coverage/notes.txt' }),
+      (error: unknown) => error instanceof CoverageError && /Unsupported coverage format/.test(error.message),
+    )
+    await assert.rejects(
+      () => summarizeCoverageReport({ config: cfg, git: fakeGit, path: 'coverage/missing.info' }),
+      /was not found/,
+    )
+    await assert.rejects(
+      () => summarizeCoverageReport({ config: cfg, git: fakeGit, path: outsidePath }),
+      /outside the allowed workspace\/sandbox roots/,
+    )
+    assert.throws(() => parseCoverageReport('TF: something else\n', workspace), /Unsupported coverage format/)
+    console.log(
+      `PASS R471 coverage summary: lcov=${lcovResult.percentage}% cobertura=${coberturaResult.percentage}% changedUncovered=${lcovResult.changed.uncoveredChangedLines}`,
     )
   } finally {
     await rm(root, { recursive: true, force: true })
