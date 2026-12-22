@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { JSDOM } from 'jsdom'
 import { probeHttp, registerBrowserTools } from '../agent-env-mcp-server/src/tools/browser.js'
+import {
+  ariaSnapshotExpression,
+  finalizeAriaSnapshot,
+  type RawAriaSnapshot,
+} from '../agent-env-mcp-server/src/browser/accessibility.js'
 import {
   analyzeBrowserPerformance,
   buildBrowserNetworkPage,
@@ -201,6 +208,100 @@ assert.ok(!JSON.stringify(consolePage).includes('sid=abc'), 'cookie values in co
 const consoleFilter = buildBrowserNetworkPage({ kind: 'console', requests, console: consoleEntries, filter: 'message 119', limit: 10, offset: 0 })
 assert.equal(consoleFilter.total, 1)
 
+// R455 / T180: aria snapshot mode. The same fixture page used by the proof is
+// evaluated in jsdom, then the pure finalizer checks the node cap, maxChars and
+// honest truncation notes. Actionable refs are the same data-mcp-ref values
+// that browser_click and browser_type resolve.
+const ariaFixture = readFileSync(new URL('./fixtures/r455-aria-fixture.html', import.meta.url), 'utf8')
+const ariaDom = new JSDOM(ariaFixture, { url: 'https://fixture.example.test/checkout', runScripts: 'dangerously' })
+const evalAria = (options: { selector?: string; maxNodes?: number } = {}): RawAriaSnapshot =>
+  ariaDom.window.eval(ariaSnapshotExpression(options)) as RawAriaSnapshot
+const rawAria = evalAria({ maxNodes: 200 })
+assert.equal(rawAria.url, 'https://fixture.example.test/checkout')
+assert.equal(rawAria.title, 'R455 accessibility fixture')
+assert.equal(rawAria.totalNodes, rawAria.nodes.length, 'the fixture fits under the default node cap')
+const ariaActions = rawAria.nodes.filter((node) => node.ref !== null)
+assert.ok(ariaActions.length >= 8, 'the fixture has actionable nodes with refs')
+for (const action of ariaActions) {
+  assert.match(action.ref ?? '', /^@e\d+$/, `${action.role} has a stable @eN ref`)
+  assert.ok(action.role && action.state && typeof action.depth === 'number')
+  const domNode = ariaDom.window.document.querySelector(`[data-mcp-ref="${action.ref}"]`)
+  assert.ok(domNode, `existing click/type lookup finds ref ${action.ref}`)
+}
+const ariaHeading = rawAria.nodes.find((node) => node.role === 'heading' && node.name === 'Checkout accessibility fixture')
+assert.ok(ariaHeading, 'heading role and name are present')
+assert.equal(ariaHeading.ref, null, 'non-actionable nodes have no ref')
+assert.equal(ariaHeading.state.level, 1)
+const ariaMain = rawAria.nodes.find((node) => node.role === 'main')
+assert.ok(ariaMain)
+assert.equal(ariaMain.name, 'Checkout')
+const ariaEmail = rawAria.nodes.find((node) => node.role === 'textbox' && node.name === 'Email address')
+assert.ok(ariaEmail && ariaEmail.ref, 'labelled email input is actionable')
+assert.equal(ariaEmail.state.required, true)
+assert.equal(ariaEmail.state.disabled, false)
+const ariaSave = rawAria.nodes.find((node) => node.role === 'button' && node.name === 'Save draft')
+assert.ok(ariaSave && ariaSave.ref, 'disabled button still has a ref')
+assert.equal(ariaSave.state.disabled, true)
+const ariaSubmit = rawAria.nodes.find((node) => node.role === 'button' && node.name === 'Place order')
+assert.ok(ariaSubmit && ariaSubmit.ref, 'aria-label is used as the accessible name')
+assert.equal(ariaSubmit.state.disabled, false)
+const ariaAgree = rawAria.nodes.find((node) => node.role === 'checkbox' && node.name === 'Accept the terms')
+assert.ok(ariaAgree && ariaAgree.ref)
+assert.equal(ariaAgree.state.checked, false)
+const ariaPlan = rawAria.nodes.find((node) => node.role === 'combobox' && node.name === 'Plan')
+assert.ok(ariaPlan && ariaPlan.ref)
+const ariaTab = rawAria.nodes.find((node) => node.role === 'tab' && node.name === 'Overview')
+assert.ok(ariaTab && ariaTab.ref)
+assert.equal(ariaTab.state.selected, true)
+const ariaPolicy = rawAria.nodes.find((node) => node.role === 'link' && node.name === 'Read the delivery policy')
+assert.ok(ariaPolicy && ariaPolicy.ref)
+assert.equal(rawAria.nodes.some((node) => /Hidden action|Aria hidden action/.test(node.name)), false, 'hidden nodes are excluded')
+assert.equal(rawAria.nodes.some((node) => node.role === 'list' || node.role === 'listitem'), true, 'list semantics are included')
+
+const ariaScoped = evalAria({ selector: 'section[aria-label="Order summary"]', maxNodes: 200 })
+assert.ok(ariaScoped.nodes.length > 0)
+assert.equal(ariaScoped.nodes.some((node) => node.role === 'button'), false, 'selector scopes the tree')
+assert.equal(ariaDom.window.document.querySelectorAll('[data-mcp-ref]').length, 0, 'scoped aria scan clears old refs')
+
+const baseFinalizeArgs = {
+  raw: rawAria,
+  sessionId: 'bs_test',
+  width: 1280,
+  height: 800,
+  preset: 'desktop' as const,
+  canGoBack: false,
+  canGoForward: false,
+}
+const fullAria = finalizeAriaSnapshot({ ...baseFinalizeArgs, maxChars: 8000, maxNodes: 200 })
+assert.equal(fullAria.mode, 'aria')
+assert.equal(fullAria.truncated, false)
+assert.equal(fullAria.truncation, null)
+assert.equal(fullAria.aria.returnedNodes, rawAria.totalNodes)
+assert.equal(fullAria.aria.totalNodes, rawAria.totalNodes)
+assert.equal(fullAria.aria.nodeCap, 200)
+assert.equal(fullAria.aria.maxChars, 8000)
+
+const nodeCappedAria = finalizeAriaSnapshot({ ...baseFinalizeArgs, maxChars: 8000, maxNodes: 5 })
+assert.equal(nodeCappedAria.aria.returnedNodes, 5)
+assert.equal(nodeCappedAria.truncated, true)
+assert.equal(nodeCappedAria.truncation?.reason, 'node_cap')
+assert.match(nodeCappedAria.truncation?.note ?? '', /node cap of 5 reached/)
+assert.match(nodeCappedAria.truncation?.note ?? '', new RegExp(`${rawAria.totalNodes - 5} of ${rawAria.totalNodes} accessibility nodes omitted`))
+assert.equal(nodeCappedAria.aria.totalNodes, rawAria.totalNodes)
+
+const charCappedAria = finalizeAriaSnapshot({ ...baseFinalizeArgs, maxChars: 1200, maxNodes: 200 })
+assert.equal(charCappedAria.truncated, true, 'maxChars truncation is never silent')
+assert.equal(charCappedAria.truncation?.reason, 'max_chars')
+assert.match(charCappedAria.truncation?.note ?? '', /maxChars limit of 1200 reached/)
+assert.ok(charCappedAria.aria.returnedNodes < rawAria.totalNodes)
+assert.ok(JSON.stringify(charCappedAria).length <= 1200, 'maxChars bounds the serialized aria result')
+
+const bothCappedAria = finalizeAriaSnapshot({ ...baseFinalizeArgs, maxChars: 800, maxNodes: 5 })
+assert.equal(bothCappedAria.truncated, true)
+assert.equal(bothCappedAria.truncation?.reason, 'node_cap_and_max_chars')
+assert.match(bothCappedAria.truncation?.note ?? '', /node cap of 5 reached and maxChars limit of 800 reached/)
+assert.ok(JSON.stringify(bothCappedAria).length <= 800)
+
 // Tool registration, annotations, schema limit, artifact spill and the no-session error.
 interface CapturedTool {
   name: string
@@ -247,6 +348,30 @@ const fakeArtifacts = {
 } as never
 const fakeSessions = {
   listSessions: () => [{ id: 'bs_test' }],
+  inspect: async () => ({
+    sessionId: 'bs_test',
+    url: 'https://fixture.example.test/checkout',
+    title: 'R455 accessibility fixture',
+    text: 'Visible text from the default text mode',
+    markdown: '# R455 accessibility fixture',
+    truncated: false,
+    width: 1280,
+    height: 800,
+    preset: 'desktop',
+    scrollY: 0,
+    scrollHeight: 800,
+    canGoBack: false,
+    canGoForward: false,
+    consoleCount: 0,
+    errorCount: 0,
+    networkCount: 0,
+    failedNetworkCount: 0,
+    interactiveElements: [],
+  }),
+  inspectAria: async (_sessionId: string, options: { selector?: string; maxChars?: number; maxNodes?: number }) => {
+    inspectAriaArgs = options
+    return fullAria
+  },
   collectPerformance: async () => slowRaw,
   getSessionDiagnostics: async () => ({
     sessionId: 'bs_test',
@@ -257,6 +382,7 @@ const fakeSessions = {
     historyUrls: ['https://shop.example.com/checkout?token=supersecret123'],
   }),
 } as never
+let inspectAriaArgs: { selector?: string; maxChars?: number; maxNodes?: number } | null = null
 const capturedWithSessions: CapturedTool[] = []
 registerBrowserTools(
   {
@@ -303,4 +429,35 @@ assert.equal(networkPayload.returned, 10)
 assert.ok(!JSON.stringify(networkPayload).includes('supersecret123'), 'tool output is redacted')
 assert.ok((networkPayload.history ?? []).every((url) => !url.includes('supersecret123')))
 
-console.log('PASS browser diagnostics: probe, redaction, vitals analysis, network pagination, tool registration and artifact spill')
+const inspectTool = capturedWithSessions.find((item) => item.name === 'browser_inspect')
+assert.ok(inspectTool, 'browser_inspect must be registered')
+assert.deepEqual(inspectTool.config.annotations, {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+})
+assert.match(inspectTool.config.description ?? '', /mode: "aria"/)
+assert.match(inspectTool.config.description ?? '', /vision model/i)
+assert.match(inspectTool.config.description ?? '', /raw visible text/i)
+const inspectFields = Object.keys(inspectTool.config.inputSchema?.shape ?? {})
+assert.ok(inspectFields.includes('mode') && inspectFields.includes('maxNodes') && inspectFields.includes('maxChars'))
+const ariaModeResult = await inspectTool.handler({ sessionId: 'bs_test', mode: 'aria', selector: 'main', maxChars: 5000, maxNodes: 12 })
+assert.equal(Boolean(ariaModeResult.isError), false)
+assert.deepEqual(inspectAriaArgs, { selector: 'main', maxChars: 5000, maxNodes: 12 })
+const ariaModePayload = JSON.parse(ariaModeResult.content[0]?.text ?? '{}') as {
+  mode?: string
+  truncated?: boolean
+  aria?: { returnedNodes?: number; nodes?: Array<{ role?: string; ref?: string }> }
+}
+assert.equal(ariaModePayload.mode, 'aria')
+assert.equal(ariaModePayload.truncated, false)
+assert.ok((ariaModePayload.aria?.nodes ?? []).some((node) => node.role === 'button' && /^@e\d+$/.test(node.ref ?? '')))
+const textModeResult = await inspectTool.handler({ sessionId: 'bs_test' })
+assert.equal(Boolean(textModeResult.isError), false)
+const textModePayload = JSON.parse(textModeResult.content[0]?.text ?? '{}') as { mode?: string; text?: string }
+assert.equal(textModePayload.mode, undefined, 'default text mode keeps its existing response shape')
+assert.equal(textModePayload.text, 'Visible text from the default text mode')
+assert.deepEqual(inspectAriaArgs, { selector: 'main', maxChars: 5000, maxNodes: 12 }, 'text mode does not call inspectAria')
+
+console.log('PASS browser diagnostics: probe, redaction, vitals analysis, network pagination, aria snapshot, tool registration and artifact spill')

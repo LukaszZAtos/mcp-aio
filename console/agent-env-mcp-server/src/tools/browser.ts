@@ -546,17 +546,29 @@ export function registerBrowserTools(
   server.registerTool(
     'browser_inspect',
     {
-      title: 'Inspect DOM text and interactive elements of a browser session',
-      description: 'Read current URL, page title, visible text, and clickable/editable DOM selectors from an active browser session.',
+      title: 'Inspect DOM text, Markdown, or the accessibility tree with @eN refs',
+      description:
+        'Read current URL, page title, Markdown, visible text, scroll metrics, and interactive DOM elements with stable @e1..@eN refs and viewport bounding boxes. Set mode: "aria" for a bounded accessibility tree with role, name, state and a stable @eN ref for each actionable node; pick aria when you need structured element refs without a vision model and do not need the raw visible text. Keep the default text mode when you need the raw visible text or Markdown. Aria mode honors maxNodes and maxChars and states any truncation in a note; returned @eN refs work with browser_click, browser_type and browser_select.',
       inputSchema: z.object({
         sessionId: z.string().min(1).max(80),
         selector: z.string().max(400).optional().describe('Optional CSS container selector'),
-        maxChars: z.number().int().min(500).max(50_000).default(8000),
+        mode: z.enum(['text', 'aria']).default('text').describe('text keeps the current visible text, Markdown and interactive elements; aria returns the accessibility tree with role, name, state and @eN refs for actionable nodes'),
+        maxNodes: z.number().int().min(1).max(400).default(200).describe('Maximum accessibility nodes returned in aria mode; a truncation note appears when the cap is hit'),
+        maxChars: z.number().int().min(500).max(50_000).default(8000).describe('Cap on text and Markdown in text mode, or on the serialized response in aria mode'),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
+        if (args.mode === 'aria') {
+          return okJson(
+            await sessions.inspectAria(args.sessionId, {
+              selector: args.selector,
+              maxChars: args.maxChars,
+              maxNodes: args.maxNodes,
+            }),
+          )
+        }
         return okJson(await sessions.inspect(args.sessionId, { selector: args.selector, maxChars: args.maxChars }))
       } catch (error) {
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
@@ -800,18 +812,29 @@ export function registerBrowserTools(
     server.registerTool(
       'browser_inspect',
       {
-        title: 'Inspect DOM, Markdown, and @eN Accessibility Refs',
+        title: 'Inspect DOM text, Markdown, or the accessibility tree with @eN refs',
         description:
-          'Read current URL, page title, Markdown, visible text, scroll metrics, and interactive DOM elements with stable @e1..@eN refs and viewport bounding boxes.',
+          'Read current URL, page title, Markdown, visible text, scroll metrics, and interactive DOM elements with stable @e1..@eN refs and viewport bounding boxes. Set mode: "aria" for a bounded accessibility tree with role, name, state and a stable @eN ref for each actionable node; pick aria when you need structured element refs without a vision model and do not need the raw visible text. Keep the default text mode when you need the raw visible text or Markdown. Aria mode honors maxNodes and maxChars and states any truncation in a note; returned @eN refs work with browser_click, browser_type and browser_select.',
         inputSchema: z.object({
           sessionId: z.string().min(1).max(80),
           selector: z.string().max(400).optional().describe('Optional CSS container selector'),
-          maxChars: z.number().int().min(500).max(50_000).default(8000),
+          mode: z.enum(['text', 'aria']).default('text').describe('text keeps the current visible text, Markdown and interactive elements; aria returns the accessibility tree with role, name, state and @eN refs for actionable nodes'),
+          maxNodes: z.number().int().min(1).max(400).default(200).describe('Maximum accessibility nodes returned in aria mode; a truncation note appears when the cap is hit'),
+          maxChars: z.number().int().min(500).max(50_000).default(8000).describe('Cap on text and Markdown in text mode, or on the serialized response in aria mode'),
         }),
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       },
       async (args) => {
         try {
+          if (args.mode === 'aria') {
+            return okJson(
+              await sessions.inspectAria(args.sessionId, {
+                selector: args.selector,
+                maxChars: args.maxChars,
+                maxNodes: args.maxNodes,
+              }),
+            )
+          }
           return okJson(await sessions.inspect(args.sessionId, { selector: args.selector, maxChars: args.maxChars }))
         } catch (error) {
           return handleBrowserErr(error)

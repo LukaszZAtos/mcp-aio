@@ -39,7 +39,7 @@ hosts with a small context budget or for routed discovery; use this table:
 | `orchestrator` | Multi-step work across tasks and agents | 57 | 1 | 116674 | 29169 | 11206 |
 | `research` | Research: search, RAG, web and sources | 180 | 1 | 308184 | 77046 | 37405 |
 | `ops` | Operations, hosting and governance | 227 | 1 | 389752 | 97438 | 46103 |
-| `full` | Only when a host really needs everything | 384 | 1 | 659400 | 164850 | 76967 |
+| `full` | Only when a host really needs everything | 384 | 1 | 659954 | 164989 | 76967 |
 
 Measured 2026-12-22 from the real `/mcp` `tools/list`; token estimate is
 `ceil(jsonChars / 4)`. Reproduce with

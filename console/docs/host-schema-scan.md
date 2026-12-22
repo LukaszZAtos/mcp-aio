@@ -13,7 +13,7 @@ surface snapshot, prefix hash, tool count or version.
 | Metric | Value |
 | --- | --- |
 | Tools scanned | 384 |
-| Total schema bytes | 239012 bytes |
+| Total schema bytes | 239561 bytes |
 | `$schema` declared | 384 tools (draft 2020-12: 384; other: 0) |
 | `propertyNames` | 26 schemas / 27 occurrences |
 | `anyOf` | 29 schemas / 49 occurrences |
@@ -24,7 +24,7 @@ surface snapshot, prefix hash, tool count or version.
 | `additionalProperties: false` | 449 object nodes |
 | `additionalProperties: <schema>` | 27 object nodes |
 | `additionalProperties: true` or other | 0 object nodes |
-| Schema `description` keywords | 1437 |
+| Schema `description` keywords | 1439 |
 | Schemas with numeric/length/item bounds | 326 schemas |
 | Regex `pattern` | 3 schemas / 3 occurrences; max length 256; max complexity 528 |
 | Nested object properties (object inside an object property) | 13 schemas / 22 properties |
@@ -32,7 +32,7 @@ surface snapshot, prefix hash, tool count or version.
 | `anyOf` string/object | 1 schema |
 | Maximum schema depth | 9 (`goal_create`, `goal_update`) |
 | Largest schema | 4616 bytes (`continuous_improvement_experiment`) |
-| Metrics digest (SHA-256) | `02f6fbe21b8e8620ab729bffc50a5114219215ce3accfd02e833c18b1be94501` |
+| Metrics digest (SHA-256) | `56ae4ac8c093ace69d50b7f16ea810af203c9fe80bfd245b2c85e44c0c5184b6` |
 
 Depth is the maximum JSON nesting below the root input schema (root = 0;
 every nested object or array, including `properties` maps and `anyOf`

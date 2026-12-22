@@ -8,6 +8,14 @@ import type { Config } from '../config.js'
 import { hostEnv, parseCommandLine } from '../lib/cmdline.js'
 import { ensureDir, resolveInsideReal, slugify } from '../lib/fsx.js'
 import { capText } from '../lib/result.js'
+import {
+  ariaSnapshotExpression,
+  DEFAULT_ARIA_MAX_NODES,
+  finalizeAriaSnapshot,
+  MAX_ARIA_MAX_NODES,
+  type BrowserAriaInspectResult,
+  type RawAriaSnapshot,
+} from './accessibility.js'
 import { BROWSER_PERF_COLLECT_EXPRESSION, BROWSER_PERF_INIT_SCRIPT, type BrowserPerformanceRaw } from './diagnostics.js'
 import {
   assertSafeBrowserUrl,
@@ -1394,6 +1402,47 @@ export class InteractiveBrowserManager {
       ...(screenshotDataUrl !== undefined ? { screenshotDataUrl } : {}),
       interactiveElements: snapshot.interactiveElements ?? [],
     }
+  }
+
+  async inspectAria(
+    sessionId: string,
+    options?: { selector?: string; maxChars?: number; maxNodes?: number },
+  ): Promise<BrowserAriaInspectResult> {
+    const session = this.getLiveSession(sessionId)
+    const maxChars = Math.min(options?.maxChars ?? 8000, this.config.maxOutputChars)
+    const maxNodes = Math.max(1, Math.min(Math.floor(options?.maxNodes ?? DEFAULT_ARIA_MAX_NODES), MAX_ARIA_MAX_NODES))
+    const raw = await session.cdp.evalJson<RawAriaSnapshot>(
+      ariaSnapshotExpression({ selector: options?.selector, maxNodes }),
+    )
+
+    let canGoBack = false
+    let canGoForward = false
+    try {
+      const nav = (await session.cdp.send('Page.getNavigationHistory')) as {
+        currentIndex?: number
+        entries?: Array<{ id: number; url: string }>
+      }
+      const idx = typeof nav.currentIndex === 'number' ? nav.currentIndex : 0
+      const entries = Array.isArray(nav.entries) ? nav.entries : []
+      canGoBack = idx > 1 || (idx === 1 && entries[0]?.url !== 'about:blank')
+      canGoForward = idx < entries.length - 1
+    } catch {
+      // ignore
+    }
+
+    session.url = raw.url || session.url
+    session.title = raw.title || ''
+    return finalizeAriaSnapshot({
+      raw,
+      sessionId: session.id,
+      width: session.width,
+      height: session.height,
+      preset: session.preset,
+      canGoBack,
+      canGoForward,
+      maxChars,
+      maxNodes,
+    })
   }
 
   async getDevToolsSnapshot(

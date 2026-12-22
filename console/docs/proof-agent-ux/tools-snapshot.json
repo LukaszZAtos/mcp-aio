@@ -41919,7 +41919,7 @@
     },
     "full": {
       "count": 384,
-      "hash": "6bdb0bcf262afb4b5afd62155401894d0f893093c44b48bcbd9504c2708ac808",
+      "hash": "825e494ad8fb08cebee4db8038cfc5d4e04c1fd6bdd8e79d4e31a9312b5b8443",
       "tools": [
         {
           "name": "agent_activity",
@@ -47499,7 +47499,7 @@
         },
         {
           "name": "browser_inspect",
-          "title": "Inspect DOM text and interactive elements of a browser session",
+          "title": "Inspect DOM text, Markdown, or the accessibility tree with @eN refs",
           "description": "Read current URL, page. When to use: read data; not other tasks (use browser_sessions_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -47507,10 +47507,26 @@
             "properties": {
               "maxChars": {
                 "default": 8000,
-                "description": "Minimum value: 500. Maximum value: 50000.",
+                "description": "Cap on text and Markdown in text mode, or on the serialized response in aria mode Minimum value: 500. Maximum value: 50000.",
                 "maximum": 50000,
                 "minimum": 500,
                 "type": "integer"
+              },
+              "maxNodes": {
+                "default": 200,
+                "description": "Maximum accessibility nodes returned in aria mode; a truncation note appears when the cap is hit Minimum value: 1. Maximum value: 400.",
+                "maximum": 400,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "mode": {
+                "default": "text",
+                "description": "text keeps the current visible text, Markdown and interactive elements; aria returns the accessibility tree with role, name, state and @eN refs for actionable nodes",
+                "enum": [
+                  "text",
+                  "aria"
+                ],
+                "type": "string"
               },
               "selector": {
                 "description": "Optional CSS container selector Maximum length: 400.",

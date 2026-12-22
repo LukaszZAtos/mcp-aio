@@ -997,7 +997,7 @@
         },
         {
           "name": "browser_inspect",
-          "summary": "Inspect DOM text and interactive elements of a browser session"
+          "summary": "Inspect DOM text, Markdown, or the accessibility tree with @eN refs"
         },
         {
           "name": "browser_performance",

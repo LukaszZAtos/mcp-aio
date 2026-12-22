@@ -10,18 +10,18 @@ export const CALCULATOR_EVIDENCE = {
   facts: { tools: 384, groups: 52, profiles: 7 },
   schemaRange: {
     gateway: 2533,
-    full: 188786,
+    full: 188973,
   },
   hardQueries: {
     queries: 48,
     generatedAt: "2026-12-22",
     schemaOnly: {
       gateway: 1876,
-      full: 134392,
+      full: 134531,
     },
     averageTask: {
       gateway: 2269,
-      full: 134404,
+      full: 134543,
     },
   },
   measuredAt: "2026-12-19",

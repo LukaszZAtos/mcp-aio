@@ -64,7 +64,7 @@ export const MEASURED = {
     orchestrator: { tools: 57, tokens: 32535 },
     research: { tools: 180, tokens: 89258 },
     ops: { tools: 227, tokens: 113439 },
-    full: { tools: 384, tokens: 188786 },
+    full: { tools: 384, tokens: 188973 },
   },
   selection: {
     ref: 'a051114',

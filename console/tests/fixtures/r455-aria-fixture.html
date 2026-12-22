@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>R455 accessibility fixture</title>
+  </head>
+  <body>
+    <header>
+      <h1>Checkout accessibility fixture</h1>
+      <nav aria-label="Primary">
+        <a href="/cart">Cart</a>
+        <a href="/help">Help</a>
+      </nav>
+    </header>
+    <main aria-label="Checkout">
+      <h2>Delivery details</h2>
+      <p>This fixture page has enough visible copy to make the text and Markdown modes carry many more characters than the aria tree.</p>
+      <p>Use the form below to test labelled fields, states, hidden nodes and stable element refs. Every actionable node gets one ref from the same @eN family that browser_click and browser_type use.</p>
+      <form aria-label="Delivery form">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" required placeholder="you@example.test">
+        <label for="notes">Delivery notes</label>
+        <textarea id="notes" name="notes"></textarea>
+        <label for="plan">Plan</label>
+        <select id="plan" name="plan">
+          <option value="starter">Starter</option>
+          <option value="pro" selected>Pro</option>
+        </select>
+        <label>
+          <input id="agree" name="agree" type="checkbox">
+          Accept the terms
+        </label>
+        <button id="save" type="button" disabled>Save draft</button>
+        <button id="submit" type="button" aria-label="Place order">Place order</button>
+        <a id="policy-link" href="/policy">Read the delivery policy</a>
+        <div role="tab" aria-selected="true" aria-label="Overview">Overview</div>
+      </form>
+      <section aria-label="Order summary">
+        <h2>Order summary</h2>
+        <ul>
+          <li>One annual plan</li>
+          <li>Priority delivery</li>
+          <li>Printed receipt</li>
+        </ul>
+        <p>Totals are calculated on the next screen. The paragraph is static text and is not an actionable node.</p>
+      </section>
+      <div hidden>
+        <button id="hidden-button">Hidden action</button>
+      </div>
+      <div aria-hidden="true">
+        <button id="aria-hidden-button">Aria hidden action</button>
+      </div>
+    </main>
+    <footer>
+      <p>R455 local fixture footer text.</p>
+    </footer>
+  </body>
+</html>
