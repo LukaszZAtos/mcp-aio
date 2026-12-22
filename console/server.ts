@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { createBrotliDecompress, createGunzip, createInflate, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
 import { createRequire } from 'node:module'
 import { createCatalogCache } from './src/server/catalog-cache.js'
+import { installAsyncRouteErrorForwarding } from './src/server/async-route-errors.js'
 import type { Client } from '@modelcontextprotocol/client'
 import { createMcpHandler, InMemoryServerEventBus, InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import express, { type NextFunction, type Request, type Response } from 'express'
@@ -1418,6 +1419,8 @@ export async function createMcpAioApp(
   })
 
   const app = express()
+  // R455: rejected promises from async routes must reach the JSON error middleware.
+  installAsyncRouteErrorForwarding(app)
 
   // Security headers for every response: no MIME sniffing, no framing, no
   // referrer leak, and a CSP that allows only this origin's own code.

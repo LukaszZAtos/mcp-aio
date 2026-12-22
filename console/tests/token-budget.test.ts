@@ -1179,6 +1179,7 @@ async function main(): Promise<void> {
 
     await runTokenPeriodBudgetTests()
     await runOperatorAlertTests()
+    await runAsyncRouteErrorTests()
 
     console.log('token budget tests passed: warning, hard stop, per-call stop, savings report, dispatch measurement, paid preflight')
     console.log('paid tests passed: metadata, limit before request, consent one-time/TTL/caller, 402 payment_required, budget and audit')
@@ -1203,6 +1204,56 @@ function responsePayload(contentType: string, text: string): Record<string, any>
  * counter across a restart, report-only mode, admin-only visibility and the
  * admin-only configuration endpoint.
  */
+async function runAsyncRouteErrorTests(): Promise<void> {
+  const { createMcpAioApp } = await import('../server.js')
+  const home = join('/tmp', `async-route-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(join(home, 'workspace'), { recursive: true })
+  const homeCfg = testConfig(home, { workspaceDir: join(home, 'workspace') })
+  const created = await createMcpAioApp(homeCfg, { disableScheduler: true })
+  const httpServer = created.app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once('listening', () => resolve())
+    httpServer.once('error', reject)
+  })
+  const address = httpServer.address()
+  if (!address || typeof address !== 'object') throw new Error('async route test app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'r455-async-route-password' }),
+    })
+    assert.equal(claim.status, 201)
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const originalRead = created.stores.traces.read.bind(created.stores.traces)
+    created.stores.traces.read = async () => {
+      throw new Error('r455 simulated store failure')
+    }
+    const unhandled: unknown[] = []
+    const onUnhandled = (reason: unknown) => { unhandled.push(reason) }
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      const res = await fetch(`${base}/api/traces`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+        signal: AbortSignal.timeout(2000),
+      })
+      assert.equal(res.status, 500)
+      const body = (await res.json()) as { error?: string }
+      assert.equal(body.error, 'Wewnętrzny błąd serwera.')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      assert.equal(unhandled.length, 0, 'rejected async route must not surface an unhandled rejection')
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+      created.stores.traces.read = originalRead
+    }
+  } finally {
+    await new Promise<void>((resolve) => httpServer.close(() => resolve()))
+    await created.stopBackground()
+    await rm(home, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
 async function runTokenPeriodBudgetTests(): Promise<void> {
   const { createMcpAioApp } = await import('../server.js')
   const { TokenBudgetStore } = await import('../agent-env-mcp-server/src/store/token-budgets.js')
