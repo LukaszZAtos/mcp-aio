@@ -73,6 +73,12 @@ function nextTimestamp(previous?: string): string {
   return new Date(Number.isFinite(prev) && now <= prev ? prev + 1 : now).toISOString()
 }
 
+/** Keys in different parent paths are separate namespaces (for example different profiles). */
+function memoryKeyNamespace(key: string): string {
+  const slash = key.lastIndexOf('/')
+  return slash > 0 ? key.slice(0, slash) : ''
+}
+
 function unionStrings(left: string[], right: string[]): string[] {
   return Array.from(new Set([...left, ...right]))
 }
@@ -266,10 +272,12 @@ export class MemoryStore {
   /**
    * Save with offline dedupe and contradiction handling.
    *
-   * - A near-identical value returns the existing note, updates its updatedAt
-   *   and writes no second entry (action "duplicate").
-   * - A contradicting value creates the new note and marks each older
-   *   contradicting note with supersededBy; the old notes stay on disk. For the
+   * - A near-identical value in the same key namespace (same parent path)
+   *   returns the existing note, updates its updatedAt and writes no second
+   *   entry (action "duplicate"). Keys outside that parent path stay isolated.
+   * - A contradicting value in the same key namespace creates the new note and
+   *   marks each older contradicting note with supersededBy; the old notes stay
+   *   on disk. For the
    *   same key, the new fact is saved under a derived key so the old note remains
    *   readable at its original key.
    * - Non-contradicting same-key overwrites keep their update semantics. Append
@@ -291,7 +299,10 @@ export class MemoryStore {
     return this.withWriter(async () => {
       const existing = await this.readRecord(normalized, true)
       const all = await this.readRecords(true)
-      const active = all.filter((record) => !record.supersededBy && record.key !== normalized)
+      const namespace = memoryKeyNamespace(normalized)
+      const active = all.filter((record) =>
+        !record.supersededBy && record.key !== normalized && memoryKeyNamespace(record.key) === namespace,
+      )
       const author = meta?.author ?? existing?.author ?? null
       const workspaceDir = meta?.workspaceDir?.trim() || undefined
       const incomingPathRefs = await pathRefsForValue(value, workspaceDir)

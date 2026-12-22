@@ -96,7 +96,12 @@ priced view below uses the current measured re-run of the same five tasks with
 the same session ids (`r14-*`) and the server trace tokenizer (`r50k_base`):
 per-task average total tokens gateway 62,031.4, coding 173,040.2, full
 1,587,704.4. No table, set or harness value is changed; the R14 and R15
-numbers are cited as measured.
+numbers are cited as measured. The R15 table below quotes the measured run
+recorded before R461. Since the R461 namespace fix in `memory_set`, the task-cost
+eval passes all 15 profile/task rows on the same shared server store: its
+profile-prefixed keys isolate duplicate and contradiction checks, and the check
+still fails when a profile's own key is not created. The current passing run is
+recorded in `console/docs/proof/task-cost-memory-profiles.md`.
 
 Inputs per task, averaged over the five tasks (current trace run; schema tokens
 per call: gateway 2,554, coding 20,759, full 191,482):

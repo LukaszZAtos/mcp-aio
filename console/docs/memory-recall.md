@@ -63,20 +63,28 @@ suite.
 
 ## Memory save dedupe and superseded facts (R344)
 
-`memory_set` keeps the saved facts clean offline, with no model and no network:
+`memory_set` keeps the saved facts clean offline, with no model and no network.
+Dedupe and supersession apply within the key's namespace: the parent path before
+the last `/`. Keys in different parent paths (for example profile-prefixed keys
+such as `profile-gateway/notes/runbook` and `profile-coding/notes/runbook`) are
+separate namespaces and stay isolated (R461):
 
-- **Duplicate on save**: a new fact whose content tokens are at or above the
-  duplicate threshold (`DUPLICATE_JACCARD_THRESHOLD = 0.85`, multiset Jaccard
-  over lowercase word/number tokens without general grammar stopwords) is not
-  created as a second entry. Punctuation, casing and sentence order do not
-  change the token multiset. The reply returns `action: "duplicate"`,
+- **Duplicate on save**: a new fact in the same namespace whose content tokens
+  are at or above the duplicate threshold (`DUPLICATE_JACCARD_THRESHOLD = 0.85`,
+  multiset Jaccard over lowercase word/number tokens without general grammar
+  stopwords) is not created as a second entry. Punctuation, casing and sentence
+  order do not change the token multiset. The reply returns `action: "duplicate"`,
   `duplicate: true`, `duplicateOf` and `id` set to the existing note key,
-  updates the existing note's `updatedAt`, and keeps one entry.
-- **Contradiction on save**: a new fact with the same leading frame and a
-  different content-only value tail (for example a different single value,
-  numeric value or name) creates the new note and marks each older
-  contradicting note with `supersededBy: <new key>`. The old note stays on disk
-  and readable with `memory_get` and `memory_list`; it is never deleted. The
+  updates the existing note's `updatedAt`, and keeps one entry. The same value
+  saved under another namespace creates the requested key instead of touching
+  the existing note; a copy from `legacy/runbook` to `rescued/runbook` is a new
+  note.
+- **Contradiction on save**: a new fact in the same namespace with the same
+  leading frame and a different content-only value tail (for example a
+  different single value, numeric value or name) creates the new note and marks
+  each older contradicting note in that namespace with `supersededBy: <new key>`.
+  A contradiction in another namespace stays separate and active. The old note
+  stays on disk and readable with `memory_get` and `memory_list`; it is never deleted. The
   reply has `action: "created"`, `duplicate: false`, `superseded: [old keys]`
   and a message naming what happened. If the new fact is saved under the same
   key as the contradicting old fact, the new fact gets a derived key

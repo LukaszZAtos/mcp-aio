@@ -2224,7 +2224,47 @@ let sourceHome = ''
   assert.equal(facts.isContradictingFact('is Alice.', 'is Bob.'), false, 'no subject content before copula')
   assert.equal(facts.isContradictingFact('The city is New York.', 'The city is New York City.'), false, 'an added tail word is not a contradiction')
 
-  console.log('PASS R344 memory save dedupe, contradiction supersede, search flag, topic negatives and threshold boundaries')
+  // R461: dedupe and supersession stay inside the key's parent-path namespace.
+  // The same value saved under two profile prefixes must create two readable notes.
+  const profileFact = 'The backup runbook lives in docs/runbook.md and restores from the nightly archive.'
+  const gatewaySave = await call('memory_set', {
+    key: 'r344/profile-gateway/notes/runbook',
+    value: profileFact,
+  })
+  assert.equal(gatewaySave.action, 'created')
+  const gatewayUpdatedAt = gatewaySave.record.updatedAt
+  const codingSave = await call('memory_set', {
+    key: 'r344/profile-coding/notes/runbook',
+    value: profileFact,
+  })
+  assert.equal(codingSave.action, 'created', 'same fact in another profile namespace must create its own note')
+  assert.equal(codingSave.duplicate, false)
+  assert.equal(codingSave.duplicateOf, null)
+  assert.equal(codingSave.record.key, 'r344/profile-coding/notes/runbook')
+  assert.equal((await memory.get('r344/profile-gateway/notes/runbook'))?.updatedAt, gatewayUpdatedAt,
+    'a save in another profile namespace must not touch the first note')
+  assert.equal((await memory.get('r344/profile-coding/notes/runbook'))?.value, profileFact)
+  assert.equal((await memory.list({ prefix: 'r344/profile-gateway' })).length, 1)
+  assert.equal((await memory.list({ prefix: 'r344/profile-coding' })).length, 1)
+
+  await call('memory_set', { key: 'r344/profile-gateway/facts/city', value: 'The office city is Paris.' })
+  const codingCity = await call('memory_set', {
+    key: 'r344/profile-coding/facts/city',
+    value: 'The office city is London.',
+  })
+  assert.equal(codingCity.action, 'created', 'contradiction in another profile namespace must not supersede')
+  assert.deepEqual(codingCity.superseded, [])
+  assert.equal((await memory.get('r344/profile-gateway/facts/city'))?.supersededBy, null)
+
+  await call('memory_set', { key: 'r344/legacy/runbook', value: 'Legacy runbook backup restores the service.' })
+  const rescuedSave = await call('memory_set', {
+    key: 'r344/rescued/runbook',
+    value: 'Legacy runbook backup restores the service.',
+  })
+  assert.equal(rescuedSave.action, 'created', 'copying the same value into another folder must create the requested key')
+  assert.equal((await memory.get('r344/rescued/runbook'))?.key, 'r344/rescued/runbook')
+
+  console.log('PASS R344 memory save dedupe, contradiction supersede, namespace isolation, search flag, topic negatives and threshold boundaries')
 }
 
 // R428: memory_get and memory_search report stale workspace paths without
