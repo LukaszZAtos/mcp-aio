@@ -11,7 +11,7 @@ file paths with `join(record.dir, ...rel.split('/'))` and checked them with a
 lexical `inside()` helper before `lstat`/`readFile` (both in
 `buildPublishedSkills` and in the live `read` source). A directory symlink under
 the skill record directory (`recordDir/linked -> outsideDir`) with a record
-listing `linked/extra.md` passed `inside`; `lstat` followed the parent symlink,
+listing extra.md under a symlinked subdirectory passed `inside`; `lstat` followed the parent symlink,
 reported a regular file, and `readFile` returned outside bytes. Those bytes
 became a published skill resource in `skills/list`/`skills/get` and could be
 served by `resources/read` (subject to the digest check).
