@@ -680,6 +680,12 @@ async function main(): Promise<void> {
       new RegExp(`const EXPECTED_TOOLS = ${tools.length}\\b`),
       'clean-machine expected tool count must match the live registry',
     )
+    const dockerParitySource = await readFile(new URL('../scripts/docker-parity.sh', import.meta.url), 'utf8')
+    assert.match(
+      dockerParitySource,
+      new RegExp(`const expectedTools = ${tools.length}\\b`),
+      'docker-parity expected tool count must match the live registry',
+    )
     const hostSchemaReport = await readFile(new URL('../docs/host-schema-scan.md', import.meta.url), 'utf8')
     const freshHostSchema = scanHostSchemas(tools)
     assert.equal(tools.length, 392, 'host-schema scan must cover the 392-tool surface')
