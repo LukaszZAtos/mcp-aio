@@ -11104,6 +11104,7 @@ async function runTests(): Promise<void> {
                 body: JSON.stringify({
                   incidentId: stuckIncident.id,
                   runId: stuckIncident.runId,
+                  launchLiveRun: false,
                 }),
               })
               assert.equal(resetRetryRes.status, 200)

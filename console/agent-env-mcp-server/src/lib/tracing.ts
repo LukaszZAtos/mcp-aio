@@ -20,7 +20,9 @@ import {
   newCorrelationId,
 } from './handler-error.js'
 import {
+  SESSION_BUDGET_IDLE_MS,
   perCallBudgetSnapshot,
+  sessionBudgetHint,
   tokenBudgetSnapshot,
   tokenBudgetWarning,
   withTokenBudgetWarning,
@@ -226,13 +228,13 @@ export function wrapToolHandlerWithTracing(
       // (dispatch inner call) is charged through its outer call instead.
       let sessionBefore: TokenBudgetSnapshot | undefined
       if (budget && !nested) {
-        const usage = await traces.sessionTokenUsage(currentSessionId)
+        const usage = await traces.sessionTokenUsage(currentSessionId, undefined, SESSION_BUDGET_IDLE_MS)
         sessionBefore = tokenBudgetSnapshot(usage.tokens, budget)
         if (sessionBefore.state === 'stop') {
           const durationMs = Date.now() - started
           const ended = Date.now()
           const message = `Session token budget exceeded for session ${currentSessionId}: ${sessionBefore.usedTokens} of ${sessionBefore.limitTokens} tokens used (${sessionBefore.usedPct}%). The call ${name} was refused before it ran.`
-          const hint = `Start a new session or raise AGENT_ENV_TOKEN_BUDGET_PER_SESSION (currently ${budget.perSessionTokens}); run token_savings_report to see where tokens go.`
+          const hint = sessionBudgetHint(budget.perSessionTokens)
           const refusal = failCode('TOKEN_BUDGET_EXCEEDED', message, hint, extraSecrets)
           const refusalText = refusal.content.map((c) => c.text).join('\n')
           const outputBytes = Buffer.byteLength(refusalText, 'utf8')

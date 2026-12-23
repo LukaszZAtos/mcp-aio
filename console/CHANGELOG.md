@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fewer dead ends in tool errors (23 December 2026)
+
+- The session token budget starts again after 30 minutes without an accepted call. A client bound to one token kept one session forever and stayed locked out once it reached the limit.
+- Error hints name the right next step for a missing skill, a missing skill file, a blocked address and a repository that is not public.
+- `skill_import` with only a name returns the publishers to choose from as a normal answer with `installed: false`, not as an error.
+- Agent runs that end in an error now say why in the trace.
+- Retrying a run from the Health Guardian starts it. Before, it stayed queued forever. Runs left open by an earlier server process are closed at startup.
+
 ### Fix after review: skill effectiveness respects owner isolation (23 December 2026)
 
 - `console/server.ts`: `GET /api/skills/effectiveness` read the global trace store and outcome ledger, so any token with `skills:read` or `memory:read` saw aggregated skill usage from other owners. It now reads traces with `ownerAccessFor(req)` and, for non-operator callers, keeps only outcomes attached to sessions in those traces (the ledger has no owner column). Operators keep the full view, matching the admin analytics routes.

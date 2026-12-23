@@ -21,6 +21,13 @@ export const DEFAULT_TOKEN_BUDGET: TokenBudgetSettings = {
   hardStopPct: 100,
 }
 
+/** A session budget starts again after this long without an accepted call. */
+export const SESSION_BUDGET_IDLE_MS = 30 * 60_000
+
+export function sessionBudgetHint(perSessionTokens: number): string {
+  return `The budget resets after ${SESSION_BUDGET_IDLE_MS / 60_000} minutes without an accepted call. Wait, or ask the operator to raise AGENT_ENV_TOKEN_BUDGET_PER_SESSION (currently ${perSessionTokens}); run token_savings_report after the reset to see where tokens go.`
+}
+
 export type TokenBudgetState = 'ok' | 'warning' | 'stop'
 
 export interface TokenBudgetSnapshot {
@@ -129,7 +136,7 @@ export function tokenBudgetWarning(
           : `Per-call token budget exceeded: ${snapshot.usedTokens} of ${snapshot.limitTokens} tokens (${snapshot.usedPct}%). The result was withheld.`,
       hint:
         scope === 'session'
-          ? `Start a new session or raise AGENT_ENV_TOKEN_BUDGET_PER_SESSION (currently ${settings.perSessionTokens}); run token_savings_report to see where tokens go.`
+          ? sessionBudgetHint(settings.perSessionTokens)
           : `Ask for less data (smaller limit or narrower filter) or raise AGENT_ENV_TOKEN_BUDGET_PER_CALL (currently ${settings.perCallTokens}); run token_savings_report to find costly tools.`,
     }
   }

@@ -880,6 +880,9 @@ export class AgentRunnerManager {
         agent: runnerLabel,
         kind: 'session-end',
         status: finalRun?.status === 'succeeded' && !failedTool ? 'ok' : 'error',
+        ...(finalRun?.status !== 'succeeded'
+          ? { error: (finalRun?.errorReason || `RUN_${(finalRun?.status ?? 'unknown').toUpperCase()}`).slice(0, 500) }
+          : failedTool ? { error: 'TOOL_CALL_FAILED' } : {}),
         tokenId: initialRun.tokenId ?? null,
         durationMs: Date.now() - startedAtMs,
         meta: {

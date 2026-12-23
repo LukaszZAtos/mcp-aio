@@ -332,6 +332,31 @@ export class RunStore {
     })
   }
 
+  /**
+   * Close runs that no process works on any more. The queue and the loops live
+   * in memory, so a run left open by an earlier process can never finish.
+   */
+  async failAbandoned(now = Date.now(), graceMs = 60 * 60_000): Promise<string[]> {
+    const { runs } = await this.loadState()
+    const abandoned = (run: AgentRunRecord) => !TERMINAL_RUN_STATUSES.has(run.status) &&
+      now - Date.parse(run.updatedAt) > graceMs + (run.maxDurationMs || 0)
+    if (!runs.some(abandoned)) return []
+    return withLock(this.lockDir, 'runs', async () => {
+      const state = await this.loadState()
+      const closed = state.runs.filter(abandoned)
+      const at = new Date(now).toISOString()
+      for (const run of closed) {
+        run.errorReason = `The run was left ${run.status} by an earlier server process and never finished. Start it again.`
+        run.status = 'failed'
+        run.finishedAt = at
+        run.updatedAt = at
+        run.pendingApprovalId = null
+      }
+      if (closed.length) await this.saveAll(state)
+      return closed.map(run => run.id)
+    })
+  }
+
   async appendStep(id: string, step: Omit<AgentRunStep, 'index' | 'ts'>): Promise<AgentRunRecord> {
     return withLock(this.lockDir, 'runs', async () => {
       const state = await this.loadState()
