@@ -11,17 +11,17 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 117 |
+| Medium findings | 118 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 423 |
-| Source lines scanned | 218390 |
+| Source files scanned | 424 |
+| Source lines scanned | 218988 |
 | `server.registerTool(` registrations | 276 |
 | `fetch(` call sites | 135 |
-| `shell: false` occurrences | 28 |
-| Files importing `node:child_process` | 54 |
+| `shell: false` occurrences | 32 |
+| Files importing `node:child_process` | 55 |
 
 ## High findings
 
@@ -41,6 +41,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `agent-env-mcp-server/src/git/pull-request.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/git/service.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/lib/docker.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/lib/external-db.ts:14` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/lib/memory-paths.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/runtime/processes.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/sandbox/runner.ts:17` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |

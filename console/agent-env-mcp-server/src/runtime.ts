@@ -3571,7 +3571,11 @@ export function buildMcpServerInstance(
     },
     context,
   )
-  registerSqliteTools(server, stores.sqlite)
+  registerSqliteTools(server, stores.sqlite, {
+    config: stores.config,
+    secrets: stores.secrets,
+    clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
+  })
   registerBridgeTools(server, stores.bridge, async (serverId, toolName, args) => {
     const target = upstreamInvocation.getStore()
     if (!target || target.serverId !== serverId || target.originalName !== toolName) {
