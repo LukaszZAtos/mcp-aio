@@ -10,7 +10,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { access, copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
@@ -22,7 +22,7 @@ import { CONTEXT_COST } from '../../src/context-cost-data.ts'
 import { formatNumber } from '../../src/i18n/index.tsx'
 import { HOSTS } from '../../src/connect-content.ts'
 import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
-import { INSTALL_ENDPOINT, INSTALL_GATEWAY_TOOL_COUNT, INSTALL_GATEWAY_TOOLS, INSTALL_HOSTS } from '../../src/install-chooser-data.ts'
+import { INSTALL_ENDPOINT, INSTALL_GATEWAY_TOOL_COUNT, INSTALL_GATEWAY_TOOLS, INSTALL_HOSTS, INSTALL_LOCAL_STDIO } from '../../src/install-chooser-data.ts'
 import {
   CODE_INTELLIGENCE_COMMANDS,
   CODE_INTELLIGENCE_DOC,
@@ -3661,7 +3661,7 @@ async function main(): Promise<void> {
   const installSection = await readFile(join(root, 'src', 'sections', 'Install.tsx'), 'utf8')
   assert.ok(installSection.includes('<InstallChooser />'), 'R463 Install section renders the chooser')
   const installData = await readFile(join(root, 'src', 'install-chooser-data.ts'), 'utf8')
-  for (const marker of ['hosts.generated.json', 'INSTALL_LOCAL_STDIO', 'INSTALL_GATEWAY_TOOLS', 'SPECS: HostSpec[]', 'console/docs/hosts']) {
+  for (const marker of ['install-chooser.generated.json', 'INSTALL_LOCAL_STDIO', 'INSTALL_GATEWAY_TOOLS', 'GENERATED_HOSTS', 'HOST_LABEL_OVERRIDES', 'console/docs/hosts']) {
     assert.ok(installData.includes(marker), `R463 install-chooser-data.ts has ${marker}`)
   }
   const html = await readFile(join(root, 'index.html'), 'utf8')
@@ -3679,6 +3679,146 @@ async function main(): Promise<void> {
     assert.ok(noscript.includes(`${host.label}: mcp-aio connected with five tools:`), `R463 noscript gives ${host.id} success line`)
   }
   assert.ok(!/aenv_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(html), 'R463 index.html noscript has no secret value')
+
+  // R468: generated install chooser data from the host registry, installer paths and docs.
+  const chooserGeneratedPath = join(root, 'src', 'install-chooser.generated.json')
+  const chooserGeneratedText = await readFile(chooserGeneratedPath, 'utf8')
+  const chooserGenerated = JSON.parse(chooserGeneratedText) as {
+    generatedBy: string
+    sources: Record<string, string>
+    endpoint: string
+    localStdio: string
+    counts: { registry: number; included: number; excluded: number }
+    hosts: Record<string, { name: string; docPath: string; paths: string[]; config: string; commands: Array<{ id: string; file: string; code: string }> }>
+    excluded: Array<{ id: string; reason: string; registryConfigPath: string }>
+  }
+  assert.equal(chooserGenerated.generatedBy, 'scripts/install-chooser-data.mjs', 'R468 chooser data names its generator')
+  assert.equal(chooserGenerated.sources.hostConfigs, 'console/src/lib/agent-panel.ts', 'R468 chooser data records the host registry source')
+  assert.equal(chooserGenerated.sources.setupHosts, 'console/agent-env-mcp-server/src/setup-installer.ts', 'R468 chooser data records the installer host and path source')
+  assert.equal(chooserGenerated.sources.hostDocs, 'console/docs/hosts', 'R468 chooser data records the host docs source')
+  assert.equal(chooserGenerated.sources.installMatrix, 'console/scripts/install-matrix.mjs', 'R468 chooser data records the install matrix source')
+  assert.deepEqual(chooserGenerated.counts, { registry: 20, included: 16, excluded: 4 }, 'R468 chooser counts cover the full host registry')
+  assert.equal(chooserGenerated.endpoint, INSTALL_ENDPOINT, 'R468 chooser endpoint matches the generated registry endpoint')
+  assert.equal(chooserGenerated.endpoint, catalog.endpoint, 'R468 chooser endpoint matches src/hosts.generated.json')
+  assert.equal(chooserGenerated.localStdio, INSTALL_LOCAL_STDIO, 'R468 local stdio line comes from generated data')
+  assert.equal(POLISH_RAW.test(chooserGeneratedText), false, 'R468 generated chooser data contains no Polish diacritics')
+  assert.deepEqual(Object.keys(chooserGenerated.hosts), installIds, 'R468 generated chooser has the sixteen hosts in order')
+  for (const host of INSTALL_HOSTS) {
+    const generatedHost = chooserGenerated.hosts[host.id]
+    assert.ok(generatedHost, `R468 ${host.id} exists in the generated chooser data`)
+    assert.equal(host.docPath, generatedHost!.docPath, `R468 ${host.id} doc path comes from generated data`)
+    assert.deepEqual(host.paths, generatedHost!.paths, `R468 ${host.id} paths come from generated data`)
+    assert.equal(host.config, generatedHost!.config, `R468 ${host.id} config comes from generated data`)
+    assert.deepEqual(host.commands, generatedHost!.commands, `R468 ${host.id} commands come from generated data`)
+    assert.equal(host.label, host.id === 'windsurf' ? 'Windsurf (Devin Desktop)' : generatedHost!.name, `R468 ${host.id} label stays reader-facing prose`)
+    for (const command of host.commands) {
+      for (const line of command.code.split('\n')) {
+        const urls = [...line.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => match[0])
+        for (const url of urls) {
+          assert.equal(url, chooserGenerated.endpoint, `R468 ${host.id} remote command URL matches the registry endpoint`)
+        }
+        const flags = [...line.matchAll(/(?:^|\s)(--[A-Za-z0-9-]+)/g)].map((match) => match[1]!)
+        for (const flag of flags) {
+          const hostDoc = await readFile(join(root, host.docPath), 'utf8')
+          assert.ok(hostDoc.includes(flag) || hostReadme.includes(flag), `R468 ${host.id} command flag ${flag} is documented in repository docs`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(
+    chooserGenerated.excluded.map((entry) => entry.id),
+    ['inspector', 'openclaw', 'postman', 'microsoft-365-copilot'],
+    'R468 four registry hosts without a verified config path are recorded as excluded',
+  )
+  for (const excluded of chooserGenerated.excluded) {
+    assert.ok(excluded.reason.includes(excluded.registryConfigPath), `R468 excluded ${excluded.id} records the registry reason`)
+    assert.ok(excluded.reason.includes('no verified config file path'), `R468 excluded ${excluded.id} reason explains the exclusion`)
+    assert.ok(!chooserGenerated.hosts[excluded.id], `R468 excluded ${excluded.id} is absent from generated hosts`)
+    assert.ok(!INSTALL_HOSTS.some((host) => host.id === excluded.id), `R468 excluded ${excluded.id} is absent from the chooser`)
+  }
+  assert.equal(INSTALL_LOCAL_STDIO, 'node console/dist-server/stdio.mjs --profile gateway', 'R468 local stdio line stays unchanged')
+  const localStdioTokens = INSTALL_LOCAL_STDIO.split(/\s+/)
+  assert.equal(localStdioTokens[0], 'node', 'R468 local stdio names the node runtime')
+  await access(join(root, localStdioTokens[1]!))
+  assert.ok(hostReadme.includes(localStdioTokens[1]!), 'R468 local stdio entry is named in console/docs/hosts/README.md')
+  assert.ok(hostReadme.includes(localStdioTokens[2]!) && hostReadme.includes(localStdioTokens[3]!), 'R468 local stdio flags exist in repository docs')
+  const setupInstallerSource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'setup-installer.ts'), 'utf8')
+  assert.ok(setupInstallerSource.includes(localStdioTokens[2]!) && setupInstallerSource.includes(`'${localStdioTokens[3]}'`), 'R468 local stdio flags exist in the installer')
+  assert.equal(new URL(INSTALL_ENDPOINT).searchParams.get('profile'), localStdioTokens[3], 'R468 local stdio profile matches the registry endpoint profile')
+
+  const {
+    buildInstallChooserData,
+    installChooserDataSource,
+  } = await import('../../scripts/lib/install-chooser-data.mjs')
+  const chooserDocs: Record<string, string> = {}
+  for (const name of (await readdir(join(root, 'console', 'docs', 'hosts'))).filter((item) => item.endsWith('.md'))) {
+    chooserDocs[`console/docs/hosts/${name}`] = await readFile(join(root, 'console', 'docs', 'hosts', name), 'utf8')
+  }
+  const rebuiltChooser = await buildInstallChooserData({
+    hostConfigsSource: await readFile(join(root, 'console', 'src', 'lib', 'agent-panel.ts'), 'utf8'),
+    setupInstallerSource,
+    configSnippetsSource: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'config-snippets.ts'), 'utf8'),
+    legacyHostsSource: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'hostconfig.ts'), 'utf8'),
+    installMatrixSource: await readFile(join(root, 'console', 'scripts', 'install-matrix.mjs'), 'utf8'),
+    docs: chooserDocs,
+    localStdioEntryExists: true,
+  })
+  assert.equal(
+    installChooserDataSource(rebuiltChooser),
+    chooserGeneratedText,
+    'R468 src/install-chooser.generated.json is fresh from the host registry, installer paths and host docs',
+  )
+  const chooserCheck = spawnSync(process.execPath, [join(root, 'scripts', 'install-chooser-data.mjs'), '--check'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  assert.equal(chooserCheck.status, 0, `R468 generator --check passes: ${chooserCheck.stderr}`)
+  assert.match(chooserCheck.stdout, /install-chooser-data: src\/install-chooser\.generated\.json matches the host registry/, 'R468 generator --check reports freshness')
+
+  const chooserDriftDir = await mkdtemp(join(tmpdir(), 'r468-chooser-drift-'))
+  try {
+    const driftInputs = [
+      'console/src/lib/agent-panel.ts',
+      'console/agent-env-mcp-server/src/setup-installer.ts',
+      'console/agent-env-mcp-server/src/config-snippets.ts',
+      'console/agent-env-mcp-server/src/hostconfig.ts',
+      'console/scripts/install-matrix.mjs',
+      'src/install-chooser.generated.json',
+      ...Object.keys(chooserDocs),
+    ]
+    for (const relative of driftInputs) {
+      await mkdir(dirname(join(chooserDriftDir, relative)), { recursive: true })
+      await copyFile(join(root, relative), join(chooserDriftDir, relative))
+    }
+    await mkdir(join(chooserDriftDir, 'console', 'dist-server'), { recursive: true })
+    await writeFile(join(chooserDriftDir, 'console', 'dist-server', 'stdio.mjs'), '// local stdio entry placeholder for the drift check\n')
+    const runChooserCheck = () => spawnSync(process.execPath, [join(root, 'scripts', 'install-chooser-data.mjs'), '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, MCP_AIO_DIR: chooserDriftDir },
+    })
+    const driftFresh = runChooserCheck()
+    assert.equal(driftFresh.status, 0, `R468 generator --check passes in the temporary tree: ${driftFresh.stderr}`)
+    const panelDriftPath = join(chooserDriftDir, 'console', 'src', 'lib', 'agent-panel.ts')
+    const panelDriftSource = await readFile(panelDriftPath, 'utf8')
+    assert.ok(panelDriftSource.includes("configPath: '.cursor/mcp.json'"), 'R468 drift test finds the cursor registry path')
+    await writeFile(panelDriftPath, panelDriftSource.replace("configPath: '.cursor/mcp.json'", "configPath: '.cursor/mcp.drift.json'"))
+    const driftRun = runChooserCheck()
+    assert.notEqual(driftRun.status, 0, 'R468 generator --check fails when a registry path drifts')
+    assert.match(driftRun.stderr, /install-chooser-data: .*stale/, 'R468 generator names the stale chooser data')
+  } finally {
+    await rm(chooserDriftDir, { recursive: true, force: true })
+  }
+
+  const chooserPackage = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as { scripts: { build: string } }
+  const buildScript = chooserPackage.scripts.build
+  assert.ok(buildScript.includes('node scripts/install-chooser-data.mjs'), 'R468 site build regenerates install chooser data')
+  assert.ok(buildScript.indexOf('install-chooser-data.mjs') > buildScript.indexOf('hosts-catalog.mjs'), 'R468 chooser data runs after the host catalogue')
+  assert.ok(buildScript.indexOf('install-chooser-data.mjs') < buildScript.indexOf('build-id.mjs'), 'R468 chooser data runs before the build-id check')
+  const chooserVerifyGenerated = await readFile(join(root, 'console', 'scripts', 'verify-generated.mts'), 'utf8')
+  assert.ok(chooserVerifyGenerated.includes("id: 'site-install-chooser'"), 'R468 verify:generated includes the install chooser gate')
+  assert.ok(chooserVerifyGenerated.includes("artifact: 'src/install-chooser.generated.json'"), 'R468 verify:generated names install-chooser.generated.json')
+  assert.ok(chooserVerifyGenerated.includes("command: 'node scripts/install-chooser-data.mjs --check'"), 'R468 verify:generated runs the chooser generator check')
 
   // R464: code-intelligence section with real symbol_trace and code_impact examples.
   assert.deepEqual([...CODE_INTELLIGENCE_TOOLS], ['symbol_trace', 'code_impact'], 'R464 names both code-intelligence tools')

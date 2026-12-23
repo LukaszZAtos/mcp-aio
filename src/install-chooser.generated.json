@@ -1,0 +1,242 @@
+{
+  "generatedBy": "scripts/install-chooser-data.mjs",
+  "sources": {
+    "hostConfigs": "console/src/lib/agent-panel.ts",
+    "setupHosts": "console/agent-env-mcp-server/src/setup-installer.ts",
+    "configHosts": "console/agent-env-mcp-server/src/config-snippets.ts",
+    "legacyHosts": "console/agent-env-mcp-server/src/hostconfig.ts",
+    "hostDocs": "console/docs/hosts",
+    "hostDocsReadme": "console/docs/hosts/README.md",
+    "installMatrix": "console/scripts/install-matrix.mjs"
+  },
+  "endpoint": "https://mcp.zielu.uk/mcp?profile=gateway",
+  "localStdio": "node console/dist-server/stdio.mjs --profile gateway",
+  "counts": {
+    "registry": 20,
+    "included": 16,
+    "excluded": 4
+  },
+  "hosts": {
+    "claude-desktop": {
+      "name": "Claude Desktop",
+      "docPath": "console/docs/hosts/claude-desktop.md",
+      "paths": [
+        "~/.config/Claude/claude_desktop_config.json",
+        "~/Library/Application Support/Claude/claude_desktop_config.json",
+        "%APPDATA%\\Claude\\claude_desktop_config.json"
+      ],
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": []
+    },
+    "claude-code": {
+      "name": "Claude Code",
+      "docPath": "console/docs/hosts/claude-code.md",
+      "paths": [
+        ".mcp.json"
+      ],
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": [
+        {
+          "id": "cli",
+          "file": "claude mcp add",
+          "code": "claude mcp add --transport http mcp-aio \"https://mcp.zielu.uk/mcp?profile=gateway\" --scope project"
+        }
+      ]
+    },
+    "cursor": {
+      "name": "Cursor",
+      "docPath": "console/docs/hosts/cursor.md",
+      "paths": [
+        ".cursor/mcp.json",
+        "~/.cursor/mcp.json"
+      ],
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": []
+    },
+    "vscode": {
+      "name": "VS Code",
+      "docPath": "console/docs/hosts/vscode.md",
+      "paths": [
+        ".vscode/mcp.json",
+        ".mcp.json"
+      ],
+      "config": "{\n  \"servers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": [
+        {
+          "id": "cli",
+          "file": "code --add-mcp",
+          "code": "code --add-mcp '{\"name\":\"mcp-aio\",\"type\":\"http\",\"url\":\"https://mcp.zielu.uk/mcp?profile=gateway\"}'"
+        }
+      ]
+    },
+    "windsurf": {
+      "name": "Devin Desktop",
+      "docPath": "console/docs/hosts/windsurf.md",
+      "paths": [
+        "~/.config/devin/mcp_config.json",
+        ".devin/mcp_config.json"
+      ],
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"serverUrl\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": []
+    },
+    "kiro": {
+      "name": "Kiro",
+      "docPath": "console/docs/hosts/kiro.md",
+      "paths": [
+        "~/.kiro/settings/mcp.json",
+        ".kiro/settings/mcp.json"
+      ],
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": [
+        {
+          "id": "cli",
+          "file": "kiro-cli mcp add",
+          "code": "kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --scope global"
+        }
+      ]
+    },
+    "hermes": {
+      "name": "Hermes Agent",
+      "docPath": "console/docs/hosts/hermes.md",
+      "paths": [
+        "~/.hermes/config.yaml"
+      ],
+      "config": "mcp_servers:\n  mcp-aio:\n    url: \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    auth: oauth\n",
+      "commands": [
+        {
+          "id": "cli",
+          "file": "hermes mcp",
+          "code": "hermes mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --auth oauth\nhermes mcp login mcp-aio\nhermes mcp test mcp-aio\nhermes mcp list"
+        }
+      ]
+    },
+    "codex": {
+      "name": "Codex",
+      "docPath": "console/docs/hosts/codex.md",
+      "paths": [
+        "~/.codex/config.toml",
+        ".codex/config.toml"
+      ],
+      "config": "[mcp_servers.mcp-aio]\nurl = \"https://mcp.zielu.uk/mcp?profile=gateway\"\n",
+      "commands": [
+        {
+          "id": "cli",
+          "file": "codex mcp add",
+          "code": "codex mcp add mcp-aio --url \"https://mcp.zielu.uk/mcp?profile=gateway\"\ncodex mcp login mcp-aio"
+        }
+      ]
+    },
+    "gemini-cli": {
+      "name": "Gemini CLI",
+      "docPath": "console/docs/hosts/gemini-cli.md",
+      "paths": [
+        ".gemini/settings.json",
+        "~/.gemini/settings.json"
+      ],
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"httpUrl\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": [
+        {
+          "id": "cli",
+          "file": "gemini mcp add",
+          "code": "gemini mcp add --transport http mcp-aio \"https://mcp.zielu.uk/mcp?profile=gateway\""
+        }
+      ]
+    },
+    "copilot-cli": {
+      "name": "GitHub Copilot CLI",
+      "docPath": "console/docs/hosts/copilot-cli.md",
+      "paths": [
+        "~/.copilot/mcp-config.json",
+        ".github/mcp.json"
+      ],
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\",\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}",
+      "commands": [
+        {
+          "id": "cli",
+          "file": "copilot mcp add",
+          "code": "copilot mcp add --transport http mcp-aio \"https://mcp.zielu.uk/mcp?profile=gateway\""
+        }
+      ]
+    },
+    "goose": {
+      "name": "Goose",
+      "docPath": "console/docs/hosts/goose.md",
+      "paths": [
+        "~/.config/goose/config.yaml",
+        "%APPDATA%\\Block\\goose\\config\\config.yaml"
+      ],
+      "config": "extensions:\n  mcp-aio:\n    type: streamable_http\n    uri: \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    enabled: true\n    timeout: 300\n",
+      "commands": []
+    },
+    "zed": {
+      "name": "Zed",
+      "docPath": "console/docs/hosts/zed.md",
+      "paths": [
+        "~/.config/zed/settings.json",
+        "%APPDATA%\\Zed\\settings.json"
+      ],
+      "config": "{\n  \"context_servers\": {\n    \"mcp-aio\": {\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": []
+    },
+    "continue": {
+      "name": "Continue",
+      "docPath": "console/docs/hosts/continue.md",
+      "paths": [
+        "~/.continue/config.json"
+      ],
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": []
+    },
+    "opencode": {
+      "name": "OpenCode",
+      "docPath": "console/docs/hosts/opencode.md",
+      "paths": [
+        "opencode.jsonc",
+        "~/.config/opencode/opencode.jsonc"
+      ],
+      "config": "{\n  \"mcp\": {\n    \"servers\": {\n      \"mcp-aio\": {\n        \"type\": \"remote\",\n        \"url\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n      }\n    }\n  }\n}",
+      "commands": []
+    },
+    "antigravity": {
+      "name": "Google Antigravity",
+      "docPath": "console/docs/hosts/antigravity.md",
+      "paths": [
+        "~/.gemini/config/mcp_config.json"
+      ],
+      "config": "{\n  \"mcpServers\": {\n    \"mcp-aio\": {\n      \"serverUrl\": \"https://mcp.zielu.uk/mcp?profile=gateway\"\n    }\n  }\n}",
+      "commands": []
+    },
+    "grok-build": {
+      "name": "Grok Build",
+      "docPath": "console/docs/hosts/grok-build.md",
+      "paths": [
+        "~/.grok/config.toml",
+        ".grok/config.toml"
+      ],
+      "config": "[mcp_servers.mcp-aio]\nurl = \"https://mcp.zielu.uk/mcp?profile=gateway\"\n",
+      "commands": []
+    }
+  },
+  "excluded": [
+    {
+      "id": "inspector",
+      "reason": "no verified config file path in host registry: CLI (no persistent config)",
+      "registryConfigPath": "CLI (no persistent config)"
+    },
+    {
+      "id": "openclaw",
+      "reason": "no verified config file path in host registry: mcp.servers (no verified config file path; merge in the host app)",
+      "registryConfigPath": "mcp.servers (no verified config file path; merge in the host app)"
+    },
+    {
+      "id": "postman",
+      "reason": "no verified config file path in host registry: Postman app UI / Postman CLI (no config file)",
+      "registryConfigPath": "Postman app UI / Postman CLI (no config file)"
+    },
+    {
+      "id": "microsoft-365-copilot",
+      "reason": "no verified config file path in host registry: Copilot Studio portal or agent/plugin manifest",
+      "registryConfigPath": "Copilot Studio portal or agent/plugin manifest"
+    }
+  ]
+}

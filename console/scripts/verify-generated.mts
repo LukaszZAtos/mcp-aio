@@ -13,6 +13,7 @@
  * - src/profile-token-cost.generated.json, console/docs/profile-token-cost.md
  *   (R447 real tools/list token-cost report per profile)
  * - src/hosts.generated.json                      (root site host catalogue)
+ * - src/install-chooser.generated.json            (root site install chooser data)
  * - src/verified.generated.json                   (root site install matrix data)
  * - src/features.generated.json                   (root site R409/R402/T136 feature data)
  * - src/agent-skill.generated.json                (root site agent skill data)
@@ -108,6 +109,7 @@ const checks: ArtifactCheck[] = [
   { id: 'site-release-history', artifact: 'src/release-history.generated.json', fix: 'node scripts/release-history.mjs', command: 'node scripts/release-history.mjs --check', args: [join(repoRoot, 'scripts', 'release-history.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-tools-catalog', artifact: 'src/tools-catalog.generated.json', fix: 'node scripts/tools-catalog.mjs', command: 'node scripts/tools-catalog.mjs --check', args: [join(repoRoot, 'scripts', 'tools-catalog.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-hosts-catalog', artifact: 'src/hosts.generated.json', fix: 'node scripts/hosts-catalog.mjs', command: 'node scripts/hosts-catalog.mjs --check', args: [join(repoRoot, 'scripts', 'hosts-catalog.mjs'), '--check'], cwd: repoRoot },
+  { id: 'site-install-chooser', artifact: 'src/install-chooser.generated.json', fix: 'node scripts/install-chooser-data.mjs', command: 'node scripts/install-chooser-data.mjs --check', args: [join(repoRoot, 'scripts', 'install-chooser-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-install-matrix', artifact: 'src/verified.generated.json', fix: 'node scripts/install-matrix-data.mjs', command: 'node scripts/install-matrix-data.mjs --check', args: [join(repoRoot, 'scripts', 'install-matrix-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-round36-features', artifact: 'src/features.generated.json', fix: 'node scripts/features-data.mjs', command: 'node scripts/features-data.mjs --check', args: [join(repoRoot, 'scripts', 'features-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-agent-skill', artifact: 'src/agent-skill.generated.json', fix: 'node scripts/agent-skill-data.mjs', command: 'node scripts/agent-skill-data.mjs --check', args: [join(repoRoot, 'scripts', 'agent-skill-data.mjs'), '--check'], cwd: repoRoot },
