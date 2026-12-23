@@ -37,6 +37,7 @@ import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-serv
 import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/validation.js'
 import { validateBridgeUrl } from '../agent-env-mcp-server/src/store/bridge.js'
 import { validateInferenceBaseUrl } from '../agent-env-mcp-server/src/store/inference.js'
+import { assertSafeBrowserUrl } from '../agent-env-mcp-server/src/browser/engine.js'
 import { UpstreamStore, type UpstreamRecord, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import type { UnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
@@ -5011,6 +5012,7 @@ async function main(): Promise<void> {
   await testPullRequestSymlinkScan()
   await testBridgeUrlSsrf()
   await testInferenceBaseUrlSsrf()
+  await testBrowserUrlSsrf()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5324,6 +5326,31 @@ async function testInferenceBaseUrlSsrf(): Promise<void> {
   assert.equal(await validateInferenceBaseUrl('http://localhost:4100/v1', true), 'http://localhost:4100/v1')
   assert.equal(await validateInferenceBaseUrl('https://[::1]:4100/v1', true), 'https://[::1]:4100/v1')
   console.log('PASS inference base URL SSRF guard: bracket IPv6, mapped IPv6 and reserved IPv4 are blocked')
+}
+
+async function testBrowserUrlSsrf(): Promise<void> {
+  const blocked = [
+    'http://[::1]/',
+    'http://[::ffff:127.0.0.1]/',
+    'http://[::ffff:7f00:1]/',
+    'http://[::ffff:a9fe:a9fe]/',
+    'http://[fe80::1]/',
+    'http://198.18.0.1/',
+    'http://192.0.2.1/',
+    'http://224.0.0.1/',
+    'http://localhost.:4100/',
+  ]
+  for (const url of blocked) {
+    assert.throws(
+      () => assertSafeBrowserUrl(url),
+      /Browser access to|Access to private|Access to the private/i,
+      `browser URL must be refused: ${url}`,
+    )
+  }
+  assert.equal(assertSafeBrowserUrl('https://8.8.8.8/'), 'https://8.8.8.8/')
+  assert.equal(assertSafeBrowserUrl('http://localhost:4100/', { allowLoopback: true }), 'http://localhost:4100/')
+  assert.equal(assertSafeBrowserUrl('http://[::1]:4100/', { allowLoopback: true }), 'http://[::1]:4100/')
+  console.log('PASS browser URL SSRF guard: mapped IPv6 metadata/loopback, reserved IPv4 and trailing-dot localhost blocked')
 }
 
 async function testR163QuarantineAllStores(): Promise<void> {
