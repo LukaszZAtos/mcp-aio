@@ -41,6 +41,7 @@ import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-me
 import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-audit.js'
 import { auditWorkspaceLicenses } from './agent-env-mcp-server/src/lib/license-audit.js'
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
+import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   buildOfflineSkillBundle,
   verifyOfflineSkillBundle,
@@ -16815,6 +16816,66 @@ export async function createMcpAioApp(
   app.get('/api/operator/client-compatibility', requireScope('memory:read'), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     sendRedactedJson(res, 200, buildClientCompatibilityReport({ version: stores.config.version }))
+  })
+
+  const toolHookStore = new ToolHookStore(stores.config.home)
+
+  app.get('/api/hooks', requireScope('memory:read'), async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const rules = await toolHookStore.list()
+    sendRedactedJson(res, 200, { ok: true, count: rules.length, rules })
+  })
+
+  app.put('/api/hooks', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      id: z.string().min(1).max(80).optional(),
+      name: z.string().min(1).max(120),
+      phase: z.enum(['pre_tool_call', 'post_tool_call']),
+      enabled: z.boolean().optional(),
+      when: z.object({
+        tool: z.string().max(80).optional(),
+        group: z.string().max(60).optional(),
+        argPattern: z.string().max(120).optional(),
+      }),
+      action: z.enum(['observe', 'block']),
+      reason: z.string().min(1).max(240),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-hook-rule' })
+      return
+    }
+    try {
+      const rule = await toolHookStore.upsert(parsed.data)
+      sendRedactedJson(res, 200, { ok: true, rule })
+    } catch (error) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/hooks/:id', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const removed = await toolHookStore.remove(req.params.id!)
+    sendRedactedJson(res, removed ? 200 : 404, { ok: removed, removed })
+  })
+
+  app.post('/api/hooks/evaluate', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      phase: z.enum(['pre_tool_call', 'post_tool_call']),
+      tool: z.string().min(1).max(120),
+      group: z.string().max(60).optional(),
+      args: z.unknown().optional(),
+      resultStatus: z.enum(['ok', 'error']).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-hook-eval-request' })
+      return
+    }
+    const evaluation = await toolHookStore.evaluate(parsed.data)
+    sendRedactedJson(res, 200, { ok: true, ...evaluation })
   })
 
   registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })
