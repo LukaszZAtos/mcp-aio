@@ -3850,8 +3850,12 @@ async function main(): Promise<void> {
   assert.ok(codeHealthLines[416]?.includes('export async function analyzeCodeHealth('), 'R464 analyzeCodeHealth is defined at code-health.ts:417')
   const symbolsLines = (await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'symbols.ts'), 'utf8')).split('\n')
   assert.ok(symbolsLines[9]?.includes('analyzeCodeHealth,'), 'R464 analyzeCodeHealth is imported at symbols.ts:10')
-  assert.ok(symbolsLines[328]?.includes('export function registerSymbolTools'), 'R464 registerSymbolTools is at symbols.ts:329')
-  assert.ok(symbolsLines[642]?.includes('const data = await analyzeCodeHealth('), 'R464 analyzeCodeHealth is called at symbols.ts:643')
+  const registerSymbolLine = symbolsLines.findIndex((line) => line.includes('export function registerSymbolTools(')) + 1
+  const analyzeCodeHealthCallLine = symbolsLines.findIndex((line) => line.includes('const data = await analyzeCodeHealth(')) + 1
+  assert.ok(registerSymbolLine > 0 && symbolsLines[registerSymbolLine - 1]?.includes('export function registerSymbolTools('), 'R464 registerSymbolTools declaration line is discoverable in symbols.ts')
+  assert.ok(analyzeCodeHealthCallLine > 0 && symbolsLines[analyzeCodeHealthCallLine - 1]?.includes('const data = await analyzeCodeHealth('), 'R464 analyzeCodeHealth call line is discoverable in symbols.ts')
+  assert.ok(CODE_INTELLIGENCE_IMPACT_OUTPUT.includes(`"line": ${registerSymbolLine}`), `R464 code_impact example points at the real registerSymbolTools declaration line (${registerSymbolLine})`)
+  assert.ok(CODE_INTELLIGENCE_SYMBOL_OUTPUT.includes(`"line": ${analyzeCodeHealthCallLine}`), `R464 symbol_trace example points at the real analyzeCodeHealth call line (${analyzeCodeHealthCallLine})`)
   assert.equal(CODE_INTELLIGENCE_COMMANDS.symbol_trace, 'symbol_trace {"symbol":"analyzeCodeHealth","path":"console/agent-env-mcp-server/src","maxResults":5}', 'R464 trace command matches the real run input')
   assert.equal(CODE_INTELLIGENCE_COMMANDS.code_impact, 'code_impact {"symbol":"analyzeCodeHealth","maxResults":5}', 'R464 impact command matches the real run input')
   for (const term of [
@@ -3861,7 +3865,7 @@ async function main(): Promise<void> {
     '"file": "console/agent-env-mcp-server/src/tools/symbols.ts"',
     '"line": 10',
     '"kind": "import"',
-    '"line": 643',
+    `"line": ${analyzeCodeHealthCallLine}`,
     '"kind": "reference"',
     '"filesScanned": 298',
     '"partial": true',
@@ -3874,7 +3878,7 @@ async function main(): Promise<void> {
     '"file": "console/agent-env-mcp-server/src/tools/symbols.ts"',
     '"reason": "direct_import"',
     '"name": "registerSymbolTools"',
-    '"line": 329',
+    `"line": ${registerSymbolLine}`,
     '"score": 50',
     '"rank": 1',
     '"filesScanned": 417',
