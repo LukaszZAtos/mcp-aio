@@ -203,3 +203,13 @@ Each result explains the match with catalog terms and phrase or intent flags. Th
 
 A single task with fewer successful attempts moves that match to `withheld` even if average performance rose. `successRateDelta` is the change in equally weighted passAtK at k=1. A value of 0.1 means ten percentage points. The report lists counts without evaluation task IDs. `no_observed_regression` describes only the submitted trials. The limit applies after withholding. No outcomes are persisted or inferred from prior sessions.
 
+
+### Resolving installed and external skills together
+
+Call `skill_resolve` with a short English or Polish task, for example `{"task":"mcp-builder and pytest","limit":5}`. By default the adapter fetches the hub's `skill_list` and the pinned ECC tree, then ranks names locally. The task text is sent to neither service. The adapter does not read skill instructions or execute matches.
+
+If the task can be shared with the configured console, set `useConsole: true` to also send the task and limit to the same HTTPS origin at `POST /api/skills/resolve`. This requires console access and the standard /mcp endpoint. Workspace file and phrase triggers take priority. The adapter refuses redirects and does not change credentials on denial. Console results can include only the workspace visible to the console. Without console triggers, the adapter cannot discover additional workspace-only skills.
+
+Check `sources` and `coverage` before interpreting an empty list. Complete coverage refers to the requested sources. An unavailable or denied source produces partial coverage if another source responded. An unavailable result means no source succeeded. A disabled console is intentional. Truncated hub inventories are partial.
+
+Results identify the origin. Read hub entries with `skill_read`, inspect local entries in the corresponding workspace and use the exact ECC repository, ref and external path with `skill_bundle`. Same-name entries from different sources remain separate. Only ECC matches accept `evidence` in the format of `skill_recommend`. If ECC is unavailable, the response flags supplied evidence as not evaluated. Withheld ECC revisions are never promoted to local matches. Separate hub installations have independent provenance and no implied quality rating.

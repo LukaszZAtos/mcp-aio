@@ -41,6 +41,17 @@ import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-me
 import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-audit.js'
 import { auditWorkspaceLicenses } from './agent-env-mcp-server/src/lib/license-audit.js'
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
+import {
+  getMcpPreset,
+  inspectPresetSecrets,
+  prepareOrInstallPreset,
+  searchMcpCatalog,
+} from './agent-env-mcp-server/src/lib/mcp-catalog.js'
+import { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
+import {
+  buildAgentPanelReport,
+  buildPeriodValueReport,
+} from './agent-env-mcp-server/src/lib/period-value-report.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   EvalReceiptStore,
@@ -16931,6 +16942,56 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, buildClientCompatibilityReport({ version: stores.config.version }))
   })
 
+  const valueReportOutcomes = new OutcomeStore(stores.config.outcomesFile)
+
+  app.get('/api/operator/value-report', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 7
+    const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(parsedDays, 90)) : 7
+    const [traces, outcomesData, tokensWithBudgets] = await Promise.all([
+      stores.traces.read({ limit: 5000 }),
+      valueReportOutcomes.all(),
+      stores.tokens.listWithBudgets(),
+    ])
+    sendRedactedJson(
+      res,
+      200,
+      {
+        ok: true,
+        ...buildPeriodValueReport({
+          days,
+          traces,
+          outcomes: outcomesData.records,
+          tokensWithBudgets,
+        }),
+      },
+    )
+  })
+
+  app.get('/api/operator/agent-panel', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 7
+    const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(parsedDays, 90)) : 7
+    const [traces, outcomesData, tokensWithBudgets] = await Promise.all([
+      stores.traces.read({ limit: 5000 }),
+      valueReportOutcomes.all(),
+      stores.tokens.listWithBudgets(),
+    ])
+    sendRedactedJson(
+      res,
+      200,
+      {
+        ok: true,
+        ...buildAgentPanelReport({
+          days,
+          traces,
+          outcomes: outcomesData.records,
+          tokensWithBudgets,
+        }),
+      },
+    )
+  })
+
   app.get('/api/hooks', requireScope('memory:read'), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const rules = await toolHookStore.list()
@@ -17028,6 +17089,134 @@ export async function createMcpAioApp(
       : req.body
     const verification = verifyEvalReceipt(raw)
     sendRedactedJson(res, 200, verification)
+  })
+
+  app.get('/api/mcp-catalog', requireScope('memory:read'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const query = typeof req.query.q === 'string' ? req.query.q : undefined
+    const category = typeof req.query.category === 'string' ? req.query.category : undefined
+    const transport = typeof req.query.transport === 'string' ? req.query.transport : undefined
+    const parsedLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 50
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(parsedLimit, 100)) : 50
+    sendRedactedJson(res, 200, { ok: true, ...searchMcpCatalog({ query, category, transport, limit }) })
+  })
+
+  app.get('/api/mcp-catalog/:presetId', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const preset = getMcpPreset(req.params.presetId!)
+    if (!preset) {
+      sendRedactedJson(res, 404, { ok: false, error: 'mcp-preset-not-found' })
+      return
+    }
+    const secretStatus = await inspectPresetSecrets(preset, stores.secrets)
+    sendRedactedJson(res, 200, { ok: true, preset, secretStatus })
+  })
+
+  app.post('/api/mcp-catalog/:presetId/install', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      name: z.string().min(1).max(80).optional(),
+      urlOverride: z.string().url().max(300).optional(),
+      secretOverrides: z.record(z.string(), z.string()).optional(),
+      dryRun: z.boolean().optional().default(true),
+      enabled: z.boolean().optional().default(false),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-mcp-preset-install-request' })
+      return
+    }
+    const result = await prepareOrInstallPreset({
+      presetId: req.params.presetId!,
+      ...parsed.data,
+      secrets: stores.secrets,
+      bridge: stores.bridge,
+    })
+    if (!result.ok) {
+      sendRedactedJson(res, result.statusCode, result)
+      return
+    }
+    sendRedactedJson(res, result.dryRun ? 200 : 201, result)
+  })
+
+  const resumableRunStore = new ResumableRunStore(stores.config.home)
+
+  app.get('/api/runs/resumable', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const parsedLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 50
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(parsedLimit, 200)) : 50
+    const runs = await resumableRunStore.list(limit)
+    sendRedactedJson(res, 200, { ok: true, count: runs.length, runs })
+  })
+
+  app.post('/api/runs/resumable', requireScope('memory:write'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      title: z.string().min(1).max(160),
+      projectId: z.string().max(80).optional().nullable(),
+      costBudgetMicroUsd: z.number().int().min(0).optional().nullable(),
+      steps: z
+        .array(
+          z.object({
+            id: z.string().min(1).max(60),
+            title: z.string().min(1).max(160),
+            domain: z.enum(['repo', 'test', 'file', 'browser', 'service']),
+            required: z.boolean().optional(),
+          }),
+        )
+        .min(1)
+        .max(30),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-resumable-run-request' })
+      return
+    }
+    try {
+      const run = await resumableRunStore.create(parsed.data)
+      sendRedactedJson(res, 201, { ok: true, run })
+    } catch (error) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/runs/resumable/:runId/checkpoint', requireScope('memory:write'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      stepId: z.string().min(1).max(60),
+      status: z.enum(['not_run', 'running', 'passed', 'failed', 'skipped']),
+      evidence: z.string().max(500).optional().nullable(),
+      costDeltaMicroUsd: z.number().int().min(0).optional(),
+      attemptKey: z.string().max(120).optional().nullable(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-checkpoint-request' })
+      return
+    }
+    try {
+      const result = await resumableRunStore.checkpointStep({
+        runId: req.params.runId!,
+        ...parsed.data,
+      })
+      if (!result) {
+        sendRedactedJson(res, 404, { ok: false, error: 'resumable-run-not-found' })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, ...result })
+    } catch (error) {
+      sendRedactedJson(res, 404, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/runs/resumable/:runId/resume', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const plan = await resumableRunStore.getResumePlan(req.params.runId!)
+    if (!plan) {
+      sendRedactedJson(res, 404, { ok: false, error: 'resumable-run-not-found' })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, ...plan })
   })
 
   registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })

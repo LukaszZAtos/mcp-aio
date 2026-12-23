@@ -22,6 +22,7 @@ from diagnostics import connection_check
 from learning import register_learning
 from guidance import register_guidance
 from ranking import rank
+from resolver import collect
 from hub import ConfigurationError, NoRedirect, SkillMissing, call, json, root, u
 
 os.umask(0o077)
@@ -1067,7 +1068,10 @@ def skill_recommend(
     require(0 < len(task.strip()) <= 500, "Provide a task of up to 500 characters.")
     require(1 <= limit <= 10, "Use a limit of 1 to 10.")
     require(len(evidence or []) <= 10, "Compare at most ten skills.")
-    names = _ecc_names()
+    return _recommend(task, limit, evidence, _ecc_names())
+
+
+def _recommend(task, limit, evidence, names):
     measured = {}
     for item in evidence or []:
         require(item.candidateRef == ECC_COMMIT, "Evidence does not match the pinned ECC revision.")
@@ -1096,6 +1100,72 @@ def skill_recommend(
         repository=ECC_REPOSITORY, ref=ECC_COMMIT, recommendations=results,
         withheld=withheld, matched=len(ranked),
     )
+
+
+class ResolvedSkill(BaseModel):
+    source: Literal["hub", "local", "ecc"]
+    slug: str
+    reason: str
+    external: SkillMatch | None = None
+
+
+class Resolution(BaseModel):
+    sources: dict[str, str]
+    coverage: Literal["complete", "partial", "unavailable"]
+    matches: list[ResolvedSkill]
+    withheld: list[SkillMatch]
+    repository: str
+    ref: str
+
+
+@server.tool()
+def skill_resolve(
+    task: str, limit: StrictInt = 5, useConsole: StrictBool = False,
+    evidence: list[SkillEvidence] | None = None,
+) -> Resolution:
+    """Combine installed hub skills and pinned ECC recommendations. By default task text stays local. Only set useConsole=true with permission to send task text to the configured console for workspace triggers. Check coverage, source and revision before use. Never installs skills."""
+    require(0 < len(task.strip()) <= 500, "Provide a task of up to 500 characters.")
+    require(1 <= limit <= 10, "Use a limit of 1 to 10.")
+    require(len(evidence or []) <= 10, "Compare at most ten skills.")
+    triggers, installed, external, status = collect(task, limit, useConsole, _ecc_names)
+    eligible = {}
+    withheld = []
+    if status["ecc"] == "ok":
+        report = _recommend(task, limit, evidence, external)
+        eligible = {entry.path[7:]: entry for entry in report.recommendations}
+        withheld = report.withheld
+    elif evidence:
+        status["evidence"] = "not_evaluated"
+
+    matches = []
+    seen = set()
+
+    def add(source, slug, reason, entry=None):
+        key = (source, slug)
+        if key in seen or len(matches) >= limit:
+            return
+        seen.add(key)
+        matches.append(ResolvedSkill(source=source, slug=slug, reason=reason, external=entry))
+
+    for source, slug, reason in triggers:
+        add(source, slug, reason)
+    # After regression screening, compare relevance on the same local scale.
+    # A same-name install and ECC folder remain distinct provenance records.
+    for _, _, slug, _, hint, exact in rank(task, installed | eligible.keys()):
+        reason = "exact_phrase" if exact else "intent" if hint else "keyword_match"
+        if slug in installed:
+            add("hub", slug, reason)
+        if slug in eligible:
+            add("ecc", slug, reason, eligible[slug])
+    active = set(status.values()) - {"disabled"}
+    coverage = "complete" if active == {"ok"} else "partial"
+    if not active.intersection({"ok", "partial"}):
+        coverage = "unavailable"
+    return Resolution(
+        sources=status, coverage=coverage, matches=matches, withheld=withheld,
+        repository=ECC_REPOSITORY, ref=ECC_COMMIT,
+    )
+
 
 @server.tool()
 def verification_plan(commands: list[str], revision: str = "") -> dict:
@@ -1129,6 +1199,7 @@ def verification_report(revision: str, results: list[dict]) -> dict:
     failed = 0
     skipped = 0
     rejected = []
+    seen = set()
     for result in results:
         require(isinstance(result, dict), "Each result must be an object.")
         rid = result.get("id")
@@ -1138,16 +1209,17 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         duration = result.get("duration")
         if duration is not None:
             require(type(duration) in (int, float) and duration >= 0, "Invalid duration.")
-        if rid not in known:
+        if rid not in known or rid in seen or result.get("revision", revision) != revision:
             rejected.append(rid)
             continue
+        seen.add(rid)
         if status == "passed":
             passed += 1
         elif status == "failed":
             failed += 1
         else:
             skipped += 1
-    ok = failed == 0 and passed == len(items)
+    ok = not rejected and seen == known and passed == len(items)
     return {
         "revision": revision,
         "passed": passed,
@@ -1156,7 +1228,7 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         "total": len(items),
         "verificationPassed": ok,
         "rejected": rejected,
-
+        "missing": sorted(known - seen),
     }
 
 
