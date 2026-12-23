@@ -11,6 +11,54 @@ import {
   type CorruptSummary,
 } from './quarantine.js'
 
+/** What a note is. A decision and a scratch note age differently, so they are not one bucket. */
+export const MEMORY_KINDS = [
+  'context',
+  'decision',
+  'fact',
+  'handoff',
+  'lesson',
+  'note',
+  'preference',
+  'runbook',
+] as const
+export type MemoryKind = (typeof MEMORY_KINDS)[number]
+
+/** How far a note travels: one project, the whole team, or one person. */
+export const MEMORY_SCOPES = ['project', 'team', 'user'] as const
+export type MemoryScope = (typeof MEMORY_SCOPES)[number]
+
+/** Unreviewed notes are hypotheses; `reviewed` means a human or a verifier accepted the claim. */
+export const MEMORY_TRUST_LEVELS = ['unreviewed', 'reviewed'] as const
+export type MemoryTrust = (typeof MEMORY_TRUST_LEVELS)[number]
+
+export const DEFAULT_MEMORY_KIND: MemoryKind = 'note'
+export const DEFAULT_MEMORY_SCOPE: MemoryScope = 'team'
+export const DEFAULT_MEMORY_TRUST: MemoryTrust = 'unreviewed'
+
+/**
+ * Unknown values fall back to the default instead of throwing: a note written by an
+ * older build (or a hand-edited file) must stay readable. Filtering, by contrast, is
+ * exact — see `list`/`search`, where an unknown filter matches nothing rather than
+ * silently widening to "all kinds".
+ */
+export function normalizeMemoryKind(raw: unknown): MemoryKind {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+  return (MEMORY_KINDS as readonly string[]).includes(value) ? (value as MemoryKind) : DEFAULT_MEMORY_KIND
+}
+
+export function normalizeMemoryScope(raw: unknown): MemoryScope {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+  return (MEMORY_SCOPES as readonly string[]).includes(value) ? (value as MemoryScope) : DEFAULT_MEMORY_SCOPE
+}
+
+export function normalizeMemoryTrust(raw: unknown): MemoryTrust {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+  return (MEMORY_TRUST_LEVELS as readonly string[]).includes(value)
+    ? (value as MemoryTrust)
+    : DEFAULT_MEMORY_TRUST
+}
+
 export interface MemoryRecord {
   key: string
   value: string
@@ -18,6 +66,10 @@ export interface MemoryRecord {
   author: string | null
   authors: string[]
   sessionId: string | null
+  /** Always present: a note saved before types existed reads as `note`/`team`/`unreviewed`. */
+  kind: MemoryKind
+  scope: MemoryScope
+  trust: MemoryTrust
   createdAt: string
   updatedAt: string
 }
@@ -25,9 +77,27 @@ export interface MemoryRecord {
 export interface MemorySearchHit {
   key: string
   tags: string[]
+  kind: MemoryKind
+  scope: MemoryScope
+  trust: MemoryTrust
   score: number
   excerpt: string
   updatedAt: string
+}
+
+/** Filters shared by `list` and `search`; every set filter must match. */
+export interface MemoryFilter {
+  kind?: MemoryKind
+  scope?: MemoryScope
+  trust?: MemoryTrust
+}
+
+function matchesFilter(record: MemoryRecord, filter: MemoryFilter | undefined): boolean {
+  if (!filter) return true
+  if (filter.kind && record.kind !== filter.kind) return false
+  if (filter.scope && record.scope !== filter.scope) return false
+  if (filter.trust && record.trust !== filter.trust) return false
+  return true
 }
 
 function keyToFileName(key: string): string {
@@ -65,6 +135,9 @@ function normalizeMemoryRecord(parsed: unknown): MemoryRecord | null {
     author,
     authors,
     sessionId: typeof obj.sessionId === 'string' && obj.sessionId.trim() ? obj.sessionId.trim() : null,
+    kind: normalizeMemoryKind(obj.kind),
+    scope: normalizeMemoryScope(obj.scope),
+    trust: normalizeMemoryTrust(obj.trust),
     createdAt: typeof obj.createdAt === 'string' && obj.createdAt ? obj.createdAt : now,
     updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt ? obj.updatedAt : now,
   }
@@ -133,7 +206,13 @@ export class MemoryStore {
     value: string,
     tags: string[] | unknown = [],
     mode: 'overwrite' | 'append' = 'overwrite',
-    meta?: { author?: string | null; sessionId?: string | null },
+    meta?: {
+      author?: string | null
+      sessionId?: string | null
+      kind?: MemoryKind
+      scope?: MemoryScope
+      trust?: MemoryTrust
+    },
   ): Promise<MemoryRecord> {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
@@ -162,6 +241,12 @@ export class MemoryStore {
         author,
         authors: Array.from(authorsSet),
         sessionId: meta?.sessionId ?? existing?.sessionId ?? null,
+        kind: normalizeMemoryKind(meta?.kind ?? existing?.kind),
+        scope: normalizeMemoryScope(meta?.scope ?? existing?.scope),
+        // Trust only ratchets up: appending to a reviewed note must not quietly make
+        // claims unreviewed again, and merging raw text must not launder trust.
+        trust:
+          meta?.trust === 'reviewed' || existing?.trust === 'reviewed' ? 'reviewed' : normalizeMemoryTrust(meta?.trust),
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       }
@@ -171,7 +256,7 @@ export class MemoryStore {
     })
   }
 
-  async list(options?: { prefix?: string; tag?: string }): Promise<MemoryRecord[]> {
+  async list(options?: { prefix?: string; tag?: string } & MemoryFilter): Promise<MemoryRecord[]> {
     await ensureDir(this.dir)
     const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
     const items: MemoryRecord[] = []
@@ -203,7 +288,7 @@ export class MemoryStore {
       .filter((item) => {
         if (prefix && !item.key.toLowerCase().startsWith(prefix)) return false
         if (tag && !item.tags.some((t) => t.toLowerCase() === tag)) return false
-        return true
+        return matchesFilter(item, options)
       })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
@@ -213,8 +298,13 @@ export class MemoryStore {
     tag?: string
     limit?: number
     offset?: number
-  }): Promise<{ hits: MemorySearchHit[]; total: number }> {
-    const all = await this.list({ tag: options.tag })
+  } & MemoryFilter): Promise<{ hits: MemorySearchHit[]; total: number }> {
+    const all = await this.list({
+      tag: options.tag,
+      kind: options.kind,
+      scope: options.scope,
+      trust: options.trust,
+    })
     const query = options.query.trim().toLowerCase()
     const terms = query.split(/\s+/).filter(Boolean)
 
@@ -245,6 +335,9 @@ export class MemoryStore {
         scored.push({
           key: record.key,
           tags: record.tags,
+          kind: record.kind,
+          scope: record.scope,
+          trust: record.trust,
           score,
           excerpt,
           updatedAt: record.updatedAt,
