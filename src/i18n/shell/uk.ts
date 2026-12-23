@@ -56,6 +56,7 @@ export const shellUk: ShellCopy = {
       { id: 'start', label: 'Старт за 2 хв' },
       { id: 'savings', label: 'Чому це вигідно' },
       { id: 'tools', label: 'Каталог' },
+      { id: 'memory-search', label: 'Пам\'ять' },
       { id: 'security', label: 'Безпека' },
       { id: 'console', label: 'Консоль' },
       { id: 'inside', label: 'Усередині' },

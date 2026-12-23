@@ -376,6 +376,53 @@
   text-shadow: 0 0 18px rgb(255 159 46 / 0.35);
 }
 
+/* R477 memory demo: the question lands, the arrow draws, the remembered note returns.
+   Text stays fully opaque at every phase so contrast does not depend on animation time. */
+@keyframes memory-demo-q {
+  0%, 8% { transform: translateY(6px); }
+  18%, 86% { transform: translateY(0); }
+  96%, 100% { transform: translateY(-4px); }
+}
+@keyframes memory-demo-arrow {
+  0%, 24% { opacity: 0.2; }
+  42%, 86% { opacity: 1; }
+  96%, 100% { opacity: 0.2; }
+}
+@keyframes memory-demo-line {
+  0%, 24% { stroke-dashoffset: 44; }
+  42%, 86%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes memory-demo-a {
+  0%, 36% { transform: translateY(8px) scale(0.985); box-shadow: 0 0 0 0 rgb(255 159 46 / 0); }
+  54%, 86% { transform: translateY(0) scale(1); box-shadow: 0 0 0 3px rgb(255 159 46 / 0.12); }
+  96%, 100% { transform: translateY(-4px) scale(1); box-shadow: 0 0 0 0 rgb(255 159 46 / 0); }
+}
+.memory-demo-q {
+  animation: memory-demo-q 7.2s ease-in-out infinite;
+}
+.memory-demo-a {
+  animation: memory-demo-a 7.2s ease-in-out infinite;
+}
+.memory-demo-arrow {
+  animation: memory-demo-arrow 7.2s ease-in-out infinite;
+}
+.memory-demo-arrow-line {
+  stroke-dasharray: 44;
+  stroke-dashoffset: 44;
+  animation: memory-demo-line 7.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .memory-demo-q,
+  .memory-demo-a,
+  .memory-demo-arrow,
+  .memory-demo-arrow-line {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line-strong) transparent;

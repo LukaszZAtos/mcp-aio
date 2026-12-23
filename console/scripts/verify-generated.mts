@@ -117,6 +117,7 @@ const checks: ArtifactCheck[] = [
   { id: 'site-troubleshooting', artifact: 'src/troubleshooting.generated.json', fix: 'node scripts/troubleshooting-data.mjs', command: 'node scripts/troubleshooting-data.mjs --check', args: [join(repoRoot, 'scripts', 'troubleshooting-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-speed', artifact: 'src/speed.generated.json', fix: 'node scripts/speed-data.mjs', command: 'node scripts/speed-data.mjs --check', args: [join(repoRoot, 'scripts', 'speed-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-round40', artifact: 'src/round40.generated.json', fix: 'node scripts/round40-data.mjs', command: 'node scripts/round40-data.mjs --check', args: [join(repoRoot, 'scripts', 'round40-data.mjs'), '--check'], cwd: repoRoot },
+  { id: 'site-memory', artifact: 'src/memory.generated.json', fix: 'node scripts/memory-data.mjs', command: 'node scripts/memory-data.mjs --check', args: [join(repoRoot, 'scripts', 'memory-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-checks', artifact: 'src/checks.generated.json', fix: 'node scripts/checks-data.mjs', command: 'node scripts/checks-data.mjs --check', args: [join(repoRoot, 'scripts', 'checks-data.mjs'), '--check'], cwd: repoRoot },
   { id: 'site-screenshots', artifact: 'src/hero.generated.json, public/images/hero/console-overview-<lang>.png', fix: 'node scripts/capture-hero.mjs', command: 'node scripts/check-screenshots.mjs --check', args: [join(repoRoot, 'scripts', 'check-screenshots.mjs'), '--check'], cwd: repoRoot },
   {

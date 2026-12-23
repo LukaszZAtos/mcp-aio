@@ -4127,7 +4127,298 @@ async function main(): Promise<void> {
     container.remove()
   }
 
-  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks, R464 code-intelligence examples from the real symbol_trace and code_impact run with six-language copy, limits, read-only profiles and shortened output checks, R465 profile picker from the generated profile-token-cost report with seven rows, start badges, trade-off, gateway vs full chart and six-language copy checks')
+  /* R477: memory and search section, data drift, six-language copy and render. */
+  const memorySectionSource = await readFile(join(root, 'src', 'sections', 'MemorySearch.tsx'), 'utf8')
+  const memoryGenSource = await readFile(join(root, 'scripts', 'memory-data.mjs'), 'utf8')
+  const memoryData = JSON.parse(await readFile(join(root, 'src', 'memory.generated.json'), 'utf8'))
+  assert.equal(POLISH_RAW.test(memorySectionSource), false, 'R477 memory section source has no Polish diacritics')
+  assert.equal(POLISH_RAW.test(memoryGenSource), false, 'R477 memory generator source has no Polish diacritics')
+  assert.equal(POLISH_RAW.test(JSON.stringify(memoryData)), false, 'R477 generated memory data has no Polish diacritics')
+  assert.ok(memorySectionSource.includes("from '../memory.generated.json'"), 'R477 memory section reads the generated memory data')
+  assert.ok(memorySectionSource.includes('useLazyCopy'), 'R477 memory section uses six-language lazy copy')
+  assert.ok(memorySectionSource.includes('aria-labelledby='), 'R477 memory section has an accessible heading')
+  for (const marker of [
+    'data-memory-search',
+    'data-memory-demo',
+    'data-memory-demo-question',
+    'data-memory-demo-answer',
+    'data-memory-card',
+    'data-memory-isolation',
+    'data-memory-profiles',
+    'data-memory-stats',
+    'data-memory-stat=',
+    'data-memory-source',
+    'memory-demo-q',
+    'memory-demo-a',
+    'memory-demo-arrow-line',
+  ]) {
+    assert.ok(memorySectionSource.includes(marker), `R477 MemorySearch.tsx has ${marker}`)
+  }
+  const memoryCss = await readFile(join(root, 'src', 'styles.css'), 'utf8')
+  assert.ok(memoryCss.includes('@keyframes memory-demo-q') && memoryCss.includes('@keyframes memory-demo-a'), 'R477 memory demo uses CSS keyframes')
+  assert.ok(memoryCss.includes('@keyframes memory-demo-line'), 'R477 memory arrow draws with CSS')
+  const memoryMotion = memoryCss.slice(memoryCss.indexOf('.memory-demo-q {'))
+  assert.ok(memoryMotion.includes('@media (prefers-reduced-motion: reduce)'), 'R477 memory demo has a reduced-motion rule')
+  assert.ok(memoryMotion.includes('animation: none !important') && memoryMotion.includes('opacity: 1 !important'), 'R477 reduced motion leaves both cards visible')
+  assert.ok(!memoryCss.includes('motion/react'), 'R477 memory demo adds no animation library')
+
+  const memoryPkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  assert.ok(String(memoryPkg.scripts?.build ?? '').includes('node scripts/memory-data.mjs'), 'R477 root build runs the memory generator')
+  const memoryVerify = await readFile(join(root, 'console', 'scripts', 'verify-generated.mts'), 'utf8')
+  assert.ok(memoryVerify.includes("id: 'site-memory'"), 'R477 verify:generated includes the memory gate')
+  assert.ok(memoryVerify.includes("artifact: 'src/memory.generated.json'"), 'R477 verify:generated names memory.generated.json')
+  assert.ok(memoryVerify.includes("command: 'node scripts/memory-data.mjs --check'"), 'R477 verify:generated runs the memory generator check')
+  const memoryCheck = spawnSync(process.execPath, [join(root, 'scripts', 'memory-data.mjs'), '--check'], { cwd: root, encoding: 'utf8' })
+  assert.equal(memoryCheck.status, 0, `R477 memory-data --check passes: ${memoryCheck.stderr || memoryCheck.stdout}`)
+
+  assert.equal(memoryData.group, 'memory', 'R477 memory group is memory')
+  assert.equal(memoryData.toolCount, 6, 'R477 memory group has 6 tools')
+  assert.deepEqual(memoryData.tools, ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete', 'memory_consolidate'], 'R477 memory tool names match the registry')
+  assert.equal(memoryData.profileCount, 6, 'R477 six profiles list memory tools directly')
+  assert.deepEqual(memoryData.profiles.map((p: any) => `${p.id}:${p.count}`), ['minimal:6', 'coding:5', 'orchestrator:6', 'research:6', 'ops:6', 'full:6'], 'R477 per-profile memory tool counts')
+  assert.deepEqual(memoryData.profiles.find((p: any) => p.id === 'coding').tools, ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'], 'R477 coding profile leaves out memory_consolidate')
+  assert.equal(memoryData.gateway.directTools, 0, 'R477 gateway lists no direct memory tool')
+  assert.deepEqual(memoryData.gateway.reachTools, ['tool_search', 'tool_describe', 'tool_dispatch'], 'R477 gateway reach tools')
+  const memorySource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'memory.ts'), 'utf8')
+  for (const tool of memoryData.tools) assert.ok(memorySource.includes(`'${tool}',`), `R477 source registers ${tool}`)
+  assert.equal(memoryData.limits.keyMax, 200, 'R477 key max')
+  assert.equal(memoryData.limits.valueMax, 100000, 'R477 value max')
+  assert.equal(memoryData.limits.tagMax, 40, 'R477 tag chars max')
+  assert.equal(memoryData.limits.tagsMax, 20, 'R477 tags max')
+  assert.equal(memoryData.limits.search.queryMax, 400, 'R477 search query max')
+  assert.equal(memoryData.limits.search.tagMax, 60, 'R477 search tag max')
+  assert.equal(memoryData.limits.search.excerptChars, 220, 'R477 search excerpt chars')
+  assert.equal(memoryData.limits.search.excerptBefore, 40, 'R477 search excerpt context')
+  assert.equal(memoryData.limits.search.defaultLimit, 20, 'R477 search default limit')
+  assert.equal(memoryData.limits.search.maxLimit, 100, 'R477 search max limit')
+  assert.equal(memoryData.limits.search.includeSupersededDefault, false, 'R477 superseded notes hidden by default')
+  assert.deepEqual(memoryData.limits.search.scoring, { fullQueryKey: 10, fullQueryTags: 6, fullQueryValue: 5, termKey: 4, termTags: 3, termValue: 2 }, 'R477 search scoring matches the store')
+  assert.equal(memoryData.limits.list.prefixMax, 200, 'R477 list prefix max')
+  assert.equal(memoryData.limits.list.defaultLimit, 50, 'R477 list default limit')
+  assert.equal(memoryData.limits.list.maxLimit, 500, 'R477 list max limit')
+  assert.equal(memoryData.limits.list.prefixFilter, true, 'R477 list has a prefix filter')
+  assert.equal(memoryData.limits.duplicateThreshold, 0.85, 'R477 near-duplicate Jaccard threshold')
+  assert.equal(memoryData.limits.consolidate.keysMin, 2, 'R477 consolidate keys min')
+  assert.equal(memoryData.limits.consolidate.keysMax, 50, 'R477 consolidate keys max')
+  assert.equal(memoryData.limits.consolidate.limitDefault, 20, 'R477 consolidate limit default')
+  assert.equal(memoryData.limits.consolidate.limitMax, 50, 'R477 consolidate limit max')
+  assert.equal(memoryData.limits.consolidate.staleDaysDefault, 90, 'R477 consolidate stale default')
+  assert.equal(memoryData.limits.consolidate.staleDaysMax, 3650, 'R477 consolidate stale max')
+  assert.equal(memoryData.limits.consolidate.compareNotesMax, 500, 'R477 consolidate compare cap')
+  assert.equal(memoryData.isolation.namespace, 'parent path before the last slash', 'R477 namespace is the parent path')
+  assert.equal(memoryData.isolation.dedupeScoped, true, 'R477 dedupe is scoped to a namespace')
+  assert.equal(memoryData.isolation.supersedeScoped, true, 'R477 supersession is scoped to a namespace')
+  assert.equal(memoryData.rag.tool, 'rag_search', 'R477 recall tool is rag_search')
+  assert.equal(memoryData.rag.group, 'rag', 'R477 rag_search lives in group rag')
+  assert.deepEqual(memoryData.rag.profiles, ['research', 'full'], 'R477 rag_search profiles are research and full')
+  assert.equal(memoryData.rag.queryMax, 1000, 'R477 rag_search query max')
+  assert.equal(memoryData.rag.limitDefault, 8, 'R477 rag_search default limit')
+  assert.equal(memoryData.rag.limitMax, 25, 'R477 rag_search max limit')
+  assert.equal(memoryData.rag.constants.indexMaxChunks, 8192, 'R477 RAG chunk cap')
+  assert.equal(memoryData.rag.constants.vectorMaxEntries, 8192, 'R477 RAG vector entry cap')
+  assert.equal(memoryData.rag.constants.indexMaxBytes, 16 * 1024 * 1024, 'R477 RAG text byte cap')
+  assert.equal(memoryData.rag.constants.vectorMaxBytes, 12 * 1024 * 1024, 'R477 RAG vector byte cap')
+  assert.equal(memoryData.rag.constants.vectorMinCosine, 0.25, 'R477 vector-only minimum cosine')
+  assert.equal(memoryData.rag.constants.vectorCandidateLimit, 60, 'R477 vector candidate limit')
+  assert.equal(memoryData.rag.constants.fusionLexicalScale, 5, 'R477 fusion lexical scale')
+  assert.equal(memoryData.rag.constants.fusionLexicalCosineWeight, 0.2, 'R477 ASCII cosine weight')
+  assert.equal(memoryData.rag.constants.fusionBilingualCosineWeight, 1, 'R477 bilingual cosine weight')
+  assert.equal(memoryData.rag.embed.dim, 128, 'R477 embedder dimension')
+  assert.equal(memoryData.rag.embed.model, 'mcp-aio/local-hash-v2-d128', 'R477 embedder model')
+  assert.equal(memoryData.rag.embed.algorithm, 'hashed-char3-word-bigram-glossary-v2', 'R477 embedder algorithm')
+  assert.equal(memoryData.rag.embed.quantization, 'int8', 'R477 embedder stores int8')
+  assert.equal(memoryData.recall.questions, 40, 'R477 frozen recall set has 40 questions')
+  assert.equal(memoryData.recall.paraphraseQuestions, 20, 'R477 paraphrase set has 20 questions')
+  assert.equal(memoryData.recall.categories.memory, 6, 'R477 frozen set has 6 memory questions')
+  assert.deepEqual(memoryData.recall.categories, { tool: 10, doc: 10, constant: 8, proof: 6, memory: 6 }, 'R477 frozen categories')
+  assert.deepEqual(memoryData.recall.paraphraseCategories, { tool: 4, doc: 4, constant: 4, proof: 4, memory: 4 }, 'R477 paraphrase categories')
+  assert.deepEqual(memoryData.recall.thresholds, { ragRecallAt1Min: 0.65, ragRecallAt5Min: 0.85, ragMedianMsMax: 250, ragP95MsMax: 400 }, 'R477 recall gate thresholds')
+  assert.ok(memoryData.sources.docs.includes('console/docs/memory-recall.md') && memoryData.sources.docs.includes('console/docs/vector-memory.md'), 'R477 data records both memory docs')
+
+  // The generator catches drift in the real source files used by the temp tree.
+  const memoryTemp = await mkdtemp(join(tmpdir(), 'r477-memory-'))
+  try {
+    const memoryFiles = [
+      memoryData.sources.registry,
+      memoryData.sources.memoryTools,
+      memoryData.sources.memoryStore,
+      memoryData.sources.memoryFacts,
+      memoryData.sources.memoryConsolidate,
+      memoryData.sources.ragTools,
+      memoryData.sources.ragStore,
+      memoryData.sources.ragEmbed,
+      memoryData.sources.toolsSnapshot,
+      memoryData.sources.recallGate,
+      memoryData.sources.frozenQuestions,
+      `${memoryData.sources.frozenQuestions}.sha256`,
+      memoryData.sources.paraphraseQuestions,
+      `${memoryData.sources.paraphraseQuestions}.sha256`,
+      ...memoryData.sources.docs,
+      'src/facts.ts',
+      'console/package.json',
+    ]
+    for (const file of memoryFiles) {
+      await mkdir(dirname(join(memoryTemp, file)), { recursive: true })
+      await copyFile(join(root, file), join(memoryTemp, file))
+    }
+    await mkdir(join(memoryTemp, 'src'), { recursive: true })
+    await copyFile(join(root, 'src', 'memory.generated.json'), join(memoryTemp, 'src', 'memory.generated.json'))
+    const freshTemp = spawnSync(process.execPath, [join(root, 'scripts', 'memory-data.mjs'), '--check'], { cwd: root, encoding: 'utf8', env: { ...process.env, MCP_AIO_DIR: memoryTemp } })
+    assert.equal(freshTemp.status, 0, `R477 generator passes on a copied tree: ${freshTemp.stderr || freshTemp.stdout}`)
+    const memoryToolsTemp = join(memoryTemp, memoryData.sources.memoryTools)
+    const memoryToolsText = await readFile(memoryToolsTemp, 'utf8')
+    assert.ok(memoryToolsText.includes(".max(100_000)"), 'R477 temp memory schema has the real value cap')
+    await writeFile(memoryToolsTemp, memoryToolsText.replace('.max(100_000)', '.max(99_999)'))
+    const driftTemp = spawnSync(process.execPath, [join(root, 'scripts', 'memory-data.mjs'), '--check'], { cwd: root, encoding: 'utf8', env: { ...process.env, MCP_AIO_DIR: memoryTemp } })
+    assert.notEqual(driftTemp.status, 0, 'R477 generator fails when a memory schema cap drifts')
+    assert.ok(String(driftTemp.stderr).includes('stale'), 'R477 drift failure says the artifact is stale')
+  } finally {
+    await rm(memoryTemp, { recursive: true, force: true })
+  }
+
+  const memoryLayouts = await readFile(join(root, 'src', 'sections', 'layouts.ts'), 'utf8')
+  const memoryHome = await readFile(join(root, 'src', 'pages', 'Home.tsx'), 'utf8')
+  const memoryNav = await readFile(join(root, 'src', 'sections', 'Nav.tsx'), 'utf8')
+  const memoryOrder = memoryLayouts.slice(memoryLayouts.indexOf('export const SECTION_ORDER'), memoryLayouts.indexOf('] as const'))
+  const memoryPos = (id: string) => memoryOrder.indexOf(`'${id}'`)
+  assert.ok(memoryPos('memory-search') > memoryPos('knowledge') && memoryPos('memory-search') < memoryPos('ai'), 'R477 memory-search sits after knowledge before ai')
+  assert.ok(memoryLayouts.includes("s('memory-search', 'MemorySearch', 'duo', 'tall'"), 'R477 layouts metadata includes memory-search')
+  assert.ok(memoryHome.includes("deferred('memory-search'"), 'R477 Home lazy-loads memory-search')
+  assert.ok(memoryHome.includes("import('../sections/MemorySearch')"), 'R477 Home imports MemorySearch on demand')
+  assert.ok(memoryHome.includes("'memory-search': LazyMemorySearch"), 'R477 Home renders memory-search')
+  assert.ok(!memoryHome.includes('import { MemorySearch }'), 'R477 MemorySearch is not a static import')
+  assert.ok(memoryNav.includes("'memory-search'"), 'R477 Nav tracks the memory-search section')
+
+  const memoryNavLabels: Record<string, string> = {}
+  for (const code of LANGS) {
+    const shellSource = await readFile(join(root, 'src', 'i18n', 'shell', `${code}.ts`), 'utf8')
+    const line = shellSource.split('\n').find((entry) => entry.includes("{ id: 'memory-search'")) ?? ''
+    assert.ok(line.length > 0, `${code} shell nav has a memory-search item`)
+    const label = (line.match(/label: '([^']+)'/) ?? [])[1] ?? ''
+    assert.ok(label.length > 0, `${code} shell nav memory-search has a label`)
+    memoryNavLabels[code] = label
+    const lazySource = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${code}.ts`), 'utf8')
+    assert.ok(lazySource.includes(`import { memorySearch${code[0]!.toUpperCase()}${code.slice(1)} } from './memory-search-${code}'`), `${code} lazy copy imports memory search copy`)
+    assert.ok(lazySource.includes(`memorySearch: memorySearch${code[0]!.toUpperCase()}${code.slice(1)},`), `${code} lazy copy exposes memory search copy`)
+  }
+  assert.equal(memoryNavLabels.en, 'Memory', 'R477 EN nav label')
+  const bs = String.fromCharCode(92)
+  const plNavLine = (await readFile(join(root, 'src', 'i18n', 'shell', 'pl.ts'), 'utf8')).split('\n').find((entry) => entry.includes("{ id: 'memory-search'")) ?? ''
+  assert.equal(/[^\x00-\x7f]/.test(plNavLine), false, 'R477 PL nav label source has no raw non-ASCII')
+  assert.ok(plNavLine.includes(`${bs}u0119`) && plNavLine.includes(`${bs}u0107`), 'R477 PL nav label uses unicode escapes')
+  assert.ok(!plNavLine.includes('wyszukiwanie'), 'R477 PL nav label stays short')
+  const lazyEnMemory = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-en.ts'), 'utf8')
+  assert.ok(lazyEnMemory.includes("memorySearch: (typeof lazyEn)['memorySearch']"), 'R477 LazyCopy type includes memorySearch')
+
+  const memoryCopyEnSource = await readFile(join(root, 'src', 'i18n', 'copy', 'memory-search-en.ts'), 'utf8')
+  const memoryCopyPlSource = await readFile(join(root, 'src', 'i18n', 'copy', 'memory-search-pl.ts'), 'utf8')
+  assert.equal(POLISH_RAW.test(memoryCopyEnSource), false, 'R477 EN memory copy source has no Polish diacritics')
+  assert.equal(/[^\x00-\x7f]/.test(memoryCopyPlSource), false, 'R477 PL memory copy source is escape-only')
+  assert.ok(/\\u[0-9a-f]{4}/.test(memoryCopyPlSource), 'R477 PL memory copy source carries unicode escapes')
+  assert.ok(memoryCopyPlSource.includes(`${bs}u0119`), 'R477 PL memory copy uses escaped Polish letters')
+  const memoryCopies: Record<string, any> = {}
+  for (const code of LANGS) memoryCopies[code] = (await lazyFor(code)).memorySearch
+  const memoryShape = featureShape(memoryCopies.en)
+  for (const code of LANGS) {
+    const copy = memoryCopies[code]
+    assert.ok(copy, `${code} lazy copy has memorySearch`)
+    assert.deepEqual(featureShape(copy), memoryShape, `${code} memorySearch copy has the same shape as EN`)
+    if (code !== 'en') assert.notEqual(copy.title, memoryCopies.en.title, `${code} memorySearch title is translated`)
+    if (code !== 'pl') assert.equal(POLISH_ONLY.test(JSON.stringify(copy)), false, `${code} memorySearch copy has no Polish-only diacritics`)
+    const copyText = [
+      JSON.stringify(copy),
+      copy.sub(6, 6, 7, 'memory'),
+      copy.cards.saveBody('200', '100,000', '20', '40'),
+      copy.cards.searchBody('220', '40', '20', '100'),
+      copy.cards.recallBody('128', '0.25', '40', '20', 'research, full', 'rag'),
+      copy.isolation.gateway('tool_search, tool_describe, tool_dispatch'),
+      copy.statsNote('0.1.75', 'tool_search, tool_describe, tool_dispatch'),
+    ].join(' ')
+    for (const term of ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'rag_search', 'r344/profile-coding/notes/runbook', 'r344/profile-gateway/notes/runbook', 'tool_search', 'tool_dispatch']) {
+      assert.ok(copyText.includes(term), `${code} memorySearch copy keeps ${term}`)
+    }
+    assert.ok(copyText.includes('100,000'), `${code} memorySearch copy keeps the real value cap`)
+    assert.ok(copyText.includes('0.25') || copyText.includes('0,25'), `${code} memorySearch copy keeps the vector cosine threshold`)
+  }
+  assert.ok(memoryCopies.pl.eyebrow.includes('Pami') && memoryCopies.pl.eyebrow.includes(String.fromCharCode(0x119)), 'R477 PL memory eyebrow decodes the escaped Polish text')
+  const plShell = (await import('../../src/i18n/shell/pl.ts')).shellPl
+  const plNavItem = plShell.nav.items.find((item) => item.id === 'memory-search')
+  assert.equal(plNavItem?.label, `Pami${String.fromCharCode(0x119)}${String.fromCharCode(0x107)}`, 'R477 PL nav label decodes to the short Memory label')
+  assert.equal(memoryCopies.en.demo.noteValue, 'The backup runbook lives in docs/runbook.md and restores from the nightly archive.', 'R477 demo uses the real R461 fixture note')
+  assert.equal(memoryCopies.en.demo.noteKey, 'r344/profile-coding/notes/runbook', 'R477 demo uses a real R461 fixture key')
+
+  const { MemorySearch } = await import('../../src/sections/MemorySearch.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(MemorySearch),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 60 && container.querySelectorAll('[data-memory-stat]').length !== 15; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const section = container.querySelector('#memory-search[data-memory-search]')
+    assert.ok(section, `${lang}: memory-search section renders`)
+    assert.equal(section!.getAttribute('aria-labelledby'), 'memory-search-title', `${lang}: memory section is labelled by its heading`)
+    assert.ok(container.querySelector('#memory-search-title')?.textContent?.trim(), `${lang}: memory section heading renders`)
+    assert.equal(container.querySelectorAll('[data-memory-tool]').length, 6, `${lang}: six memory tool chips`)
+    assert.deepEqual(Array.from(container.querySelectorAll('[data-memory-tool]')).map((el) => el.getAttribute('data-memory-tool')), memoryData.tools, `${lang}: memory tool chips match the registry`)
+    assert.equal(container.querySelectorAll('[data-memory-profile]').length, 6, `${lang}: six profile chips`)
+    const codingProfile = container.querySelector('[data-memory-profile="coding"]')
+    assert.equal(codingProfile?.getAttribute('data-memory-profile-count'), '5', `${lang}: coding profile shows five memory tools`)
+    assert.ok(codingProfile?.textContent?.includes('memory') === false && codingProfile?.textContent?.includes('coding'), `${lang}: coding profile chip names the profile`)
+    const demo = container.querySelector('[data-memory-demo]')
+    assert.ok(demo, `${lang}: animated demo renders`)
+    assert.ok(demo?.querySelector('[data-memory-demo-question]')?.className?.includes('memory-demo-q'), `${lang}: question uses the CSS enter animation`)
+    assert.ok(demo?.querySelector('[data-memory-demo-answer]')?.className?.includes('memory-demo-a'), `${lang}: answer uses the CSS return animation`)
+    assert.ok(demo?.querySelector('.memory-demo-arrow-line'), `${lang}: arrow uses the CSS draw animation`)
+    assert.ok(demo?.querySelector('[data-memory-demo-question]')?.textContent?.includes(memoryCopies[lang].demo.question), `${lang}: demo shows the localized question`)
+    const answerText = demo?.querySelector('[data-memory-demo-answer]')?.textContent ?? ''
+    assert.ok(answerText.includes('r344/profile-coding/notes/runbook'), `${lang}: demo answer shows the note key`)
+    assert.ok(answerText.includes('The backup runbook lives in docs/runbook.md and restores from the nightly archive.'), `${lang}: demo answer shows the remembered fact`)
+    assert.ok(container.querySelectorAll('[data-memory-card]').length === 3, `${lang}: save, search and recall cards render`)
+    const isolation = container.querySelector('[data-memory-isolation]')?.textContent ?? ''
+    assert.ok(isolation.includes('r344/profile-gateway/notes/runbook') && isolation.includes('r344/profile-coding/notes/runbook'), `${lang}: isolation card shows both profile keys`)
+    assert.ok(isolation.includes('tool_search') && isolation.includes('tool_describe') && isolation.includes('tool_dispatch'), `${lang}: isolation card names the gateway reach tools`)
+    assert.equal(container.querySelectorAll('[data-memory-stat]').length, 15, `${lang}: fifteen generated stat tiles render`)
+    const statValues = Object.fromEntries(Array.from(container.querySelectorAll('[data-memory-stat]')).map((el) => [el.getAttribute('data-memory-stat'), el.getAttribute('data-memory-value')]))
+    assert.equal(statValues.tools, '6/memory', `${lang}: generated tool stat`)
+    assert.equal(statValues.profiles, '6/7', `${lang}: generated profile stat`)
+    assert.equal(statValues.keyMax, '200', `${lang}: generated key stat`)
+    assert.equal(statValues.valueMax, '100000', `${lang}: generated value stat`)
+    assert.equal(statValues.tags, '20/40', `${lang}: generated tag stat`)
+    assert.equal(statValues.duplicate, '0.85', `${lang}: generated duplicate stat`)
+    assert.equal(statValues.searchLimit, '20/100', `${lang}: generated search limit stat`)
+    assert.equal(statValues.listLimit, '50/500', `${lang}: generated list limit stat`)
+    assert.equal(statValues.ragChunks, '8192', `${lang}: generated RAG chunks stat`)
+    assert.equal(statValues.ragBytes, '16/12', `${lang}: generated RAG bytes stat`)
+    assert.equal(statValues.vectorDim, '128', `${lang}: generated vector dimension stat`)
+    assert.equal(statValues.vectorCosine, '0.25', `${lang}: generated vector cosine stat`)
+    assert.equal(statValues.frozenSet, '40+20', `${lang}: generated frozen set stat`)
+    assert.equal(statValues.gate, '0.65/0.85', `${lang}: generated recall gate stat`)
+    assert.equal(statValues.latency, '250/400', `${lang}: generated recall latency stat`)
+    const sourceLinks = Array.from(container.querySelectorAll('[data-memory-source]')).map((el) => el.getAttribute('href') ?? '')
+    assert.equal(sourceLinks.length, 6, `${lang}: six source links render`)
+    for (const suffix of ['/src/memory.generated.json', '/scripts/memory-data.mjs', '/console/agent-env-mcp-server/src/tools/memory.ts', '/console/docs/memory-recall.md', '/console/docs/vector-memory.md']) {
+      assert.ok(sourceLinks.some((href) => href.endsWith(suffix)), `${lang}: source links ${suffix}`)
+    }
+    if (lang === 'pl') assert.ok((section?.textContent ?? '').includes('Pami' + String.fromCharCode(0x119) + String.fromCharCode(0x107)), 'pl: rendered memory text uses decoded Polish letters')
+    await act(async () => {
+      rootEl.unmount()
+    })
+    container.remove()
+  }
+
+  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks, R464 code-intelligence examples from the real symbol_trace and code_impact run with six-language copy, limits, read-only profiles and shortened output checks, R465 profile picker from the generated profile-token-cost report with seven rows, start badges, trade-off, gateway vs full chart and six-language copy checks, R477 memory and search section from generated memory/RAG data with six memory tools, profile isolation, CSS demo, reduced motion, drift and six-language render checks')
 }
 
 main().catch((error) => {

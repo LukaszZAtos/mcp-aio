@@ -10,6 +10,7 @@ import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import { installChooserEn } from './install-chooser-en'
 import { codeIntelligenceEn } from './code-intelligence-en'
+import { memorySearchEn } from './memory-search-en'
 import { en as baseCopy } from '../en'
 
 const fmt = (value: number, digits = 0) =>
@@ -58,6 +59,7 @@ export type LazyCopy = {
   trust: (typeof lazyEn)['trust']
   trustChecks: (typeof lazyEn)['trustChecks']
   codeIntelligence: (typeof lazyEn)['codeIntelligence']
+  memorySearch: (typeof lazyEn)['memorySearch']
   cost: (typeof lazyEn)['cost']
   profiles: (typeof lazyEn)['profiles']
   catalogue: (typeof lazyEn)['catalogue']
@@ -2231,4 +2233,5 @@ export const lazyEn = {
       `Snapshot: v${version} · ${tools} tools in ${groups} groups · ${suites} suites · ${hosts} hosts · ${profiles} profiles.`,
   },
   codeIntelligence: codeIntelligenceEn,
+  memorySearch: memorySearchEn,
 }

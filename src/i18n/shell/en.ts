@@ -48,6 +48,7 @@ export const shellEn = {
       { id: 'start', label: 'Start in 2 min' },
       { id: 'savings', label: 'Why it pays' },
       { id: 'tools', label: 'Catalogue' },
+      { id: 'memory-search', label: 'Memory' },
       { id: 'security', label: 'Security' },
       { id: 'console', label: 'Console' },
       { id: 'inside', label: 'Inside' },

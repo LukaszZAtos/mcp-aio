@@ -154,6 +154,11 @@ const LazyPricing = deferred('pricing', 'scroll-mt-24 band-page rhythm-mid', () 
 const LazyKnowledge = deferred('knowledge', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Knowledge').then((m) => ({ default: m.Knowledge })),
 )
+/* Memory and search: tools, profile isolation, limits and recall read generated
+   data; its copy loads with the lazy chunk. */
+const LazyMemorySearch = deferred('memory-search', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/MemorySearch').then((m) => ({ default: m.MemorySearch })),
+)
 const LazyConsole = deferred('console', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Console').then((m) => ({ default: m.Console })),
 )
@@ -181,6 +186,7 @@ const RENDER: Record<string, () => ReactElement> = {
   hosts: LazyHosts,
   'catalog-search': LazyCatalogSearch,
   knowledge: LazyKnowledge,
+  'memory-search': LazyMemorySearch,
   ai: LazyAi,
   hosting: LazyHosting,
   security: LazyControl,

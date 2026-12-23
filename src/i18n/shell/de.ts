@@ -52,6 +52,7 @@ export const shellDe: ShellCopy = {
       { id: 'start', label: 'Start in 2 Min' },
       { id: 'savings', label: 'Vorteile' },
       { id: 'tools', label: 'Katalog' },
+      { id: 'memory-search', label: 'Gedächtnis' },
       { id: 'security', label: 'Sicherheit' },
       { id: 'console', label: 'Konsole' },
       { id: 'inside', label: 'Einblick' },

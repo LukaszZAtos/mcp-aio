@@ -11,6 +11,7 @@ import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserUk } from './install-chooser-uk'
 import { codeIntelligenceUk } from './code-intelligence-uk'
+import { memorySearchUk } from './memory-search-uk'
 import { uk as baseCopy } from '../uk'
 
 const fmt = (value: number, digits = 0) =>
@@ -2189,4 +2190,5 @@ export const lazyUk: LazyCopy = {
       `Знімок: v${version} · ${tools} інструментів у ${groups} групах · ${suites} наборів · ${hosts} хостів · ${profiles} профілів.`,
   },
   codeIntelligence: codeIntelligenceUk,
+  memorySearch: memorySearchUk,
 }
