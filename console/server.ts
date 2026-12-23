@@ -41,6 +41,12 @@ import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-me
 import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-audit.js'
 import { auditWorkspaceLicenses } from './agent-env-mcp-server/src/lib/license-audit.js'
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
+import {
+  getMcpPreset,
+  inspectPresetSecrets,
+  prepareOrInstallPreset,
+  searchMcpCatalog,
+} from './agent-env-mcp-server/src/lib/mcp-catalog.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   EvalReceiptStore,
@@ -17028,6 +17034,54 @@ export async function createMcpAioApp(
       : req.body
     const verification = verifyEvalReceipt(raw)
     sendRedactedJson(res, 200, verification)
+  })
+
+  app.get('/api/mcp-catalog', requireScope('memory:read'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const query = typeof req.query.q === 'string' ? req.query.q : undefined
+    const category = typeof req.query.category === 'string' ? req.query.category : undefined
+    const transport = typeof req.query.transport === 'string' ? req.query.transport : undefined
+    const parsedLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 50
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(parsedLimit, 100)) : 50
+    sendRedactedJson(res, 200, { ok: true, ...searchMcpCatalog({ query, category, transport, limit }) })
+  })
+
+  app.get('/api/mcp-catalog/:presetId', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const preset = getMcpPreset(req.params.presetId!)
+    if (!preset) {
+      sendRedactedJson(res, 404, { ok: false, error: 'mcp-preset-not-found' })
+      return
+    }
+    const secretStatus = await inspectPresetSecrets(preset, stores.secrets)
+    sendRedactedJson(res, 200, { ok: true, preset, secretStatus })
+  })
+
+  app.post('/api/mcp-catalog/:presetId/install', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      name: z.string().min(1).max(80).optional(),
+      urlOverride: z.string().url().max(300).optional(),
+      secretOverrides: z.record(z.string(), z.string()).optional(),
+      dryRun: z.boolean().optional().default(true),
+      enabled: z.boolean().optional().default(false),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-mcp-preset-install-request' })
+      return
+    }
+    const result = await prepareOrInstallPreset({
+      presetId: req.params.presetId!,
+      ...parsed.data,
+      secrets: stores.secrets,
+      bridge: stores.bridge,
+    })
+    if (!result.ok) {
+      sendRedactedJson(res, result.statusCode, result)
+      return
+    }
+    sendRedactedJson(res, result.dryRun ? 200 : 201, result)
   })
 
   registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })
