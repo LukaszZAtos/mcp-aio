@@ -58,7 +58,8 @@ Użytkownik pisze „Zaktualizuj Claude Code”. Agent ustala, na którym komput
 ### Pierwszy sprint
 
 - [ ] Integracje: polecenie diagnostyczne porównujące projekt, rewizję i narzędzia widoczne na obu końcach połączenia. Wynik ma być czytelny także bez konsoli.
-- [ ] QA: wersjonowany zestaw 60 zadań, osobna grupa prób odmowy i raport bazowy dla obu klientów.
+- [x] QA — [60 zadań, 6 prób odmowy i walidator wyników](../evaluations/v1/README.md).
+- [ ] QA — przygotować migawki testowe i zebrać raport bazowy dla obu klientów.
 - [ ] Katalog: kontrakt wspólnego identyfikatora wersji oraz test, w którym dwa źródła oferują tę samą nazwę z inną zawartością.
 - [ ] Konsola: widok ostatniej próby z przyczyną błędu i jedną konkretną czynnością naprawczą. Sprawdzenie na pustym katalogu, odciętej sieci i wygasłym dostępie.
 
