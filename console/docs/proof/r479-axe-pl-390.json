@@ -1,8 +1,8 @@
 {
   "lang": "pl",
   "width": 390,
-  "url": "http://127.0.0.1:33545/?lang=pl",
-  "generatedAt": "2026-12-23T14:30:24.282Z",
+  "url": "http://127.0.0.1:42415/?lang=pl",
+  "generatedAt": "2026-12-23T15:29:45.574Z",
   "browser": "Chromium headless shell (Playwright 1.56.1)",
   "axe": {
     "name": "axe-core",
@@ -1181,31 +1181,6 @@
               "id": "color-contrast",
               "data": {
                 "contrastRatio": 0,
-                "fontSize": "13.5pt (18px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"min-w-0 flex-1 break-words t-body text-fg [overflow-wrap:anywhere]\">Środowisko</span>",
-          "target": [
-            "details[data-tool-group=\"environment\"] > .rounded-sm.list-none.\\[\\&\\:\\:-webkit-details-marker\\]\\:hidden > .flex-1.t-body.\\[overflow-wrap\\:anywhere\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
                 "fontSize": "11.3pt (15px)",
                 "fontWeight": "normal",
                 "messageKey": "bgOverlap",
@@ -1219,11 +1194,36 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"shrink-0 t-mono tabular-nums text-brand-text\">3 narzędzia</span>",
+          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Cele</span>",
           "target": [
-            "details[data-tool-group=\"environment\"] > .rounded-sm.list-none.\\[\\&\\:\\:-webkit-details-marker\\]\\:hidden > .tabular-nums.shrink-0.text-brand-text"
+            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(8) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "shortTextContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [],
+              "impact": "serious",
+              "message": "Element content is too short to determine if it is actual text content"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">8</span>",
+          "target": [
+            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(8) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element content is too short to determine if it is actual text content"
         },
         {
           "any": [
@@ -3940,7 +3940,7 @@
   "testRunner": {
     "name": "axe"
   },
-  "timestamp": "2026-12-23T14:30:21.648Z",
+  "timestamp": "2026-12-23T15:29:42.295Z",
   "frames": [
     {
       "index": 1,
@@ -3957,7 +3957,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:21.970Z"
+      "timestamp": "2026-12-23T15:29:42.679Z"
     },
     {
       "index": 2,
@@ -3974,7 +3974,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:22.168Z"
+      "timestamp": "2026-12-23T15:29:42.862Z"
     },
     {
       "index": 3,
@@ -3991,7 +3991,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:22.434Z"
+      "timestamp": "2026-12-23T15:29:43.094Z"
     },
     {
       "index": 4,
@@ -4008,7 +4008,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:22.679Z"
+      "timestamp": "2026-12-23T15:29:43.452Z"
     },
     {
       "index": 5,
@@ -4025,7 +4025,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:22.907Z"
+      "timestamp": "2026-12-23T15:29:43.794Z"
     },
     {
       "index": 6,
@@ -4042,7 +4042,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:23.196Z"
+      "timestamp": "2026-12-23T15:29:44.145Z"
     },
     {
       "index": 7,
@@ -4059,7 +4059,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:23.511Z"
+      "timestamp": "2026-12-23T15:29:44.503Z"
     },
     {
       "index": 8,
@@ -4076,7 +4076,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:23.778Z"
+      "timestamp": "2026-12-23T15:29:44.934Z"
     },
     {
       "index": 9,
@@ -4195,7 +4195,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:23.986Z"
+      "timestamp": "2026-12-23T15:29:45.240Z"
     },
     {
       "index": 10,
@@ -4212,11 +4212,11 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:30:24.256Z"
+      "timestamp": "2026-12-23T15:29:45.523Z"
     }
   ],
   "summary": {
-    "elapsedMs": 31054,
+    "elapsedMs": 32266,
     "mainViolations": {
       "critical": 0,
       "serious": 0,

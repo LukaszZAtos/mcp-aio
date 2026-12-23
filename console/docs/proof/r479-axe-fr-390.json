@@ -1,8 +1,8 @@
 {
   "lang": "fr",
   "width": 390,
-  "url": "http://127.0.0.1:42649/?lang=fr",
-  "generatedAt": "2026-12-23T14:29:54.320Z",
+  "url": "http://127.0.0.1:45937/?lang=fr",
+  "generatedAt": "2026-12-23T15:29:42.112Z",
   "browser": "Chromium headless shell (Playwright 1.56.1)",
   "axe": {
     "name": "axe-core",
@@ -4004,7 +4004,7 @@
   "testRunner": {
     "name": "axe"
   },
-  "timestamp": "2026-12-23T14:29:49.498Z",
+  "timestamp": "2026-12-23T15:29:38.956Z",
   "frames": [
     {
       "index": 1,
@@ -4021,7 +4021,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:50.217Z"
+      "timestamp": "2026-12-23T15:29:39.377Z"
     },
     {
       "index": 2,
@@ -4038,7 +4038,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:50.632Z"
+      "timestamp": "2026-12-23T15:29:39.786Z"
     },
     {
       "index": 3,
@@ -4055,7 +4055,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:51.157Z"
+      "timestamp": "2026-12-23T15:29:40.032Z"
     },
     {
       "index": 4,
@@ -4072,7 +4072,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:52.547Z"
+      "timestamp": "2026-12-23T15:29:40.386Z"
     },
     {
       "index": 5,
@@ -4089,7 +4089,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:52.810Z"
+      "timestamp": "2026-12-23T15:29:40.640Z"
     },
     {
       "index": 6,
@@ -4106,7 +4106,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:53.120Z"
+      "timestamp": "2026-12-23T15:29:40.887Z"
     },
     {
       "index": 7,
@@ -4123,7 +4123,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:53.540Z"
+      "timestamp": "2026-12-23T15:29:41.158Z"
     },
     {
       "index": 8,
@@ -4140,7 +4140,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:53.798Z"
+      "timestamp": "2026-12-23T15:29:41.496Z"
     },
     {
       "index": 9,
@@ -4259,7 +4259,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:54.007Z"
+      "timestamp": "2026-12-23T15:29:41.817Z"
     },
     {
       "index": 10,
@@ -4276,11 +4276,11 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:54.233Z"
+      "timestamp": "2026-12-23T15:29:42.075Z"
     }
   ],
   "summary": {
-    "elapsedMs": 36068,
+    "elapsedMs": 32332,
     "mainViolations": {
       "critical": 0,
       "serious": 0,

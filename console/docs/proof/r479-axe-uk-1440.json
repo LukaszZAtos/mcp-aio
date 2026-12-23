@@ -1,8 +1,8 @@
 {
   "lang": "uk",
   "width": 1440,
-  "url": "http://127.0.0.1:37377/?lang=uk",
-  "generatedAt": "2026-12-23T14:27:29.502Z",
+  "url": "http://127.0.0.1:44035/?lang=uk",
+  "generatedAt": "2026-12-23T15:28:34.416Z",
   "browser": "Chromium headless shell (Playwright 1.56.1)",
   "axe": {
     "name": "axe-core",
@@ -103,12 +103,18 @@
               "id": "color-contrast",
               "data": {
                 "contrastRatio": 0,
-                "fontSize": "22.5pt (30px)",
+                "fontSize": "13.5pt (18px)",
                 "fontWeight": "normal",
                 "messageKey": "imgNode",
-                "expectedContrastRatio": "3:1"
+                "expectedContrastRatio": "4.5:1"
               },
               "relatedNodes": [
+                {
+                  "html": "<header class=\"sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl\">",
+                  "target": [
+                    "header"
+                  ]
+                },
                 {
                   "html": "<svg role=\"img\" aria-labelledby=\"fan-title fan-desc\" viewBox=\"0 0 720 514\" class=\"block h-auto w-full\">",
                   "target": [
@@ -123,11 +129,302 @@
           "all": [],
           "none": [],
           "impact": "serious",
+          "html": "<span class=\"hidden min-[360px]:inline\">MCP-AIO</span>",
+          "target": [
+            ".h-\\[76px\\] > .font-display.tracking-\\[-0\\.02em\\][href=\"/\"] > .min-\\[360px\\]\\:inline.hidden"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<header class=\"sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl\">",
+                  "target": [
+                    "header"
+                  ]
+                },
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"fan-title fan-desc\" viewBox=\"0 0 720 514\" class=\"block h-auto w-full\">",
+                  "target": [
+                    "svg[aria-labelledby=\"fan-title fan-desc\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<span class=\"relative\">Старт за 2 хв<span aria-hidden=\"true\" class=\"absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity opacity-0\"></span></span>",
+          "target": [
+            "a[href$=\"/#start\"] > .relative"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<header class=\"sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl\">",
+                  "target": [
+                    "header"
+                  ]
+                },
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"fan-title fan-desc\" viewBox=\"0 0 720 514\" class=\"block h-auto w-full\">",
+                  "target": [
+                    "svg[aria-labelledby=\"fan-title fan-desc\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<span class=\"relative\">Чому це вигідно<span aria-hidden=\"true\" class=\"absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity opacity-0\"></span></span>",
+          "target": [
+            ".rounded-lg.px-1[href$=\"/#savings\"] > .relative"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<header class=\"sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl\">",
+                  "target": [
+                    "header"
+                  ]
+                },
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"fan-title fan-desc\" viewBox=\"0 0 720 514\" class=\"block h-auto w-full\">",
+                  "target": [
+                    "svg[aria-labelledby=\"fan-title fan-desc\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<span class=\"relative\">Каталог<span aria-hidden=\"true\" class=\"absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity opacity-100\"></span></span>",
+          "target": [
+            "a[aria-current=\"location\"] > .relative"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<header class=\"sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl\">",
+                  "target": [
+                    "header"
+                  ]
+                },
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"fan-title fan-desc\" viewBox=\"0 0 720 514\" class=\"block h-auto w-full\">",
+                  "target": [
+                    "svg[aria-labelledby=\"fan-title fan-desc\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<span class=\"relative\">Пам'ять<span aria-hidden=\"true\" class=\"absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity opacity-0\"></span></span>",
+          "target": [
+            "a[href$=\"/#memory-search\"] > .relative"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<header class=\"sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl\">",
+                  "target": [
+                    "header"
+                  ]
+                },
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"fan-title fan-desc\" viewBox=\"0 0 720 514\" class=\"block h-auto w-full\">",
+                  "target": [
+                    "svg[aria-labelledby=\"fan-title fan-desc\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<span class=\"relative\">Нове<span aria-hidden=\"true\" class=\"absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity opacity-0\"></span></span>",
+          "target": [
+            "a[href$=\"/#new-features\"] > .relative"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<header class=\"sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl\">",
+                  "target": [
+                    "header"
+                  ]
+                },
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"fan-title fan-desc\" viewBox=\"0 0 720 514\" class=\"block h-auto w-full\">",
+                  "target": [
+                    "svg[aria-labelledby=\"fan-title fan-desc\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<span class=\"relative\">Безпека<span aria-hidden=\"true\" class=\"absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity opacity-0\"></span></span>",
+          "target": [
+            ".rounded-lg.px-1[href$=\"/#security\"] > .relative"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<header class=\"sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl\">",
+                  "target": [
+                    "header"
+                  ]
+                },
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"fan-title fan-desc\" viewBox=\"0 0 720 514\" class=\"block h-auto w-full\">",
+                  "target": [
+                    "svg[aria-labelledby=\"fan-title fan-desc\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<span class=\"relative\">Консоль<span aria-hidden=\"true\" class=\"absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity opacity-0\"></span></span>",
+          "target": [
+            ".rounded-lg.px-1[href$=\"/#console\"] > .relative"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "22.5pt (30px)",
+                "fontWeight": "normal",
+                "messageKey": "bgOverlap",
+                "expectedContrastRatio": "3:1"
+              },
+              "relatedNodes": [],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because it is overlapped by another element"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
           "html": "<text x=\"46\" y=\"43\" fill=\"var(--color-fg)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"30\" style=\"opacity: 1; transition: opacity 420ms ease-out 260ms;\">gateway</text>",
           "target": [
             "text[y=\"43\"]"
           ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
         {
           "any": [
@@ -1053,56 +1350,6 @@
               "id": "color-contrast",
               "data": {
                 "contrastRatio": 0,
-                "fontSize": "12.8pt (17px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<p class=\"t-body-sm font-semibold text-fg\">Помилки містять підказку</p>",
-          "target": [
-            ".lg\\:col-span-7 > ul > .border-b.py-2\\.5.border-line:nth-child(2) > .font-semibold.text-fg.t-body-sm"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "12.8pt (17px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<p class=\"mt-0.5 t-body-sm leading-[1.4] text-muted\">Кожна помилка зберігає свій код і додає підказку з кроком виправлення; перевірка схеми називає поле, тип і дозволені значення.</p>",
-          "target": [
-            ".lg\\:col-span-7 > ul > .border-b.py-2\\.5.border-line:nth-child(2) > .mt-0\\.5.leading-\\[1\\.4\\].text-muted"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
                 "fontSize": "23.3pt (31px)",
                 "fontWeight": "normal",
                 "messageKey": "imgNode",
@@ -1224,56 +1471,6 @@
             ".mt-4:nth-child(4) > .h-auto[viewBox=\"0 0 720 132\"][role=\"img\"] > g:nth-child(4) > text[y=\"90\"][x=\"700\"][text-anchor=\"end\"]"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<p class=\"mt-2 t-mono leading-[1.4] text-faint\">оцінені токени, ceil(символи / 4) · джерело · console/docs/proof-agent-ux/results.md · results.json · 15 груд. 2026</p>",
-          "target": [
-            ".mt-12.pt-10.gap-y-8 > .lg\\:col-span-5 > .mt-2.text-faint.leading-\\[1\\.4\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "12.8pt (17px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<th scope=\"row\" class=\"py-2 pr-2 text-left font-normal t-body-sm text-muted\">Виміряно інструментів читання/списків</th>",
-          "target": [
-            ".mt-12.pt-10.gap-y-8 > .lg\\:col-span-5 > table > tbody > tr:nth-child(1) > .text-left.pr-2[scope=\"row\"]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
         {
           "any": [
@@ -5622,7 +5819,7 @@
   "testRunner": {
     "name": "axe"
   },
-  "timestamp": "2026-12-23T14:27:25.869Z",
+  "timestamp": "2026-12-23T15:28:30.464Z",
   "frames": [
     {
       "index": 1,
@@ -5639,7 +5836,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:26.458Z"
+      "timestamp": "2026-12-23T15:28:31.146Z"
     },
     {
       "index": 2,
@@ -5656,7 +5853,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:26.767Z"
+      "timestamp": "2026-12-23T15:28:31.599Z"
     },
     {
       "index": 3,
@@ -5673,7 +5870,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:27.126Z"
+      "timestamp": "2026-12-23T15:28:32.031Z"
     },
     {
       "index": 4,
@@ -5690,7 +5887,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:27.534Z"
+      "timestamp": "2026-12-23T15:28:32.370Z"
     },
     {
       "index": 5,
@@ -5707,7 +5904,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:27.850Z"
+      "timestamp": "2026-12-23T15:28:32.713Z"
     },
     {
       "index": 6,
@@ -5724,7 +5921,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:28.260Z"
+      "timestamp": "2026-12-23T15:28:32.986Z"
     },
     {
       "index": 7,
@@ -5741,7 +5938,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:28.655Z"
+      "timestamp": "2026-12-23T15:28:33.540Z"
     },
     {
       "index": 8,
@@ -5758,7 +5955,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:28.988Z"
+      "timestamp": "2026-12-23T15:28:33.890Z"
     },
     {
       "index": 9,
@@ -5824,7 +6021,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:29.218Z"
+      "timestamp": "2026-12-23T15:28:34.098Z"
     },
     {
       "index": 10,
@@ -5841,11 +6038,11 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:29.445Z"
+      "timestamp": "2026-12-23T15:28:34.347Z"
     }
   ],
   "summary": {
-    "elapsedMs": 35310,
+    "elapsedMs": 38671,
     "mainViolations": {
       "critical": 0,
       "serious": 0,
@@ -5876,7 +6073,7 @@
       "moderate": 0,
       "minor": 0,
       "total": 1,
-      "nodes": 196
+      "nodes": 200
     },
     "framesAudited": 10
   }

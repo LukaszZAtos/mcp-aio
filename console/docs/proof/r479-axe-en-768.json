@@ -1,8 +1,8 @@
 {
   "lang": "en",
   "width": 768,
-  "url": "http://127.0.0.1:45209/?lang=en",
-  "generatedAt": "2026-12-23T14:22:40.717Z",
+  "url": "http://127.0.0.1:44469/?lang=en",
+  "generatedAt": "2026-12-23T15:29:12.434Z",
   "browser": "Chromium headless shell (Playwright 1.56.1)",
   "axe": {
     "name": "axe-core",
@@ -1174,206 +1174,6 @@
             ".mt-4:nth-child(4) > .h-auto[viewBox=\"0 0 720 132\"][role=\"img\"] > g:nth-child(4) > text[y=\"90\"][x=\"700\"][text-anchor=\"end\"]"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">MCP bridge</span>",
-          "target": [
-            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(9) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "shortTextContent",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element content is too short to determine if it is actual text content"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">8</span>",
-          "target": [
-            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(9) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element content is too short to determine if it is actual text content"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Automations</span>",
-          "target": [
-            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(10) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "shortTextContent",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element content is too short to determine if it is actual text content"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">7</span>",
-          "target": [
-            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(10) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element content is too short to determine if it is actual text content"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Test</span>",
-          "target": [
-            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(9) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "shortTextContent",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element content is too short to determine if it is actual text content"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">4</span>",
-          "target": [
-            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(9) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element content is too short to determine if it is actual text content"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Agent self</span>",
-          "target": [
-            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(10) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "shortTextContent",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element content is too short to determine if it is actual text content"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">3</span>",
-          "target": [
-            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(10) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element content is too short to determine if it is actual text content"
         },
         {
           "any": [
@@ -5690,7 +5490,7 @@
   "testRunner": {
     "name": "axe"
   },
-  "timestamp": "2026-12-23T14:22:38.907Z",
+  "timestamp": "2026-12-23T15:29:08.453Z",
   "frames": [
     {
       "index": 1,
@@ -5707,7 +5507,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:39.226Z"
+      "timestamp": "2026-12-23T15:29:09.270Z"
     },
     {
       "index": 2,
@@ -5724,7 +5524,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:39.362Z"
+      "timestamp": "2026-12-23T15:29:09.747Z"
     },
     {
       "index": 3,
@@ -5741,7 +5541,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:39.534Z"
+      "timestamp": "2026-12-23T15:29:10.236Z"
     },
     {
       "index": 4,
@@ -5758,7 +5558,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:39.686Z"
+      "timestamp": "2026-12-23T15:29:10.605Z"
     },
     {
       "index": 5,
@@ -5775,7 +5575,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:39.830Z"
+      "timestamp": "2026-12-23T15:29:10.899Z"
     },
     {
       "index": 6,
@@ -5792,7 +5592,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:39.997Z"
+      "timestamp": "2026-12-23T15:29:11.278Z"
     },
     {
       "index": 7,
@@ -5809,7 +5609,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:40.193Z"
+      "timestamp": "2026-12-23T15:29:11.521Z"
     },
     {
       "index": 8,
@@ -5826,7 +5626,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:40.362Z"
+      "timestamp": "2026-12-23T15:29:11.790Z"
     },
     {
       "index": 9,
@@ -5945,7 +5745,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:40.519Z"
+      "timestamp": "2026-12-23T15:29:12.193Z"
     },
     {
       "index": 10,
@@ -5962,11 +5762,11 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:22:40.692Z"
+      "timestamp": "2026-12-23T15:29:12.399Z"
     }
   ],
   "summary": {
-    "elapsedMs": 26732,
+    "elapsedMs": 37273,
     "mainViolations": {
       "critical": 0,
       "serious": 0,
@@ -5997,7 +5797,7 @@
       "moderate": 0,
       "minor": 0,
       "total": 1,
-      "nodes": 199
+      "nodes": 191
     },
     "framesAudited": 10
   }

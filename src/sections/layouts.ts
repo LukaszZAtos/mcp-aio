@@ -61,7 +61,7 @@ export const SECTIONS: SectionSpec[] = [
   s('catalog-search', 'CatalogSearch', 'table', 'mid', 'Lazy tool, group and profile search.'),
   s('knowledge', 'Knowledge', 'figure', 'mid', 'Memory, skills, handovers and search bench.'),
   s('memory-search', 'MemorySearch', 'duo', 'tall', 'Memory tools, search, recall without exact words, profile isolation, limits and recall gate.'),
-  s('new-features', 'NewFeatures', 'duo', 'tall', 'December server changes: FTS5 RAG sidecar, OSV advisories, extra workspace roots, approval.expired and chat webhooks, skill tree in resources/list, evaluations v1, console workspace check, compiler/linter diagnostics, document conversion and RAG indexing, research feeds, Docker/Compose inspector and skills from public Git repositories.'),
+  s('new-features', 'NewFeatures', 'duo', 'tall', 'December server changes: FTS5 RAG sidecar, OSV advisories, extra workspace roots, approval.expired and chat webhooks, skill tree in resources/list, evaluations v1, console workspace check, compiler/linter diagnostics, document conversion and RAG indexing, research feeds, Docker/Compose inspector, skills from public Git repositories, package registry lookup and dependency audit, config/CI validation with JSONL/SVG conversion, service status checks with a workspace doctor and bundled playbooks in skill_read.'),
   s('ai', 'Ai', 'duo', 'short', 'Providers and five keyless calls.'),
   s('hosting', 'Hosting', 'list', 'mid', 'Docker, Pages and audit bundle.'),
   s('security', 'Control', 'split-reverse', 'tall', 'Fleet and six rules.'),

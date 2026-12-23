@@ -1,8 +1,8 @@
 {
   "lang": "pl",
   "width": 768,
-  "url": "http://127.0.0.1:33545/?lang=pl",
-  "generatedAt": "2026-12-23T14:29:53.190Z",
+  "url": "http://127.0.0.1:42415/?lang=pl",
+  "generatedAt": "2026-12-23T15:29:13.294Z",
   "browser": "Chromium headless shell (Playwright 1.56.1)",
   "axe": {
     "name": "axe-core",
@@ -97,44 +97,6 @@
       "help": "Elements must meet minimum color contrast ratio thresholds",
       "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
       "nodes": [
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "13.5pt (18px)",
-                "fontWeight": "normal",
-                "messageKey": "elmPartiallyObscured",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [
-                {
-                  "html": "<header class=\"sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl\">",
-                  "target": [
-                    "header"
-                  ]
-                },
-                {
-                  "html": "<button type=\"button\" aria-pressed=\"false\" title=\"RAG, graf wiedzy, sieć, HTTP, podpowiedzi i źródła, tylko do odczytu.\" class=\"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 t-mono transition-colors border-line-strong bg-raised text-muted hover:text-fg\">",
-                  "target": [
-                    "div[aria-label=\"Filtruj według profilu klienta\"] > .px-2\\.5.py-1:nth-child(6)"
-                  ]
-                }
-              ],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it's partially obscured by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span class=\"hidden min-[360px]:inline\">MCP-AIO</span>",
-          "target": [
-            ".h-\\[76px\\] > .font-display.tracking-\\[-0\\.02em\\][href=\"/\"] > .min-\\[360px\\]\\:inline.hidden"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it's partially obscured by another element"
-        },
         {
           "any": [
             {
@@ -442,181 +404,6 @@
           "html": "<text x=\"486\" y=\"333\" fill=\"var(--color-faint)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"30\">jeden folder</text>",
           "target": [
             "text[y=\"333\"]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<button type=\"button\" aria-pressed=\"false\" title=\"RAG, graf wiedzy, sieć, HTTP, podpowiedzi i źródła, tylko do odczytu.\" class=\"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 t-mono transition-colors border-line-strong bg-raised text-muted hover:text-fg\">",
-          "target": [
-            "div[aria-label=\"Filtruj według profilu klienta\"] > .px-2\\.5.py-1:nth-child(6)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span>14</span>",
-          "target": [
-            "div[aria-label=\"Filtruj według profilu klienta\"] > .px-2\\.5.py-1:nth-child(6) > span"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<button type=\"button\" aria-pressed=\"false\" title=\"Ślady, budżet, przepływy pracy, automatyzacje, SQLite i most MCP.\" class=\"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 t-mono transition-colors border-line-strong bg-raised text-muted hover:text-fg\">",
-          "target": [
-            "div[aria-label=\"Filtruj według profilu klienta\"] > .px-2\\.5.py-1:nth-child(7)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span>24</span>",
-          "target": [
-            "div[aria-label=\"Filtruj według profilu klienta\"] > .px-2\\.5.py-1:nth-child(7) > span"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<button type=\"button\" aria-pressed=\"false\" title=\"Każda grupa w rejestrze, bez żadnego filtra.\" class=\"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 t-mono transition-colors border-line-strong bg-raised text-muted hover:text-fg\">Pełny<span>52</span></button>",
-          "target": [
-            "div[aria-label=\"Filtruj według profilu klienta\"] > .px-2\\.5.py-1:nth-child(8)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<span>52</span>",
-          "target": [
-            "div[aria-label=\"Filtruj według profilu klienta\"] > .px-2\\.5.py-1:nth-child(8) > span"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<p aria-live=\"polite\" class=\"t-mono text-faint\">52 z 52 grup · 395 pozycji grup</p>",
-          "target": [
-            ".col-span-12.gap-2.justify-between > .text-faint[aria-live=\"polite\"]"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
@@ -1266,31 +1053,24 @@
               "id": "color-contrast",
               "data": {
                 "contrastRatio": 0,
-                "fontSize": "23.3pt (31px)",
+                "fontSize": "11.3pt (15px)",
                 "fontWeight": "normal",
-                "messageKey": "imgNode",
-                "expectedContrastRatio": "3:1"
+                "messageKey": "bgOverlap",
+                "expectedContrastRatio": "4.5:1"
               },
-              "relatedNodes": [
-                {
-                  "html": "<svg role=\"img\" aria-labelledby=\"results-tokens-chart results-tokens-chart-desc\" viewBox=\"0 0 720 132\" class=\"block h-auto w-full\">",
-                  "target": [
-                    ".mt-4:nth-child(4) > .h-auto[viewBox=\"0 0 720 132\"][role=\"img\"]"
-                  ]
-                }
-              ],
+              "relatedNodes": [],
               "impact": "serious",
-              "message": "Element's background color could not be determined because element contains an image node"
+              "message": "Element's background color could not be determined because it is overlapped by another element"
             }
           ],
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"0\" y=\"32\" fill=\"var(--color-fg)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\">Pełny</text>",
+          "html": "<p class=\"mt-1 t-mono text-faint\">21&nbsp;707 → 6&nbsp;283 tokenów w 11 narzędziach odczytu/listy.</p>",
           "target": [
-            ".mt-4:nth-child(4) > .h-auto[viewBox=\"0 0 720 132\"][role=\"img\"] > g:nth-child(3) > text[y=\"32\"][x=\"0\"][fill=\"var(--color-fg)\"]"
+            ".mt-12.pt-10.gap-y-8 > .lg\\:col-span-5 > .mt-1.text-faint"
           ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
         {
           "any": [
@@ -1300,19 +1080,37 @@
                 "contrastRatio": 0,
                 "fontSize": "23.3pt (31px)",
                 "fontWeight": "normal",
-                "messageKey": "imgNode",
+                "messageKey": "bgOverlap",
                 "expectedContrastRatio": "3:1"
               },
-              "relatedNodes": [
-                {
-                  "html": "<svg role=\"img\" aria-labelledby=\"results-tokens-chart results-tokens-chart-desc\" viewBox=\"0 0 720 132\" class=\"block h-auto w-full\">",
-                  "target": [
-                    ".mt-4:nth-child(4) > .h-auto[viewBox=\"0 0 720 132\"][role=\"img\"]"
-                  ]
-                }
-              ],
+              "relatedNodes": [],
               "impact": "serious",
-              "message": "Element's background color could not be determined because element contains an image node"
+              "message": "Element's background color could not be determined because it is overlapped by another element"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<text x=\"0\" y=\"32\" fill=\"var(--color-fg)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\">Pełny</text>",
+          "target": [
+            ".mt-4:nth-child(4) > .h-auto[viewBox=\"0 0 720 132\"][role=\"img\"] > g:nth-child(3) > text[y=\"32\"][x=\"0\"][fill=\"var(--color-fg)\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "23.3pt (31px)",
+                "fontWeight": "normal",
+                "messageKey": "bgOverlap",
+                "expectedContrastRatio": "3:1"
+              },
+              "relatedNodes": [],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because it is overlapped by another element"
             }
           ],
           "all": [],
@@ -1322,7 +1120,7 @@
           "target": [
             ".mt-4:nth-child(4) > .h-auto[viewBox=\"0 0 720 132\"][role=\"img\"] > g:nth-child(3) > text[y=\"32\"][x=\"700\"][text-anchor=\"end\"]"
           ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
         {
           "any": [
@@ -5703,7 +5501,7 @@
   "testRunner": {
     "name": "axe"
   },
-  "timestamp": "2026-12-23T14:29:47.953Z",
+  "timestamp": "2026-12-23T15:29:09.930Z",
   "frames": [
     {
       "index": 1,
@@ -5720,7 +5518,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:48.479Z"
+      "timestamp": "2026-12-23T15:29:10.526Z"
     },
     {
       "index": 2,
@@ -5737,7 +5535,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:48.870Z"
+      "timestamp": "2026-12-23T15:29:10.856Z"
     },
     {
       "index": 3,
@@ -5754,7 +5552,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:49.336Z"
+      "timestamp": "2026-12-23T15:29:11.286Z"
     },
     {
       "index": 4,
@@ -5771,7 +5569,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:49.654Z"
+      "timestamp": "2026-12-23T15:29:11.618Z"
     },
     {
       "index": 5,
@@ -5788,7 +5586,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:49.989Z"
+      "timestamp": "2026-12-23T15:29:12.053Z"
     },
     {
       "index": 6,
@@ -5805,7 +5603,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:50.411Z"
+      "timestamp": "2026-12-23T15:29:12.269Z"
     },
     {
       "index": 7,
@@ -5822,7 +5620,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:50.889Z"
+      "timestamp": "2026-12-23T15:29:12.472Z"
     },
     {
       "index": 8,
@@ -5839,7 +5637,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:51.853Z"
+      "timestamp": "2026-12-23T15:29:12.828Z"
     },
     {
       "index": 9,
@@ -5958,7 +5756,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:52.740Z"
+      "timestamp": "2026-12-23T15:29:13.024Z"
     },
     {
       "index": 10,
@@ -5975,11 +5773,11 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:29:53.107Z"
+      "timestamp": "2026-12-23T15:29:13.244Z"
     }
   ],
   "summary": {
-    "elapsedMs": 36127,
+    "elapsedMs": 37343,
     "mainViolations": {
       "critical": 0,
       "serious": 0,
@@ -6010,7 +5808,7 @@
       "moderate": 0,
       "minor": 0,
       "total": 1,
-      "nodes": 199
+      "nodes": 192
     },
     "framesAudited": 10
   }

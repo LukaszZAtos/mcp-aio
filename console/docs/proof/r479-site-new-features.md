@@ -347,3 +347,54 @@ Run on this tree after `git pull --rebase origin main` (rebased onto `b3a8530d`)
   claimed.
 - No live host UI flow was run for this change; checks are the build, gates,
   rendered snapshots, screenshots, width sweep and axe runs above.
+
+## 8. Follow-up 2: package audit, config validation, service status, doctor and bundled playbooks
+
+- Source changes covered on `main` after `a61bec6e`: `b4d8123`
+  (`pkg:` registry lookup, dependency audit and `/api/code/dep-audit`),
+  `6abe3b9` (`/api/code/config-validate` and JSONL/NDJSON/SVG conversion),
+  `b5caadb` (`status:` checks and `/api/code/doctor`), and `9a454de`/PR #8
+  (`skill_read` reads bundled playbooks).
+- Site commits: `c3176d1e` extends `scripts/new-features-data.mjs` and
+  regenerates `src/new-features.generated.json`; `22ab6bc4` adds four cards,
+  six stat tiles and six source links in EN, PL, DE, ES, FR and UK; the
+  proof, `console/CHANGELOG.md` Unreleased entry, layout description and
+  `src/build-id.ts` are updated together with this proof file. No server code,
+  tool, threshold, test, version or budget changed.
+- Generated facts checked by `node scripts/new-features-data.mjs --check` and
+  rendered in all six languages: 5 package ecosystems, registry cap 1 MiB,
+  6 s timeout, description 400 chars, audit limit 20 / max 25, 5 concurrent
+  lookups, 4 s lookup timeout, 5 status values; 13 config rules, 250 files,
+  512 KiB, 200 findings, depth 8, 9 skipped directories, JSONL 200 records
+  and 12 table keys, 200 SVG text nodes; 12 Statuspage aliases, 25 components,
+  15 incidents, doctor score 100 start (0–100), A–F grades, penalties 40/20/15
+  and -10 for missing tests or CI, 15 recommendations, 10 top findings;
+  6 playbooks (`first-run`, `fix-test`, `research-rag`, `deploy`,
+  `triage-pr-issue`, `security-owasp`), `playbook-<id>`, `skill://mcp-aio/`
+  URI, `SKILL.md` and source `builtin`.
+- Snapshot `console/docs/proof/r479-followup2-snapshot.json` has 27 stat
+  tiles, 20 cards and 27 source links in every language; new card order is
+  `pkgAudit`, `configValidate`, `statusDoctor`, `builtinSkills`; the new
+  fact lists are populated. Six full-section screenshots were regenerated
+  and the four new cards were viewed at 1440 (EN, PL) and 390 (PL, UK).
+- Width sweep (`1440`, `768`, `390`, six languages): `docOverflow` 0,
+  `secOverflow` 0, no element outside the viewport, no page errors.
+- Axe 18 runs (6 languages × 3 widths): 0 violations on main document and
+  all 10 iframes; 1 serious incomplete per run (143–200 nodes on main).
+- `npm run build` exit 0; `check-budget` within budget; `npx tsc --noEmit`
+  exit 0; `cd console && npm run lint` exit 0; `MCP_AIO_DIR=. node
+  scripts/check-facts.mjs` passes with 392 tools in 52 groups, 20 hosts,
+  88 suites, 7 profiles at 0.1.75; `node scripts/check-images.mjs` exit 0;
+  `npm run check:release-sync` PASS; `cd console && npm run verify:generated`
+  PASS 22/22; `cd console && npm run security:scan` high=0 medium=122
+  files=442 packages=391; `node agent-env-mcp-server/scripts/verify-docs.mjs`
+  exit 0 (29 files).
+- `npx tsx --test tests/site-*.test.ts tests/dep-audit.test.ts
+  tests/config-validate-and-docs.test.ts tests/status-and-doctor.test.ts`
+  13 pass, 0 fail; `npx tsx tests/playbooks.test.ts` PASS (392 tools, 52
+  groups, 7 profiles, 204 lines of agent-skill).
+- Limits: this follow-up changes the product site only. JSONL/SVG are
+  document-conversion targets, not new RAG formats; the status check has no
+  untrusted-marker or HMAC layer in source and the page claims none. Live
+  registry, status and doctor network calls were not part of this check;
+  only source-derived facts, the static build and browser checks above.

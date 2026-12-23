@@ -1,8 +1,8 @@
 {
   "lang": "uk",
   "width": 768,
-  "url": "http://127.0.0.1:37377/?lang=uk",
-  "generatedAt": "2026-12-23T14:28:01.895Z",
+  "url": "http://127.0.0.1:44035/?lang=uk",
+  "generatedAt": "2026-12-23T15:29:12.966Z",
   "browser": "Chromium headless shell (Playwright 1.56.1)",
   "axe": {
     "name": "axe-core",
@@ -861,6 +861,31 @@
               "id": "color-contrast",
               "data": {
                 "contrastRatio": 0,
+                "fontSize": "12.8pt (17px)",
+                "fontWeight": "normal",
+                "messageKey": "bgOverlap",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because it is overlapped by another element"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<p class=\"mt-1 max-w-[52ch] t-body-sm text-muted\">tool_search на 60 реалістичних командах (30 польською, 30 англійською), виміряно в профілі шлюзу.</p>",
+          "target": [
+            ".lg\\:col-span-5 > .max-w-\\[52ch\\].mt-1.text-muted"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
                 "fontSize": "23.3pt (31px)",
                 "fontWeight": "normal",
                 "messageKey": "imgNode",
@@ -1174,31 +1199,6 @@
             ".mt-4:nth-child(4) > .h-auto[viewBox=\"0 0 720 132\"][role=\"img\"] > g:nth-child(4) > text[y=\"90\"][x=\"700\"][text-anchor=\"end\"]"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
-        },
-        {
-          "any": [
-            {
-              "id": "color-contrast",
-              "data": {
-                "contrastRatio": 0,
-                "fontSize": "11.3pt (15px)",
-                "fontWeight": "normal",
-                "messageKey": "bgOverlap",
-                "expectedContrastRatio": "4.5:1"
-              },
-              "relatedNodes": [],
-              "impact": "serious",
-              "message": "Element's background color could not be determined because it is overlapped by another element"
-            }
-          ],
-          "all": [],
-          "none": [],
-          "impact": "serious",
-          "html": "<p class=\"mt-3 t-mono leading-[1.4] text-faint\">джерело · src/chart-data.ts (generated from console/agent-env-mcp-server/src/tools/env.ts) · 15 груд. 2026</p>",
-          "target": [
-            ".lg\\:col-span-8 > .mt-3.text-faint.leading-\\[1\\.4\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
         {
           "any": [
@@ -5515,7 +5515,7 @@
   "testRunner": {
     "name": "axe"
   },
-  "timestamp": "2026-12-23T14:27:59.039Z",
+  "timestamp": "2026-12-23T15:29:08.123Z",
   "frames": [
     {
       "index": 1,
@@ -5532,7 +5532,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:59.471Z"
+      "timestamp": "2026-12-23T15:29:09.134Z"
     },
     {
       "index": 2,
@@ -5549,7 +5549,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:27:59.732Z"
+      "timestamp": "2026-12-23T15:29:09.584Z"
     },
     {
       "index": 3,
@@ -5566,7 +5566,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:28:00.007Z"
+      "timestamp": "2026-12-23T15:29:10.163Z"
     },
     {
       "index": 4,
@@ -5583,7 +5583,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:28:00.283Z"
+      "timestamp": "2026-12-23T15:29:10.456Z"
     },
     {
       "index": 5,
@@ -5600,7 +5600,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:28:00.557Z"
+      "timestamp": "2026-12-23T15:29:10.667Z"
     },
     {
       "index": 6,
@@ -5617,7 +5617,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:28:00.839Z"
+      "timestamp": "2026-12-23T15:29:11.168Z"
     },
     {
       "index": 7,
@@ -5634,7 +5634,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:28:01.107Z"
+      "timestamp": "2026-12-23T15:29:11.679Z"
     },
     {
       "index": 8,
@@ -5651,7 +5651,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:28:01.315Z"
+      "timestamp": "2026-12-23T15:29:12.128Z"
     },
     {
       "index": 9,
@@ -5770,7 +5770,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:28:01.482Z"
+      "timestamp": "2026-12-23T15:29:12.391Z"
     },
     {
       "index": 10,
@@ -5787,11 +5787,11 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T14:28:01.826Z"
+      "timestamp": "2026-12-23T15:29:12.843Z"
     }
   ],
   "summary": {
-    "elapsedMs": 32366,
+    "elapsedMs": 38518,
     "mainViolations": {
       "critical": 0,
       "serious": 0,
