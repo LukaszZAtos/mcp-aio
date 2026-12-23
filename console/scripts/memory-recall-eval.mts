@@ -176,6 +176,7 @@ async function corpusFiles(): Promise<string[]> {
     if (rel === 'console/docs/proof/r332-memory-recall.md' || rel === 'console/docs/proof/r359-memory-recall.md' || rel === 'console/docs/proof/r392-memory-close.md' || rel === 'console/docs/proof/r398-memory-budget.md' || rel === 'console/docs/proof/r406-vector-memory.md' || rel === 'console/docs/proof/r408-vector-refine.md') return true
     // Screenshot audit JSON is machine capture metadata, not documentation.
     if (rel.startsWith('console/docs/proof/r373-shots/')) return true
+    if (/^console\/docs\/proof\/(?:.*\/)?r\d+-axe-.*\.json$/.test(rel)) return true
     return false
   }
   files.push(...(await walkFiles(join(docsDir, 'proof'), skip)))
