@@ -1,7 +1,7 @@
 /**
  * R11 capability gaps: local document-to-Markdown conversion with Node
- * built-ins only. Supports PDF, DOCX, XLSX, PPTX, HTML, CSV, TSV, JSON and
- * plain text/markdown files.
+ * built-ins only. Supports PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, EML,
+ * ICS, HTML, CSV, TSV, JSON and plain text/markdown files.
  */
 import { inflateRawSync, inflateSync } from 'node:zlib'
 
@@ -371,6 +371,342 @@ function pdfToMarkdown(buffer: Buffer, warnings: string[]): string {
   return text
 }
 
+function odfCellText(xml: string): string {
+  const parts: string[] = []
+  for (const p of xml.matchAll(/<text:(?:p|h)\b[^>]*>([\s\S]*?)<\/text:(?:p|h)>/g)) {
+    const t = stripXmlTags(p[1]!).replace(/\s+/g, ' ').trim()
+    if (t) parts.push(t)
+  }
+  return parts.join('\n')
+}
+
+function odfTableToMarkdown(tableXml: string, maxRows = 500): { rows: string[][]; truncated: boolean } {
+  const rows: string[][] = []
+  let truncated = false
+  for (const rowMatch of tableXml.matchAll(/<table:table-row\b[^>]*>([\s\S]*?)<\/table:table-row>/g)) {
+    if (rows.length >= maxRows) {
+      truncated = true
+      break
+    }
+    const cells: string[] = []
+    const cellRe = /<table:table-cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:table-cell>)/g
+    for (const cellMatch of rowMatch[1]!.matchAll(cellRe)) {
+      const attrs = cellMatch[1] ?? ''
+      const inner = cellMatch[2] ?? ''
+      const repeatRaw = /table:number-columns-repeated=["'](\d+)["']/.exec(attrs)?.[1]
+      const repeat = Math.min(50, Math.max(1, repeatRaw ? Number.parseInt(repeatRaw, 10) : 1))
+      const text = inner ? odfCellText(inner) : ''
+      if (!text && repeat > 20) {
+        // Avoid trailing huge empty repeated cells in ODS sheets.
+        break
+      }
+      for (let r = 0; r < repeat; r += 1) {
+        if (cells.length >= 50) break
+        cells.push(text)
+      }
+    }
+    while (cells.length > 0 && !cells[cells.length - 1]!.trim()) cells.pop()
+    if (cells.some((c) => c.trim().length > 0)) rows.push(cells)
+  }
+  return { rows, truncated }
+}
+
+function odtToMarkdown(buffer: Buffer, warnings: string[]): string {
+  const entries = readZipEntries(buffer)
+  const content = entries.find((entry) => entry.name === 'content.xml')
+  if (!content) throw new Error('ODT archive has no content.xml.')
+  const xml = readZipEntryData(buffer, content, 32 * 1024 * 1024).toString('utf8')
+  const bodyMatch = /<office:text\b[^>]*>([\s\S]*)<\/office:text>/.exec(xml)
+  const body = bodyMatch?.[1] ?? xml
+  const blocks: string[] = []
+  const token = /<table:table\b[^>]*>[\s\S]*?<\/table:table>|<text:h\b[^>]*>[\s\S]*?<\/text:h>|<text:p\b[^>]*>[\s\S]*?<\/text:p>/g
+  for (const match of body.matchAll(token)) {
+    const chunk = match[0]
+    if (chunk.startsWith('<table:table')) {
+      const { rows, truncated } = odfTableToMarkdown(chunk)
+      if (truncated) warnings.push('ODT table was limited to 500 rows.')
+      const tbl = markdownTable(rows)
+      if (tbl) blocks.push(tbl)
+      continue
+    }
+    if (chunk.startsWith('<text:h')) {
+      const levelRaw = /text:outline-level=["'](\d+)["']/.exec(chunk)?.[1]
+      const level = Math.min(6, Math.max(1, levelRaw ? Number.parseInt(levelRaw, 10) : 1))
+      const text = stripXmlTags(chunk).replace(/\s+/g, ' ').trim()
+      if (text) blocks.push(`${'#'.repeat(level)} ${text}`)
+      continue
+    }
+    const text = stripXmlTags(chunk).replace(/\s+/g, ' ').trim()
+    if (text) blocks.push(text)
+  }
+  if (blocks.length === 0) warnings.push('ODT body contained no readable paragraphs.')
+  return blocks.join('\n\n')
+}
+
+function odsToMarkdown(buffer: Buffer, warnings: string[]): string {
+  const entries = readZipEntries(buffer)
+  const content = entries.find((entry) => entry.name === 'content.xml')
+  if (!content) throw new Error('ODS archive has no content.xml.')
+  const xml = readZipEntryData(buffer, content, 32 * 1024 * 1024).toString('utf8')
+  const sections: string[] = []
+  let sheetIdx = 0
+  for (const tblMatch of xml.matchAll(/<table:table\b([^>]*)>([\s\S]*?)<\/table:table>/g)) {
+    sheetIdx += 1
+    const rawName = /table:name=["']([^"']*)["']/.exec(tblMatch[1] ?? '')?.[1] ?? `Sheet ${sheetIdx}`
+    const name = decodeXmlEntities(rawName)
+    const { rows, truncated } = odfTableToMarkdown(tblMatch[0], 500)
+    if (truncated) warnings.push(`Sheet "${name}" was limited to 500 rows.`)
+    const table = markdownTable(rows)
+    sections.push(`## ${name}\n\n${table || '_(empty sheet)_'}`)
+  }
+  if (sections.length === 0) warnings.push('ODS archive contained no tables.')
+  return sections.join('\n\n')
+}
+
+function odpToMarkdown(buffer: Buffer, warnings: string[]): string {
+  const entries = readZipEntries(buffer)
+  const content = entries.find((entry) => entry.name === 'content.xml')
+  if (!content) throw new Error('ODP archive has no content.xml.')
+  const xml = readZipEntryData(buffer, content, 32 * 1024 * 1024).toString('utf8')
+  const sections: string[] = []
+  let slideIdx = 0
+  for (const pageMatch of xml.matchAll(/<draw:page\b([^>]*)>([\s\S]*?)<\/draw:page>/g)) {
+    slideIdx += 1
+    const nameRaw = /draw:name=["']([^"']*)["']/.exec(pageMatch[1] ?? '')?.[1]
+    const label = nameRaw ? ` (${decodeXmlEntities(nameRaw)})` : ''
+    const lines: string[] = []
+    for (const block of pageMatch[2]!.matchAll(/<text:(?:h|p)\b[^>]*>([\s\S]*?)<\/text:(?:h|p)>/g)) {
+      const text = stripXmlTags(block[1]!).replace(/\s+/g, ' ').trim()
+      if (text) lines.push(text)
+    }
+    sections.push(`## Slide ${slideIdx}${label}\n\n${lines.length > 0 ? lines.join('\n\n') : '_(no text)_'}`)
+  }
+  if (sections.length === 0) warnings.push('ODP archive contained no slides.')
+  return sections.join('\n\n')
+}
+
+function normalizeZipPath(baseDir: string, href: string): string {
+  const cleanHref = decodeURIComponent(href.split('#')[0]!.split('?')[0]!).replace(/\\/g, '/')
+  const joined = baseDir && !cleanHref.startsWith('/') ? `${baseDir}/${cleanHref}` : cleanHref.replace(/^\/+/, '')
+  const out: string[] = []
+  for (const part of joined.split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') out.pop()
+    else out.push(part)
+  }
+  return out.join('/')
+}
+
+function epubToMarkdown(buffer: Buffer, warnings: string[]): string {
+  const entries = readZipEntries(buffer)
+  const byName = new Map(entries.map((e) => [e.name, e]))
+  const containerEntry = byName.get('META-INF/container.xml')
+  let opfPath: string | null = null
+  if (containerEntry) {
+    const containerXml = readZipEntryData(buffer, containerEntry, 1024 * 1024).toString('utf8')
+    opfPath = /full-path=["']([^"']+)["']/.exec(containerXml)?.[1] ?? null
+  }
+  if (!opfPath) {
+    const fallbackOpf = entries.find((e) => /\.opf$/i.test(e.name))
+    if (fallbackOpf) {
+      opfPath = fallbackOpf.name
+      warnings.push('EPUB container.xml missing full-path; fell back to first OPF file.')
+    }
+  }
+  if (!opfPath || !byName.has(opfPath)) {
+    throw new Error('EPUB archive has no readable OPF package file.')
+  }
+  const opfDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/')) : ''
+  const opfXml = readZipEntryData(buffer, byName.get(opfPath)!, 4 * 1024 * 1024).toString('utf8')
+  const manifest = new Map<string, string>()
+  for (const item of opfXml.matchAll(/<item\b([^>]*?)\/?>/gi)) {
+    const attrs = item[1] ?? ''
+    const id = /\bid=["']([^"']+)["']/i.exec(attrs)?.[1]
+    const href = /\bhref=["']([^"']+)["']/i.exec(attrs)?.[1]
+    if (id && href) manifest.set(id, href)
+  }
+  const spineHrefs: string[] = []
+  for (const ref of opfXml.matchAll(/<itemref\b([^>]*?)\/?>/gi)) {
+    const idref = /\bidref=["']([^"']+)["']/i.exec(ref[1] ?? '')?.[1]
+    const href = idref ? manifest.get(idref) : undefined
+    if (href) spineHrefs.push(href)
+  }
+  const chapters = spineHrefs.length > 0 ? spineHrefs : [...manifest.values()].filter((h) => /\.(x?html?|htm)$/i.test(h))
+  const maxChapters = 50
+  if (chapters.length > maxChapters) warnings.push(`EPUB was limited to the first ${maxChapters} chapters.`)
+  const sections: string[] = []
+  for (const href of chapters.slice(0, maxChapters)) {
+    const zipPath = normalizeZipPath(opfDir, href)
+    const entry = byName.get(zipPath)
+    if (!entry) continue
+    const html = readZipEntryData(buffer, entry, 8 * 1024 * 1024).toString('utf8')
+    const md = htmlToMarkdown(html).trim()
+    if (md) sections.push(md)
+  }
+  if (sections.length === 0) warnings.push('EPUB contained no readable XHTML chapters.')
+  return sections.join('\n\n---\n\n')
+}
+
+function decodeQuotedPrintable(input: string): string {
+  const unfolded = input.replace(/=\r?\n/g, '')
+  const bytes: number[] = []
+  for (let i = 0; i < unfolded.length; i += 1) {
+    const ch = unfolded[i]!
+    if (ch === '=' && i + 2 < unfolded.length && /^[0-9A-Fa-f]{2}$/.test(unfolded.slice(i + 1, i + 3))) {
+      bytes.push(Number.parseInt(unfolded.slice(i + 1, i + 3), 16))
+      i += 2
+    } else {
+      bytes.push(ch.charCodeAt(0) & 0xff)
+    }
+  }
+  return Buffer.from(bytes).toString('utf8')
+}
+
+function parseMimeHeaders(rawHeaders: string): Map<string, string> {
+  const unfolded = rawHeaders.replace(/\r?\n[ \t]+/g, ' ')
+  const map = new Map<string, string>()
+  for (const line of unfolded.split(/\r?\n/)) {
+    const idx = line.indexOf(':')
+    if (idx <= 0) continue
+    const key = line.slice(0, idx).trim().toLowerCase()
+    const val = line.slice(idx + 1).trim()
+    if (!map.has(key)) map.set(key, val)
+  }
+  return map
+}
+
+function decodeMimeBody(body: string, transferEncoding: string): string {
+  const enc = transferEncoding.trim().toLowerCase()
+  if (enc === 'quoted-printable') return decodeQuotedPrintable(body)
+  if (enc === 'base64') {
+    try {
+      return Buffer.from(body.replace(/\s+/g, ''), 'base64').toString('utf8')
+    } catch {
+      return body
+    }
+  }
+  return body
+}
+
+function extractEmlPart(rawContentType: string, rawEncoding: string, body: string): string {
+  const ct = rawContentType.toLowerCase()
+  const boundaryMatch = /boundary=(?:"([^"]+)"|([^\s;]+))/i.exec(rawContentType)
+  if (ct.includes('multipart/') && boundaryMatch) {
+    const boundary = boundaryMatch[1] ?? boundaryMatch[2]!
+    const parts = body.split(`--${boundary}`).slice(1)
+    let plainText = ''
+    let htmlFallback = ''
+    for (const part of parts) {
+      if (part.trimStart().startsWith('--')) break
+      const trimmed = part.replace(/^\r?\n/, '')
+      const sep = /\r?\n\r?\n/.exec(trimmed)
+      if (!sep) continue
+      const pHeaders = parseMimeHeaders(trimmed.slice(0, sep.index))
+      const pBody = trimmed.slice(sep.index + sep[0].length).replace(/\r?\n$/, '')
+      const pCt = pHeaders.get('content-type') ?? 'text/plain'
+      const pEnc = pHeaders.get('content-transfer-encoding') ?? ''
+      const pCtLower = pCt.toLowerCase()
+      if (pCtLower.includes('multipart/')) {
+        const nested = extractEmlPart(pCt, pEnc, pBody)
+        if (nested && !plainText) plainText = nested
+      } else if (pCtLower.includes('text/plain') && !plainText) {
+        plainText = decodeMimeBody(pBody, pEnc).trim()
+      } else if (pCtLower.includes('text/html') && !htmlFallback) {
+        htmlFallback = htmlToMarkdown(decodeMimeBody(pBody, pEnc)).trim()
+      }
+    }
+    return plainText || htmlFallback
+  }
+  const decoded = decodeMimeBody(body, rawEncoding)
+  return ct.includes('text/html') ? htmlToMarkdown(decoded).trim() : decoded.trim()
+}
+
+function emlToMarkdown(buffer: Buffer, warnings: string[]): string {
+  const raw = buffer.toString('utf8').replace(/^\uFEFF/, '')
+  const sep = /\r?\n\r?\n/.exec(raw)
+  if (!sep) {
+    warnings.push('EML file has no header/body separator; returning raw content.')
+    return raw.trim()
+  }
+  const headers = parseMimeHeaders(raw.slice(0, sep.index))
+  const body = raw.slice(sep.index + sep[0].length)
+  const subject = headers.get('subject') || '(no subject)'
+  const meta: string[] = []
+  if (headers.get('from')) meta.push(`- **From:** ${headers.get('from')}`)
+  if (headers.get('to')) meta.push(`- **To:** ${headers.get('to')}`)
+  if (headers.get('date')) meta.push(`- **Date:** ${headers.get('date')}`)
+  const extracted = extractEmlPart(
+    headers.get('content-type') ?? 'text/plain',
+    headers.get('content-transfer-encoding') ?? '',
+    body,
+  )
+  const out = [`# ${subject}`]
+  if (meta.length > 0) out.push(meta.join('\n'))
+  out.push(extracted || '_(empty body)_')
+  return out.join('\n\n')
+}
+
+function unescapeIcsText(val: string): string {
+  return val
+    .replace(/\\n/gi, '\n')
+    .replace(/\\,/g, ',')
+    .replace(/\\;/g, ';')
+    .replace(/\\\\/g, '\\')
+    .trim()
+}
+
+function icsToMarkdown(buffer: Buffer, warnings: string[]): string {
+  const unfolded = buffer
+    .toString('utf8')
+    .replace(/^\uFEFF/, '')
+    .replace(/\r?\n[ \t]/g, '')
+  const lines = unfolded.split(/\r?\n/)
+  const blocks: string[] = []
+  let kind: 'EVENT' | 'TODO' | null = null
+  let fields = new Map<string, string>()
+  const maxItems = 200
+  let truncated = false
+
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT' || line === 'BEGIN:VTODO') {
+      kind = line === 'BEGIN:VEVENT' ? 'EVENT' : 'TODO'
+      fields = new Map()
+      continue
+    }
+    if (line === 'END:VEVENT' || line === 'END:VTODO') {
+      if (kind) {
+        if (blocks.length >= maxItems) {
+          truncated = true
+        } else {
+          const summary = fields.get('SUMMARY') || `(untitled ${kind.toLowerCase()})`
+          const meta: string[] = [`- **Type:** ${kind}`]
+          if (fields.get('DTSTART')) meta.push(`- **Start:** ${fields.get('DTSTART')}`)
+          if (fields.get('DTEND')) meta.push(`- **End:** ${fields.get('DTEND')}`)
+          if (fields.get('DUE')) meta.push(`- **Due:** ${fields.get('DUE')}`)
+          if (fields.get('LOCATION')) meta.push(`- **Location:** ${fields.get('LOCATION')}`)
+          if (fields.get('STATUS')) meta.push(`- **Status:** ${fields.get('STATUS')}`)
+          const desc = fields.get('DESCRIPTION')
+          const parts = [`## ${summary}`, meta.join('\n')]
+          if (desc) parts.push(desc)
+          blocks.push(parts.join('\n\n'))
+        }
+      }
+      kind = null
+      continue
+    }
+    if (!kind) continue
+    const colonIdx = line.indexOf(':')
+    if (colonIdx <= 0) continue
+    const key = line.slice(0, colonIdx).split(';')[0]!.toUpperCase()
+    const val = unescapeIcsText(line.slice(colonIdx + 1))
+    if (!fields.has(key)) fields.set(key, val)
+  }
+
+  if (truncated) warnings.push(`ICS calendar was limited to the first ${maxItems} items.`)
+  if (blocks.length === 0) warnings.push('ICS file contained no VEVENT or VTODO items.')
+  return blocks.join('\n\n')
+}
+
 export function convertDocument(
   path: string,
   buffer: Buffer,
@@ -394,6 +730,24 @@ export function convertDocument(
   } else if (lower.endsWith('.pptx')) {
     format = 'pptx'
     markdown = pptxToMarkdown(buffer, warnings)
+  } else if (lower.endsWith('.odt')) {
+    format = 'odt'
+    markdown = odtToMarkdown(buffer, warnings)
+  } else if (lower.endsWith('.ods')) {
+    format = 'ods'
+    markdown = odsToMarkdown(buffer, warnings)
+  } else if (lower.endsWith('.odp')) {
+    format = 'odp'
+    markdown = odpToMarkdown(buffer, warnings)
+  } else if (lower.endsWith('.epub')) {
+    format = 'epub'
+    markdown = epubToMarkdown(buffer, warnings)
+  } else if (lower.endsWith('.eml')) {
+    format = 'eml'
+    markdown = emlToMarkdown(buffer, warnings)
+  } else if (lower.endsWith('.ics')) {
+    format = 'ics'
+    markdown = icsToMarkdown(buffer, warnings)
   } else if (lower.endsWith('.html') || lower.endsWith('.htm')) {
     format = 'html'
     markdown = htmlToMarkdown(buffer.toString('utf8'))
