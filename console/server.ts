@@ -26,6 +26,7 @@ import { config as defaultConfig, type Config } from './agent-env-mcp-server/src
 import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
+import { inspectNetworkTarget } from './agent-env-mcp-server/src/lib/net-inspect.js'
 import { fetchWebIntel } from './agent-env-mcp-server/src/lib/research-feeds.js'
 import { discoverMcpRegistryServers } from './agent-env-mcp-server/src/lib/registry-discover.js'
 import { runWebSearch, type WebSearchProvider } from './agent-env-mcp-server/src/lib/web-search.js'
@@ -9035,6 +9036,15 @@ export async function createMcpAioApp(
       allowLocal: stores.config.ssrfAllowLocal,
     })
     sendRedactedJson(res, result.ok ? 200 : 400, neutralizeDiscoveryValue(result, 'web/intel'))
+  })
+
+  app.get('/api/net/inspect', requireScope('traces:read'), async (req, res) => {
+    const target = typeof req.query.target === 'string' ? req.query.target.trim() : ''
+    const result = await inspectNetworkTarget(target, {
+      timeoutMs: Math.min(stores.config.fetchTimeoutMs, 6_000),
+      allowLocal: stores.config.ssrfAllowLocal,
+    })
+    sendRedactedJson(res, result.ok ? 200 : 400, neutralizeDiscoveryValue(result, 'net/inspect'))
   })
 
   app.get('/api/apps/containers', requireScope('traces:read'), async (_req, res) => {

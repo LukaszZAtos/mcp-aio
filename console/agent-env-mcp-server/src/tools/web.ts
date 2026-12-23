@@ -5,6 +5,7 @@ import { extractLinks, extractTitle, htmlToText, normalizeUrl } from '../browser
 import type { Config } from '../config.js'
 import { lookupLibraryDocs, parseDocsSpec } from '../lib/docs-lookup.js'
 import { queryForgeApi } from '../lib/forge-api.js'
+import { inspectNetworkTarget, isNetInspectTarget } from '../lib/net-inspect.js'
 import { verifyPackages } from '../lib/package-verify.js'
 import { discoverMcpRegistryServers } from '../lib/registry-discover.js'
 import { fetchWebIntel, isWebIntelTarget } from '../lib/research-feeds.js'
@@ -92,6 +93,13 @@ export function registerWebTools(server: McpServer, config: Config, secrets?: Se
             allowLocal: config.ssrfAllowLocal,
           })
           return withResultLimit(okJson(intelResult), args.maxChars)
+        }
+        if (isNetInspectTarget(rawTarget)) {
+          const netResult = await inspectNetworkTarget(rawTarget, {
+            timeoutMs: Math.min(config.fetchTimeoutMs, 6_000),
+            allowLocal: config.ssrfAllowLocal,
+          })
+          return withResultLimit(okJson(netResult), args.maxChars)
         }
         const url = normalizeUrl(args.url)
         const fetchPage = () => fetchGuarded(

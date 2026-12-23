@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### SSRF-safe DNS and TLS certificate inspection (`dns:` / `tls:`) and `/api/net/inspect` (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/net-inspect.ts` with zero-dependency public DNS lookups (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`, filtering private/reserved IPs via `isPrivateOrReservedIp`) and pinned-IP TLS certificate inspection (refusing any hostname resolving to a private/reserved IP before opening a socket, returning `authorized`, `protocol`, `cipher`, `subject`, `issuer`, `daysRemaining`, `expired`, `subjectAltNames` and `fingerprint256`). Rejects raw IPs and `.local`/`.internal`/`.localhost`/`.lan`/`.home.arpa` suffixes. Exposed via `web_fetch` (`dns:`, `tls:` inheriting `_untrustedContent`) and authenticated `GET /api/net/inspect?target=...` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/net-inspect.test.ts`.
+
 ### Live GraphQL introspection and OpenAPI spec discovery (`graphql:` / `openapi:`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/api-schema-inspect.ts` with zero-dependency, SSRF-guarded (`fetchGuarded`) live GraphQL introspection (`POST` standard `__schema` query returning formatted query/mutation/subscription fields and non-internal custom types, capped at 100 entries) and OpenAPI/Swagger spec discovery (OpenAPI 3.x / Swagger 2.0 JSON plus lightweight YAML fallback, capped at 150 operations). Dispatched through `research-feeds.ts` so both `web_fetch` (inheriting `_untrustedContent` markers and HMAC provenance) and `GET /api/web/intel?target=...` support `graphql:` and `openapi:` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/api-schema-inspect.test.ts`.
