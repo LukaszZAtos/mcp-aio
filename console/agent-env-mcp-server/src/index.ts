@@ -23,6 +23,7 @@ import { resolveMcpProfileSelection, sanitizeAgentLabel, sanitizeSessionId } fro
 import { startUi } from './ui/server.js'
 import { runPaidConsentCommand } from './paid/cli.js'
 import { runSetupCommand, SETUP_HOSTS } from './setup-installer.js'
+import { installStderrRedaction } from './lib/redact.js'
 
 export interface ServeMcpOptions {
   profile?: string | null
@@ -222,6 +223,7 @@ async function runConsentCommand(args: string[]): Promise<number> {
 }
 
 export async function serveMcp(options?: ServeMcpOptions): Promise<void> {
+  installStderrRedaction()
   const stores = await createUnifiedStores(config)
   const resolved = resolveMcpProfileSelection({
     profile: options?.profile ?? process.env.AGENT_ENV_PROFILE ?? null,
@@ -248,6 +250,7 @@ export async function serveMcp(options?: ServeMcpOptions): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  installStderrRedaction()
   const args = process.argv.slice(2)
   const profileFlag = readFlagValue(args, '--profile')
   const groupsFlag = readFlagValue(args, '--groups')

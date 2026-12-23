@@ -126,10 +126,11 @@ Errors: an unknown id (lists the ids that exist), an ambiguous prefix.`,
     async (args) => {
       try {
         const record = processes.get(args.id)
-        const delta = processes.read(args.id, args.offset, args.limit_chars ?? Math.min(config.maxOutputChars, 20_000))
+        const appliedLimit = args.limit_chars ?? Math.min(config.maxOutputChars, 20_000)
+        const delta = processes.read(args.id, args.offset, appliedLimit)
         const hints: string[] = []
-        if (delta.dropped > 0) hints.push(`${delta.dropped} characters were dropped by the ring buffer before offset ${delta.offset}.`)
-        if (delta.truncated) hints.push(`More output is waiting: call again with offset ${delta.nextOffset}.`)
+        if (delta.dropped > 0) hints.push(`${delta.dropped} characters were dropped by the ring buffer before offset ${delta.offset} (ring cap ${processes.limits.logChars} chars).`)
+        if (delta.truncated) hints.push(`More output is waiting: call again with offset ${delta.nextOffset}. This call is capped at ${delta.capChars} of ${delta.totalChars} total chars.`)
         if (!delta.truncated && delta.stdout.length === 0 && delta.stderr.length === 0) {
           hints.push(
             record.state === 'running'
@@ -150,6 +151,9 @@ Errors: an unknown id (lists the ids that exist), an ambiguous prefix.`,
           truncated: delta.truncated,
           totalChars: delta.totalChars,
           retainedChars: delta.retainedChars,
+          capChars: delta.capChars,
+          realTotalChars: delta.totalChars,
+          returnedChars: delta.stdout.length + delta.stderr.length,
           ...(hints.length > 0 ? { hint: hints.join(' ') } : {}),
         })
       } catch (error) {

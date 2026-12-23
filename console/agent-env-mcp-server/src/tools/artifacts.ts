@@ -103,6 +103,12 @@ export function registerArtifactTools(
           hasMore: res.hasMore,
           nextOffsetLine: res.nextOffsetLine,
           content: res.content,
+          maxChars: res.maxChars,
+          totalChars: res.totalChars,
+          totalBytes: res.totalBytes,
+          returnedChars: res.returnedChars,
+          truncated: res.truncated,
+          lineTruncated: res.lineTruncated,
         })
       } catch (error) {
         return fail(describeError(error))

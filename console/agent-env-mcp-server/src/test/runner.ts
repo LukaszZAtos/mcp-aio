@@ -9,10 +9,13 @@
  */
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { StringDecoder } from 'node:string_decoder'
 import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { redactMessage, redactText } from '../lib/redact.js'
+import { safeHead, safeTail } from '../lib/text-safety.js'
 import { buildScrubbedSandboxEnv } from '../store/sandboxes.js'
 import {
   parseRunnerOutput,
@@ -353,24 +356,33 @@ function runChild(argv: string[], cwd: string, timeoutMs: number, capChars: numb
     let stdout = ''
     let stderr = ''
     let truncated = false
-    const keep = (chunk: Buffer, current: string): string => {
+    const keep = (text: string, current: string): string => {
+      if (!text) return current
       if (current.length >= capChars) {
         truncated = true
         return current
       }
-      const next = current + chunk.toString('utf8')
+      const next = current + text
       if (next.length > capChars) {
         truncated = true
-        return next.slice(0, capChars)
+        return safeHead(next, capChars)
       }
       return next
     }
+    const stdoutDecoder = new StringDecoder('utf8')
+    const stderrDecoder = new StringDecoder('utf8')
 
     child.stdout?.on('data', (chunk: Buffer) => {
-      if (stdout.length < MAX_RAW_OUTPUT) stdout = keep(chunk, stdout)
+      if (stdout.length < MAX_RAW_OUTPUT) stdout = keep(stdoutDecoder.write(chunk), stdout)
+    })
+    child.stdout?.on('end', () => {
+      if (stdout.length < MAX_RAW_OUTPUT) stdout = keep(stdoutDecoder.end(), stdout)
     })
     child.stderr?.on('data', (chunk: Buffer) => {
-      if (stderr.length < MAX_RAW_OUTPUT) stderr = keep(chunk, stderr)
+      if (stderr.length < MAX_RAW_OUTPUT) stderr = keep(stderrDecoder.write(chunk), stderr)
+    })
+    child.stderr?.on('end', () => {
+      if (stderr.length < MAX_RAW_OUTPUT) stderr = keep(stderrDecoder.end(), stderr)
     })
 
     let timedOut = false
@@ -418,7 +430,7 @@ function runChild(argv: string[], cwd: string, timeoutMs: number, capChars: numb
 
 function capTail(text: string, cap: number): string {
   if (text.length <= cap) return text
-  return `... [first ${text.length - cap} chars omitted]\n${text.slice(text.length - cap)}`
+  return `... [first ${text.length - cap} chars omitted; cap ${cap} chars, total ${text.length} chars]\n${safeTail(text, cap)}`
 }
 
 export async function runTests(options: TestRunOptions): Promise<TestRunOutcome> {
@@ -470,7 +482,7 @@ export async function runTests(options: TestRunOptions): Promise<TestRunOutcome>
     reportText ? '' : outcome.stderr,
   )
 
-  const failures = parsed.failures
+  const failures = redactMessage(parsed.failures)
   const summary = parsed.summary
   const ok =
     !outcome.timedOut &&
@@ -478,24 +490,24 @@ export async function runTests(options: TestRunOptions): Promise<TestRunOutcome>
     outcome.exitCode === 0 &&
     (summary ? summary.failed === 0 : true)
 
-  const explanation = buildExplanation({
+  const explanation = redactText(buildExplanation({
     runner,
     ok,
     timedOut: outcome.timedOut,
     timeoutMs,
     exitCode: outcome.exitCode,
     signal: outcome.signal,
-    spawnError: outcome.spawnError,
+    spawnError: outcome.spawnError ? redactText(outcome.spawnError) : outcome.spawnError,
     summary,
     failures,
     filter: options.filter,
     reportSource,
-    stderr: outcome.stderr,
-  })
+    stderr: redactText(outcome.stderr),
+  }))
 
-  const combined = [outcome.stdout, outcome.stderr]
+  const combined = redactText([outcome.stdout, outcome.stderr]
     .filter((part) => part.trim())
-    .join('\n--- stderr ---\n')
+    .join('\n--- stderr ---\n'))
   const output = capTail(combined, options.maxOutputChars)
 
   return {
@@ -504,7 +516,7 @@ export async function runTests(options: TestRunOptions): Promise<TestRunOutcome>
     runner,
     cwd,
     command,
-    displayCommand: command.join(' '),
+    displayCommand: redactText(command.join(' ')),
     exitCode: outcome.exitCode,
     signal: outcome.signal,
     timedOut: outcome.timedOut,
@@ -582,8 +594,8 @@ export async function saveLastRun(dir: string, run: TestRunOutcome): Promise<str
     timedOut: run.timedOut,
     exitCode: run.exitCode,
     summary: run.summary,
-    failures: run.failures.slice(0, MAX_STORED_FAILURES),
-    outputTail: run.output.slice(-4000),
+    failures: redactMessage(run.failures.slice(0, MAX_STORED_FAILURES)),
+    outputTail: redactText(safeTail(run.output, 4000)),
   }
   const temp = `${file}.${process.pid}.tmp`
   await fs.writeFile(temp, `${JSON.stringify(stored, null, 2)}\n`, 'utf8')

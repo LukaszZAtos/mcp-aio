@@ -5,7 +5,8 @@ import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { trimNoticeFor } from '../lib/output-schemas.js'
-import { redactText } from '../lib/redact.js'
+import { redactText, redactToolResultForTool } from '../lib/redact.js'
+import { safeHead, safeTail } from '../lib/text-safety.js'
 import { failCode } from '../lib/result.js'
 import { ArtifactTooLargeError, type ArtifactSpillStore, type ArtifactStoreStats } from './artifacts.js'
 
@@ -529,7 +530,11 @@ export class ContextGuardService {
     artifactId: string | null
   }> {
     if (!this.config.enabled) {
-      return { result: input.result, spilled: false, artifactId: null }
+      return {
+        result: redactToolResultForTool(input.result, input.tool, input.extraSecrets ?? []),
+        spilled: false,
+        artifactId: null,
+      }
     }
 
     const state = this.getSessionState(input.sessionId)
@@ -622,8 +627,8 @@ export class ContextGuardService {
 
       const headLen = Math.min(this.config.previewHeadChars, Math.max(200, Math.floor(effectiveLimit * 0.25)))
       const tailLen = Math.min(this.config.previewTailChars, Math.max(100, Math.floor(effectiveLimit * 0.15)))
-      const headPreview = redactedFull.slice(0, headLen)
-      const tailPreview = redactedFull.length > headLen + tailLen ? redactedFull.slice(-tailLen) : ''
+      const headPreview = safeHead(redactedFull, headLen)
+      const tailPreview = redactedFull.length > headLen + tailLen ? safeTail(redactedFull, tailLen) : ''
       const previewBytes = Buffer.byteLength(headPreview, 'utf8') + Buffer.byteLength(tailPreview, 'utf8')
 
       const approximateEnvelope = {
@@ -815,6 +820,8 @@ export class ContextGuardService {
         detail: `Stored the complete "${input.tool}" result (${artifact.totalBytes.toLocaleString('en-US')} bytes) as artifact ${artifact.id}; ${completeMode ? 'returned complete' : `${omittedBytes.toLocaleString('en-US')} preview bytes omitted`}.`,
       })
     }
+
+    finalResult = redactToolResultForTool(finalResult, input.tool, input.extraSecrets ?? [])
 
     // Store successful read-only results in a bounded, short-lived session cache.
     if (this.config.readCacheEnabled && input.readOnlyHint && !isError && !CACHE_EXEMPT_TOOLS.has(input.tool)) {

@@ -131,6 +131,10 @@ Only what the request was given is resolved: nothing is written to disk and no s
           content_type: response.contentType || 'unknown',
           bytes: response.buffer.length,
           truncated: response.truncated || cappedBody.truncated,
+          ...(response.totalBytes !== undefined ? { totalBytes: response.totalBytes } : {}),
+          ...(response.truncated || cappedBody.truncated
+            ? { capBytes: args.max_bytes ?? config.webMaxBytes, capChars: Math.min(args.max_chars, config.maxOutputChars), realChars: raw.length }
+            : {}),
           ms: response.ms,
           text_chars: capped.text.length,
           secrets: [...used],

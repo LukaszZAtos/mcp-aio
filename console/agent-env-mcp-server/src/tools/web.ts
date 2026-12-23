@@ -6,6 +6,7 @@ import type { Config } from '../config.js'
 import { verifyPackages } from '../lib/package-verify.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
 import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError } from '../lib/ssrf.js'
+import { decodeUtf8Capped } from '../lib/text-safety.js'
 import { runWithSsrfLocalTest } from '../lib/ssrf-test-hook.js'
 
 export function registerWebTools(server: McpServer, config: Config): void {
@@ -35,7 +36,8 @@ export function registerWebTools(server: McpServer, config: Config): void {
           ? await runWithSsrfLocalTest(fetchPage)
           : await fetchPage()
         const contentType = headers['content-type'] ?? ''
-        const limited = body.subarray(0, config.webMaxBytes).toString('utf8')
+        const decoded = decodeUtf8Capped(body, config.webMaxBytes)
+        const limited = decoded.text
         const isHtml = contentType.includes('html') || /<html[\s>]/i.test(limited)
         const textSource = isHtml ? htmlToText(limited) : limited
 
@@ -48,7 +50,10 @@ export function registerWebTools(server: McpServer, config: Config): void {
             contentType,
             title: isHtml ? extractTitle(limited) : null,
             text: textSource,
-            truncated: false,
+            truncated: decoded.truncated,
+            bytes: decoded.totalBytes,
+            returnedBytes: decoded.returnedBytes,
+            ...(decoded.truncated ? { capBytes: config.webMaxBytes } : {}),
             links: isHtml && args.includeLinks ? extractLinks(limited, finalUrl, 40) : [],
           }),
           args.maxChars,

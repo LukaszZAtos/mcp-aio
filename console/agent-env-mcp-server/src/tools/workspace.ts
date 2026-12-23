@@ -17,6 +17,7 @@ import {
   REPO_PACK_MAX_FILES_CAP,
 } from '../lib/repo-pack.js'
 import { redactText } from '../lib/redact.js'
+import { safeHead, safeSlice, safeTail } from '../lib/text-safety.js'
 import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 import type { ArtifactSpillStore } from '../store/artifacts.js'
 import { FileReadSessionCache } from '../store/file-read-cache.js'
@@ -211,7 +212,14 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
             preview = `${head.join('\n')}\n… [${omittedLines} lines omitted; full file available with artifact_read or artifact_grep] …\n${tail.join('\n')}`
           }
           const secretValues = options.secrets ? await options.secrets.rawValues().catch(() => []) : []
-          const storedContent = secretValues.length > 0 ? redactText(content, secretValues) : content
+          // The artifact payload is written to disk, so it must never carry a
+          // credential even when no SecretStore entry was involved.
+          const storedContent = redactText(content, secretValues)
+          if (preview.length > config.maxOutputChars) {
+            const marker = `\n… [compact preview capped at ${config.maxOutputChars} chars; file is ${totalBytes} bytes / ${content.length} chars; full file available with artifact_read or artifact_grep] …\n`
+            const side = Math.max(100, Math.floor((config.maxOutputChars - marker.length) / 2))
+            preview = `${safeHead(preview, side)}${marker}${safeTail(preview, side)}`
+          }
           const spilled = await options.artifacts.spill({
             tool: 'fs_read',
             sessionId,
@@ -412,7 +420,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
               // R369: paths are relative to the workspace or sandbox root, so a
               // match can be passed straight to fs_read or fs_edit.
               const hitPath = prefix && prefix !== '.' ? `${prefix}/${entry.path}` : entry.path
-              matches.push({ path: hitPath, line: i + 1, text: line.trim().slice(0, 240) })
+              matches.push({ path: hitPath, line: i + 1, text: safeSlice(line.trim(), 0, 240) })
             }
           }
         }

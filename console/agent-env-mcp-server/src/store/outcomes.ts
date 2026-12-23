@@ -16,6 +16,8 @@ import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
 import { logSafeError } from '../lib/safe-log.js'
+import { redactMessage } from '../lib/redact.js'
+import { safeSlice } from '../lib/text-safety.js'
 import { appendJsonlLine, journalMaxBytes, type JournalLimit } from '../lib/append-log.js'
 import { FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
@@ -126,7 +128,7 @@ const MAX_MESSAGE = 500
 const MAX_EVIDENCE_BYTES = 8_000
 
 function cap(value: string, limit: number): string {
-  return value.length > limit ? `${value.slice(0, limit)}...` : value
+  return value.length > limit ? `${safeSlice(value, 0, limit)}...` : value
 }
 
 function trimEvidence(evidence: OutcomeEvidence): OutcomeEvidence {
@@ -231,7 +233,7 @@ export class OutcomeStore {
       source: input.source,
       kind: input.kind,
       outcome: input.outcome,
-      evidence: trimEvidence(input.evidence ?? {}),
+      evidence: redactMessage(trimEvidence(input.evidence ?? {})),
       ...(input.previousRunId ? { previousRunId: input.previousRunId } : {}),
       ...(input.taskId ? { taskId: input.taskId } : {}),
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),

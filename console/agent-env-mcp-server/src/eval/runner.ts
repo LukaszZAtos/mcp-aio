@@ -11,6 +11,7 @@
  * tasks or moved into an explicit sandbox call.
  */
 import { spawn } from 'node:child_process'
+import { StringDecoder } from 'node:string_decoder'
 import { tmpdir } from 'node:os'
 
 import { buildScrubbedSandboxEnv } from '../store/sandboxes.js'
@@ -163,13 +164,23 @@ function runCommand(command: string, cwd: string, timeoutMs: number): Promise<Co
       child.kill('SIGKILL')
     }, timeoutMs)
 
+    const stdoutDecoder = new StringDecoder('utf8')
+    const stderrDecoder = new StringDecoder('utf8')
+    const append = (current: string, text: string): string => {
+      if (!text || current.length >= OUTPUT_LIMIT * 2) return current
+      return `${current + text}`.slice(0, OUTPUT_LIMIT * 2)
+    }
     child.stdout?.on('data', (chunk: Buffer) => {
-      stdout += chunk.toString('utf8')
-      if (stdout.length > OUTPUT_LIMIT * 2) stdout = stdout.slice(0, OUTPUT_LIMIT * 2)
+      stdout = append(stdout, stdoutDecoder.write(chunk))
+    })
+    child.stdout?.on('end', () => {
+      stdout = append(stdout, stdoutDecoder.end())
     })
     child.stderr?.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8')
-      if (stderr.length > OUTPUT_LIMIT * 2) stderr = stderr.slice(0, OUTPUT_LIMIT * 2)
+      stderr = append(stderr, stderrDecoder.write(chunk))
+    })
+    child.stderr?.on('end', () => {
+      stderr = append(stderr, stderrDecoder.end())
     })
     child.on('error', (error) => {
       clearTimeout(timer)

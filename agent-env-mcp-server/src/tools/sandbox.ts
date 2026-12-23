@@ -100,6 +100,9 @@ Errors: refused commands ("escalate privileges", "delete the filesystem root", .
           stdout: stdout.text,
           stderr: stderr.text,
           truncated: stdout.truncated || stderr.truncated,
+          maxOutputChars: config.maxOutputChars,
+          stdoutChars: outcome.stdout.length,
+          stderrChars: outcome.stderr.length,
           ...(outcome.cancelled ? { hint: 'The client cancelled the call; the process group was stopped.' } : {}),
           ...(outcome.timedOut ? { hint: `Killed after ${timeoutMs} ms. Raise timeout_ms or run the step in the background.` } : {}),
         })

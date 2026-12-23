@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { logSafeError } from '../lib/safe-log.js'
+import { redactMessage, redactText } from '../lib/redact.js'
 import { withLock } from '../lib/lock.js'
 import { tokenBudgetSnapshot, type TokenBudgetSettings, type TokenBudgetSnapshot } from '../lib/token-budget.js'
 import { resolveMcpProfileSelection } from '../tools/env.js'
@@ -293,8 +294,8 @@ export class TraceStore {
       status: input.status,
       ...(input.tool !== undefined ? { tool: input.tool } : {}),
       ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
-      ...(input.args !== undefined ? { args: input.args } : {}),
-      ...(input.error !== undefined ? { error: input.error } : {}),
+      ...(input.args !== undefined ? { args: redactText(input.args) } : {}),
+      ...(input.error !== undefined ? { error: redactText(input.error) } : {}),
       ...(input.outputChars !== undefined ? { outputChars: input.outputChars } : {}),
       ...(input.outputBytes !== undefined ? { outputBytes: input.outputBytes } : {}),
       ...(input.tokens !== undefined ? { tokens: input.tokens } : {}),
@@ -307,7 +308,7 @@ export class TraceStore {
       ...(input.profile !== undefined ? { profile: input.profile } : {}),
       ...(input.traceId !== undefined ? { traceId: input.traceId } : {}),
       ...(input.tokenId !== undefined ? { tokenId: input.tokenId } : {}),
-      ...(input.meta !== undefined ? { meta: input.meta } : {}),
+      ...(input.meta !== undefined ? { meta: redactMessage(input.meta) } : {}),
     }
 
     // A read started before this append cannot satisfy a later request.

@@ -112,8 +112,10 @@ Errors: "Nothing exists at that path" - list the folder with fs_list first.`,
         const numbered = slice.map((line, index) => `${String(start + index).padStart(5, ' ')}  ${line}`).join('\n')
         const capped = capText(numbered, config.maxOutputChars)
         const next = start - 1 + slice.length
+        const fileBytes = Buffer.byteLength(raw, 'utf8')
         const footer = next < lines.length ? `\n\n[${lines.length - next} more lines; continue with offset: ${next + 1}]` : ''
-        return ok(`# ${toPosix(args.path)} (${lines.length} lines, ${formatBytes(raw.length)})\n${capped.text}${footer}`)
+        const capNote = capped.truncated ? `\n\n[output capped at ${config.maxOutputChars} chars; file is ${fileBytes} bytes (${raw.length} chars), ${lines.length} lines]` : ''
+        return ok(`# ${toPosix(args.path)} (${lines.length} lines, ${formatBytes(fileBytes)})\n${capped.text}${footer}${capNote}`)
       } catch (error) {
         return fail(describeFsError(error, root))
       }

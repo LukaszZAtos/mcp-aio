@@ -4,6 +4,7 @@ import { join, resolve, sep } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { safeHead, safeSlice, safeTail } from '../lib/text-safety.js'
 import { corruptionSummary, quarantineDirFor, quarantineFile, type CorruptSummary } from './quarantine.js'
 
 const ARTIFACT_ID_RE = /^art_[a-f0-9]{16}$/
@@ -86,6 +87,12 @@ export interface ArtifactReadResult {
   hasMore: boolean
   nextOffsetLine: number | null
   content: string
+  maxChars: number
+  totalChars: number
+  totalBytes: number
+  returnedChars: number
+  truncated: boolean
+  lineTruncated: boolean
 }
 
 export interface ArtifactGrepMatch {
@@ -311,8 +318,8 @@ export class ArtifactSpillStore {
     const savedEstimatedTokens = Math.ceil(savedChars / 4)
     const headLen = Math.min(Math.max(input.previewHeadChars ?? 1_200, 200), 4_000)
     const tailLen = Math.min(Math.max(input.previewTailChars ?? 600, 100), 2_000)
-    const previewHead = content.slice(0, headLen)
-    const previewTail = totalChars > headLen + tailLen ? content.slice(-tailLen) : ''
+    const previewHead = safeHead(content, headLen)
+    const previewTail = totalChars > headLen + tailLen ? safeTail(content, tailLen) : ''
 
     return withLock(this.lockDir, 'artifacts', async () => {
       await ensureDir(this.dir)
@@ -378,7 +385,7 @@ export class ArtifactSpillStore {
         sessionId: input.sessionId,
         agent: input.agent,
         ownerId,
-        argsPreview: input.argsPreview.slice(0, 300),
+        argsPreview: safeSlice(input.argsPreview, 0, 300),
         totalChars,
         totalBytes,
         totalLines,
@@ -455,13 +462,15 @@ export class ArtifactSpillStore {
     const slice = lines.slice(startIdx, startIdx + limitLines)
     let out = ''
     let actualLines = 0
+    let lineTruncated = false
     for (let i = 0; i < slice.length; i += 1) {
       let lineText = `${startIdx + i + 1}: ${slice[i]}`
       if (out.length > 0 && out.length + lineText.length + 1 > maxChars) {
         break
       }
       if (out.length === 0 && lineText.length > maxChars) {
-        lineText = `${lineText.slice(0, Math.max(0, maxChars - 1))}…`
+        lineText = `${safeSlice(lineText, 0, Math.max(0, maxChars - 1))}…`
+        lineTruncated = true
       }
       out += (out.length > 0 ? '\n' : '') + lineText
       actualLines += 1
@@ -478,6 +487,12 @@ export class ArtifactSpillStore {
       hasMore,
       nextOffsetLine: hasMore ? nextIdx + 1 : null,
       content: out,
+      maxChars,
+      totalChars: raw.length,
+      totalBytes: Buffer.byteLength(raw, 'utf8'),
+      returnedChars: out.length,
+      truncated: hasMore || lineTruncated,
+      lineTruncated,
     }
   }
 
@@ -544,13 +559,13 @@ export class ArtifactSpillStore {
           if (line.length > 600) {
             const winStart = Math.max(0, matchIdx - 200)
             const winEnd = Math.min(line.length, winStart + 600)
-            excerpt = `${winStart > 0 ? '…' : ''}${line.slice(winStart, winEnd)}${winEnd < line.length ? '…' : ''}`
+            excerpt = `${winStart > 0 ? '…' : ''}${safeSlice(line, winStart, winEnd)}${winEnd < line.length ? '…' : ''}`
           }
           matches.push({
             lineNumber: i + 1,
             line: excerpt,
-            before: before.map((l) => l.slice(0, 300)),
-            after: after.map((l) => l.slice(0, 300)),
+            before: before.map((l) => safeSlice(l, 0, 300)),
+            after: after.map((l) => safeSlice(l, 0, 300)),
           })
         }
       }

@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { StringDecoder } from 'node:string_decoder'
 import { randomBytes } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -6,6 +7,8 @@ import { join } from 'node:path'
 import type { Config } from '../config.js'
 import { ensureDir, resolveInsideReal } from '../lib/fsx.js'
 import { checkCommand } from '../lib/guard.js'
+import { redactText } from '../lib/redact.js'
+import { safeSlice } from '../lib/text-safety.js'
 
 export interface ManagedProcessSummary {
   id: string
@@ -73,13 +76,14 @@ export class ProcessManager {
     }
   }
 
-  private appendLog(entry: ManagedProcessEntry, stream: 'stdout' | 'stderr', chunk: Buffer): void {
-    const text = chunk.toString('utf8')
+  private appendLog(entry: ManagedProcessEntry, stream: 'stdout' | 'stderr', rawText: string): void {
+    if (!rawText) return
+    const text = redactText(rawText)
     const lines = text.replace(/\r\n/g, '\n').split('\n')
     const ts = new Date().toISOString().slice(11, 19)
     for (const line of lines) {
       if (!line) continue
-      const formatted = `[${ts} ${stream}] ${line.slice(0, 1200)}`
+      const formatted = `[${ts} ${stream}] ${safeSlice(line, 0, 1200)}`
       entry.logs.push(formatted)
       entry.logBytes += formatted.length
     }
@@ -147,7 +151,7 @@ export class ProcessManager {
     await ensureDir(join(this.config.sandboxDir, '.tmp'))
 
     const id = `proc_${randomBytes(4).toString('hex')}`
-    const name = (input.name?.trim() || command.slice(0, 48)).slice(0, 80)
+    const name = redactText((input.name?.trim() || command.slice(0, 48)).slice(0, 80))
 
     const shellArgs = process.platform === 'win32' ? ['-NoProfile', '-Command', command] : ['-lc', command]
     const child = spawn(this.config.shell, shellArgs, {
@@ -160,7 +164,7 @@ export class ProcessManager {
     const entry: ManagedProcessEntry = {
       id,
       name,
-      command,
+      command: redactText(command),
       workdir,
       cwd: relCwd,
       pid: child.pid ?? null,
@@ -178,12 +182,16 @@ export class ProcessManager {
     this.processes.set(id, entry)
     this.pruneOldHistory()
 
-    child.stdout?.on('data', (chunk: Buffer) => this.appendLog(entry, 'stdout', chunk))
-    child.stderr?.on('data', (chunk: Buffer) => this.appendLog(entry, 'stderr', chunk))
+    const stdoutDecoder = new StringDecoder('utf8')
+    const stderrDecoder = new StringDecoder('utf8')
+    child.stdout?.on('data', (chunk: Buffer) => this.appendLog(entry, 'stdout', stdoutDecoder.write(chunk)))
+    child.stdout?.on('end', () => this.appendLog(entry, 'stdout', stdoutDecoder.end()))
+    child.stderr?.on('data', (chunk: Buffer) => this.appendLog(entry, 'stderr', stderrDecoder.write(chunk)))
+    child.stderr?.on('end', () => this.appendLog(entry, 'stderr', stderrDecoder.end()))
     child.on('error', (err) => {
       entry.status = 'error'
       entry.endedAt = new Date().toISOString()
-      entry.logs.push(`[error] ${err.message}`)
+      entry.logs.push(`[error] ${safeSlice(redactText(err.message), 0, 1200)}`)
       entry.child = null
     })
     child.on('exit', (code, signal) => {
@@ -199,13 +207,29 @@ export class ProcessManager {
     return this.toSummary(entry)
   }
 
-  logs(id: string, tail = 100): { process: ManagedProcessSummary; lines: string[] } {
+  logs(id: string, tail = 100): {
+    process: ManagedProcessSummary
+    lines: string[]
+    totalLines: number
+    returnedLines: number
+    truncated: boolean
+    lineCharCap: number
+    maxLogLines: number
+    maxLogBytes: number
+  } {
     const entry = this.processes.get(id)
     if (!entry) throw new Error(`No process "${id}" found.`)
     const count = Math.min(Math.max(tail, 1), MAX_LOG_LINES)
+    const lines = entry.logs.slice(-count)
     return {
       process: this.toSummary(entry),
-      lines: entry.logs.slice(-count),
+      lines,
+      totalLines: entry.logs.length,
+      returnedLines: lines.length,
+      truncated: entry.logs.length > lines.length,
+      lineCharCap: 1200,
+      maxLogLines: MAX_LOG_LINES,
+      maxLogBytes: MAX_LOG_BYTES,
     }
   }
 

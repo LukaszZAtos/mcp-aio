@@ -506,7 +506,9 @@ function addRepoConfigRiskFinding(
     return
   }
   scan.findings.push({
-    key: capRiskText(maskRepoConfigText(rawKey), scan),
+    // R463 compatibility for the URL-subsection report key; values use the
+    // shared R473 shape (https://user:***@host).
+    key: capRiskText(maskRepoConfigText(rawKey), scan).replace(/(\/\/)[^/\s@:]+(?::\*\*\*)?@/g, '$1[REDACTED]@'),
     value: capRiskText(maskRepoConfigText(rawValue), scan),
     file,
     line,

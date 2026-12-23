@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { StringDecoder } from 'node:string_decoder'
 import { createHash, randomUUID } from 'node:crypto'
 import { stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
@@ -12,6 +13,7 @@ import { checkCommand } from '../lib/guard.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 import { capText, describeError } from '../lib/result.js'
+import { safeHead } from '../lib/text-safety.js'
 
 export type SandboxSecurityProfile = 'strict' | 'standard'
 export type SandboxNetworkPolicy = 'isolated' | 'loopback-only'
@@ -267,15 +269,27 @@ function runSeparatedProcess(options: {
     }
     child.stdin?.end()
 
+    const stdoutDecoder = new StringDecoder('utf8')
+    const stderrDecoder = new StringDecoder('utf8')
     child.stdout?.on('data', (chunk: Buffer) => {
       if (stdout.length < options.maxOutputBytes) {
-        stdout += chunk.toString('utf8')
+        stdout += safeHead(stdoutDecoder.write(chunk), options.maxOutputBytes - stdout.length)
+      }
+    })
+    child.stdout?.on('end', () => {
+      if (stdout.length < options.maxOutputBytes) {
+        stdout += safeHead(stdoutDecoder.end(), options.maxOutputBytes - stdout.length)
       }
     })
 
     child.stderr?.on('data', (chunk: Buffer) => {
       if (stderr.length < options.maxOutputBytes) {
-        stderr += chunk.toString('utf8')
+        stderr += safeHead(stderrDecoder.write(chunk), options.maxOutputBytes - stderr.length)
+      }
+    })
+    child.stderr?.on('end', () => {
+      if (stderr.length < options.maxOutputBytes) {
+        stderr += safeHead(stderrDecoder.end(), options.maxOutputBytes - stderr.length)
       }
     })
 

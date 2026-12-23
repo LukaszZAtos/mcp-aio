@@ -84,7 +84,7 @@ import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
 import { ensureDir, PathError, readTextFile, resolveInsideReal, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
-import { redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
+import { installStderrRedaction, redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
 import { auditCsv, buildAudit, parseAuditQuery } from './audit.js'
 import { parseFeedbackQuery } from './src/server/feedback-query.js'
 import {
@@ -764,6 +764,8 @@ function unavailableCodeHealthActions(): Record<string, { count: null; truncated
     CODE_HEALTH_ACTIONS.map((action) => [action, { count: null, truncated: false, available: false }]),
   )
 }
+
+installStderrRedaction()
 
 export async function createMcpAioApp(
   customConfig?: Config,
@@ -2999,7 +3001,13 @@ export async function createMcpAioApp(
         req.body && typeof req.body === 'object'
           ? (req.body as { method?: unknown; params?: { name?: unknown } }).params?.name
           : undefined
-      const freshSecretCall = ['token_create', 'agent_create', 'agent_rotate_token'].includes(String(requestedToolName ?? ''))
+      const requestedMethod =
+        typeof req.body === 'object' && req.body !== null && typeof (req.body as { method?: unknown }).method === 'string'
+          ? String((req.body as { method?: unknown }).method)
+          : ''
+      const freshSecretCall =
+        ['token_create', 'agent_create', 'agent_rotate_token'].includes(String(requestedToolName ?? '')) ||
+        requestedMethod === 'events/subscribe'
       const redactChunk = (chunk: string): string =>
         freshSecretCall ? redactTextKeepingFreshToken(chunk) : redactText(chunk)
       // R303 (T83): an SDK 2026-07-28 header/body mismatch error echoes the
@@ -8825,7 +8833,7 @@ export async function createMcpAioApp(
       auditDegraded = true
       try {
         await ensureDir(stores.config.home)
-        await appendFile(auditFallbackFile, `${JSON.stringify({ ...event, fallback: true })}\n`, 'utf8')
+        await appendFile(auditFallbackFile, `${redactText(JSON.stringify({ ...event, fallback: true }))}\n`, 'utf8')
       } catch {
         console.error('[federation] audit fallback log write failed')
       }

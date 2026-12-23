@@ -1,5 +1,5 @@
 import type { SecretStore } from '../store/secrets.js'
-import { redactMessage } from './redact.js'
+import { redactMessageKeepingFreshToken } from './redact.js'
 
 /**
  * The MCP transport is the one door every message leaves the server through:
@@ -21,7 +21,7 @@ export function installOutboundRedaction(transport: object, secrets?: SecretStor
     // before this one is written: a console that booted before the write would
     // otherwise serve the value back inside a resource or a prompt.
     await secrets?.refreshRedactionIfChanged().catch(() => undefined)
-    return original(redactMessage(message), options)
+    return original(redactMessageKeepingFreshToken(message), options)
   }
   target.__agentEnvRedacted = true
 }

@@ -63,7 +63,7 @@ export function writeLog(line: LogLine): void {
     status: line.status ?? null,
   }
   try {
-    process.stderr.write(`${JSON.stringify(record)}\n`)
+    process.stderr.write(`${redactText(JSON.stringify(record))}\n`)
   } catch {
     // A closed stderr must not break the call.
   }

@@ -147,6 +147,8 @@ const KEY_VALUE_SECRET = /\b((?:access_token|token|auth|authorization|api[_-]?ke
 export function redactBrowserUrl(url: string): string {
   if (!url) return url
   return redactText(url)
+    // Keep the legacy browser-diagnostics shape expected by its callers.
+    .replace(/\/\/[^/\s@:]+(?::\*\*\*)?@/g, '//[REDACTED]@')
     .replace(URL_PARAM_SECRET, '$1[REDACTED]')
     .replace(KEY_VALUE_SECRET, '$1[REDACTED]')
     .replace(COOKIE_LINE, '$1[REDACTED]')

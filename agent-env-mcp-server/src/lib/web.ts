@@ -22,6 +22,7 @@ export interface FetchedPage {
   links: PageLink[]
   bytes: number
   truncated: boolean
+  totalBytes?: number
   ms: number
 }
 
@@ -150,6 +151,7 @@ export interface RawResponse {
   contentType: string
   buffer: Buffer
   truncated: boolean
+  totalBytes?: number
   ms: number
   headers: Headers
 }
@@ -167,10 +169,30 @@ export interface SendRequestOptions {
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
 
 /** Reads at most `maxBytes` of the body, so a huge page cannot flood the context. */
-async function readBody(response: Response, maxBytes: number): Promise<{ buffer: Buffer; truncated: boolean }> {
+function trimUtf8Tail(buffer: Buffer): Buffer {
+  if (buffer.length === 0) return buffer
+  let cursor = buffer.length - 1
+  while (cursor >= 0 && buffer.length - cursor <= 4 && (buffer[cursor]! & 0xc0) === 0x80) cursor -= 1
+  if (cursor < 0) return buffer
+  const lead = buffer[cursor]!
+  const need = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1
+  return buffer.length - cursor < need ? buffer.subarray(0, cursor) : buffer
+}
+
+async function readBody(
+  response: Response,
+  maxBytes: number,
+): Promise<{ buffer: Buffer; truncated: boolean; totalBytes?: number }> {
+  const declared = Number(response.headers.get('content-length') ?? '')
+  const declaredTotal = Number.isFinite(declared) && declared > 0 ? declared : undefined
   if (!response.body) {
     const buffer = Buffer.from(await response.arrayBuffer())
-    return { buffer: buffer.subarray(0, maxBytes), truncated: buffer.length > maxBytes }
+    const truncated = buffer.length > maxBytes
+    return {
+      buffer: truncated ? trimUtf8Tail(buffer.subarray(0, maxBytes)) : buffer,
+      truncated,
+      ...(declaredTotal !== undefined ? { totalBytes: declaredTotal } : {}),
+    }
   }
   const chunks: Buffer[] = []
   let total = 0
@@ -191,7 +213,12 @@ async function readBody(response: Response, maxBytes: number): Promise<{ buffer:
     chunks.push(chunk)
     total += chunk.length
   }
-  return { buffer: Buffer.concat(chunks), truncated }
+  const raw = Buffer.concat(chunks)
+  return {
+    buffer: truncated ? trimUtf8Tail(raw) : raw,
+    truncated,
+    ...(declaredTotal !== undefined ? { totalBytes: declaredTotal } : {}),
+  }
 }
 
 /**
@@ -254,6 +281,7 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions): Prom
     links,
     bytes: buffer.length,
     truncated,
+    ...(response.totalBytes !== undefined ? { totalBytes: response.totalBytes } : {}),
     ms: response.ms,
   }
 }
@@ -311,7 +339,7 @@ export async function sendRequest(rawUrl: string, options: SendRequestOptions): 
   }
 
   const contentType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
-  const { buffer, truncated } = await readBody(response, options.maxBytes)
+  const { buffer, truncated, totalBytes } = await readBody(response, options.maxBytes)
   return {
     url: parsed.toString(),
     finalUrl: response.url || parsed.toString(),
@@ -320,6 +348,7 @@ export async function sendRequest(rawUrl: string, options: SendRequestOptions): 
     contentType,
     buffer,
     truncated,
+    ...(totalBytes !== undefined ? { totalBytes } : {}),
     ms: Date.now() - started,
     headers: response.headers,
   }

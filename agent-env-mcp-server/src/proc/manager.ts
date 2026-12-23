@@ -1,11 +1,14 @@
 import { randomBytes } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
+import { StringDecoder } from 'node:string_decoder'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { Config } from '../config.js'
 import { ensureDir, resolveInsideReal } from '../lib/fsx.js'
 import { checkCommand } from '../lib/guard.js'
+import { redactText } from '../lib/redact.js'
+import { isHigh, isLow } from '../lib/text-safety.js'
 
 const isWindows = process.platform === 'win32'
 /** SIGTERM first, then this long before SIGKILL. */
@@ -59,6 +62,7 @@ export interface LogDelta {
   truncated: boolean
   totalChars: number
   retainedChars: number
+  capChars: number
 }
 
 interface Entry {
@@ -166,13 +170,13 @@ export class ProcessManager {
     const program = argv[0]!
     this.counter += 1
     const id = `proc_${Date.now().toString(36)}_${this.counter}${randomBytes(2).toString('hex')}`
-    const name = (options.name ?? program.split(/[\\/]/).pop() ?? program).slice(0, 80)
+    const name = redactText((options.name ?? program.split(/[\\/]/).pop() ?? program).slice(0, 80))
     const entry: Entry = {
       base: {
         id,
         name,
-        command: argv.join(' '),
-        argv,
+        command: redactText(argv.join(' ')),
+        argv: argv.map((part) => redactText(part)),
         cwd,
         pid: null,
         state: 'running',
@@ -218,11 +222,15 @@ export class ProcessManager {
       child.once('error', onError)
     })
 
-    child.stdout?.on('data', (chunk: Buffer) => this.append(entry, 'stdout', chunk.toString('utf8')))
-    child.stderr?.on('data', (chunk: Buffer) => this.append(entry, 'stderr', chunk.toString('utf8')))
+    const stdoutDecoder = new StringDecoder('utf8')
+    const stderrDecoder = new StringDecoder('utf8')
+    child.stdout?.on('data', (chunk: Buffer) => this.append(entry, 'stdout', stdoutDecoder.write(chunk)))
+    child.stdout?.on('end', () => this.append(entry, 'stdout', stdoutDecoder.end()))
+    child.stderr?.on('data', (chunk: Buffer) => this.append(entry, 'stderr', stderrDecoder.write(chunk)))
+    child.stderr?.on('end', () => this.append(entry, 'stderr', stderrDecoder.end()))
     child.on('error', (error: NodeJS.ErrnoException) => {
       // After a successful spawn this is rare (a broken pipe, for example).
-      this.append(entry, 'stderr', `\n[agent-env] ${error.message}\n`)
+      this.append(entry, 'stderr', `\n[agent-env] ${redactText(error.message)}\n`)
     })
     child.on('close', (code, signal) => this.finish(entry, code, signal))
 
@@ -248,7 +256,9 @@ export class ProcessManager {
     for (const waiter of entry.waiters.splice(0)) waiter()
   }
 
-  private append(entry: Entry, stream: Stream, text: string): void {
+  private append(entry: Entry, stream: Stream, rawText: string): void {
+    if (rawText.length === 0) return
+    const text = redactText(rawText)
     if (text.length === 0) return
     const start = entry.totalChars
     entry.totalChars += text.length
@@ -278,8 +288,10 @@ export class ProcessManager {
         entry.chunks.shift()
         continue
       }
-      first.text = first.text.slice(overflow)
-      first.start += overflow
+      let cut = overflow
+      if (cut < first.text.length && isLow(first.text.charCodeAt(cut)) && isHigh(first.text.charCodeAt(cut - 1))) cut += 1
+      first.text = first.text.slice(cut)
+      first.start += cut
       return
     }
   }
@@ -310,6 +322,17 @@ export class ProcessManager {
     const dropped = Math.max(0, firstRetained - offset)
     let cursor = Math.max(offset, firstRetained)
     if (cursor > entry.totalChars) cursor = entry.totalChars
+    const charCodeAt = (position: number): number => {
+      for (const chunk of entry.chunks) {
+        if (position >= chunk.start && position < chunk.start + chunk.text.length) {
+          return chunk.text.charCodeAt(position - chunk.start)
+        }
+      }
+      return 0
+    }
+    if (cursor > 0 && cursor < entry.totalChars && isLow(charCodeAt(cursor)) && isHigh(charCodeAt(cursor - 1))) {
+      cursor += 1
+    }
     const start = cursor
 
     let budget = Math.max(1, limitChars)
@@ -319,8 +342,12 @@ export class ProcessManager {
       const end = chunk.start + chunk.text.length
       if (end <= cursor) continue
       const skip = cursor > chunk.start ? cursor - chunk.start : 0
-      const take = Math.min(chunk.text.length - skip, budget)
-      if (take <= 0) continue
+      let take = Math.min(chunk.text.length - skip, budget)
+      if (take > 0 && skip + take < chunk.text.length) {
+        const endIndex = skip + take
+        if (isLow(chunk.text.charCodeAt(endIndex)) && isHigh(chunk.text.charCodeAt(endIndex - 1))) take -= 1
+      }
+      if (take <= 0) break
       out[chunk.stream].push(chunk.text.slice(skip, skip + take))
       cursor += take
       budget -= take
@@ -335,6 +362,7 @@ export class ProcessManager {
       truncated: cursor < entry.totalChars,
       totalChars: entry.totalChars,
       retainedChars: entry.totalChars - firstRetained,
+      capChars: Math.max(1, limitChars),
     }
   }
 

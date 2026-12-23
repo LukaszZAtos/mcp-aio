@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
+import { StringDecoder } from 'node:string_decoder'
 
 import { reportProgress, requestSignal } from './request.js'
+import { safeHead } from './text-safety.js'
 
 export interface ExecOptions {
   command: string
@@ -46,14 +48,24 @@ export function runCommand(options: ExecOptions): Promise<ExecOutcome> {
     let cancelled = false
     let settled = false
 
-    const append = (current: string, chunk: Buffer): string =>
-      current.length >= options.bufferLimit ? current : current + chunk.toString('utf8').slice(0, options.bufferLimit - current.length)
+    const stdoutDecoder = new StringDecoder('utf8')
+    const stderrDecoder = new StringDecoder('utf8')
+    const append = (current: string, text: string): string => {
+      if (!text || current.length >= options.bufferLimit) return current
+      return current + safeHead(text, options.bufferLimit - current.length)
+    }
 
     child.stdout?.on('data', (chunk: Buffer) => {
-      stdout = append(stdout, chunk)
+      stdout = append(stdout, stdoutDecoder.write(chunk))
+    })
+    child.stdout?.on('end', () => {
+      stdout = append(stdout, stdoutDecoder.end())
     })
     child.stderr?.on('data', (chunk: Buffer) => {
-      stderr = append(stderr, chunk)
+      stderr = append(stderr, stderrDecoder.write(chunk))
+    })
+    child.stderr?.on('end', () => {
+      stderr = append(stderr, stderrDecoder.end())
     })
 
     const killTree = (signal: NodeJS.Signals) => {

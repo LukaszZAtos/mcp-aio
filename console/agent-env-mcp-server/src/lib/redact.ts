@@ -1,5 +1,11 @@
-/** R367: URL credentials, query tokens, header values and env secrets are removed as well. */
-const SENSITIVE_ENV_NAME = /(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIAL)/i
+/**
+ * R367/R473: one shared redactor for every tool result, error, log line,
+ * diagnostic and stored output. URL credentials, query tokens, header values,
+ * env secrets and common credential formats are removed before a caller sees
+ * them. URLs keep their shape: https://user:***@host/repo.
+ */
+const SENSITIVE_ENV_NAME =
+  /(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|APIKEY|PRIVATE[_-]?KEY|CREDENTIAL|ACCESS[_-]?KEY|(?:^|_)KEY(?:_|$)|(?:^|_)AUTH(?:_|$))/i
 
 function messageSecrets(extraSecrets: string[] = []): string[] {
   const values = new Set<string>()
@@ -19,28 +25,62 @@ function messageSecrets(extraSecrets: string[] = []): string[] {
   return [...values].sort((a, b) => b.length - a.length)
 }
 
+const URL_SCHEME = '(?:https?|git\\+https?|ssh|git|ftp|wss?)'
+const SENSITIVE_KEY_NAME =
+  '(?:(?:[A-Za-z0-9]+[_-])*(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|APIKEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|SECRET[_-]?KEY|CLIENT[_-]?SECRET|CREDENTIALS?|AUTH(?:ORIZATION)?)|(?:[A-Za-z0-9]+[_-])+KEY)'
+
 const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
-  { pattern: /((?:https|git\+https):\/\/)([^/\s@]+)@/gi, replacement: '$1[REDACTED]@' },
-  { pattern: /([a-z][a-z0-9+.-]*:\/\/[^/\s:@]+):([^/\s@]+)@/gi, replacement: '$1:[REDACTED]@' },
+  // Keep the username readable, mask the password/token part.
+  { pattern: new RegExp(`(\\b${URL_SCHEME}:\\/\\/)([^/\\s:@]+):([^/\\s@]+)@`, 'gi'), replacement: '$1$2:***@' },
+  // A URL whose bare userinfo is already a token (common with GitHub PATs).
   {
-    pattern: /([?&](?:access_token|token|auth|authorization|api[_-]?key|apikey|key|secret|password|passwd|sig|signature|credential|x-amz-signature|private_token)=)([^&#\s"'\\]+)/gi,
+    pattern: new RegExp(
+      `(\\b${URL_SCHEME}:\\/\\/)((?:gh[pousr]_|github_pat_|xox[baprs]-|AKIA|ASIA|sk-|aenv_)[^/\\s@]+|[^/\\s:@]{20,})@`,
+      'g',
+    ),
+    replacement: '$1***@',
+  },
+  {
+    pattern:
+      /([?&#](?:access[_-]?token|refresh[_-]?token|id[_-]?token|token|auth[_-]?token|auth|authorization|api[_-]?key|api-key|apikey|key|secret|client[_-]?secret|password|passwd|pwd|sig|signature|credential|credentials|x-amz-(?:signature|credential|security-token)|private[_-]?token|session[_-]?id|sessionid|session|jwt|bearer|code|csrf|xsrf|csrftoken|x-csrf-token|cookie)=)([^&#\s"'\\]+)/gi,
     replacement: '$1[REDACTED]',
   },
   {
-    pattern: /((?:authorization|proxy-authorization|private-token|x-auth-token|x-api-key|api-key|cookie|set-cookie|x-access-token)\s*[:=]\s*(?:\\?["'])?)(?:(?:Bearer|Basic|Token)\s+)?[^\s"',;}\\\]]+/gi,
+    pattern:
+      /(("?(?:proxy-)?authorization"?|"?(?:private-token|x-auth-token|x-api-key|api-key|x-apikey|x-access-token|x-amz-security-token|cookie|set-cookie)"?)\s*[:=]\s*(?:\\?["'])?)(?:(?:Bearer|Basic|Token)\s+)?[^\s"',;}\\\]\[]+/gi,
     replacement: '$1[REDACTED]',
   },
   { pattern: /\baenv_[A-Za-z0-9_-]{12,}\b/g, replacement: '[REDACTED:aenv_token]' },
-  { pattern: /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi, replacement: '$1[REDACTED]' },
-  { pattern: /\bsk-(?:proj-|or-v1-|ant-api\d+-)?[A-Za-z0-9_-]{16,}\b/g, replacement: '[REDACTED:api_key]' },
-  { pattern: /\bAIza[0-9A-Za-z_-]{25,}\b/g, replacement: '[REDACTED:google_key]' },
-  { pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g, replacement: '[REDACTED:github_token]' },
-  { pattern: /\bxox[baprs]-[A-Za-z0-9-]{12,}\b/g, replacement: '[REDACTED:slack_token]' },
-  { pattern: /\bAKIA[0-9A-Z]{16}\b/g, replacement: '[REDACTED:aws_key]' },
-  { pattern: /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g, replacement: '[REDACTED:private_key]' },
+  { pattern: /\bgithub_pat_[A-Za-z0-9_]{10,}\b/g, replacement: '[REDACTED:github_token]' },
+  { pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{8,}\b/g, replacement: '[REDACTED:github_token]' },
+  { pattern: /\bxox[baprs]-[A-Za-z0-9-]{8,}\b/g, replacement: '[REDACTED:slack_token]' },
+  { pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, replacement: '[REDACTED:aws_key]' },
+  { pattern: /\bsk-(?:proj-|or-v1-|ant-api\d+-|live-|test-)?[A-Za-z0-9_-]{12,}\b/g, replacement: '[REDACTED:api_key]' },
+  { pattern: /\bAIza[0-9A-Za-z_-]{20,}\b/g, replacement: '[REDACTED:google_key]' },
   {
-    pattern: /((?:api[_-]?key|token|secret|password|authorization)\s*[:=]\s*["']?)([A-Za-z0-9._~+/=-]{16,})(["']?)/gi,
+    pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+    replacement: '[REDACTED:jwt]',
+  },
+  { pattern: /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, replacement: '$1[REDACTED]' },
+  {
+    pattern: /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g,
+    replacement: '[REDACTED:private_key]',
+  },
+  // Quoted key/value assignments, including escaped JSON values.
+  {
+    pattern: new RegExp(`("?${SENSITIVE_KEY_NAME}"?\\s*[:=]\\s*\\\\?["'])(?!\\[REDACTED|\\*\\*\\*)([^"\\\\\\r\\n]{4,})(\\\\?["'])`, 'gi'),
     replacement: '$1[REDACTED]$3',
+  },
+  // Unquoted key/value assignments: GITHUB_TOKEN=..., MY_KEY=..., "token": ...
+  {
+    pattern: new RegExp(`("?${SENSITIVE_KEY_NAME}"?\\s*=\\s*(?:\\\\?["'])?)(?!\\[REDACTED|\\*\\*\\*)([^\\s"'\\x60,;{}\\\\\\]]{6,})`, 'gi'),
+    replacement: '$1[REDACTED]',
+  },
+  // Colon assignments need a longer token-like value so ordinary prose like
+  // "agent token: revoke the old token" is not mistaken for a credential.
+  {
+    pattern: new RegExp(`("?${SENSITIVE_KEY_NAME}"?\\s*:\\s*(?:\\\\?["'])?)(?!\\[REDACTED|\\*\\*\\*)([^\\s"'\\x60,;{}\\\\\\]]{12,})`, 'gi'),
+    replacement: '$1[REDACTED]',
   },
 ]
 
@@ -70,15 +110,21 @@ function redactWithSecrets(text: string, secrets: readonly string[]): string {
  * body, which would erase exactly the value the caller needs. Only the `token`
  * field of those answers is protected; every other secret is still removed.
  */
-export function redactTextKeepingFreshToken(text: string): string {
+export function redactTextKeepingFreshToken(text: string, extraSecrets: string[] = []): string {
   const kept: string[] = []
   // A tool answer travels inside JSON-RPC, so its quotes are often escaped.
   const FRESH_FIELD = /((?:\\)?"token(?:\\)?"\s*:\s*(?:\\)?")(aenv_[A-Za-z0-9_-]{12,})((?:\\)?")/g
-  const placeholder = text.replace(FRESH_FIELD, (_match, left: string, token: string, right: string) => {
-    kept.push(token)
-    return `${left}\u0000fresh${kept.length - 1}\u0000${right}`
-  })
-  return redactText(placeholder).replace(/\u0000fresh(\d+)\u0000/g, (_match, index: string) => kept[Number(index)] ?? '')
+  const WEBSEC_FIELD = /((?:\\)?"secret(?:\\)?"\s*:\s*(?:\\)?")(whsec_[A-Za-z0-9+/=_-]{16,})((?:\\)?")/g
+  const placeholder = text
+    .replace(FRESH_FIELD, (match) => {
+      kept.push(match)
+      return `\u0000fresh${kept.length - 1}\u0000`
+    })
+    .replace(WEBSEC_FIELD, (match) => {
+      kept.push(match)
+      return `\u0000fresh${kept.length - 1}\u0000`
+    })
+  return redactText(placeholder, extraSecrets).replace(/\u0000fresh(\d+)\u0000/g, (_match, index: string) => kept[Number(index)] ?? '')
 }
 
 export function redactMessage<T>(value: T, extraSecrets: string[] = []): T {
@@ -99,7 +145,13 @@ export function redactMessage<T>(value: T, extraSecrets: string[] = []): T {
 
       const out: Record<string, unknown> = {}
       for (const [key, val] of Object.entries(input as Record<string, unknown>)) {
-        if (/^(apiKey|password|secretKey|passcode|tokenHash)$/i.test(key) && typeof val === 'string' && val.length > 0) {
+        if (
+          /^(apiKey|api_key|password|passwd|secret|secretKey|clientSecret|client_secret|privateKey|private_key|passcode|tokenHash|token|accessToken|access_token|refreshToken|refresh_token|authorization|credential|credentials)$/i.test(
+            key,
+          ) &&
+          typeof val === 'string' &&
+          val.length > 0
+        ) {
           out[key] = '[REDACTED]'
         } else {
           out[key] = walkValue(val)
@@ -112,4 +164,77 @@ export function redactMessage<T>(value: T, extraSecrets: string[] = []): T {
   }
 
   return walkValue(value) as T
+}
+
+export const FRESH_SECRET_TOOLS = new Set(['token_create', 'agent_create', 'agent_rotate_token'])
+
+/**
+ * R473: the single result-level filter used by both the context guard and the
+ * tracing wrapper. Everything is redacted; only a successful fresh-secret
+ * answer keeps the `token` field the caller came for.
+ */
+export function redactToolResultForTool<T>(
+  result: T,
+  toolName?: string | null,
+  extraSecrets: string[] = [],
+): T {
+  if (!result || typeof result !== 'object') return result
+  const record = result as Record<string, unknown>
+  const fresh = toolName !== undefined && toolName !== null && FRESH_SECRET_TOOLS.has(toolName) && record.isError !== true
+  if (!fresh) return redactMessage(result, extraSecrets)
+  const out: Record<string, unknown> = {}
+  for (const [key, val] of Object.entries(record)) {
+    if (key === 'content' && Array.isArray(val)) {
+      out[key] = val.map((block) => {
+        if (
+          block &&
+          typeof block === 'object' &&
+          (block as Record<string, unknown>).type === 'text' &&
+          typeof (block as Record<string, unknown>).text === 'string'
+        ) {
+          return {
+            ...(block as Record<string, unknown>),
+            text: redactTextKeepingFreshToken((block as Record<string, unknown>).text as string, extraSecrets),
+          }
+        }
+        return redactMessage(block, extraSecrets)
+      })
+    } else if (key === 'structuredContent' && val && typeof val === 'object' && !Array.isArray(val)) {
+      const freshObject: Record<string, unknown> = {}
+      for (const [field, item] of Object.entries(val as Record<string, unknown>)) {
+        if (
+          field === 'token' &&
+          typeof item === 'string' &&
+          /^aenv_[A-Za-z0-9_-]{12,}$/.test(item)
+        ) {
+          freshObject[field] = item
+        } else {
+          freshObject[field] = redactMessage(item, extraSecrets)
+        }
+      }
+      out[key] = freshObject
+    } else {
+      out[key] = redactMessage(val, extraSecrets)
+    }
+  }
+  return out as T
+}
+
+/**
+ * Patch stderr once at boot so every log line the console prints, including
+ * lines from libraries, passes through the shared redactor before it lands in
+ * an operator log or CI output.
+ */
+export function installStderrRedaction(): void {
+  const stream = process.stderr as NodeJS.WriteStream & { __agentEnvRedacted?: boolean }
+  if (stream.__agentEnvRedacted) return
+  const original = stream.write.bind(stream)
+  stream.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
+    if (typeof chunk === 'string') return original(redactText(chunk), ...(rest as []))
+    if (chunk instanceof Uint8Array) {
+      return original(Buffer.from(redactText(Buffer.from(chunk).toString('utf8')), 'utf8'), ...(rest as []))
+    }
+    return original(chunk as string, ...(rest as []))
+  }) as typeof stream.write
+  stream.__agentEnvRedacted = true
 }

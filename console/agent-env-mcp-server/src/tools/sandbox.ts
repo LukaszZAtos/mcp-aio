@@ -212,6 +212,11 @@ export function registerSandboxTools(
             timedOut: result.timedOut,
             durationMs: result.durationMs,
             truncated: result.truncated,
+            stdoutTruncated: result.stdoutTruncated,
+            stderrTruncated: result.stderrTruncated,
+            outputCapBytes: limits.maxOutputBytes,
+            stdoutBytes: Buffer.byteLength(result.stdout, 'utf8'),
+            stderrBytes: Buffer.byteLength(result.stderr, 'utf8'),
             cwd,
             limits,
             egress: {

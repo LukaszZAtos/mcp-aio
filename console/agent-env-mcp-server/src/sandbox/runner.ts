@@ -15,12 +15,14 @@
  * is scrubbed with their values before it is stored.
  */
 import { spawn } from 'node:child_process'
+import { StringDecoder } from 'node:string_decoder'
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, posix, relative, sep } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
 import { runDocker, engineInfo } from '../lib/docker.js'
+import { safeHead } from '../lib/text-safety.js'
 import { currentBudgetSignal } from '../lib/resilience.js'
 import { ensureDir } from '../lib/fsx.js'
 import type { EgressPolicy } from './egress.js'
@@ -69,6 +71,8 @@ export interface SandboxRunResult {
   stdout: string
   stderr: string
   truncated: boolean
+  stdoutTruncated: boolean
+  stderrTruncated: boolean
   errorCode: SandboxErrorCode | null
   errorMessage: string | null
   limitHit: 'time' | 'memory' | 'cpu' | 'output' | null
@@ -146,6 +150,8 @@ interface ProcessOutcome {
   timedOut: boolean
   durationMs: number
   truncated: boolean
+  stdoutTruncated: boolean
+  stderrTruncated: boolean
   killedForOutput: boolean
 }
 
@@ -155,18 +161,20 @@ function collectOutput(
   sink: { text: string; truncated: boolean },
   onLimit: () => void,
 ): void {
-  stream?.on('data', (chunk: Buffer) => {
-    if (sink.truncated) return
-    const text = chunk.toString('utf8')
+  const decoder = new StringDecoder('utf8')
+  const append = (text: string): void => {
+    if (!text || sink.truncated) return
     if (sink.text.length + text.length > limit) {
-      sink.text += text.slice(0, Math.max(0, limit - sink.text.length))
+      sink.text += safeHead(text, Math.max(0, limit - sink.text.length))
       sink.truncated = true
       // The cap is a limit, not a note: the process stops here.
       onLimit()
       return
     }
     sink.text += text
-  })
+  }
+  stream?.on('data', (chunk: Buffer) => append(decoder.write(chunk)))
+  stream?.on('end', () => append(decoder.end()))
 }
 
 async function spawnWithLimits(options: {
@@ -240,6 +248,8 @@ async function spawnWithLimits(options: {
         timedOut,
         durationMs: Date.now() - started,
         truncated: out.truncated || err.truncated,
+        stdoutTruncated: out.truncated,
+        stderrTruncated: err.truncated,
         killedForOutput,
       }
       resolvePromise(cleanup ? cleanup.then(() => outcome) : outcome)
@@ -325,6 +335,8 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
       stdout: '',
       stderr: '',
       truncated: false,
+      stdoutTruncated: false,
+      stderrTruncated: false,
       errorCode: 'SANDBOX_BACKEND_UNAVAILABLE',
       errorMessage: `The container cannot start: ${availability.error ?? 'no Docker daemon.'} Nothing was run.`,
       limitHit: null,
@@ -483,6 +495,8 @@ function buildResult(
     stdout: proc.stdout,
     stderr: proc.stderr,
     truncated: proc.truncated,
+    stdoutTruncated: proc.stdoutTruncated,
+    stderrTruncated: proc.stderrTruncated,
     errorCode,
     errorMessage,
     limitHit,

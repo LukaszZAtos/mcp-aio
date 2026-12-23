@@ -12,6 +12,7 @@ import { join, relative } from 'node:path'
 
 import { resolveInsideReal, toPosix } from './fsx.js'
 import { redactText } from './redact.js'
+import { safeHead } from './text-safety.js'
 import { languageForExtension, type SymbolLanguage } from './symbol-search.js'
 
 export const REPO_PACK_MAX_FILES = 200
@@ -154,7 +155,7 @@ interface Candidate {
 
 function capture(value: string | undefined, max: number): string {
   const text = (value ?? '').replace(/\s+/g, ' ').trim()
-  return text.length > max ? `${text.slice(0, Math.max(0, max - 1))}…` : text
+  return text.length > max ? `${safeHead(text, Math.max(0, max - 1))}…` : text
 }
 
 export function repoPackLanguage(filePath: string): RepoPackLanguage {
@@ -608,8 +609,8 @@ export function renderRepoSkeleton(files: RepoPackFileSkeleton[]): string {
 
 function capSkeletonText(text: string, limit: number): { text: string; truncated: boolean } {
   if (text.length <= limit) return { text, truncated: false }
-  const marker = '\n… [skeleton truncated; full skeleton is in the artifact]'
-  return { text: `${text.slice(0, Math.max(0, limit - marker.length))}${marker}`, truncated: true }
+  const marker = `\n… [skeleton truncated at cap ${limit} chars, total ${text.length} chars; full skeleton is in the artifact]`
+  return { text: `${safeHead(text, Math.max(0, limit - marker.length))}${marker}`, truncated: true }
 }
 
 export async function collectRepoPack(input: CollectRepoPackInput): Promise<RepoPackCollected> {

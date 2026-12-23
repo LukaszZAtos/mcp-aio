@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
+import { StringDecoder } from 'node:string_decoder'
 
 import { reportProgress, requestSignal } from './request.js'
+import { safeHead } from './text-safety.js'
 
 /**
  * One process call and everything it produced. Shared by the Docker CLI, the
@@ -107,8 +109,12 @@ export function runExecutable(argv: string[], options: RunOptions): Promise<Exec
     let cancelled = false
     let heartbeat: NodeJS.Timeout | undefined
 
-    const append = (current: string, chunk: Buffer) =>
-      current.length >= outputCap ? current : current + chunk.toString('utf8').slice(0, outputCap - current.length)
+    const stdoutDecoder = new StringDecoder('utf8')
+    const stderrDecoder = new StringDecoder('utf8')
+    const append = (current: string, text: string) => {
+      if (!text || current.length >= outputCap) return current
+      return current + safeHead(text, outputCap - current.length)
+    }
 
     const finish = (outcome: Pick<ExecResult, 'code' | 'timedOut' | 'spawnError'>) => {
       if (settled) return
@@ -130,10 +136,16 @@ export function runExecutable(argv: string[], options: RunOptions): Promise<Exec
     })
 
     child.stdout?.on('data', (chunk: Buffer) => {
-      stdout = append(stdout, chunk)
+      stdout = append(stdout, stdoutDecoder.write(chunk))
+    })
+    child.stdout?.on('end', () => {
+      stdout = append(stdout, stdoutDecoder.end())
     })
     child.stderr?.on('data', (chunk: Buffer) => {
-      stderr = append(stderr, chunk)
+      stderr = append(stderr, stderrDecoder.write(chunk))
+    })
+    child.stderr?.on('end', () => {
+      stderr = append(stderr, stderrDecoder.end())
     })
 
     const killGroup = (signal: NodeJS.Signals) => {

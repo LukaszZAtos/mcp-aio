@@ -99,6 +99,7 @@ export function installToolTracing(
         // by a test server, a shell command or a page cannot reach the transcript.
         const result = redactToolResult(
           (await runWithRequestContext(context, async () => handler(...callArgs))) as { isError?: boolean; content?: unknown } | undefined,
+          name,
         )
         const measured = measureResult(result)
         const cancelled = cancelledNote(result)

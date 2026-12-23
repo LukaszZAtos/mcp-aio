@@ -2,6 +2,7 @@ import { demoMode, stripSeedEntries } from './demo.js'
 import { MESSAGES } from './messages.js'
 import { redactMessage, redactText } from './redact.js'
 import { neutralizeDiscoveryText } from './discovery-neutralize.js'
+import { safeHead } from './text-safety.js'
 
 export function attachStructuredContent<
   T extends {
@@ -203,7 +204,7 @@ export function capText(
   }
   const head = Math.max(100, maxChars - 80)
   return {
-    text: `${text.slice(0, head)}\n... [truncated ${originalChars - head} chars]`,
+    text: `${safeHead(text, head)}\n... [truncated ${originalChars - head} chars; cap ${maxChars} chars, total ${originalChars} chars]`,
     truncated: true,
     originalChars,
   }

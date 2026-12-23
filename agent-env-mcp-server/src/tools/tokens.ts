@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
-import { describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, okJsonFreshSecret } from '../lib/result.js'
 import { DEFAULT_AGENT_SCOPES, SCOPES, type Scope, type TokenStore } from '../store/tokens.js'
 
 export function registerTokenTools(server: McpServer, tokens: TokenStore, config: Config): void {
@@ -36,7 +36,7 @@ Use token_list to audit and token_revoke to disable.`,
           scopes: (args.scopes ?? DEFAULT_AGENT_SCOPES) as Scope[],
           ...(args.expires_in_days !== undefined ? { expiresInDays: args.expires_in_days } : {}),
         })
-        return okJson({
+        return okJsonFreshSecret({
           id: record.id,
           label: record.label,
           prefix: record.prefix,

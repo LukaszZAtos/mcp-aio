@@ -13,7 +13,7 @@ import { roundUsd, tokenBudgetCallCostUsd } from './token-period-budget.js'
 import { measurementFields, measureTokens } from './token-count.js'
 import { attachNextLikelyHint, canAttachNextLikely } from './next-step.js'
 import { failCode } from './result.js'
-import { redactText } from './redact.js'
+import { redactText, redactToolResultForTool } from './redact.js'
 import {
   describeUnexpectedError,
   markedToolHandlerError,
@@ -520,7 +520,7 @@ export function wrapToolHandlerWithTracing(
             isError,
           })
         }
-        return finalResult
+        return redactToolResultForTool(finalResult, name, extraSecrets)
       } catch (error) {
         const durationMs = Date.now() - started
         const ended = Date.now()
