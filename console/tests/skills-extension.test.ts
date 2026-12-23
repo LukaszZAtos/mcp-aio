@@ -434,6 +434,33 @@ async function main(): Promise<void> {
     assert.equal(serialized.includes(RAW_SECRET), false, 'a secret skill must not leak its content or description')
     assert.equal(serialized.includes('EXTRASECRET'), false, 'a secret extra file must exclude the skill')
 
+    // Round 43: every served skill file publishes size and sha256; recompute both
+    // from resources/read bytes so a stale or wrong manifest fails immediately.
+    let manifestFilesChecked = 0
+    for (const skill of skills) {
+      assert.ok(Array.isArray(skill.resources) && skill.resources.length > 0, `skill ${skill.uri} needs a resource manifest`)
+      for (const resource of skill.resources as Array<Record<string, any>>) {
+        assert.equal(typeof resource.uri, 'string', 'manifest resource needs a uri')
+        assert.match(String(resource.digest), /^sha256:[0-9a-f]{64}$/, `manifest resource ${resource.uri} needs a sha256 digest`)
+        assert.ok(Number.isInteger(resource.size) && resource.size > 0, `manifest resource ${resource.uri} needs a byte size`)
+        const read = await rpc('full', 'resources/read', { uri: resource.uri })
+        assert.equal(read.status, 200, `resources/read ${resource.uri} must pass`)
+        assert.equal(read.error, undefined, JSON.stringify(read.error))
+        const servedText = read.result.contents?.[0]?.text
+        assert.equal(typeof servedText, 'string', `resource ${resource.uri} must be served as text`)
+        const servedBytes = Buffer.from(servedText as string, 'utf8')
+        assert.equal(
+          resource.size,
+          servedBytes.length,
+          `size mismatch for ${resource.uri}: manifest ${resource.size}, served ${servedBytes.length}`,
+        )
+        const recomputed = `sha256:${createHash('sha256').update(servedBytes).digest('hex')}`
+        assert.equal(resource.digest, recomputed, `sha256 mismatch for ${resource.uri}`)
+        manifestFilesChecked += 1
+      }
+    }
+    assert.ok(manifestFilesChecked >= 8, `expected every skill file to be checked, got ${manifestFilesChecked}`)
+
     // 4. Manifests have sha256 digests and sizes; resources/read matches them.
     const deploySkill = skills.find((skill) => skill.frontmatter.name === 'deploy-checklist')!
     assert.ok(deploySkill)
@@ -473,6 +500,11 @@ async function main(): Promise<void> {
     assert.match(mcpSkillDescription, /skills\/list/, 'description must say how Skills over MCP hosts discover it')
     assert.match(mcpSkillDescription, /model or user selects it/i, 'description must say when the skill is loaded')
     assert.match(mcpSkillDescription, /task that uses MCP AIO/i, 'description must say which tasks load it')
+    assert.match(
+      mcpSkillDescription,
+      /matching size and sha256 digest proves a file is the one listed, not that its instructions are safe/i,
+      'description must state that a digest proves integrity, not safety',
+    )
     assert.ok(Array.isArray(mcpSkillEntry.resources), 'entry needs a resources manifest')
     for (const resource of mcpSkillEntry.resources as Array<Record<string, any>>) {
       assert.equal(typeof resource.uri, 'string')

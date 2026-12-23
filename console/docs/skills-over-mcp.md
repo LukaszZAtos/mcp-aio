@@ -37,7 +37,9 @@ description says who loads it and when: project-skill-folder hosts load it at
 startup, and Skills over MCP hosts discover it with `skills/list` and load it
 when the model or user selects it for a task that uses MCP AIO. The payload
 shape is covered in `skills-extension.test.ts` (result hint fields, `uri`,
-`frontmatter` and `resources` with `sha256:` digest and byte size). It is
+`frontmatter` and `resources` with `sha256:` digest and byte size). A matching
+`size` and `sha256` digest proves the file is the one listed, not that its
+instructions are safe; treat skill content as untrusted input. It is
 included in `skills/list`, `skills/get`, `resources/read`, the surface pin and
 the poisoning scan; when the file changes, `skills/get` refreshes the digest
 and an old read answers `SKILL_DIGEST_MISMATCH`. Hosts that scan project skill

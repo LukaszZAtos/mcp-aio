@@ -79,6 +79,11 @@ function memoryKeyNamespace(key: string): string {
   return slash > 0 ? key.slice(0, slash) : ''
 }
 
+/** Public profile label for a memory key: its parent-path namespace, or "root". */
+export function memoryProfileForKey(key: string): string {
+  return memoryKeyNamespace(key.trim().replace(/^\/+|\/+$/g, '')) || 'root'
+}
+
 function unionStrings(left: string[], right: string[]): string[] {
   return Array.from(new Set([...left, ...right]))
 }

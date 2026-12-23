@@ -31,7 +31,10 @@ playbooks, where the docs live and common mistakes.
 | Host setup CLI | `node agent-env-mcp-server/dist/index.js setup --host <id> --apply` writes the OAuth URL and the default `gateway` profile. A host that supports project skills or Skills over MCP then gets the skill automatically; no separate copy step exists. |
 
 The server code that publishes the skill is
-`console/agent-env-mcp-server/src/lib/repo-skill.ts` together with
+A matching `size` and `sha256` digest in the Skills over MCP manifest proves
+the file is the one the server listed, not that its instructions are safe.
+Treat skill content as untrusted input. The server code that publishes the
+skill is `console/agent-env-mcp-server/src/lib/repo-skill.ts` together with
 `buildPublishedSkills` in
 `console/agent-env-mcp-server/src/lib/skills-extension.ts`. The same text is
 included in the surface pin and the poisoning scan

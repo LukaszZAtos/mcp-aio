@@ -5,7 +5,12 @@ R89 closes gap L2 from the round 11 research
 (`docs/research/round11-2026-12.md`): the server records lightweight events and
 an agent can resume from a cursor instead of polling a status tool in a loop.
 The contract follows the MCP Events extension (SEP-3415,
-`io.modelcontextprotocol/events`).
+`io.modelcontextprotocol/events`). The extension is **off by default**: set
+`AGENT_ENV_EVENTS_ENABLED=1` to advertise it in `server/discover` and
+`/server-card` and register `events/*`. Without the flag the default surface
+has no Events extension, `events/list` is an unknown method, and the tool
+count is unchanged (392 tools in 52 groups). `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`
+only adds webhook methods while the Events extension itself is enabled.
 
 ## Client compatibility: `Mcp-Name` on `events/*` (read 2026-12-21)
 
@@ -53,8 +58,8 @@ Sources (read 2026-12-21):
 `io.modelcontextprotocol/events`. The extension adds three core MCP methods,
 plus three opt-in webhook methods, never tools: the tool catalogue stays at 392 tools in 52 groups, gateway five tools
 and 2,533 measured schema tokens, and the `tools/list` snapshot is unchanged.
-The methods require the 2026-07-28 revision. While webhooks are disabled the
-extension capability carries `delivery: ["poll", "stream"]` and
+The methods require the 2026-07-28 revision and `AGENT_ENV_EVENTS_ENABLED=1`.
+While webhooks are disabled the enabled extension capability carries `delivery: ["poll", "stream"]` and
 `methods: ["events/list", "events/poll", "events/stream"]`; with
 `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1` they add `"webhook"` and
 `"events/subscribe"`, `"events/unsubscribe"`, `"events/subscriptions"`,
@@ -101,7 +106,12 @@ and `maxEvents` (the buffer entry cap). Every type advertises
 - `arguments` applies the type's filters: `type` and `tool` for
   `feedback.created`; `tool` and `status` for `task.finished`,
   `approval.requested` and `approval.decided`; `tool` for
-  artifacts; `path` and `scope` for `file.changed`.
+  artifacts; `path` and `scope` for `file.changed`; `profile`, `key` and
+  `action` for `memory.changed`. `memory.changed` fires when `memory_set`
+  creates or updates a note, `memory_delete` deletes one, or
+  `memory_consolidate` applies a merge; `profile` is the memory key namespace
+  (parent path, or `root`) and the payload carries only `profile`, `key`,
+  `action` (and optional `supersededCount`), never the note value.
 - `maxEvents` (default 20, at most 100) paginates. `hasMore: true` means poll
   again immediately with the returned cursor (`nextPollMs: 0`).
 - `truncated: true` means the saved cursor is older than the retained buffer

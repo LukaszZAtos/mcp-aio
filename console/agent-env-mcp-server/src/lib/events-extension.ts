@@ -395,6 +395,32 @@ function eventTypes(): Array<Record<string, unknown>> {
         additionalProperties: false,
       },
     },
+    {
+      name: 'memory.changed',
+      title: 'Memory note changed',
+      description: 'Fires when memory_set creates or updates a note, memory_delete deletes one, or memory_consolidate applies a merge. The payload carries the memory key namespace profile, key and action only; the note value never enters an event.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          profile: { type: 'string', description: 'Only notes whose key namespace (parent path, or root) equals this profile.' },
+          key: { type: 'string', description: 'Only changes to this exact memory key.' },
+          action: { type: 'string', enum: ['created', 'updated', 'deleted', 'consolidated'], description: 'Only this kind of memory change.' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          profile: { type: 'string' },
+          key: { type: 'string' },
+          action: { type: 'string', enum: ['created', 'updated', 'deleted', 'consolidated'] },
+          supersededCount: { type: 'number' },
+        },
+        required: ['profile', 'key', 'action'],
+        additionalProperties: false,
+      },
+    },
   ]
 }
 

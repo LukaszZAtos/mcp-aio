@@ -904,6 +904,48 @@ async function main(): Promise<void> {
       const modernDelete = await raw('DELETE')
       assert.equal(modernDelete.status, 405, '2026-07-28: DELETE to the MCP endpoint is 405')
       assert.equal(modernDelete.headers.get('mcp-session-id'), null)
+
+      // Round 43 stateless readiness: a normal modern tool call needs no
+      // Mcp-Session-Id header, and an arbitrary session header changes nothing.
+      const noSessionCall = await post(
+        modernBody('tools/call', { params: { name: 'memory_list', arguments: {} } }),
+        { headers: modernHeaders('tools/call', {}, 'memory_list'), path: '/mcp?profile=full' },
+      )
+      assert.equal(noSessionCall.status, 200, `modern tools/call without Mcp-Session-Id must work: ${noSessionCall.text.slice(0, 200)}`)
+      assert.equal(noSessionCall.payload?.result?.isError, undefined, 'normal tool call must succeed without a session')
+      assert.ok(Array.isArray(noSessionCall.payload?.result?.content), 'tool call result content must be present')
+      assert.equal(noSessionCall.headers.get('mcp-session-id'), null, 'no session id is minted or echoed on a stateless call')
+      const ignoredSessionCall = await post(
+        modernBody('tools/call', { params: { name: 'memory_list', arguments: {} } }),
+        {
+          headers: modernHeaders('tools/call', { 'Mcp-Session-Id': 'client-session-readiness' }, 'memory_list'),
+          path: '/mcp?profile=full',
+        },
+      )
+      assert.equal(ignoredSessionCall.status, 200, 'an arbitrary Mcp-Session-Id must not affect a modern tool call')
+      assert.equal(ignoredSessionCall.headers.get('mcp-session-id'), null, 'the arbitrary session id is not echoed')
+      assert.deepEqual(
+        ignoredSessionCall.payload?.result?.content,
+        noSessionCall.payload?.result?.content,
+        'the same normal tool call returns the same payload with or without Mcp-Session-Id',
+      )
+
+      // GET on the MCP endpoint stays 405 for a stateless caller; the public
+      // health route stays 200 and is not the MCP stream.
+      const modernGet = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'GET',
+        headers: {
+          Accept: 'text/event-stream',
+          Authorization: `Bearer ${token}`,
+          'MCP-Protocol-Version': MODERN,
+        },
+      })
+      assert.equal(modernGet.status, 405, 'GET /mcp without a legacy stream capability must answer 405')
+      await modernGet.body?.cancel().catch(() => undefined)
+      const health = await fetch(`${base}/api/health`)
+      assert.equal(health.status, 200, 'the separate health route stays 200')
+      const healthBody = (await health.json()) as { ok?: boolean }
+      assert.equal(healthBody.ok, true, 'health route reports ok')
     })
 
     // ---------------------------------------------------------------

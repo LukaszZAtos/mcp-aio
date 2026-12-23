@@ -54,11 +54,7 @@ The response has this shape (fields are whitelisted and length-capped):
             "supportedProtocolVersions": ["2026-07-28"],
             "extensionsInfo": {
               "io.modelcontextprotocol/tasks": { "delivery": [], "methods": [] },
-              "io.modelcontextprotocol/skills": { "delivery": [], "methods": [] },
-              "io.modelcontextprotocol/events": {
-                "delivery": ["poll", "stream"],
-                "methods": ["events/list", "events/poll", "events/stream"]
-              }
+              "io.modelcontextprotocol/skills": { "delivery": [], "methods": [] }
             }
           }
         ]
@@ -218,3 +214,6 @@ JSON-LD all pass; no served field needed a change. What each host expects,
 the publishing gaps and the dry-run steps are in
 [discovery-readiness.md](discovery-readiness.md). Proof:
 `console/docs/proof/r293-t78-discovery.md`.
+
+
+Note: the Events extension (`io.modelcontextprotocol/events`) is off by default; it appears in `extensionsInfo` only when `AGENT_ENV_EVENTS_ENABLED=1`.

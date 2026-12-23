@@ -26,6 +26,8 @@ export interface PackageVerifyEntry {
   publishAgeSeconds: number | null
   publishAge: string | null
   license: string | null
+  repository: string | null
+  warnings: string[]
   suggestion: string | null
   suggestions: string[]
   expectedVersion: string | null
@@ -82,6 +84,7 @@ interface LookupBase {
   latestVersion: string | null
   publishedAt: string | null
   license: string | null
+  repository: string | null
   suggestion: string | null
   suggestions: string[]
   lookupNote: string | null
@@ -140,6 +143,40 @@ function normalizeLicense(value: unknown): string | null {
   return nested
 }
 
+function normalizeRepository(value: unknown): string | null {
+  const direct = stringValue(value)
+  if (direct) {
+    if (/^(unknown|none|noassertion)$/i.test(direct)) return null
+    return direct.length > 300 ? `${direct.slice(0, 297)}...` : direct
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = normalizeRepository(item)
+      if (found) return found
+    }
+    return null
+  }
+  const record = asRecord(value)
+  if (!record) return null
+  return normalizeRepository(record.url ?? record.web ?? record.directory ?? record.type)
+}
+
+function pypiRepository(info: Record<string, unknown>): string | null {
+  const urls = asRecord(info.project_urls)
+  if (urls) {
+    for (const [key, value] of Object.entries(urls)) {
+      if (!/(repo|source|code)/i.test(key)) continue
+      const found = normalizeRepository(value)
+      if (found) return found
+    }
+  }
+  const home = stringValue(info.home_page)
+  if (home && /(?:github\.com|gitlab\.com|bitbucket\.org|codeberg\.org|sr\.ht)/i.test(home)) {
+    return normalizeRepository(home)
+  }
+  return null
+}
+
 function normalizePublishedAt(value: unknown): string | null {
   const raw = stringValue(value)
   if (!raw) return null
@@ -183,9 +220,10 @@ export function parseNpmMetadata(json: unknown): {
   latestVersion: string | null
   publishedAt: string | null
   license: string | null
+  repository: string | null
 } {
   const root = asRecord(json)
-  if (!root) return { latestVersion: null, publishedAt: null, license: null }
+  if (!root) return { latestVersion: null, publishedAt: null, license: null, repository: null }
   const distTags = asRecord(root['dist-tags'])
   const latestVersion = stringValue(distTags?.latest) ?? stringValue(root['dist-tags'])
   const versions = asRecord(root.versions)
@@ -193,17 +231,19 @@ export function parseNpmMetadata(json: unknown): {
   const time = asRecord(root.time)
   const publishedAt = normalizePublishedAt(latestVersion ? time?.[latestVersion] : null)
   const license = normalizeLicense(root.license) ?? normalizeLicense(latestMeta?.license)
-  return { latestVersion, publishedAt, license }
+  const repository = normalizeRepository(root.repository) ?? normalizeRepository(latestMeta?.repository)
+  return { latestVersion, publishedAt, license, repository }
 }
 
 export function parsePypiMetadata(json: unknown): {
   latestVersion: string | null
   publishedAt: string | null
   license: string | null
+  repository: string | null
 } {
   const root = asRecord(json)
   const info = asRecord(root?.info)
-  if (!info) return { latestVersion: null, publishedAt: null, license: null }
+  if (!info) return { latestVersion: null, publishedAt: null, license: null, repository: null }
   const latestVersion = stringValue(info.version)
   let publishedAt: string | null = null
   const urls = Array.isArray(root?.urls) ? root.urls : []
@@ -235,7 +275,8 @@ export function parsePypiMetadata(json: unknown): {
       if (license) break
     }
   }
-  return { latestVersion, publishedAt, license }
+  const repository = pypiRepository(info)
+  return { latestVersion, publishedAt, license, repository }
 }
 
 export function editDistance(a: string, b: string): number {
@@ -308,6 +349,13 @@ export function suggestionCandidates(ecosystem: PackageEcosystem, rawName: strin
   return out
 }
 
+export const PACKAGE_PROVENANCE_WARNING =
+  'No repository and no licence were published in the registry metadata; the name exists, but the registry gives no publisher provenance. Report only: this does not block an install.'
+
+function provenanceWarnings(status: PackageStatus, repository: string | null, license: string | null): string[] {
+  return status === 'exists' && !repository && !license ? [PACKAGE_PROVENANCE_WARNING] : []
+}
+
 export function formatPublishAge(seconds: number | null): string | null {
   if (seconds === null) return null
   if (seconds < 60) return `${seconds}s`
@@ -336,6 +384,7 @@ function registryError(
     latestVersion: null,
     publishedAt: null,
     license: null,
+    repository: null,
     suggestion: null,
     suggestions: [],
     lookupNote: null,
@@ -497,6 +546,7 @@ async function lookupPackage(
         latestVersion: null,
         publishedAt: null,
         license: null,
+        repository: null,
         suggestion: suggestion.suggestion,
         suggestions: suggestion.suggestions,
         lookupNote,
@@ -533,6 +583,7 @@ async function lookupPackage(
       latestVersion: metadata.latestVersion,
       publishedAt: metadata.publishedAt,
       license: metadata.license,
+      repository: metadata.repository,
       suggestion: null,
       suggestions: [],
       lookupNote: notes.length > 0 ? notes.join(' ') : null,
@@ -588,6 +639,8 @@ function entryFromLookup(
     publishAgeSeconds,
     publishAge: formatPublishAge(publishAgeSeconds),
     license: lookup.license,
+    repository: lookup.repository,
+    warnings: provenanceWarnings(lookup.status, lookup.repository, lookup.license),
     suggestion: lookup.suggestion,
     suggestions: lookup.suggestions,
     expectedVersion,

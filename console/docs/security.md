@@ -76,10 +76,16 @@ HTTPS/443 enforcement, no redirects, a 5 MiB metadata cap and the existing
 for 30 seconds), so a repeated call does not hammer the registry.
 
 Per name the tool returns `exists` (`true`, `false`, or `null` when
-unverified), latest version, publish age of the latest version, licence when
-the registry provides it, and for a missing name the closest real package from
-the same registry. It never installs, writes or refuses on its own: the result
-says `installs: false`, `writes: false`, `refuses: false`,
+unverified), latest version, publish age of the latest version, licence and
+repository URL when the registry provides them, and for a missing name the
+closest real package from the same registry. When a package exists but its
+metadata publishes neither a repository nor a licence, the entry carries a
+`warnings` message (`PACKAGE_PROVENANCE_WARNING`) explaining that the registry
+gives no publisher provenance. This is report-only and never blocks or changes
+`status`; the reason is the 99-server audit finding that package names and
+missing provenance are a real supply-chain weakness, but an existence check
+must not become a policy gate on its own. It never installs, writes or refuses
+on its own: the result says `installs: false`, `writes: false`, `refuses: false`,
 `policyGateDecides: true`, and the policy gate decides what may run.
 
 Example check before install:

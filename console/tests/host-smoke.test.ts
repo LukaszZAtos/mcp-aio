@@ -925,6 +925,8 @@ async function main(): Promise<void> {
   try {
     const { config } = await import('../agent-env-mcp-server/src/config.js')
     const { createMcpAioApp } = await import('../server.js')
+    const previousEventsEnabled = process.env.AGENT_ENV_EVENTS_ENABLED
+    process.env.AGENT_ENV_EVENTS_ENABLED = '1'
     const created = await createMcpAioApp(
       { ...config, home, workspaceDir: workspace, irreversibleGuard: false },
       { disableScheduler: true, allowLocalBridge: false, allowLocalInference: false },
@@ -1091,6 +1093,7 @@ async function main(): Promise<void> {
         'budget.warning',
         'feedback.created',
         'file.changed',
+        'memory.changed',
         'skill.promoted',
         'slo.critical',
         'slo.warning',
@@ -1116,7 +1119,7 @@ async function main(): Promise<void> {
       }
       const pagedNames = pages.flatMap((page) => (page.events as Array<Record<string, any>>).map((type) => type.name as string))
       assert.deepEqual([...pagedNames].sort(), typeNames, 'events/list cursor pages cover each type once')
-      assert.equal(new Set(pagedNames).size, 12)
+      assert.equal(new Set(pagedNames).size, 13)
       await assert.rejects(
         () => customRequest(modernClient!, 'events/list', { cursor: 'not-a-cursor' }),
         'events/list must refuse an invalid cursor',
@@ -1355,7 +1358,7 @@ async function main(): Promise<void> {
         'token B must not see token A feedback event through events/poll since',
       )
       const bListed = await customRequest(agentBClient!, 'events/list')
-      assert.equal((bListed.events as unknown[]).length, 12, 'token B events/list still lists event types only')
+      assert.equal((bListed.events as unknown[]).length, 13, 'token B events/list still lists event types only')
       assert.deepEqual(bListed.deliveryModes, ['poll', 'stream'])
       const bListedJson = JSON.stringify(bListed)
       assert.equal(bListedJson.includes(String(aArtifactId)), false, 'events/list must not expose occurrence ids')

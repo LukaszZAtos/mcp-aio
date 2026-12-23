@@ -74,6 +74,7 @@ import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/worksp
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { fetchGuarded, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
 import {
+  PACKAGE_PROVENANCE_WARNING,
   PACKAGE_VERIFY_NOTE,
   clearPackageVerifyCache,
   isValidPackageName,
@@ -4672,6 +4673,7 @@ async function testPackageVerifyOffline(): Promise<void> {
           'dist-tags': { latest: '4.6.7' },
           time: { '4.6.7': '2026-10-12T16:29:37.778Z' },
           license: 'MIT',
+          repository: { type: 'git', url: 'https://github.com/colinhacks/zod' },
         },
       }
     }
@@ -4679,8 +4681,42 @@ async function testPackageVerifyOffline(): Promise<void> {
       return {
         status: 200,
         body: {
-          info: { version: '2.34.2', license: 'Apache-2.0' },
+          info: {
+            version: '2.34.2',
+            license: 'Apache-2.0',
+            project_urls: { Source: 'https://github.com/psf/requests' },
+          },
           urls: [{ upload_time_iso_8601: '2026-12-01T00:00:00.000Z' }],
+        },
+      }
+    }
+    if (url.toString() === 'https://registry.npmjs.org/no-provenance') {
+      return {
+        status: 200,
+        body: {
+          name: 'no-provenance',
+          'dist-tags': { latest: '1.0.0' },
+          time: { '1.0.0': '2026-12-01T00:00:00.000Z' },
+        },
+      }
+    }
+    if (url.toString() === 'https://registry.npmjs.org/repo-only') {
+      return {
+        status: 200,
+        body: {
+          'dist-tags': { latest: '1.0.0' },
+          time: { '1.0.0': '2026-12-01T00:00:00.000Z' },
+          repository: 'https://github.com/example/repo-only',
+        },
+      }
+    }
+    if (url.toString() === 'https://registry.npmjs.org/license-only') {
+      return {
+        status: 200,
+        body: {
+          'dist-tags': { latest: '1.0.0' },
+          time: { '1.0.0': '2026-12-01T00:00:00.000Z' },
+          license: 'MIT',
         },
       }
     }
@@ -4704,6 +4740,8 @@ async function testPackageVerifyOffline(): Promise<void> {
   assert.equal(npmEntry.status, 'exists')
   assert.equal(npmEntry.latestVersion, '4.6.7')
   assert.equal(npmEntry.license, 'MIT')
+  assert.equal(npmEntry.repository, 'https://github.com/colinhacks/zod')
+  assert.deepEqual(npmEntry.warnings, [], 'a package with licence and repository needs no provenance warning')
   assert.equal(npmEntry.publishAge, '70d')
   assert.equal(npmEntry.publishAgeSeconds, Math.floor((nowMs - Date.parse('2026-10-12T16:29:37.778Z')) / 1000))
   assert.equal(npmEntry.versionMatch, false)
@@ -4718,10 +4756,35 @@ async function testPackageVerifyOffline(): Promise<void> {
   assert.equal(pypiEntry.exists, true)
   assert.equal(pypiEntry.latestVersion, '2.34.2')
   assert.equal(pypiEntry.license, 'Apache-2.0')
+  assert.equal(pypiEntry.repository, 'https://github.com/psf/requests')
+  assert.deepEqual(pypiEntry.warnings, [], 'a package with licence and source URL needs no provenance warning')
   assert.equal(pypiEntry.publishAge, '21d')
   assert.equal(pypiEntry.versionMatch, true)
   assert.equal(pypiEntry.versionStatus, 'match')
   assert.match(pypiEntry.note ?? '', /matches the registry latest version/)
+
+  // Round 43: report-only provenance warnings when metadata publishes neither
+  // repository nor licence; one of either is enough to stay quiet.
+  const provenance = await verifyPackages(
+    { packages: ['no-provenance', 'repo-only', 'license-only'], ecosystem: 'npm' },
+    { ...baseOptions, cache: new Map(), transport: existingTransport },
+  )
+  assert.equal(provenance.ok, true, 'provenance warning is report-only, never a failed lookup')
+  const noProv = provenance.packages.find((entry) => entry.name === 'no-provenance')!
+  assert.equal(noProv.status, 'exists')
+  assert.equal(noProv.repository, null)
+  assert.equal(noProv.license, null)
+  assert.deepEqual(noProv.warnings, [PACKAGE_PROVENANCE_WARNING])
+  assert.match(noProv.warnings[0]!, /No repository and no licence/i)
+  assert.match(noProv.warnings[0]!, /Report only/i)
+  const repoOnly = provenance.packages.find((entry) => entry.name === 'repo-only')!
+  assert.equal(repoOnly.repository, 'https://github.com/example/repo-only')
+  assert.equal(repoOnly.license, null)
+  assert.deepEqual(repoOnly.warnings, [], 'a repository without a licence is not the both-missing warning')
+  const licenseOnly = provenance.packages.find((entry) => entry.name === 'license-only')!
+  assert.equal(licenseOnly.license, 'MIT')
+  assert.equal(licenseOnly.repository, null)
+  assert.deepEqual(licenseOnly.warnings, [], 'a licence without a repository is not the both-missing warning')
 
   // Invented npm and PyPI names: exists false plus closest real package from the same registry, verified with HEAD probes.
   const missingCalls: Array<{ method: string; url: string; maxBytes: number | undefined }> = []

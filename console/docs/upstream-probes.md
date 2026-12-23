@@ -197,6 +197,24 @@ is a compact summary, and `detail: "full"` returns every pinned hash, cached
 and live tool list, instruction text, finding and risk line. External text is
 marked as untrusted data in the result.
 
+### Upstream command screening warnings (Round 43)
+
+`mcp_bridge_audit` also lists report-only `screenings` for stdio upstreams
+whose command is `npx`:
+
+- `npx-unpinned-version` — the `npx` arguments have no exact
+  `package@x.y.z` version, so the next run may install different code.
+- `npx-missing-yes` — the `npx` arguments have no `-y` / `--yes`, so `npx` can
+  prompt or behave differently in an unattended host.
+
+Each warning is `severity: "warning"`; it appears as a `warning:` risk line
+and in `totals.screeningWarnings`, never in `totals.highFindings`. It does not
+change a pin, block a call or refuse the upstream. **Reason:** the 99-server
+audit found this weakness in 100% of `npx` servers; warning the operator makes
+the supply-chain risk visible without breaking existing bridge setups. Non-`npx`
+commands are not screened. The complete report is written with the warnings in
+`$AGENT_ENV_HOME/audit/bridge-audit.json`.
+
 The audit never repins, removes or calls an upstream. Every result carries
 `readOnly: true`, an `action` block that names `mcp_bridge_repin`, and a
 `nextStep` that tells the operator to review the diff and run

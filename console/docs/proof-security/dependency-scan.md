@@ -17,7 +17,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 414 |
-| Source lines scanned | 211888 |
+| Source lines scanned | 212103 |
 | `server.registerTool(` registrations | 276 |
 | `fetch(` call sites | 135 |
 | `shell: false` occurrences | 28 |
@@ -175,7 +175,7 @@ Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, 
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
 - Tool descriptions digest: `da880cc485baa34c8cdb077c512715222207525bd107fe9c335ca6b9f2b8873f`
-- Skill texts digest: `632383620333cd95527e9243fb0ebc736021399bf38588106a0d5f309684fb79`
+- Skill texts digest: `2208f68bd51d7e29891e4f9040317558c552cd46e14424702548bc3bf6630eb6`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface
 - Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)

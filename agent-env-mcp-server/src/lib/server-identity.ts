@@ -97,6 +97,11 @@ export function oauthClientCredentialsEnabled(): boolean {
   return ['1', 'true', 'on', 'yes'].includes(raw)
 }
 
+export function eventsExtensionEnabled(): boolean {
+  const raw = (process.env.AGENT_ENV_EVENTS_ENABLED ?? '').trim().toLowerCase()
+  return ['1', 'true', 'on', 'yes'].includes(raw)
+}
+
 export function webhookDeliveryEnabled(): boolean {
   return process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED === '1'
 }
@@ -116,9 +121,11 @@ export const EVENTS_CAPABILITY = eventsCapability()
 
 export function declaredExtensionsInfo(): Record<string, Record<string, unknown>> {
   return Object.fromEntries(
-    DECLARED_EXTENSIONS.filter(
-      (id) => id !== OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID || oauthClientCredentialsEnabled(),
-    ).map((id) => [id, id === EVENTS_EXTENSION_ID ? eventsCapability() : {}]),
+    DECLARED_EXTENSIONS.filter((id) => {
+      if (id === OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID) return oauthClientCredentialsEnabled()
+      if (id === EVENTS_EXTENSION_ID) return eventsExtensionEnabled()
+      return true
+    }).map((id) => [id, id === EVENTS_EXTENSION_ID ? eventsCapability() : {}]),
   )
 }
 

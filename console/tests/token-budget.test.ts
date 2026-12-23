@@ -1731,6 +1731,7 @@ async function runOperatorAlertTests(): Promise<void> {
       }
     }
     for (const key of webhookEnvKeys) delete process.env[key]
+    process.env.AGENT_ENV_EVENTS_ENABLED = '1'
     process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED = '1'
     process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP = '1'
     process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE = '1'

@@ -577,6 +577,40 @@ async function main(): Promise<void> {
     assert.match(skipped.upstreams[0]!.fetch.note, /Fresh fetch skipped \(refresh disabled\)/)
     assert.equal(skipped.upstreams[0]!.fetch.cached, true)
     await assert.rejects(() => auditBridgeUpstreams({ list: async () => [offlineRecord], auditFile }, { serverId: 'missing' }), /No external MCP server "missing" found/)
+
+    // Round 43: report-only upstream command screening (npx pin/-y) never blocks.
+    const stdioRecord = (id: string, command: string, args: string[]): BridgedServerRecord =>
+      baseRecord(id, `${id}-upstream`, cleanTools, { transport: 'stdio', url: null, command, args })
+    const screened = await auditBridgeUpstreams(
+      {
+        list: async () => [
+          stdioRecord('clean', 'npx', ['-y', '@scope/server@1.2.3']),
+          stdioRecord('missing-yes', 'npx', ['pkg@1.2.3']),
+          stdioRecord('unpinned', 'npx', ['-y', 'pkg']),
+          stdioRecord('both', 'npx', ['pkg']),
+          stdioRecord('node', 'node', ['server.js']),
+        ],
+        auditFile,
+        now: () => auditNow,
+      },
+      { refresh: false, detail: 'compact' },
+    )
+    const screenedByName = new Map(screened.upstreams.map((upstream) => [upstream.name, upstream]))
+    assert.deepEqual(screenedByName.get('clean-upstream')!.screenings, [], 'npx -y scoped@x.y.z is clean')
+    assert.deepEqual(screenedByName.get('missing-yes-upstream')!.screenings.map((item) => item.rule), ['npx-missing-yes'])
+    assert.deepEqual(screenedByName.get('unpinned-upstream')!.screenings.map((item) => item.rule), ['npx-unpinned-version'])
+    assert.deepEqual(
+      screenedByName.get('both-upstream')!.screenings.map((item) => item.rule).sort(),
+      ['npx-missing-yes', 'npx-unpinned-version'],
+    )
+    assert.deepEqual(screenedByName.get('node-upstream')!.screenings, [], 'non-npx commands are not screened')
+    for (const upstream of screened.upstreams.filter((item) => item.screenings.length > 0)) {
+      assert.equal(upstream.findings.length, 0, 'screening warnings are separate from poisoning findings')
+      assert.ok(upstream.risks.some((line) => line.startsWith('warning: npx-')), 'screening warning appears in risk lines')
+      assert.match(upstream.nextStep, /report-only command screening warnings/)
+    }
+    assert.equal(screened.totals.screeningWarnings, 4, 'two npx rules across three bad records')
+    assert.equal(screened.totals.highFindings, 0, 'screening warnings are report-only and never high/blocking')
     console.log('PASS R456 bridge audit: pinned diff, changed/added/removed tools, injection lines, cached stale fallback, compact/full and persisted audit log')
   } finally {
     await rm(auditDir, { recursive: true, force: true })

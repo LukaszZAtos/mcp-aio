@@ -107,6 +107,7 @@ import {
   attachServerInfoMeta,
   OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID,
   oauthClientCredentialsEnabled,
+  eventsExtensionEnabled,
   serverInfoMeta,
 } from './lib/server-identity.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
@@ -2981,11 +2982,15 @@ export function buildMcpServerInstance(
   // is enabled; the server is built per request, so the switch is read here.
   const serverExtensions: ServerExtension[] = [
     createTasksExtension(stores.taskJobs, { access: () => tasksAccess }),
-    createEventsExtension(stores.events, {
-      access: () => eventsAccess,
-      roots: { workspaceDir: stores.config.workspaceDir, sandboxDir: stores.config.sandboxDir },
-      webhooks: stores.webhooks,
-    }),
+    ...(eventsExtensionEnabled()
+      ? [
+          createEventsExtension(stores.events, {
+            access: () => eventsAccess,
+            roots: { workspaceDir: stores.config.workspaceDir, sandboxDir: stores.config.sandboxDir },
+            webhooks: stores.webhooks,
+          }),
+        ]
+      : []),
     ...(oauthClientCredentialsEnabled()
       ? [{ id: OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID, setup() {} }]
       : []),
@@ -3293,7 +3298,25 @@ export function buildMcpServerInstance(
       return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
     },
   }
-  registerMemoryTools(server, stores.memory, stores.config, context)
+  registerMemoryTools(server, stores.memory, stores.config, context, {
+    onMemoryChanged: async (event) => {
+      if (!eventsExtensionEnabled()) return
+      try {
+        await stores.events.record({
+          name: 'memory.changed',
+          ownerId: null,
+          data: {
+            profile: event.profile,
+            key: event.key,
+            action: event.action,
+            ...(event.supersededCount !== undefined ? { supersededCount: event.supersededCount } : {}),
+          },
+        })
+      } catch {
+        // An event log failure must never make a memory write fail.
+      }
+    },
+  })
   registerSkillTools(server, stores.skills, stores.config, context, stores.skillGate)
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
     getUpstreamTools,

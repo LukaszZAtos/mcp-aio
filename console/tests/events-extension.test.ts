@@ -179,7 +179,9 @@ async function main(): Promise<void> {
 
   const { createMcpAioApp } = await import('../server.js')
   const previousMaxEntries = process.env.AGENT_ENV_EVENTS_MAX_ENTRIES
+  const previousEventsEnabled = process.env.AGENT_ENV_EVENTS_ENABLED
   process.env.AGENT_ENV_EVENTS_MAX_ENTRIES = '64'
+  process.env.AGENT_ENV_EVENTS_ENABLED = '1'
   let created: Awaited<ReturnType<typeof createMcpAioApp>>
   try {
     created = await createMcpAioApp({
@@ -335,8 +337,8 @@ async function main(): Promise<void> {
     const types = listed.result.events as Array<Record<string, any>>
     assert.deepEqual(types.map((type) => type.name).sort(), [
       'approval.decided', 'approval.requested', 'artifact.created', 'artifact.deleted',
-      'budget.exceeded', 'budget.warning', 'feedback.created', 'file.changed', 'skill.promoted',
-      'slo.critical', 'slo.warning', 'task.finished',
+      'budget.exceeded', 'budget.warning', 'feedback.created', 'file.changed', 'memory.changed',
+      'skill.promoted', 'slo.critical', 'slo.warning', 'task.finished',
     ])
     for (const type of types) {
       assert.equal(typeof type.description, 'string')
@@ -358,7 +360,7 @@ async function main(): Promise<void> {
       cursor = lastPage.result.nextCursor as string | undefined
     }
     const pagedNames = allPaged.map((type) => type.name)
-    assert.equal(new Set(pagedNames).size, 12, 'events/list pages cover every type once')
+    assert.equal(new Set(pagedNames).size, 13, 'events/list pages cover every type once')
     assert.equal(lastPage.result.nextCursor, undefined)
 
     // 3. Feedback: real source, no message and no secret in the event.
@@ -507,6 +509,48 @@ async function main(): Promise<void> {
     assert.deepEqual(Object.keys(skillEvent.data), ['slug'])
     assert.match(skillEvent.description, /events-skill/)
 
+    // 7b. Round 43: memory.changed carries only profile/key/action for ledger changes.
+    const memoryProfile = 'profiles/gateway'
+    const memoryKey = `${memoryProfile}/note`
+    const memorySecretValue = 'PRIVATE_MEMORY_BODY_43_NEVER_IN_EVENT'
+    let memoryCursor = await start(approvalAgent, 'memory.changed', { profile: memoryProfile })
+    const otherProfileCursor = await start(approvalAgent, 'memory.changed', { profile: 'profiles/coding' })
+    const createdMemory = JSON.parse(
+      String((await callTool(approvalAgent, 'profile=full', 'memory_set', {
+        key: memoryKey,
+        value: memorySecretValue,
+      })).content?.[0]?.text ?? '{}'),
+    ) as Record<string, unknown>
+    assert.equal(createdMemory.action, 'created', JSON.stringify(createdMemory))
+    const memoryPoll = await poll(approvalAgent, 'memory.changed', {
+      cursor: memoryCursor,
+      arguments: { profile: memoryProfile },
+    })
+    const memoryEvent = (memoryPoll.events as Array<Record<string, any>>).find(
+      (event) => event.data.key === memoryKey && event.data.action === 'created',
+    )
+    assert.ok(memoryEvent, 'memory_set must emit memory.changed')
+    assert.equal(memoryEvent.name, 'memory.changed')
+    assert.deepEqual(memoryEvent.data, { profile: memoryProfile, key: memoryKey, action: 'created' })
+    assert.equal(JSON.stringify(memoryPoll).includes(memorySecretValue), false, 'memory note value must never enter an event')
+    memoryCursor = memoryPoll.cursor as string
+    const otherProfilePoll = await poll(approvalAgent, 'memory.changed', {
+      cursor: otherProfileCursor,
+      arguments: { profile: 'profiles/coding' },
+    })
+    assert.deepEqual(otherProfilePoll.events, [], 'a different profile must not receive this memory.changed event')
+    await callTool(approvalAgent, 'profile=full', 'memory_set', { key: memoryKey, value: 'completely different release readiness fact for the gateway profile' })
+    const updatedMemoryPoll = await poll(approvalAgent, 'memory.changed', {
+      cursor: memoryCursor,
+      arguments: { profile: memoryProfile, action: 'updated' },
+    })
+    assert.ok(
+      (updatedMemoryPoll.events as Array<Record<string, any>>).some(
+        (event) => event.data.key === memoryKey && event.data.action === 'updated',
+      ),
+      'updating a memory note must emit an updated memory.changed event',
+    )
+    memoryCursor = updatedMemoryPoll.cursor as string
     // 8. Push stream (R92): live event, filters, resume, heartbeat, TTL, limit, isolation.
     interface StreamHandle {
       response: Response
@@ -1929,6 +1973,8 @@ async function main(): Promise<void> {
     await new Promise<void>((done) => server.close(() => done()))
     await stopBackground()
     await rm(home, { recursive: true, force: true })
+    if (previousEventsEnabled === undefined) delete process.env.AGENT_ENV_EVENTS_ENABLED
+    else process.env.AGENT_ENV_EVENTS_ENABLED = previousEventsEnabled
   }
 }
 

@@ -178,13 +178,67 @@ async function main(): Promise<void> {
     for (const id of [
       'io.modelcontextprotocol/tasks',
       'io.modelcontextprotocol/skills',
-      'io.modelcontextprotocol/events',
     ]) {
       assert.ok(id in extensionsInfo, `extensionsInfo includes ${id}`)
     }
-    assert.ok(extensionsInfo['io.modelcontextprotocol/events'].delivery.includes('poll'))
-    assert.ok(extensionsInfo['io.modelcontextprotocol/events'].delivery.includes('stream'))
-    assert.ok(extensionsInfo['io.modelcontextprotocol/events'].methods.includes('events/list'))
+    assert.equal(
+      'io.modelcontextprotocol/events' in extensionsInfo,
+      false,
+      'Events extension is off by default and must not be advertised',
+    )
+    // Round 43: the default stateless MCP surface also omits Events and rejects events/*.
+    const modernDiscover = await fetch(`${base}/mcp?profile=gateway`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'server/discover',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'server/discover',
+        params: {
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'discovery-test', version: '1.0.0' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      }),
+    })
+    assert.equal(modernDiscover.status, 200)
+    const discoverJson = (await modernDiscover.json()) as { result?: { capabilities?: { extensions?: Record<string, unknown> } } }
+    const discoverExtensions = discoverJson.result?.capabilities?.extensions ?? {}
+    assert.ok(discoverExtensions['io.modelcontextprotocol/skills'], 'default discover keeps Skills')
+    assert.equal('io.modelcontextprotocol/events' in discoverExtensions, false, 'default discover must not advertise Events')
+    const disabledEvents = await fetch(`${base}/mcp?profile=gateway`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'events/list',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'events/list',
+        params: {
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'discovery-test', version: '1.0.0' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      }),
+    })
+    const disabledEventsJson = (await disabledEvents.json()) as { error?: { code?: number } }
+    assert.ok(disabledEventsJson.error, 'events/list must not answer without the opt-in flag')
+    assert.equal(disabledEvents.status !== 200 || disabledEventsJson.error.code === -32601, true)
 
     assert.equal(aiCatalog.path, '/.well-known/ai-catalog.json')
     assert.equal(aiCatalog.accept, 'application/ai-catalog+json')

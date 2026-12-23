@@ -116,6 +116,7 @@ export async function runAgentSkillTest(): Promise<void> {
   assert.match(description, /skills\/list/, 'description must say how Skills over MCP hosts discover it')
   assert.match(description, /model or user selects it/i, 'description must say when the skill is loaded')
   assert.match(description, /task that uses MCP AIO/i, 'description must say which tasks load the skill')
+  assert.match(description, /matching size and sha256 digest proves a file is the one listed, not that its instructions are safe/i, 'description must state that a digest does not make instructions safe')
   assert.ok(skillText.split('\n').length < 500, 'skill must stay under ~500 lines')
   const body = skillText.slice(frontmatter[0].length)
 

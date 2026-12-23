@@ -63,6 +63,14 @@ export interface BridgeAuditFetchInfo {
   note: string
 }
 
+export interface BridgeAuditScreeningWarning {
+  rule: 'npx-unpinned-version' | 'npx-missing-yes'
+  severity: 'warning'
+  command: string
+  reason: string
+  risk: string
+}
+
 export interface BridgeAuditUpstreamReport {
   id: string
   name: string
@@ -108,6 +116,7 @@ export interface BridgeAuditUpstreamReport {
     items: BridgeAuditDiffItem[]
   }
   findings: BridgeAuditFinding[]
+  screenings: BridgeAuditScreeningWarning[]
   risks: string[]
   nextStep: string
 }
@@ -130,6 +139,7 @@ export interface BridgeAuditReport {
     toolsScanned: number
     instructionsScanned: number
     findings: number
+    screeningWarnings: number
     diffItems: number
     riskLines: number
     highFindings: number
@@ -320,12 +330,58 @@ function diffTools(
   }
 }
 
+const PINNED_NPM_SPEC =
+  /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/i
+
+/**
+ * Round 43: report-only screen of a stdio upstream command. It never blocks,
+ * never changes a pin and never runs the command. The 99-server audit found
+ * unpinned npx commands and missing -y in 100% of npx-based servers.
+ */
+export function screenUpstreamCommand(record: BridgedServerRecord): BridgeAuditScreeningWarning[] {
+  if (record.transport !== 'stdio' || !record.command) return []
+  const base = record.command.trim().split(/[\\/]/).pop()?.toLowerCase()
+  if (base !== 'npx') return []
+  const args = Array.isArray(record.args) ? record.args.map((arg) => String(arg)) : []
+  const display = neutralizeDiscoveryTextSafe(redactText([record.command, ...args].join(' '))).slice(0, 180)
+  const hasYes = args.some((arg) => arg === '-y' || arg === '--yes')
+  const packageTokens = args.flatMap((arg) => {
+    if (arg.startsWith('--package=')) return [arg.slice('--package='.length)]
+    if (arg.startsWith('-')) return []
+    return [arg]
+  })
+  const hasPinnedVersion = packageTokens.some((token) => PINNED_NPM_SPEC.test(token))
+  const warnings: BridgeAuditScreeningWarning[] = []
+  if (!hasPinnedVersion) {
+    const reason = `Upstream npx command does not pin an exact package version (package@x.y.z): ${JSON.stringify(display)}`
+    warnings.push({
+      rule: 'npx-unpinned-version',
+      severity: 'warning',
+      command: display,
+      reason,
+      risk: `warning: npx-unpinned-version — ${reason}`,
+    })
+  }
+  if (!hasYes) {
+    const reason = `Upstream npx command has no -y/--yes flag, so npx can prompt or behave differently in an unattended host: ${JSON.stringify(display)}`
+    warnings.push({
+      rule: 'npx-missing-yes',
+      severity: 'warning',
+      command: display,
+      reason,
+      risk: `warning: npx-missing-yes — ${reason}`,
+    })
+  }
+  return warnings
+}
+
 function nextStepFor(
   record: BridgedServerRecord,
   source: 'live' | 'cache' | 'none',
   diff: BridgeAuditUpstreamReport['diff'],
   findings: BridgeAuditFinding[],
   age: string | null,
+  screenings: BridgeAuditScreeningWarning[] = [],
 ): string {
   if (!record.enabled) {
     return 'Upstream is disabled. Re-enable it with mcp_bridge_toggle after review, then audit again; pinning stays with mcp_bridge_repin.'
@@ -339,10 +395,13 @@ function nextStepFor(
   if (findings.length > 0) {
     return 'Review the findings. If the upstream is untrusted, disable it with mcp_bridge_toggle. Pinning stays with mcp_bridge_repin; do not repin until the change is reviewed.'
   }
+  if (screenings.length > 0) {
+    return 'Review the report-only command screening warnings; they never block and do not change pins. Pinning stays with mcp_bridge_repin; audit again after the upstream changes.'
+  }
   if (source !== 'live') {
     return `The live fetch was unavailable; the cached copy is stale${age ? ` (age ${age})` : ''}. Retry when the network allows and review any drift; pinning stays with mcp_bridge_repin.`
   }
-  return 'No drift or poisoning findings in this run. Pinning stays with mcp_bridge_repin; audit again after the upstream changes.'
+  return 'No drift, poisoning or screening findings in this run. Pinning stays with mcp_bridge_repin; audit again after the upstream changes.'
 }
 
 function compactReport(report: BridgeAuditReport): BridgeAuditReport {
@@ -550,7 +609,12 @@ export async function auditBridgeUpstreams(
     }
 
     const diff = diffTools(record, tools, source)
-    const risks = [...diff.items.map((item) => item.risk), ...findings.map((finding) => finding.risk)]
+    const screenings = screenUpstreamCommand(record)
+    const risks = [
+      ...diff.items.map((item) => item.risk),
+      ...findings.map((finding) => finding.risk),
+      ...screenings.map((warning) => warning.risk),
+    ]
 
     upstreams.push({
       id: record.id,
@@ -587,12 +651,14 @@ export async function auditBridgeUpstreams(
       },
       diff,
       findings,
+      screenings,
       risks,
-      nextStep: nextStepFor(record, source, diff, findings, cache.age),
+      nextStep: nextStepFor(record, source, diff, findings, cache.age, screenings),
     })
   }
 
   const allFindings = upstreams.reduce((sum, upstream) => sum + upstream.findings.length, 0)
+  const allScreenings = upstreams.reduce((sum, upstream) => sum + upstream.screenings.length, 0)
   const allDiffItems = upstreams.reduce((sum, upstream) => sum + upstream.diff.items.length, 0)
   const allRiskLines = upstreams.reduce((sum, upstream) => sum + upstream.risks.length, 0)
   const highFindings = upstreams.reduce(
@@ -620,6 +686,7 @@ export async function auditBridgeUpstreams(
       toolsScanned: upstreams.reduce((sum, upstream) => sum + upstream.tools.total, 0),
       instructionsScanned: upstreams.filter((upstream) => upstream.instructions.scanned).length,
       findings: allFindings,
+      screeningWarnings: allScreenings,
       diffItems: allDiffItems,
       riskLines: allRiskLines,
       highFindings,

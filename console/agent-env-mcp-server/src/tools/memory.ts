@@ -28,7 +28,7 @@ import {
   canChooseKeepKey,
   MEMORY_CONSOLIDATE_DEFAULT_STALE_DAYS,
 } from '../lib/memory-consolidate.js'
-import type { MemoryRecord, MemoryStore } from '../store/memory.js'
+import { memoryProfileForKey, type MemoryRecord, type MemoryStore } from '../store/memory.js'
 
 function publicRecord(record: MemoryRecord): Omit<MemoryRecord, 'pathRefs'> {
   const { pathRefs: _internalPathRefs, ...rest } = record
@@ -41,11 +41,19 @@ function staleFields(analysis: MemoryPathAnalysis): { stale: boolean; staleHint:
 
 const FRESH_ANALYSIS: MemoryPathAnalysis = { stale: false, staleHint: null, hints: [] }
 
+export interface MemoryChangedEvent {
+  profile: string
+  key: string
+  action: 'created' | 'updated' | 'deleted' | 'consolidated'
+  supersededCount?: number
+}
+
 export function registerMemoryTools(
   server: McpServer,
   memory: MemoryStore,
   config: Config,
   context: AgentContext,
+  options: { onMemoryChanged?: (event: MemoryChangedEvent) => Promise<void> | void } = {},
 ): void {
   const workspaceDir = config?.workspaceDir?.trim() || undefined
   server.registerTool(
@@ -81,6 +89,13 @@ export function registerMemoryTools(
           sessionId: context.sessionId,
           workspaceDir,
         })
+        if (!result.duplicate && result.action !== 'duplicate') {
+          await options.onMemoryChanged?.({
+            profile: memoryProfileForKey(result.record.key),
+            key: result.record.key,
+            action: result.action === 'created' ? 'created' : 'updated',
+          })
+        }
         return okJson({
           id: result.record.key,
           record: publicRecord(result.record),
@@ -267,6 +282,13 @@ export function registerMemoryTools(
     async (args) => {
       try {
         const deleted = await memory.delete(args.key)
+        if (deleted) {
+          await options.onMemoryChanged?.({
+            profile: memoryProfileForKey(args.key),
+            key: args.key,
+            action: 'deleted',
+          })
+        }
         return okJson({ key: args.key, deleted })
       } catch (error) {
         return fail(describeError(error))
@@ -395,6 +417,12 @@ export function registerMemoryTools(
         }
         const result = await memory.consolidateDuplicates(keepKey, duplicateKeys, {
           author: context.agent,
+        })
+        await options.onMemoryChanged?.({
+          profile: memoryProfileForKey(keepKey),
+          key: keepKey,
+          action: 'consolidated',
+          supersededCount: result.superseded.length,
         })
         const after = analyzeMemoryConsolidation(await memory.list(), {
           staleDays: args.staleDays,
