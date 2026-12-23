@@ -55,3 +55,69 @@ class ECC(unittest.TestCase):
         for trials, k in [([], 1), ([[False]], 2), ([[True]], 0), ([[1]], 1), ([[True] * 1001], 1)]:
             with self.assertRaises(ValueError):
                 c.skill_reliability(trials, k)
+
+
+class Verification(unittest.TestCase):
+    def setUp(self):
+        c._verification_plans.clear()
+
+    def test_plan_and_report(self):
+        rev = "a" * 40
+        plan = c.verification_plan(["ruff check", "pytest"], rev)
+        self.assertEqual(plan["revision"], rev)
+        self.assertEqual([i["status"] for i in plan["items"]], ["pending", "pending"])
+        report = c.verification_report(rev, [
+            {"id": "check-1", "status": "passed", "duration": 1.0},
+            {"id": "check-2", "status": "skipped"},
+        ])
+        self.assertEqual(report["passed"], 1)
+        self.assertEqual(report["skipped"], 1)
+        self.assertFalse(report["verificationPassed"])
+        self.assertEqual(report["rejected"], [])
+
+    def test_report_all_passed(self):
+        rev = "b" * 40
+        c.verification_plan(["lint", "test", "build"], rev)
+        report = c.verification_report(rev, [
+            {"id": "check-1", "status": "passed"},
+            {"id": "check-2", "status": "passed"},
+            {"id": "check-3", "status": "passed"},
+        ])
+        self.assertTrue(report["verificationPassed"])
+        self.assertEqual(report["failed"], 0)
+
+    def test_reject_other_revision(self):
+        rev1 = "c" * 40
+        rev2 = "d" * 40
+        c.verification_plan(["lint"], rev1)
+        with self.assertRaises(ValueError):
+            c.verification_report(rev2, [{"id": "check-1", "status": "passed"}])
+
+    def test_reject_unknown_id(self):
+        rev = "e" * 40
+        c.verification_plan(["lint"], rev)
+        report = c.verification_report(rev, [{"id": "nope", "status": "passed"}])
+        self.assertEqual(report["rejected"], ["nope"])
+        self.assertFalse(report["verificationPassed"])
+
+    def test_bad_revision_format(self):
+        with self.assertRaises(ValueError):
+            c.verification_plan(["lint"], "short")
+        rev = "f" * 40
+        c.verification_plan(["lint"], rev)
+        with self.assertRaises(ValueError):
+            c.verification_report("bad", [{"id": "check-1", "status": "passed"}])
+
+    def test_input_limits(self):
+        rev = "1" * 40
+        with self.assertRaises(ValueError):
+            c.verification_plan([], rev)
+        with self.assertRaises(ValueError):
+            c.verification_plan(["x" * 501], rev)
+        with self.assertRaises(ValueError):
+            c.verification_plan(["lint"] * 101, rev)
+        c.verification_plan(["lint"], rev)
+        with self.assertRaises(ValueError):
+            c.verification_report(rev, ["bad"])
+        with self.assertRaises(ValueError):
+            c.verification_report(rev, [{"id": "check-1", "status": "nope"}])
