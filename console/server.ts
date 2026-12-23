@@ -26,6 +26,7 @@ import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
 import { validateWorkspaceConfigs } from './agent-env-mcp-server/src/lib/config-validate.js'
+import { DEV_TOOLKIT_OPS, runDevUtility } from './agent-env-mcp-server/src/lib/dev-toolkit.js'
 import { runWorkspaceDoctor } from './agent-env-mcp-server/src/lib/workspace-doctor.js'
 import { auditWorkspaceEnvKeys } from './agent-env-mcp-server/src/lib/env-audit.js'
 import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-metrics.js'
@@ -9155,6 +9156,18 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
+  })
+
+  app.get('/api/utils/ops', requireScope('traces:read'), (_req, res) => {
+    sendRedactedJson(res, 200, { ok: true, ops: DEV_TOOLKIT_OPS })
+  })
+
+  app.post('/api/utils/run', requireScope('traces:read'), (req, res) => {
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? (req.body as Record<string, unknown>)
+      : {}
+    const result = runDevUtility(body)
+    sendRedactedJson(res, result.ok ? 200 : 400, result)
   })
 
   app.get('/api/git/forge', requireScope('traces:read'), async (req, res) => {
