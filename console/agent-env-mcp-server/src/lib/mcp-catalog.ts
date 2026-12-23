@@ -545,14 +545,14 @@ const PRESET_SYNONYMS: Record<string, readonly string[]> = {
 function foldDiacritics(input: string): string {
   return input
     .toLowerCase()
-    .replace(/ą/g, 'a')
-    .replace(/ć/g, 'c')
-    .replace(/ę/g, 'e')
-    .replace(/ł/g, 'l')
-    .replace(/ń/g, 'n')
-    .replace(/ó/g, 'o')
-    .replace(/ś/g, 's')
-    .replace(/[źż]/g, 'z')
+    .replace(/\u0105/g, 'a')
+    .replace(/\u0107/g, 'c')
+    .replace(/\u0119/g, 'e')
+    .replace(/\u0142/g, 'l')
+    .replace(/\u0144/g, 'n')
+    .replace(/\u00f3/g, 'o')
+    .replace(/\u015b/g, 's')
+    .replace(/[\u017a\u017c]/g, 'z')
 }
 
 function tokenizeTask(task: string): string[] {
