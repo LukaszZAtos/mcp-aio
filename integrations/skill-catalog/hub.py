@@ -20,7 +20,7 @@ class ConfigurationError(RuntimeError):
     pass
 
 
-def connection():
+def connection(*, console=False):
     config = root / "connection.json"
     try:
         if config.is_symlink() or not config.is_file() or config.stat().st_mode & 0o077:
@@ -41,7 +41,10 @@ def connection():
             raise ConfigurationError(
                 "Configure a trusted HTTPS MCP endpoint without credentials, query or fragment."
             )
-        token_file = pathlib.Path(settings.get("tokenFile", "catalog.key")).expanduser()
+        token_path = settings.get("tokenFile", "catalog.key")
+        if console and "consoleTokenFile" in settings:
+            token_path = settings["consoleTokenFile"]
+        token_file = pathlib.Path(token_path).expanduser()
         if not token_file.is_absolute():
             token_file = root / token_file
         info = token_file.lstat()

@@ -23,6 +23,7 @@ from learning import register_learning
 from guidance import register_guidance
 from ranking import rank
 from resolver import collect
+from presets import register_presets
 from hub import ConfigurationError, NoRedirect, SkillMissing, call, json, root, u
 
 os.umask(0o077)
@@ -35,6 +36,7 @@ server = FastMCP(
 server.tool()(connection_check)
 register_learning(server)
 register_guidance(server)
+register_presets(server)
 
 
 def require(ok, msg):

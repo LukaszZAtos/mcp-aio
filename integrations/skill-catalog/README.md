@@ -213,3 +213,23 @@ If the task can be shared with the configured console, set `useConsole: true` to
 Check `sources` and `coverage` before interpreting an empty list. Complete coverage refers to the requested sources. An unavailable or denied source produces partial coverage if another source responded. An unavailable result means no source succeeded. A disabled console is intentional. Truncated hub inventories are partial.
 
 Results identify the origin. Read hub entries with `skill_read`, inspect local entries in the corresponding workspace and use the exact ECC repository, ref and external path with `skill_bundle`. Same-name entries from different sources remain separate. Only ECC matches accept `evidence` in the format of `skill_recommend`. If ECC is unavailable, the response flags supplied evidence as not evaluated. Withheld ECC revisions are never promoted to local matches. Separate hub installations have independent provenance and no implied quality rating.
+
+### Recommend MCP servers
+
+Call `mcp_recommend` with e.g. `{"task":"GitHub CI i testy w przeglądarce","available":["github"]}`.
+This suggests Playwright and lists GitHub under `alreadyAvailable`. Supply the complete
+inventory of preset IDs. An empty list means no presets are available. Omit the
+inventory to report availability as `unknown` instead of `missing`. Matching uses
+English and Polish keywords. Filter with `transport` (stdio or streamable-http)
+and set `limit` from 1 to 10. Recommendations never install or launch servers.
+
+The default uses 18 bundled presets offline. For this tool, `useConsole: true`
+only checks reviewed metadata via GET /api/mcp-catalog. Neither the task nor
+inventory leaves the adapter. A denial or catalog mismatch retains local results
+with console status `denied` or `unavailable`. Review upstream changes before
+regenerating the snapshot with `bun export-presets.ts` from this directory.
+
+Both optional console calls require memory:read, which also allows reading hub
+memory. To separate credentials, set `consoleTokenFile` in connection.json to a
+private file (0600). If omitted, console calls use the existing catalog credential.
+Unlike preset verification, opting into the skill resolver console sends its task.

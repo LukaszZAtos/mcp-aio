@@ -12,14 +12,15 @@ SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 SOURCE_ERRORS = (OSError, RuntimeError, ValueError, TypeError, KeyError, IndexError, AttributeError)
 
 
-def console_matches(task, limit):
-    endpoint, key = hub.connection()
+def _console_json(payload=None):
+    endpoint, key = hub.connection(console=True)
     url = urlsplit(endpoint)
     if url.path.rstrip("/") != "/mcp":
         raise ValueError("Unsupported console endpoint")
     req = u.Request(
-        url._replace(path="/api/skills/resolve").geturl(),
-        data=json.dumps({"task": task, "limit": limit}).encode(),
+        url._replace(path="/api/skills/resolve" if payload is not None else "/api/mcp-catalog",
+                     query="" if payload is not None else "limit=100").geturl(),
+        data=json.dumps(payload).encode() if payload is not None else None,
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
     )
     opener = u.build_opener(u.ProxyHandler({}), hub.NoRedirect())
@@ -29,7 +30,11 @@ def console_matches(task, limit):
         raw = response.read(262145)
     if len(raw) > 262144:
         raise ValueError("Console response too large")
-    result = json.loads(raw)
+    return json.loads(raw)
+
+
+def console_matches(task, limit):
+    result = _console_json({"task": task, "limit": limit})
     if result.get("ok") is not True or not isinstance(result.get("matches"), list):
         raise ValueError("Invalid console result")
     matches = []

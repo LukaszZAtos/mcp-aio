@@ -83,6 +83,7 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                         "skill_compare",
                         "skill_recommend",
                         "skill_resolve",
+                        "mcp_recommend",
                         "verification_review",
                         "verification_plan",
                         "verification_report",
