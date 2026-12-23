@@ -7,6 +7,7 @@ import { lookupLibraryDocs, parseDocsSpec } from '../lib/docs-lookup.js'
 import { queryForgeApi } from '../lib/forge-api.js'
 import { verifyPackages } from '../lib/package-verify.js'
 import { discoverMcpRegistryServers } from '../lib/registry-discover.js'
+import { fetchWebIntel, isWebIntelTarget } from '../lib/research-feeds.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
 import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError } from '../lib/ssrf.js'
 import { decodeUtf8Capped } from '../lib/text-safety.js'
@@ -83,6 +84,14 @@ export function registerWebTools(server: McpServer, config: Config, secrets?: Se
             allowLocal: config.ssrfAllowLocal,
           })
           return withResultLimit(okJson(forgeResult), args.maxChars)
+        }
+        if (isWebIntelTarget(rawTarget)) {
+          const intelResult = await fetchWebIntel(rawTarget, {
+            timeoutMs: config.fetchTimeoutMs,
+            userAgent: `${config.name}/${config.version} web_intel`,
+            allowLocal: config.ssrfAllowLocal,
+          })
+          return withResultLimit(okJson(intelResult), args.maxChars)
         }
         const url = normalizeUrl(args.url)
         const fetchPage = () => fetchGuarded(

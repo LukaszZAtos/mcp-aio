@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Research, feed and security intelligence schemes in `web_fetch` and `/api/web/intel` (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/research-feeds.ts` with zero-dependency, SSRF-guarded (`fetchGuarded`) adapters for `rss:`/`feed:` (RSS 2.0 and Atom with CDATA/entity decoding, up to 25 items), `sitemap:` (`urlset` and `sitemapindex`, up to 100 entries), `arxiv:` (ID lookup or search query returning paper metadata and PDF links), `wiki:` (English or `<lang>/<title>` Wikipedia REST summary API) and `cve:`/`osv:` (OSV.dev `/v1/vulns/<id>` advisory details). Exposed via `web_fetch` (inheriting `_untrustedContent` markers and HMAC provenance) and authenticated `GET /api/web/intel?target=...` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/research-feeds.test.ts`.
+
 ### Extended document formats (`ODT`/`ODS`/`ODP`/`EPUB`/`EML`/`ICS`) and document-aware `rag_index_workspace` (23 December 2026)
 
 - Extend `convertDocument()` (`console/agent-env-mcp-server/src/lib/document-convert.ts`) with pure-Node converters for OpenDocument (`.odt`, `.ods`, `.odp`), `.epub` (container/OPF spine traversal), `.eml` (RFC 5322 headers, `multipart/*`, `quoted-printable`, `base64`, HTML fallback) and `.ics` (RFC 5545 folded-line `VEVENT`/`VTODO` parsing). Extend `RagStore.indexWorkspace()` (`console/agent-env-mcp-server/src/store/rag.ts`) to automatically convert and index `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`, `.epub`, `.eml` and `.ics` files (up to 4 MiB each, capped at 120,000 Markdown chars) with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/extended-docs-and-rag.test.ts`.
