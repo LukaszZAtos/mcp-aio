@@ -415,6 +415,10 @@
     {
       "text": "Nieprawidłowy JSON w żądaniu.",
       "reason": "wire-level request-body error envelope: must stay byte-identical on /mcp, legacy SSE and the console API; sent as JSON error JSON, not console UI copy"
+    },
+    {
+      "text": "Invalid query string.",
+      "reason": "wire-level request-door error envelope (MALFORMED_QUERY): must stay byte-identical on /mcp, legacy SSE and the console API; sent as JSON error JSON, not console UI copy"
     }
   ],
   "paths": [

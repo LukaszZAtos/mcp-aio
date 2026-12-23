@@ -52,6 +52,14 @@ const [hostConfigsSource, setupInstallerSource, configSnippetsSource, legacyHost
     readDocs(ROOT),
   ])
 
+// `console/dist-server/stdio.mjs` is a gitignored build output. A clean
+// checkout has its source and builder, so accept either the built entry or the
+// source pair that `console/scripts/build-server.mts` bundles into it.
+const localStdioEntryExists =
+  existsSync(join(ROOT, 'console/dist-server/stdio.mjs')) ||
+  (existsSync(join(ROOT, 'console/agent-env-mcp-server/src/index.ts')) &&
+    existsSync(join(ROOT, 'console/scripts/build-server.mts')))
+
 const data = await buildInstallChooserData({
   hostConfigsSource,
   setupInstallerSource,
@@ -59,7 +67,7 @@ const data = await buildInstallChooserData({
   legacyHostsSource,
   installMatrixSource,
   docs,
-  localStdioEntryExists: existsSync(join(ROOT, 'console/dist-server/stdio.mjs')),
+  localStdioEntryExists,
 })
 const body = installChooserDataSource(data)
 const target = join(ROOT, INSTALL_CHOOSER_PATH)
