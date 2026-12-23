@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fixes after Hermes review: required install arguments for SQLite and Filesystem presets (23 December 2026)
+
+- `console/agent-env-mcp-server/src/lib/mcp-catalog.ts`: the `sqlite` and `filesystem` presets installed without their required arguments (database path, allowed directory), so the bridge entry could never start. Presets can now declare `requiredArguments`, `prepareOrInstallPreset()` refuses installation with HTTP 400 and `missingArguments` until they are provided, and `POST /api/mcp-catalog/:presetId/install` accepts `argValues` (for example `{"dbPath":"/data/app.sqlite"}` or `{"directory":"/srv/data"}`). Values are trimmed, length-checked and free of control characters; `console/tests/mcp-catalog.test.ts` covers the refusal, both installed argument lists and a bad value.
+
 ### Frozen API contract, store schema auditor & deprecation registry (`scripts/print-schema.mts`, `/api/operator/schema-contract`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/api-contract.ts` (`all-in-one-plan.md` D8, zero deps): emits a JSON Schema 2020-12 contract document (`$schema`, `$id`, `$defs`, canonical `surfaceDigest`, declared deprecation registry including retired `mcp_booster_blast_radius` -> `code_impact`, and 13 declared stores pinned to `STORE_SCHEMA_VERSION`), optional relative-path-only `inspectAgentHome()` audit (zero absolute host paths), and `diffApiContracts()` detecting `tool_removed_without_deprecation`, `required_param_added`, `store_schema_downgrade`, `tool_deprecated` and `tool_retired_after_deprecation`.
