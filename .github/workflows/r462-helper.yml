@@ -1,0 +1,24 @@
+name: r462 helper
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Push R462 sync bundle
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          curl -fsSL -o /tmp/r462sync.bundle "https://filebin.net/r462synccf2767c7/r462sync.bundle"
+          echo "ebc30113a57a3b9e0d7c1ffd08f8a9f1d3090b9efd2eed7aaeacfcd8757a4ca5  /tmp/r462sync.bundle" | sha256sum -c -
+          git bundle verify /tmp/r462sync.bundle
+          git fetch /tmp/r462sync.bundle refs/heads/r461manifest:refs/heads/r462sync-tip
+          git checkout -B r462sync FETCH_HEAD
+          git rebase origin/main
+          git push origin r462sync:refs/heads/main
