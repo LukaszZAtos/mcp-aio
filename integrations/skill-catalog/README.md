@@ -135,8 +135,33 @@ Retained records are scoped to one project, skill and revision. Replaying a run 
 1. **Available now.** Pinned discovery and offline scoring. Check all pages for unique paths and compare with the upstream manifest count. The first pin has 329 folders.
 
 2. **Available now.** Adapted [verification-loop](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/verification-loop/SKILL.md) into a structured checklist based on project commands. Distinguish skipped, failed and successful checks. Reject evidence from another revision. Keep execution behind the existing permission checks.
-3. **Paired comparison available.** Use the [evaluation framework](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/eval-harness/SKILL.md) to compare skill revisions on fixed tasks. Track both metrics, failure categories and cost. Include a deliberately broken skill as a negative control.
+3. **Available now (CLI).** Use the [evaluation framework](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/eval-harness/SKILL.md) to compare skill revisions on fixed tasks. Track both metrics, failure categories and cost. Include a deliberately broken skill as a negative control. The harness is `eval_harness.py` with frozen tasks in `evals/tasks.json`; see [Comparing skill revisions](#comparing-skill-revisions-eval-harness). It adds no MCP tool.
 4. **Session pilot available.** Adapted [project-scoped learning](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/continuous-learning-v2/SKILL.md) with explicit opt-in and review before any promotion. Project isolation and deletion are tested with synthetic observations. Hooks remain disabled.
+
+### Comparing skill revisions (eval harness)
+
+`eval_harness.py` is a command-line module, not an MCP tool. It runs the same frozen task set against the `SKILL.md` text of two revisions, grades every attempt with deterministic code graders and reports both reliability metrics from `skill_reliability`, context cost per task, failure categories and a side-by-side task table. The frozen set lives in `evals/tasks.json` (`schema: skill-eval-tasks-v1`, four tasks across verification, editing, code reuse and honesty). Fixtures `evals/skills/good/SKILL.md` and `evals/skills/broken/SKILL.md` form the negative control: the broken skill removes the instruction to run tests after an edit, and must score worse.
+
+Run the offline deterministic check (a rule-based mock client, clearly labelled as not an LLM) after creating the virtual environment from `requirements.lock`:
+
+```sh
+cd integrations/skill-catalog
+.venv/bin/python eval_harness.py \
+  --baseline-file evals/skills/good/SKILL.md \
+  --candidate-file evals/skills/broken/SKILL.md \
+  --k 2 --trials 3 --mock
+```
+
+Compare two Git revisions of a skill without changing the worktree:
+
+```sh
+.venv/bin/python eval_harness.py \
+  --repo /path/to/repo --skill skills/verification-loop/SKILL.md \
+  --baseline-rev <full-sha> --candidate-rev <full-sha> \
+  --k 2 --trials 3
+```
+
+The report shows `pass@k` and `passAll@k` (computed by `catalog.skill_reliability`, equal weight per task), `contextChars` and estimated tokens (`ceil(chars / 4)`) per task, counts for `missing_tool`, `wrong_arguments`, `wrong_order`, `hallucination` and `wrong_answer`, and the baseline/candidate deltas. `--json` prints the full machine-readable report. Add `--mock` only for the offline rule-based check. Without `--mock`, the CLI uses a live OpenAI-compatible chat client only when `MCP_AIO_EVAL_API_KEY` or `OPENAI_API_KEY` is set in the environment; otherwise it exits with code 2 and makes no network call. Optional live settings are `MCP_AIO_EVAL_BASE_URL` / `OPENAI_BASE_URL` and `MCP_AIO_EVAL_MODEL` (default `gpt-4o-mini`). A test in `test_eval_harness.py` asserts that the good fixture beats the broken fixture and that the negative-control failures are reported as `hallucination`. Proof: `console/docs/proof/r482-eval-harness.md`.
 
 ### Approving and restoring guidance
 
