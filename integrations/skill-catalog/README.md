@@ -132,3 +132,29 @@ Retained records are scoped to one project, skill and revision. Replaying a run 
 2. **Available now.** Adapted [verification-loop](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/verification-loop/SKILL.md) into a structured checklist based on project commands. Distinguish skipped, failed and successful checks. Reject evidence from another revision. Keep execution behind the existing permission checks.
 3. **Paired comparison available.** Use the [evaluation framework](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/eval-harness/SKILL.md) to compare skill revisions on fixed tasks. Track both metrics, failure categories and cost. Include a deliberately broken skill as a negative control.
 4. **Session pilot available.** Adapted [project-scoped learning](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/continuous-learning-v2/SKILL.md) with explicit opt-in and review before any promotion. Project isolation and deletion are tested with synthetic observations. Hooks remain disabled.
+
+### Approving and restoring guidance
+
+Approved guidance is a local checklist for one exact project, skill and full Git revision. It supplements the original skill. The source bundle and shared hub library stay unchanged. Session observations are never saved in this history. A new source revision starts with an empty checklist.
+
+Launch a dedicated adapter with the project binding described above. An operator can then use [review-guidance](review-guidance) in a separate terminal with the **same private home and project**. Example for the pinned ECC verification skill in a demo project:
+
+```sh
+export MCP_AIO_LEARNING_PROJECT=demo
+export MCP_AIO_SKILLS_HOME="$HOME/.local/share/mcp-aio-skills"
+revision=88e768f5966094ce7ee163d205ce61c0a566ae31
+./review-guidance demo verification-loop "$revision"
+```
+
+The read-only command lists the current version, past approvals and available fixed suggestions. Compare the proposed change against actual failures before acting. The operator may also select a preset manually. The CLI does not attest that an observation occurred. After review, on a fresh history:
+
+```sh
+./review-guidance demo verification-loop "$revision" --expect 0 --approve missing_check
+./review-guidance demo verification-loop "$revision" --expect 1 --restore 0
+```
+
+Each command requires the reviewed version. Stale writes fail. A no-op keeps the version unchanged. The second command restores the empty checklist as version 2. Restore version 1 to recover the approval. There is no MCP approval or rollback tool. Enforce operator access with OS permissions and do not give untrusted clients a shell or write access to this home.
+
+Agents can read the current checklist with `skill_guidance(project, skill, revision)`. Use `skill_guidance_history` with the same arguments for the newest ten snapshots. Pass `nextBefore` as `before` for the preceding page. Stop when the cursor is null. A restore appends a snapshot. `skill_learning_clear` only clears session observations.
+
+History lives in `$MCP_AIO_SKILLS_HOME/guidance/<project>/<skill>/<revision>.json` on a private local Linux filesystem. Writes use a directory lock and atomic replacement. Keep directories at 0700 and files at 0600. The CLI rejects unknown or changed preset text and histories with inconsistent snapshots. Preserve existing presets across upgrades. If a ledger reaches 200 versions, stop its adapter and writers and archive the ledger outside the active home before starting a fresh history. Restoring version 0 does not erase the archive.

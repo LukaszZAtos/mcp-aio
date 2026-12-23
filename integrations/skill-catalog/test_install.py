@@ -84,6 +84,8 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                         "verification_review",
                         "skill_improvement",
                         "skill_learning_clear",
+                        "skill_guidance",
+                        "skill_guidance_history",
                     },
                 )
                 self.assertFalse((await client.call_tool("skill_cached", {})).isError)

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")"
+exec .venv/bin/python -I -c 'import sys; sys.path.insert(0,sys.argv.pop(1)); from guidance import main; main()' "$(pwd -P)" "$@"
