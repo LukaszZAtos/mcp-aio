@@ -1,6 +1,6 @@
 # Agent UX evaluation report (R4 + R8b)
 
-Generated: 2026-12-22T19:20:52.653Z · version 0.1.75 · config v8
+Generated: 2026-12-23T00:55:06.412Z · version 0.1.75 · config v8
 
 Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The harness runs the real app and a real MCP SDK client on seeded fixtures; no mock counts as a pass unless the fixture is the upstream failure server.
 
@@ -32,7 +32,7 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 | discovery gateway MRR (hard queries) | >= 0.93 | 0.944 | PASS |
 | discovery gateway no-tool accuracy | >= 0.85 | 1.000 (6/6) | PASS |
 | discovery gateway correct tool invocation rate | >= 0.9 | 0.905 (38/42) | PASS |
-| discovery full/gateway token ratio | >= 10x | 62.16x | PASS |
+| discovery full/gateway token ratio | >= 10x | 62.15x | PASS |
 | hard scale x3/x5 top-1 (worst, 66 queries) | >= 0.9 | 0.939 | PASS |
 | hard scale x3/x5 top-3 (worst, 66 queries) | >= 0.95 | 0.970 | PASS |
 | hard scale x3/x5 MRR (worst, 66 queries) | >= 0.9 | 0.955 | PASS |
@@ -62,26 +62,26 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 
 | Scenario | Lang | Category | Expected | Rank | Top-1 | Top-3 | Calls / max | Tokens / limit | ms | Args | Pass |
 | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- | --- |
-| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 298 / 1500 | 446 | yes | PASS |
-| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 201 / 1500 | 202 | yes | PASS |
-| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 220 / 1500 | 175 | yes | PASS |
-| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 151 / 1500 | 182 | yes | PASS |
-| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 282 / 1500 | 366 | yes | PASS |
-| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 196 / 1500 | 228 | yes | PASS |
-| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 170 / 1500 | 289 | yes | PASS |
-| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 291 / 1500 | 128 | yes | PASS |
-| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 100 / 1500 | 105 | yes | PASS |
-| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 101 / 1500 | 103 | yes | PASS |
-| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 259 / 1800 | 289 | yes | PASS |
-| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 282 / 1800 | 219 | yes | PASS |
-| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 96 / 1200 | 196 | yes | PASS |
-| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 96 / 1200 | 185 | yes | PASS |
-| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 235 / 1500 | 287 | yes | PASS |
-| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 232 / 1500 | 222 | yes | PASS |
-| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 168 / 1500 | 278 | yes | PASS |
-| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 167 / 1500 | 260 | yes | PASS |
-| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 166 / 1500 | 179 | yes | PASS |
-| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 167 / 1500 | 155 | yes | PASS |
+| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 298 / 1500 | 455 | yes | PASS |
+| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 201 / 1500 | 284 | yes | PASS |
+| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 220 / 1500 | 243 | yes | PASS |
+| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 151 / 1500 | 261 | yes | PASS |
+| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 282 / 1500 | 244 | yes | PASS |
+| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 196 / 1500 | 130 | yes | PASS |
+| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 170 / 1500 | 171 | yes | PASS |
+| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 291 / 1500 | 246 | yes | PASS |
+| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 100 / 1500 | 192 | yes | PASS |
+| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 101 / 1500 | 232 | yes | PASS |
+| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 259 / 1800 | 232 | yes | PASS |
+| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 282 / 1800 | 179 | yes | PASS |
+| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 96 / 1200 | 173 | yes | PASS |
+| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 96 / 1200 | 285 | yes | PASS |
+| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 235 / 1500 | 206 | yes | PASS |
+| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 232 / 1500 | 259 | yes | PASS |
+| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 168 / 1500 | 233 | yes | PASS |
+| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 167 / 1500 | 386 | yes | PASS |
+| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 166 / 1500 | 171 | yes | PASS |
+| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 167 / 1500 | 188 | yes | PASS |
 
 ## Search result token budget (R8b)
 
@@ -95,9 +95,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 392 | 130,225 | 1.000 | 1.000 | 1.000 | 46 | 55 |
-| x3 | 1176 | 391,924 | 1.000 | 1.000 | 1.000 | 46 | 55 |
-| x5 | 1960 | 653,815 | 1.000 | 1.000 | 1.000 | 46 | 55 |
+| x1 | 392 | 130,202 | 1.000 | 1.000 | 1.000 | 46 | 55 |
+| x3 | 1176 | 391,855 | 1.000 | 1.000 | 1.000 | 46 | 55 |
+| x5 | 1960 | 653,700 | 1.000 | 1.000 | 1.000 | 46 | 55 |
 
 Misses per level:
 
@@ -113,9 +113,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 392 | 130,225 | 0.900 | 0.933 | 0.917 | 60 | 157 |
-| x3 | 1176 | 391,924 | 0.917 | 0.933 | 0.925 | 60 | 116 |
-| x5 | 1960 | 653,815 | 0.917 | 0.933 | 0.925 | 60 | 116 |
+| x1 | 392 | 130,202 | 0.900 | 0.933 | 0.917 | 60 | 157 |
+| x3 | 1176 | 391,855 | 0.917 | 0.933 | 0.925 | 60 | 116 |
+| x5 | 1960 | 653,700 | 0.917 | 0.933 | 0.925 | 60 | 116 |
 
 Misses per level:
 
@@ -310,7 +310,7 @@ Control sets `control1` (80 queries), `control2` (60 queries) and `control3` (40
 
 `control9` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 19 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a sixth method: clipped internal support-chat snippets and runbook FAQ questions in team shorthand with jargon and abbreviations, different from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log keyword fragments and control8 voice dictation. It was frozen with SHA-256 `97a1a11b1ce84a1d60ea629e06b270ceb2b398a7594e727636708ed176967a1e` before its first run and run once without tuning. First-run result: top-1 0.900 (54/60; meets the R57 >= 0.80 target), top-3 0.967, MRR 0.934, no-tool 6/6, 6 misses. All three shared thresholds pass with margins +0.050 / +0.047 / +0.084, so the status was `POMIAR` with no near-boundary warning. No ranking change was made after that first run. In R61 its 6 misses were grouped into error classes and fixed with general ranking changes (uncommitted/working-tree and commit-log vocabulary and typo forms, imperative note/read/open actions, French change nouns, capability-lookup French function-word stopwords, and no-tool guards for a pure action wrapper and one-word French `pas` negation); 36 consumer no-tool probes across six languages return no match. control9 was rerun unchanged as an after-fix measurement: top-1 0.983 (59/60), top-3 1.000, MRR 0.992, no-tool 6/6, 1 miss. That after-fix value is a regression measurement, not unseen-user evidence; its file and checksum were not edited.
 
-`control10` (70 queries) is a seventh **measurement-only set** written with a seventh method: README and product-documentation paraphrases. It has 60 task paraphrases (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES), all written as a user who read the README and docs and does not know tool names. It was frozen with SHA-256 `cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab` before its first run and run once without tuning. First-run result: top-1 0.571 (40/70; below the R66 >= 0.80 target), top-3 0.729, MRR 0.659, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog; the R66 consumer target 6/6 is met), 30 misses; all three shared thresholds are missed (margins -0.279 / -0.191 / -0.191), so the status is `POMIAR — poniżej progu` and it never blocks. No ranking change was made after that first run; its file and checksum were not edited. In R68 its 30 misses were grouped into seven general error classes (question/list framing, participles as states, git presence vs diff, multilingual vocabulary, German separable verbs, shared-plan phrases, short question-word typo) and fixed with general ranking changes. control10 was rerun unchanged as an after-fix measurement: top-1 0.986 (69/70), top-3 0.986, MRR 0.986, no-tool 9/10, 1 miss; that is a regression measurement, not unseen-user evidence. The 28 new probes outside control10 in `scripts/agent-ux-r68-probes.json` (SHA-256 `a7dc5f2000ef7caee1cf5627965fce8ab0e6aa024f8fe465d701ff8cddd85c86`) cover the same classes and measured top-1 1.000 / top-3 1.000 / MRR 1.000; they are not in controlSets and do not gate CI.
+`control10` (70 queries) is a seventh **measurement-only set** written with a seventh method: README and product-documentation paraphrases. It has 60 task paraphrases (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES), all written as a user who read the README and docs and does not know tool names. It was frozen with SHA-256 `cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab` before its first run and run once without tuning. First-run result: top-1 0.571 (40/70; below the R66 >= 0.80 target), top-3 0.729, MRR 0.659, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog; the R66 consumer target 6/6 is met), 30 misses; all three shared thresholds are missed (margins -0.279 / -0.191 / -0.191), so the status is `POMIAR — poniżej progu` and it never blocks. No ranking change was made after that first run; its file and checksum were not edited. In R68 its 30 misses were grouped into seven general error classes (question/list framing, participles as states, git presence vs diff, multilingual vocabulary, German separable verbs, shared-plan phrases, short question-word typo) and fixed with general ranking changes. control10 was rerun unchanged as an after-fix measurement: top-1 1.000 (70/70), top-3 1.000, MRR 1.000, no-tool 10/10, 0 misses; that is a regression measurement, not unseen-user evidence. The 28 new probes outside control10 in `scripts/agent-ux-r68-probes.json` (SHA-256 `a7dc5f2000ef7caee1cf5627965fce8ab0e6aa024f8fe465d701ff8cddd85c86`) cover the same classes and measured top-1 1.000 / top-3 1.000 / MRR 1.000; they are not in controlSets and do not gate CI.
 
 `control11` (70 queries) is an eighth **measurement-only set** written with an eighth method: outcome-described everyday work and life requests without tool names, as short contextual commands, "how..." questions, single-action requests and multi-sentence requests, in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES). It was frozen with SHA-256 `d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05` before its first run and run once without tuning. First-run result: top-1 0.743 (52/70), top-3 0.814, MRR 0.777, no-tool 9/10 (5/6 consumer and 4/4 out-of-catalog), 18 misses; all three shared thresholds are missed (margins -0.107 / -0.106 / -0.073), so the status is `POMIAR — poniżej progu` and it never blocks. No ranking change was made after that first run in R77; its file and checksum were not edited. In R80 the 18 misses were grouped into six classes and fixed with general ranking changes; control11 was rerun unchanged as an after-fix measurement (`control11-after-fix`): top-1 1.000 (70/70), top-3 1.000, MRR 1.000, no-tool 10/10, 0 misses, status `POMIAR`, while the first run stays the blind value. New probes outside control11 in `scripts/agent-ux-r80-probes.json` (24 probes, same six classes, six languages, SHA-256 `3645bb7eda306c1883459512ec93b07b190d44ea949483ba8441eb50b77cd658`, not in controlSets) measured top-1 1.000 (24/24), top-3 1.000, MRR 1.000, no-tool 6/6 after general fixes.
 `control12` (72 queries) is a ninth **measurement-only set** written with a new method after R80: project and life context plus new-feature requests (reporting a bug or missing feature to the agent, asking about feedback, and discovering what the MCP server can do). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 27 with a realistic typo or missing diacritics), 6 everyday consumer no-tool requests (2 weather and 4 other consumer tasks) and 6 out-of-catalog concept requests (one per language). It was frozen with SHA-256 `dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852` before its first run on `main` commit `6f7ac87` (R78/R82/R83 included; catalogue before R225/R226 growth) and run once without tuning. First-run result: top-1 0.583 (42/72), top-3 0.722, MRR 0.641, no-tool 12/12 (6/6 consumer including 2/2 weather and 6/6 out-of-catalog), 30 misses; all three shared thresholds are missed (margins -0.267 / -0.198 / -0.209), so the status is `POMIAR — poniżej progu` and it never blocks. The file and checksum were not edited after that first run. In the R84 after-fix round the 30 misses were grouped into nine classes and fixed with general ranking and vocabulary changes; control12 was rerun unchanged as an after-fix measurement (`control12-after-fix`): top-1 1.000 (72/72), top-3 1.000, MRR 1.000, no-tool 12/12, 0 misses, status `POMIAR`, while the first run stays the blind value. Reports: `control12.*`; the first-run error classes and fix list are in `docs/agent-ux.md`.
@@ -396,15 +396,15 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
 | Tools in tools/list | 5 | 392 |
-| tools/list schema tokens | 1,876 | 141,374 |
+| tools/list schema tokens | 1,876 | 141,351 |
 | Average tool_search response tokens | 92 | 92 |
 | Max tool_search response tokens | 230 | 230 |
 | Average tool_describe response tokens | 283 | 283 |
 | Max tool_describe response tokens | 804 | 804 |
-| Average tokens per scenario | 2,274 | 141,386 |
-| Max tokens per scenario | 2,824 | 141,400 |
-| Total tokens for 48 scenarios | 109,170 | 6,786,529 |
-| Full / gateway cost ratio | 62.16x | 1x |
+| Average tokens per scenario | 2,274 | 141,363 |
+| Max tokens per scenario | 2,824 | 141,377 |
+| Total tokens for 48 scenarios | 109,170 | 6,785,425 |
+| Full / gateway cost ratio | 62.15x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -416,7 +416,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 62.16x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 62.15x fewer tokens per scenario.
 
 ## Formula
 
@@ -478,7 +478,7 @@ Control gate:
 | MRR | 0.960 |
 | No-tool accuracy | 12/12 |
 | Avg search tokens | 72 |
-| Max search tokens | 247 |
+| Max search tokens | 297 |
 
 By kind:
 
@@ -962,8 +962,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 0.992 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 65 |
-| Max search tokens | 248 |
+| Avg search tokens | 63 |
+| Max search tokens | 144 |
 
 By kind:
 
@@ -1106,7 +1106,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 0.992 |
 | No-tool accuracy | 5/5 |
-| Avg search tokens | 65 |
+| Avg search tokens | 66 |
 | Max search tokens | 148 |
 
 By kind:
@@ -1251,8 +1251,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 72 |
-| Max search tokens | 251 |
+| Avg search tokens | 73 |
+| Max search tokens | 301 |
 
 By kind:
 
@@ -1394,7 +1394,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 55 |
+| Avg search tokens | 56 |
 | Max search tokens | 146 |
 
 By kind:
@@ -1537,8 +1537,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 68 |
-| Max search tokens | 250 |
+| Avg search tokens | 69 |
+| Max search tokens | 300 |
 
 By kind:
 
@@ -1810,19 +1810,19 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control10 top-1 (70 blind queries) | >= 0.85 | 0.986 | +0.136 | PASS (pomiar) |
-| control control10 top-3 (70 blind queries) | >= 0.92 | 0.986 | +0.066 | PASS (pomiar) |
-| control control10 MRR (70 blind queries) | >= 0.85 | 0.986 | +0.136 | PASS (pomiar) |
+| control control10 top-1 (70 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+| control control10 top-3 (70 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS (pomiar) |
+| control control10 MRR (70 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 70 |
-| Top-1 | 0.986 |
-| Top-3 | 0.986 |
-| MRR | 0.986 |
-| No-tool accuracy | 9/10 |
-| Avg search tokens | 72 |
-| Max search tokens | 250 |
+| Top-1 | 1.000 |
+| Top-3 | 1.000 |
+| MRR | 1.000 |
+| No-tool accuracy | 10/10 |
+| Avg search tokens | 74 |
+| Max search tokens | 300 |
 
 By kind:
 
@@ -1830,14 +1830,14 @@ By kind:
 | --- | ---: | ---: | ---: | ---: |
 | `user_doc_typo` | 18 | 1.000 | 1.000 | 1.000 |
 | `user_doc` | 42 | 1.000 | 1.000 | 1.000 |
-| `out_of_scope_consumer` | 6 | 0.833 | 0.833 | 0.833 |
+| `out_of_scope_consumer` | 6 | 1.000 | 1.000 | 1.000 |
 | `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `en` | 12 | 0.917 | 0.917 | 0.917 |
+| `en` | 12 | 1.000 | 1.000 | 1.000 |
 | `pl` | 12 | 1.000 | 1.000 | 1.000 |
 | `de` | 12 | 1.000 | 1.000 | 1.000 |
 | `es` | 12 | 1.000 | 1.000 | 1.000 |
@@ -1848,10 +1848,10 @@ By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `measurement` | 70 | 0.986 | 0.986 | 0.986 |
+| `measurement` | 70 | 1.000 | 1.000 | 1.000 |
 | `user_doc` | 60 | 1.000 | 1.000 | 1.000 |
 | `typo` | 18 | 1.000 | 1.000 | 1.000 |
-| `out_of_scope` | 6 | 0.833 | 0.833 | 0.833 |
+| `out_of_scope` | 6 | 1.000 | 1.000 | 1.000 |
 | `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
 
 Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
@@ -1861,7 +1861,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 Misses:
 
-- `c10-11` (out_of_scope_consumer, en) "find an italian restaurant near the train station" rank none; predicted skill_matrix_auto_assign_training, symbol_search, tool_search; expected (no tool); confident match returned for an out-of-scope request
+- none on the base catalog.
 
 Where the queries come from:
 
@@ -1977,8 +1977,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 10/10 |
-| Avg search tokens | 81 |
-| Max search tokens | 250 |
+| Avg search tokens | 83 |
+| Max search tokens | 299 |
 
 By kind:
 
@@ -2150,8 +2150,8 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 74 |
-| Max search tokens | 250 |
+| Avg search tokens | 75 |
+| Max search tokens | 300 |
 
 By kind:
 
@@ -2339,22 +2339,22 @@ Source: existing `TraceStore` analysis via `GET /api/traces`. Total calls 65, er
 
 | Tool | Calls | Errors | Error rate | p50 ms | p95 ms | Throttled | Tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `tool_search` | 21 | 0 | 0.0% | 63 | 123 | 0 | 4391 |
-| `memory_get` | 16 | 4 | 25.0% | 11 | 53 | 0 | 2523 |
-| `fs_read` | 6 | 3 | 50.0% | 6 | 53 | 0 | 546 |
-| `memory_set` | 5 | 1 | 20.0% | 19 | 29 | 0 | 1249 |
-| `memory_delete` | 3 | 1 | 33.3% | 7 | 8 | 0 | 192 |
-| `task_add` | 2 | 0 | 0.0% | 23 | 55 | 0 | 336 |
-| `memory_list` | 2 | 0 | 0.0% | 10 | 18 | 0 | 828 |
-| `pr_status` | 2 | 2 | 100.0% | 97 | 123 | 0 | 168 |
-| `goal_create` | 1 | 0 | 0.0% | 8 | 8 | 0 | 573 |
-| `goal_get` | 1 | 0 | 0.0% | 9 | 9 | 0 | 2 |
-| `handover_read` | 1 | 0 | 0.0% | 13 | 13 | 0 | 2 |
-| `skill_read` | 1 | 0 | 0.0% | 10 | 10 | 0 | 2 |
-| `task_list` | 1 | 0 | 0.0% | 22 | 22 | 0 | 238 |
-| `goal_list` | 1 | 0 | 0.0% | 11 | 11 | 0 | 251 |
-| `agent_list` | 1 | 0 | 0.0% | 8 | 8 | 0 | 110 |
-| `memory_search` | 1 | 0 | 0.0% | 7 | 7 | 0 | 397 |
+| `tool_search` | 21 | 0 | 0.0% | 31 | 91 | 0 | 4391 |
+| `memory_get` | 16 | 4 | 25.0% | 3 | 20 | 0 | 2530 |
+| `fs_read` | 6 | 3 | 50.0% | 6 | 24 | 0 | 546 |
+| `memory_set` | 5 | 1 | 20.0% | 7 | 35 | 0 | 1252 |
+| `memory_delete` | 3 | 1 | 33.3% | 5 | 11 | 0 | 208 |
+| `task_add` | 2 | 0 | 0.0% | 8 | 10 | 0 | 334 |
+| `memory_list` | 2 | 0 | 0.0% | 5 | 6 | 0 | 828 |
+| `pr_status` | 2 | 2 | 100.0% | 50 | 82 | 0 | 168 |
+| `goal_create` | 1 | 0 | 0.0% | 6 | 6 | 0 | 576 |
+| `goal_get` | 1 | 0 | 0.0% | 5 | 5 | 0 | 2 |
+| `handover_read` | 1 | 0 | 0.0% | 5 | 5 | 0 | 2 |
+| `skill_read` | 1 | 0 | 0.0% | 5 | 5 | 0 | 2 |
+| `task_list` | 1 | 0 | 0.0% | 12 | 12 | 0 | 236 |
+| `goal_list` | 1 | 0 | 0.0% | 5 | 5 | 0 | 251 |
+| `agent_list` | 1 | 0 | 0.0% | 6 | 6 | 0 | 110 |
+| `memory_search` | 1 | 0 | 0.0% | 5 | 5 | 0 | 397 |
 
 ## Console "Ocena" section (UI)
 

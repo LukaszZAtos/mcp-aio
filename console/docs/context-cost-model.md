@@ -39,7 +39,7 @@ Formulas used everywhere below (`tokens` per 1M, `USD`):
 
 ## 2. T55 schema table re-priced with cache
 
-Token counts are the measured current values (`full = 196,842`, `gateway = 2,554`).
+Token counts are the measured current values (`full = 196,841`, `gateway = 2,554`).
 The first row re-prices one schema load without cache. Per 1,000 sessions:
 
 | View | Assumption | full schema USD | gateway schema USD |
@@ -48,33 +48,33 @@ The first row re-prices one schema load without cache. Per 1,000 sessions:
 | Write once | One call, schema written at $2.50/M | $492.11 | $6.39 |
 | Cached, N = 10 calls | Write first call, read 9 calls | $846.42 | $10.98 |
 | Cached, N = 20 calls | Write first call, read 19 calls | $1,240.10 | $16.09 |
-| Cached, N = 50 calls | Write first call, read 49 calls | $2,421.16 | $31.41 |
-| No cache hit, N = 10 calls | Every call writes at 1.25 x | $4,921.05 | $63.85 |
+| Cached, N = 50 calls | Write first call, read 49 calls | $2,421.14 | $31.41 |
+| No cache hit, N = 10 calls | Every call writes at 1.25 x | $4,921.03 | $63.85 |
 
 Worked examples:
 
-- Linear, full: `196,842 x 2.00 / 1,000,000 x 1,000 = $393.684 -> $393.68`; gateway:
+- Linear, full: `196,841 x 2.00 / 1,000,000 x 1,000 = $393.684 -> $393.68`; gateway:
   `2,554 x 2.00 / 1,000,000 x 1,000 = $5.108 -> $5.11`. Same as T55.
-- Write once, full: `196,842 x 2.50 / 1,000,000 x 1,000 = $492.105 -> $492.11`;
+- Write once, full: `196,841 x 2.50 / 1,000,000 x 1,000 = $492.105 -> $492.11`;
   gateway: `2,554 x 2.50 / 1,000,000 x 1,000 = $6.3850 -> $6.38`.
 - Cached N = 10, full: factor `1.25 + 0.10 x 9 = 2.15`;
-  `196,842 x 2.15 x 2.00 / 1,000,000 x 1,000 = $846.4206 -> $846.42`.
-  Linear N = 10 full is `196,842 x 10 x 2.00 / 1,000,000 x 1,000 = $3,936.84`;
+  `196,841 x 2.15 x 2.00 / 1,000,000 x 1,000 = $846.4206 -> $846.42`.
+  Linear N = 10 full is `196,841 x 10 x 2.00 / 1,000,000 x 1,000 = $3,936.82`;
   saving `1 - 2.15 / 10 = 78.50%`. Gateway N = 10:
   `2,554 x 2.15 x 2.00 / 1,000,000 x 1,000 = $10.9822 -> $10.98` (linear
   $51.08, same 78.50%).
 - Cached N = 20, full: factor `1.25 + 0.10 x 19 = 3.15`;
-  `196,842 x 3.15 x 2.00 / 1,000,000 x 1,000 = $1,240.1046 -> $1,240.10`
-  (linear $7,873.68, saving 84.25%); gateway
+  `196,841 x 3.15 x 2.00 / 1,000,000 x 1,000 = $1,240.1046 -> $1,240.10`
+  (linear $7,873.64, saving 84.25%); gateway
   `2,554 x 3.15 x 2.00 / 1,000,000 x 1,000 = $16.0902 -> $16.09` (linear
   $102.16).
 - Cached N = 50, full: factor `1.25 + 0.10 x 49 = 6.15`;
-  `196,842 x 6.15 x 2.00 / 1,000,000 x 1,000 = $2,421.1566 -> $2,421.16`
-  (linear $19,684.20, saving 87.70%); gateway
+  `196,841 x 6.15 x 2.00 / 1,000,000 x 1,000 = $2,421.1443 -> $2,421.14`
+  (linear $19,684.10, saving 87.70%); gateway
   `2,554 x 6.15 x 2.00 / 1,000,000 x 1,000 = $31.4142 -> $31.41` (linear
   $255.40).
-- No cache hit, N = 10, full: `196,842 x 10 x 2.50 / 1,000,000 x 1,000 =
-  $4,921.05 -> $4,921.05`; gateway `2,554 x 10 x 2.50 / 1,000,000 x 1,000 = $63.85 ->
+- No cache hit, N = 10, full: `196,841 x 10 x 2.50 / 1,000,000 x 1,000 =
+  $4,921.03 -> $4,921.03`; gateway `2,554 x 10 x 2.50 / 1,000,000 x 1,000 = $63.85 ->
   $63.85`.
 - Break-even hit rate after the first call: `h = 0.25 x N / (1.15 x (N - 1))`
   gives 43.5% for 2 calls, 24.8% for 8 calls and 22.9% for 20 calls. When the
@@ -99,7 +99,7 @@ per-task average total tokens gateway 59,840.0, coding 176,391.0, full
 numbers are cited as measured.
 
 Inputs per task, averaged over the five tasks (current trace run; schema tokens
-per call: gateway 2,554, coding 20,995, full 196,842):
+per call: gateway 2,554, coding 20,995, full 196,841):
 
 | Profile | Model calls (per task) | Avg calls | Avg input tokens | of which schema | of which arguments | Avg output tokens |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -125,7 +125,7 @@ Average USD per task (mean of the five tasks):
 `h` is the share of calls after the first that read the cached prefix. Saving
 at 100% hits against linear, average per task: gateway 49.26%, coding 69.41%,
 full 75.19%. Per 1,000 tasks: gateway $172.84 linear vs $87.69 cached; coding
-$376.91 vs $115.32; full $3,261.77 vs $809.12.
+$376.91 vs $115.32; full $3,261.77 vs $809.14.
 
 Worked example (gateway task average): schema across calls
 `2,554 x (1.25 + 0.10 x 18.8) = 2,554 x 3.13 = 7,994.02` tokens at $2.00/M =
@@ -133,8 +133,8 @@ Worked example (gateway task average): schema across calls
 `8,859.6` tokens at $8.00/M = `$0.070877`; total `$0.087687 -> $0.0877`.
 Linear: `50,980.4 x 2.00 / 1M = $0.101961` plus `$0.070877` = `$0.172838 ->
 $0.1728`. Full task average, 100% hits: schema
-`196,842 x (1.25 + 0.10 x 7.2) = 196,842 x 1.97 = 387,778.74` tokens at
-$2.00/M = `$0.775557`; arguments `203.0` tokens = `$0.000406`; output
+`196,841 x (1.25 + 0.10 x 7.2) = 196,841 x 1.97 = 387,778.74` tokens at
+$2.00/M = `$0.775554`; arguments `203.0` tokens = `$0.000406`; output
 `4,145.0` tokens at $8.00/M = `$0.033160`; total `$0.809123 -> $0.8091`.
 Linear: `1,614,307.4 x 2.00 / 1M = $3.228615` plus `$0.033160` =
 `$3.261775 -> $3.2618`.
@@ -155,7 +155,7 @@ numbers above.
 
 Assumptions:
 
-- Full profile, one session with `N = 10` model calls, schema `196,842`
+- Full profile, one session with `N = 10` model calls, schema `196,841`
   tokens, cache multipliers 1.25x write and 0.10x read, $2.00/M input.
 - History is a cacheable prefix: a block is written once (1.25x) when it first
   appears and read (0.10x) on each later call that reuses it.
@@ -173,10 +173,10 @@ Per 1,000 sessions, full profile, N = 10 calls:
 
 | History assumption | Schema USD | History USD (cached) | Total cached USD | Linear total USD (no cache) |
 | --- | ---: | ---: | ---: | ---: |
-| None (T65 section 2) | $846.42 | $0.00 | $846.42 | $3,936.84 |
-| Growing, g = 42,800 per call | $846.42 | $1,271.16 | $2,117.58 | $7,788.84 |
-| Flat 150,000 tokens per call | $846.42 | $645.00 | $1,491.42 | $6,936.84 |
-| Flat 193,300 tokens per call | $846.42 | $831.19 | $1,677.61 | $7,802.84 |
+| None (T65 section 2) | $846.42 | $0.00 | $846.42 | $3,936.82 |
+| Growing, g = 42,800 per call | $846.42 | $1,271.16 | $2,117.58 | $7,788.82 |
+| Flat 150,000 tokens per call | $846.42 | $645.00 | $1,491.42 | $6,936.82 |
+| Flat 193,300 tokens per call | $846.42 | $831.19 | $1,677.61 | $7,802.82 |
 
 The schema USD stays `$846.42` in every row: the T65 schema cost does not
 change when history grows. What changes is its share of the cached session:
@@ -223,18 +223,18 @@ the trace tokenizer (`gpt-tokenizer` r50k_base 4.1.2) on
 | gateway | 5 | 9,090 | 2,554 | 2,554 | 0 | 1,876 | 1,876 |
 | minimal | 22 | 43,698 | 12,337 | 12,337 | 0 | 9,160 | — |
 | coding | 40 | 73,753 | 20,995 | 20,995 | 0 | 15,243 | — |
-| orchestrator | 62 | 136,520 | 38,358 | 38,358 | 0 | 29,172 | — |
+| orchestrator | 62 | 136,427 | 38,357 | 38,357 | 0 | 29,148 | — |
 | research | 181 | 312,533 | 88,856 | 88,856 | 0 | 63,844 | — |
 | ops | 229 | 395,477 | 112,768 | 112,768 | 0 | 80,692 | — |
-| full | 392 | 689,933 | 196,842 | 196,842 | 0 | 141,374 | 141,374 |
+| full | 392 | 689,840 | 196,841 | 196,841 | 0 | 141,351 | 141,351 |
 
 All 7 profiles returned identical bytes on repeat calls and after restart. The
 measured tokens match the README profile table exactly on every profile. The
 snapshot-style estimate (`ceil(chars / 4)` over the normalized, name-sorted
-list) is 1,876 for gateway and 141,374 for full. The R290 run found 1,744 and
+list) is 1,876 for gateway and 141,351 for full. The R290 run found 1,744 and
 133,135 in the generated `console/docs/tool-discovery.md` cost table (+7.6%
 and +1.0%); the current evaluation regenerated that file, so it now shows the
-same 1,876 and 141,374 (diff 0). The script keeps the ±10% tolerance
+same 1,876 and 141,351 (diff 0). The script keeps the ±10% tolerance
 for this estimator so a future snapshot drift is reported and a real
 regression fails.
 

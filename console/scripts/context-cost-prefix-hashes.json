@@ -23,9 +23,9 @@
     },
     "orchestrator": {
       "tools": 62,
-      "tokens": 38358,
-      "bytes": 136520,
-      "hash": "8ecce0203e37185971f644d907812ba9756138b66b23f6996ecdd4b025dcdaae"
+      "tokens": 38357,
+      "bytes": 136427,
+      "hash": "5729363250fbf6031038287798256062f9cdef66b0aece723fb929820880d529"
     },
     "research": {
       "tools": 181,
@@ -41,9 +41,9 @@
     },
     "full": {
       "tools": 392,
-      "tokens": 196842,
-      "bytes": 689933,
-      "hash": "ba9e4328e9373cb240f32563a84b8cc2510ac49adf6d166090c7e058668bd0a1"
+      "tokens": 196841,
+      "bytes": 689840,
+      "hash": "72b067b37ae342a540bf2eec6df1492af2655fdd185597c33fb62cd403486d22"
     }
   }
 }

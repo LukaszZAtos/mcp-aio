@@ -148,6 +148,8 @@ const CACHE_EXEMPT_TOOLS = new Set([
   'secret_scan',
   // R465: code health must reflect edits and changed files immediately.
   'code_health',
+  // R472: symbol_trace reads source at call time; avoid stale matches after edits.
+  'symbol_trace',
 ])
 
 function canonicalizeValue(value: unknown): unknown {

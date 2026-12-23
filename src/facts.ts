@@ -61,10 +61,10 @@ export const MEASURED = {
     gateway: { tools: 5, tokens: 2554 },
     minimal: { tools: 22, tokens: 12337 },
     coding: { tools: 40, groups: 8, tokens: 20995 },
-    orchestrator: { tools: 62, tokens: 38358 },
+    orchestrator: { tools: 62, tokens: 38357 },
     research: { tools: 181, tokens: 88856 },
     ops: { tools: 229, tokens: 112768 },
-    full: { tools: 392, tokens: 196842 },
+    full: { tools: 392, tokens: 196841 },
   },
   selection: {
     ref: 'a051114',

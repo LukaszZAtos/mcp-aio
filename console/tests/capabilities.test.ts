@@ -512,72 +512,195 @@ async function main(): Promise<void> {
     const unsupported = await full.call('symbol_search', { query: 'greet', path: 'src' })
     assert.equal(unsupported.isError, false)
 
-    // 7b. R449: symbol_trace and code_impact are read-only, bounded and honest.
-    const r449Tools = await full.listTools()
+    // 7b. R472: symbol_trace and code_impact give honest static hints.
+    const r472Tools = await full.listTools()
     for (const name of ['symbol_trace', 'code_impact']) {
-      const tool = r449Tools.find((item) => item.name === name)
+      const tool = r472Tools.find((item) => item.name === name)
       assert.ok(tool, `${name} must be registered in the full profile`)
       assert.equal(tool.annotations?.readOnlyHint, true, `${name} is read-only`)
       assert.equal(tool.annotations?.idempotentHint, true, `${name} is idempotent`)
+      assert.equal(tool.annotations?.destructiveHint, false, `${name} is not destructive`)
+      assert.equal(tool.annotations?.openWorldHint, false, `${name} stays local`)
     }
 
-    await writeFile(join(workspace, 'src', 'second.ts'), "import { greet } from './a'\nexport function secondCaller(name: string) { return greet(name) }\n")
-    const traceBoth = await callOk(full, 'symbol_trace', { symbol: 'greet', path: 'src', direction: 'both', depth: 2 })
-    assert.equal(traceBoth.json.found, true)
-    assert.equal(traceBoth.json.traceable, true)
-    assert.ok(traceBoth.json.definitions.some((d: any) => d.name === 'greet' && d.language === 'typescript' && d.file === 'src/a.ts'))
-    assert.ok(traceBoth.json.callers.length >= 2, 'greet has method and top-level callers')
-    assert.ok(traceBoth.json.callers.some((hit: any) => hit.name === 'hello' && hit.file === 'src/a.ts'))
-    assert.ok(traceBoth.json.callers.some((hit: any) => hit.name === 'secondCaller' && hit.file === 'src/second.ts'))
+    await writeFile(
+      join(workspace, 'src', 'second.ts'),
+      "import { greet } from './a'\nexport function secondCaller(name: string) { return greet(name) }\n",
+    )
+    await writeFile(
+      join(workspace, 'src', 'refs.ts'),
+      [
+        "import { greet } from './a'",
+        "import type { Greeter } from './a'",
+        "export { greet } from './a'",
+        'const obj = { greet: 1 }',
+        "export function useGreet() { return greet('x') }",
+      ].join('\n'),
+    )
+    await writeFile(join(workspace, 'src', 'barrel.ts'), "export { greet } from './a'\n")
+    await writeFile(
+      join(workspace, 'src', 'multiline.ts'),
+      ["import {", "  greet,", "} from './a'", "export function multilineCaller() { return greet('multi') }"].join('\n'),
+    )
+    await writeFile(
+      join(workspace, 'src', 'type-use.ts'),
+      ["import type { Greeter } from './a'", 'export function makeGreeter(g: Greeter): string { return typeof g }'].join('\n'),
+    )
+    await writeFile(join(workspace, 'src', 'loose.ts'), "export function looseCall() { return greet('loose') }\n")
 
-    const helloCallees = await callOk(full, 'symbol_trace', { symbol: 'hello', path: 'src/a.ts', direction: 'callees', depth: 1 })
-    assert.ok(helloCallees.json.definitions.some((d: any) => d.kind === 'method'))
-    assert.ok(helloCallees.json.callees.some((hit: any) => hit.name === 'greet' && hit.depth === 1))
+    const traceGreet = await callOk(full, 'symbol_trace', { symbol: 'greet', path: 'src', maxResults: 100 })
+    assert.equal(traceGreet.json.found, true)
+    assert.equal(traceGreet.json.partial, false)
+    assert.ok(
+      traceGreet.json.matches.some(
+        (m: any) => m.file === 'src/a.ts' && m.line === 1 && m.kind === 'definition' && m.symbolKind === 'function' && m.confidence === 'high',
+      ),
+    )
+    assert.ok(
+      traceGreet.json.matches.some(
+        (m: any) => m.file === 'src/a.ts' && m.line === 6 && m.kind === 'reference' && m.text.includes('greet'),
+      ),
+    )
+    assert.ok(traceGreet.json.matches.some((m: any) => m.file === 'src/refs.ts' && m.line === 1 && m.kind === 'import'))
+    assert.ok(traceGreet.json.matches.some((m: any) => m.file === 'src/refs.ts' && m.line === 3 && m.kind === 'export'))
+    assert.ok(
+      traceGreet.json.matches.some((m: any) => m.file === 'src/multiline.ts' && m.line === 2 && m.kind === 'import'),
+      'multiline static import is classified as import',
+    )
+    assert.ok(
+      traceGreet.json.matches.some(
+        (m: any) => m.file === 'src/refs.ts' && m.line === 4 && m.kind === 'reference' && m.lowConfidence === true,
+      ),
+    )
+    assert.ok(traceGreet.json.matches.every((m: any) => !m.file.includes('node_modules')))
+    assert.ok(traceGreet.json.coverage.cannotSee.some((item: string) => /dynamic imports/i.test(item)))
+    assert.match(traceGreet.json.note, /not proof/i)
 
-    const tracedPage = await callOk(full, 'symbol_trace', { symbol: 'greet', path: 'src', direction: 'callers', limit: 1 })
-    assert.equal(tracedPage.json.callers.length, 1)
-    assert.equal(tracedPage.json.pagination.callers.hasMore, true)
-    assert.equal(tracedPage.json.pagination.callers.nextOffset, 1)
-    assert.equal(tracedPage.json.truncated, true)
-    const tracedPage2 = await callOk(full, 'symbol_trace', { symbol: 'greet', path: 'src', direction: 'callers', limit: 1, offset: 1 })
-    assert.equal(tracedPage2.json.offset, 1)
-    assert.notDeepEqual(tracedPage2.json.callers, tracedPage.json.callers)
+    const traceJs = await callOk(full, 'symbol_trace', { symbol: 'assist', path: 'src/b.js' })
+    assert.ok(traceJs.json.matches.some((m: any) => m.language === 'javascript' && m.kind === 'definition'))
+    const tracePy = await callOk(full, 'symbol_trace', { symbol: 'compute_total', path: 'src/c.py' })
+    assert.ok(tracePy.json.matches.some((m: any) => m.language === 'python' && m.kind === 'definition'))
 
-    const jsTrace = await callOk(full, 'symbol_trace', { symbol: 'assist', path: 'src/b.js', direction: 'callers' })
-    assert.ok(jsTrace.json.definitions.some((d: any) => d.language === 'javascript' && d.name === 'assist'))
-    const pyTrace = await callOk(full, 'symbol_trace', { symbol: 'compute_total', path: 'src/c.py', direction: 'callers' })
-    assert.ok(pyTrace.json.definitions.some((d: any) => d.language === 'python'))
-    assert.ok(pyTrace.json.callers.some((hit: any) => hit.file === 'src/c.py'))
+    const partialTrace = await callOk(full, 'symbol_trace', { symbol: 'greet', path: 'src', maxResults: 2 })
+    assert.equal(partialTrace.json.matches.length, 2)
+    assert.equal(partialTrace.json.partial, true)
+    assert.ok(partialTrace.json.counts.total > 2)
+    assert.match(partialTrace.json.message, /partial/i)
 
-    const badDepth = await full.call('symbol_trace', { symbol: 'greet', path: 'src', depth: 11 })
-    assert.equal(badDepth.isError, true)
-    await writeFile(join(workspace, 'src', 'docs.rs'), 'fn main() {}\n')
-    const unsupportedTrace = await callOk(full, 'symbol_trace', { symbol: 'main', path: 'src' })
-    assert.equal(unsupportedTrace.json.found, false)
-    assert.ok(unsupportedTrace.json.unsupported.fileCount >= 1)
-    assert.ok(unsupportedTrace.json.unsupported.languages.includes('Rust'))
-    assert.ok(unsupportedTrace.json.warnings.some((w: string) => w.includes('unsupported languages')))
-    const unsupportedFileTrace = await full.call('symbol_trace', { symbol: 'main', path: 'src/docs.rs' })
-    assert.equal(unsupportedFileTrace.isError, true)
+    const emptyTrace = await callOk(full, 'symbol_trace', { symbol: 'neverDefinedAnywhere', path: 'src' })
+    assert.equal(emptyTrace.json.found, false)
+    assert.equal(emptyTrace.json.matches.length, 0)
+    assert.equal(emptyTrace.json.partial, false)
+    assert.match(emptyTrace.json.message, /No definitions or references/)
 
-    const noRepoImpact = await callOk(full, 'code_impact', {})
-    assert.equal(noRepoImpact.json.mapping, 'not_a_git_repo')
-    assert.equal(noRepoImpact.json.noMapping, true)
-    assert.match(noRepoImpact.json.message, /No mapping/)
+    const escapeTrace = await full.call('symbol_trace', { symbol: 'greet', path: '../outside' })
+    assert.equal(escapeTrace.isError, true)
+    const unsupportedTraceFile = await full.call('symbol_trace', { symbol: 'greet', path: 'src/a.txt' })
+    assert.equal(unsupportedTraceFile.isError, true)
+
+    await writeFile(join(root, 'outside-symbol.ts'), 'export function symlinkOnly() { return 1 }\n')
+    await symlink(join(root, 'outside-symbol.ts'), join(workspace, 'src', 'linked.ts'))
+    const symlinkDirTrace = await callOk(full, 'symbol_trace', { symbol: 'symlinkOnly', path: 'src' })
+    assert.equal(symlinkDirTrace.json.found, false)
+    assert.equal(symlinkDirTrace.json.matches.length, 0)
+    const symlinkFileTrace = await full.call('symbol_trace', { symbol: 'symlinkOnly', path: 'src/linked.ts' })
+    assert.equal(symlinkFileTrace.isError, true)
+
+    const hugePath = join(workspace, 'src', 'huge.ts')
+    await writeFile(hugePath, 'export const hugeSymbol = 1\n' + '//' + 'x'.repeat(600 * 1024) + '\n')
+    const hugeTrace = await callOk(full, 'symbol_trace', { symbol: 'hugeSymbol', path: 'src/huge.ts' })
+    assert.equal(hugeTrace.json.found, false)
+    assert.equal(hugeTrace.json.partial, true)
+    assert.ok(hugeTrace.json.warnings.some((warning: string) => /larger than 524288 bytes/.test(warning)))
+    await rm(hugePath, { force: true })
+
+    const impactGreet = await callOk(full, 'code_impact', { symbol: 'greet' })
+    assert.equal(impactGreet.json.mode, 'symbol')
+    assert.equal(impactGreet.json.partial, false)
+    assert.ok(impactGreet.json.targets.some((t: any) => t.file === 'src/a.ts' && t.symbol === 'greet' && t.exported === true))
+    const secondHit = impactGreet.json.hits.find((hit: any) => hit.file === 'src/second.ts')
+    assert.ok(secondHit, 'consumer.ts imports and calls greet')
+    assert.equal(secondHit.reason, 'direct_import')
+    assert.equal(secondHit.confidence, 'high')
+    assert.equal(secondHit.lowConfidence, false)
+    assert.ok(secondHit.targetSymbols.includes('greet'))
+    assert.ok(secondHit.exportedSymbols.includes('secondCaller'))
+    assert.ok(secondHit.evidence.some((e: any) => e.file === 'src/second.ts' && e.line === 1))
+    const barrelHit = impactGreet.json.hits.find((hit: any) => hit.file === 'src/barrel.ts')
+    assert.ok(barrelHit, 'barrel.ts re-exports greet')
+    assert.equal(barrelHit.reason, 're_export')
+    assert.equal(barrelHit.confidence, 'high')
+    assert.ok(barrelHit.exportedSymbols.includes('greet'))
+    const multilineHit = impactGreet.json.hits.find((hit: any) => hit.file === 'src/multiline.ts')
+    assert.ok(multilineHit, 'multiline.ts imports greet across lines')
+    assert.equal(multilineHit.reason, 'direct_import')
+    assert.equal(multilineHit.confidence, 'high')
+    assert.ok(multilineHit.exportedSymbols.includes('multilineCaller'))
+    const looseHit = impactGreet.json.hits.find((hit: any) => hit.file === 'src/loose.ts')
+    assert.ok(looseHit, 'loose.ts calls greet without an import')
+    assert.equal(looseHit.reason, 'call_site')
+    assert.equal(looseHit.confidence, 'low')
+    assert.equal(looseHit.lowConfidence, true)
+    assert.ok(looseHit.exportedSymbols.includes('looseCall'))
+    assert.equal(impactGreet.json.rankingModel.version, 'r472-impact-v1')
+    assert.ok(impactGreet.json.coverage.cannotSee.some((item: string) => /dynamic imports/i.test(item)))
+    assert.match(impactGreet.json.note, /hint, not certainty/i)
+    for (let index = 1; index < impactGreet.json.hits.length; index += 1) {
+      assert.ok(impactGreet.json.hits[index - 1].score >= impactGreet.json.hits[index].score, 'hits are sorted by score')
+      assert.equal(impactGreet.json.hits[index].rank, index + 1)
+    }
+    const repeatImpact = await callOk(full, 'code_impact', { symbol: 'greet' })
+    assert.deepEqual(repeatImpact.json.hits, impactGreet.json.hits, 'same input gives the same ranked order')
+
+    const impactType = await callOk(full, 'code_impact', { symbol: 'Greeter' })
+    const typeHit = impactType.json.hits.find((hit: any) => hit.file === 'src/type-use.ts')
+    assert.ok(typeHit, 'type-use.ts imports Greeter as a type')
+    assert.equal(typeHit.reason, 'type_only_use')
+    assert.equal(typeHit.confidence, 'high')
+    assert.ok(typeHit.exportedSymbols.includes('makeGreeter'))
+
+    const noDepImpact = await callOk(full, 'code_impact', { symbol: 'trap' })
+    assert.equal(noDepImpact.json.targets.length, 1)
+    assert.equal(noDepImpact.json.hits.length, 0)
+    assert.equal(noDepImpact.json.partial, false)
+    assert.match(noDepImpact.json.message, /No dependent files/)
+
+    const missingImpact = await callOk(full, 'code_impact', { symbol: 'doesNotExistAnywhere' })
+    assert.equal(missingImpact.json.targets.length, 0)
+    assert.equal(missingImpact.json.hits.length, 0)
+    assert.equal(missingImpact.json.partial, false)
+    assert.match(missingImpact.json.message, /No definitions found/)
+
+    const fileLineImpact = await callOk(full, 'code_impact', { file: 'src/a.ts', changedLines: [1] })
+    assert.equal(fileLineImpact.json.mode, 'file')
+    assert.equal(fileLineImpact.json.changedLinesSource, 'input')
+    assert.deepEqual(fileLineImpact.json.changedLines, [1])
+    assert.ok(fileLineImpact.json.targets.some((t: any) => t.file === 'src/a.ts' && t.symbol === 'greet'))
+    assert.ok(fileLineImpact.json.hits.some((hit: any) => hit.file === 'src/second.ts' && hit.reason === 'direct_import'))
+
+    const cappedImpact = await callOk(full, 'code_impact', { symbol: 'greet', maxResults: 1 })
+    assert.equal(cappedImpact.json.hits.length, 1)
+    assert.equal(cappedImpact.json.partial, true)
+    assert.equal(cappedImpact.json.truncated, true)
+    assert.ok(cappedImpact.json.counts.hits > 1)
+
+    const escapeImpact = await full.call('code_impact', { file: '../outside;rm.ts', changedLines: [1] })
+    assert.equal(escapeImpact.isError, true)
+    const symlinkImpact = await full.call('code_impact', { file: 'src/linked.ts', changedLines: [1] })
+    assert.equal(symlinkImpact.isError, true)
+    const bothInputs = await full.call('code_impact', { symbol: 'greet', file: 'src/a.ts' })
+    assert.equal(bothInputs.isError, true)
+    const linesWithoutTarget = await full.call('code_impact', { changedLines: [1] })
+    assert.equal(linesWithoutTarget.isError, true)
+    await rm(join(workspace, 'src', 'linked.ts'), { force: true })
 
     const git = (args: string[]) => execFileSync('git', args, { cwd: workspace, encoding: 'utf8' })
     git(['init', '-b', 'main'])
     git(['config', 'user.email', 'capabilities@example.test'])
     git(['config', 'user.name', 'Capabilities Test'])
-    await writeFile(join(workspace, 'src', 'a.test.ts'), "import { greet } from './a'\nexport function testGreet() { return greet('x') }\n")
-    await writeFile(join(workspace, 'src', 'consumer.ts'), "import { greet } from './a'\nexport const used = greet('consumer')\n")
-    await writeFile(join(workspace, 'src', 'notes.txt'), 'initial\n')
-    await writeFile(join(workspace, 'src', 'old.ts'), 'export function oldThing() { return 1 }\n')
-    git(['add', 'src'])
-    git(['commit', '-m', 'initial'])
-    await writeFile(join(workspace, 'src', 'a.ts'), [
+    const baseA = [
       'export function greet(name: string): string {',
-      '  return `Hello ${name}!`',
+      '  return `Hello ${name}`',
       '}',
       'export class Greeter {',
       '  hello(name: string) {',
@@ -589,53 +712,44 @@ async function main(): Promise<void> {
       'export function trap() {',
       '  throw new Error("symbol_search must not execute project code")',
       '}',
-    ].join('\n'))
-    await rm(join(workspace, 'src', 'old.ts'))
+    ].join('\n')
+    await writeFile(join(workspace, 'src', 'notes.txt'), 'initial\n')
+    git(['add', 'src'])
+    git(['commit', '-m', 'initial'])
+    await writeFile(join(workspace, 'src', 'a.ts'), baseA.replace('`Hello ${name}`', '`Hi ${name}`'))
     const workImpact = await callOk(full, 'code_impact', {})
-    assert.equal(workImpact.json.source, 'working')
-    assert.equal(workImpact.json.mapped, true)
-    assert.equal(workImpact.json.mapping, 'mapped')
-    assert.ok(workImpact.json.changedFiles.some((f: any) => f.path === 'src/a.ts' && f.status === 'modified' && f.symbols.includes('greet')))
-    assert.ok(workImpact.json.changedFiles.some((f: any) => f.path === 'src/old.ts' && f.status === 'deleted'))
-    assert.ok(workImpact.json.affectedSymbols.some((sym: any) => sym.name === 'greet' && sym.file === 'src/a.ts'))
-    assert.ok(workImpact.json.affectedFiles.includes('src/consumer.ts'))
-    assert.ok(workImpact.json.tests.some((t: any) => t.path === 'src/a.test.ts' && t.reason === 'imports_changed_file'))
-    assert.ok(workImpact.json.unmappedReasons.some((r: any) => r.file === 'src/old.ts' && r.reason === 'deleted_file'))
+    assert.equal(workImpact.json.mode, 'working_tree')
+    assert.equal(workImpact.json.changedLinesSource, 'working_tree')
+    assert.equal(workImpact.json.isRepo, true)
+    assert.ok(workImpact.json.changedLines.includes(2))
+    assert.ok(workImpact.json.changedFiles.some((f: any) => f.path === 'src/a.ts' && f.status === 'modified' && f.changedLines.includes(2)))
+    assert.ok(workImpact.json.targets.some((t: any) => t.file === 'src/a.ts' && t.symbol === 'greet'))
+    assert.ok(workImpact.json.hits.some((hit: any) => hit.file === 'src/second.ts' && hit.reason === 'direct_import'))
 
-    git(['add', 'src/a.ts', 'src/old.ts'])
-    const stagedImpact = await callOk(full, 'code_impact', { staged: true })
-    assert.equal(stagedImpact.json.source, 'staged')
-    assert.equal(stagedImpact.json.mapped, true)
-    const emptyWork = await callOk(full, 'code_impact', {})
-    assert.equal(emptyWork.json.mapping, 'no_changes')
-    assert.match(emptyWork.json.message, /No mapping: no working-tree changes/)
-    const bothInputs = await full.call('code_impact', { staged: true, range: 'HEAD~1..HEAD' })
-    assert.equal(bothInputs.isError, true)
-    git(['commit', '-m', 'change greet and delete old'])
-    const rangeImpact = await callOk(full, 'code_impact', { range: 'HEAD~1..HEAD' })
-    assert.equal(rangeImpact.json.source, 'range')
-    assert.equal(rangeImpact.json.range, 'HEAD~1..HEAD')
-    assert.equal(rangeImpact.json.mapped, true)
-    assert.ok(rangeImpact.json.affectedSymbols.some((sym: any) => sym.name === 'greet'))
-    const badRange = await full.call('code_impact', { range: '--no-index' })
-    assert.equal(badRange.isError, true)
+    git(['checkout', '--', 'src/a.ts'])
+    const cleanImpact = await callOk(full, 'code_impact', {})
+    assert.equal(cleanImpact.json.mode, 'working_tree')
+    assert.equal(cleanImpact.json.targets.length, 0)
+    assert.equal(cleanImpact.json.hits.length, 0)
+    assert.equal(cleanImpact.json.partial, false)
+    assert.match(cleanImpact.json.message, /No working-tree changes/)
 
-    await writeFile(join(workspace, 'src', 'notes.txt'), 'changed text\n')
-    const unsupportedImpact = await callOk(full, 'code_impact', {})
-    assert.equal(unsupportedImpact.json.mapping, 'unsupported_language')
-    assert.equal(unsupportedImpact.json.noMapping, true)
-    assert.deepEqual(unsupportedImpact.json.unsupportedFiles, ['src/notes.txt'])
-    assert.match(unsupportedImpact.json.message, /No mapping/)
-    git(['checkout', '--', 'src/notes.txt'])
-    await rm(join(workspace, 'src', 'src-deleted.ts'), { force: true })
-    await writeFile(join(workspace, 'src', 'deleted-only.ts'), 'export function gone() { return 1 }\n')
-    git(['add', 'src/deleted-only.ts'])
-    git(['commit', '-m', 'add deleted-only'])
-    await rm(join(workspace, 'src', 'deleted-only.ts'))
-    const deletedImpact = await callOk(full, 'code_impact', {})
-    assert.equal(deletedImpact.json.mapping, 'deleted_only')
-    assert.equal(deletedImpact.json.noMapping, true)
-    assert.match(deletedImpact.json.message, /deleted/)
+    for (let index = 0; index < 45; index += 1) {
+      await writeFile(
+        join(workspace, 'src', `spill-${index}.ts`),
+        `import { greet } from './a'\nexport function spillCaller${index}() { return greet('${index}') }\n`,
+      )
+    }
+    const spillImpact = await callOk(full, 'code_impact', { symbol: 'greet', maxResults: 200 })
+    assert.match(String(spillImpact.json.artifactId ?? ''), /^art_[0-9a-f]{16}$/, 'large code_impact output spills to an artifact')
+    assert.equal(spillImpact.json.partial, true)
+    assert.equal(spillImpact.json.truncated, true)
+    assert.ok(spillImpact.json.hits.length <= 12, 'inline preview keeps at most 12 hits')
+    assert.match(spillImpact.json.message, /artifact/)
+    assert.ok(Number(spillImpact.json.artifactBytes) > 18_000)
+    for (let index = 0; index < 45; index += 1) {
+      await rm(join(workspace, 'src', `spill-${index}.ts`), { force: true })
+    }
 
     // 7c. R464: secret_scan is local, read-only, bounded and never leaks the raw secret.
     const r464Tools = await full.listTools()

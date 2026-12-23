@@ -14,24 +14,24 @@ import {
   CODE_HEALTH_MAX_FINDINGS,
   type CodeHealthAction,
 } from '../lib/code-health.js'
+import { parseUnifiedDiff } from '../lib/code-intel.js'
 import {
-  CODE_INTEL_MAX_DEPTH,
-  CODE_INTEL_MAX_LIMIT,
-  CodeIndex,
-  analyzeSourceContent,
-  collectCodeSourceFiles,
-  enclosingDefinitionForLine,
-  importedTargets,
-  isTestFile,
-  matchesImportedTarget,
-  parseUnifiedDiff,
-  readCodeFile,
-  stripCodeExtension,
-  testNameCore,
-  type CodeDefinition,
-  type SourceFileAnalysis,
-  type TraceHit,
-} from '../lib/code-intel.js'
+  analyzeCodeImpact,
+  CODE_IMPACT_ARTIFACT_THRESHOLD,
+  CODE_IMPACT_DEFAULT_MAX_RESULTS,
+  CODE_IMPACT_MAX_RESULTS,
+  CODE_IMPACT_NOTE,
+  CODE_IMPACT_RANKING_MODEL,
+  SYMBOL_TRACE_DEFAULT_MAX_RESULTS,
+  SYMBOL_TRACE_MAX_RESULTS,
+  SYMBOL_TRACE_NOTE,
+  codeImpactSummary,
+  impactCoverage,
+  mergeImpactChanges,
+  symbolTraceSummary,
+  traceSymbolReferences,
+  type ImpactChangedFile,
+} from '../lib/code-references.js'
 import { resolveInsideReal, toPosix, walk } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { languageForExtension, searchSymbolsInContent, type SymbolMatch } from '../lib/symbol-search.js'
@@ -67,144 +67,174 @@ const symbolOutputSchema = z.object({
 const symbolKindSchema = z.enum([
   'function', 'class', 'interface', 'type', 'enum', 'namespace', 'const', 'variable', 'method', 'module',
 ])
+const confidenceSchema = z.enum(['high', 'medium', 'low'])
+
 const sourceLanguageSchema = z.enum(['typescript', 'javascript', 'python'])
 
-const traceSymbolSchema = z.object({
+const symbolTraceHitSchema = z.object({
   name: z.string(),
-  kind: symbolKindSchema,
   file: z.string(),
   line: z.number(),
-  endLine: z.number(),
+  column: z.number(),
+  kind: z.enum(['definition', 'reference', 'import', 'export']),
+  symbolKind: symbolKindSchema.nullable(),
   language: sourceLanguageSchema,
-  container: z.string().nullable(),
+  text: z.string(),
+  confidence: confidenceSchema,
+  lowConfidence: z.boolean(),
 })
 
-const traceHitSchema = traceSymbolSchema.extend({
-  depth: z.number(),
-  callLine: z.number(),
-  relation: z.enum(['call', 'method', 'new', 'extends', 'static']),
-})
-
-const paginationEntrySchema = z.object({
-  offset: z.number(),
-  limit: z.number(),
-  total: z.number(),
-  returned: z.number(),
-  hasMore: z.boolean(),
-  nextOffset: z.number().nullable(),
-})
-
-const unsupportedScanSchema = z.object({
-  fileCount: z.number(),
-  languages: z.array(z.string()),
+const coverageSchema = z.object({
+  reads: z.string(),
+  cannotSee: z.array(z.string()),
 })
 
 const symbolTraceOutputSchema = z.object({
   symbol: z.string(),
   scope: z.enum(['workspace', 'sandbox']),
   path: z.string(),
-  direction: z.enum(['callers', 'callees', 'both']),
-  depth: z.number(),
-  limit: z.number(),
-  offset: z.number(),
+  language: z.enum(['auto', 'typescript', 'javascript', 'python']),
   filesScanned: z.number(),
+  bytesScanned: z.number(),
   found: z.boolean(),
-  traceable: z.boolean(),
-  definitions: z.array(traceSymbolSchema),
   counts: z.object({
     definitions: z.number(),
-    callers: z.number(),
-    callees: z.number(),
+    references: z.number(),
+    imports: z.number(),
+    exports: z.number(),
+    total: z.number(),
+    returned: z.number(),
   }),
-  callers: z.array(traceHitSchema).optional(),
-  callees: z.array(traceHitSchema).optional(),
-  pagination: z.object({
-    callers: paginationEntrySchema.optional(),
-    callees: paginationEntrySchema.optional(),
-  }),
-  truncated: z.boolean(),
-  unsupported: unsupportedScanSchema,
+  matches: z.array(symbolTraceHitSchema),
+  partial: z.boolean(),
   warnings: z.array(z.string()),
+  unsupported: z.object({ fileCount: z.number(), languages: z.array(z.string()) }),
+  coverage: coverageSchema,
   note: z.string(),
   message: z.string(),
+  artifactId: z.string().optional(),
+  artifactUri: z.string().optional(),
+  artifactRead: z.string().optional(),
+  artifactGrep: z.string().optional(),
+  artifactBytes: z.number().optional(),
+  savedChars: z.number().optional(),
+  savedEstimatedTokens: z.number().optional(),
+  _untrustedContent: z.record(z.string(), z.unknown()).optional(),
 })
 
-const impactSymbolSchema = z.object({
-  name: z.string(),
-  kind: symbolKindSchema,
+const impactTargetSchema = z.object({
   file: z.string(),
+  symbol: z.string().nullable(),
   line: z.number(),
   endLine: z.number(),
+  kind: z.string(),
+  exported: z.boolean(),
 })
 
-const impactChangedFileSchema = z.object({
-  path: z.string(),
-  status: z.enum(['added', 'modified', 'deleted', 'renamed']),
-  additions: z.number(),
-  deletions: z.number(),
-  language: sourceLanguageSchema.nullable(),
-  symbols: z.array(z.string()),
+const impactDependentSymbolSchema = z.object({
+  name: z.string(),
+  line: z.number(),
+  kind: z.string(),
+  exported: z.boolean(),
 })
 
-const impactTestSchema = z.object({
-  path: z.string(),
-  reason: z.enum(['imports_changed_file', 'changed_test_file', 'matching_name']),
-  targets: z.array(z.string()),
-})
-
-const impactUnmappedSchema = z.object({
+const impactEvidenceSchema = z.object({
   file: z.string(),
-  reason: z.string(),
+  line: z.number(),
+  text: z.string(),
 })
 
-const impactMappingSchema = z.enum([
-  'mapped',
-  'no_changes',
-  'not_a_git_repo',
-  'unsupported_language',
-  'deleted_only',
-  'no_symbols_mapped',
-])
+const impactHitSchema = z.object({
+  rank: z.number(),
+  file: z.string(),
+  reason: z.enum(['direct_import', 're_export', 'call_site', 'type_only_use']),
+  reasonText: z.string(),
+  targetFiles: z.array(z.string()),
+  targetSymbols: z.array(z.string()),
+  dependentSymbols: z.array(impactDependentSymbolSchema),
+  exportedSymbols: z.array(z.string()),
+  confidence: confidenceSchema,
+  lowConfidence: z.boolean(),
+  score: z.number(),
+  evidence: z.array(impactEvidenceSchema),
+})
+
+const codeImpactRankingModelSchema = z.object({
+  version: z.string(),
+  reasonWeights: z.object({
+    re_export: z.number(),
+    direct_import: z.number(),
+    call_site: z.number(),
+    type_only_use: z.number(),
+  }),
+  confidenceMultipliers: z.object({
+    high: z.number(),
+    medium: z.number(),
+    low: z.number(),
+  }),
+  scoreRule: z.string(),
+  reasonOrder: z.array(z.enum(['direct_import', 're_export', 'call_site', 'type_only_use'])),
+  tieBreaker: z.string(),
+  reasons: z.object({
+    direct_import: z.string(),
+    re_export: z.string(),
+    call_site: z.string(),
+    type_only_use: z.string(),
+  }),
+  cannotSee: z.array(z.string()),
+})
 
 const codeImpactOutputSchema = z.object({
-  source: z.enum(['working', 'staged', 'range']),
-  range: z.string().nullable(),
-  staged: z.boolean(),
-  path: z.string(),
+  symbol: z.string().nullable(),
+  file: z.string().nullable(),
+  scope: z.enum(['workspace', 'sandbox']),
+  mode: z.enum(['symbol', 'file', 'working_tree']),
+  changedLines: z.array(z.number()),
+  changedLinesSource: z.enum(['input', 'working_tree', 'symbol_definition', 'none']),
   isRepo: z.boolean(),
-  mapped: z.boolean(),
-  noMapping: z.boolean(),
-  mapping: impactMappingSchema,
-  message: z.string(),
+  changedFiles: z.array(z.object({
+    path: z.string(),
+    status: z.enum(['added', 'modified', 'deleted', 'renamed']),
+    changedLines: z.array(z.number()),
+  })),
+  targets: z.array(impactTargetSchema),
   filesScanned: z.number(),
-  changedFiles: z.array(impactChangedFileSchema),
-  affectedSymbols: z.array(impactSymbolSchema),
+  bytesScanned: z.number(),
+  hits: z.array(impactHitSchema),
   affectedFiles: z.array(z.string()),
-  tests: z.array(impactTestSchema),
-  unsupportedFiles: z.array(z.string()),
-  unmappedReasons: z.array(impactUnmappedSchema),
+  affectedSymbols: z.array(z.object({
+    name: z.string(),
+    file: z.string(),
+    line: z.number(),
+    kind: z.string(),
+    exported: z.boolean(),
+    reason: z.enum(['direct_import', 're_export', 'call_site', 'type_only_use']),
+    confidence: confidenceSchema,
+    lowConfidence: z.boolean(),
+  })),
   counts: z.object({
-    changedFiles: z.number(),
-    affectedSymbols: z.number(),
+    targets: z.number(),
+    hits: z.number(),
+    returnedHits: z.number(),
     affectedFiles: z.number(),
-    tests: z.number(),
+    affectedSymbols: z.number(),
   }),
-  pagination: z.object({
-    changedFiles: paginationEntrySchema,
-    affectedSymbols: paginationEntrySchema,
-    affectedFiles: paginationEntrySchema,
-    tests: paginationEntrySchema,
-  }),
+  partial: z.boolean(),
   truncated: z.boolean(),
+  rankingModel: codeImpactRankingModelSchema,
+  coverage: coverageSchema,
   warnings: z.array(z.string()),
   note: z.string(),
+  message: z.string(),
+  artifactId: z.string().optional(),
+  artifactUri: z.string().optional(),
+  artifactRead: z.string().optional(),
+  artifactGrep: z.string().optional(),
+  artifactBytes: z.number().optional(),
+  savedChars: z.number().optional(),
+  savedEstimatedTokens: z.number().optional(),
+  _untrustedContent: z.record(z.string(), z.unknown()).optional(),
 })
-
-const TRACE_NOTE =
-  'Static name-based approximation for TypeScript, JavaScript and Python only; no type inference or language server. Unsupported languages are reported, not guessed.'
-
-const IMPACT_NOTE =
-  'Static diff mapping with relative-import scanning and filename heuristics; no type inference or test runner. Verify candidate tests before relying on them.'
 
 const CODE_HEALTH_NOTE =
   'Static heuristics for TypeScript, JavaScript and Python only; no language server, type inference, execution or automatic edit. Findings are hints and can be false positives in dynamic code; verify before changing code.'
@@ -216,7 +246,7 @@ const codeHealthRelatedSchema = z.object({
 })
 
 const codeHealthFindingSchema = z.object({
-  rule: z.enum(['dead_code', 'duplication', 'cycles', 'complexity']),
+  rule: z.enum(CODE_HEALTH_ACTIONS),
   kind: z.string(),
   severity: z.enum(['low', 'medium', 'high']),
   file: z.string(),
@@ -281,107 +311,16 @@ function rootFor(config: Config, scope: 'workspace' | 'sandbox'): string {
   return scope === 'sandbox' ? config.sandboxDir : config.workspaceDir
 }
 
-function paginate<T>(
-  items: T[],
-  offset: number,
-  limit: number,
-): { items: T[]; meta: { offset: number; limit: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null } } {
-  const total = items.length
-  const sliced = items.slice(offset, offset + limit)
-  const consumed = offset + sliced.length
-  const hasMore = consumed < total
-  return {
-    items: sliced,
-    meta: {
-      offset,
-      limit,
-      total,
-      returned: sliced.length,
-      hasMore,
-      nextOffset: hasMore ? consumed : null,
-    },
-  }
-}
-
-function tracePublic(hit: TraceHit): z.infer<typeof traceHitSchema> {
-  return {
-    name: hit.name,
-    kind: hit.kind,
-    file: hit.file,
-    line: hit.line,
-    endLine: hit.endLine,
-    language: hit.language,
-    container: hit.container,
-    depth: hit.depth,
-    callLine: hit.callLine,
-    relation: hit.relation,
-  }
-}
-
-function definitionPublic(def: CodeDefinition): z.infer<typeof traceSymbolSchema> {
-  return {
-    name: def.name,
-    kind: def.kind,
-    file: def.file,
-    line: def.line,
-    endLine: def.endLine,
-    language: def.language,
-    container: def.container,
-  }
-}
-
-function languageForPath(path: string): 'typescript' | 'javascript' | 'python' | null {
-  const dot = path.lastIndexOf('.')
-  return languageForExtension(dot >= 0 ? path.slice(dot) : '')
-}
-
-function impactBase(args: {
-  source: 'working' | 'staged' | 'range'
-  range: string | null
-  staged: boolean
-  path: string
-  isRepo: boolean
-  filesScanned: number
-  mapping: z.infer<typeof impactMappingSchema>
-  message: string
-  warnings: string[]
-}): z.infer<typeof codeImpactOutputSchema> {
-  const emptyPagination = (offset: number, limit: number) => ({
-    offset,
-    limit,
-    total: 0,
-    returned: 0,
-    hasMore: false,
-    nextOffset: null,
-  })
-  return {
-    source: args.source,
-    range: args.range,
-    staged: args.staged,
-    path: args.path,
-    isRepo: args.isRepo,
-    mapped: false,
-    noMapping: true,
-    mapping: args.mapping,
-    message: args.message,
-    filesScanned: args.filesScanned,
-    changedFiles: [],
-    affectedSymbols: [],
-    affectedFiles: [],
-    tests: [],
-    unsupportedFiles: [],
-    unmappedReasons: [],
-    counts: { changedFiles: 0, affectedSymbols: 0, affectedFiles: 0, tests: 0 },
-    pagination: {
-      changedFiles: emptyPagination(0, 1),
-      affectedSymbols: emptyPagination(0, 1),
-      affectedFiles: emptyPagination(0, 1),
-      tests: emptyPagination(0, 1),
-    },
-    truncated: false,
-    warnings: args.warnings,
-    note: IMPACT_NOTE,
-  }
+async function gitChanges(
+  git: GitService,
+  options: { staged?: boolean; path?: string },
+): Promise<ImpactChangedFile[]> {
+  const diff = await git.rangeDiff(options)
+  return parseUnifiedDiff(diff).map((change) => ({
+    path: change.path,
+    status: change.status,
+    changedLines: change.changedLines,
+  }))
 }
 
 export function registerSymbolTools(server: McpServer, config: Config, git: GitService, options?: SymbolToolOptions): void {
@@ -491,18 +430,15 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
   server.registerTool(
     'symbol_trace',
     {
-      title: 'Trace callers and callees of a symbol in source files',
+      title: 'Trace definitions, imports, exports and references of a symbol',
       description:
-        'Trace callers and callees of a function, class or method in TypeScript, JavaScript and Python files with bounded depth and pagination. Read-only static analysis; use symbol_search for definitions and usages and code_impact for diff impact.',
+        'Find every definition and reference of a symbol in TypeScript, JavaScript and Python files, with file, line, kind (definition, reference, import or export), a short surrounding line and confidence. Read-only static name scan with maxResults and a clear partial flag; hints only, does not see dynamic imports or string-built paths.',
       inputSchema: z.object({
         symbol: z.string().min(1).max(200),
         path: z.string().min(1).max(400).optional().default('.'),
         scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
         language: z.enum(['auto', 'typescript', 'javascript', 'python']).optional().default('auto'),
-        direction: z.enum(['callers', 'callees', 'both']).optional().default('both'),
-        depth: z.number().int().min(1).max(CODE_INTEL_MAX_DEPTH).optional().default(2),
-        limit: z.number().int().min(1).max(CODE_INTEL_MAX_LIMIT).optional().default(50),
-        offset: z.number().int().min(0).max(10_000).optional().default(0),
+        maxResults: z.number().int().min(1).max(SYMBOL_TRACE_MAX_RESULTS).optional().default(SYMBOL_TRACE_DEFAULT_MAX_RESULTS),
       }),
       outputSchema: symbolTraceOutputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -510,74 +446,62 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
     async (args) => {
       try {
         const root = rootFor(config, args.scope)
-        const scan = await collectCodeSourceFiles(root, args.path, {
+        const data = await traceSymbolReferences(root, {
+          symbol: args.symbol,
+          path: args.path,
+          scope: args.scope,
           language: args.language,
-          tool: 'symbol_trace',
+          maxResults: args.maxResults,
         })
-        const warnings = [...scan.warnings]
-        const analyses: SourceFileAnalysis[] = []
-        let filesScanned = 0
-        for (const file of scan.files) {
-          const content = await readCodeFile(file, warnings)
-          if (content === null) continue
-          filesScanned += 1
-          analyses.push(analyzeSourceContent(file.rel, content, file.language))
-        }
-        const index = new CodeIndex(analyses)
-        const result = index.trace(args.symbol, { depth: args.depth, direction: args.direction })
-        const definitions = result.definitions.map(definitionPublic)
-        const wantCallers = args.direction === 'callers' || args.direction === 'both'
-        const wantCallees = args.direction === 'callees' || args.direction === 'both'
-        const callersPage = wantCallers ? paginate(result.callers, args.offset, args.limit) : null
-        const calleesPage = wantCallees ? paginate(result.callees, args.offset, args.limit) : null
-        const truncated = Boolean(
-          scan.entriesTruncated ||
-            result.exploreTruncated ||
-            callersPage?.meta.hasMore ||
-            calleesPage?.meta.hasMore,
-        )
-        let message: string
-        if (!result.found) {
-          message = `No definition of "${args.symbol}" found in ${filesScanned} scanned file(s).`
-        } else if (!result.traceable) {
-          message = `Found ${definitions.length} definition(s) of "${args.symbol}", but none is a traceable function, class or method.`
-        } else {
-          const callerCount = callersPage ? callersPage.meta.total : result.callers.length
-          const calleeCount = calleesPage ? calleesPage.meta.total : result.callees.length
-          message = `Traced "${args.symbol}" to depth ${args.depth}: ${callerCount} caller(s) and ${calleeCount} callee(s) from ${definitions.length} definition(s).`
-        }
         const output: z.infer<typeof symbolTraceOutputSchema> = {
           symbol: args.symbol,
           scope: args.scope,
           path: args.path,
-          direction: args.direction,
-          depth: args.depth,
-          limit: args.limit,
-          offset: args.offset,
-          filesScanned,
-          found: result.found,
-          traceable: result.traceable,
-          definitions,
-          counts: {
-            definitions: definitions.length,
-            callers: result.callers.length,
-            callees: result.callees.length,
-          },
-          pagination: {
-            ...(callersPage ? { callers: callersPage.meta } : {}),
-            ...(calleesPage ? { callees: calleesPage.meta } : {}),
-          },
-          truncated,
-          unsupported: {
-            fileCount: scan.unsupportedFileCount,
-            languages: scan.unsupportedLanguages,
-          },
-          warnings,
-          note: TRACE_NOTE,
-          message,
+          language: args.language,
+          filesScanned: data.filesScanned,
+          bytesScanned: data.bytesScanned,
+          found: data.found,
+          counts: data.counts,
+          matches: data.matches,
+          partial: data.partial,
+          warnings: data.warnings,
+          unsupported: data.unsupported,
+          coverage: impactCoverage(),
+          note: SYMBOL_TRACE_NOTE,
+          message: symbolTraceSummary(args.symbol, data),
         }
-        if (callersPage) output.callers = callersPage.items.map(tracePublic)
-        if (calleesPage) output.callees = calleesPage.items.map(tracePublic)
+        const serialized = JSON.stringify(output, null, 2)
+        if (options?.artifacts && serialized.length > CODE_IMPACT_ARTIFACT_THRESHOLD) {
+          try {
+            const spilled = await options.artifacts.spill({
+              tool: 'symbol_trace',
+              sessionId: options.context?.sessionId ?? 'unknown',
+              agent: options.context?.agent ?? 'unknown',
+              ownerId: options.context?.ownerId ?? null,
+              argsPreview: JSON.stringify({
+                symbol: args.symbol,
+                path: args.path,
+                maxResults: args.maxResults,
+              }),
+              content: serialized,
+              inlineCharsReturned: 0,
+            })
+            const artifact = spilled.artifact
+            output.artifactId = artifact.id
+            output.artifactUri = `agentenv://artifacts/${artifact.id}`
+            output.artifactRead = `artifact_read({ artifactId: "${artifact.id}", offsetLine: 1, limitLines: 120 })`
+            output.artifactGrep = `artifact_grep({ artifactId: "${artifact.id}", pattern: "<text to find>" })`
+            output.artifactBytes = artifact.totalBytes
+            output.savedChars = artifact.savedChars
+            output.savedEstimatedTokens = artifact.savedEstimatedTokens
+            output.matches = output.matches.slice(0, 12)
+            while (output.matches.length > 1 && JSON.stringify(output, null, 2).length > 17_000) output.matches.pop()
+            output.partial = true
+            output.message = `${output.message.replace(/\.$/, '')}; full report stored as artifact ${artifact.id}.`
+          } catch (artifactError) {
+            output.warnings.push(`Full report was not stored as an artifact: ${describeError(artifactError)}`)
+          }
+        }
         return okJson(output)
       } catch (error) {
         return fail(describeError(error))
@@ -588,332 +512,106 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
   server.registerTool(
     'code_impact',
     {
-      title: 'Map a git diff or revset range to symbols, files and likely tests',
+      title: 'Rank files and exported symbols likely affected by a symbol, file or diff',
       description:
-        'Map a working-tree diff, staged diff or git revset range to affected TypeScript, JavaScript and Python symbols, dependent files and likely tests. Read-only static analysis; returns a clear no-mapping reason when it cannot tell.',
+        'Rank dependent files and exported symbols for a symbol, a file with changed lines, or the current working-tree changes (default). Each hit has a deterministic score and a reason: direct_import, re_export, call_site or type_only_use, plus confidence and lowConfidence. Read-only static hints; does not see dynamic imports or string-built paths; large results spill to an artifact.',
       inputSchema: z.object({
-        range: z.string().min(1).max(200).optional(),
-        staged: z.boolean().optional().default(false),
-        path: z.string().min(1).max(400).optional().default('.'),
-        limit: z.number().int().min(1).max(CODE_INTEL_MAX_LIMIT).optional().default(50),
-        offset: z.number().int().min(0).max(10_000).optional().default(0),
+        symbol: z.string().min(1).max(200).optional(),
+        file: z.string().min(1).max(400).optional(),
+        changedLines: z.array(z.number().int().min(1).max(10_000_000)).min(1).max(500).optional(),
+        scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
+        maxResults: z.number().int().min(1).max(CODE_IMPACT_MAX_RESULTS).optional().default(CODE_IMPACT_DEFAULT_MAX_RESULTS),
       }),
       outputSchema: codeImpactOutputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
-        const range = args.range?.trim() ?? null
-        if (range && args.staged) {
-          return fail('INVALID_INPUT: pass either range or staged, not both.')
+        if (args.symbol && args.file) {
+          return fail('INVALID_INPUT: pass either symbol or file, not both.')
         }
-        const source: 'working' | 'staged' | 'range' = range ? 'range' : args.staged ? 'staged' : 'working'
-        const warnings: string[] = []
-        if (!(await git.isRepo())) {
-          return okJson(
-            impactBase({
-              source,
-              range,
-              staged: args.staged,
-              path: args.path,
-              isRepo: false,
-              filesScanned: 0,
-              mapping: 'not_a_git_repo',
-              message: 'No mapping: the workspace is not a git repository, so there is no diff to map.',
-              warnings,
-            }),
-          )
+        if (args.changedLines && !args.symbol && !args.file) {
+          return fail('INVALID_INPUT: changedLines needs symbol or file.')
         }
-        const diffText = await git.rangeDiff({
-          ...(range ? { range } : {}),
-          staged: args.staged,
-          path: args.path,
+        const mode: 'symbol' | 'file' | 'working_tree' = args.symbol ? 'symbol' : args.file ? 'file' : 'working_tree'
+        const needsWorking = mode === 'working_tree' || (mode === 'file' && args.changedLines === undefined)
+        let changes: ImpactChangedFile[] = []
+        let workingTreeChecked = false
+        if (args.scope === 'workspace' && (await git.isRepo().catch(() => false))) {
+          workingTreeChecked = true
+          if (needsWorking) {
+            const unstaged = await gitChanges(git, mode === 'file' ? { path: args.file! } : {})
+            const staged = await gitChanges(git, mode === 'file' ? { path: args.file!, staged: true } : { staged: true })
+            changes = mergeImpactChanges([...unstaged, ...staged])
+          }
+        }
+        const root = rootFor(config, args.scope)
+        const data = await analyzeCodeImpact(root, {
+          ...(args.symbol ? { symbol: args.symbol } : {}),
+          ...(args.file ? { file: args.file } : {}),
+          ...(args.changedLines ? { changedLines: args.changedLines } : {}),
+          scope: args.scope,
+          maxResults: args.maxResults,
+          changes,
+          workingTreeChecked,
         })
-        const changes = parseUnifiedDiff(diffText)
-        if (changes.length === 0) {
-          return okJson(
-            impactBase({
-              source,
-              range,
-              staged: args.staged,
-              path: args.path,
-              isRepo: true,
-              filesScanned: 0,
-              mapping: 'no_changes',
-              message:
-                source === 'range'
-                  ? `No mapping: range "${range}" has no changes for path "${args.path}".`
-                  : `No mapping: no ${source === 'staged' ? 'staged' : 'working-tree'} changes for path "${args.path}".`,
-              warnings,
-            }),
-          )
-        }
-
-        const supportedFiles = await collectCodeSourceFiles(config.workspaceDir, '.', {
-          language: 'auto',
-          tool: 'code_impact',
-        })
-        warnings.push(...supportedFiles.warnings)
-        const contentCache = new Map<string, string | null>()
-        const scanFile = async (rel: string, abs: string, language: 'typescript' | 'javascript' | 'python') => {
-          if (!contentCache.has(rel)) {
-            contentCache.set(rel, await readCodeFile({ abs, rel }, warnings))
-          }
-          const content = contentCache.get(rel) ?? null
-          if (content === null) return null
-          return analyzeSourceContent(rel, content, language)
-        }
-
-        const symbolMap = new Map<string, z.infer<typeof impactSymbolSchema>>()
-        const changedFiles: Array<z.infer<typeof impactChangedFileSchema>> = []
-        let mappedChangedFiles = 0
-        const unsupportedFiles: string[] = []
-        const unmappedReasons: Array<z.infer<typeof impactUnmappedSchema>> = []
-        const changedTargets: Array<{ path: string; noExt: string }> = []
-        const changedPaths = new Set<string>()
-        const changedTestPaths = new Set<string>()
-
-        for (const change of changes) {
-          changedPaths.add(change.path)
-          const language = languageForPath(change.path)
-          const entry: z.infer<typeof impactChangedFileSchema> = {
-            path: change.path,
-            status: change.status,
-            additions: change.additions,
-            deletions: change.deletions,
-            language,
-            symbols: [],
-          }
-          if (!language) {
-            unsupportedFiles.push(change.path)
-            unmappedReasons.push({ file: change.path, reason: 'unsupported_language' })
-            changedFiles.push(entry)
-            continue
-          }
-          changedTargets.push({ path: change.path, noExt: stripCodeExtension(change.path) })
-          if (change.status === 'deleted') {
-            unmappedReasons.push({ file: change.path, reason: 'deleted_file' })
-            changedFiles.push(entry)
-            if (isTestFile(change.path, language)) changedTestPaths.add(change.path)
-            continue
-          }
-          let analysis: SourceFileAnalysis | null = null
-          try {
-            const abs = await resolveInsideReal(config.workspaceDir, change.path)
-            const rel = toPosix(relative(supportedFiles.root, abs))
-            analysis = await scanFile(rel, abs, language)
-          } catch {
-            analysis = null
-          }
-          if (!analysis) {
-            unmappedReasons.push({ file: change.path, reason: 'file_not_readable' })
-            changedFiles.push(entry)
-            continue
-          }
-          const mappedDefs = new Map<string, CodeDefinition>()
-          for (const line of change.changedLines) {
-            const def = enclosingDefinitionForLine(analysis.defs, change.path, line)
-            if (def) mappedDefs.set(`${def.file}:${def.line}:${def.name}`, def)
-          }
-          if (mappedDefs.size === 0) {
-            const reason = change.changedLines.length === 0 ? 'no_line_hunks' : 'no_symbols_mapped'
-            unmappedReasons.push({ file: change.path, reason })
-            changedFiles.push(entry)
-          } else {
-            const names = new Set<string>()
-            for (const def of mappedDefs.values()) {
-              names.add(def.name)
-              symbolMap.set(`${def.file}:${def.line}:${def.name}`, {
-                name: def.name,
-                kind: def.kind,
-                file: def.file,
-                line: def.line,
-                endLine: def.endLine,
-              })
-            }
-            entry.symbols = [...names].sort()
-            mappedChangedFiles += 1
-            changedFiles.push(entry)
-          }
-          if (isTestFile(change.path, language)) changedTestPaths.add(change.path)
-        }
-
-        const unmappedChanged = mappedChangedFiles < changes.length
-        const hasMappedSymbols = symbolMap.size > 0
-        const onlyUnsupported = changes.every((change) => !languageForPath(change.path))
-        if (!hasMappedSymbols) {
-          const mapping: z.infer<typeof impactMappingSchema> = onlyUnsupported
-            ? 'unsupported_language'
-            : changes.every((change) => change.status === 'deleted')
-              ? 'deleted_only'
-              : 'no_symbols_mapped'
-          const languageLabels = [
-            ...new Set(
-              unsupportedFiles
-                .map((file) => file.slice(file.lastIndexOf('.') + 1).toUpperCase())
-                .filter(Boolean),
-            ),
-          ].sort()
-          const message =
-            mapping === 'unsupported_language'
-              ? `No mapping: ${unsupportedFiles.length} changed file(s) use languages outside TypeScript, JavaScript and Python (${languageLabels.join(', ') || 'other'}). code_impact does not guess symbols for unsupported languages.`
-              : mapping === 'deleted_only'
-                ? `No mapping: all ${changes.length} changed file(s) are deleted, so there is no current symbol definition to map.`
-                : `No mapping: ${changes.length} changed file(s) matched no function, class or method definition in ${args.path}.`
-          const base = impactBase({
-            source,
-            range,
-            staged: args.staged,
-            path: args.path,
-            isRepo: true,
-            filesScanned: contentCache.size,
-            mapping,
-            message,
-            warnings,
-          })
-          const changedPage = paginate(changedFiles, args.offset, args.limit)
-          const emptyMeta = paginate([], args.offset, args.limit).meta
-          return okJson({
-            ...base,
-            changedFiles: changedPage.items,
-            unsupportedFiles: unsupportedFiles.slice(0, CODE_INTEL_MAX_LIMIT),
-            unmappedReasons: unmappedReasons.slice(0, CODE_INTEL_MAX_LIMIT),
-            counts: {
-              changedFiles: changedFiles.length,
-              affectedSymbols: 0,
-              affectedFiles: 0,
-              tests: 0,
-            },
-            pagination: {
-              changedFiles: changedPage.meta,
-              affectedSymbols: emptyMeta,
-              affectedFiles: emptyMeta,
-              tests: emptyMeta,
-            },
-            truncated: changedPage.meta.hasMore,
-          })
-        }
-
-        const dependentFiles = new Set<string>()
-        interface TestHint {
-          path: string
-          reason: 'imports_changed_file' | 'changed_test_file' | 'matching_name'
-          targets: Set<string>
-        }
-        const testMap = new Map<string, TestHint>()
-        const addTest = (
-          path: string,
-          reason: TestHint['reason'],
-          targets: string[],
-        ): void => {
-          const existing = testMap.get(path)
-          if (!existing) {
-            testMap.set(path, { path, reason, targets: new Set(targets.slice(0, 5)) })
-            return
-          }
-          const rank = { imports_changed_file: 0, changed_test_file: 1, matching_name: 2 } as const
-          if (rank[reason] < rank[existing.reason]) existing.reason = reason
-          for (const target of targets.slice(0, 5)) {
-            if (existing.targets.size >= 5) break
-            existing.targets.add(target)
-          }
-        }
-        for (const path of changedTestPaths) addTest(path, 'changed_test_file', [path])
-
-        for (const file of supportedFiles.files) {
-          const content = contentCache.has(file.rel)
-            ? contentCache.get(file.rel) ?? null
-            : await readCodeFile(file, warnings)
-          if (!contentCache.has(file.rel)) contentCache.set(file.rel, content)
-          if (content === null) continue
-          const imports = importedTargets(content, file.rel, file.language)
-          const matchedTargets = changedTargets
-            .filter((target) => matchesImportedTarget(imports, target.noExt))
-            .map((target) => target.path)
-          const testFile = isTestFile(file.rel, file.language)
-          if (matchedTargets.length > 0) {
-            if (testFile) {
-              addTest(file.rel, 'imports_changed_file', matchedTargets)
-            } else if (!changedPaths.has(file.rel)) {
-              dependentFiles.add(file.rel)
-            }
-            continue
-          }
-          if (testFile && !testMap.has(file.rel)) {
-            const core = testNameCore(file.rel, file.language)
-            if (core.length >= 3) {
-              const namedTargets = changedTargets
-                .filter((target) => {
-                  const stem = (target.noExt.split('/').pop() ?? target.noExt).toLowerCase()
-                  return stem.length >= 3 && (stem === core || core.includes(stem) || stem.includes(core))
-                })
-                .map((target) => target.path)
-              if (namedTargets.length > 0) addTest(file.rel, 'matching_name', namedTargets)
-            }
-          }
-        }
-
-        const affectedSymbols = [...symbolMap.values()].sort(
-          (a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.name.localeCompare(b.name),
-        )
-        const affectedFiles = [...new Set([...changes.map((change) => change.path), ...dependentFiles])].sort()
-        const tests = [...testMap.values()]
-          .map((hint) => ({
-            path: hint.path,
-            reason: hint.reason,
-            targets: [...hint.targets].sort(),
-          }))
-          .sort((a, b) => {
-            const rank = { imports_changed_file: 0, changed_test_file: 1, matching_name: 2 } as const
-            return rank[a.reason] - rank[b.reason] || a.path.localeCompare(b.path)
-          })
-
-        const changedPage = paginate(changedFiles, args.offset, args.limit)
-        const symbolPage = paginate(affectedSymbols, args.offset, args.limit)
-        const filesPage = paginate(affectedFiles, args.offset, args.limit)
-        const testsPage = paginate(tests, args.offset, args.limit)
-        const truncated =
-          changedPage.meta.hasMore ||
-          symbolPage.meta.hasMore ||
-          filesPage.meta.hasMore ||
-          testsPage.meta.hasMore
-        if (unmappedChanged) {
-          warnings.push(
-            `${unmappedReasons.length} changed file(s) were unmapped; see unmappedReasons.`,
-          )
-        }
         const output: z.infer<typeof codeImpactOutputSchema> = {
-          source,
-          range,
-          staged: args.staged,
-          path: args.path,
-          isRepo: true,
-          mapped: true,
-          noMapping: false,
-          mapping: 'mapped',
-          message: `Mapped ${changedFiles.length} changed file(s) to ${affectedSymbols.length} symbol(s), ${affectedFiles.length} affected file(s) and ${tests.length} likely test(s).`,
-          filesScanned: contentCache.size,
-          changedFiles: changedPage.items,
-          affectedSymbols: symbolPage.items,
-          affectedFiles: filesPage.items,
-          tests: testsPage.items,
-          unsupportedFiles: unsupportedFiles.slice(0, CODE_INTEL_MAX_LIMIT),
-          unmappedReasons: unmappedReasons.slice(0, CODE_INTEL_MAX_LIMIT),
-          counts: {
-            changedFiles: changedFiles.length,
-            affectedSymbols: affectedSymbols.length,
-            affectedFiles: affectedFiles.length,
-            tests: tests.length,
-          },
-          pagination: {
-            changedFiles: changedPage.meta,
-            affectedSymbols: symbolPage.meta,
-            affectedFiles: filesPage.meta,
-            tests: testsPage.meta,
-          },
-          truncated,
-          warnings,
-          note: IMPACT_NOTE,
+          symbol: data.symbol,
+          file: data.file,
+          scope: args.scope,
+          mode: data.mode,
+          changedLines: data.changedLines,
+          changedLinesSource: data.changedLinesSource,
+          isRepo: data.isRepo,
+          changedFiles: data.changedFiles,
+          targets: data.targets,
+          filesScanned: data.filesScanned,
+          bytesScanned: data.bytesScanned,
+          hits: data.hits,
+          affectedFiles: data.affectedFiles,
+          affectedSymbols: data.affectedSymbols,
+          counts: data.counts,
+          partial: data.partial,
+          truncated: data.partial,
+          rankingModel: CODE_IMPACT_RANKING_MODEL,
+          coverage: impactCoverage(),
+          warnings: data.warnings,
+          note: CODE_IMPACT_NOTE,
+          message: codeImpactSummary(data),
+        }
+        const serialized = JSON.stringify(output, null, 2)
+        if (options?.artifacts && serialized.length > CODE_IMPACT_ARTIFACT_THRESHOLD) {
+          try {
+            const spilled = await options.artifacts.spill({
+              tool: 'code_impact',
+              sessionId: options.context?.sessionId ?? 'unknown',
+              agent: options.context?.agent ?? 'unknown',
+              ownerId: options.context?.ownerId ?? null,
+              argsPreview: JSON.stringify({
+                symbol: args.symbol ?? null,
+                file: args.file ?? null,
+                changedLines: args.changedLines ?? null,
+                maxResults: args.maxResults,
+              }),
+              content: serialized,
+              inlineCharsReturned: 0,
+            })
+            const artifact = spilled.artifact
+            output.artifactId = artifact.id
+            output.artifactUri = `agentenv://artifacts/${artifact.id}`
+            output.artifactRead = `artifact_read({ artifactId: "${artifact.id}", offsetLine: 1, limitLines: 120 })`
+            output.artifactGrep = `artifact_grep({ artifactId: "${artifact.id}", pattern: "<text to find>" })`
+            output.artifactBytes = artifact.totalBytes
+            output.savedChars = artifact.savedChars
+            output.savedEstimatedTokens = artifact.savedEstimatedTokens
+            output.hits = output.hits.slice(0, 12)
+            while (output.hits.length > 1 && JSON.stringify(output, null, 2).length > 17_000) output.hits.pop()
+            output.partial = true
+            output.truncated = true
+            output.message = `${output.message.replace(/\.$/, '')}; full report stored as artifact ${artifact.id}.`
+          } catch (artifactError) {
+            output.warnings.push(`Full report was not stored as an artifact: ${describeError(artifactError)}`)
+          }
         }
         return okJson(output)
       } catch (error) {

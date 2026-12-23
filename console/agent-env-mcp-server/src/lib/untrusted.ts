@@ -48,6 +48,8 @@ const EXTERNAL_CONTENT_TOOLS = new Set([
   'package_verify',
   'secret_scan',
   'code_health',
+  'symbol_trace',
+  'code_impact',
   'agent_inbox',
   'artifact_list',
   'artifact_read',

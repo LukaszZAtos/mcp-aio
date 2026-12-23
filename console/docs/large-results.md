@@ -129,7 +129,7 @@ text and declare their byte limit, so the envelope handles the overflow:
 Explicit, user-requested limits stay explicit and are not silent cuts:
 `doc_to_markdown` (`maxChars` + `truncated: true` + warning), `archive_read`
 (`maxBytes` / `maxEntries` + warnings), `symbol_search` (`limit`, at most 200,
-with `truncated: true`), `sandbox_exec` (a hard output limit returns
+with `truncated: true`), `symbol_trace` (`maxResults` 1-200 with `partial: true`), `code_impact` (`maxResults` 1-200 with `partial: true` and artifact spill above 18,000 chars keeping up to 12 hits inline), `sandbox_exec` (a hard output limit returns
 `SANDBOX_OUTPUT_LIMIT` with `truncated: true`) and list tools with cursors and
 `pagination`. `artifact_list`, `artifact_read`, `artifact_grep` and
 `artifact_delete` are exempt from spilling so reading an artifact never creates

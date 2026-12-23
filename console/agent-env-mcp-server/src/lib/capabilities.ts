@@ -294,7 +294,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   {
     id: 'code-intelligence',
     category: 'Code intelligence and symbol search',
-    jobs: 'Find symbol definitions and usages, trace callers and callees, map a diff to affected symbols, files and likely tests, find dead code, duplication, import cycles and complexity hints, read a file outline, patch code safely and verify draft citations offline',
+    jobs: 'Find symbol definitions, imports, exports and references with confidence, rank dependent files and exported symbols by direct import, re-export, call site or type-only use, map working-tree changed lines, find dead code, duplication, import cycles and complexity hints, read a file outline, patch code safely and verify draft citations offline',
     // i18n-data:
     keywords: ['symbol', 'symbols', 'definition', 'definitions', 'usage', 'usages', 'reference', 'references', 'function', 'class', 'method', 'caller', 'callers', 'callee', 'callees', 'trace', 'impact', 'diff', 'revset', 'affected', 'tests', 'dead code', 'dead export', 'unused', 'duplication', 'duplicate', 'clone', 'cycle', 'cycles', 'complexity', 'hotspot', 'health', 'typescript', 'javascript', 'python', 'code', 'outline', 'skeleton', 'definicja', 'definicje', 'u\u017cycie', 'u\u017cycia', 'uzycia', 'funkcja', 'funkcji', 'kod', 'szukaj symboli', 'znajd\u017a symbol'],
     // i18n-data-end
@@ -302,7 +302,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     status: 'full',
     group: 'files',
     source: '../agent-env-mcp-server/src/tools/symbols.ts',
-    limitation: 'Static text parsing for TypeScript, JavaScript and Python only; name-based call graph, diff mapping and code-health hints without type inference, language server or support for other languages; dead-code and clone findings are hints and can be false positives in dynamic code, with no automatic edit. agent_efficiency_verify_grounding checks paths, path:line ranges, tools, memory keys, URLs, outcome/test-run/artifact ids and unsupported sentences offline against explicit turn URLs, recent artifacts, web/http traces and the outcome ledger; it does not fetch live URLs or verify unseen sources.',
+    limitation: 'Static text parsing for TypeScript, JavaScript and Python only; symbol_trace reports definitions, imports, exports and references with confidence, and code_impact ranks dependent files and exported symbols by direct_import, re_export, call_site or type_only_use with a fixed deterministic model and low-confidence marks; neither uses type inference or a language server, both miss dynamic imports, string-built paths, path aliases and dynamic metaprogramming, and every hit is a hint, not certainty. Agent_efficiency_verify_grounding checks paths, path:line ranges, tools, memory keys, URLs, outcome/test-run/artifact ids and unsupported sentences offline against explicit turn URLs, recent artifacts, web/http traces and the outcome ledger; it does not fetch live URLs or verify unseen sources.',
   },
   {
     id: 'time-timezones',

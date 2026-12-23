@@ -454,11 +454,11 @@
         },
         {
           "name": "symbol_trace",
-          "summary": "Trace callers and callees of a symbol in source files"
+          "summary": "Trace definitions, imports, exports and references of a symbol"
         },
         {
           "name": "code_impact",
-          "summary": "Map a git diff or revset range to symbols, files and likely tests"
+          "summary": "Rank files and exported symbols likely affected by a symbol, file or diff"
         },
         {
           "name": "code_health",
