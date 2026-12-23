@@ -11,17 +11,17 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 116 |
+| Medium findings | 117 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 417 |
-| Source lines scanned | 215560 |
+| Source files scanned | 418 |
+| Source lines scanned | 216228 |
 | `server.registerTool(` registrations | 276 |
 | `fetch(` call sites | 135 |
 | `shell: false` occurrences | 28 |
-| Files importing `node:child_process` | 53 |
+| Files importing `node:child_process` | 54 |
 
 ## High findings
 
@@ -45,6 +45,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `agent-env-mcp-server/src/runtime/processes.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/sandbox/runner.ts:17` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/setup-installer.ts:8` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/sources/repo.ts:9` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/store/sandboxes.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/test/runner.ts:10` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/tools/verification.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -174,7 +175,7 @@ written reason, and any unexempted finding fails `security:scan`.
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `7f8dd1fce951b0bad4920b9794a0dba646b6dff4b8bc5148a55494679a378c04`
+- Tool descriptions digest: `3b38524c95ec7f0a674b89c4a96f92d6692347f484c10bf61380b721f3777a10`
 - Skill texts digest: `3f800e884f3e2227562f6ead7f65379698e4220a6138116c63429d90851119ca`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface

@@ -11,39 +11,39 @@
     },
     "minimal": {
       "tools": 22,
-      "tokens": 12337,
-      "bytes": 43698,
-      "hash": "de6aeebe5a16b38379fb1e6a4eaecff27966cd8adfff2216abcd43a14fe4d20e"
+      "tokens": 12635,
+      "bytes": 44971,
+      "hash": "ab7e21b2cff2db63565210008285d79a77658a652470c7944304667e722cf419"
     },
     "coding": {
       "tools": 40,
-      "tokens": 20995,
-      "bytes": 73753,
-      "hash": "05b996a51b1af431b731c924c0a474508a6ad56d1e2df49f94170ffe57de4af1"
+      "tokens": 21066,
+      "bytes": 74056,
+      "hash": "4bde87eb51a8428510b013d7cfb7dc0980da41b9b55e06d4d21c99cd92a4d28c"
     },
     "orchestrator": {
       "tools": 62,
-      "tokens": 38357,
-      "bytes": 136427,
-      "hash": "5729363250fbf6031038287798256062f9cdef66b0aece723fb929820880d529"
+      "tokens": 38428,
+      "bytes": 136730,
+      "hash": "35ff080059409744812080a79084841ba1038c5fc21af6b2eb1b8e3b24bda85e"
     },
     "research": {
       "tools": 181,
-      "tokens": 88856,
-      "bytes": 312533,
-      "hash": "fa486aa9111439b50d3e5871365c0b02d2f223afb8a82125e4a02c6687ae90c6"
+      "tokens": 89154,
+      "bytes": 313806,
+      "hash": "83b3683ef71781db9f6c14225e9fa2fcd001f673fd690e56fa7fe7a665331640"
     },
     "ops": {
       "tools": 229,
-      "tokens": 112768,
-      "bytes": 395477,
-      "hash": "caff605e8e3633c635c18cb44a13e95d677cc974b322f2071bbdc4e4f5fa8051"
+      "tokens": 112839,
+      "bytes": 395780,
+      "hash": "223e5db09bd056f0b5cc9b801e6a933bc34ac683e7572d71fa2de2a85ee434d2"
     },
     "full": {
       "tools": 392,
-      "tokens": 196841,
-      "bytes": 689840,
-      "hash": "72b067b37ae342a540bf2eec6df1492af2655fdd185597c33fb62cd403486d22"
+      "tokens": 197139,
+      "bytes": 691113,
+      "hash": "8ecbb5c585fce3baf163969703bb5ff5e8e886e9c90a1bbe9769fedbda8ca575"
     }
   }
 }

@@ -6,7 +6,9 @@ The console runs every tool call through one execution policy in
 
 - **Time budget**: 15 s by default (`AGENT_ENV_TOOL_TIMEOUT_MS`), with
   per-tool or per-group overrides in `AGENT_ENV_TOOL_TIMEOUT_OVERRIDES`
-  (`web_fetch=5000,web=8000` or JSON). A timeout returns `TIMEOUT` with a hint.
+  (`web_fetch=5000,web=8000` or JSON). `skill_browse` (60 s) and `skill_import`
+  (180 s) have longer built-in budgets because they read whole repositories;
+  `tool_dispatch` uses the per-tool budget of its target when that is longer. A timeout returns `TIMEOUT` with a hint.
 - **Circuit breaker**: one breaker per external dependency (`web`, `http`,
   `browser`, `deploy`, `bridge`, `mail`). After the failure threshold the
   circuit opens and returns `CIRCUIT_OPEN` with a wait hint; after the cooldown

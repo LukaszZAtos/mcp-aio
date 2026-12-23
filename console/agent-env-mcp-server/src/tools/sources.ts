@@ -7,8 +7,9 @@ import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { neutralizeDiscoveryValue } from '../lib/discovery-neutralize.js'
 import { cursorField, offsetField, readPageWindow } from '../lib/tool-results.js'
-import { catalogSchedule, loadCatalog } from '../sources/catalog.js'
-import { entryFor, importSkillEntry } from '../sources/import.js'
+import { catalogSchedule, isRepoSource, loadCatalog, searchAllSources } from '../sources/catalog.js'
+import { importFromSource } from '../sources/import.js'
+import { installRepoSkills, listRepoSkills } from '../sources/repo.js'
 import { bridgedNativeToolName, type McpBridgeService } from '../store/bridge.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
@@ -120,10 +121,13 @@ export function registerSourceTools(
   server.registerTool(
     'skill_browse',
     {
-      title: 'Browse skills from a source',
-      description: 'Fetch or search catalog entries from a configured source.',
+      title: 'Browse skills from a source or repository',
+      description: 'List skills in a source.',
       inputSchema: z.object({
-        sourceId: z.string().min(1).max(80),
+        sourceId: z.string().min(1).max(80).optional().describe('Configured source; omit when repo is set'),
+        repo: z.string().min(3).max(500).optional().describe('owner/repo, a GitHub, GitLab or skills.sh page, or any public https repository URL'),
+        ref: z.string().max(200).optional().describe('Branch, tag or full commit SHA'),
+        path: z.string().max(512).optional().describe('Folder inside the repository'),
         query: z.string().max(200).optional(),
         refresh: z.boolean().optional().default(false),
       }),
@@ -131,8 +135,31 @@ export function registerSourceTools(
     },
     async (args) => {
       try {
-        const source = await sources.get(args.sourceId)
-        if (!source) return fail(`Source "${args.sourceId}" not found.`)
+        if (args.sourceId && args.repo) return fail('Pass either sourceId or repo.')
+        if (!args.sourceId && !args.repo) {
+          if (!args.query?.trim()) return fail('Pass query to search every source, or sourceId or repo to list one.')
+          const { hits, failed } = await searchAllSources(sources, config, args.query)
+          return okJson({ query: args.query, count: hits.length, entries: hits.slice(0, 60), failed })
+        }
+        const q = (args.query ?? '').trim().toLowerCase()
+        const matching = <T extends { name: string; description: string }>(items: T[]) => q
+          ? items.filter((e) => e.name.toLowerCase().includes(q) || e.description.toLowerCase().includes(q))
+          : items
+        const source = args.sourceId ? await sources.get(args.sourceId) : null
+        if (args.sourceId && !source) return fail(`Source "${args.sourceId}" not found.`)
+        if (!source || (source.kind === 'git' && isRepoSource(source))) {
+          const listing = await listRepoSkills({
+            repo: args.repo ?? source!.target,
+            ref: args.ref ?? source?.ref,
+            path: args.path ?? source?.path,
+          }, config)
+          const entries = matching(listing.skills)
+          return okJson({
+            ...(source ? { sourceId: source.id } : {}),
+            repo: listing.repo, commit: listing.commit, count: entries.length,
+            entries: entries.slice(0, 200).map((e) => ({ ...e, description: e.description.slice(0, 240) })),
+          })
+        }
         const res = await loadCatalog({
           source,
           store: sources,
@@ -140,12 +167,7 @@ export function registerSourceTools(
           query: args.query,
           refresh: args.refresh,
         })
-        const q = (args.query ?? '').trim().toLowerCase()
-        const entries = q && source.kind !== 'skills-sh'
-          ? res.catalog.entries.filter(
-              (e) => e.name.toLowerCase().includes(q) || e.description.toLowerCase().includes(q),
-            )
-          : res.catalog.entries
+        const entries = source.kind !== 'skills-sh' ? matching(res.catalog.entries) : res.catalog.entries
         return okJson({
           sourceId: source.id,
           fromCache: res.fromCache,
@@ -163,12 +185,15 @@ export function registerSourceTools(
   server.registerTool(
     'skill_import',
     {
-      title: 'Import a skill from a catalog source',
-      description: 'Download and install a skill entry into local SkillStore.',
+      title: 'Import skills from a source or repository',
+      description: 'Install skills from a source.',
       inputSchema: z.object({
-        sourceId: z.string().min(1).max(80),
-        name: z.string().min(1).max(120),
-        path: z.string().max(512).optional(),
+        sourceId: z.string().min(1).max(80).optional().describe('Configured source; omit when repo is set'),
+        repo: z.string().min(3).max(500).optional().describe('owner/repo, owner/repo@skill, a GitHub, GitLab or skills.sh page, or any public https repository URL'),
+        ref: z.string().max(200).optional().describe('Branch, tag or full commit SHA'),
+        name: z.string().min(1).max(120).optional().describe('Skill name; optional when repo or path holds one skill'),
+        path: z.string().max(512).optional().describe('Folder inside the repository, or the catalog path'),
+        all: z.boolean().optional().default(false).describe('Install every skill found in repo'),
         query: z.string().max(200).optional(),
         overwrite: z.boolean().optional().default(false),
       }),
@@ -176,21 +201,39 @@ export function registerSourceTools(
     },
     async (args) => {
       try {
-        const source = await sources.get(args.sourceId)
+        if (args.sourceId && args.repo) return fail('Pass either sourceId or repo.')
+        if (!args.sourceId && !args.repo) {
+          if (!args.name) return fail('Pass repo, or sourceId and name.')
+          // A name alone never picks a publisher; the caller chooses one.
+          const { hits } = await searchAllSources(sources, config, args.name)
+          if (!hits.length) return fail(`Skill "${args.name}" not found in any configured source.`)
+          return fail(`Choose where to install "${args.name}" from.`,
+            `Call skill_import with one of: ${hits.slice(0, 8).map((hit) => JSON.stringify(hit.install)).join(', ')}`)
+        }
+        const onInstalled = async (name: string, slug: string) => extra?.skillGate?.registerCandidate(name, slug)
+        const common = { skills, agent: context.agent, overwrite: args.overwrite, onInstalled }
+        if (args.repo) {
+          if (args.all && args.name) return fail('Pass either name or all: true.')
+          return okJson(await installRepoSkills(
+            { repo: args.repo, ref: args.ref, path: args.path },
+            config,
+            { ...common, name: args.name, all: args.all },
+          ))
+        }
+        const source = await sources.get(args.sourceId!)
         if (!source) return fail(`Source "${args.sourceId}" not found.`)
-        const res = await loadCatalog({ source, store: sources, config, query: args.query, refresh: false })
-        const entry = entryFor(res.catalog.entries, args.name, args.path)
-        if (!entry) return fail(`Skill "${args.name}" not found in source "${source.id}".`)
-        const imported = await importSkillEntry({
-          source,
-          entry,
-          skills,
-          config,
-          agent: context.agent,
-          overwrite: args.overwrite,
-        })
-        await extra?.skillGate?.registerCandidate(imported.name, imported.slug)
-        return okJson({ imported })
+        if (args.all) {
+          if (!isRepoSource(source)) return fail('all: true needs a repository. Pass repo instead of sourceId.')
+          return okJson(await installRepoSkills(
+            { repo: source.target, ref: args.ref ?? source.ref, path: args.path ?? source.path },
+            config,
+            { ...common, all: true, source: source.id },
+          ))
+        }
+        if (!args.name) return fail('Pass the name of the skill to import.')
+        return okJson(await importFromSource({
+          ...common, source, sources, config, name: args.name, path: args.path, query: args.query, ref: args.ref,
+        }))
       } catch (error) {
         return fail(describeError(error))
       }

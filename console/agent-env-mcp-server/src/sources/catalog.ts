@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Config } from '../config.js'
 import type { CatalogEntry, CachedCatalog, SourceRecord, SourceStore } from '../store/sources.js'
+import { listRepoSkills } from './repo.js'
 
 const CACHE_TTL_MS = 10 * 60_000
 
@@ -20,6 +21,11 @@ async function fetchJson(url: string, config: Config, githubDirectory = false): 
     throw new Error(`HTTP ${response.status} while fetching the catalog`)
   }
   return response.json()
+}
+
+/** A git source is a repository unless it points at a JSON manifest. */
+export function isRepoSource(source: SourceRecord): boolean {
+  return source.kind === 'github' || (source.kind === 'git' && !/\.json$/i.test(source.target))
 }
 
 async function fetchCatalogEntries(source: SourceRecord, config: Config, query?: string): Promise<CatalogEntry[]> {
@@ -112,6 +118,11 @@ async function fetchCatalogEntries(source: SourceRecord, config: Config, query?:
       })
   }
 
+  if (isRepoSource(source)) {
+    const listing = await listRepoSkills({ repo: source.target, ref: source.ref, path: source.path }, config)
+    return listing.skills.slice(0, 500).map((skill) => ({ ...skill, sourceId: source.id }))
+  }
+
   // url or git fallback: attempt direct JSON manifest fetch
   const raw = await fetchJson(source.target, config)
   const list = Array.isArray(raw)
@@ -171,6 +182,47 @@ export async function loadCatalog(options: {
     if (newer) return { ...newer, fromCache: true }
   }
   return { catalog, fromCache: false, refreshFailed: false }
+}
+
+export interface SkillHit {
+  name: string
+  description: string
+  sourceId: string
+  /** Arguments for skill_import. */
+  install: { repo: string } | { sourceId: string; name: string; path?: string }
+}
+
+/** Search every configured skill source at once; one broken source does not hide the others. */
+export async function searchAllSources(store: SourceStore, config: Config, query: string): Promise<{
+  hits: SkillHit[]
+  failed: Array<{ sourceId: string; error: string }>
+}> {
+  const needle = query.trim().toLowerCase()
+  const failed: Array<{ sourceId: string; error: string }> = []
+  const found = await Promise.all((await store.list()).filter((source) => source.kind !== 'mcp').map(async (source) => {
+    try {
+      const { catalog } = await loadCatalog({ source, store, config, query })
+      return catalog.entries
+        .filter((entry) => source.kind === 'skills-sh' || `${entry.name} ${entry.description}`.toLowerCase().includes(needle))
+        .map((entry): SkillHit => {
+          const listed = source.kind === 'skills-sh' ? /^([^/]+\/[^/]+)\/([^/]+)$/.exec(entry.path ?? '') : null
+          return {
+            name: entry.name, description: entry.description.slice(0, 240), sourceId: source.id,
+            install: listed ? { repo: `${listed[1]}@${listed[2]}` }
+              : { sourceId: source.id, name: entry.name, ...(entry.path ? { path: entry.path } : {}) },
+          }
+        })
+    } catch (error) {
+      failed.push({ sourceId: source.id, error: error instanceof Error ? error.message : String(error) })
+      return []
+    }
+  }))
+  const rank = (hit: SkillHit) => {
+    const name = hit.name.toLowerCase()
+    return name === needle ? 0 : name.includes(needle) ? 1 : 2
+  }
+  // The sort is stable, so skills.sh popularity order is kept inside one rank.
+  return { hits: found.flat().sort((a, b) => rank(a) - rank(b)), failed }
 }
 
 export function catalogSchedule(source: SourceRecord, enabled = process.env.AGENT_ENV_SKILL_SYNC === '1') {

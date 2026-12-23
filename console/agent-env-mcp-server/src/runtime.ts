@@ -2408,6 +2408,8 @@ function installPolicyGuardAndFilter(
             idempotencyKey: options.idempotencyKey ?? null,
             callerId: options.callerId ?? options.mrtr?.tokenId ?? options.agent,
             args: rawArgs,
+            // A dispatched tool keeps its own, possibly longer, time budget.
+            ...(name === 'tool_dispatch' ? { timeoutMs: resilience.dispatchTimeout(rawArgs) } : {}),
             ...(cancelSignal ? { cancelSignal } : {}),
           },
           async (signal) => {

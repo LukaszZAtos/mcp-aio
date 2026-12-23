@@ -43,6 +43,7 @@ const EXTERNAL_CONTENT_TOOLS = new Set([
   'web_fetch',
   'http_request',
   'tool_search',
+  'skill_browse',
   'mcp_bridge_call',
   'mcp_bridge_audit',
   'package_verify',

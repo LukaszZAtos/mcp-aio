@@ -246,10 +246,16 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)))
 }
 
+/** Reading a whole repository takes longer than the common budget; operator overrides win. */
+const REPOSITORY_TOOL_TIMEOUTS: Record<string, number> = { skill_browse: 60_000, skill_import: 180_000 }
+
 export function resilienceSettingsFromConfig(config: Config): ResilienceSettings {
   return {
     defaultTimeoutMs: config.toolTimeoutMs,
-    timeoutOverrides: { ...config.toolTimeoutOverrides },
+    timeoutOverrides: {
+      ...(config.toolTimeoutOverrides.sources === undefined ? REPOSITORY_TOOL_TIMEOUTS : {}),
+      ...config.toolTimeoutOverrides,
+    },
     retryMaxAttempts: Math.max(1, config.retryMaxAttempts),
     retryBaseMs: Math.max(1, config.retryBaseMs),
     circuitFailureThreshold: Math.max(1, config.circuitFailureThreshold),
@@ -499,6 +505,15 @@ export class ResilienceService {
     const overrides = this.settings.timeoutOverrides
     const raw = overrides[tool] ?? (group ? overrides[group] : undefined) ?? this.settings.defaultTimeoutMs
     return Math.max(50, Math.min(600_000, Math.floor(raw)))
+  }
+
+  /** Budget of a tool_dispatch call: never shorter than the per-tool budget of its target. */
+  dispatchTimeout(args: unknown): number {
+    const own = this.timeoutFor('tool_dispatch', 'gateway')
+    const target = (args as { tool?: unknown } | null | undefined)?.tool
+    return typeof target === 'string' && Object.hasOwn(this.settings.timeoutOverrides, target)
+      ? Math.max(own, this.timeoutFor(target))
+      : own
   }
 
   dependencyForTool(tool: string): string | null {

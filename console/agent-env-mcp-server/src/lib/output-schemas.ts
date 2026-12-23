@@ -205,7 +205,7 @@ export const OUTPUT_SHAPES = {
   // `skill_create` answers with what the store wrote, not only the record: the
   // caller needs to know whether a new skill appeared and which snapshot landed.
   skill_create: { skill: z.object({ created: z.boolean(), record: skillRecord, version: skillVersion }) },
-  skill_read: { skill: skillRecord },
+  skill_read: { skill: skillRecord, file: z.object({ path: z.string(), content: z.string() }).optional() },
   skill_list: { count: z.number(), skills: z.array(skillMeta) },
   skill_delete: { name: z.string(), deleted: z.boolean() },
   task_add: { task: taskRecord },

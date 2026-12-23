@@ -183,7 +183,7 @@ import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { resolvePromptSkill } from './agent-env-mcp-server/src/lib/prompt-skill.js'
 import { approvedVersion } from './agent-env-mcp-server/src/lib/skill-vectors.js'
 import { catalogSchedule, loadCatalog, startCatalogSync } from './agent-env-mcp-server/src/sources/catalog.js'
-import { entryFor, importSkillEntry } from './agent-env-mcp-server/src/sources/import.js'
+import { importFromSource } from './agent-env-mcp-server/src/sources/import.js'
 import {
   buildAgentExecutiveSummary,
   type DojoTemplateCategory,
@@ -7879,27 +7879,18 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 404, { error: 'Nie znaleziono źródła.' })
         return
       }
-      const catalogRes = await loadCatalog({
+      const { imported } = await importFromSource({
         source,
-        store: stores.sources,
-        config: stores.config,
-        query: source.kind === 'skills-sh' ? parsed.data.query : undefined,
-        refresh: false,
-      })
-      const entry = entryFor(catalogRes.catalog.entries, parsed.data.name, parsed.data.path)
-      if (!entry) {
-        sendRedactedJson(res, 404, { error: `Nie znaleziono skilla "${parsed.data.name}" w tym źródle.` })
-        return
-      }
-      const imported = await importSkillEntry({
-        source,
-        entry,
+        sources: stores.sources,
         skills: stores.skills,
         config: stores.config,
+        name: parsed.data.name,
+        path: parsed.data.path,
+        query: source.kind === 'skills-sh' ? parsed.data.query : undefined,
         agent: caller.label,
         overwrite: parsed.data.overwrite,
+        onInstalled: (name, slug) => stores.skillGate.registerCandidate(name, slug),
       })
-      await stores.skillGate.registerCandidate(imported.name, imported.slug)
       sendRedactedJson(res, 201, { imported })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })

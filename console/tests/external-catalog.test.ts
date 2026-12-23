@@ -205,3 +205,5 @@ try {
   globalThis.fetch = originalFetch
   await rm(dir, { recursive: true, force: true })
 }
+
+await import('./skill-repo-import.test.js')
