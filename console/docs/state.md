@@ -298,15 +298,18 @@ The archive is one JSON file:
     `AGENT_ENV_USAGE_LEARNING_MAX_BYTES` (**256 KiB** default); the caller file
     uses `AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES` (default 32 × that cap,
     **8 MiB** for the default).
-  - R204 workspace limits: `rag.indexWorkspace` skips a single file and a
+  - R204/R481 workspace limits: `rag.indexWorkspace` skips a single file and a
     directory entry over **256,000 bytes** (`st.size` before `readFile` plus a
     post-read byte check); `agent-efficiency-hub` reads source files up to
     `AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES` (**1 MiB**); sandbox
     `readFileInSandbox` reads up to `AGENT_ENV_SANDBOX_FILE_MAX_BYTES`
     (**2 MiB**, the write cap) and `listFiles` hashes from a stream for any
-    file size; a downloaded skill body is capped at
-    `AGENT_ENV_SKILL_IMPORT_MAX_BYTES` (**256 KiB**) by `Content-Length` and a
-    stream byte counter, and an oversized skill is not saved.
+    file size; a downloaded skill body and catalog JSON are fetched through
+    `fetchGuarded` (`console/agent-env-mcp-server/src/lib/guarded-response.ts`),
+    which caps the RAW wire stream before decompression (GHSA-hv7x-73r7-c6pf):
+    `AGENT_ENV_SKILL_IMPORT_MAX_BYTES` (**256 KiB**) for a skill, with a 5 MiB
+    transport ceiling, and 5 MiB for a catalog response. The decoded output is
+    capped by the same limit, and an oversized skill is not saved.
   `buildBackupManifest` and `verifyBackupAgainstManifest` hash every file with
   `createReadStream` + `createHash` (SHA-256) instead of loading it into memory.
   A file over a limit during export writes nothing; a backup manifest that

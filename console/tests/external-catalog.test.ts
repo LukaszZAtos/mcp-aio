@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { deflateRawSync, gzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -8,6 +10,8 @@ import { catalogSchedule, loadCatalog } from '../agent-env-mcp-server/src/source
 import { registerSourceTools } from '../agent-env-mcp-server/src/tools/sources.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { entryFor, importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
+import { runWithSsrfLocalTest } from '../agent-env-mcp-server/src/lib/ssrf-test-hook.js'
+import { MAX_RESPONSE_BYTES } from '../agent-env-mcp-server/src/lib/guarded-response.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'catalog-test-'))
 const originalFetch = globalThis.fetch
@@ -204,6 +208,126 @@ try {
 } finally {
   globalThis.fetch = originalFetch
   await rm(dir, { recursive: true, force: true })
+}
+
+// R481: GHSA-hv7x-73r7-c6pf. Skill import and catalog fetch must cap the RAW
+// response bytes before decompression, while ordinary gzip and plain responses
+// still decode and parse. A gzip member with a large comment is huge on the
+// wire but tiny after decompression (the "small after, huge before" case).
+function crc32(bytes: Buffer): number {
+  let crc = 0xffffffff
+  for (const byte of bytes) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0)
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+function gzipWithHugeComment(output: Buffer, commentBytes: number): Buffer {
+  const header = Buffer.from([0x1f, 0x8b, 0x08, 0x10, 0, 0, 0, 0, 0, 255]) // FCOMMENT flag
+  const comment = Buffer.alloc(commentBytes, 0x41)
+  const compressed = deflateRawSync(output)
+  const tail = Buffer.alloc(8)
+  tail.writeUInt32LE(crc32(output), 0)
+  tail.writeUInt32LE(output.length >>> 0, 4)
+  return Buffer.concat([header, comment, Buffer.from([0]), compressed, tail])
+}
+
+const streamDir = await mkdtemp(join(tmpdir(), 'raw-stream-limit-'))
+const rawBombBody = gzipWithHugeComment(Buffer.from('Do the raw limit task'), 512)
+const rawBombCatalog = gzipWithHugeComment(Buffer.from('[]'), MAX_RESPONSE_BYTES + 1024)
+assert.ok(rawBombBody.length > 128 && rawBombBody.length < 1024, 'raw import bomb is larger than its limit, smaller after decode')
+assert.ok(rawBombCatalog.length > MAX_RESPONSE_BYTES, 'raw catalog bomb is larger than the 5 MiB raw cap')
+const seenEncodings: string[] = []
+const gzipServer = createServer((req, res) => {
+  seenEncodings.push(String(req.headers['accept-encoding'] ?? ''))
+  res.on('error', () => undefined)
+  if (req.url === '/raw-bomb.md') {
+    res.writeHead(200, { 'content-type': 'text/markdown', 'content-encoding': 'gzip' })
+    res.end(rawBombBody)
+  } else if (req.url === '/good-gzip.md') {
+    res.writeHead(200, { 'content-type': 'text/markdown', 'content-encoding': 'gzip' })
+    res.end(gzipSync(Buffer.from('Do the gzip task')))
+  } else if (req.url === '/good-plain.md') {
+    res.writeHead(200, { 'content-type': 'text/markdown' })
+    res.end('Do the plain task')
+  } else if (req.url === '/bomb-after.md') {
+    res.writeHead(200, { 'content-type': 'text/markdown', 'content-encoding': 'gzip' })
+    res.end(gzipSync(Buffer.from('A'.repeat(10_000))))
+  } else if (req.url === '/raw-bomb-catalog') {
+    res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip' })
+    res.end(rawBombCatalog)
+  } else if (req.url === '/good-gzip-catalog.json') {
+    res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip' })
+    res.end(gzipSync(Buffer.from(JSON.stringify([{ name: 'gzip-catalog' }]))))
+  } else if (req.url === '/good-plain-catalog.json') {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify([{ name: 'plain-catalog' }]))
+  } else if (req.url === '/bomb-after-catalog.json') {
+    res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip' })
+    res.end(gzipSync(Buffer.alloc(MAX_RESPONSE_BYTES + 1024, 0x20)))
+  } else {
+    res.writeHead(404, { 'content-type': 'text/plain' })
+    res.end('missing')
+  }
+})
+await new Promise<void>((resolve) => gzipServer.listen(0, '127.0.0.1', () => resolve()))
+const address = gzipServer.address()
+if (!address || typeof address !== 'object') throw new Error('raw limit test server did not bind')
+const baseUrl = `http://127.0.0.1:${address.port}`
+const prevRawLimit = process.env.AGENT_ENV_SKILL_IMPORT_MAX_BYTES
+process.env.AGENT_ENV_SKILL_IMPORT_MAX_BYTES = '128'
+try {
+  await runWithSsrfLocalTest(async () => {
+    const testConfig = { ...config, fetchTimeoutMs: 4000 }
+    const savedInstructions: string[] = []
+    const saveSkill = {
+      save: async (record: { instructions: string }) => {
+        savedInstructions.push(record.instructions)
+        return { record }
+      },
+    }
+    const importFile = (file: string, name = file.replace(/\W+/g, '-')) => importSkillEntry({
+      source: { id: 'local', kind: 'github', label: 'Local', target: 'https://example.org' },
+      entry: { name, url: baseUrl + '/' + file },
+      config: testConfig,
+      skills: saveSkill,
+    } as unknown as Parameters<typeof importSkillEntry>[0])
+
+    // Raw huge, decoded small: refused on raw bytes before decompression.
+    await assert.rejects(importFile('raw-bomb.md'),
+      /too large to download.*before decompression.*AGENT_ENV_SKILL_IMPORT_MAX_BYTES/is)
+    assert.equal(savedInstructions.length, 0, 'a raw oversized skill is never saved')
+    // Small raw gzip that expands too far is also refused after decompression.
+    await assert.rejects(importFile('bomb-after.md'),
+      /too large to download.*after decompression.*AGENT_ENV_SKILL_IMPORT_MAX_BYTES/is)
+    assert.equal(savedInstructions.length, 0, 'a decompression bomb is never saved')
+    // Ordinary compressed and plain responses still read normally.
+    await importFile('good-gzip.md', 'gzip-skill')
+    await importFile('good-plain.md', 'plain-skill')
+    assert.deepEqual(savedInstructions, ['Do the gzip task', 'Do the plain task'])
+    assert.ok(seenEncodings.some(value => value.includes('gzip')), 'native path advertises gzip decoding')
+    assert.ok(seenEncodings.length >= 4)
+
+    const store = new SourceStore(join(streamDir, 'sources.json'), join(streamDir, 'cache'), [])
+    await store.init()
+    const catalogFor = async (path: string) => {
+      const localSource = await store.add({ kind: 'url', label: 'local ' + path, target: baseUrl + path } as never)
+      return loadCatalog({ store, source: localSource, config: testConfig, refresh: true })
+    }
+    await assert.rejects(catalogFor('/raw-bomb-catalog'), /Catalog response is too large.*before decompression/is)
+    await assert.rejects(catalogFor('/bomb-after-catalog.json'), /Catalog response is too large.*after decompression/is)
+    assert.equal((await catalogFor('/good-gzip-catalog.json')).catalog.entries[0]?.name, 'gzip-catalog')
+    assert.equal((await catalogFor('/good-plain-catalog.json')).catalog.entries[0]?.name, 'plain-catalog')
+  })
+} finally {
+  if (prevRawLimit === undefined) delete process.env.AGENT_ENV_SKILL_IMPORT_MAX_BYTES
+  else process.env.AGENT_ENV_SKILL_IMPORT_MAX_BYTES = prevRawLimit
+  await new Promise<void>((resolve) => {
+    gzipServer.closeAllConnections?.()
+    gzipServer.close(() => resolve())
+  })
+  await rm(streamDir, { recursive: true, force: true })
 }
 
 await import('./skill-repo-import.test.js')

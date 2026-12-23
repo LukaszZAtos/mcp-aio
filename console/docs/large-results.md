@@ -170,7 +170,8 @@ corrupt.
 | `rag.indexWorkspace` single file or directory entry | 256,000 bytes (fixed) | — | skipped, not read into memory |
 | `agent-efficiency-hub` workspace source (`fuzzyPatchFile`, `extractSymbolSkeleton`) | 1 MiB | `AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES` | tool fails with a clear error before `readFile` |
 | sandbox `readFileInSandbox` / `listFiles` | 2 MiB read cap (same as write cap) / streaming hash | `AGENT_ENV_SANDBOX_FILE_MAX_BYTES` | read fails with a clear error; `listFiles` hashes any size from a stream |
-| skill import download body (`console/agent-env-mcp-server/src/sources/import.ts`) | 256 KiB | `AGENT_ENV_SKILL_IMPORT_MAX_BYTES` | rejected by `Content-Length` or stream counter; the skill is not saved |
+| skill import download body (`console/agent-env-mcp-server/src/sources/import.ts`) | 256 KiB raw and decoded (transport hard cap 5 MiB) | `AGENT_ENV_SKILL_IMPORT_MAX_BYTES` | `fetchGuarded` cuts the raw stream before decompression over the limit; decoded output is capped too; the skill is not saved |
+| skill catalog response (`console/agent-env-mcp-server/src/sources/catalog.ts`) | 5 MiB raw and decoded | — | `fetchGuarded` cuts the raw stream before decompression; the catalog is not parsed or cached |
 | skill repository import, extra files of one skill (`console/agent-env-mcp-server/src/sources/repo.ts`) | 16 MiB, 200 files | `AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES` | the file is not saved and is listed in `skippedFiles` |
 
 Sparse files (`truncate`) in `console/tests/state.test.ts` and

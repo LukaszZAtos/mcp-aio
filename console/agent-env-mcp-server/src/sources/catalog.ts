@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { downloadBoundedText, MAX_RESPONSE_BYTES } from '../lib/guarded-response.js'
 import type { Config } from '../config.js'
 import type { CatalogEntry, CachedCatalog, SourceRecord, SourceStore } from '../store/sources.js'
 import { listRepoSkills } from './repo.js'
@@ -13,14 +14,18 @@ async function fetchJson(url: string, config: Config, githubDirectory = false): 
   if (githubDirectory && config.githubToken && new URL(url).origin === new URL(config.githubApi).origin) {
     headers.authorization = `Bearer ${config.githubToken}`
   }
-  const response = await fetch(url, {
+  const response = await downloadBoundedText(url, {
     headers,
-    signal: AbortSignal.timeout(config.fetchTimeoutMs),
+    timeoutMs: config.fetchTimeoutMs,
+    maxBytes: MAX_RESPONSE_BYTES,
+    onTooLarge: detail => new Error(
+      `Catalog response is too large (${detail}, limit ${MAX_RESPONSE_BYTES} bytes).`,
+    ),
   })
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} while fetching the catalog`)
   }
-  return response.json()
+  return JSON.parse(response.text) as unknown
 }
 
 /** A git source is a repository unless it points at a JSON manifest. */

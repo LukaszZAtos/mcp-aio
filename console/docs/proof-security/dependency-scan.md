@@ -16,10 +16,10 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 455 |
-| Source lines scanned | 230580 |
+| Source files scanned | 456 |
+| Source lines scanned | 230685 |
 | `server.registerTool(` registrations | 276 |
-| `fetch(` call sites | 135 |
+| `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |
 | Files importing `node:child_process` | 58 |
 
