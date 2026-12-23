@@ -525,6 +525,7 @@ test('R196 dojo scheduler tick handles store errors without unhandled rejections
   // result, the safe log has no error message or secret, and the next tick works.
   let directCalls = 0
   const directStore = {
+    listAll: async () => ({ tasks: [], executions: [] }),
     listDueTasks: async () => {
       directCalls += 1
       if (directCalls === 1) {
@@ -559,6 +560,7 @@ test('R196 dojo scheduler tick handles store errors without unhandled rejections
   // following tick runs.
   let timerCalls = 0
   const timerStore = {
+    listAll: async () => ({ tasks: [], executions: [] }),
     listDueTasks: async () => {
       timerCalls += 1
       if (timerCalls === 1) throw new Error('SECRET_TIMER_ARG=xyz')
