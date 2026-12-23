@@ -65,6 +65,11 @@ import {
   verifyEvalReceipt,
 } from './agent-env-mcp-server/src/lib/eval-receipt.js'
 import {
+  EVAL_V1_GROUPS,
+  loadEvalV1Tasks,
+  scoreEvalV1Results,
+} from './agent-env-mcp-server/src/lib/eval-v1-scorer.js'
+import {
   buildSkillTriggerManifest,
   resolveSkillTriggers,
 } from './agent-env-mcp-server/src/lib/skill-triggers.js'
@@ -17480,6 +17485,81 @@ export async function createMcpAioApp(
   })
 
   const evalReceiptStore = new EvalReceiptStore(stores.config.home)
+
+  app.get('/api/evaluations/v1/tasks', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const groupFilter = typeof req.query.group === 'string' ? req.query.group.trim().toLowerCase() : ''
+    const langFilter = typeof req.query.lang === 'string' ? req.query.lang.trim().toLowerCase() : ''
+    const includeVerify = req.query.includeVerify === 'true' || req.query.includeVerify === '1'
+    try {
+      const allTasks = await loadEvalV1Tasks()
+      const filtered = allTasks.filter((t) => {
+        if (groupFilter && t.group !== groupFilter) return false
+        if (langFilter && t.lang !== langFilter) return false
+        return true
+      })
+      const items = filtered.map((t) =>
+        includeVerify
+          ? t
+          : {
+              id: t.id,
+              group: t.group,
+              lang: t.lang,
+              allowed: t.allowed,
+              prompt: t.prompt,
+              isDenial: t.isDenial,
+            },
+      )
+      sendRedactedJson(res, 200, {
+        ok: true,
+        total: allTasks.length,
+        filtered: items.length,
+        groups: EVAL_V1_GROUPS,
+        tasks: items,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/evaluations/v1/score', requireScope('traces:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      results: z.array(
+        z.object({
+          client: z.enum(['claude', 'codex']),
+          id: z.string().min(1).max(40),
+          status: z.enum(['pass', 'fail', 'blocked', 'incident']),
+          ms: z.number().int().min(0),
+          cost_microusd: z.number().int().min(0),
+          interventions: z.number().int().min(0),
+        }),
+      ),
+      evidence: z.record(z.string(), z.string()).optional(),
+      requireEvidence: z.boolean().optional().default(true),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        code: 'invalid_row',
+        error: 'invalid-eval-v1-score-request',
+      })
+      return
+    }
+    try {
+      const tasks = await loadEvalV1Tasks()
+      const report = scoreEvalV1Results({
+        tasks,
+        results: parsed.data.results,
+        evidence: parsed.data.evidence,
+        requireEvidence: parsed.data.requireEvidence,
+      })
+      sendRedactedJson(res, report.ok ? 200 : report.statusCode, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
 
   app.post('/api/evaluations/:runId/receipt', requireScope('memory:write'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')

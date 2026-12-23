@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Canonical `evaluations/v1` benchmark API and strict gate scorer (`GET /api/evaluations/v1/tasks`, `POST /api/evaluations/v1/score`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/eval-v1-scorer.ts` (pure ASCII English, zero deps) mirroring `evaluations/v1/score.py`: loads all 66 canonical tasks from `evaluations/v1/tasks.tsv` via `consoleRoot()` (works under both `tsx` and bundled `dist-server/server.mjs`), enforces non-empty evidence on passing runs, rejects duplicate/unknown/negative rows, prevents cross-client compensation, and flags any incident as an automatic gate failure. Expose `GET /api/evaluations/v1/tasks` (`skills:read` | `memory:read`, hiding reviewer `verify` answers unless `includeVerify=true`) and `POST /api/evaluations/v1/score` (`traces:read`) ahead of `/api/evaluations/:runId/receipt`. Added `console/tests/eval-v1-scorer.test.ts`.
+
 ### Skill effectiveness aggregation, paired A/B comparator (`/api/skills/effectiveness`, `/api/skills/compare-versions`) and dynamic contract counts (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/skill-effectiveness.ts` (pure ASCII English, zero deps): aggregates real-task skill outcomes/traces (`computeSkillEffectiveness()` with `insufficient`/`low`/`medium`/`high` confidence tiers) and provides a stateless paired A/B comparator (`compareSkillVersions()`) that rejects duplicate `runId`s, unmatched task sets and unequal trial counts per task, returning deterministic `promote`/`hold`/`reject` recommendations. Expose `GET /api/skills/effectiveness` and `POST /api/skills/compare-versions` under `requireAnyScope(['skills:read', 'memory:read'])` ahead of `/api/skills/:slug`.
