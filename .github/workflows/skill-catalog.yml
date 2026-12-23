@@ -4,10 +4,12 @@ on:
     branches: [main]
     paths:
       - 'integrations/skill-catalog/**'
+      - 'console/agent-env-mcp-server/src/lib/mcp-catalog.ts'
       - '.github/workflows/skill-catalog.yml'
   pull_request:
     paths:
       - 'integrations/skill-catalog/**'
+      - 'console/agent-env-mcp-server/src/lib/mcp-catalog.ts'
       - '.github/workflows/skill-catalog.yml'
 permissions:
   contents: read
@@ -28,3 +30,13 @@ jobs:
       - run: python -m venv .venv
       - run: '.venv/bin/python -m pip install --only-binary=:all: -r requirements.lock'
       - run: .venv/bin/python -m unittest discover -v
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.2'
+      - name: Check reviewed preset metadata
+        run: |
+          bun export-presets.ts
+          git diff --exit-code --quiet -- presets.json || {
+            echo 'Preset metadata changed. Review it and regenerate with bun export-presets.ts.'
+            exit 1
+          }
