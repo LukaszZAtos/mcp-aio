@@ -514,6 +514,7 @@ export interface McpCatalogRecommendResult {
   hint: string | null
 }
 
+// i18n-data: Polish stopwords and preset synonyms are input-matching data, never agent text.
 const RECOMMEND_STOPWORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'have', 'want', 'need', 'use', 'using',
   'can', 'will', 'our', 'your', 'about', 'after', 'before', 'make', 'run', 'check', 'get', 'set',
@@ -541,6 +542,7 @@ const PRESET_SYNONYMS: Record<string, readonly string[]> = {
   playwright: ['playwright', 'browser', 'przegladark', 'przegladarka', 'e2e', 'screenshot', 'zrzut', 'dom', 'ui', 'click', 'kliknij', 'automation'],
   filesystem: ['filesystem', 'files', 'file', 'plik', 'pliki', 'folder', 'directory', 'katalog', 'local', 'fs'],
 }
+// i18n-data-end
 
 function foldDiacritics(input: string): string {
   return input
