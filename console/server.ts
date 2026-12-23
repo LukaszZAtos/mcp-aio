@@ -17417,6 +17417,7 @@ export async function createMcpAioApp(
       name: z.string().min(1).max(80).optional(),
       urlOverride: z.string().url().max(300).optional(),
       secretOverrides: z.record(z.string(), z.string()).optional(),
+      argValues: z.record(z.string(), z.string().min(1).max(500)).optional(),
       dryRun: z.boolean().optional().default(true),
       enabled: z.boolean().optional().default(false),
     })

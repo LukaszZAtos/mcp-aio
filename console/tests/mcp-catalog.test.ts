@@ -101,6 +101,44 @@ try {
   assert.equal(missing.ok, false)
   if (!missing.ok) assert.equal(missing.statusCode, 404)
 
+  // 5b. Presets with required arguments refuse install until the values are provided.
+  const sqliteMissing = await prepareOrInstallPreset({ presetId: 'sqlite', secrets, bridge })
+  assert.equal(sqliteMissing.ok, false)
+  if (!sqliteMissing.ok) {
+    assert.equal(sqliteMissing.statusCode, 400)
+    assert.deepEqual(sqliteMissing.missingArguments, ['dbPath'])
+    assert.ok(sqliteMissing.error.includes('--db-path'))
+  }
+  const sqliteReady = await prepareOrInstallPreset({
+    presetId: 'sqlite',
+    argValues: { dbPath: '/tmp/demo.sqlite' },
+    secrets,
+    bridge,
+  })
+  assert.equal(sqliteReady.ok, true)
+  if (sqliteReady.ok && sqliteReady.dryRun) {
+    assert.deepEqual(sqliteReady.bridgeInput.args, ['mcp-server-sqlite', '--db-path', '/tmp/demo.sqlite'])
+  }
+  const fsReady = await prepareOrInstallPreset({
+    presetId: 'filesystem',
+    argValues: { directory: '/srv/data' },
+    secrets,
+    bridge,
+  })
+  assert.equal(fsReady.ok, true)
+  if (fsReady.ok && fsReady.dryRun) {
+    assert.deepEqual(fsReady.bridgeInput.args, ['-y', '@modelcontextprotocol/server-filesystem', '/srv/data'])
+  }
+  const badArg = await prepareOrInstallPreset({
+    presetId: 'filesystem',
+    argValues: { directory: '/srv/data\n--flag' },
+    secrets,
+    bridge,
+  })
+  assert.equal(badArg.ok, false)
+  if (!badArg.ok) assert.equal(badArg.statusCode, 400)
+  assert.equal((await bridge.list()).length, 1)
+
   // 6. Deterministic recommender: English & Polish tasks, availability states, unknown when omitted.
   const recUnknown = await recommendMcpPresetsForTask({
     task: 'open a GitHub pull request and run SQL query on postgres database',

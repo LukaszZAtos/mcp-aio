@@ -20,6 +20,14 @@ export interface McpPresetSecretSpec {
   required: boolean
 }
 
+export interface McpPresetArgumentSpec {
+  /** Name used in the install request `argValues` object. */
+  name: string
+  /** Optional flag placed before the value (for example "--db-path"); without it the value is positional. */
+  flag?: string
+  description: string
+}
+
 export interface McpServerPreset {
   id: string
   name: string
@@ -28,6 +36,8 @@ export interface McpServerPreset {
   transport: BridgeTransportKind
   command?: string
   args?: string[]
+  /** Values a caller must supply at install time, or the installed server cannot start. */
+  requiredArguments?: McpPresetArgumentSpec[]
   url?: string
   tags: string[]
   requiredSecrets: McpPresetSecretSpec[]
@@ -182,6 +192,9 @@ export const MCP_SERVER_PRESETS: readonly McpServerPreset[] = [
     transport: 'stdio',
     command: 'uvx',
     args: ['mcp-server-sqlite'],
+    requiredArguments: [
+      { name: 'dbPath', flag: '--db-path', description: 'Path to the SQLite database file.' },
+    ],
     tags: ['sql', 'database', 'sqlite', 'local'],
     requiredSecrets: [],
     docsUrl: 'https://modelcontextprotocol.io/',
@@ -350,6 +363,9 @@ export const MCP_SERVER_PRESETS: readonly McpServerPreset[] = [
     transport: 'stdio',
     command: 'npx',
     args: ['-y', '@modelcontextprotocol/server-filesystem'],
+    requiredArguments: [
+      { name: 'directory', description: 'Directory the server may read and edit.' },
+    ],
     tags: ['files', 'local', 'fs'],
     requiredSecrets: [],
     docsUrl: 'https://modelcontextprotocol.io/',
@@ -461,6 +477,7 @@ export type PrepareOrInstallResult =
       statusCode: 400 | 404
       error: string
       missingSecrets?: string[]
+      missingArguments?: string[]
     }
 
 export type McpPresetAvailability = 'connected' | 'disabled' | 'missing' | 'unknown'
@@ -747,6 +764,7 @@ export async function prepareOrInstallPreset(opts: {
   name?: string
   urlOverride?: string
   secretOverrides?: Record<string, string>
+  argValues?: Record<string, string>
   dryRun?: boolean
   enabled?: boolean
   secrets: Pick<SecretStore, 'availability'>
@@ -784,6 +802,47 @@ export async function prepareOrInstallPreset(opts: {
     }
   }
 
+  // Required arguments: a stdio preset such as SQLite or Filesystem cannot start without them.
+  const requiredArgs = preset.requiredArguments ?? []
+  const argValues = opts.argValues ?? {}
+  const missingArguments: string[] = []
+  const resolvedArgValues = new Map<string, string>()
+  for (const spec of requiredArgs) {
+    const raw = argValues[spec.name]
+    const value = typeof raw === 'string' ? raw.trim() : ''
+    if (!value) {
+      missingArguments.push(spec.name)
+      continue
+    }
+    if (value.length > 500 || /[\u0000-\u001f\u007f]/.test(value)) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: `Invalid value for preset argument "${spec.name}".`,
+        missingArguments: missingArguments.length > 0 ? missingArguments : [spec.name],
+      }
+    }
+    resolvedArgValues.set(spec.name, value)
+  }
+  if (missingArguments.length > 0) {
+    const details = requiredArgs
+      .filter((spec) => missingArguments.includes(spec.name))
+      .map((spec) => `${spec.name}${spec.flag ? ` ${spec.flag}` : ''} (${spec.description})`)
+      .join(', ')
+    return {
+      ok: false,
+      statusCode: 400,
+      error: `Missing required preset argument(s): ${details}. Pass them in argValues when installing.`,
+      missingArguments,
+    }
+  }
+  const extraArgs: string[] = []
+  for (const spec of requiredArgs) {
+    const value = resolvedArgValues.get(spec.name)!
+    if (spec.flag) extraArgs.push(spec.flag)
+    extraArgs.push(value)
+  }
+
   const primarySpec = preset.requiredSecrets[0]
   const primaryResolved = secretStatus.required[0]
   const bridgeInput: Parameters<McpBridgeService['add']>[0] = {
@@ -791,7 +850,7 @@ export async function prepareOrInstallPreset(opts: {
     transport: preset.transport,
     url: preset.transport === 'stdio' ? null : (opts.urlOverride?.trim() || preset.url || null),
     command: preset.transport === 'stdio' ? (preset.command ?? null) : null,
-    args: preset.transport === 'stdio' ? [...(preset.args ?? [])] : [],
+    args: preset.transport === 'stdio' ? [...(preset.args ?? []), ...extraArgs] : [],
     secretName: primaryResolved?.secretName ?? null,
     ...(primarySpec?.authHeaderName ? { authHeaderName: primarySpec.authHeaderName } : {}),
     ...(primarySpec?.authPrefix ? { authPrefix: primarySpec.authPrefix } : {}),
