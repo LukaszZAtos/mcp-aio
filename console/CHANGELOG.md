@@ -5,6 +5,18 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Multi-language compiler/linter diagnostics runner and `/api/code/diagnostics` (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/code-diagnostics.ts` with read-only auto-detection and deterministic parsers (`shell: false`, 30 s timeout, 200-item cap) for TypeScript (`tsc --noEmit`), Python (`ruff`, `pyright`), Go (`go vet`) and Rust (`cargo check --message-format=json`), exposed via authenticated `GET /api/code/diagnostics?path=.&tool=auto` with `resolveWorkspaceTarget` path-jail protection and zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/code-diagnostics.test.ts`.
+
+### GitHub/GitLab Forge API (`gh:` / `gitlab:`) and Telegram/Teams webhook formatting (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/forge-api.ts` for read-only, SSRF-guarded GitHub (`issues`, `pulls`, `runs`, `releases`, plus issue/PR details) and GitLab (`issues`, `mrs`, `pipelines`, `releases`) lookups — keyless for public repositories or authenticated via `GITHUB_TOKEN`/`github_token` and `GITLAB_TOKEN`/`gitlab_token`. Exposed via `web_fetch` (`gh:`, `github:`, `gitlab:` schemes inheriting `_untrustedContent` markers and HMAC provenance) and `GET /api/git/forge?spec=...` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Extend `WebhookService` `formatWebhookBodyForUrl()` with deterministic Telegram Bot API (`api.telegram.org/bot.../sendMessage?chat_id=...`) and Microsoft Teams (`*.webhook.office.com` / `*.logic.azure.com` MessageCard) payloads. Added `console/tests/forge-and-chat-webhooks.test.ts`.
+
+### Image metadata inspection and optional local Tesseract OCR in `doc_to_markdown` (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/image-ocr.ts` with zero-dependency binary header inspection for PNG, JPEG, GIF, BMP and WebP images (plus TIFF format detection) and optional local `tesseract` OCR (`shell: false`, 15 s timeout, configurable via `AGENT_ENV_TESSERACT_BIN`). Wired into `doc_to_markdown` without changing `tools/list` (392 tools in 52 groups at 0.1.75); missing `tesseract` degrades gracefully to metadata + warning instead of failing. Added `console/tests/doc-image-ocr.test.ts`.
+
 ### External read-only databases (PostgreSQL, MySQL, native Redis RESP) and workspace SQLite in `db_*` (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/external-db.ts` supporting zero-dependency read-only access inside the existing `db_list`, `db_schema` and `db_query` tools without changing `tools/list` (392 tools in 52 groups at 0.1.75): `ws:<relative-path>` (workspace SQLite opened strictly read-only via `DatabaseSync({ readOnly: true })` and `resolveWorkspaceTarget`), `redis:<profile>` (native Node RESP client over `node:net`/`node:tls` restricted to read-only commands), `pg:<profile>` (`psql`, `shell: false`, `PGPASSWORD`, `SET default_transaction_read_only = on`) and `mysql:<profile>` (`mysql`, `shell: false`, `MYSQL_PWD`, `SET SESSION TRANSACTION READ ONLY`). Profiles are loaded from `AGENT_ENV_DB_PROFILES` or SecretStore (`db_pg_*`, `db_mysql_*`, `db_redis_*`) and listed under `externalProfiles` in `db_list` without leaking credentials; `db_execute` refuses all external/workspace prefixes. Added `console/tests/external-db.test.ts`.

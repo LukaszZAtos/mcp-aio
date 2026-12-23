@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { readArchive } from '../lib/archive-read.js'
 import { convertDocument } from '../lib/document-convert.js'
+import { convertImageToMarkdown, isSupportedImagePath } from '../lib/image-ocr.js'
 import { resolveWorkspaceTarget } from '../lib/workspace-roots.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 
@@ -72,7 +73,9 @@ export function registerDocumentTools(server: McpServer, config: Config, options
           return fail(`File "${args.path}" is ${info.size} bytes; doc_to_markdown reads files up to ${MAX_DOC_BYTES} bytes.`)
         }
         const buffer = await readFile(target)
-        const converted = convertDocument(args.path, buffer, { maxChars: args.maxChars })
+        const converted = isSupportedImagePath(args.path)
+          ? await convertImageToMarkdown(target, args.path, buffer, { maxChars: args.maxChars })
+          : convertDocument(args.path, buffer, { maxChars: args.maxChars })
         return okJson({ scope: args.scope, path: args.path, ...converted })
       } catch (error) {
         return fail(describeError(error))

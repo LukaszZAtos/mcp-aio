@@ -338,6 +338,23 @@ export function formatWebhookBodyForUrl(
         content: `[MCP-AIO] **${event.name}**: ${event.description}`.slice(0, 1900),
       })
     }
+    if (host === 'api.telegram.org' && /^\/bot[^/]+\/sendMessage$/i.test(parsed.pathname)) {
+      const chatId = parsed.searchParams.get('chat_id') ?? ''
+      return JSON.stringify({
+        chat_id: chatId,
+        text: `[MCP-AIO] ${event.name}: ${event.description}`.slice(0, 4000),
+        disable_web_page_preview: true,
+      })
+    }
+    if (host.endsWith('.webhook.office.com') || host.endsWith('.logic.azure.com')) {
+      return JSON.stringify({
+        '@type': 'MessageCard',
+        '@context': 'http://schema.org/extensions',
+        summary: `MCP-AIO ${event.name}`,
+        title: `MCP-AIO: ${event.name}`,
+        text: event.description.slice(0, 3000),
+      })
+    }
   } catch {
     // Fall through to standard JSON payload.
   }
