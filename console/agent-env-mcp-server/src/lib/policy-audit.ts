@@ -1,5 +1,5 @@
 /**
- * Audit trail for policy rule changes (POLICY-AUDIT-1, domknięcie fazy 2 planu
+ * Audit trail for policy rule changes (POLICY-AUDIT-1, closing phase 2 of the plan in
  * `docs/ecc-parity-plan.md`).
  *
  * `policy_status` answers "what does the gate do now"; nothing answered "who changed the rules,
