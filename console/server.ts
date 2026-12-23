@@ -14,6 +14,12 @@ import { fileURLToPath } from 'node:url'
 import { createBrotliDecompress, createGunzip, createInflate, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
 import { createRequire } from 'node:module'
 import { workspaceProbe } from './src/server/workspace-probe.js'
+import {
+  diagnoseProjectBinding,
+  listAllowedProjects,
+  resolveAllowedProjectPath,
+  verifyWriteBinding,
+} from './src/server/project-binding.js'
 import { createCatalogCache } from './src/server/catalog-cache.js'
 import { installAsyncRouteErrorForwarding } from './src/server/async-route-errors.js'
 import type { Client } from '@modelcontextprotocol/client'
@@ -154,7 +160,7 @@ import { neutralizeDiscoveryValue } from './agent-env-mcp-server/src/lib/discove
 import { bridgeServersForOperator } from './agent-env-mcp-server/src/store/bridge.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
-import type { GitService } from './agent-env-mcp-server/src/git/service.js'
+import { GitService } from './agent-env-mcp-server/src/git/service.js'
 import { analyzeCodeHealth, CODE_HEALTH_ACTIONS, CODE_HEALTH_MAX_FINDINGS } from './agent-env-mcp-server/src/lib/code-health.js'
 import { parseUnifiedDiff } from './agent-env-mcp-server/src/lib/code-intel.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
@@ -7856,8 +7862,91 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { error: 'invalid-revision' })
       return
     }
-    const result = await workspaceProbe(stores.config.workspaceDir, () => stores.git.log(1), expected)
+    const projectId = typeof req.query.projectId === 'string' ? req.query.projectId.trim() : ''
+    let targetDir = stores.config.workspaceDir
+    let logFn = () => stores.git.log(1)
+    if (projectId) {
+      const resolved = await resolveAllowedProjectPath(stores.config, projectId)
+      if (!resolved) {
+        sendRedactedJson(res, 404, { error: 'project_not_allowed' })
+        return
+      }
+      targetDir = resolved
+      const git = new GitService({ ...stores.config, workspaceDir: resolved })
+      logFn = () => git.log(1)
+    }
+    const result = await workspaceProbe(targetDir, logFn, expected)
     sendRedactedJson(res, 200, result)
+  })
+
+  app.get('/api/workspace/projects', requireScope('memory:read'), async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const result = await listAllowedProjects(stores.config)
+    sendRedactedJson(res, 200, result)
+  })
+
+  app.get('/api/workspace/binding', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const expected = req.query.revision
+    if (expected !== undefined && (typeof expected !== 'string' || !/^[a-f0-9]{40}$/i.test(expected))) {
+      sendRedactedJson(res, 400, { error: 'invalid-revision' })
+      return
+    }
+    const projectId = typeof req.query.projectId === 'string' && req.query.projectId.trim()
+      ? req.query.projectId.trim()
+      : undefined
+    const client = typeof req.query.client === 'string' && req.query.client.trim()
+      ? req.query.client.trim().slice(0, 80)
+      : undefined
+    const requiredScopes = typeof req.query.requiredScopes === 'string' && req.query.requiredScopes.trim()
+      ? req.query.requiredScopes.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12)
+      : undefined
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await diagnoseProjectBinding({
+      config: stores.config,
+      caller: {
+        tokenId: caller?.tokenId ?? `role:${caller?.role ?? 'unknown'}`,
+        label: caller?.label ?? 'unknown',
+        role: caller?.role ?? 'agent',
+        scopes: caller?.scopes ?? [],
+        mcpProfile: caller?.mcpProfile ?? null,
+      },
+      projectId,
+      expectedRevision: expected,
+      client,
+      requiredScopes,
+    })
+    sendRedactedJson(res, 200, result)
+  })
+
+  app.post('/api/workspace/binding/verify', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      projectId: z.string().min(1).max(64),
+      expectedRevision: z.string().regex(/^[a-f0-9]{40}$/i).optional(),
+      bindingToken: z.string().min(16).max(128).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-binding-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await verifyWriteBinding({
+      config: stores.config,
+      caller: {
+        tokenId: caller?.tokenId ?? `role:${caller?.role ?? 'unknown'}`,
+        label: caller?.label ?? 'unknown',
+        role: caller?.role ?? 'agent',
+        scopes: caller?.scopes ?? [],
+        mcpProfile: caller?.mcpProfile ?? null,
+      },
+      projectId: parsed.data.projectId,
+      expectedRevision: parsed.data.expectedRevision,
+      bindingToken: parsed.data.bindingToken,
+    })
+    const status = result.ok ? 200 : result.reason === 'missing_write_scope' ? 403 : 409
+    sendRedactedJson(res, status, result)
   })
 
   app.get('/api/workspace/files', requireScope('memory:read'), async (_req, res) => {

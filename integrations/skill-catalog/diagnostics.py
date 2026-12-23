@@ -57,13 +57,41 @@ def project_state(workspace, revision):
     return "match" if head == revision.lower() else "revision_mismatch"
 
 
+def remediation_for(status: str, missing: list[str] | None = None) -> str | None:
+    if status == "catalog_available":
+        return None
+    missing_list = ", ".join(missing or [])
+    mapping = {
+        "invalid_target": "Pass an absolute server workspace path together with a full 40-hex Git SHA.",
+        "missing_tools": (
+            f"Switch to a token or MCP profile exposing missing tool(s): {missing_list}."
+            if missing_list
+            else "Switch to a token or MCP profile exposing the required catalog tools."
+        ),
+        "workspace_mismatch": "Select the configured server workspace or refresh project settings before retrying.",
+        "workspace_unavailable": "Verify the workspace root is mounted and readable on the MCP-AIO server.",
+        "empty_workspace": "Populate the workspace root or point the server at a non-empty project.",
+        "no_repository": "Initialize a Git repository in the selected workspace or choose a Git-backed project.",
+        "no_head": "Create an initial Git commit so HEAD resolves to a 40-hex SHA.",
+        "revision_mismatch": "Workspace HEAD changed; re-read project status and confirm the current SHA before writing.",
+        "configuration": "Create a private connection.json (mode 0600) with a trusted HTTPS MCP endpoint.",
+        "authentication": "Rotate or refresh the MCP-AIO bearer token and retry.",
+        "forbidden": "Request a token with sufficient scopes for catalog and workspace access.",
+        "rate_limit": "Wait for the rate-limit window to reset before retrying.",
+        "http_error": "Check MCP-AIO server health and logs, then retry.",
+        "unreachable": "Verify network connectivity and that https://mcp.zielu.uk is reachable.",
+        "invalid_response": "Confirm the server URL points to a compatible MCP-AIO JSON-RPC endpoint.",
+    }
+    return mapping.get(status, "Inspect MCP-AIO connection status and retry.")
+
+
 def connection_check(workspace: str = "", revision: str = "") -> dict:
     """Check catalog visibility and the progressive write gate. No gate value authorizes a specific operation. Optionally compare an exact server workspace and full Git SHA together. Never writes or runs host commands."""
     result = {"attempt": str(uuid.uuid4()), "project": "not_checked", "host": "not_checked", "writeGate": "unknown"}
     if (workspace or revision) and not (
         workspace.startswith("/") and re.fullmatch("[0-9a-fA-F]{40}", revision)
     ):
-        return dict(result, status="invalid_target")
+        return dict(result, status="invalid_target", remediation=remediation_for("invalid_target"))
     try:
         names, result["writeGate"] = advertised()
         required = CATALOG | ({"env_overview", "git_log"} if workspace else set())
@@ -72,7 +100,8 @@ def connection_check(workspace: str = "", revision: str = "") -> dict:
         if workspace and {"env_overview", "git_log"} <= names:
             result["project"] = project_state(workspace, revision)
             if result["project"] != "match":
-                return dict(result, status=result["project"])
+                status = result["project"]
+                return dict(result, status=status, remediation=remediation_for(status, result["missing"]))
         status = "missing_tools" if result["missing"] else "catalog_available"
     except hub.ConfigurationError:
         status = "configuration"
@@ -84,4 +113,4 @@ def connection_check(workspace: str = "", revision: str = "") -> dict:
         status = "unreachable"
     except (RuntimeError, ValueError, KeyError, TypeError, IndexError, AttributeError):
         status = "invalid_response"
-    return dict(result, status=status)
+    return dict(result, status=status, remediation=remediation_for(status, result.get("missing")))

@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Allowlisted project binding diagnostics (`/api/workspace/projects`, `/api/workspace/binding`) and pre-write verification (23 December 2026)
+
+- Add `console/src/server/project-binding.ts` binding diagnostic attempts to client, caller account, opaque canonical `projectId` (hashed from realpath; no host absolute paths exposed) and full 40-hex Git HEAD SHA with a single concrete `remediation` message and constant-time `bindingToken` verification. Expose authenticated `GET /api/workspace/projects`, `GET /api/workspace/binding` and `POST /api/workspace/binding/verify` (returning `409` on project/revision/binding mismatch and `403` on missing write scope) and optional `?projectId=` on `GET /api/workspace/diagnostics`. Add single concrete `remediation` guidance to `connection_check()` in `integrations/skill-catalog/diagnostics.py` (keeping all existing keys/statuses and the 12-tool surface untouched). Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/project-binding.test.ts` and updated `integrations/skill-catalog/test_diagnostics.py`.
+
 ### Real HTTP 404 responses for `/mcp/*`, missing files and non-HTML SPA routes (23 December 2026)
 
 - Return HTTP `404` (`Cache-Control: no-store`) for unknown `/mcp/*` subpaths, missing static assets under `/assets`, missing extension-bearing paths outside `/assets` and non-HTML requests reaching the SPA fallback via the exported `serveConsoleClient()` helper in `console/server.ts` (preserving `Vary: Accept` and extensionless HTML deep-link routing plus `previousAssets` fallback when auto-update is enabled). Updated `console/README.md` and added `console/tests/console-serving-404.test.ts`.

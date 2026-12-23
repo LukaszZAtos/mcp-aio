@@ -54,9 +54,18 @@ class Diagnostics(unittest.TestCase):
             self.rpc.side_effect = HTTPError("private", code, "private", {}, None)
             result = connection_check()
             self.assertEqual(result["status"], expected)
+            self.assertIsInstance(result["remediation"], str)
+            self.assertTrue(len(result["remediation"]) > 0)
             self.assertNotIn("private", str(result))
         self.rpc.side_effect = URLError("private")
-        self.assertEqual(connection_check()["status"], "unreachable")
+        unreachable = connection_check()
+        self.assertEqual(unreachable["status"], "unreachable")
+        self.assertIsInstance(unreachable["remediation"], str)
+
+    def test_remediation_absent_when_healthy(self):
+        result = connection_check()
+        self.assertEqual(result["status"], "catalog_available")
+        self.assertIsNone(result["remediation"])
 
     def test_write_gate_is_advisory_and_never_promotes_access(self):
         for gate in ("read_only", "standing", "temporary", "elevation_required", "profile_policy"):
