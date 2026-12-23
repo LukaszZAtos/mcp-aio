@@ -18,6 +18,7 @@ import {
   resolveNs,
   resolveTxt,
 } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import tls from 'node:tls'
 
 import { fetchGuarded, isPrivateOrReservedIp, SsrfBlockedError, type SsrfOptions } from './ssrf.js'
@@ -110,9 +111,31 @@ export interface WellKnownInspectSuccess {
   oidc: WellKnownOidcSummary
 }
 
+export interface RdapInspectSuccess {
+  ok: true
+  mode: 'rdap'
+  kind: 'domain' | 'ip'
+  query: string
+  sourceUrl: string
+  handle: string | null
+  name: string | null
+  country: string | null
+  status: string[]
+  nameservers: string[]
+  events: {
+    registration: string | null
+    expiration: string | null
+    lastChanged: string | null
+  }
+  registrar: string | null
+  dnssecSigned: boolean | null
+  startAddress: string | null
+  endAddress: string | null
+}
+
 export interface NetInspectFailure {
   ok: false
-  mode: 'dns_lookup' | 'tls_inspect' | 'http_headers' | 'well_known' | 'unknown'
+  mode: 'dns_lookup' | 'tls_inspect' | 'http_headers' | 'well_known' | 'rdap' | 'unknown'
   error: string
 }
 
@@ -121,6 +144,7 @@ export type NetInspectResult =
   | TlsInspectSuccess
   | HttpHeadersInspectSuccess
   | WellKnownInspectSuccess
+  | RdapInspectSuccess
   | NetInspectFailure
 
 export interface DnsResolverAdapter {
@@ -161,7 +185,7 @@ export interface NetInspectOptions {
   }) => Promise<TlsProbeOutput>
 }
 
-const NET_PREFIX_RE = /^(dns|tls|headers|wellknown):/i
+const NET_PREFIX_RE = /^(dns|tls|headers|wellknown|rdap):/i
 const PUBLIC_HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
 const BLOCKED_SUFFIXES = ['.local', '.internal', '.localhost', '.lan', '.home.arpa']
 const MAX_RECORDS = 30
@@ -636,6 +660,109 @@ export async function inspectWellKnown(
   return { ok: true, mode: 'well_known', origin, robots, securityTxt, oidc }
 }
 
+export async function inspectRdap(
+  rawQuery: string,
+  options: NetInspectOptions = {},
+): Promise<RdapInspectSuccess | NetInspectFailure> {
+  const cleaned = rawQuery.trim()
+  if (!cleaned) {
+    return { ok: false, mode: 'rdap', error: 'Provide a public domain name or IP address for rdap:.' }
+  }
+  const ipFamily = isIP(cleaned)
+  let kind: 'domain' | 'ip'
+  let query: string
+  let url: string
+  if (ipFamily === 4 || ipFamily === 6) {
+    if (!options.allowLocal && isPrivateOrReservedIp(cleaned)) {
+      return { ok: false, mode: 'rdap', error: 'SSRF blocked: private or reserved IP address.' }
+    }
+    kind = 'ip'
+    query = cleaned
+    url = `https://rdap.org/ip/${encodeURIComponent(cleaned)}`
+  } else {
+    const host = validatePublicHostname(cleaned)
+    if (!host) {
+      return { ok: false, mode: 'rdap', error: 'Provide a valid public domain name or IP address.' }
+    }
+    kind = 'domain'
+    query = host
+    url = `https://rdap.org/domain/${encodeURIComponent(host)}`
+  }
+
+  try {
+    const res = await guardedFetchGet(url, 1 * 1024 * 1024, options, 'application/rdap+json, application/json')
+    if (res.response.status < 200 || res.response.status >= 300) {
+      return { ok: false, mode: 'rdap', error: `RDAP returned HTTP ${res.response.status} for "${query}".` }
+    }
+    const data = JSON.parse(res.body.toString('utf8')) as {
+      handle?: string
+      ldhName?: string
+      name?: string
+      country?: string
+      status?: string[]
+      startAddress?: string
+      endAddress?: string
+      nameservers?: Array<{ ldhName?: string }>
+      secureDNS?: { delegationSigned?: boolean }
+      events?: Array<{ eventAction?: string; eventDate?: string }>
+      entities?: Array<{ roles?: string[]; vcardArray?: unknown[] }>
+    }
+
+    const events = {
+      registration: null as string | null,
+      expiration: null as string | null,
+      lastChanged: null as string | null,
+    }
+    for (const ev of data.events ?? []) {
+      const action = (ev.eventAction ?? '').toLowerCase()
+      if (action === 'registration' && ev.eventDate) events.registration = ev.eventDate
+      else if (action === 'expiration' && ev.eventDate) events.expiration = ev.eventDate
+      else if ((action === 'last changed' || action === 'last update of rdap database') && ev.eventDate && !events.lastChanged) {
+        events.lastChanged = ev.eventDate
+      }
+    }
+
+    let registrar: string | null = null
+    for (const ent of data.entities ?? []) {
+      if (!Array.isArray(ent.roles) || !ent.roles.includes('registrar')) continue
+      const vcard = ent.vcardArray
+      if (Array.isArray(vcard) && Array.isArray(vcard[1])) {
+        for (const prop of vcard[1] as unknown[]) {
+          if (Array.isArray(prop) && prop[0] === 'fn' && typeof prop[3] === 'string') {
+            registrar = prop[3].trim()
+            break
+          }
+        }
+      }
+      if (registrar) break
+    }
+
+    return {
+      ok: true,
+      mode: 'rdap',
+      kind,
+      query,
+      sourceUrl: res.finalUrl,
+      handle: typeof data.handle === 'string' ? data.handle : null,
+      name: typeof data.ldhName === 'string' ? data.ldhName : (typeof data.name === 'string' ? data.name : null),
+      country: typeof data.country === 'string' ? data.country : null,
+      status: Array.isArray(data.status) ? data.status.filter((s): s is string => typeof s === 'string').slice(0, 15) : [],
+      nameservers: (data.nameservers ?? [])
+        .map((ns) => (typeof ns.ldhName === 'string' ? ns.ldhName.toLowerCase() : ''))
+        .filter(Boolean)
+        .slice(0, 20),
+      events,
+      registrar,
+      dnssecSigned: typeof data.secureDNS?.delegationSigned === 'boolean' ? data.secureDNS.delegationSigned : null,
+      startAddress: typeof data.startAddress === 'string' ? data.startAddress : null,
+      endAddress: typeof data.endAddress === 'string' ? data.endAddress : null,
+    }
+  } catch (err) {
+    const msg = err instanceof SsrfBlockedError ? `SSRF blocked: ${err.message}` : (err instanceof Error ? err.message : String(err))
+    return { ok: false, mode: 'rdap', error: msg }
+  }
+}
+
 export async function inspectNetworkTarget(
   target: string,
   options: NetInspectOptions = {},
@@ -646,7 +773,7 @@ export async function inspectNetworkTarget(
     return {
       ok: false,
       mode: 'unknown',
-      error: 'Unsupported network inspection target. Use dns:<hostname>, tls:<hostname>[:port], headers:<url> or wellknown:<host|url>.',
+      error: 'Unsupported network inspection target. Use dns:<hostname>, tls:<hostname>[:port], headers:<url>, wellknown:<host|url> or rdap:<domain|ip>.',
     }
   }
   const scheme = match[1]!.toLowerCase()
@@ -654,5 +781,6 @@ export async function inspectNetworkTarget(
   if (scheme === 'dns') return inspectDns(rest, options)
   if (scheme === 'tls') return inspectTls(rest, options)
   if (scheme === 'headers') return inspectHttpHeaders(rest, options)
+  if (scheme === 'rdap') return inspectRdap(rest, options)
   return inspectWellKnown(rest, options)
 }
