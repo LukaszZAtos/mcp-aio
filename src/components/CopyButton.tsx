@@ -36,7 +36,7 @@ export function CopyButton({ text, label, ariaLabel, className }: { text: string
       )}
     >
       {copied ? <Check aria-hidden className="size-3.5 text-brand-text" /> : <Copy aria-hidden className="size-3.5" />}
-      <span aria-live="polite">{visible}</span>
+      <span aria-live="polite" aria-atomic="true">{visible}</span>
     </button>
   )
 }

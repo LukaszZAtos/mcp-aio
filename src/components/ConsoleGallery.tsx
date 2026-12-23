@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 import { useI18n, type Lang } from '../i18n'
 import type { LazyCopy } from '../i18n/copy/lazy-en'
@@ -87,6 +87,30 @@ type Props = { copy: LazyCopy['console']['gallery'] }
 
 const frameStyle = { aspectRatio: '2880 / 1800' }
 
+type ChoiceRefs = { current: (HTMLButtonElement | null)[] }
+
+function moveChoice(
+  event: KeyboardEvent<HTMLButtonElement>,
+  index: number,
+  ids: string[],
+  select: (id: string) => void,
+  refs: ChoiceRefs,
+) {
+  const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+  const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+  let next: number | null = null
+  if (forward) next = (index + 1) % ids.length
+  else if (backward) next = (index - 1 + ids.length) % ids.length
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = ids.length - 1
+  if (next === null) return
+  event.preventDefault()
+  const id = ids[next]
+  if (!id) return
+  select(id)
+  refs.current[next]?.focus()
+}
+
 /*
   One real capture at a time, selected by the current site language, theme and
   route. The page loads only its own language slice from console-gallery-data;
@@ -106,6 +130,8 @@ export function ConsoleGallery({ copy }: Props) {
   const [loadFailed, setLoadFailed] = useState(false)
   const [theme, setTheme] = useState('phosphor')
   const [route, setRoute] = useState('overview')
+  const routeRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const themeRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   useEffect(() => {
     let alive = true
@@ -209,17 +235,22 @@ export function ConsoleGallery({ copy }: Props) {
         <div role="group" aria-label={copy.routesGroup}>
           <p className="t-mono text-[13px] tracking-[0.14em] uppercase text-faint">{copy.meta.route}</p>
           <div className="mt-2 flex flex-wrap gap-2 lg:grid lg:grid-cols-1">
-            {routes.map((id) => {
+            {routes.map((id, index) => {
               const active = id === route
               return (
                 <button
                   key={id}
+                  ref={(el) => {
+                    routeRefs.current[index] = el
+                  }}
                   type="button"
                   data-gallery-route={id}
                   aria-pressed={active}
+                  tabIndex={active ? 0 : -1}
                   onClick={() => setRoute(id)}
+                  onKeyDown={(event) => moveChoice(event, index, routes, setRoute, routeRefs)}
                   className={cx(
-                    'flex min-h-9 cursor-pointer items-center border px-2.5 py-1.5 text-left t-body-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                    'flex min-h-9 cursor-pointer items-center border px-2.5 py-1.5 text-left t-body-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-text',
                     active
                       ? 'border-brand bg-brand text-on-brand'
                       : 'border-line-strong bg-page text-muted hover:border-brand hover:text-fg',
@@ -235,18 +266,23 @@ export function ConsoleGallery({ copy }: Props) {
         <div role="group" aria-label={copy.themesGroup} className="mt-5">
           <p className="t-mono text-[13px] tracking-[0.14em] uppercase text-faint">{copy.meta.theme}</p>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-            {themes.map((id) => {
+            {themes.map((id, index) => {
               const active = id === theme
               const swatch = SWATCHES[id] ?? SWATCHES.paper!
               return (
                 <button
                   key={id}
+                  ref={(el) => {
+                    themeRefs.current[index] = el
+                  }}
                   type="button"
                   data-gallery-theme={id}
                   aria-pressed={active}
+                  tabIndex={active ? 0 : -1}
                   onClick={() => setTheme(id)}
+                  onKeyDown={(event) => moveChoice(event, index, themes, setTheme, themeRefs)}
                   className={cx(
-                    'flex min-h-9 cursor-pointer items-center gap-2.5 border px-2.5 py-1.5 text-left t-body-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                    'flex min-h-9 cursor-pointer items-center gap-2.5 border px-2.5 py-1.5 text-left t-body-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-text',
                     active
                       ? 'border-brand bg-brand text-on-brand'
                       : 'border-line-strong bg-page text-muted hover:border-brand hover:text-fg',

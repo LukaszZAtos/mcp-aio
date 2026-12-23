@@ -256,6 +256,7 @@ export function Learning() {
 
         <div
           className="col-span-12 mt-10 border-t border-line pt-8"
+          role="region"
           data-learning-capabilities
           aria-labelledby="learning-capabilities-title"
         >

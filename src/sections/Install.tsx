@@ -40,6 +40,7 @@ export function Install() {
                     <div className="relative mt-1.5 min-w-0">
                       <pre
                         tabIndex={0}
+                        role="region"
                         aria-label={inst.commandAria(track.name)}
                         className="scrollbar-thin overflow-x-auto rounded-[10px] bg-page px-3 py-2 pr-20 t-mono whitespace-pre-wrap break-words text-amber ring-1 ring-inset ring-line"
                       >

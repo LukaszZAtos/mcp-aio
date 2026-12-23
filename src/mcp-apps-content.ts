@@ -27,6 +27,12 @@ import {
 */
 export const MCP_APPS_REF = '61a7b23'
 
+/* The canonical view documents have no landmark around their body content.
+   Wrap them in a main landmark for the embedded preview only; the server
+   still serves the exact original document from console/agent-env-mcp-server. */
+const embedInMain = (html: string) =>
+  html.replace(/<body([^>]*)>/i, '<body$1><main>').replace(/<\/body>/i, '</main></body>')
+
 export type McpApp = {
   id:
     | 'status'
@@ -50,7 +56,7 @@ export const MCP_APPS: McpApp[] = [
     id: 'status',
     tool: 'mcp_apps_status',
     uri: 'ui://mcp-aio/server-status',
-    html: serverStatusHtml(),
+    html: embedInMain(serverStatusHtml()),
     data: SAMPLE_STATUS,
     height: 760,
     heightWide: 700,
@@ -59,7 +65,7 @@ export const MCP_APPS: McpApp[] = [
     id: 'diff',
     tool: 'mcp_apps_diff',
     uri: 'ui://mcp-aio/diff',
-    html: renderDiffHtml(),
+    html: embedInMain(renderDiffHtml()),
     data: SAMPLE_DIFF,
     height: 642,
     heightWide: 608,
@@ -68,7 +74,7 @@ export const MCP_APPS: McpApp[] = [
     id: 'budget',
     tool: 'mcp_apps_budget',
     uri: 'ui://mcp-aio/budget',
-    html: renderBudgetHtml(),
+    html: embedInMain(renderBudgetHtml()),
     data: SAMPLE_BUDGET,
     height: 880,
     heightWide: 800,
@@ -77,7 +83,7 @@ export const MCP_APPS: McpApp[] = [
     id: 'tokenBudget',
     tool: 'mcp_apps_budget',
     uri: 'ui://mcp-aio/token-budget',
-    html: renderTokenBudgetHtml(),
+    html: embedInMain(renderTokenBudgetHtml()),
     data: SAMPLE_TOKEN_BUDGET,
     height: 480,
     heightWide: 440,
@@ -86,7 +92,7 @@ export const MCP_APPS: McpApp[] = [
     id: 'oobApprovals',
     tool: 'mcp_apps_status',
     uri: 'ui://mcp-aio/oob-approvals',
-    html: renderOobApprovalsHtml(),
+    html: embedInMain(renderOobApprovalsHtml()),
     data: SAMPLE_APPROVALS,
     height: 440,
     heightWide: 400,
@@ -95,7 +101,7 @@ export const MCP_APPS: McpApp[] = [
     id: 'approvalsTasks',
     tool: 'task_list',
     uri: 'ui://mcp-aio/approvals-tasks',
-    html: renderApprovalsTasksHtml(),
+    html: embedInMain(renderApprovalsTasksHtml()),
     data: SAMPLE_APPROVALS_TASKS,
     height: 560,
     heightWide: 520,
@@ -104,7 +110,7 @@ export const MCP_APPS: McpApp[] = [
     id: 'memoryExplorer',
     tool: 'knowledge_context',
     uri: 'ui://mcp-aio/memory-explorer',
-    html: renderMemoryExplorerHtml(),
+    html: embedInMain(renderMemoryExplorerHtml()),
     data: SAMPLE_MEMORY_EXPLORER,
     height: 820,
     heightWide: 760,
@@ -113,7 +119,7 @@ export const MCP_APPS: McpApp[] = [
     id: 'testInspector',
     tool: 'test_failures',
     uri: 'ui://mcp-aio/test-inspector',
-    html: renderTestInspectorHtml(),
+    html: embedInMain(renderTestInspectorHtml()),
     data: SAMPLE_TEST_INSPECTOR,
     height: 780,
     heightWide: 720,

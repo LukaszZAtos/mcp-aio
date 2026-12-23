@@ -275,7 +275,7 @@ export function Accuracy() {
           </div>
         </div>
 
-        <div className="col-span-12 mt-10 border-t border-line pt-10" data-quality-eval aria-labelledby="quality-eval-title">
+        <div className="col-span-12 mt-10 border-t border-line pt-10" role="region" data-quality-eval aria-labelledby="quality-eval-title">
           <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-brand-text">{qe.eyebrow}</p>
           <h3 id="quality-eval-title" className="mt-2 t-h2 text-fg">{qe.title}</h3>
           <p className="mt-2 max-w-[82ch] t-body-sm leading-[1.5] text-muted">{qe.sub}</p>
@@ -366,7 +366,7 @@ export function Accuracy() {
           </div>
         </div>
 
-        <div className="col-span-12 mt-10 border-t border-line pt-10" data-quality-trust aria-labelledby="quality-trust-title">
+        <div className="col-span-12 mt-10 border-t border-line pt-10" role="region" data-quality-trust aria-labelledby="quality-trust-title">
           <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-brand-text">{tr.eyebrow}</p>
           <h3 id="quality-trust-title" className="mt-2 t-h2 text-fg">{tr.title}</h3>
           <p className="mt-2 max-w-[82ch] t-body-sm leading-[1.5] text-muted">{tr.sub}</p>

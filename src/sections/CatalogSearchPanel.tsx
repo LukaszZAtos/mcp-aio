@@ -304,7 +304,7 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
   const activeTokens = query.trim()
   const chip = (on: boolean) =>
     cx(
-      'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 t-mono transition-colors focus:ring-2 focus:ring-brand/20 focus:outline-none',
+      'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 t-mono transition-colors',
       on ? 'border-brand/50 bg-brand text-on-brand' : 'border-line-strong bg-raised text-muted hover:text-fg',
     )
 
@@ -327,7 +327,7 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
           <button
             type="button"
             onClick={onClose}
-            className="rounded-control border border-line-strong px-2.5 py-1 t-mono text-faint transition-colors hover:border-brand/50 hover:text-fg focus:border-brand/50 focus:ring-2 focus:ring-brand/20 focus:outline-none"
+            className="rounded-control border border-line-strong px-2.5 py-1 t-mono text-faint transition-colors hover:border-brand hover:text-fg"
           >
             {c.closePanel}
           </button>
@@ -358,7 +358,7 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
             }
           }}
           placeholder={c.placeholder}
-          className="h-10 w-full rounded-control border border-line-strong bg-raised pr-3 pl-9 t-body-sm text-fg transition-colors placeholder:text-faint focus:border-brand/50 focus:ring-2 focus:ring-brand/20 focus:outline-none"
+          className="h-10 w-full rounded-control border border-line-strong bg-raised pr-3 pl-9 t-body-sm text-fg transition-colors placeholder:text-faint focus:border-brand"
         />
       </div>
       <p id="catalog-search-keyboard-hint" className="t-mono leading-[1.5] text-faint">
@@ -441,7 +441,7 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
                     key={id}
                     type="button"
                     onClick={() => showGroup(id)}
-                    className="rounded-full border border-line-strong bg-page px-2 py-0.5 t-mono text-fg transition-colors hover:border-brand/50 focus:border-brand/50 focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                    className="rounded-full border border-line-strong bg-page px-2 py-0.5 t-mono text-fg transition-colors hover:border-brand"
                   >
                     {id}
                   </button>
@@ -502,7 +502,7 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
               <button
                 type="button"
                 onClick={() => showGroup(nearest.id)}
-                className="mt-3 inline-flex items-center gap-2 rounded-control border border-brand/40 bg-raised px-3 py-2 t-body-sm text-brand-text transition-colors hover:border-brand focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                className="mt-3 inline-flex items-center gap-2 rounded-control border border-brand/40 bg-raised px-3 py-2 t-body-sm text-brand-text transition-colors hover:border-brand"
               >
                 {c.showNearest(nearest.id)}
               </button>
@@ -517,7 +517,7 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
                     key={item.id}
                     type="button"
                     onClick={() => showGroup(item.id)}
-                    className="inline-flex items-center gap-2 rounded-control border border-brand/40 bg-raised px-3 py-2 t-body-sm text-brand-text transition-colors hover:border-brand focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                    className="inline-flex items-center gap-2 rounded-control border border-brand/40 bg-raised px-3 py-2 t-body-sm text-brand-text transition-colors hover:border-brand"
                   >
                     <span className="font-mono">{item.id}</span>
                     <span className="t-mono tabular-nums text-faint">{item.tools}</span>
@@ -563,7 +563,7 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
                     event.preventDefault()
                     openTool(tool.name)
                   }}
-                  className="group -mx-2 flex h-full flex-col rounded-control px-2 py-3 transition-colors hover:bg-raised focus:bg-raised focus:ring-2 focus:ring-brand/30 focus:outline-none"
+                  className="group -mx-2 flex h-full flex-col rounded-control px-2 py-3 transition-colors hover:bg-raised focus:bg-raised"
                 >
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <h3 className="font-mono text-[13px] leading-[1.5] break-all text-fg">{tool.name}</h3>

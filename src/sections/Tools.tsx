@@ -91,7 +91,7 @@ export function Tools() {
               placeholder={copy.searchPlaceholder}
               autoComplete="off"
               spellCheck={false}
-              className="h-11 w-full rounded-control border border-line-strong bg-raised pr-3 pl-9 t-body-sm text-fg transition-colors placeholder:text-faint focus:border-brand/50 focus:ring-2 focus:ring-brand/20 focus:outline-none"
+              className="h-11 w-full rounded-control border border-line-strong bg-raised pr-3 pl-9 t-body-sm text-fg transition-colors placeholder:text-faint focus:border-brand"
             />
           </div>
           <p aria-live="polite" className="mt-3 t-mono text-faint" data-tools-count>
@@ -110,7 +110,7 @@ export function Tools() {
               return (
                 <li key={group.id} className="border-t border-line">
                   <details key={`${group.id}-${searchKey}`} className="group" open={tokens.length > 0 ? true : undefined} data-tool-group={group.id}>
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-sm py-3 transition-colors hover:text-brand-text focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-sm py-3 transition-colors hover:text-brand-text [&::-webkit-details-marker]:hidden">
                       <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded border border-line-strong text-brand-text group-open:hidden">
                         <Plus className="size-3.5" />
                       </span>

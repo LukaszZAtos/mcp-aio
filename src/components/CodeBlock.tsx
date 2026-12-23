@@ -23,7 +23,7 @@ export function CodeBlock({ lines }: { lines: string[] }) {
   }
   return (
     <div className="relative border-2 border-ph-dim bg-ph/5">
-      <pre tabIndex={0} aria-label="Code" className="focus-ring m-0 whitespace-pre-wrap break-words px-4 pb-10 pt-3 font-mono text-[18px] leading-[1.25] sm:pb-3 sm:pr-24 sm:text-lead sm:leading-[1.15]">
+      <pre tabIndex={0} role="region" aria-label="Code" className="focus-ring m-0 whitespace-pre-wrap break-words px-4 pb-10 pt-3 font-mono text-[18px] leading-[1.25] sm:pb-3 sm:pr-24 sm:text-lead sm:leading-[1.15]">
         {lines.map((line, i) => (
           <Fragment key={`${i}-${line}`}>
             <Prose text={line} keep="token" />

@@ -21,7 +21,7 @@ import { cx } from '../lib/cx'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 const FIELD =
-  'rounded-control border border-line-strong bg-page text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
+  'rounded-control border border-line-strong bg-page text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-text'
 
 function localeFor(lang: string): string {
   return `${lang}-${lang === 'uk' ? 'UA' : lang.toUpperCase()}`
@@ -124,7 +124,7 @@ export function Calculator() {
                         key={row.id}
                         data-calc-profile={row.id}
                         className={cx(
-                          'relative flex min-w-0 cursor-pointer items-start gap-2 rounded-control border px-3 py-2.5 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand',
+                          'relative flex min-w-0 cursor-pointer items-start gap-2 rounded-control border px-3 py-2.5 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-text',
                           active
                             ? 'border-brand bg-brand/10'
                             : 'border-line-strong bg-page hover:border-brand/50 hover:bg-raised',
@@ -136,6 +136,11 @@ export function Calculator() {
                           value={row.id}
                           checked={active}
                           onChange={() => setProfileId(row.id)}
+                          onKeyDown={(event) => {
+                            if (event.key !== 'Enter') return
+                            event.preventDefault()
+                            setProfileId(row.id)
+                          }}
                           className="sr-only"
                         />
                         <span
@@ -177,7 +182,7 @@ export function Calculator() {
                       value={calls}
                       aria-label={g.sliderAria}
                       onChange={(event) => setCalls(parseCalls(event.target.value))}
-                      className="mt-2 h-6 w-full min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                      className="mt-2 h-6 w-full min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-text"
                       style={{ accentColor: 'var(--color-brand)' }}
                     />
                   </div>

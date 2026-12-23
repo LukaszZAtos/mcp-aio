@@ -109,7 +109,7 @@ function Terminal() {
         <p className="t-mono ml-3 text-faint">{t.hero.terminalTitle}</p>
         <span className="t-mono ml-auto text-brand-text">stdio</span>
       </div>
-      <pre tabIndex={0} aria-label={t.hero.terminalAria} className="scrollbar-thin overflow-x-auto px-5 py-5 t-mono text-muted">
+      <pre tabIndex={0} role="region" aria-label={t.hero.terminalAria} className="scrollbar-thin overflow-x-auto px-5 py-5 t-mono text-muted">
         {t.hero.terminalLines.map((l, i) => (
           <div key={i} className={cx(l.tone === 'cmd' ? 'text-fg' : l.tone === 'call' ? 'text-brand-text' : 'text-faint')}>
             {l.text}

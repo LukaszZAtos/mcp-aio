@@ -17,12 +17,18 @@ export function HostConfigPanel({ host }: { host: HostConfig }) {
           <div className="relative mt-1.5 min-w-0">
             <pre
               tabIndex={0}
+              role="region"
               aria-label={hosts.configAria(host.label)}
               className="scrollbar-thin overflow-x-auto rounded-[10px] bg-page px-3 pt-3 pb-11 t-mono leading-[1.7] whitespace-pre-wrap break-words text-soft ring-1 ring-inset ring-line"
             >
               {opt.code}
             </pre>
-            <CopyButton text={opt.code} label={hosts.copyConfig} className="absolute right-1.5 bottom-1.5" />
+            <CopyButton
+              text={opt.code}
+              label={hosts.copyConfig}
+              ariaLabel={`${hosts.configAria(host.label)} · ${optionLabels?.[opt.id] ?? opt.id}`}
+              className="absolute right-1.5 bottom-1.5"
+            />
           </div>
         </div>
       ))}

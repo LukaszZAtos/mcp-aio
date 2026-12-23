@@ -18,6 +18,7 @@ export function DockerCommands() {
             <div className="relative mt-1.5 min-w-0">
               <pre
                 tabIndex={0}
+                role="region"
                 aria-label={lazy.connect.docker.commandAria(label)}
                 className="scrollbar-thin overflow-x-auto rounded-[10px] bg-page px-3 pt-3 pb-11 t-mono leading-[1.7] whitespace-pre-wrap break-words text-soft ring-1 ring-inset ring-line"
               >

@@ -55,7 +55,7 @@ export function CatalogSearch() {
               onClick={() => setOpen(true)}
               aria-expanded={false}
               aria-controls="catalog-search-panel"
-              className="group flex w-full max-w-[640px] items-center gap-3 rounded-control border border-line-strong bg-raised px-4 py-3 text-left transition-colors hover:border-brand/50 focus:border-brand/50 focus:ring-2 focus:ring-brand/20 focus:outline-none"
+              className="group flex w-full max-w-[640px] items-center gap-3 rounded-control border border-line-strong bg-raised px-4 py-3 text-left transition-colors hover:border-brand focus:border-brand"
             >
               <Search aria-hidden className="size-4 shrink-0 text-faint transition-colors group-hover:text-brand-text" />
               <span className="min-w-0 flex-1 t-body-sm text-fg">{c.open}</span>

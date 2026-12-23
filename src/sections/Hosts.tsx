@@ -74,7 +74,7 @@ export function Hosts() {
                       aria-label={copy.copyAria(action, host.name)}
                       data-host-copy={host.id}
                       data-copy-state={state ?? 'idle'}
-                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border border-line-strong bg-page px-3 py-2 t-mono text-muted transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border border-line-strong bg-page px-3 py-2 t-mono text-muted transition-colors hover:text-fg"
                     >
                       {state === 'copied' ? <Check aria-hidden className="size-3.5 text-brand-text" /> : <Copy aria-hidden className="size-3.5" />}
                       <span>{action}</span>
@@ -86,7 +86,7 @@ export function Hosts() {
                   </p>
                   <pre
                     tabIndex={0}
-                    className="mt-3 max-w-full whitespace-pre-wrap break-words rounded-control border border-line bg-panel p-3 t-mono text-[13px] leading-[1.5] text-fg [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+                    className="mt-3 max-w-full whitespace-pre-wrap break-words rounded-control border border-line bg-panel p-3 t-mono text-[13px] leading-[1.5] text-fg [overflow-wrap:anywhere]"
                   >
                     <code>{host.config}</code>
                   </pre>

@@ -126,7 +126,7 @@ export function Catalogue() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={c.searchPlaceholder}
-              className="h-10 w-full rounded-control border border-line-strong bg-raised pr-3 pl-9 t-body-sm text-fg transition-colors placeholder:text-faint focus:border-brand/50 focus:ring-2 focus:ring-brand/20 focus:outline-none"
+              className="h-10 w-full rounded-control border border-line-strong bg-raised pr-3 pl-9 t-body-sm text-fg transition-colors placeholder:text-faint focus:border-brand"
             />
           </div>
           <div role="group" aria-label={c.profileFilterAria} className="flex flex-wrap items-center gap-1.5">

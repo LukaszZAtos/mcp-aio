@@ -126,7 +126,7 @@ export function Pricing() {
 
           <div className="min-w-0 lg:col-span-5">
             {taskMeasured ? (
-              <div className="rounded-card border border-line-strong bg-raised p-5 sm:p-6" aria-labelledby="pricing-task-title">
+              <div className="rounded-card border border-line-strong bg-raised p-5 sm:p-6" role="region" aria-labelledby="pricing-task-title">
                 <h3 id="pricing-task-title" className="t-body font-semibold text-fg">{g.task.heading}</h3>
                 <p className="mt-1 max-w-[52ch] t-body-sm text-muted">{g.task.sub(num(TASK_FACTS.queries))}</p>
 
@@ -179,7 +179,7 @@ export function Pricing() {
                     id="pricing-profile"
                     value={profileId}
                     onChange={(event) => setProfileId(event.target.value as ProfileId)}
-                    className="mt-1.5 h-10 w-full rounded-control border border-line-strong bg-page px-3 t-body-sm text-fg focus:border-brand/50 focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-control border border-line-strong bg-page px-3 t-body-sm text-fg focus:border-brand"
                   >
                     {COST_PROFILES.map((row) => (
                       <option key={row.id} value={row.id}>
@@ -202,7 +202,7 @@ export function Pricing() {
                     value={callsText}
                     onChange={(event) => setCallsText(event.target.value)}
                     onBlur={() => setCallsText(String(calls))}
-                    className="mt-1.5 h-10 w-full rounded-control border border-line-strong bg-page px-3 t-body-sm tabular-nums text-fg focus:border-brand/50 focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-control border border-line-strong bg-page px-3 t-body-sm tabular-nums text-fg focus:border-brand"
                   />
                   <p className="mt-1.5 t-mono text-[11px] text-faint">{g.calc.callsNote}</p>
                 </div>

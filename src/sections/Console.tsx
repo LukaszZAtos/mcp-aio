@@ -34,7 +34,7 @@ export function Console() {
                 <p className="ml-2 t-mono text-faint">{c.operatorLabel}</p>
                 <span className="ml-auto t-mono text-brand-text">{c.loopback}</span>
               </div>
-              <pre tabIndex={0} aria-label={c.preAria} className="scrollbar-thin mt-3 overflow-x-auto pr-24 t-mono leading-[1.7] text-muted">
+              <pre tabIndex={0} role="region" aria-label={c.preAria} className="scrollbar-thin mt-3 overflow-x-auto pr-24 t-mono leading-[1.7] text-muted">
                 <div className="text-fg">$ {CONSOLE.command}</div>
                 <div className="text-faint">{c.adminTokenLine}</div>
                 <div className="text-faint">http://127.0.0.1:4319</div>

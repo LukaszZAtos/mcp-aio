@@ -17,9 +17,12 @@ export function HostTabs({ hosts, activeId, onSelect }: Props) {
   if (!lazy) return null
   const onKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
-    if (!d) return
+    let next: number | null = null
+    if (d) next = (i + d + hosts.length) % hosts.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = hosts.length - 1
+    if (next === null) return
     e.preventDefault()
-    const next = (i + d + hosts.length) % hosts.length
     const target = hosts[next]
     if (!target) return
     onSelect(target.id)

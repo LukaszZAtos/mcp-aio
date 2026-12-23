@@ -66,7 +66,7 @@ export function InstallChooser() {
                 key={host.id}
                 data-install-choice={host.id}
                 className={cx(
-                  'flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2 transition-colors',
+                  'flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-text',
                   on
                     ? 'border-brand/50 bg-brand/10 text-fg'
                     : 'border-line-strong bg-page text-muted hover:text-fg',
@@ -78,7 +78,12 @@ export function InstallChooser() {
                   value={host.id}
                   checked={on}
                   onChange={() => setActiveId(host.id)}
-                  className="size-4 shrink-0 accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return
+                    event.preventDefault()
+                    setActiveId(host.id)
+                  }}
+                  className="size-4 shrink-0 accent-brand focus-visible:outline-none"
                 />
                 <span className="min-w-0 break-words t-body-sm font-medium leading-[1.3]">{host.label}</span>
               </label>
