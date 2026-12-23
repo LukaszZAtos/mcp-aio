@@ -355,6 +355,32 @@ export function formatWebhookBodyForUrl(
         text: event.description.slice(0, 3000),
       })
     }
+    if (host === 'chat.googleapis.com' && parsed.pathname.includes('/messages')) {
+      return JSON.stringify({
+        text: `[MCP-AIO] ${event.name}: ${event.description}`.slice(0, 4000),
+      })
+    }
+    if (host === 'events.pagerduty.com' && parsed.pathname === '/v2/enqueue') {
+      const routingKey = parsed.searchParams.get('routing_key') ?? ''
+      return JSON.stringify({
+        routing_key: routingKey,
+        event_action: 'trigger',
+        payload: {
+          summary: `[MCP-AIO] ${event.name}: ${event.description}`.slice(0, 1024),
+          source: 'mcp-aio',
+          severity: 'warning',
+        },
+      })
+    }
+    if (host === 'ntfy.sh' && parsed.pathname.length > 1) {
+      const topic = parsed.pathname.replace(/^\/+/, '').split('/')[0] ?? ''
+      return JSON.stringify({
+        topic,
+        title: `MCP-AIO: ${event.name}`.slice(0, 200),
+        message: event.description.slice(0, 4000),
+        tags: ['robot'],
+      })
+    }
   } catch {
     // Fall through to standard JSON payload.
   }
