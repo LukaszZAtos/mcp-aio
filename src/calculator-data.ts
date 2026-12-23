@@ -33,8 +33,8 @@ export const CALCULATOR_EVIDENCE = {
   hardQueries: {
     queries: 48,
     generatedAt: '2026-12-23',
-    schemaOnly: { gateway: 1744, full: 135369 },
-    averageTask: { gateway: 2533, full: 135381 },
+    schemaOnly: { gateway: 1744, full: 135377 },
+    averageTask: { gateway: 2533, full: 135389 },
   },
   measuredAt: '2026-12-23',
   tokenizer: 'gpt-tokenizer r50k_base@4.1.2',

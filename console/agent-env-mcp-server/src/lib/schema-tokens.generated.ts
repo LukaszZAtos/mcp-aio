@@ -17,7 +17,7 @@ export const MEASURED_SCHEMA_TOKENS: Record<string, MeasuredSchemaTokens> = {
   minimal: { tools: 22, tokens: 12533, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
   coding: { tools: 40, tokens: 21207, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
   orchestrator: { tools: 58, tokens: 33618, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  research: { tools: 177, tokens: 87251, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  ops: { tools: 228, tokens: 113186, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
-  full: { tools: 383, tokens: 188952, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  research: { tools: 177, tokens: 87255, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  ops: { tools: 228, tokens: 113198, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
+  full: { tools: 383, tokens: 188964, tokenizer: "gpt-tokenizer", tokenizerEncoding: "r50k_base", tokenizerVersion: "4.1.2" },
 }

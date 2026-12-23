@@ -140,14 +140,14 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
 | Tools in tools/list | 5 | 383 |
-| tools/list schema tokens | 1,744 | 135,369 |
+| tools/list schema tokens | 1,744 | 135,377 |
 | Average tool_search response tokens | 404 | 404 |
 | Max tool_search response tokens | 555 | 555 |
 | Average tool_describe response tokens | 374 | 374 |
 | Max tool_describe response tokens | 883 | 883 |
-| Average tokens per scenario | 2,533 | 135,381 |
-| Max tokens per scenario | 3,185 | 135,395 |
-| Total tokens for 48 scenarios | 121,598 | 6,498,289 |
+| Average tokens per scenario | 2,533 | 135,389 |
+| Max tokens per scenario | 3,185 | 135,403 |
+| Total tokens for 48 scenarios | 121,598 | 6,498,673 |
 | Full / gateway cost ratio | 53.44x | 1x |
 
 ## Accuracy (48 hard queries)
@@ -176,21 +176,21 @@ Calls, duplicate calls, status, duration and every token number come from the se
 
 | Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Znajdź plik i popraw błąd | gateway | 54,098 | 13,077 | 67,175 | 22 | 0 | 1781 ms | ok |
-| Znajdź plik i popraw błąd | coding | 169,841 | 2,380 | 172,221 | 8 | 0 | 1264 ms | ok |
-| Znajdź plik i popraw błąd | full | 1,511,793 | 2,372 | 1,514,165 | 8 | 0 | 654 ms | ok |
-| Sprawdź stan instalacji i napraw | gateway | 54,038 | 20,322 | 74,360 | 22 | 0 | 1762 ms | ok |
-| Sprawdź stan instalacji i napraw | coding | 169,786 | 11,341 | 181,127 | 8 | 0 | 1019 ms | ok |
-| Sprawdź stan instalacji i napraw | full | 1,511,741 | 11,386 | 1,523,127 | 8 | 0 | 747 ms | ok |
-| Uratuj pamięć i sprawdź jakość | gateway | 44,322 | 10,428 | 54,750 | 18 | 0 | 726 ms | ok |
-| Uratuj pamięć i sprawdź jakość | coding | 169,882 | 2,586 | 172,468 | 8 | 0 | 198 ms | ok |
-| Uratuj pamięć i sprawdź jakość | full | 1,511,836 | 3,046 | 1,514,882 | 8 | 0 | 261 ms | ok |
-| Przygotuj raport z dwóch źródeł | gateway | 49,258 | 11,096 | 60,354 | 20 | 0 | 937 ms | ok |
-| Przygotuj raport z dwóch źródeł | coding | 169,912 | 1,975 | 171,887 | 8 | 0 | 420 ms | ok |
-| Przygotuj raport z dwóch źródeł | full | 1,511,864 | 1,962 | 1,513,826 | 8 | 0 | 169 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | gateway | 41,900 | 7,572 | 49,472 | 17 | 0 | 1155 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | coding | 191,117 | 1,591 | 192,708 | 9 | 0 | 404 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | full | 1,700,813 | 1,579 | 1,702,392 | 9 | 0 | 759 ms | ok |
+| Znajdź plik i popraw błąd | gateway | 54,098 | 13,077 | 67,175 | 22 | 0 | 1999 ms | ok |
+| Znajdź plik i popraw błąd | coding | 169,841 | 2,386 | 172,227 | 8 | 0 | 550 ms | ok |
+| Znajdź plik i popraw błąd | full | 1,511,889 | 2,370 | 1,514,259 | 8 | 0 | 544 ms | ok |
+| Sprawdź stan instalacji i napraw | gateway | 54,038 | 20,322 | 74,360 | 22 | 0 | 1602 ms | ok |
+| Sprawdź stan instalacji i napraw | coding | 169,786 | 11,341 | 181,127 | 8 | 0 | 809 ms | ok |
+| Sprawdź stan instalacji i napraw | full | 1,511,837 | 11,382 | 1,523,219 | 8 | 0 | 1096 ms | ok |
+| Uratuj pamięć i sprawdź jakość | gateway | 44,322 | 10,435 | 54,757 | 18 | 0 | 670 ms | ok |
+| Uratuj pamięć i sprawdź jakość | coding | 169,882 | 2,588 | 172,470 | 8 | 0 | 85 ms | ok |
+| Uratuj pamięć i sprawdź jakość | full | 1,511,932 | 3,046 | 1,514,978 | 8 | 0 | 183 ms | ok |
+| Przygotuj raport z dwóch źródeł | gateway | 49,258 | 11,100 | 60,358 | 20 | 0 | 845 ms | ok |
+| Przygotuj raport z dwóch źródeł | coding | 169,912 | 1,977 | 171,889 | 8 | 0 | 299 ms | ok |
+| Przygotuj raport z dwóch źródeł | full | 1,511,960 | 1,962 | 1,513,922 | 8 | 0 | 277 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | gateway | 41,900 | 7,570 | 49,470 | 17 | 0 | 950 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | coding | 191,117 | 1,593 | 192,710 | 9 | 0 | 276 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | full | 1,700,921 | 1,572 | 1,702,493 | 9 | 0 | 178 ms | ok |
 
 Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.
 

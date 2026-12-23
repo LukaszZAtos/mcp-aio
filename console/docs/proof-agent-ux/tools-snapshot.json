@@ -13567,7 +13567,7 @@
     },
     "research": {
       "count": 177,
-      "hash": "1e9b2424244cf7992433986109426278f4a7999ffe1d499f92f4717254967b4c",
+      "hash": "d84662a2bef818c18b700e509a7191e794bb61b371f0e3c4152c724c070b4775",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -16162,6 +16162,7 @@
                         "action": {
                           "enum": [
                             "allow",
+                            "observe",
                             "require_approval",
                             "deny"
                           ],
@@ -26876,7 +26877,7 @@
     },
     "ops": {
       "count": 228,
-      "hash": "4f5d4b33057c7008cca6597662ec741d7cf92cc97cf1879315a0287d86986b58",
+      "hash": "830cb33865ef0d2ea74061597b84115b38e58cd20fbcf440a30a3d1d6f6aa641",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -29471,6 +29472,7 @@
                         "action": {
                           "enum": [
                             "allow",
+                            "observe",
                             "require_approval",
                             "deny"
                           ],
@@ -39205,6 +39207,7 @@
                     "action": {
                       "enum": [
                         "allow",
+                        "observe",
                         "require_approval",
                         "deny"
                       ],
@@ -39441,6 +39444,7 @@
               "action": {
                 "enum": [
                   "allow",
+                  "observe",
                   "require_approval",
                   "deny"
                 ],
@@ -43987,7 +43991,7 @@
     },
     "full": {
       "count": 383,
-      "hash": "aa44c82282f53fda37813b188a86d71c9ca545c143a1ef6b61c5575679edd85d",
+      "hash": "73e00e27473a0eb47d15f69470065a396c40d5305511230132e8d3a43af076e6",
       "tools": [
         {
           "name": "agent_activity",
@@ -47310,6 +47314,7 @@
                         "action": {
                           "enum": [
                             "allow",
+                            "observe",
                             "require_approval",
                             "deny"
                           ],
@@ -63412,6 +63417,7 @@
                     "action": {
                       "enum": [
                         "allow",
+                        "observe",
                         "require_approval",
                         "deny"
                       ],
@@ -63648,6 +63654,7 @@
               "action": {
                 "enum": [
                   "allow",
+                  "observe",
                   "require_approval",
                   "deny"
                 ],

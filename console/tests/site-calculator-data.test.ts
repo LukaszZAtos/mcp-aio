@@ -91,18 +91,18 @@ async function main(): Promise<void> {
   const evalJson = JSON.parse(await readFile(join(root, 'console', 'docs', 'proof-agent-ux', 'eval.json'), 'utf8'))
   assert.equal(evalJson.discovery.queries, 48)
   assert.equal(evalJson.discovery.gateway.schemaTokens, 1744)
-  assert.equal(evalJson.discovery.full.schemaTokens, 135369)
+  assert.equal(evalJson.discovery.full.schemaTokens, 135377)
   assert.equal(evalJson.discovery.gateway.avgScenarioTokens, 2533)
-  assert.equal(evalJson.discovery.full.avgScenarioTokens, 135381)
+  assert.equal(evalJson.discovery.full.avgScenarioTokens, 135389)
   assert.equal(CALCULATOR_EVIDENCE.hardQueries.queries, 48)
-  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.schemaOnly, { gateway: 1744, full: 135369 })
-  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.averageTask, { gateway: 2533, full: 135381 })
+  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.schemaOnly, { gateway: 1744, full: 135377 })
+  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.averageTask, { gateway: 2533, full: 135389 })
   assert.equal(CALCULATOR_EVIDENCE.hardQueries.generatedAt, evalJson.generatedAt.slice(0, 10))
   assert.equal(CALCULATOR_EVIDENCE.schemaRange.gateway, schema.gateway.tokens)
   assert.equal(CALCULATOR_EVIDENCE.schemaRange.full, schema.full.tokens)
 
   const discovery = await readFile(join(root, 'console', 'docs', 'tool-discovery.md'), 'utf8')
-  for (const marker of ['| 5 | 383 |', '1,744', '135,369', '2,533', '135,381']) {
+  for (const marker of ['| 5 | 383 |', '1,744', '135,377', '2,533', '135,389']) {
     assert.ok(discovery.includes(marker), `tool-discovery.md has ${marker}`)
   }
 
@@ -126,11 +126,11 @@ async function main(): Promise<void> {
   assert.equal(sessionTokens('gateway', 0), 2440)
   assert.equal(sessionTokens('minimal', 25), 12533 * 25)
   assert.equal(sessionTokens('coding', 250), 21207 * 250)
-  assert.equal(sessionTokens('full', 10), 1889520)
-  assert.equal(sessionTokens('full', 99999), 188952 * 10000)
+  assert.equal(sessionTokens('full', 10), 1889640)
+  assert.equal(sessionTokens('full', 99999), 188964 * 10000)
   assert.equal(sessionTokens('unknown', 10), 24400)
   const gatewaySavings = savingsPercent('gateway')
-  assert.ok(Math.abs(gatewaySavings - ((188952 - 2440) / 188952) * 100) < 1e-9, 'gateway saving formula')
+  assert.ok(Math.abs(gatewaySavings - ((188964 - 2440) / 188964) * 100) < 1e-9, 'gateway saving formula')
   assert.ok(gatewaySavings > 98.6 && gatewaySavings < 98.8, 'gateway saving is about 98.7%')
   assert.equal(savingsPercent('full'), 0)
   assert.ok(savingsPercent('coding') > 88 && savingsPercent('coding') < 90, 'coding saving is about 88.9%')

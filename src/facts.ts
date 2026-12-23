@@ -37,9 +37,9 @@ export const MEASURED = {
     minimal: { tools: 22, tokens: 12533 },
     coding: { tools: 40, groups: 8, tokens: 21207 },
     orchestrator: { tools: 58, tokens: 33618 },
-    research: { tools: 177, tokens: 87251 },
-    ops: { tools: 228, tokens: 113186 },
-    full: { tools: 383, tokens: 188952 },
+    research: { tools: 177, tokens: 87255 },
+    ops: { tools: 228, tokens: 113198 },
+    full: { tools: 383, tokens: 188964 },
   },
   selection: {
     ref: 'a051114',
