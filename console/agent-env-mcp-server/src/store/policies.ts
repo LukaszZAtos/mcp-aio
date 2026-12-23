@@ -292,6 +292,16 @@ function matchesPattern(pattern: string, toolName: string): boolean {
   return false
 }
 
+/**
+ * Built-in rules (`pol_*`) encode the safety floor: irreversible deletes, deploys, git
+ * mutations. They are ordered before operator rules on purpose, so a custom `allow` can
+ * never silently outrank them. Tools return a readable error instead of pretending the
+ * write worked.
+ */
+export function isSystemRuleId(id: string): boolean {
+  return defaultPolicyRules().some((r) => r.id === id)
+}
+
 export class PolicyStore {
   private readonly policiesFile: string
   private readonly approvalsFile: string
@@ -355,6 +365,15 @@ export class PolicyStore {
   }
 
   async upsertRule(rule: Omit<ToolPolicyRule, 'updatedAt'>): Promise<ToolPolicyRule> {
+    // A custom rule must not impersonate a built-in one: the id is what hardening flows and
+    // audit entries point at, so `pol_destructive_delete` with a friendly action would lie.
+    if (rule.id.startsWith('pol_') && !isSystemRuleId(rule.id)) {
+      throw new Error(
+        `rule id "${rule.id}" uses the reserved "pol_" prefix; pick another id (built-in rules: ${defaultPolicyRules()
+          .map((r) => r.id)
+          .join(', ')})`,
+      )
+    }
     // Fail at write time, not at call time: a rule saved with a broken expression looks
     // armed in every listing while it matches nothing.
     if (rule.argPattern !== undefined) {
@@ -378,6 +397,22 @@ export class PolicyStore {
       }
       await this.saveRules(rules)
       return updated
+    })
+  }
+
+  async deleteRule(id: string): Promise<{ deleted: boolean; rule: ToolPolicyRule | null }> {
+    if (isSystemRuleId(id)) {
+      throw new Error(
+        `rule "${id}" is built in and cannot be deleted through the store API; narrow it with a new rule instead`,
+      )
+    }
+    return withLock(this.lockDir, 'policies', async () => {
+      const rules = await this.listRules()
+      const idx = rules.findIndex((r) => r.id === id)
+      if (idx < 0) return { deleted: false, rule: null }
+      const removed = rules.splice(idx, 1)[0] ?? null
+      await this.saveRules(rules)
+      return { deleted: true, rule: removed }
     })
   }
 

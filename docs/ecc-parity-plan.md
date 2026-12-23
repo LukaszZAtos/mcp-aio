@@ -77,13 +77,22 @@ Zrobione (PR `feat/vibe/policy-hooks-arg-pattern`):
   w normalizacji draftu i podglądał inną regułę, niż zostałaby zapisana).
 - Test `console/tests/policy-hooks-arg-pattern.test.ts` (9 sprawdzeń).
 
+Zrobione w drugim PR (`feat/vibe/policy-authoring`):
+- `policy_upsert` / `policy_delete`: regułę można zapisać z sesji agenta, bez ręcznej edycji
+  `.agent-env/policies.json` (wcześniej bramka zostawała na domyślnych `pol_*`, bo nie było
+  czym jej skonfigurować). `destructiveHint: true` na delete.
+- Zabezpieczenie bezpieczeństwa: prefiks `pol_` zarezerwowany dla reguł wbudowanych — nie da
+  się podszyć pod `pol_destructive_delete` ani go usunąć; zaostrzenie istniejącej reguły
+  wbudowanej jest dozwolone (to robią już przepływy self-improvementu).
+- Test `console/tests/policy-authoring.test.ts` (9 sprawdzeń: idempotencja, kolejność przed
+  catch-all, trwałość po restarcie, odrzucony zapis nie zmienia stanu).
+
 Zostało:
-- Autoring reguł przez MCP: `policy_upsert` / `policy_delete` (dziś reguły tylko czyta
-  `policy_status` i symuluje `policy_simulate`). `destructiveHint` na delete, audyt zapisu.
 - Post-observacje: `post` → wpis do audytu z pokwitowaniem sha256 wywołania, żeby „obserwuj”
   było osobnym trybem od „blokuj”, a nie tylko `allow` z opisu.
-- Fail-open przy błędzie reguły uzupełnić testem (dziś pokryte: niepoprawny `argPattern`
-  = brak dopasowania, nie wyjątek).
+- Audyt zapisu reguły (`policy_upsert`/`policy_delete` nie zostawiają jeszcze wpisu w audycie).
+- Reguły operatorskie wchodzą **za** reguły wbudowane, więc nie rozluźnią `fs_delete`; jeśli
+  kiedyś będzie potrzebne wyjątki od wbudowanych, to świadomy priorytet, nie kolejność listy.
 
 ### Faza 3 — EVAL-RECEIPT-1
 - `lib/eval-receipt.ts`: podpisany (Ed25519, istniejący `SnapshotStore`) artefakt
