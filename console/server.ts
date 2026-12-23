@@ -25,6 +25,7 @@ import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from
 import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
+import { validateWorkspaceConfigs } from './agent-env-mcp-server/src/lib/config-validate.js'
 import { auditWorkspaceEnvKeys } from './agent-env-mcp-server/src/lib/env-audit.js'
 import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-metrics.js'
 import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-audit.js'
@@ -9130,6 +9131,16 @@ export async function createMcpAioApp(
     try {
       const result = await computeProjectMetrics(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/metrics'))
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/code/config-validate', requireScope('traces:read'), async (req, res) => {
+    const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
+    try {
+      const result = await validateWorkspaceConfigs(stores.config, { path: pathParam })
+      sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/config-validate'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }

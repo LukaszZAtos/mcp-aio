@@ -707,6 +707,77 @@ function icsToMarkdown(buffer: Buffer, warnings: string[]): string {
   return blocks.join('\n\n')
 }
 
+function jsonlToMarkdown(text: string, warnings: string[]): string {
+  const maxLines = 200
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim().length > 0)
+  if (lines.length > maxLines) warnings.push(`JSONL output was limited to the first ${maxLines} records.`)
+  const parsed: unknown[] = []
+  let invalidCount = 0
+  for (const line of lines.slice(0, maxLines)) {
+    try {
+      parsed.push(JSON.parse(line))
+    } catch {
+      invalidCount += 1
+    }
+  }
+  if (invalidCount > 0) warnings.push(`${invalidCount} malformed JSONL line(s) could not be parsed.`)
+  if (parsed.length === 0) return ''
+
+  const allFlatObjects = parsed.every((item) => item !== null && typeof item === 'object' && !Array.isArray(item))
+  if (allFlatObjects) {
+    const keys: string[] = []
+    for (const item of parsed as Array<Record<string, unknown>>) {
+      for (const k of Object.keys(item)) {
+        if (!keys.includes(k)) keys.push(k)
+      }
+    }
+    if (keys.length > 0 && keys.length <= 12) {
+      const rows = [keys]
+      for (const item of parsed as Array<Record<string, unknown>>) {
+        rows.push(keys.map((k) => {
+          const v = item[k]
+          if (v === null || v === undefined) return ''
+          return typeof v === 'object' ? JSON.stringify(v) : String(v)
+        }))
+      }
+      return markdownTable(rows)
+    }
+  }
+  return parsed.map((item) => `\`\`\`json\n${JSON.stringify(item, null, 2)}\n\`\`\``).join('\n\n')
+}
+
+function svgToMarkdown(svg: string, warnings: string[]): string {
+  const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(svg)?.[1]
+  const desc = /<desc\b[^>]*>([\s\S]*?)<\/desc>/i.exec(svg)?.[1]
+  const rootTag = /<svg\b([^>]*)>/i.exec(svg)?.[1] ?? ''
+  const width = /\bwidth=["']([^"']+)["']/i.exec(rootTag)?.[1] ?? null
+  const height = /\bheight=["']([^"']+)["']/i.exec(rootTag)?.[1] ?? null
+  const viewBox = /\bviewBox=["']([^"']+)["']/i.exec(rootTag)?.[1] ?? null
+
+  const parts: string[] = []
+  parts.push(`# ${title ? stripXmlTags(title).trim() : 'SVG Graphic'}`)
+  const meta: string[] = []
+  if (width) meta.push(`- **Width:** ${width}`)
+  if (height) meta.push(`- **Height:** ${height}`)
+  if (viewBox) meta.push(`- **ViewBox:** ${viewBox}`)
+  if (meta.length > 0) parts.push(meta.join('\n'))
+  if (desc) parts.push(stripXmlTags(desc).trim())
+
+  const textNodes: string[] = []
+  for (const m of svg.matchAll(/<(?:text|tspan)\b[^>]*>([\s\S]*?)<\/(?:text|tspan)>/gi)) {
+    if (textNodes.length >= 200) {
+      warnings.push('SVG text extraction was limited to 200 nodes.')
+      break
+    }
+    const clean = stripXmlTags(m[1]!).replace(/\s+/g, ' ').trim()
+    if (clean) textNodes.push(clean)
+  }
+  if (textNodes.length > 0) {
+    parts.push(`## Text\n\n${textNodes.map((t) => `- ${t}`).join('\n')}`)
+  }
+  return parts.join('\n\n')
+}
+
 export function convertDocument(
   path: string,
   buffer: Buffer,
@@ -765,6 +836,12 @@ export function convertDocument(
       warnings.push('JSON did not parse; returning the raw text in a code block.')
       markdown = `\`\`\`json\n${buffer.toString('utf8')}\n\`\`\``
     }
+  } else if (lower.endsWith('.jsonl') || lower.endsWith('.ndjson')) {
+    format = 'jsonl'
+    markdown = jsonlToMarkdown(buffer.toString('utf8'), warnings)
+  } else if (lower.endsWith('.svg')) {
+    format = 'svg'
+    markdown = svgToMarkdown(buffer.toString('utf8'), warnings)
   } else if (lower.endsWith('.md') || lower.endsWith('.markdown')) {
     format = 'markdown'
     markdown = buffer.toString('utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim()
