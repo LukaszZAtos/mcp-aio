@@ -16,9 +16,9 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 462 |
-| Source lines scanned | 233969 |
-| `server.registerTool(` registrations | 276 |
+| Source files scanned | 464 |
+| Source lines scanned | 234932 |
+| `server.registerTool(` registrations | 281 |
 | `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |
 | Files importing `node:child_process` | 58 |
@@ -96,7 +96,7 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
 | plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:80,114` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:437` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/config.ts:473` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/config.ts:480` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/container-doctor.ts:65` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts:432` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:72,80,87` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -152,7 +152,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts:300` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `server.ts:2310` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `server.ts:2317` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:417,431,433,803` | node:vm context is used for the JavaScript sandbox. |
 | vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:757,767` | node:vm context is used for the JavaScript sandbox. |
 
@@ -174,15 +174,15 @@ written reason, and any unexempted finding fails `security:scan`.
 
 | Surface | Scanned | Blocking (unexempted) | Exempted | Warnings |
 | --- | ---: | ---: | ---: | ---: |
-| Tool descriptions and schemas | 392 | 0 | 3 | 0 |
+| Tool descriptions and schemas | 397 | 0 | 3 | 0 |
 | Skill texts | 7 | 0 | 0 | 0 |
 | Bridge-pinned tools | 0 | 0 | 0 | 0 |
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`, `embedded-url`, `absolute-path`, `tool-shadowing`.
 Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`). `tool-shadowing` includes homoglyph names, names that collide after case/separator folding, and names within one edit (or adjacent swap) of another tool.
 
-- Tool descriptions digest: `3b38524c95ec7f0a674b89c4a96f92d6692347f484c10bf61380b721f3777a10`
-- Skill texts digest: `3f800e884f3e2227562f6ead7f65379698e4220a6138116c63429d90851119ca`
+- Tool descriptions digest: `234418056a5c50f55d839662d85efb7ce2d619323e45a23547a4d2920d966fc9`
+- Skill texts digest: `295c4cfec308f936be4eaa5840d16e24f550117008e8bdc1d3ea9f1130ebdaa2`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface
 - Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)
