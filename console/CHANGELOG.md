@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Live cloud status checker (`status:`) and unified workspace doctor (`/api/code/doctor`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/status-check.ts` with SSRF-guarded (`fetchGuarded`) Atlassian Statuspage v2 lookups for 12 built-in aliases (`github`, `cloudflare`, `openai`, `anthropic`, `vercel`, `npm`, `discord`, `linear`, `supabase`, `datadog`, `netlify`, `sentry`) plus custom `https://` Statuspage URLs, dispatched via `research-feeds.ts` (`web_fetch` `status:` and `GET /api/web/intel?target=status:...`). Add `console/agent-env-mcp-server/src/lib/workspace-doctor.ts` aggregating project metrics, SBOM summary, env-key drift audit, config/CI validation, diagnostic toolchain detection and Compose discovery into a single 0–100 scored readiness report with actionable recommendations at authenticated `GET /api/code/doctor?path=.`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/status-and-doctor.test.ts`.
+
 ### Workspace config/CI security validator and JSONL/SVG document conversion (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/config-validate.ts` (read-only, zero subprocesses, zero deps) validating JSON (comment-aware for `tsconfig*.json` and `.vscode/*.json`), `package.json` hygiene (`*` wildcards, plain HTTP URLs, lifecycle scripts), `Dockerfile` security (unpinned `FROM`, `curl|wget | sh`, remote `ADD`, hardcoded secret `ENV`/`ARG`, missing `USER`) and GitHub Actions workflows (unpinned `@main`/`@master` actions, `permissions: write-all`, `pull_request_target` checkout risks, `github.event.*` script injection in `run:` blocks). Exposed via authenticated `GET /api/code/config-validate?path=.`. Extend `convertDocument()` (`console/agent-env-mcp-server/src/lib/document-convert.ts`) with `.jsonl`/`.ndjson` (Markdown tables for flat homogeneous objects) and `.svg` (`<title>`, `<desc>`, dimensions/`viewBox`, `<text>`/`<tspan>`). Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/config-validate-and-docs.test.ts`.

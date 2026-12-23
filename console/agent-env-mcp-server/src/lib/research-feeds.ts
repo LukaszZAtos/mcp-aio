@@ -13,6 +13,7 @@ import {
   type OpenApiSpecResult,
 } from './api-schema-inspect.js'
 import { lookupPackageRegistry, type PackageInfoResult } from './dep-audit.js'
+import { checkServiceStatus, type ServiceStatusResult } from './status-check.js'
 import { fetchGuarded, SsrfBlockedError, type SsrfOptions } from './ssrf.js'
 import { runWithSsrfLocalTest } from './ssrf-test-hook.js'
 
@@ -25,6 +26,7 @@ export type WebIntelMode =
   | 'graphql_schema'
   | 'openapi_spec'
   | 'package_info'
+  | 'service_status'
 
 export interface WebIntelOptions {
   timeoutMs: number
@@ -140,8 +142,9 @@ export type WebIntelResult =
   | GraphqlSchemaResult
   | OpenApiSpecResult
   | PackageInfoResult
+  | ServiceStatusResult
 
-const INTEL_PREFIX_RE = /^(rss|feed|sitemap|arxiv|wiki|cve|osv|graphql|openapi|pkg):/i
+const INTEL_PREFIX_RE = /^(rss|feed|sitemap|arxiv|wiki|cve|osv|graphql|openapi|pkg|status):/i
 const ARXIV_ID_RE = /^(\d{4}\.\d{4,5}(v\d+)?|[a-z-]+(\.[a-z-]+)?\/\d{7}(v\d+)?)$/i
 const VULN_ID_RE = /^[A-Za-z0-9_.-]{3,64}$/
 const MAX_FEED_BYTES = 2 * 1024 * 1024
@@ -538,7 +541,7 @@ export async function fetchWebIntel(target: string, options: WebIntelOptions): P
     return {
       ok: false,
       mode: 'unknown',
-      error: 'Unsupported web intel target. Use rss:, feed:, sitemap:, arxiv:, wiki:, cve:, osv:, graphql:, openapi: or pkg:.',
+      error: 'Unsupported web intel target. Use rss:, feed:, sitemap:, arxiv:, wiki:, cve:, osv:, graphql:, openapi:, pkg: or status:.',
     }
   }
   const scheme = match[1]!.toLowerCase()
@@ -550,5 +553,6 @@ export async function fetchWebIntel(target: string, options: WebIntelOptions): P
   if (scheme === 'graphql') return inspectGraphqlSchema(rest, options)
   if (scheme === 'openapi') return inspectOpenApiSpec(rest, options)
   if (scheme === 'pkg') return lookupPackageRegistry(rest, options)
+  if (scheme === 'status') return checkServiceStatus(rest, options)
   return fetchOsvVuln(rest, options)
 }
