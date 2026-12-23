@@ -256,7 +256,7 @@ The limit applies separately to skills and servers. Optional evidence follows
    on each change. Reject unexpected credentials, commands and metadata drift.
 4. A 13-case offline experiment saved 13.8% of JSON bytes by dropping match details. Keep the full schema for compatibility.
 5. Implemented optional discovery of visible bridge tools.
-6. Next, measure latency and call counts for partial inventory failures.
+6. Implemented bounded parallel skill inventory reads and partial failure tests.
 7. Compare skill outcomes by pinned revision on the same task set before promotion.
 
 References for the interface and evaluation method are the
@@ -277,3 +277,18 @@ Availability stays unknown. Only an explicit complete inventory can exclude
 a recommendation. Profile status `ok` indicates completed pagination, even if
 the current profile exposes no recognized tools. A denial, malformed page or
 cursor loop discards all hints and preserves local recommendations.
+
+#### Discovery during outages
+
+The skill lookup phase of `task_discover` and `skill_resolve` waits up to
+eight seconds for concurrent hub and pinned ECC inventory reads. The optional
+console lookup joins the same wait only for `skill_resolve(useConsole=true)`.
+Only that explicit option sends the task to the console. The separate opt-in
+profile scan and local ranking are outside this wait.
+
+Inspect `sources` for `timeout` or `busy`. A timed-out read can finish in the
+background under its network timeout. Its late result cannot change a returned
+report. Each provider has two slots per adapter process. If both are occupied,
+the adapter skips that provider for the current request and reports `busy`.
+Completed sources still contribute matches in the usual ranking order.
+A partial result cannot establish that an unmatched skill is absent.

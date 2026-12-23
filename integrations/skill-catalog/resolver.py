@@ -1,6 +1,9 @@
 """Read-only skill discovery. Task forwarding is an explicit per-call choice."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor, wait
+from http.client import HTTPException
+from threading import BoundedSemaphore
 import re
 import urllib.request as u
 from urllib.error import HTTPError
@@ -9,7 +12,7 @@ from urllib.parse import urlsplit
 import hub
 
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
-SOURCE_ERRORS = (OSError, RuntimeError, ValueError, TypeError, KeyError, IndexError, AttributeError)
+SOURCE_ERRORS = (HTTPException, OSError, RuntimeError, ValueError, TypeError, KeyError, IndexError, AttributeError)
 
 
 def _console_json(payload=None):
@@ -65,24 +68,55 @@ def installed():
     return names, "ok" if complete else "partial"
 
 
+# Bound both running and queued reads. A stalled provider cannot occupy
+# another provider's slots. Never enqueue task text for later retries.
+INVENTORY_WAIT = 8.0
+_SLOTS = {key: BoundedSemaphore(2) for key in ("hub", "ecc", "console")}
+_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="inventory")
+
+
+def _submit(source, fn, *args):
+    slot = _SLOTS[source]
+    if not slot.acquire(blocking=False):
+        return None
+    try:
+        job = _POOL.submit(fn, *args)
+    except RuntimeError:
+        slot.release()
+        raise
+    job.add_done_callback(lambda _: slot.release())
+    return job
+
+
 def collect(task, limit, use_console, ecc_names):
     status = {"console": "disabled"}
-    triggered = []
+    triggered, hub_names, external = [], set(), set()
+    jobs = {"hub": _submit("hub", installed),
+            "ecc": _submit("ecc", lambda: set(ecc_names()))}
     if use_console:
+        jobs["console"] = _submit("console", console_matches, task, limit)
+    done, _ = wait([job for job in jobs.values() if job is not None], timeout=INVENTORY_WAIT)
+    for source, job in jobs.items():
+        if job is None:
+            status[source] = "busy"
+            continue
+        if job not in done:
+            job.cancel()
+            status[source] = "timeout"
+            continue
         try:
-            triggered = console_matches(task, limit)
-            status["console"] = "ok"
+            value = job.result()
+            status[source] = "ok"
+            if source == "hub":
+                hub_names, status[source] = value
+            elif source == "ecc":
+                external = value
+            else:
+                triggered = value
         except HTTPError as exc:
-            status["console"] = "denied" if exc.code in (401, 403) else "unavailable"
+            status[source] = "denied" if exc.code in (401, 403) else "unavailable"
+        except TimeoutError:
+            status[source] = "timeout"
         except SOURCE_ERRORS:
-            status["console"] = "unavailable"
-    try:
-        hub_names, status["hub"] = installed()
-    except SOURCE_ERRORS:
-        hub_names, status["hub"] = set(), "unavailable"
-    try:
-        external = set(ecc_names())
-        status["ecc"] = "ok"
-    except SOURCE_ERRORS:
-        external, status["ecc"] = set(), "unavailable"
+            status[source] = "unavailable"
     return triggered, hub_names, external, status
