@@ -4273,6 +4273,31 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
   `console/CHANGELOG.md` entry under 0.1.72. Proof:
   `console/docs/proof/r232-t30-mcp-apps3.md`.
 
+### 57.2 Fourth wave: code health and security scan views (R477)
+
+- R477 adds two focused read-only views attached to existing read-only tools:
+  `ui://mcp-aio/code-health` on `code_health` and
+  `ui://mcp-aio/security-scan` on `secret_scan`. There are ten `ui://` resources
+  in total. No new MCP tool is registered (392 tools in 52 groups, 88 suites,
+  version 0.1.75); tool descriptions, schemas and the existing `_meta.ui`
+  mapping are unchanged.
+- `secret_scan` declares the global `_meta.ui.entrypoints` because it accepts
+  `{}`; `code_health` requires `action` and has no entrypoint. Both views render
+  only the tool result they receive and make no follow-up tool calls.
+- Safe fields only: the code health view shows action, scanned counts,
+  complexity threshold, warnings and findings (rule, kind, severity, file,
+  line, end line, symbol, metric and server-generated hint message); raw source
+  lines are never rendered. The security scan view shows source, target,
+  scanned counts, skip counts, warnings, findings (rule, kind, severity, file,
+  line, server-redacted match and likelyTestFixture), skipped files and
+  warnings; full secrets, raw text and file contents are never rendered.
+- `_meta.ui` is still stripped for hosts without MCP Apps and with
+  `AGENT_ENV_MCP_APPS=off`; the tools keep text and `structuredContent`.
+  The console resource table lists all ten resources; the two new views have
+  no admin preview cards. Product site sample cards and six-language copy
+  describe ten views. Docs: `console/docs/mcp-apps.md`; proof:
+  `console/docs/proof/r477-mcp-apps-code-health-security.md`.
+
 
 
 ## 58. Operator alerts, token/cost telemetry and budget forecast (R223, G4)

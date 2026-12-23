@@ -35,7 +35,7 @@ import {
 import { resolveInsideReal, toPosix, walk } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { languageForExtension, searchSymbolsInContent, type SymbolMatch } from '../lib/symbol-search.js'
-
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 const MAX_FILE_BYTES = 512 * 1024
 const MAX_FILES = 2_000
 const MAX_MATCHES = 200
@@ -619,7 +619,6 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
       }
     },
   )
-
   server.registerTool(
     'code_health',
     {
@@ -633,6 +632,7 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
       }),
       outputSchema: codeHealthOutputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      _meta: mcpAppsAttachedMeta('code_health'),
     },
     async (args) => {
       try {

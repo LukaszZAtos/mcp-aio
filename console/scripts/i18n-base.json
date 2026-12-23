@@ -7811,8 +7811,8 @@
   },
   {
     "key": "mcpApps.resourcesHint",
-    "pl": "Osiem zasobów ui:// z typem MIME text/html;profile=mcp-app; bez CDN, ze znacznikiem meta CSP, prefers-reduced-motion i przełącznikiem AGENT_ENV_MCP_APPS=off.",
-    "en": "Eight ui:// resources with MIME type text/html;profile=mcp-app; no CDN, a CSP meta tag, prefers-reduced-motion and the AGENT_ENV_MCP_APPS=off kill switch."
+    "pl": "Dziesięć zasobów ui:// z typem MIME text/html;profile=mcp-app; bez CDN, ze znacznikiem meta CSP, prefers-reduced-motion i przełącznikiem AGENT_ENV_MCP_APPS=off.",
+    "en": "Ten ui:// resources with MIME type text/html;profile=mcp-app; no CDN, a CSP meta tag, prefers-reduced-motion and the AGENT_ENV_MCP_APPS=off kill switch."
   },
   {
     "key": "mcpApps.toolCol",

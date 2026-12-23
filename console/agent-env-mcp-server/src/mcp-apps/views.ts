@@ -1267,3 +1267,181 @@ window.__mcpAppsRender = function (data) {
     render,
   })
 }
+
+export function codeHealthHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Action</div><div class="value" id="ch-action">-</div><div class="hint" id="ch-changed">all scanned files</div></div>
+    <div class="card"><div class="label">Findings</div><div class="value" id="ch-count">-</div><div class="hint" id="ch-truncated">static hints only</div></div>
+    <div class="card"><div class="label">Files scanned</div><div class="value" id="ch-files">-</div><div class="hint" id="ch-threshold">source files</div></div>
+    <div class="card"><div class="label">Lines scanned</div><div class="value" id="ch-lines">-</div><div class="hint" id="ch-bytes">all source lines</div></div>
+  </div>
+  <section class="panel">
+    <h2>Code health hints</h2>
+    <p class="muted">Read-only static hints; not a compiler or runtime proof. File paths, line numbers, symbols, metrics and messages only. Raw source lines are never shown.</p>
+    <p id="ch-warnings" class="notice" role="status" hidden></p>
+    <div id="ch-list" class="empty">Waiting for the tool result…</div>
+  </section>`
+  const render = `
+function codeHealthTable(api, rows, headers, targetId, emptyText, width) {
+  var target = document.getElementById(targetId);
+  if (!target) return;
+  if (!rows || rows.length === 0) {
+    target.className = 'empty';
+    target.textContent = emptyText;
+    return;
+  }
+  var head = headers.map(function (h) { return '<th>' + api.esc(h) + '</th>'; }).join('');
+  target.className = '';
+  target.innerHTML = '<div class="scroll" tabindex="0" role="region" aria-label="' + api.esc(emptyText) + '"><table style="min-width:' + (width || 48) + 'rem"><thead><tr>' + head + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+}
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  var esc = api.esc;
+  data = data && typeof data === 'object' ? data : {};
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt || new Date().toISOString());
+  var findings = Array.isArray(data.findings) ? data.findings : [];
+  var action = data.action ? String(data.action).replace(/_/g, ' ') : '-';
+  document.getElementById('ch-action').textContent = action;
+  document.getElementById('ch-changed').textContent = data.changedSince ? 'since ' + String(data.changedSince) : 'all scanned files';
+  var count = data.counts && typeof data.counts.findings === 'number' ? data.counts.findings : findings.length;
+  document.getElementById('ch-count').textContent = api.fmtNum(count);
+  document.getElementById('ch-truncated').textContent = data.truncated === true ? 'truncated result' : 'static hints only';
+  document.getElementById('ch-files').textContent = typeof data.filesScanned === 'number' ? api.fmtNum(data.filesScanned) : '-';
+  document.getElementById('ch-threshold').textContent = typeof data.complexityThreshold === 'number' ? 'complexity threshold ' + data.complexityThreshold : 'source files';
+  document.getElementById('ch-lines').textContent = typeof data.linesScanned === 'number' ? api.fmtNum(data.linesScanned) : '-';
+  document.getElementById('ch-bytes').textContent = typeof data.bytesScanned === 'number' ? api.fmtNum(data.bytesScanned) + ' bytes' : 'all source lines';
+  var warnings = Array.isArray(data.warnings) ? data.warnings : [];
+  var warnEl = document.getElementById('ch-warnings');
+  if (warnEl) {
+    if (warnings.length > 0) {
+      warnEl.hidden = false;
+      warnEl.textContent = 'Warnings: ' + warnings.map(function (w) { return String(w); }).join('; ');
+    } else {
+      warnEl.hidden = true;
+      warnEl.textContent = '';
+    }
+  }
+  var rows = findings.map(function (f) {
+    if (!f || typeof f !== 'object') f = {};
+    var severity = String(f.severity || 'low');
+    var pill = severity === 'high' ? 'fail' : (severity === 'medium' ? 'warn' : 'ok');
+    var line = typeof f.line === 'number' ? String(f.line) : '-';
+    var endLine = typeof f.endLine === 'number' && f.endLine !== f.line ? '-' + f.endLine : '';
+    var metric = typeof f.metric === 'number' ? String(f.metric) : '-';
+    return '<tr><td><span class="pill ' + pill + '">' + esc(severity) + '</span></td>' +
+      '<td>' + esc(f.rule || '-') + '</td>' +
+      '<td>' + esc(f.kind || '-') + '</td>' +
+      '<td>' + esc(f.file || '-') + ':' + esc(line) + esc(endLine) + '</td>' +
+      '<td>' + esc(f.symbol || '-') + '</td>' +
+      '<td class="num">' + esc(metric) + '</td>' +
+      '<td>' + esc(f.message || '-') + '</td></tr>';
+  });
+  codeHealthTable(api, rows, ['Severity', 'Rule', 'Kind', 'File', 'Line', 'Symbol', 'Metric', 'Hint'], 'ch-list', 'No static code health hints in the scanned files.', 50);
+};
+`
+  return shell({
+    title: 'MCP-AIO · Code health hints',
+    subtitle: 'read-only static dead code, duplication, cycles and complexity hints',
+    body,
+    render,
+  })
+}
+
+export function securityScanHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Status</div><div class="value" id="ss-status">-</div><div class="hint" id="ss-source">scan source</div></div>
+    <div class="card"><div class="label">Findings</div><div class="value" id="ss-count">-</div><div class="hint" id="ss-truncated">redacted matches only</div></div>
+    <div class="card"><div class="label">Files scanned</div><div class="value" id="ss-files">-</div><div class="hint" id="ss-lines">scanned files</div></div>
+    <div class="card"><div class="label">Bytes scanned</div><div class="value" id="ss-bytes">-</div><div class="hint" id="ss-skipped-count">skipped files</div></div>
+  </div>
+  <section class="panel">
+    <h2>Security scan findings</h2>
+    <p class="muted">Read-only local static rules for common credential formats. Findings show rule, severity, location and the server-redacted match only; full secrets, raw text and file contents are never shown.</p>
+    <p id="ss-meta" class="muted">Waiting for the tool result…</p>
+    <div id="ss-list" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>Skipped files and warnings</h2>
+    <p id="ss-warnings" class="notice" role="status" hidden></p>
+    <div id="ss-skipped" class="empty">Waiting for the tool result…</div>
+  </section>`
+  const render = `
+function securityScanTable(api, rows, headers, targetId, emptyText, width) {
+  var target = document.getElementById(targetId);
+  if (!target) return;
+  if (!rows || rows.length === 0) {
+    target.className = 'empty';
+    target.textContent = emptyText;
+    return;
+  }
+  var head = headers.map(function (h) { return '<th>' + api.esc(h) + '</th>'; }).join('');
+  target.className = '';
+  target.innerHTML = '<div class="scroll" tabindex="0" role="region" aria-label="' + api.esc(emptyText) + '"><table style="min-width:' + (width || 44) + 'rem"><thead><tr>' + head + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+}
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  var esc = api.esc;
+  data = data && typeof data === 'object' ? data : {};
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt || new Date().toISOString());
+  var findings = Array.isArray(data.findings) ? data.findings : [];
+  var skipped = Array.isArray(data.skippedFiles) ? data.skippedFiles : [];
+  var warnings = Array.isArray(data.warnings) ? data.warnings : [];
+  var count = data.counts && typeof data.counts.findings === 'number' ? data.counts.findings : findings.length;
+  document.getElementById('ss-status').textContent = typeof data.clean === 'boolean' ? (data.clean ? 'clean' : 'findings') : '-';
+  document.getElementById('ss-source').textContent = data.source ? String(data.source) + (data.staged === true ? ' (staged)' : '') : 'scan source';
+  document.getElementById('ss-count').textContent = api.fmtNum(count);
+  document.getElementById('ss-truncated').textContent = data.truncated === true ? 'truncated result' : 'redacted matches only';
+  document.getElementById('ss-files').textContent = typeof data.scannedFiles === 'number' ? api.fmtNum(data.scannedFiles) : '-';
+  document.getElementById('ss-lines').textContent = typeof data.scannedLines === 'number' ? api.fmtNum(data.scannedLines) + ' lines' : 'scanned files';
+  document.getElementById('ss-bytes').textContent = typeof data.bytesScanned === 'number' ? api.fmtNum(data.bytesScanned) : '-';
+  document.getElementById('ss-skipped-count').textContent = api.fmtNum(skipped.length) + (skipped.length === 1 ? ' skipped file' : ' skipped files');
+  var meta = document.getElementById('ss-meta');
+  if (meta) {
+    var parts = [];
+    if (data.targetKind) parts.push('target ' + String(data.targetKind));
+    if (data.path) parts.push('path ' + String(data.path));
+    if (data.scope) parts.push('scope ' + String(data.scope));
+    if (typeof data.maxFindings === 'number') parts.push('max findings ' + data.maxFindings);
+    meta.textContent = parts.length > 0 ? parts.join(' · ') : 'No target metadata.';
+  }
+  var warnEl = document.getElementById('ss-warnings');
+  if (warnEl) {
+    if (warnings.length > 0) {
+      warnEl.hidden = false;
+      warnEl.textContent = 'Warnings: ' + warnings.map(function (w) { return String(w); }).join('; ');
+    } else {
+      warnEl.hidden = true;
+      warnEl.textContent = '';
+    }
+  }
+  var rows = findings.map(function (f) {
+    if (!f || typeof f !== 'object') f = {};
+    var severity = String(f.severity || 'medium');
+    var pill = severity === 'high' ? 'fail' : 'warn';
+    var file = f.file ? String(f.file) : (data.source === 'text' ? 'inline text' : '-');
+    var line = typeof f.line === 'number' ? ':' + f.line : '';
+    var match = f.redactedMatch ? String(f.redactedMatch) : '-';
+    return '<tr><td><span class="pill ' + pill + '">' + esc(severity) + '</span></td>' +
+      '<td>' + esc(f.rule || '-') + '</td>' +
+      '<td>' + esc(f.kind || '-') + '</td>' +
+      '<td>' + esc(file + line) + '</td>' +
+      '<td>' + esc(match) + '</td>' +
+      '<td>' + (f.likelyTestFixture === true ? 'yes' : 'no') + '</td></tr>';
+  });
+  securityScanTable(api, rows, ['Severity', 'Rule', 'Kind', 'Location', 'Redacted match', 'Test fixture'], 'ss-list', 'No potential credentials in the scanned input.', 48);
+  var skippedRows = skipped.map(function (s) {
+    if (!s || typeof s !== 'object') s = {};
+    return '<tr><td>' + esc(s.path || '-') + '</td><td>' + esc(s.reason || '-') + '</td></tr>';
+  });
+  securityScanTable(api, skippedRows, ['Path', 'Reason'], 'ss-skipped', 'No skipped files.', 38);
+};
+`
+  return shell({
+    title: 'MCP-AIO · Security scan',
+    subtitle: 'read-only secret scan with redacted matches and skipped files',
+    body,
+    render,
+  })
+}

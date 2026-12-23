@@ -1,9 +1,11 @@
 import {
   approvalsTasksHtml as renderApprovalsTasksHtml,
   budgetHtml as renderBudgetHtml,
+  codeHealthHtml as renderCodeHealthHtml,
   diffHtml as renderDiffHtml,
   memoryExplorerHtml as renderMemoryExplorerHtml,
   oobApprovalsHtml as renderOobApprovalsHtml,
+  securityScanHtml as renderSecurityScanHtml,
   serverStatusHtml,
   testInspectorHtml as renderTestInspectorHtml,
   tokenBudgetHtml as renderTokenBudgetHtml,
@@ -12,8 +14,10 @@ import {
   SAMPLE_APPROVALS,
   SAMPLE_APPROVALS_TASKS,
   SAMPLE_BUDGET,
+  SAMPLE_CODE_HEALTH,
   SAMPLE_DIFF,
   SAMPLE_MEMORY_EXPLORER,
+  SAMPLE_SECURITY_SCAN,
   SAMPLE_STATUS,
   SAMPLE_TEST_INSPECTOR,
   SAMPLE_TOKEN_BUDGET,
@@ -43,6 +47,8 @@ export type McpApp = {
     | 'approvalsTasks'
     | 'memoryExplorer'
     | 'testInspector'
+    | 'codeHealth'
+    | 'secretScan'
   tool: string
   uri: string
   html: string
@@ -123,5 +129,23 @@ export const MCP_APPS: McpApp[] = [
     data: SAMPLE_TEST_INSPECTOR,
     height: 780,
     heightWide: 720,
+  },
+  {
+    id: 'codeHealth',
+    tool: 'code_health',
+    uri: 'ui://mcp-aio/code-health',
+    html: embedInMain(renderCodeHealthHtml()),
+    data: SAMPLE_CODE_HEALTH,
+    height: 620,
+    heightWide: 580,
+  },
+  {
+    id: 'secretScan',
+    tool: 'secret_scan',
+    uri: 'ui://mcp-aio/security-scan',
+    html: embedInMain(renderSecurityScanHtml()),
+    data: SAMPLE_SECURITY_SCAN,
+    height: 760,
+    heightWide: 700,
   },
 ]

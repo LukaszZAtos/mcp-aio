@@ -1035,10 +1035,10 @@ export const lazyDe: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Der Server, der in Ihrem Client zeichnet',
-    sub: 'Drei schreibgeschützte MCP-Apps-Werkzeuge und acht Ansichten: Serverstatus mit ausstehenden OOB-Genehmigungen, Diff, Budgets, Tokenkosten, Genehmigungen, Genehmigungen und Aufgaben, Speicher- und Wissensexplorer sowie Test- und Sandbox-Inspektor.',
-    heading: 'Schreibgeschützte Werkzeuge, acht Ansichten',
-    intro: 'Ein MCP-Apps-Host muss die Erweiterung `text/html;profile=mcp-app` unter `io.modelcontextprotocol/ui` in seinen Fähigkeiten deklarieren; dann listen die Werkzeuge `mcp_apps_*` und bestehende schreibgeschützte Werkzeuge Ressourcen `ui://mcp-aio/...`, die der Client in einem sandboxed Frame rendert. Die Ansichten für Tokenkosten und OOB-Genehmigungen zeigen ihre Daten nur Administratoren (Zeiträume day/week/month, Token- und USD-Limits, warningPct, lineare Prognose; OOB-Entscheidungen ohne Argumente und Geheimnisse). Board, Explorer und Inspektor hängen an bestehenden schreibgeschützten Werkzeugen und zeigen nur sichere Felder: keine Argumente, Geheimnisse, Rohwerte, Ausgaben oder Fehlermeldungen. Ein Host, der die Erweiterung nicht deklariert, erhält dieselben Werkzeuge und strukturierten Daten als reinen Text, das ist der Rückfall. Setzen Sie `AGENT_ENV_MCP_APPS=off` auf dem Server, um jede Ansicht für alle Hosts zu entfernen; die Werkzeuge bleiben registriert und funktionieren weiter.',
-    listNote: 'Alle acht laden keine externen Ressourcen: nur Inline-CSS und -JS, mit einem CSP-Meta-Tag, das default-src auf none und für Bilder, Verbindungen, Frames, Objekte, Basis-URI, Formulare, Schriften und Medien explizit none setzt, sowie Regeln für reduzierte Bewegung. Nachrichten werden nur von window.parent angenommen, der Host-Origin wird bei der ersten Elternnachricht festgelegt, und eigenständige Vorschauen ignorieren Nachrichten; Antworten gehen nur an window.parent und zielen nach dem ersten Handshake auf den festgelegten Origin (R252).',
+    sub: 'Drei schreibgeschützte MCP-Apps-Werkzeuge und zehn Ansichten: Serverstatus mit ausstehenden OOB-Genehmigungen, Diff, Budgets, Tokenkosten, Genehmigungen, Genehmigungen und Aufgaben, Speicher- und Wissensexplorer, Test- und Sandbox-Inspektor, Code-Health-Hinweise und Security-Scan.',
+    heading: 'Schreibgeschützte Werkzeuge, zehn Ansichten',
+    intro: 'Ein MCP-Apps-Host muss die Erweiterung `text/html;profile=mcp-app` unter `io.modelcontextprotocol/ui` in seinen Fähigkeiten deklarieren; dann listen die Werkzeuge `mcp_apps_*` und bestehende schreibgeschützte Werkzeuge Ressourcen `ui://mcp-aio/...`, die der Client in einem sandboxed Frame rendert. Die Ansichten für Tokenkosten und OOB-Genehmigungen zeigen ihre Daten nur Administratoren (Zeiträume day/week/month, Token- und USD-Limits, warningPct, lineare Prognose; OOB-Entscheidungen ohne Argumente und Geheimnisse). Board, Explorer, Inspektor, Code-Health und Security-Scan hängen an bestehenden schreibgeschützten Werkzeugen und zeigen nur sichere Felder: keine Argumente, Geheimnisse, Rohwerte, Quellzeilen, Dateiinhalte, Ausgaben oder Fehlermeldungen. Ein Host, der die Erweiterung nicht deklariert, erhält dieselben Werkzeuge und strukturierten Daten als reinen Text, das ist der Rückfall. Setzen Sie `AGENT_ENV_MCP_APPS=off` auf dem Server, um jede Ansicht für alle Hosts zu entfernen; die Werkzeuge bleiben registriert und funktionieren weiter.',
+    listNote: 'Alle zehn laden keine externen Ressourcen: nur Inline-CSS und -JS, mit einem CSP-Meta-Tag, das default-src auf none und für Bilder, Verbindungen, Frames, Objekte, Basis-URI, Formulare, Schriften und Medien explizit none setzt, sowie Regeln für reduzierte Bewegung. Nachrichten werden nur von window.parent angenommen, der Host-Origin wird bei der ersten Elternnachricht festgelegt, und eigenständige Vorschauen ignorieren Nachrichten; Antworten gehen nur an window.parent und zielen nach dem ersten Handshake auf den festgelegten Origin (R252).',
     sampleData: 'Beispieldaten',
     swipe: 'seitlich wischen für die ganze Ansicht',
     items: {
@@ -1074,11 +1074,19 @@ export const lazyDe: LazyCopy = {
         title: 'Beispielansicht des Test- und Sandbox-Inspektors von MCP-AIO',
         caption: 'Schreibgeschützt: Ergebnis des letzten Testlaufs (Kennung, Zähler, Fehlernamen und -orte) sowie Sandbox-Zellen und -Ausführungen (Status, Exit-Code, Dauer); ohne Meldungen, Ausgabeenden, Argumente, stdout und stderr. Beispieldaten: ein sicherer Testlauf und eine Sandbox-Ausführung.',
       },
+      codeHealth: {
+        title: 'Beispielansicht der Code-Health-Hinweise von MCP-AIO',
+        caption: 'Statische Hinweise zu totem Code, Duplikaten, Zyklen und Komplexität (Regel, Schweregrad, Datei und Zeile, Symbol, Metrik und Meldung); ohne rohe Quellzeilen. Beispieldaten: ein sicherer Bericht statischer Hinweise.',
+      },
+      secretScan: {
+        title: 'Beispielansicht des Security-Scans von MCP-AIO',
+        caption: 'Schreibgeschützte Secret-Scan-Befunde mit vom Server redigierten Treffern, Schweregrad, Regel, Position und Test-Fixture-Kennzeichen; vollständige Geheimnisse und Dateiinhalte werden nie angezeigt. Beispieldaten: ein sicherer redigierter Befund.',
+      },
     },
     sourceSample: 'Beispieldaten · exaktes Ansicht-HTML aus',
     sourceAnd: 'und',
     sourceDocs: 'Docs',
-    date: '18. Dez. 2026',
+    date: '23. Dez. 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },

@@ -13,7 +13,7 @@ returns the same text block and `structuredContent` on every host, with or
 without MCP Apps support. The extension only decides whether `tools/list` also
 carries `_meta.ui`.
 
-Sources checked on 19 December 2026:
+Sources checked on 23 December 2026:
 
 - <https://modelcontextprotocol.io/docs/extensions/apps>
 - <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx>
@@ -39,7 +39,9 @@ over the same three existing tools — no new MCP tool is registered. R232 adds 
 third wave of **three focused views** attached to existing read-only tools
 (`task_list`, `knowledge_context`, `memory_list`, `skill_list`,
 `knowledge_vault_list`, `rag_collections`, `test_failures`, `sandbox_list`), for
-**eight `ui://` views** in total. No new MCP tool is registered, so the tool
+eight views. R477 adds a fourth wave of **two focused views** attached to
+existing read-only tools (`code_health` and `secret_scan`), for
+**ten `ui://` views** in total. No new MCP tool is registered, so the tool
 count does not change in this round.
 
 | Tool | View resource (`ui://`) | What it returns |
@@ -52,6 +54,8 @@ count does not change in this round.
 | `task_list` (reads pending approvals through `mcp_apps_status`) | `ui://mcp-aio/approvals-tasks` | Read-only approvals and tasks board: shared tasks (`id`, `title`, `status`, counts) and pending OOB approvals with safe fields only; no arguments, digests, secrets or task notes |
 | `knowledge_context`, `memory_list`, `skill_list`, `knowledge_vault_list`, `rag_collections` | `ui://mcp-aio/memory-explorer` | Read-only memory and knowledge explorer: memory keys, tags, score and timestamps, skills (name, slug, version, description), reflections (title, severity, verification, evidence count), knowledge vault entries, RAG collection counts and graph edges (endpoints, relation, weight); no memory values, excerpts, raw content or edge notes |
 | `test_failures`, `sandbox_list` | `ui://mcp-aio/test-inspector` | Read-only test and sandbox inspector: last test run id, runner, exit code, counts, failure names/suites/locations and duration; sandbox cells (id, name, profile, mode) and executions (id, sandbox, status, exit code, duration, time). Failure messages, output tails, arguments, stdout, stderr and return values are never rendered |
+| `code_health` | `ui://mcp-aio/code-health` | Read-only static code health hints: action, changed ref, files/lines/bytes scanned, complexity threshold, truncation, warnings and findings (rule, kind, severity, file, line, end line, symbol, metric, message). Raw source lines are never rendered |
+| `secret_scan` | `ui://mcp-aio/security-scan` | Read-only secret scan: source, target kind, path, scope, staged state, max findings, scanned files/lines/bytes, clean/truncated state, findings (rule, kind, severity, file, line, server-redacted match, likelyTestFixture), skipped files and warnings. Full secrets, raw text and file contents are never rendered |
 
 The existing tool-to-resource mapping in `_meta.ui.resourceUri` is unchanged
 (`mcp_apps_status` → `server-status`, `mcp_apps_diff` → `diff`,
@@ -69,6 +73,13 @@ existing read-only `mcp_apps_status` tool when the host opens it from
 `task_list`; the `test-inspector` view loads the missing test run or sandbox
 list through the existing read-only `test_failures` / `sandbox_list` tool. Both
 render only the safe fields of the structured results.
+
+R477 attaches `_meta.ui.resourceUri` to `code_health` and `secret_scan` in the
+same way, without changing their descriptions, input schemas or output schemas.
+`secret_scan` also declares the global `_meta.ui.entrypoints` entry because its
+`inputSchema` accepts `{}`; `code_health` has no entrypoint because `action` is
+required. Both views render the tool result they receive and make no
+follow-up tool calls.
 
 Each view HTML is one self-contained document per resource. It loads no CDN, no
 external font, image or script, and its palette is the console palette (phosphor
@@ -95,6 +106,10 @@ Token budget data and OOB approval data are admin-only:
   side, and sandbox executions include `args`, `stdout`, `stderr` and
   `returnValue`, but the views do not read or display those fields. The test
   inspector omits failure `message` and `outputTail` too.
+- R477 views keep the same rule: the code health view renders file paths,
+  symbols, metrics and server-generated hint text only (never raw source
+  lines), and the security scan view renders only the server-redacted match
+  (never full secrets, raw text or file contents).
 -   `mcp_apps_status` accepts two optional inputs for decisions:
   `approvalId` and `decision` (`approved` or `rejected`). A decision requires an
   admin caller, a non-read-only server and OOB approvals enabled; it is applied
@@ -133,7 +148,7 @@ The guard covers every marker that exposes a tool to a UI host:
   `ui/*` key;
 - tools registered for the app only (`visibility` includes `app` and not
   `model`);
-- the known MCP Apps tool map (`mcp_apps_*` and the eight attached read-only
+- the known MCP Apps tool map (`mcp_apps_*` and the ten attached read-only
   tools) when a lazy or cached registration drops `_meta`.
 
 A call is in an App/UI context when either the request carries the host-attested
@@ -183,7 +198,7 @@ version**. The existing view tests in `console/tests/mcp-apps.test.ts` assert
 that every `ui://` HTML/JS document has no download attribute, `allow-downloads`,
 Blob or object URL, `download` action, `window.open`, `location` navigation,
 `<a href>` or `data:text/html` link, and no network API or external origin.
-Those checks run over all eight views and fail if a view adds one.
+Those checks run over all ten views and fail if a view adds one.
 
 ## App-only tools (R409 / T132)
 
@@ -319,7 +334,7 @@ No second elicitation mechanism exists.
    ```
 
    The server answers `tools/list` with `_meta.ui.resourceUri` (and
-   `visibility: ["model", "app"]`) on the three MCP Apps tools and the eight
+   `visibility: ["model", "app"]`) on the three MCP Apps tools and the ten
    attached read-only tools only for such a host. The
    `/mcp` endpoint reads the capability from `params._meta` for a modern request
    and from `params.capabilities` for a 2025 `initialize`; stdio reads the
@@ -330,9 +345,9 @@ No second elicitation mechanism exists.
 2. **Prefetch / discovery.** The host may read the `ui://` resources from
    `resources/list` (they carry `mimeType: "text/html;profile=mcp-app"` and the
    same `_meta.ui` as the read result) or use the URI from the tool definition
-   directly. All eight resources are listed.
+   directly. All ten resources are listed.
 
-3. **Resource fetch.** `resources/read` for one of the eight URIs returns one
+3. **Resource fetch.** `resources/read` for one of the ten URIs returns one
    content item with `mimeType: "text/html;profile=mcp-app"`, the HTML in `text`
    and `_meta.ui` with `prefersBorder: true`, `availableDisplayModes:
    ["inline", "fullscreen"]` and `preferredDisplayMode: "inline"` (see Display
@@ -416,7 +431,7 @@ Sources checked on 21 December 2026:
 - draft specification (View State Persistence and Entrypoints):
   <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx>
 
-**View state is opt-in per host.** The eight views keep their small UI state
+**View state is opt-in per host.** The ten views keep their small UI state
 (vertical scroll position) in a versioned JSON object
 `{ "version": 1, "scrollY": <number> }`. A view only saves it through
 `ui/set-view-state` when the `ui/initialize` result advertises
@@ -439,12 +454,12 @@ tool or host row is added.
 
 **Tool entrypoints are declared only where real.** `_meta.ui.entrypoints` is a
 list of typed objects; this server declares `[{ "type": "global" }]` on the
-nine tools whose view opens with `{}` and whose `inputSchema` has no required
+ten tools whose view opens with `{}` and whose `inputSchema` has no required
 property: `mcp_apps_status`, `mcp_apps_budget`, `task_list`, `memory_list`,
-`skill_list`, `knowledge_vault_list`, `rag_collections`, `test_failures` and
-`sandbox_list`. `mcp_apps_diff` (requires `path`) and `knowledge_context`
-(requires `query`) get no entrypoint because a host's `{}` open call would
-fail. The list lives in `MCP_APPS_TOOL_ENTRYPOINTS` in
+`skill_list`, `knowledge_vault_list`, `rag_collections`, `test_failures`,
+`sandbox_list` and `secret_scan`. `mcp_apps_diff` (requires `path`),
+`knowledge_context` (requires `query`) and `code_health` (requires `action`)
+get no entrypoint because a host's `{}` open call would fail. The list lives in `MCP_APPS_TOOL_ENTRYPOINTS` in
 `console/agent-env-mcp-server/src/mcp-apps/spec.ts`. `installMcpAppsToolMeta`
 strips `_meta.ui` (including entrypoints) for hosts without MCP Apps and for
 `AGENT_ENV_MCP_APPS=off`, so those hosts see identical `tools/list` bytes.
@@ -458,8 +473,10 @@ the exact view generators from
 `console/agent-env-mcp-server/src/mcp-apps/views.ts`, the per-token budget
 table with forecast from `GET /api/token-budgets`, the pending OOB approvals
 table from `GET /api/consents/oob?all=1` with Approve and Reject actions
-(`POST /api/consents/oob/:id/decide`), and all eight registered `ui://`
-resources with their attached tools.
+(`POST /api/consents/oob/:id/decide`), and all ten registered `ui://`
+resources with their attached tools. The R477 `code-health` and `security-scan`
+resources appear in the registered resources table with their tools; they have
+no admin preview cards because there is no admin data route for them.
 
 The R232 cards post reduced safe payloads built from `GET /api/tasks`,
 `GET /api/memory`, `GET /api/skills`, `GET /api/knowledge-vault`, `GET /api/rag`
@@ -529,11 +546,11 @@ classes and name that advisory in the test comment.
   `approvalId` + `decision` inputs; in an App/UI context the R302 read-only
   guard refuses that side effect with `UI_HOST_READ_ONLY`, and all other views
   and attached tools are read-only. The guard also refuses every non-read-only
-  tool in a marked App/UI context or an app-only tool. All eight view documents
+  tool in a marked App/UI context or an app-only tool. All ten view documents
   carry no download, navigation, external link or network action.
 - **Off switch still removes the UI.** `AGENT_ENV_MCP_APPS=off` (and `0`,
   `false`, `disabled`) strips `_meta.ui` from every tool in `tools/list`,
-  including the R232 attached read-only tools, while the tools keep answering
+  including the R232 and R477 attached read-only tools, while the tools keep answering
   text plus `structuredContent`. Removing the variable restores `_meta.ui` for
   capable hosts only.
 
@@ -542,15 +559,17 @@ classes and name that advisory in the test comment.
 `console/tests/mcp-apps.test.ts` boots the console against a temporary home and
 checks through `/mcp`:
 
-- no MCP Apps capability: the three MCP Apps tools and all eight attached
+- no MCP Apps capability: the three MCP Apps tools and all ten attached
   read-only tools have no `_meta.ui`, and each returns text plus
   `structuredContent` (status, diff, budget, tasks, memory, skills, knowledge
-  context, knowledge vault, RAG collections, test failures, sandbox list);
+  context, knowledge vault, RAG collections, test failures, sandbox list, code
+  health and secret scan);
 - declared capability: each tool carries its `_meta.ui.resourceUri` and
   visibility (including the R232 attachments for `task_list`,
   `knowledge_context`, `memory_list`, `skill_list`, `knowledge_vault_list`,
-  `rag_collections`, `test_failures` and `sandbox_list`);
-- `resources/list` and `resources/read` for all eight `ui://` resources: right
+  `rag_collections`, `test_failures` and `sandbox_list`, and the R477
+  attachments for `code_health` and `secret_scan`);
+- `resources/list` and `resources/read` for all ten `ui://` resources: right
   `mimeType`, HTML5 document, self-contained (no `http://` / `https://`), CSP
   meta tag, `prefers-reduced-motion`, `ui/initialize`,
   `ui/notifications/initialized` and `ui/notifications/tool-result`,
@@ -569,7 +588,7 @@ checks through `/mcp`:
 - `AGENT_ENV_MCP_APPS=off`: no `_meta.ui` even for a capable host; every
   attached tool loses `_meta.ui`, the tools still answer text plus
   `structuredContent`, and the UI returns after the variable is removed.
-- R252 / T51 regression (GHSA-5j2v-2w22-xrm3): for all eight views, a third-party
+- R252 / T51 regression (GHSA-5j2v-2w22-xrm3): for all ten views, a third-party
   frame/document cannot complete the handshake, render, change the theme or
   relay a tool call; `postMessage` rejects wrong source, pinned-origin mismatch
   and wrong JSON-RPC shape; `_meta.ui.csp` and the CSP meta tag permit only
@@ -585,7 +604,7 @@ checks through `/mcp`:
   approval id, and the refused write leaves no stored memory row; an OOB
   approval decision through `mcp_apps_status` in an App context is refused and
   the row stays pending; the same write and decision without an App context
-  still pass; all eight views pass the static no-download/no-navigation checks.
+  still pass; all ten views pass the static no-download/no-navigation checks.
 - R409 / T132 app-only path: every existing tool keeps visibility
   `["model", "app"]` (382 model-visible tools); a synthetic app-only helper
   with `_meta.ui.visibility: ["app"]` is absent from the model-facing
@@ -595,7 +614,7 @@ checks through `/mcp`:
   after the rule is allowed and is recorded in the trace/audit log; a write
   app-only tool stays refused with `UI_HOST_READ_ONLY`; malformed visibility
   fails closed.
-- R427 / T155 view state and entrypoints: all eight views save
+- R427 / T155 view state and entrypoints: all ten views save
   `{ version: 1, scrollY }` with `ui/set-view-state` after a scroll only when
   `hostCapabilities.viewState` is advertised, restore it from
   `hostContext.viewState` and reapply it after render; a read-only host state
@@ -603,8 +622,8 @@ checks through `/mcp`:
   foreign-version state is ignored and the view still renders; a host without
   view-state support gets no request, no error and normal rendering; every
   `_meta.ui.entrypoints` entry matches a real tool callable with `{}`
-  (`mcp_apps_diff` and `knowledge_context` stay without one), and the off
-  switch strips entrypoints.
+  (`mcp_apps_diff`, `knowledge_context` and `code_health` stay without one),
+  and the off switch strips entrypoints.
 
 Run it from `console/`:
 

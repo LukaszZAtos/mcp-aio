@@ -127,6 +127,7 @@ const EXPECTED_TOOL_ENTRYPOINTS: Record<string, Array<{ type: string }>> = {
   rag_collections: [{ type: 'global' }],
   test_failures: [{ type: 'global' }],
   sandbox_list: [{ type: 'global' }],
+  secret_scan: [{ type: 'global' }],
 }
 
 const FOCUSED_RESOURCE_CHECKS = [
@@ -135,12 +136,16 @@ const FOCUSED_RESOURCE_CHECKS = [
   [MCP_APPS_RESOURCES.approvalsTasks, 'Shared tasks'],
   [MCP_APPS_RESOURCES.memoryExplorer, 'Memory and knowledge explorer'],
   [MCP_APPS_RESOURCES.testInspector, 'Test and sandbox inspector'],
+  [MCP_APPS_RESOURCES.codeHealth, 'Code health hints'],
+  [MCP_APPS_RESOURCES.securityScan, 'Security scan findings'],
 ] as const
 
 const R232_SAFE_FIELD_ASSERTIONS: Record<string, string[]> = {
   [MCP_APPS_RESOURCES.approvalsTasks]: ['"args"', 'secret_marker', '.note'],
   [MCP_APPS_RESOURCES.memoryExplorer]: ['.excerpt', 'm.content', 'item.content', 'm.value', 'item.value'],
   [MCP_APPS_RESOURCES.testInspector]: ['.outputTail', '.stdout', '.stderr', '.args', '.returnValue', 'f.message', 'e.message', 'f.output', 'e.output'],
+  [MCP_APPS_RESOURCES.codeHealth]: ['.rawSource', '.sourceText', 'f.content', 'f.snippet'],
+  [MCP_APPS_RESOURCES.securityScan]: ['.rawMatch', 'f.text', 'f.content', 'f.secret'],
 }
 
 function homeConfig(home: string, workspaceDir: string = consoleRoot): Config {
@@ -773,6 +778,8 @@ async function main(): Promise<void> {
         ['rag_collections', {}],
         ['test_failures', {}],
         ['sandbox_list', {}],
+        ['code_health', { action: 'dead_code' }],
+        ['secret_scan', { text: 'no credentials in this fixture' }],
       ] as const) {
         const res = await callTool(name, args, capabilities)
         assert.equal(res.status, 200, `${name} must answer 200`)
@@ -1291,7 +1298,7 @@ async function main(): Promise<void> {
     // JSON-RPC to any document loaded in the widget iframe). Every relay, CSP,
     // cross-origin and postMessage case below has a negative and a positive
     // assertion. D17: the views stay read-only; no write action is added here.
-    assert.equal(viewDocuments.size, 8, 'all eight ui:// views must be inspected')
+    assert.equal(viewDocuments.size, 10, 'all ten ui:// views must be inspected')
     const hostOrigin = 'https://host.example'
     for (const [uri, view] of viewDocuments) {
       const html = view.html
@@ -1666,7 +1673,7 @@ async function main(): Promise<void> {
       }
     }
 
-    // R427 / T155: opt-in view state (ext-apps v2.2.0). All eight views save
+    // R427 / T155: opt-in view state (ext-apps v2.2.0). All ten views save
     // small, versioned UI state through ui/set-view-state only when the host
     // advertises hostCapabilities.viewState, restore it from
     // hostContext.viewState, and ignore foreign, corrupt or oversized state.

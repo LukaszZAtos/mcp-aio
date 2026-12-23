@@ -1043,10 +1043,10 @@ export const lazyPl: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Serwer, który rysuje w Twoim kliencie',
-    sub: 'Trzy narzędzia MCP Apps tylko do odczytu i osiem widoków: status serwera z oczekującymi zgodami OOB, różnica, budżety, koszt per token, zgody, tablica zgod i zadań, eksplorator pamięci i wiedzy oraz inspektor testów i piaskownicy.',
-    heading: 'Narzędzia tylko do odczytu, osiem widoków',
-    intro: 'Host MCP Apps musi zadeklarować rozszerzenie `text/html;profile=mcp-app` pod `io.modelcontextprotocol/ui` w swoich możliwościach; wtedy narzędzia `mcp_apps_*` i istniejące narzędzia tylko do odczytu wymieniają zasoby `ui://mcp-aio/...`, które klient renderuje w piaskownicowej ramce. Widoki kosztu per token i zgod OOB pokazują dane tylko administratorowi (okresy day/week/month, limity tokenów i USD, warningPct oraz prognoza; decyzje OOB bez argumentów i sekretów). Tablica, eksplorator i inspektor są podpięte pod istniejące narzędzia tylko do odczytu i pokazują wyłącznie bezpieczne pola: bez argumentów, sekretów, surowych wartości, wyjścia i komunikatów błędów. Host, który nie deklaruje rozszerzenia, dostaje te same narzędzia i dane strukturalne jako zwykły tekst, czyli wersję zapasową. Ustaw `AGENT_ENV_MCP_APPS=off` na serwerze, by usunąć każdy widok na wszystkich hostach; narzędzia zostają zarejestrowane i dalej działają.',
-    listNote: 'Wszystkie osiem nie ładuje zewnętrznych zasobów: tylko wbudowany CSS i JS, ze znacznikiem meta CSP ustawiającym default-src na none i jawnym none dla obrazów, połączeń, ramek, obiektów, bazowego URI, formularzy, fontów i mediów oraz regułami ograniczonego ruchu. Komunikaty są przyjmowane tylko z window.parent, origin hosta jest przypinany przy pierwszej wiadomości rodzica, a samodzielne podglądy ignorują komunikaty; odpowiedzi idą tylko do window.parent i po pierwszym handshake celują w przypięty origin (R252).',
+    sub: 'Trzy narzędzia MCP Apps tylko do odczytu i dziesięć widoków: status serwera z oczekującymi zgodami OOB, różnica, budżety, koszt per token, zgody, tablica zgod i zadań, eksplorator pamięci i wiedzy, inspektor testów i piaskownicy, widok podpowiedzi zdrowia kodu oraz widok skanowania bezpieczeństwa.',
+    heading: 'Narzędzia tylko do odczytu, dziesięć widoków',
+    intro: 'Host MCP Apps musi zadeklarować rozszerzenie `text/html;profile=mcp-app` pod `io.modelcontextprotocol/ui` w swoich możliwościach; wtedy narzędzia `mcp_apps_*` i istniejące narzędzia tylko do odczytu wymieniają zasoby `ui://mcp-aio/...`, które klient renderuje w piaskownicowej ramce. Widoki kosztu per token i zgod OOB pokazują dane tylko administratorowi (okresy day/week/month, limity tokenów i USD, warningPct oraz prognoza; decyzje OOB bez argumentów i sekretów). Tablica, eksplorator, inspektor, zdrowie kodu i skan bezpieczeństwa są podpięte pod istniejące narzędzia tylko do odczytu i pokazują wyłącznie bezpieczne pola: bez argumentów, sekretów, surowych wartości, linii źródła, treści plików, wyjścia i komunikatów błędów. Host, który nie deklaruje rozszerzenia, dostaje te same narzędzia i dane strukturalne jako zwykły tekst, czyli wersję zapasową. Ustaw `AGENT_ENV_MCP_APPS=off` na serwerze, by usunąć każdy widok na wszystkich hostach; narzędzia zostają zarejestrowane i dalej działają.',
+    listNote: 'Wszystkie dziesięć nie ładuje zewnętrznych zasobów: tylko wbudowany CSS i JS, ze znacznikiem meta CSP ustawiającym default-src na none i jawnym none dla obrazów, połączeń, ramek, obiektów, bazowego URI, formularzy, fontów i mediów oraz regułami ograniczonego ruchu. Komunikaty są przyjmowane tylko z window.parent, origin hosta jest przypinany przy pierwszej wiadomości rodzica, a samodzielne podglądy ignorują komunikaty; odpowiedzi idą tylko do window.parent i po pierwszym handshake celują w przypięty origin (R252).',
     sampleData: 'Dane przykładowe',
     swipe: 'przesuń w bok, by zobaczyć pełny widok',
     items: {
@@ -1082,11 +1082,19 @@ export const lazyPl: LazyCopy = {
         title: 'Przykładowy widok inspektora testów i piaskownicy MCP-AIO',
         caption: 'Tylko do odczytu: wynik ostatniego przebiegu testów (identyfikator, liczniki, nazwy i miejsca błędów) oraz komórki i wykonania piaskownicy (stan, kod wyjścia, czas); bez komunikatów, końcówek wyjścia, argumentów, stdout i stderr. Dane przykładowe: bezpieczny przebieg testów i wykonanie piaskownicy.',
       },
+      codeHealth: {
+        title: 'Przykładowy widok zdrowia kodu MCP-AIO',
+        caption: 'Statyczne podpowiedzi martwego kodu, powtórzeń, cykli i złożoności (reguła, ważność, plik i linia, symbol, metryka i komunikat); bez surowych linii źródła. Dane przykładowe: bezpieczny raport podpowiedzi statycznych.',
+      },
+      secretScan: {
+        title: 'Przykładowy widok skanowania bezpieczeństwa MCP-AIO',
+        caption: 'Wyniki skanowania sekretów tylko do odczytu z zredagowanymi dopasowaniami, ważnością, regułą, lokalizacją i flagą testu; pełne sekrety i treść plików nigdy nie są pokazywane. Dane przykładowe: bezpieczne zredagowane znalezisko.',
+      },
     },
     sourceSample: 'dane przykładowe · dokładny HTML widoku z',
     sourceAnd: 'i',
     sourceDocs: 'dokumentacja',
-    date: '18 grudnia 2026',
+    date: '23 grudnia 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },

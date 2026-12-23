@@ -1040,10 +1040,10 @@ export const lazyEs: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'El servidor que dibuja en su cliente',
-    sub: 'Tres herramientas MCP Apps de solo lectura y ocho vistas: estado del servidor con aprobaciones OOB pendientes, diferencia, presupuestos, coste por token, aprobaciones, tablero de aprobaciones y tareas, explorador de memoria y conocimiento, e inspector de pruebas y sandbox.',
-    heading: 'Herramientas de solo lectura, ocho vistas',
-    intro: 'Un host de MCP Apps debe declarar la extensión `text/html;profile=mcp-app` bajo `io.modelcontextprotocol/ui` en sus capacidades; entonces las herramientas `mcp_apps_*` y las herramientas existentes de solo lectura enumeran recursos `ui://mcp-aio/...` que el cliente dibuja en un marco aislado. Las vistas de coste por token y aprobaciones OOB muestran datos solo a administración (periodos day/week/month, límites de tokens y USD, warningPct y pronóstico lineal; decisiones OOB sin argumentos ni secretos). El tablero, el explorador y el inspector se vinculan a herramientas existentes de solo lectura y muestran solo campos seguros: sin argumentos, secretos, valores en bruto, salidas ni mensajes de fallo. Un host que no declara la extensión recibe las mismas herramientas y datos estructurados como texto sin formato, que es la alternativa. Fije `AGENT_ENV_MCP_APPS=off` en el servidor para quitar todas las vistas a todos los hosts; las herramientas siguen registradas y funcionando.',
-    listNote: 'Las ocho no cargan recursos externos: solo CSS y JS en línea, con una etiqueta meta CSP que fija default-src en none y none explícito para imágenes, conexiones, marcos, objetos, URI base, formularios, fuentes y medios, además de reglas de movimiento reducido. Los mensajes se aceptan solo desde window.parent, el origen del host se fija en el primer mensaje del padre y las vistas previas independientes ignoran mensajes; las respuestas van solo a window.parent y apuntan al origen fijado tras el primer handshake (R252).',
+    sub: 'Tres herramientas MCP Apps de solo lectura y diez vistas: estado del servidor con aprobaciones OOB pendientes, diferencia, presupuestos, coste por token, aprobaciones, tablero de aprobaciones y tareas, explorador de memoria y conocimiento, inspector de pruebas y sandbox, salud del código y escaneo de seguridad.',
+    heading: 'Herramientas de solo lectura, diez vistas',
+    intro: 'Un host de MCP Apps debe declarar la extensión `text/html;profile=mcp-app` bajo `io.modelcontextprotocol/ui` en sus capacidades; entonces las herramientas `mcp_apps_*` y las herramientas existentes de solo lectura enumeran recursos `ui://mcp-aio/...` que el cliente dibuja en un marco aislado. Las vistas de coste por token y aprobaciones OOB muestran datos solo a administración (periodos day/week/month, límites de tokens y USD, warningPct y pronóstico lineal; decisiones OOB sin argumentos ni secretos). El tablero, el explorador, el inspector, la salud del código y el escaneo de seguridad se vinculan a herramientas existentes de solo lectura y muestran solo campos seguros: sin argumentos, secretos, valores en bruto, líneas de código, contenido de archivos, salidas ni mensajes de fallo. Un host que no declara la extensión recibe las mismas herramientas y datos estructurados como texto sin formato, que es la alternativa. Fije `AGENT_ENV_MCP_APPS=off` en el servidor para quitar todas las vistas a todos los hosts; las herramientas siguen registradas y funcionando.',
+    listNote: 'Las diez no cargan recursos externos: solo CSS y JS en línea, con una etiqueta meta CSP que fija default-src en none y none explícito para imágenes, conexiones, marcos, objetos, URI base, formularios, fuentes y medios, además de reglas de movimiento reducido. Los mensajes se aceptan solo desde window.parent, el origen del host se fija en el primer mensaje del padre y las vistas previas independientes ignoran mensajes; las respuestas van solo a window.parent y apuntan al origen fijado tras el primer handshake (R252).',
     sampleData: 'Datos de ejemplo',
     swipe: 'deslice de lado para ver la vista completa',
     items: {
@@ -1079,11 +1079,19 @@ export const lazyEs: LazyCopy = {
         title: 'Vista de ejemplo del inspector de pruebas y sandbox de MCP-AIO',
         caption: 'Solo lectura: resultado de la última ejecución de pruebas (identificador, recuentos, nombres y ubicaciones de fallos) y celdas y ejecuciones de sandbox (estado, código de salida, duración); sin mensajes, finales de salida, argumentos, stdout ni stderr. Datos de ejemplo: una ejecución de prueba y una ejecución de sandbox seguras.',
       },
+      codeHealth: {
+        title: 'Vista de ejemplo de salud del código MCP-AIO',
+        caption: 'Indicaciones estáticas de código muerto, duplicación, ciclos y complejidad (regla, gravedad, archivo y línea, símbolo, métrica y mensaje); sin líneas de código fuente. Datos de ejemplo: un informe seguro de indicaciones estáticas.',
+      },
+      secretScan: {
+        title: 'Vista de ejemplo del escaneo de seguridad MCP-AIO',
+        caption: 'Hallazgos de escaneo de secretos de solo lectura con coincidencias redactadas por el servidor, gravedad, regla, ubicación y marca de prueba; los secretos completos y el contenido de archivos nunca se muestran. Datos de ejemplo: un hallazgo redactado seguro.',
+      },
     },
     sourceSample: 'datos de ejemplo · HTML exacto de la vista desde',
     sourceAnd: 'y',
     sourceDocs: 'documentación',
-    date: '18 dic 2026',
+    date: '23 dic 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },

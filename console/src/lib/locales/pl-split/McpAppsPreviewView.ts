@@ -32,7 +32,7 @@ export const plViewKeys: Partial<Record<keyof typeof pl, string>> = {
   'mcpApps.oobTitle': 'Widok zgod OOB',
   'mcpApps.openAgentPanel': 'Panel agenta',
   'mcpApps.previewNote': 'Osadzony podgląd jest tylko do odczytu; użyj przycisków poniżej lub panelu agenta, aby podjąć decyzję o zgodzie.',
-  'mcpApps.resourcesHint': 'Osiem zasobów ui:// z typem MIME text/html;profile=mcp-app; bez CDN, ze znacznikiem meta CSP, prefers-reduced-motion i przełącznikiem AGENT_ENV_MCP_APPS=off.',
+  'mcpApps.resourcesHint': 'Dziesięć zasobów ui:// z typem MIME text/html;profile=mcp-app; bez CDN, ze znacznikiem meta CSP, prefers-reduced-motion i przełącznikiem AGENT_ENV_MCP_APPS=off.',
   'mcpApps.resourcesTitle': 'Zarejestrowane zasoby MCP Apps',
   'mcpApps.scopeBody': 'Budżety tokenów, zgody OOB, zadania, pamięć, skille, skarbiec wiedzy, kolekcje RAG i piaskownice pochodzą z tras administracyjnych /api/token-budgets, /api/consents/oob, /api/tasks, /api/memory, /api/skills, /api/knowledge-vault, /api/rag i /api/sandboxes. Inni wywołujący dostają w widoku komunikat o ograniczeniu dostępu.',
   'mcpApps.scopeTitle': 'Dane tylko dla administratora',

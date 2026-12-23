@@ -1563,7 +1563,7 @@ export const pl = {
   'mcpApps.testInspectorFrameTitle': 'Podgląd widoku MCP Apps: inspektor testów i piaskownicy',
   'mcpApps.previewNote': 'Osadzony podgląd jest tylko do odczytu; użyj przycisków poniżej lub panelu agenta, aby podjąć decyzję o zgodzie.',
   'mcpApps.resourcesTitle': 'Zarejestrowane zasoby MCP Apps',
-  'mcpApps.resourcesHint': 'Osiem zasobów ui:// z typem MIME text/html;profile=mcp-app; bez CDN, ze znacznikiem meta CSP, prefers-reduced-motion i przełącznikiem AGENT_ENV_MCP_APPS=off.',
+  'mcpApps.resourcesHint': 'Dziesięć zasobów ui:// z typem MIME text/html;profile=mcp-app; bez CDN, ze znacznikiem meta CSP, prefers-reduced-motion i przełącznikiem AGENT_ENV_MCP_APPS=off.',
   'mcpApps.toolCol': 'Narzędzie',
   'mcpApps.uriCol': 'Zasób URI',
   'mcpApps.tokenCol': 'Token',

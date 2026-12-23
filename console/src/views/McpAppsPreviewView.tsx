@@ -48,6 +48,8 @@ const RESOURCES = [
   { tool: 'rag_collections', uri: 'ui://mcp-aio/memory-explorer' },
   { tool: 'test_failures', uri: 'ui://mcp-aio/test-inspector' },
   { tool: 'sandbox_list', uri: 'ui://mcp-aio/test-inspector' },
+  { tool: 'code_health', uri: 'ui://mcp-aio/code-health' },
+  { tool: 'secret_scan', uri: 'ui://mcp-aio/security-scan' },
 ] as const
 
 function withPreviewFlag(html: string): string {

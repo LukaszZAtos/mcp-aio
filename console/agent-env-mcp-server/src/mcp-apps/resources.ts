@@ -10,9 +10,11 @@ import {
 type ViewFunction =
   | 'approvalsTasksHtml'
   | 'budgetHtml'
+  | 'codeHealthHtml'
   | 'diffHtml'
   | 'memoryExplorerHtml'
   | 'oobApprovalsHtml'
+  | 'securityScanHtml'
   | 'serverStatusHtml'
   | 'testInspectorHtml'
   | 'tokenBudgetHtml'
@@ -90,10 +92,26 @@ const UI_RESOURCES: UiResourceDefinition[] = [
       'Focused read-only MCP Apps inspector of the last tool test run (run id, counts, failure names and locations) and sandbox cells and executions (status, exit code, duration) from test_failures and sandbox_list. Failure messages, output tails, stdout, stderr, arguments and return values are never rendered.',
     html: 'testInspectorHtml',
   },
+  {
+    name: 'mcp-apps-code-health',
+    uri: MCP_APPS_RESOURCES.codeHealth,
+    title: 'MCP-AIO code health hints view',
+    description:
+      'Focused read-only MCP Apps view of static code health hints from code_health: action, files and lines scanned, complexity threshold, truncated flag, warnings and findings with rule, kind, severity, file, line, end line, symbol, metric and message. Raw source lines are never shown.',
+    html: 'codeHealthHtml',
+  },
+  {
+    name: 'mcp-apps-security-scan',
+    uri: MCP_APPS_RESOURCES.securityScan,
+    title: 'MCP-AIO security scan findings view',
+    description:
+      'Focused read-only MCP Apps view of redacted secret scan findings from secret_scan: source, target kind, path, scope, staged state, scanned counts, findings with rule, kind, severity, file, line, server-redacted match and likelyTestFixture, skipped files and warnings. Full secrets and file contents are never shown.',
+    html: 'securityScanHtml',
+  },
 ]
 
 /**
- * Registers the eight `ui://` resources with `mimeType: text/html;profile=mcp-app`.
+ * Registers the ten `ui://` resources with `mimeType: text/html;profile=mcp-app`.
  *
  * The documents load nothing from the network, so `_meta.ui.csp` declares no
  * external origins and the host applies its restrictive default policy. The

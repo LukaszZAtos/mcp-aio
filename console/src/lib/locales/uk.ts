@@ -1566,7 +1566,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'mcpApps.testInspectorFrameTitle': 'Попередній перегляд застосунку MCP: інспектор тестів і пісочниці',
   'mcpApps.previewNote': 'Вбудований попередній перегляд лише для читання; використовуйте кнопки нижче або панель агента, щоб ухвалити рішення щодо схвалень.',
   'mcpApps.resourcesTitle': 'Зареєстровані ресурси MCP Apps',
-  'mcpApps.resourcesHint': 'Вісім ресурсів ui:// із типом MIME text/html;profile=mcp-app; без CDN, метатег CSP, prefers-reduced-motion і перемикач AGENT_ENV_MCP_APPS=off.',
+  'mcpApps.resourcesHint': 'Десять ресурсів ui:// із типом MIME text/html;profile=mcp-app; без CDN, метатег CSP, prefers-reduced-motion і перемикач AGENT_ENV_MCP_APPS=off.',
   'mcpApps.toolCol': 'Інструмент',
   'mcpApps.uriCol': 'URI ресурсу',
   'mcpApps.tokenCol': 'Токен',

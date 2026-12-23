@@ -73,7 +73,7 @@ export const SECTIONS: SectionSpec[] = [
   s('conformance-watchlist', 'ConformanceWatchlist', 'table', 'tall', '36 SEP-3371 requirements in motion with earliest binding dates and server impact.'),
   s('verified', 'Verified', 'table', 'mid', 'Install matrix host rows by config kind, skipped rows and container parity.'),
   s('agent-ux', 'AgentUx', 'split', 'tall', 'Playbooks and agent UX evaluation.'),
-  s('mcp-apps', 'McpApps', 'gallery', 'mid', 'Three MCP Apps tools and existing read-only tools with eight HTML views.'),
+  s('mcp-apps', 'McpApps', 'gallery', 'mid', 'Three MCP Apps tools and existing read-only tools with ten HTML views.'),
   s('app-only', 'AppOnlyTools', 'split', 'mid', 'App-only tools: opt-in, model refusal, app-call guards and host support.'),
   s('agent-skill', 'AgentSkill', 'split', 'mid', 'Agent skill: zero-config start, profiles, tool_search, pickup paths and docs.'),
   s('auto-update', 'AutoUpdate', 'duo', 'tall', 'Automatic updates: default cycle, health gate, watchdog, commands and signing limits.'),

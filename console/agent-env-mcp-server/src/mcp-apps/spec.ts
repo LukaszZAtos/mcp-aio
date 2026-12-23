@@ -66,6 +66,7 @@ export const MCP_APPS_TOOL_ENTRYPOINTS: Record<string, readonly McpAppsEntrypoin
   rag_collections: [MCP_APPS_GLOBAL_ENTRYPOINT],
   test_failures: [MCP_APPS_GLOBAL_ENTRYPOINT],
   sandbox_list: [MCP_APPS_GLOBAL_ENTRYPOINT],
+  secret_scan: [MCP_APPS_GLOBAL_ENTRYPOINT],
 }
 
 /** Copies the real entrypoints for one tool, or an empty list when it has none. */
@@ -266,15 +267,19 @@ export const MCP_APPS_RESOURCES = {
   approvalsTasks: 'ui://mcp-aio/approvals-tasks',
   memoryExplorer: 'ui://mcp-aio/memory-explorer',
   testInspector: 'ui://mcp-aio/test-inspector',
+  codeHealth: 'ui://mcp-aio/code-health',
+  securityScan: 'ui://mcp-aio/security-scan',
 } as const
 
-/** R220/R232: focused views registered next to the combined tool views. */
+/** R220/R232/R477: focused views registered next to the combined tool views. */
 export const MCP_APPS_FOCUSED_RESOURCES = [
   MCP_APPS_RESOURCES.tokenBudget,
   MCP_APPS_RESOURCES.oobApprovals,
   MCP_APPS_RESOURCES.approvalsTasks,
   MCP_APPS_RESOURCES.memoryExplorer,
   MCP_APPS_RESOURCES.testInspector,
+  MCP_APPS_RESOURCES.codeHealth,
+  MCP_APPS_RESOURCES.securityScan,
 ] as const
 
 export const MCP_APPS_TOOL_RESOURCE: Record<string, string> = {
@@ -297,6 +302,8 @@ export const MCP_APPS_ATTACHED_TOOL_RESOURCE: Record<string, string> = {
   rag_collections: MCP_APPS_RESOURCES.memoryExplorer,
   test_failures: MCP_APPS_RESOURCES.testInspector,
   sandbox_list: MCP_APPS_RESOURCES.testInspector,
+  code_health: MCP_APPS_RESOURCES.codeHealth,
+  secret_scan: MCP_APPS_RESOURCES.securityScan,
 }
 
 export function mcpAppsAttachedMeta(

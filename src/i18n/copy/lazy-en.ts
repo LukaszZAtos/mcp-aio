@@ -1085,10 +1085,10 @@ export const lazyEn = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'The server that draws in your client',
-    sub: 'Three read-only MCP Apps tools and eight views: server status with pending OOB approvals, diff, budgets, per-token cost, approvals, an approvals and tasks board, a memory and knowledge explorer, and a test and sandbox inspector.',
-    heading: 'Read-only tools, eight views',
-    intro: 'An MCP Apps host declares `text/html;profile=mcp-app` under `io.modelcontextprotocol/ui`; the `mcp_apps_*` tools and existing read-only tools then list `ui://mcp-aio/...` resources rendered in a sandboxed frame. Per-token cost and OOB approval views are admin-only (day/week/month, token/USD limits, warningPct, forecast; decisions without arguments or secrets). The board, explorer and inspector attach to existing read-only tools and show safe fields only: no arguments, secrets, raw values, outputs or failure messages. Without the extension the host gets the same tools and data as text; `AGENT_ENV_MCP_APPS=off` strips every view.',
-    listNote: 'All eight load no external assets: inline CSS and JS only, with a CSP meta tag that sets default-src to none and explicit none for images, connections, frames, objects, base URI, forms, fonts and media, plus reduced-motion rules. Messages are accepted only from window.parent, the host origin is pinned on the first parent message, and standalone previews ignore messages; replies go only to window.parent and target the pinned origin after the first handshake (R252).',
+    sub: 'Three read-only MCP Apps tools and ten views: server status with pending OOB approvals, diff, budgets, per-token cost, approvals, an approvals and tasks board, a memory and knowledge explorer, a test and sandbox inspector, a code health hints view and a security scan view.',
+    heading: 'Read-only tools, ten views',
+    intro: 'An MCP Apps host declares `text/html;profile=mcp-app` under `io.modelcontextprotocol/ui`; the `mcp_apps_*` tools and existing read-only tools then list `ui://mcp-aio/...` resources rendered in a sandboxed frame. Per-token cost and OOB approval views are admin-only (day/week/month, token/USD limits, warningPct, forecast; decisions without arguments or secrets). The board, explorer, inspector, code health and security scan views attach to existing read-only tools and show safe fields only: no arguments, secrets, raw values, raw source lines, file contents, outputs or failure messages. Without the extension the host gets the same tools and data as text; `AGENT_ENV_MCP_APPS=off` strips every view.',
+    listNote: 'All ten load no external assets: inline CSS and JS only, with a CSP meta tag that sets default-src to none and explicit none for images, connections, frames, objects, base URI, forms, fonts and media, plus reduced-motion rules. Messages are accepted only from window.parent, the host origin is pinned on the first parent message, and standalone previews ignore messages; replies go only to window.parent and target the pinned origin after the first handshake (R252).',
     sampleData: 'Sample data',
     swipe: 'swipe sideways for the full view',
     items: {
@@ -1124,11 +1124,19 @@ export const lazyEn = {
         title: 'MCP-AIO test and sandbox inspector sample view',
         caption: 'Read-only last test run (run id, counts, failure names and locations) and sandbox cells and executions (status, exit code, duration); no messages, output tails, arguments, stdout or stderr. Sample data: a safe test run and sandbox execution.',
       },
+      codeHealth: {
+        title: 'MCP-AIO code health sample view',
+        caption: 'Static dead code, duplication, cycles and complexity hints (rule, severity, file and line, symbol, metric and message); no raw source lines. Sample data: a safe static hint report.',
+      },
+      secretScan: {
+        title: 'MCP-AIO security scan sample view',
+        caption: 'Read-only secret scan findings with server-redacted matches, severity, rule, location and test-fixture flag; full secrets and file contents are never shown. Sample data: a safe redacted finding.',
+      },
     },
     sourceSample: 'sample data · exact view HTML from',
     sourceAnd: 'and',
     sourceDocs: 'docs',
-    date: '18 Dec 2026',
+    date: '23 Dec 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },

@@ -1566,7 +1566,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'mcpApps.testInspectorFrameTitle': 'Aperçu de l’application MCP de l’inspecteur de tests et de bac à sable',
   'mcpApps.previewNote': 'L’aperçu intégré est en lecture seule ; utilisez les boutons ci-dessous ou le panneau de l’agent pour décider des approbations.',
   'mcpApps.resourcesTitle': 'Ressources MCP Apps enregistrées',
-  'mcpApps.resourcesHint': 'Huit ressources ui:// de type MIME text/html;profile=mcp-app ; sans CDN, balise meta CSP, prefers-reduced-motion et l’interrupteur AGENT_ENV_MCP_APPS=off.',
+  'mcpApps.resourcesHint': 'Dix ressources ui:// de type MIME text/html;profile=mcp-app ; sans CDN, balise meta CSP, prefers-reduced-motion et l’interrupteur AGENT_ENV_MCP_APPS=off.',
   'mcpApps.toolCol': 'Outil',
   'mcpApps.uriCol': 'URI de la ressource',
   'mcpApps.tokenCol': 'Jeton',

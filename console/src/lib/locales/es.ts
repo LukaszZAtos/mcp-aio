@@ -1566,7 +1566,7 @@ export const es: Record<keyof typeof pl, string> = {
   'mcpApps.testInspectorFrameTitle': 'Vista previa de la aplicación MCP del inspector de pruebas y sandbox',
   'mcpApps.previewNote': 'La vista previa integrada es de solo lectura; usa los botones de abajo o el panel del agente para decidir las aprobaciones.',
   'mcpApps.resourcesTitle': 'Recursos de MCP Apps registrados',
-  'mcpApps.resourcesHint': 'Ocho recursos ui:// con tipo MIME text/html;profile=mcp-app; sin CDN, etiqueta meta CSP, prefers-reduced-motion y el interruptor AGENT_ENV_MCP_APPS=off.',
+  'mcpApps.resourcesHint': 'Diez recursos ui:// con tipo MIME text/html;profile=mcp-app; sin CDN, etiqueta meta CSP, prefers-reduced-motion y el interruptor AGENT_ENV_MCP_APPS=off.',
   'mcpApps.toolCol': 'Herramienta',
   'mcpApps.uriCol': 'URI del recurso',
   'mcpApps.tokenCol': 'ID de token',

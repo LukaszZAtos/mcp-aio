@@ -8,6 +8,7 @@ import type { GitService } from '../git/service.js'
 import type { AgentContext } from '../lib/context.js'
 import { PathError, resolveInsideReal, toPosix } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import {
   SECRET_SCAN_DEFAULT_MAX_FINDINGS,
   SECRET_SCAN_MAX_FINDINGS,
@@ -227,6 +228,7 @@ export function registerSecretTools(
       }),
       outputSchema: secretScanOutputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      _meta: mcpAppsAttachedMeta('secret_scan'),
     },
     async (args) => {
       try {

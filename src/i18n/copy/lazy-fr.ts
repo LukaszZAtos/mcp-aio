@@ -1037,10 +1037,10 @@ export const lazyFr: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Le serveur qui dessine dans votre client',
-    sub: 'Trois outils MCP Apps en lecture seule et huit vues : état du serveur avec approbations OOB en attente, diff, budgets, coût par jeton, approbations, tableau des approbations et des tâches, explorateur de mémoire et de connaissances, et inspecteur de tests et de bac à sable.',
-    heading: 'Outils en lecture seule, huit vues',
-    intro: 'Un hôte MCP Apps doit déclarer l’extension `text/html;profile=mcp-app` sous `io.modelcontextprotocol/ui` dans ses capacités\u00A0; les outils `mcp_apps_*` et les outils existants en lecture seule listent alors des ressources `ui://mcp-aio/...` que le client rend dans un cadre isolé. Les vues coût par jeton et approbations OOB ne montrent leurs données qu’aux administrateurs (périodes day/week/month, limites en jetons et en USD, warningPct, prévision linéaire\u00A0; décisions OOB sans arguments ni secrets). Le tableau, l’explorateur et l’inspecteur sont attachés à des outils existants en lecture seule et ne montrent que des champs sûrs : sans arguments, secrets, valeurs brutes, sorties ni messages d’échec. Un hôte qui ne déclare pas l’extension reçoit les mêmes outils et les mêmes données structurées en texte simple, ce qui est le repli. Mettez `AGENT_ENV_MCP_APPS=off` sur le serveur pour retirer chaque vue à tous les hôtes\u00A0; les outils restent enregistrés et continuent de fonctionner.',
-    listNote: 'Les huit ne chargent aucune ressource externe\u00A0: CSS et JS en ligne seulement, avec une balise meta CSP qui fixe default-src à none et none explicite pour images, connexions, cadres, objets, URI de base, formulaires, polices et médias, plus des règles de mouvement réduit. Les messages ne sont acceptés que depuis window.parent, l’origine de l’hôte est épinglée au premier message du parent, et les aperçus autonomes ignorent les messages\u00A0; les réponses vont uniquement à window.parent et ciblent l’origine épinglée après le premier handshake (R252).',
+    sub: 'Trois outils MCP Apps en lecture seule et dix vues : état du serveur avec approbations OOB en attente, diff, budgets, coût par jeton, approbations, tableau des approbations et des tâches, explorateur de mémoire et de connaissances, inspecteur de tests et de bac à sable, santé du code et analyse de sécurité.',
+    heading: 'Outils en lecture seule, dix vues',
+    intro: 'Un hôte MCP Apps doit déclarer l’extension `text/html;profile=mcp-app` sous `io.modelcontextprotocol/ui` dans ses capacités\u00A0; les outils `mcp_apps_*` et les outils existants en lecture seule listent alors des ressources `ui://mcp-aio/...` que le client rend dans un cadre isolé. Les vues coût par jeton et approbations OOB ne montrent leurs données qu’aux administrateurs (périodes day/week/month, limites en jetons et en USD, warningPct, prévision linéaire\u00A0; décisions OOB sans arguments ni secrets). Le tableau, l’explorateur, l’inspecteur, la santé du code et l’analyse de sécurité sont attachés à des outils existants en lecture seule et ne montrent que des champs sûrs : sans arguments, secrets, valeurs brutes, lignes de source, contenu de fichiers, sorties ni messages d’échec. Un hôte qui ne déclare pas l’extension reçoit les mêmes outils et les mêmes données structurées en texte simple, ce qui est le repli. Mettez `AGENT_ENV_MCP_APPS=off` sur le serveur pour retirer chaque vue à tous les hôtes\u00A0; les outils restent enregistrés et continuent de fonctionner.',
+    listNote: 'Les dix ne chargent aucune ressource externe\u00A0: CSS et JS en ligne seulement, avec une balise meta CSP qui fixe default-src à none et none explicite pour images, connexions, cadres, objets, URI de base, formulaires, polices et médias, plus des règles de mouvement réduit. Les messages ne sont acceptés que depuis window.parent, l’origine de l’hôte est épinglée au premier message du parent, et les aperçus autonomes ignorent les messages\u00A0; les réponses vont uniquement à window.parent et ciblent l’origine épinglée après le premier handshake (R252).',
     sampleData: 'Données d’exemple',
     swipe: 'glissez latéralement pour la vue complète',
     items: {
@@ -1076,11 +1076,19 @@ export const lazyFr: LazyCopy = {
         title: 'Vue d’exemple de l’inspecteur de tests et de bac à sable MCP-AIO',
         caption: 'Lecture seule : résultat de la dernière exécution de tests (identifiant, comptes, noms et emplacements des échecs) et cellules et exécutions de bac à sable (statut, code de sortie, durée) ; sans messages, fins de sortie, arguments, stdout ni stderr. Données d’exemple : une exécution de test et une exécution de bac à sable sûres.',
       },
+      codeHealth: {
+        title: 'Vue d’exemple de la santé du code MCP-AIO',
+        caption: 'Indications statiques de code mort, de duplication, de cycles et de complexité (règle, gravité, fichier et ligne, symbole, métrique et message) ; sans lignes de source brutes. Données d’exemple : un rapport sûr d’indications statiques.',
+      },
+      secretScan: {
+        title: 'Vue d’exemple de l’analyse de sécurité MCP-AIO',
+        caption: 'Résultats d’analyse de secrets en lecture seule avec correspondances masquées par le serveur, gravité, règle, emplacement et indicateur de test ; les secrets complets et le contenu des fichiers ne sont jamais affichés. Données d’exemple : un résultat masqué sûr.',
+      },
     },
     sourceSample: 'données d’exemple · HTML exact de la vue depuis',
     sourceAnd: 'et',
     sourceDocs: 'docs',
-    date: '18 déc. 2026',
+    date: '23 déc. 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },
