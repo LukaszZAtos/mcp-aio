@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Ed25519-signed evaluation receipts and offline verifier (`/api/evaluations/:runId/receipt`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/eval-receipt.ts` (`EVAL-RECEIPT-1`, zero deps) issuing canonical SHA-256 + Ed25519-signed evaluation receipts (reusing `SnapshotStore.signCanonicalPayload()`), verifying receipts offline without trust (`digestValid`, `signatureValid`, constant-time digest check, `digest_mismatch`/`signature_invalid`/`invalid_schema`), and persisting them in locked `eval-receipts.json`. Expose `POST /api/evaluations/:runId/receipt`, `GET /api/evaluations/:runId/receipt` and `POST /api/evaluations/receipt/verify`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/eval-receipt.test.ts`.
+
 ### Reject empty trace JSON objects and add declarative tool-hooks middleware (`/api/hooks`) (23 December 2026)
 
 - Tighten `TraceStore` JSONL parsing (`console/agent-env-mcp-server/src/store/traces.ts`) with `isValidTraceEvent()` so empty `{}` or partial JSON objects left by torn writes are skipped rather than counted as trace events (extending `console/tests/cron-and-trace-recovery.test.ts`). Add `console/agent-env-mcp-server/src/lib/tool-hooks.ts` (`HOOKS-AS-MIDDLEWARE-1`, zero deps, locked `hooks.json`): declarative `pre_tool_call`/`post_tool_call` rule evaluator with wildcard tool/group matching, fail-open invalid-regex handling (`ruleErrors`) and SHA-256 decision receipts (`receiptSha256`). Expose `GET /api/hooks`, `admin`-scoped `PUT /api/hooks` & `DELETE /api/hooks/:id`, and `POST /api/hooks/evaluate`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/tool-hooks.test.ts`.

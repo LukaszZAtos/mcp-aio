@@ -43,6 +43,11 @@ import { auditWorkspaceLicenses } from './agent-env-mcp-server/src/lib/license-a
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
+  EvalReceiptStore,
+  issueEvalReceipt,
+  verifyEvalReceipt,
+} from './agent-env-mcp-server/src/lib/eval-receipt.js'
+import {
   buildOfflineSkillBundle,
   verifyOfflineSkillBundle,
 } from './agent-env-mcp-server/src/lib/skill-offline-bundle.js'
@@ -16876,6 +16881,65 @@ export async function createMcpAioApp(
     }
     const evaluation = await toolHookStore.evaluate(parsed.data)
     sendRedactedJson(res, 200, { ok: true, ...evaluation })
+  })
+
+  const evalReceiptStore = new EvalReceiptStore(stores.config.home)
+
+  app.post('/api/evaluations/:runId/receipt', requireScope('memory:write'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const runId = req.params.runId!
+    const existing = await evalReceiptStore.get(runId)
+    if (existing) {
+      sendRedactedJson(res, 200, {
+        ok: true,
+        cached: true,
+        receipt: existing,
+        verification: verifyEvalReceipt(existing),
+      })
+      return
+    }
+    const results = await stores.evals.listResults({ limit: 500 })
+    const run = results.find((r) => r.id === runId || r.runId === runId)
+    if (!run) {
+      sendRedactedJson(res, 404, { ok: false, error: 'eval-run-not-found' })
+      return
+    }
+    let skillVersion = run.skillVersion ?? null
+    if (!skillVersion && run.skillSlug) {
+      const skill = await stores.skills.read(run.skillSlug, true)
+      skillVersion = skill?.latestVersion ?? 'v1'
+    }
+    const receipt = await issueEvalReceipt(run, stores.snapshots, { skillVersion })
+    await evalReceiptStore.save(receipt)
+    sendRedactedJson(res, 201, {
+      ok: true,
+      cached: false,
+      receipt,
+      verification: verifyEvalReceipt(receipt),
+    })
+  })
+
+  app.get('/api/evaluations/:runId/receipt', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const receipt = await evalReceiptStore.get(req.params.runId!)
+    if (!receipt) {
+      sendRedactedJson(res, 404, { ok: false, error: 'eval-receipt-not-found' })
+      return
+    }
+    sendRedactedJson(res, 200, {
+      ok: true,
+      receipt,
+      verification: verifyEvalReceipt(receipt),
+    })
+  })
+
+  app.post('/api/evaluations/receipt/verify', requireScope('memory:read'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const raw = req.body && typeof req.body === 'object' && 'receipt' in req.body
+      ? (req.body as { receipt: unknown }).receipt
+      : req.body
+    const verification = verifyEvalReceipt(raw)
+    sendRedactedJson(res, 200, verification)
   })
 
   registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })
