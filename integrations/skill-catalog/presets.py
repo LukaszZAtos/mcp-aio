@@ -10,7 +10,7 @@ import resolver
 from ranking import tokens
 
 Identifier = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
-Transport = Literal["stdio", "streamable-http"]
+Transport = Literal["stdio", "streamable-http", "sse"]
 
 ALIASES = {
     "postgresql": "postgres", "postgresie": "postgres", "githuba": "github",

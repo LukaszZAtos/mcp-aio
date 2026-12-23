@@ -39,7 +39,7 @@
   {
     "id": "jira",
     "category": "dev",
-    "transport": "streamable-http",
+    "transport": "sse",
     "tags": [
       "issues",
       "atlassian",

@@ -24,6 +24,8 @@ class Presets(TestCase):
             fetch.assert_not_called()
 
     def test_filter(self):
+        self.assertEqual([m.id for m in recommend("Jira", transport="sse").recommendations], ["jira"])
+        self.assertFalse(recommend("Jira", transport="streamable-http").recommendations)
         self.assertFalse(recommend("browser", transport="streamable-http").recommendations)
         self.assertEqual(len(recommend("git", limit=1).recommendations), 1)
         self.assertFalse(recommend("team local").recommendations)
