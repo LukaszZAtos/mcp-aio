@@ -20,14 +20,14 @@ ALIASES = {
     "bledy": "errors", "alerty": "alerts", "powiadomienia": "notifications",
     "pliki": "files", "plikow": "files", "plikach": "files",
     "dokumentacja": "docs", "dokumentacji": "docs", "bibliotek": "libraries",
-    "wyszukiwanie": "search", "wyszukaj": "search", "baza": "database",
+    "wyszukiwanie": "search", "baza": "database",
     "bazy": "database", "bazie": "database", "schemat": "schema",
 }
 PHRASES = {
     "github": ("pull request", "pull requests", "github actions"),
     "gitlab": ("merge request", "merge requests"),
     "playwright": ("end to end",),
-    "brave-search": ("web search", "szukaj w sieci"),
+    "brave-search": ("web search", "szukaj w sieci", "wyszukaj w sieci"),
     "exa-search": ("semantic search", "wyszukiwanie semantyczne"),
 }
 
@@ -106,6 +106,9 @@ def mcp_recommend(
     inventory = set(available or [])
     phrase = " " + " ".join(tokens(task)) + " "
     terms = {ALIASES.get(term, term) for term in phrase.split()}
+    terms.update(tag for item in items for tag in item.tags
+                 if "-" in tag and " " + tag.replace("-", " ") + " " in phrase)
+    named_hosts = terms & {"github", "gitlab"}
     ranked = []
     covered = set()
     for item in items:
@@ -113,6 +116,8 @@ def mcp_recommend(
             continue
         direct = item.id in terms or " " + item.id.replace("-", " ") + " " in phrase
         hints = {p for p in PHRASES.get(item.id, ()) if " " + p + " " in phrase}
+        if named_hosts and item.id in {"github", "gitlab"} and not direct:
+            continue
         shared = set(item.tags) & terms - {"local", "team"}
         if not (direct or hints or shared):
             continue

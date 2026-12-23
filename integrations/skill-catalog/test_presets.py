@@ -76,3 +76,23 @@ class Presets(TestCase):
             (Path(d) / "other").unlink()
             with self.assertRaises(hub.ConfigurationError):
                 hub.connection(console=True)
+
+    def test_bilingual_ranking_cases(self):
+        cases = {
+            "GitLab pull request": {"gitlab"},
+            "GitHub merge request": {"github"},
+            "GitHub CI": {"github"},
+            "GitHub i GitLab pull request": {"github", "gitlab"},
+            "wyszukaj błędy w Sentry": {"sentry"},
+            "wyszukaj w sieci": {"brave-search"},
+            "semantic search": {"exa-search"},
+            "testy przeglądarkowe": {"playwright"},
+            "PostgreSQL schema": {"postgres"},
+            "Slack notifications": {"slack"},
+            "API reference": {"context7"},
+            "GitHub issues and Jira tickets": {"jira", "github"},
+            "unrelated cooking recipe": set(),
+        }
+        for task, expected in cases.items():
+            with self.subTest(task=task):
+                self.assertEqual({m.id for m in recommend(task).recommendations}, expected)
