@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Deterministic skill trigger manifest (`/api/skills/triggers`) and zero-LLM task resolver (`/api/skills/resolve`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/skill-triggers.ts` (`SKILL-TRIGGERS-1`, zero deps): parses `when:`/`triggers:` YAML frontmatter lists (inline or bullets, capped at 20 patterns), builds a deterministic SHA-256-hashed trigger manifest (`manifestSha256`) across hub and local workspace `SKILL.md` files, and resolves tasks deterministically via file/glob, exact-phrase and token matching — returning `matched: false`, `matches: []` and an explicit fallback hint when nothing matches. Expose `GET /api/skills/triggers` and `POST /api/skills/resolve` ahead of `/api/skills/:slug`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/skill-triggers.test.ts`.
+
 ### Ed25519-signed evaluation receipts and offline verifier (`/api/evaluations/:runId/receipt`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/eval-receipt.ts` (`EVAL-RECEIPT-1`, zero deps) issuing canonical SHA-256 + Ed25519-signed evaluation receipts (reusing `SnapshotStore.signCanonicalPayload()`), verifying receipts offline without trust (`digestValid`, `signatureValid`, constant-time digest check, `digest_mismatch`/`signature_invalid`/`invalid_schema`), and persisting them in locked `eval-receipts.json`. Expose `POST /api/evaluations/:runId/receipt`, `GET /api/evaluations/:runId/receipt` and `POST /api/evaluations/receipt/verify`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/eval-receipt.test.ts`.

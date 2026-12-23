@@ -48,6 +48,10 @@ import {
   verifyEvalReceipt,
 } from './agent-env-mcp-server/src/lib/eval-receipt.js'
 import {
+  buildSkillTriggerManifest,
+  resolveSkillTriggers,
+} from './agent-env-mcp-server/src/lib/skill-triggers.js'
+import {
   buildOfflineSkillBundle,
   verifyOfflineSkillBundle,
 } from './agent-env-mcp-server/src/lib/skill-offline-bundle.js'
@@ -6170,6 +6174,90 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
+  })
+
+  const loadCurrentTriggerManifest = async () => {
+    const skillInputs: Array<{
+      slug: string
+      name: string
+      description: string
+      instructions: string
+      rawMarkdown?: string
+      source: 'hub' | 'local'
+      updatedAt: string
+    }> = []
+
+    const hubList = await stores.skills.list()
+    for (const meta of hubList) {
+      const rec = await stores.skills.read(meta.slug, true)
+      if (!rec) continue
+      let rawMarkdown: string | undefined
+      try {
+        const mdPath = await resolveInsideReal(rec.dir, 'SKILL.md')
+        rawMarkdown = (await readTextFile(mdPath)) ?? undefined
+      } catch {
+        rawMarkdown = undefined
+      }
+      skillInputs.push({
+        slug: rec.slug,
+        name: rec.name,
+        description: rec.description,
+        instructions: rec.instructions,
+        rawMarkdown,
+        source: 'hub',
+        updatedAt: rec.updatedAt,
+      })
+    }
+
+    try {
+      const entries = await walk(stores.config.workspaceDir, { limit: 200, depth: 4, includeHidden: true })
+      const localFiles = entries.filter((e) => e.path.endsWith('/SKILL.md') || e.path === 'SKILL.md').slice(0, 40)
+      for (const file of localFiles) {
+        try {
+          const full = await resolveInsideReal(stores.config.workspaceDir, file.path)
+          const raw = await readTextFile(full)
+          if (!raw) continue
+          const dirName = basename(dirname(file.path)) || 'workspace-skill'
+          skillInputs.push({
+            slug: `local:${dirName}`,
+            name: dirName,
+            description: raw.slice(0, 180).replace(/\s+/g, ' ').trim(),
+            instructions: raw,
+            rawMarkdown: raw,
+            source: 'local',
+            updatedAt: '',
+          })
+        } catch {
+          // skip unreadable local SKILL.md
+        }
+      }
+    } catch {
+      // workspace unavailable — still return hub manifest
+    }
+
+    return buildSkillTriggerManifest(skillInputs)
+  }
+
+  app.get('/api/skills/triggers', requireScope('memory:read'), async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const manifest = await loadCurrentTriggerManifest()
+    sendRedactedJson(res, 200, { ok: true, manifest })
+  })
+
+  app.post('/api/skills/resolve', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      task: z.string().min(1).max(1000),
+      limit: z.number().int().min(1).max(20).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-skill-resolve-request' })
+      return
+    }
+    const manifest = await loadCurrentTriggerManifest()
+    const resolved = resolveSkillTriggers(parsed.data.task, manifest, { limit: parsed.data.limit })
+    sendRedactedJson(res, 200, { ok: true, ...resolved })
   })
 
   app.get('/api/skills/:slug', requireScope('memory:read'), async (req, res) => {
