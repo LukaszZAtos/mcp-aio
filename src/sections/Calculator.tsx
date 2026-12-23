@@ -43,7 +43,7 @@ function formatDate(iso: string, lang: string): string {
   active locale.
 */
 export function Calculator() {
-  const { t, lang } = useI18n()
+  const { lang } = useI18n()
   const lazy = useLazyCopy()
   const [profileId, setProfileId] = useState<CalculatorProfileId>('gateway')
   const [callsText, setCallsText] = useState(String(CALCULATOR_LIMITS.default))
@@ -81,7 +81,7 @@ export function Calculator() {
   const calls = clampCalls(parseCalls(callsText))
   const total = sessionTokens(profile.id, calls)
   const saved = savingsPercent(profile.id)
-  const profileLabel = (id: CalculatorProfileId) => t.profiles[id]?.label ?? id
+  const profileLabel = (id: CalculatorProfileId) => lazy.profiles[id]?.label ?? id
   const selectedName = profileLabel(profile.id)
   const measuredDate = formatDate(CALCULATOR_EVIDENCE.measuredAt, lang)
   const evalDate = formatDate(CALCULATOR_EVIDENCE.hardQueries.generatedAt, lang)

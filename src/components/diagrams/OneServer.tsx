@@ -1,5 +1,5 @@
 import { CLIENT_PROFILES } from '../../profile-data'
-import { useI18n } from '../../i18n'
+import { useLazyCopy } from '../../i18n/useLazyCopy'
 import { RichText } from '../RichText'
 import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from './useDraw'
 
@@ -9,9 +9,10 @@ import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from 
   The names come from src/profile-data.ts, the counts from src/facts.ts.
 */
 export function OneServer({ className }: { className?: string }) {
-  const { t } = useI18n()
-  const d = t.diagrams.oneServer
+  const lazy = useLazyCopy()
   const { ref, drawn } = useDraw<SVGSVGElement>(820)
+  if (!lazy) return null
+  const d = lazy.diagrams.oneServer
   const profiles = CLIENT_PROFILES
   const step = 70
   const top = 34

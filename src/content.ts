@@ -4,8 +4,19 @@
   generated data files.
 */
 
-export const REPO = 'https://github.com/LukaszZAtos/mcp-aio'
-export const DOCS = `${REPO}/tree/main/console/docs`
+import { REPO } from './shell-content'
+
+export {
+  REPO,
+  DOCS,
+  SHOT_LANGS,
+  HERO_AVIF_WIDTHS,
+  HERO_BASE,
+  CONSOLE_SHOTS,
+} from './shell-content'
+export type { ShotLang, ShotKey, ShotDatum } from './shell-content'
+/* Hero file names live in ./shell-content.ts for the first load; the shell content still builds each capture as file: `${HERO_BASE}${lang}.png`. */
+
 export const TOOL_REF = `${REPO}/blob/main/console/README.md`
 export const ISSUES = `${REPO}/issues`
 
@@ -84,25 +95,6 @@ export const LANGUAGE_CATALOGS: LanguageCatalog[] = [
   { id: 'uk', keys: LANGUAGE_KEYS, display: '7 950', tone: 'proof' },
   { id: 'fr', keys: LANGUAGE_KEYS, display: '7 950', tone: 'amber' },
 ]
-
-/* Real console captures; alt text and captions live in the catalogs under `shots`.
-   Each language has its own source capture and responsive set: there is no
-   shared or Polish fallback. `src/hero.generated.json` records the capture
-   version, facts, checksums and dimensions checked by scripts/check-images.mjs. */
-export type ShotLang = 'en' | 'pl' | 'de' | 'es' | 'fr' | 'uk'
-export type ShotKey = 'overview'
-export type ShotDatum = { key: ShotKey; file: string; w: number; h: number }
-
-export const SHOT_LANGS: ShotLang[] = ['en', 'pl', 'de', 'es', 'fr', 'uk']
-export const HERO_AVIF_WIDTHS = [640, 960, 1280, 1920]
-export const HERO_BASE = 'console-overview-'
-
-export const CONSOLE_SHOTS: ShotDatum[] = SHOT_LANGS.map((lang) => ({
-  key: 'overview',
-  file: `${HERO_BASE}${lang}.png`,
-  w: 2880,
-  h: 1800,
-}))
 
 /* The AVIF steps are preloaded in index.html for English by default and the
    srcset is swapped for ?lang=xx by the Worker and by applyMeta on a switch. */

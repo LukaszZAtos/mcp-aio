@@ -1,4 +1,4 @@
-import { TriangleAlert } from '../components/icons'
+import { TriangleAlert } from '../components/icons-extra'
 
 import { AccuracyChart } from '../components/charts/AccuracyChart'
 import { Control12Chart } from '../components/charts/Control12Chart'

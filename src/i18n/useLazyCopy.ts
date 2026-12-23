@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { useI18n } from './index'
 import type { LazyCopy } from './copy/lazy-en'
+import { faqPageLd, jsonLdText } from './seo'
 
 const loaders: Record<string, () => Promise<LazyCopy>> = {
   en: () => import('./copy/lazy-en').then((m) => m.lazyEn),
@@ -40,7 +41,18 @@ export function useLazyCopy() {
     let alive = true
     setCopy(null)
     loadLazyCopy(lang).then((next) => {
-      if (alive) setCopy(next)
+      if (!alive) return
+      if (document.documentElement.lang === lang) {
+        let el = document.getElementById('jsonld-faq') as HTMLScriptElement | null
+        if (!el) {
+          el = document.createElement('script')
+          el.type = 'application/ld+json'
+          el.id = 'jsonld-faq'
+          document.head.appendChild(el)
+        }
+        el.textContent = jsonLdText(faqPageLd(lang, { faq: next.faq }))
+      }
+      setCopy(next)
     })
     return () => {
       alive = false

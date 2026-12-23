@@ -1,12 +1,12 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 
-import { HERO_AVIF_WIDTHS, HERO_BASE } from '../content'
-import { en, type Copy } from './en'
-import { canonicalUrl, jsonLdText, structuredDataEntries, type StructuredDataId } from './seo'
+import { HERO_AVIF_WIDTHS, HERO_BASE } from '../shell-content'
+import { shellEn, type ShellCopy } from './shell/en'
+import { canonicalUrl, jsonLdText, type StructuredDataId } from './meta'
 
 export type Lang = 'en' | 'de' | 'es' | 'fr' | 'uk' | 'pl'
 
-type State = { lang: Lang; t: Copy }
+type State = { lang: Lang; t: ShellCopy }
 type ContextValue = State & { setLang: (lang: Lang) => void }
 
 const STORAGE_KEY = 'site.lang'
@@ -53,13 +53,13 @@ export function formatNumber(value: number, lang: Lang, digits = 0): string {
   return value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
 }
 
-async function load(lang: Lang): Promise<Copy> {
-  if (lang === 'de') return (await import('./de')).de
-  if (lang === 'es') return (await import('./es')).es
-  if (lang === 'fr') return (await import('./fr')).fr
-  if (lang === 'uk') return (await import('./uk')).uk
-  if (lang === 'pl') return (await import('./pl')).pl
-  return en
+async function load(lang: Lang): Promise<ShellCopy> {
+  if (lang === 'de') return (await import('./shell/de')).shellDe
+  if (lang === 'es') return (await import('./shell/es')).shellEs
+  if (lang === 'fr') return (await import('./shell/fr')).shellFr
+  if (lang === 'uk') return (await import('./shell/uk')).shellUk
+  if (lang === 'pl') return (await import('./shell/pl')).shellPl
+  return shellEn
 }
 
 function save(lang: Lang) {
@@ -94,7 +94,7 @@ function setJsonLd(id: StructuredDataId, value: unknown) {
   el.textContent = jsonLdText(value)
 }
 
-export function applyMeta(lang: Lang, t: Copy) {
+export function applyMeta(lang: Lang, t: ShellCopy) {
   document.documentElement.lang = lang
   document.title = t.meta.title
   setAttr(
@@ -113,16 +113,13 @@ export function applyMeta(lang: Lang, t: Copy) {
   const canonical = canonicalUrl(lang, window.location.pathname || '/')
   setAttr('link[rel="canonical"]', 'href', canonical)
   setAttr('meta[property="og:url"]', 'content', canonical)
-  for (const entry of structuredDataEntries(lang, t, window.location.pathname || '/')) {
-    setJsonLd(entry.id, entry.data)
-  }
 }
 
 /* Resolve the first language before React renders, so no translation flashes English. */
 export async function bootstrap(): Promise<State> {
   const detected = detectLang()
   let lang = detected
-  let t: Copy = en
+  let t: ShellCopy = shellEn
   if (detected !== 'en') {
     try {
       t = await load(detected)
@@ -148,6 +145,12 @@ export function I18nProvider({ initial, children }: { initial: State; children: 
         syncUrl(lang)
         applyMeta(lang, t)
         setState({ lang, t })
+        void import('./seo').then(({ structuredDataEntries }) => {
+          if (latest.current !== lang) return
+          for (const entry of structuredDataEntries(lang, t, window.location.pathname || '/')) {
+            setJsonLd(entry.id, entry.data)
+          }
+        }).catch(() => {})
       })
       .catch(() => {
         latest.current = state.lang

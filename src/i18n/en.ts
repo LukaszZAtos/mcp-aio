@@ -6,6 +6,8 @@
 import { GROUP_COUNTS } from '../chart-data'
 import { ISSUES, REPO, TOOL_REF } from '../content'
 import { FACTS, MEASURED, RESULTS } from '../facts'
+import { shellEn } from './shell/en'
+/* Nav copy lives in ./shell/en.ts so the first load stays small; its entries keep the same shape, e.g. { id: 'start', label: ... }. */
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
@@ -13,97 +15,7 @@ const entries = GROUP_COUNTS.reduce((sum, group) => sum + group.tools, 0)
 const gatewaySavedPct = Math.round((1 - MEASURED.manifest.gateway.tokens / MEASURED.manifest.full.tokens) * 100)
 const date = MEASURED.date
 export const en = {
-  meta: {
-    title: 'MCP-AIO: the most complete working environment for an MCP agent',
-    description: `One MCP server with ${FACTS.tools} tools in ${FACTS.groups} groups, 53 console routes, 52 views and 7 950 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.`,
-    locale: 'en_US',
-    imageAlt: 'The MCP-AIO console overview: tool and group counts, recent traces with no errors, and the efficiency audit.',
-    notFoundTitle: 'Page not found',
-  },
-  ui: {
-    skipToContent: 'Skip to content',
-    language: 'Language',
-    languageEn: 'English',
-    languageDe: 'Deutsch',
-    languageEs: 'Español',
-    languageFr: 'Français',
-    languageUk: 'Українська',
-    languagePl: 'Polski',
-    openMenu: 'Open menu',
-    closeMenu: 'Close menu',
-    mainNav: 'Main',
-    sectionsNav: 'Sections',
-    homeLabel: `${'MCP-AIO'} home`,
-    copy: 'Copy',
-    copied: 'Copied',
-    yes: 'Yes',
-    no: 'No',
-    screenshotFailed: 'The screenshot did not load.',
-    screenshotNotLoaded: 'screenshot not loaded',
-    source: 'source',
-    tokensUnit: 'tokens',
-    date: '15 Dec 2026',
-    keysUnit: 'keys',
-  },
-  brand: {
-    name: 'MCP-AIO',
-    tagline: 'The most complete working environment an MCP agent can have',
-  },
-  nav: {
-    items: [
-      { id: 'start', label: 'Start in 2 min' },
-      { id: 'savings', label: 'Why it pays' },
-      { id: 'tools', label: 'Catalogue' },
-      { id: 'security', label: 'Security' },
-      { id: 'console', label: 'Console' },
-      { id: 'inside', label: 'Inside' },
-      { id: 'proof', label: 'Proof' },
-      { id: 'verified', label: 'Verified' },
-      { id: 'install', label: 'Install' },
-      { id: 'faq', label: 'Questions' },
-      { id: 'auto-update', label: 'Auto-update' },
-      { id: 'whats-new', label: "What's new" },
-    ],
-    docs: 'Docs',
-    github: 'GitHub',
-  },
-  shots: {
-    overview: {
-      alt: 'Overview in phosphor: tools by group, recent traces with 0 errors, the executive summary and MCP client config for the coding profile.',
-      caption: `Overview: tools by group, recent traces with 0 errors, the executive summary and the coding profile with ${MEASURED.manifest.coding.tools} tools in context.`,
-    },
-  },
-  hero: {
-    eyebrow: `MCP server · ${FACTS.tools} tools in ${FACTS.groups} groups`,
-    titleOne: 'The most complete',
-    titleTwo: 'place to work for your agent',
-    sub: 'Memory, skills, files, a sandbox, goals, an orchestrator, RAG, Docker hosting, Cloudflare, AI inference and a console for the human. One MCP server, one folder on disk, and nothing to subscribe to.',
-    primaryLabel: 'See why it pays',
-    secondaryLabel: `All ${FACTS.tools} tools`,
-    notes: ['No per-seat fee', 'Local first, keys stay in', 'Everything stored as plain files'],
-    terminalTitle: 'MCP-AIO · one session',
-    terminalAria: 'A sample MCP session',
-    terminalLines: [
-      { text: '$ agent-env-mcp --check', tone: 'cmd' },
-      { text: `  tools     ${FACTS.groups} groups · ${FACTS.tools} registered`, tone: 'out' },
-      { text: '  browser   ready · Chromium 141', tone: 'out' },
-      { text: '  docker    ready · server 27.4', tone: 'out' },
-      { text: '> orchestrator_claim_paths', tone: 'call' },
-      { text: '  paths 3 · workstream audit · lease 30 min', tone: 'out' },
-      { text: '> memory_search "deploy backoff"', tone: 'call' },
-      { text: '  1 hit · key exact · snippet 190 chars', tone: 'out' },
-      { text: '> test_run runner=vitest', tone: 'call' },
-      { text: '  42 passed · 0 failed · exit 0', tone: 'out' },
-      { text: '> budget_status', tone: 'call' },
-      { text: '  17.9% of $6.95 · forecast $5.09 over 14 days', tone: 'out' },
-    ],
-    numbers: [
-      { value: String(FACTS.tools), label: 'tools in one server' },
-      { value: String(FACTS.groups), label: 'groups, from memory to audit' },
-      { value: String(FACTS.suites), label: 'test suites' },
-      { value: '0', label: 'seats or keys to start' },
-    ],
-  },
+  ...shellEn,
   cost: {
     heading: {
       eyebrow: 'Why it pays',
@@ -419,6 +331,58 @@ export const en = {
       ],
     },
   },
+  faq: {
+    heading: {
+      eyebrow: 'Questions',
+      title: 'Asked before the first install',
+      sub: 'Keys, cost, data, hosts and limits, answered the way the repository answers them.',
+    },
+    items: [
+      {
+        q: 'Do I need an API key to start?',
+        a: 'No. Install the package, register it with your host, and every local tool works: files, memory, skills, git, tests, SQLite and the sandbox. The five assist tools — summary, diff review, commit message, error explanation and changelog — answer from the text you give them with no key and no network. A key is needed only for inference and the features that call a model.',
+      },
+      {
+        q: 'Is the package on npm?',
+        a: 'Not yet. Build it in the repository with npm pack and install the tarball, as the three steps above show. The installed copy runs from its own node_modules, so it never reaches back into the checkout.',
+      },
+      {
+        q: 'Which hosts work with it?',
+        a: 'All twenty hosts in console/docs/hosts work, including Claude Code, Cursor, VS Code and Kiro.',
+      },
+      {
+        q: 'Where does my data live?',
+        a: 'In one folder, AGENT_ENV_HOME. State is JSON and SQLite, skills are folders with a SKILL.md, secrets are encrypted files with 0600 rights. Nothing hides in a database you cannot read: ls, diff, tar and rm work on it.',
+      },
+      {
+        q: 'What does it cost to run?',
+        a: 'The licence is MIT, with no seat, subscription or hosted plan. You pay for the model you already use, and the budget tools measure, cap and forecast that spend before it surprises you. The local assist tools cost nothing.',
+      },
+      {
+        q: 'Can two agents share one folder?',
+        a: 'Yes. Both read the same memory, skills, goals and handovers, and every write records the agent and the session. A path lease keeps two agents off the same files, a contract fixes the interface before either writes code, and a handover passes the work on with done, next and blockers.',
+      },
+      {
+        q: 'Is Docker or a browser required?',
+        a: 'No. Docker is needed only for the app_* hosting tools, a Chromium-family browser only for browser_*, and a Cloudflare token only for Pages. Everything else runs with Node alone.',
+      },
+      {
+        q: 'How is it tested?',
+        a: `${FACTS.suites} test suites run the server and the console against a temporary home, so real data is never touched. Separate jobs use real Docker and a real Chromium. CI runs the same suites on every push to main.`,
+      },
+      {
+        q: 'How do I keep the context small?',
+        a: `Pick a client profile: coding keeps ${MEASURED.manifest.coding.tools} tools from ${MEASURED.manifest.coding.groups} groups in context, gateway keeps ${MEASURED.manifest.gateway.tools} tools instead of ${MEASURED.manifest.full.tools}. Every result is also capped, so one long log cannot fill the window.`,
+      },
+      {
+        q: 'What are the limits?',
+        a: 'Stated plainly in Proof: the sandbox is isolated by policy, not by a hypervisor; RAG search uses a lexical index with code-aware tokens and measures median 67.38 ms over 393 files and 5,367 chunks on the frozen 40-question set; the browser reads one page per call; Pages was tested against a local stand-in, not a live account.',
+      },
+    ],
+    noAnswerPrefix: 'No answer here?',
+    issueLabel: 'Open an issue',
+    noAnswerSuffix: 'and the answer goes into this list.',
+  },
   footer: {
     blurb: 'An MCP server and console that give a coding agent memory, skills, files, a sandbox, goals, hosting and an audit trail, with a human view.',
     columns: [
@@ -471,58 +435,6 @@ export const en = {
     open: 'Open the catalogue search',
     openHint: 'The tool index loads only when you click.',
     loading: 'Loading the tool index…',
-  },
-  faq: {
-    heading: {
-      eyebrow: 'Questions',
-      title: 'Asked before the first install',
-      sub: 'Keys, cost, data, hosts and limits, answered the way the repository answers them.',
-    },
-    items: [
-      {
-        q: 'Do I need an API key to start?',
-        a: 'No. Install the package, register it with your host, and every local tool works: files, memory, skills, git, tests, SQLite and the sandbox. The five assist tools — summary, diff review, commit message, error explanation and changelog — answer from the text you give them with no key and no network. A key is needed only for inference and the features that call a model.',
-      },
-      {
-        q: 'Is the package on npm?',
-        a: 'Not yet. Build it in the repository with npm pack and install the tarball, as the three steps above show. The installed copy runs from its own node_modules, so it never reaches back into the checkout.',
-      },
-      {
-        q: 'Which hosts work with it?',
-        a: 'All twenty hosts in console/docs/hosts work, including Claude Code, Cursor, VS Code and Kiro.',
-      },
-      {
-        q: 'Where does my data live?',
-        a: 'In one folder, AGENT_ENV_HOME. State is JSON and SQLite, skills are folders with a SKILL.md, secrets are encrypted files with 0600 rights. Nothing hides in a database you cannot read: ls, diff, tar and rm work on it.',
-      },
-      {
-        q: 'What does it cost to run?',
-        a: 'The licence is MIT, with no seat, subscription or hosted plan. You pay for the model you already use, and the budget tools measure, cap and forecast that spend before it surprises you. The local assist tools cost nothing.',
-      },
-      {
-        q: 'Can two agents share one folder?',
-        a: 'Yes. Both read the same memory, skills, goals and handovers, and every write records the agent and the session. A path lease keeps two agents off the same files, a contract fixes the interface before either writes code, and a handover passes the work on with done, next and blockers.',
-      },
-      {
-        q: 'Is Docker or a browser required?',
-        a: 'No. Docker is needed only for the app_* hosting tools, a Chromium-family browser only for browser_*, and a Cloudflare token only for Pages. Everything else runs with Node alone.',
-      },
-      {
-        q: 'How is it tested?',
-        a: `${FACTS.suites} test suites run the server and the console against a temporary home, so real data is never touched. Separate jobs use real Docker and a real Chromium. CI runs the same suites on every push to main.`,
-      },
-      {
-        q: 'How do I keep the context small?',
-        a: `Pick a client profile: coding keeps ${MEASURED.manifest.coding.tools} tools from ${MEASURED.manifest.coding.groups} groups in context, gateway keeps ${MEASURED.manifest.gateway.tools} tools instead of ${MEASURED.manifest.full.tools}. Every result is also capped, so one long log cannot fill the window.`,
-      },
-      {
-        q: 'What are the limits?',
-        a: 'Stated plainly in Proof: the sandbox is isolated by policy, not by a hypervisor; RAG search uses a lexical index with code-aware tokens and measures median 67.38 ms over 393 files and 5,367 chunks on the frozen 40-question set; the browser reads one page per call; Pages was tested against a local stand-in, not a live account.',
-      },
-    ],
-    noAnswerPrefix: 'No answer here?',
-    issueLabel: 'Open an issue',
-    noAnswerSuffix: 'and the answer goes into this list.',
   },
   notFound: {
     eyebrow: 'Error 404',

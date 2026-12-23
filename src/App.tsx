@@ -2,10 +2,10 @@ import { lazy, Suspense, useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { useI18n } from './i18n'
-import { canonicalUrl } from './i18n/seo'
+import { canonicalUrl } from './i18n/meta'
 import { match, scrollToHash, useLocation } from './lib/router'
 import { Home } from './pages/Home'
-import { Footer } from './sections/Footer'
+import { DeferredFooter } from './components/DeferredFooter'
 import { Nav } from './sections/Nav'
 
 /* The site is one product page: `/` plus the 404. Section links use hashes.
@@ -57,7 +57,7 @@ export function App() {
           </Suspense>
         )}
       </main>
-      <Footer />
+      <DeferredFooter />
     </>
   )
 }

@@ -34,7 +34,7 @@ const STARTS: Record<string, StartKind | undefined> = {
 }
 
 export function ProfileGuide() {
-  const { t, lang } = useI18n()
+  const { lang } = useI18n()
   const lazy = useLazyCopy()
   if (!lazy) return <section id="profiles" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
   const g = lazy.profileGuide
@@ -44,7 +44,7 @@ export function ProfileGuide() {
   const full = ROWS.find((row) => row.id === 'full')!
   const saving = full.estimatedTokens - gateway.estimatedTokens
   const times = Math.round(full.estimatedTokens / gateway.estimatedTokens)
-  const label = (id: string) => t.profiles[id as keyof typeof t.profiles]?.label ?? id
+  const label = (id: string) => lazy.profiles[id as keyof typeof lazy.profiles]?.label ?? id
   const badge = (kind: StartKind | undefined) =>
     kind === 'gateway' ? g.startGateway : kind === 'code' ? g.startCode : null
 

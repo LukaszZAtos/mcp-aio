@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import { Container } from '../components/Container'
-import { Minus, Plus, Search } from '../components/icons'
+import { Minus, Plus, Search } from '../components/icons-extra'
 import { SectionHeading } from '../components/SectionHeading'
 import { useI18n } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
@@ -36,8 +36,8 @@ export function Tools() {
   const [query, setQuery] = useState('')
 
   const labels = useMemo(
-    () => new Map(t.catalogue.groups.map((group) => [group.id, group.name])),
-    [t],
+    () => new Map((lazy?.catalogue.groups ?? []).map((group) => [group.id, group.name])),
+    [lazy],
   )
 
   if (!lazy) {

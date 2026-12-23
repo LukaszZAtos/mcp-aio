@@ -3,19 +3,21 @@ import { LanguageSwitch } from '../components/LanguageSwitch'
 import { Logo } from '../components/Logo'
 import { REPO } from '../content'
 import { FACTS } from '../facts'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 import { Link } from '../lib/router'
 import { PRODUCT } from '../product'
 
 /* The footer links follow the page: eighteen sections, four columns. */
 export function Footer() {
-  const { t } = useI18n()
+  const lazy = useLazyCopy()
+  if (!lazy) return <footer className="band-page border-t border-line" aria-busy="true" />
+  const f = lazy.footer
   return (
     <footer className="band-page border-t border-line">
       <Container className="gap-y-12 py-16">
         <div className="col-span-12 max-w-[42ch] md:col-span-4">
           <Logo />
-          <p className="mt-4 t-body-sm text-muted">{t.footer.blurb}</p>
+          <p className="mt-4 t-body-sm text-muted">{f.blurb}</p>
           <a
             href={REPO}
             target="_blank"
@@ -26,7 +28,7 @@ export function Footer() {
           </a>
         </div>
         <div className="col-span-12 grid grid-cols-2 gap-8 md:col-span-8 md:grid-cols-4">
-          {t.footer.columns.map((col) => (
+          {f.columns.map((col) => (
             <div key={col.title}>
               <h2 className="t-body-sm font-semibold text-fg">{col.title}</h2>
               <ul className="mt-4 grid gap-1">
@@ -42,10 +44,10 @@ export function Footer() {
           ))}
         </div>
         <div className="col-span-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line pt-6 t-body-sm text-faint">
-          <p>{t.footer.legal}</p>
+          <p>{f.legal}</p>
           {/* Both numbers, so a reader sees when the page is behind the product. */}
           <div className="flex flex-wrap items-center gap-3">
-            <p className="t-mono text-muted">{t.footer.versionLine(FACTS.version, PRODUCT.version)}</p>
+            <p className="t-mono text-muted">{f.versionLine(FACTS.version, PRODUCT.version)}</p>
             <LanguageSwitch />
           </div>
         </div>

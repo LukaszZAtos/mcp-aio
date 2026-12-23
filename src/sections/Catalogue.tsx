@@ -1,4 +1,4 @@
-import { Search } from '../components/icons'
+import { Search } from '../components/icons-extra'
 import { useState } from 'react'
 
 import { Bars } from '../components/charts/Bars'
@@ -12,6 +12,7 @@ import { FACTS, MEASURED, RESULTS } from '../facts'
 import { formatNumber, useI18n } from '../i18n'
 import { CLIENT_PROFILES } from '../profile-data'
 import { cx } from '../lib/cx'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 const PROFILE_ORDER = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
 type ProfileId = (typeof PROFILE_ORDER)[number]
@@ -47,12 +48,22 @@ const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-bra
 */
 export function Catalogue() {
   const { t, lang } = useI18n()
-  const c = t.catalogue
+  const lazy = useLazyCopy()
   const [query, setQuery] = useState('')
   const [profile, setProfile] = useState('all')
+  if (!lazy) {
+    return (
+      <section id="tools" className="scroll-mt-24 band-page rhythm-tall" aria-busy="true">
+        <span id="charts" className="sr-only" />
+        <span id="compare" className="sr-only" />
+      </section>
+    )
+  }
+  const c = lazy.catalogue
+  const profiles = lazy.profiles
   const q = query.trim().toLowerCase()
   const chosen = CLIENT_PROFILES.find((p) => p.id === profile)
-  const meta = chosen ? t.profiles[chosen.id as ProfileId] : undefined
+  const meta = chosen ? profiles[chosen.id as ProfileId] : undefined
   const allowed = chosen ? new Set(chosen.groups) : null
   const num = (value: number) => formatNumber(value, lang)
   const date = t.ui.date
@@ -67,7 +78,7 @@ export function Catalogue() {
     const p = CLIENT_PROFILES.find((item) => item.id === id)
     return {
       id,
-      label: t.profiles[id].label,
+      label: profiles[id].label,
       color: PROFILE_COLOR[id],
       tools: m.tools,
       groups: id === 'full' ? FACTS.groups : id === 'gateway' ? gatewayGroups : (p?.groups.length ?? 0),
@@ -124,7 +135,7 @@ export function Catalogue() {
             </button>
             {CLIENT_PROFILES.map((p) => {
               const on = profile === p.id
-              const item = t.profiles[p.id as ProfileId]
+              const item = profiles[p.id as ProfileId]
               return (
                 <button
                   key={p.id}

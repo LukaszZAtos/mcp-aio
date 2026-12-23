@@ -11,6 +11,7 @@ import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserDe } from './install-chooser-de'
 import { codeIntelligenceDe } from './code-intelligence-de'
+import { de as baseCopy } from '../de'
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })
@@ -18,6 +19,14 @@ const pct = (value: number, digits = 1) => `${fmt(value, digits)} %`
 const date = '15. Dez. 2026'
 
 export const lazyDe: LazyCopy = {
+  cost: baseCopy.cost,
+  profiles: baseCopy.profiles,
+  catalogue: baseCopy.catalogue,
+  inside: baseCopy.inside,
+  footer: baseCopy.footer,
+  catalogSearch: baseCopy.catalogSearch,
+  notFound: baseCopy.notFound,
+  faq: baseCopy.faq,
   releases: {
     eyebrow: `Versionen · v${FACTS.version}`,
     title: 'Was sich änderte, Version für Version',
@@ -1399,6 +1408,7 @@ export const lazyDe: LazyCopy = {
     toolMissing: (name: string) => `Der Link nennt „${name}“, aber dieses Werkzeug fehlt im Snapshot.`,
   },
   diagrams: {
+    oneServer: baseCopy.diagrams.oneServer,
     loop: {
       title: 'Wie der Agent arbeitet, in einer Schleife',
       desc: `Das Modell plant einen Aufruf und sendet ihn an den MCP-Server, der ${FACTS.tools} Werkzeuge in ${FACTS.groups} Gruppen hält. Der Server liest und schreibt die Umgebung — Dateien, Gedächtnis, Skills, Sandbox, Hosting und Quellen. Das gedeckelte, getracte Ergebnis kehrt zum Modell zurück, und der nächste Zug beginnt.`,

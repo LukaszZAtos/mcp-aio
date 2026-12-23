@@ -10,6 +10,7 @@ import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import { installChooserEn } from './install-chooser-en'
 import { codeIntelligenceEn } from './code-intelligence-en'
+import { en as baseCopy } from '../en'
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
@@ -57,9 +58,25 @@ export type LazyCopy = {
   trust: (typeof lazyEn)['trust']
   trustChecks: (typeof lazyEn)['trustChecks']
   codeIntelligence: (typeof lazyEn)['codeIntelligence']
+  cost: (typeof lazyEn)['cost']
+  profiles: (typeof lazyEn)['profiles']
+  catalogue: (typeof lazyEn)['catalogue']
+  inside: (typeof lazyEn)['inside']
+  footer: (typeof lazyEn)['footer']
+  catalogSearch: (typeof lazyEn)['catalogSearch']
+  notFound: (typeof lazyEn)['notFound']
+  faq: (typeof lazyEn)['faq']
 }
 
 export const lazyEn = {
+  cost: baseCopy.cost,
+  profiles: baseCopy.profiles,
+  catalogue: baseCopy.catalogue,
+  inside: baseCopy.inside,
+  footer: baseCopy.footer,
+  catalogSearch: baseCopy.catalogSearch,
+  notFound: baseCopy.notFound,
+  faq: baseCopy.faq,
   releases: {
     eyebrow: `Releases · v${FACTS.version}`,
     title: 'What changed, version by version',
@@ -1441,6 +1458,7 @@ export const lazyEn = {
     toolMissing: (name: string) => `The link names “${name}”, but that tool is not in this snapshot.`,
   },
   diagrams: {
+    oneServer: baseCopy.diagrams.oneServer,
     loop: {
       title: 'How the agent works, in one loop',
       desc: `The model plans one call and sends it to the MCP server, which holds ${FACTS.tools} tools in ${FACTS.groups} groups. The server reads and writes the environment — files, memory, skills, sandbox, hosting and sources. The capped, traced result returns to the model and the next turn starts.`,

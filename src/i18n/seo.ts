@@ -1,7 +1,20 @@
 import { SITE_BUILD_ID } from '../build-id'
-import { REPO } from '../content'
+import { REPO } from '../shell-content'
 import { PRODUCT } from '../product'
+import { BUILD_ID_META, canonicalUrl, jsonLdText, type SeoLang, type StructuredDataId } from './meta'
 import type { Copy } from './en'
+
+export {
+  BUILD_ID_META,
+  SEO_LANGS,
+  SITE,
+  STRUCTURED_DATA_IDS,
+  canonicalUrl,
+  jsonLdText,
+  langPath,
+  type SeoLang,
+  type StructuredDataId,
+} from './meta'
 
 /*
   One set of SEO facts for the browser, the Worker and the static HTML. The
@@ -20,20 +33,6 @@ import type { Copy } from './en'
   `console/package.json` by `scripts/product-version.mjs`; it is never typed
   by hand in the structured data module or in `index.html`.
 */
-export type SeoLang = 'en' | 'de' | 'es' | 'fr' | 'uk' | 'pl'
-
-export const SITE = 'https://mcp-aio.freebuff.site'
-export const SEO_LANGS: SeoLang[] = ['en', 'de', 'es', 'fr', 'uk', 'pl']
-
-export const langPath = (lang: SeoLang) => (lang === 'en' ? '/' : `/?lang=${lang}`)
-
-export function canonicalUrl(lang: SeoLang, path = '/'): string {
-  const clean = path.replace(/\/+$/, '') || '/'
-  return `${SITE}${clean}${lang === 'en' ? '' : `?lang=${lang}`}`
-}
-
-export const BUILD_ID_META = 'mcp-aio-build'
-
 export function injectBuildIdHtml(html: string): string {
   const tag = `<meta name="${BUILD_ID_META}" content="${SITE_BUILD_ID}" />`
   const pattern = new RegExp(`[ \\t]*<meta\\s+name="${BUILD_ID_META}"[^>]*>[ \\t]*\\n?`, 'i')
@@ -42,9 +41,6 @@ export function injectBuildIdHtml(html: string): string {
   if (closing < 0) return withoutOld
   return `${withoutOld.slice(0, closing)}    ${tag}\n${withoutOld.slice(closing)}`
 }
-
-export const STRUCTURED_DATA_IDS = ['jsonld-app', 'jsonld-faq', 'jsonld-breadcrumb', 'jsonld-website'] as const
-export type StructuredDataId = (typeof STRUCTURED_DATA_IDS)[number]
 
 export type SoftwareApplicationLd = {
   '@context': 'https://schema.org'
@@ -109,7 +105,7 @@ export type StructuredDataEntry = { id: StructuredDataId; data: StructuredDataDo
 export const OPERATING_SYSTEM = 'Cloud'
 export const SOFTWARE_LICENSE = 'MIT'
 
-export function softwareApplicationLd(lang: SeoLang, t: Copy, path = '/'): SoftwareApplicationLd {
+export function softwareApplicationLd(lang: SeoLang, t: Pick<Copy, 'brand' | 'meta'>, path = '/'): SoftwareApplicationLd {
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -126,7 +122,7 @@ export function softwareApplicationLd(lang: SeoLang, t: Copy, path = '/'): Softw
   }
 }
 
-export function faqPageLd(lang: SeoLang, t: Copy): FaqPageLd {
+export function faqPageLd(lang: SeoLang, t: Pick<Copy, 'faq'>): FaqPageLd {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -142,9 +138,9 @@ export function faqPageLd(lang: SeoLang, t: Copy): FaqPageLd {
   }
 }
 
-export function breadcrumbListLd(lang: SeoLang, t: Copy, path = '/'): BreadcrumbListLd {
+export function breadcrumbListLd(lang: SeoLang, t: Pick<Copy, 'ui' | 'nav'> & Partial<Pick<Copy, 'faq'>>, path = '/'): BreadcrumbListLd {
   const base = canonicalUrl(lang, path)
-  const faqLabel = t.nav.items.find((item) => item.id === 'faq')?.label ?? t.faq.heading.title
+  const faqLabel = t.nav.items.find((item) => item.id === 'faq')?.label ?? t.faq?.heading.title ?? ''
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -166,7 +162,7 @@ export function breadcrumbListLd(lang: SeoLang, t: Copy, path = '/'): Breadcrumb
   }
 }
 
-export function websiteLd(lang: SeoLang, t: Copy, path = '/'): WebSiteLd {
+export function websiteLd(lang: SeoLang, t: Pick<Copy, 'brand' | 'meta'>, path = '/'): WebSiteLd {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
@@ -177,17 +173,19 @@ export function websiteLd(lang: SeoLang, t: Copy, path = '/'): WebSiteLd {
   }
 }
 
-export function structuredDataEntries(lang: SeoLang, t: Copy, path = '/'): StructuredDataEntry[] {
+export function structuredDataEntries(
+  lang: SeoLang,
+  t: Pick<Copy, 'meta' | 'ui' | 'brand' | 'nav'> & Partial<Pick<Copy, 'faq'>>,
+  path = '/',
+): StructuredDataEntry[] {
   return [
     { id: 'jsonld-app', data: softwareApplicationLd(lang, t, path) },
-    { id: 'jsonld-faq', data: faqPageLd(lang, t) },
+    ...(t.faq ? [{ id: 'jsonld-faq' as const, data: faqPageLd(lang, { faq: t.faq }) }] : []),
     { id: 'jsonld-breadcrumb', data: breadcrumbListLd(lang, t, path) },
     { id: 'jsonld-website', data: websiteLd(lang, t, path) },
   ]
 }
 
-/* `</script>` cannot appear inside an inline JSON-LD script. */
-export const jsonLdText = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c')
 
 export function structuredDataEntriesHtml(entries: StructuredDataEntry[]): string {
   return entries

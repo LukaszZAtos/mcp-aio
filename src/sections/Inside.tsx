@@ -4,6 +4,7 @@ import { Fold } from '../components/Fold'
 import { SectionHeading } from '../components/SectionHeading'
 import { CONSOLE_ROUTES, CONSOLE_VIEWS, LANGUAGE_CATALOGS, LANGUAGE_KEYS, THEMES } from '../content'
 import { formatNumber, useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 
@@ -15,7 +16,16 @@ const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-bra
 */
 export function Inside() {
   const { t, lang } = useI18n()
-  const inside = t.inside
+  const lazy = useLazyCopy()
+  if (!lazy) {
+    return (
+      <section id="inside" className="scroll-mt-24 band-page rhythm-short" aria-busy="true">
+        <span id="themes" className="sr-only" />
+        <span id="languages" className="sr-only" />
+      </section>
+    )
+  }
+  const inside = lazy.inside
   const themes = inside.themes
   const languages = inside.languages
   const looks = themes.looks as Record<string, string>

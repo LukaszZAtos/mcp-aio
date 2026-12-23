@@ -2,8 +2,8 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
-import { Search } from '../components/icons'
-import { useI18n } from '../i18n'
+import { Search } from '../components/icons-extra'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: table. This shell is tiny and static; the tool snapshot, every group
@@ -17,8 +17,7 @@ function hasToolParam() {
 }
 
 export function CatalogSearch() {
-  const { t } = useI18n()
-  const c = t.catalogSearch
+  const lazy = useLazyCopy()
   const [open, setOpen] = useState(hasToolParam)
   const openButton = useRef<HTMLButtonElement>(null)
 
@@ -39,6 +38,9 @@ export function CatalogSearch() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
+
+  if (!lazy) return <section id="catalog-search" className="scroll-mt-24 band-page rhythm-mid" aria-busy="true" />
+  const c = lazy.catalogSearch
 
   return (
     <section id="catalog-search" className="scroll-mt-24 band-page rhythm-mid" aria-labelledby="catalog-search-title">

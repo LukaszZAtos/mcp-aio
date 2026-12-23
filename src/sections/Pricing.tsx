@@ -41,7 +41,7 @@ export function Pricing() {
   const profile = COST_PROFILES.find((row) => row.id === profileId) ?? COST_PROFILES[0]!
   const calls = Math.min(10000, Math.max(1, Number.parseInt(callsText, 10) || 1))
   const estimate = profile.tokens * calls
-  const profileLabel = (id: ProfileId) => t.profiles[id]?.label ?? id
+  const profileLabel = (id: ProfileId) => lazy.profiles[id]?.label ?? id
   const taskMeasured = TASK_COSTS.some((row) => row.id === 'gateway') && TASK_COSTS.some((row) => row.id === 'full')
   const taskRows = TASK_COSTS.map((row) => ({
     id: row.id,

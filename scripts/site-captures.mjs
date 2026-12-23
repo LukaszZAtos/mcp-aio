@@ -23,7 +23,7 @@
   - public/images/captures/captures.generated.json (source, bytes, SHA-256)
 
   The script also checks that the page still has all six languages in
-  src/content.ts, that src/hero.generated.json has all six languages, and that
+  src/shell-content.ts, that src/hero.generated.json has all six languages, and that
   the six committed hero PNGs under public/images/hero/ are valid 2880x1800
   images. The workflow then runs the site build to generate the responsive
   WebP/AVIF hero steps and run check-images and check-budget.
@@ -43,7 +43,7 @@ const OUT_DIR = join(ROOT, 'public', 'images', 'captures')
 const HERO_DIR = join(ROOT, 'public', 'images', 'hero')
 const HERO_MANIFEST = join(ROOT, 'src', 'hero.generated.json')
 const GALLERY_MANIFEST = join(ROOT, 'src', 'console-gallery.generated.json')
-const CONTENT_FILE = join(ROOT, 'src', 'content.ts')
+const CONTENT_FILE = join(ROOT, 'src', 'shell-content.ts')
 
 const LANGS = ['en', 'pl', 'de', 'es', 'fr', 'uk']
 const CAPTURE_WIDTH = 1440

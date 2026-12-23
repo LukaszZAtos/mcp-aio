@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 
-import { Button } from './Button'
+import { Button } from './ButtonAction'
 import { Prose } from './Prose'
 
 /**

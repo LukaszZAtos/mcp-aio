@@ -3,8 +3,7 @@ import type { KeyboardEvent } from 'react'
 
 import { CATALOG_GROUPS, CATALOG_TOOLS, type CatalogGroup, type CatalogTool } from '../catalog-data'
 import { CopyButton } from '../components/CopyButton'
-import { Search } from '../components/icons'
-import { useI18n } from '../i18n'
+import { Search } from '../components/icons-extra'
 import { useLazyCopy } from '../i18n/useLazyCopy'
 import { cx } from '../lib/cx'
 
@@ -153,7 +152,6 @@ function toolHref(name: string) {
 }
 
 export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }) {
-  const { t } = useI18n()
   const lazy = useLazyCopy()
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('all')
@@ -165,16 +163,17 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
   const tokens = useMemo(() => normalize(query).trim().split(/[^a-z0-9]+/).filter(Boolean), [query])
   const filtering = query.trim() !== '' || group !== 'all'
 
+  const profileLabels = lazy?.profiles
   const queryMatched = useMemo(() => {
     if (tokens.length === 0) return CATALOG_TOOLS
     return CATALOG_TOOLS.filter((tool) => {
       const profileText = tool.profiles
-        .map((id) => `${id} ${t.profiles[id as keyof typeof t.profiles]?.label ?? ''}`)
+        .map((id) => `${id} ${profileLabels?.[id as keyof typeof profileLabels]?.label ?? ''}`)
         .join(' ')
       const haystack = normalize(`${tool.name} ${tool.description} ${tool.groups.join(' ')} ${profileText}`)
       return tokens.every((token) => haystack.includes(token))
     })
-  }, [tokens, t.profiles])
+  }, [tokens, profileLabels])
 
   const groupCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -292,13 +291,14 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
   if (!lazy) {
     return (
       <p role="status" className="t-mono text-faint">
-        {t.catalogSearch.loading}
+        {'\u2026'}
       </p>
     )
   }
 
   const c = lazy.catalogSearchPanel
-  const activeGroupName = group !== 'all' ? t.catalogue.groups.find((item) => item.id === group)?.name : null
+  const profiles = lazy.profiles
+  const activeGroupName = group !== 'all' ? lazy.catalogue.groups.find((item) => item.id === group)?.name : null
   const activeGroupBody = group !== 'all' ? (lazy.groupBodies as Record<string, string>)[group] : undefined
   const visible = filtering || showAll ? matched : matched.slice(0, 12)
   const activeTokens = query.trim()
@@ -453,7 +453,7 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {selectedTool.profiles.map((id) => (
                   <span key={id} className="rounded-full border border-brand/30 bg-brand/10 px-2 py-0.5 t-mono text-brand-text">
-                    {t.profiles[id as keyof typeof t.profiles]?.label ?? id}
+                    {profiles[id as keyof typeof profiles]?.label ?? id}
                   </span>
                 ))}
               </div>
@@ -578,7 +578,7 @@ export default function CatalogSearchPanel({ onClose }: { onClose?: () => void }
                   <p className="mt-1.5 t-mono text-brand-text">
                     {c.profilesLabel}:{' '}
                     {tool.profiles
-                      .map((id) => t.profiles[id as keyof typeof t.profiles]?.label ?? id)
+                      .map((id) => profiles[id as keyof typeof profiles]?.label ?? id)
                       .join(', ')}
                   </p>
                 </a>

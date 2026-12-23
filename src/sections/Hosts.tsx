@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { Container } from '../components/Container'
-import { Check, Copy } from '../components/icons'
+import { Check, Copy } from '../components/icons-extra'
 import { SectionHeading } from '../components/SectionHeading'
 import { useI18n } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'

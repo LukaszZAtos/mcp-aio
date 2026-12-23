@@ -1,4 +1,4 @@
-import { Check, Minus } from '../components/icons'
+import { Check, Minus } from '../components/icons-extra'
 
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'

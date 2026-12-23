@@ -1,4 +1,4 @@
-import { Check } from '../components/icons'
+import { Check } from '../components/icons-extra'
 
 import { Bars } from '../components/charts/Bars'
 import { Container } from '../components/Container'

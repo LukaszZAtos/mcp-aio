@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { shortcuts, signal } from '../content'
 import { useReducedMotion } from '../lib/motion'
 import { useTerminal } from '../lib/terminal'
-import { Button } from './Button'
+import { Button } from './ButtonAction'
 import { Modal } from './Modal'
 
 const SCOPES = ['ANYWHERE', 'HOME', 'PROMPT'] as const

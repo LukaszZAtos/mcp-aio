@@ -11,6 +11,7 @@ import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserUk } from './install-chooser-uk'
 import { codeIntelligenceUk } from './code-intelligence-uk'
+import { uk as baseCopy } from '../uk'
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('uk-UA', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
@@ -26,6 +27,14 @@ const plural = (count: number, forms: { one: string; few: string; many: string }
 const date = '15 груд. 2026'
 
 export const lazyUk: LazyCopy = {
+  cost: baseCopy.cost,
+  profiles: baseCopy.profiles,
+  catalogue: baseCopy.catalogue,
+  inside: baseCopy.inside,
+  footer: baseCopy.footer,
+  catalogSearch: baseCopy.catalogSearch,
+  notFound: baseCopy.notFound,
+  faq: baseCopy.faq,
   releases: {
     eyebrow: `Релізи · v${FACTS.version}`,
     title: 'Що змінилося, версія за версією',
@@ -1407,6 +1416,7 @@ export const lazyUk: LazyCopy = {
     toolMissing: (name: string) => `Посилання вказує на «${name}», але такого інструменту немає у цьому знімку.`,
   },
   diagrams: {
+    oneServer: baseCopy.diagrams.oneServer,
     loop: {
       title: 'Як працює агент, одним циклом',
       desc: `Модель планує один виклик і надсилає його серверу MCP, який тримає ${FACTS.tools} інструментів у ${FACTS.groups} групах. Сервер читає й записує середовище — файли, пам’ять, навички, пісочницю, хостинг і джерела. Обмежений і трасований результат повертається моделі, і починається наступний хід.`,

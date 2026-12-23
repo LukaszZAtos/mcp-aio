@@ -6,6 +6,8 @@ import { GROUP_COUNTS } from '../chart-data'
 import { ISSUES, REPO, TOOL_REF } from '../content'
 import { FACTS, MEASURED, RESULTS } from '../facts'
 import type { Copy } from './en'
+import { shellEs } from './shell/es'
+/* Nav copy lives in ./shell/es.ts so the first load stays small; its entries keep the same shape, e.g. { id: 'start', label: ... }. */
 
 const fmt = (value: number, digits = 0) => {
   const fixed = Math.abs(value).toFixed(digits)
@@ -15,102 +17,11 @@ const fmt = (value: number, digits = 0) => {
   return value < 0 ? `-${body}` : body
 }
 const pct = (value: number, digits = 1) => `${fmt(value, digits)} %`
-const usd = (value: number) => `${fmt(value, 2)} US$`
 const entries = GROUP_COUNTS.reduce((sum, group) => sum + group.tools, 0)
 const gatewaySavedPct = Math.round((1 - MEASURED.manifest.gateway.tokens / MEASURED.manifest.full.tokens) * 100)
 const date = '15 dic 2026'
 export const es: Copy = {
-  meta: {
-    title: 'MCP-AIO: el entorno de trabajo más completo para un agente MCP',
-    description: `Un servidor MCP con ${FACTS.tools} herramientas en ${FACTS.groups} grupos, 53 rutas de la consola, 52 vistas y 7.950 claves de traducción: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.`,
-    locale: 'es_ES',
-    imageAlt: 'La vista general de la consola de MCP-AIO: recuentos de herramientas y grupos, trazas recientes sin errores y la auditoría de eficiencia.',
-    notFoundTitle: 'Página no encontrada',
-  },
-  ui: {
-    skipToContent: 'Ir al contenido',
-    language: 'Idioma',
-    languageEn: 'Inglés',
-    languageDe: 'Alemán',
-    languageEs: 'Español',
-    languageFr: 'Francés',
-    languageUk: 'Ucraniano',
-    languagePl: 'Polaco',
-    openMenu: 'Abrir menú',
-    closeMenu: 'Cerrar menú',
-    mainNav: 'Principal',
-    sectionsNav: 'Secciones',
-    homeLabel: 'Inicio de MCP-AIO',
-    copy: 'Copiar',
-    copied: 'Copiado',
-    yes: 'Sí',
-    no: 'No',
-    screenshotFailed: 'No se pudo cargar la captura de pantalla.',
-    screenshotNotLoaded: 'captura de pantalla no cargada',
-    source: 'fuente',
-    tokensUnit: 'tokens',
-    date: '15 dic 2026',
-    keysUnit: 'claves',
-  },
-  brand: {
-    name: 'MCP-AIO',
-    tagline: 'El entorno de trabajo más completo que puede tener un agente MCP',
-  },
-  nav: {
-    items: [
-      { id: 'start', label: 'Inicio en 2 min' },
-      { id: 'savings', label: 'Por qué compensa' },
-      { id: 'tools', label: 'Catálogo' },
-      { id: 'security', label: 'Seguridad' },
-      { id: 'console', label: 'Consola' },
-      { id: 'inside', label: 'Interior' },
-      { id: 'proof', label: 'Pruebas' },
-      { id: 'verified', label: 'Verificado' },
-      { id: 'install', label: 'Instalar' },
-      { id: 'faq', label: 'Preguntas' },
-      { id: 'auto-update', label: 'Actualización automática' },
-      { id: 'whats-new', label: 'Novedades' },
-    ],
-    docs: 'Documentación',
-    github: 'GitHub',
-  },
-  shots: {
-    overview: {
-      alt: 'Vista general en el tema phosphor: la tabla de herramientas por grupo, trazas recientes con 0 errores, el resumen ejecutivo del agente y la configuración del cliente MCP para el perfil de programación.',
-      caption: `Vista general: la tabla de herramientas por grupo, trazas recientes con 0 errores, el resumen ejecutivo del agente y el perfil de programación que mantiene ${fmt(MEASURED.manifest.coding.tools)} herramientas en contexto.`,
-    },
-  },
-  hero: {
-    eyebrow: `Servidor MCP · ${FACTS.tools} herramientas en ${FACTS.groups} grupos`,
-    titleOne: 'El lugar más completo',
-    titleTwo: 'para que trabaje su agente',
-    sub: 'Memoria, habilidades, archivos, un sandbox, objetivos, un orquestador, RAG, alojamiento Docker, Cloudflare, inferencia de IA y una consola para la persona. Un servidor MCP, una carpeta en disco y nada que suscribir.',
-    primaryLabel: 'Vea por qué compensa',
-    secondaryLabel: `Las ${FACTS.tools} herramientas`,
-    notes: ['Sin coste por usuario', 'Local primero, las claves se quedan dentro', 'Todo guardado en archivos de texto'],
-    terminalTitle: 'MCP-AIO · una sesión',
-    terminalAria: 'Una sesión MCP de ejemplo',
-    terminalLines: [
-      { text: '$ agent-env-mcp --check', tone: 'cmd' },
-      { text: `  herramientas  ${FACTS.groups} grupos · ${FACTS.tools} registradas`, tone: 'out' },
-      { text: '  navegador   listo · Chromium 141', tone: 'out' },
-      { text: '  docker      listo · servidor 27.4', tone: 'out' },
-      { text: '> orchestrator_claim_paths', tone: 'call' },
-      { text: '  rutas 3 · auditoría de flujo de trabajo · concesión 30 min', tone: 'out' },
-      { text: '> memory_search "deploy backoff"', tone: 'call' },
-      { text: '  1 resultado · clave exacta · fragmento de 190 caracteres', tone: 'out' },
-      { text: '> test_run runner=vitest', tone: 'call' },
-      { text: '  42 superadas · 0 fallidas · salida 0', tone: 'out' },
-      { text: '> budget_status', tone: 'call' },
-      { text: `  ${pct(17.9)} de ${usd(6.95)} · previsión de ${usd(5.09)} en 14 días`, tone: 'out' },
-    ],
-    numbers: [
-      { value: String(FACTS.tools), label: 'herramientas en un servidor' },
-      { value: String(FACTS.groups), label: 'grupos, de la memoria a la auditoría' },
-      { value: String(FACTS.suites), label: 'suites de pruebas' },
-      { value: '0', label: 'puestos o claves para empezar' },
-    ],
-  },
+  ...shellEs,
   cost: {
     heading: {
       eyebrow: 'Por qué compensa',
@@ -426,6 +337,58 @@ export const es: Copy = {
       ],
     },
   },
+  faq: {
+    heading: {
+      eyebrow: 'Preguntas',
+      title: 'Lo que se pregunta antes de la primera instalación',
+      sub: 'Claves, coste, datos, hosts y límites, respondidos como los responde el repositorio.',
+    },
+    items: [
+      {
+        q: '¿Necesito una clave de API para empezar?',
+        a: 'No. Instale el paquete, regístrelo en su host y todas las herramientas locales funcionan: archivos, memoria, habilidades, git, pruebas, SQLite y el sandbox. Las cinco herramientas de asistencia —resumen, revisión de diferencias, mensaje de commit, explicación de errores y registro de cambios— responden a partir del texto que usted les da, sin clave y sin red. Solo se necesita una clave para la inferencia y las funciones que llaman a un modelo.',
+      },
+      {
+        q: '¿Está el paquete en npm?',
+        a: 'Todavía no. Constrúyalo en el repositorio con npm pack e instale el archivo tar, como muestran los tres pasos de arriba. La copia instalada se ejecuta desde su propio node_modules, así que nunca vuelve a acceder al checkout.',
+      },
+      {
+        q: '¿Qué hosts funcionan con él?',
+        a: 'Funcionan los veinte hosts de console/docs/hosts, incluidos Claude Code, Cursor, VS Code y Kiro.',
+      },
+      {
+        q: '¿Dónde viven mis datos?',
+        a: 'En una carpeta, AGENT_ENV_HOME. El estado es JSON y SQLite, las habilidades son carpetas con un SKILL.md, los secretos son archivos cifrados con permisos 0600. Nada se esconde en una base de datos que usted no pueda leer: ls, diff, tar y rm funcionan sobre ella.',
+      },
+      {
+        q: '¿Cuánto cuesta ejecutarlo?',
+        a: 'La licencia es MIT, sin puesto, suscripción ni plan alojado. Usted paga por el modelo que ya usa, y las herramientas de presupuesto miden, limitan y prevén ese gasto antes de que le sorprenda. Las herramientas locales de asistencia no cuestan nada.',
+      },
+      {
+        q: '¿Pueden dos agentes compartir una carpeta?',
+        a: 'Sí. Ambos leen la misma memoria, habilidades, objetivos y traspasos, y cada escritura registra el agente y la sesión. Una concesión de ruta mantiene a dos agentes fuera de los mismos archivos, un contrato fija la interfaz antes de que ninguno escriba código y un traspaso pasa el trabajo con hecho, siguiente y bloqueos.',
+      },
+      {
+        q: '¿Se necesita Docker o un navegador?',
+        a: 'No. Docker solo se necesita para las herramientas de alojamiento app_*, un navegador de la familia Chromium solo para browser_* y un token de Cloudflare solo para Pages. Todo lo demás funciona solo con Node.',
+      },
+      {
+        q: '¿Cómo se prueba?',
+        a: `${FACTS.suites} suites de pruebas ejecutan el servidor y la consola contra una carpeta personal temporal, así que nunca se tocan datos reales. Trabajos separados usan Docker real y Chromium real. CI ejecuta las mismas suites en cada push a main.`,
+      },
+      {
+        q: '¿Cómo mantengo pequeño el contexto?',
+        a: `Elija un perfil de cliente: programación mantiene ${MEASURED.manifest.coding.tools} herramientas de ${MEASURED.manifest.coding.groups} grupos en contexto, gateway mantiene ${MEASURED.manifest.gateway.tools} herramientas en lugar de ${MEASURED.manifest.full.tools}. Cada resultado también está limitado, así que un registro largo no puede llenar la ventana.`,
+      },
+      {
+        q: '¿Cuáles son los límites?',
+        a: 'Dicho claramente en Proof: la sandbox está aislada por política, no por un hipervisor; la búsqueda RAG usa un índice léxico con tokenización sensible al código y mide una mediana de 67,38 ms en 393 archivos y 5.367 fragmentos sobre el conjunto congelado de 40 preguntas; el navegador lee una página por llamada; Pages se probó contra un sustituto local, no contra una cuenta real.',
+      },
+    ],
+    noAnswerPrefix: '¿No encuentra respuesta aquí?',
+    issueLabel: 'Abra una incidencia',
+    noAnswerSuffix: 'y la respuesta se añade a esta lista.',
+  },
   footer: {
     blurb: 'Un servidor MCP y una consola que dan a un agente de programación memoria, habilidades, archivos, un sandbox, objetivos, alojamiento y un rastro de auditoría, con una vista para la persona que lo observa.',
     columns: [
@@ -478,58 +441,6 @@ export const es: Copy = {
     open: 'Abrir la búsqueda del catálogo',
     openHint: 'El índice de herramientas se carga solo al hacer clic.',
     loading: 'Cargando el índice de herramientas…',
-  },
-  faq: {
-    heading: {
-      eyebrow: 'Preguntas',
-      title: 'Lo que se pregunta antes de la primera instalación',
-      sub: 'Claves, coste, datos, hosts y límites, respondidos como los responde el repositorio.',
-    },
-    items: [
-      {
-        q: '¿Necesito una clave de API para empezar?',
-        a: 'No. Instale el paquete, regístrelo en su host y todas las herramientas locales funcionan: archivos, memoria, habilidades, git, pruebas, SQLite y el sandbox. Las cinco herramientas de asistencia —resumen, revisión de diferencias, mensaje de commit, explicación de errores y registro de cambios— responden a partir del texto que usted les da, sin clave y sin red. Solo se necesita una clave para la inferencia y las funciones que llaman a un modelo.',
-      },
-      {
-        q: '¿Está el paquete en npm?',
-        a: 'Todavía no. Constrúyalo en el repositorio con npm pack e instale el archivo tar, como muestran los tres pasos de arriba. La copia instalada se ejecuta desde su propio node_modules, así que nunca vuelve a acceder al checkout.',
-      },
-      {
-        q: '¿Qué hosts funcionan con él?',
-        a: 'Funcionan los veinte hosts de console/docs/hosts, incluidos Claude Code, Cursor, VS Code y Kiro.',
-      },
-      {
-        q: '¿Dónde viven mis datos?',
-        a: 'En una carpeta, AGENT_ENV_HOME. El estado es JSON y SQLite, las habilidades son carpetas con un SKILL.md, los secretos son archivos cifrados con permisos 0600. Nada se esconde en una base de datos que usted no pueda leer: ls, diff, tar y rm funcionan sobre ella.',
-      },
-      {
-        q: '¿Cuánto cuesta ejecutarlo?',
-        a: 'La licencia es MIT, sin puesto, suscripción ni plan alojado. Usted paga por el modelo que ya usa, y las herramientas de presupuesto miden, limitan y prevén ese gasto antes de que le sorprenda. Las herramientas locales de asistencia no cuestan nada.',
-      },
-      {
-        q: '¿Pueden dos agentes compartir una carpeta?',
-        a: 'Sí. Ambos leen la misma memoria, habilidades, objetivos y traspasos, y cada escritura registra el agente y la sesión. Una concesión de ruta mantiene a dos agentes fuera de los mismos archivos, un contrato fija la interfaz antes de que ninguno escriba código y un traspaso pasa el trabajo con hecho, siguiente y bloqueos.',
-      },
-      {
-        q: '¿Se necesita Docker o un navegador?',
-        a: 'No. Docker solo se necesita para las herramientas de alojamiento app_*, un navegador de la familia Chromium solo para browser_* y un token de Cloudflare solo para Pages. Todo lo demás funciona solo con Node.',
-      },
-      {
-        q: '¿Cómo se prueba?',
-        a: `${FACTS.suites} suites de pruebas ejecutan el servidor y la consola contra una carpeta personal temporal, así que nunca se tocan datos reales. Trabajos separados usan Docker real y Chromium real. CI ejecuta las mismas suites en cada push a main.`,
-      },
-      {
-        q: '¿Cómo mantengo pequeño el contexto?',
-        a: `Elija un perfil de cliente: programación mantiene ${MEASURED.manifest.coding.tools} herramientas de ${MEASURED.manifest.coding.groups} grupos en contexto, gateway mantiene ${MEASURED.manifest.gateway.tools} herramientas en lugar de ${MEASURED.manifest.full.tools}. Cada resultado también está limitado, así que un registro largo no puede llenar la ventana.`,
-      },
-      {
-        q: '¿Cuáles son los límites?',
-        a: 'Dicho claramente en Proof: la sandbox está aislada por política, no por un hipervisor; la búsqueda RAG usa un índice léxico con tokenización sensible al código y mide una mediana de 67,38 ms en 393 archivos y 5.367 fragmentos sobre el conjunto congelado de 40 preguntas; el navegador lee una página por llamada; Pages se probó contra un sustituto local, no contra una cuenta real.',
-      },
-    ],
-    noAnswerPrefix: '¿No encuentra respuesta aquí?',
-    issueLabel: 'Abra una incidencia',
-    noAnswerSuffix: 'y la respuesta se añade a esta lista.',
   },
   notFound: {
     eyebrow: 'Error 404',

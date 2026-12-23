@@ -11,6 +11,7 @@ import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserFr } from './install-chooser-fr'
 import { codeIntelligenceFr } from './code-intelligence-fr'
+import { fr as baseCopy } from '../fr'
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
@@ -20,6 +21,14 @@ const plural = (count: number, forms: { one: string; other: string }) =>
 const date = '15 déc. 2026'
 
 export const lazyFr: LazyCopy = {
+  cost: baseCopy.cost,
+  profiles: baseCopy.profiles,
+  catalogue: baseCopy.catalogue,
+  inside: baseCopy.inside,
+  footer: baseCopy.footer,
+  catalogSearch: baseCopy.catalogSearch,
+  notFound: baseCopy.notFound,
+  faq: baseCopy.faq,
   releases: {
     eyebrow: `Versions · v${FACTS.version}`,
     title: 'Ce qui a changé, version par version',
@@ -1401,6 +1410,7 @@ export const lazyFr: LazyCopy = {
     toolMissing: (name: string) => `Le lien nomme « ${name} », mais cet outil n’est pas dans ce snapshot.`,
   },
   diagrams: {
+    oneServer: baseCopy.diagrams.oneServer,
     loop: {
       title: 'Comment l’agent travaille, en une boucle',
       desc: `Le modèle planifie un appel et l’envoie au serveur MCP, qui garde ${FACTS.tools} outils dans ${FACTS.groups} groupes. Le serveur lit et écrit l’environnement — fichiers, mémoire, compétences, bac à sable, hébergement et sources. Le résultat plafonné et tracé revient au modèle et le tour suivant commence.`,

@@ -1,7 +1,7 @@
 import { ButtonLink } from '../components/Button'
 import { Container } from '../components/Container'
 import { DOCS } from '../content'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   The page nobody plans to see. It says what happened, keeps the two buttons of
@@ -9,8 +9,9 @@ import { useI18n } from '../i18n'
   URL still lands somewhere useful.
 */
 export function NotFound() {
-  const { t } = useI18n()
-  const n = t.notFound
+  const lazy = useLazyCopy()
+  if (!lazy) return <section className="band-page rhythm-tall" aria-busy="true" />
+  const n = lazy.notFound
   return (
     <section className="band-page rhythm-tall">
       <Container className="text-center">

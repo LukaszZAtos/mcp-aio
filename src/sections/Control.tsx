@@ -1,4 +1,4 @@
-import { Check, Lock } from '../components/icons'
+import { Check, Lock } from '../components/icons-extra'
 
 import { APPROVAL_ENV, APPROVAL_FACTS, AUTHORIZATION_DENIALS } from '../approvals-data'
 import { Container } from '../components/Container'

@@ -1,14 +1,15 @@
-import { Plus } from '../components/icons'
+import { Plus } from '../components/icons-extra'
 
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
 import { ISSUES } from '../content'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /* Layout: faq. Ten questions folded into two ruled columns, four and six with the issue note. */
 export function Faq() {
-  const { t } = useI18n()
-  const f = t.faq
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="faq" className="scroll-mt-24 band-page rhythm-mid" aria-busy="true" />
+  const f = lazy.faq
   return (
     <section id="faq" className="scroll-mt-24 band-page rhythm-mid" aria-labelledby="faq-title">
       <Container>

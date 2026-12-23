@@ -4,7 +4,7 @@
 
   A screenshot fails the build when:
   - its manifest language does not match the language of the page that uses
-    the file (src/content.ts SHOT_LANGS and console-overview-<lang>.png);
+    the file (src/shell-content.ts SHOT_LANGS and console-overview-<lang>.png);
   - its manifest SHA-256 does not match the file on disk;
   - its recorded commit is older than the last commit touching the console UI
     it depicts (console/src excluding the server/ handlers, and console/index.html).
@@ -101,15 +101,15 @@ async function main() {
   const { manifest: manifestPath } = parseArgs(process.argv.slice(2))
   const problems = []
 
-  const content = await readFile(join(ROOT, 'src', 'content.ts'), 'utf8')
+  const content = await readFile(join(ROOT, 'src', 'shell-content.ts'), 'utf8')
   const langList =
     content.match(/export const SHOT_LANGS:\s*ShotLang\[\]\s*=\s*\[([^\]]+)\]/)?.[1] ?? ''
   const pageLangs = [...langList.matchAll(/'([a-z]{2})'/g)].map((match) => match[1])
   if (pageLangs.length === 0) {
-    problems.push('src/content.ts does not declare SHOT_LANGS, so the page languages cannot be checked')
+    problems.push('src/shell-content.ts does not declare SHOT_LANGS, so the page languages cannot be checked')
   }
   if (!content.includes('file: `${HERO_BASE}${lang}.png`')) {
-    problems.push('src/content.ts does not build language-specific hero file names from the language')
+    problems.push('src/shell-content.ts does not build language-specific hero file names from the language')
   }
   const pageByFile = new Map(
     pageLangs.map((lang) => [`console-overview-${lang}.png`, lang]),
@@ -187,7 +187,7 @@ async function main() {
 
     const pageLang = pageByFile.get(shot.file)
     if (!pageLang) {
-      problems.push(`${label}: file does not match any page language in src/content.ts`)
+      problems.push(`${label}: file does not match any page language in src/shell-content.ts`)
     } else if (shot.lang !== pageLang) {
       problems.push(
         `${label}: manifest language "${shot.lang ?? '(missing)'}" does not match page language "${pageLang}"`,

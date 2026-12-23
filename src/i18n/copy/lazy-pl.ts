@@ -11,6 +11,7 @@ import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserPl } from './install-chooser-pl'
 import { codeIntelligencePl } from './code-intelligence-pl'
+import { pl as baseCopy } from '../pl'
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('pl-PL', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
@@ -26,6 +27,14 @@ const plural = (count: number, forms: { one: string; few: string; many: string }
 const date = '15 grudnia 2026'
 
 export const lazyPl: LazyCopy = {
+  cost: baseCopy.cost,
+  profiles: baseCopy.profiles,
+  catalogue: baseCopy.catalogue,
+  inside: baseCopy.inside,
+  footer: baseCopy.footer,
+  catalogSearch: baseCopy.catalogSearch,
+  notFound: baseCopy.notFound,
+  faq: baseCopy.faq,
   releases: {
     eyebrow: `Wydania · v${FACTS.version}`,
     title: 'Co się zmieniło, wersja po wersji',
@@ -1407,6 +1416,7 @@ export const lazyPl: LazyCopy = {
     toolMissing: (name: string) => `Link wskazuje „${name}”, ale tego narzędzia nie ma w tym snapshocie.`,
   },
   diagrams: {
+    oneServer: baseCopy.diagrams.oneServer,
     loop: {
       title: 'Jak działa agent, w jednej pętli',
       desc: `Model planuje jedno wywołanie i wysyła je do serwera MCP, który trzyma ${fmt(FACTS.tools)} narzędzi w ${fmt(FACTS.groups)} grupach. Serwer czyta i zapisuje środowisko — pliki, pamięć, umiejętności, piaskownicę, hosting i źródła. Ograniczony, śledzony wynik wraca do modelu i zaczyna się następna tura.`,

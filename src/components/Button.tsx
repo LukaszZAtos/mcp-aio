@@ -1,6 +1,5 @@
 import { forwardRef } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { LoaderCircle } from './icons'
 
 import { cx } from '../lib/cx'
 import { Link } from '../lib/router'
@@ -40,16 +39,6 @@ export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize
 type Common = { variant?: ButtonVariant; size?: ButtonSize; loading?: boolean; force?: Force; icon?: ReactNode; iconRight?: ReactNode }
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & Common
-
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant, size, loading, force, icon, iconRight, className, children, disabled, type = 'button', ...rest }, ref) {
-  return (
-    <button ref={ref} type={type} data-force={force} disabled={disabled || loading} aria-busy={loading || undefined} className={buttonClass(variant, size, className)} {...rest}>
-      {loading ? <LoaderCircle aria-hidden className="size-4" /> : icon}
-      {children}
-      {!loading && iconRight}
-    </button>
-  )
-})
 
 export function ButtonLink({ href, variant, size, force, icon, iconRight, className, children, ...rest }: Common & { href: string; className?: string; children: ReactNode; target?: string; rel?: string; 'aria-label'?: string; onClick?: () => void }) {
   return (

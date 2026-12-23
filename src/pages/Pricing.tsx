@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { Accordion } from '../components/Accordion'
-import { Button } from '../components/Button'
+import { Button } from '../components/ButtonAction'
 import { CodeBlock } from '../components/CodeBlock'
 import { Frame } from '../components/Frame'
 import { Leader } from '../components/Leader'

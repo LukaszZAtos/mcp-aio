@@ -1,4 +1,4 @@
-import { TriangleAlert } from '../components/icons'
+import { TriangleAlert } from '../components/icons-extra'
 
 import { FailureLearningChart } from '../components/charts/FailureLearningChart'
 import { LearningChart } from '../components/charts/LearningChart'

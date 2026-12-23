@@ -11,6 +11,7 @@ import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserEs } from './install-chooser-es'
 import { codeIntelligenceEs } from './code-intelligence-es'
+import { es as baseCopy } from '../es'
 
 const fmt = (value: number, digits = 0) => {
   const fixed = Math.abs(value).toFixed(digits)
@@ -23,6 +24,14 @@ const pct = (value: number, digits = 1) => `${fmt(value, digits)} %`
 const date = '15 dic 2026'
 
 export const lazyEs: LazyCopy = {
+  cost: baseCopy.cost,
+  profiles: baseCopy.profiles,
+  catalogue: baseCopy.catalogue,
+  inside: baseCopy.inside,
+  footer: baseCopy.footer,
+  catalogSearch: baseCopy.catalogSearch,
+  notFound: baseCopy.notFound,
+  faq: baseCopy.faq,
   releases: {
     eyebrow: `Versiones · v${FACTS.version}`,
     title: 'Qué cambió, versión a versión',
@@ -1404,6 +1413,7 @@ export const lazyEs: LazyCopy = {
     toolMissing: (name: string) => `El enlace nombra «${name}», pero esa herramienta no está en este snapshot.`,
   },
   diagrams: {
+    oneServer: baseCopy.diagrams.oneServer,
     loop: {
       title: 'Cómo trabaja el agente, en un bucle',
       desc: `El modelo planifica una llamada y la envía al servidor MCP, que tiene ${FACTS.tools} herramientas en ${FACTS.groups} grupos. El servidor lee y escribe el entorno: archivos, memoria, habilidades, sandbox, alojamiento y fuentes. El resultado limitado y trazado vuelve al modelo y empieza el siguiente turno.`,

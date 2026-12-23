@@ -1,4 +1,4 @@
-import { Check } from '../components/icons'
+import { Check } from '../components/icons-extra'
 
 import { Container } from '../components/Container'
 import { Fold } from '../components/Fold'

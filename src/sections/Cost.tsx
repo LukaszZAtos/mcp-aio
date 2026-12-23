@@ -1,10 +1,10 @@
-import { Check } from '../components/icons'
+import { Check } from '../components/icons-extra'
 
 import { FeatureGlyph } from '../components/Art'
 import { StatText } from '../components/CountUp'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 const KINDS = ['time', 'money', 'resources', 'risk'] as const
 
@@ -14,7 +14,9 @@ const KINDS = ['time', 'money', 'resources', 'risk'] as const
   budget were two sections with the same subject; here they are one.
 */
 export function Cost() {
-  const { t } = useI18n()
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="savings" className="scroll-mt-24 band-panel rhythm-short" aria-busy="true" />
+  const t = lazy
   return (
     <section id="savings" className="scroll-mt-24 band-panel rhythm-short" aria-labelledby="savings-title">
       <Container>

@@ -1,4 +1,4 @@
-import { Check, Copy } from './icons'
+import { Check, Copy } from './icons-extra'
 import { useEffect, useRef, useState } from 'react'
 
 import { useI18n } from '../i18n'

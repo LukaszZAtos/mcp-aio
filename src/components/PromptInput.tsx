@@ -2,7 +2,8 @@ import { forwardRef, useId, useState, type KeyboardEvent } from 'react'
 
 import { prompt } from '../content'
 import { cx } from '../lib/cx'
-import { Button, type ForceState } from './Button'
+import { Button } from './ButtonAction'
+import type { ForceState } from './Button'
 
 type Props = {
   value: string
