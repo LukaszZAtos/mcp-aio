@@ -5,6 +5,21 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Real HTTP 404 responses for `/mcp/*`, missing files and non-HTML SPA routes (23 December 2026)
+
+- Return HTTP `404` (`Cache-Control: no-store`) for unknown `/mcp/*` subpaths, missing static assets under `/assets`, missing extension-bearing paths outside `/assets` and non-HTML requests reaching the SPA fallback via the exported `serveConsoleClient()` helper in `console/server.ts` (preserving `Vary: Accept` and extensionless HTML deep-link routing plus `previousAssets` fallback when auto-update is enabled). Updated `console/README.md` and added `console/tests/console-serving-404.test.ts`.
+
+### Conventional Commits release notes (`/api/git/release-notes`) and SPDX license audit (`/api/code/licenses`) (23 December 2026)
+
+- Add `GitService.releaseNotes({ since, maxCommits })` in `console/agent-env-mcp-server/src/git/service.ts` (read-only, R287/R367 safe Git flags, strict ref validation, auto-detects latest tag) classifying Conventional Commits into `Breaking Changes`, `Features`, `Bug Fixes`, `Performance`, `Security`, `Documentation` and `Other` and generating Keep-a-Changelog Markdown, exposed via authenticated `GET /api/git/release-notes`. Add `console/agent-env-mcp-server/src/lib/license-audit.ts` (zero subprocesses, zero deps) classifying project and SBOM dependency licenses into `permissive`, `weak_copyleft`, `strong_copyleft` and `unknown` buckets at authenticated `GET /api/code/licenses?path=.`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/release-notes-and-licenses.test.ts`.
+
+### Live FX (`fx:`), weather (`weather:`) and GitHub raw file (`gh-raw:`) connectors (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/reference-connectors.ts` (zero deps, SSRF-guarded `fetchGuarded`): `fx:<FROM>/<TO>` or `fx:<AMOUNT>/<FROM>/<TO>` (Frankfurter ECB FX rates), `weather:<city|lat,lon>` (Open-Meteo geocoding + 3-day forecast + WMO condition labels) and `gh-raw:<owner>/<repo>/<ref>/<path>` (keyless public GitHub raw file fetch with traversal blocking and 60,000-char cap). Dispatched through `research-feeds.ts` so both `web_fetch` (with `_untrustedContent`) and `GET /api/web/intel?target=...` support them with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/reference-connectors.test.ts`.
+
+### RDAP domain/IP registration (`rdap:`) and CSV/YAML/CIDR utilities in `/api/utils/run` (23 December 2026)
+
+- Extend `console/agent-env-mcp-server/src/lib/net-inspect.ts` with `rdap:<domain|ip>` (SSRF-guarded `fetchGuarded` against `rdap.org`, refusing private/reserved IPs via `isPrivateOrReservedIp`, returning registrar, nameservers, events, DNSSEC status and IP range details) across both `web_fetch` (with `_untrustedContent`) and `GET /api/net/inspect`. Extend `console/agent-env-mcp-server/src/lib/dev-toolkit.ts` (`GET /api/utils/ops`, `POST /api/utils/run`) with 4 new deterministic operations (16 total): `csv_to_json`, `json_to_csv`, `yaml_to_json` and `ip_cidr` (IPv4 subnet calculator with `containsIp` check). Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/rdap-and-data-utils.test.ts`.
 ### Markdown link validator (`/api/code/links`) and module import graph analyzer (`/api/code/deps-graph`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/workspace-links.ts` (read-only, zero subprocesses, zero network) validating relative Markdown links and `#heading` anchors across up to 300 `.md`/`.mdx` files while skipping fenced code blocks, line references (`#L10`) and external protocols, flagging `missing_file`, `missing_anchor` and `escapes_workspace`. Add `console/agent-env-mcp-server/src/lib/import-graph.ts` building local relative import graphs across up to 500 JS/TS/Python files to surface `topHubs`, `topFanOut`, candidate `orphanFiles` and canonical `cycles` via bounded DFS. Exposed via authenticated `GET /api/code/links?path=.` and `GET /api/code/deps-graph?path=.` with `resolveWorkspaceTarget` path-jail protection and zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/links-and-import-graph.test.ts`.

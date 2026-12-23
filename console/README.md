@@ -274,7 +274,7 @@ NODE_ENV=production npm start          # node --enable-source-maps dist-server/s
 - Health check: `http://localhost:3000/api/health`
 - Streamable HTTP MCP Endpoint: `http://localhost:3000/mcp`
 
-Every unknown path falls back to `dist/index.html`, so a refresh on a deep link is not a 404. `public/favicon.svg` and `public/favicon.ico` are copied into `dist/` by the build.
+Browser requests for extensionless HTML console routes fall back to `dist/index.html`, so a refresh on a deep link is not a 404. Missing files or assets and unknown `/api/*` or `/mcp/*` endpoints return HTTP 404 (`Cache-Control: no-store`). `public/favicon.svg` and `public/favicon.ico` are copied into `dist/` by the build.
 
 ### Interface
 

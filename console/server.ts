@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { isIP } from 'node:net'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
 import { createBrotliDecompress, createGunzip, createInflate, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
@@ -16294,6 +16294,12 @@ export async function createMcpAioApp(
 
   registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })
 
+  app.all('/mcp/*', (_req, res) => {
+    res.setHeader('Link', AGENT_FEEDBACK_LINK)
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendStatus(404)
+  })
+
   app.all('/api/*', (req, res) => {
     res.setHeader('Link', AGENT_FEEDBACK_LINK)
     res.status(404).json({ error: localizeServerText('Nieznany endpoint API.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
@@ -16466,6 +16472,31 @@ export function consoleBindHost(env: NodeJS.ProcessEnv): string {
   return env.AGENT_ENV_BIND_HOST?.trim() || '0.0.0.0'
 }
 
+export function serveConsoleClient(
+  app: express.Express,
+  distPath: string,
+  options?: { autoUpdateDir?: string; previousSha?: string | null },
+): void {
+  app.use(gzipAssets(distPath))
+  app.use(express.static(distPath))
+  if (options?.autoUpdateDir) {
+    app.use('/assets', previousAssets(options.autoUpdateDir, options.previousSha ?? null))
+  }
+  app.use('/assets', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendStatus(404)
+  })
+  app.get('*', (req, res) => {
+    res.vary('Accept')
+    if (extname(req.path) || !req.accepts('html')) {
+      res.setHeader('Cache-Control', 'no-store')
+      res.sendStatus(404)
+      return
+    }
+    res.sendFile(join(distPath, 'index.html'))
+  })
+}
+
 async function startServer() {
   const startupPhase = startupTiming()
   startupPhase('modules')
@@ -16530,12 +16561,10 @@ async function startServer() {
   } else {
     const distPath = resolve(consoleRoot(), 'dist')
     if (existsSync(distPath)) {
-      app.use(gzipAssets(distPath))
-      app.use(express.static(distPath))
       const previous = autoUpdate.config.enabled ? (await autoUpdate.loadState()).previousSha : null
-      app.use('/assets', previousAssets(autoUpdate.config.dir, previous))
-      app.get('*', (_req, res) => {
-        res.sendFile(join(distPath, 'index.html'))
+      serveConsoleClient(app, distPath, {
+        autoUpdateDir: autoUpdate.config.enabled ? autoUpdate.config.dir : undefined,
+        previousSha: previous,
       })
     }
   }
