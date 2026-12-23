@@ -7,6 +7,7 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypt
 import { existsSync, readFileSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
+import { isIP } from 'node:net'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
@@ -1713,12 +1714,13 @@ export async function createMcpAioApp(
       typeof forwardedProto === 'string' ? forwardedProto.split(',')[0]?.trim().toLowerCase() : undefined
     const proto =
       forwardedProtoValue === 'https' || forwardedProtoValue === 'http' ? forwardedProtoValue : req.protocol || 'http'
-    const allowedHosts = allowedMcpHostsFor()
+    const allowedHosts = allowedMcpHostsFor(req)
     const pickAllowedHost = (raw: string | undefined): string | null => {
       if (!raw) return null
       const value = raw.trim().toLowerCase()
       const name = hostNameFromHeader(value)
-      if (!name || !allowedHosts.has(name)) return null
+      const normalized = name ? normalizeAddressLiteral(name) : null
+      if (!name || (!allowedHosts.has(name) && !(normalized && allowedHosts.has(normalized)))) return null
       try {
         const probe = new URL(`${proto}://${value}`)
         if (probe.username || probe.password || probe.pathname !== '/' || probe.search || probe.hash) return null
@@ -2204,6 +2206,64 @@ export async function createMcpAioApp(
       return null
     }
   }
+  // R479 (SEP-3609): the request Origin must be one serialized origin. Reject
+  // comma-joined, whitespace-padded, credentialed, pathed or query values
+  // instead of normalising them into an allowed origin.
+  const requestOriginOf = (value: string): string | null => {
+    if (!value || value.trim() !== value || /[\s,]/.test(value)) return null
+    try {
+      const parsed = new URL(value)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+      if (parsed.username || parsed.password || parsed.search || parsed.hash) return null
+      if (parsed.pathname !== '/' && parsed.pathname !== '') return null
+      if (value !== parsed.origin && value !== `${parsed.origin}/`) return null
+      return parsed.origin
+    } catch {
+      return null
+    }
+  }
+  // R479 (SEP-3609): Host is also valid when it is an IP literal for the
+  // address the request arrived on (loopback or private network). Normalise
+  // IPv4-mapped IPv6 so ::ffff:127.0.0.1 matches 127.0.0.1.
+  const normalizeAddressLiteral = (raw: string): string | null => {
+    let value = raw.trim().toLowerCase()
+    if (value.startsWith('[') && value.endsWith(']')) value = value.slice(1, -1)
+    const zone = value.indexOf('%')
+    if (zone >= 0) value = value.slice(0, zone)
+    if (isIP(value) === 0) return null
+    const mappedV4 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(value)
+    if (mappedV4 && isIP(mappedV4[1]!) === 4) return mappedV4[1]!
+    if (value.startsWith('::ffff:') && isIP(value) === 6) {
+      const parts = value.slice('::ffff:'.length).split(':')
+      if (parts.length === 2 && parts.every((part) => /^[0-9a-f]{1,4}$/.test(part))) {
+        const high = Number.parseInt(parts[0]!, 16)
+        const low = Number.parseInt(parts[1]!, 16)
+        return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`
+      }
+    }
+    if (isIP(value) === 6) {
+      try {
+        return new URL(`http://[${value}]/`).hostname.replace(/^\[|\]$/g, '')
+      } catch {
+        return value
+      }
+    }
+    return value
+  }
+  const localAddressLiteralsFor = (req: Pick<Request, 'socket'>): Set<string> => {
+    const literals = new Set<string>()
+    const raw = req.socket?.localAddress
+    if (typeof raw !== 'string' || !raw) return literals
+    const normalized = normalizeAddressLiteral(raw)
+    if (normalized) literals.add(normalized)
+    return literals
+  }
+  const isLoopbackOrLocalHost = (req: Pick<Request, 'socket'>, host: string): boolean => {
+    const normalized = normalizeAddressLiteral(host)
+    if (normalized && localAddressLiteralsFor(req).has(normalized)) return true
+    if (host === 'localhost' || host === '::1') return true
+    return normalized !== null && normalized.startsWith('127.')
+  }
   const allowedMcpOriginsFor = (req: Request): Set<string> => {
     const allowed = new Set<string>()
     const add = (value: string | undefined): void => {
@@ -2211,11 +2271,13 @@ export async function createMcpAioApp(
       if (normalized) allowed.add(normalized)
     }
     add(process.env.APP_URL?.trim())
+    add(process.env.AGENT_ENV_PUBLIC_URL?.trim())
     add(stores.config.deployUrl)
     for (const candidate of stores.config.mcpAllowedOrigins ?? []) add(candidate)
-    const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : ''
-    if (hostHeader.startsWith('127.0.0.1') || hostHeader.startsWith('localhost') || hostHeader.startsWith('[::1]')) {
-      add(`${req.protocol || 'http'}://${hostHeader}`)
+    const hostHeader = typeof req.headers.host === 'string' ? req.headers.host.trim() : ''
+    const presentedHost = hostHeader ? hostNameFromHeader(hostHeader) : null
+    if (presentedHost && isLoopbackOrLocalHost(req, presentedHost)) {
+      add(`${req.protocol === 'https' ? 'https' : 'http'}://${hostHeader}`)
     }
     return allowed
   }
@@ -2258,7 +2320,7 @@ export async function createMcpAioApp(
     }
     return hostNameFromHeader(value)
   }
-  const allowedMcpHostsFor = (): Set<string> => {
+  const allowedMcpHostsFor = (req?: Pick<Request, 'socket'>): Set<string> => {
     const allowed = new Set<string>(['localhost', '127.0.0.1', '::1'])
     const add = (raw: string | undefined): void => {
       const host = hostNameFromConfig(raw)
@@ -2269,6 +2331,7 @@ export async function createMcpAioApp(
     add(stores.config.deployUrl)
     for (const candidate of stores.config.mcpAllowedOrigins ?? []) add(candidate)
     for (const candidate of (process.env.AGENT_ENV_HTTP_ALLOWED_HOSTS ?? '').split(/[,\s]+/)) add(candidate)
+    if (req) for (const literal of localAddressLiteralsFor(req)) allowed.add(literal)
     return allowed
   }
   const sendHostDenied = (res: Response, code: 'HOST_REQUIRED' | 'HOST_NOT_ALLOWED', message: string): void => {
@@ -2293,7 +2356,8 @@ export async function createMcpAioApp(
       return false
     }
     const presentedHost = hostNameFromHeader(rawHostHeader)
-    if (!presentedHost || !allowedMcpHostsFor().has(presentedHost)) {
+    const normalizedHost = presentedHost ? normalizeAddressLiteral(presentedHost) : null
+    if (!presentedHost || (!allowedMcpHostsFor(req).has(presentedHost) && !(normalizedHost && allowedMcpHostsFor(req).has(normalizedHost)))) {
       sendHostDenied(res, 'HOST_NOT_ALLOWED', 'Misdirected Request: Host header is not allowed for this endpoint.')
       return false
     }
@@ -2301,7 +2365,7 @@ export async function createMcpAioApp(
     if (rawOrigin !== undefined) {
       const presented = Array.isArray(rawOrigin) ? rawOrigin.join(',') : rawOrigin
       if (presented.trim() !== '') {
-        const normalized = originOf(presented)
+        const normalized = requestOriginOf(presented)
         if (!normalized || !allowedMcpOriginsFor(req).has(normalized)) {
           res.status(403).json({
             jsonrpc: '2.0',

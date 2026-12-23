@@ -11,13 +11,13 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 121 |
+| Medium findings | 122 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 432 |
-| Source lines scanned | 222363 |
+| Source lines scanned | 222427 |
 | `server.registerTool(` registrations | 276 |
 | `fetch(` call sites | 135 |
 | `shell: false` occurrences | 36 |
@@ -151,6 +151,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts:300` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `server.ts:2246` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:417,431,433,803` | node:vm context is used for the JavaScript sandbox. |
 | vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:757,767` | node:vm context is used for the JavaScript sandbox. |
 

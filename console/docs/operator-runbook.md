@@ -2181,6 +2181,15 @@ hosty z konfiguracji publicznej: `AGENT_ENV_PUBLIC_URL`, `APP_URL`,
 `console.example,192.0.2.10:3000`). Pusta lista nic nie dodaje; nie ma
 wieloznacznika `*`.
 
+R479 (SEP-3609): `Host` może też być literałem IP adresu, na który przyszło
+żądanie (`req.socket.localAddress`, także `::ffff:127.0.0.1` → `127.0.0.1`),
+więc serwer na `192.168.1.10:3000` przyjmuje `Host: 192.168.1.10:3000` bez
+dopisywania go do listy. Obcy `Host` nadal dostaje `421 HOST_NOT_ALLOWED`, a
+`Origin` jest sprawdzany wąsko: jeden origin `http://` lub `https://` bez
+wieloznacznika, przecinka, spacji, ścieżki, zapytania i danych logowania
+(inaczej `403 ORIGIN_NOT_ALLOWED`). Lokalny origin z nagłówka `Host` jest
+liczony tylko dla loopback.
+
 `POST /mcp` z treścią (nagłówek `Content-Length > 0` albo `Transfer-Encoding`)
 musi mieć `Content-Type` w postaci `application/json` z opcjonalnymi
 parametrami (`application/json; charset=utf-8` jest dozwolone). Inny typ,

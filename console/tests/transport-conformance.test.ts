@@ -593,6 +593,43 @@ async function main(): Promise<void> {
         },
       })
       assert.equal(emptyPlain.status, emptyBase.status, 'empty POST with text/plain is unchanged')
+
+      // R479 (SEP-3609): the Host header is also valid when it is the IP literal
+      // the request arrived on (loopback or private network), and Origin is
+      // checked narrowly as one serialized origin.
+      for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`, `[::ffff:127.0.0.1]:${port}`]) {
+        const good = await postWithHost(host)
+        assert.equal(good.status, 200, `R479: arrival address Host ${host} must be allowed`)
+      }
+      const originOfPost = (origin: string) =>
+        rawHttp('POST', '/mcp?profile=gateway', {
+          headers: {
+            Host: `127.0.0.1:${port}`,
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${token}`,
+            'MCP-Protocol-Version': LEGACY_WITH_HEADER,
+          },
+          body: JSON.stringify(legacyList),
+        })
+      const loopbackOrigin = `http://127.0.0.1:${port}`
+      const narrowOrigins = [
+        [loopbackOrigin, 200],
+        ['https://allowed.example', 200],
+        ['http://127.0.0.1:9999', 403],
+        ['https://127.0.0.1', 403],
+        [`http://127.0.0.1:${port}/path`, 403],
+        [`http://127.0.0.1:${port}/?q=1`, 403],
+        [`${loopbackOrigin},https://allowed.example`, 403],
+      ] as Array<[string, number]>
+      for (const [origin, expected] of narrowOrigins) {
+        const res = await originOfPost(origin)
+        assert.equal(res.status, expected, `R479: Origin ${JSON.stringify(origin)} must answer ${expected}`)
+        if (expected === 403) {
+          assert.equal(res.json?.code, 'ORIGIN_NOT_ALLOWED', `R479: Origin ${JSON.stringify(origin)} uses one refusal code`)
+        }
+      }
     })
 
     // ---------------------------------------------------------------

@@ -209,6 +209,36 @@ conformance PR #633 (`http-request-security` check IDs):
   or product code changed. `spec-2027-03-30.md` was not edited in R280 (T72
   owns it); the watchlist link to add there is this section.
 
+### R479: arrival-address `Host` literal and narrow `Origin` (2026-12-23)
+
+SEP-3609 (Draft) says a `Host` is valid when its hostname names the server:
+a configured domain, or an IP literal or loopback name for the address the
+request arrived on. R124/R303 already refused a missing, duplicated or
+foreign `Host` with `421` and a JSON POST with a non-JSON `Content-Type` with
+`415`. R479 adds the missing part:
+
+- `req.socket.localAddress` (zone removed, IPv6 normalised, IPv4-mapped
+  `::ffff:a.b.c.d` folded to `a.b.c.d`) is added to the allowed `Host` names
+  for that request. A loopback or private-network literal is accepted only
+  when it equals the address the request arrived on; `Host: evil.example`
+  and any other foreign name still get `421 HOST_NOT_ALLOWED`, including a
+  rebound `GET` without `Origin`.
+- The local browser origin derived from the request `Host` is used only when
+  `Host` is loopback (`localhost`, `::1`, `127.*`, or a loopback arrival
+  literal).
+- `Origin` is validated as one serialized origin: surrounding whitespace, a
+  comma-joined list, userinfo, a path, a query or a non-`http:`/`https:`
+  scheme are refused with `403 ORIGIN_NOT_ALLOWED` instead of being
+  normalised by `new URL()`. A missing `Origin` stays allowed for non-browser
+  clients.
+- `requestBaseUrl` (discovery links, `WWW-Authenticate`, OAuth metadata) uses
+  the same widened host allowlist.
+
+No CORS headers are sent on `/mcp`; the wildcard stays only on the public
+discovery endpoints. Test section 1b in `console/tests/transport-conformance.test.ts`
+covers the positive arrival literals (`127.0.0.1:<port>`, `localhost:<port>`,
+`[::1]:<port>`, `[::ffff:127.0.0.1]:<port>`) and the narrow `Origin` matrix.
+
 ## Wire and error parity (R303 / T83)
 
 Test section 15 in `console/tests/transport-conformance.test.ts` runs the same
