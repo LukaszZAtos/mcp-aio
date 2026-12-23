@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Markdown link validator (`/api/code/links`) and module import graph analyzer (`/api/code/deps-graph`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/workspace-links.ts` (read-only, zero subprocesses, zero network) validating relative Markdown links and `#heading` anchors across up to 300 `.md`/`.mdx` files while skipping fenced code blocks, line references (`#L10`) and external protocols, flagging `missing_file`, `missing_anchor` and `escapes_workspace`. Add `console/agent-env-mcp-server/src/lib/import-graph.ts` building local relative import graphs across up to 500 JS/TS/Python files to surface `topHubs`, `topFanOut`, candidate `orphanFiles` and canonical `cycles` via bounded DFS. Exposed via authenticated `GET /api/code/links?path=.` and `GET /api/code/deps-graph?path=.` with `resolveWorkspaceTarget` path-jail protection and zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/links-and-import-graph.test.ts`.
+
 ### Hacker News (`hn:`), Stack Overflow (`so:`) and Wayback Machine (`wayback:`) connectors (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/tech-connectors.ts` (zero deps, SSRF-guarded `fetchGuarded`, automatic bounded `gunzipSync` decompression for gzipped APIs like Stack Exchange): `hn:top|new|ask|show|search/<q>|item/<id>` (HN Algolia API including nested comments), `so:<query>` (Stack Overflow API v2.3 with HTML entity decoding) and `wayback:<url>` (Internet Archive closest snapshot lookup). Dispatched through `research-feeds.ts` so both `web_fetch` (with `_untrustedContent`) and `GET /api/web/intel?target=...` support them with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/tech-connectors.test.ts`.
