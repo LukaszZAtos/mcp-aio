@@ -20,7 +20,8 @@ import {
 } from 'node:dns/promises'
 import tls from 'node:tls'
 
-import { isPrivateOrReservedIp } from './ssrf.js'
+import { fetchGuarded, isPrivateOrReservedIp, SsrfBlockedError, type SsrfOptions } from './ssrf.js'
+import { runWithSsrfLocalTest } from './ssrf-test-hook.js'
 
 export interface DnsRecords {
   a: string[]
@@ -58,13 +59,69 @@ export interface TlsInspectSuccess {
   fingerprint256: string | null
 }
 
+export interface HttpHeadersInspectSuccess {
+  ok: true
+  mode: 'http_headers'
+  sourceUrl: string
+  finalUrl: string
+  status: number
+  score: number
+  grade: 'A+' | 'A' | 'B' | 'C' | 'D' | 'F'
+  present: Record<string, string>
+  missing: string[]
+  server: string | null
+  contentType: string | null
+  cacheControl: string | null
+}
+
+export interface WellKnownRobotsSummary {
+  present: boolean
+  sitemaps: string[]
+  disallowCount: number
+  allowCount: number
+  preview: string
+}
+
+export interface WellKnownSecurityTxtSummary {
+  present: boolean
+  contact: string[]
+  expires: string | null
+  encryption: string | null
+  policy: string | null
+  canonical: string | null
+}
+
+export interface WellKnownOidcSummary {
+  present: boolean
+  source: 'openid-configuration' | 'oauth-authorization-server' | null
+  issuer: string | null
+  authorizationEndpoint: string | null
+  tokenEndpoint: string | null
+  jwksUri: string | null
+  scopesSupported: string[]
+}
+
+export interface WellKnownInspectSuccess {
+  ok: true
+  mode: 'well_known'
+  origin: string
+  robots: WellKnownRobotsSummary
+  securityTxt: WellKnownSecurityTxtSummary
+  oidc: WellKnownOidcSummary
+}
+
 export interface NetInspectFailure {
   ok: false
-  mode: 'dns_lookup' | 'tls_inspect' | 'unknown'
+  mode: 'dns_lookup' | 'tls_inspect' | 'http_headers' | 'well_known' | 'unknown'
   error: string
 }
 
-export type NetInspectResult = DnsLookupSuccess | TlsInspectSuccess | NetInspectFailure
+export type NetInspectResult =
+  | DnsLookupSuccess
+  | TlsInspectSuccess
+  | HttpHeadersInspectSuccess
+  | WellKnownInspectSuccess
+  | NetInspectFailure
 
 export interface DnsResolverAdapter {
   resolve4: (host: string) => Promise<string[]>
@@ -91,6 +148,9 @@ export interface TlsProbeOutput {
 export interface NetInspectOptions {
   timeoutMs?: number
   allowLocal?: boolean
+  userAgent?: string
+  transport?: SsrfOptions['transport']
+  resolveHost?: SsrfOptions['resolveHost']
   dnsResolver?: DnsResolverAdapter
   lookupHost?: (host: string) => Promise<Array<{ address: string; family: number }>>
   tlsConnector?: (params: {
@@ -101,7 +161,7 @@ export interface NetInspectOptions {
   }) => Promise<TlsProbeOutput>
 }
 
-const NET_PREFIX_RE = /^(dns|tls):/i
+const NET_PREFIX_RE = /^(dns|tls|headers|wellknown):/i
 const PUBLIC_HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
 const BLOCKED_SUFFIXES = ['.local', '.internal', '.localhost', '.lan', '.home.arpa']
 const MAX_RECORDS = 30
@@ -360,6 +420,222 @@ export async function inspectTls(
   }
 }
 
+const SECURITY_HEADER_WEIGHTS: Array<[string, number]> = [
+  ['strict-transport-security', 20],
+  ['content-security-policy', 25],
+  ['x-content-type-options', 15],
+  ['x-frame-options', 15],
+  ['referrer-policy', 10],
+  ['permissions-policy', 10],
+  ['cross-origin-opener-policy', 5],
+]
+
+function gradeScore(score: number): HttpHeadersInspectSuccess['grade'] {
+  if (score >= 95) return 'A+'
+  if (score >= 85) return 'A'
+  if (score >= 70) return 'B'
+  if (score >= 50) return 'C'
+  if (score >= 30) return 'D'
+  return 'F'
+}
+
+async function guardedFetchGet(
+  url: string,
+  maxBytes: number,
+  options: NetInspectOptions,
+  accept = '*/*',
+) {
+  const timeoutMs = Math.min(Math.max(options.timeoutMs ?? 6_000, 500), 10_000)
+  const run = () =>
+    fetchGuarded(
+      url,
+      {
+        method: 'GET',
+        headers: {
+          'user-agent': options.userAgent ?? 'mcp-aio/0.1.75 net_inspect',
+          accept,
+        },
+        timeoutMs,
+        maxBytes,
+      },
+      {
+        ...(options.transport ? { transport: options.transport } : {}),
+        ...(options.resolveHost ? { resolveHost: options.resolveHost } : {}),
+      },
+    )
+  return options.allowLocal ? await runWithSsrfLocalTest(run) : await run()
+}
+
+export async function inspectHttpHeaders(
+  rawUrl: string,
+  options: NetInspectOptions = {},
+): Promise<HttpHeadersInspectSuccess | NetInspectFailure> {
+  let url: string
+  try {
+    const parsed = new URL(rawUrl.trim())
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, mode: 'http_headers', error: 'Provide an http:// or https:// URL.' }
+    }
+    url = parsed.toString()
+  } catch {
+    return { ok: false, mode: 'http_headers', error: 'Provide a valid http:// or https:// URL.' }
+  }
+
+  try {
+    const res = await guardedFetchGet(url, 64 * 1024, options)
+    const lowerHeaders: Record<string, string> = {}
+    for (const [k, v] of Object.entries(res.headers)) {
+      if (typeof v === 'string') lowerHeaders[k.toLowerCase()] = v
+    }
+    const present: Record<string, string> = {}
+    const missing: string[] = []
+    let score = 0
+    for (const [header, weight] of SECURITY_HEADER_WEIGHTS) {
+      const val = lowerHeaders[header]
+      if (val && val.trim()) {
+        present[header] = val.trim().slice(0, 600)
+        score += weight
+      } else {
+        missing.push(header)
+      }
+    }
+    return {
+      ok: true,
+      mode: 'http_headers',
+      sourceUrl: url,
+      finalUrl: res.finalUrl,
+      status: res.response.status,
+      score,
+      grade: gradeScore(score),
+      present,
+      missing,
+      server: lowerHeaders.server ?? null,
+      contentType: lowerHeaders['content-type'] ?? null,
+      cacheControl: lowerHeaders['cache-control'] ?? null,
+    }
+  } catch (err) {
+    const msg = err instanceof SsrfBlockedError ? `SSRF blocked: ${err.message}` : (err instanceof Error ? err.message : String(err))
+    return { ok: false, mode: 'http_headers', error: msg }
+  }
+}
+
+export async function inspectWellKnown(
+  rawTarget: string,
+  options: NetInspectOptions = {},
+): Promise<WellKnownInspectSuccess | NetInspectFailure> {
+  const cleaned = rawTarget.trim()
+  let origin: string
+  if (/^https?:\/\//i.test(cleaned)) {
+    try {
+      const parsed = new URL(cleaned)
+      origin = parsed.origin
+    } catch {
+      return { ok: false, mode: 'well_known', error: 'Provide a valid public hostname or http(s):// URL.' }
+    }
+  } else {
+    const host = validatePublicHostname(cleaned)
+    if (!host) {
+      return { ok: false, mode: 'well_known', error: 'Provide a valid public hostname (e.g. example.com) or http(s):// URL.' }
+    }
+    origin = `https://${host}`
+  }
+
+  const safeGet = async (path: string, accept: string) => {
+    try {
+      const res = await guardedFetchGet(`${origin}${path}`, 256 * 1024, options, accept)
+      if (res.response.status < 200 || res.response.status >= 300) return null
+      return res.body.toString('utf8')
+    } catch {
+      return null
+    }
+  }
+
+  const [robotsText, secText, oidcText] = await Promise.all([
+    safeGet('/robots.txt', 'text/plain, */*;q=0.5'),
+    safeGet('/.well-known/security.txt', 'text/plain, */*;q=0.5'),
+    safeGet('/.well-known/openid-configuration', 'application/json'),
+  ])
+
+  const robots: WellKnownRobotsSummary = {
+    present: robotsText !== null,
+    sitemaps: [],
+    disallowCount: 0,
+    allowCount: 0,
+    preview: robotsText ? robotsText.slice(0, 600) : '',
+  }
+  if (robotsText) {
+    for (const line of robotsText.split(/\r?\n/)) {
+      const trimmed = line.trim()
+      const sm = /^sitemap:\s*(.+)$/i.exec(trimmed)
+      if (sm && robots.sitemaps.length < 20) robots.sitemaps.push(sm[1]!.trim())
+      else if (/^disallow:/i.test(trimmed)) robots.disallowCount += 1
+      else if (/^allow:/i.test(trimmed)) robots.allowCount += 1
+    }
+  }
+
+  const securityTxt: WellKnownSecurityTxtSummary = {
+    present: secText !== null,
+    contact: [],
+    expires: null,
+    encryption: null,
+    policy: null,
+    canonical: null,
+  }
+  if (secText) {
+    for (const line of secText.split(/\r?\n/)) {
+      const m = /^([A-Za-z-]+):\s*(.+)$/.exec(line.trim())
+      if (!m) continue
+      const key = m[1]!.toLowerCase()
+      const val = m[2]!.trim().slice(0, 300)
+      if (key === 'contact' && securityTxt.contact.length < 10) securityTxt.contact.push(val)
+      else if (key === 'expires' && !securityTxt.expires) securityTxt.expires = val
+      else if (key === 'encryption' && !securityTxt.encryption) securityTxt.encryption = val
+      else if (key === 'policy' && !securityTxt.policy) securityTxt.policy = val
+      else if (key === 'canonical' && !securityTxt.canonical) securityTxt.canonical = val
+    }
+  }
+
+  const parseOidc = (raw: string | null, source: WellKnownOidcSummary['source']): WellKnownOidcSummary | null => {
+    if (!raw) return null
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+      return {
+        present: true,
+        source,
+        issuer: typeof parsed.issuer === 'string' ? parsed.issuer : null,
+        authorizationEndpoint: typeof parsed.authorization_endpoint === 'string' ? parsed.authorization_endpoint : null,
+        tokenEndpoint: typeof parsed.token_endpoint === 'string' ? parsed.token_endpoint : null,
+        jwksUri: typeof parsed.jwks_uri === 'string' ? parsed.jwks_uri : null,
+        scopesSupported: Array.isArray(parsed.scopes_supported)
+          ? parsed.scopes_supported.filter((s): s is string => typeof s === 'string').slice(0, 25)
+          : [],
+      }
+    } catch {
+      return null
+    }
+  }
+
+  let oidc = parseOidc(oidcText, 'openid-configuration')
+  if (!oidc) {
+    const oauthText = await safeGet('/.well-known/oauth-authorization-server', 'application/json')
+    oidc = parseOidc(oauthText, 'oauth-authorization-server')
+  }
+  if (!oidc) {
+    oidc = {
+      present: false,
+      source: null,
+      issuer: null,
+      authorizationEndpoint: null,
+      tokenEndpoint: null,
+      jwksUri: null,
+      scopesSupported: [],
+    }
+  }
+
+  return { ok: true, mode: 'well_known', origin, robots, securityTxt, oidc }
+}
+
 export async function inspectNetworkTarget(
   target: string,
   options: NetInspectOptions = {},
@@ -370,10 +646,13 @@ export async function inspectNetworkTarget(
     return {
       ok: false,
       mode: 'unknown',
-      error: 'Unsupported network inspection target. Use dns:<hostname> or tls:<hostname>[:port].',
+      error: 'Unsupported network inspection target. Use dns:<hostname>, tls:<hostname>[:port], headers:<url> or wellknown:<host|url>.',
     }
   }
   const scheme = match[1]!.toLowerCase()
   const rest = raw.slice(match[0].length)
-  return scheme === 'dns' ? inspectDns(rest, options) : inspectTls(rest, options)
+  if (scheme === 'dns') return inspectDns(rest, options)
+  if (scheme === 'tls') return inspectTls(rest, options)
+  if (scheme === 'headers') return inspectHttpHeaders(rest, options)
+  return inspectWellKnown(rest, options)
 }
