@@ -11,11 +11,12 @@ import tempfile
 from functools import lru_cache
 from math import comb
 from statistics import fmean
+from typing import Annotated, Literal
 from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
 
 from mcp.server.fastmcp import FastMCP
-from pydantic import StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from diagnostics import connection_check
 from hub import ConfigurationError, NoRedirect, SkillMissing, call, json, root, u
@@ -935,6 +936,91 @@ def skill_reliability(trials: list[list[StrictBool]], k: StrictInt = 1) -> dict[
         "k": k,
         "passAtK": fmean(any_success),
         "passAllK": fmean(all_success),
+    }
+
+
+CheckId = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,79}$")]
+Revision = Annotated[str, Field(pattern=r"^([0-9a-f]{40}|[0-9a-f]{64})$")]
+
+
+class CheckResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: CheckId
+    revision: Revision
+    status: Literal["passed", "failed", "skipped", "pending", "cancelled"]
+
+
+@server.tool()
+def verification_review(
+    revision: Revision,
+    required: list[CheckId],
+    results: list[CheckResult],
+) -> dict[str, bool | str | list[str]]:
+    """Check supplied evidence against a trusted expected commit and project checklist. Only one passed result per required check on this revision qualifies. No execution, authentication or CI mutation. Supply IDs and statuses only."""
+    require(1 <= len(required) <= 100, "Provide 1 to 100 required checks.")
+    require(len(set(required)) == len(required), "Duplicate required check.")
+    require(len(results) <= 500, "Provide at most 500 observations.")
+    groups = {name: [] for name in required}
+    extra = set()
+    for result in results:
+        if result.name in groups:
+            groups[result.name].append(result)
+        else:
+            extra.add(result.name)
+    buckets = {key: [] for key in (
+        "passed", "failed", "skipped", "pending", "cancelled", "missing", "stale", "duplicate"
+    )}
+    for name, rows in groups.items():
+        if not rows:
+            status = "missing"
+        elif len(rows) > 1:
+            status = "duplicate"
+        elif rows[0].revision != revision:
+            status = "stale"
+        else:
+            status = rows[0].status
+        buckets[status].append(name)
+    return {
+        "revision": revision,
+        "ready": len(buckets["passed"]) == len(required),
+        "unrequested": sorted(extra),
+        **buckets,
+    }
+
+
+class PairedTrials(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task: CheckId
+    baseline: list[StrictBool] = Field(min_length=1, max_length=1000)
+    candidate: list[StrictBool] = Field(min_length=1, max_length=1000)
+
+
+@server.tool()
+def skill_compare(
+    baselineRef: Revision,
+    candidateRef: Revision,
+    tasks: list[PairedTrials],
+    k: StrictInt = 1,
+) -> dict[str, str | int | list[str] | dict[str, int | float]]:
+    """Compare two revisions on the same evaluation tasks with equal attempts per pair. Report task IDs gaining or losing successful attempts and equally weighted reliability. Use identical inputs and grader settings. No model calls or storage."""
+    require(baselineRef != candidateRef, "Use distinct revisions.")
+    require(1 <= len(tasks) <= 500, "Provide 1 to 500 paired tasks.")
+    require(len({row.task for row in tasks}) == len(tasks), "Duplicate task.")
+    changes = {"improved": [], "regressed": [], "unchanged": []}
+    for row in tasks:
+        require(len(row.baseline) == len(row.candidate), "Unequal trial budgets.")
+        delta = sum(row.candidate) - sum(row.baseline)
+        key = "improved" if delta > 0 else "regressed" if delta < 0 else "unchanged"
+        changes[key].append(row.task)
+    before = skill_reliability([row.baseline for row in tasks], k)
+    after = skill_reliability([row.candidate for row in tasks], k)
+    return {
+        "baselineRef": baselineRef,
+        "candidateRef": candidateRef,
+        "baseline": before,
+        "candidate": after,
+        "delta": {key: after[key] - before[key] for key in ("passAtK", "passAllK")},
+        **changes,
     }
 
 

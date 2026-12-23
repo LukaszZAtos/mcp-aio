@@ -85,9 +85,28 @@ The stdio adapter exposes two tools inspired by [ECC](https://github.com/affaan-
 - Pass `repository`, a returned path and `ref` to `skill_bundle`. Review the cached files with `skill_inspect` before using any instructions. To update the index, review and change ECC_COMMIT in code, test pagination and known entries, then restart the adapter. A separately registered hub source has its own revision.
 - `skill_reliability(trials=[[true,false,true]], k=2)` computes two estimates for a single skill version. For each task, consider all equally likely draws of k distinct attempts from that row. Here all three pairs include a success (passAtK = 1), but only one pair has two successes (passAllK = 1/3). Average each metric equally across tasks. There must be 1–500 tasks with k–1000 boolean outcomes each and 1 ≤ k ≤ 100. Use comparable independent attempts per task. The tool does not run tasks, collect sessions or persist outcomes. Do not compare results across different evaluation sets or budgets.
 
+### Reviewing evidence
+
+Use `verification_review` with the full lowercase Git SHA from a trusted checkout and the check IDs required by that project. Supply observations separately from the policy. Each observation contains only a name, full revision and status. An example request follows.
+
+```json
+{
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "required": ["build", "tests"],
+  "results": [
+    {"name": "build", "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "passed"},
+    {"name": "tests", "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "pending"}
+  ]
+}
+```
+
+Here `ready` is false. Only one matching `passed` per required ID qualifies. Failed, skipped, pending, cancelled, missing, stale or duplicate evidence blocks readiness. Unrequested observations are listed separately. The adapter checks consistency only. It cannot authenticate supplied results, execute commands, approve changes or replace CI.
+
+Use `skill_compare` with distinct full Git revisions in `baselineRef` and `candidateRef`, a shared `k` and a list of `tasks`. Each task has a unique ID and two equally sized boolean lists, for example `{"task":"routing","baseline":[true,true],"candidate":[true,false]}`. The report shows both reliability metrics, their changes and IDs grouped by change in successful attempts. Keep inputs, grader and budget fixed. No task text or execution logs are needed.
+
 ### Rollout plan
 
 1. **Available now.** Pinned discovery and offline scoring. Check all pages for unique paths and compare with the upstream manifest count. The first pin has 329 folders.
-2. **Next.** Adapt [verification-loop](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/verification-loop/SKILL.md) into a structured checklist based on project commands. Distinguish skipped, failed and successful checks. Reject evidence from another revision. Keep execution behind the existing permission checks.
-3. **Evaluation.** Use the [evaluation framework](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/eval-harness/SKILL.md) to compare skill revisions on fixed tasks. Track both metrics, failure categories and cost. Include a deliberately broken skill as a negative control.
+2. **Available now.** Adapted [verification-loop](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/verification-loop/SKILL.md) into a structured checklist based on project commands. Distinguish skipped, failed and successful checks. Reject evidence from another revision. Keep execution behind the existing permission checks.
+3. **Paired comparison available.** Use the [evaluation framework](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/eval-harness/SKILL.md) to compare skill revisions on fixed tasks. Track both metrics, failure categories and cost. Include a deliberately broken skill as a negative control.
 4. **Learning.** Pilot [project-scoped learning](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/continuous-learning-v2/SKILL.md) with explicit opt-in and review before any promotion. Test project isolation, deletion and redaction before using real sessions. Leave hooks disabled by default.

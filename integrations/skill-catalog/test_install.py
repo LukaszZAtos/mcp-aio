@@ -80,6 +80,8 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                         "skill_from_url",
                         "ecc_search",
                         "skill_reliability",
+                        "skill_compare",
+                        "verification_review",
                     },
                 )
                 self.assertFalse((await client.call_tool("skill_cached", {})).isError)
@@ -92,3 +94,22 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                 self.assertAlmostEqual(scores.structuredContent["passAllK"], 1 / 3)
                 invalid = await client.call_tool("skill_reliability", {"trials": [[1]]})
                 self.assertTrue(invalid.isError)
+                sha = "a" * 40
+                result = await client.call_tool("verification_review", {
+                    "revision": sha, "required": ["tests", "build"],
+                    "results": [{"name": "tests", "revision": sha, "status": "passed"}],
+                })
+                self.assertFalse(result.isError)
+                self.assertFalse(result.structuredContent["ready"])
+                self.assertEqual(result.structuredContent["missing"], ["build"])
+                comparison = await client.call_tool("skill_compare", {
+                    "baselineRef": sha, "candidateRef": "b" * 40,
+                    "tasks": [{"task": "test", "baseline": [True], "candidate": [False]}],
+                })
+                self.assertFalse(comparison.isError)
+                self.assertEqual(comparison.structuredContent["regressed"], ["test"])
+                for revision in ["main", "abc", "", "a" * 41]:
+                    invalid = await client.call_tool("verification_review", {
+                        "revision": revision, "required": ["tests"], "results": []
+                    })
+                    self.assertTrue(invalid.isError)
