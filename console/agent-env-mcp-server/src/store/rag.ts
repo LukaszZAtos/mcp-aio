@@ -166,6 +166,10 @@ export const RAG_VECTOR_INDEX_VERSION = RAG_EMBED_VERSION
 export const RAG_CONSOLIDATION_OVERLAP = 0.6
 /** Minimum distinct tokens a chunk needs to consolidate by overlap. */
 export const RAG_CONSOLIDATION_MIN_TOKENS = 4
+/** A term in more chunks than this is too common to identify a duplicate pair. */
+export const RAG_CONSOLIDATION_MAX_POSTING = 64
+/** Hard cap on candidate pairs, so a large index cannot exhaust the Map limit. */
+export const RAG_CONSOLIDATION_MAX_PAIRS = 500_000
 /** Extra text kept from the weaker side of a merged pair. */
 export const RAG_MERGE_EXTRA_CHARS = 400
 /** Maximum characters of one summary chunk. */
@@ -1199,16 +1203,17 @@ export class RagStore {
       for (const term of items[i]!.terms) {
         const list = postings.get(term)
         if (!list) postings.set(term, [i])
-        else if (list.length < 400) list.push(i)
+        else if (list.length < RAG_CONSOLIDATION_MAX_POSTING) list.push(i)
       }
     }
     const shared = new Map<string, number>()
-    for (const list of postings.values()) {
+    scanPairs: for (const list of postings.values()) {
       if (list.length < 2) continue
       for (let x = 0; x < list.length; x += 1) {
         for (let y = x + 1; y < list.length; y += 1) {
           const key = `${list[x]!}:${list[y]!}`
           shared.set(key, (shared.get(key) ?? 0) + 1)
+          if (shared.size >= RAG_CONSOLIDATION_MAX_PAIRS) break scanPairs
         }
       }
     }
