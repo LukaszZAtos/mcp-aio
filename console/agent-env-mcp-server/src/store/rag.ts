@@ -5,6 +5,7 @@ import { dirname, extname, join, relative } from 'node:path'
 import type { Config } from '../config.js'
 import { ensureDir, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
 import { resolveWorkspaceTarget } from '../lib/workspace-roots.js'
+import { computeChunksSignature, RagFtsSidecar, type RagFtsStats } from './rag-fts.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import {
   ragIndexTerm,
@@ -686,6 +687,7 @@ export class RagStore {
   private readonly maxChunks: number
   private readonly maxBytes: number
   private readonly vectorFilePath: string
+  private readonly ftsSidecar: RagFtsSidecar
   private readonly vectorMaxEntries: number
   private readonly vectorMaxBytes: number
   private readonly fusionVectorWeight: number
@@ -704,9 +706,20 @@ export class RagStore {
     options?: RagStoreOptions,
   ) {
     this.lockDir = join(dirname(filePath), '.locks')
-    this.maxChunks = options?.maxChunks ?? RAG_INDEX_MAX_CHUNKS
-    this.maxBytes = options?.maxBytes ?? RAG_INDEX_MAX_BYTES
+    const envMaxChunks = Number.parseInt(process.env.AGENT_ENV_RAG_MAX_CHUNKS?.trim() ?? '', 10)
+    const envMaxBytes = Number.parseInt(process.env.AGENT_ENV_RAG_MAX_BYTES?.trim() ?? '', 10)
+    this.maxChunks =
+      options?.maxChunks ??
+      (Number.isFinite(envMaxChunks)
+        ? Math.min(100_000, Math.max(100, envMaxChunks))
+        : RAG_INDEX_MAX_CHUNKS)
+    this.maxBytes =
+      options?.maxBytes ??
+      (Number.isFinite(envMaxBytes)
+        ? Math.min(256 * 1024 * 1024, Math.max(1024 * 1024, envMaxBytes))
+        : RAG_INDEX_MAX_BYTES)
     this.vectorFilePath = `${filePath}.vectors.json`
+    this.ftsSidecar = new RagFtsSidecar(`${filePath}.fts.sqlite`)
     this.vectorMaxEntries = options?.vectorMaxEntries ?? RAG_VECTOR_MAX_ENTRIES
     this.vectorMaxBytes = options?.vectorMaxBytes ?? RAG_VECTOR_MAX_BYTES
     this.fusionVectorWeight = options?.fusionVectorWeight ?? RAG_FUSION_VECTOR_WEIGHT
@@ -720,6 +733,37 @@ export class RagStore {
   /** R406: path of the vector index file beside the lexical index. */
   get vectorIndexFile(): string {
     return this.vectorFilePath
+  }
+
+  /** Path of the optional SQLite FTS5 sidecar index beside the lexical index. */
+  get ftsIndexFile(): string {
+    return this.ftsSidecar.filePath
+  }
+
+  /** Stats for the optional SQLite FTS5 sidecar index. */
+  ftsStats(): RagFtsStats {
+    return this.ftsSidecar.stats()
+  }
+
+  /** Rebuild the SQLite FTS5 sidecar from the current lexical index. */
+  async rebuildFtsIndex(): Promise<boolean> {
+    const data = await this.readFile()
+    return this.ftsSidecar.syncChunks(data.chunks)
+  }
+
+  /** Direct FTS5 query (diacritic-insensitive BM25). Returns null if unavailable. */
+  async queryFts(query: string, collection?: string | null, limit = 50): Promise<string[] | null> {
+    const terms = tokenizeQuery(query)
+    if (terms.length === 0) return []
+    const data = await this.readFile()
+    const sig = computeChunksSignature(data.chunks)
+    let ids = this.ftsSidecar.queryCandidateIds(terms, collection ?? null, limit, sig)
+    if (ids === null) {
+      if (this.ftsSidecar.syncChunks(data.chunks, true)) {
+        ids = this.ftsSidecar.queryCandidateIds(terms, collection ?? null, limit, sig)
+      }
+    }
+    return ids
   }
 
   async init(): Promise<void> {

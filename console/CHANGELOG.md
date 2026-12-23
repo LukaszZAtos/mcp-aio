@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### SQLite FTS5 RAG sidecar, configurable chunk limits, `approval.expired` and Slack/Discord webhook formatting (23 December 2026)
+
+- Add an optional built-in `node:sqlite` FTS5 sidecar (`${ragIndexFile}.fts.sqlite`, `unicode61 remove_diacritics 2`) in `console/agent-env-mcp-server/src/store/rag-fts.ts` integrated into `RagStore` with automatic signature-based rebuild and graceful fallback, without changing `tools/list` or tool counts (392 tools in 52 groups at 0.1.75). Add `AGENT_ENV_RAG_MAX_CHUNKS` (100–100,000) and `AGENT_ENV_RAG_MAX_BYTES` (1–256 MiB) env overrides when explicit `RagStoreOptions` caps are omitted. Add the `approval.expired` event to `EventStore`, `events-extension.ts` and `OobApprovalStore.decide()` carrying only triage metadata (`approvalId`, `tool`, `status`, `expiresAt`). Add deterministic Slack (`hooks.slack.com`) and Discord (`discord.com/api/webhooks/...`) payload formatting in `WebhookService` while keeping the standard payload unchanged for generic endpoints. Added `console/tests/rag-fts5-scale.test.ts`.
+
 ### OSV.dev vulnerability advisory checks in `package_verify` (23 December 2026)
 
 - Extend `package_verify` with keyless OSV.dev CVE/GHSA advisory lookups (`POST https://api.osv.dev/v1/query` via `fetchGuarded` with SSRF pinning, 2 MiB response cap and 3 s timeout) without adding a tool, group, profile or changing `tools/list` (392 tools in 52 groups at 0.1.75). Each `PackageVerifyEntry` now reports `advisoryStatus` (`checked`, `unverified` or `disabled`) and up to 10 deterministically sorted `advisories` with `id`, `aliases`, truncated `summary`, `severity`, `fixedVersions` and `url`, appending a warning when advisories exist. Enabled by default in the MCP `package_verify` tool (`AGENT_ENV_PACKAGE_VERIFY_OSV=0` disables it) while defaulting to `false` in the low-level `verifyPackages()` library helper so callers with strict registry-only host allowlists stay compatible; OSV outages degrade gracefully to `advisoryStatus: "unverified"`. Added `console/tests/package-verify-osv.test.ts`.

@@ -320,6 +320,30 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolveSleep) => setTimeout(resolveSleep, ms))
 }
 
+export function formatWebhookBodyForUrl(
+  rawUrl: string,
+  payload: Record<string, unknown>,
+  event: Pick<EventRecord, 'name' | 'description'>,
+): string {
+  try {
+    const parsed = new URL(rawUrl)
+    const host = parsed.hostname.toLowerCase()
+    if (host === 'hooks.slack.com') {
+      return JSON.stringify({
+        text: `[MCP-AIO] ${event.name}: ${event.description}`.slice(0, 3000),
+      })
+    }
+    if ((host === 'discord.com' || host === 'discordapp.com') && parsed.pathname.startsWith('/api/webhooks/')) {
+      return JSON.stringify({
+        content: `[MCP-AIO] **${event.name}**: ${event.description}`.slice(0, 1900),
+      })
+    }
+  } catch {
+    // Fall through to standard JSON payload.
+  }
+  return JSON.stringify(payload)
+}
+
 export class WebhookService {
   readonly filePath: string
   readonly deliveriesPath: string
@@ -985,7 +1009,7 @@ export class WebhookService {
           cursor,
           subscriptionId: sub.id,
         }
-    const body = JSON.stringify(payload)
+    const body = formatWebhookBodyForUrl(sub.url, payload, event)
     const signature = signWebhook(keyFromDigest(digest), webhookId, timestamp, body)
     const startedAt = new Date(this.now).toISOString()
     const started = Date.now()

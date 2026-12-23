@@ -260,6 +260,30 @@ function eventTypes(): Array<Record<string, unknown>> {
         additionalProperties: false,
       },
     },
+    {
+      name: 'approval.expired',
+      title: 'Out-of-band approval expired',
+      description: 'Fires when a pending out-of-band approval request expires without an operator decision. The event carries only the approval id, tool, status and expiry timestamp.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tool: { type: 'string', description: 'Only approvals for this tool.' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          approvalId: { type: 'string' },
+          tool: { type: 'string' },
+          status: { type: 'string', enum: ['expired'] },
+          expiresAt: { type: 'string' },
+        },
+        required: ['approvalId', 'tool', 'status'],
+        additionalProperties: false,
+      },
+    },
     // R223 (G4): optional operator alert types, delivered through the same
     // signed webhook path and resource notifications. One event per threshold
     // crossing per budget window; SLO changes are aggregated into one event.

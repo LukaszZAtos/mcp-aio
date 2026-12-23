@@ -35,6 +35,7 @@ export const EVENT_NAMES = [
   // R402: out-of-band approval lifecycle for human-in-the-loop agents.
   'approval.requested',
   'approval.decided',
+  'approval.expired',
   // Round 43: memory note changes, scoped by key namespace profile.
   'memory.changed',
 ] as const
@@ -263,7 +264,12 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
     const type = str('type')
     return (event) => (!type || event.data.feedbackType === type) && (!tool || event.data.tool === tool)
   }
-  if (name === 'task.finished' || name === 'approval.requested' || name === 'approval.decided') {
+  if (
+    name === 'task.finished' ||
+    name === 'approval.requested' ||
+    name === 'approval.decided' ||
+    name === 'approval.expired'
+  ) {
     const status = str('status')
     return (event) => (!tool || event.data.tool === tool) && (!status || event.data.status === status)
   }
@@ -322,6 +328,8 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Out-of-band approval${text('approvalId') ? ` ${text('approvalId')}` : ''}${text('tool') ? ` for ${text('tool')}` : ''} is pending.`
     case 'approval.decided':
       return `Out-of-band approval${text('approvalId') ? ` ${text('approvalId')}` : ''}${text('tool') ? ` for ${text('tool')}` : ''} was ${text('status') || 'decided'}.`
+    case 'approval.expired':
+      return `Out-of-band approval${text('approvalId') ? ` ${text('approvalId')}` : ''}${text('tool') ? ` for ${text('tool')}` : ''} expired.`
     case 'memory.changed':
       return `Memory note${text('key') ? ` ${text('key')}` : ''} in profile ${text('profile') || 'root'} was ${text('action') || 'changed'}.`
     default:

@@ -337,7 +337,7 @@ async function main(): Promise<void> {
     assert.equal(listed.result.resultType, 'complete')
     const types = listed.result.events as Array<Record<string, any>>
     assert.deepEqual(types.map((type) => type.name).sort(), [
-      'approval.decided', 'approval.requested', 'artifact.created', 'artifact.deleted',
+      'approval.decided', 'approval.expired', 'approval.requested', 'artifact.created', 'artifact.deleted',
       'budget.exceeded', 'budget.warning', 'feedback.created', 'file.changed', 'memory.changed',
       'skill.promoted', 'slo.critical', 'slo.warning', 'task.finished',
     ])
@@ -361,7 +361,7 @@ async function main(): Promise<void> {
       cursor = lastPage.result.nextCursor as string | undefined
     }
     const pagedNames = allPaged.map((type) => type.name)
-    assert.equal(new Set(pagedNames).size, 13, 'events/list pages cover every type once')
+    assert.equal(new Set(pagedNames).size, 14, 'events/list pages cover every type once')
     assert.equal(lastPage.result.nextCursor, undefined)
 
     // 3. Feedback: real source, no message and no secret in the event.

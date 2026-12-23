@@ -113,7 +113,7 @@ export function oobDigest(input: {
 }
 
 export interface OobApprovalEvent {
-  name: 'approval.requested' | 'approval.decided'
+  name: 'approval.requested' | 'approval.decided' | 'approval.expired'
   ownerId: string | null
   data: Record<string, unknown>
 }
@@ -305,6 +305,17 @@ export class OobApprovalStore {
           tool: result.record.tool,
           status: result.record.status,
           decidedAt: result.record.decidedAt,
+        },
+      })
+    } else if (result.reason === 'expired' && result.record) {
+      await this.emit({
+        name: 'approval.expired',
+        ownerId: result.record.tokenId ?? null,
+        data: {
+          approvalId: result.record.id,
+          tool: result.record.tool,
+          status: 'expired',
+          expiresAt: result.record.expiresAt,
         },
       })
     }
