@@ -45,6 +45,7 @@ COPY console/server.ts ./
 COPY console/audit.ts ./
 COPY console/scripts/build-server.mts ./scripts/build-server.mts
 COPY console/scripts/generate-tool-catalog.mts ./scripts/generate-tool-catalog.mts
+COPY console/scripts/mime-shim.mts ./scripts/mime-shim.mts
 COPY console/docs/proof-agent-ux/eval.json ./docs/proof-agent-ux/eval.json
 COPY .agents/skills/mcp-aio ../.agents/skills/mcp-aio
 COPY agent-env-mcp-server/src/lib/server-identity.ts ../agent-env-mcp-server/src/lib/server-identity.ts

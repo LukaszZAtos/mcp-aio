@@ -13,4 +13,5 @@ docs/proof-agent-ux/*
 scripts/*
 !scripts/build-server.mts
 !scripts/generate-tool-catalog.mts
+!scripts/mime-shim.mts
 coverage
