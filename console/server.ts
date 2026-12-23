@@ -81,6 +81,7 @@ import {
 import {
   compareSkillVersions,
   computeSkillEffectiveness,
+  filterOutcomesToOwnedSessions,
 } from './agent-env-mcp-server/src/lib/skill-effectiveness.js'
 import {
   buildOfflineSkillBundle,
@@ -6292,14 +6293,19 @@ export async function createMcpAioApp(
     const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(parsedDays, 90)) : 30
     const slugFilter = typeof req.query.slug === 'string' ? req.query.slug.trim() : undefined
     const outcomesStore = new OutcomeStore(stores.config.outcomesFile)
+    const access = ownerAccessFor(req)
     const [traces, outcomesData] = await Promise.all([
-      stores.traces.read({ limit: 5000 }),
+      stores.traces.read({ limit: 5000, access }),
       outcomesStore.all(),
     ])
+    const ownedSessionIds = new Set(
+      traces.map((trace) => trace.sessionId).filter((id): id is string => typeof id === 'string' && id.length > 0),
+    )
+    const outcomes = filterOutcomesToOwnedSessions(outcomesData.records, ownedSessionIds, access.operator === true)
     const report = computeSkillEffectiveness({
       days,
       slugFilter,
-      outcomes: outcomesData.records,
+      outcomes,
       traces,
     })
     sendRedactedJson(res, 200, { ok: true, ...report })

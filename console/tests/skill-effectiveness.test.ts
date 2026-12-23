@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   compareSkillVersions,
   computeSkillEffectiveness,
+  filterOutcomesToOwnedSessions,
 } from '../agent-env-mcp-server/src/lib/skill-effectiveness.js'
 
 const now = Date.parse('2026-12-23T20:00:00.000Z')
@@ -190,5 +191,16 @@ const hold = compareSkillVersions({
 })
 assert.equal(hold.ok, true)
 if (hold.ok) assert.equal(hold.recommendation, 'hold')
+
+// 8. Outcome ledger scoping: a non-operator counts only outcomes of owned sessions; an operator sees all.
+const scopedOutcomes = [
+  { sessionId: 's-owned', outcome: 'success', meta: { skillSlug: 'pg-backup' } },
+  { sessionId: 's-foreign', outcome: 'success', meta: { skillSlug: 'pg-backup' } },
+  { outcome: 'success', meta: { skillSlug: 'pg-backup' } },
+]
+const ownedOnly = filterOutcomesToOwnedSessions(scopedOutcomes, new Set(['s-owned']), false)
+assert.equal(ownedOnly.length, 1)
+assert.equal(ownedOnly[0]!.sessionId, 's-owned')
+assert.equal(filterOutcomesToOwnedSessions(scopedOutcomes, new Set(['s-owned']), true).length, 3)
 
 console.log('PASS skill-effectiveness tests (aggregation, confidence, promote/hold/reject, duplicate/unequal/unmatched rejection)')

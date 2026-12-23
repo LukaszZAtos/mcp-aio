@@ -169,6 +169,7 @@ function parseSlugAndVersionFromArgs(argsRaw: string | undefined, toolName: stri
 }
 
 export interface EffectivenessOutcomeInput {
+  sessionId?: string
   tool?: string
   kind?: string
   source?: string
@@ -185,6 +186,7 @@ export interface EffectivenessOutcomeInput {
 }
 
 export interface EffectivenessTraceInput {
+  sessionId?: string
   tool?: string
   status?: string
   durationMs?: number
@@ -204,6 +206,20 @@ interface Bucket {
   durations: number[]
   tokens: number[]
   costMicroUsd: number
+}
+
+/**
+ * The outcome ledger has no owner column, so a non-operator request may only
+ * count outcomes attached to a session visible to that caller. Operators see
+ * the whole ledger, matching the admin analytics routes.
+ */
+export function filterOutcomesToOwnedSessions<T extends EffectivenessOutcomeInput>(
+  outcomes: readonly T[],
+  ownedSessionIds: ReadonlySet<string>,
+  operator: boolean,
+): T[] {
+  if (operator) return [...outcomes]
+  return outcomes.filter((outcome) => typeof outcome.sessionId === 'string' && ownedSessionIds.has(outcome.sessionId))
 }
 
 export function computeSkillEffectiveness(input: {
