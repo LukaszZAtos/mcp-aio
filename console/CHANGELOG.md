@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Workspace config/CI security validator and JSONL/SVG document conversion (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/config-validate.ts` (read-only, zero subprocesses, zero deps) validating JSON (comment-aware for `tsconfig*.json` and `.vscode/*.json`), `package.json` hygiene (`*` wildcards, plain HTTP URLs, lifecycle scripts), `Dockerfile` security (unpinned `FROM`, `curl|wget | sh`, remote `ADD`, hardcoded secret `ENV`/`ARG`, missing `USER`) and GitHub Actions workflows (unpinned `@main`/`@master` actions, `permissions: write-all`, `pull_request_target` checkout risks, `github.event.*` script injection in `run:` blocks). Exposed via authenticated `GET /api/code/config-validate?path=.`. Extend `convertDocument()` (`console/agent-env-mcp-server/src/lib/document-convert.ts`) with `.jsonl`/`.ndjson` (Markdown tables for flat homogeneous objects) and `.svg` (`<title>`, `<desc>`, dimensions/`viewBox`, `<text>`/`<tspan>`). Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/config-validate-and-docs.test.ts`.
+
 ### Live package registry lookup (`pkg:`) and workspace dependency audit (`/api/code/dep-audit`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/dep-audit.ts` with zero-dependency, SSRF-guarded (`fetchGuarded`) live registry lookups for `pkg:npm/<pkg>` (including scoped packages), `pkg:pypi/<pkg>`, `pkg:crates/<pkg>`, `pkg:go/<module>` (with uppercase `!x` proxy escaping) and `pkg:docker/<image>` (Docker Hub `library/` normalization and recent tags). Add `auditWorkspaceDependencies()` checking up to 25 deduplicated runtime dependencies from `generateProjectSbom()` with bounded concurrency (5) and semver lag classification (`up_to_date`, `patch_behind`, `minor_behind`, `major_behind`, `unverified`). Dispatched via `research-feeds.ts` (`web_fetch` `pkg:` and `GET /api/web/intel?target=pkg:...`) and exposed via authenticated `GET /api/code/dep-audit?path=.&limit=20` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/dep-audit.test.ts`.
