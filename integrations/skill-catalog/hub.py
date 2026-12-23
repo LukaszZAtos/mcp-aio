@@ -79,10 +79,15 @@ def api(key, endpoint, data):
     with u.build_opener(u.ProxyHandler({}), NoRedirect()).open(
         request, timeout=40
     ) as res:
+        gate = res.headers.get("X-MCP-AIO-Write-Gate")
         raw = res.read(4194305)
     if len(raw) > 4194304:
         raise ValueError("MCP response too large")
-    return parse_response(raw, data["id"])
+    packet = parse_response(raw, data["id"])
+    if data.get("method") == "tools/list" and isinstance(packet.get("result"), dict):
+        # Trust only the header on this authenticated response, never a tool payload.
+        packet["result"]["_aioWriteGate"] = gate
+    return packet
 
 
 def parse_response(raw, expected):

@@ -300,6 +300,7 @@ async function testReadOnly(): Promise<void> {
     const token = await claimAdmin(app.base)
     const rpc = rpcCall(app.base, token, 'full')
     const list = await rpc('tools/list')
+    assert.equal(list.headers.get('x-mcp-aio-write-gate'), 'read_only')
     assert.equal(list.status, 200)
     const tools = ((list.payload.result ?? {}) as { tools?: Array<{ name: string; annotations?: { readOnlyHint?: boolean } }> }).tools ?? []
     assert.ok(tools.length > 0, 'read-only mode must still list read tools')
@@ -1158,6 +1159,12 @@ async function testProgressiveAuth(app: StartedApp, adminToken: string): Promise
   const { token: minimalToken } = (await minted.json()) as { token: string }
   const gateway = rpcCall(app.base, minimalToken, 'gateway')
 
+  const gate = async () => (await gateway('tools/list')).headers.get('x-mcp-aio-write-gate')
+  assert.equal(await gate(), 'elevation_required')
+  const adminList = await rpcCall(app.base, adminToken, 'gateway')('tools/list')
+  assert.equal(adminList.headers.get('x-mcp-aio-write-gate'), 'standing')
+  assert.equal(await gate(), 'elevation_required')
+
   const external = await gateway('tools/call', {
     name: 'tool_dispatch', arguments: { tool: 'docs__lookup', args: {} },
   }, 'tool_dispatch', { 'Mcp-Param-Tool': 'docs__lookup' })
@@ -1193,6 +1200,7 @@ async function testProgressiveAuth(app: StartedApp, adminToken: string): Promise
   assert.equal(elevated.status, 200, 'elevation endpoint must accept the minimal token')
   const elevatedBody = (await elevated.json()) as { ok?: boolean; scope?: string; ttlSeconds?: number }
   assert.equal(elevatedBody.ok, true)
+  assert.equal(await gate(), 'temporary')
   assert.equal(elevatedBody.scope, 'mcp:write')
   assert.equal(elevatedBody.ttlSeconds, 120)
 

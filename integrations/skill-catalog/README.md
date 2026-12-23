@@ -33,6 +33,18 @@ Create the directory with mode 0700. Store this JSON as `connection.json` with m
 
 Provision `catalog.key` from your secret manager as a private regular file (0600) containing only a scoped agent token. The path is relative to the state directory unless absolute. The hub needs the `sources` and `skills` groups, `mcp:call` and `skills:read`. Grant `skills:write` for permitted imports. Avoid administrator tokens. The adapter rereads the file on each hub request.
 
+## Reading the write gate
+
+`connection_check()` reports `writeGate` from the authenticated tools listing. It never requests elevation. Check tool permissions, project identity and any required approval before each write.
+
+| Value | Meaning |
+| --- | --- |
+| `read_only` | Server writes are disabled. |
+| `elevation_required` | The current entry profile requires a separate grant for privileged writes. |
+| `standing` or `temporary` | The progressive gate sees a grant for this caller. Temporary grants can expire. |
+| `profile_policy` | This profile uses its own policy outside the progressive gate. |
+| `unknown` | The header is absent, unrecognized or inconsistent between pages. |
+
 ## Use the tools
 
 Call `connection_check()` to list advertised catalog capabilities and missing tools. Pass both `workspace` (absolute server path) and `revision` (40 hex characters) to check a project. Require `project=match` before relying on that revision. Catalog credentials alone usually lack project access. The check never executes a host command or proves write access.
