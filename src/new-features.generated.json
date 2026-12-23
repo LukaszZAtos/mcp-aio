@@ -33,6 +33,11 @@
     "sourceTools": "console/agent-env-mcp-server/src/tools/sources.ts",
     "skillTools": "console/agent-env-mcp-server/src/tools/skills.ts",
     "appsManager": "console/agent-env-mcp-server/src/apps/manager.ts",
+    "depAudit": "console/agent-env-mcp-server/src/lib/dep-audit.ts",
+    "configValidate": "console/agent-env-mcp-server/src/lib/config-validate.ts",
+    "statusCheck": "console/agent-env-mcp-server/src/lib/status-check.ts",
+    "workspaceDoctor": "console/agent-env-mcp-server/src/lib/workspace-doctor.ts",
+    "playbooks": "console/agent-env-mcp-server/src/lib/playbooks.ts",
     "toolFiles": {
       "workspace": "console/agent-env-mcp-server/src/tools/workspace.ts",
       "documents": "console/agent-env-mcp-server/src/tools/documents.ts",
@@ -656,6 +661,188 @@
     "poisoningWarnings": true,
     "gateCandidates": true,
     "all": true,
+    "toolsListChanged": false
+  },
+  "pkgAudit": {
+    "scheme": "pkg:",
+    "ecosystems": [
+      "npm",
+      "pypi",
+      "crates",
+      "go",
+      "docker"
+    ],
+    "ecosystemCount": 5,
+    "maxRegistryMiB": 1,
+    "timeoutMs": 6000,
+    "timeoutMinMs": 500,
+    "descriptionChars": 400,
+    "auditLimitDefault": 20,
+    "auditLimitMin": 1,
+    "auditLimitMax": 25,
+    "auditConcurrency": 5,
+    "auditLookupTimeoutMs": 4000,
+    "statuses": [
+      "up_to_date",
+      "patch_behind",
+      "minor_behind",
+      "major_behind",
+      "unverified"
+    ],
+    "statusCount": 5,
+    "modes": [
+      "package_info"
+    ],
+    "endpoint": "/api/code/dep-audit",
+    "scope": "traces:read",
+    "webIntelEndpoint": "/api/web/intel",
+    "runtimeOnly": true,
+    "sbomBacked": true,
+    "ssrfPinned": true,
+    "toolsListChanged": false
+  },
+  "configValidate": {
+    "maxFiles": 250,
+    "maxFileKiB": 512,
+    "maxFindings": 200,
+    "walkDepth": 8,
+    "ignoredDirs": 9,
+    "rules": [
+      "docker-env-secret",
+      "docker-pipe-to-shell",
+      "docker-remote-add",
+      "docker-root-user",
+      "docker-unpinned-from",
+      "gha-pr-target-checkout",
+      "gha-script-injection",
+      "gha-unpinned-action",
+      "gha-write-all",
+      "json-syntax",
+      "pkg-insecure-url",
+      "pkg-install-script",
+      "pkg-wildcard-version"
+    ],
+    "ruleCount": 13,
+    "jsonlMaxLines": 200,
+    "jsonlMaxKeys": 12,
+    "svgTextMaxNodes": 200,
+    "jsoncAllowed": true,
+    "zeroSubprocesses": true,
+    "pathJailed": true,
+    "endpoint": "/api/code/config-validate",
+    "scope": "traces:read",
+    "toolsListChanged": false
+  },
+  "statusDoctor": {
+    "status": {
+      "scheme": "status:",
+      "aliases": [
+        "github",
+        "cloudflare",
+        "openai",
+        "anthropic",
+        "vercel",
+        "npm",
+        "discord",
+        "linear",
+        "supabase",
+        "datadog",
+        "netlify",
+        "sentry"
+      ],
+      "aliasCount": 12,
+      "maxBytesMiB": 1,
+      "timeoutMs": 6000,
+      "timeoutMinMs": 500,
+      "degradedMax": 25,
+      "incidentMax": 15,
+      "customStatuspageUrl": true,
+      "ssrfPinned": true,
+      "webIntelEndpoint": "/api/web/intel"
+    },
+    "doctor": {
+      "endpoint": "/api/code/doctor",
+      "scope": "traces:read",
+      "scoreStart": 100,
+      "scoreMin": 0,
+      "scoreMax": 100,
+      "grades": [
+        {
+          "min": 90,
+          "grade": "A"
+        },
+        {
+          "min": 75,
+          "grade": "B"
+        },
+        {
+          "min": 60,
+          "grade": "C"
+        },
+        {
+          "min": 40,
+          "grade": "D"
+        }
+      ],
+      "penaltyRules": [
+        {
+          "kind": "error",
+          "max": 40,
+          "per": 10
+        },
+        {
+          "kind": "warning",
+          "max": 20,
+          "per": 3
+        },
+        {
+          "kind": "envMissing",
+          "max": 15,
+          "per": 3
+        },
+        {
+          "kind": "noTests",
+          "per": 10
+        },
+        {
+          "kind": "noCi",
+          "per": 10
+        }
+      ],
+      "maxRecommendations": 15,
+      "topFindings": 10,
+      "topLanguages": 8,
+      "envKeyLimit": 25,
+      "zeroSubprocesses": true,
+      "readOnly": true,
+      "pathJailed": true
+    },
+    "toolsListChanged": false
+  },
+  "builtinSkills": {
+    "tool": "skill_read",
+    "playbooks": [
+      "first-run",
+      "fix-test",
+      "research-rag",
+      "deploy",
+      "triage-pr-issue",
+      "security-owasp"
+    ],
+    "count": 6,
+    "prefix": "playbook-",
+    "baseUri": "skill://mcp-aio/",
+    "source": "builtin",
+    "files": [
+      "SKILL.md"
+    ],
+    "readsBundledOnly": true,
+    "storesNothing": true,
+    "savedShortNameWins": true,
+    "exactUriSelectsBundled": true,
+    "fileArgUnsupportedForBuiltin": true,
+    "secretCheck": true,
+    "frontmatter": true,
     "toolsListChanged": false
   }
 }

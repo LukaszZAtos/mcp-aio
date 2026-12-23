@@ -19,6 +19,10 @@
     - RSS/feed, sitemap, arXiv, Wikipedia and CVE/OSV intel in web_fetch
     - read-only Docker/Compose inspection in app_list and /api/apps/containers
     - Skills import from any public git repository
+    - package registry lookup (pkg:) and workspace dependency audit
+    - workspace config/Dockerfile/Actions validator and JSONL/SVG conversion
+    - live service status (status:) and unified workspace doctor
+    - skill_read access to bundled playbooks
   Writes src/new-features.generated.json. With --check it fails when the
   artifact is stale or a source shape it parses has changed.
 
@@ -62,6 +66,11 @@ const SOURCE_IMPORT = 'console/agent-env-mcp-server/src/sources/import.ts'
 const SOURCES_TOOLS = 'console/agent-env-mcp-server/src/tools/sources.ts'
 const SKILLS_TOOLS = 'console/agent-env-mcp-server/src/tools/skills.ts'
 const APPS_MANAGER = 'console/agent-env-mcp-server/src/apps/manager.ts'
+const DEP_AUDIT = 'console/agent-env-mcp-server/src/lib/dep-audit.ts'
+const CONFIG_VALIDATE = 'console/agent-env-mcp-server/src/lib/config-validate.ts'
+const STATUS_CHECK = 'console/agent-env-mcp-server/src/lib/status-check.ts'
+const WORKSPACE_DOCTOR = 'console/agent-env-mcp-server/src/lib/workspace-doctor.ts'
+const PLAYBOOKS_LIB = 'console/agent-env-mcp-server/src/lib/playbooks.ts'
 const TOOL_FILES = {
   workspace: 'console/agent-env-mcp-server/src/tools/workspace.ts',
   documents: 'console/agent-env-mcp-server/src/tools/documents.ts',
@@ -131,6 +140,11 @@ const source = Object.fromEntries(
       [SOURCES_TOOLS, 'source tools'],
       [SKILLS_TOOLS, 'skill tools'],
       [APPS_MANAGER, 'apps manager'],
+      [DEP_AUDIT, 'dep audit'],
+      [CONFIG_VALIDATE, 'config validate'],
+      [STATUS_CHECK, 'status check'],
+      [WORKSPACE_DOCTOR, 'workspace doctor'],
+      [PLAYBOOKS_LIB, 'playbooks library'],
       [FACTS, 'facts file'],
       [PKG, 'console package'],
       ...Object.values(TOOL_FILES).map((path) => [path, `tool source ${path}`]),
@@ -875,6 +889,182 @@ const skillRepo = {
   toolsListChanged: false,
 }
 
+
+/* ------------------------- packages, config, status, doctor, playbooks */
+
+const depAuditSrc = source[DEP_AUDIT]
+const pkgEcosystems = [...mustMatch(depAuditSrc, /export type PkgEcosystem = ([^\n]+)/, DEP_AUDIT)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+if (pkgEcosystems.join(',') !== 'npm,pypi,crates,go,docker') fail(`${DEP_AUDIT}: package ecosystems changed: ${pkgEcosystems.join(',')}`)
+const depStatuses = [...mustMatch(depAuditSrc, /export type DepOutdatedStatus =\s*\n((?:\s*\|\s*'[^']+'\n)+)/, DEP_AUDIT)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+if (depStatuses.join(',') !== 'up_to_date,patch_behind,minor_behind,major_behind,unverified') fail(`${DEP_AUDIT}: outdated statuses changed: ${depStatuses.join(',')}`)
+const pkgMaxMiB = Number(mustMatch(depAuditSrc, /const MAX_REGISTRY_BYTES = (\d+) \* 1024 \* 1024/, DEP_AUDIT)[1])
+const pkgTimeout = mustMatch(depAuditSrc, /const timeoutMs = Math\.min\(Math\.max\(options\.timeoutMs, ([\d_]+)\), ([\d_]+)\)/, DEP_AUDIT)
+const pkgDescriptionChars = Number(mustMatch(depAuditSrc, /description: typeof data\.description === 'string' \? data\.description\.slice\(0, (\d+)\)/, DEP_AUDIT)[1])
+const auditLimit = mustMatch(depAuditSrc, /const limit = Math\.min\(Math\.max\(Math\.trunc\(input\.limit \?\? (\d+)\), (\d+)\), (\d+)\)/, DEP_AUDIT)
+const auditConcurrency = Number(mustMatch(depAuditSrc, /const concurrency = (\d+)/, DEP_AUDIT)[1])
+const auditLookupTimeoutMs = Number(mustMatch(depAuditSrc, /timeoutMs: Math\.min\(httpOptions\.timeoutMs, ([\d_]+)\),/, DEP_AUDIT)[1].replace(/_/g, ''))
+for (const needle of ["d.scope !== 'runtime'", "mode: 'package_info'", 'generateProjectSbom', 'classifyVersionLag', 'fetchGuarded', "status: 'unverified'"]) {
+  mustInclude(depAuditSrc, needle, DEP_AUDIT)
+}
+const intelRegexNow = mustMatch(source[RESEARCH_FEEDS], /const INTEL_PREFIX_RE = \/\^\(([^)]+)\):/, RESEARCH_FEEDS)[1].split('|')
+for (const scheme of ['pkg', 'status']) if (!intelRegexNow.includes(scheme)) fail(`${RESEARCH_FEEDS}: new intel scheme ${scheme} is missing`)
+mustInclude(source[RESEARCH_FEEDS], "scheme === 'pkg'", RESEARCH_FEEDS)
+mustInclude(source[RESEARCH_FEEDS], "scheme === 'status'", RESEARCH_FEEDS)
+mustInclude(source[RESEARCH_FEEDS], "| 'package_info'", RESEARCH_FEEDS)
+mustInclude(source[RESEARCH_FEEDS], "| 'service_status'", RESEARCH_FEEDS)
+const depAuditEndpoint = mustMatch(source[CONSOLE_SERVER], /app\.get\('(\/api\/code\/dep-audit)', requireScope\('([^']+)'\)/, CONSOLE_SERVER)
+const pkgAudit = {
+  scheme: 'pkg:',
+  ecosystems: pkgEcosystems,
+  ecosystemCount: pkgEcosystems.length,
+  maxRegistryMiB: pkgMaxMiB,
+  timeoutMs: Number(pkgTimeout[2].replace(/_/g, '')),
+  timeoutMinMs: Number(pkgTimeout[1].replace(/_/g, '')),
+  descriptionChars: pkgDescriptionChars,
+  auditLimitDefault: Number(auditLimit[1]),
+  auditLimitMin: Number(auditLimit[2]),
+  auditLimitMax: Number(auditLimit[3]),
+  auditConcurrency,
+  auditLookupTimeoutMs,
+  statuses: depStatuses,
+  statusCount: depStatuses.length,
+  modes: ['package_info'],
+  endpoint: depAuditEndpoint[1],
+  scope: depAuditEndpoint[2],
+  webIntelEndpoint: intelEndpoint[1],
+  runtimeOnly: true,
+  sbomBacked: true,
+  ssrfPinned: true,
+  toolsListChanged: false,
+}
+
+const configSrc = source[CONFIG_VALIDATE]
+const configMaxFiles = Number(mustMatch(configSrc, /const MAX_FILES = (\d+)/, CONFIG_VALIDATE)[1])
+const configMaxFileKiB = Number(mustMatch(configSrc, /const MAX_FILE_BYTES = (\d+) \* 1024/, CONFIG_VALIDATE)[1])
+const configMaxFindings = Number(mustMatch(configSrc, /const MAX_FINDINGS = (\d+)/, CONFIG_VALIDATE)[1])
+const configWalkDepth = Number(mustMatch(configSrc, /walk\(cwd, \{ limit: MAX_FILES \* 4, depth: (\d+), includeHidden: true \}\)/, CONFIG_VALIDATE)[1])
+const configIgnoredDirs = [...mustMatch(configSrc, /const IGNORED_DIRS = new Set\(\[([\s\S]*?)\]\)/, CONFIG_VALIDATE)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+const configRules = [...new Set([...configSrc.matchAll(/rule: '([^']+)'/g)].map((m) => m[1]))].sort()
+for (const needle of ['stripJsonComments', 'package.json', 'Dockerfile', '.github\\/workflows\\/', 'resolveWorkspaceTarget', 'json-syntax', 'docker-pipe-to-shell', 'gha-script-injection', 'pkg-wildcard-version']) {
+  mustInclude(configSrc, needle, CONFIG_VALIDATE)
+}
+const configEndpoint = mustMatch(source[CONSOLE_SERVER], /app\.get\('(\/api\/code\/config-validate)', requireScope\('([^']+)'\)/, CONSOLE_SERVER)
+const jsonlMaxLines = Number(mustMatch(convertSrc, /const maxLines = (\d+)/, DOCUMENT_CONVERT)[1])
+const jsonlMaxKeys = Number(mustMatch(convertSrc, /keys\.length <= (\d+)/, DOCUMENT_CONVERT)[1])
+const svgTextMaxNodes = Number(mustMatch(convertSrc, /textNodes\.length >= (\d+)/, DOCUMENT_CONVERT)[1])
+for (const needle of ["lower.endsWith('.jsonl')", "lower.endsWith('.ndjson')", "format = 'jsonl'", "lower.endsWith('.svg')", "format = 'svg'", '<title', '<desc', 'viewBox', 'text|tspan']) {
+  mustInclude(convertSrc, needle, DOCUMENT_CONVERT)
+}
+const configValidate = {
+  maxFiles: configMaxFiles,
+  maxFileKiB: configMaxFileKiB,
+  maxFindings: configMaxFindings,
+  walkDepth: configWalkDepth,
+  ignoredDirs: configIgnoredDirs.length,
+  rules: configRules,
+  ruleCount: configRules.length,
+  jsonlMaxLines,
+  jsonlMaxKeys,
+  svgTextMaxNodes,
+  jsoncAllowed: true,
+  zeroSubprocesses: true,
+  pathJailed: true,
+  endpoint: configEndpoint[1],
+  scope: configEndpoint[2],
+  toolsListChanged: false,
+}
+
+const statusSrc = source[STATUS_CHECK]
+const statusAliases = [...mustMatch(statusSrc, /export const STATUSPAGE_ALIASES: Record<string, string> = \{([\s\S]*?)\n\}/, STATUS_CHECK)[1].matchAll(/^\s*([a-z]+):/gm)].map((m) => m[1])
+if (statusAliases.length !== 12) fail(`${STATUS_CHECK}: expected 12 status aliases, found ${statusAliases.length}`)
+const statusMaxMiB = Number(mustMatch(statusSrc, /const MAX_STATUS_BYTES = (\d+) \* 1024 \* 1024/, STATUS_CHECK)[1])
+const statusTimeout = mustMatch(statusSrc, /const timeoutMs = Math\.min\(Math\.max\(options\.timeoutMs, ([\d_]+)\), ([\d_]+)\)/, STATUS_CHECK)
+const statusDegradedMax = Number(mustMatch(statusSrc, /\.map\(\(c\) => \(\{ name: c\.name!, status: c\.status! \}\)\)\s*\n\s*\.slice\(0, (\d+)\)/, STATUS_CHECK)[1])
+const statusIncidentMax = Number(mustMatch(statusSrc, /\.map\(\(i\) => \(\{[\s\S]*?\}\)\)\s*\n\s*\.slice\(0, (\d+)\)/, STATUS_CHECK)[1])
+for (const needle of ['/api/v2/summary.json', "mode: 'service_status'", 'fetchGuarded', 'degradedComponents', 'activeIncidents']) mustInclude(statusSrc, needle, STATUS_CHECK)
+const doctorSrc = source[WORKSPACE_DOCTOR]
+const doctorScoreStart = Number(mustMatch(doctorSrc, /let score = (\d+)/, WORKSPACE_DOCTOR)[1])
+const doctorGrades = [...doctorSrc.matchAll(/if \(score >= (\d+)\) return '([A-F])'/g)].map((m) => ({ min: Number(m[1]), grade: m[2] }))
+if (doctorGrades.map((g) => g.grade).join('') !== 'ABCD') fail(`${WORKSPACE_DOCTOR}: expected A-D grade thresholds, found ${doctorGrades.map((g) => g.grade).join('')}`)
+const doctorMaxRecommendations = Number(mustMatch(doctorSrc, /recommendations: recommendations\.slice\(0, (\d+)\)/, WORKSPACE_DOCTOR)[1])
+const doctorTopFindings = Number(mustMatch(doctorSrc, /topFindings: configValidation\.findings\.slice\(0, (\d+)\)/, WORKSPACE_DOCTOR)[1])
+const doctorTopLanguages = Number(mustMatch(doctorSrc, /topLanguages: metrics\.languages\.slice\(0, (\d+)\)/, WORKSPACE_DOCTOR)[1])
+const doctorEnvKeyLimit = Number(mustMatch(doctorSrc, /missingFromTemplate: envAudit\.missingFromTemplate\.slice\(0, (\d+)\)/, WORKSPACE_DOCTOR)[1])
+const doctorPenaltyError = mustMatch(doctorSrc, /const penalty = Math\.min\((\d+), configValidation\.errorCount \* (\d+)\)/, WORKSPACE_DOCTOR)
+const doctorPenaltyWarning = mustMatch(doctorSrc, /const penalty = Math\.min\((\d+), configValidation\.warningCount \* (\d+)\)/, WORKSPACE_DOCTOR)
+const doctorPenaltyEnv = mustMatch(doctorSrc, /const penalty = Math\.min\((\d+), envAudit\.missingFromTemplate\.length \* (\d+)\)/, WORKSPACE_DOCTOR)
+const doctorMissingTestsPenalty = Number(mustMatch(doctorSrc, /if \(!metrics\.signals\.hasTests\) \{\s*\n\s*score -= (\d+)/, WORKSPACE_DOCTOR)[1])
+const doctorMissingCiPenalty = Number(mustMatch(doctorSrc, /if \(!metrics\.signals\.hasCi\) \{\s*\n\s*score -= (\d+)/, WORKSPACE_DOCTOR)[1])
+for (const needle of ['computeProjectMetrics', 'generateProjectSbom', 'auditWorkspaceEnvKeys', 'validateWorkspaceConfigs', 'detectDiagnosticTools', 'discoverComposeFiles', 'resolveWorkspaceTarget', 'topFindings', 'recommendations', "grade: scoreToGrade(score)"]) {
+  mustInclude(doctorSrc, needle, WORKSPACE_DOCTOR)
+}
+const doctorEndpoint = mustMatch(source[CONSOLE_SERVER], /app\.get\('(\/api\/code\/doctor)', requireScope\('([^']+)'\)/, CONSOLE_SERVER)
+const statusDoctor = {
+  status: {
+    scheme: 'status:',
+    aliases: statusAliases,
+    aliasCount: statusAliases.length,
+    maxBytesMiB: statusMaxMiB,
+    timeoutMs: Number(statusTimeout[2].replace(/_/g, '')),
+    timeoutMinMs: Number(statusTimeout[1].replace(/_/g, '')),
+    degradedMax: statusDegradedMax,
+    incidentMax: statusIncidentMax,
+    customStatuspageUrl: true,
+    ssrfPinned: true,
+    webIntelEndpoint: intelEndpoint[1],
+  },
+  doctor: {
+    endpoint: doctorEndpoint[1],
+    scope: doctorEndpoint[2],
+    scoreStart: doctorScoreStart,
+    scoreMin: 0,
+    scoreMax: 100,
+    grades: doctorGrades,
+    penaltyRules: [
+      { kind: 'error', max: Number(doctorPenaltyError[1]), per: Number(doctorPenaltyError[2]) },
+      { kind: 'warning', max: Number(doctorPenaltyWarning[1]), per: Number(doctorPenaltyWarning[2]) },
+      { kind: 'envMissing', max: Number(doctorPenaltyEnv[1]), per: Number(doctorPenaltyEnv[2]) },
+      { kind: 'noTests', per: doctorMissingTestsPenalty },
+      { kind: 'noCi', per: doctorMissingCiPenalty },
+    ],
+    maxRecommendations: doctorMaxRecommendations,
+    topFindings: doctorTopFindings,
+    topLanguages: doctorTopLanguages,
+    envKeyLimit: doctorEnvKeyLimit,
+    zeroSubprocesses: true,
+    readOnly: true,
+    pathJailed: true,
+  },
+  toolsListChanged: false,
+}
+
+const playbooksSrc = source[PLAYBOOKS_LIB]
+const playbookBlock = mustMatch(playbooksSrc, /export const PLAYBOOKS: Playbook\[\] = \[([\s\S]*?)\n\]\n\nexport const PLAYBOOK_IDS/, PLAYBOOKS_LIB)[1]
+const playbookIds = [...playbookBlock.matchAll(/\n    id: '([^']+)'/g)].map((m) => m[1])
+if (playbookIds.length !== 6) fail(`${PLAYBOOKS_LIB}: expected six playbooks, found ${playbookIds.length}`)
+const playbookPrefix = mustMatch(source[SKILLS_EXT], /export const PLAYBOOK_SKILL_PREFIX = '([^']+)'/, SKILLS_EXT)[1]
+const skillsBaseUriNew = mustMatch(source[SKILLS_EXT], /export const SKILLS_BASE_URI = '([^']+)'/, SKILLS_EXT)[1]
+for (const needle of ['containsSecret(instructions)', "source: 'builtin'", 'saved ?? builtinSkill', "args.name.startsWith('skill://')", 'if (!saved) return fail(', 'playbookSkillName(playbook.id)']) {
+  mustInclude(skillsToolsSrc, needle, SKILLS_TOOLS)
+}
+const builtinSkills = {
+  tool: 'skill_read',
+  playbooks: playbookIds,
+  count: playbookIds.length,
+  prefix: playbookPrefix,
+  baseUri: skillsBaseUriNew,
+  source: 'builtin',
+  files: ['SKILL.md'],
+  readsBundledOnly: true,
+  storesNothing: true,
+  savedShortNameWins: true,
+  exactUriSelectsBundled: true,
+  fileArgUnsupportedForBuiltin: true,
+  secretCheck: true,
+  frontmatter: true,
+  toolsListChanged: false,
+}
+
 const data = {
   generatedBy: 'scripts/new-features-data.mjs',
   sources: {
@@ -910,6 +1100,11 @@ const data = {
     sourceTools: SOURCES_TOOLS,
     skillTools: SKILLS_TOOLS,
     appsManager: APPS_MANAGER,
+    depAudit: DEP_AUDIT,
+    configValidate: CONFIG_VALIDATE,
+    statusCheck: STATUS_CHECK,
+    workspaceDoctor: WORKSPACE_DOCTOR,
+    playbooks: PLAYBOOKS_LIB,
     toolFiles: TOOL_FILES,
   },
   claims,
@@ -929,10 +1124,14 @@ const data = {
   intel,
   containers,
   skillRepo,
+  pkgAudit,
+  configValidate,
+  statusDoctor,
+  builtinSkills,
 }
 
 const body = `${JSON.stringify(data, null, 2)}\n`
-const summary = `FTS5 sidecar ${rag.sidecarSuffix} (${rag.tokenizer}), OSV ${osv.maxBytesMiB} MiB / ${osv.timeoutMs} ms / ${osv.maxAdvisories} advisories, ${roots.toolCount} multi-root tools, approval.expired + Slack/Discord/Telegram/Teams webhooks, R478 resource tree, ${evals.tasks} eval tasks + ${evals.denials} denials, ${consoleInfo.states.length} workspace states, ${web.search.providers.length} search providers, ${db.kinds} read-only DB targets, ${ocr.formats.length} image formats, ${forge.githubResources.length + forge.gitlabResources.length} forge resource kinds, ${web.symbolSkeleton.count} symbol languages, ${diagnostics.toolCount} diagnostics tools, ${docs.formatCount} document formats, ${intel.modeCount} web intel modes, ${containers.maxContainers} container cap, ${skillRepo.repoMaxFiles}-file repo skills, ${factVersion} / ${claims.tools} tools in ${claims.groups} groups`
+const summary = `FTS5 sidecar ${rag.sidecarSuffix} (${rag.tokenizer}), OSV ${osv.maxBytesMiB} MiB / ${osv.timeoutMs} ms / ${osv.maxAdvisories} advisories, ${roots.toolCount} multi-root tools, approval.expired + Slack/Discord/Telegram/Teams webhooks, R478 resource tree, ${evals.tasks} eval tasks + ${evals.denials} denials, ${consoleInfo.states.length} workspace states, ${web.search.providers.length} search providers, ${db.kinds} read-only DB targets, ${ocr.formats.length} image formats, ${forge.githubResources.length + forge.gitlabResources.length} forge resource kinds, ${web.symbolSkeleton.count} symbol languages, ${diagnostics.toolCount} diagnostics tools, ${docs.formatCount} document formats, ${intel.modeCount} web intel modes, ${containers.maxContainers} container cap, ${skillRepo.repoMaxFiles}-file repo skills, ${pkgAudit.ecosystemCount} package ecosystems, ${configValidate.ruleCount} config rules, ${statusDoctor.status.aliasCount} status aliases, ${builtinSkills.count} bundled playbooks, ${factVersion} / ${claims.tools} tools in ${claims.groups} groups`
 
 if (CHECK) {
   const current = await readFile(join(ROOT, TARGET), 'utf8').catch(() => '')
