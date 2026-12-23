@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Host zero-config setup generator and offline config doctor (`GET /api/operator/host-setup`, `POST /api/operator/host-setup/verify`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/host-setup-generator.ts` (roadmap G1, pure ASCII English, zero deps) generating zero-secret MCP configuration snippets (CLI/TOML/JSON with `${MCP_AIO_TOKEN}` placeholders) across all 20 hosts in `HOST_MATRIX`, recommending `coding` for Cursor's 40-tool cap and `gateway` elsewhere. Add offline validator flagging `hardcoded_secret` (without echoing matched values), `invalid_json`, `insecure_http_remote`, `missing_mcp_path`, `unknown_profile`, `cursor_tool_limit_risk` and `stale_vscode_config_path`. Expose `GET /api/operator/host-setup` and `POST /api/operator/host-setup/verify` under `requireAnyScope(['skills:read', 'memory:read'])`. Added `console/tests/host-setup-generator.test.ts`.
+
 ### Canonical `evaluations/v1` benchmark API and strict gate scorer (`GET /api/evaluations/v1/tasks`, `POST /api/evaluations/v1/score`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/eval-v1-scorer.ts` (pure ASCII English, zero deps) mirroring `evaluations/v1/score.py`: loads all 66 canonical tasks from `evaluations/v1/tasks.tsv` via `consoleRoot()` (works under both `tsx` and bundled `dist-server/server.mjs`), enforces non-empty evidence on passing runs, rejects duplicate/unknown/negative rows, prevents cross-client compensation, and flags any incident as an automatic gate failure. Expose `GET /api/evaluations/v1/tasks` (`skills:read` | `memory:read`, hiding reviewer `verify` answers unless `includeVerify=true`) and `POST /api/evaluations/v1/score` (`traces:read`) ahead of `/api/evaluations/:runId/receipt`. Added `console/tests/eval-v1-scorer.test.ts`.

@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+
+import { HOST_MATRIX } from '../agent-env-mcp-server/src/lib/host-matrix.js'
+import {
+  generateHostSetupSnippet,
+  listSupportedSetupHosts,
+  validateHostClientConfig,
+} from '../agent-env-mcp-server/src/lib/host-setup-generator.js'
+
+// 1. Covers every host in HOST_MATRIX.
+const hosts = listSupportedSetupHosts()
+assert.equal(hosts.length, Object.keys(HOST_MATRIX).length)
+assert.ok(hosts.length >= 14)
+
+// 2. Host-specific zero-secret snippets.
+const claude = generateHostSetupSnippet({ host: 'claude-code', baseUrl: 'https://mcp.zielu.uk/' })
+assert.ok(claude)
+assert.equal(claude.recommendedProfile, 'gateway')
+assert.equal(claude.format, 'cli')
+assert.ok(claude.snippet.includes('claude mcp add'))
+assert.ok(claude.snippet.includes('${MCP_AIO_TOKEN}'))
+assert.equal(claude.snippet.includes('aenv_'), false)
+
+const codex = generateHostSetupSnippet({ host: 'codex' })
+assert.ok(codex)
+assert.equal(codex.recommendedProfile, 'gateway')
+assert.equal(codex.format, 'toml')
+assert.ok(codex.snippet.includes('bearer_token_env_var = "MCP_AIO_TOKEN"'))
+
+const cursor = generateHostSetupSnippet({ host: 'cursor' })
+assert.ok(cursor)
+assert.equal(cursor.recommendedProfile, 'coding')
+assert.ok(cursor.snippet.includes('?profile=coding'))
+
+const vscode = generateHostSetupSnippet({ host: 'vscode' })
+assert.ok(vscode)
+assert.ok(vscode.snippet.includes('${input:mcpAioToken}'))
+assert.ok(vscode.notes.some((n) => n.includes('.mcp.json')))
+
+const antigravity = generateHostSetupSnippet({ host: 'antigravity', transport: 'stdio' })
+assert.ok(antigravity)
+assert.equal(antigravity.transport, 'stdio')
+assert.ok(antigravity.snippet.includes('agent-env-mcp-server'))
+
+assert.equal(generateHostSetupSnippet({ host: 'nonexistent-host' }), null)
+
+// 3. Offline config validation.
+const valid = validateHostClientConfig({
+  host: 'cursor',
+  rawConfig: JSON.stringify({
+    mcpServers: {
+      'mcp-aio': {
+        url: 'https://mcp.zielu.uk/mcp?profile=coding',
+        headers: { Authorization: 'Bearer ${MCP_AIO_TOKEN}' },
+      },
+    },
+  }),
+})
+assert.equal(valid.ok, true)
+assert.equal(valid.errorCount, 0)
+
+const fakeSecret = 'aenv_fake_secret_token_1234567890abcdef'
+const bad = validateHostClientConfig({
+  host: 'cursor',
+  rawConfig: JSON.stringify({
+    mcpServers: {
+      'mcp-aio': {
+        url: 'http://mcp.zielu.uk/mcp/wrong?profile=full',
+        headers: { Authorization: `Bearer ${fakeSecret}` },
+      },
+    },
+  }),
+})
+assert.equal(bad.ok, false)
+assert.ok(bad.findings.some((f) => f.code === 'hardcoded_secret'))
+assert.ok(bad.findings.some((f) => f.code === 'insecure_http_remote'))
+assert.ok(bad.findings.some((f) => f.code === 'missing_mcp_path'))
+assert.ok(bad.findings.some((f) => f.code === 'cursor_tool_limit_risk'))
+assert.equal(JSON.stringify(bad).includes(fakeSecret), false, 'validator must never echo secrets')
+
+const localOk = validateHostClientConfig({
+  host: 'codex',
+  rawConfig: 'url = "http://127.0.0.1:18467/mcp?profile=gateway"\nbearer_token_env_var = "MCP_AIO_TOKEN"',
+})
+assert.equal(localOk.ok, true)
+assert.equal(localOk.errorCount, 0)
+
+const staleVscode = validateHostClientConfig({
+  host: 'vscode',
+  configPath: '/proj/.vscode/mcp.json',
+  rawConfig: '{"servers":{"mcp-aio":{"url":"https://mcp.zielu.uk/mcp?profile=gateway"}}}',
+})
+assert.equal(staleVscode.ok, true)
+assert.ok(staleVscode.findings.some((f) => f.code === 'stale_vscode_config_path'))
+
+console.log(`PASS host-setup-generator tests (${hosts.length} hosts, zero-secret snippets, secret/http/path/cursor/vscode validation)`)

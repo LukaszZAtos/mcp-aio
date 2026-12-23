@@ -58,6 +58,11 @@ import {
   buildApiContractDocument,
   diffApiContracts,
 } from './agent-env-mcp-server/src/lib/api-contract.js'
+import {
+  generateHostSetupSnippet,
+  listSupportedSetupHosts,
+  validateHostClientConfig,
+} from './agent-env-mcp-server/src/lib/host-setup-generator.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   EvalReceiptStore,
@@ -17442,6 +17447,50 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
+  })
+
+  app.get('/api/operator/host-setup', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const hostParam = typeof req.query.host === 'string' ? req.query.host.trim() : ''
+    if (!hostParam) {
+      sendRedactedJson(res, 200, {
+        ok: true,
+        hosts: listSupportedSetupHosts(),
+        profiles: MCP_PROFILE_IDS,
+      })
+      return
+    }
+    const rawProfile = typeof req.query.profile === 'string' ? req.query.profile.trim() : ''
+    const profile = (MCP_PROFILE_IDS as readonly string[]).includes(rawProfile)
+      ? (rawProfile as McpProfileId)
+      : undefined
+    const transport = req.query.transport === 'stdio' ? 'stdio' : 'http'
+    const setup = generateHostSetupSnippet({
+      host: hostParam,
+      baseUrl: requestBaseUrl(req),
+      profile,
+      transport,
+    })
+    if (!setup) {
+      sendRedactedJson(res, 404, { ok: false, error: 'unknown-host' })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, setup })
+  })
+
+  app.post('/api/operator/host-setup/verify', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      host: z.string().min(1).max(60),
+      rawConfig: z.string().min(1).max(64_000),
+      configPath: z.string().max(240).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-host-config-verify-request' })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, validation: validateHostClientConfig(parsed.data) })
   })
 
   app.get('/api/hooks', requireScope('memory:read'), async (_req, res) => {
