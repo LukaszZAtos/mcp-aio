@@ -2,11 +2,36 @@
 
 Celem jest skrócenie drogi od pytania użytkownika do poprawnie wykonanego zadania. Mierzymy poprawność, czas, koszt i liczbę interwencji. Sama liczba narzędzi nie świadczy o jakości.
 
+## Aktualizacja priorytetów po wdrożeniu diagnostyki
+
+Stan na 23 grudnia 2026, po przeglądzie [rewizji 50d33822](https://github.com/LukaszZAtos/mcp-aio/commit/50d33822). Poniższa kolejność obowiązuje w najbliższych dwóch tygodniach. Dalej zachowujemy cele planu 90-dniowego. Jeśli stabilizacja potrwa dłużej, przesuwamy pilotaż wykonawcy hosta.
+
+**Co już działa.** Konsola sprawdza domyślny katalog i porównuje pełny SHA. Dziesiąte narzędzie adaptera, `connection_check`, sprawdza widoczność funkcji katalogu i opcjonalnie ścieżkę projektu wraz z rewizją. Sam odczyt listy narzędzi nie potwierdza prawa zapisu. Na main doszły dodatkowe katalogi robocze i sprawdzanie pakietów w OSV. Nadal trzeba połączyć wybór projektu, uprawnienia i wynik sprawdzenia w jeden proces.
+
+### Kolejka prac do 6 stycznia 2027
+
+| Priorytet i termin | Odpowiedzialność | Zmiana i warunek zakończenia |
+| --- | --- | --- |
+| P0 · 24–26 XII | Wydajność | Odtworzyć wynik [CI 51322831944](https://github.com/LukaszZAtos/mcp-aio/actions/runs/51322831944). Mediana regresji p95 z 45 prób wyniosła 18,61% przy limicie 5%. Porównać wersję bazową i kandydata na tej samej maszynie, zmierzyć osobno wybór katalogu, obsługę narzędzia i serializację. Zachować wyniki obu wersji. Warunkiem odbioru jest przejście istniejącego progu bez zmiany limitu. |
+| P0 · 24–26 XII | Testy i dokumentacja | Ustalić rzeczywistą pozycję deklaracji `registerSymbolTools`, poprawić źródło danych podawanych użytkownikowi i sprawdzać, czy wskazany wiersz prowadzi do deklaracji. Odtworzyć raport przez `npm run security:scan` w katalogu console. Pełny test konsoli ma przejść, a ponowne generowanie raportu ma pozostawić czyste drzewo. |
+| P0 · równolegle | Operator wydania | Oddzielnie zweryfikować konsolę i [stronę Freebuff](https://github.com/LukaszZAtos/mcp-aio/actions/runs/51322831706). Ustalić właściciela publikacji, zapewnić dostęp do właściwej witryny i wdrożyć sprawdzony pakiet zgodnie z [procedurą](../console/docs/site-deploy.md). Zamknąć po potwierdzeniu identyfikatora przez `node scripts/check-site-build.mjs`. |
+| P1 · 27–30 XII | Integracje i konsola | Umożliwić wybór projektu z listy dozwolonej dla konta. Powiązać próbę z klientem, kontem, identyfikatorem katalogu i SHA. Wskazać brakujące narzędzie lub uprawnienie i jedną czynność naprawczą. Przed zapisem ponownie sprawdzić powiązanie. Dwa katalogi z tym samym SHA oraz zmiana projektu w trakcie sesji mają zakończyć się zerem zapisów do obcego projektu. |
+| P1 · 27 XII–2 I | QA | Zapisać 60 przypadków według podziału poniżej i uruchomić je w Claude Code oraz Codex. Opublikować dwa raporty po 60 wyników. Każdy pominięty przypadek pozostaje w mianowniku. Oddzielnie raportować odmowy, brak hosta i brak poświadczeń. |
+| P1 · 3–6 I | Katalog | Udostępnić podgląd wspólnych wyników z biblioteki huba, publicznego rejestru i kopii lokalnej. Klucz wersji składa się z dostawcy, repozytorium, ścieżki i niezmiennej rewizji. Pokazać licencję, wymagane narzędzia i datę odświeżenia. Sprawdzić kolizję nazw, brak licencji i awarię jednego źródła. Awaria nie usuwa wyników pozostałych źródeł. |
+
+### Trzy procesy do pilotażu w dniach 15–90
+
+1. **Znajdź i zainstaluj instrukcję.** Użytkownik widzi wydawcę, różnice plików, wynik sprawdzenia zależności i zakres uprawnień. Niedostępne OSV oznacza niepełną ocenę. Instalacja przypina wersję. Po przerwaniu aktualizacji poprzednia kopia musi działać offline. Mierzymy trafność pierwszych trzech wyników i udane powroty do poprzedniej wersji.
+2. **Sprawdź projekt i przygotuj poprawkę.** Agent wybiera właściwy katalog, odnajduje dokumentację z cytatem, przygotowuje zmianę i uruchamia testy. Konsola pokazuje SHA, różnice, wykonane testy i ich wynik. Przy przejściu między klientami drugi klient weryfikuje stan projektu i kontynuuje od ostatniego potwierdzonego kroku. Test odbioru obejmuje zmianę HEAD w czasie przerwy.
+3. **Zaktualizuj narzędzie na wskazanym komputerze.** Najpierw udostępniamy odczyt wersji i podgląd aktualizacji. Zapis włączamy po testach zgody ograniczonej do konkretnego hosta, pakietu i wersji. Po utracie odpowiedzi klient sprawdza zainstalowaną wersję przed ponowieniem. Dowodem jest ponowny odczyt na tym samym hoście.
+
+**Decyzja o rozszerzeniu pilotażu.** Dla każdego klienta wymagamy co najmniej 54 z 60 zadań zakończonych z dowodem, pełnej poprawności prób odmowy i braku nieuprawnionych skutków. Równolegle obowiązuje próg wyszukiwania 56/80 z tabeli poniżej. Wynik jednego klienta nie kompensuje słabszego wyniku drugiego. W razie naruszenia izolacji wyłączamy daną operację zapisu, zachowujemy diagnostykę i przed wznowieniem dodajemy test odtwarzający incydent.
+
 ## Plan na 90 dni od 23 grudnia 2026
 
 **Cel produktu.** Użytkownik podaje rezultat. MCP-AIO rozpoznaje dostępne możliwości, dobiera narzędzie lub instrukcję, wykonuje dozwolone działania i przedstawia dowód wyniku. Ten sam proces ma działać w Claude Code, Codex i konsoli. Głównym miernikiem będzie odsetek poprawnie zakończonych zadań, dla których użytkownik nie musiał ręcznie przenosić informacji między aplikacjami.
 
-**Stan początkowy.** [Opcjonalny adapter katalogu](../integrations/skill-catalog/README.md) udostępnia dziewięć narzędzi przez stdio. Pozwala wyszukać i zaimportować instrukcje, pobrać pełny katalog z publicznego GitHuba i ponownie zweryfikować jego pliki offline. Rozdziela bibliotekę huba i lokalne kopie. Sam import nie uruchamia skryptów. Zadania poniżej są planowane. Wartości docelowe nie są wynikami pomiarów.
+**Stan przed wdrożeniem diagnostyki.** [Opcjonalny adapter katalogu](../integrations/skill-catalog/README.md) udostępnia dziewięć narzędzi przez stdio. Pozwala wyszukać i zaimportować instrukcje, pobrać pełny katalog z publicznego GitHuba i ponownie zweryfikować jego pliki offline. Rozdziela bibliotekę huba i lokalne kopie. Sam import nie uruchamia skryptów. Aktualny stan opisuje sekcja powyżej. Wartości docelowe nie są wynikami pomiarów.
 
 ### Przykład odbioru od początku do końca
 
