@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Multi-language compiler/linter diagnostics runner and `/api/code/diagnostics` (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/code-diagnostics.ts` with read-only auto-detection and deterministic parsers (`shell: false`, 30 s timeout, 200-item cap) for TypeScript (`tsc --noEmit`), Python (`ruff`, `pyright`), Go (`go vet`) and Rust (`cargo check --message-format=json`), exposed via authenticated `GET /api/code/diagnostics?path=.&tool=auto` with `resolveWorkspaceTarget` path-jail protection and zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/code-diagnostics.test.ts`.
+
 ### GitHub/GitLab Forge API (`gh:` / `gitlab:`) and Telegram/Teams webhook formatting (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/forge-api.ts` for read-only, SSRF-guarded GitHub (`issues`, `pulls`, `runs`, `releases`, plus issue/PR details) and GitLab (`issues`, `mrs`, `pipelines`, `releases`) lookups — keyless for public repositories or authenticated via `GITHUB_TOKEN`/`github_token` and `GITLAB_TOKEN`/`gitlab_token`. Exposed via `web_fetch` (`gh:`, `github:`, `gitlab:` schemes inheriting `_untrustedContent` markers and HMAC provenance) and `GET /api/git/forge?spec=...` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Extend `WebhookService` `formatWebhookBodyForUrl()` with deterministic Telegram Bot API (`api.telegram.org/bot.../sendMessage?chat_id=...`) and Microsoft Teams (`*.webhook.office.com` / `*.logic.azure.com` MessageCard) payloads. Added `console/tests/forge-and-chat-webhooks.test.ts`.

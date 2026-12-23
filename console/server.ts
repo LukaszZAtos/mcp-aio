@@ -23,6 +23,7 @@ import { z } from 'zod'
 import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from './agent-env-mcp-server/src/ai/router.js'
 import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
+import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
 import { discoverMcpRegistryServers } from './agent-env-mcp-server/src/lib/registry-discover.js'
@@ -9007,6 +9008,19 @@ export async function createMcpAioApp(
       },
     )
     sendRedactedJson(res, result.ok ? 200 : 400, neutralizeDiscoveryValue(result, 'mcp-bridge/discover'))
+  })
+
+  app.get('/api/code/diagnostics', requireScope('traces:read'), async (req, res) => {
+    const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
+    const rawTool = typeof req.query.tool === 'string' ? req.query.tool.trim().toLowerCase() : 'auto'
+    const allowedTools = new Set(['auto', 'tsc', 'ruff', 'pyright', 'go', 'cargo'])
+    const tool = (allowedTools.has(rawTool) ? rawTool : 'auto') as DiagnosticsTool
+    try {
+      const result = await runCodeDiagnostics(stores.config, { path: pathParam, tool })
+      sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/diagnostics'))
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
   })
 
   app.get('/api/git/forge', requireScope('traces:read'), async (req, res) => {
