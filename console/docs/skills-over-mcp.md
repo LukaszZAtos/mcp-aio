@@ -1,4 +1,4 @@
-# Skills over MCP (R83)
+# Skills over MCP (R83; directory reads R476)
 
 R83 implements gap L1 from the round 11 research
 (`docs/research/round11-2026-12.md`): MCP-AIO serves skills over the
@@ -12,6 +12,7 @@ all instructions in `tools/list`.
 | Source | Published | URI |
 | --- | --- | --- |
 | Repository Agent Skill at `.agents/skills/mcp-aio/SKILL.md` | always, from the repository source | `skill://mcp-aio/mcp-aio/SKILL.md` |
+| Repository skill supporting file `.agents/skills/mcp-aio/references/protocol-quick-reference.md` | always, from the repository source | `skill://mcp-aio/mcp-aio/references/protocol-quick-reference.md` |
 | Repository playbooks in `agent-env-mcp-server/src/lib/playbooks.ts` (6: `first-run`, `fix-test`, `research-rag`, `deploy`, `triage-pr-issue`, `security-owasp`) | always, from the repository source | `skill://mcp-aio/playbook-<id>/SKILL.md` |
 | Local skill store skills with R10 gate status `promoted` | only `promoted` | `skill://mcp-aio/<slug>/SKILL.md` |
 
@@ -30,9 +31,11 @@ The existing `tools/list` does not change:
 
 ### Repository skill
 
-The MCP AIO Agent Skill is read from `.agents/skills/mcp-aio/SKILL.md` by
-`console/agent-env-mcp-server/src/lib/repo-skill.ts` and published verbatim as
-`skill://mcp-aio/mcp-aio/SKILL.md` next to the playbooks. Its frontmatter
+The MCP AIO Agent Skill folder is read from `.agents/skills/mcp-aio/` by
+`console/agent-env-mcp-server/src/lib/repo-skill.ts` and every regular file is
+published verbatim (SKILL.md as `skill://mcp-aio/mcp-aio/SKILL.md`, supporting
+files under the same skill root) next to the playbooks. The build copies the
+whole skill folder, not only SKILL.md. Its frontmatter
 description says who loads it and when: project-skill-folder hosts load it at
 startup, and Skills over MCP hosts discover it with `skills/list` and load it
 when the model or user selects it for a task that uses MCP AIO. The payload
@@ -90,7 +93,7 @@ before connection and live `server/discover` agree.
 {
   "capabilities": {
     "resources": {},
-    "extensions": { "io.modelcontextprotocol/skills": {} }
+    "extensions": { "io.modelcontextprotocol/skills": { "directoryRead": true } }
   }
 }
 ```
@@ -122,6 +125,29 @@ registers one resource template `skill://{+path}` (entry URIs use the
 `skill://mcp-aio/` base); `resources/list` also lists the published `SKILL.md`
 resources.
 
+### Directory reads (R476 / SEP-2640)
+
+The server declares `{"directoryRead": true}` under
+`capabilities.extensions["io.modelcontextprotocol/skills"]` and serves the
+optional `resources/directory/read` method. It lists direct children only:
+
+- `skill://mcp-aio` lists the published skill directories (not excluded
+  candidate, demoted, rejected or secret skills).
+- `skill://mcp-aio/<skill>` lists the skill's `SKILL.md`, root files and
+  subdirectories (for example `references` for `mcp-aio` and
+  `deploy-checklist`).
+- A child directory carries `mimeType: "inode/directory"`; a child file uses
+  its media type (`text/markdown` for `.md`). Directory URIs have no trailing
+  slash.
+
+Results use the same `ttlMs: 60000` and `cacheScope: "private"` cache hints,
+50 children per page, an opaque `nextCursor` / `params.cursor` round-trip and
+`resultType: "complete"` on the modern era. A file URI, unknown URI, trailing
+slash or invalid cursor returns JSON-RPC `-32602` (Invalid params). The
+directory tree is built only from published skill manifests: excluded skills,
+secret files, symlinks and unlisted files never appear, and a live directory
+read never changes the retained manifest.
+
 ### Integrity
 
 Digests are `sha256:<64 lowercase hex>` over the served bytes, with the exact
@@ -146,8 +172,8 @@ profile flag exists; every profile receives the extension capability, and
 
 - No hooks, scripts, executable files or code execution. Skill content is
   data for the host model, never a command the server runs.
-- No `resources/directory/read` (the optional `directoryRead` setting is not
-  claimed).
+- No arbitrary filesystem browsing: `resources/directory/read` lists only
+  directories derived from published skill manifests.
 - No raw `AGENT_ENV_HOME` content: only repository playbooks and files inside
   the validated skill folder of a promoted skill.
 - No grading, ranking or usage-learning entries: these are not tools and do
@@ -159,8 +185,13 @@ Checked over HTTP with the 2026-07-28 JSON-RPC envelope against the real app
 in `tests/skills-extension.test.ts`: `server/discover` capabilities,
 `tools/list` counts for gateway/minimal/full, `skills/list` filtering of
 candidate/demoted/rejected/secret skills, manifest digests and sizes against
-`resources/read` bytes, `skills/get` equality and unknown-URI hint, and the
-`SKILL_DIGEST_MISMATCH` path after a file change.
+`resources/read` bytes, `skills/get` equality and unknown-URI hint, the
+`SKILL_DIGEST_MISMATCH` path after a file change, and `resources/directory/read`
+for the namespace root, skill roots, subdirectories, repository supporting
+file, 50-child pagination and invalid file/unknown/trailing-slash/cursor
+URIs. The official conformance 0.2.0 scenario
+`sep-2640-skills-directory` passes 7/7 checks against the real server
+(`console/docs/proof/r476-skills-directory.md`).
 
 Not run in this environment: Claude Code v2.1.331+ / v2.1.332+ and VS Code
 1.147 host flows (host loads the skill and asks for consent). To check on your

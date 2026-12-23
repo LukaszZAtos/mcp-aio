@@ -308,6 +308,9 @@ async function main(): Promise<void> {
   await writeSkill(home, 'deploy-checklist', 'Checklist before a deploy', 'Read the release notes, then run the smoke test.', {
     'references/guide.md': 'Use the staged rollout table.',
   })
+  const pagedFiles: Record<string, string> = {}
+  for (let i = 1; i <= 51; i += 1) pagedFiles[`f${String(i).padStart(2, '0')}.txt`] = `paged file ${i}`
+  await writeSkill(home, 'paged-skill', 'A skill with a paged directory', 'Read a paged supporting file.', pagedFiles)
   await writeSkill(home, 'candidate-skill', 'A candidate that is not promoted yet', 'Candidate body: never published.')
   await writeSkill(home, 'demoted-skill', 'A demoted skill', 'Demoted body: never published.')
   await writeSkill(home, 'rejected-skill', 'A rejected skill', 'Rejected body: never published.')
@@ -319,6 +322,7 @@ async function main(): Promise<void> {
     join(home, 'skills', '.gate', 'skill-gate.jsonl'),
     [
       gateEntry('Deploy checklist', 'deploy-checklist', 'promoted'),
+      gateEntry('Paged skill', 'paged-skill', 'promoted'),
       gateEntry('Candidate skill', 'candidate-skill', 'candidate'),
       gateEntry('Demoted skill', 'demoted-skill', 'demoted'),
       gateEntry('Rejected skill', 'rejected-skill', 'rejected'),
@@ -368,7 +372,9 @@ async function main(): Promise<void> {
         'MCP-Protocol-Version': MODERN,
         'Mcp-Method': method,
       }
-      const headerName = options.name ?? (method === 'resources/read' ? String(params.uri ?? '') : undefined)
+      const headerName =
+        options.name ??
+        (method === 'resources/read' || method === 'resources/directory/read' ? String(params.uri ?? '') : undefined)
       if (headerName) headers['Mcp-Name'] = headerName
       const response = await fetch(`${base}/mcp?profile=${profile}`, {
         method: 'POST',
@@ -395,6 +401,11 @@ async function main(): Promise<void> {
     const discover = await rpc('full', 'server/discover', {})
     const caps = discover.result.capabilities as Record<string, any>
     assert.ok(caps.extensions?.['io.modelcontextprotocol/skills'], 'server/discover must advertise io.modelcontextprotocol/skills')
+    assert.equal(
+      caps.extensions['io.modelcontextprotocol/skills'].directoryRead,
+      true,
+      'R476: server/discover must declare skills directoryRead: true',
+    )
     assert.ok(caps.resources, 'server/discover must declare resources')
     const templates = await rpc('full', 'resources/templates/list', {})
     assert.equal(templates.status, 200)
@@ -425,7 +436,7 @@ async function main(): Promise<void> {
     assert.equal(listed.result.cacheScope, 'private')
     const skills = listed.result.skills as Array<Record<string, any>>
     const names = skills.map((skill) => skill.frontmatter.name).sort()
-    const expected = ['deploy-checklist', 'mcp-aio', ...PLAYBOOKS.map((playbook) => `playbook-${playbook.id}`)].sort()
+    const expected = ['deploy-checklist', 'mcp-aio', 'paged-skill', ...PLAYBOOKS.map((playbook) => `playbook-${playbook.id}`)].sort()
     assert.deepEqual(names, expected, 'skills/list returns promoted skills, the repository skill and repository playbooks only')
     for (const forbidden of ['candidate-skill', 'demoted-skill', 'rejected-skill', 'secret-skill', 'secret-extra']) {
       assert.equal(names.includes(forbidden), false, `${forbidden} must not be published`)
@@ -485,6 +496,92 @@ async function main(): Promise<void> {
     const extraUri = 'skill://mcp-aio/deploy-checklist/references/guide.md'
     const extraRead = await rpc('full', 'resources/read', { uri: extraUri })
     assert.equal(extraRead.result.contents?.[0]?.text, 'Use the staged rollout table.')
+
+    // R476: SEP-2640 resources/directory/read. Direct children only, directory
+    // children carry inode/directory, invalid URIs are -32602, and pagination
+    // round-trips. Excluded skills never appear.
+    const namespaceDir = await rpc('full', 'resources/directory/read', { uri: 'skill://mcp-aio' })
+    assert.equal(namespaceDir.status, 200)
+    assert.equal(namespaceDir.error, undefined, JSON.stringify(namespaceDir.error))
+    assert.equal(namespaceDir.result.resultType, 'complete')
+    assert.equal(namespaceDir.result.ttlMs, 60_000)
+    assert.equal(namespaceDir.result.cacheScope, 'private')
+    const namespaceChildren = namespaceDir.result.resources as Array<Record<string, any>>
+    const namespaceUris = namespaceChildren.map((child) => child.uri)
+    assert.ok(namespaceUris.includes('skill://mcp-aio/deploy-checklist'), 'namespace directory must list deploy-checklist')
+    assert.ok(namespaceUris.includes('skill://mcp-aio/mcp-aio'), 'namespace directory must list mcp-aio')
+    assert.ok(namespaceUris.includes('skill://mcp-aio/paged-skill'), 'namespace directory must list paged-skill')
+    assert.ok(namespaceChildren.every((child) => child.mimeType === 'inode/directory'), 'namespace children are directories')
+    for (const forbidden of ['candidate-skill', 'demoted-skill', 'rejected-skill', 'secret-skill', 'secret-extra']) {
+      assert.equal(namespaceUris.includes(`skill://mcp-aio/${forbidden}`), false, `${forbidden} must not be browsable`)
+    }
+
+    const deployDir = await rpc('full', 'resources/directory/read', { uri: 'skill://mcp-aio/deploy-checklist' })
+    assert.equal(deployDir.error, undefined, JSON.stringify(deployDir.error))
+    const deployChildren = deployDir.result.resources as Array<Record<string, any>>
+    assert.deepEqual(
+      deployChildren.map((child) => [child.uri, child.name, child.mimeType]),
+      [
+        ['skill://mcp-aio/deploy-checklist/SKILL.md', 'SKILL.md', 'text/markdown'],
+        ['skill://mcp-aio/deploy-checklist/references', 'references', 'inode/directory'],
+      ],
+      'deploy skill directory lists its SKILL.md and references subdirectory',
+    )
+    const deployRefs = await rpc('full', 'resources/directory/read', { uri: 'skill://mcp-aio/deploy-checklist/references' })
+    assert.equal(deployRefs.error, undefined, JSON.stringify(deployRefs.error))
+    assert.deepEqual(
+      (deployRefs.result.resources as Array<Record<string, any>>).map((child) => [child.uri, child.name, child.mimeType]),
+      [['skill://mcp-aio/deploy-checklist/references/guide.md', 'guide.md', 'text/markdown']],
+    )
+
+    const repoDir = await rpc('full', 'resources/directory/read', { uri: 'skill://mcp-aio/mcp-aio' })
+    assert.equal(repoDir.error, undefined, JSON.stringify(repoDir.error))
+    const repoChildren = repoDir.result.resources as Array<Record<string, any>>
+    assert.ok(repoChildren.some((child) => child.uri === 'skill://mcp-aio/mcp-aio/SKILL.md'))
+    assert.ok(
+      repoChildren.some((child) => child.uri === 'skill://mcp-aio/mcp-aio/references' && child.mimeType === 'inode/directory'),
+      'repository skill directory exposes its references subdirectory',
+    )
+    const repoRefs = await rpc('full', 'resources/directory/read', { uri: 'skill://mcp-aio/mcp-aio/references' })
+    assert.equal(repoRefs.error, undefined, JSON.stringify(repoRefs.error))
+    const repoRefChildren = repoRefs.result.resources as Array<Record<string, any>>
+    assert.deepEqual(
+      repoRefChildren.map((child) => [child.uri, child.mimeType]),
+      [['skill://mcp-aio/mcp-aio/references/protocol-quick-reference.md', 'text/markdown']],
+    )
+    const repoRefRead = await rpc('full', 'resources/read', {
+      uri: 'skill://mcp-aio/mcp-aio/references/protocol-quick-reference.md',
+    })
+    assert.equal(repoRefRead.error, undefined, JSON.stringify(repoRefRead.error))
+    assert.match(String(repoRefRead.result.contents?.[0]?.text), /Remote transport \(2026-07-28\)/)
+
+    // Pagination: 52 direct children in paged-skill (SKILL.md + 51 files).
+    const pagedFirst = await rpc('full', 'resources/directory/read', { uri: 'skill://mcp-aio/paged-skill' })
+    assert.equal(pagedFirst.error, undefined, JSON.stringify(pagedFirst.error))
+    const firstPage = pagedFirst.result.resources as Array<Record<string, any>>
+    assert.equal(firstPage.length, 50, 'directory page size is 50')
+    assert.equal(typeof pagedFirst.result.nextCursor, 'string', 'more than 50 children must return nextCursor')
+    const pagedSecond = await rpc('full', 'resources/directory/read', {
+      uri: 'skill://mcp-aio/paged-skill',
+      cursor: pagedFirst.result.nextCursor,
+    })
+    assert.equal(pagedSecond.error, undefined, JSON.stringify(pagedSecond.error))
+    const secondPage = pagedSecond.result.resources as Array<Record<string, any>>
+    assert.equal(secondPage.length, 2, 'second page has the remaining two children')
+    assert.equal(pagedSecond.result.nextCursor, undefined, 'last page has no nextCursor')
+    const pagedUris = [...firstPage, ...secondPage].map((child) => child.uri)
+    assert.equal(new Set(pagedUris).size, 52, 'pagination returns every child once')
+
+    for (const [label, uri, cursor] of [
+      ['file URI', 'skill://mcp-aio/deploy-checklist/SKILL.md', undefined],
+      ['unknown URI', 'skill://mcp-aio/not-a-skill', undefined],
+      ['trailing slash', 'skill://mcp-aio/deploy-checklist/', undefined],
+      ['invalid cursor', 'skill://mcp-aio/deploy-checklist', 'not-a-valid-cursor'],
+    ] as Array<[string, string, string | undefined]>) {
+      const bad = await rpc('full', 'resources/directory/read', { uri, ...(cursor === undefined ? {} : { cursor }) })
+      assert.ok(bad.error, `${label} must return a JSON-RPC error`)
+      assert.equal(bad.error?.code, -32602, `${label} must be -32602 Invalid params`)
+    }
 
     // The repository MCP AIO skill is served byte-for-byte from .agents/skills,
     // in the documented SEP-2640 entry shape with a description that says who

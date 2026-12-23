@@ -3,7 +3,7 @@ import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
 import type { BridgedServerRecord } from '../store/bridge.js'
 import { PLAYBOOKS, playbookMarkdown } from './playbooks.js'
-import { REPO_SKILL_NAME, readRepoSkillMarkdown, repoSkillDescription } from './repo-skill.js'
+import { REPO_SKILL_NAME, readRepoSkillFiles, repoSkillDescription } from './repo-skill.js'
 import { playbookSkillMarkdown, safeSkillName } from './skills-extension.js'
 import {
   POISONING_CLASSES,
@@ -369,13 +369,21 @@ export function playbookSkillTexts(): SurfaceSkillInput[] {
 /** Static repository skills published over MCP: the MCP AIO skill and the playbooks. */
 export function repoStaticSkillTexts(): SurfaceSkillInput[] {
   const out: SurfaceSkillInput[] = []
-  const markdown = readRepoSkillMarkdown()
-  if (markdown !== null) {
+  const files = readRepoSkillFiles()
+  if (files) {
+    // Scan every published repository-skill file, keeping one skill input so
+    // skill counts stay stable. Extra files are supporting content.
+    const entries = Object.entries(files).sort(([a], [b]) =>
+      a === 'SKILL.md' ? -1 : b === 'SKILL.md' ? 1 : a.localeCompare(b),
+    )
+    const text = entries
+      .map(([path, content]) => (path === 'SKILL.md' ? content : `\n\nSupporting file: ${path}\n${content}`))
+      .join('')
     out.push({
       uri: `skill://mcp-aio/${REPO_SKILL_NAME}/SKILL.md`,
       name: REPO_SKILL_NAME,
       description: repoSkillDescription(),
-      text: markdown,
+      text,
     })
   }
   out.push(...playbookSkillTexts())

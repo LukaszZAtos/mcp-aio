@@ -308,11 +308,9 @@ if (existsSync(join(consoleRoot, '..', 'src', 'profile-token-cost.generated.json
   )
 }
 
-await mkdir(join(outDir, 'skills', 'mcp-aio'), { recursive: true })
-await copyFile(
-  join(consoleRoot, '..', '.agents', 'skills', 'mcp-aio', 'SKILL.md'),
-  join(outDir, 'skills', 'mcp-aio', 'SKILL.md'),
-)
+await rm(join(outDir, 'skills', 'mcp-aio'), { recursive: true, force: true })
+await mkdir(join(outDir, 'skills'), { recursive: true })
+await cp(join(consoleRoot, '..', '.agents', 'skills', 'mcp-aio'), join(outDir, 'skills', 'mcp-aio'), { recursive: true })
 
 const files = ['server.mjs', 'server.mjs.map', 'stdio.mjs', 'stdio.mjs.map', 'tools.mjs', 'tools.mjs.map'] as const
 const sizes: string[] = []

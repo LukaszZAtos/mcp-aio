@@ -125,7 +125,14 @@ export function declaredExtensionsInfo(): Record<string, Record<string, unknown>
       if (id === OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID) return oauthClientCredentialsEnabled()
       if (id === EVENTS_EXTENSION_ID) return eventsExtensionEnabled()
       return true
-    }).map((id) => [id, id === EVENTS_EXTENSION_ID ? eventsCapability() : {}]),
+    }).map((id) => [
+      id,
+      id === EVENTS_EXTENSION_ID
+        ? eventsCapability()
+        : id === SKILLS_EXTENSION_ID
+          ? { directoryRead: true }
+          : {},
+    ]),
   )
 }
 

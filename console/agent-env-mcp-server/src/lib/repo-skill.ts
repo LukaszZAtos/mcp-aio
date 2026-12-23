@@ -9,7 +9,7 @@
  * The path resolver works from source (`tsx`), from the built bundle
  * (`dist-server/`) and from the container (`/app/dist-server`).
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,23 +18,80 @@ export const REPO_SKILL_RELATIVE_PATH = '.agents/skills/mcp-aio/SKILL.md'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-const CANDIDATES = [
-  // Server build copies the skill to dist-server/skills/mcp-aio/SKILL.md.
-  join(here, 'skills', REPO_SKILL_NAME, 'SKILL.md'),
+const SKILL_DIR_CANDIDATES = [
+  // Server build copies the whole skill folder to dist-server/skills/mcp-aio/.
+  join(here, 'skills', REPO_SKILL_NAME),
   // Source tree: console/agent-env-mcp-server/src/lib -> repository root.
-  join(here, '..', '..', '..', '..', REPO_SKILL_RELATIVE_PATH),
+  join(here, '..', '..', '..', '..', '.agents', 'skills', REPO_SKILL_NAME),
   // Built bundle in console/dist-server -> repository root.
-  join(here, '..', '..', REPO_SKILL_RELATIVE_PATH),
+  join(here, '..', '..', '.agents', 'skills', REPO_SKILL_NAME),
   // Run from the repository root or from console/.
-  join(process.cwd(), REPO_SKILL_RELATIVE_PATH),
-  join(process.cwd(), '..', REPO_SKILL_RELATIVE_PATH),
+  join(process.cwd(), '.agents', 'skills', REPO_SKILL_NAME),
+  join(process.cwd(), '..', '.agents', 'skills', REPO_SKILL_NAME),
 ]
 
-function loadRepoSkillMarkdown(): string | null {
-  for (const candidate of CANDIDATES) {
+const MAX_REPO_SKILL_FILES = 200
+const MAX_REPO_SKILL_FILE_BYTES = 512 * 1024
+const MAX_REPO_SKILL_TOTAL_BYTES = 2 * 1024 * 1024
+
+function safeRepoPath(rel: string): boolean {
+  if (!rel || rel.includes('\\') || rel.startsWith('/')) return false
+  const parts = rel.split('/')
+  return parts.every((part) => part && part !== '.' && part !== '..')
+}
+
+function readSkillFolder(root: string): Record<string, string> | null {
+  const files: Record<string, string> = {}
+  let total = 0
+  let count = 0
+  const walk = (dir: string, prefix: string): boolean => {
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return false
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of entries) {
+      const full = join(dir, entry.name)
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+      if (!safeRepoPath(rel)) return false
+      let stat
+      try {
+        stat = lstatSync(full)
+      } catch {
+        return false
+      }
+      if (stat.isSymbolicLink()) return false
+      if (stat.isDirectory()) {
+        if (!walk(full, rel)) return false
+        continue
+      }
+      if (!stat.isFile() || stat.size > MAX_REPO_SKILL_FILE_BYTES) return false
+      count += 1
+      total += stat.size
+      if (count > MAX_REPO_SKILL_FILES || total > MAX_REPO_SKILL_TOTAL_BYTES) return false
+      try {
+        files[rel] = readFileSync(full, 'utf8')
+      } catch {
+        return false
+      }
+    }
+    return true
+  }
+  if (!existsSync(join(root, 'SKILL.md')) || !walk(root, '')) return null
+  if (!files['SKILL.md']) return null
+  const sorted: Record<string, string> = {}
+  for (const key of Object.keys(files).sort()) sorted[key] = files[key]!
+  return sorted
+}
+
+function loadRepoSkillFiles(): Record<string, string> | null {
+  for (const candidate of SKILL_DIR_CANDIDATES) {
     try {
       if (!existsSync(candidate)) continue
-      return readFileSync(candidate, 'utf8')
+      const files = readSkillFolder(candidate)
+      if (files) return files
     } catch {
       // Try the next location; a missing skill must not stop the server.
     }
@@ -42,12 +99,17 @@ function loadRepoSkillMarkdown(): string | null {
   return null
 }
 
-let cached: string | null | undefined
+let cached: Record<string, string> | null | undefined
 
-/** Reads the repository skill once; returns null when no copy is found. */
-export function readRepoSkillMarkdown(): string | null {
-  if (cached === undefined) cached = loadRepoSkillMarkdown()
+/** All files of the repository skill folder, relative to its root, or null when not found. */
+export function readRepoSkillFiles(): Record<string, string> | null {
+  if (cached === undefined) cached = loadRepoSkillFiles()
   return cached
+}
+
+/** Reads SKILL.md of the repository skill once; returns null when no copy is found. */
+export function readRepoSkillMarkdown(): string | null {
+  return readRepoSkillFiles()?.['SKILL.md'] ?? null
 }
 
 function frontmatterValue(markdown: string, key: string): string | null {

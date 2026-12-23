@@ -46,7 +46,7 @@ COPY console/audit.ts ./
 COPY console/scripts/build-server.mts ./scripts/build-server.mts
 COPY console/scripts/generate-tool-catalog.mts ./scripts/generate-tool-catalog.mts
 COPY console/docs/proof-agent-ux/eval.json ./docs/proof-agent-ux/eval.json
-COPY .agents/skills/mcp-aio/SKILL.md ../.agents/skills/mcp-aio/SKILL.md
+COPY .agents/skills/mcp-aio ../.agents/skills/mcp-aio
 COPY agent-env-mcp-server/src/lib/server-identity.ts ../agent-env-mcp-server/src/lib/server-identity.ts
 COPY agent-env-mcp-server/src/lib/setup-recipe.ts ../agent-env-mcp-server/src/lib/setup-recipe.ts
 RUN npm run build

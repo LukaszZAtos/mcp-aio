@@ -276,7 +276,26 @@ export async function runAgentSkillTest(): Promise<void> {
   assert.ok(read && 'text' in read, 'resources/read must return the repository skill as text')
   assert.equal((read as { text: string }).text, skillText, 'served skill bytes must equal the repository SKILL.md')
   const otherResource = await source.read('skill://mcp-aio/mcp-aio/README.md')
-  assert.equal(otherResource, undefined, 'the repository skill exposes only SKILL.md')
+  assert.equal(otherResource, undefined, 'an unknown repository skill file is not served')
+  const refUri = 'skill://mcp-aio/mcp-aio/references/protocol-quick-reference.md'
+  const refResource = ((entry!.resources as Array<Record<string, any>>) ?? []).find((item) => item.uri === refUri)
+  assert.ok(refResource, 'the repository skill manifest must list every supporting file')
+  const refRead = await source.read(refUri)
+  assert.ok(refRead && 'text' in refRead, 'supporting repository skill files must be readable')
+  assert.match((refRead as { text: string }).text, /Protocol quick reference/)
+  const refDigest = `sha256:${createHash('sha256').update((refRead as { text: string }).text, 'utf8').digest('hex')}`
+  assert.equal(refResource!.digest, refDigest, 'supporting file digest must match served bytes')
+  const rootListing = await source.readDirectory!('skill://mcp-aio/mcp-aio', {})
+  assert.ok(
+    rootListing?.resources.some((item: any) => item.uri === 'skill://mcp-aio/mcp-aio/references' && item.mimeType === 'inode/directory'),
+    'repository skill directory lists its references directory',
+  )
+  const refListing = await source.readDirectory!('skill://mcp-aio/mcp-aio/references', {})
+  assert.deepEqual(
+    refListing?.resources.map((item: any) => [item.uri, item.mimeType]),
+    [[refUri, 'text/markdown']],
+    'repository skill references directory lists the supporting file',
+  )
 
   console.log(`agent-skill: PASS (${lineCount} lines, ${tools.size} tools, ${groups.size} groups, ${profileIds.size} profiles, ${paths.size} paths, ${blocks.length} commands)`)
 }

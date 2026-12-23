@@ -130,13 +130,15 @@ All mandatory SEP-2640 scenarios pass (unchanged from R271):
 | --- | --- | --- | --- |
 | `sep-2640-skills-enumeration` | **Pass** | 32 pass, 0 fail, 0 skip | Capability declaration, `skills/list` response shape, cursor pagination, atomic entries, `skills/get`, URI rules, digest/manifest fields, wire schema. |
 | `sep-2640-skills-manifest` | **Pass** | 6 pass, 0 fail, 0 skip | `SKILL.md` resource served with `text/markdown`, name and description match frontmatter, final segment equals the skill name, `_meta` prefix, wire schema. |
-| `sep-2640-skills-directory` | **Pass** (optional checks skipped) | 1 pass, 0 fail, 6 skip | The server does not declare `directoryRead: true`, so the suite skips the optional `resources/directory/read` checks (`sep-2640-capability-directory-read-flag`, `-method-registered`, `-result-resources-shape`, `-subdir-mimetype`, `-invalid-params`, `-pagination`). `wire-schema-valid` passes. |
+| `sep-2640-skills-directory` | **Pass** | 7 pass, 0 fail, 0 skip | R476 declares `directoryRead: true` and serves `resources/directory/read` for the published skill namespace and skill folders; capability flag, method, result shape, `inode/directory` subdirectory, `-32602` invalid params, pagination and wire schema all pass. |
 
-No product bug found in the Skills extension. The skipped optional checks are a
-feature gap only if a host asks for `resources/directory/read`; the server
-intentionally does not advertise it. Follow-up (optional): declare
-`directoryRead: true` and serve `resources/directory/read` for skill folders
-if SEP-2640 keeps that flag.
+R476 closed the optional `directoryRead` gap with a real server run of the
+pinned 0.2.0 `sep-2640-skills-directory` scenario: **7/7 checks passed**
+(`console/docs/proof/r476-skills-directory.md`). The sweep totals above are
+the historical R291 run and predate R476; the Skills scenario itself now has
+no skipped checks. The repository skill also publishes its supporting
+`.agents/skills/mcp-aio/references/protocol-quick-reference.md` file so a served skill has a real
+subdirectory to browse.
 
 ## Tasks extension (SEP-2663)
 
@@ -273,8 +275,8 @@ baseline.
    is wanted; none is added.
 3. **T66 baseline refresh:** done in R291; the baseline now has 1 entry and the
    helper exits 0 on a clean run.
-4. **Skills `directoryRead` (optional):** implement `resources/directory/read`
-   only if a host needs it; all mandatory SEP-2640 checks already pass.
+4. **Skills `directoryRead` (optional):** done in R476; `resources/directory/read`
+   serves published skill directories and the pinned scenario passes 7/7 checks.
 5. **Not in 0.2.0:** SEP-3371 extension points, call statements, agent
    discovery and file uploads have open suite PRs (#632, #640, #556, #635);
    sweep again after a suite release that includes them.

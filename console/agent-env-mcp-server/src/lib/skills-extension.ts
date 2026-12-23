@@ -23,8 +23,8 @@ import { createHash } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
 
 import { ProtocolError } from '@modelcontextprotocol/server'
-import { SkillsExtension, skillEntry } from '@modelcontextprotocol/server/ext/skills'
-import type { Skill, SkillReadResult, SkillSource } from '@modelcontextprotocol/server/ext/skills'
+import { DIRECTORY_MIME_TYPE, SkillsExtension, skillEntry } from '@modelcontextprotocol/server/ext/skills'
+import type { DirectoryResource, Skill, SkillReadResult, SkillSource } from '@modelcontextprotocol/server/ext/skills'
 
 import { resolveInsideReal } from './fsx.js'
 import { approvedVersion } from './skill-vectors.js'
@@ -34,7 +34,7 @@ import { redactText } from './redact.js'
 import { logSafeError } from './safe-log.js'
 import { PLAYBOOKS, playbookMarkdown } from './playbooks.js'
 import type { Playbook } from './playbooks.js'
-import { REPO_SKILL_NAME, readRepoSkillMarkdown } from './repo-skill.js'
+import { REPO_SKILL_NAME, readRepoSkillFiles } from './repo-skill.js'
 
 export const SKILLS_EXTENSION_ID = 'io.modelcontextprotocol/skills'
 export const SKILLS_BASE_URI = 'skill://mcp-aio/'
@@ -129,6 +129,83 @@ function safeRelative(relPath: string): string | null {
   return parts.join('/')
 }
 
+function encodeDirectoryCursor(uri: string): string {
+  return Buffer.from(`after:${uri}`, 'utf8').toString('base64url')
+}
+
+function decodeDirectoryCursor(cursor: string): string | null {
+  try {
+    const decoded = Buffer.from(cursor, 'base64url').toString('utf8')
+    return decoded.startsWith('after:') ? decoded.slice('after:'.length) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Direct children of a directory in the published skill namespace. Built only
+ * from published manifests, so excluded/secret skills, symlinks and unlisted
+ * files never appear. Returns null for an unknown directory or a file URI.
+ */
+function directoryChildren(entries: Skill[], uri: string): DirectoryResource[] | null {
+  if (!uri || uri.endsWith('/')) return null
+  const namespaceRoot = SKILLS_BASE_URI.replace(/\/+$/, '')
+  const dirs = new Map<string, Map<string, DirectoryResource>>()
+  const ensureDir = (dirUri: string): Map<string, DirectoryResource> => {
+    let children = dirs.get(dirUri)
+    if (!children) {
+      children = new Map()
+      dirs.set(dirUri, children)
+    }
+    return children
+  }
+  const addChild = (parentUri: string, child: DirectoryResource): void => {
+    const children = ensureDir(parentUri)
+    if (!children.has(child.uri)) children.set(child.uri, child)
+  }
+  ensureDir(namespaceRoot)
+  for (const entry of entries) {
+    if (!entry.uri.endsWith('/SKILL.md')) continue
+    const root = entry.uri.slice(0, -'/SKILL.md'.length)
+    if (!root.startsWith(`${namespaceRoot}/`)) continue
+    const rootSegments = root.slice(namespaceRoot.length + 1).split('/')
+    let parent = namespaceRoot
+    for (const segment of rootSegments) {
+      const childUri = `${parent}/${segment}`
+      ensureDir(childUri)
+      addChild(parent, { uri: childUri, name: segment, mimeType: DIRECTORY_MIME_TYPE })
+      parent = childUri
+    }
+    ensureDir(root)
+    const resources = Array.isArray(entry.resources) ? entry.resources : []
+    for (const resource of resources) {
+      if (!resource.uri.startsWith(`${root}/`)) continue
+      const rel = safeRelative(resource.uri.slice(root.length + 1))
+      if (!rel) continue
+      const segments = rel.split('/')
+      let dirUri = root
+      for (let i = 0; i < segments.length; i += 1) {
+        const segment = segments[i]!
+        const childUri = `${dirUri}/${segment}`
+        if (i === segments.length - 1) {
+          addChild(dirUri, { uri: resource.uri, name: segment, mimeType: mimeFor(rel) })
+        } else {
+          ensureDir(childUri)
+          addChild(dirUri, { uri: childUri, name: segment, mimeType: DIRECTORY_MIME_TYPE })
+          dirUri = childUri
+        }
+      }
+    }
+  }
+  const children = dirs.get(uri)
+  if (!children) return null
+  return [...children.values()].sort((a, b) => compareDirectoryUri(a.uri, b.uri))
+}
+
+function compareDirectoryUri(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
 interface BuiltCatalog {
   entries: Skill[]
   meta: Map<string, SkillMeta>
@@ -149,15 +226,17 @@ export async function buildPublishedSkills(
   const extraSecrets = options.secrets ?? []
 
   if (options.includePlaybooks !== false) {
-    const repoSkill = readRepoSkillMarkdown()
+    const repoFiles = readRepoSkillFiles()
     if (
-      repoSkill &&
+      repoFiles &&
       !meta.has(REPO_SKILL_NAME) &&
-      !containsSecret(repoSkill) &&
-      !extraSecrets.some((secret) => secret.length >= 6 && repoSkill.includes(secret))
+      Object.values(repoFiles).every(
+        (text) =>
+          !containsSecret(text) && !extraSecrets.some((secret) => secret.length >= 6 && text.includes(secret)),
+      )
     ) {
       try {
-        const entry = await skillEntry(REPO_SKILL_NAME, { 'SKILL.md': repoSkill }, { baseUri: SKILLS_BASE_URI })
+        const entry = await skillEntry(REPO_SKILL_NAME, repoFiles, { baseUri: SKILLS_BASE_URI })
         entries.push(entry)
         meta.set(REPO_SKILL_NAME, { kind: 'repo-skill', name: REPO_SKILL_NAME, slug: REPO_SKILL_NAME })
       } catch (error) {
@@ -295,9 +374,8 @@ export function createSkillsSource(deps: SkillsExtensionDeps, options: { include
 
   const liveBytes = async (meta: SkillMeta, rel: string): Promise<Uint8Array | undefined> => {
     if (meta.kind === 'repo-skill') {
-      if (rel !== 'SKILL.md') return undefined
-      const markdown = readRepoSkillMarkdown()
-      return markdown === null ? undefined : new TextEncoder().encode(markdown)
+      const text = readRepoSkillFiles()?.[rel]
+      return text === undefined ? undefined : new TextEncoder().encode(text)
     }
     if (meta.kind === 'playbook') {
       if (rel !== 'SKILL.md') return undefined
@@ -377,6 +455,26 @@ export function createSkillsSource(deps: SkillsExtensionDeps, options: { include
         return { text, mimeType: found.rel === 'SKILL.md' ? 'text/markdown' : mimeFor(found.rel) } satisfies SkillReadResult
       }
       return { bytes, mimeType: mimeFor(found.rel) } satisfies SkillReadResult
+    },
+    async readDirectory(uri, params) {
+      const current = await refresh()
+      const children = directoryChildren(current.entries, uri)
+      if (!children) return undefined
+      let start = 0
+      if (params.cursor !== undefined) {
+        const after = decodeDirectoryCursor(params.cursor)
+        if (after === null) {
+          throw new ProtocolError(-32602, 'Invalid resources/directory/read cursor. Omit cursor to start from the first page.')
+        }
+        const index = children.findIndex((item) => compareDirectoryUri(item.uri, after) > 0)
+        start = index === -1 ? children.length : index
+      }
+      const page = children.slice(start, start + PAGE_SIZE)
+      const next =
+        page.length > 0 && start + page.length < children.length
+          ? encodeDirectoryCursor(page[page.length - 1]!.uri)
+          : undefined
+      return next === undefined ? { resources: page } : { resources: page, nextCursor: next }
     },
     async listResources() {
       const current = await refresh()
