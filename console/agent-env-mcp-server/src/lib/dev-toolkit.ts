@@ -1,0 +1,430 @@
+/**
+ * Deterministic developer utility toolkit (`GET /api/utils/ops`, `POST /api/utils/run`).
+ *
+ * Pure Node (`node:crypto`), zero external deps, zero subprocesses, zero eval.
+ * Strict input bounds keep every operation fast and safe for agents.
+ */
+import { createHash, createHmac, randomUUID } from 'node:crypto'
+
+export const DEV_TOOLKIT_OPS = [
+  'hash',
+  'uuid',
+  'jwt_decode',
+  'cron_explain',
+  'regex_test',
+  'base64_encode',
+  'base64_decode',
+  'url_encode',
+  'url_decode',
+  'json_query',
+  'text_diff',
+  'semver_compare',
+] as const
+
+export type DevToolkitOp = (typeof DEV_TOOLKIT_OPS)[number]
+
+export type DevToolkitResult =
+  | { ok: true; op: DevToolkitOp; [key: string]: unknown }
+  | { ok: false; error: string }
+
+const MAX_TEXT_BYTES = 256 * 1024
+const MAX_REGEX_PATTERN = 300
+const MAX_REGEX_TEXT = 32 * 1024
+const MAX_DIFF_LINES = 2_000
+
+function checkString(val: unknown, label: string, maxBytes = MAX_TEXT_BYTES): string | null {
+  if (typeof val !== 'string') return null
+  if (Buffer.byteLength(val, 'utf8') > maxBytes) {
+    throw new Error(`${label} exceeds ${maxBytes} bytes.`)
+  }
+  return val
+}
+
+function runHash(input: Record<string, unknown>): DevToolkitResult {
+  const text = checkString(input.text, 'text')
+  if (text === null) return { ok: false, error: 'hash requires string "text".' }
+  const rawAlgo = typeof input.algorithm === 'string' ? input.algorithm.trim().toLowerCase() : 'sha256'
+  if (!['sha256', 'sha512', 'sha1', 'md5'].includes(rawAlgo)) {
+    return { ok: false, error: 'algorithm must be one of sha256, sha512, sha1, md5.' }
+  }
+  const hmacKey = input.hmacKey === undefined ? null : checkString(input.hmacKey, 'hmacKey', 16 * 1024)
+  if (input.hmacKey !== undefined && hmacKey === null) {
+    return { ok: false, error: 'hmacKey must be a string when provided.' }
+  }
+  const digest = hmacKey !== null
+    ? createHmac(rawAlgo, hmacKey).update(text, 'utf8')
+    : createHash(rawAlgo).update(text, 'utf8')
+  const buf = digest.digest()
+  return {
+    ok: true,
+    op: 'hash',
+    algorithm: rawAlgo,
+    hmac: hmacKey !== null,
+    hex: buf.toString('hex'),
+    base64: buf.toString('base64'),
+  }
+}
+
+function runUuid(input: Record<string, unknown>): DevToolkitResult {
+  const rawCount = typeof input.count === 'number' && Number.isFinite(input.count) ? Math.trunc(input.count) : 1
+  const count = Math.min(Math.max(rawCount, 1), 20)
+  const values = Array.from({ length: count }, () => randomUUID())
+  return { ok: true, op: 'uuid', count, values }
+}
+
+function decodeBase64Url(segment: string): string {
+  const padded = segment.replace(/-/g, '+').replace(/_/g, '/')
+  const padLen = (4 - (padded.length % 4)) % 4
+  return Buffer.from(`${padded}${'='.repeat(padLen)}`, 'base64').toString('utf8')
+}
+
+function runJwtDecode(input: Record<string, unknown>): DevToolkitResult {
+  const token = checkString(input.token, 'token', 16 * 1024)
+  if (!token) return { ok: false, error: 'jwt_decode requires string "token".' }
+  const parts = token.trim().split('.')
+  if (parts.length !== 3 || !parts[0] || !parts[1]) {
+    return { ok: false, error: 'Token does not have 3 dot-separated JWT segments.' }
+  }
+  try {
+    const header = JSON.parse(decodeBase64Url(parts[0])) as Record<string, unknown>
+    const payload = JSON.parse(decodeBase64Url(parts[1])) as Record<string, unknown>
+    const nowSec = Math.floor(Date.now() / 1000)
+    const iat = typeof payload.iat === 'number' ? payload.iat : null
+    const exp = typeof payload.exp === 'number' ? payload.exp : null
+    return {
+      ok: true,
+      op: 'jwt_decode',
+      header,
+      payload,
+      signatureLength: parts[2]!.length,
+      issuedAtIso: iat !== null ? new Date(iat * 1000).toISOString() : null,
+      expiresAtIso: exp !== null ? new Date(exp * 1000).toISOString() : null,
+      expired: exp !== null ? exp <= nowSec : null,
+      secondsRemaining: exp !== null ? exp - nowSec : null,
+    }
+  } catch {
+    return { ok: false, error: 'JWT header or payload is not valid Base64URL JSON.' }
+  }
+}
+
+function parseCronField(field: string, min: number, max: number): Set<number> | null {
+  const set = new Set<number>()
+  for (const part of field.split(',')) {
+    const trimmed = part.trim()
+    if (!trimmed) return null
+    const [rangePart, stepRaw] = trimmed.split('/')
+    const step = stepRaw === undefined ? 1 : Number.parseInt(stepRaw, 10)
+    if (!Number.isInteger(step) || step <= 0 || step > max - min + 1) return null
+    let start = min
+    let end = max
+    if (rangePart !== '*') {
+      if (rangePart!.includes('-')) {
+        const [a, b] = rangePart!.split('-').map((x) => Number.parseInt(x, 10))
+        if (!Number.isInteger(a) || !Number.isInteger(b) || a! < min || b! > max || a! > b!) return null
+        start = a!
+        end = b!
+      } else {
+        const single = Number.parseInt(rangePart!, 10)
+        if (!Number.isInteger(single) || single < min || single > max) return null
+        start = single
+        end = stepRaw === undefined ? single : max
+      }
+    }
+    for (let v = start; v <= end; v += step) set.add(v)
+  }
+  return set.size > 0 ? set : null
+}
+
+function runCronExplain(input: Record<string, unknown>): DevToolkitResult {
+  const expression = checkString(input.expression, 'expression', 120)?.trim()
+  if (!expression) return { ok: false, error: 'cron_explain requires 5-field "expression".' }
+  const fields = expression.split(/\s+/)
+  if (fields.length !== 5) {
+    return { ok: false, error: 'Expected standard 5-field cron expression (minute hour dom month dow).' }
+  }
+  const minutes = parseCronField(fields[0]!, 0, 59)
+  const hours = parseCronField(fields[1]!, 0, 23)
+  const doms = parseCronField(fields[2]!, 1, 31)
+  const months = parseCronField(fields[3]!, 1, 12)
+  const dows = parseCronField(fields[4]!, 0, 6)
+  if (!minutes || !hours || !doms || !months || !dows) {
+    return { ok: false, error: `Invalid cron expression "${expression}".` }
+  }
+
+  const count = Math.min(Math.max(typeof input.count === 'number' ? Math.trunc(input.count) : 5, 1), 10)
+  const fromMs = typeof input.fromIso === 'string' && Number.isFinite(Date.parse(input.fromIso))
+    ? Date.parse(input.fromIso)
+    : Date.now()
+  const cursor = new Date(fromMs)
+  cursor.setUTCSeconds(0, 0)
+  cursor.setUTCMinutes(cursor.getUTCMinutes() + 1)
+
+  const maxLimitMs = fromMs + 366 * 86_400_000
+  const nextRunsUtc: string[] = []
+  let iterations = 0
+  const maxIterations = 600_000
+
+  while (nextRunsUtc.length < count && cursor.getTime() <= maxLimitMs && iterations < maxIterations) {
+    iterations += 1
+    if (!months.has(cursor.getUTCMonth() + 1)) {
+      cursor.setUTCMonth(cursor.getUTCMonth() + 1, 1)
+      cursor.setUTCHours(0, 0, 0, 0)
+      continue
+    }
+    if (!doms.has(cursor.getUTCDate()) || !dows.has(cursor.getUTCDay())) {
+      cursor.setUTCDate(cursor.getUTCDate() + 1)
+      cursor.setUTCHours(0, 0, 0, 0)
+      continue
+    }
+    if (!hours.has(cursor.getUTCHours())) {
+      cursor.setUTCHours(cursor.getUTCHours() + 1, 0, 0, 0)
+      continue
+    }
+    if (!minutes.has(cursor.getUTCMinutes())) {
+      cursor.setUTCMinutes(cursor.getUTCMinutes() + 1, 0, 0)
+      continue
+    }
+    nextRunsUtc.push(cursor.toISOString())
+    cursor.setUTCMinutes(cursor.getUTCMinutes() + 1, 0, 0)
+  }
+
+  const summary = `minute=${fields[0]} hour=${fields[1]} dom=${fields[2]} month=${fields[3]} dow=${fields[4]} (UTC)`
+  return { ok: true, op: 'cron_explain', expression, summary, nextRunsUtc }
+}
+
+function runRegexTest(input: Record<string, unknown>): DevToolkitResult {
+  const pattern = checkString(input.pattern, 'pattern', MAX_REGEX_PATTERN)
+  const text = checkString(input.text, 'text', MAX_REGEX_TEXT)
+  if (pattern === null || text === null) {
+    return { ok: false, error: 'regex_test requires string "pattern" and "text".' }
+  }
+  const rawFlags = typeof input.flags === 'string' ? input.flags : 'g'
+  const flags = [...new Set(rawFlags.split('').filter((ch) => 'gimsu'.includes(ch)))].join('')
+  let re: RegExp
+  try {
+    re = new RegExp(pattern, flags)
+  } catch (err) {
+    return { ok: false, error: `Invalid regular expression: ${err instanceof Error ? err.message : String(err)}` }
+  }
+  const matches: Array<{ match: string; index: number; groups: string[] }> = []
+  let truncated = false
+  if (re.global) {
+    let m: RegExpExecArray | null
+    while ((m = re.exec(text)) !== null) {
+      if (matches.length >= 50) { truncated = true; break }
+      matches.push({ match: m[0], index: m.index, groups: m.slice(1).map((g) => g ?? '') })
+      if (m[0].length === 0) re.lastIndex += 1
+    }
+  } else {
+    const m = re.exec(text)
+    if (m) matches.push({ match: m[0], index: m.index, groups: m.slice(1).map((g) => g ?? '') })
+  }
+  return { ok: true, op: 'regex_test', matched: matches.length > 0, count: matches.length, truncated, matches }
+}
+
+function sortKeysDeep(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeysDeep)
+  if (value !== null && typeof value === 'object') {
+    const sorted: Record<string, unknown> = {}
+    for (const k of Object.keys(value as Record<string, unknown>).sort((a, b) => a.localeCompare(b))) {
+      sorted[k] = sortKeysDeep((value as Record<string, unknown>)[k])
+    }
+    return sorted
+  }
+  return value
+}
+
+function queryJsonPath(root: unknown, path: string): unknown {
+  const cleaned = path.trim().replace(/^\$\.?/, '')
+  if (!cleaned) return root
+  const tokens: Array<{ key?: string; index?: number; wildcard?: boolean }> = []
+  const re = /([^[.\]]+)|\[(\*|\d+)\]/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(cleaned)) !== null) {
+    if (m[1] !== undefined) tokens.push({ key: m[1] })
+    else if (m[2] === '*') tokens.push({ wildcard: true })
+    else tokens.push({ index: Number.parseInt(m[2]!, 10) })
+  }
+
+  const walk = (node: unknown, idx: number): unknown => {
+    if (idx >= tokens.length) return node
+    if (node === null || node === undefined) return undefined
+    const tok = tokens[idx]!
+    if (tok.wildcard) {
+      if (!Array.isArray(node)) return undefined
+      return node.map((item) => walk(item, idx + 1))
+    }
+    if (tok.index !== undefined) {
+      if (!Array.isArray(node)) return undefined
+      return walk(node[tok.index], idx + 1)
+    }
+    if (typeof node === 'object' && !Array.isArray(node)) {
+      return walk((node as Record<string, unknown>)[tok.key!], idx + 1)
+    }
+    return undefined
+  }
+  return walk(root, 0)
+}
+
+function runJsonQuery(input: Record<string, unknown>): DevToolkitResult {
+  let parsed: unknown
+  if (typeof input.data === 'string') {
+    const text = checkString(input.data, 'data')!
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      return { ok: false, error: 'data string is not valid JSON.' }
+    }
+  } else if (input.data !== undefined) {
+    parsed = input.data
+  } else {
+    return { ok: false, error: 'json_query requires "data" (JSON object/array or JSON string).' }
+  }
+  const path = typeof input.path === 'string' ? input.path : ''
+  const format = typeof input.format === 'string' ? input.format : 'pretty'
+  const selected = path ? queryJsonPath(parsed, path) : parsed
+  const value = format === 'sort_keys' ? sortKeysDeep(selected) : selected
+  const formatted =
+    value === undefined
+      ? ''
+      : format === 'minify'
+        ? JSON.stringify(value)
+        : JSON.stringify(value, null, 2)
+  return { ok: true, op: 'json_query', path, value: value ?? null, formatted }
+}
+
+function runTextDiff(input: Record<string, unknown>): DevToolkitResult {
+  const aText = checkString(input.a, 'a')
+  const bText = checkString(input.b, 'b')
+  if (aText === null || bText === null) return { ok: false, error: 'text_diff requires strings "a" and "b".' }
+  const aLines = aText.split(/\r?\n/)
+  const bLines = bText.split(/\r?\n/)
+  if (aLines.length > MAX_DIFF_LINES || bLines.length > MAX_DIFF_LINES) {
+    return { ok: false, error: `text_diff supports up to ${MAX_DIFF_LINES} lines per side.` }
+  }
+  // Bound LCS DP table to <= 250k cells; fall back to simple prefix/suffix line comparison if larger.
+  const n = aLines.length
+  const m = bLines.length
+  const out: string[] = []
+  let added = 0
+  let removed = 0
+  let unchanged = 0
+
+  if (n * m <= 250_000) {
+    const dp: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1))
+    for (let i = n - 1; i >= 0; i -= 1) {
+      for (let j = m - 1; j >= 0; j -= 1) {
+        dp[i]![j] = aLines[i] === bLines[j]
+          ? dp[i + 1]![j + 1]! + 1
+          : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!)
+      }
+    }
+    let i = 0
+    let j = 0
+    while (i < n && j < m) {
+      if (aLines[i] === bLines[j]) {
+        out.push(` ${aLines[i]}`)
+        unchanged += 1
+        i += 1
+        j += 1
+      } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) {
+        out.push(`-${aLines[i]}`)
+        removed += 1
+        i += 1
+      } else {
+        out.push(`+${bLines[j]}`)
+        added += 1
+        j += 1
+      }
+    }
+    while (i < n) { out.push(`-${aLines[i]}`); removed += 1; i += 1 }
+    while (j < m) { out.push(`+${bLines[j]}`); added += 1; j += 1 }
+  } else {
+    const maxLen = Math.max(n, m)
+    for (let k = 0; k < maxLen; k += 1) {
+      if (k < n && k < m && aLines[k] === bLines[k]) { out.push(` ${aLines[k]}`); unchanged += 1 }
+      else {
+        if (k < n) { out.push(`-${aLines[k]}`); removed += 1 }
+        if (k < m) { out.push(`+${bLines[k]}`); added += 1 }
+      }
+    }
+  }
+  return { ok: true, op: 'text_diff', added, removed, unchanged, unified: out.join('\n') }
+}
+
+function parseSemverFull(raw: string): { major: number; minor: number; patch: number; pre: string | null } | null {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(raw.trim())
+  if (!m) return null
+  return {
+    major: Number.parseInt(m[1]!, 10),
+    minor: Number.parseInt(m[2]!, 10),
+    patch: Number.parseInt(m[3]!, 10),
+    pre: m[4] ?? null,
+  }
+}
+
+function runSemverCompare(input: Record<string, unknown>): DevToolkitResult {
+  const aRaw = checkString(input.a, 'a', 80)
+  const bRaw = checkString(input.b, 'b', 80)
+  if (!aRaw || !bRaw) return { ok: false, error: 'semver_compare requires strings "a" and "b".' }
+  const a = parseSemverFull(aRaw)
+  const b = parseSemverFull(bRaw)
+  if (!a || !b) return { ok: false, error: 'Both values must be valid semver strings (e.g. 1.2.3 or v2.0.0-alpha.1).' }
+  let cmp = 0
+  if (a.major !== b.major) cmp = a.major < b.major ? -1 : 1
+  else if (a.minor !== b.minor) cmp = a.minor < b.minor ? -1 : 1
+  else if (a.patch !== b.patch) cmp = a.patch < b.patch ? -1 : 1
+  else if (a.pre !== b.pre) {
+    if (a.pre === null) cmp = 1
+    else if (b.pre === null) cmp = -1
+    else cmp = a.pre.localeCompare(b.pre) < 0 ? -1 : 1
+  }
+  return {
+    ok: true,
+    op: 'semver_compare',
+    a: aRaw.trim(),
+    b: bRaw.trim(),
+    comparison: cmp,
+    relation: cmp < 0 ? '<' : cmp > 0 ? '>' : '=',
+  }
+}
+
+export function runDevUtility(input: Record<string, unknown>): DevToolkitResult {
+  try {
+    const op = typeof input.op === 'string' ? input.op.trim().toLowerCase() : ''
+    switch (op) {
+      case 'hash': return runHash(input)
+      case 'uuid': return runUuid(input)
+      case 'jwt_decode': return runJwtDecode(input)
+      case 'cron_explain': return runCronExplain(input)
+      case 'regex_test': return runRegexTest(input)
+      case 'base64_encode': {
+        const text = checkString(input.text, 'text')
+        if (text === null) return { ok: false, error: 'base64_encode requires string "text".' }
+        return { ok: true, op: 'base64_encode', result: Buffer.from(text, 'utf8').toString('base64') }
+      }
+      case 'base64_decode': {
+        const text = checkString(input.text, 'text')
+        if (text === null) return { ok: false, error: 'base64_decode requires string "text".' }
+        return { ok: true, op: 'base64_decode', result: Buffer.from(text, 'base64').toString('utf8') }
+      }
+      case 'url_encode': {
+        const text = checkString(input.text, 'text')
+        if (text === null) return { ok: false, error: 'url_encode requires string "text".' }
+        return { ok: true, op: 'url_encode', result: encodeURIComponent(text) }
+      }
+      case 'url_decode': {
+        const text = checkString(input.text, 'text')
+        if (text === null) return { ok: false, error: 'url_decode requires string "text".' }
+        return { ok: true, op: 'url_decode', result: decodeURIComponent(text) }
+      }
+      case 'json_query': return runJsonQuery(input)
+      case 'text_diff': return runTextDiff(input)
+      case 'semver_compare': return runSemverCompare(input)
+      default:
+        return { ok: false, error: `Unknown op "${op}". Supported: ${DEV_TOOLKIT_OPS.join(', ')}.` }
+    }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}

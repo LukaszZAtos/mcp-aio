@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Deterministic developer toolkit API (`/api/utils/ops`, `/api/utils/run`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/dev-toolkit.ts` (pure Node `node:crypto`, zero deps, zero subprocesses, zero `eval`) exposing 12 deterministic operations via authenticated `GET /api/utils/ops` and `POST /api/utils/run`: `hash` (SHA/MD5 + optional HMAC without echoing keys), `uuid`, `jwt_decode` (Base64URL header/payload decoding without echoing raw tokens/signatures), `cron_explain` (5-field UTC next-runs), `regex_test`, `base64_encode`/`base64_decode`, `url_encode`/`url_decode`, `json_query` (safe path traversal + `sort_keys`/`minify`), `text_diff` (bounded LCS unified diff) and `semver_compare`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/dev-toolkit.test.ts`.
+
 ### Live cloud status checker (`status:`) and unified workspace doctor (`/api/code/doctor`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/status-check.ts` with SSRF-guarded (`fetchGuarded`) Atlassian Statuspage v2 lookups for 12 built-in aliases (`github`, `cloudflare`, `openai`, `anthropic`, `vercel`, `npm`, `discord`, `linear`, `supabase`, `datadog`, `netlify`, `sentry`) plus custom `https://` Statuspage URLs, dispatched via `research-feeds.ts` (`web_fetch` `status:` and `GET /api/web/intel?target=status:...`). Add `console/agent-env-mcp-server/src/lib/workspace-doctor.ts` aggregating project metrics, SBOM summary, env-key drift audit, config/CI validation, diagnostic toolchain detection and Compose discovery into a single 0–100 scored readiness report with actionable recommendations at authenticated `GET /api/code/doctor?path=.`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/status-and-doctor.test.ts`.
