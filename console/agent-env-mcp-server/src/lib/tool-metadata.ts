@@ -89,6 +89,7 @@ export const GROUP_ICONS: Record<string, string> = {
   budget: 'craft',
   routing: 'craft',
   optimization_advice: 'craft',
+  instincts: 'craft',
   mcp_bridge: 'connect',
   inference: 'connect',
   discovery: 'connect',

@@ -103,6 +103,7 @@ const SOURCE_TYPES: ContextSourceType[] = [
   'knowledge',
   'fact',
   'rag',
+  'instinct',
 ]
 const OUTCOMES: ContextFeedbackOutcome[] = ['success', 'partial', 'failed', 'unknown']
 const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype'])

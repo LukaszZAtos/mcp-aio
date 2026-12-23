@@ -236,6 +236,8 @@ import { PlanningNotebookStore } from './store/planning-notebook.js'
 import { FeedbackStore } from './store/feedback.js'
 import { PromptHistoryStore } from './store/prompt-history.js'
 import { ContextOptimizerStore } from './store/context-optimizer.js'
+import { InstinctStore } from './store/instincts.js'
+import { registerInstinctTools } from './tools/instincts.js'
 
 /** Homes whose quarantine report already reached the log in this process. */
 const loggedQuarantineHomes = new Set<string>()
@@ -255,6 +257,8 @@ export interface UnifiedStores {
   /** R225: short redacted prompt history and learned context relevance weights. */
   promptHistory: PromptHistoryStore
   contextOptimizer: ContextOptimizerStore
+  /** ECC point 4: opt-in project instincts, bounded and owner-scoped. */
+  instincts: InstinctStore
   /** R89: durable lightweight event log for the Events extension. */
   events: EventStore
   /** R94: opt-in webhook subscriptions and delivery for the Events extension. */
@@ -1000,6 +1004,9 @@ export async function createUnifiedStores(
     maxBytes: cfg.promptHistoryMaxBytes,
   })
   const contextOptimizer = new ContextOptimizerStore(cfg.contextOptimizerFile)
+  const instincts = new InstinctStore(cfg.instinctsFile, {
+    enabled: cfg.instinctsEnabled === true,
+  })
   const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention, {
     maxEntries: cfg.traceCacheMaxEntries,
     maxBytes: cfg.traceCacheMaxBytes,
@@ -1161,6 +1168,7 @@ export async function createUnifiedStores(
     feedback.init(),
     promptHistory.init(),
     contextOptimizer.init(),
+    instincts.init(),
     tokens.init(),
     appStore.init(),
     agentControl.init(),
@@ -1240,6 +1248,7 @@ export async function createUnifiedStores(
     feedback,
     promptHistory,
     contextOptimizer,
+    instincts,
     events,
     webhooks,
     tokens,
@@ -3327,6 +3336,13 @@ export function buildMcpServerInstance(
       }
     },
   })
+  registerInstinctTools(server, {
+    config: stores.config,
+    store: stores.instincts,
+    context,
+    secrets: stores.secrets,
+    ownerId: () => context.ownerId ?? null,
+  })
   registerSkillTools(server, stores.skills, stores.config, context, stores.skillGate)
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
     getUpstreamTools,
@@ -3576,6 +3592,8 @@ export function buildMcpServerInstance(
       coordinationHub: stores.coordinationHub,
       secrets: stores.secrets,
       outcomes: outcomeStore,
+      instincts: stores.instincts,
+      ownerId: () => context.ownerId ?? null,
     },
     context,
   )

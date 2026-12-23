@@ -19,9 +19,11 @@ Notable changes to the operator console in `console/`. The format follows
 - `console/server.ts`: a bridge call now stops after the server's policy `timeoutMs` (answered with 504 and counted as a circuit-breaker failure), so the configured timeout bounds the real call instead of only appearing in the policy document.
 - `console/agent-env-mcp-server/src/lib/bridge-policy.ts`: egress filtering writes fields with `Object.defineProperty`, so a JSON key named `__proto__` stays a normal field and cannot change the prototype of the filtered arguments; verified in `console/tests/bridge-policy.test.ts`.
 
+
 ### Per-bridge trust policy, egress field allowlist & circuit breaker (`/api/mcp-bridge/health`, `.../policy`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/bridge-policy.ts` (`all-in-one-plan.md` B6, zero deps, locked `bridge-policies.json`): per-bridge tool allowlist (`*` linear wildcard matcher, no arbitrary regex), `deniedTools` precedence, outgoing `allowedEgressFields` filter (`reject` or `strip` modes with dot-path support), sliding-window call budget (`429`), bounded `timeoutMs` config, and circuit breaker (`closed`/`open`/`half_open` fast-failing with `503` + `degraded: true` so dead bridges never stall runs). Wire into `POST /api/mcp-bridge/servers/:id/call` (passing only `sanitizedArgs` upstream) and expose admin-scoped `GET /api/mcp-bridge/health`, `GET/PUT /api/mcp-bridge/servers/:id/policy`, `POST /api/mcp-bridge/servers/:id/policy/evaluate` (dry-run) and `POST /api/mcp-bridge/servers/:id/circuit/reset`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/bridge-policy.test.ts`.
+
 
 ### Least-privilege `skills:read` catalog routes and MCP server task recommender (`POST /api/mcp-catalog/recommend`) (23 December 2026)
 
@@ -50,6 +52,7 @@ Notable changes to the operator console in `console/`. The format follows
 ### Curated MCP server preset catalog and secret-gated bridge installer (`/api/mcp-catalog`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/mcp-catalog.ts` (`MCP-SERVER-CATALOG-1`, zero deps): 18 data-only MCP server presets (GitHub, GitLab, Linear, Jira, Slack, Notion, PostgreSQL, SQLite, Redis, Supabase, Cloudflare, Sentry, Grafana, Context7, Brave Search, Exa Search, Playwright, Filesystem) using SecretStore placeholder names only. `prepareOrInstallPreset()` checks `SecretStore.availability()` and refuses installation (`400`) when any required secret is missing rather than creating an empty-token bridge entry, defaults to `dryRun: true` and `enabled: false`. Expose `GET /api/mcp-catalog`, `GET /api/mcp-catalog/:presetId` and `admin`-scoped `POST /api/mcp-catalog/:presetId/install`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/mcp-catalog.test.ts`.
+
 
 ### Skill revision evaluation harness (ECC rollout point 3, R482)
 
@@ -562,6 +565,11 @@ Notable changes to the operator console in `console/`. The format follows
 - Watch a new build for a short window after the `current` switch: a health check plus one real `task_list` tool call. A failure restores the previous build, restarts it, logs one line with the reason, and marks the failed commit so it is not retried in a loop.
 - Add `mcp-aio update --status` (current version, previous version, last attempt result and why) and `mcp-aio update --rollback` (back to the last good build, with atomic state and symlink writes).
 - Extend the loopback dry run with a sixth case: a build that answers health but fails a tool call after the switch ends with the old build serving and the failed version not retried. Proof: `console/docs/proof/r395-auto-update-rollback.md`.
+
+
+### Opt-in project instincts, MCP tools and console API (ECC rollout point 4, R483)
+
+- Add `console/agent-env-mcp-server/src/store/instincts.ts` and `src/tools/instincts.ts`: small structured project lessons (`id`, `projectId`, `trigger` max 200 chars, `action` max 500, `confidence`, `evidence` success/failure counts, `source` session/eval/manual, timestamps, `status` candidate/promoted). Double opt-in: `AGENT_ENV_INSTINCTS_ENABLED=1` (default off) plus explicit per-owner/per-project consent through the `instincts` MCP group (`instinct_save`, `instinct_list`, `instinct_toggle`, `instinct_review`, `instinct_delete`) or `POST /api/instincts/toggle`; while off nothing is saved or injected. Promotion is deterministic from evidence only, reusing `wilsonLowerBound`: at least 5 successes and a 95% lower bound above 0.5 promote; otherwise the record stays `candidate` and is never injected (4/0 is candidate, 5/0 promoted at 0.5655, 5/1 demotes at 0.4365). `context_optimizer` accepts `projectId` and adds only promoted instincts for the enabled project. Per-owner/project isolation, secret and personal-data redaction on write, real deletion, caps (20 per project, 100 per owner) with weakest/oldest eviction, hooks off by default, no network or LLM call in the save path, zero new dependencies. Console endpoints `GET /api/instincts`, `POST /api/instincts`, `POST /api/instincts/toggle` (`admin`), `POST /api/instincts/review` (`memory:read`), `DELETE /api/instincts/:id` (`memory:write`) use `requireScope`, `sendRedactedJson` and `Cache-Control: no-store`. Adds 5 tools in group `instincts` (397 tools in 53 groups, 400 entries; full 397, other profiles unchanged, version 0.1.75, thresholds and budgets unchanged). Updated `integrations/skill-catalog/README.md` rollout point 4 and usage, console docs, generated snapshot/surface/capability/facts/site artifacts, tests `console/tests/instincts.test.ts`, and proof `console/docs/proof/r483-instincts.md`.
 
 ## 0.1.75 - 2026-12-20
 

@@ -22,6 +22,7 @@ export type ContextSourceType =
   | 'knowledge'
   | 'fact'
   | 'rag'
+  | 'instinct'
 
 export interface ContextWeights {
   sourceWeights: Record<string, number>
@@ -71,6 +72,7 @@ export interface PackedContext {
 const DEFAULT_AUTHORITY: Record<ContextSourceType, number> = {
   fact: 0.95,
   knowledge: 0.92,
+  instinct: 0.9,
   skill: 0.86,
   handoff_capsule: 0.86,
   handover: 0.82,

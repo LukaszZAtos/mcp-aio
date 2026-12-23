@@ -12,6 +12,7 @@ import {
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { AgentCoordinationAndEnvHubStore } from '../store/agent-coordination-hub.js'
 import type { ContextOptimizerStore } from '../store/context-optimizer.js'
+import { INSTINCT_PROJECT_PATTERN, type InstinctStore } from '../store/instincts.js'
 import type { KnowledgeVaultStore } from '../store/cost-attribution-vault.js'
 import type { GroundedReflectionStore } from '../store/grounded-reflections.js'
 import type { HandoverStore } from '../store/handovers.js'
@@ -40,6 +41,9 @@ export interface ContextOptimizerDeps {
   coordinationHub: AgentCoordinationAndEnvHubStore
   secrets: SecretStore
   outcomes: OutcomeStore
+  /** ECC point 4: active instincts are injected only when enabled and opted in. */
+  instincts?: InstinctStore
+  ownerId?: () => string | null
 }
 
 async function safe<T>(promise: Promise<T>, fallback: T): Promise<T> {
@@ -79,6 +83,7 @@ export function registerContextOptimizerTool(
           .optional()
           .describe('Item ids from the pack that were actually used (for example ["item-1", "item-2"]).'),
         outcome: z.enum(['success', 'partial', 'failed', 'unknown']).optional().describe('Task outcome for action "feedback".'),
+        projectId: z.string().trim().min(1).max(64).regex(INSTINCT_PROJECT_PATTERN).optional().describe('Project id for action "pack". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing.'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -330,6 +335,19 @@ export function registerContextOptimizerTool(
           })
         }
 
+        if (args.projectId && deps.instincts) {
+          const active = deps.instincts.activeForPrompt(deps.ownerId?.() ?? null, args.projectId)
+          for (const instinct of active) {
+            candidates.push({
+              sourceType: 'instinct',
+              sourceRef: instinct.id,
+              title: `Instinct: ${instinct.trigger}`,
+              excerpt: `${instinct.action} | confidence ${instinct.confidence.toFixed(3)} | evidence ${instinct.evidence.successes}/${instinct.evidence.successes + instinct.evidence.failures}`,
+              timestamp: instinct.updatedAt,
+              authority: 0.9,
+            })
+          }
+        }
         const weights = await deps.optimizer.weights()
         const packed = rankAndPack({
           query,

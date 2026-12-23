@@ -32,6 +32,10 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete', 'memory_consolidate'],
   },
   {
+    group: 'instincts',
+    tools: ['instinct_save', 'instinct_list', 'instinct_toggle', 'instinct_review', 'instinct_delete'],
+  },
+  {
     group: 'skills',
     tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete', 'skill_semantic_search'],
   },
