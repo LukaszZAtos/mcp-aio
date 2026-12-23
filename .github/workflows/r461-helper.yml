@@ -13,6 +13,8 @@ jobs:
       - name: Push R461 bundle
         run: |
           set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           curl -fsSL -o /tmp/r461.bundle "https://filebin.net/r461zb7975247/r461.bundle"
           echo "956b9b8ad0195161af4353e5fac21aa3dfcca521ad9ce4f43ca94db3f67e375b  /tmp/r461.bundle" | sha256sum -c -
           git bundle verify /tmp/r461.bundle
