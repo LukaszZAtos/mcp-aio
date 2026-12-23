@@ -14,7 +14,7 @@ assert.equal(next('5-20/5,45 * * * *', new Date(2026, 0, 1, 10, 5, 59)), new Dat
 assert.equal(next('*/15 * * * *', new Date(2026, 0, 1, 10, 0)), new Date(2026, 0, 1, 10, 15).toISOString())
 assert.ok(matchesCronExpression('0 12 * * 7', new Date(2026, 0, 4, 12)), '7 is Sunday')
 for (const field of ['60', '*/0', '5,,6', '10-2', '1/2/3']) {
-  assert.throws(() => validateCronExpression(`${field} * * * *`), undefined, field)
+  assert.throws(() => validateCronExpression(`${field} * * * *`), /cron/, field)
 }
 assert.throws(() => validateCronExpression('0 0 31 2 *'), /calendar date/)
 assert.equal(next('0 0 31 2 *', new Date()), null, 'a stored impossible schedule never runs')
