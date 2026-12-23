@@ -18,7 +18,7 @@ jobs:
           curl -fsSL -o /tmp/r462sync.bundle "https://filebin.net/r462sync20cbf1adf/r462sync.bundle"
           echo "be645bd6eabd8f65d0e615cadd6e1650cdc7650706048f82f19eb4df92b3f291  /tmp/r462sync.bundle" | sha256sum -c -
           git bundle verify /tmp/r462sync.bundle
-          git fetch /tmp/r462sync.bundle refs/heads/r461manifest:refs/heads/r462sync-tip
+          git fetch /tmp/r462sync.bundle HEAD
           git checkout -B r462sync FETCH_HEAD
           git rebase origin/main
           git push origin r462sync:refs/heads/main
