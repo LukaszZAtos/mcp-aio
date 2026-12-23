@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { probeHttp, registerBrowserTools } from '../agent-env-mcp-server/src/tools/browser.js'
+import { runHttpContractVerification } from '../agent-env-mcp-server/src/tools/verification.js'
+import { runWithSsrfLocalTest } from '../agent-env-mcp-server/src/lib/ssrf-test-hook.js'
 import {
   ariaSnapshotExpression,
   finalizeAriaSnapshot,
@@ -44,6 +48,38 @@ try {
   assert.equal(calls.length, 9)
 } finally {
   globalThis.fetch = original
+}
+
+// Production transport path: with platform fetch restored, probeHttp and
+// runHttpContractVerification use fetchGuarded (redirects + SSRF checks +
+// pinned DNS). The test-only local SSRF context lets them reach a local server.
+{
+  const server = createServer((req, res) => {
+    if (req.url === '/redirect') {
+      res.writeHead(302, { location: '/ok' })
+      res.end()
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html' })
+    res.end('contract-ok')
+  })
+  await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+  try {
+    const port = (server.address() as AddressInfo).port
+    const probe = await runWithSsrfLocalTest(() => probeHttp(`http://127.0.0.1:${port}/redirect`))
+    assert.equal(probe.status, 200)
+    assert.equal(probe.finalUrl, `http://127.0.0.1:${port}/ok`)
+    assert.equal(probe.contentType, 'text/html')
+    const contract = await runWithSsrfLocalTest(() => runHttpContractVerification({
+      url: `http://127.0.0.1:${port}/redirect`,
+      expectedStatus: 200,
+      containsText: 'contract-ok',
+    }))
+    assert.equal(contract.ok, true)
+    assert.equal(contract.finalUrl, `http://127.0.0.1:${port}/ok`)
+  } finally {
+    await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+  }
 }
 
 // R448 / T173: offline diagnostics tests. No browser process and no network.

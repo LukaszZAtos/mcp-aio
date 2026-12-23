@@ -173,7 +173,7 @@ export interface SsrfOptions {
   transport?: (
     url: URL,
     pinnedAddress: string,
-    init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal; maxBytes?: number },
+    init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal; maxBytes?: number; discardBody?: boolean },
   ) => Promise<RawPinnedResponse>
 }
 
@@ -289,7 +289,7 @@ export interface RawPinnedResponse {
  * TLS SNI and certificate check), but node's DNS lookup is replaced by a
  * constant answer, so the connection cannot be re-routed by a second query.
  */
-function requestPinned(url: URL, pinnedAddress: string, init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal; maxBytes?: number }): Promise<RawPinnedResponse> {
+function requestPinned(url: URL, pinnedAddress: string, init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal; maxBytes?: number; discardBody?: boolean }): Promise<RawPinnedResponse> {
   return new Promise((resolve, reject) => {
     const family = isIP(pinnedAddress) === 6 ? 6 : 4
     const lookupPinned = (hostname: string, options: unknown, callback: (...args: unknown[]) => void): void => {
@@ -314,6 +314,22 @@ function requestPinned(url: URL, pinnedAddress: string, init: { method: string; 
         signal: init.signal,
       },
       (res) => {
+        const responseHeaders: Record<string, string> = {}
+        for (const [key, value] of Object.entries(res.headers)) {
+          if (Array.isArray(value)) responseHeaders[key.toLowerCase()] = value.join(', ')
+          else if (typeof value === 'string') responseHeaders[key.toLowerCase()] = value
+        }
+        if (init.discardBody) {
+          res.resume()
+          res.destroy()
+          resolve({
+            status: res.statusCode ?? 0,
+            statusText: res.statusMessage ?? '',
+            headers: responseHeaders,
+            body: Buffer.alloc(0),
+          })
+          return
+        }
         const chunks: Buffer[] = []
         let total = 0
         let settled = false
@@ -339,11 +355,6 @@ function requestPinned(url: URL, pinnedAddress: string, init: { method: string; 
         res.on('end', () => {
           if (settled) return
           settled = true
-          const responseHeaders: Record<string, string> = {}
-          for (const [key, value] of Object.entries(res.headers)) {
-            if (Array.isArray(value)) responseHeaders[key.toLowerCase()] = value.join(', ')
-            else if (typeof value === 'string') responseHeaders[key.toLowerCase()] = value
-          }
           resolve({
             status: res.statusCode ?? 0,
             statusText: res.statusMessage ?? '',
@@ -366,7 +377,7 @@ function requestPinned(url: URL, pinnedAddress: string, init: { method: string; 
  */
 export async function fetchGuarded(
   rawUrl: string,
-  init: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs: number; maxRedirects?: number; maxBytes?: number },
+  init: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs: number; maxRedirects?: number; maxBytes?: number; discardBody?: boolean },
   opts: SsrfOptions = {},
 ): Promise<GuardedFetchResult> {
   const maxRedirects = init.maxRedirects ?? 5
@@ -389,6 +400,7 @@ export async function fetchGuarded(
         body: method === 'GET' || method === 'HEAD' ? undefined : body,
         signal,
         maxBytes,
+        ...(init.discardBody ? { discardBody: true } : {}),
       })
     } catch (error) {
       if (error instanceof ResponseTooLargeError) throw error

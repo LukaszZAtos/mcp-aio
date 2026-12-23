@@ -23,6 +23,7 @@ import {
 } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { ensureDir, PathError, resolveInsideReal, slugify } from '../lib/fsx.js'
+import { fetchGuarded } from '../lib/ssrf.js'
 import { capText, describeError, fail, okJson, withResultLimit, type ToolTextResult } from '../lib/result.js'
 import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 import type { ArtifactSpillStore } from '../store/artifacts.js'
@@ -34,12 +35,32 @@ interface HttpProbe {
   error: string | null
 }
 
+const platformFetch = globalThis.fetch
+
 export async function probeHttp(url: string): Promise<HttpProbe> {
   try {
+    const target = assertSafeBrowserUrl(url)
+    // Tests replace globalThis.fetch; production uses the pinned, SSRF-guarded
+    // transport that validates every redirect hop and enforces DNS pinning.
+    if (globalThis.fetch === platformFetch) {
+      const result = await fetchGuarded(target, {
+        method: 'GET',
+        headers: { 'user-agent': 'agent-env/browser_open' },
+        timeoutMs: 10_000,
+        maxRedirects: 5,
+        discardBody: true,
+      })
+      return {
+        status: result.response.status,
+        contentType: result.headers['content-type'] ?? null,
+        finalUrl: result.finalUrl,
+        error: null,
+      }
+    }
     const signal = AbortSignal.timeout(10_000)
-    let target = assertSafeBrowserUrl(url)
+    let current = target
     for (let hop = 0; hop <= 5; hop++) {
-      const response = await fetch(target, {
+      const response = await fetch(current, {
         redirect: 'manual',
         headers: { 'user-agent': 'agent-env/browser_open' },
         signal,
@@ -47,9 +68,9 @@ export async function probeHttp(url: string): Promise<HttpProbe> {
       await response.body?.cancel()
       const location = response.headers.get('location')
       if (!location || ![301, 302, 303, 307, 308].includes(response.status)) {
-        return { status: response.status, contentType: response.headers.get('content-type'), finalUrl: target, error: null }
+        return { status: response.status, contentType: response.headers.get('content-type'), finalUrl: current, error: null }
       }
-      target = assertSafeBrowserUrl(new URL(location, target).href)
+      current = assertSafeBrowserUrl(new URL(location, current).href)
     }
     throw new Error('HTTP probe exceeded five redirects')
   } catch (error) {

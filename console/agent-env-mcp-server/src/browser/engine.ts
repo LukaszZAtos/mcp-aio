@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 
 import { hostEnv, parseCommandLine } from '../lib/cmdline.js'
 import { isLoopbackIp, isPrivateOrReservedIp } from '../lib/ssrf.js'
+import { ssrfLocalTestActive } from '../lib/ssrf-test-hook.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -105,6 +106,7 @@ export function normalizeUrl(raw: string): string {
 }
 
 function isPrivateOrRestrictedHost(hostname: string, allowLoopback: boolean): string | null {
+  if (ssrfLocalTestActive()) return null
   const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0]!.replace(/\.+$/, '')
 
   if (
