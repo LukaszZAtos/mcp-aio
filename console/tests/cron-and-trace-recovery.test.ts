@@ -23,7 +23,7 @@ assert.equal(next('0 0 31 2 *', new Date()), null, 'a stored impossible schedule
 const dir = await mkdtemp(join(tmpdir(), 'trace-lines-'))
 try {
   const event = { id: 'a', sessionId: 's', agent: 'x', kind: 'tool', status: 'ok', ts: new Date().toISOString() }
-  await writeFile(join(dir, 'events.jsonl'), `null\n[]\n7\n{"torn\n${JSON.stringify(event)}\n`)
+  await writeFile(join(dir, 'events.jsonl'), `null\n[]\n7\n{}\n{"id":"only"}\n{"torn\n${JSON.stringify(event)}\n`)
   const store = new TraceStore(dir)
   assert.deepEqual((await store.read()).map((item) => item.id), ['a'])
   assert.deepEqual(await store.read({ access: { ownerId: 'other' } }), [])

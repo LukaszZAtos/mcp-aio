@@ -258,6 +258,20 @@ function sameSnapshot(a: BigIntStats, b: BigIntStats): boolean {
     a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs
 }
 
+const VALID_TRACE_KINDS = new Set(['session-start', 'session-end', 'tool', 'custom'])
+
+function isValidTraceEvent(value: unknown): value is TraceEvent {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const ev = value as Record<string, unknown>
+  if (typeof ev.sessionId !== 'string' || ev.sessionId.length === 0) return false
+  if (ev.ts !== undefined && (typeof ev.ts !== 'string' || !Number.isFinite(Date.parse(ev.ts)))) return false
+  if (ev.status !== 'ok' && ev.status !== 'error') return false
+  if (ev.kind !== undefined && (typeof ev.kind !== 'string' || !VALID_TRACE_KINDS.has(ev.kind))) return false
+  if (ev.id !== undefined && typeof ev.id !== 'string') return false
+  if (ev.agent !== undefined && typeof ev.agent !== 'string') return false
+  return true
+}
+
 export class TraceStore {
   private readonly filePath: string
   private pendingBatch: TraceEvent[] | null = null
@@ -441,8 +455,8 @@ export class TraceStore {
       if (!trimmed) continue
       try {
         const event: unknown = JSON.parse(trimmed)
-        // A torn write can leave valid JSON that is not an event.
-        if (event && typeof event === 'object' && !Array.isArray(event)) events.push(event as TraceEvent)
+        // A torn write can leave valid JSON (including {} or partial objects) that is not an event.
+        if (isValidTraceEvent(event)) events.push(event)
       } catch {
         // skip malformed line
       }
