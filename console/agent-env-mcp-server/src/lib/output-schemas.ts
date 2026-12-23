@@ -64,6 +64,8 @@ const skillMeta = z.object({
   // optional fields in the twenty schemas.
   versionCount: z.number().optional(),
   latestVersion: z.string().optional(),
+  // Deterministic skill resolution (SKILL-TRIGGERS-1): phrases that route a task to this skill.
+  triggers: z.array(z.string()),
 })
 
 const skillRecord = skillMeta.extend({ instructions: z.string() })

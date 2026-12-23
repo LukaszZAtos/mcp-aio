@@ -8,7 +8,7 @@ import { searchSkillsLocalVector } from '../lib/skill-vectors.js'
 import type { EvalStore } from '../store/evals.js'
 import type { GraphEntityKind, GraphRelation, GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
-import type { PolicyStore } from '../store/policies.js'
+import { validateArgPattern, type PolicyStore } from '../store/policies.js'
 import type { ReflectionStore } from '../store/reflections.js'
 import type { RunStore } from '../store/runs.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
@@ -458,6 +458,86 @@ export function registerEvolutionTools(
     },
   )
 
+  // 5b. Rule authoring: the gate is only useful if a rule can be written from the same
+  // place the agent already works, without hand-editing `.agent-env/policies.json`.
+  server.registerTool(
+    'policy_upsert',
+    {
+      title: 'Create or update a safety policy rule',
+      description:
+        'Add or update one safety rule, optionally matching call arguments with a regex. Built-in rules run first and can only be hardened, never relaxed.',
+      inputSchema: z.object({
+        id: z
+          .string()
+          .min(2)
+          .max(80)
+          .regex(/^[a-zA-Z0-9_.-]+$/)
+          .describe('Stable rule id; reuse an id to update that rule in place.'),
+        toolPattern: z.string().min(1).max(300).describe('Tool name or glob, for example fs_write or bridge_*.'),
+        riskLevel: z.enum(['low', 'medium', 'high']),
+        action: z.enum(['allow', 'require_approval', 'deny']),
+        description: z.string().min(3).max(400).describe('Why the rule exists, shown to the operator on a hit.'),
+        matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
+        argPattern: z
+          .string()
+          .max(400)
+          .optional()
+          .describe('Regular expression tested against the canonical JSON of the call arguments.'),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => {
+      try {
+        const problem = args.argPattern === undefined ? null : validateArgPattern(args.argPattern)
+        if (problem) return fail(problem)
+        const saved = await policies.upsertAgentRule({
+          id: args.id,
+          toolPattern: args.toolPattern,
+          riskLevel: args.riskLevel,
+          action: args.action,
+          description: args.description,
+          matchCondition: args.matchCondition ?? 'always',
+          ...(args.argPattern === undefined ? {} : { argPattern: args.argPattern }),
+        })
+        return okJson({ saved })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'policy_delete',
+    {
+      title: 'Delete an operator-authored safety policy rule',
+      description:
+        'Remove one saved safety rule by id. Built-in rules are refused, so an agent can never delete the safety floor it runs under.',
+      inputSchema: z.object({
+        id: z.string().min(2).max(80).describe('Rule id returned by policy_status or policy_upsert.'),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => {
+      try {
+        const result = await policies.deleteRule(args.id)
+        if (!result.deleted) return fail(`no policy rule with id "${args.id}"`)
+        return okJson({ deleted: true, rule: result.rule })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
   // 6. Consolidated Knowledge Context Lookup
   server.registerTool(
     'knowledge_context',
@@ -672,6 +752,11 @@ export function registerEvolutionTools(
               action: z.enum(['allow', 'require_approval', 'deny']),
               description: z.string().min(3).max(400),
               matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
+              argPattern: z
+                .string()
+                .max(400)
+                .optional()
+                .describe('Regular expression tested against the canonical JSON of the call arguments.'),
             }),
           )
           .max(30)

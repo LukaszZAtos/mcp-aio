@@ -16,6 +16,14 @@ export interface ToolPolicyRule {
   description: string
   /** Optional condition: e.g. only mutating HTTP methods, git mutations, or workspace writes. */
   matchCondition?: 'always' | 'http_mutating' | 'workspace_write' | 'git_mutating'
+  /**
+   * Optional regular expression tested against the canonical JSON of the call arguments.
+   * This is what makes a rule argument-aware: "deny fs_write" is coarse, "deny fs_write whose
+   * path is under .env" is the rule an operator actually wants. An invalid expression never
+   * matches — it can neither start denying unrelated calls nor silently allow the ones it was
+   * meant to stop, because the rule simply does not apply (upsert rejects it outright).
+   */
+  argPattern?: string
   updatedAt: string
 }
 
@@ -234,6 +242,43 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
   ]
 }
 
+/** Sort object keys recursively so the same call always produces the same signature. */
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, item]) => item !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(',')}}`
+}
+
+/** Canonical argument signature a rule's `argPattern` is matched against. */
+export function argsSignature(args: Record<string, unknown> | undefined): string {
+  return canonicalJson(args ?? {})
+}
+
+/** Returns an error message, or null when the pattern compiles. Used by upsert validation. */
+export function validateArgPattern(pattern: string): string | null {
+  if (!pattern.trim()) return 'argPattern cannot be empty.'
+  if (pattern.length > 400) return 'argPattern is longer than 400 characters.'
+  try {
+    new RegExp(pattern)
+    return null
+  } catch (error) {
+    return `argPattern is not a valid regular expression: ${error instanceof Error ? error.message : String(error)}`
+  }
+}
+
+function matchesArgPattern(pattern: string | undefined, args: Record<string, unknown> | undefined): boolean {
+  if (!pattern) return true
+  try {
+    return new RegExp(pattern).test(argsSignature(args))
+  } catch {
+    // A broken expression in a hand-edited file must not widen the rule it belongs to.
+    return false
+  }
+}
+
 function matchesPattern(pattern: string, toolName: string): boolean {
   if (pattern.trim() === '*') return true
   const parts = pattern
@@ -245,6 +290,23 @@ function matchesPattern(pattern: string, toolName: string): boolean {
     if (part.endsWith('*') && toolName.startsWith(part.slice(0, -1))) return true
   }
   return false
+}
+
+/**
+ * Built-in rules encode the safety floor: irreversible deletes, deploys, git mutations.
+ * They are ordered before operator rules on purpose, so a custom `allow` can never silently
+ * outrank them, and two writes are refused outright: deleting a built-in rule, and making one
+ * more permissive than the store shipped it (hardening is fine, relaxing is not).
+ */
+export function isSystemRuleId(id: string): boolean {
+  return defaultPolicyRules().some((r) => r.id === id)
+}
+
+const ACTION_STRICTNESS: Record<PolicyAction, number> = { allow: 0, require_approval: 1, deny: 2 }
+
+export function isWeakening(current: ToolPolicyRule, next: { action: PolicyAction; toolPattern: string }): boolean {
+  if (next.toolPattern !== current.toolPattern) return true
+  return ACTION_STRICTNESS[next.action] < ACTION_STRICTNESS[current.action]
 }
 
 export class PolicyStore {
@@ -310,6 +372,12 @@ export class PolicyStore {
   }
 
   async upsertRule(rule: Omit<ToolPolicyRule, 'updatedAt'>): Promise<ToolPolicyRule> {
+    // Fail at write time, not at call time: a rule saved with a broken expression looks
+    // armed in every listing while it matches nothing.
+    if (rule.argPattern !== undefined) {
+      const problem = validateArgPattern(rule.argPattern)
+      if (problem) throw new Error(problem)
+    }
     return withLock(this.lockDir, 'policies', async () => {
       const rules = await this.listRules()
       const updated: ToolPolicyRule = {
@@ -327,6 +395,41 @@ export class PolicyStore {
       }
       await this.saveRules(rules)
       return updated
+    })
+  }
+
+  /**
+   * The write path used by the MCP tool. An agent may harden a built-in rule (that is what the
+   * self-improvement flows do) but not relax one: `pol_destructive_delete` turning into `allow`
+   * would delete the safety floor while the caller sees a successful write. The admin HTTP API
+   * keeps using `upsertRule`, because an operator relaxing a rule on purpose is a decision, not
+   * an accident.
+   */
+  async upsertAgentRule(rule: Omit<ToolPolicyRule, 'updatedAt'>): Promise<ToolPolicyRule> {
+    if (isSystemRuleId(rule.id)) {
+      const current = (await this.listRules()).find((r) => r.id === rule.id)
+      if (current && isWeakening(current, rule)) {
+        throw new Error(
+          `rule "${rule.id}" is built in: a write may harden it, not relax it (current ${current.action} on ${current.toolPattern})`,
+        )
+      }
+    }
+    return this.upsertRule(rule)
+  }
+
+  async deleteRule(id: string): Promise<{ deleted: boolean; rule: ToolPolicyRule | null }> {
+    if (isSystemRuleId(id)) {
+      throw new Error(
+        `rule "${id}" is built in and cannot be deleted through the store API; narrow it with a new rule instead`,
+      )
+    }
+    return withLock(this.lockDir, 'policies', async () => {
+      const rules = await this.listRules()
+      const idx = rules.findIndex((r) => r.id === id)
+      if (idx < 0) return { deleted: false, rule: null }
+      const removed = rules.splice(idx, 1)[0] ?? null
+      await this.saveRules(rules)
+      return { deleted: true, rule: removed }
     })
   }
 
@@ -358,6 +461,7 @@ export class PolicyStore {
         const mutatingFs = ['fs_write', 'fs_edit', 'fs_delete']
         if (!mutatingFs.includes(tool) && args.workdir !== 'workspace') continue
       }
+      if (!matchesArgPattern(rule.argPattern, args)) continue
       return {
         action: rule.action,
         riskLevel: rule.riskLevel,
@@ -461,6 +565,10 @@ export class PolicyStore {
           action: draft.action,
           description: draft.description,
           matchCondition: draft.matchCondition ?? 'always',
+          // Keep every optional field, otherwise a draft rule silently loses the part that
+          // makes it precise (argPattern) and the simulator previews a different rule than
+          // the one that would be saved.
+          ...(draft.argPattern === undefined ? {} : { argPattern: draft.argPattern }),
           updatedAt: draft.updatedAt ?? nowIso,
         }
         const existingIdx = hypotheticalRules.findIndex((r) => r.id === normalized.id)
