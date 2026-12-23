@@ -327,3 +327,27 @@ the evidence array of `task_discover`. Discovery evaluates raw trials at k=1
 and withholds any regressing ECC candidate. The comparison never changes
 ranking on its own. Use opaque IDs only. Results include task IDs and boolean
 outcomes and omit run IDs. Do not mix unrelated projects or skill sources.
+
+#### Convert verification results into skill observations
+
+1. Call `verification_plan` with commands, a 40-character code SHA in
+   `revision` and an optional `skillRun` object containing `project`, `skill`,
+   `skillRevision`, `task` and `run`. Supply the skill revision separately
+   from the code SHA. Use opaque IDs and a fresh run ID for each attempt.
+2. Run the checks externally. Keep the returned `planId` and exact item IDs.
+   Call `verification_report` in the same process with that plan ID, the code
+   revision and results containing `id`, `status` and the tested `revision`
+   on **every** row. Missing, stale, unknown or duplicate results produce no
+   observation. A failure takes precedence over a skip. Only all passes yield
+   `passed`. The adapter accepts reported results and cannot attest execution.
+3. By default, use the returned `observation` in the corresponding list for
+   `skill_outcomes`. With consent, a project-bound process can instead set
+   `retain: true` on the report and compare retained observations directly.
+   Retention stores the observation under the skill revision in process memory.
+   It never stores command text or logs. Reusing an ID with a conflicting
+   observation fails. Keep tasks, commands and grading identical across versions.
+
+The adapter keeps up to 100 plans. Bound plans have independent random IDs
+even for identical code revisions. Unbound plans keep the original revision
+lookup and cannot retain observations. After eviction or restart, create a
+new plan and rerun checks.

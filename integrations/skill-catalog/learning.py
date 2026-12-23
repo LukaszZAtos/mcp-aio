@@ -11,7 +11,7 @@ LABEL = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
 Label = Annotated[str, Field(pattern=LABEL)]
 Revision = Annotated[str, Field(pattern=r"^([0-9a-f]{40}|[0-9a-f]{64})$")]
 Outcome = Literal[
-    "passed", "missing_check", "stale_evidence", "skipped_check",
+    "passed", "failed_check", "missing_check", "stale_evidence", "skipped_check",
     "wrong_scope", "regression", "incomplete_search",
 ]
 SUGGESTIONS = {

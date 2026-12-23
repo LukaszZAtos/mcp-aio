@@ -5,12 +5,14 @@ import fcntl
 import hashlib
 import os
 import re
+import secrets
 import shutil
 import stat
 import tempfile
 from functools import lru_cache
 from math import comb
 from statistics import fmean
+from threading import Lock
 from typing import Annotated, Literal
 from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
@@ -1238,9 +1240,18 @@ def task_discover(
     return TaskDiscovery(skills=skills, servers=servers)
 
 
+class SkillRun(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    project: Label
+    skill: Label
+    skillRevision: Revision
+    run: Label
+    task: Label
+
+
 @server.tool()
-def verification_plan(commands: list[str], revision: str = "") -> dict:
-    """Build a structured verification checklist from project commands. No commands are executed and no shell is used. Each item starts pending."""
+def verification_plan(commands: list[str], revision: str = "", skillRun: SkillRun | None = None) -> dict:
+    """Plan checks without executing them. Optional skillRun binds a unique plan to one reported skill run. Use the code SHA as revision. Keep planId and exact check IDs for verification_report."""
     require(isinstance(commands, list) and 1 <= len(commands) <= 100, "Provide 1 to 100 checks.")
     items = []
     for index, command in enumerate(commands, 1):
@@ -1249,27 +1260,48 @@ def verification_plan(commands: list[str], revision: str = "") -> dict:
     rev = revision.strip() if isinstance(revision, str) else ""
     if rev:
         require(re.fullmatch(COMMIT, rev), "Revision must be 40 hex characters.")
-    _verification_plans[rev] = items
-    # Keep only the most recent plans so repeated calls cannot grow memory without bound.
-    while len(_verification_plans) > _MAX_VERIFICATION_PLANS:
-        _verification_plans.pop(next(iter(_verification_plans)))
-    return {"revision": rev, "items": items}
+    plan = {"revision": rev, "items": items}
+    key = rev
+    if skillRun is not None:
+        require(bool(rev), "Skill runs require the code revision.")
+        learning_session.authorize(skillRun.project, False)
+        key = secrets.token_hex(16)
+        plan["planId"] = key
+        for item in items:
+            item["id"] = key + "-" + item["id"]
+    with _plans_lock:
+        _verification_plans.pop(key, None)
+        _verification_plans[key] = (rev, tuple(item["id"] for item in items), skillRun)
+        while len(_verification_plans) > _MAX_VERIFICATION_PLANS:
+            _verification_plans.pop(next(iter(_verification_plans)))
+    return plan
 
 
 _MAX_VERIFICATION_PLANS = 100
 _verification_plans = {}
+_plans_lock = Lock()
 
 
 @server.tool()
-def verification_report(revision: str, results: list[dict]) -> dict:
-    """Summarize verification results for a plan revision. Rejects evidence from another revision or unknown check ids."""
+def verification_report(
+    revision: str, results: list[dict], planId: str | None = None, retain: StrictBool = False,
+) -> dict:
+    """Summarize reported results. For a skill run provide planId and the code revision on every check. Complete valid reports produce a reported observation. Only retain=true with explicit consent stores it in the bound session. Never runs checks or verifies their origin."""
     require(isinstance(revision, str) and re.fullmatch(COMMIT, revision.strip()), "Revision must be 40 hex characters.")
     revision = revision.strip()
     require(isinstance(results, list) and len(results) <= 1000, "Provide at most 1000 results.")
-    if revision not in _verification_plans:
-        raise ValueError("No verification plan for this revision.")
-    items = _verification_plans[revision]
-    known = {item["id"] for item in items}
+    if planId is not None:
+        require(re.fullmatch(r"[a-f0-9]{32}", planId), "Invalid plan ID.")
+    with _plans_lock:
+        plan = _verification_plans.get(planId or revision)
+    if plan is None or plan[0] != revision:
+        raise ValueError("No matching verification plan for this revision.")
+    _, items, scope = plan
+    if scope is not None:
+        learning_session.authorize(scope.project, retain)
+    else:
+        require(not retain, "Only a skill run can retain an observation.")
+    known = set(items)
     passed = 0
     failed = 0
     skipped = 0
@@ -1284,7 +1316,7 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         duration = result.get("duration")
         if duration is not None:
             require(type(duration) in (int, float) and duration >= 0, "Invalid duration.")
-        if rid not in known or rid in seen or result.get("revision", revision) != revision:
+        if rid not in known or rid in seen or result.get("revision", None if scope else revision) != revision:
             rejected.append(rid)
             continue
         seen.add(rid)
@@ -1295,7 +1327,7 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         else:
             skipped += 1
     ok = not rejected and seen == known and passed == len(items)
-    return {
+    report = {
         "revision": revision,
         "passed": passed,
         "failed": failed,
@@ -1305,6 +1337,14 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         "rejected": rejected,
         "missing": sorted(known - seen),
     }
+    if scope is not None and not rejected and seen == known:
+        outcome = "failed_check" if failed else "skipped_check" if skipped else "passed"
+        observation = Observation(run=scope.run, task=scope.task, outcome=outcome)
+        if retain:
+            learning_session.review(scope.project, scope.skill, scope.skillRevision, [observation], True)
+        report.update(planId=planId, skillRevision=scope.skillRevision,
+                      observation=observation.model_dump(), retained=retain)
+    return report
 
 
 if __name__ == "__main__":
