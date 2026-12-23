@@ -2,7 +2,7 @@ import { PLAYBOOK_TITLES_LINE } from './lib/playbooks.js'
 
 export const MANUAL_SUMMARY = [
   'You are connected to MCP-AIO, an all-in-one persistent agent environment.',
-  'For setup read agentenv://playbooks/first-run (skill playbook-first-run).',
+  'For setup read agentenv://playbooks/first-run or call skill_read with {"name":"skill://mcp-aio/playbook-first-run/SKILL.md"}.',
   'Verify roots.workspace via env_overview before file access. On gateway use tool_search, tool_describe, then tool_dispatch with {"tool":"env_overview","args":{}}.',
   'Use knowledge_context for relevant context. After a restart read agentenv://resume.',
   'Use fs_list / fs_grep before fs_read, prefer fs_edit for targeted edits, keep secrets in SecretStore and respect Policy Gate approvals.',

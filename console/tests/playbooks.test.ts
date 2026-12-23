@@ -258,10 +258,22 @@ async function main(): Promise<void> {
       [...PLAYBOOK_IDS].sort(),
     )
 
+    const readSkill = async (name: string) => {
+      const result = await client.callTool({ name: 'skill_read', arguments: { name } })
+      assert.ok(!result.isError, name)
+      return (result.structuredContent as { skill: { instructions: string; sourceUrl: string } }).skill
+    }
+    const savedBefore = await stores.skills.list()
     for (const playbook of PLAYBOOKS) {
       const bodyRead = await client.readResource({ uri: `agentenv://playbooks/${playbook.id}` })
       const body = String((bodyRead.contents[0] as { text?: string } | undefined)?.text ?? '')
       assert.ok(body.includes(`# Playbook: ${playbook.title}`), `${playbook.id}: resource body has no title`)
+      const name = `playbook-${playbook.id}`
+      const uri = `skill://mcp-aio/${name}/SKILL.md`
+      const builtin = await readSkill(name)
+      assert.equal(builtin.sourceUrl, uri)
+      assert.equal(builtin.instructions, body)
+      assert.deepEqual(await readSkill(uri), builtin)
       assert.ok(body.includes(playbook.goal), `${playbook.id}: resource body has no goal`)
       for (const step of playbook.steps) {
         for (const tool of step.tools) {
@@ -270,9 +282,18 @@ async function main(): Promise<void> {
       }
       assert.ok(body.includes(playbook.done), `${playbook.id}: resource body has no definition of done`)
     }
+    assert.deepEqual(await stores.skills.list(), savedBefore)
+    const name = 'playbook-first-run'
+    await stores.skills.save({ name, description: 'Custom', instructions: 'Local guide', overwrite: false })
+    assert.equal((await readSkill(name)).instructions.trim(), 'Local guide')
+    assert.match((await readSkill('skill://mcp-aio/playbook-first-run/SKILL.md')).instructions, /roots.workspace/)
+    const unknown = await client.callTool({ name: 'skill_read', arguments: { name: 'playbook-no-such-guide' } })
+    assert.equal(unknown.isError, true)
   } finally {
     await client.close().catch(() => undefined)
     await server.close().catch(() => undefined)
+    await stores.usageLearning.close()
+    await stores.traces.waitForPending()
     await rm(home, { recursive: true, force: true })
   }
 

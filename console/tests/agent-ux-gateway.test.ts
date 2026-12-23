@@ -226,6 +226,11 @@ async function main(): Promise<void> {
     assert.equal(setup.status, 200)
     assert.equal(setup.payload.error, undefined)
     const guide = (setup.payload.result as { contents: Array<{ text: string }> }).contents[0]!.text
+    const builtIn = await call('tool_dispatch', {
+      tool: 'skill_read', args: { name: 'skill://mcp-aio/playbook-first-run/SKILL.md' },
+    })
+    assert.equal(builtIn.isError, false)
+    assert.ok(builtIn.text.includes('roots.workspace'))
     const examples = [...guide.matchAll(/(tool_search|tool_describe|tool_dispatch) (\{.*?\}\}?)(?=[,.])/g)]
     assert.deepEqual(examples.map(match => match[1]), ['tool_search', 'tool_describe', 'tool_dispatch'])
     for (const [, tool, args] of examples) {

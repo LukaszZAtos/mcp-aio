@@ -30,7 +30,19 @@ adres **przed** podłączeniem tokenu. Dla innych klientów zobacz
 Skill `playbook-first-run` jest wbudowany. Klient obsługujący rozszerzenie
 Skills może pobrać `skill://mcp-aio/playbook-first-run/SKILL.md`.
 Nie trzeba kopiować pliku do katalogu użytkownika. Jeśli klient pokazuje
-tylko narzędzia, użyj poniższych wywołań.
+tylko narzędzia, wywołaj `skill_read` z argumentami
+`{"name":"skill://mcp-aio/playbook-first-run/SKILL.md"}`. W profilu
+`gateway` przekaż do `tool_dispatch` poniższy obiekt.
+
+```json
+{"tool":"skill_read","args":{"name":"skill://mcp-aio/playbook-first-run/SKILL.md"}}
+```
+
+Krótka nazwa `playbook-first-run` daje pierwszeństwo własnej instrukcji o tej
+samej nazwie. Pełny adres zawsze wybiera wersję wbudowaną. Odczyt nie dodaje
+kopii do biblioteki `skill_list`.
+
+## Sprawdzenie katalogu projektu
 
 | Narzędzie profilu gateway | Argumenty |
 | --- | --- |

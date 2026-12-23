@@ -6,8 +6,28 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
-import type { SkillStore } from '../store/skills.js'
+import { PLAYBOOKS, playbookMarkdown } from '../lib/playbooks.js'
+import { containsSecret, playbookSkillName, SKILLS_BASE_URI } from '../lib/skills-extension.js'
+import type { SkillRecord, SkillStore } from '../store/skills.js'
 import type { SkillGateService, SkillGateStatus } from '../store/skill-gate.js'
+
+// Resolve only published identifiers. A URI is never a filesystem path.
+function builtinSkill(identifier: string): SkillRecord | null {
+  for (const playbook of PLAYBOOKS) {
+    const name = playbookSkillName(playbook.id)
+    const dir = `${SKILLS_BASE_URI}${name}`
+    const sourceUrl = `${dir}/SKILL.md`
+    if (identifier !== name && identifier !== sourceUrl) continue
+    const instructions = playbookMarkdown(playbook)
+    if (containsSecret(instructions)) return null
+    return {
+      name, slug: name, description: playbook.whenToUse, instructions,
+      files: ['SKILL.md'], dir, updatedAt: '', author: null, authors: [],
+      source: 'builtin', sourceUrl,
+    }
+  }
+  return null
+}
 
 export function registerSkillTools(
   server: McpServer,
@@ -86,7 +106,10 @@ export function registerSkillTools(
     },
     async (args) => {
       try {
-        const record = await skills.read(args.name)
+        // Saved names keep their meaning. The exact URI selects the bundled copy.
+        const record = args.name.startsWith('skill://')
+          ? builtinSkill(args.name)
+          : (await skills.read(args.name)) ?? builtinSkill(args.name)
         if (!record) return fail(`Skill "${args.name}" not found.`)
         return okJson({ skill: record })
       } catch (error) {
