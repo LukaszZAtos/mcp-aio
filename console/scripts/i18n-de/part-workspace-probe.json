@@ -1,0 +1,18 @@
+{
+  "probe.title": "Server-Arbeitsbereich",
+  "probe.label": "Erwarteter Commit-SHA (optional)",
+  "probe.check": "Verbindung prüfen",
+  "probe.attempt": "Versuchs-ID",
+  "probe.empty": "Keine sichtbaren Projektdateien. Verzeichnis prüfen.",
+  "probe.unreadable": "Verzeichnis nicht lesbar.",
+  "probe.noRepo": "Kein Git-Repository.",
+  "probe.noHead": "Kein HEAD-Commit.",
+  "probe.gitError": "Git-Revision nicht lesbar.",
+  "probe.detected": "Revision ohne Vergleich ermittelt.",
+  "probe.match": "Revision stimmt überein.",
+  "probe.mismatch": "Abweichende Revision. Projekt vor dem Schreiben prüfen.",
+  "probe.access": "Anmeldung und Leserechte prüfen.",
+  "probe.offline": "Keine Diagnoseantwort.",
+  "probe.rate": "Limit erreicht. Später erneut versuchen.",
+  "probe.invalid": "40 Hexadezimalzeichen eingeben."
+}

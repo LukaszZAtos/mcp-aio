@@ -1,6 +1,6 @@
 # MCP-AIO skill catalog adapter
 
-This optional stdio server lets Claude Code, Codex and other MCP clients search a shared hub and review full public GitHub skill folders locally. The nine tools belong to this adapter. They do not change the console's tool count.
+This optional stdio server lets Claude Code, Codex and other MCP clients search a shared hub and review full public GitHub skill folders locally. The ten tools belong to this adapter. They do not change the console's tool count.
 
 ## Install
 
@@ -34,6 +34,8 @@ Create the directory with mode 0700. Store this JSON as `connection.json` with m
 Provision `catalog.key` from your secret manager as a private regular file (0600) containing only a scoped agent token. The path is relative to the state directory unless absolute. The hub needs the `sources` and `skills` groups, `mcp:call` and `skills:read`. Grant `skills:write` for permitted imports. Avoid administrator tokens. The adapter rereads the file on each hub request.
 
 ## Use the tools
+
+Call `connection_check()` to list advertised catalog capabilities and missing tools. Pass both `workspace` (absolute server path) and `revision` (40 hex characters) to check a project. Require `project=match` before relying on that revision. Catalog credentials alone usually lack project access. The check never executes a host command or proves write access.
 
 1. Call `source_list`. To register a reusable public GitHub catalog with permission, call `source_add` with the owner/repository, path and ref. Registration changes the shared hub.
 2. Run `skill_search` with a public query. Use `sourceId` and `nextOffsets` for subsequent pages. Check `unavailable`, `stale` and `truncated` before assuming coverage. Narrow a truncated query.

@@ -21,7 +21,7 @@ async def check():
         ClientSession(r, w) as c,
     ):
         await c.initialize()
-        assert len((await c.list_tools()).tools) == 9
+        assert len((await c.list_tools()).tools) == 10
         before = await c.call_tool("skill_read", {"name": "find-skills"})
         assert not before.isError
         res = await c.call_tool(
