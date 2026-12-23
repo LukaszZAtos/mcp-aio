@@ -5,6 +5,7 @@
  * Strict input bounds keep every operation fast and safe for agents.
  */
 import { createHash, createHmac, randomUUID } from 'node:crypto'
+import { Worker } from 'node:worker_threads'
 import { isPrivateOrReservedIp } from './ssrf.js'
 
 export const DEV_TOOLKIT_OPS = [
@@ -197,7 +198,13 @@ function runCronExplain(input: Record<string, unknown>): DevToolkitResult {
   return { ok: true, op: 'cron_explain', expression, summary, nextRunsUtc }
 }
 
-function runRegexTest(input: Record<string, unknown>): DevToolkitResult {
+interface RegexTestParams {
+  pattern: string
+  text: string
+  flags: string
+}
+
+function parseRegexTest(input: Record<string, unknown>): RegexTestParams | DevToolkitResult {
   const pattern = checkString(input.pattern, 'pattern', MAX_REGEX_PATTERN)
   const text = checkString(input.text, 'text', MAX_REGEX_TEXT)
   if (pattern === null || text === null) {
@@ -205,12 +212,19 @@ function runRegexTest(input: Record<string, unknown>): DevToolkitResult {
   }
   const rawFlags = typeof input.flags === 'string' ? input.flags : 'g'
   const flags = [...new Set(rawFlags.split('').filter((ch) => 'gimsu'.includes(ch)))].join('')
-  let re: RegExp
   try {
-    re = new RegExp(pattern, flags)
+    new RegExp(pattern, flags)
   } catch (err) {
     return { ok: false, error: `Invalid regular expression: ${err instanceof Error ? err.message : String(err)}` }
   }
+  return { pattern, text, flags }
+}
+
+function runRegexTest(input: Record<string, unknown>): DevToolkitResult {
+  const parsed = parseRegexTest(input)
+  if ('ok' in parsed) return parsed
+  const { pattern, text, flags } = parsed
+  const re = new RegExp(pattern, flags)
   const matches: Array<{ match: string; index: number; groups: string[] }> = []
   let truncated = false
   if (re.global) {
@@ -225,6 +239,76 @@ function runRegexTest(input: Record<string, unknown>): DevToolkitResult {
     if (m) matches.push({ match: m[0], index: m.index, groups: m.slice(1).map((g) => g ?? '') })
   }
   return { ok: true, op: 'regex_test', matched: matches.length > 0, count: matches.length, truncated, matches }
+}
+
+const REGEX_TEST_TIMEOUT_MS = 250
+
+const REGEX_WORKER_SOURCE = `
+const { parentPort, workerData } = require('node:worker_threads')
+const re = new RegExp(workerData.pattern, workerData.flags)
+const matches = []
+let truncated = false
+if (re.global) {
+  let m
+  while ((m = re.exec(workerData.text)) !== null) {
+    if (matches.length >= 50) { truncated = true; break }
+    matches.push({ match: m[0], index: m.index, groups: m.slice(1).map((g) => g ?? '') })
+    if (m[0].length === 0) re.lastIndex += 1
+  }
+} else {
+  const m = re.exec(workerData.text)
+  if (m) matches.push({ match: m[0], index: m.index, groups: m.slice(1).map((g) => g ?? '') })
+}
+parentPort.postMessage({
+  ok: true,
+  op: 'regex_test',
+  matched: matches.length > 0,
+  count: matches.length,
+  truncated,
+  matches,
+})
+`
+
+/**
+ * Run a developer utility. `regex_test` runs in a short-lived worker with a
+ * hard timeout so a pathological user pattern cannot block the event loop
+ * (ReDoS). All other operations are synchronous and already input-bounded.
+ */
+export async function runDevUtilityAsync(input: Record<string, unknown>): Promise<DevToolkitResult> {
+  const op = typeof input.op === 'string' ? input.op.trim().toLowerCase() : ''
+  if (op !== 'regex_test') return runDevUtility(input)
+  const parsed = parseRegexTest(input)
+  if ('ok' in parsed) return parsed
+  return await runRegexInWorker(parsed)
+}
+
+function runRegexInWorker(params: RegexTestParams): Promise<DevToolkitResult> {
+  return new Promise((resolve) => {
+    const worker = new Worker(REGEX_WORKER_SOURCE, {
+      eval: true,
+      workerData: params,
+    })
+    let settled = false
+    const finish = (result: DevToolkitResult): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      void worker.terminate().catch(() => {})
+      resolve(result)
+    }
+    const timer = setTimeout(() => {
+      finish({ ok: false, error: `Regular expression evaluation exceeded ${REGEX_TEST_TIMEOUT_MS} ms.` })
+    }, REGEX_TEST_TIMEOUT_MS)
+    worker.on('message', (message: { result?: DevToolkitResult } & DevToolkitResult) => {
+      finish(message && typeof message === 'object' && 'result' in message && message.result ? message.result : message)
+    })
+    worker.on('error', (err) => {
+      finish({ ok: false, error: `Regular expression evaluation failed: ${err instanceof Error ? err.message : String(err)}` })
+    })
+    worker.on('exit', (code) => {
+      if (code !== 0) finish({ ok: false, error: `Regular expression worker exited with code ${code}.` })
+    })
+  })
 }
 
 function sortKeysDeep(value: unknown): unknown {
