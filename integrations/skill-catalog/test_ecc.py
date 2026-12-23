@@ -100,6 +100,20 @@ class Verification(unittest.TestCase):
         self.assertEqual(report["rejected"], ["nope"])
         self.assertFalse(report["verificationPassed"])
 
+    def test_plan_limit_evicts_oldest(self):
+        c._verification_plans.clear()
+        first = "7" * 40
+        c.verification_plan(["lint"], first)
+        for index in range(c._MAX_VERIFICATION_PLANS):
+            c.verification_plan(["lint"], f"{index:040x}")
+        self.assertNotIn(first, c._verification_plans)
+        self.assertLessEqual(len(c._verification_plans), c._MAX_VERIFICATION_PLANS)
+        with self.assertRaises(ValueError):
+            c.verification_report(first, [{"id": "check-1", "status": "passed"}])
+        newest = f"{c._MAX_VERIFICATION_PLANS - 1:040x}"
+        report = c.verification_report(newest, [{"id": "check-1", "status": "passed"}])
+        self.assertTrue(report["verificationPassed"])
+
     def test_bad_revision_format(self):
         with self.assertRaises(ValueError):
             c.verification_plan(["lint"], "short")

@@ -100,4 +100,31 @@ assert.equal(codex.status, 'over_budget')
 assert.equal(codex.budget?.overBudget, true)
 assert.equal(JSON.stringify(panel).includes('aenv_secret_prefix'), false)
 
-console.log('PASS period-value-and-agent-panel tests (windowing, 5 metrics, budget status, zero prefix leak)')
+// 3. A daily budget compares only today's usage, never the whole report window.
+const dayTokens = [
+  {
+    record: makeToken('tok_day', 'daily-agent'),
+    budget: {
+      period: 'day' as const,
+      limitTokens: 1000,
+      limitUsd: null,
+      warningPct: 80,
+      mode: 'report' as const,
+      inputUsdPerMTok: null,
+      outputUsdPerMTok: null,
+    },
+  },
+]
+const dayTraces: TraceEvent[] = [
+  { id: 'd1', ts: '2026-12-22T12:00:00.000Z', sessionId: 's1', agent: 'daily-agent', kind: 'tool', tool: 'fs_read', status: 'ok', tokens: 800, tokenId: 'tok_day' },
+  { id: 'd2', ts: '2026-12-23T10:00:00.000Z', sessionId: 's1', agent: 'daily-agent', kind: 'tool', tool: 'fs_read', status: 'ok', tokens: 700, tokenId: 'tok_day' },
+]
+const dayPanel = buildAgentPanelReport({ days: 7, nowMs, traces: dayTraces, outcomes: [], tokensWithBudgets: dayTokens })
+const daily = dayPanel.agents.find((a) => a.tokenId === 'tok_day')!
+assert.equal(dayPanel.summary.overBudget, 0)
+assert.equal(daily.status, 'healthy')
+assert.equal(daily.budget?.overBudget, false)
+assert.equal(daily.budget?.tokenUtilizationPct, 70)
+assert.equal(daily.activity.tokens, 1500)
+
+console.log('PASS period-value-and-agent-panel tests (windowing, 5 metrics, budget status, zero prefix leak, per-period budget)')

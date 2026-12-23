@@ -1,7 +1,7 @@
 import type { OutcomeRecord } from '../store/outcomes.js'
 import type { TokenPublicRecord } from '../store/tokens.js'
 import type { TraceEvent } from '../store/traces.js'
-import type { TokenBudgetConfig } from './token-period-budget.js'
+import { tokenBudgetWindow, type TokenBudgetConfig } from './token-period-budget.js'
 
 export const DEFAULT_BLENDED_USD_PER_MTOK = 3.0
 
@@ -137,6 +137,27 @@ function inWindow(iso: string | undefined, startMs: number, endMs: number): bool
   if (!iso) return false
   const ms = Date.parse(iso)
   return Number.isFinite(ms) && ms >= startMs && ms <= endMs
+}
+
+/** Usage of one token inside a period window; the end is exclusive, like the budget counter. */
+function tokenUsageInPeriod(
+  traces: TraceEvent[],
+  tokenId: string,
+  startMs: number,
+  endMs: number,
+): { calls: number; errors: number; tokens: number; toolCounts: Map<string, number> } {
+  const agg = { calls: 0, errors: 0, tokens: 0, toolCounts: new Map<string, number>() }
+  for (const ev of traces) {
+    if (ev.tokenId !== tokenId) continue
+    const ms = Date.parse(ev.ts)
+    if (!Number.isFinite(ms) || ms < startMs || ms >= endMs) continue
+    agg.calls++
+    if (ev.status === 'error') agg.errors++
+    const tok = typeof ev.tokens === 'number' && Number.isFinite(ev.tokens) && ev.tokens > 0 ? ev.tokens : 0
+    agg.tokens += tok
+    if (ev.tool) agg.toolCounts.set(ev.tool, (agg.toolCounts.get(ev.tool) ?? 0) + 1)
+  }
+  return agg
 }
 
 export function buildPeriodValueReport(opts: {
@@ -338,11 +359,16 @@ export function buildAgentPanelReport(opts: {
     let overBudget = false
     let nearLimit = false
     if (budget) {
-      const tokenUtilizationPct = budget.limitTokens !== null ? roundPct(agg.tokens, budget.limitTokens) : null
-      const costUtilizationPct = budget.limitUsd !== null ? roundPct(estimatedCostUsd, budget.limitUsd) : null
+      // Budget limits apply to one budget period (day/week/month), so compare the usage
+      // of the current period with the limit, never the whole report window.
+      const periodWindow = tokenBudgetWindow(budget.period, endMs)
+      const periodAgg = tokenUsageInPeriod(opts.traces, record.id, periodWindow.windowStartMs, periodWindow.windowEndMs)
+      const periodCostUsd = roundUsd(estimateUsdForTokens(periodAgg.tokens, budget))
+      const tokenUtilizationPct = budget.limitTokens !== null ? roundPct(periodAgg.tokens, budget.limitTokens) : null
+      const costUtilizationPct = budget.limitUsd !== null ? roundPct(periodCostUsd, budget.limitUsd) : null
       overBudget =
-        (budget.limitTokens !== null && agg.tokens > budget.limitTokens) ||
-        (budget.limitUsd !== null && estimatedCostUsd > budget.limitUsd)
+        (budget.limitTokens !== null && periodAgg.tokens > budget.limitTokens) ||
+        (budget.limitUsd !== null && periodCostUsd > budget.limitUsd)
       const warnPct = budget.warningPct ?? 80
       nearLimit =
         (tokenUtilizationPct !== null && tokenUtilizationPct >= warnPct) ||

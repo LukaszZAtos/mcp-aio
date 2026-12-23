@@ -103,7 +103,7 @@ export const MCP_SERVER_PRESETS: readonly McpServerPreset[] = [
     name: 'Jira (Atlassian)',
     category: 'dev',
     description: 'Jira issues, sprints, boards and Confluence pages via Atlassian MCP.',
-    transport: 'streamable-http',
+    transport: 'sse',
     url: 'https://mcp.atlassian.com/v1/sse',
     tags: ['issues', 'atlassian', 'tickets', 'confluence'],
     requiredSecrets: [

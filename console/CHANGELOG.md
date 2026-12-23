@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fixes after Hermes review: Jira preset, verification plan memory, budget periods, skipped run steps (23 December 2026)
+
+- `console/agent-env-mcp-server/src/lib/mcp-catalog.ts`: the `jira` preset pointed at `https://mcp.atlassian.com/v1/sse` while declaring `transport: 'streamable-http'`, so an installed Jira server would connect with the wrong protocol. It now declares `sse`; `console/tests/mcp-catalog.test.ts` checks every preset URL ending in `/sse` uses the `sse` transport.
+- `integrations/skill-catalog/catalog.py`: `verification_plan` now keeps at most 100 plans and evicts the oldest, so repeated calls with new revisions cannot grow process memory without bound; verified by `test_ecc.py` (`test_plan_limit_evicts_oldest`).
+- `console/agent-env-mcp-server/src/lib/period-value-report.ts`: the agent panel compared usage over the whole report window (for example 7 days) with a token budget limit that applies to one period (day, week or month), so a daily limit was reported as exceeded by several days of traffic. Budget utilization and `over_budget` now use the current budget period window; verified in `console/tests/period-value-and-agent-panel.test.ts`.
+- `console/agent-env-mcp-server/src/lib/resumable-run.ts`: a run with a skipped required step was `incomplete` but its resume plan had no next step and `canResume: false`. The resume plan now offers the skipped required step for a retry; verified in `console/tests/resumable-run.test.ts`.
+
 ### Period value/cost report (`/api/operator/value-report`) and unified agent panel (`/api/operator/agent-panel`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/period-value-report.ts` (zero deps): `buildPeriodValueReport()` computes the 5 core period metrics (`successRatePct`, `p50DurationMs`/`p95DurationMs`, verified `outcomes`, measured/estimated `tokens`, `estimatedCostUsd`/`costPerVerifiedOutcomeUsd`) plus `topTools`, `topFailures` and deterministic `recommendations`; `buildAgentPanelReport()` joins public token metadata (no prefixes/hashes/secrets) with period activity and budget utilization (`healthy`, `warning`, `over_budget`, `inactive`, `revoked`). Expose admin-scoped `GET /api/operator/value-report?days=7` and `GET /api/operator/agent-panel?days=7`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/period-value-and-agent-panel.test.ts`.

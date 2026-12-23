@@ -24,6 +24,15 @@ try {
   assert.ok(gh.items.some((p) => p.id === 'github'))
   assert.equal(getMcpPreset('nonexistent'), null)
 
+  // 1b. An SSE endpoint must use the sse transport, or the bridge connects with the wrong protocol.
+  const jira = getMcpPreset('jira')
+  assert.ok(jira)
+  assert.equal(jira.transport, 'sse')
+  for (const preset of all.items) {
+    if (preset.url?.endsWith('/sse')) assert.equal(preset.transport, 'sse', preset.id)
+    if (preset.transport === 'sse') assert.ok(preset.url?.endsWith('/sse'), preset.id)
+  }
+
   const secrets = new SecretStore(join(tempDir, 'secrets.json'), 'test-master-secret')
   await secrets.init()
   const bridge = new McpBridgeService(

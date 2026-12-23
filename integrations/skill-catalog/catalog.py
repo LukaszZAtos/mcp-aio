@@ -1181,9 +1181,13 @@ def verification_plan(commands: list[str], revision: str = "") -> dict:
     if rev:
         require(re.fullmatch(COMMIT, rev), "Revision must be 40 hex characters.")
     _verification_plans[rev] = items
+    # Keep only the most recent plans so repeated calls cannot grow memory without bound.
+    while len(_verification_plans) > _MAX_VERIFICATION_PLANS:
+        _verification_plans.pop(next(iter(_verification_plans)))
     return {"revision": rev, "items": items}
 
 
+_MAX_VERIFICATION_PLANS = 100
 _verification_plans = {}
 
 
