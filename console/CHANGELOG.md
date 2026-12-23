@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Per-bridge trust policy, egress field allowlist & circuit breaker (`/api/mcp-bridge/health`, `.../policy`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/bridge-policy.ts` (`all-in-one-plan.md` B6, zero deps, locked `bridge-policies.json`): per-bridge tool allowlist (`*` linear wildcard matcher, no arbitrary regex), `deniedTools` precedence, outgoing `allowedEgressFields` filter (`reject` or `strip` modes with dot-path support), sliding-window call budget (`429`), bounded `timeoutMs` config, and circuit breaker (`closed`/`open`/`half_open` fast-failing with `503` + `degraded: true` so dead bridges never stall runs). Wire into `POST /api/mcp-bridge/servers/:id/call` (passing only `sanitizedArgs` upstream) and expose admin-scoped `GET /api/mcp-bridge/health`, `GET/PUT /api/mcp-bridge/servers/:id/policy`, `POST /api/mcp-bridge/servers/:id/policy/evaluate` (dry-run) and `POST /api/mcp-bridge/servers/:id/circuit/reset`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/bridge-policy.test.ts`.
+
 ### Least-privilege `skills:read` catalog routes and MCP server task recommender (`POST /api/mcp-catalog/recommend`) (23 December 2026)
 
 - Add `requireAnyScope()` in `console/server.ts` and grant `skills:read` (alongside `memory:read`) on read-only skill/catalog discovery routes (`GET /api/skills/triggers`, `POST /api/skills/resolve`, `GET /api/skills/:slug/offline-bundle`, `POST /api/skills/offline-bundle/verify`, `GET /api/catalog/unified`, `POST /api/catalog/preview-diff`, `GET /api/mcp-catalog`, `GET /api/mcp-catalog/:presetId`), unblocking least-privilege catalog tokens that previously received HTTP 403.

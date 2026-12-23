@@ -48,6 +48,7 @@ import {
   recommendMcpPresetsForTask,
   searchMcpCatalog,
 } from './agent-env-mcp-server/src/lib/mcp-catalog.js'
+import { BridgePolicyStore } from './agent-env-mcp-server/src/lib/bridge-policy.js'
 import { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
 import {
   buildAgentPanelReport,
@@ -9696,6 +9697,96 @@ export async function createMcpAioApp(
     }
   })
 
+  const bridgePolicyStore = new BridgePolicyStore(stores.config.home)
+
+  app.get('/api/mcp-bridge/health', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const servers = await stores.bridge.list()
+    const report = await bridgePolicyStore.buildHealthReport(servers)
+    sendRedactedJson(res, 200, { ok: true, ...report })
+  })
+
+  app.get('/api/mcp-bridge/servers/:id/policy', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const srv = await stores.bridge.get(req.params.id!)
+    if (!srv) {
+      sendRedactedJson(res, 404, { ok: false, error: 'bridge-server-not-found' })
+      return
+    }
+    const [policy, circuit] = await Promise.all([
+      bridgePolicyStore.getPolicy(srv.id),
+      bridgePolicyStore.getCircuitSnapshot(srv.id),
+    ])
+    sendRedactedJson(res, 200, { ok: true, policy, circuit })
+  })
+
+  app.put('/api/mcp-bridge/servers/:id/policy', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const srv = await stores.bridge.get(req.params.id!)
+    if (!srv) {
+      sendRedactedJson(res, 404, { ok: false, error: 'bridge-server-not-found' })
+      return
+    }
+    const schema = z.object({
+      allowedTools: z.array(z.string().min(1).max(160)).max(200).nullable().optional(),
+      deniedTools: z.array(z.string().min(1).max(160)).max(200).optional(),
+      allowedEgressFields: z.array(z.string().min(1).max(160)).max(200).nullable().optional(),
+      egressMode: z.enum(['reject', 'strip']).optional(),
+      timeoutMs: z.number().int().min(1000).max(120_000).optional(),
+      maxCallsPerWindow: z.number().int().min(0).max(100_000).nullable().optional(),
+      windowMs: z.number().int().min(1000).max(86_400_000).optional(),
+      circuitBreaker: z
+        .object({
+          failureThreshold: z.number().int().min(1).max(20).optional(),
+          cooldownMs: z.number().int().min(1000).max(600_000).optional(),
+        })
+        .optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-bridge-policy' })
+      return
+    }
+    const policy = await bridgePolicyStore.setPolicy(srv.id, parsed.data)
+    sendRedactedJson(res, 200, { ok: true, policy })
+  })
+
+  app.post('/api/mcp-bridge/servers/:id/policy/evaluate', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const srv = await stores.bridge.get(req.params.id!)
+    if (!srv) {
+      sendRedactedJson(res, 404, { ok: false, error: 'bridge-server-not-found' })
+      return
+    }
+    const schema = z.object({
+      toolName: z.string().min(1).max(160),
+      arguments: z.record(z.string(), z.unknown()).default({}),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-bridge-policy-eval-request' })
+      return
+    }
+    const evaluation = await bridgePolicyStore.evaluateCall(
+      srv.id,
+      parsed.data.toolName,
+      parsed.data.arguments,
+      { dryRun: true },
+    )
+    sendRedactedJson(res, 200, { ok: true, evaluation })
+  })
+
+  app.post('/api/mcp-bridge/servers/:id/circuit/reset', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const srv = await stores.bridge.get(req.params.id!)
+    if (!srv) {
+      sendRedactedJson(res, 404, { ok: false, error: 'bridge-server-not-found' })
+      return
+    }
+    const circuit = bridgePolicyStore.resetCircuit(srv.id)
+    sendRedactedJson(res, 200, { ok: true, circuit })
+  })
+
   app.post('/api/mcp-bridge/servers/:id/call', requireScope('admin'), async (req, res) => {
     const schema = z.object({
       toolName: z.string().min(1).max(160),
@@ -9710,15 +9801,43 @@ export async function createMcpAioApp(
     const caller = (req as Request & { caller: AuthenticatedCaller }).caller
     const sessionId = parsed.data.sessionId?.trim() || `bridge_${newSessionId()}`
     const started = Date.now()
+    const decision = await bridgePolicyStore.evaluateCall(
+      req.params.id!,
+      parsed.data.toolName,
+      parsed.data.arguments,
+    )
+    if (!decision.allowed) {
+      stores.traces.record({
+        sessionId,
+        agent: caller.label,
+        tokenId: caller.tokenId ?? null,
+        kind: 'tool',
+        tool: `bridge:${req.params.id}:${parsed.data.toolName}`,
+        status: 'error',
+        durationMs: Date.now() - started,
+        args: JSON.stringify(parsed.data.arguments).slice(0, 500),
+        error: (decision.reason ?? decision.code).slice(0, 400),
+      })
+      await stores.traces.waitForPending()
+      sendRedactedJson(res, decision.statusCode, {
+        ok: false,
+        error: decision.reason,
+        code: decision.code,
+        degraded: decision.degraded,
+        blockedFields: decision.blockedFields,
+        circuitState: decision.circuitState,
+      })
+      return
+    }
     try {
-      const outcome = await stores.bridge.callTool(req.params.id!, parsed.data.toolName, parsed.data.arguments)
+      const outcome = await stores.bridge.callTool(req.params.id!, parsed.data.toolName, decision.sanitizedArgs)
       const durationMs = Date.now() - started
       const extraSecrets = await stores.secrets.rawValues().catch(() => [])
       const post = await stores.contextGuard.processAfterToolCall({
         sessionId,
         agent: caller.label,
         tool: `bridge:${outcome.serverName}:${outcome.toolName}`,
-        args: parsed.data.arguments,
+        args: decision.sanitizedArgs,
         readOnlyHint: false,
         result: {
           isError: outcome.isError,
@@ -9731,6 +9850,11 @@ export async function createMcpAioApp(
           .filter((c) => c.type === 'text' && typeof c.text === 'string')
           .map((c) => c.text!)
           .join('\n') || outcome.text
+      await bridgePolicyStore.recordOutcome(
+        req.params.id!,
+        !outcome.isError,
+        outcome.isError ? finalText.slice(0, 200) : null,
+      )
       const traceEvent = stores.traces.record({
         sessionId,
         agent: caller.label,
@@ -9739,7 +9863,7 @@ export async function createMcpAioApp(
         tool: `bridge:${outcome.serverName}:${outcome.toolName}`,
         status: outcome.isError ? 'error' : 'ok',
         durationMs,
-        args: JSON.stringify(parsed.data.arguments).slice(0, 500),
+        args: JSON.stringify(decision.sanitizedArgs).slice(0, 500),
         outputChars: finalText.length,
         tokens: Math.ceil(finalText.length / 4),
         ...(outcome.isError ? { error: finalText.slice(0, 400) } : {}),
@@ -9754,11 +9878,13 @@ export async function createMcpAioApp(
           sessionId,
           traceId: traceEvent.id,
           durationMs,
+          strippedEgressFields: decision.blockedFields,
         },
       })
     } catch (error) {
       const durationMs = Date.now() - started
       const errMsg = describeError(error)
+      await bridgePolicyStore.recordOutcome(req.params.id!, false, errMsg.slice(0, 200))
       stores.traces.record({
         sessionId,
         agent: caller.label,
@@ -9767,7 +9893,7 @@ export async function createMcpAioApp(
         tool: `bridge:${req.params.id}:${parsed.data.toolName}`,
         status: 'error',
         durationMs,
-        args: JSON.stringify(parsed.data.arguments).slice(0, 500),
+        args: JSON.stringify(decision.sanitizedArgs).slice(0, 500),
         error: errMsg.slice(0, 400),
       })
       await stores.traces.waitForPending()
