@@ -1097,6 +1097,68 @@ def skill_recommend(
         withheld=withheld, matched=len(ranked),
     )
 
+@server.tool()
+def verification_plan(commands: list[str], revision: str = "") -> dict:
+    """Build a structured verification checklist from project commands. No commands are executed and no shell is used. Each item starts pending."""
+    require(isinstance(commands, list) and 1 <= len(commands) <= 100, "Provide 1 to 100 checks.")
+    items = []
+    for index, command in enumerate(commands, 1):
+        require(isinstance(command, str) and 0 < len(command) <= 500, "Invalid check command.")
+        items.append({"id": f"check-{index}", "command": command, "status": "pending"})
+    rev = revision.strip() if isinstance(revision, str) else ""
+    if rev:
+        require(re.fullmatch(COMMIT, rev), "Revision must be 40 hex characters.")
+    _verification_plans[rev] = items
+    return {"revision": rev, "items": items}
+
+
+_verification_plans = {}
+
+
+@server.tool()
+def verification_report(revision: str, results: list[dict]) -> dict:
+    """Summarize verification results for a plan revision. Rejects evidence from another revision or unknown check ids."""
+    require(isinstance(revision, str) and re.fullmatch(COMMIT, revision.strip()), "Revision must be 40 hex characters.")
+    revision = revision.strip()
+    require(isinstance(results, list) and len(results) <= 1000, "Provide at most 1000 results.")
+    if revision not in _verification_plans:
+        raise ValueError("No verification plan for this revision.")
+    items = _verification_plans[revision]
+    known = {item["id"] for item in items}
+    passed = 0
+    failed = 0
+    skipped = 0
+    rejected = []
+    for result in results:
+        require(isinstance(result, dict), "Each result must be an object.")
+        rid = result.get("id")
+        status = result.get("status")
+        require(isinstance(rid, str) and rid, "Result id is required.")
+        require(status in ("passed", "failed", "skipped"), "Invalid result status.")
+        duration = result.get("duration")
+        if duration is not None:
+            require(type(duration) in (int, float) and duration >= 0, "Invalid duration.")
+        if rid not in known:
+            rejected.append(rid)
+            continue
+        if status == "passed":
+            passed += 1
+        elif status == "failed":
+            failed += 1
+        else:
+            skipped += 1
+    ok = failed == 0 and passed == len(items)
+    return {
+        "revision": revision,
+        "passed": passed,
+        "failed": failed,
+        "skipped": skipped,
+        "total": len(items),
+        "verificationPassed": ok,
+        "rejected": rejected,
+
+    }
+
 
 if __name__ == "__main__":
     server.run(transport="stdio")
