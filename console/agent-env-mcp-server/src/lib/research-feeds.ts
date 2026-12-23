@@ -1,15 +1,28 @@
 /**
  * Read-only web research, syndication feed and security intelligence adapter
- * (`web_fetch` `rss:`, `feed:`, `sitemap:`, `arxiv:`, `wiki:`, `cve:`, `osv:`
- * schemes and `GET /api/web/intel`).
+ * (`web_fetch` `rss:`, `feed:`, `sitemap:`, `arxiv:`, `wiki:`, `cve:`, `osv:`,
+ * `graphql:`, `openapi:` schemes and `GET /api/web/intel`).
  *
  * Every outbound HTTP call flows through `fetchGuarded` (SSRF pinned, size
  * capped, timeout bounded). Zero external npm dependencies.
  */
+import {
+  inspectGraphqlSchema,
+  inspectOpenApiSpec,
+  type GraphqlSchemaResult,
+  type OpenApiSpecResult,
+} from './api-schema-inspect.js'
 import { fetchGuarded, SsrfBlockedError, type SsrfOptions } from './ssrf.js'
 import { runWithSsrfLocalTest } from './ssrf-test-hook.js'
 
-export type WebIntelMode = 'rss_feed' | 'sitemap' | 'arxiv' | 'wikipedia' | 'osv_vuln'
+export type WebIntelMode =
+  | 'rss_feed'
+  | 'sitemap'
+  | 'arxiv'
+  | 'wikipedia'
+  | 'osv_vuln'
+  | 'graphql_schema'
+  | 'openapi_spec'
 
 export interface WebIntelOptions {
   timeoutMs: number
@@ -122,8 +135,10 @@ export type WebIntelResult =
   | ArxivSuccess
   | WikipediaSuccess
   | OsvVulnSuccess
+  | GraphqlSchemaResult
+  | OpenApiSpecResult
 
-const INTEL_PREFIX_RE = /^(rss|feed|sitemap|arxiv|wiki|cve|osv):/i
+const INTEL_PREFIX_RE = /^(rss|feed|sitemap|arxiv|wiki|cve|osv|graphql|openapi):/i
 const ARXIV_ID_RE = /^(\d{4}\.\d{4,5}(v\d+)?|[a-z-]+(\.[a-z-]+)?\/\d{7}(v\d+)?)$/i
 const VULN_ID_RE = /^[A-Za-z0-9_.-]{3,64}$/
 const MAX_FEED_BYTES = 2 * 1024 * 1024
@@ -520,7 +535,7 @@ export async function fetchWebIntel(target: string, options: WebIntelOptions): P
     return {
       ok: false,
       mode: 'unknown',
-      error: 'Unsupported web intel target. Use rss:, feed:, sitemap:, arxiv:, wiki:, cve: or osv:.',
+      error: 'Unsupported web intel target. Use rss:, feed:, sitemap:, arxiv:, wiki:, cve:, osv:, graphql: or openapi:.',
     }
   }
   const scheme = match[1]!.toLowerCase()
@@ -529,5 +544,7 @@ export async function fetchWebIntel(target: string, options: WebIntelOptions): P
   if (scheme === 'sitemap') return fetchSitemap(rest, options)
   if (scheme === 'arxiv') return fetchArxiv(rest, options)
   if (scheme === 'wiki') return fetchWikipedia(rest, options)
+  if (scheme === 'graphql') return inspectGraphqlSchema(rest, options)
+  if (scheme === 'openapi') return inspectOpenApiSpec(rest, options)
   return fetchOsvVuln(rest, options)
 }
