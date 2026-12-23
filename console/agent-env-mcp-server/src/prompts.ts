@@ -15,6 +15,38 @@ import type { SkillStore } from './store/skills.js'
 import type { TaskStore } from './store/tasks.js'
 import type { TraceStore } from './store/traces.js'
 
+// Only immutable argument schemas are shared. Handlers close over their own stores.
+const briefingArgs = z.object({
+  goal: z.string().max(1000).optional().describe('What you are about to work on'),
+  focus: z.string().max(200).optional().describe('Keyword to prioritise in memory search, e.g. "billing"'),
+})
+
+const templateArgs = z.object({
+  slug: z.string().min(1).max(64).describe('Prompt template slug, e.g. "code-review"'),
+  variables_json: z.string().max(4000).optional().describe('Optional JSON object of template variables'),
+})
+
+const orchestratorArgs = z.object({
+  projectId: z
+    .string()
+    .max(80)
+    .optional()
+    .describe('Target orchestrator project ID (defaults to latest active project)'),
+  agentId: z
+    .string()
+    .max(80)
+    .optional()
+    .describe('Your workstream agentId to highlight owned paths and dependencies'),
+})
+
+const reflectionArgs = z.object({
+  sessionId: z.string().max(80).optional().describe('Optional sessionId to focus trace analysis on'),
+})
+
+const goalArgs = z.object({
+  goalId: z.string().max(80).optional().describe('Target goal ID (defaults to highest-priority active goal)'),
+})
+
 /** Builds the opening context an agent would otherwise have to assemble by hand. */
 export function registerPrompts(
   server: McpServer,
@@ -39,10 +71,7 @@ export function registerPrompts(
       title: 'Session briefing',
       description:
         'Open a session with the environment laid out: roots, recent memories, available skills, workspace top level and the working rules. Optionally pass the goal so the briefing highlights relevant notes and skills.',
-      argsSchema: z.object({
-        goal: z.string().max(1000).optional().describe('What you are about to work on'),
-        focus: z.string().max(200).optional().describe('Keyword to prioritise in memory search, e.g. "billing"'),
-      }),
+      argsSchema: briefingArgs,
     },
     async (args) => {
       const memories = await memory.list({ activeOnly: true })
@@ -150,10 +179,7 @@ export function registerPrompts(
         title: 'Render saved MCP-AIO prompt template',
         description:
           'Render any reusable prompt template saved in Prompt Studio (e.g. code-review, bug-triage, architecture-audit, release-notes) by slug.',
-        argsSchema: z.object({
-          slug: z.string().min(1).max(64).describe('Prompt template slug, e.g. "code-review"'),
-          variables_json: z.string().max(4000).optional().describe('Optional JSON object of template variables'),
-        }),
+        argsSchema: templateArgs,
       },
       async (args) => {
         const record = await promptStore.get(args.slug)
@@ -189,18 +215,7 @@ export function registerPrompts(
         title: 'Multi-agent orchestrator coordination briefing',
         description:
           'Generate an authoritative coordination briefing with exclusive ownedPaths leases, read-only boundaries, active shared contracts, and handoff rules for a multi-agent project.',
-        argsSchema: z.object({
-          projectId: z
-            .string()
-            .max(80)
-            .optional()
-            .describe('Target orchestrator project ID (defaults to latest active project)'),
-          agentId: z
-            .string()
-            .max(80)
-            .optional()
-            .describe('Your workstream agentId to highlight owned paths and dependencies'),
-        }),
+        argsSchema: orchestratorArgs,
       },
       async (args) => {
         const projects = await orchestrator.listProjects()
@@ -262,9 +277,7 @@ export function registerPrompts(
       title: 'Evidence-based session post-mortem & skill evolution prompt',
       description:
         'Assemble recent execution trace errors, latency hotspots, and prior reflections to guide a root-cause post-mortem and concrete SKILL.md improvement.',
-      argsSchema: z.object({
-        sessionId: z.string().max(80).optional().describe('Optional sessionId to focus trace analysis on'),
-      }),
+      argsSchema: reflectionArgs,
     },
     async (args) => {
       const sessionId = args.sessionId?.trim() || undefined
@@ -320,9 +333,7 @@ export function registerPrompts(
         title: 'Live verified goal execution brief',
         description:
           'Verify a persistent goal against live workspace/memory/skill/task/eval state and generate a compact, actionable execution briefing with unmet criteria, context pack, and recommended next step.',
-        argsSchema: z.object({
-          goalId: z.string().max(80).optional().describe('Target goal ID (defaults to highest-priority active goal)'),
-        }),
+        argsSchema: goalArgs,
       },
       async (args) => {
         let goalId = args.goalId?.trim() || ''

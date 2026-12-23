@@ -5,14 +5,15 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
-### Install skills from any public git repository (R479 / 23 December 2026)
+### All-in-One Power Pack: web search, live docs lookup, MCP Registry discovery and 11-language symbol skeleton (23 December 2026)
 
-- `skill_browse` and `skill_import` accept `repo`: `owner/repo`, `owner/repo@skill`, a GitHub, GitLab, Codeberg or skills.sh page, or any public https git URL, with optional `ref` and `path`. `skill_import` with `all: true` installs every skill in the repository. No tool, group or profile is added.
-- An import now stores the whole skill folder (scripts, references, assets), not only `SKILL.md`. This also applies to the `github`, `git` and `skills.sh` sources and to the console import. Binary files are stored byte for byte. Symlinks and hidden files are not stored and are listed in `skippedFiles`. Limits: 200 files and 16 MiB per skill (`AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES`), 256 KiB per `SKILL.md`.
-- `skill_browse` with only `query` searches every configured skill source and returns ready `install` arguments. `skill_import` with only `name` lists the publishers to choose from and installs nothing.
-- Importing the same content again writes nothing (`unchanged`). A skill that differs from the repository is replaced only with `overwrite: true`; local files the repository does not have are kept and listed in `extraFiles`.
-- `skill_read` accepts `file` and returns one extra file of the skill; a binary file is returned as a data URL.
-- Repositories are read with git under the SSRF guard, with the address pinned and hooks, filters, credentials and symlinks off. Nothing is executed. Poisoning-scan findings are returned as `warnings`, and imported skills stay gate candidates. Private repositories are not supported.
+- Add a live-verified fallback in `lookupLibraryDocs()` (`console/agent-env-mcp-server/src/lib/docs-lookup.ts`): raise the document response cap from 3 MiB to 5 MiB and fall back to `/<pkg>/latest` + `homepage/llms.txt` + `unpkg.com/<pkg>@<version>/README.md` when a popular npm packument (such as `zod`) exceeds the cap.
+
+- Add three SSRF-guarded, keyless-capable modules with zero new npm dependencies and zero `tools/list` schema drift (392 tools in 52 groups at 0.1.75): `console/agent-env-mcp-server/src/lib/web-search.ts` (SearXNG, Brave, Tavily, Exa and DuckDuckGo HTML fallback), `console/agent-env-mcp-server/src/lib/docs-lookup.ts` (npm/PyPI/crates.io README & metadata plus `/llms.txt` URL resolution with Markdown section filtering and 10-minute cache) and `console/agent-env-mcp-server/src/lib/registry-discover.ts` (read-only official MCP Registry `/v0.1/servers` search returning suggested `mcp_bridge_add` arguments without auto-installing). Expose them both through `web_fetch` URI schemes (`search:<query>`, `docs:<spec>`, `mcp-registry:<query>` — inheriting `_untrustedContent` markers and HMAC provenance) and via authenticated console endpoints `GET /api/web/search`, `GET /api/docs/lookup` and `GET /api/mcp-bridge/discover`. Extend `AgentEfficiencyHubStore.extractSymbolSkeleton()` to extract symbols across 11 languages (TypeScript, JavaScript, Python, Go, Rust, Java, C#, Ruby, PHP, Shell and SQL). Added `console/tests/all-in-one-power-pack.test.ts`.
+
+### SQLite FTS5 RAG sidecar, configurable chunk limits, `approval.expired` and Slack/Discord webhook formatting (23 December 2026)
+
+- Add an optional built-in `node:sqlite` FTS5 sidecar (`${ragIndexFile}.fts.sqlite`, `unicode61 remove_diacritics 2`) in `console/agent-env-mcp-server/src/store/rag-fts.ts` integrated into `RagStore` with automatic signature-based rebuild and graceful fallback, without changing `tools/list` or tool counts (392 tools in 52 groups at 0.1.75). Add `AGENT_ENV_RAG_MAX_CHUNKS` (100–100,000) and `AGENT_ENV_RAG_MAX_BYTES` (1–256 MiB) env overrides when explicit `RagStoreOptions` caps are omitted. Add the `approval.expired` event to `EventStore`, `events-extension.ts` and `OobApprovalStore.decide()` carrying only triage metadata (`approvalId`, `tool`, `status`, `expiresAt`). Add deterministic Slack (`hooks.slack.com`) and Discord (`discord.com/api/webhooks/...`) payload formatting in `WebhookService` while keeping the standard payload unchanged for generic endpoints. Added `console/tests/rag-fts5-scale.test.ts`.
 
 ### OSV.dev vulnerability advisory checks in `package_verify` (23 December 2026)
 
@@ -21,6 +22,15 @@ Notable changes to the operator console in `console/`. The format follows
 ### Multi-workspace extra roots across files, docs, symbols, tests and RAG (23 December 2026)
 
 - Support configuring additional allowed workspace directories via `AGENT_ENV_EXTRA_ROOTS` (or `AGENT_ENV_ALLOWED_WORKSPACES`, comma- or path-delimiter-separated) and unify path resolution in `console/agent-env-mcp-server/src/lib/workspace-roots.ts` without changing `tools/list`, tool counts, groups, profiles or version (392 tools in 52 groups at 0.1.75). Propagate per-session `clientRoots` from `roots/list` alongside `config.extraWorkspaceRoots` into `fs_*`, `doc_to_markdown`, `archive_read`, `symbol_search`, `symbol_trace`, `code_impact`, `test_detect`, `test_run`, `test_rerun_failed` and `rag_index_workspace`, while keeping `sandbox` strictly confined to `config.sandboxDir` and rejecting traversal or paths outside allowed roots. `env_overview` now includes `roots.extraWorkspaceRoots`. Added `console/tests/multi-workspace.test.ts` covering root parsing, allowed cross-root reads/indexing, traversal/outside blocking, and `env_overview`.
+
+### Install skills from any public git repository (R479 / 23 December 2026)
+
+- `skill_browse` and `skill_import` accept `repo`: `owner/repo`, `owner/repo@skill`, a GitHub, GitLab, Codeberg or skills.sh page, or any public https git URL, with optional `ref` and `path`. `skill_import` with `all: true` installs every skill in the repository. No tool, group or profile is added.
+- An import now stores the whole skill folder (scripts, references, assets), not only `SKILL.md`. This also applies to the `github`, `git` and `skills.sh` sources and to the console import. Binary files are stored byte for byte. Symlinks and hidden files are not stored and are listed in `skippedFiles`. Limits: 200 files and 16 MiB per skill (`AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES`), 256 KiB per `SKILL.md`.
+- `skill_browse` with only `query` searches every configured skill source and returns ready `install` arguments. `skill_import` with only `name` lists the publishers to choose from and installs nothing.
+- Importing the same content again writes nothing (`unchanged`). A skill that differs from the repository is replaced only with `overwrite: true`; local files the repository does not have are kept and listed in `extraFiles`.
+- `skill_read` accepts `file` and returns one extra file of the skill; a binary file is returned as a data URL.
+- Repositories are read with git under the SSRF guard, with the address pinned and hooks, filters, credentials and symlinks off. Nothing is executed. Poisoning-scan findings are returned as `warnings`, and imported skills stay gate candidates. Private repositories are not supported.
 
 ### Full skill tree in standard MCP resources/list (R478 / 23 December 2026)
 

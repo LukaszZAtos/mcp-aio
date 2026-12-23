@@ -260,6 +260,7 @@ function sameSnapshot(a: BigIntStats, b: BigIntStats): boolean {
 
 export class TraceStore {
   private readonly filePath: string
+  private pendingBatch: TraceEvent[] | null = null
   private writeQueue: Promise<void> = Promise.resolve()
   private readonly cacheOptions: Required<TraceCacheOptions>
   private cache: TraceCache | null = null
@@ -313,11 +314,31 @@ export class TraceStore {
 
     // A read started before this append cannot satisfy a later request.
     this.loading = null
+    // Coalesce only events waiting for the same writer. Never delay a lone
+    // event or add to a batch once its flush has started.
+    if (this.pendingBatch && this.pendingBatch.length < 64) {
+      this.pendingBatch.push(event)
+      return event
+    }
+    const batch = [event]
+    this.pendingBatch = batch
     this.writeQueue = this.writeQueue
       .catch(() => {})
       .then(async () => {
+        if (this.pendingBatch === batch) this.pendingBatch = null
         await ensureDir(this.dir)
-        const line = `${JSON.stringify(event)}\n`
+        const valid: TraceEvent[] = []
+        let failure: Error | undefined
+        let line = ''
+        for (const entry of batch) {
+          try {
+            line += JSON.stringify(entry) + '\n'
+            valid.push(entry)
+          } catch {
+            failure = new Error('Trace event could not be serialized')
+          }
+        }
+        if (!valid.length) throw failure
         await withLock(join(this.dir, '.locks'), 'events', async () => {
           const cached = this.cache
           const before = cached ? await stat(this.filePath, { bigint: true }).catch(() => null) : null
@@ -330,15 +351,16 @@ export class TraceStore {
           const after = await stat(this.filePath, { bigint: true }).catch(() => null)
           if (!after || after.ino !== before.ino || after.dev !== before.dev ||
             after.size !== before.size + BigInt(Buffer.byteLength(line)) ||
-            cached.events.length + 1 > Math.min(this.cacheOptions.maxEntries, this.retention * 1.25) ||
+            cached.events.length + valid.length > Math.min(this.cacheOptions.maxEntries, this.retention * 1.25) ||
             after.size > Math.min(this.cacheOptions.maxBytes, this.cacheOptions.maxReadBytes)) {
             this.cache = null
             return
           }
-          cached.events.push(event)
+          cached.events.push(...valid)
           cached.file = after
           cached.loadedAt = Date.now()
         })
+        if (failure) throw failure
       })
 
     // record() is synchronous. Observe a background failure immediately,

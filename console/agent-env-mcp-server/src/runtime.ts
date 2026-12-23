@@ -3455,7 +3455,7 @@ export function buildMcpServerInstance(
   )
   registerSecretTools(server, stores.secrets, stores.traces, context, stores.config, stores.git)
   registerHttpTools(server, stores.secrets, stores.config)
-  registerWebTools(server, stores.config)
+  registerWebTools(server, stores.config, stores.secrets)
   registerWorkspaceTools(server, stores.config, {
     clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
     context,
