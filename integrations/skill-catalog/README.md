@@ -84,6 +84,9 @@ The stdio adapter exposes two tools inspired by [ECC](https://github.com/affaan-
 - `ecc_search(query="verification loop")` searches names under `skills/<folder>/SKILL.md` at a fixed public revision. The first call downloads the GitHub tree. Later pages and queries reuse that process-local index. No query text goes to GitHub. The page size defaults to 20 and is capped at 50. Use `nextOffset` until null. Empty results mean no matching name. An incomplete listing or network error fails the call. For large catalogs use this tool even when a general hub search has no matches.
 - Pass `repository`, a returned path and `ref` to `skill_bundle`. Review the cached files with `skill_inspect` before using any instructions. To update the index, review and change ECC_COMMIT in code, test pagination and known entries, then restart the adapter. A separately registered hub source has its own revision.
 - `skill_reliability(trials=[[true,false,true]], k=2)` computes two estimates for a single skill version. For each task, consider all equally likely draws of k distinct attempts from that row. Here all three pairs include a success (passAtK = 1), but only one pair has two successes (passAllK = 1/3). Average each metric equally across tasks. There must be 1–500 tasks with k–1000 boolean outcomes each and 1 ≤ k ≤ 100. Use comparable independent attempts per task. The tool does not run tasks, collect sessions or persist outcomes. Do not compare results across different evaluation sets or budgets.
+- `verification_plan(commands=["ruff check", "pytest", "npm run build"], revision="<40 hex>")` builds an ordered checklist (id, command, status `pending`) without executing commands or using a shell.
+- `verification_report(revision="<40 hex>", results=[{"id":"check-1","status":"passed","duration":1.2}])` summarizes passed/failed/skipped counts, decides whether verification passed, and lists rejected items. Evidence from a different revision or unknown check ids is rejected.
+
 
 ### Reviewing evidence
 
@@ -126,9 +129,11 @@ Preview is the default. It neither reads nor updates prior observations. For an 
 
 Retained records are scoped to one project, skill and revision. Replaying a run is idempotent. Conflicting repeats reject the entire batch. Submit 1–500 records per call. At 2,000 unique records across the process, new records are refused. Call `skill_learning_clear` with that exact project, skill and revision to forget its records. Closing the process forgets all observations. Client-side history is outside the adapter's control.
 
+
 ### Rollout plan
 
 1. **Available now.** Pinned discovery and offline scoring. Check all pages for unique paths and compare with the upstream manifest count. The first pin has 329 folders.
+
 2. **Available now.** Adapted [verification-loop](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/verification-loop/SKILL.md) into a structured checklist based on project commands. Distinguish skipped, failed and successful checks. Reject evidence from another revision. Keep execution behind the existing permission checks.
 3. **Paired comparison available.** Use the [evaluation framework](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/eval-harness/SKILL.md) to compare skill revisions on fixed tasks. Track both metrics, failure categories and cost. Include a deliberately broken skill as a negative control.
 4. **Session pilot available.** Adapted [project-scoped learning](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/continuous-learning-v2/SKILL.md) with explicit opt-in and review before any promotion. Project isolation and deletion are tested with synthetic observations. Hooks remain disabled.
@@ -172,3 +177,4 @@ The adapter ranks the pinned ECC folder names using exact phrases, normalized te
 Each result explains the match with catalog terms and phrase or intent flags. The default `unmeasured` means task relevance only. To screen an update, optionally pass `evidence` containing up to ten objects with `path`, `baselineRef`, `candidateRef` and `tasks`. Use the exact returned path and pinned candidate SHA. Each entry takes 1–50 paired tasks in the format of `skill_compare`. Keep the skill, evaluation suite and grader fixed. The adapter checks consistency of caller-supplied data and cannot independently authenticate the measurements.
 
 A single task with fewer successful attempts moves that match to `withheld` even if average performance rose. `successRateDelta` is the change in equally weighted passAtK at k=1. A value of 0.1 means ten percentage points. The report lists counts without evaluation task IDs. `no_observed_regression` describes only the submitted trials. The limit applies after withholding. No outcomes are persisted or inferred from prior sessions.
+
