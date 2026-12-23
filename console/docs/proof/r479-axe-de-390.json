@@ -1,8 +1,8 @@
 {
   "lang": "de",
   "width": 390,
-  "url": "http://127.0.0.1:42653/?lang=de",
-  "generatedAt": "2026-12-23T13:07:12.405Z",
+  "url": "http://127.0.0.1:45209/?lang=de",
+  "generatedAt": "2026-12-23T14:24:25.810Z",
   "browser": "Chromium headless shell (Playwright 1.56.1)",
   "axe": {
     "name": "axe-core",
@@ -529,7 +529,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"90\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 440ms;\">12.337</text>",
+          "html": "<text x=\"700\" y=\"90\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 440ms;\">12.635</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(4) > text[y=\"90\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -593,7 +593,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"148\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 530ms;\">20.995</text>",
+          "html": "<text x=\"700\" y=\"148\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 530ms;\">21.066</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(5) > text[y=\"148\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -657,7 +657,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"206\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 620ms;\">38.357</text>",
+          "html": "<text x=\"700\" y=\"206\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 620ms;\">38.428</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(6) > text[y=\"206\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -721,7 +721,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"264\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 710ms;\">88.856</text>",
+          "html": "<text x=\"700\" y=\"264\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 710ms;\">89.154</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(7) > text[y=\"264\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -785,7 +785,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"322\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 800ms;\">112.768</text>",
+          "html": "<text x=\"700\" y=\"322\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 800ms;\">112.839</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(8) > text[y=\"322\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -849,7 +849,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"380\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 890ms;\">196.841</text>",
+          "html": "<text x=\"700\" y=\"380\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 890ms;\">197.139</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(9) > text[y=\"380\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -913,6 +913,38 @@
           "all": [],
           "none": [],
           "impact": "serious",
+          "html": "<text x=\"700\" y=\"32\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 350ms;\">81,7 %</text>",
+          "target": [
+            ".mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 190\"][role=\"img\"] > g:nth-child(3) > text[y=\"32\"][x=\"700\"][text-anchor=\"end\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "23.3pt (31px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "3:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"selection-chart selection-chart-desc\" viewBox=\"0 0 720 190\" class=\"block h-auto w-full\">",
+                  "target": [
+                    ".mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 190\"][role=\"img\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
           "html": "<text x=\"0\" y=\"90\" fill=\"var(--color-fg)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\">top-3</text>",
           "target": [
             ".mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 190\"][role=\"img\"] > g:nth-child(4) > text[y=\"90\"][x=\"0\"][fill=\"var(--color-fg)\"]"
@@ -945,9 +977,73 @@
           "all": [],
           "none": [],
           "impact": "serious",
+          "html": "<text x=\"700\" y=\"90\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 440ms;\">95,0 %</text>",
+          "target": [
+            ".mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 190\"][role=\"img\"] > g:nth-child(4) > text[y=\"90\"][x=\"700\"][text-anchor=\"end\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "23.3pt (31px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "3:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"selection-chart selection-chart-desc\" viewBox=\"0 0 720 190\" class=\"block h-auto w-full\">",
+                  "target": [
+                    ".mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 190\"][role=\"img\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
           "html": "<text x=\"0\" y=\"148\" fill=\"var(--color-fg)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\">MRR</text>",
           "target": [
             ".mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 190\"][role=\"img\"] > g:nth-child(5) > text[y=\"148\"][x=\"0\"][fill=\"var(--color-fg)\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+        },
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "contrastRatio": 0,
+                "fontSize": "23.3pt (31px)",
+                "fontWeight": "normal",
+                "messageKey": "imgNode",
+                "expectedContrastRatio": "3:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<svg role=\"img\" aria-labelledby=\"selection-chart selection-chart-desc\" viewBox=\"0 0 720 190\" class=\"block h-auto w-full\">",
+                  "target": [
+                    ".mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 190\"][role=\"img\"]"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element's background color could not be determined because element contains an image node"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<text x=\"700\" y=\"148\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 530ms;\">0,880</text>",
+          "target": [
+            ".mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 190\"][role=\"img\"] > g:nth-child(5) > text[y=\"148\"][x=\"700\"][text-anchor=\"end\"]"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
         },
@@ -1034,9 +1130,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"min-w-0 flex-1 break-words t-body text-fg [overflow-wrap:anywhere]\">Evolution</span>",
+          "html": "<span class=\"min-w-0 flex-1 break-words t-body text-fg [overflow-wrap:anywhere]\">Automatisierungen</span>",
           "target": [
-            "details[data-tool-group=\"evolution\"] > .rounded-sm.list-none.\\[\\&\\:\\:-webkit-details-marker\\]\\:hidden > .flex-1.t-body.text-fg"
+            "details[data-tool-group=\"automations\"] > .rounded-sm.list-none.\\[\\&\\:\\:-webkit-details-marker\\]\\:hidden > .flex-1.t-body.\\[overflow-wrap\\:anywhere\\]"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
@@ -1059,9 +1155,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"shrink-0 t-mono tabular-nums text-brand-text\">15 Werkzeuge</span>",
+          "html": "<span class=\"shrink-0 t-mono tabular-nums text-brand-text\">7 Werkzeuge</span>",
           "target": [
-            "details[data-tool-group=\"evolution\"] > .rounded-sm.list-none.\\[\\&\\:\\:-webkit-details-marker\\]\\:hidden > .tabular-nums.shrink-0.text-brand-text"
+            "details[data-tool-group=\"automations\"] > .rounded-sm.list-none.\\[\\&\\:\\:-webkit-details-marker\\]\\:hidden > .tabular-nums.shrink-0.text-brand-text"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
@@ -3780,7 +3876,7 @@
   "testRunner": {
     "name": "axe"
   },
-  "timestamp": "2026-12-23T13:07:10.115Z",
+  "timestamp": "2026-12-23T14:24:24.096Z",
   "frames": [
     {
       "index": 1,
@@ -3797,7 +3893,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:10.372Z"
+      "timestamp": "2026-12-23T14:24:24.337Z"
     },
     {
       "index": 2,
@@ -3814,7 +3910,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:10.551Z"
+      "timestamp": "2026-12-23T14:24:24.460Z"
     },
     {
       "index": 3,
@@ -3831,7 +3927,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:10.776Z"
+      "timestamp": "2026-12-23T14:24:24.618Z"
     },
     {
       "index": 4,
@@ -3848,7 +3944,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:11.007Z"
+      "timestamp": "2026-12-23T14:24:24.802Z"
     },
     {
       "index": 5,
@@ -3865,7 +3961,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:11.206Z"
+      "timestamp": "2026-12-23T14:24:24.938Z"
     },
     {
       "index": 6,
@@ -3882,7 +3978,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:11.428Z"
+      "timestamp": "2026-12-23T14:24:25.099Z"
     },
     {
       "index": 7,
@@ -3899,7 +3995,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:11.698Z"
+      "timestamp": "2026-12-23T14:24:25.254Z"
     },
     {
       "index": 8,
@@ -3916,7 +4012,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:11.978Z"
+      "timestamp": "2026-12-23T14:24:25.410Z"
     },
     {
       "index": 9,
@@ -4035,7 +4131,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:12.173Z"
+      "timestamp": "2026-12-23T14:24:25.652Z"
     },
     {
       "index": 10,
@@ -4052,11 +4148,11 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:07:12.385Z"
+      "timestamp": "2026-12-23T14:24:25.788Z"
     }
   ],
   "summary": {
-    "elapsedMs": 27612,
+    "elapsedMs": 25502,
     "mainViolations": {
       "critical": 0,
       "serious": 0,
@@ -4087,7 +4183,7 @@
       "moderate": 0,
       "minor": 0,
       "total": 1,
-      "nodes": 138
+      "nodes": 141
     },
     "framesAudited": 10
   }

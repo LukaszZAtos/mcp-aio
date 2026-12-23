@@ -4,7 +4,7 @@ export const newFeaturesDe: NewFeaturesCopy = {
   eyebrow: 'Neu im Server',
   title: 'Suche, Arbeitsbereiche, Hinweise und Freigaben',
   sub: (version, tools, groups) =>
-    `Die Serveränderungen im Dezember bei v${version}: ein optionaler SQLite-FTS5-RAG-Sidecar, OSV.dev-Hinweise in package_verify, zusätzliche Arbeitsbereichswurzeln, approval.expired mit Slack-, Discord-, Telegram- und Teams-Webhook-Formatierung, der vollständige veröffentlichte Skill-Baum in resources/list, ein zweisprachiges Abnahmeset für Clients, eine Arbeitsbereichsprüfung in der Konsole, Websuche und Doku-Suche in web_fetch, schreibgeschützte externe Datenbanken, Bildmetadaten mit optionalem OCR und GitHub/GitLab-Abfragen. Die Oberfläche bleibt bei ${tools} Werkzeugen in ${groups} Gruppen.`,
+    `Die Serveränderungen im Dezember bei v${version}: ein optionaler SQLite-FTS5-RAG-Sidecar, OSV.dev-Hinweise in package_verify, zusätzliche Arbeitsbereichswurzeln, approval.expired mit Slack-, Discord-, Telegram- und Teams-Webhook-Formatierung, der vollständige veröffentlichte Skill-Baum in resources/list, ein zweisprachiges Abnahmeset für Clients, eine Arbeitsbereichsprüfung in der Konsole, Websuche und Doku-Suche in web_fetch, schreibgeschützte externe Datenbanken, Bildmetadaten mit optionalem OCR und GitHub/GitLab-Abfragen, Compiler-/Linter-Diagnostik, OpenDocument-/EPUB-/E-Mail-/Kalender-Konvertierung, Recherche-Feeds, einen schreibgeschützten Docker-/Compose-Inspektor und Skill-Import aus öffentlichen Git-Repositorys. Die Oberfläche bleibt bei ${tools} Werkzeugen in ${groups} Gruppen.`,
   demo: {
     title: 'Wie der FTS5-Sidecar eine Suche eingrenzt',
     queryLabel: 'Abfrage',
@@ -100,6 +100,41 @@ export const newFeaturesDe: NewFeaturesCopy = {
       revision: (hex) => `Senden Sie ?revision= mit einem vollständigen ${hex}-stelligen Hex-SHA, um den HEAD des Arbeitsbereichs mit einer erwarteten Revision zu vergleichen. Eine fehlerhafte Revision antwortet mit 400 und invalid-revision.`,
       note: 'Ein sichtbares Projekt wird geprüft, bevor Git gelesen wird; ein leerer Hub-Arbeitsbereich wirkt daher nie wie ein geprüftes Projekt.',
     },
+    diagnostics: {
+      title: 'Compiler- und Linter-Diagnostik über /api/code/diagnostics',
+      badge: 'diagnostics',
+      body: (f) =>
+        `Die Konsole führt jetzt schreibgeschützte Compiler- und Linter-Prüfungen in einer erlaubten Arbeitsbereichswurzel aus. Die automatische Erkennung nutzt Konfigurationsdateien und wählt ${f.tools} für ${f.languages}: tsc --noEmit, ruff oder pyright für Python, go vet ./... und cargo check --message-format=json. Befehle laufen ohne Shell mit ${f.timeout} Timeout und ${f.maxBytes} Ausgabepuffer; Ergebnisse werden nach Datei, Zeile und Spalte sortiert und auf ${f.maxItems} Einträge begrenzt. Der authentifizierte Endpunkt ${f.endpoint} mit Scope ${f.scope} nimmt ?path=. und ?tool=auto, hält Pfade im Wurzel-Resolver und liefert ok, tool, cwd, Zähler, truncated, diagnostics und note. Kein Werkzeug und kein Schema wurde geändert.`,
+      note: (tool, field) => `${tool} liefert jetzt ${field} aus der Konfigurationserkennung ohne Start eines Unterprozesses.`,
+    },
+    docs: {
+      title: 'OpenDocument-, EPUB-, EML- und ICS-Konvertierung sowie dokumentbewusstes RAG',
+      badge: 'doc_to_markdown',
+      body: (f) =>
+        `convertDocument und doc_to_markdown lesen jetzt sechs weitere Formate: ${f.converters}. OpenDocument deckt .odt, .ods und .odp ab; EPUB liest container.xml und den OPF-Spine bis ${f.chapters} Kapitel; EML verarbeitet Header, Multipart, Quoted-Printable, Base64 und HTML-Fallback; ICS parst gefaltete VEVENT- und VTODO-Zeilen nach RFC 5545. ODT-Tabellen, ODS-Blätter und CSV-Tabellen enden bei ${f.tableRows} Zeilen. rag_index_workspace konvertiert und indexiert jetzt ${f.formats}. Ein konvertiertes Dokument darf bis ${f.maxMiB} MiB groß sein, sein Markdown ist auf ${f.maxChars} Zeichen begrenzt; Textdateien behalten die Grenze von ${f.maxTextBytes} Bytes. Kein Werkzeug und kein Schema wurde geändert.`,
+      note: 'Unlesbare Dokumente und leere Konvertierungen werden beim RAG-Indexieren übersprungen und lassen den gesamten Arbeitsbereichslauf nicht scheitern.',
+    },
+    intel: {
+      title: 'Recherche-Feeds, Wikipedia und CVE-/OSV-Daten in web_fetch',
+      badge: 'web_fetch',
+      body: (f) =>
+        `web_fetch akzeptiert jetzt ${f.schemes}. rss: und feed: parsen RSS 2.0 und Atom mit CDATA- und Entity-Dekodierung, bis ${f.rssItems} Einträge. sitemap: liest urlset und sitemapindex, bis ${f.sitemapEntries} Einträge. arxiv: sucht per ID oder Abfrage und liefert bis ${f.arxivPapers} Arbeiten mit bis ${f.authors} Autoren und PDF-Links. wiki: liefert eine Wikipedia-REST-Zusammenfassung für Englisch oder <lang>/<title>, mit einem Auszug bis ${f.wikiChars} Zeichen. cve: und osv: liefern OSV.dev /v1/vulns/<id>-Details bis ${f.osvDetails} Zeichen, bis ${f.osvAliases} Aliase, ${f.osvAffected} affected-Einträge und ${f.osvRefs} Referenzen. Jeder Modus nutzt den SSRF-geschützten Fetch mit eigenen Byte-Grenzen: Feeds ${f.feedMiB} MiB, Sitemaps ${f.sitemapMiB} MiB, Wikipedia ${f.wikiKiB} KiB und OSV ${f.osvMiB} MiB. Der authentifizierte Endpunkt ${f.endpoint} nutzt den Scope ${f.scope}. Kein Werkzeug und kein Schema wurde geändert.`,
+      note: 'Ungültige Präfixe, IDs, Sprachcodes oder URLs liefern eine schlichte Fehlernotiz; nichts wird geraten.',
+    },
+    containers: {
+      title: 'Schreibgeschützte Docker- und Compose-Inspektion',
+      badge: 'app_list',
+      body: (f) =>
+        `app_list ergänzt jetzt ${f.appsListFields}. hostContainers kommt aus docker ps -a --no-trunc --format '{{json .}}' mit ${f.timeout} Timeout, schreibgeschützt, ohne Shell und auf ${f.maxContainers} Container begrenzt; jeder Eintrag hat eine ${f.idChars}-stellige ID, Name, Image, Status, Zustand, Ports, Erstellungszeit sowie Compose-Projekt- und -Service-Labels. composeFiles prüft die vier Wurzeldateien ${f.composeFiles} bis ${f.maxComposeKiB} KiB je Datei und meldet Dienste, Images, Ports sowie nur Umgebungsschlüssel, niemals Werte. Fehlt Docker, bleibt die Liste ohne Container verfügbar. Der authentifizierte Endpunkt ${f.endpoint} mit Scope ${f.scope} liefert engine, containers und composeFiles. ${f.testField} meldet außerdem die erkannten Diagnose-Toolchains, ohne einen Befehl zu starten. Kein Werkzeug und kein Schema wurde geändert.`,
+      note: 'Compose-Umgebungswerte werden nie zurückgegeben; gelesen werden nur Schlüsselnamen und deklarierte Ports.',
+    },
+    skillRepo: {
+      title: 'Skills aus jedem öffentlichen Git-Repository',
+      badge: 'skill_browse',
+      body: (f) =>
+        `skill_browse und skill_import akzeptieren repo: owner/repo, owner/repo@skill, eine GitHub-, GitLab-, Codeberg- oder skills.sh-Seite oder jede öffentliche https-Git-URL, mit optionalen ref und path; skill_import mit all: true installiert alle gefundenen Skills. Ein Import speichert den ganzen Skill-Ordner samt Skripten, Referenzen und Binärdateien und listet Symlinks und versteckte Dateien in skippedFiles. Grenzen sind ${f.maxFiles} Dateien und ${f.maxTotalMiB} MiB pro Skill über ${f.envTotal} sowie ${f.maxSkillKiB} KiB pro SKILL.md über ${f.envSkill}. Ein erneuter Import desselben Inhalts schreibt nichts (unchanged); anderer Inhalt braucht overwrite: true, und lokale Dateien, die das Repository nicht hat, bleiben in extraFiles gelistet. skill_read akzeptiert file und liefert Text oder eine Binär-Data-URL. Git läuft unter dem SSRF-Guard mit ${f.gitTimeout} Timeout, Hooks, Filter, Zugangsdaten und Symlinks aus; nichts wird ausgeführt, private Repositorys werden nicht unterstützt, Poisoning-Befunde kommen als warnings zurück und importierte Skills bleiben Gate-Kandidaten. Kein Werkzeug, keine Gruppe und kein Profil wurde hinzugefügt.`,
+      note: (tools) => `${tools}: ein fehlendes Repository, ein unbekannter Ref oder eine URL mit Zugangsdaten liefert einen lesbaren Fehler und speichert nichts.`,
+    },
   },
   statsTitle: 'Zahlen aus dem Serverquelltext',
   stats: {
@@ -119,6 +154,11 @@ export const newFeaturesDe: NewFeaturesCopy = {
     docsCache: 'Doku-Cache-TTL (Min.)',
     dbKinds: 'Arten schreibgeschützter Datenbankziele',
     symbolLanguages: 'Sprachen des Symbol-Skeletts',
+    diagTools: 'Werkzeuge der Compiler-/Linter-Diagnostik',
+    docFormats: 'Konvertierte und indexierte Dokumentformate',
+    intelModes: 'Recherche- und Feed-Modi in web_fetch',
+    containerCap: 'Gelesene Host-Container max',
+    skillRepoFiles: 'Dateien pro Repository-Skill max',
   },
   statsNote: (version) =>
     `Gelesen aus Serverquelltext, Schema und evaluations/v1 bei v${version} durch scripts/new-features-data.mjs. Kein Werkzeug wurde ergänzt und kein Schwellenwert geändert.`,

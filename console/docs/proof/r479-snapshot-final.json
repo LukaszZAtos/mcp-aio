@@ -1,0 +1,1854 @@
+{
+  "base": "after",
+  "capturedAt": "2026-12-23T14:20:51.314Z",
+  "langs": {
+    "en": {
+      "title": "MCP-AIO: the most complete working environment for an MCP agent",
+      "lang": "en",
+      "nav": [
+        {
+          "label": "Start in 2 min",
+          "href": "/#start"
+        },
+        {
+          "label": "Why it pays",
+          "href": "/#savings"
+        },
+        {
+          "label": "Catalogue",
+          "href": "/#tools"
+        },
+        {
+          "label": "Memory",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "New",
+          "href": "/#new-features"
+        },
+        {
+          "label": "Security",
+          "href": "/#security"
+        },
+        {
+          "label": "Console",
+          "href": "/#console"
+        },
+        {
+          "label": "Inside",
+          "href": "/#inside"
+        },
+        {
+          "label": "Proof",
+          "href": "/#proof"
+        },
+        {
+          "label": "Verified",
+          "href": "/#verified"
+        },
+        {
+          "label": "Install",
+          "href": "/#install"
+        },
+        {
+          "label": "Questions",
+          "href": "/#faq"
+        },
+        {
+          "label": "Auto-update",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "What's new",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 14,
+      "navNewIndex": 4,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "new-features",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 43,
+      "sectionsWithId": 42,
+      "busy": 42,
+      "overflow": 0,
+      "features": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 7692,
+        "text": "NEW IN THE SERVER Search, workspaces, advisories and approvals The December server changes at v0.1.75: an optional SQLite FTS5 RAG sidecar, OSV.dev advisories in package_verify, extra workspace roots, approval.expired with Slack, Discord, T",
+        "textChars": 18287,
+        "textSha": "1401153e1c5aabe9785768cd72823afc0b04ba3c464aa51e9927104a8c82cc9b",
+        "stats": {
+          "ftsTerms": {
+            "raw": "24",
+            "text": "24 FTS5 terms per sidecar query max"
+          },
+          "ftsCandidates": {
+            "raw": "400/1000",
+            "text": "400 / 1,000 Sidecar candidate chunk ids default / cap"
+          },
+          "ragChunksEnv": {
+            "raw": "100-100000",
+            "text": "100–100,000 RAG chunks env range (min–max)"
+          },
+          "ragBytesEnv": {
+            "raw": "1-256",
+            "text": "1–256 MiB RAG bytes env range (MiB)"
+          },
+          "osvBytes": {
+            "raw": "2",
+            "text": "2 MiB OSV response cap (MiB)"
+          },
+          "osvTimeout": {
+            "raw": "3000",
+            "text": "3,000 ms OSV timeout (ms)"
+          },
+          "osvAdvisories": {
+            "raw": "10",
+            "text": "10 Advisories per package max"
+          },
+          "rootTools": {
+            "raw": "16",
+            "text": "16 Tools using extra workspace roots"
+          },
+          "evalTasks": {
+            "raw": "60+6",
+            "text": "60 + 6 Eval tasks + denial probes"
+          },
+          "evalGate": {
+            "raw": "54/60+6/6",
+            "text": "54 / 60 · 6 / 6 Acceptance: tasks / denials"
+          },
+          "workspaceStates": {
+            "raw": "8",
+            "text": "8 Workspace diagnostic states"
+          },
+          "approvalFields": {
+            "raw": "4",
+            "text": "4 approval.expired fields"
+          },
+          "webProviders": {
+            "raw": "5",
+            "text": "5 Web search providers"
+          },
+          "docsCache": {
+            "raw": "10",
+            "text": "10 min Docs lookup cache TTL (min)"
+          },
+          "dbKinds": {
+            "raw": "4",
+            "text": "4 Read-only database target kinds"
+          },
+          "symbolLanguages": {
+            "raw": "11",
+            "text": "11 Symbol skeleton languages"
+          },
+          "diagTools": {
+            "raw": "5",
+            "text": "5 Compiler/linter diagnostics tools"
+          },
+          "docFormats": {
+            "raw": "10",
+            "text": "10 Document formats converted and indexed"
+          },
+          "intelModes": {
+            "raw": "5",
+            "text": "5 Research and feed modes in web_fetch"
+          },
+          "containerCap": {
+            "raw": "100",
+            "text": "100 Host containers read max"
+          },
+          "skillRepoFiles": {
+            "raw": "200",
+            "text": "200 Files per repository skill max"
+          }
+        },
+        "cards": [
+          "rag",
+          "osv",
+          "roots",
+          "events",
+          "forge",
+          "web",
+          "db",
+          "ocr",
+          "skills",
+          "evals",
+          "console",
+          "diagnostics",
+          "docs",
+          "intel",
+          "containers",
+          "skillRepo"
+        ],
+        "rootTools": [
+          "fs_list",
+          "fs_read",
+          "fs_write",
+          "fs_edit",
+          "fs_grep",
+          "fs_delete",
+          "repo_pack",
+          "doc_to_markdown",
+          "archive_read",
+          "symbol_search",
+          "symbol_trace",
+          "code_impact",
+          "test_detect",
+          "test_run",
+          "test_rerun_failed",
+          "rag_index_workspace"
+        ],
+        "states": [
+          "empty",
+          "unreadable",
+          "noRepo",
+          "noHead",
+          "gitError",
+          "detected",
+          "match",
+          "mismatch"
+        ],
+        "sources": [
+          "src/new-features.generated.json",
+          "scripts/new-features-data.mjs",
+          "console/agent-env-mcp-server/src/store/rag-fts.ts",
+          "console/agent-env-mcp-server/src/lib/package-verify.ts",
+          "console/agent-env-mcp-server/src/lib/workspace-roots.ts",
+          "console/agent-env-mcp-server/src/lib/events-extension.ts",
+          "console/agent-env-mcp-server/src/store/webhooks.ts",
+          "console/agent-env-mcp-server/src/lib/web-search.ts",
+          "console/agent-env-mcp-server/src/lib/docs-lookup.ts",
+          "console/agent-env-mcp-server/src/lib/registry-discover.ts",
+          "console/agent-env-mcp-server/src/lib/external-db.ts",
+          "console/agent-env-mcp-server/src/lib/image-ocr.ts",
+          "console/agent-env-mcp-server/src/lib/forge-api.ts",
+          "evaluations/v1/README.md",
+          "console/src/server/workspace-probe.ts",
+          "console/agent-env-mcp-server/src/lib/code-diagnostics.ts",
+          "console/agent-env-mcp-server/src/lib/document-convert.ts",
+          "console/agent-env-mcp-server/src/store/rag.ts",
+          "console/agent-env-mcp-server/src/lib/research-feeds.ts",
+          "console/agent-env-mcp-server/src/lib/container-inspect.ts",
+          "console/agent-env-mcp-server/src/sources/repo.ts"
+        ],
+        "demoClass": "new-demo-card min-w-0 rounded-[10px] border border-line-strong bg-panel p-3",
+        "facts": {
+          "diagnostics": "tsc ruff pyright go cargo /api/code/diagnostics traces:read 30,000 ms · 2 MiB 200 items test_detect · diagnosticsTools",
+          "docs": "pdf docx xlsx pptx odt ods odp epub eml ics 4 MiB · 120,000 chars 50 EPUB chapters 500 table rows",
+          "intel": "rss: feed: sitemap: arxiv: wiki: cve: osv: /api/web/intel traces:read 2 / 3 MiB · 512 KiB · 2 MiB",
+          "container": "docker-compose.yml docker-compose.yaml compose.yml compose.yaml /api/apps/containers traces:read 100 containers · 256 KiB test_detect · diagnosticsTools",
+          "skillRepo": "skill_browse skill_import skill_read AGENT_ENV_SKILL_IMPORT_MAX_BYTES AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES 200 files · 16 MiB · 256 KiB overwrite extraFiles skippedFiles unchanged"
+        },
+        "headings": [
+          "Search, workspaces, advisories and approvals",
+          "Numbers from the server code",
+          "Optional SQLite FTS5 sidecar for RAG",
+          "OSV.dev advisories in package_verify",
+          "More than one workspace root",
+          "approval.expired and chat webhooks",
+          "GitHub and GitLab lookups over web_fetch",
+          "Web search, docs lookup and MCP Registry discovery",
+          "Read-only external databases in db_*",
+          "Image metadata and optional OCR in doc_to_markdown",
+          "Full published skill tree in resources/list",
+          "Bilingual client acceptance set",
+          "Workspace check in the console",
+          "Compiler and linter diagnostics over /api/code/diagnostics",
+          "OpenDocument, EPUB, EML and ICS conversion plus document-aware RAG",
+          "Research feeds, Wikipedia and CVE/OSV intel in web_fetch",
+          "Read-only Docker and Compose inspection",
+          "Skills from any public Git repository"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r479-new-features-en-1440.png",
+        "bytes": 1402714
+      }
+    },
+    "pl": {
+      "title": "MCP-AIO: najpełniejsze środowisko pracy dla agenta MCP",
+      "lang": "pl",
+      "nav": [
+        {
+          "label": "Start w 2 min",
+          "href": "/#start"
+        },
+        {
+          "label": "Dlaczego się opłaca",
+          "href": "/#savings"
+        },
+        {
+          "label": "Katalog",
+          "href": "/#tools"
+        },
+        {
+          "label": "Pamięć",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Nowe",
+          "href": "/#new-features"
+        },
+        {
+          "label": "Bezpieczeństwo",
+          "href": "/#security"
+        },
+        {
+          "label": "Konsola",
+          "href": "/#console"
+        },
+        {
+          "label": "Wnętrze",
+          "href": "/#inside"
+        },
+        {
+          "label": "Dowody",
+          "href": "/#proof"
+        },
+        {
+          "label": "Zweryfikowane",
+          "href": "/#verified"
+        },
+        {
+          "label": "Instalacja",
+          "href": "/#install"
+        },
+        {
+          "label": "Pytania",
+          "href": "/#faq"
+        },
+        {
+          "label": "Automatyczne aktualizacje",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Nowości",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 14,
+      "navNewIndex": 4,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "new-features",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 43,
+      "sectionsWithId": 42,
+      "busy": 42,
+      "overflow": 0,
+      "features": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 8417,
+        "text": "NOWE W SERWERZE Szukanie, obszary robocze, ostrzeżenia i zatwierdzenia Grudniowe zmiany serwera w v0.1.75: opcjonalny sidecar SQLite FTS5 dla RAG, ostrzeżenia OSV.dev w package_verify, dodatkowe katalogi obszaru roboczego, approval.expired ",
+        "textChars": 19544,
+        "textSha": "c38cad545f3ab083db4d17f8944dd59b1c6ed07b3abb02dce23870abea232503",
+        "stats": {
+          "ftsTerms": {
+            "raw": "24",
+            "text": "24 Terminy FTS5 na zapytanie do sidecara, maks."
+          },
+          "ftsCandidates": {
+            "raw": "400/1000",
+            "text": "400 / 1 000 Identyfikatory fragmentów-kandydatów: domyślnie / limit"
+          },
+          "ragChunksEnv": {
+            "raw": "100-100000",
+            "text": "100–100 000 Zakres env fragmentów RAG (min–maks.)"
+          },
+          "ragBytesEnv": {
+            "raw": "1-256",
+            "text": "1–256 MiB Zakres env bajtów RAG (MiB)"
+          },
+          "osvBytes": {
+            "raw": "2",
+            "text": "2 MiB Limit odpowiedzi OSV (MiB)"
+          },
+          "osvTimeout": {
+            "raw": "3000",
+            "text": "3 000 ms Limit czasu OSV (ms)"
+          },
+          "osvAdvisories": {
+            "raw": "10",
+            "text": "10 Ostrzeżeń na pakiet, maks."
+          },
+          "rootTools": {
+            "raw": "16",
+            "text": "16 Narzędzia z dodatkowymi katalogami"
+          },
+          "evalTasks": {
+            "raw": "60+6",
+            "text": "60 + 6 Zadania eval + próby odmowy"
+          },
+          "evalGate": {
+            "raw": "54/60+6/6",
+            "text": "54 / 60 · 6 / 6 Akceptacja: zadania / odmowy"
+          },
+          "workspaceStates": {
+            "raw": "8",
+            "text": "8 Stany diagnostyki obszaru roboczego"
+          },
+          "approvalFields": {
+            "raw": "4",
+            "text": "4 Pola approval.expired"
+          },
+          "webProviders": {
+            "raw": "5",
+            "text": "5 Dostawcy wyszukiwania w sieci"
+          },
+          "docsCache": {
+            "raw": "10",
+            "text": "10 min Czas pamięci podręcznej dokumentacji (min)"
+          },
+          "dbKinds": {
+            "raw": "4",
+            "text": "4 Rodzaje zewnętrznych baz tylko do odczytu"
+          },
+          "symbolLanguages": {
+            "raw": "11",
+            "text": "11 Języki szkieletu symboli"
+          },
+          "diagTools": {
+            "raw": "5",
+            "text": "5 Narzędzia diagnostyki kompilatorów i linterów"
+          },
+          "docFormats": {
+            "raw": "10",
+            "text": "10 Formaty dokumentów konwertowane i indeksowane"
+          },
+          "intelModes": {
+            "raw": "5",
+            "text": "5 Tryby kanałów badawczych w web_fetch"
+          },
+          "containerCap": {
+            "raw": "100",
+            "text": "100 Maks. liczba kontenerów hosta"
+          },
+          "skillRepoFiles": {
+            "raw": "200",
+            "text": "200 Maks. plików na umiejętność z repozytorium"
+          }
+        },
+        "cards": [
+          "rag",
+          "osv",
+          "roots",
+          "events",
+          "forge",
+          "web",
+          "db",
+          "ocr",
+          "skills",
+          "evals",
+          "console",
+          "diagnostics",
+          "docs",
+          "intel",
+          "containers",
+          "skillRepo"
+        ],
+        "rootTools": [
+          "fs_list",
+          "fs_read",
+          "fs_write",
+          "fs_edit",
+          "fs_grep",
+          "fs_delete",
+          "repo_pack",
+          "doc_to_markdown",
+          "archive_read",
+          "symbol_search",
+          "symbol_trace",
+          "code_impact",
+          "test_detect",
+          "test_run",
+          "test_rerun_failed",
+          "rag_index_workspace"
+        ],
+        "states": [
+          "empty",
+          "unreadable",
+          "noRepo",
+          "noHead",
+          "gitError",
+          "detected",
+          "match",
+          "mismatch"
+        ],
+        "sources": [
+          "src/new-features.generated.json",
+          "scripts/new-features-data.mjs",
+          "console/agent-env-mcp-server/src/store/rag-fts.ts",
+          "console/agent-env-mcp-server/src/lib/package-verify.ts",
+          "console/agent-env-mcp-server/src/lib/workspace-roots.ts",
+          "console/agent-env-mcp-server/src/lib/events-extension.ts",
+          "console/agent-env-mcp-server/src/store/webhooks.ts",
+          "console/agent-env-mcp-server/src/lib/web-search.ts",
+          "console/agent-env-mcp-server/src/lib/docs-lookup.ts",
+          "console/agent-env-mcp-server/src/lib/registry-discover.ts",
+          "console/agent-env-mcp-server/src/lib/external-db.ts",
+          "console/agent-env-mcp-server/src/lib/image-ocr.ts",
+          "console/agent-env-mcp-server/src/lib/forge-api.ts",
+          "evaluations/v1/README.md",
+          "console/src/server/workspace-probe.ts",
+          "console/agent-env-mcp-server/src/lib/code-diagnostics.ts",
+          "console/agent-env-mcp-server/src/lib/document-convert.ts",
+          "console/agent-env-mcp-server/src/store/rag.ts",
+          "console/agent-env-mcp-server/src/lib/research-feeds.ts",
+          "console/agent-env-mcp-server/src/lib/container-inspect.ts",
+          "console/agent-env-mcp-server/src/sources/repo.ts"
+        ],
+        "demoClass": "new-demo-card min-w-0 rounded-[10px] border border-line-strong bg-panel p-3",
+        "facts": {
+          "diagnostics": "tsc ruff pyright go cargo /api/code/diagnostics traces:read 30 000 ms · 2 MiB 200 items test_detect · diagnosticsTools",
+          "docs": "pdf docx xlsx pptx odt ods odp epub eml ics 4 MiB · 120 000 chars 50 EPUB chapters 500 table rows",
+          "intel": "rss: feed: sitemap: arxiv: wiki: cve: osv: /api/web/intel traces:read 2 / 3 MiB · 512 KiB · 2 MiB",
+          "container": "docker-compose.yml docker-compose.yaml compose.yml compose.yaml /api/apps/containers traces:read 100 containers · 256 KiB test_detect · diagnosticsTools",
+          "skillRepo": "skill_browse skill_import skill_read AGENT_ENV_SKILL_IMPORT_MAX_BYTES AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES 200 files · 16 MiB · 256 KiB overwrite extraFiles skippedFiles unchanged"
+        },
+        "headings": [
+          "Szukanie, obszary robocze, ostrzeżenia i zatwierdzenia",
+          "Liczby z kodu serwera",
+          "Opcjonalny sidecar SQLite FTS5 dla RAG",
+          "Ostrzeżenia OSV.dev w package_verify",
+          "Więcej niż jeden katalog obszaru roboczego",
+          "approval.expired i webhooki czatów",
+          "Odczyt GitHub i GitLab przez web_fetch",
+          "Wyszukiwanie w sieci, dokumentacji i rejestrze MCP",
+          "Zewnętrzne bazy tylko do odczytu w db_*",
+          "Metadane obrazów i opcjonalny OCR w doc_to_markdown",
+          "Pełne drzewo opublikowanych umiejętności w resources/list",
+          "Dwujęzyczny zestaw akceptacyjny klientów",
+          "Sprawdzenie obszaru roboczego w konsoli",
+          "Diagnostyka kompilatorów i linterów przez /api/code/diagnostics",
+          "Konwersja OpenDocument, EPUB, EML i ICS oraz RAG świadomy dokumentów",
+          "Kanały badawcze, Wikipedia i dane CVE/OSV w web_fetch",
+          "Inspekcja Docker i Compose tylko do odczytu",
+          "Umiejętności z dowolnego publicznego repozytorium Git"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r479-new-features-pl-1440.png",
+        "bytes": 1653514
+      }
+    },
+    "de": {
+      "title": "MCP-AIO: die vollständigste Arbeitsumgebung für einen MCP-Agenten",
+      "lang": "de",
+      "nav": [
+        {
+          "label": "Start in 2 Min",
+          "href": "/#start"
+        },
+        {
+          "label": "Vorteile",
+          "href": "/#savings"
+        },
+        {
+          "label": "Katalog",
+          "href": "/#tools"
+        },
+        {
+          "label": "Gedächtnis",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Neu",
+          "href": "/#new-features"
+        },
+        {
+          "label": "Sicherheit",
+          "href": "/#security"
+        },
+        {
+          "label": "Konsole",
+          "href": "/#console"
+        },
+        {
+          "label": "Einblick",
+          "href": "/#inside"
+        },
+        {
+          "label": "Nachweis",
+          "href": "/#proof"
+        },
+        {
+          "label": "Verifiziert",
+          "href": "/#verified"
+        },
+        {
+          "label": "Installation",
+          "href": "/#install"
+        },
+        {
+          "label": "Fragen",
+          "href": "/#faq"
+        },
+        {
+          "label": "Automatische Updates",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Neues",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 14,
+      "navNewIndex": 4,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "new-features",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 43,
+      "sectionsWithId": 42,
+      "busy": 42,
+      "overflow": 0,
+      "features": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 8461,
+        "text": "NEU IM SERVER Suche, Arbeitsbereiche, Hinweise und Freigaben Die Serveränderungen im Dezember bei v0.1.75: ein optionaler SQLite-FTS5-RAG-Sidecar, OSV.dev-Hinweise in package_verify, zusätzliche Arbeitsbereichswurzeln, approval.expired mit ",
+        "textChars": 19932,
+        "textSha": "cf79462eb65f9366d3df509007901dda4bdc6d4b1f50d4d2b8e0fccd1f098a3e",
+        "stats": {
+          "ftsTerms": {
+            "raw": "24",
+            "text": "24 FTS5-Begriffe pro Sidecar-Abfrage max"
+          },
+          "ftsCandidates": {
+            "raw": "400/1000",
+            "text": "400 / 1.000 Sidecar-Kandidaten-Chunk-IDs Standard / Grenze"
+          },
+          "ragChunksEnv": {
+            "raw": "100-100000",
+            "text": "100–100.000 RAG-Chunks-Env-Bereich (min–max)"
+          },
+          "ragBytesEnv": {
+            "raw": "1-256",
+            "text": "1–256 MiB RAG-Bytes-Env-Bereich (MiB)"
+          },
+          "osvBytes": {
+            "raw": "2",
+            "text": "2 MiB OSV-Antwortgrenze (MiB)"
+          },
+          "osvTimeout": {
+            "raw": "3000",
+            "text": "3.000 ms OSV-Timeout (ms)"
+          },
+          "osvAdvisories": {
+            "raw": "10",
+            "text": "10 Hinweise pro Paket max"
+          },
+          "rootTools": {
+            "raw": "16",
+            "text": "16 Werkzeuge mit zusätzlichen Arbeitsbereichswurzeln"
+          },
+          "evalTasks": {
+            "raw": "60+6",
+            "text": "60 + 6 Eval-Aufgaben + Ablehnungsproben"
+          },
+          "evalGate": {
+            "raw": "54/60+6/6",
+            "text": "54 / 60 · 6 / 6 Abnahme: Aufgaben / Ablehnungen"
+          },
+          "workspaceStates": {
+            "raw": "8",
+            "text": "8 Zustände der Arbeitsbereichsdiagnose"
+          },
+          "approvalFields": {
+            "raw": "4",
+            "text": "4 approval.expired-Felder"
+          },
+          "webProviders": {
+            "raw": "5",
+            "text": "5 Websuche-Anbieter"
+          },
+          "docsCache": {
+            "raw": "10",
+            "text": "10 min Doku-Cache-TTL (Min.)"
+          },
+          "dbKinds": {
+            "raw": "4",
+            "text": "4 Arten schreibgeschützter Datenbankziele"
+          },
+          "symbolLanguages": {
+            "raw": "11",
+            "text": "11 Sprachen des Symbol-Skeletts"
+          },
+          "diagTools": {
+            "raw": "5",
+            "text": "5 Werkzeuge der Compiler-/Linter-Diagnostik"
+          },
+          "docFormats": {
+            "raw": "10",
+            "text": "10 Konvertierte und indexierte Dokumentformate"
+          },
+          "intelModes": {
+            "raw": "5",
+            "text": "5 Recherche- und Feed-Modi in web_fetch"
+          },
+          "containerCap": {
+            "raw": "100",
+            "text": "100 Gelesene Host-Container max"
+          },
+          "skillRepoFiles": {
+            "raw": "200",
+            "text": "200 Dateien pro Repository-Skill max"
+          }
+        },
+        "cards": [
+          "rag",
+          "osv",
+          "roots",
+          "events",
+          "forge",
+          "web",
+          "db",
+          "ocr",
+          "skills",
+          "evals",
+          "console",
+          "diagnostics",
+          "docs",
+          "intel",
+          "containers",
+          "skillRepo"
+        ],
+        "rootTools": [
+          "fs_list",
+          "fs_read",
+          "fs_write",
+          "fs_edit",
+          "fs_grep",
+          "fs_delete",
+          "repo_pack",
+          "doc_to_markdown",
+          "archive_read",
+          "symbol_search",
+          "symbol_trace",
+          "code_impact",
+          "test_detect",
+          "test_run",
+          "test_rerun_failed",
+          "rag_index_workspace"
+        ],
+        "states": [
+          "empty",
+          "unreadable",
+          "noRepo",
+          "noHead",
+          "gitError",
+          "detected",
+          "match",
+          "mismatch"
+        ],
+        "sources": [
+          "src/new-features.generated.json",
+          "scripts/new-features-data.mjs",
+          "console/agent-env-mcp-server/src/store/rag-fts.ts",
+          "console/agent-env-mcp-server/src/lib/package-verify.ts",
+          "console/agent-env-mcp-server/src/lib/workspace-roots.ts",
+          "console/agent-env-mcp-server/src/lib/events-extension.ts",
+          "console/agent-env-mcp-server/src/store/webhooks.ts",
+          "console/agent-env-mcp-server/src/lib/web-search.ts",
+          "console/agent-env-mcp-server/src/lib/docs-lookup.ts",
+          "console/agent-env-mcp-server/src/lib/registry-discover.ts",
+          "console/agent-env-mcp-server/src/lib/external-db.ts",
+          "console/agent-env-mcp-server/src/lib/image-ocr.ts",
+          "console/agent-env-mcp-server/src/lib/forge-api.ts",
+          "evaluations/v1/README.md",
+          "console/src/server/workspace-probe.ts",
+          "console/agent-env-mcp-server/src/lib/code-diagnostics.ts",
+          "console/agent-env-mcp-server/src/lib/document-convert.ts",
+          "console/agent-env-mcp-server/src/store/rag.ts",
+          "console/agent-env-mcp-server/src/lib/research-feeds.ts",
+          "console/agent-env-mcp-server/src/lib/container-inspect.ts",
+          "console/agent-env-mcp-server/src/sources/repo.ts"
+        ],
+        "demoClass": "new-demo-card min-w-0 rounded-[10px] border border-line-strong bg-panel p-3",
+        "facts": {
+          "diagnostics": "tsc ruff pyright go cargo /api/code/diagnostics traces:read 30.000 ms · 2 MiB 200 items test_detect · diagnosticsTools",
+          "docs": "pdf docx xlsx pptx odt ods odp epub eml ics 4 MiB · 120.000 chars 50 EPUB chapters 500 table rows",
+          "intel": "rss: feed: sitemap: arxiv: wiki: cve: osv: /api/web/intel traces:read 2 / 3 MiB · 512 KiB · 2 MiB",
+          "container": "docker-compose.yml docker-compose.yaml compose.yml compose.yaml /api/apps/containers traces:read 100 containers · 256 KiB test_detect · diagnosticsTools",
+          "skillRepo": "skill_browse skill_import skill_read AGENT_ENV_SKILL_IMPORT_MAX_BYTES AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES 200 files · 16 MiB · 256 KiB overwrite extraFiles skippedFiles unchanged"
+        },
+        "headings": [
+          "Suche, Arbeitsbereiche, Hinweise und Freigaben",
+          "Zahlen aus dem Serverquelltext",
+          "Optionaler SQLite-FTS5-Sidecar für RAG",
+          "OSV.dev-Hinweise in package_verify",
+          "Mehr als eine Arbeitsbereichswurzel",
+          "approval.expired und Chat-Webhooks",
+          "GitHub- und GitLab-Abfragen über web_fetch",
+          "Websuche, Doku-Suche und MCP-Registry-Suche",
+          "Schreibgeschützte externe Datenbanken in db_*",
+          "Bildmetadaten und optionales OCR in doc_to_markdown",
+          "Vollständiger veröffentlichter Skill-Baum in resources/list",
+          "Zweisprachiges Abnahmeset für Clients",
+          "Arbeitsbereichsprüfung in der Konsole",
+          "Compiler- und Linter-Diagnostik über /api/code/diagnostics",
+          "OpenDocument-, EPUB-, EML- und ICS-Konvertierung sowie dokumentbewusstes RAG",
+          "Recherche-Feeds, Wikipedia und CVE-/OSV-Daten in web_fetch",
+          "Schreibgeschützte Docker- und Compose-Inspektion",
+          "Skills aus jedem öffentlichen Git-Repository"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r479-new-features-de-1440.png",
+        "bytes": 1620642
+      }
+    },
+    "es": {
+      "title": "MCP-AIO: el entorno de trabajo más completo para un agente MCP",
+      "lang": "es",
+      "nav": [
+        {
+          "label": "Inicio en 2 min",
+          "href": "/#start"
+        },
+        {
+          "label": "Por qué compensa",
+          "href": "/#savings"
+        },
+        {
+          "label": "Catálogo",
+          "href": "/#tools"
+        },
+        {
+          "label": "Memoria",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Nuevo",
+          "href": "/#new-features"
+        },
+        {
+          "label": "Seguridad",
+          "href": "/#security"
+        },
+        {
+          "label": "Consola",
+          "href": "/#console"
+        },
+        {
+          "label": "Interior",
+          "href": "/#inside"
+        },
+        {
+          "label": "Pruebas",
+          "href": "/#proof"
+        },
+        {
+          "label": "Verificado",
+          "href": "/#verified"
+        },
+        {
+          "label": "Instalar",
+          "href": "/#install"
+        },
+        {
+          "label": "Preguntas",
+          "href": "/#faq"
+        },
+        {
+          "label": "Actualización automática",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Novedades",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 14,
+      "navNewIndex": 4,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "new-features",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 43,
+      "sectionsWithId": 42,
+      "busy": 42,
+      "overflow": 0,
+      "features": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 8408,
+        "text": "NUEVO EN EL SERVIDOR Búsqueda, áreas de trabajo, avisos y aprobaciones Los cambios de servidor de diciembre en v0.1.75: un sidecar opcional SQLite FTS5 para RAG, avisos de OSV.dev en package_verify, raíces de espacio de trabajo adicionales,",
+        "textChars": 20317,
+        "textSha": "921a7f1c2b7f1d59d1b755d0e6ddbbb6f40ea48de095387d4eb68c0bbc90ef23",
+        "stats": {
+          "ftsTerms": {
+            "raw": "24",
+            "text": "24 Términos FTS5 por consulta al sidecar, máx."
+          },
+          "ftsCandidates": {
+            "raw": "400/1000",
+            "text": "400 / 1.000 Ids de fragmentos candidatos: por defecto / tope"
+          },
+          "ragChunksEnv": {
+            "raw": "100-100000",
+            "text": "100–100.000 Rango de entorno de fragmentos RAG (mín–máx)"
+          },
+          "ragBytesEnv": {
+            "raw": "1-256",
+            "text": "1–256 MiB Rango de entorno de bytes RAG (MiB)"
+          },
+          "osvBytes": {
+            "raw": "2",
+            "text": "2 MiB Límite de respuesta OSV (MiB)"
+          },
+          "osvTimeout": {
+            "raw": "3000",
+            "text": "3.000 ms Tiempo de espera OSV (ms)"
+          },
+          "osvAdvisories": {
+            "raw": "10",
+            "text": "10 Avisos por paquete, máx."
+          },
+          "rootTools": {
+            "raw": "16",
+            "text": "16 Herramientas con raíces adicionales"
+          },
+          "evalTasks": {
+            "raw": "60+6",
+            "text": "60 + 6 Tareas de evaluación + pruebas de denegación"
+          },
+          "evalGate": {
+            "raw": "54/60+6/6",
+            "text": "54 / 60 · 6 / 6 Aceptación: tareas / denegaciones"
+          },
+          "workspaceStates": {
+            "raw": "8",
+            "text": "8 Estados de diagnóstico del área de trabajo"
+          },
+          "approvalFields": {
+            "raw": "4",
+            "text": "4 Campos de approval.expired"
+          },
+          "webProviders": {
+            "raw": "5",
+            "text": "5 Proveedores de búsqueda web"
+          },
+          "docsCache": {
+            "raw": "10",
+            "text": "10 min TTL de caché de documentación (min)"
+          },
+          "dbKinds": {
+            "raw": "4",
+            "text": "4 Tipos de destino de base de datos de solo lectura"
+          },
+          "symbolLanguages": {
+            "raw": "11",
+            "text": "11 Lenguajes del esqueleto de símbolos"
+          },
+          "diagTools": {
+            "raw": "5",
+            "text": "5 Herramientas de diagnóstico de compiladores y linters"
+          },
+          "docFormats": {
+            "raw": "10",
+            "text": "10 Formatos de documento convertidos e indexados"
+          },
+          "intelModes": {
+            "raw": "5",
+            "text": "5 Modos de investigación y canales en web_fetch"
+          },
+          "containerCap": {
+            "raw": "100",
+            "text": "100 Contenedores de host leídos, máx."
+          },
+          "skillRepoFiles": {
+            "raw": "200",
+            "text": "200 Archivos por skill de repositorio, máx."
+          }
+        },
+        "cards": [
+          "rag",
+          "osv",
+          "roots",
+          "events",
+          "forge",
+          "web",
+          "db",
+          "ocr",
+          "skills",
+          "evals",
+          "console",
+          "diagnostics",
+          "docs",
+          "intel",
+          "containers",
+          "skillRepo"
+        ],
+        "rootTools": [
+          "fs_list",
+          "fs_read",
+          "fs_write",
+          "fs_edit",
+          "fs_grep",
+          "fs_delete",
+          "repo_pack",
+          "doc_to_markdown",
+          "archive_read",
+          "symbol_search",
+          "symbol_trace",
+          "code_impact",
+          "test_detect",
+          "test_run",
+          "test_rerun_failed",
+          "rag_index_workspace"
+        ],
+        "states": [
+          "empty",
+          "unreadable",
+          "noRepo",
+          "noHead",
+          "gitError",
+          "detected",
+          "match",
+          "mismatch"
+        ],
+        "sources": [
+          "src/new-features.generated.json",
+          "scripts/new-features-data.mjs",
+          "console/agent-env-mcp-server/src/store/rag-fts.ts",
+          "console/agent-env-mcp-server/src/lib/package-verify.ts",
+          "console/agent-env-mcp-server/src/lib/workspace-roots.ts",
+          "console/agent-env-mcp-server/src/lib/events-extension.ts",
+          "console/agent-env-mcp-server/src/store/webhooks.ts",
+          "console/agent-env-mcp-server/src/lib/web-search.ts",
+          "console/agent-env-mcp-server/src/lib/docs-lookup.ts",
+          "console/agent-env-mcp-server/src/lib/registry-discover.ts",
+          "console/agent-env-mcp-server/src/lib/external-db.ts",
+          "console/agent-env-mcp-server/src/lib/image-ocr.ts",
+          "console/agent-env-mcp-server/src/lib/forge-api.ts",
+          "evaluations/v1/README.md",
+          "console/src/server/workspace-probe.ts",
+          "console/agent-env-mcp-server/src/lib/code-diagnostics.ts",
+          "console/agent-env-mcp-server/src/lib/document-convert.ts",
+          "console/agent-env-mcp-server/src/store/rag.ts",
+          "console/agent-env-mcp-server/src/lib/research-feeds.ts",
+          "console/agent-env-mcp-server/src/lib/container-inspect.ts",
+          "console/agent-env-mcp-server/src/sources/repo.ts"
+        ],
+        "demoClass": "new-demo-card min-w-0 rounded-[10px] border border-line-strong bg-panel p-3",
+        "facts": {
+          "diagnostics": "tsc ruff pyright go cargo /api/code/diagnostics traces:read 30.000 ms · 2 MiB 200 items test_detect · diagnosticsTools",
+          "docs": "pdf docx xlsx pptx odt ods odp epub eml ics 4 MiB · 120.000 chars 50 EPUB chapters 500 table rows",
+          "intel": "rss: feed: sitemap: arxiv: wiki: cve: osv: /api/web/intel traces:read 2 / 3 MiB · 512 KiB · 2 MiB",
+          "container": "docker-compose.yml docker-compose.yaml compose.yml compose.yaml /api/apps/containers traces:read 100 containers · 256 KiB test_detect · diagnosticsTools",
+          "skillRepo": "skill_browse skill_import skill_read AGENT_ENV_SKILL_IMPORT_MAX_BYTES AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES 200 files · 16 MiB · 256 KiB overwrite extraFiles skippedFiles unchanged"
+        },
+        "headings": [
+          "Búsqueda, áreas de trabajo, avisos y aprobaciones",
+          "Números del código del servidor",
+          "Sidecar SQLite FTS5 opcional para RAG",
+          "Avisos de OSV.dev en package_verify",
+          "Más de una raíz de área de trabajo",
+          "approval.expired y webhooks de chat",
+          "Consultas de GitHub y GitLab por web_fetch",
+          "Búsqueda web, de documentación y del registro MCP",
+          "Bases de datos externas de solo lectura en db_*",
+          "Metadatos de imagen y OCR opcional en doc_to_markdown",
+          "Árbol completo de skills publicadas en resources/list",
+          "Conjunto de aceptación bilingüe de clientes",
+          "Comprobación del área de trabajo en la consola",
+          "Diagnóstico de compiladores y linters en /api/code/diagnostics",
+          "Conversión de OpenDocument, EPUB, EML e ICS y RAG consciente de documentos",
+          "Canales de investigación, Wikipedia y datos CVE/OSV en web_fetch",
+          "Inspección Docker y Compose de solo lectura",
+          "Skills desde cualquier repositorio Git público"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r479-new-features-es-1440.png",
+        "bytes": 1506198
+      }
+    },
+    "fr": {
+      "title": "MCP-AIO : l’environnement de travail le plus complet pour un agent MCP",
+      "lang": "fr",
+      "nav": [
+        {
+          "label": "Démarrer",
+          "href": "/#start"
+        },
+        {
+          "label": "Pourquoi c’est rentable",
+          "href": "/#savings"
+        },
+        {
+          "label": "Catalogue",
+          "href": "/#tools"
+        },
+        {
+          "label": "Mémoire",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Nouveau",
+          "href": "/#new-features"
+        },
+        {
+          "label": "Sécurité",
+          "href": "/#security"
+        },
+        {
+          "label": "Console",
+          "href": "/#console"
+        },
+        {
+          "label": "Sous le capot",
+          "href": "/#inside"
+        },
+        {
+          "label": "Preuves",
+          "href": "/#proof"
+        },
+        {
+          "label": "Vérifié",
+          "href": "/#verified"
+        },
+        {
+          "label": "Installer",
+          "href": "/#install"
+        },
+        {
+          "label": "Questions",
+          "href": "/#faq"
+        },
+        {
+          "label": "Mise à jour auto",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Nouveautés",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 14,
+      "navNewIndex": 4,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "new-features",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 43,
+      "sectionsWithId": 42,
+      "busy": 42,
+      "overflow": 0,
+      "features": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 8301,
+        "text": "NOUVEAU DANS LE SERVEUR Recherche, espaces de travail, avis et approbations Les changements serveur de décembre en v0.1.75 : un sidecar SQLite FTS5 optionnel pour RAG, les avis OSV.dev dans package_verify, des racines de workspace supplémen",
+        "textChars": 20348,
+        "textSha": "7ae261dc0a5bc0465f686ba201038e4813546a55a4fac84a724af8b4547fa331",
+        "stats": {
+          "ftsTerms": {
+            "raw": "24",
+            "text": "24 Termes FTS5 par requête au sidecar, max"
+          },
+          "ftsCandidates": {
+            "raw": "400/1000",
+            "text": "400 / 1 000 Ids de fragments candidats : défaut / plafond"
+          },
+          "ragChunksEnv": {
+            "raw": "100-100000",
+            "text": "100–100 000 Plage d’env fragments RAG (min–max)"
+          },
+          "ragBytesEnv": {
+            "raw": "1-256",
+            "text": "1–256 MiB Plage d’env octets RAG (MiB)"
+          },
+          "osvBytes": {
+            "raw": "2",
+            "text": "2 MiB Limite de réponse OSV (MiB)"
+          },
+          "osvTimeout": {
+            "raw": "3000",
+            "text": "3 000 ms Délai OSV (ms)"
+          },
+          "osvAdvisories": {
+            "raw": "10",
+            "text": "10 Avis par paquet, max"
+          },
+          "rootTools": {
+            "raw": "16",
+            "text": "16 Outils avec racines supplémentaires"
+          },
+          "evalTasks": {
+            "raw": "60+6",
+            "text": "60 + 6 Tâches d’évaluation + épreuves de refus"
+          },
+          "evalGate": {
+            "raw": "54/60+6/6",
+            "text": "54 / 60 · 6 / 6 Acceptation : tâches / refus"
+          },
+          "workspaceStates": {
+            "raw": "8",
+            "text": "8 États du diagnostic d’espace de travail"
+          },
+          "approvalFields": {
+            "raw": "4",
+            "text": "4 Champs de approval.expired"
+          },
+          "webProviders": {
+            "raw": "5",
+            "text": "5 Fournisseurs de recherche web"
+          },
+          "docsCache": {
+            "raw": "10",
+            "text": "10 min TTL du cache de documentation (min)"
+          },
+          "dbKinds": {
+            "raw": "4",
+            "text": "4 Types de cible de base en lecture seule"
+          },
+          "symbolLanguages": {
+            "raw": "11",
+            "text": "11 Langages du squelette de symboles"
+          },
+          "diagTools": {
+            "raw": "5",
+            "text": "5 Outils de diagnostic compilateurs et linters"
+          },
+          "docFormats": {
+            "raw": "10",
+            "text": "10 Formats de document convertis et indexés"
+          },
+          "intelModes": {
+            "raw": "5",
+            "text": "5 Modes de recherche et flux dans web_fetch"
+          },
+          "containerCap": {
+            "raw": "100",
+            "text": "100 Conteneurs hôtes lus, max"
+          },
+          "skillRepoFiles": {
+            "raw": "200",
+            "text": "200 Fichiers par skill de dépôt, max"
+          }
+        },
+        "cards": [
+          "rag",
+          "osv",
+          "roots",
+          "events",
+          "forge",
+          "web",
+          "db",
+          "ocr",
+          "skills",
+          "evals",
+          "console",
+          "diagnostics",
+          "docs",
+          "intel",
+          "containers",
+          "skillRepo"
+        ],
+        "rootTools": [
+          "fs_list",
+          "fs_read",
+          "fs_write",
+          "fs_edit",
+          "fs_grep",
+          "fs_delete",
+          "repo_pack",
+          "doc_to_markdown",
+          "archive_read",
+          "symbol_search",
+          "symbol_trace",
+          "code_impact",
+          "test_detect",
+          "test_run",
+          "test_rerun_failed",
+          "rag_index_workspace"
+        ],
+        "states": [
+          "empty",
+          "unreadable",
+          "noRepo",
+          "noHead",
+          "gitError",
+          "detected",
+          "match",
+          "mismatch"
+        ],
+        "sources": [
+          "src/new-features.generated.json",
+          "scripts/new-features-data.mjs",
+          "console/agent-env-mcp-server/src/store/rag-fts.ts",
+          "console/agent-env-mcp-server/src/lib/package-verify.ts",
+          "console/agent-env-mcp-server/src/lib/workspace-roots.ts",
+          "console/agent-env-mcp-server/src/lib/events-extension.ts",
+          "console/agent-env-mcp-server/src/store/webhooks.ts",
+          "console/agent-env-mcp-server/src/lib/web-search.ts",
+          "console/agent-env-mcp-server/src/lib/docs-lookup.ts",
+          "console/agent-env-mcp-server/src/lib/registry-discover.ts",
+          "console/agent-env-mcp-server/src/lib/external-db.ts",
+          "console/agent-env-mcp-server/src/lib/image-ocr.ts",
+          "console/agent-env-mcp-server/src/lib/forge-api.ts",
+          "evaluations/v1/README.md",
+          "console/src/server/workspace-probe.ts",
+          "console/agent-env-mcp-server/src/lib/code-diagnostics.ts",
+          "console/agent-env-mcp-server/src/lib/document-convert.ts",
+          "console/agent-env-mcp-server/src/store/rag.ts",
+          "console/agent-env-mcp-server/src/lib/research-feeds.ts",
+          "console/agent-env-mcp-server/src/lib/container-inspect.ts",
+          "console/agent-env-mcp-server/src/sources/repo.ts"
+        ],
+        "demoClass": "new-demo-card min-w-0 rounded-[10px] border border-line-strong bg-panel p-3",
+        "facts": {
+          "diagnostics": "tsc ruff pyright go cargo /api/code/diagnostics traces:read 30 000 ms · 2 MiB 200 items test_detect · diagnosticsTools",
+          "docs": "pdf docx xlsx pptx odt ods odp epub eml ics 4 MiB · 120 000 chars 50 EPUB chapters 500 table rows",
+          "intel": "rss: feed: sitemap: arxiv: wiki: cve: osv: /api/web/intel traces:read 2 / 3 MiB · 512 KiB · 2 MiB",
+          "container": "docker-compose.yml docker-compose.yaml compose.yml compose.yaml /api/apps/containers traces:read 100 containers · 256 KiB test_detect · diagnosticsTools",
+          "skillRepo": "skill_browse skill_import skill_read AGENT_ENV_SKILL_IMPORT_MAX_BYTES AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES 200 files · 16 MiB · 256 KiB overwrite extraFiles skippedFiles unchanged"
+        },
+        "headings": [
+          "Recherche, espaces de travail, avis et approbations",
+          "Chiffres du code du serveur",
+          "Sidecar SQLite FTS5 optionnel pour le RAG",
+          "Avis OSV.dev dans package_verify",
+          "Plus d’une racine d’espace de travail",
+          "approval.expired et webhooks de chat",
+          "Requêtes GitHub et GitLab via web_fetch",
+          "Recherche web, documentation et registre MCP",
+          "Bases externes en lecture seule dans db_*",
+          "Métadonnées d’image et OCR optionnel dans doc_to_markdown",
+          "Arbre complet des skills publiées dans resources/list",
+          "Ensemble d’acceptation bilingue pour les clients",
+          "Vérification de l’espace de travail dans la console",
+          "Diagnostic de compilateurs et linters via /api/code/diagnostics",
+          "Conversion OpenDocument, EPUB, EML et ICS et RAG conscient des documents",
+          "Flux de recherche, Wikipédia et données CVE/OSV dans web_fetch",
+          "Inspection Docker et Compose en lecture seule",
+          "Skills depuis n’importe quel dépôt Git public"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r479-new-features-fr-1440.png",
+        "bytes": 1471578
+      }
+    },
+    "uk": {
+      "title": "MCP-AIO: найповніше робоче середовище для агента MCP",
+      "lang": "uk",
+      "nav": [
+        {
+          "label": "Старт за 2 хв",
+          "href": "/#start"
+        },
+        {
+          "label": "Чому це вигідно",
+          "href": "/#savings"
+        },
+        {
+          "label": "Каталог",
+          "href": "/#tools"
+        },
+        {
+          "label": "Пам'ять",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Нове",
+          "href": "/#new-features"
+        },
+        {
+          "label": "Безпека",
+          "href": "/#security"
+        },
+        {
+          "label": "Консоль",
+          "href": "/#console"
+        },
+        {
+          "label": "Усередині",
+          "href": "/#inside"
+        },
+        {
+          "label": "Докази",
+          "href": "/#proof"
+        },
+        {
+          "label": "Перевірено",
+          "href": "/#verified"
+        },
+        {
+          "label": "Встановлення",
+          "href": "/#install"
+        },
+        {
+          "label": "Питання",
+          "href": "/#faq"
+        },
+        {
+          "label": "Автооновлення",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Що нового",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 14,
+      "navNewIndex": 4,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "new-features",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 43,
+      "sectionsWithId": 42,
+      "busy": 42,
+      "overflow": 0,
+      "features": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 8578,
+        "text": "НОВЕ В СЕРВЕРІ Пошук, робочі області, попередження та погодження Грудневі зміни сервера у v0.1.75: необов’язковий SQLite FTS5 sidecar для RAG, попередження OSV.dev у package_verify, додаткові корені робочої області, approval.expired із форм",
+        "textChars": 19081,
+        "textSha": "99cb9cf1238d42d200411531957e38eca776e15f48e7684f8daadd6d0c4d0451",
+        "stats": {
+          "ftsTerms": {
+            "raw": "24",
+            "text": "24 Термінів FTS5 на запит до sidecar, макс."
+          },
+          "ftsCandidates": {
+            "raw": "400/1000",
+            "text": "400 / 1 000 Id фрагментів-кандидатів: типово / межа"
+          },
+          "ragChunksEnv": {
+            "raw": "100-100000",
+            "text": "100–100 000 Діапазон env фрагментів RAG (мін–макс)"
+          },
+          "ragBytesEnv": {
+            "raw": "1-256",
+            "text": "1–256 MiB Діапазон env байтів RAG (MiB)"
+          },
+          "osvBytes": {
+            "raw": "2",
+            "text": "2 MiB Межа відповіді OSV (MiB)"
+          },
+          "osvTimeout": {
+            "raw": "3000",
+            "text": "3 000 ms Таймаут OSV (мс)"
+          },
+          "osvAdvisories": {
+            "raw": "10",
+            "text": "10 Попереджень на пакет, макс."
+          },
+          "rootTools": {
+            "raw": "16",
+            "text": "16 Інструменти з додатковими коренями"
+          },
+          "evalTasks": {
+            "raw": "60+6",
+            "text": "60 + 6 Завдання eval + проби відмови"
+          },
+          "evalGate": {
+            "raw": "54/60+6/6",
+            "text": "54 / 60 · 6 / 6 Приймання: завдання / відмови"
+          },
+          "workspaceStates": {
+            "raw": "8",
+            "text": "8 Стани діагностики робочої області"
+          },
+          "approvalFields": {
+            "raw": "4",
+            "text": "4 Поля approval.expired"
+          },
+          "webProviders": {
+            "raw": "5",
+            "text": "5 Провайдери вебпошуку"
+          },
+          "docsCache": {
+            "raw": "10",
+            "text": "10 min TTL кешу документації (хв)"
+          },
+          "dbKinds": {
+            "raw": "4",
+            "text": "4 Типи зовнішніх баз лише для читання"
+          },
+          "symbolLanguages": {
+            "raw": "11",
+            "text": "11 Мови скелета символів"
+          },
+          "diagTools": {
+            "raw": "5",
+            "text": "5 Інструменти діагностики компіляторів і лінтерів"
+          },
+          "docFormats": {
+            "raw": "10",
+            "text": "10 Формати документів, які конвертуються й індексуються"
+          },
+          "intelModes": {
+            "raw": "5",
+            "text": "5 Режими каналів і досліджень у web_fetch"
+          },
+          "containerCap": {
+            "raw": "100",
+            "text": "100 Макс. контейнерів хоста для читання"
+          },
+          "skillRepoFiles": {
+            "raw": "200",
+            "text": "200 Макс. файлів на skill із репозиторію"
+          }
+        },
+        "cards": [
+          "rag",
+          "osv",
+          "roots",
+          "events",
+          "forge",
+          "web",
+          "db",
+          "ocr",
+          "skills",
+          "evals",
+          "console",
+          "diagnostics",
+          "docs",
+          "intel",
+          "containers",
+          "skillRepo"
+        ],
+        "rootTools": [
+          "fs_list",
+          "fs_read",
+          "fs_write",
+          "fs_edit",
+          "fs_grep",
+          "fs_delete",
+          "repo_pack",
+          "doc_to_markdown",
+          "archive_read",
+          "symbol_search",
+          "symbol_trace",
+          "code_impact",
+          "test_detect",
+          "test_run",
+          "test_rerun_failed",
+          "rag_index_workspace"
+        ],
+        "states": [
+          "empty",
+          "unreadable",
+          "noRepo",
+          "noHead",
+          "gitError",
+          "detected",
+          "match",
+          "mismatch"
+        ],
+        "sources": [
+          "src/new-features.generated.json",
+          "scripts/new-features-data.mjs",
+          "console/agent-env-mcp-server/src/store/rag-fts.ts",
+          "console/agent-env-mcp-server/src/lib/package-verify.ts",
+          "console/agent-env-mcp-server/src/lib/workspace-roots.ts",
+          "console/agent-env-mcp-server/src/lib/events-extension.ts",
+          "console/agent-env-mcp-server/src/store/webhooks.ts",
+          "console/agent-env-mcp-server/src/lib/web-search.ts",
+          "console/agent-env-mcp-server/src/lib/docs-lookup.ts",
+          "console/agent-env-mcp-server/src/lib/registry-discover.ts",
+          "console/agent-env-mcp-server/src/lib/external-db.ts",
+          "console/agent-env-mcp-server/src/lib/image-ocr.ts",
+          "console/agent-env-mcp-server/src/lib/forge-api.ts",
+          "evaluations/v1/README.md",
+          "console/src/server/workspace-probe.ts",
+          "console/agent-env-mcp-server/src/lib/code-diagnostics.ts",
+          "console/agent-env-mcp-server/src/lib/document-convert.ts",
+          "console/agent-env-mcp-server/src/store/rag.ts",
+          "console/agent-env-mcp-server/src/lib/research-feeds.ts",
+          "console/agent-env-mcp-server/src/lib/container-inspect.ts",
+          "console/agent-env-mcp-server/src/sources/repo.ts"
+        ],
+        "demoClass": "new-demo-card min-w-0 rounded-[10px] border border-line-strong bg-panel p-3",
+        "facts": {
+          "diagnostics": "tsc ruff pyright go cargo /api/code/diagnostics traces:read 30 000 ms · 2 MiB 200 items test_detect · diagnosticsTools",
+          "docs": "pdf docx xlsx pptx odt ods odp epub eml ics 4 MiB · 120 000 chars 50 EPUB chapters 500 table rows",
+          "intel": "rss: feed: sitemap: arxiv: wiki: cve: osv: /api/web/intel traces:read 2 / 3 MiB · 512 KiB · 2 MiB",
+          "container": "docker-compose.yml docker-compose.yaml compose.yml compose.yaml /api/apps/containers traces:read 100 containers · 256 KiB test_detect · diagnosticsTools",
+          "skillRepo": "skill_browse skill_import skill_read AGENT_ENV_SKILL_IMPORT_MAX_BYTES AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES 200 files · 16 MiB · 256 KiB overwrite extraFiles skippedFiles unchanged"
+        },
+        "headings": [
+          "Пошук, робочі області, попередження та погодження",
+          "Числа із коду сервера",
+          "Необов’язковий SQLite FTS5 sidecar для RAG",
+          "Попередження OSV.dev у package_verify",
+          "Більше одного кореня робочої області",
+          "approval.expired і вебхуки чатів",
+          "Запити GitHub і GitLab через web_fetch",
+          "Вебпошук, пошук документації та реєстр MCP",
+          "Зовнішні бази лише для читання в db_*",
+          "Метадані зображень і необов’язковий OCR у doc_to_markdown",
+          "Повне опубліковане дерево skills у resources/list",
+          "Двомовний набір приймання клієнтів",
+          "Перевірка робочої області в консолі",
+          "Діагностика компіляторів і лінтерів через /api/code/diagnostics",
+          "Конвертація OpenDocument, EPUB, EML та ICS і RAG із урахуванням документів",
+          "Дослідницькі канали, Вікіпедія та дані CVE/OSV у web_fetch",
+          "Інспекція Docker і Compose лише для читання",
+          "Skills із будь-якого публічного Git-репозиторію"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r479-new-features-uk-1440.png",
+        "bytes": 1573452
+      }
+    }
+  }
+}

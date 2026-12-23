@@ -3,15 +3,145 @@
 Date: 2026-12-23. Repository: `mcp-aio`. Site tree based on `main` at
 `b3a8530d` (24 commits after `108b5454`). The section covers the requested
 features plus the 14 commits through `61484a68` that landed while it was being
-prepared. Four more commits landed on `main` before push (`caf19c63`
-compiler/linter diagnostics, `5528fea4` ODT/ODS/ODP/EPUB/EML/ICS and
-document-aware RAG indexing, `5b614964` RSS/feed/sitemap/arXiv/wiki/CVE intel
-schemes in `web_fetch` and `/api/web/intel`, `b3a8530d` read-only Docker/Compose
-inspector and diagnostic tool detection in `test_detect`); they are not yet
-presented on the page and are a follow-up. No server code, tool, group,
-profile, threshold, test, version or budget was changed by this commit: the
-surface stays 392 tools in 52 groups, 20 hosts, 88 suites and 7 profiles at
-0.1.75.
+prepared. **Follow-up (same day): the section now also presents the four
+requested upstream commits** (`caf19c63` compiler/linter diagnostics,
+`5528fea4` ODT/ODS/ODP/EPUB/EML/ICS and document-aware RAG indexing,
+`5b614964` RSS/feed/sitemap/arXiv/wiki/CVE intel schemes in `web_fetch` and
+`/api/web/intel`, `b3a8530d` read-only Docker/Compose inspector and diagnostic
+tool detection in `test_detect`) **and PR #4** (Skills import from any public
+Git repository). See section 0 for the follow-up evidence; sections 1–7 keep
+the first-phase evidence and are superseded where they differ. The follow-up
+was built on `origin/main` `5e1ec9f0` (PR #7 cron/traces recovery fix included in the base) after rebasing a first pass from `ba06ee3e`. Upstream commits landed while this work was running (`7a66ea9f`
+skill catalog grouping, `7ed91d9f` GraphQL/OpenAPI, `ba06ee3e` DNS/TLS, PR #5
+skill adapter, git insights, env-key drift audit and codebase metrics, HTTP
+security headers and Google Chat/PagerDuty/ntfy webhooks, SEP-3609 Host/Origin
+hardening, expanded secret scanner rules and SBOM, host supervisor source,
+cron/traces recovery fix) are out of scope and not presented on this page. No server code, tool, group, profile, threshold, test,
+version or budget was changed by this work: the surface stays 392 tools in 52
+groups, 20 hosts, 88 suites and 7 profiles at 0.1.75.
+
+## 0. Follow-up: four commits and repository skills
+
+Date: 2026-12-23 (same day). Base: `origin/main` `5e1ec9f0`; branch
+`r469proof`. Nothing outside the site, its generator, its six copy files,
+`console/CHANGELOG.md` and proof/axe artifacts was changed. `Retro terminal`,
+the animation palette, existing sections, thresholds, gates, tests and budgets
+were not touched. Polish copy is pure ASCII with `\uXXXX` escapes.
+
+### 0.1 What was added
+
+- Five new cards after `console` in `src/sections/NewFeatures.tsx`:
+  `diagnostics`, `docs`, `intel`, `containers`, `skillRepo`. Each uses the
+  existing card style, chips and source links and reads values from
+  `src/new-features.generated.json` through typed facts objects.
+- Five new stat tiles (21 total, seven rows of three): `diagTools`,
+  `docFormats`, `intelModes`, `containerCap`, `skillRepoFiles`.
+- Six new source links (21 total): `console/agent-env-mcp-server/src/lib/code-diagnostics.ts`,
+  `console/agent-env-mcp-server/src/lib/document-convert.ts`,
+  `console/agent-env-mcp-server/src/store/rag.ts`,
+  `console/agent-env-mcp-server/src/lib/research-feeds.ts`,
+  `console/agent-env-mcp-server/src/lib/container-inspect.ts`,
+  `console/agent-env-mcp-server/src/sources/repo.ts` (shown on the page as the
+  server source root label plus repo.ts).
+- The intro `sub` in all six copy files now mentions diagnostics, document
+  conversion, research feeds, Docker/Compose inspection and repository skills.
+- `scripts/new-features-data.mjs` parses the real source files for the five
+  new areas and stores them in `src/new-features.generated.json` as
+  `diagnostics`, `docs`, `intel`, `containers`, `skillRepo` plus six new
+  `sources` entries; `--check` passes.
+- `src/sections/layouts.ts` section description, `src/build-id.ts`
+  (`71215597c0b90d13`) and a new Unreleased `console/CHANGELOG.md` entry
+  (no version bump; 0.1.75 stays).
+- No new tool, group, profile, endpoint implementation or test was added. PR #4
+  also fixed trace serialization error wrapping and test cleanup; those are not
+  advertised as product features on the page.
+
+### 0.2 Claims read from source
+
+| Card | Values on the page | Source parsed |
+| --- | --- | --- |
+| `diagnostics` | tools `tsc`, `ruff`, `pyright`, `go`, `cargo`; languages TypeScript, Python, Go, Rust; 200 items; 30,000 ms; 2 MiB output; 400 message chars; `/api/code/diagnostics?path=.&tool=auto`; scope `traces:read`; `test_detect.diagnosticsTools` runs no subprocess | `console/agent-env-mcp-server/src/lib/code-diagnostics.ts`, `console/agent-env-mcp-server/src/tools/test.ts`, `console/server.ts` |
+| `docs` | converters ODT/ODS/ODP/EPUB/EML/ICS; formats pdf, docx, xlsx, pptx, odt, ods, odp, epub, eml, ics (10); 4 MiB per document; 120,000 Markdown chars; 256,000 text bytes; 50 EPUB chapters; 500 table rows | `console/agent-env-mcp-server/src/lib/document-convert.ts`, `console/agent-env-mcp-server/src/store/rag.ts` |
+| `intel` | schemes `rss:`, `feed:`, `sitemap:`, `arxiv:`, `wiki:`, `cve:`, `osv:`; modes `rss_feed`, `sitemap`, `arxiv`, `wikipedia`, `osv_vuln`; RSS 25 items; sitemap 100 entries; arXiv 8 papers, 12 authors; wiki 4,000 chars; OSV 4,000 details chars, 20 aliases, 20 affected, 15 references; caps feed 2 MiB, sitemap 3 MiB, wiki 512 KiB, osv 2 MiB; `/api/web/intel`; scope `traces:read`; SSRF-guarded fetch | `console/agent-env-mcp-server/src/lib/research-feeds.ts`, `console/agent-env-mcp-server/src/tools/web.ts`, `console/server.ts` |
+| `containers` | `app_list` adds `hostContainers` and `composeFiles`; `docker ps -a --no-trunc --format '{{json .}}'`; 100 containers; 12-char id; 6,000 ms; four Compose files (`docker-compose.yml`, `docker-compose.yaml`, `compose.yml`, `compose.yaml`) up to 256 KiB each; environment key names only, never values; `/api/apps/containers`; scope `traces:read`; `test_detect.diagnosticsTools` | `console/agent-env-mcp-server/src/lib/container-inspect.ts`, `console/agent-env-mcp-server/src/apps/manager.ts`, `console/server.ts` |
+| `skillRepo` | `skill_browse`, `skill_import`, `skill_read`; `repo` accepts `owner/repo`, `owner/repo@skill`, forge page or public https Git URL; optional `ref`, `path`; `all: true`, `overwrite: true`; 200 files and 16 MiB per skill via `AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES`; 256 KiB per `SKILL.md` via `AGENT_ENV_SKILL_IMPORT_MAX_BYTES`; 60,000 ms Git timeout; input caps 500; whole folder stored with binaries; `unchanged`, `extraFiles`, `skippedFiles`, poisoning `warnings`, gate candidates; no execution, hooks/filters/credentials/symlinks off | `console/agent-env-mcp-server/src/sources/repo.ts`, `console/agent-env-mcp-server/src/sources/import.ts`, `console/agent-env-mcp-server/src/tools/{sources,skills}.ts` |
+
+Not claimed: untrusted-content markers or HMAC provenance for research feeds
+(`web.ts` has none for those modes), private repositories, execution of
+imported skills, any new tool/group/profile, or live Docker/Git/network calls
+during this check.
+
+### 0.3 Rendered follow-up evidence
+
+Method: same static server over `dist/client`, Chromium headless shell, 1440×900,
+`reducedMotion: reduce`. Snapshot: `console/docs/proof/r479-snapshot-final.json`.
+
+| Language | Sections | Cards | Stat tiles | Source links | Section size (1440) | Text chars | At 390 px height |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| EN | 43 | 16 | 21 | 21 | 1440×7692 | 18,287 | 18,354 |
+| PL | 43 | 16 | 21 | 21 | 1440×8417 | 19,544 | 19,904 |
+| DE | 43 | 16 | 21 | 21 | 1440×8461 | 19,932 | 19,999 |
+| ES | 43 | 16 | 21 | 21 | 1440×8408 | 20,317 | 20,063 |
+| FR | 43 | 16 | 21 | 21 | 1440×8301 | 20,348 | 19,713 |
+| UK | 43 | 16 | 21 | 21 | 1440×8578 | 19,081 | 20,514 |
+
+All 18 width-sweep runs (six languages × 1440/768/390) report document overflow
+0, section overflow 0, no element outside the viewport and 0 page errors. All
+six languages render the 16 cards (`rag`, `osv`, `roots`, `events`, `forge`,
+`web`, `db`, `ocr`, `skills`, `evals`, `console`, `diagnostics`, `docs`,
+`intel`, `containers`, `skillRepo`), 21 stats and 21 sources with 0 page errors.
+
+Updated screenshots (1440 px, header hidden only for the element capture):
+
+| File | Bytes | SHA-256 prefix |
+| --- | --- | --- |
+| `r479-new-features-en-1440.png` | 1,402,714 | `74cd7c3e565c5026` |
+| `r479-new-features-pl-1440.png` | 1,653,514 | `ab28936be495a633` |
+| `r479-new-features-de-1440.png` | 1,620,642 | `e8244d9b4b3fbec7` |
+| `r479-new-features-es-1440.png` | 1,506,198 | `6a3fa20c94d55121` |
+| `r479-new-features-fr-1440.png` | 1,471,578 | `2dc6f1d2f88b7b57` |
+| `r479-new-features-uk-1440.png` | 1,573,452 | `379f2b987494fb47` |
+
+EN, PL (1440) and EN (390) captures were viewed: the five new cards, the seven
+stat rows and the source list render in the existing Retro terminal palette
+with no overlap and no clipped text. The EN 390 capture shows the same single-column
+stack; a floating pre-existing console badge overlaps mid-page as before.
+
+Budgets after the follow-up (`node scripts/check-budget.mjs` exit 0, within
+budget): main JS 80.2 kB of 100 kB; EN page 96.6 kB of 120 kB; PL/DE/ES/FR/UK
+pages 98.5/98.4/98.5/98.5/98.9 kB of 155 kB; lazy `NewFeatures-DSmqM9dI.js`
+32.13 kB raw / 8.44 kB gzip (on-demand); initial closure 260,281 B raw / 82,168 B
+gzip-9 across 7 chunks. Build id `71215597c0b90d13`.
+
+Axe follow-up: 18 runs (six languages × 1440/768/390), 10 iframes audited per
+run, raw JSON `console/docs/proof/r479-axe-<lang>-<width>.json`: host
+violations 0/18, frame violations 0/18, total violations 0; one pre-existing
+serious `color-contrast` incomplete rule per run (141–202 nodes), same as the
+first phase.
+
+### 0.4 Follow-up verification
+
+- `npx tsc --noEmit` (root) → exit 0; `cd console && npm run lint` → exit 0.
+- `node scripts/new-features-data.mjs --check` → exit 0 (5 diagnostics tools,
+  10 document formats, 5 web intel modes, 100 container cap, 200-file repo
+  skills, 0.1.75 / 392 tools in 52 groups).
+- `npm run build` (root) → exit 0, `check-budget: within budget`.
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → `facts match: 0.1.75 with 392
+  tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`.
+- `npm run check:release-sync` → `Site release sync: PASS`;
+  `npm run check:images` → exit 0; `cd console && npm run verify:generated` →
+  `PASS verify:generated: 22/22 artifacts fresh`.
+- `cd console && npm run security:scan` → `security:scan high=0 medium=122
+  files=434 packages=391 poisoningTools=392 poisoningSkills=7
+  poisoningBridge=0 poisoningFindings=3 poisoningExempted=3
+  poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
+  surfaceManifest=match report=docs/proof-security/dependency-scan.md`; the
+  tracked report already matches this tree.
+- Focused tests all exit 0: ten `console/tests/site-*.test.ts` suites,
+  `code-diagnostics.test.ts`, `extended-docs-and-rag.test.ts`,
+  `research-feeds.test.ts`, `container-inspect-and-detect.test.ts`,
+  `skill-repo-import.test.ts`, `external-catalog.test.ts` and
+  `overview-recovery.test.ts`.
 
 ## 1. What changed
 

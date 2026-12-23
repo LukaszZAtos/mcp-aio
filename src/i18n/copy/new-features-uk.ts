@@ -4,7 +4,7 @@ export const newFeaturesUk: NewFeaturesCopy = {
   eyebrow: 'Нове в сервері',
   title: 'Пошук, робочі області, попередження та погодження',
   sub: (version, tools, groups) =>
-    `Грудневі зміни сервера у v${version}: необов’язковий SQLite FTS5 sidecar для RAG, попередження OSV.dev у package_verify, додаткові корені робочої області, approval.expired із форматом вебхуків Slack, Discord, Telegram і Teams, повне опубліковане дерево skills у resources/list, двомовний набір приймання для клієнтів, перевірка робочої області в консолі, вебпошук і пошук документації у web_fetch, зовнішні бази лише для читання, метадані зображень з необов’язковим OCR і запити GitHub/GitLab. Поверхня залишається ${tools} інструментів у ${groups} групах.`,
+    `Грудневі зміни сервера у v${version}: необов’язковий SQLite FTS5 sidecar для RAG, попередження OSV.dev у package_verify, додаткові корені робочої області, approval.expired із форматом вебхуків Slack, Discord, Telegram і Teams, повне опубліковане дерево skills у resources/list, двомовний набір приймання для клієнтів, перевірка робочої області в консолі, вебпошук і пошук документації у web_fetch, зовнішні бази лише для читання, метадані зображень з необов’язковим OCR і запити GitHub/GitLab, діагностику компіляторів і лінтерів, конвертацію OpenDocument/EPUB/пошти/календаря, дослідницькі канали, інспектор Docker/Compose лише для читання та імпорт skills із публічних Git-репозиторіїв. Поверхня залишається ${tools} інструментів у ${groups} групах.`,
   demo: {
     title: 'Як FTS5 sidecar звужує пошук',
     queryLabel: 'запит',
@@ -100,6 +100,41 @@ export const newFeaturesUk: NewFeaturesCopy = {
       revision: (hex) => `Надішліть ?revision= із повним шістнадцятковим SHA на ${hex} символів, щоб порівняти HEAD робочої області з очікуваною ревізією. Некоректна ревізія відповідає 400 з invalid-revision.`,
       note: 'Видимий проєкт перевіряється до читання Git, тож порожня робоча область хаба ніколи не виглядає як перевірений проєкт.',
     },
+    diagnostics: {
+      title: 'Діагностика компіляторів і лінтерів через /api/code/diagnostics',
+      badge: 'diagnostics',
+      body: (f) =>
+        `Консоль тепер запускає перевірки компіляторів і лінтерів лише для читання в дозволеному корені робочої області. Автовизначення використовує файли конфігурації й обирає ${f.tools} для ${f.languages}: tsc --noEmit, ruff або pyright для Python, go vet ./... та cargo check --message-format=json. Команди працюють без оболонки з таймаутом ${f.timeout} і буфером виводу ${f.maxBytes}; результати сортуються за файлом, рядком і стовпцем і обмежені ${f.maxItems} елементами. Автентифікована точка ${f.endpoint} з областю ${f.scope} приймає ?path=. і ?tool=auto, тримає шляхи в резолвері коренів і повертає ok, tool, cwd, лічильники, truncated, diagnostics і note. Жоден інструмент і жодна схема не змінилися.`,
+      note: (tool, field) => `${tool} тепер повертає ${field} із визначення файлів конфігурації без запуску дочірнього процесу.`,
+    },
+    docs: {
+      title: 'Конвертація OpenDocument, EPUB, EML та ICS і RAG із урахуванням документів',
+      badge: 'doc_to_markdown',
+      body: (f) =>
+        `convertDocument і doc_to_markdown тепер читають шість додаткових форматів: ${f.converters}. OpenDocument охоплює .odt, .ods та .odp; EPUB читає container.xml і spine OPF до ${f.chapters} розділів; EML обробляє заголовки, multipart, quoted-printable, base64 і запасний HTML; ICS розбирає складені рядки VEVENT і VTODO за RFC 5545. Таблиці ODT, аркуші ODS і таблиці CSV зупиняються на ${f.tableRows} рядках. rag_index_workspace тепер конвертує й індексує ${f.formats}. Конвертований документ може мати до ${f.maxMiB} MiB, а його Markdown обмежений ${f.maxChars} символами; текстові файли зберігають межу ${f.maxTextBytes} байтів. Жоден інструмент і жодна схема не змінилися.`,
+      note: 'Нечитабельні документи й порожні конвертації пропускаються під час індексації RAG і не зривають увесь запуск робочої області.',
+    },
+    intel: {
+      title: 'Дослідницькі канали, Вікіпедія та дані CVE/OSV у web_fetch',
+      badge: 'web_fetch',
+      body: (f) =>
+        `web_fetch тепер приймає ${f.schemes}. rss: і feed: розбирають RSS 2.0 та Atom із CDATA й декодуванням сутностей, до ${f.rssItems} елементів. sitemap: читає urlset і sitemapindex, до ${f.sitemapEntries} записів. arxiv: шукає за ID або запитом і повертає до ${f.arxivPapers} робіт із до ${f.authors} авторами та PDF-посиланнями. wiki: повертає підсумок Wikipedia REST для англійської або <lang>/<title>, з витягом до ${f.wikiChars} символів. cve: і osv: повертають деталі OSV.dev /v1/vulns/<id> до ${f.osvDetails} символів, до ${f.osvAliases} псевдонімів, ${f.osvAffected} записів affected і ${f.osvRefs} посилань. Кожен режим використовує захищений від SSRF fetch із власними лімітами байтів: канали ${f.feedMiB} MiB, карта сайту ${f.sitemapMiB} MiB, Вікіпедія ${f.wikiKiB} KiB і OSV ${f.osvMiB} MiB. Автентифікована точка ${f.endpoint} використовує область ${f.scope}. Жоден інструмент і жодна схема не змінилися.`,
+      note: 'Неправильний префікс, ID, код мови або URL повертає просту помилку; нічого не вгадується.',
+    },
+    containers: {
+      title: 'Інспекція Docker і Compose лише для читання',
+      badge: 'app_list',
+      body: (f) =>
+        `app_list тепер додає ${f.appsListFields}. hostContainers походить із docker ps -a --no-trunc --format '{{json .}}' із таймаутом ${f.timeout}, лише для читання, без оболонки й до ${f.maxContainers} контейнерів; кожен запис має ${f.idChars}-символьний id, назву, образ, статус, стан, порти, час створення та мітки проєкту й сервісу Compose. composeFiles перевіряє чотири кореневі файли ${f.composeFiles} до ${f.maxComposeKiB} KiB кожен і подає сервіси, образи, порти та лише назви ключів середовища, ніколи значення. Якщо Docker недоступний, список лишається доступним без контейнерів. Автентифікована точка ${f.endpoint} з областю ${f.scope} повертає engine, containers і composeFiles. ${f.testField} також повертає виявлені ланцюжки діагностичних інструментів без запуску команди. Жоден інструмент і жодна схема не змінилися.`,
+      note: 'Значення середовища Compose ніколи не повертаються; читаються лише назви ключів і оголошені порти.',
+    },
+    skillRepo: {
+      title: 'Skills із будь-якого публічного Git-репозиторію',
+      badge: 'skill_browse',
+      body: (f) =>
+        `skill_browse і skill_import приймають repo: owner/repo, owner/repo@skill, сторінку GitHub, GitLab, Codeberg або skills.sh чи будь-який публічний https Git URL, з необов’язковими ref і path; skill_import із all: true встановлює всі знайдені skills. Імпорт зберігає всю теку skill, включно зі скриптами, посиланнями й бінарними файлами, а символьні посилання та приховані файли потрапляють у skippedFiles. Межі — ${f.maxFiles} файлів і ${f.maxTotalMiB} MiB на skill через ${f.envTotal}, а також ${f.maxSkillKiB} KiB на SKILL.md через ${f.envSkill}. Повторний імпорт того самого вмісту нічого не записує (unchanged); інший вміст потребує overwrite: true, а локальні файли, яких немає в репозиторії, лишаються в extraFiles. skill_read приймає file і повертає текст або бінарний data URL. Git працює під захистом SSRF із таймаутом ${f.gitTimeout}, без хуків, фільтрів, облікових даних і символьних посилань; нічого не виконується, приватні репозиторії не підтримуються, знахідки сканера отруєння повертаються як warnings, а імпортовані skills лишаються кандидатами брами. Жодного інструмента, групи чи профілю не додано.`,
+      note: (tools) => `${tools}: відсутній репозиторій, невідомий ref або URL із обліковими даними повертає зрозумілу помилку й нічого не записує.`,
+    },
   },
   statsTitle: 'Числа із коду сервера',
   stats: {
@@ -119,6 +154,11 @@ export const newFeaturesUk: NewFeaturesCopy = {
     docsCache: 'TTL кешу документації (хв)',
     dbKinds: 'Типи зовнішніх баз лише для читання',
     symbolLanguages: 'Мови скелета символів',
+    diagTools: 'Інструменти діагностики компіляторів і лінтерів',
+    docFormats: 'Формати документів, які конвертуються й індексуються',
+    intelModes: 'Режими каналів і досліджень у web_fetch',
+    containerCap: 'Макс. контейнерів хоста для читання',
+    skillRepoFiles: 'Макс. файлів на skill із репозиторію',
   },
   statsNote: (version) =>
     `Прочитано з коду сервера, схеми та evaluations/v1 у v${version} скриптом scripts/new-features-data.mjs. Жодного інструмента не додано і жодного порогу не змінено.`,
