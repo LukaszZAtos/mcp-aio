@@ -583,6 +583,29 @@ async function main(): Promise<void> {
       assert.equal(bad.error?.code, -32602, `${label} must be -32602 Invalid params`)
     }
 
+    // R478: standard resources/list exposes the same published skill tree as
+    // resources/directory/read (roots, subdirectories and supporting files).
+    const resourceList = await rpc('full', 'resources/list', {})
+    assert.equal(resourceList.status, 200)
+    assert.equal(resourceList.error, undefined, JSON.stringify(resourceList.error))
+    const listedResources = (resourceList.result.resources as Array<Record<string, any>>) ?? []
+    const listedByUri = new Map(listedResources.map((resource) => [String(resource.uri), resource]))
+    assert.equal(listedByUri.get('skill://mcp-aio/deploy-checklist')?.mimeType, 'inode/directory', 'resources/list must list the skill root directory')
+    assert.equal(listedByUri.get('skill://mcp-aio/deploy-checklist/references')?.mimeType, 'inode/directory', 'resources/list must list a skill subdirectory')
+    assert.equal(listedByUri.get('skill://mcp-aio/deploy-checklist/references/guide.md')?.mimeType, 'text/markdown', 'resources/list must list supporting files with their media type')
+    assert.equal(listedByUri.get('skill://mcp-aio/mcp-aio/references/protocol-quick-reference.md')?.mimeType, 'text/markdown', 'resources/list must list the repository skill supporting file')
+    assert.equal(listedByUri.get('skill://mcp-aio/deploy-checklist/SKILL.md')?.description, 'Checklist before a deploy', 'resources/list must keep the SKILL.md frontmatter description')
+    assert.ok(listedByUri.has('skill://mcp-aio/paged-skill/f01.txt'), 'resources/list must include a promoted skill supporting file')
+    const skillNamespaceResources = listedResources.filter((resource) => String(resource.uri).startsWith('skill://'))
+    for (const excluded of ['candidate-skill', 'demoted-skill', 'rejected-skill', 'secret-skill', 'secret-extra', 'keys.txt', 'unlisted']) {
+      const hits = skillNamespaceResources.filter((resource) => String(resource.uri).includes(excluded))
+      assert.equal(hits.length, 0, `resources/list skill namespace must not include excluded content ${excluded}: ${JSON.stringify(hits)}`)
+    }
+    assert.ok(
+      listedResources.filter((resource) => resource.mimeType === 'inode/directory').every((resource) => !String(resource.uri).endsWith('/')),
+      'directory resource URIs in resources/list must not have a trailing slash',
+    )
+
     // The repository MCP AIO skill is served byte-for-byte from .agents/skills,
     // in the documented SEP-2640 entry shape with a description that says who
     // loads it and when.

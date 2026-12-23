@@ -478,13 +478,49 @@ export function createSkillsSource(deps: SkillsExtensionDeps, options: { include
     },
     async listResources() {
       const current = await refresh()
-      return current.entries.map((entry) => ({
-        uri: entry.uri,
-        name: entry.frontmatter.name,
-        title: entry.frontmatter.name,
-        description: entry.frontmatter.description,
-        mimeType: 'text/markdown',
-      }))
+      const listed = new Map<
+        string,
+        { uri: string; name: string; title?: string; description?: string; mimeType: string }
+      >()
+      const add = (resource: { uri: string; name: string; title?: string; description?: string; mimeType: string }): void => {
+        if (!listed.has(resource.uri)) listed.set(resource.uri, resource)
+      }
+      for (const entry of current.entries) {
+        if (!entry.uri.endsWith('/SKILL.md')) continue
+        const root = entry.uri.slice(0, -'/SKILL.md'.length)
+        if (!root.startsWith(SKILLS_BASE_URI)) continue
+        add({
+          uri: root,
+          name: root.slice(root.lastIndexOf('/') + 1),
+          mimeType: DIRECTORY_MIME_TYPE,
+        })
+        add({
+          uri: entry.uri,
+          name: entry.frontmatter.name,
+          title: entry.frontmatter.name,
+          description: entry.frontmatter.description,
+          mimeType: 'text/markdown',
+        })
+        const resources = Array.isArray(entry.resources) ? entry.resources : []
+        for (const resource of resources) {
+          if (!resource.uri.startsWith(`${root}/`)) continue
+          const rel = safeRelative(resource.uri.slice(root.length + 1))
+          if (!rel) continue
+          const segments = rel.split('/')
+          let dirUri = root
+          for (let i = 0; i < segments.length; i += 1) {
+            const segment = segments[i]!
+            const childUri = `${dirUri}/${segment}`
+            if (i === segments.length - 1) {
+              if (childUri !== entry.uri) add({ uri: childUri, name: segment, mimeType: mimeFor(rel) })
+            } else {
+              add({ uri: childUri, name: segment, mimeType: DIRECTORY_MIME_TYPE })
+              dirUri = childUri
+            }
+          }
+        }
+      }
+      return [...listed.values()].sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0))
     },
   }
 }

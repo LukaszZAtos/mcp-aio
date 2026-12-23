@@ -122,8 +122,12 @@ that names `skills/list` and a `hint` plus the first 20 available URIs.
 
 Skill files are read with the standard `resources/read` method. The server
 registers one resource template `skill://{+path}` (entry URIs use the
-`skill://mcp-aio/` base); `resources/list` also lists the published `SKILL.md`
-resources.
+`skill://mcp-aio/` base). `resources/list` lists every published skill root and
+subdirectory as `inode/directory` and every published file with its media type:
+`SKILL.md` keeps the frontmatter name and description, and supporting files use
+their file name. The namespace root `skill://mcp-aio` is not in
+`resources/list`; browse it with `resources/directory/read`. Excluded skills,
+secret files and unlisted files never appear.
 
 ### Directory reads (R476 / SEP-2640)
 
@@ -143,10 +147,12 @@ optional `resources/directory/read` method. It lists direct children only:
 Results use the same `ttlMs: 60000` and `cacheScope: "private"` cache hints,
 50 children per page, an opaque `nextCursor` / `params.cursor` round-trip and
 `resultType: "complete"` on the modern era. A file URI, unknown URI, trailing
-slash or invalid cursor returns JSON-RPC `-32602` (Invalid params). The
-directory tree is built only from published skill manifests: excluded skills,
+slash or invalid cursor returns JSON-RPC `-32602` (Invalid params). The directory tree is built only from published skill manifests: excluded skills,
 secret files, symlinks and unlisted files never appear, and a live directory
-read never changes the retained manifest.
+read never changes the retained manifest. R478 makes `resources/list` expose
+the same published tree (skill roots, subdirectories and supporting files) so
+generic MCP resource clients can discover every skill file without calling the
+Skills-specific methods.
 
 ### Integrity
 
