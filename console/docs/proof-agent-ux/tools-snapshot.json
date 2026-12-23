@@ -43922,7 +43922,7 @@
     },
     "full": {
       "count": 397,
-      "hash": "11a51a485843b85ff61a532c7bc80561148ad2332389e43f9448e88b16661f65",
+      "hash": "ec5795e6749b9fb627468ac373be03c9bb83d4f07b021479617d97637a71c2be",
       "tools": [
         {
           "name": "agent_activity",
@@ -58094,8 +58094,7 @@
                 "type": "string"
               },
               "source": {
-                "default": "manual",
-                "description": "Origin of the lesson: session, eval or manual.",
+                "description": "Origin of the lesson: session, eval or manual. Omit when updating an existing instinct to keep its original source.",
                 "enum": [
                   "session",
                   "eval",

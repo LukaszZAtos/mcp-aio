@@ -7,7 +7,7 @@ unchanged (`0.1.75`); this fix does not add tools (397 tools in 53 groups on cur
 
 `validateInferenceBaseUrl` in
 `console/agent-env-mcp-server/src/store/inference.ts` guards AI provider base
-URLs stored/read by the inference store and used by `ai/router.ts`. With
+URLs stored/read by the inference store and used by `console/agent-env-mcp-server/src/ai/router.ts`. With
 `allowLoopback = false` it must reject local, private, link-local, metadata and
 reserved targets before saving or connecting.
 

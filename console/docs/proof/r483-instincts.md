@@ -77,15 +77,15 @@ handlers, `context_optimizer` and a live local HTTP app:
 
 Other checks run for this change:
 
-- `cd integrations/skill-catalog && .venv/bin/python -m unittest discover` — `Ran 119 tests ... OK`
+- `cd integrations/skill-catalog && .venv/bin/python -m unittest discover` — `Ran 126 tests ... OK`
 - `cd console && npm run lint` — exit 0 (`tsc --noEmit`)
 - `cd console && AGENT_ENV_TOOL_TIMEOUT_MS=30000 npm test` — exit 0; all suites passed, last line `PASS instincts tests (opt-in, Wilson promotion, isolation, redaction, delete, limits, tools, injection, endpoint)` (the local shared VM needed a higher tool timeout for slow fsync; CI runs with the default)
 - `cd console && npm run verify:generated` — `PASS verify:generated: 22/22 artifacts fresh`
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` — `facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles`
-- `cd console && npm run security:scan` — `high=0 medium=123 files=464 packages=391 poisoningTools=397 poisoningSkills=7 poisoningFindings=3 poisoningExempted=3 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`
+- `cd console && npm run security:scan` — `high=0 medium=123 files=467 packages=391 poisoningTools=397 poisoningSkills=7 poisoningFindings=3 poisoningExempted=3 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match`
 - `cd console && npx tsx scripts/context-cost-check.mts --check` — `PASS context cost check: 116 USD figures ... match 59 recomputed values within $0.01`
 - `cd console && npx tsx scripts/context-cost-check.mts --live` — `PASS live prefix check: 7 profiles ... tokens match the profile table within 1 token, hashes match ...`
-- `cd console && npx tsx scripts/profile-token-cost.mts --write` and `npx tsx scripts/task-cost-eval.mts` — refreshed the 397-tool report and 199,668-token full schema measurement
+- `cd console && npx tsx scripts/profile-token-cost.mts --write` and `npx tsx scripts/task-cost-eval.mts` — refreshed the 397-tool report and 199,676-token full schema measurement
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0, every link/anchor/number matches the registry
 - `git diff --check` — clean
 

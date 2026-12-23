@@ -7,8 +7,8 @@ main).
 ## 1. Scope
 
 `assertSafeBrowserUrl` in `console/agent-env-mcp-server/src/browser/engine.ts`
-is called by browser tools (`tools/browser.ts`, `browser/cdp.ts`,
-`tools/verification.ts`) before opening, navigating, probing or recording a
+is called by browser tools (`console/agent-env-mcp-server/src/tools/browser.ts`, `console/agent-env-mcp-server/src/browser/cdp.ts`,
+`console/agent-env-mcp-server/src/tools/verification.ts`) before opening, navigating, probing or recording a
 browser page. Its `isPrivateOrRestrictedHost` guard must refuse loopback,
 private, link-local, metadata and reserved targets unless loopback is
 explicitly enabled.
