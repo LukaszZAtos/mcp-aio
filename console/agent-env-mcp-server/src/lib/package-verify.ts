@@ -9,6 +9,16 @@ import {
 export type PackageEcosystem = 'npm' | 'pypi'
 export type PackageStatus = 'exists' | 'missing' | 'unverified'
 export type PackageVersionStatus = 'match' | 'mismatch' | 'not_requested' | 'unverified' | 'missing'
+export type AdvisoryStatus = 'checked' | 'unverified' | 'disabled'
+
+export interface PackageAdvisorySummary {
+  id: string
+  aliases: string[]
+  summary: string
+  severity: string | null
+  fixedVersions: string[]
+  url: string | null
+}
 
 export interface PackageVerifyError {
   code: string
@@ -34,6 +44,8 @@ export interface PackageVerifyEntry {
   versionMatch: boolean | null
   versionStatus: PackageVersionStatus
   cached: boolean
+  advisoryStatus: AdvisoryStatus
+  advisories: PackageAdvisorySummary[]
   note: string | null
   error: PackageVerifyError | null
 }
@@ -67,6 +79,9 @@ export interface PackageVerifyOptions {
   cacheTtlMs?: number
   errorCacheTtlMs?: number
   maxSuggestionCandidates?: number
+  /** Check OSV.dev for known CVE/GHSA advisories (default false at library level; enabled by MCP tool unless AGENT_ENV_PACKAGE_VERIFY_OSV=0). */
+  osvEnabled?: boolean
+  osvTimeoutMs?: number
   transport?: SsrfOptions['transport']
   resolveHost?: SsrfOptions['resolveHost']
 }
@@ -88,6 +103,8 @@ interface LookupBase {
   suggestion: string | null
   suggestions: string[]
   lookupNote: string | null
+  advisoryStatus?: AdvisoryStatus
+  advisories?: PackageAdvisorySummary[]
   error: PackageVerifyError | null
 }
 
@@ -98,6 +115,9 @@ export const PACKAGE_REGISTRY_HOSTS: Record<PackageEcosystem, string> = {
   npm: 'registry.npmjs.org',
   pypi: 'pypi.org',
 }
+export const OSV_API_URL = 'https://api.osv.dev/v1/query'
+const MAX_OSV_BYTES = 2 * 1024 * 1024
+const MAX_OSV_ADVISORIES = 10
 
 export const PACKAGE_VERIFY_CACHE_TTL_MS = 5 * 60_000
 export const PACKAGE_VERIFY_ERROR_CACHE_TTL_MS = 30_000
@@ -607,6 +627,8 @@ function entryFromLookup(
   expectedVersion: string | null,
   cached: boolean,
   nowMs: number,
+  advisoryStatus: AdvisoryStatus,
+  advisories: PackageAdvisorySummary[],
 ): PackageVerifyEntry {
   let publishAgeSeconds: number | null = null
   if (lookup.publishedAt) {
@@ -629,6 +651,12 @@ function entryFromLookup(
       : `Expected version ${expectedVersion} does not match the registry latest version ${lookup.latestVersion ?? 'unknown'}.`
     if (lookup.lookupNote) note = `${note} ${lookup.lookupNote}`
   }
+  const warnings = provenanceWarnings(lookup.status, lookup.repository, lookup.license)
+  if (advisories.length > 0) {
+    const ids = advisories.slice(0, 5).map((item) => item.id).join(', ')
+    const extra = advisories.length > 5 ? ` (+${advisories.length - 5} more)` : ''
+    warnings.push(`Known security advisories found in OSV (${advisories.length}): ${ids}${extra}.`)
+  }
   return {
     name,
     ecosystem,
@@ -640,20 +668,124 @@ function entryFromLookup(
     publishAge: formatPublishAge(publishAgeSeconds),
     license: lookup.license,
     repository: lookup.repository,
-    warnings: provenanceWarnings(lookup.status, lookup.repository, lookup.license),
+    warnings,
     suggestion: lookup.suggestion,
     suggestions: lookup.suggestions,
     expectedVersion,
     versionMatch,
     versionStatus,
     cached,
+    advisoryStatus,
+    advisories,
     note,
     error: lookup.error,
   }
 }
 
-function cacheKey(ecosystem: PackageEcosystem, name: string): string {
-  return `${ecosystem}:${name.trim().toLowerCase()}`
+function parseOsvAdvisories(json: unknown): PackageAdvisorySummary[] {
+  const root = asRecord(json)
+  const vulns = Array.isArray(root?.vulns) ? root.vulns : []
+  const items: PackageAdvisorySummary[] = []
+  for (const raw of vulns) {
+    const v = asRecord(raw)
+    if (!v) continue
+    const id = stringValue(v.id)
+    if (!id) continue
+    const aliases = Array.isArray(v.aliases)
+      ? v.aliases.map((a) => stringValue(a)).filter((a): a is string => a !== null).slice(0, 5)
+      : []
+    const rawSummary = stringValue(v.summary) ?? stringValue(v.details) ?? ''
+    const summary = rawSummary.length > 200 ? `${rawSummary.slice(0, 197)}...` : rawSummary
+    const dbSpec = asRecord(v.database_specific)
+    let severity = stringValue(dbSpec?.severity)
+    if (!severity && Array.isArray(v.severity) && v.severity.length > 0) {
+      const first = asRecord(v.severity[0])
+      severity = stringValue(first?.score) ?? stringValue(first?.type)
+    }
+    const fixedSet = new Set<string>()
+    if (Array.isArray(v.affected)) {
+      for (const affRaw of v.affected) {
+        const aff = asRecord(affRaw)
+        const ranges = Array.isArray(aff?.ranges) ? aff.ranges : []
+        for (const rangeRaw of ranges) {
+          const range = asRecord(rangeRaw)
+          const events = Array.isArray(range?.events) ? range.events : []
+          for (const evRaw of events) {
+            const ev = asRecord(evRaw)
+            const fixed = stringValue(ev?.fixed)
+            if (fixed) fixedSet.add(fixed)
+          }
+        }
+      }
+    }
+    let url: string | null = `https://osv.dev/vulnerability/${encodeURIComponent(id)}`
+    if (Array.isArray(v.references)) {
+      for (const refRaw of v.references) {
+        const ref = asRecord(refRaw)
+        const candidate = stringValue(ref?.url)
+        if (candidate && /^https:\/\//i.test(candidate)) {
+          url = candidate.slice(0, 300)
+          break
+        }
+      }
+    }
+    items.push({
+      id,
+      aliases,
+      summary,
+      severity,
+      fixedVersions: [...fixedSet].slice(0, 5),
+      url,
+    })
+  }
+  items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return items.slice(0, MAX_OSV_ADVISORIES)
+}
+
+export async function queryOsvAdvisories(
+  ecosystem: PackageEcosystem,
+  name: string,
+  version: string | null,
+  options: PackageVerifyOptions,
+): Promise<{ advisoryStatus: AdvisoryStatus; advisories: PackageAdvisorySummary[] }> {
+  if (!options.osvEnabled) {
+    return { advisoryStatus: 'disabled', advisories: [] }
+  }
+  const osvEcosystem = ecosystem === 'npm' ? 'npm' : 'PyPI'
+  const payload: Record<string, unknown> = {
+    package: { name: name.trim(), ecosystem: osvEcosystem },
+  }
+  if (version) payload.version = version
+  try {
+    const timeoutMs = Math.max(250, Math.min(10_000, options.osvTimeoutMs ?? 3_000))
+    const result = await fetchGuarded(
+      OSV_API_URL,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          'user-agent': options.userAgent,
+        },
+        body: JSON.stringify(payload),
+        timeoutMs,
+        maxRedirects: 0,
+        maxBytes: MAX_OSV_BYTES,
+      },
+      ssrfOptions(options, true),
+    )
+    if (!result.response.ok) {
+      return { advisoryStatus: 'unverified', advisories: [] }
+    }
+    const parsed = JSON.parse(result.body.toString('utf8')) as unknown
+    return { advisoryStatus: 'checked', advisories: parseOsvAdvisories(parsed) }
+  } catch {
+    return { advisoryStatus: 'unverified', advisories: [] }
+  }
+}
+
+function cacheKey(ecosystem: PackageEcosystem, name: string, osvKey?: string): string {
+  return `${ecosystem}:${name.trim().toLowerCase()}${osvKey ? `:${osvKey}` : ''}`
 }
 
 export async function verifyPackages(
@@ -691,7 +823,38 @@ export async function verifyPackages(
       const ttl = lookup.status === 'unverified' ? errorCacheTtlMs : cacheTtlMs
       if (ttl > 0) cache.set(key, { expiresAt: nowMs + ttl, value: lookup })
     }
-    packages.push(entryFromLookup(name, input.ecosystem, lookup, expectedVersion, cached, nowMs))
+    let advisoryStatus: AdvisoryStatus = options.osvEnabled ? 'checked' : 'disabled'
+    let advisories: PackageAdvisorySummary[] = []
+    if (options.osvEnabled && lookup.exists === true) {
+      const targetVersion = expectedVersion ?? lookup.latestVersion
+      const osvCacheKey = cacheKey(input.ecosystem, name, `osv:${targetVersion ?? 'latest'}`)
+      const cachedOsv = cache.get(osvCacheKey)
+      if (cachedOsv && cachedOsv.expiresAt > nowMs && cachedOsv.value.advisoryStatus) {
+        advisoryStatus = cachedOsv.value.advisoryStatus
+        advisories = cachedOsv.value.advisories ?? []
+      } else {
+        if (cachedOsv) cache.delete(osvCacheKey)
+        const osvResult = await queryOsvAdvisories(input.ecosystem, name, targetVersion, options)
+        advisoryStatus = osvResult.advisoryStatus
+        advisories = osvResult.advisories
+        const osvTtl = advisoryStatus === 'unverified' ? errorCacheTtlMs : cacheTtlMs
+        if (osvTtl > 0) {
+          cache.set(osvCacheKey, {
+            expiresAt: nowMs + osvTtl,
+            value: {
+              ...lookup,
+              advisoryStatus,
+              advisories,
+            },
+          })
+        }
+      }
+    } else if (options.osvEnabled && lookup.exists !== true) {
+      advisoryStatus = lookup.status === 'missing' ? 'checked' : 'unverified'
+    }
+    packages.push(
+      entryFromLookup(name, input.ecosystem, lookup, expectedVersion, cached, nowMs, advisoryStatus, advisories),
+    )
   }
   const unverified = packages.filter((entry) => entry.status === 'unverified').length
   return {

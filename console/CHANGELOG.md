@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### OSV.dev vulnerability advisory checks in `package_verify` (23 December 2026)
+
+- Extend `package_verify` with keyless OSV.dev CVE/GHSA advisory lookups (`POST https://api.osv.dev/v1/query` via `fetchGuarded` with SSRF pinning, 2 MiB response cap and 3 s timeout) without adding a tool, group, profile or changing `tools/list` (392 tools in 52 groups at 0.1.75). Each `PackageVerifyEntry` now reports `advisoryStatus` (`checked`, `unverified` or `disabled`) and up to 10 deterministically sorted `advisories` with `id`, `aliases`, truncated `summary`, `severity`, `fixedVersions` and `url`, appending a warning when advisories exist. Enabled by default in the MCP `package_verify` tool (`AGENT_ENV_PACKAGE_VERIFY_OSV=0` disables it) while defaulting to `false` in the low-level `verifyPackages()` library helper so callers with strict registry-only host allowlists stay compatible; OSV outages degrade gracefully to `advisoryStatus: "unverified"`. Added `console/tests/package-verify-osv.test.ts`.
+
 ### Multi-workspace extra roots across files, docs, symbols, tests and RAG (23 December 2026)
 
 - Support configuring additional allowed workspace directories via `AGENT_ENV_EXTRA_ROOTS` (or `AGENT_ENV_ALLOWED_WORKSPACES`, comma- or path-delimiter-separated) and unify path resolution in `console/agent-env-mcp-server/src/lib/workspace-roots.ts` without changing `tools/list`, tool counts, groups, profiles or version (392 tools in 52 groups at 0.1.75). Propagate per-session `clientRoots` from `roots/list` alongside `config.extraWorkspaceRoots` into `fs_*`, `doc_to_markdown`, `archive_read`, `symbol_search`, `symbol_trace`, `code_impact`, `test_detect`, `test_run`, `test_rerun_failed` and `rag_index_workspace`, while keeping `sandbox` strictly confined to `config.sandboxDir` and rejecting traversal or paths outside allowed roots. `env_overview` now includes `roots.extraWorkspaceRoots`. Added `console/tests/multi-workspace.test.ts` covering root parsing, allowed cross-root reads/indexing, traversal/outside blocking, and `env_overview`.
