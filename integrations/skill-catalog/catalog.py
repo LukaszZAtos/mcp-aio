@@ -300,16 +300,19 @@ def skill_search(
                     }
                 if getattr(entries, "stale", False):
                     stale.append(sid)
-                if offset + limit < len(entries):
-                    next_offsets[sid] = offset + limit
-                picked = []
-                for x in entries[offset : offset + limit]:
+                eligible = []
+                for x in entries:
                     if lic_f and str(x.get("license") or "unknown").lower() != lic_f:
                         continue
                     if lang_f and str(x.get("language") or "unknown").lower() != lang_f:
                         continue
                     if pub_f and pub_f not in str(x.get("publisher") or sid).lower():
                         continue
+                    eligible.append(x)
+                if offset + limit < len(eligible):
+                    next_offsets[sid] = offset + limit
+                picked = []
+                for x in eligible[offset : offset + limit]:
                     picked.append(
                         {
                             k: str(x.get(k) or "")[:512]
@@ -349,7 +352,7 @@ def skill_search(
             )
     return {
         "query": query,
-        "coverage": "partial" if failed else "complete",
+        "coverage": "partial" if failed or truncated or stale else "complete",
         "deduplication": dedup,
         "nameCollisions": name_collisions,
         "matches": results,

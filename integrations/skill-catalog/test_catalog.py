@@ -430,3 +430,25 @@ class CatalogMirrors(unittest.TestCase):
         self.assertEqual(len(res["nameCollisions"]), 1)
         self.assertEqual(res["nameCollisions"][0]["name"], "deploy")
         self.assertEqual(res["nameCollisions"][0]["sources"], ["pub-a", "pub-b"])
+
+    def test_metadata_filters_before_pagination(self):
+        rows = [
+            {"name": "other", "license": "Apache-2.0", "language": "pl", "publisher": "example"},
+            {"name": "first", "license": "MIT", "language": "pl", "publisher": "example"},
+            {"name": "wrong-language", "license": "MIT", "language": "en", "publisher": "example"},
+            {"name": "second", "license": "MIT", "language": "pl", "publisher": "example"},
+        ]
+        options = dict(sourceId="demo", license="mit", language="PL", publisher="Example", limit=1)
+        with patch.object(c, "browse", return_value=rows):
+            first = c.skill_search("test", **options)
+            self.assertEqual(first["matches"]["demo"][0]["name"], "first")
+            self.assertEqual(first["returnedByHub"]["demo"], 4)
+            last = c.skill_search("test", offset=first["nextOffsets"]["demo"], **options)
+            self.assertEqual(last["matches"]["demo"][0]["name"], "second")
+            self.assertEqual(last["nextOffsets"], {})
+
+    def test_incomplete_or_stale_pages_are_partial(self):
+        for result in [{"count": 5}, {"refreshFailed": True}]:
+            rows = c.Entries({"entries": [], **result})
+            with patch.object(c, "browse", return_value=rows):
+                self.assertEqual(c.skill_search("test", sourceId="demo")["coverage"], "partial")
