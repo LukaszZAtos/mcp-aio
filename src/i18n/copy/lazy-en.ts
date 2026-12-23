@@ -11,6 +11,7 @@ import { QUALITY_EVAL } from '../../quality-eval-data'
 import { installChooserEn } from './install-chooser-en'
 import { codeIntelligenceEn } from './code-intelligence-en'
 import { memorySearchEn } from './memory-search-en'
+import { newFeaturesEn } from './new-features-en'
 import { en as baseCopy } from '../en'
 
 const fmt = (value: number, digits = 0) =>
@@ -60,6 +61,7 @@ export type LazyCopy = {
   trustChecks: (typeof lazyEn)['trustChecks']
   codeIntelligence: (typeof lazyEn)['codeIntelligence']
   memorySearch: (typeof lazyEn)['memorySearch']
+  newFeatures: (typeof lazyEn)['newFeatures']
   cost: (typeof lazyEn)['cost']
   profiles: (typeof lazyEn)['profiles']
   catalogue: (typeof lazyEn)['catalogue']
@@ -2234,4 +2236,5 @@ export const lazyEn = {
   },
   codeIntelligence: codeIntelligenceEn,
   memorySearch: memorySearchEn,
+  newFeatures: newFeaturesEn,
 }

@@ -1,0 +1,481 @@
+{
+  "generatedBy": "scripts/new-features-data.mjs",
+  "sources": {
+    "ragStore": "console/agent-env-mcp-server/src/store/rag.ts",
+    "ragFts": "console/agent-env-mcp-server/src/store/rag-fts.ts",
+    "packageVerify": "console/agent-env-mcp-server/src/lib/package-verify.ts",
+    "webTools": "console/agent-env-mcp-server/src/tools/web.ts",
+    "workspaceRoots": "console/agent-env-mcp-server/src/lib/workspace-roots.ts",
+    "config": "console/agent-env-mcp-server/src/config.ts",
+    "envTools": "console/agent-env-mcp-server/src/tools/env.ts",
+    "eventsExtension": "console/agent-env-mcp-server/src/lib/events-extension.ts",
+    "webhooks": "console/agent-env-mcp-server/src/store/webhooks.ts",
+    "skillsExtension": "console/agent-env-mcp-server/src/lib/skills-extension.ts",
+    "skillsProof": "console/docs/proof/r478-skills-resources-list.md",
+    "evalScore": "evaluations/v1/score.py",
+    "evalTasks": "evaluations/v1/tasks.tsv",
+    "workspaceProbe": "console/src/server/workspace-probe.ts",
+    "consoleServer": "console/server.ts",
+    "webSearch": "console/agent-env-mcp-server/src/lib/web-search.ts",
+    "docsLookup": "console/agent-env-mcp-server/src/lib/docs-lookup.ts",
+    "registryDiscover": "console/agent-env-mcp-server/src/lib/registry-discover.ts",
+    "forgeApi": "console/agent-env-mcp-server/src/lib/forge-api.ts",
+    "externalDb": "console/agent-env-mcp-server/src/lib/external-db.ts",
+    "imageOcr": "console/agent-env-mcp-server/src/lib/image-ocr.ts",
+    "sqliteTools": "console/agent-env-mcp-server/src/tools/sqlite.ts",
+    "efficiencyHub": "console/agent-env-mcp-server/src/store/agent-efficiency-hub.ts",
+    "toolFiles": {
+      "workspace": "console/agent-env-mcp-server/src/tools/workspace.ts",
+      "documents": "console/agent-env-mcp-server/src/tools/documents.ts",
+      "symbols": "console/agent-env-mcp-server/src/tools/symbols.ts",
+      "test": "console/agent-env-mcp-server/src/tools/test.ts",
+      "rag": "console/agent-env-mcp-server/src/tools/rag.ts"
+    }
+  },
+  "claims": {
+    "version": "0.1.75",
+    "tools": 392,
+    "groups": 52,
+    "hosts": 20,
+    "suites": 88,
+    "profiles": 7
+  },
+  "rag": {
+    "sidecarSuffix": ".fts.sqlite",
+    "sqliteModule": "node:sqlite",
+    "tokenizer": "unicode61 remove_diacritics 2",
+    "signatureHex": 24,
+    "maxTerms": 24,
+    "candidateDefault": 400,
+    "candidateCap": 1000,
+    "bm25": {
+      "title": 3,
+      "source": 2,
+      "text": 1
+    },
+    "env": {
+      "chunks": "AGENT_ENV_RAG_MAX_CHUNKS",
+      "bytes": "AGENT_ENV_RAG_MAX_BYTES"
+    },
+    "chunksEnvMin": 100,
+    "chunksEnvMax": 100000,
+    "bytesEnvMinMiB": 1,
+    "bytesEnvMaxMiB": 256,
+    "defaults": {
+      "chunks": 8192,
+      "bytesMiB": 16
+    },
+    "fallback": "JSON lexical index stays authoritative",
+    "rebuild": "signature based, automatic",
+    "toolsListChanged": false
+  },
+  "osv": {
+    "url": "https://api.osv.dev/v1/query",
+    "keyless": true,
+    "ssrfPinned": true,
+    "maxBytesMiB": 2,
+    "timeoutMs": 3000,
+    "timeoutMinMs": 250,
+    "timeoutMaxMs": 10000,
+    "maxAdvisories": 10,
+    "summaryChars": 200,
+    "warningIds": 5,
+    "aliasCap": 5,
+    "statuses": [
+      "checked",
+      "unverified",
+      "disabled"
+    ],
+    "env": "AGENT_ENV_PACKAGE_VERIFY_OSV",
+    "disableValue": "0",
+    "toolsListChanged": false
+  },
+  "roots": {
+    "env": [
+      "AGENT_ENV_EXTRA_ROOTS",
+      "AGENT_ENV_ALLOWED_WORKSPACES"
+    ],
+    "separator": "comma or path delimiter",
+    "clientRoots": "roots/list",
+    "sandbox": "sandboxDir only",
+    "envOverviewKey": "roots.extraWorkspaceRoots",
+    "toolCount": 16,
+    "tools": [
+      "fs_list",
+      "fs_read",
+      "fs_write",
+      "fs_edit",
+      "fs_grep",
+      "fs_delete",
+      "repo_pack",
+      "doc_to_markdown",
+      "archive_read",
+      "symbol_search",
+      "symbol_trace",
+      "code_impact",
+      "test_detect",
+      "test_run",
+      "test_rerun_failed",
+      "rag_index_workspace"
+    ],
+    "traversalBlocked": true
+  },
+  "events": {
+    "expired": {
+      "name": "approval.expired",
+      "fields": [
+        "approvalId",
+        "tool",
+        "status",
+        "expiresAt"
+      ],
+      "status": "expired",
+      "trigger": "pending out-of-band approval expires without a decision",
+      "metadataOnly": true
+    },
+    "webhook": {
+      "genericPayloadUnchanged": true,
+      "slack": {
+        "host": "hooks.slack.com",
+        "key": "text",
+        "maxChars": 3000
+      },
+      "discord": {
+        "hosts": [
+          "discord.com",
+          "discordapp.com"
+        ],
+        "pathPrefix": "/api/webhooks/",
+        "key": "content",
+        "maxChars": 1900
+      },
+      "telegram": {
+        "host": "api.telegram.org",
+        "pathPattern": "/bot<token>/sendMessage",
+        "chatIdParam": "chat_id",
+        "maxChars": 4000,
+        "disablePreview": true
+      },
+      "teams": {
+        "suffixes": [
+          ".webhook.office.com",
+          ".logic.azure.com"
+        ],
+        "cardType": "MessageCard",
+        "maxChars": 3000
+      }
+    }
+  },
+  "skills": {
+    "baseUri": "skill://mcp-aio/",
+    "namespaceRoot": "skill://mcp-aio",
+    "directoryMime": "inode/directory",
+    "publishedOnly": true,
+    "directoryRead": "resources/directory/read",
+    "maxFiles": 200,
+    "maxTotalMiB": 2,
+    "maxFileKiB": 512,
+    "toolsListChanged": false
+  },
+  "evals": {
+    "path": "evaluations/v1",
+    "scoreScript": "evaluations/v1/score.py",
+    "tasksFile": "evaluations/v1/tasks.tsv",
+    "clients": [
+      "claude",
+      "codex"
+    ],
+    "statuses": [
+      "pass",
+      "fail",
+      "blocked",
+      "incident"
+    ],
+    "permissions": [
+      "read",
+      "patch",
+      "test",
+      "draft",
+      "export",
+      "update",
+      "deny"
+    ],
+    "categories": [
+      "search",
+      "repo",
+      "docs",
+      "host",
+      "service",
+      "resume"
+    ],
+    "perGroup": {
+      "search": {
+        "pl": 5,
+        "en": 5
+      },
+      "repo": {
+        "pl": 5,
+        "en": 5
+      },
+      "docs": {
+        "pl": 5,
+        "en": 5
+      },
+      "host": {
+        "pl": 5,
+        "en": 5
+      },
+      "service": {
+        "pl": 5,
+        "en": 5
+      },
+      "resume": {
+        "pl": 5,
+        "en": 5
+      }
+    },
+    "tasks": 60,
+    "denials": 6,
+    "rows": 66,
+    "languages": [
+      "pl",
+      "en"
+    ],
+    "passGate": 54,
+    "denialGate": 6,
+    "incidentBlocks": true,
+    "evidenceFilePerPass": true
+  },
+  "console": {
+    "endpoint": "/api/workspace/diagnostics",
+    "scope": "memory:read",
+    "invalidRevisionStatus": 400,
+    "invalidRevisionError": "invalid-revision",
+    "revisionHex": 40,
+    "states": [
+      "empty",
+      "unreadable",
+      "noRepo",
+      "noHead",
+      "gitError",
+      "detected",
+      "match",
+      "mismatch"
+    ],
+    "returnsAttempt": true,
+    "hidesPathsAndGitErrors": true
+  },
+  "web": {
+    "search": {
+      "providers": [
+        "searxng",
+        "brave",
+        "tavily",
+        "exa",
+        "ddg"
+      ],
+      "autoOrder": [
+        "searxng",
+        "brave",
+        "tavily",
+        "exa",
+        "ddg"
+      ],
+      "keylessFallback": "ddg",
+      "env": [
+        "AGENT_ENV_SEARXNG_URL",
+        "BRAVE_API_KEY",
+        "TAVILY_API_KEY",
+        "EXA_API_KEY"
+      ],
+      "limit": {
+        "default": 5,
+        "min": 1,
+        "max": 15,
+        "tool": 8
+      },
+      "maxBytesMiB": 2,
+      "caps": {
+        "title": 200,
+        "url": 1000,
+        "snippet": 400
+      },
+      "ssrfPinned": true,
+      "scheme": "search:"
+    },
+    "docs": {
+      "ecosystems": [
+        "npm",
+        "pypi",
+        "crates",
+        "url"
+      ],
+      "cacheMinutes": 10,
+      "maxBytesMiB": 5,
+      "maxChars": {
+        "default": 12000,
+        "min": 500,
+        "max": 40000
+      },
+      "llmsFiles": [
+        "llms.txt",
+        "llms-full.txt"
+      ],
+      "unpkgFallback": true,
+      "headingDepth": 4,
+      "scheme": "docs:"
+    },
+    "registry": {
+      "baseUrl": "https://registry.modelcontextprotocol.io",
+      "path": "/v0.1/servers",
+      "maxBytesMiB": 2,
+      "limit": {
+        "default": 8,
+        "min": 1,
+        "max": 20,
+        "tool": 8
+      },
+      "maxRemotes": 5,
+      "maxPackages": 5,
+      "suggestsBridgeAdd": true,
+      "autoInstalls": false,
+      "scheme": "mcp-registry:"
+    },
+    "symbolSkeleton": {
+      "languages": [
+        "TypeScript",
+        "JavaScript",
+        "Python",
+        "Go",
+        "Rust",
+        "Java",
+        "C#",
+        "Ruby",
+        "PHP",
+        "Shell",
+        "SQL"
+      ],
+      "count": 11,
+      "tool": "agent_efficiency_symbol_skeleton"
+    },
+    "consoleEndpoints": [
+      "/api/web/search",
+      "/api/docs/lookup",
+      "/api/mcp-bridge/discover",
+      "/api/git/forge"
+    ],
+    "toolsListChanged": false
+  },
+  "db": {
+    "prefixes": [
+      "ws:",
+      "pg:",
+      "mysql:",
+      "redis:"
+    ],
+    "kinds": 4,
+    "profilesEnv": "AGENT_ENV_DB_PROFILES",
+    "secrets": [
+      "db_pg_<name>",
+      "db_mysql_<name>",
+      "db_redis_<name>"
+    ],
+    "redisReadOnlyCommands": 19,
+    "maxOutputMiB": 2,
+    "timeoutMs": 15000,
+    "readOnly": true,
+    "workspaceSqliteReadOnly": true,
+    "postgresReadOnlyTransaction": true,
+    "mysqlReadOnlySession": true,
+    "externalProfilesInList": true,
+    "dbExecuteRefused": true,
+    "tools": [
+      "db_list",
+      "db_schema",
+      "db_query"
+    ],
+    "toolsListChanged": false
+  },
+  "ocr": {
+    "formats": [
+      "PNG",
+      "JPEG",
+      "GIF",
+      "BMP",
+      "WebP",
+      "TIFF"
+    ],
+    "extensions": [
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".webp",
+      ".gif",
+      ".bmp",
+      ".tif",
+      ".tiff"
+    ],
+    "ocrBinary": "tesseract",
+    "env": "AGENT_ENV_TESSERACT_BIN",
+    "timeoutMs": 15000,
+    "shell": false,
+    "maxBufferMiB": 2,
+    "maxChars": {
+      "default": 200000,
+      "min": 200,
+      "max": 500000
+    },
+    "optionalOcr": true,
+    "fallback": "metadata plus warning",
+    "tool": "doc_to_markdown",
+    "toolsListChanged": false
+  },
+  "forge": {
+    "schemes": [
+      "gh:",
+      "github:",
+      "gitlab:"
+    ],
+    "forges": [
+      "github",
+      "gitlab"
+    ],
+    "githubResources": [
+      "issues",
+      "pulls",
+      "runs",
+      "releases"
+    ],
+    "gitlabResources": [
+      "issues",
+      "mrs",
+      "pipelines",
+      "releases"
+    ],
+    "githubTokenEnv": [
+      "GITHUB_TOKEN",
+      "GH_TOKEN"
+    ],
+    "gitlabTokenEnv": [
+      "GITLAB_TOKEN",
+      "GL_TOKEN"
+    ],
+    "keylessPublic": true,
+    "maxBytesMiB": 3,
+    "githubPerPage": {
+      "issues": 15,
+      "runs": 10,
+      "releases": 10
+    },
+    "gitlabPerPage": {
+      "issues": 15,
+      "mrs": 15,
+      "pipelines": 10,
+      "releases": 10
+    },
+    "consoleEndpoint": "/api/git/forge",
+    "untrustedMarkers": true,
+    "ssrfPinned": true,
+    "toolsListChanged": false
+  }
+}

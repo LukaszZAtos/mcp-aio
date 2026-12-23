@@ -12,6 +12,7 @@ import type { LazyCopy } from './lazy-en'
 import { installChooserEs } from './install-chooser-es'
 import { codeIntelligenceEs } from './code-intelligence-es'
 import { memorySearchEs } from './memory-search-es'
+import { newFeaturesEs } from './new-features-es'
 import { es as baseCopy } from '../es'
 
 const fmt = (value: number, digits = 0) => {
@@ -2188,4 +2189,5 @@ export const lazyEs: LazyCopy = {
   },
   codeIntelligence: codeIntelligenceEs,
   memorySearch: memorySearchEs,
+  newFeatures: newFeaturesEs,
 }

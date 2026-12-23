@@ -423,6 +423,35 @@
   }
 }
 
+/* R479 new-features demo: the query line draws toward the FTS5 sidecar and the
+   sidecar and query cards settle. Text stays fully opaque at every phase. */
+@keyframes new-demo-line {
+  0%, 18% { stroke-dashoffset: 40; }
+  42%, 90%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes new-demo-card {
+  0%, 18% { transform: translateY(5px); box-shadow: 0 0 0 0 rgb(255 159 46 / 0); }
+  42%, 90% { transform: translateY(0); box-shadow: 0 0 0 3px rgb(255 159 46 / 0.12); }
+  100% { transform: translateY(0); box-shadow: 0 0 0 0 rgb(255 159 46 / 0); }
+}
+.new-demo-line {
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: new-demo-line 7.2s ease-in-out infinite;
+}
+.new-demo-card {
+  animation: new-demo-card 7.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-demo-line,
+  .new-demo-card {
+    animation: none !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line-strong) transparent;
