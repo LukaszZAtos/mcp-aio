@@ -74,7 +74,7 @@ export const lazyEn = {
         { title: 'An empty state is not an error', body: 'No test run, no failures, no claims: those answer ok: true with an empty list and the step to take next. Only a real failure is an error.' },
         { title: 'Limits before the call', body: 'Minimum length, item count and required fields sit in the schema the client receives, so a bad call is visible before it is sent.' },
       ],
-      honest: 'The console UI ships Polish (default), English, German, Spanish, Ukrainian and French with 7 888 keys each. Only the text an agent reads is English in every language.',
+      honest: 'The console UI ships Polish (default), English, German, Spanish, Ukrainian and French with 7 950 keys each. Only the text an agent reads is English in every language.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -673,7 +673,7 @@ export const lazyEn = {
     heading: {
       eyebrow: 'The console',
       title: 'The best local view of a working agent',
-      sub: 'One command on loopback, 52 routes and a token printed exactly once.',
+      sub: 'One command on loopback, 53 routes, 52 views and a token printed exactly once.',
     },
     sdk: {
       body: 'Skills use the official SDK 2.6 server extension: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` and `core` at 2.6.0, one `skill://{+path}` template and no deprecated `attach` call. SDK 2.6.1 stays blocked because npm serves 2.6.0.',
@@ -683,7 +683,7 @@ export const lazyEn = {
     loopback: 'loopback',
     preAria: 'The console command and its token line',
     adminTokenLine: 'admin token · printed once · stored hashed',
-    viewsLabel: '13 highlighted routes of 52',
+    viewsLabel: '13 highlighted routes of 53',
     copyCommand: 'Copy command',
     docsLink: { label: 'Console documentation', href: DOCS, suffix: 'covers every view, scope and token rule.' },
     tabs: [
@@ -704,7 +704,7 @@ export const lazyEn = {
     gallery: {
       themesGroup: 'Choose a console theme',
       routesGroup: 'Choose a console route',
-      countLabel: '8 themes × 3 routes = 24 captures, plus 7 new views from the local console',
+      countLabel: '8 themes × 3 routes = 24 captures, plus 8 new views from the local console',
       newViewsGroup: 'New views',
       meta: {
         theme: 'Theme',
@@ -723,6 +723,7 @@ export const lazyEn = {
         pastel: 'Pastel',
       },
       routeNames: {
+        healthCost: 'Health and cost',
         overview: 'Overview',
         costs: 'Costs',
         audit: 'Audit log',
@@ -735,6 +736,7 @@ export const lazyEn = {
         deliveries: 'Event deliveries',
       },
       newViewDescriptions: {
+        healthCost: 'The measured tools/list cost of each MCP profile from the generated report next to the latest code_health counts (dead code, duplication, import cycles, complexity), with a changed-only toggle that narrows the scan to files changed since a git ref.',
         quality: 'First runs on frozen sets through control12, its blind baseline vs after-fix panel, the tuning sets and the combined row in one view.',
         learning: 'The 20% → 90% simulation, before-and-after per set and live server data with next-tool hints and failed calls.',
         search: 'A plain-language query, scored hits and the reasons behind each result from the local console.',

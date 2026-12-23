@@ -36,7 +36,7 @@ export const lazyEs: LazyCopy = {
         { title: 'Un estado vacío no es un error', body: 'Sin ejecución de pruebas, sin fallos, sin reclamaciones: eso responde ok: true con una lista vacía y el siguiente paso. Solo un fallo real es un error.' },
         { title: 'Límites antes de la llamada', body: 'La longitud mínima, el número de elementos y los campos obligatorios están en el esquema que recibe el cliente, así que una llamada mala se ve antes de enviarla.' },
       ],
-      honest: 'La interfaz de la consola incluye polaco (por defecto), inglés, alemán, español, ucraniano y francés con 7.888 claves cada uno. Solo el texto que lee un agente está en inglés en todos los idiomas.',
+      honest: 'La interfaz de la consola incluye polaco (por defecto), inglés, alemán, español, ucraniano y francés con 7.950 claves cada uno. Solo el texto que lee un agente está en inglés en todos los idiomas.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -635,7 +635,7 @@ export const lazyEs: LazyCopy = {
     heading: {
       eyebrow: 'La consola',
       title: 'La mejor vista local de un agente trabajando',
-      sub: 'Un comando en loopback, 52 rutas y un token impreso exactamente una vez.',
+      sub: 'Un comando en loopback, 53 rutas, 52 vistas y un token impreso exactamente una vez.',
     },
     sdk: {
       body: 'Las habilidades usan la extensión oficial del servidor SDK 2.6: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` y `core` en 2.6.0, una plantilla `skill://{+path}` y sin llamadas obsoletas a `attach`. SDK 2.6.1 sigue bloqueado porque npm sirve 2.6.0.',
@@ -645,7 +645,7 @@ export const lazyEs: LazyCopy = {
     loopback: 'loopback',
     preAria: 'El comando de la consola y su línea de token',
     adminTokenLine: 'token de administrador · impreso una vez · guardado como hash',
-    viewsLabel: '13 rutas destacadas de 52',
+    viewsLabel: '13 rutas destacadas de 53',
     copyCommand: 'Copiar comando',
     docsLink: { label: 'Documentación de la consola', href: DOCS, suffix: 'cubre cada vista, alcance y regla de token.' },
     tabs: [
@@ -666,7 +666,7 @@ export const lazyEs: LazyCopy = {
     gallery: {
       themesGroup: 'Elige un tema de consola',
       routesGroup: 'Elige una ruta de consola',
-      countLabel: '8 temas × 3 rutas = 24 capturas, más 7 vistas nuevas de la consola local',
+      countLabel: '8 temas × 3 rutas = 24 capturas, más 8 vistas nuevas de la consola local',
       newViewsGroup: 'Nuevas vistas',
       meta: {
         theme: 'Tema',
@@ -685,6 +685,7 @@ export const lazyEs: LazyCopy = {
         pastel: 'Pastel',
       },
       routeNames: {
+        healthCost: 'Salud y coste',
         overview: 'Resumen',
         costs: 'Costes',
         audit: 'Registro',
@@ -697,6 +698,7 @@ export const lazyEs: LazyCopy = {
         deliveries: 'Entregas de eventos',
       },
       newViewDescriptions: {
+        healthCost: 'El coste medido de tools/list por perfil MCP del informe generado junto a los últimos recuentos de code_health (código muerto, duplicación, ciclos de importación, complejidad), con un interruptor de solo modificados que limita el análisis a los archivos cambiados desde una referencia Git.',
         quality: 'Primeras ejecuciones en conjuntos congelados hasta control12, el panel de base ciega frente a tras corregir, los conjuntos de ajuste y la fila combinada en una vista.',
         learning: 'La simulación 20 % → 90 %, antes y después por conjunto y datos en vivo del servidor con sugerencia del siguiente recurso y llamadas fallidas.',
         search: 'Una consulta en lenguaje natural, resultados puntuados y los motivos de cada resultado desde la consola local.',

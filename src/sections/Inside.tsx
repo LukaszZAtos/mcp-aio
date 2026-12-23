@@ -2,15 +2,15 @@ import { Bars } from '../components/charts/Bars'
 import { Container } from '../components/Container'
 import { Fold } from '../components/Fold'
 import { SectionHeading } from '../components/SectionHeading'
-import { LANGUAGE_CATALOGS, LANGUAGE_KEYS, THEMES } from '../content'
+import { CONSOLE_ROUTES, CONSOLE_VIEWS, LANGUAGE_CATALOGS, LANGUAGE_KEYS, THEMES } from '../content'
 import { formatNumber, useI18n } from '../i18n'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 
 /*
   Layout: duo. The eight themes and the language overview with the counts sit
-  on the left; the key chart, the audited routes and the language points sit on
-  the right, so both columns fill the same height. On a phone the long tables
+  on the left; the key chart, the routes and views and the language points sit
+  on the right, so both columns fill the same height. On a phone the long tables
   sit behind one summary line each.
 */
 export function Inside() {
@@ -22,7 +22,8 @@ export function Inside() {
   const date = t.ui.date
   const keyRows = [
     ...LANGUAGE_CATALOGS.map((l) => ({ label: languages.keysIn(l.id), value: lang === 'en' ? l.display : formatNumber(l.keys, lang) })),
-    { label: languages.consoleRoutes, value: '38' },
+    { label: languages.consoleRoutes, value: String(CONSOLE_ROUTES) },
+    { label: languages.consoleViews, value: String(CONSOLE_VIEWS) },
     { label: languages.polishLetters, value: '14' },
   ]
 

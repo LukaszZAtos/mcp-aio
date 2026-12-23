@@ -5,10 +5,14 @@
   loopback port in demo mode, signs in with a one-time token, and captures
   every combination of 8 themes and 3 routes in all six console languages
   (pl, en, de, es, fr, uk) at 1440x900 with deviceScaleFactor 2 (2880x1800
-  PNG). It also captures the seven new views (quality, learning, search,
-  feedback, feedbackReview, discovery and deliveries) in the default phosphor
-  theme and all six languages. That is 186 captures and 372 WebP files at 640
-  and 1280 pixels. The discovery captures open the real ?view=discovery route
+  PNG). It also captures the eight new views (healthCost, quality, learning,
+  search, feedback, feedbackReview, discovery and deliveries) in the default
+  phosphor theme and all six languages. That is 192 captures and 396 WebP files
+  at 640 and 1280 pixels, plus a narrow 300/450 pixel pair for the health and
+  cost element capture. The health and cost captures take element screenshots
+  of the view at 1440x900 and 390x844 and check the summary, all seven profile
+  cost rows, the four code_health actions and the changed-only toggle. The
+  discovery captures open the real ?view=discovery route
   from GET /api/discovery and check the card name, the current card version, catalog
   specVersion 0.9, remotes, Skills/Tasks/Events extensions, feedback media type,
   ETag/304/406 probes and the raw JSON copy control. The deliveries captures
@@ -16,9 +20,9 @@
   ?view=deliveries route from GET /api/events/deliveries and check the summary,
   byResult, filters, table, replay badge and privacy markers. The feedbackReview
   captures open ?view=feedback with the R117 review statuses, suspicious marker,
-  status counts, review actions and quarantine dialog check. WebP quality is 32
-  so the 31-shot lazy set stays under 1.8 MB per language after adding the new
-  feedback review pair. The
+  status counts, review actions and quarantine dialog check. WebP quality is 28
+  so the 32-shot lazy set plus the narrow pair stays under 1.8 MB per language
+  after adding the health and cost pair. The
   temporary AGENT_ENV_HOME holds
   a usage-learning.json seed with transitions, hint statistics and failure
   counters so the learning route shows the next-tool hint and failed-calls
@@ -68,11 +72,14 @@ const LANGS = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const VIEWPORT = { width: 1440, height: 900 }
 const DEVICE_SCALE = 2
 const WIDTHS = [640, 1280]
-const WEBP_QUALITY = 32
+const NARROW_WIDTHS = [300, 450]
+const HEALTH_COST_NARROW_VIEWPORT = { width: 390, height: 844 }
+const HEALTH_COST_ROUTE = 'healthCost'
+const WEBP_QUALITY = 28
 
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries']
+const NEW_VIEW_ROUTES = ['healthCost', 'quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries']
 const NEW_VIEW_THEME = 'phosphor'
 const NEW_VIEW_QUERIES = {
   pl: 'zapisz notatkę w pamięci',
@@ -221,9 +228,28 @@ const ROUTE_ALT = {
   },
 }
 
+const HEALTH_COST_ALT = {
+  pl: 'widok Zdrowia repozytorium i kosztu narzędzi z tabelą kosztu tools/list siedmiu profili MCP, czterema licznikami code_health (martwy kod, duplikacja, cykle importu, złożoność) i przełącznikiem Tylko zmienione',
+  en: 'the Repository health and tool cost view with the tools/list cost table for all seven MCP profiles, four code_health counts (dead code, duplication, import cycles, complexity) and the Changed only toggle',
+  de: 'die Ansicht Repository-Zustand und Werkzeugkosten mit der tools/list-Kostentabelle aller sieben MCP-Profile, vier code_health-Zählern (toter Code, Duplikation, Importzyklen, Komplexität) und dem Schalter Nur geänderte',
+  es: 'la vista Salud del repositorio y coste de herramientas con la tabla de coste tools/list de los siete perfiles MCP, cuatro recuentos de code_health (código muerto, duplicación, ciclos de importación, complejidad) y el interruptor Solo modificados',
+  fr: 'la vue Santé du dépôt et coût des outils avec le tableau de coût tools/list des sept profils MCP, quatre compteurs code_health (code mort, duplication, cycles d’importation, complexité) et le commutateur Modifiés uniquement',
+  uk: 'вигляд «Стан репозиторію та вартість інструментів» з таблицею вартості tools/list для семи профілів MCP, чотирма лічильниками code_health (мертвий код, дублювання, цикли імпорту, складність) і перемикачем «Лише змінені»',
+}
+
+const NARROW_ALT = {
+  pl: 'szeroko\u015b\u0107 w\u0105ska 390 px',
+  en: 'narrow width 390 px',
+  de: 'schmale Breite 390 px',
+  es: 'ancho estrecho 390 px',
+  fr: 'largeur étroite 390 px',
+  uk: 'вузька ширина 390 px',
+}
+
 const altText = (lang, theme, route, version) => {
   const themeName = THEME_NAMES[lang][theme]
-  const description = ROUTE_ALT[lang][route].replace('{version}', version)
+  const routeDescription = route === HEALTH_COST_ROUTE ? HEALTH_COST_ALT[lang] : ROUTE_ALT[lang][route]
+  const description = routeDescription.replace('{version}', version)
   const captureLang = lang.toUpperCase()
   if (lang === 'pl') return `Zrzut konsoli MCP-AIO w motywie ${themeName}: ${description}. Wersja ${version}, język zrzutu ${captureLang}.`
   if (lang === 'en') return `Screenshot of the MCP-AIO console in the ${themeName} theme: ${description}. Version ${version}, capture language ${captureLang}.`
@@ -234,8 +260,11 @@ const altText = (lang, theme, route, version) => {
   throw new Error(`No alt template for language ${lang}`)
 }
 
+const narrowAltText = (lang, theme, route, version) => `${altText(lang, theme, route, version)} ${NARROW_ALT[lang]}.`
+
 const NAV_KEYS = [
   'navShort.overview',
+  'navShort.health-cost',
   'navShort.costs',
   'navShort.audit',
   'navShort.quality',
@@ -246,6 +275,26 @@ const NAV_KEYS = [
   'navShort.deliveries',
 ]
 const ROUTE_UI = {
+  healthCost: {
+    heading: 'healthCost.title',
+    columns: [
+      'healthCost.cost.col.profile',
+      'healthCost.cost.col.tools',
+      'healthCost.cost.col.tokens',
+      'healthCost.cost.col.chars',
+    ],
+    labels: [
+      'healthCost.subtitle',
+      'healthCost.cost.title',
+      'healthCost.health.title',
+      'healthCost.health.changedOnly',
+      'healthCost.health.ref',
+      'healthCost.action.dead_code',
+      'healthCost.action.duplication',
+      'healthCost.action.cycles',
+      'healthCost.action.complexity',
+    ],
+  },
   overview: {
     heading: 'tools.groups.title',
     columns: ['tools.groups.column.group', 'tools.groups.column.count', 'tools.groups.column.tools'],
@@ -521,7 +570,12 @@ async function main() {
   for (const lang of LANGS) catalogs[lang] = await readConsoleCatalog(lang)
   /* A few valid translations have the same spelling as Polish (German "Typ");
      only those exact key/language pairs may match the Polish catalogue. */
-  const SAME_AS_POLISH_OK = new Set(['de:feedback.filters.type', 'en:deliveries.table.id'])
+  const SAME_AS_POLISH_OK = new Set([
+    'de:feedback.filters.type',
+    'en:deliveries.table.id',
+    'de:healthCost.cost.col.profile',
+    'fr:healthCost.cost.col.profile',
+  ])
   for (const lang of LANGS) {
     if (lang === 'pl') continue
     for (const key of UI_CATALOG_KEYS) {
@@ -643,6 +697,8 @@ async function main() {
         AGENT_ENV_HOME: home,
         AGENT_ENV_UI_TOKEN: token,
         AGENT_ENV_DEMO: '1',
+        AGENT_ENV_AUTO_UPDATE: '0',
+        AGENT_ENV_EVENTS_ENABLED: '1',
         AGENT_ENV_EVENTS_WEBHOOK_ENABLED: '1',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -1057,7 +1113,7 @@ async function main() {
       if (route === 'discovery') {
         const expect = ui.expect
         const extensionLabels = DISCOVERY_EXTENSION_KEYS.map((key) => catalog[key])
-        await page.waitForFunction(
+        const discoveryWait = page.waitForFunction(
           ({
             language,
             labels,
@@ -1119,6 +1175,44 @@ async function main() {
           },
           { timeout: 30_000 },
         )
+        try {
+          await discoveryWait
+        } catch (error) {
+          const debug = await page.evaluate(({ serverInfo, cardVersion, probePaths, labels, extensionLabels, extensionIds, probeTexts, feedbackMediaType, catalogSpecVersion, remoteType, rawCopyLabel }) => {
+            const main = document.querySelector('main')
+            const text = main?.textContent || ''
+            const probes = document.querySelector('#discovery-probes-heading')?.closest('section')
+            const probeText = probes?.textContent || ''
+            const raw = document.querySelector('#discovery-raw')
+            const rawText = raw?.querySelector('pre')?.textContent || ''
+            return {
+              url: location.href,
+              lang: document.documentElement.lang,
+              nav: document.querySelector('[data-nav-id="discovery"]')?.getAttribute('aria-current'),
+              missingLabels: labels.filter((label) => !text.includes(label)),
+              hasServerInfo: text.includes(serverInfo),
+              hasCardVersion: text.includes(cardVersion),
+              hasCatalogSpecVersion: text.includes(catalogSpecVersion),
+              hasFeedbackMediaType: text.includes(feedbackMediaType),
+              hasRemoteType: text.includes(remoteType),
+              missingExtensions: extensionLabels.filter((label) => !text.includes(label)),
+              missingExtensionIds: extensionIds.filter((id) => !text.includes(id)),
+              missingPaths: probePaths.filter((path) => !probeText.includes(path)),
+              has200: probeText.includes('200'),
+              has304: probeText.includes('304'),
+              has406: probeText.includes('406'),
+              rawOpen: raw ? raw.hasAttribute('open') : null,
+              rawHasServerInfoKey: rawText.includes('"serverInfo"'),
+              rawHasProbesKey: rawText.includes('"probes"'),
+              rawHasServerInfo: rawText.includes(serverInfo),
+              rawButtons: [...(raw?.querySelectorAll('button') ?? [])].map((button) => button.textContent || ''),
+              rawCopyLabel,
+              probeText: probeText.slice(0, 600),
+              text: text.slice(0, 700),
+            }
+          }, { serverInfo: expect.serverInfo, cardVersion: version, probePaths: expect.probePaths, labels: ui.labels.map((key) => catalog[key]), extensionLabels, extensionIds: expect.extensionIds, feedbackMediaType: expect.feedbackMediaType, catalogSpecVersion: expect.catalogSpecVersion, remoteType: expect.remoteType, rawCopyLabel: catalog['discovery.raw.copy'] })
+          throw new Error(`${lang}/${route}: discovery wait failed: ${JSON.stringify(debug)} (${error instanceof Error ? error.message : String(error)})`)
+        }
       }
       if (route === 'deliveries') {
         const expect = ui.expect
@@ -1424,6 +1518,217 @@ async function main() {
       )
     }
 
+    async function captureHealthCost(lang, catalog, theme, sink) {
+      const themeLabel = catalog[`theme.${theme}.name`]
+      const ui = ROUTE_UI[HEALTH_COST_ROUTE]
+      const expectedHeading = catalog[ui.heading]
+      const expectedColumns = ui.columns.map((key) => catalog[key])
+      const labels = Object.fromEntries(ui.labels.map((key) => [key, catalog[key]]))
+      await page.locator('[data-nav-id="health-cost"]').first().click()
+      await page.evaluate(() => window.scrollTo(0, 0))
+      const healthWait = page.waitForFunction(
+        ({ heading, columns, loading, unavailable }) => {
+          if (!document.querySelector('[data-nav-id="health-cost"][aria-current="page"]')) return false
+          const main = document.querySelector('main')
+          if (!main) return false
+          const text = main.textContent || ''
+          if (!text.includes(heading)) return false
+          if (text.includes(loading) || unavailable.some((label) => text.includes(label))) return false
+          const headers = [...document.querySelectorAll('main table thead th')].map((el) => el.textContent || '')
+          if (!columns.every((column) => headers.some((header) => header.includes(column)))) return false
+          if (document.querySelectorAll('main tr[data-testid^="cost-row-"]').length !== 7) return false
+          if (!document.querySelector('[data-testid="health-cost-summary"]')) return false
+          const scope = document.querySelector('[data-testid="health-scope"]')?.textContent?.trim() ?? ''
+          if (!scope) return false
+          const counts = [...document.querySelectorAll('[data-testid^="health-action-"] dd')]
+          return counts.length === 4 && counts.every((el) => /\d/.test(el.textContent || ''))
+        },
+        {
+          heading: expectedHeading,
+          columns: expectedColumns,
+          loading: catalog['healthCost.summary.loading'],
+          unavailable: [catalog['healthCost.summary.costUnavailable'], catalog['healthCost.summary.healthUnavailable']],
+        },
+        { timeout: 30_000 },
+      )
+      try {
+        await healthWait
+      } catch (error) {
+        const debug = await page.evaluate(({ heading, columns, loading, unavailable }) => {
+          const main = document.querySelector('main')
+          const text = main?.textContent || ''
+          return {
+            url: location.href,
+            lang: document.documentElement.lang,
+            nav: document.querySelector('[data-nav-id="health-cost"]')?.getAttribute('aria-current'),
+            authVisible: Boolean(document.querySelector('#auth-credential')),
+            hasHeading: text.includes(heading),
+            hasLoading: text.includes(loading),
+            unavailable: unavailable.filter((label) => text.includes(label)),
+            headers: [...document.querySelectorAll('main table thead th')].map((el) => (el.textContent || '').trim()),
+            rows: document.querySelectorAll('main tr[data-testid^="cost-row-"]').length,
+            hasSummary: Boolean(document.querySelector('[data-testid="health-cost-summary"]')),
+            scope: document.querySelector('[data-testid="health-scope"]')?.textContent?.trim() ?? '',
+            counts: [...document.querySelectorAll('[data-testid^="health-action-"] dd')].map((el) => (el.textContent || '').trim()),
+            text: text.slice(0, 600),
+          }
+        }, { heading: expectedHeading, columns: expectedColumns, loading: catalog['healthCost.summary.loading'], unavailable: [catalog['healthCost.summary.costUnavailable'], catalog['healthCost.summary.healthUnavailable']] })
+        throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: health wait failed: ${JSON.stringify(debug)} (${error instanceof Error ? error.message : String(error)})`)
+      }
+      await page.locator('[data-testid="changed-only-toggle"]').waitFor({ state: 'visible', timeout: 30_000 })
+      await page.waitForTimeout(350)
+      await page.evaluate(() => document.fonts.ready)
+      const info = await page.evaluate(() => {
+        const main = document.querySelector('main')
+        const headers = [...document.querySelectorAll('main table thead th')].map((el) => (el.textContent || '').trim())
+        const summary = document.querySelector('[data-testid="health-cost-summary"]')?.textContent?.trim() ?? ''
+        return {
+          lang: document.documentElement.lang,
+          theme: document.documentElement.dataset.theme,
+          themeButton: document.querySelector('aside button[aria-haspopup="dialog"]')?.textContent?.trim() ?? '',
+          authVisible: Boolean(document.querySelector('#auth-credential')),
+          view: new URL(location.href).searchParams.get('view'),
+          text: main?.textContent ?? '',
+          visibleText: main?.innerText ?? '',
+          headers,
+          summary,
+          rows: document.querySelectorAll('main tr[data-testid^="cost-row-"]').length,
+          current: document.querySelector('main tr[data-current="true"]')?.getAttribute('data-testid') ?? '',
+          changedOnly: Boolean(document.querySelector('[data-testid="changed-only-toggle"]')?.checked),
+          scope: document.querySelector('[data-testid="health-scope"]')?.textContent?.trim() ?? '',
+          actionCounts: [...document.querySelectorAll('[data-testid^="health-action-"] dd')].map((el) => (el.textContent || '').trim()),
+        }
+      })
+      if (info.lang !== lang) throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: console language is ${info.lang}`)
+      if (info.theme !== theme) throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: console theme is ${info.theme}`)
+      if (!info.themeButton.includes(themeLabel)) {
+        throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: sidebar theme label is ${JSON.stringify(info.themeButton)}, expected ${JSON.stringify(themeLabel)}`)
+      }
+      if (info.authVisible) throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: capture landed on the login screen`)
+      if (info.view !== 'health-cost') throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: url view is ${info.view}`)
+      if (!info.text.includes(expectedHeading)) {
+        throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: rendered page lacks ${JSON.stringify(expectedHeading)}`)
+      }
+      for (const column of expectedColumns) {
+        if (!info.headers.some((header) => header.includes(column))) {
+          throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: rendered table lacks ${JSON.stringify(column)}`)
+        }
+      }
+      for (const [key, label] of Object.entries(labels)) {
+        if (!info.text.includes(label)) {
+          throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: rendered page lacks ${key} ${JSON.stringify(label)}`)
+        }
+      }
+      if (info.rows !== 7) throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: cost table has ${info.rows} rows, expected 7`)
+      if (info.current && !info.current.startsWith('cost-row-')) {
+        throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: current row is ${info.current}`)
+      }
+      if (info.changedOnly) throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: changed-only toggle starts checked`)
+      if (!info.scope) throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: health scope is empty`)
+      if (info.summary.includes(catalog['healthCost.summary.loading'])) {
+        throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: summary is still loading`)
+      }
+      if (info.actionCounts.length !== 4 || info.actionCounts.some((count) => !/\d/.test(count))) {
+        throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: code_health counts are ${JSON.stringify(info.actionCounts)}`)
+      }
+      if (lang !== 'pl' && /[ąćęłńśźż]/i.test(info.visibleText)) {
+        throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: rendered page contains Polish text`)
+      }
+
+      const view = page.locator('#main > div').first()
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.waitForTimeout(150)
+      const png = await view.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' })
+      const meta = await sharp(png).metadata()
+      if (!meta.width || !meta.height || meta.width <= meta.height) {
+        throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: desktop element screenshot is ${meta.width}x${meta.height}`)
+      }
+      const hash = sha256(png)
+      const folder = hash.slice(0, 12)
+      const files = {}
+      const outputs = {}
+      for (const width of WIDTHS) {
+        const converted = await sharp(png)
+          .resize({ width, withoutEnlargement: true })
+          .webp({ quality: WEBP_QUALITY, effort: 6, smartSubsample: true })
+          .toBuffer({ resolveWithObject: true })
+        const file = `${lang}-${theme}-${HEALTH_COST_ROUTE}-${width}.webp`
+        files[width] = `/images/gallery/${folder}/${file}`
+        outputs[width] = {
+          file,
+          bytes: converted.data.length,
+          sha256: sha256(converted.data),
+          width: converted.info.width,
+          height: converted.info.height,
+        }
+        pngOutputs.set(files[width].slice(1), converted.data)
+      }
+
+      await page.setViewportSize(HEALTH_COST_NARROW_VIEWPORT)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.waitForTimeout(350)
+      await page.evaluate(() => document.fonts.ready)
+      const narrowView = page.locator('#main > div').first()
+      const narrowPng = await narrowView.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' })
+      const narrowMeta = await sharp(narrowPng).metadata()
+      if (!narrowMeta.width || !narrowMeta.height || narrowMeta.height <= narrowMeta.width) {
+        throw new Error(`${lang}/${theme}/${HEALTH_COST_ROUTE}: narrow element screenshot is ${narrowMeta.width}x${narrowMeta.height}`)
+      }
+      const narrowHash = sha256(narrowPng)
+      const narrowFolder = narrowHash.slice(0, 12)
+      const narrowFiles = {}
+      const narrowOutputs = {}
+      for (const width of NARROW_WIDTHS) {
+        const converted = await sharp(narrowPng)
+          .resize({ width, withoutEnlargement: true })
+          .webp({ quality: WEBP_QUALITY, effort: 6, smartSubsample: true })
+          .toBuffer({ resolveWithObject: true })
+        const file = `${lang}-${theme}-${HEALTH_COST_ROUTE}-narrow-${width}.webp`
+        narrowFiles[width] = `/images/gallery/${narrowFolder}/${file}`
+        narrowOutputs[width] = {
+          file,
+          bytes: converted.data.length,
+          sha256: sha256(converted.data),
+          width: converted.info.width,
+          height: converted.info.height,
+        }
+        pngOutputs.set(narrowFiles[width].slice(1), converted.data)
+      }
+      await page.setViewportSize({ width: VIEWPORT.width, height: VIEWPORT.height })
+      await page.waitForTimeout(200)
+
+      sink.push({
+        id: `${lang}-${theme}-${HEALTH_COST_ROUTE}`,
+        lang,
+        theme,
+        route: HEALTH_COST_ROUTE,
+        version,
+        width: meta.width,
+        height: meta.height,
+        widths: WIDTHS,
+        folder,
+        files,
+        outputs,
+        sha256: hash,
+        capturedAt,
+        heading: expectedHeading,
+        alt: altText(lang, theme, HEALTH_COST_ROUTE, version),
+        narrow: {
+          width: narrowMeta.width,
+          height: narrowMeta.height,
+          widths: NARROW_WIDTHS,
+          folder: narrowFolder,
+          files: narrowFiles,
+          outputs: narrowOutputs,
+          sha256: narrowHash,
+          alt: narrowAltText(lang, theme, HEALTH_COST_ROUTE, version),
+        },
+      })
+      console.log(
+        `capture-console-gallery: ${lang}/${theme}/${HEALTH_COST_ROUTE} — element ${meta.width}x${meta.height} (${WIDTHS.map((w) => `${w}w ${Math.round(outputs[w].bytes / 1024)} kB`).join(', ')}), narrow ${narrowMeta.width}x${narrowMeta.height} (${NARROW_WIDTHS.map((w) => `${w}w ${Math.round(narrowOutputs[w].bytes / 1024)} kB`).join(', ')})`,
+      )
+    }
+
     for (const lang of LANGS) {
       const catalog = catalogs[lang]
       await page.goto(`${base}/?lang=${lang}&view=overview`, { waitUntil: 'domcontentloaded' })
@@ -1473,7 +1778,10 @@ async function main() {
 
       await selectTheme(catalog, NEW_VIEW_THEME)
       const newViewStart = newViews.length
-      for (const route of NEW_VIEW_ROUTES) await captureRoute(lang, catalog, NEW_VIEW_THEME, route, newViews)
+      for (const route of NEW_VIEW_ROUTES) {
+        if (route === HEALTH_COST_ROUTE) await captureHealthCost(lang, catalog, NEW_VIEW_THEME, newViews)
+        else await captureRoute(lang, catalog, NEW_VIEW_THEME, route, newViews)
+      }
       const newViewCount = newViews.length - newViewStart
       if (newViewCount !== NEW_VIEW_ROUTES.length) {
         throw new Error(`${lang}: captured ${newViewCount} new views, expected ${NEW_VIEW_ROUTES.length}`)
@@ -1492,6 +1800,10 @@ async function main() {
     }
     const unique = new Set([...shots, ...newViews].map((shot) => shot.sha256))
     if (unique.size !== shots.length + newViews.length) throw new Error('two gallery shots produced identical pixels')
+    const narrowShots = newViews.filter((shot) => shot.narrow)
+    if (narrowShots.length !== LANGS.length) throw new Error(`captured ${narrowShots.length} narrow element shots, expected ${LANGS.length}`)
+    const uniqueNarrow = new Set(narrowShots.map((shot) => shot.narrow.sha256))
+    if (uniqueNarrow.size !== narrowShots.length) throw new Error('two narrow element shots produced identical pixels')
     for (const lang of LANGS) {
       const forLang = shots.filter((shot) => shot.lang === lang)
       if (forLang.length !== THEMES.length * ROUTES.length) throw new Error(`${lang}: missing shots before write`)
@@ -1546,6 +1858,7 @@ async function main() {
       let bytes = 0
       for (const shot of [...shots, ...newViews].filter((item) => item.lang === lang)) {
         for (const width of WIDTHS) bytes += shot.outputs[String(width)].bytes
+        if (shot.narrow) for (const width of NARROW_WIDTHS) bytes += shot.narrow.outputs[String(width)].bytes
       }
       langBytes[lang] = bytes
       totalBytes += bytes
@@ -1558,8 +1871,9 @@ async function main() {
       }
     }
     if (writtenBytes !== totalBytes) throw new Error(`wrote ${writtenBytes} bytes, expected ${totalBytes}`)
+    const webpFiles = WIDTHS.length * (shots.length + newViews.length) + NARROW_WIDTHS.length * narrowShots.length
     console.log(
-      `capture-console-gallery: wrote ${shots.length} theme shots + ${newViews.length} new views, ${WIDTHS.length * (shots.length + newViews.length)} WebP files (${Math.round(totalBytes / 1024)} kB) and ${MANIFEST_FILE.replace(`${ROOT}/`, '')}`,
+      `capture-console-gallery: wrote ${shots.length} theme shots + ${newViews.length} new views, ${webpFiles} WebP files (${Math.round(totalBytes / 1024)} kB) and ${MANIFEST_FILE.replace(`${ROOT}/`, '')}`,
     )
     console.log(
       `capture-console-gallery: per language kB — ${LANGS.map((lang) => `${lang.toUpperCase()} ${Math.round(langBytes[lang] / 1024)}`).join(', ')}`,

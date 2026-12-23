@@ -39,7 +39,7 @@ export const lazyPl: LazyCopy = {
         { title: 'Stan pusty to nie błąd', body: 'Brak biegu testów, brak błędów, brak roszczeń: to odpowiada ok: true z pustą listą i następnym krokiem. Tylko prawdziwa awaria jest błędem.' },
         { title: 'Limity przed wywołaniem', body: 'Minimalna długość, liczba elementów i wymagane pola są w schemacie, który dostaje klient, więc złe wywołanie widać przed wysłaniem.' },
       ],
-      honest: 'Interfejs konsoli jest dostarczany po polsku (domyślnie), angielsku, niemiecku, hiszpańsku, ukraińsku i francusku, z 7 888 kluczami w każdym języku. Tylko tekst, który czyta agent, jest po angielsku w każdym języku.',
+      honest: 'Interfejs konsoli jest dostarczany po polsku (domy\u015blnie), angielsku, niemiecku, hiszpa\u0144sku, ukrai\u0144sku i francusku, z 7 950 kluczami w ka\u017cdym j\u0119zyku. Tylko tekst, kt\u00f3ry czyta agent, jest po angielsku w ka\u017cdym j\u0119zyku.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -638,7 +638,7 @@ export const lazyPl: LazyCopy = {
     heading: {
       eyebrow: 'Konsola',
       title: 'Najlepszy lokalny widok pracującego agenta',
-      sub: 'Jedna komenda na loopbacku, 52 trasy i token drukowany dokładnie raz.',
+      sub: 'Jedna komenda na loopbacku, 53 trasy, 52 widoki i token drukowany dok\u0142adnie raz.',
     },
     sdk: {
       body: 'Umiejętności korzystają z oficjalnego rozszerzenia serwera SDK 2.6: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` i `core` w wersji 2.6.0, jeden szablon `skill://{+path}` i bez przestarzałego wywołania `attach`. SDK 2.6.1 pozostaje zablokowane, bo npm udostępnia 2.6.0.',
@@ -648,7 +648,7 @@ export const lazyPl: LazyCopy = {
     loopback: 'pętla zwrotna',
     preAria: 'Polecenie konsoli i jej linia tokenu',
     adminTokenLine: 'token administratora · drukowany raz · zapisany jako skrót',
-    viewsLabel: '13 wyr\u00f3\u017cnionych tras z 52',
+    viewsLabel: '13 wyr\u00f3\u017cnionych tras z 53',
     copyCommand: 'Kopiuj polecenie',
     docsLink: { label: 'Dokumentacja konsoli', href: DOCS, suffix: ' obejmuje każdy widok, zakres i regułę tokenu.' },
     tabs: [
@@ -669,7 +669,7 @@ export const lazyPl: LazyCopy = {
     gallery: {
       themesGroup: 'Wybierz motyw konsoli',
       routesGroup: 'Wybierz trasę konsoli',
-      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 7 nowych widoków z lokalnej konsoli',
+      countLabel: '8 motyw\u00f3w \u00d7 3 trasy = 24 zrzuty, plus 8 nowych widok\u00f3w z lokalnej konsoli',
       newViewsGroup: 'Nowe widoki',
       meta: {
         theme: 'Motyw',
@@ -688,6 +688,7 @@ export const lazyPl: LazyCopy = {
         pastel: 'Pastel',
       },
       routeNames: {
+        healthCost: 'Zdrowie i koszty',
         overview: 'Przegląd',
         costs: 'Koszty',
         audit: 'Dziennik',
@@ -700,6 +701,7 @@ export const lazyPl: LazyCopy = {
         deliveries: 'Dostarczenia zdarzeń',
       },
       newViewDescriptions: {
+        healthCost: 'Zmierzone koszty tools/list ka\u017cdego profilu MCP z wygenerowanego raportu obok najnowszych licznik\u00f3w code_health (martwy kod, duplikacja, cykle import\u00f3w, z\u0142o\u017cono\u015b\u0107) oraz prze\u0142\u0105cznik Tylko zmienione, kt\u00f3ry zaw\u0119\u017ca skan do plik\u00f3w zmienionych od refa Git.',
         quality: 'Pierwsze przebiegi na zamrożonych zestawach do control12, panel ślepego pomiaru bazowego vs po poprawkach, zestawy dostrajania i suma zbiorcza w jednym widoku.',
         learning: 'Symulacja 20% → 90%, zestawienie przed i po oraz żywe dane serwera z podpowiedzią następnego narzędzia i nieudanymi wywołaniami.',
         search: 'Zapytanie po ludzku, trafienia z punktacją i powody wyniku prosto z lokalnej konsoli.',

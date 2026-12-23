@@ -62,7 +62,7 @@ export const SECTIONS: SectionSpec[] = [
   s('security', 'Control', 'split-reverse', 'tall', 'Fleet and six rules.'),
   s('protections', 'Protections', 'list', 'mid', 'Read-only views, one error shape, checked hosts, verified live build.'),
   s('approval-events', 'ApprovalEvents', 'list', 'mid', 'Approval events, fields, filters, delivery and privacy.'),
-  s('console', 'Console', 'gallery', 'mid', 'Gallery, command and 13 highlighted routes of 52.'),
+  s('console', 'Console', 'gallery', 'mid', 'Gallery, command and 13 highlighted routes of 53.'),
   s('federation', 'Federation', 'metrics', 'mid', 'Remote MCP servers behind one gateway, limits, measured context cost, probe security and digest approval.'),
   s('quality', 'Accuracy', 'split', 'mid', 'Nine blind sets and control12.'),
   s('learning', 'Learning', 'split', 'mid', 'Usage learning simulation.'),

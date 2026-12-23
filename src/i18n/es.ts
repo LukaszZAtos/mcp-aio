@@ -22,7 +22,7 @@ const date = '15 dic 2026'
 export const es: Copy = {
   meta: {
     title: 'MCP-AIO: el entorno de trabajo más completo para un agente MCP',
-    description: `Un servidor MCP con ${FACTS.tools} herramientas en ${FACTS.groups} grupos: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.`,
+    description: `Un servidor MCP con ${FACTS.tools} herramientas en ${FACTS.groups} grupos, 53 rutas de la consola, 52 vistas y 7.950 claves de traducción: memoria, habilidades, archivos, un sandbox, objetivos, orquestador, RAG, alojamiento con Docker y Cloudflare, inferencia y una consola con atribución de costes y puerta de consentimiento.`,
     locale: 'es_ES',
     imageAlt: 'La vista general de la consola de MCP-AIO: recuentos de herramientas y grupos, trazas recientes sin errores y la auditoría de eficiencia.',
     notFoundTitle: 'Página no encontrada',
@@ -395,20 +395,21 @@ export const es: Copy = {
     },
     languages: {
       title: 'Polaco por defecto, seis idiomas en la consola',
-      subInline: 'Un catálogo por idioma, 7.888 claves, cambio sin recargar.',
+      subInline: 'Un catálogo por idioma, 7.950 claves, cambio sin recargar.',
       stats: [
-        { value: '7.888', label: 'claves en cada catálogo', note: 'pl.ts es la lista de claves; en.ts, de.ts, es.ts, uk.ts y fr.ts llevan cada uno las mismas 7.888 claves.' },
+        { value: '7.950', label: 'claves en cada catálogo', note: 'pl.ts es la lista de claves; en.ts, de.ts, es.ts, uk.ts y fr.ts llevan cada uno las mismas 7.950 claves.' },
         { value: '6', label: 'idiomas activos', note: 'pl, en, de, es, uk y fr están conectados en console/src/lib/i18n.ts.' },
-        { value: '52', label: 'rutas de la consola', note: 'La consola tiene hoy 52 rutas; la auditoría del 18 de diciembre de 2026 cubrió 50 de ellas a 375/768/1024/1440 px en seis idiomas con 0 desbordamientos, 0 texto polaco en inglés y 0 hallazgos de diseño.' },
+        { value: '53', label: 'rutas de la consola', note: 'La consola tiene hoy 53 rutas y 52 vistas; la auditoría del 18 de diciembre de 2026 cubrió 50 de ellas a 375/768/1024/1440 px en seis idiomas con 0 desbordamientos, 0 texto polaco en inglés y 0 hallazgos de diseño.' },
         { value: '14', label: 'letras polacas que quedan en el código', note: 'Un archivo, src/server/trace-prompt-optimizer.ts. El registro pendiente permite que baje, nunca que suba.' },
       ],
       keysHeading: 'Claves en cada catálogo activo',
       keysChartTitle: 'Claves de traducción en cada catálogo activo',
-      keysFoldTitle: 'Tabla de claves · 8 filas',
+      keysFoldTitle: 'Tabla de claves · 9 filas',
       keysTableCaption: 'Claves por catálogo activo y las rutas que las leen',
       keysTableHeaders: { measure: 'Medida', value: 'Valor' },
       keysIn: (id: string) => `claves en ${id}.ts`,
       consoleRoutes: 'rutas de la consola',
+      consoleViews: 'vistas de la consola',
       polishLetters: 'letras polacas que quedan en el código',
       points: [
         { title: 'Sin recarga', body: 'Ajustes → Idioma, una fila de la barra lateral y la pantalla de inicio de sesión cambian el idioma. App lo fija antes de que se dibuje el árbol y vuelve a dibujar cada vista.' },

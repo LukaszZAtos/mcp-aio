@@ -15,7 +15,7 @@ const date = MEASURED.date
 export const en = {
   meta: {
     title: 'MCP-AIO: the most complete working environment for an MCP agent',
-    description: `One MCP server with ${FACTS.tools} tools in ${FACTS.groups} groups: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.`,
+    description: `One MCP server with ${FACTS.tools} tools in ${FACTS.groups} groups, 53 console routes, 52 views and 7 950 translation keys: memory, skills, files, a sandbox, goals, orchestrator, RAG, Docker and Cloudflare hosting, inference and a console with cost attribution and a consent gate.`,
     locale: 'en_US',
     imageAlt: 'The MCP-AIO console overview: tool and group counts, recent traces with no errors, and the efficiency audit.',
     notFoundTitle: 'Page not found',
@@ -388,20 +388,21 @@ export const en = {
     },
     languages: {
       title: 'Polish by default, six languages in the console',
-      subInline: 'One catalog per language, 7 888 keys, switched without a reload.',
+      subInline: 'One catalog per language, 7 950 keys, switched without a reload.',
       stats: [
-        { value: '7 888', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts, de.ts, es.ts, uk.ts and fr.ts each carry the same 7 888 keys.' },
+        { value: '7 950', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts, de.ts, es.ts, uk.ts and fr.ts each carry the same 7 950 keys.' },
         { value: '6', label: 'active languages', note: 'pl, en, de, es, uk and fr are wired in console/src/lib/i18n.ts.' },
-        { value: '52', label: 'console routes', note: 'The console has 52 routes today; the 18 December 2026 audit covered 50 of them at 375/768/1024/1440 px in six languages with 0 overflow, 0 Polish text in English and 0 layout findings.' },
+        { value: '53', label: 'console routes', note: 'The console has 53 routes and 52 views today; the 18 December 2026 audit covered 50 of them at 375/768/1024/1440 px in six languages with 0 overflow, 0 Polish text in English and 0 layout findings.' },
         { value: '14', label: 'Polish letters left in code', note: 'One file, src/server/trace-prompt-optimizer.ts. The backlog lets it fall, never rise.' },
       ],
       keysHeading: 'Keys in each active catalogue',
       keysChartTitle: 'Translation keys in each active catalogue',
-      keysFoldTitle: 'Keys table · 8 rows',
+      keysFoldTitle: 'Keys table · 9 rows',
       keysTableCaption: 'Keys per active catalogue and the routes that read them',
       keysTableHeaders: { measure: 'Measure', value: 'Value' },
       keysIn: (id: string) => `keys in ${id}.ts`,
       consoleRoutes: 'console routes',
+      consoleViews: 'console views',
       polishLetters: 'Polish letters left in code',
       points: [
         { title: 'No reload', body: 'Settings → Language, a sidebar row and the login screen switch the language. App sets it before the tree renders and re-renders every view.' },

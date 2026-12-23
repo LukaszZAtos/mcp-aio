@@ -12,6 +12,17 @@ type GalleryOutput = {
   height: number
 }
 
+type GalleryNarrow = {
+  width: number
+  height: number
+  widths: number[]
+  folder: string
+  files: Record<string, string>
+  outputs: Record<string, GalleryOutput>
+  sha256: string
+  alt: string
+}
+
 type GalleryShot = {
   id: string
   lang: string
@@ -28,6 +39,7 @@ type GalleryShot = {
   capturedAt: string
   heading: string
   alt: string
+  narrow?: GalleryNarrow
 }
 
 type GalleryData = {
@@ -90,6 +102,7 @@ export function ConsoleGallery({ copy }: Props) {
   const [data, setData] = useState<GalleryData | null>(null)
   const [failed, setFailed] = useState(false)
   const [failedNew, setFailedNew] = useState<Record<string, boolean>>({})
+  const [failedNarrow, setFailedNarrow] = useState<Record<string, boolean>>({})
   const [loadFailed, setLoadFailed] = useState(false)
   const [theme, setTheme] = useState('phosphor')
   const [route, setRoute] = useState('overview')
@@ -99,6 +112,7 @@ export function ConsoleGallery({ copy }: Props) {
     setData(null)
     setFailed(false)
     setFailedNew({})
+    setFailedNarrow({})
     setLoadFailed(false)
     loaders[lang]()
       .then((module) => {
@@ -341,13 +355,24 @@ export function ConsoleGallery({ copy }: Props) {
               .map((width) => `${item.files[String(width)]} ${width}w`)
               .filter((entry) => !entry.startsWith('undefined '))
               .join(', ')
+            const narrow = item.narrow
+            const largeNarrow = narrow
+              ? narrow.files[String(narrow.widths[narrow.widths.length - 1])] ??
+                narrow.files[String(narrow.widths[0])]
+              : undefined
+            const srcSetNarrow = narrow
+              ? narrow.widths
+                  .map((width) => `${narrow.files[String(width)]} ${width}w`)
+                  .filter((entry) => !entry.startsWith('undefined '))
+                  .join(', ')
+              : ''
             const routeName = copy.routeNames[item.route as keyof typeof copy.routeNames] ?? item.route
             const description =
               copy.newViewDescriptions[item.route as keyof typeof copy.newViewDescriptions] ?? ''
             return (
               <figure
                 key={item.id}
-                className="min-w-0"
+                className={narrow ? 'min-w-0 sm:col-span-2' : 'min-w-0'}
                 data-new-view={item.route}
                 data-shot={item.id}
                 data-theme={item.theme}
@@ -355,35 +380,84 @@ export function ConsoleGallery({ copy }: Props) {
                 data-capture-lang={item.lang}
               >
                 <div
-                  className="overflow-hidden rounded-card-sm bg-page ring-1 ring-inset ring-line-strong"
-                  style={{ aspectRatio: `${item.width} / ${item.height}` }}
+                  className={
+                    narrow
+                      ? 'grid min-w-0 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_6.5rem]'
+                      : undefined
+                  }
                 >
-                  {failedNew[item.id] ? (
+                  <div
+                    className="overflow-hidden rounded-card-sm bg-page ring-1 ring-inset ring-line-strong"
+                    style={{ aspectRatio: `${item.width} / ${item.height}` }}
+                  >
+                    {failedNew[item.id] ? (
+                      <div
+                        role="img"
+                        aria-label={`${item.alt} ${t.ui.screenshotFailed}`}
+                        className="grid h-full w-full place-items-center px-6 text-center t-mono text-faint"
+                      >
+                        <span>
+                          {t.ui.screenshotNotLoaded}
+                          <br />
+                          {item.width} × {item.height}
+                        </span>
+                      </div>
+                    ) : (
+                      <img
+                        data-gallery-image=""
+                        src={largeNew}
+                        srcSet={srcSetNew}
+                        sizes={
+                          narrow
+                            ? '(min-width: 640px) 460px, calc(100vw - 48px)'
+                            : '(min-width: 1024px) 360px, (min-width: 640px) 420px, calc(100vw - 48px)'
+                        }
+                        alt={item.alt}
+                        width={item.width}
+                        height={item.height}
+                        loading="lazy"
+                        decoding="async"
+                        onError={() => setFailedNew((previous) => ({ ...previous, [item.id]: true }))}
+                        className="block h-full w-full object-cover"
+                      />
+                    )}
+                  </div>
+                  {narrow && (
                     <div
-                      role="img"
-                      aria-label={`${item.alt} ${t.ui.screenshotFailed}`}
-                      className="grid h-full w-full place-items-center px-6 text-center t-mono text-faint"
+                      data-health-cost-narrow={item.route}
+                      className="overflow-hidden rounded-card-sm bg-page ring-1 ring-inset ring-line-strong sm:self-start"
+                      style={{ aspectRatio: `${narrow.width} / ${narrow.height}` }}
                     >
-                      <span>
-                        {t.ui.screenshotNotLoaded}
-                        <br />
-                        {item.width} × {item.height}
-                      </span>
+                      {failedNarrow[item.id] ? (
+                        <div
+                          role="img"
+                          aria-label={`${narrow.alt} ${t.ui.screenshotFailed}`}
+                          className="grid h-full w-full place-items-center px-2 text-center t-mono text-faint"
+                        >
+                          <span>
+                            {t.ui.screenshotNotLoaded}
+                            <br />
+                            {narrow.width} × {narrow.height}
+                          </span>
+                        </div>
+                      ) : (
+                        <img
+                          data-gallery-image=""
+                          src={largeNarrow}
+                          srcSet={srcSetNarrow}
+                          sizes="(min-width: 640px) 104px, 30vw"
+                          alt={narrow.alt}
+                          width={narrow.width}
+                          height={narrow.height}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() =>
+                            setFailedNarrow((previous) => ({ ...previous, [item.id]: true }))
+                          }
+                          className="block h-full w-full object-cover"
+                        />
+                      )}
                     </div>
-                  ) : (
-                    <img
-                      data-gallery-image=""
-                      src={largeNew}
-                      srcSet={srcSetNew}
-                      sizes="(min-width: 1024px) 360px, (min-width: 640px) 420px, calc(100vw - 48px)"
-                      alt={item.alt}
-                      width={item.width}
-                      height={item.height}
-                      loading="lazy"
-                      decoding="async"
-                      onError={() => setFailedNew((previous) => ({ ...previous, [item.id]: true }))}
-                      className="block h-full w-full object-cover"
-                    />
                   )}
                 </div>
                 <figcaption className="mt-3">

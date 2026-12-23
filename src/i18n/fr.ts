@@ -20,7 +20,7 @@ const plural = (count: number, forms: { one: string; other: string }) =>
 export const fr: Copy = {
   meta: {
     title: 'MCP-AIO\u00A0: l’environnement de travail le plus complet pour un agent MCP',
-    description: `Un serveur MCP avec ${FACTS.tools} outils dans ${FACTS.groups} groupes\u00A0: mémoire, compétences, fichiers, bac à sable, objectifs, orchestrateur, RAG, hébergement Docker et Cloudflare, inférence et une console avec attribution des coûts et portail de consentement.`,
+    description: `Un serveur MCP avec ${FACTS.tools} outils dans ${FACTS.groups} groupes, 53 routes de la console, 52 vues et 7\u202F950 clés de traduction\u00A0: mémoire, compétences, fichiers, bac à sable, objectifs, orchestrateur, RAG, hébergement Docker et Cloudflare, inférence et une console avec attribution des coûts et portail de consentement.`,
     locale: 'fr_FR',
     imageAlt: 'La vue d’ensemble de la console MCP-AIO\u00A0: nombres d’outils et de groupes, traces récentes sans erreur et audit d’efficacité.',
     notFoundTitle: 'Page introuvable',
@@ -393,20 +393,21 @@ export const fr: Copy = {
     },
     languages: {
       title: 'Le polonais par défaut, six langues dans la console',
-      subInline: `Un catalogue par langue, ${fmt(7888)} clés, changées sans rechargement.`,
+      subInline: `Un catalogue par langue, ${fmt(7950)} clés, changées sans rechargement.`,
       stats: [
-        { value: fmt(7888), label: 'clés dans chaque catalogue', note: 'pl.ts est la liste des clés\u00A0; en.ts, de.ts, es.ts, uk.ts et fr.ts portent chacun les mêmes 7\u202F888 clés.' },
+        { value: fmt(7950), label: 'clés dans chaque catalogue', note: 'pl.ts est la liste des clés\u00A0; en.ts, de.ts, es.ts, uk.ts et fr.ts portent chacun les mêmes 7\u202F950 clés.' },
         { value: '6', label: 'langues actives', note: 'pl, en, de, es, uk et fr sont câblées dans console/src/lib/i18n.ts.' },
-        { value: '52', label: 'routes de la console', note: 'La console compte aujourd’hui 52 routes ; l’audit du 18 décembre 2026 en a couvert 50 à 375/768/1024/1440 px en six langues avec 0 débordement, 0 texte polonais en anglais et 0 constat de mise en page.' },
+        { value: '53', label: 'routes de la console', note: 'La console compte aujourd’hui 53 routes et 52 vues ; l’audit du 18 décembre 2026 en a couvert 50 à 375/768/1024/1440 px en six langues avec 0 débordement, 0 texte polonais en anglais et 0 constat de mise en page.' },
         { value: '14', label: 'lettres polonaises restantes dans le code', note: 'Un fichier, src/server/trace-prompt-optimizer.ts. Le carnet de retard les laisse baisser, jamais monter.' },
       ],
       keysHeading: 'Clés dans chaque catalogue actif',
       keysChartTitle: 'Clés de traduction dans chaque catalogue actif',
-      keysFoldTitle: 'Tableau des clés · 8 lignes',
+      keysFoldTitle: 'Tableau des clés · 9 lignes',
       keysTableCaption: 'Clés par catalogue actif et routes qui les lisent',
       keysTableHeaders: { measure: 'Mesure', value: 'Valeur' },
       keysIn: (id: string) => `clés dans ${id}.ts`,
       consoleRoutes: 'routes de la console',
+      consoleViews: 'vues de la console',
       polishLetters: 'lettres polonaises restantes dans le code',
       points: [
         { title: 'Aucun rechargement', body: 'Paramètres → Langue, une ligne de la barre latérale et l’écran de connexion changent la langue. App la fixe avant le rendu de l’arbre et rend à nouveau chaque vue.' },

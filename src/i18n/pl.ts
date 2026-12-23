@@ -26,7 +26,7 @@ const plural = (count: number, forms: { one: string; few: string; many: string }
 export const pl: Copy = {
   meta: {
     title: 'MCP-AIO: najpełniejsze środowisko pracy dla agenta MCP',
-    description: `Jeden serwer MCP z ${fmt(FACTS.tools)} narzędziami w ${fmt(FACTS.groups)} grupach: pamięć, umiejętności, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem kosztów i bramą zgody.`,
+    description: `Jeden serwer MCP z ${fmt(FACTS.tools)} narz\u0119dziami w ${fmt(FACTS.groups)} grupach, 53 tras konsoli, 52 widok\u00f3w i 7 950 kluczy t\u0142umacze\u0144: pami\u0119\u0107, umiej\u0119tno\u015bci, pliki, piaskownica, cele, orkiestrator, RAG, hosting Docker i Cloudflare, wnioskowanie oraz konsola z rozliczaniem koszt\u00f3w i bram\u0105 zgody.`,
     locale: 'pl_PL',
     imageAlt: 'Przegląd konsoli MCP-AIO: liczba narzędzi i grup, ostatnie ślady bez błędów oraz audyt efektywności.',
     notFoundTitle: 'Nie znaleziono strony',
@@ -399,20 +399,21 @@ export const pl: Copy = {
     },
     languages: {
       title: 'Domyślnie polski, sześć języków w konsoli',
-      subInline: 'Jeden katalog na język, 7 888 kluczy, przełączanie bez przeładowania.',
+      subInline: 'Jeden katalog na j\u0119zyk, 7 950 kluczy, prze\u0142\u0105czanie bez prze\u0142adowania.',
       stats: [
-        { value: '7 888', label: 'kluczy w każdym katalogu', note: 'pl.ts jest listą kluczy; en.ts, de.ts, es.ts, uk.ts i fr.ts mają po tyle samo, 7 888 kluczy.' },
+        { value: '7 950', label: 'kluczy w ka\u017cdym katalogu', note: 'pl.ts jest list\u0105 kluczy; en.ts, de.ts, es.ts, uk.ts i fr.ts maj\u0105 po tyle samo, 7 950 kluczy.' },
         { value: '6', label: 'aktywnych języków', note: 'pl, en, de, es, uk i fr są podłączone w console/src/lib/i18n.ts.' },
-        { value: '52', label: 'tras konsoli', note: 'Konsola ma dzi\u015b 52 trasy; audyt z 18 grudnia 2026 obj\u0105\u0142 50 z nich przy 375/768/1024/1440 px w sze\u015bciu j\u0119zykach: 0 przepe\u0142nie\u0144, 0 polskiego tekstu po angielsku i 0 uwag uk\u0142adu.' },
+        { value: '53', label: 'tras konsoli', note: 'Konsola ma dzi\u015b 53 trasy i 52 widoki; audyt z 18 grudnia 2026 obj\u0105\u0142 50 z nich przy 375/768/1024/1440 px w sze\u015bciu j\u0119zykach: 0 przepe\u0142nie\u0144, 0 polskiego tekstu po angielsku i 0 uwag uk\u0142adu.' },
         { value: '14', label: 'polskich liter w kodzie', note: 'Jeden plik, src/server/trace-prompt-optimizer.ts. Lista zaległości pozwala im maleć, nigdy rosnąć.' },
       ],
       keysHeading: 'Klucze w każdym aktywnym katalogu',
       keysChartTitle: 'Klucze tłumaczeń w każdym aktywnym katalogu',
-      keysFoldTitle: 'Tabela kluczy · 8 wierszy',
+      keysFoldTitle: 'Tabela kluczy · 9 wierszy',
       keysTableCaption: 'Klucze według aktywnego katalogu i trasy, które je czytają',
       keysTableHeaders: { measure: 'Miara', value: 'Wartość' },
       keysIn: (id: string) => `kluczy w ${id}.ts`,
       consoleRoutes: 'tras konsoli',
+      consoleViews: 'widok\u00f3w konsoli',
       polishLetters: 'polskich liter w kodzie',
       points: [
         { title: 'Bez przeładowania', body: 'Ustawienia → Język, wiersz w panelu bocznym i ekran logowania przełączają język. Aplikacja ustawia go przed renderowaniem drzewa i ponownie renderuje każdy widok.' },

@@ -20,9 +20,10 @@
   - gallery start payload for one page: the selected 1280px image for the default
     theme and view plus the Console chunk and that language's manifest slice: 150 kB
   - gallery theme switch: the largest 1280px image a switch can request: 250 kB
-  - gallery lazy set for one language: its 31 shots x 2 widths (62 files: 24
-    theme shots plus the 7 new views, each new view adding a 640w/1280w pair):
-    1.8 MB
+  - gallery lazy set for one language: its 32 shots x 2 widths (64 files: 24
+    theme shots plus the 8 new views, each new view adding a 640w/1280w pair)
+    plus the 300w/450w narrow pair for the health and cost element capture (66
+    files): 1.8 MB
     (the old 1.8 MB limit, now per language; the 360-file six-language catalogue
     is never loaded by one page and is not charged to one page)
 
@@ -176,7 +177,10 @@ for (const { code, label } of ALL_LANGS) {
   const shots = manifestShots.filter((shot) => shot.lang === code)
   const newViews = manifestNewViews.filter((shot) => shot.lang === code)
   const lazyFiles = [...shots, ...newViews]
-    .flatMap((shot) => [shot.files?.['640'], shot.files?.['1280']])
+    .flatMap((shot) => [
+      ...Object.values(shot.files ?? {}),
+      ...Object.values(shot.narrow?.files ?? {}),
+    ])
     .filter(Boolean)
   const lazyBytes = lazyFiles.reduce((sum, file) => sum + (imageBytesByName.get(file.replace(/^\//, '')) ?? 0), 0)
   const defaultShot = shots.find((shot) => shot.theme === 'phosphor' && shot.route === 'overview') ?? shots[0]
@@ -226,7 +230,7 @@ for (const { code, label } of ALL_LANGS) {
 for (const { code, label } of ALL_LANGS) {
   const g = galleryByLang[code]
   if (g.shots.length !== 24) problems.push(`${label} gallery manifest has ${g.shots.length} shots, expected 24`)
-  if (g.newViews.length !== 7) problems.push(`${label} gallery manifest has ${g.newViews.length} new views, expected 7`)
+  if (g.newViews.length !== 8) problems.push(`${label} gallery manifest has ${g.newViews.length} new views, expected 8`)
   if (g.sliceChunks.length !== 1) problems.push(`expected one gallery-${code}-*.js manifest chunk, found ${g.sliceChunks.length}`)
   for (const [name, size] of g.sliceChunks) {
     if (size > GALLERY_DATA_KB * 1024) problems.push(`${name} is ${kb(size)} kB gzip, over ${GALLERY_DATA_KB} kB`)
@@ -235,7 +239,7 @@ for (const { code, label } of ALL_LANGS) {
   if (g.startBytes > GALLERY_START_KB * 1024) problems.push(`${label} gallery start payload is ${kb(g.startBytes)} kB, over ${GALLERY_START_KB} kB`)
   if (g.maxSwitchBytes > IMAGE_KB * 1024) problems.push(`${label} gallery theme switch image is ${kb(g.maxSwitchBytes)} kB, over ${IMAGE_KB} kB`)
   if (g.lazyBytes > GALLERY_KB * 1024) problems.push(`${label} gallery lazy set is ${kb(g.lazyBytes)} kB, over ${GALLERY_KB} kB`)
-  if (g.lazyFiles.length !== 62) problems.push(`${label} gallery lazy set has ${g.lazyFiles.length} files, expected 62`)
+  if (g.lazyFiles.length !== 66) problems.push(`${label} gallery lazy set has ${g.lazyFiles.length} files, expected 66`)
 }
 
 if (problems.length) {

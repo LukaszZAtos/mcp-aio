@@ -1,9 +1,11 @@
 /**
  * Root site console gallery data suite: the canonical manifest and the six
  * lazy language slices must agree, every shot file must match its checksum
- * and size, the seven new views (quality, learning, search, feedback,
- * feedbackReview, discovery and deliveries) must exist for all six languages in
- * the default phosphor theme, and the gallery copy must carry localized group
+ * and size, the eight new views (healthCost, quality, learning, search,
+ * feedback, feedbackReview, discovery and deliveries) must exist for all six
+ * languages in the default phosphor theme, including the desktop and narrow
+ * element screenshots for healthCost, and the gallery copy must carry localized
+ * group
  * labels and descriptions with no fallback to Polish or English. The
  * discovery, deliveries and feedback-review tile copy is checked against the
  * R101, R109 and R117 evidence in the repository, and the real ConsoleGallery
@@ -49,8 +51,10 @@ type Lang = 'pl' | 'en' | 'de' | 'es' | 'fr' | 'uk'
 const LANGS: Lang[] = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries']
+const NEW_VIEW_ROUTES = ['healthCost', 'quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries']
 const NEW_VIEW_THEME = 'phosphor'
+const NARROW_ROUTE = 'healthCost'
+const NARROW_WIDTHS = [300, 450]
 const SERVER_INFO = 'io.github.LukaszZAtos/agent-env'
 const CATALOG_SPEC_VERSION = '0.9'
 const FEEDBACK_MEDIA_TYPE = 'application/json'
@@ -74,6 +78,16 @@ const ALT_MARKERS: Record<string, string> = {
 }
 
 type Output = { file: string; bytes: number; sha256: string; width: number; height: number }
+type NarrowShot = {
+  width: number
+  height: number
+  widths: number[]
+  folder: string
+  files: Record<string, string>
+  outputs: Record<string, Output>
+  sha256: string
+  alt: string
+}
 type Shot = {
   id: string
   lang: string
@@ -90,6 +104,7 @@ type Shot = {
   capturedAt: string
   heading: string
   alt: string
+  narrow?: NarrowShot
 }
 type Manifest = {
   generatedBy: string
@@ -317,6 +332,9 @@ async function main(): Promise<void> {
       navDeliveries: localeValue(locale, 'nav.deliveries'),
       deliveriesTitle: localeValue(locale, 'deliveries.title'),
       feedbackTitle: localeValue(locale, 'feedback.title'),
+      healthNav: localeValue(locale, 'nav.health-cost'),
+      healthTitle: localeValue(locale, 'healthCost.title'),
+      healthChangedOnly: localeValue(locale, 'healthCost.health.changedOnly'),
       skills: localeValue(locale, EXTENSION_KEYS[0]!),
       tasks: localeValue(locale, EXTENSION_KEYS[1]!),
       events: localeValue(locale, EXTENSION_KEYS[2]!),
@@ -338,8 +356,14 @@ async function main(): Promise<void> {
   const ids = new Set<string>()
   const alts = new Set<string>()
   for (const shot of allShots) {
-    assert.equal(shot.width, 2880)
-    assert.equal(shot.height, 1800)
+    const elementShot = shot.route === NARROW_ROUTE && manifest.newViews.some((item) => item.id === shot.id)
+    if (elementShot) {
+      assert.ok(shot.width > shot.height, `${shot.id}: desktop element shot is landscape`)
+      assert.ok(shot.width !== 2880 || shot.height !== 1800, `${shot.id}: element shot is not a full viewport`)
+    } else {
+      assert.equal(shot.width, 2880)
+      assert.equal(shot.height, 1800)
+    }
     assert.deepEqual(shot.widths, [640, 1280])
     assert.equal(shot.version, manifest.version)
     assert.equal(shot.id, `${shot.lang}-${shot.theme}-${shot.route}`)
@@ -359,11 +383,41 @@ async function main(): Promise<void> {
       assert.equal(file, `/images/gallery/${shot.folder}/${shot.lang}-${shot.theme}-${shot.route}-${width}.webp`)
       assert.equal(output.file, `${shot.lang}-${shot.theme}-${shot.route}-${width}.webp`)
       assert.equal(output.width, width)
-      assert.equal(output.height, Math.round((width * 10) / 16))
+      assert.equal(output.height, Math.round((width * shot.height) / shot.width))
       const bytes = await readFile(join(root, 'public', file.replace(/^\//, '')))
       assert.equal(bytes.length, output.bytes, `${shot.id}: ${width}w bytes`)
       assert.equal(createHash('sha256').update(bytes).digest('hex'), output.sha256, `${shot.id}: ${width}w hash`)
       assert.ok((await stat(join(root, 'public', file.replace(/^\//, '')))).isFile())
+    }
+    if (elementShot) {
+      const narrow = shot.narrow
+      assert.ok(narrow, `${shot.id}: narrow element shot exists`)
+      assert.ok(narrow!.height > narrow!.width, `${shot.id}: narrow element shot is portrait`)
+      assert.deepEqual(narrow!.widths, NARROW_WIDTHS)
+      assert.ok(narrow!.alt.startsWith(ALT_MARKERS[shot.lang] ?? '\u0000'), `${shot.id}: narrow localized alt marker`)
+      assert.ok(narrow!.alt.includes(manifest.version), `${shot.id}: narrow alt has the version`)
+      assert.ok(narrow!.alt.includes(shot.lang.toUpperCase()), `${shot.id}: narrow alt has the capture language`)
+      assert.notEqual(narrow!.alt, shot.alt, `${shot.id}: narrow alt differs from desktop alt`)
+      assert.ok(!alts.has(narrow!.alt), `${shot.id}: unique narrow alt text`)
+      alts.add(narrow!.alt)
+      assert.match(narrow!.sha256, /^[0-9a-f]{64}$/)
+      assert.equal(narrow!.folder, narrow!.sha256.slice(0, 12))
+      for (const width of NARROW_WIDTHS) {
+        const file: string | undefined = narrow!.files[String(width)]
+        const output: { file: string; bytes: number; sha256: string; width: number; height: number } | undefined =
+          narrow!.outputs[String(width)]
+        assert.ok(file && output, `${shot.id}: narrow ${width}w entry`)
+        assert.equal(file, `/images/gallery/${narrow!.folder}/${shot.lang}-${shot.theme}-${shot.route}-narrow-${width}.webp`)
+        assert.equal(output.file, `${shot.lang}-${shot.theme}-${shot.route}-narrow-${width}.webp`)
+        assert.equal(output.width, width)
+        assert.equal(output.height, Math.round((width * narrow!.height) / narrow!.width))
+        const bytes: Buffer = await readFile(join(root, 'public', file.replace(/^\//, '')))
+        assert.equal(bytes.length, output.bytes, `${shot.id}: narrow ${width}w bytes`)
+        assert.equal(createHash('sha256').update(bytes).digest('hex'), output.sha256, `${shot.id}: narrow ${width}w hash`)
+        assert.ok((await stat(join(root, 'public', file.replace(/^\//, '')))).isFile())
+      }
+    } else {
+      assert.equal(shot.narrow, undefined, `${shot.id}: no unexpected narrow shot`)
     }
   }
 
@@ -425,7 +479,16 @@ async function main(): Promise<void> {
     const shots = manifest.shots.filter((shot) => shot.lang === lang)
     const newViews = manifest.newViews.filter((shot) => shot.lang === lang)
     assert.equal(shots.length, 24, `${lang} has 24 theme shots`)
-    assert.equal(newViews.length, 7, `${lang} has 7 new views`)
+    assert.equal(newViews.length, NEW_VIEW_ROUTES.length, `${lang} has ${NEW_VIEW_ROUTES.length} new views`)
+    const healthShot = newViews.find((shot) => shot.route === NARROW_ROUTE)
+    assert.ok(healthShot, `${lang} has the healthCost new view`)
+    assert.equal(healthShot!.heading, consoleLocales[lang]!.healthTitle, `${lang}: healthCost heading matches the console title`)
+    assert.equal(healthShot!.theme, NEW_VIEW_THEME)
+    assert.ok(healthShot!.alt.includes(consoleLocales[lang]!.healthChangedOnly), `${lang}: healthCost alt names the changed-only toggle`)
+    assert.ok(healthShot!.narrow?.alt.includes(consoleLocales[lang]!.healthChangedOnly), `${lang}: healthCost narrow alt names the changed-only toggle`)
+    for (const marker of ['tools/list', 'code_health', '390']) {
+      assert.ok(healthShot!.narrow?.alt.includes(marker), `${lang}: healthCost narrow alt names ${marker}`)
+    }
     for (const theme of THEMES) {
       for (const route of ROUTES) {
         assert.ok(
@@ -467,7 +530,7 @@ async function main(): Promise<void> {
   for (const code of LANGS) {
     // Read the rendered values so interpolated release facts are tested too.
     const copy = galleryCopy[code]
-    const routes = ['quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries'] as const
+    const routes = ['healthCost', 'quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries'] as const
     copyValues[code] = {
       countLabel: copy.countLabel,
       group: copy.newViewsGroup,
@@ -479,6 +542,20 @@ async function main(): Promise<void> {
     for (const [key, value] of Object.entries(copyValues[code]!)) {
       assert.ok(value.trim(), `${code} copy has non-empty ${key}`)
     }
+    assert.equal(
+      copyValues[code]!.healthCost,
+      consoleLocales[code]!.healthNav,
+      `${code} healthCost route name matches the console navigation`,
+    )
+    assert.ok(copyValues[code]!.healthCostDescription!.includes('tools/list'), `${code} healthCost tile description names tools/list cost`)
+    assert.ok(copyValues[code]!.healthCostDescription!.includes('code_health'), `${code} healthCost tile description names code_health`)
+    assert.match(copyValues[code]!.healthCostDescription!, /cost|koszt|kosten|coste|coût|вартіст/i, `${code} healthCost tile description names cost`)
+    assert.match(copyValues[code]!.healthCostDescription!, /profile|profil|perfil|профіл/i, `${code} healthCost tile description names profiles`)
+    assert.match(copyValues[code]!.healthCostDescription!, /dead code|martwy kod|toter Code|código muerto|code mort|мертвий код/i, `${code} healthCost tile description names dead code`)
+    assert.match(copyValues[code]!.healthCostDescription!, /duplication|duplikac|duplikat|duplicación|дублювання/i, `${code} healthCost tile description names duplication`)
+    assert.match(copyValues[code]!.healthCostDescription!, /cycle|cykl|zyklen|ciclos|cycles|цикли/i, `${code} healthCost tile description names import cycles`)
+    assert.match(copyValues[code]!.healthCostDescription!, /complex|komplex|złożono|complejidad|complexité|складн/i, `${code} healthCost tile description names complexity`)
+    assert.match(copyValues[code]!.healthCostDescription!, /changed|zmienion|geändert|modificad|modifi|змінен/i, `${code} healthCost tile description names changed-only mode`)
     assert.equal(
       copyValues[code]!.discovery,
       consoleLocales[code]!.navDiscovery,
@@ -565,10 +642,10 @@ async function main(): Promise<void> {
     assert.match(copyValues[code]!.deliveriesDescription!, /replay|wiederhol|odtwórz|repetición|rejeu|повтор/i, `${code} deliveries tile description names manual replay`)
     assert.match(copyValues[code]!.deliveriesDescription!, /disabled|deaktiviert|wyłącz|desactivad|désactiv|вимкн/i, `${code} deliveries tile description names the disabled state`)
     assert.ok(copyValues[code]!.countLabel!.includes('24'), `${code} countLabel has 24 theme shots`)
-    assert.ok(copyValues[code]!.countLabel!.includes('7'), `${code} countLabel has 7 new views`)
+    assert.ok(copyValues[code]!.countLabel!.includes('8'), `${code} countLabel has 8 new views`)
     assert.ok(
-      !/\b(?:2|4|5|6)\s+(?:nowe|new|neue|nuevas|nouvelles|нові|нових)/u.test(copyValues[code]!.countLabel!),
-      `${code} countLabel does not still say 2, 4, 5 or 6 new views`,
+      !/\b(?:2|3|4|5|6|7)\s+(?:nowe|new|neue|nuevas|nouvelles|нові|нових)/u.test(copyValues[code]!.countLabel!),
+      `${code} countLabel does not still say 2 to 7 new views`,
     )
   }
   for (const code of LANGS.filter((lang) => lang !== 'pl')) {
@@ -581,6 +658,7 @@ async function main(): Promise<void> {
       'feedbackReview',
       'discovery',
       'deliveries',
+      'healthCost',
       'qualityDescription',
       'learningDescription',
       'searchDescription',
@@ -588,6 +666,7 @@ async function main(): Promise<void> {
       'feedbackReviewDescription',
       'discoveryDescription',
       'deliveriesDescription',
+      'healthCostDescription',
     ]) {
       assert.notEqual(
         copyValues[code]![key],
@@ -595,7 +674,7 @@ async function main(): Promise<void> {
         `${code} ${key} is not a Polish fallback`,
       )
     }
-    for (const key of ['deliveries', 'deliveriesDescription', 'feedbackReview', 'feedbackReviewDescription']) {
+    for (const key of ['deliveries', 'deliveriesDescription', 'feedbackReview', 'feedbackReviewDescription', 'healthCost', 'healthCostDescription']) {
       assert.ok(
         !/[ąćęłńśźż]/i.test(copyValues[code]![key]!),
         `${code} ${key} contains no Polish diacritics`,
@@ -620,6 +699,9 @@ async function main(): Promise<void> {
   assert.ok(component.includes('newViews'))
   assert.ok(component.includes('loading="lazy"'))
   assert.ok(component.includes('srcSetNew'))
+  assert.ok(component.includes('item.narrow'))
+  assert.ok(component.includes('data-health-cost-narrow'))
+  assert.ok(component.includes('srcSetNarrow'))
   assert.ok(component.includes('slice.newViews.length === 0'), 'a missing new-view slice fails visibly')
   for (const code of LANGS) {
     assert.ok(
@@ -692,7 +774,7 @@ async function main(): Promise<void> {
       })
     }
     const tiles = Array.from(container.querySelectorAll('[data-gallery-new-views] figure[data-new-view]'))
-    assert.equal(tiles.length, NEW_VIEW_ROUTES.length, `${lang}: six new view tiles render`)
+    assert.equal(tiles.length, NEW_VIEW_ROUTES.length, `${lang}: ${NEW_VIEW_ROUTES.length} new view tiles render`)
     const discoveryTile = container.querySelector('[data-new-view="discovery"]') as HTMLElement | null
     assert.ok(discoveryTile, `${lang}: discovery tile renders`)
     const discoveryShot = manifest.newViews.find((shot) => shot.lang === lang && shot.route === 'discovery')
@@ -718,6 +800,49 @@ async function main(): Promise<void> {
     assert.ok(tileText.includes(copyValues[lang]!.discovery!), `${lang}: discovery title renders`)
     assert.ok(tileText.includes(copyValues[lang]!.discoveryDescription!), `${lang}: discovery description renders`)
     assert.ok(tileText.includes(SERVER_INFO), `${lang}: rendered description names serverInfo`)
+    const healthCostTile = container.querySelector('[data-new-view="healthCost"]') as HTMLElement | null
+    assert.ok(healthCostTile, `${lang}: healthCost tile renders`)
+    const healthCostShot = manifest.newViews.find((shot) => shot.lang === lang && shot.route === NARROW_ROUTE)
+    assert.ok(healthCostShot, `${lang}: healthCost shot exists in the manifest`)
+    const healthNarrow = healthCostShot!.narrow!
+    assert.equal(healthCostTile!.getAttribute('data-shot'), healthCostShot!.id)
+    assert.equal(healthCostTile!.getAttribute('data-theme'), NEW_VIEW_THEME)
+    assert.equal(healthCostTile!.getAttribute('data-version'), manifest.version)
+    assert.equal(healthCostTile!.getAttribute('data-capture-lang'), lang)
+    const healthCostImages = Array.from(healthCostTile!.querySelectorAll('img')) as HTMLImageElement[]
+    assert.equal(healthCostImages.length, 2, `${lang}: healthCost tile renders desktop and narrow images`)
+    const [healthDesktop, healthNarrowImage] = healthCostImages
+    assert.equal(healthDesktop!.getAttribute('loading'), 'lazy', `${lang}: healthCost desktop image is lazy`)
+    assert.equal(healthDesktop!.getAttribute('width'), String(healthCostShot!.width), `${lang}: healthCost desktop width prevents CLS`)
+    assert.equal(healthDesktop!.getAttribute('height'), String(healthCostShot!.height), `${lang}: healthCost desktop height prevents CLS`)
+    assert.equal(healthDesktop!.getAttribute('alt'), healthCostShot!.alt, `${lang}: healthCost desktop alt matches evidence copy`)
+    assert.equal(healthDesktop!.getAttribute('src'), healthCostShot!.files['1280'], `${lang}: healthCost desktop 1280px source`)
+    assert.equal(
+      healthDesktop!.getAttribute('srcset'),
+      `${healthCostShot!.files['640']} 640w, ${healthCostShot!.files['1280']} 1280w`,
+      `${lang}: healthCost desktop srcset has both WebP widths`,
+    )
+    assert.ok(healthCostTile!.querySelector('[data-health-cost-narrow="healthCost"]'), `${lang}: healthCost narrow frame renders`)
+    assert.equal(healthNarrowImage!.getAttribute('loading'), 'lazy', `${lang}: healthCost narrow image is lazy`)
+    assert.equal(healthNarrowImage!.getAttribute('width'), String(healthNarrow.width), `${lang}: healthCost narrow width prevents CLS`)
+    assert.equal(healthNarrowImage!.getAttribute('height'), String(healthNarrow.height), `${lang}: healthCost narrow height prevents CLS`)
+    assert.equal(healthNarrowImage!.getAttribute('alt'), healthNarrow.alt, `${lang}: healthCost narrow alt matches evidence copy`)
+    assert.equal(
+      healthNarrowImage!.getAttribute('src'),
+      healthNarrow.files[String(NARROW_WIDTHS[NARROW_WIDTHS.length - 1])],
+      `${lang}: healthCost narrow largest source`,
+    )
+    assert.equal(
+      healthNarrowImage!.getAttribute('srcset'),
+      NARROW_WIDTHS.map((width) => `${healthNarrow.files[String(width)]} ${width}w`).join(', '),
+      `${lang}: healthCost narrow srcset has both WebP widths`,
+    )
+    const healthCostText = healthCostTile!.textContent ?? ''
+    assert.ok(healthCostText.includes(copyValues[lang]!.healthCost!), `${lang}: healthCost title renders`)
+    assert.ok(healthCostText.includes(copyValues[lang]!.healthCostDescription!), `${lang}: healthCost description renders`)
+    for (const marker of ['tools/list', 'code_health']) {
+      assert.ok(healthCostText.includes(marker), `${lang}: rendered healthCost description names ${marker}`)
+    }
     const deliveriesTile = container.querySelector('[data-new-view="deliveries"]') as HTMLElement | null
     assert.ok(deliveriesTile, `${lang}: deliveries tile renders`)
     const deliveriesShot = manifest.newViews.find((shot) => shot.lang === lang && shot.route === 'deliveries')
@@ -1020,7 +1145,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    'site gallery data tests passed: 144 theme shots + 42 new views (6 languages), 372 WebP files, six localized copies, discovery, deliveries and feedback-review evidence, rendered lazy tiles and six localized hero captures with preload and Worker localization',
+    'site gallery data tests passed: 144 theme shots + 48 new views (6 languages), 396 WebP files, six localized copies, health and cost element screenshots, discovery, deliveries and feedback-review evidence, rendered lazy tiles and six localized hero captures with preload and Worker localization',
   )
 }
 

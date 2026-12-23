@@ -16,7 +16,7 @@ const date = '15. Dez. 2026'
 export const de: Copy = {
   meta: {
     title: 'MCP-AIO: die vollständigste Arbeitsumgebung für einen MCP-Agenten',
-    description: `Ein MCP-Server mit ${FACTS.tools} Werkzeugen in ${FACTS.groups} Gruppen: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.`,
+    description: `Ein MCP-Server mit ${FACTS.tools} Werkzeugen in ${FACTS.groups} Gruppen, 53 Konsolenrouten, 52 Ansichten und 7 950 Übersetzungsschlüssel: Gedächtnis, Skills, Dateien, eine Sandbox, Ziele, Orchestrator, RAG, Docker- und Cloudflare-Hosting, Inferenz und eine Konsole mit Kostenzuordnung und Zustimmungsgate.`,
     locale: 'de_DE',
     imageAlt: 'Die MCP-AIO-Konsolenübersicht: Werkzeug- und Gruppenzahlen, aktuelle Traces ohne Fehler und das Effizienzaudit.',
     notFoundTitle: 'Seite nicht gefunden',
@@ -389,20 +389,21 @@ export const de: Copy = {
     },
     languages: {
       title: 'Polnisch als Standard, sechs Sprachen in der Konsole',
-      subInline: 'Ein Katalog je Sprache, 7 888 Schlüssel, gewechselt ohne Neuladen.',
+      subInline: 'Ein Katalog je Sprache, 7 950 Schlüssel, gewechselt ohne Neuladen.',
       stats: [
-        { value: '7 888', label: 'Schlüssel je Katalog', note: 'pl.ts ist die Schlüsselliste; en.ts, de.ts, es.ts, uk.ts und fr.ts tragen jeweils dieselben 7 888 Schlüssel.' },
+        { value: '7 950', label: 'Schlüssel je Katalog', note: 'pl.ts ist die Schlüsselliste; en.ts, de.ts, es.ts, uk.ts und fr.ts tragen jeweils dieselben 7 950 Schlüssel.' },
         { value: '6', label: 'aktive Sprachen', note: 'pl, en, de, es, uk und fr sind in console/src/lib/i18n.ts verdrahtet.' },
-        { value: '52', label: 'Konsolenrouten', note: 'Die Konsole hat heute 52 Routen; die Prüfung am 18. Dezember 2026 deckte 50 davon bei 375/768/1024/1440 px in sechs Sprachen ab: 0 Überläufe, 0 polnischer Text auf Englisch und 0 Layout-Befunde.' },
+        { value: '53', label: 'Konsolenrouten', note: 'Die Konsole hat heute 53 Routen und 52 Ansichten; die Prüfung am 18. Dezember 2026 deckte 50 davon bei 375/768/1024/1440 px in sechs Sprachen ab: 0 Überläufe, 0 polnischer Text auf Englisch und 0 Layout-Befunde.' },
         { value: '14', label: 'polnische Buchstaben im Code', note: 'Eine Datei, src/server/trace-prompt-optimizer.ts. Der Backlog lässt die Zahl fallen, nie steigen.' },
       ],
       keysHeading: 'Schlüssel in jedem aktiven Katalog',
       keysChartTitle: 'Übersetzungsschlüssel in jedem aktiven Katalog',
-      keysFoldTitle: 'Schlüsseltabelle · 8 Zeilen',
+      keysFoldTitle: 'Schlüsseltabelle · 9 Zeilen',
       keysTableCaption: 'Schlüssel je aktivem Katalog und die Routen, die sie lesen',
       keysTableHeaders: { measure: 'Messgröße', value: 'Wert' },
       keysIn: (id: string) => `Schlüssel in ${id}.ts`,
       consoleRoutes: 'Konsolenrouten',
+      consoleViews: 'Konsolenansichten',
       polishLetters: 'polnische Buchstaben im Code',
       points: [
         { title: 'Ohne Neuladen', body: 'Einstellungen → Sprache, eine Zeile in der Seitenleiste und der Anmeldebildschirm wechseln die Sprache. Die App setzt sie, bevor der Baum rendert, und rendert jede Ansicht neu.' },

@@ -18,11 +18,13 @@
   No shared console-overview-<width> fallback file may exist, and the built
   index.html preload must name only the default English set. Every gallery
   capture must exist under its checksum folder with the recorded SHA-256 and
-  size, with all 6 languages x 8 themes x 3 routes plus the seven new views
-  (quality, learning, search, feedback, feedbackReview, discovery and
-  deliveries) in phosphor, each with its own language, theme, route, checksum,
-  sizes and localized alt text. A missing language fails the build here, not in
-  front of a reader with a quiet fallback to Polish.
+  size, with all 6 languages x 8 themes x 3 routes plus the eight new views
+  (healthCost, quality, learning, search, feedback, feedbackReview, discovery
+  and deliveries) in phosphor, each with its own language, theme, route,
+  checksum, sizes and localized alt text. The healthCost tile is an element
+  screenshot with a second 300/450 narrow-width element pair. A missing
+  language fails the build here, not in front of a reader with a quiet fallback
+  to Polish.
 */
 import { createHash } from 'node:crypto'
 import { readFile, readdir, stat } from 'node:fs/promises'
@@ -43,7 +45,9 @@ const LANGS = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
 const NEW_VIEW_THEME = 'phosphor'
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries']
+const NEW_VIEW_ROUTES = ['healthCost', 'quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries']
+const NARROW_ROUTE = 'healthCost'
+const NARROW_WIDTHS = [300, 450]
 const ALT_MARKERS = {
   pl: 'Zrzut konsoli MCP-AIO w motywie ',
   en: 'Screenshot of the MCP-AIO console in the ',
@@ -298,6 +302,14 @@ if (!manifestText) {
     }
     const prefix = `/images/gallery/${shot.sha256?.slice(0, 12)}/`
     if (!shot.sha256 || shot.sha256.length !== 64) problems.push(`${label}: missing source SHA-256`)
+    const elementShot = kind === 'new view' && shot.route === NARROW_ROUTE
+    if (!shot.width || !shot.height) problems.push(`${label}: missing source dimensions`)
+    if (!elementShot && (shot.width !== 2880 || shot.height !== 1800)) {
+      problems.push(`${label}: source dimensions are ${shot.width}x${shot.height}, expected 2880x1800`)
+    }
+    if (elementShot && shot.width <= shot.height) {
+      problems.push(`${label}: desktop element shot is ${shot.width}x${shot.height}, expected landscape`)
+    }
     for (const width of [640, 1280]) {
       const file = shot.files?.[String(width)]
       const output = shot.outputs?.[String(width)]
@@ -319,8 +331,61 @@ if (!manifestText) {
       if (!output) problems.push(`${label}: ${width}w output is not recorded in the manifest`)
       if (output && digest !== output.sha256) problems.push(`${label}: ${width}w SHA-256 does not match the manifest`)
       if (output && bytes.length !== output.bytes) problems.push(`${label}: ${width}w size does not match the manifest`)
-      if (output && (output.width !== width || output.height !== Math.round((width * 10) / 16))) {
-        problems.push(`${label}: ${width}w dimensions are ${output.width}x${output.height}`)
+      const expectedHeight = shot.width && shot.height ? Math.round((width * shot.height) / shot.width) : NaN
+      if (output && (output.width !== width || output.height !== expectedHeight)) {
+        problems.push(`${label}: ${width}w dimensions are ${output.width}x${output.height}, expected ${width}x${expectedHeight}`)
+      }
+    }
+    if (shot.narrow && !elementShot) problems.push(`${label}: unexpected narrow shot`)
+    if (elementShot && !shot.narrow) problems.push(`${label}: missing narrow element shot`)
+    if (elementShot && shot.narrow) {
+      const narrow = shot.narrow
+      const narrowLabel = `${label} narrow`
+      if (typeof narrow.alt !== 'string' || !narrow.alt.trim()) {
+        problems.push(`${narrowLabel}: missing ${shot.lang} alt text`)
+      } else {
+        if (!narrow.alt.startsWith(ALT_MARKERS[shot.lang] ?? '\u0000')) {
+          problems.push(`${narrowLabel}: alt text is not in ${shot.lang}: ${narrow.alt.slice(0, 60)}`)
+        }
+        if (!narrow.alt.includes(shot.version) || !narrow.alt.includes(shot.lang.toUpperCase())) {
+          problems.push(`${narrowLabel}: alt text lacks version or capture language`)
+        }
+        if (alts.has(narrow.alt)) problems.push(`${narrowLabel}: duplicate alt text`)
+        alts.add(narrow.alt)
+      }
+      if (!narrow.sha256 || narrow.sha256.length !== 64) problems.push(`${narrowLabel}: missing source SHA-256`)
+      if (!narrow.width || !narrow.height || narrow.height <= narrow.width) {
+        problems.push(`${narrowLabel}: source dimensions are ${narrow.width}x${narrow.height}, expected portrait`)
+      }
+      const narrowPrefix = `/images/gallery/${narrow.sha256?.slice(0, 12)}/`
+      if (JSON.stringify(narrow.widths) !== JSON.stringify(NARROW_WIDTHS)) {
+        problems.push(`${narrowLabel}: widths are ${JSON.stringify(narrow.widths)}, expected ${JSON.stringify(NARROW_WIDTHS)}`)
+      }
+      for (const width of NARROW_WIDTHS) {
+        const file = narrow.files?.[String(width)]
+        const output = narrow.outputs?.[String(width)]
+        if (!file || !file.startsWith(narrowPrefix)) {
+          problems.push(`${narrowLabel}: ${width}w path is not under its checksum folder ${narrowPrefix}`)
+          continue
+        }
+        if (!file.endsWith(`/${shot.lang}-${shot.theme}-${shot.route}-narrow-${width}.webp`)) {
+          problems.push(`${narrowLabel}: ${width}w file name is not language-specific: ${file}`)
+        }
+        refs.add(file.replace(/^\/images\//, ''))
+        const builtPath = join(DIST, file.replace(/^\//, ''))
+        const bytes = await readFile(builtPath).catch(() => null)
+        if (!bytes) {
+          missing.push(file.replace(/^\/images\//, ''))
+          continue
+        }
+        const digest = createHash('sha256').update(bytes).digest('hex')
+        if (!output) problems.push(`${narrowLabel}: ${width}w output is not recorded in the manifest`)
+        if (output && digest !== output.sha256) problems.push(`${narrowLabel}: ${width}w SHA-256 does not match the manifest`)
+        if (output && bytes.length !== output.bytes) problems.push(`${narrowLabel}: ${width}w size does not match the manifest`)
+        const expectedHeight = narrow.width && narrow.height ? Math.round((width * narrow.height) / narrow.width) : NaN
+        if (output && (output.width !== width || output.height !== expectedHeight)) {
+          problems.push(`${narrowLabel}: ${width}w dimensions are ${output.width}x${output.height}, expected ${width}x${expectedHeight}`)
+        }
       }
     }
   }
@@ -351,7 +416,7 @@ if (!manifestText) {
   manifestShotCount = (manifest.shots?.length ?? 0) + (manifest.newViews?.length ?? 0)
 
   /* The page imports one lazy slice per language. Each slice must exist, match
-     the canonical manifest and contain all 24 theme shots plus 7 new views. */
+     the canonical manifest and contain all 24 theme shots plus 8 new views. */
   for (const lang of LANGS) {
     const slicePath = join(GALLERY_DATA_DIR, `gallery-${lang}.json`)
     const sliceText = await readFile(slicePath, 'utf8').catch(() => '')

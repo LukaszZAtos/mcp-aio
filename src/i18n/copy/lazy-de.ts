@@ -31,7 +31,7 @@ export const lazyDe: LazyCopy = {
         { title: 'Ein leerer Zustand ist kein Fehler', body: 'Kein Testlauf, keine Fehlschläge, keine Beanspruchungen: Diese antworten ok: true mit einer leeren Liste und dem nächsten Schritt. Nur ein echter Fehler ist ein Fehler.' },
         { title: 'Limits vor dem Aufruf', body: 'Mindestlänge, Elementzahl und Pflichtfelder stehen im Schema, das der Client erhält, sodass ein schlechter Aufruf sichtbar ist, bevor er gesendet wird.' },
       ],
-      honest: 'Die Konsolenoberfläche kommt in Polnisch (Standard), Englisch, Deutsch, Spanisch, Ukrainisch und Französisch mit je 7 888 Schlüsseln. Nur der Text, den ein Agent liest, ist in jeder Sprache Englisch.',
+      honest: 'Die Konsolenoberfläche kommt in Polnisch (Standard), Englisch, Deutsch, Spanisch, Ukrainisch und Französisch mit je 7 950 Schlüsseln. Nur der Text, den ein Agent liest, ist in jeder Sprache Englisch.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -630,7 +630,7 @@ export const lazyDe: LazyCopy = {
     heading: {
       eyebrow: 'Die Konsole',
       title: 'Die beste lokale Sicht auf einen arbeitenden Agenten',
-      sub: 'Ein Befehl auf Loopback, 52 Routen und ein Token, genau einmal angezeigt.',
+      sub: 'Ein Befehl auf Loopback, 53 Routen, 52 Ansichten und ein Token, genau einmal angezeigt.',
     },
     sdk: {
       body: 'Skills nutzen die offizielle Servererweiterung des SDK 2.6: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` und `core` in 2.6.0, eine Vorlage `skill://{+path}` und keinen veralteten `attach`-Aufruf. SDK 2.6.1 bleibt blockiert, weil npm 2.6.0 ausliefert.',
@@ -640,7 +640,7 @@ export const lazyDe: LazyCopy = {
     loopback: 'Loopback',
     preAria: 'Der Konsolenbefehl und seine Token-Zeile',
     adminTokenLine: 'Admin-Token · einmal angezeigt · gehasht gespeichert',
-    viewsLabel: '13 hervorgehobene Routen von 52',
+    viewsLabel: '13 hervorgehobene Routen von 53',
     copyCommand: 'Befehl kopieren',
     docsLink: { label: 'Konsolendokumentation', href: DOCS, suffix: 'beschreibt jede Ansicht, jeden Scope und jede Token-Regel.' },
     tabs: [
@@ -661,7 +661,7 @@ export const lazyDe: LazyCopy = {
     gallery: {
       themesGroup: 'Konsolenthema wählen',
       routesGroup: 'Konsolenansicht wählen',
-      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 7 neue Ansichten der lokalen Konsole',
+      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 8 neue Ansichten der lokalen Konsole',
       newViewsGroup: 'Neue Ansichten',
       meta: {
         theme: 'Theme',
@@ -680,6 +680,7 @@ export const lazyDe: LazyCopy = {
         pastel: 'Pastell',
       },
       routeNames: {
+        healthCost: 'Zustand und Kosten',
         overview: 'Übersicht',
         costs: 'Kosten',
         audit: 'Protokoll',
@@ -692,6 +693,7 @@ export const lazyDe: LazyCopy = {
         deliveries: 'Ereigniszustellungen',
       },
       newViewDescriptions: {
+        healthCost: 'Die gemessenen tools/list-Kosten je MCP-Profil aus dem erzeugten Bericht neben den neuesten code_health-Zahlen (toter Code, Duplikation, Importzyklen, Komplexität), mit dem Schalter „Nur geänderte“, der den Scan auf Dateien seit einer Git-Referenz eingrenzt.',
         quality: 'Erste Läufe auf eingefrorenen Sätzen bis control12, die Ansicht Baseline vs. nach Korrekturen, die Tuning-Sätze und die Summenzeile in einer Ansicht.',
         learning: 'Die Simulation 20 % → 90 %, Vorher/Nachher pro Satz und Live-Daten des Servers mit Hinweisen zum nächsten Werkzeug und fehlgeschlagenen Aufrufen.',
         search: 'Eine Frage in natürlicher Sprache, bewertete Treffer und die Gründe für jedes Ergebnis aus der lokalen Konsole.',

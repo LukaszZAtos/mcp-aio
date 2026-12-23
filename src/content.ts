@@ -70,17 +70,19 @@ export const THEMES: ThemeDatum[] = [
   { id: 'pastel', name: 'Pastel', accent: '#8a2f7a', contrast: [12.33, 6.34, 6.99, 7.49], fallback: false },
 ]
 
-export const LANGUAGE_KEYS = 7888
+export const LANGUAGE_KEYS = 7950
+export const CONSOLE_ROUTES = 53
+export const CONSOLE_VIEWS = 52
 
 export type LanguageCatalog = { id: string; keys: number; display: string; tone: 'brand' | 'proof' | 'amber' | 'faint' }
 
 export const LANGUAGE_CATALOGS: LanguageCatalog[] = [
-  { id: 'pl', keys: LANGUAGE_KEYS, display: '7 888', tone: 'brand' },
-  { id: 'en', keys: LANGUAGE_KEYS, display: '7 888', tone: 'proof' },
-  { id: 'de', keys: LANGUAGE_KEYS, display: '7 888', tone: 'amber' },
-  { id: 'es', keys: LANGUAGE_KEYS, display: '7 888', tone: 'proof' },
-  { id: 'uk', keys: LANGUAGE_KEYS, display: '7 888', tone: 'proof' },
-  { id: 'fr', keys: LANGUAGE_KEYS, display: '7 888', tone: 'amber' },
+  { id: 'pl', keys: LANGUAGE_KEYS, display: '7 950', tone: 'brand' },
+  { id: 'en', keys: LANGUAGE_KEYS, display: '7 950', tone: 'proof' },
+  { id: 'de', keys: LANGUAGE_KEYS, display: '7 950', tone: 'amber' },
+  { id: 'es', keys: LANGUAGE_KEYS, display: '7 950', tone: 'proof' },
+  { id: 'uk', keys: LANGUAGE_KEYS, display: '7 950', tone: 'proof' },
+  { id: 'fr', keys: LANGUAGE_KEYS, display: '7 950', tone: 'amber' },
 ]
 
 /* Real console captures; alt text and captions live in the catalogs under `shots`.

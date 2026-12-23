@@ -33,7 +33,7 @@ export const lazyFr: LazyCopy = {
         { title: 'Un état vide n’est pas une erreur', body: 'Pas d’exécution de test, pas d’échec, pas de demande\u00A0: ceux-là répondent ok: true avec une liste vide et l’étape à faire ensuite. Seul un vrai échec est une erreur.' },
         { title: 'Les limites avant l’appel', body: 'Longueur minimale, nombre d’éléments et champs requis figurent dans le schéma que reçoit le client, pour qu’un mauvais appel soit visible avant d’être envoyé.' },
       ],
-      honest: 'L’interface de la console est livrée en polonais (défaut), anglais, allemand, espagnol, ukrainien et français avec 7\u202F888 clés chacun. Seul le texte qu’un agent lit est en anglais dans toutes les langues.',
+      honest: 'L’interface de la console est livrée en polonais (défaut), anglais, allemand, espagnol, ukrainien et français avec 7\u202F950 clés chacun. Seul le texte qu’un agent lit est en anglais dans toutes les langues.',
       source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
     },
   },
@@ -632,7 +632,7 @@ export const lazyFr: LazyCopy = {
     heading: {
       eyebrow: 'La console',
       title: 'La meilleure vue locale d’un agent au travail',
-      sub: 'Une commande sur la boucle locale, 52 routes et un jeton imprimé exactement une fois.',
+      sub: 'Une commande sur la boucle locale, 53 routes, 52 vues et un jeton imprimé exactement une fois.',
     },
     sdk: {
       body: 'Les compétences utilisent l’extension serveur officielle du SDK 2.6\u00A0: `extensions: [skills]`, `@modelcontextprotocol/server`, `client` et `core` en 2.6.0, un modèle `skill://{+path}` et plus d’appel obsolète à `attach`. Le SDK 2.6.1 reste bloqué car npm sert 2.6.0.',
@@ -642,7 +642,7 @@ export const lazyFr: LazyCopy = {
     loopback: 'boucle locale',
     preAria: 'La commande de la console et sa ligne de jeton',
     adminTokenLine: 'jeton admin · imprimé une fois · stocké haché',
-    viewsLabel: '13 routes mises en avant sur 52',
+    viewsLabel: '13 routes mises en avant sur 53',
     copyCommand: 'Copier la commande',
     docsLink: { label: 'Documentation de la console', href: DOCS, suffix: 'couvre chaque vue, chaque portée et chaque règle de jeton.' },
     tabs: [
@@ -663,7 +663,7 @@ export const lazyFr: LazyCopy = {
     gallery: {
       themesGroup: 'Choisir un thème de console',
       routesGroup: 'Choisir une vue de console',
-      countLabel: '8 thèmes × 3 vues = 24 captures, plus 7 nouvelles vues de la console locale',
+      countLabel: '8 thèmes × 3 vues = 24 captures, plus 8 nouvelles vues de la console locale',
       newViewsGroup: 'Nouvelles vues',
       meta: {
         theme: 'Thème',
@@ -682,6 +682,7 @@ export const lazyFr: LazyCopy = {
         pastel: 'Pastel',
       },
       routeNames: {
+        healthCost: 'Santé et coût',
         overview: 'Vue d’ensemble',
         costs: 'Coûts',
         audit: 'Journal',
@@ -694,6 +695,7 @@ export const lazyFr: LazyCopy = {
         deliveries: 'Livraisons d’événements',
       },
       newViewDescriptions: {
+        healthCost: 'Le coût mesuré de tools/list par profil MCP depuis le rapport généré, à côté des derniers compteurs code_health (code mort, duplication, cycles d’importation, complexité), avec un commutateur « Modifiés uniquement » qui limite l’analyse aux fichiers modifiés depuis une référence Git.',
         quality: 'Premiers passages sur les ensembles figés jusqu’à control12, le panneau base à l’aveugle vs après corrections, les ensembles de réglage et la ligne combinée dans une vue.',
         learning: 'La simulation 20 % → 90 %, avant/après par jeu et données en direct du serveur avec suggestion du prochain outil et appels échoués.',
         search: 'Une requête en langage naturel, des résultats notés et les raisons de chaque résultat depuis la console locale.',
