@@ -9125,6 +9125,13 @@ export async function createMcpAioApp(
     sendRedactedJson(res, result.ok ? 200 : 400, neutralizeDiscoveryValue(result, 'git/forge'))
   })
 
+  app.get('/api/git/insights', requireScope('traces:read'), async (req, res) => {
+    const rawCommits = Number.parseInt(String(req.query.commits ?? '100'), 10)
+    const maxCommits = Number.isFinite(rawCommits) ? rawCommits : 100
+    const result = await stores.git.insights({ maxCommits })
+    sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'git/insights'))
+  })
+
   app.get('/api/web/intel', requireScope('traces:read'), async (req, res) => {
     const target = typeof req.query.target === 'string' ? req.query.target.trim() : ''
     const result = await fetchWebIntel(target, {

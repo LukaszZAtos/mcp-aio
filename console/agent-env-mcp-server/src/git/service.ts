@@ -72,6 +72,46 @@ export interface GitBranchEntry {
   subject: string
 }
 
+export interface GitWorktreeEntry {
+  path: string
+  head: string
+  branch: string | null
+  bare: boolean
+  detached: boolean
+}
+
+export interface GitStashEntry {
+  ref: string
+  message: string
+}
+
+export interface GitTagEntry {
+  name: string
+  date: string | null
+  subject: string
+}
+
+export interface GitHotspotEntry {
+  path: string
+  touches: number
+}
+
+export interface GitContributorEntry {
+  name: string
+  commits: number
+}
+
+export interface GitInsightsReport {
+  isRepo: boolean
+  worktrees: GitWorktreeEntry[]
+  stashCount: number
+  stashes: GitStashEntry[]
+  tags: GitTagEntry[]
+  analyzedCommits: number
+  hotspots: GitHotspotEntry[]
+  contributors: GitContributorEntry[]
+}
+
 function validateBranchName(raw: string): string {
   const name = raw.trim()
   if (
@@ -1200,5 +1240,111 @@ export class GitService {
       message,
       output: (res.stdout || res.stderr).trim(),
     }
+  }
+
+  /**
+   * Read-only repository insights: worktrees, stashes, recent tags, file churn
+   * hotspots, and top contributors (capped and safe on empty repos).
+   */
+  async insights(options: { maxCommits?: number } = {}): Promise<GitInsightsReport> {
+    if (!(await this.isRepo())) {
+      return {
+        isRepo: false,
+        worktrees: [],
+        stashCount: 0,
+        stashes: [],
+        tags: [],
+        analyzedCommits: 0,
+        hotspots: [],
+        contributors: [],
+      }
+    }
+    const maxCommits = Math.min(Math.max(Math.trunc(options.maxCommits ?? 100), 1), 300)
+    const safeGit = async (args: string[]): Promise<string> => {
+      try {
+        const res = await this.runGit(args)
+        return res.stdout
+      } catch {
+        return ''
+      }
+    }
+
+    const [wtOut, stashOut, tagOut, authorsOut, filesOut] = await Promise.all([
+      safeGit(['worktree', 'list', '--porcelain']),
+      safeGit(['stash', 'list', '--format=%gd%x09%gs']),
+      safeGit(['tag', '-l', '--sort=-creatordate', '--format=%(refname:short)%09%(creatordate:iso-strict)%09%(contents:subject)']),
+      safeGit(['log', '-n', String(maxCommits), '--format=%an']),
+      safeGit(['log', '-n', String(maxCommits), '--name-only', '--format=']),
+    ])
+
+    const worktrees: GitWorktreeEntry[] = []
+    let curWt: GitWorktreeEntry | null = null
+    const flushWt = () => {
+      if (curWt && worktrees.length < 50) worktrees.push(curWt)
+      curWt = null
+    }
+    for (const rawLine of wtOut.split(/\r?\n/)) {
+      const line = rawLine.trim()
+      if (!line) { flushWt(); continue }
+      if (line.startsWith('worktree ')) {
+        flushWt()
+        curWt = { path: line.slice(9).trim(), head: '', branch: null, bare: false, detached: false }
+      } else if (curWt && line.startsWith('HEAD ')) {
+        curWt.head = line.slice(5).trim().slice(0, 12)
+      } else if (curWt && line.startsWith('branch ')) {
+        curWt.branch = line.slice(7).trim().replace(/^refs\/heads\//, '')
+      } else if (curWt && line === 'bare') {
+        curWt.bare = true
+      } else if (curWt && line === 'detached') {
+        curWt.detached = true
+      }
+    }
+    flushWt()
+
+    const stashLines = stashOut.split(/\r?\n/).filter((l) => l.trim().length > 0)
+    const stashCount = stashLines.length
+    const stashes: GitStashEntry[] = stashLines.slice(0, 20).map((line) => {
+      const [ref = '', ...rest] = line.split('\t')
+      return { ref: ref.trim(), message: rest.join('\t').trim().slice(0, 200) }
+    })
+
+    const tags: GitTagEntry[] = tagOut
+      .split(/\r?\n/)
+      .filter((l) => l.trim().length > 0)
+      .slice(0, 20)
+      .map((line) => {
+        const [name = '', date = '', ...rest] = line.split('\t')
+        return {
+          name: name.trim(),
+          date: date.trim() || null,
+          subject: rest.join('\t').trim().slice(0, 160),
+        }
+      })
+
+    const authorCounts = new Map<string, number>()
+    let analyzedCommits = 0
+    for (const line of authorsOut.split(/\r?\n/)) {
+      const name = line.trim()
+      if (!name) continue
+      analyzedCommits += 1
+      authorCounts.set(name, (authorCounts.get(name) ?? 0) + 1)
+    }
+    const contributors: GitContributorEntry[] = [...authorCounts.entries()]
+      .map(([name, commits]) => ({ name, commits }))
+      .sort((a, b) => b.commits - a.commits || a.name.localeCompare(b.name))
+      .slice(0, 15)
+
+    const fileCounts = new Map<string, number>()
+    for (const line of filesOut.split(/\r?\n/)) {
+      const path = line.trim()
+      if (!path) continue
+      fileCounts.set(path, (fileCounts.get(path) ?? 0) + 1)
+    }
+    const hotspots: GitHotspotEntry[] = [...fileCounts.entries()]
+      .map(([path, touches]) => ({ path, touches }))
+      .sort((a, b) => b.touches - a.touches || a.path.localeCompare(b.path))
+      .slice(0, 15)
+
+    return { isRepo: true, worktrees, stashCount, stashes, tags, analyzedCommits, hotspots, contributors }
   }
 }
