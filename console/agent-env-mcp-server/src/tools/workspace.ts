@@ -8,6 +8,7 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 
 import type { Config } from '../config.js'
 import { readTextFile, resolveInsideReal, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
+import { resolveWorkspaceTarget as resolveTarget } from '../lib/workspace-roots.js'
 import {
   collectRepoPack,
   compactRepoPackFiles,
@@ -41,26 +42,14 @@ function normalizeSha256(value: string): string | null {
   return /^[a-f0-9]{64}$/.test(hex) ? hex : null
 }
 
-/** Resolve a path inside the configured root first, then any client root. */
+/** Resolve a path inside the configured root, extra roots, or any client root. */
 async function resolveWorkspaceTarget(
   config: Config,
   scope: 'workspace' | 'sandbox',
   targetPath: string,
   options?: WorkspaceToolOptions,
 ): Promise<{ root: string; target: string }> {
-  const roots =
-    scope === 'sandbox'
-      ? [config.sandboxDir]
-      : [config.workspaceDir, ...(options?.clientRoots?.() ?? [])]
-  let firstError: unknown
-  for (const root of roots) {
-    try {
-      return { root, target: await resolveInsideReal(root, targetPath) }
-    } catch (error) {
-      if (firstError === undefined) firstError = error
-    }
-  }
-  throw firstError instanceof Error ? firstError : new Error('Path is outside the allowed roots.')
+  return resolveTarget(config, scope, targetPath, options?.clientRoots)
 }
 
 export function registerWorkspaceTools(server: McpServer, config: Config, options?: WorkspaceToolOptions): void {

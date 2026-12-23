@@ -5,14 +5,15 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { readArchive } from '../lib/archive-read.js'
 import { convertDocument } from '../lib/document-convert.js'
-import { resolveInsideReal } from '../lib/fsx.js'
+import { resolveWorkspaceTarget } from '../lib/workspace-roots.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 
 const MAX_DOC_BYTES = 25 * 1024 * 1024
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024
 
-function rootFor(config: Config, scope: 'workspace' | 'sandbox'): string {
-  return scope === 'sandbox' ? config.sandboxDir : config.workspaceDir
+export interface DocumentToolOptions {
+  /** R159 / multi-workspace: extra client roots from `roots/list`. */
+  clientRoots?: () => string[]
 }
 
 const docOutputSchema = z.object({
@@ -47,7 +48,7 @@ const archiveOutputSchema = z.object({
   warnings: z.array(z.string()),
 })
 
-export function registerDocumentTools(server: McpServer, config: Config): void {
+export function registerDocumentTools(server: McpServer, config: Config, options?: DocumentToolOptions): void {
   server.registerTool(
     'doc_to_markdown',
     {
@@ -64,7 +65,7 @@ export function registerDocumentTools(server: McpServer, config: Config): void {
     },
     async (args) => {
       try {
-        const target = await resolveInsideReal(rootFor(config, args.scope), args.path)
+        const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options?.clientRoots)
         const info = await stat(target)
         if (!info.isFile()) return fail(`Path "${args.path}" is not a file.`)
         if (info.size > MAX_DOC_BYTES) {
@@ -97,7 +98,7 @@ export function registerDocumentTools(server: McpServer, config: Config): void {
     },
     async (args) => {
       try {
-        const target = await resolveInsideReal(rootFor(config, args.scope), args.path)
+        const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options?.clientRoots)
         const info = await stat(target)
         if (!info.isFile()) return fail(`Path "${args.path}" is not a file.`)
         if (info.size > MAX_ARCHIVE_BYTES) {

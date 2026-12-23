@@ -107,6 +107,7 @@ export function registerWebTools(server: McpServer, config: Config): void {
           {
             timeoutMs: config.fetchTimeoutMs,
             userAgent: `${config.name}/${config.version} package_verify`,
+            osvEnabled: process.env.AGENT_ENV_PACKAGE_VERIFY_OSV !== '0',
           },
         )
         return withResultLimit(okJson(result), 120_000)

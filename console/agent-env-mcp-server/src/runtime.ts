@@ -3463,13 +3463,21 @@ export function buildMcpServerInstance(
     secrets: stores.secrets,
     readCache: stores.fileReadCache,
   })
-  registerSymbolTools(server, stores.config, stores.git, { artifacts: stores.artifacts, context })
+  registerSymbolTools(server, stores.config, stores.git, {
+    artifacts: stores.artifacts,
+    context,
+    clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
+  })
   registerTimeTools(server)
-  registerDocumentTools(server, stores.config)
+  registerDocumentTools(server, stores.config, {
+    clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
+  })
   registerGitTools(server, stores.git, context)
   registerPullRequestTools(server, new PullRequestService(stores.config, stores.git))
   registerDeployTools(server, new DeploymentService(stores.config, stores.git))
-  registerTestTools(server, stores.config, outcomeStore, stores.git)
+  registerTestTools(server, stores.config, outcomeStore, stores.git, {
+    clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
+  })
   registerOutcomeTools(server, outcomeStore)
   registerContinuousImprovementTools(server, {
     config: stores.config,
@@ -3630,7 +3638,9 @@ export function buildMcpServerInstance(
     }
   }
   registerInferenceTools(server, stores.inference, stores.config)
-  registerRagTools(server, stores.rag)
+  registerRagTools(server, stores.rag, {
+    clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
+  })
   registerWorkflowTools(
     server,
     stores.workflows,

@@ -5,7 +5,12 @@ import { describeError, fail, okJson } from '../lib/result.js'
 import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import type { RagStore } from '../store/rag.js'
 
-export function registerRagTools(server: McpServer, rag: RagStore): void {
+export interface RagToolOptions {
+  /** R159 / multi-workspace: extra client roots from `roots/list`. */
+  clientRoots?: () => string[]
+}
+
+export function registerRagTools(server: McpServer, rag: RagStore, options?: RagToolOptions): void {
   server.registerTool(
     'rag_collections',
     {
@@ -76,6 +81,7 @@ export function registerRagTools(server: McpServer, rag: RagStore): void {
           collection: args.collection,
           maxFiles: args.max_files,
           extensions: args.extensions,
+          extraRoots: options?.clientRoots?.(),
         })
         return okJson(result)
       } catch (err) {

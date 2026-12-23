@@ -7,7 +7,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import type { GitService } from '../git/service.js'
 import { summarizeCoverageReport } from '../lib/coverage-report.js'
-import { resolveInsideReal } from '../lib/fsx.js'
+import { resolveWorkspaceTarget } from '../lib/workspace-roots.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import { MESSAGES } from '../lib/messages.js'
@@ -25,18 +25,27 @@ import {
   type TestRunOutcome,
 } from '../test/runner.js'
 
-async function requireDirectory(root: string, relative: string): Promise<string> {
-  const resolved = await resolveInsideReal(root, relative)
+export interface TestToolOptions {
+  /** R159 / multi-workspace: extra client roots from `roots/list`. */
+  clientRoots?: () => string[]
+}
+
+async function requireDirectory(
+  config: Config,
+  relativePath: string,
+  clientRoots?: () => string[],
+): Promise<{ root: string; resolved: string }> {
+  const { root, target: resolved } = await resolveWorkspaceTarget(config, 'workspace', relativePath, clientRoots)
   let stat
   try {
     stat = await fs.stat(resolved)
   } catch {
-    throw new Error(`Directory "${relative}" does not exist inside the workspace.`)
+    throw new Error(`Directory "${relativePath}" does not exist inside the workspace.`)
   }
   if (!stat.isDirectory()) {
-    throw new Error(`"${relative}" is a file, not a directory. Name the project folder that holds the test runner.`)
+    throw new Error(`"${relativePath}" is a file, not a directory. Name the project folder that holds the test runner.`)
   }
-  return resolved
+  return { root, resolved }
 }
 
 /** R369: a structured passing run repeats its counts in explanation and raw
@@ -104,7 +113,13 @@ async function appendRunOutcome(
   }
 }
 
-export function registerTestTools(server: McpServer, config: Config, outcomes: OutcomeStore, git?: GitService): void {
+export function registerTestTools(
+  server: McpServer,
+  config: Config,
+  outcomes: OutcomeStore,
+  git?: GitService,
+  options?: TestToolOptions,
+): void {
   const runsDir = config.testRunsDir
 
   server.registerTool(
@@ -124,7 +139,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
     },
     async (args) => {
       try {
-        const cwd = await requireDirectory(config.workspaceDir, args.cwd)
+        const { resolved: cwd } = await requireDirectory(config, args.cwd, options?.clientRoots)
         const detection = await detectTestRunner(cwd)
         return okJson({
           ok: detection.runner !== null,
@@ -174,7 +189,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
     },
     async (args) => {
       try {
-        const cwd = await requireDirectory(config.workspaceDir, args.cwd)
+        const { root, resolved: cwd } = await requireDirectory(config, args.cwd, options?.clientRoots)
         const outcome = await runTests({
           cwd,
           ...(args.runner ? { runner: args.runner } : {}),
@@ -183,7 +198,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
           maxOutputChars: args.maxOutputChars ?? config.maxOutputChars,
         })
         const storedAt = await saveLastRun(runsDir, outcome)
-        const ledger = await appendRunOutcome(outcomes, 'test_run', outcome, relative(config.workspaceDir, cwd))
+        const ledger = await appendRunOutcome(outcomes, 'test_run', outcome, relative(root, cwd))
         return okJson({
           ...compactTestOutcome(outcome),
           storedAt,
@@ -341,9 +356,10 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
         if (!plan.applied || !plan.filter) {
           return fail(`Cannot re-run only the failures: ${plan.reason ?? 'no filter could be built'}.`)
         }
-        const cwd = await requireDirectory(
-          config.workspaceDir,
+        const { root, resolved: cwd } = await requireDirectory(
+          config,
           args.cwd ?? relative(config.workspaceDir, stored.cwd),
+          options?.clientRoots,
         )
         const outcome = await runTests({
           cwd,
@@ -353,7 +369,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
           maxOutputChars: args.maxOutputChars ?? config.maxOutputChars,
         })
         const storedAt = await saveLastRun(runsDir, outcome)
-        const ledger = await appendRunOutcome(outcomes, 'test_rerun_failed', outcome, relative(config.workspaceDir, cwd), {
+        const ledger = await appendRunOutcome(outcomes, 'test_rerun_failed', outcome, relative(root, cwd), {
           previousRunId: stored.runId,
           rerunOf: plan.names,
         })
