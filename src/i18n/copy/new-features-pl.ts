@@ -4,7 +4,7 @@ export const newFeaturesPl: NewFeaturesCopy = {
   eyebrow: 'Nowe w serwerze',
   title: 'Szukanie, obszary robocze, ostrze\u017cenia i zatwierdzenia',
   sub: (version, tools, groups) =>
-    `Grudniowe zmiany serwera w v${version}: opcjonalny sidecar SQLite FTS5 dla RAG, ostrze\u017cenia OSV.dev w package_verify, dodatkowe katalogi obszaru roboczego, approval.expired z formatowaniem webhook\u00f3w Slack, Discord, Telegram i Teams, pe\u0142ne drzewo opublikowanych umiej\u0119tno\u015bci w resources/list, dwuj\u0119zyczny zestaw akceptacyjny dla klient\u00f3w, sprawdzenie obszaru roboczego w konsoli, wyszukiwanie w sieci i wyszukiwanie dokumentacji w web_fetch, zewn\u0119trzne bazy tylko do odczytu, metadane obraz\u00f3w z opcjonalnym OCR oraz odczyt GitHub/GitLab. Powierzchnia zostaje bez zmian: ${tools} narz\u0119dzi w ${groups} grupach.`,
+    `Grudniowe zmiany serwera w v${version}: opcjonalny sidecar SQLite FTS5 dla RAG, ostrze\u017cenia OSV.dev w package_verify, dodatkowe katalogi obszaru roboczego, approval.expired z formatowaniem webhook\u00f3w Slack, Discord, Telegram i Teams, pe\u0142ne drzewo opublikowanych umiej\u0119tno\u015bci w resources/list, dwuj\u0119zyczny zestaw akceptacyjny dla klient\u00f3w, sprawdzenie obszaru roboczego w konsoli, wyszukiwanie w sieci i wyszukiwanie dokumentacji w web_fetch, zewn\u0119trzne bazy tylko do odczytu, metadane obraz\u00f3w z opcjonalnym OCR oraz odczyt GitHub/GitLab, diagnostyka kompilator\u00f3w i linter\u00f3w, konwersja OpenDocument/EPUB/e-mail/kalendarza, kana\u0142y badawcze, inspektor Docker/Compose tylko do odczytu oraz import umiej\u0119tno\u015bci z publicznych repozytori\u00f3w Git. Powierzchnia zostaje bez zmian: ${tools} narz\u0119dzi w ${groups} grupach.`,
   demo: {
     title: 'Jak sidecar FTS5 zaw\u0119\u017ca wyszukiwanie',
     queryLabel: 'zapytanie',
@@ -100,6 +100,41 @@ export const newFeaturesPl: NewFeaturesCopy = {
       revision: (hex) => `Wy\u015blij ?revision= z pe\u0142nym szesnastkowym SHA ${hex} znak\u00f3w, aby por\u00f3wna\u0107 HEAD obszaru roboczego z oczekiwan\u0105 rewizj\u0105. B\u0142\u0119dna rewizja daje odpowied\u017a 400 z invalid-revision.`,
       note: 'Widoczny projekt jest sprawdzany przed odczytem Git, wi\u0119c pusty obszar roboczy huba nigdy nie wygl\u0105da jak sprawdzony projekt.',
     },
+    diagnostics: {
+      title: 'Diagnostyka kompilator\u00f3w i linter\u00f3w przez /api/code/diagnostics',
+      badge: 'diagnostics',
+      body: (f) =>
+        `Konsola uruchamia teraz tylko do odczytu sprawdzanie kompilator\u00f3w i linter\u00f3w w dozwolonym katalogu obszaru roboczego. Automatyczne wykrywanie korzysta z plik\u00f3w konfiguracji i wybiera ${f.tools} dla j\u0119zyk\u00f3w ${f.languages}: tsc --noEmit, ruff albo pyright dla Pythona, go vet ./... oraz cargo check --message-format=json. Polecenia dzia\u0142aj\u0105 bez pow\u0142oki, z limitem czasu ${f.timeout} i buforem wyj\u015bcia ${f.maxBytes}; wyniki s\u0105 sortowane po pliku, wierszu i kolumnie i przyci\u0119te do ${f.maxItems} pozycji. Uwierzytelniony punkt ${f.endpoint} z zakresem ${f.scope} przyjmuje ?path=. i ?tool=auto, trzyma \u015bcie\u017cki w resolverze katalog\u00f3w obszaru roboczego i zwraca ok, tool, cwd, liczniki, truncated, diagnostics i note. \u017badne narz\u0119dzie ani schemat si\u0119 nie zmieni\u0142y.`,
+      note: (tool, field) => `${tool} zwraca teraz ${field} z wykrywania plik\u00f3w konfiguracji bez uruchamiania procesu potomnego.`,
+    },
+    docs: {
+      title: 'Konwersja OpenDocument, EPUB, EML i ICS oraz RAG \u015bwiadomy dokument\u00f3w',
+      badge: 'doc_to_markdown',
+      body: (f) =>
+        `convertDocument i doc_to_markdown czytaj\u0105 teraz sze\u015b\u0107 dodatkowych format\u00f3w: ${f.converters}. OpenDocument obejmuje .odt, .ods i .odp; EPUB czyta container.xml i spine OPF do ${f.chapters} rozdzia\u0142\u00f3w; EML obs\u0142uguje nag\u0142\u00f3wki, multipart, quoted-printable, base64 i zapasowy HTML; ICS parsuje sk\u0142adane wiersze VEVENT i VTODO z RFC 5545. Tabele ODT, arkusze ODS i tabele CSV ko\u0144cz\u0105 si\u0119 na ${f.tableRows} wierszach. rag_index_workspace konwertuje teraz i indeksuje: ${f.formats}. Przekonwertowany dokument mo\u017ce mie\u0107 do ${f.maxMiB} MiB, a jego Markdown jest przyci\u0119ty do ${f.maxChars} znak\u00f3w; pliki tekstowe zachowuj\u0105 limit ${f.maxTextBytes} bajt\u00f3w. \u017badne narz\u0119dzie ani schemat si\u0119 nie zmieni\u0142y.`,
+      note: 'Nieczytelne dokumenty i puste konwersje s\u0105 pomijane podczas indeksowania RAG i nie przerywaj\u0105 ca\u0142ego przebiegu obszaru roboczego.',
+    },
+    intel: {
+      title: 'Kana\u0142y badawcze, Wikipedia i dane CVE/OSV w web_fetch',
+      badge: 'web_fetch',
+      body: (f) =>
+        `web_fetch przyjmuje teraz ${f.schemes}. rss: i feed: parsuj\u0105 RSS 2.0 i Atom z CDATA i dekodowaniem encji, do ${f.rssItems} pozycji. sitemap: czyta urlset i sitemapindex, do ${f.sitemapEntries} wpis\u00f3w. arxiv: szuka po identyfikatorze albo frazie i zwraca do ${f.arxivPapers} prac z maksymalnie ${f.authors} autorami i linkami PDF. wiki: zwraca podsumowanie Wikipedia REST dla angielskiego lub <lang>/<title>, z opisem do ${f.wikiChars} znak\u00f3w. cve: i osv: zwracaj\u0105 szczeg\u00f3\u0142y OSV.dev /v1/vulns/<id> do ${f.osvDetails} znak\u00f3w, do ${f.osvAliases} alias\u00f3w, ${f.osvAffected} wpis\u00f3w affected i ${f.osvRefs} odno\u015bnik\u00f3w. Ka\u017cdy tryb u\u017cywa ochrony fetch z przypi\u0119ciem SSRF i w\u0142asnych limit\u00f3w bajt\u00f3w: kana\u0142y ${f.feedMiB} MiB, mapy witryn ${f.sitemapMiB} MiB, Wikipedia ${f.wikiKiB} KiB i OSV ${f.osvMiB} MiB. Uwierzytelniony punkt ${f.endpoint} u\u017cywa zakresu ${f.scope}. \u017badne narz\u0119dzie ani schemat si\u0119 nie zmieni\u0142y.`,
+      note: 'B\u0142\u0119dny prefiks, identyfikator, kod j\u0119zyka lub adres URL zwraca zwyk\u0142\u0105 notatk\u0119 o b\u0142\u0119dzie; nic nie jest zgadywane.',
+    },
+    containers: {
+      title: 'Inspekcja Docker i Compose tylko do odczytu',
+      badge: 'app_list',
+      body: (f) =>
+        `app_list dodaje teraz pola ${f.appsListFields}. hostContainers pochodzi z docker ps -a --no-trunc --format '{{json .}}' z limitem czasu ${f.timeout}, dzia\u0142a tylko do odczytu, bez pow\u0142oki i zwraca maksymalnie ${f.maxContainers} kontener\u00f3w; ka\u017cdy wpis ma identyfikator ${f.idChars} znak\u00f3w, nazw\u0119, obraz, status, stan, porty, czas utworzenia oraz etykiety projektu i us\u0142ugi Compose. composeFiles skanuje cztery pliki g\u0142\u00f3wne ${f.composeFiles}, ka\u017cdy do ${f.maxComposeKiB} KiB, i podaje us\u0142ugi, obrazy, porty oraz same nazwy kluczy \u015brodowiska, nigdy warto\u015bci. Gdy Docker jest niedost\u0119pny, lista zostaje dost\u0119pna bez kontener\u00f3w. Uwierzytelniony punkt ${f.endpoint} z zakresem ${f.scope} zwraca engine, containers i composeFiles. ${f.testField} podaje te\u017c wykryte \u0142a\u0144cuchy narz\u0119dzi diagnostycznych bez uruchamiania polecenia. \u017badne narz\u0119dzie ani schemat si\u0119 nie zmieni\u0142y.`,
+      note: 'Warto\u015bci \u015brodowiska Compose nigdy nie s\u0105 zwracane; odczytywane s\u0105 tylko nazwy kluczy i zadeklarowane porty.',
+    },
+    skillRepo: {
+      title: 'Umiej\u0119tno\u015bci z dowolnego publicznego repozytorium Git',
+      badge: 'skill_browse',
+      body: (f) =>
+        `skill_browse i skill_import przyjmuj\u0105 repo: owner/repo, owner/repo@skill, stron\u0119 GitHub, GitLab, Codeberg lub skills.sh albo dowolny publiczny adres https repozytorium Git, z opcjonalnymi ref i path; skill_import z all: true instaluje wszystkie umiej\u0119tno\u015bci znalezione w repozytorium. Import zapisuje ca\u0142y katalog umiej\u0119tno\u015bci, w tym skrypty, odwo\u0142ania i pliki binarne, a dowi\u0105zania symboliczne i ukryte pliki trafiaj\u0105 do skippedFiles. Limity to ${f.maxFiles} plik\u00f3w i ${f.maxTotalMiB} MiB na umiej\u0119tno\u015b\u0107 przez ${f.envTotal} oraz ${f.maxSkillKiB} KiB na SKILL.md przez ${f.envSkill}. Ponowny import tej samej tre\u015bci nic nie zapisuje (unchanged); inna tre\u015b\u0107 wymaga overwrite: true, a lokalne pliki, kt\u00f3rych repozytorium nie ma, zostaj\u0105 wymienione w extraFiles. skill_read przyjmuje file i zwraca tekst albo adres danych w base64 dla pliku binarnego. Git dzia\u0142a pod ochron\u0105 SSRF z limitem czasu ${f.gitTimeout}, bez hook\u00f3w, filtr\u00f3w, po\u015bwiadcze\u0144 i dowi\u0105za\u0144 symbolicznych; nic nie jest wykonywane, prywatne repozytoria nie s\u0105 obs\u0142ugiwane, wyniki skanera zatru\u0107 wracaj\u0105 jako warnings, a zaimportowane umiej\u0119tno\u015bci zostaj\u0105 kandydatami bramki. Nie dodano narz\u0119dzia, grupy ani profilu.`,
+      note: (tools) => `${tools}: brak repozytorium, nieznany ref albo adres z po\u015bwiadczeniami zwraca czytelny b\u0142\u0105d i nic nie zapisuje.`,
+    },
   },
   statsTitle: 'Liczby z kodu serwera',
   stats: {
@@ -119,6 +154,11 @@ export const newFeaturesPl: NewFeaturesCopy = {
     docsCache: 'Czas pami\u0119ci podr\u0119cznej dokumentacji (min)',
     dbKinds: 'Rodzaje zewn\u0119trznych baz tylko do odczytu',
     symbolLanguages: 'J\u0119zyki szkieletu symboli',
+    diagTools: 'Narz\u0119dzia diagnostyki kompilator\u00f3w i linter\u00f3w',
+    docFormats: 'Formaty dokument\u00f3w konwertowane i indeksowane',
+    intelModes: 'Tryby kana\u0142\u00f3w badawczych w web_fetch',
+    containerCap: 'Maks. liczba kontener\u00f3w hosta',
+    skillRepoFiles: 'Maks. plik\u00f3w na umiej\u0119tno\u015b\u0107 z repozytorium',
   },
   statsNote: (version) =>
     `Odczytane z kodu serwera, schematu i evaluations/v1 w v${version} przez scripts/new-features-data.mjs. Nie dodano narz\u0119dzia ani nie zmieniono progu.`,

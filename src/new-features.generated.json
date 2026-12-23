@@ -24,6 +24,15 @@
     "imageOcr": "console/agent-env-mcp-server/src/lib/image-ocr.ts",
     "sqliteTools": "console/agent-env-mcp-server/src/tools/sqlite.ts",
     "efficiencyHub": "console/agent-env-mcp-server/src/store/agent-efficiency-hub.ts",
+    "codeDiagnostics": "console/agent-env-mcp-server/src/lib/code-diagnostics.ts",
+    "documentConvert": "console/agent-env-mcp-server/src/lib/document-convert.ts",
+    "researchFeeds": "console/agent-env-mcp-server/src/lib/research-feeds.ts",
+    "containerInspect": "console/agent-env-mcp-server/src/lib/container-inspect.ts",
+    "repoSkills": "console/agent-env-mcp-server/src/sources/repo.ts",
+    "sourceImport": "console/agent-env-mcp-server/src/sources/import.ts",
+    "sourceTools": "console/agent-env-mcp-server/src/tools/sources.ts",
+    "skillTools": "console/agent-env-mcp-server/src/tools/skills.ts",
+    "appsManager": "console/agent-env-mcp-server/src/apps/manager.ts",
     "toolFiles": {
       "workspace": "console/agent-env-mcp-server/src/tools/workspace.ts",
       "documents": "console/agent-env-mcp-server/src/tools/documents.ts",
@@ -476,6 +485,177 @@
     "consoleEndpoint": "/api/git/forge",
     "untrustedMarkers": true,
     "ssrfPinned": true,
+    "toolsListChanged": false
+  },
+  "diagnostics": {
+    "tools": [
+      "tsc",
+      "ruff",
+      "pyright",
+      "go",
+      "cargo"
+    ],
+    "toolCount": 5,
+    "languages": [
+      "TypeScript",
+      "Python",
+      "Go",
+      "Rust"
+    ],
+    "languageCount": 4,
+    "markers": [
+      "tsconfig.json",
+      "ruff.toml",
+      "pyrightconfig.json",
+      "pyproject.toml",
+      "go.mod",
+      "Cargo.toml"
+    ],
+    "maxItems": 200,
+    "timeoutMs": 30000,
+    "maxBytesMiB": 2,
+    "messageChars": 400,
+    "shell": false,
+    "endpoint": "/api/code/diagnostics",
+    "scope": "traces:read",
+    "defaultPath": ".",
+    "defaultTool": "auto",
+    "allowedTools": [
+      "auto",
+      "tsc",
+      "ruff",
+      "pyright",
+      "go",
+      "cargo"
+    ],
+    "testDetectTool": "test_detect",
+    "testDetectField": "diagnosticsTools",
+    "testDetectSubprocesses": 0,
+    "toolsListChanged": false
+  },
+  "docs": {
+    "converters": [
+      "odt",
+      "ods",
+      "odp",
+      "epub",
+      "eml",
+      "ics"
+    ],
+    "formats": [
+      "pdf",
+      "docx",
+      "xlsx",
+      "pptx",
+      "odt",
+      "ods",
+      "odp",
+      "epub",
+      "eml",
+      "ics"
+    ],
+    "formatCount": 10,
+    "convertibleCount": 6,
+    "maxDocFileMiB": 4,
+    "maxMarkdownChars": 120000,
+    "maxTextBytes": 256000,
+    "epubMaxChapters": 50,
+    "tableRows": 500,
+    "ragIndexesDocuments": true,
+    "toolsListChanged": false
+  },
+  "intel": {
+    "schemes": [
+      "rss",
+      "feed",
+      "sitemap",
+      "arxiv",
+      "wiki",
+      "cve",
+      "osv"
+    ],
+    "schemeCount": 7,
+    "modes": [
+      "rss_feed",
+      "sitemap",
+      "arxiv",
+      "wikipedia",
+      "osv_vuln"
+    ],
+    "modeCount": 5,
+    "rssMaxItems": 25,
+    "rssFormats": [
+      "rss",
+      "atom"
+    ],
+    "sitemapMaxEntries": 100,
+    "arxivMaxResults": 8,
+    "arxivMaxAuthors": 12,
+    "wikiExtractChars": 4000,
+    "osvDetailsChars": 4000,
+    "osvAliasesCap": 20,
+    "osvAffectedCap": 20,
+    "osvReferencesCap": 15,
+    "caps": {
+      "feedMiB": 2,
+      "sitemapMiB": 3,
+      "wikiKiB": 512,
+      "osvMiB": 2
+    },
+    "endpoint": "/api/web/intel",
+    "scope": "traces:read",
+    "ssrfPinned": true,
+    "toolsListChanged": false
+  },
+  "containers": {
+    "maxContainers": 100,
+    "maxComposeKiB": 256,
+    "composeFiles": [
+      "docker-compose.yml",
+      "docker-compose.yaml",
+      "compose.yml",
+      "compose.yaml"
+    ],
+    "composeCount": 4,
+    "containerIdChars": 12,
+    "dockerTimeoutMs": 6000,
+    "endpoint": "/api/apps/containers",
+    "scope": "traces:read",
+    "appsListFields": [
+      "hostContainers",
+      "composeFiles"
+    ],
+    "envKeysOnly": true,
+    "readOnly": true,
+    "testDetectTool": "test_detect",
+    "testDetectField": "diagnosticsTools",
+    "toolsListChanged": false
+  },
+  "skillRepo": {
+    "tools": [
+      "skill_browse",
+      "skill_import",
+      "skill_read"
+    ],
+    "repoMaxFiles": 200,
+    "maxTotalMiB": 16,
+    "maxSkillKiB": 256,
+    "env": {
+      "maxBytes": "AGENT_ENV_SKILL_IMPORT_MAX_BYTES",
+      "maxTotalBytes": "AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES"
+    },
+    "gitTimeoutMs": 60000,
+    "repoInputMax": 500,
+    "readFileMax": 500,
+    "publicHttpsOnly": true,
+    "overwrite": true,
+    "unchanged": true,
+    "extraFiles": true,
+    "skippedFiles": true,
+    "binaryAsDataUrl": true,
+    "poisoningWarnings": true,
+    "gateCandidates": true,
+    "all": true,
     "toolsListChanged": false
   }
 }

@@ -1,8 +1,8 @@
 {
   "lang": "de",
   "width": 1440,
-  "url": "http://127.0.0.1:42653/?lang=de",
-  "generatedAt": "2026-12-23T13:06:14.399Z",
+  "url": "http://127.0.0.1:45209/?lang=de",
+  "generatedAt": "2026-12-23T14:23:34.262Z",
   "browser": "Chromium headless shell (Playwright 1.56.1)",
   "axe": {
     "name": "axe-core",
@@ -529,7 +529,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"90\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 440ms;\">12.337</text>",
+          "html": "<text x=\"700\" y=\"90\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 440ms;\">12.635</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(4) > text[y=\"90\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -593,7 +593,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"148\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 530ms;\">20.995</text>",
+          "html": "<text x=\"700\" y=\"148\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 530ms;\">21.066</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(5) > text[y=\"148\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -657,7 +657,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"206\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 620ms;\">38.357</text>",
+          "html": "<text x=\"700\" y=\"206\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 620ms;\">38.428</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(6) > text[y=\"206\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -721,7 +721,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"264\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 710ms;\">88.856</text>",
+          "html": "<text x=\"700\" y=\"264\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 710ms;\">89.154</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(7) > text[y=\"264\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -785,7 +785,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"322\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 800ms;\">112.768</text>",
+          "html": "<text x=\"700\" y=\"322\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 800ms;\">112.839</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(8) > text[y=\"322\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -849,7 +849,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<text x=\"700\" y=\"380\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 890ms;\">196.841</text>",
+          "html": "<text x=\"700\" y=\"380\" text-anchor=\"end\" fill=\"var(--color-brand-text)\" font-family=\"&quot;JetBrains Mono&quot;, ui-monospace, SFMono-Regular, monospace\" font-size=\"31\" style=\"opacity: 1; transition: opacity 420ms ease-out 890ms;\">197.139</text>",
           "target": [
             ".gap-y-10.mt-12.pt-10 > .lg\\:col-span-7 > .mt-4:nth-child(3) > .h-auto[viewBox=\"0 0 720 422\"][role=\"img\"] > g:nth-child(9) > text[y=\"380\"][x=\"700\"][text-anchor=\"end\"]"
           ],
@@ -1194,9 +1194,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Sandbox</span>",
+          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Aufgaben</span>",
           "target": [
-            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(7) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
+            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(24) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
@@ -1219,9 +1219,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">9</span>",
+          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">5</span>",
           "target": [
-            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(7) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
+            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(24) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
           ],
           "failureSummary": "Fix any of the following:\n  Element content is too short to determine if it is actual text content"
         },
@@ -1244,9 +1244,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Ziele</span>",
+          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Trajektorie</span>",
           "target": [
-            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(8) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
+            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(25) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
@@ -1269,9 +1269,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">8</span>",
+          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">5</span>",
           "target": [
-            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(8) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
+            "ol:nth-child(1) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(25) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
           ],
           "failureSummary": "Fix any of the following:\n  Element content is too short to determine if it is actual text content"
         },
@@ -1294,9 +1294,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Geheimnisse</span>",
+          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">Feedback</span>",
           "target": [
-            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(7) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
+            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(24) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
@@ -1319,9 +1319,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">4</span>",
+          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">1</span>",
           "target": [
-            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(7) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
+            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(24) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
           ],
           "failureSummary": "Fix any of the following:\n  Element content is too short to determine if it is actual text content"
         },
@@ -1344,9 +1344,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">SQLite</span>",
+          "html": "<span class=\"min-w-0 break-words t-mono text-[12px] leading-[1.25] text-soft\">HTTP</span>",
           "target": [
-            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(8) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
+            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(25) > .leading-\\[1\\.25\\].text-\\[12px\\].text-soft"
           ],
           "failureSummary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
         },
@@ -1369,9 +1369,9 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">4</span>",
+          "html": "<span class=\"t-mono text-[12px] leading-[1.25] tabular-nums text-brand-text\">1</span>",
           "target": [
-            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(8) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
+            "ol:nth-child(2) > .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].py-1\\.5.gap-x-2:nth-child(25) > .leading-\\[1\\.25\\].tabular-nums.text-\\[12px\\]"
           ],
           "failureSummary": "Fix any of the following:\n  Element content is too short to determine if it is actual text content"
         },
@@ -5786,7 +5786,7 @@
   "testRunner": {
     "name": "axe"
   },
-  "timestamp": "2026-12-23T13:06:12.410Z",
+  "timestamp": "2026-12-23T14:23:32.468Z",
   "frames": [
     {
       "index": 1,
@@ -5803,7 +5803,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:12.693Z"
+      "timestamp": "2026-12-23T14:23:32.724Z"
     },
     {
       "index": 2,
@@ -5820,7 +5820,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:12.842Z"
+      "timestamp": "2026-12-23T14:23:32.890Z"
     },
     {
       "index": 3,
@@ -5837,7 +5837,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:13.040Z"
+      "timestamp": "2026-12-23T14:23:33.075Z"
     },
     {
       "index": 4,
@@ -5854,7 +5854,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:13.214Z"
+      "timestamp": "2026-12-23T14:23:33.235Z"
     },
     {
       "index": 5,
@@ -5871,7 +5871,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:13.412Z"
+      "timestamp": "2026-12-23T14:23:33.381Z"
     },
     {
       "index": 6,
@@ -5888,7 +5888,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:13.586Z"
+      "timestamp": "2026-12-23T14:23:33.540Z"
     },
     {
       "index": 7,
@@ -5905,7 +5905,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:13.790Z"
+      "timestamp": "2026-12-23T14:23:33.722Z"
     },
     {
       "index": 8,
@@ -5922,7 +5922,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:14.012Z"
+      "timestamp": "2026-12-23T14:23:33.919Z"
     },
     {
       "index": 9,
@@ -5988,7 +5988,7 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:14.212Z"
+      "timestamp": "2026-12-23T14:23:34.060Z"
     },
     {
       "index": 10,
@@ -6005,11 +6005,11 @@
       "testRunner": {
         "name": "axe"
       },
-      "timestamp": "2026-12-23T13:06:14.376Z"
+      "timestamp": "2026-12-23T14:23:34.218Z"
     }
   ],
   "summary": {
-    "elapsedMs": 26728,
+    "elapsedMs": 26360,
     "mainViolations": {
       "critical": 0,
       "serious": 0,

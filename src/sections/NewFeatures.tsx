@@ -26,6 +26,12 @@ const SOURCES = [
   'console/agent-env-mcp-server/src/lib/forge-api.ts',
   'evaluations/v1/README.md',
   'console/src/server/workspace-probe.ts',
+  'console/agent-env-mcp-server/src/lib/code-diagnostics.ts',
+  'console/agent-env-mcp-server/src/lib/document-convert.ts',
+  'console/agent-env-mcp-server/src/store/rag.ts',
+  'console/agent-env-mcp-server/src/lib/research-feeds.ts',
+  'console/agent-env-mcp-server/src/lib/container-inspect.ts',
+  'console/agent-env-mcp-server/src/sources/repo.ts',
 ]
 
 /*
@@ -35,15 +41,17 @@ const SOURCES = [
   approval.expired and chat webhook formatting, the published skill tree in
   resources/list, evaluations/v1, the console workspace check, web search and
   docs lookup in web_fetch, read-only external databases, image metadata with
-  optional OCR and GitHub/GitLab forge lookups. The small demo is CSS only and
-  stops under prefers-reduced-motion.
+  optional OCR, GitHub/GitLab forge lookups, compiler/linter diagnostics,
+  OpenDocument/EPUB/EML/ICS conversion, research feeds, a read-only
+  Docker/Compose inspector and skill import from public git repositories.
+  The small demo is CSS only and stops under prefers-reduced-motion.
 */
 export function NewFeatures() {
   const lazy = useLazyCopy()
   const { lang } = useI18n()
   if (!lazy) return <section id="new-features" className="scroll-mt-24 band-page rhythm-tall" aria-busy="true" />
   const c = lazy.newFeatures
-  const { rag, osv, roots, events, skills, evals, console: consoleCheck, web, db, ocr, forge, claims } = DATA
+  const { rag, osv, roots, events, skills, evals, console: consoleCheck, web, db, ocr, forge, diagnostics, docs, intel, containers, skillRepo, claims } = DATA
   const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
 
   const stats = [
@@ -142,6 +150,36 @@ export function NewFeatures() {
       raw: String(web.symbolSkeleton.count),
       value: fmt(web.symbolSkeleton.count),
       label: c.stats.symbolLanguages,
+    },
+    {
+      key: 'diagTools',
+      raw: String(diagnostics.toolCount),
+      value: fmt(diagnostics.toolCount),
+      label: c.stats.diagTools,
+    },
+    {
+      key: 'docFormats',
+      raw: String(docs.formatCount),
+      value: fmt(docs.formatCount),
+      label: c.stats.docFormats,
+    },
+    {
+      key: 'intelModes',
+      raw: String(intel.modeCount),
+      value: fmt(intel.modeCount),
+      label: c.stats.intelModes,
+    },
+    {
+      key: 'containerCap',
+      raw: String(containers.maxContainers),
+      value: fmt(containers.maxContainers),
+      label: c.stats.containerCap,
+    },
+    {
+      key: 'skillRepoFiles',
+      raw: String(skillRepo.repoMaxFiles),
+      value: fmt(skillRepo.repoMaxFiles),
+      label: c.stats.skillRepoFiles,
     },
   ]
 
@@ -480,6 +518,173 @@ export function NewFeatures() {
         </ul>
       ),
     },
+    {
+      key: 'diagnostics',
+      title: c.cards.diagnostics.title,
+      badge: c.cards.diagnostics.badge,
+      body: c.cards.diagnostics.body({
+        tools: diagnostics.tools.join(', '),
+        languages: diagnostics.languages.join(', '),
+        maxItems: fmt(diagnostics.maxItems),
+        timeout: `${fmt(diagnostics.timeoutMs / 1000)} s`,
+        maxBytes: `${fmt(diagnostics.maxBytesMiB)} MiB`,
+        endpoint: diagnostics.endpoint,
+        scope: diagnostics.scope,
+      }),
+      note: c.cards.diagnostics.note(diagnostics.testDetectTool, diagnostics.testDetectField),
+      extra: (
+        <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5" data-new-feature-diagnostics-facts>
+          {diagnostics.tools.map((tool) => (
+            <li key={tool} className={CHIP}>
+              {tool}
+            </li>
+          ))}
+          <li className={CHIP}>{diagnostics.endpoint}</li>
+          <li className={CHIP}>{diagnostics.scope}</li>
+          <li className={CHIP}>
+            {fmt(diagnostics.timeoutMs)} ms · {fmt(diagnostics.maxBytesMiB)} MiB
+          </li>
+          <li className={CHIP}>{fmt(diagnostics.maxItems)} items</li>
+          <li className={CHIP}>
+            {diagnostics.testDetectTool} · {diagnostics.testDetectField}
+          </li>
+        </ul>
+      ),
+    },
+    {
+      key: 'docs',
+      title: c.cards.docs.title,
+      badge: c.cards.docs.badge,
+      body: c.cards.docs.body({
+        formats: docs.formats.join(', '),
+        converters: docs.converters.join(', '),
+        maxMiB: fmt(docs.maxDocFileMiB),
+        maxChars: fmt(docs.maxMarkdownChars),
+        maxTextBytes: fmt(docs.maxTextBytes),
+        chapters: fmt(docs.epubMaxChapters),
+        tableRows: fmt(docs.tableRows),
+      }),
+      note: c.cards.docs.note,
+      extra: (
+        <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5" data-new-feature-docs-facts>
+          {docs.formats.map((format) => (
+            <li key={format} className={CHIP}>
+              {format}
+            </li>
+          ))}
+          <li className={CHIP}>
+            {fmt(docs.maxDocFileMiB)} MiB · {fmt(docs.maxMarkdownChars)} chars
+          </li>
+          <li className={CHIP}>{fmt(docs.epubMaxChapters)} EPUB chapters</li>
+          <li className={CHIP}>{fmt(docs.tableRows)} table rows</li>
+        </ul>
+      ),
+    },
+    {
+      key: 'intel',
+      title: c.cards.intel.title,
+      badge: c.cards.intel.badge,
+      body: c.cards.intel.body({
+        schemes: intel.schemes.join(', '),
+        rssItems: fmt(intel.rssMaxItems),
+        sitemapEntries: fmt(intel.sitemapMaxEntries),
+        arxivPapers: fmt(intel.arxivMaxResults),
+        authors: fmt(intel.arxivMaxAuthors),
+        wikiChars: fmt(intel.wikiExtractChars),
+        osvDetails: fmt(intel.osvDetailsChars),
+        osvAliases: fmt(intel.osvAliasesCap),
+        osvAffected: fmt(intel.osvAffectedCap),
+        osvRefs: fmt(intel.osvReferencesCap),
+        feedMiB: fmt(intel.caps.feedMiB),
+        sitemapMiB: fmt(intel.caps.sitemapMiB),
+        wikiKiB: fmt(intel.caps.wikiKiB),
+        osvMiB: fmt(intel.caps.osvMiB),
+        endpoint: intel.endpoint,
+        scope: intel.scope,
+      }),
+      note: c.cards.intel.note,
+      extra: (
+        <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5" data-new-feature-intel-facts>
+          {intel.schemes.map((scheme) => (
+            <li key={scheme} className={CHIP}>
+              {scheme}:
+            </li>
+          ))}
+          <li className={CHIP}>{intel.endpoint}</li>
+          <li className={CHIP}>{intel.scope}</li>
+          <li className={CHIP}>
+            {fmt(intel.caps.feedMiB)} / {fmt(intel.caps.sitemapMiB)} MiB · {fmt(intel.caps.wikiKiB)} KiB · {fmt(intel.caps.osvMiB)} MiB
+          </li>
+        </ul>
+      ),
+    },
+    {
+      key: 'containers',
+      title: c.cards.containers.title,
+      badge: c.cards.containers.badge,
+      body: c.cards.containers.body({
+        maxContainers: fmt(containers.maxContainers),
+        idChars: fmt(containers.containerIdChars),
+        composeFiles: containers.composeFiles.join(', '),
+        maxComposeKiB: fmt(containers.maxComposeKiB),
+        timeout: `${fmt(containers.dockerTimeoutMs / 1000)} s`,
+        endpoint: containers.endpoint,
+        scope: containers.scope,
+        appsListFields: containers.appsListFields.join(', '),
+        testField: `${containers.testDetectTool} · ${containers.testDetectField}`,
+      }),
+      note: c.cards.containers.note,
+      extra: (
+        <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5" data-new-feature-container-facts>
+          {containers.composeFiles.map((file) => (
+            <li key={file} className={CHIP}>
+              {file}
+            </li>
+          ))}
+          <li className={CHIP}>{containers.endpoint}</li>
+          <li className={CHIP}>{containers.scope}</li>
+          <li className={CHIP}>
+            {fmt(containers.maxContainers)} containers · {fmt(containers.maxComposeKiB)} KiB
+          </li>
+          <li className={CHIP}>
+            {containers.testDetectTool} · {containers.testDetectField}
+          </li>
+        </ul>
+      ),
+    },
+    {
+      key: 'skillRepo',
+      title: c.cards.skillRepo.title,
+      badge: c.cards.skillRepo.badge,
+      body: c.cards.skillRepo.body({
+        tools: skillRepo.tools.join(', '),
+        maxFiles: fmt(skillRepo.repoMaxFiles),
+        maxTotalMiB: fmt(skillRepo.maxTotalMiB),
+        maxSkillKiB: fmt(skillRepo.maxSkillKiB),
+        gitTimeout: `${fmt(skillRepo.gitTimeoutMs / 1000)} s`,
+        envTotal: skillRepo.env.maxTotalBytes,
+        envSkill: skillRepo.env.maxBytes,
+      }),
+      note: c.cards.skillRepo.note,
+      extra: (
+        <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5" data-new-feature-skill-repo-facts>
+          {skillRepo.tools.map((tool) => (
+            <li key={tool} className={CHIP}>
+              {tool}
+            </li>
+          ))}
+          <li className={CHIP}>{skillRepo.env.maxBytes}</li>
+          <li className={CHIP}>{skillRepo.env.maxTotalBytes}</li>
+          <li className={CHIP}>
+            {fmt(skillRepo.repoMaxFiles)} files · {fmt(skillRepo.maxTotalMiB)} MiB · {fmt(skillRepo.maxSkillKiB)} KiB
+          </li>
+          <li className={CHIP}>overwrite</li>
+          <li className={CHIP}>extraFiles</li>
+          <li className={CHIP}>skippedFiles</li>
+          <li className={CHIP}>unchanged</li>
+        </ul>
+      ),
+    },
   ]
 
   return (
@@ -583,7 +788,9 @@ export function NewFeatures() {
                 </p>
               )}
               {card.extra}
-              <p className="mt-2 break-words t-body-sm leading-[1.45] text-faint">{card.note}</p>
+              <p className="mt-2 break-words t-body-sm leading-[1.45] text-faint">
+                {typeof card.note === 'function' ? card.note(skillRepo.tools.join(', ')) : card.note}
+              </p>
             </article>
           ))}
         </div>

@@ -86,6 +86,87 @@ export type NewFeaturesCopy = {
       revision: (hex: string) => string
       note: string
     }
+    diagnostics: {
+      title: string
+      badge: string
+      body: (f: {
+        tools: string
+        languages: string
+        maxItems: string
+        timeout: string
+        maxBytes: string
+        endpoint: string
+        scope: string
+      }) => string
+      note: (tool: string, field: string) => string
+    }
+    docs: {
+      title: string
+      badge: string
+      body: (f: {
+        formats: string
+        converters: string
+        maxMiB: string
+        maxChars: string
+        maxTextBytes: string
+        chapters: string
+        tableRows: string
+      }) => string
+      note: string
+    }
+    intel: {
+      title: string
+      badge: string
+      body: (f: {
+        schemes: string
+        rssItems: string
+        sitemapEntries: string
+        arxivPapers: string
+        authors: string
+        wikiChars: string
+        osvDetails: string
+        osvAliases: string
+        osvAffected: string
+        osvRefs: string
+        feedMiB: string
+        sitemapMiB: string
+        wikiKiB: string
+        osvMiB: string
+        endpoint: string
+        scope: string
+      }) => string
+      note: string
+    }
+    containers: {
+      title: string
+      badge: string
+      body: (f: {
+        maxContainers: string
+        idChars: string
+        composeFiles: string
+        maxComposeKiB: string
+        timeout: string
+        endpoint: string
+        scope: string
+        appsListFields: string
+        testField: string
+      }) => string
+      note: string
+    }
+    skillRepo: {
+      title: string
+      badge: string
+      body: (f: {
+        tools: string
+        maxFiles: string
+        maxTotalMiB: string
+        maxSkillKiB: string
+        gitTimeout: string
+        envTotal: string
+        envSkill: string
+      }) => string
+      note: (tools: string) => string
+    }
   }
   statsTitle: string
   stats: {
@@ -105,6 +186,11 @@ export type NewFeaturesCopy = {
     docsCache: string
     dbKinds: string
     symbolLanguages: string
+    diagTools: string
+    docFormats: string
+    intelModes: string
+    containerCap: string
+    skillRepoFiles: string
   }
   statsNote: (version: string) => string
   sourceLabel: string
@@ -114,7 +200,7 @@ export const newFeaturesEn: NewFeaturesCopy = {
   eyebrow: 'New in the server',
   title: 'Search, workspaces, advisories and approvals',
   sub: (version, tools, groups) =>
-    `The December server changes at v${version}: an optional SQLite FTS5 RAG sidecar, OSV.dev advisories in package_verify, extra workspace roots, approval.expired with Slack, Discord, Telegram and Teams webhook formatting, the full published skill tree in resources/list, a bilingual client acceptance set, a console workspace check, web search and docs lookup in web_fetch, read-only external databases, image metadata with optional OCR, and GitHub/GitLab forge lookups. The surface stays ${tools} tools in ${groups} groups.`,
+    `The December server changes at v${version}: an optional SQLite FTS5 RAG sidecar, OSV.dev advisories in package_verify, extra workspace roots, approval.expired with Slack, Discord, Telegram and Teams webhook formatting, the full published skill tree in resources/list, a bilingual client acceptance set, a console workspace check, web search and docs lookup in web_fetch, read-only external databases, image metadata with optional OCR, GitHub/GitLab forge lookups, compiler/linter diagnostics, OpenDocument/EPUB/email/calendar conversion, research feeds, a read-only Docker/Compose inspector and skill import from public Git repositories. The surface stays ${tools} tools in ${groups} groups.`,
   demo: {
     title: 'How the FTS5 sidecar narrows a search',
     queryLabel: 'query',
@@ -210,6 +296,41 @@ export const newFeaturesEn: NewFeaturesCopy = {
       revision: (hex) => `Send ?revision= with a full ${hex}-character hex SHA to compare the workspace HEAD with an expected revision. A malformed revision answers 400 with invalid-revision.`,
       note: 'A visible project is checked before Git is read, so an empty hub workspace never looks like a checked project.',
     },
+    diagnostics: {
+      title: 'Compiler and linter diagnostics over /api/code/diagnostics',
+      badge: 'diagnostics',
+      body: (f) =>
+        `The console now runs read-only compiler and linter checks inside an allowed workspace root. Auto-detection uses config files and picks ${f.tools} for ${f.languages}: tsc --noEmit, ruff or pyright for Python, go vet ./... and cargo check --message-format=json. Commands run without a shell with a ${f.timeout} timeout and a ${f.maxBytes} output buffer; results are sorted by file, line and column and capped at ${f.maxItems} items. The authenticated endpoint ${f.endpoint} with scope ${f.scope} accepts ?path=. and ?tool=auto, keeps paths inside the workspace-root resolver and returns ok, tool, cwd, counts, truncated, diagnostics and note. No tool or schema changed.`,
+      note: (tool, field) => `${tool} now returns ${field} from config-file detection without starting a subprocess.`,
+    },
+    docs: {
+      title: 'OpenDocument, EPUB, EML and ICS conversion plus document-aware RAG',
+      badge: 'doc_to_markdown',
+      body: (f) =>
+        `convertDocument and doc_to_markdown now read six more formats: ${f.converters}. OpenDocument covers .odt, .ods and .odp; EPUB reads container.xml and the OPF spine up to ${f.chapters} chapters; EML handles headers, multipart, quoted-printable, base64 and an HTML fallback; ICS parses RFC 5545 folded VEVENT and VTODO. ODT tables, ODS sheets and CSV tables stop at ${f.tableRows} rows. rag_index_workspace now converts and indexes ${f.formats}. A converted document may be up to ${f.maxMiB} MiB and its Markdown is capped at ${f.maxChars} characters; plain text files keep the ${f.maxTextBytes}-byte cap. No tool or schema changed.`,
+      note: 'Unreadable documents and empty conversions are skipped during RAG indexing and do not fail the whole workspace run.',
+    },
+    intel: {
+      title: 'Research feeds, Wikipedia and CVE/OSV intel in web_fetch',
+      badge: 'web_fetch',
+      body: (f) =>
+        `web_fetch now accepts ${f.schemes}. rss: and feed: parse RSS 2.0 and Atom with CDATA and entity decoding, up to ${f.rssItems} items. sitemap: reads urlset and sitemapindex, up to ${f.sitemapEntries} entries. arxiv: looks up an ID or searches, returning up to ${f.arxivPapers} papers with up to ${f.authors} authors and PDF links. wiki: returns a Wikipedia REST summary for English or <lang>/<title>, with an extract up to ${f.wikiChars} characters. cve: and osv: return OSV.dev /v1/vulns/<id> details up to ${f.osvDetails} characters, up to ${f.osvAliases} aliases, ${f.osvAffected} affected entries and ${f.osvRefs} references. Each mode uses the SSRF-guarded fetch with byte caps: feeds ${f.feedMiB} MiB, sitemaps ${f.sitemapMiB} MiB, Wikipedia ${f.wikiKiB} KiB and OSV ${f.osvMiB} MiB. The authenticated endpoint ${f.endpoint} uses scope ${f.scope}. No tool or schema changed.`,
+      note: 'Invalid prefixes, IDs, language codes or URLs return a plain error note; nothing is guessed.',
+    },
+    containers: {
+      title: 'Read-only Docker and Compose inspection',
+      badge: 'app_list',
+      body: (f) =>
+        `app_list now adds ${f.appsListFields}. hostContainers comes from docker ps -a --no-trunc --format '{{json .}}' with a ${f.timeout} timeout, read-only, shell-free and capped at ${f.maxContainers} containers; each entry has a ${f.idChars}-character id, name, image, status, state, ports, creation time and Compose project and service labels. composeFiles scans the four root files ${f.composeFiles} up to ${f.maxComposeKiB} KiB each and reports services, images, ports and environment key names only, never values. If Docker is unavailable the list stays available without containers. The authenticated endpoint ${f.endpoint} with scope ${f.scope} returns engine, containers and composeFiles. ${f.testField} also reports the detected diagnostic toolchains without running a command. No tool or schema changed.`,
+      note: 'Compose environment values are never returned; only key names and declared ports are read.',
+    },
+    skillRepo: {
+      title: 'Skills from any public Git repository',
+      badge: 'skill_browse',
+      body: (f) =>
+        `skill_browse and skill_import accept repo: owner/repo, owner/repo@skill, a GitHub, GitLab, Codeberg or skills.sh page, or any public https Git URL, with optional ref and path; skill_import with all: true installs every skill found. An import stores the whole skill folder, including scripts, references and binary files, and lists symlinks and hidden files in skippedFiles. Limits are ${f.maxFiles} files and ${f.maxTotalMiB} MiB per skill via ${f.envTotal}, and ${f.maxSkillKiB} KiB per SKILL.md via ${f.envSkill}. Importing the same content again writes nothing (unchanged); different content needs overwrite: true, and local files the repository does not have stay listed in extraFiles. skill_read accepts file and returns text or a binary data URL. Git runs under the SSRF guard with a ${f.gitTimeout} timeout, hooks, filters, credentials and symlinks off; nothing is executed, private repositories are not supported, poisoning findings come back as warnings and imported skills stay gate candidates. No tool, group or profile was added.`,
+      note: (tools) => `${tools}: a missing repository, unknown ref or credential-bearing URL returns a readable error and saves nothing.`,
+    },
   },
   statsTitle: 'Numbers from the server code',
   stats: {
@@ -229,6 +350,11 @@ export const newFeaturesEn: NewFeaturesCopy = {
     docsCache: 'Docs lookup cache TTL (min)',
     dbKinds: 'Read-only database target kinds',
     symbolLanguages: 'Symbol skeleton languages',
+    diagTools: 'Compiler/linter diagnostics tools',
+    docFormats: 'Document formats converted and indexed',
+    intelModes: 'Research and feed modes in web_fetch',
+    containerCap: 'Host containers read max',
+    skillRepoFiles: 'Files per repository skill max',
   },
   statsNote: (version) =>
     `Read from the server source, schema and evaluations/v1 at v${version} by scripts/new-features-data.mjs. No tool was added and no threshold changed.`,

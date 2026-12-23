@@ -14,6 +14,11 @@
     - read-only external databases in db_* (ws SQLite, PostgreSQL, MySQL, Redis)
     - image metadata and optional local Tesseract OCR in doc_to_markdown
     - GitHub/GitLab forge lookups and Telegram/Teams webhook formatting
+    - compiler/linter diagnostics in /api/code/diagnostics and test_detect
+    - ODT/ODS/ODP/EPUB/EML/ICS conversion and document-aware RAG indexing
+    - RSS/feed, sitemap, arXiv, Wikipedia and CVE/OSV intel in web_fetch
+    - read-only Docker/Compose inspection in app_list and /api/apps/containers
+    - Skills import from any public git repository
   Writes src/new-features.generated.json. With --check it fails when the
   artifact is stale or a source shape it parses has changed.
 
@@ -48,6 +53,15 @@ const EXTERNAL_DB = 'console/agent-env-mcp-server/src/lib/external-db.ts'
 const IMAGE_OCR = 'console/agent-env-mcp-server/src/lib/image-ocr.ts'
 const SQLITE_TOOLS = 'console/agent-env-mcp-server/src/tools/sqlite.ts'
 const HUB_STORE = 'console/agent-env-mcp-server/src/store/agent-efficiency-hub.ts'
+const CODE_DIAGNOSTICS = 'console/agent-env-mcp-server/src/lib/code-diagnostics.ts'
+const DOCUMENT_CONVERT = 'console/agent-env-mcp-server/src/lib/document-convert.ts'
+const RESEARCH_FEEDS = 'console/agent-env-mcp-server/src/lib/research-feeds.ts'
+const CONTAINER_INSPECT = 'console/agent-env-mcp-server/src/lib/container-inspect.ts'
+const REPO_SKILLS = 'console/agent-env-mcp-server/src/sources/repo.ts'
+const SOURCE_IMPORT = 'console/agent-env-mcp-server/src/sources/import.ts'
+const SOURCES_TOOLS = 'console/agent-env-mcp-server/src/tools/sources.ts'
+const SKILLS_TOOLS = 'console/agent-env-mcp-server/src/tools/skills.ts'
+const APPS_MANAGER = 'console/agent-env-mcp-server/src/apps/manager.ts'
 const TOOL_FILES = {
   workspace: 'console/agent-env-mcp-server/src/tools/workspace.ts',
   documents: 'console/agent-env-mcp-server/src/tools/documents.ts',
@@ -108,6 +122,15 @@ const source = Object.fromEntries(
       [IMAGE_OCR, 'image ocr'],
       [SQLITE_TOOLS, 'sqlite tools'],
       [HUB_STORE, 'efficiency hub store'],
+      [CODE_DIAGNOSTICS, 'code diagnostics'],
+      [DOCUMENT_CONVERT, 'document convert'],
+      [RESEARCH_FEEDS, 'research feeds'],
+      [CONTAINER_INSPECT, 'container inspect'],
+      [REPO_SKILLS, 'repo skills'],
+      [SOURCE_IMPORT, 'source import'],
+      [SOURCES_TOOLS, 'source tools'],
+      [SKILLS_TOOLS, 'skill tools'],
+      [APPS_MANAGER, 'apps manager'],
       [FACTS, 'facts file'],
       [PKG, 'console package'],
       ...Object.values(TOOL_FILES).map((path) => [path, `tool source ${path}`]),
@@ -658,6 +681,200 @@ const forge = {
   toolsListChanged: false,
 }
 
+/* ------------------------------- diagnostics, documents, intel and skills */
+
+const diagSrc = source[CODE_DIAGNOSTICS]
+const diagToolsAll = [...mustMatch(diagSrc, /export type DiagnosticsTool = ([^\n]+)/, CODE_DIAGNOSTICS)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+if (diagToolsAll.join(',') !== 'auto,tsc,ruff,pyright,go,cargo') fail(`${CODE_DIAGNOSTICS}: diagnostics tool list changed: ${diagToolsAll.join(',')}`)
+const diagTools = diagToolsAll.filter((tool) => tool !== 'auto')
+const diagCommands = {
+  tsc: "['--no-install', 'tsc', '--noEmit', '--pretty', 'false']",
+  ruff: "['check', '--output-format', 'json', '.']",
+  pyright: "['--outputjson']",
+  go: "['vet', './...']",
+  cargo: "['check', '--message-format=json']",
+}
+for (const [tool, args] of Object.entries(diagCommands)) mustInclude(diagSrc, args, `${CODE_DIAGNOSTICS} (${tool})`)
+const diagMarkers = ['tsconfig.json', 'ruff.toml', 'pyrightconfig.json', 'pyproject.toml', 'go.mod', 'Cargo.toml']
+for (const marker of diagMarkers) mustInclude(diagSrc, `'${marker}'`, CODE_DIAGNOSTICS)
+const diagMaxItems = Number(mustMatch(diagSrc, /const MAX_DIAGNOSTICS = (\d+)/, CODE_DIAGNOSTICS)[1])
+const diagTimeoutMs = Number(mustMatch(diagSrc, /const DIAG_TIMEOUT_MS = ([\d_]+)/, CODE_DIAGNOSTICS)[1].replace(/_/g, ''))
+const diagMaxBytesMiB = Number(mustMatch(diagSrc, /const DIAG_MAX_BYTES = (\d+) \* 1024 \* 1024/, CODE_DIAGNOSTICS)[1])
+const diagMessageChars = Number(mustMatch(diagSrc, /message: match\[6\]!\.trim\(\)\.slice\(0, (\d+)\)/, CODE_DIAGNOSTICS)[1])
+const diagEndpoint = mustMatch(source[CONSOLE_SERVER], /app\.get\('(\/api\/code\/diagnostics)', requireScope\('([^']+)'\)/, CONSOLE_SERVER)
+const diagAllowed = [...mustMatch(source[CONSOLE_SERVER], /const allowedTools = new Set\(\[([^\]]+)\]\)/, CONSOLE_SERVER)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+const diagDefaultPath = mustMatch(source[CONSOLE_SERVER], /req\.query\.path[^\n]*\?[^\n]*trim\(\) : '([^']+)'/, CONSOLE_SERVER)[1]
+const diagDefaultTool = mustMatch(source[CONSOLE_SERVER], /req\.query\.tool[^\n]*\?[^\n]*trim\(\)\.toLowerCase\(\) : '([^']+)'/, CONSOLE_SERVER)[1]
+if (diagAllowed.join(',') !== 'auto,tsc,ruff,pyright,go,cargo') fail(`${CONSOLE_SERVER}: diagnostics allowed tools changed: ${diagAllowed.join(',')}`)
+if (diagMaxItems !== 200 || diagTimeoutMs !== 30_000 || diagMaxBytesMiB !== 2) fail(`${CODE_DIAGNOSTICS}: diagnostics limits drifted`)
+mustInclude(source[TOOL_FILES.test], 'diagnosticsTools', TOOL_FILES.test)
+mustInclude(source[TOOL_FILES.test], 'detectDiagnosticTools', TOOL_FILES.test)
+const diagnostics = {
+  tools: diagTools,
+  toolCount: diagTools.length,
+  languages: ['TypeScript', 'Python', 'Go', 'Rust'],
+  languageCount: 4,
+  markers: diagMarkers,
+  maxItems: diagMaxItems,
+  timeoutMs: diagTimeoutMs,
+  maxBytesMiB: diagMaxBytesMiB,
+  messageChars: diagMessageChars,
+  shell: false,
+  endpoint: diagEndpoint[1],
+  scope: diagEndpoint[2],
+  defaultPath: diagDefaultPath,
+  defaultTool: diagDefaultTool,
+  allowedTools: diagAllowed,
+  testDetectTool: 'test_detect',
+  testDetectField: 'diagnosticsTools',
+  testDetectSubprocesses: 0,
+  toolsListChanged: false,
+}
+
+const convertSrc = source[DOCUMENT_CONVERT]
+const documentExtensions = ['odt', 'ods', 'odp', 'epub', 'eml', 'ics']
+for (const ext of documentExtensions) {
+  mustInclude(convertSrc, `lower.endsWith('.${ext}')`, DOCUMENT_CONVERT)
+  mustInclude(convertSrc, `format = '${ext}'`, DOCUMENT_CONVERT)
+}
+for (const needle of ['quoted-printable', 'base64', 'multipart/', 'BEGIN:VEVENT', 'BEGIN:VTODO', 'container.xml', 'OPF']) mustInclude(convertSrc, needle, DOCUMENT_CONVERT)
+const epubMaxChapters = Number(mustMatch(convertSrc, /const maxChapters = (\d+)/, DOCUMENT_CONVERT)[1])
+const odfTableRows = Number(mustMatch(convertSrc, /function odfTableToMarkdown\(tableXml: string, maxRows = (\d+)\)/, DOCUMENT_CONVERT)[1])
+const ragFormats = [...mustMatch(source[RAG_STORE], /const CONVERTIBLE_DOC_EXTENSIONS = new Set\(\[([\s\S]*?)\]\)/, RAG_STORE)[1].matchAll(/'([^']+)'/g)].map((m) => m[1].replace(/^\./, ''))
+if (ragFormats.join(',') !== 'pdf,docx,xlsx,pptx,odt,ods,odp,epub,eml,ics') fail(`${RAG_STORE}: convertible document extensions changed: ${ragFormats.join(',')}`)
+const ragMaxDocMiB = Number(mustMatch(source[RAG_STORE], /const RAG_MAX_DOC_FILE_BYTES = (\d+) \* 1024 \* 1024/, RAG_STORE)[1])
+const ragMaxDocChars = Number(mustMatch(source[RAG_STORE], /convertDocument\(relPath, buf, \{ maxChars: ([\d_]+) \}\)/, RAG_STORE)[1].replace(/_/g, ''))
+const ragMaxTextBytes = Number(mustMatch(source[RAG_STORE], /const RAG_MAX_FILE_BYTES = ([\d_]+)/, RAG_STORE)[1].replace(/_/g, ''))
+mustInclude(source[TOOL_FILES.documents], 'convertDocument(', TOOL_FILES.documents)
+const docs = {
+  converters: documentExtensions,
+  formats: ragFormats,
+  formatCount: ragFormats.length,
+  convertibleCount: documentExtensions.length,
+  maxDocFileMiB: ragMaxDocMiB,
+  maxMarkdownChars: ragMaxDocChars,
+  maxTextBytes: ragMaxTextBytes,
+  epubMaxChapters,
+  tableRows: odfTableRows,
+  ragIndexesDocuments: true,
+  toolsListChanged: false,
+}
+
+const intelSrc = source[RESEARCH_FEEDS]
+const intelRegex = mustMatch(intelSrc, /const INTEL_PREFIX_RE = \/\^\(([^)]+)\):/, RESEARCH_FEEDS)[1].split('|')
+const intelSchemes = ['rss', 'feed', 'sitemap', 'arxiv', 'wiki', 'cve', 'osv']
+for (const scheme of intelSchemes) if (!intelRegex.includes(scheme)) fail(`${RESEARCH_FEEDS}: intel scheme ${scheme} is missing`)
+for (const needle of ["scheme === 'rss' || scheme === 'feed'", "scheme === 'sitemap'", "scheme === 'arxiv'", "scheme === 'wiki'", 'return fetchOsvVuln(rest, options)', 'fetchGuarded']) mustInclude(intelSrc, needle, RESEARCH_FEEDS)
+const intelModes = ['rss_feed', 'sitemap', 'arxiv', 'wikipedia', 'osv_vuln']
+for (const mode of intelModes) mustInclude(intelSrc, `mode: '${mode}'`, RESEARCH_FEEDS)
+const feedItems = [...intelSrc.matchAll(/if \(items\.length >= (\d+)\) break/g)].map((m) => Number(m[1]))
+if (feedItems.length !== 2 || feedItems.some((n) => n !== feedItems[0])) fail(`${RESEARCH_FEEDS}: RSS and Atom item caps differ or are missing`)
+const rssMaxItems = feedItems[0]
+const sitemapMaxEntries = Number(mustMatch(intelSrc, /if \(entries\.length >= (\d+)\) \{/, RESEARCH_FEEDS)[1])
+const arxivMaxResults = Number(mustMatch(intelSrc, /max_results=(\d+)/, RESEARCH_FEEDS)[1])
+const arxivMaxAuthors = Number(mustMatch(intelSrc, /authors: authors\.slice\(0, (\d+)\)/, RESEARCH_FEEDS)[1])
+const wikiExtractChars = Number(mustMatch(intelSrc, /extract: \(parsed\.extract \?\? ''\)\.slice\(0, (\d+)\)/, RESEARCH_FEEDS)[1])
+const osvAffectedCap = Number(mustMatch(intelSrc, /if \(affected\.length >= (\d+)\) break/, RESEARCH_FEEDS)[1])
+const osvReferencesCap = Number(mustMatch(intelSrc, /\.slice\(0, (\d+)\)\s*\n\s*return \{\s*\n\s*ok: true,\s*\n\s*mode: 'osv_vuln'/, RESEARCH_FEEDS)[1])
+const osvDetailsChars = Number(mustMatch(intelSrc, /details: parsed\.details \? parsed\.details\.slice\(0, (\d+)\) : null/, RESEARCH_FEEDS)[1])
+const osvAliasesCap = Number(mustMatch(intelSrc, /aliases: Array\.isArray\(parsed\.aliases\) \? parsed\.aliases\.slice\(0, (\d+)\) : \[\]/, RESEARCH_FEEDS)[1])
+const feedCapMiB = Number(mustMatch(intelSrc, /const MAX_FEED_BYTES = (\d+) \* 1024 \* 1024/, RESEARCH_FEEDS)[1])
+const sitemapCapMiB = Number(mustMatch(intelSrc, /const MAX_SITEMAP_BYTES = (\d+) \* 1024 \* 1024/, RESEARCH_FEEDS)[1])
+const wikiCapKiB = Number(mustMatch(intelSrc, /const MAX_WIKI_BYTES = (\d+) \* 1024/, RESEARCH_FEEDS)[1])
+const intelOsvCapMiB = Number(mustMatch(intelSrc, /const MAX_OSV_BYTES = (\d+) \* 1024 \* 1024/, RESEARCH_FEEDS)[1])
+const intelEndpoint = mustMatch(source[CONSOLE_SERVER], /app\.get\('(\/api\/web\/intel)', requireScope\('([^']+)'\)/, CONSOLE_SERVER)
+mustInclude(source[WEB_TOOLS], 'isWebIntelTarget', WEB_TOOLS)
+mustInclude(source[WEB_TOOLS], 'fetchWebIntel', WEB_TOOLS)
+const intel = {
+  schemes: intelSchemes,
+  schemeCount: intelSchemes.length,
+  modes: intelModes,
+  modeCount: intelModes.length,
+  rssMaxItems,
+  rssFormats: ['rss', 'atom'],
+  sitemapMaxEntries,
+  arxivMaxResults,
+  arxivMaxAuthors,
+  wikiExtractChars,
+  osvDetailsChars,
+  osvAliasesCap,
+  osvAffectedCap,
+  osvReferencesCap,
+  caps: { feedMiB: feedCapMiB, sitemapMiB: sitemapCapMiB, wikiKiB: wikiCapKiB, osvMiB: intelOsvCapMiB },
+  endpoint: intelEndpoint[1],
+  scope: intelEndpoint[2],
+  ssrfPinned: true,
+  toolsListChanged: false,
+}
+
+const containerSrc = source[CONTAINER_INSPECT]
+const maxContainers = Number(mustMatch(containerSrc, /const MAX_CONTAINERS = (\d+)/, CONTAINER_INSPECT)[1])
+const maxComposeKiB = Number(mustMatch(containerSrc, /const MAX_COMPOSE_BYTES = (\d+) \* 1024/, CONTAINER_INSPECT)[1])
+const composeFiles = [...mustMatch(containerSrc, /const COMPOSE_CANDIDATES = \[([\s\S]*?)\]/, CONTAINER_INSPECT)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+if (composeFiles.length !== 4) fail(`${CONTAINER_INSPECT}: expected four Compose file names, found ${composeFiles.length}`)
+const containerIdChars = Number(mustMatch(containerSrc, /id: rawId\.slice\(0, (\d+)\)/, CONTAINER_INSPECT)[1])
+const dockerTimeoutMs = Number(mustMatch(containerSrc, /export async function listHostContainers\([\s\S]*?timeoutMs = ([\d_]+)/, CONTAINER_INSPECT)[1].replace(/_/g, ''))
+for (const needle of ["'ps', '-a', '--no-trunc', '--format', '{{json .}}'", 'envKeys', 'composeProject', 'composeService']) mustInclude(containerSrc, needle, CONTAINER_INSPECT)
+mustInclude(source[APPS_MANAGER], 'hostContainers', APPS_MANAGER)
+mustInclude(source[APPS_MANAGER], 'composeFiles', APPS_MANAGER)
+mustInclude(source[APPS_MANAGER], 'listHostContainers', APPS_MANAGER)
+mustInclude(source[APPS_MANAGER], 'discoverComposeFiles', APPS_MANAGER)
+const containerEndpoint = mustMatch(source[CONSOLE_SERVER], /app\.get\('(\/api\/apps\/containers)', requireScope\('([^']+)'\)/, CONSOLE_SERVER)
+const containers = {
+  maxContainers,
+  maxComposeKiB,
+  composeFiles,
+  composeCount: composeFiles.length,
+  containerIdChars,
+  dockerTimeoutMs,
+  endpoint: containerEndpoint[1],
+  scope: containerEndpoint[2],
+  appsListFields: ['hostContainers', 'composeFiles'],
+  envKeysOnly: true,
+  readOnly: true,
+  testDetectTool: 'test_detect',
+  testDetectField: 'diagnosticsTools',
+  toolsListChanged: false,
+}
+
+const repoSrc = source[REPO_SKILLS]
+const importSrc = source[SOURCE_IMPORT]
+const sourcesToolsSrc = source[SOURCES_TOOLS]
+const skillsToolsSrc = source[SKILLS_TOOLS]
+const repoMaxFiles = Number(mustMatch(repoSrc, /const MAX_FILES = (\d+)/, REPO_SKILLS)[1])
+const repoGitTimeoutMs = Number(mustMatch(repoSrc, /const GIT_TIMEOUT_MS = ([\d_]+)/, REPO_SKILLS)[1].replace(/_/g, ''))
+const repoMaxSkillKiB = Number(mustMatch(repoSrc, /byteLimitFromEnv\('AGENT_ENV_SKILL_IMPORT_MAX_BYTES', (\d+) \* 1024\)/, REPO_SKILLS)[1])
+const repoMaxTotalMiB = Number(mustMatch(repoSrc, /byteLimitFromEnv\('AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES', (\d+) \* 1024 \* 1024\)/, REPO_SKILLS)[1])
+const repoEnvSkill = 'AGENT_ENV_SKILL_IMPORT_MAX_BYTES'
+const repoEnvTotal = 'AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES'
+for (const needle of ['https://github.com/', 'skills.sh', 'GitLab', 'Codeberg', 'Only public https:// repositories are supported.', 'scanPoisoningText', 'buildSafeGitEnv', 'LOCAL_GIT_SAFETY_ARGS', 'core.symlinks=false', 'http.followRedirects=false', 'extraFiles', 'skippedFiles', 'unchanged']) mustInclude(repoSrc, needle, REPO_SKILLS)
+mustInclude(importSrc, 'AGENT_ENV_SKILL_IMPORT_MAX_BYTES', SOURCE_IMPORT)
+for (const needle of ['skill_browse', 'skill_import', 'repo:', 'overwrite', 'skillGate?.registerCandidate']) mustInclude(sourcesToolsSrc, needle, SOURCES_TOOLS)
+mustInclude(skillsToolsSrc, 'file: z.string().min(1).max(500)', SKILLS_TOOLS)
+mustInclude(skillsToolsSrc, 'data:application/octet-stream;base64', SKILLS_TOOLS)
+const repoInputMax = Number(mustMatch(sourcesToolsSrc, /repo: z\.string\(\)\.min\(3\)\.max\((\d+)\)/, SOURCES_TOOLS)[1])
+const skillReadFileMax = Number(mustMatch(skillsToolsSrc, /file: z\.string\(\)\.min\(1\)\.max\((\d+)\)/, SKILLS_TOOLS)[1])
+const skillRepo = {
+  tools: ['skill_browse', 'skill_import', 'skill_read'],
+  repoMaxFiles,
+  maxTotalMiB: repoMaxTotalMiB,
+  maxSkillKiB: repoMaxSkillKiB,
+  env: { maxBytes: repoEnvSkill, maxTotalBytes: repoEnvTotal },
+  gitTimeoutMs: repoGitTimeoutMs,
+  repoInputMax,
+  readFileMax: skillReadFileMax,
+  publicHttpsOnly: true,
+  overwrite: true,
+  unchanged: true,
+  extraFiles: true,
+  skippedFiles: true,
+  binaryAsDataUrl: true,
+  poisoningWarnings: true,
+  gateCandidates: true,
+  all: true,
+  toolsListChanged: false,
+}
+
 const data = {
   generatedBy: 'scripts/new-features-data.mjs',
   sources: {
@@ -684,6 +901,15 @@ const data = {
     imageOcr: IMAGE_OCR,
     sqliteTools: SQLITE_TOOLS,
     efficiencyHub: HUB_STORE,
+    codeDiagnostics: CODE_DIAGNOSTICS,
+    documentConvert: DOCUMENT_CONVERT,
+    researchFeeds: RESEARCH_FEEDS,
+    containerInspect: CONTAINER_INSPECT,
+    repoSkills: REPO_SKILLS,
+    sourceImport: SOURCE_IMPORT,
+    sourceTools: SOURCES_TOOLS,
+    skillTools: SKILLS_TOOLS,
+    appsManager: APPS_MANAGER,
     toolFiles: TOOL_FILES,
   },
   claims,
@@ -698,10 +924,15 @@ const data = {
   db,
   ocr,
   forge,
+  diagnostics,
+  docs,
+  intel,
+  containers,
+  skillRepo,
 }
 
 const body = `${JSON.stringify(data, null, 2)}\n`
-const summary = `FTS5 sidecar ${rag.sidecarSuffix} (${rag.tokenizer}), OSV ${osv.maxBytesMiB} MiB / ${osv.timeoutMs} ms / ${osv.maxAdvisories} advisories, ${roots.toolCount} multi-root tools, approval.expired + Slack/Discord/Telegram/Teams webhooks, R478 resource tree, ${evals.tasks} eval tasks + ${evals.denials} denials, ${consoleInfo.states.length} workspace states, ${web.search.providers.length} search providers, ${db.kinds} read-only DB targets, ${ocr.formats.length} image formats, ${forge.githubResources.length + forge.gitlabResources.length} forge resource kinds, ${web.symbolSkeleton.count} symbol languages, ${factVersion} / ${claims.tools} tools in ${claims.groups} groups`
+const summary = `FTS5 sidecar ${rag.sidecarSuffix} (${rag.tokenizer}), OSV ${osv.maxBytesMiB} MiB / ${osv.timeoutMs} ms / ${osv.maxAdvisories} advisories, ${roots.toolCount} multi-root tools, approval.expired + Slack/Discord/Telegram/Teams webhooks, R478 resource tree, ${evals.tasks} eval tasks + ${evals.denials} denials, ${consoleInfo.states.length} workspace states, ${web.search.providers.length} search providers, ${db.kinds} read-only DB targets, ${ocr.formats.length} image formats, ${forge.githubResources.length + forge.gitlabResources.length} forge resource kinds, ${web.symbolSkeleton.count} symbol languages, ${diagnostics.toolCount} diagnostics tools, ${docs.formatCount} document formats, ${intel.modeCount} web intel modes, ${containers.maxContainers} container cap, ${skillRepo.repoMaxFiles}-file repo skills, ${factVersion} / ${claims.tools} tools in ${claims.groups} groups`
 
 if (CHECK) {
   const current = await readFile(join(ROOT, TARGET), 'utf8').catch(() => '')

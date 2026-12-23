@@ -4,7 +4,7 @@ export const newFeaturesEs: NewFeaturesCopy = {
   eyebrow: 'Nuevo en el servidor',
   title: 'Búsqueda, áreas de trabajo, avisos y aprobaciones',
   sub: (version, tools, groups) =>
-    `Los cambios de servidor de diciembre en v${version}: un sidecar opcional SQLite FTS5 para RAG, avisos de OSV.dev en package_verify, raíces de espacio de trabajo adicionales, approval.expired con formato de webhooks Slack, Discord, Telegram y Teams, el árbol completo de skills publicadas en resources/list, un conjunto de aceptación bilingüe para clientes, una comprobación del espacio de trabajo en la consola, búsqueda web y de documentación en web_fetch, bases de datos externas de solo lectura, metadatos de imágenes con OCR opcional y consultas de GitHub/GitLab. La superficie sigue en ${tools} herramientas en ${groups} grupos.`,
+    `Los cambios de servidor de diciembre en v${version}: un sidecar opcional SQLite FTS5 para RAG, avisos de OSV.dev en package_verify, raíces de espacio de trabajo adicionales, approval.expired con formato de webhooks Slack, Discord, Telegram y Teams, el árbol completo de skills publicadas en resources/list, un conjunto de aceptación bilingüe para clientes, una comprobación del espacio de trabajo en la consola, búsqueda web y de documentación en web_fetch, bases de datos externas de solo lectura, metadatos de imágenes con OCR opcional y consultas de GitHub/GitLab, diagnóstico de compiladores y linters, conversión de OpenDocument/EPUB/correo/calendario, canales de investigación, un inspector Docker/Compose de solo lectura e importación de skills desde repositorios Git públicos. La superficie sigue en ${tools} herramientas en ${groups} grupos.`,
   demo: {
     title: 'Cómo el sidecar FTS5 acota una búsqueda',
     queryLabel: 'consulta',
@@ -100,6 +100,41 @@ export const newFeaturesEs: NewFeaturesCopy = {
       revision: (hex) => `Envíe ?revision= con un SHA hexadecimal completo de ${hex} caracteres para comparar el HEAD del área de trabajo con una revisión esperada. Una revisión mal formada responde 400 con invalid-revision.`,
       note: 'Se comprueba un proyecto visible antes de leer Git, así que un área de trabajo vacía del hub nunca parece un proyecto comprobado.',
     },
+    diagnostics: {
+      title: 'Diagnóstico de compiladores y linters en /api/code/diagnostics',
+      badge: 'diagnostics',
+      body: (f) =>
+        `La consola ejecuta ahora comprobaciones de compiladores y linters de solo lectura dentro de una raíz de espacio de trabajo permitida. La detección automática usa archivos de configuración y elige ${f.tools} para ${f.languages}: tsc --noEmit, ruff o pyright para Python, go vet ./... y cargo check --message-format=json. Los comandos se ejecutan sin shell con un tiempo límite de ${f.timeout} y un búfer de salida de ${f.maxBytes}; los resultados se ordenan por archivo, línea y columna y se limitan a ${f.maxItems} elementos. El endpoint autenticado ${f.endpoint} con ámbito ${f.scope} acepta ?path=. y ?tool=auto, mantiene las rutas dentro del resolutor de raíces y devuelve ok, tool, cwd, recuentos, truncated, diagnostics y note. No cambió ninguna herramienta ni esquema.`,
+      note: (tool, field) => `${tool} ahora devuelve ${field} desde la detección de archivos de configuración sin iniciar un subproceso.`,
+    },
+    docs: {
+      title: 'Conversión de OpenDocument, EPUB, EML e ICS y RAG consciente de documentos',
+      badge: 'doc_to_markdown',
+      body: (f) =>
+        `convertDocument y doc_to_markdown leen ahora seis formatos más: ${f.converters}. OpenDocument cubre .odt, .ods y .odp; EPUB lee container.xml y el spine OPF hasta ${f.chapters} capítulos; EML maneja cabeceras, multipart, quoted-printable, base64 y respaldo HTML; ICS analiza líneas plegadas VEVENT y VTODO de RFC 5545. Las tablas ODT, las hojas ODS y las tablas CSV se detienen en ${f.tableRows} filas. rag_index_workspace ahora convierte e indexa ${f.formats}. Un documento convertido puede pesar hasta ${f.maxMiB} MiB y su Markdown se limita a ${f.maxChars} caracteres; los archivos de texto conservan el límite de ${f.maxTextBytes} bytes. No cambió ninguna herramienta ni esquema.`,
+      note: 'Los documentos ilegibles y las conversiones vacías se omiten durante la indexación RAG y no hacen fallar toda la ejecución del espacio de trabajo.',
+    },
+    intel: {
+      title: 'Canales de investigación, Wikipedia y datos CVE/OSV en web_fetch',
+      badge: 'web_fetch',
+      body: (f) =>
+        `web_fetch acepta ahora ${f.schemes}. rss: y feed: analizan RSS 2.0 y Atom con decodificación de CDATA y entidades, hasta ${f.rssItems} elementos. sitemap: lee urlset y sitemapindex, hasta ${f.sitemapEntries} entradas. arxiv: busca por ID o consulta y devuelve hasta ${f.arxivPapers} artículos con hasta ${f.authors} autores y enlaces PDF. wiki: devuelve un resumen REST de Wikipedia para inglés o <lang>/<title>, con un extracto de hasta ${f.wikiChars} caracteres. cve: y osv: devuelven detalles de OSV.dev /v1/vulns/<id> de hasta ${f.osvDetails} caracteres, hasta ${f.osvAliases} alias, ${f.osvAffected} entradas affected y ${f.osvRefs} referencias. Cada modo usa la búsqueda protegida contra SSRF con límites de bytes: canales ${f.feedMiB} MiB, sitemaps ${f.sitemapMiB} MiB, Wikipedia ${f.wikiKiB} KiB y OSV ${f.osvMiB} MiB. El endpoint autenticado ${f.endpoint} usa el ámbito ${f.scope}. No cambió ninguna herramienta ni esquema.`,
+      note: 'Un prefijo, id, código de idioma o URL no válidos devuelven una nota de error simple; no se adivina nada.',
+    },
+    containers: {
+      title: 'Inspección Docker y Compose de solo lectura',
+      badge: 'app_list',
+      body: (f) =>
+        `app_list ahora añade ${f.appsListFields}. hostContainers viene de docker ps -a --no-trunc --format '{{json .}}' con un tiempo límite de ${f.timeout}, de solo lectura, sin shell y limitado a ${f.maxContainers} contenedores; cada entrada tiene un id de ${f.idChars} caracteres, nombre, imagen, estado, estado de ejecución, puertos, hora de creación y etiquetas de proyecto y servicio Compose. composeFiles revisa los cuatro archivos raíz ${f.composeFiles} hasta ${f.maxComposeKiB} KiB cada uno e informa servicios, imágenes, puertos y solo nombres de claves de entorno, nunca valores. Si Docker no está disponible, la lista sigue disponible sin contenedores. El endpoint autenticado ${f.endpoint} con ámbito ${f.scope} devuelve engine, containers y composeFiles. ${f.testField} también informa de las cadenas de herramientas de diagnóstico detectadas sin ejecutar un comando. No cambió ninguna herramienta ni esquema.`,
+      note: 'Los valores de entorno de Compose nunca se devuelven; solo se leen nombres de claves y puertos declarados.',
+    },
+    skillRepo: {
+      title: 'Skills desde cualquier repositorio Git público',
+      badge: 'skill_browse',
+      body: (f) =>
+        `skill_browse y skill_import aceptan repo: owner/repo, owner/repo@skill, una página de GitHub, GitLab, Codeberg o skills.sh, o cualquier URL Git https pública, con ref y path opcionales; skill_import con all: true instala todas las skills encontradas. Una importación guarda la carpeta completa de la skill, incluidas secuencias de comandos, referencias y archivos binarios, y lista enlaces simbólicos y archivos ocultos en skippedFiles. Los límites son ${f.maxFiles} archivos y ${f.maxTotalMiB} MiB por skill mediante ${f.envTotal}, y ${f.maxSkillKiB} KiB por SKILL.md mediante ${f.envSkill}. Importar de nuevo el mismo contenido no escribe nada (unchanged); un contenido distinto requiere overwrite: true, y los archivos locales que el repositorio no tiene siguen listados en extraFiles. skill_read acepta file y devuelve texto o una URL de datos binaria. Git se ejecuta bajo la protección SSRF con un tiempo límite de ${f.gitTimeout}, con hooks, filtros, credenciales y enlaces simbólicos desactivados; no se ejecuta nada, los repositorios privados no están soportados, los hallazgos del escáner de envenenamiento vuelven como warnings y las skills importadas siguen siendo candidatas de la puerta. No se añadió ninguna herramienta, grupo ni perfil.`,
+      note: (tools) => `${tools}: un repositorio inexistente, una ref desconocida o una URL con credenciales devuelve un error legible y no guarda nada.`,
+    },
   },
   statsTitle: 'Números del código del servidor',
   stats: {
@@ -119,6 +154,11 @@ export const newFeaturesEs: NewFeaturesCopy = {
     docsCache: 'TTL de caché de documentación (min)',
     dbKinds: 'Tipos de destino de base de datos de solo lectura',
     symbolLanguages: 'Lenguajes del esqueleto de símbolos',
+    diagTools: 'Herramientas de diagnóstico de compiladores y linters',
+    docFormats: 'Formatos de documento convertidos e indexados',
+    intelModes: 'Modos de investigación y canales en web_fetch',
+    containerCap: 'Contenedores de host leídos, máx.',
+    skillRepoFiles: 'Archivos por skill de repositorio, máx.',
   },
   statsNote: (version) =>
     `Leído del código del servidor, el esquema y evaluations/v1 en v${version} por scripts/new-features-data.mjs. No se añadió ninguna herramienta ni se cambió ningún umbral.`,
