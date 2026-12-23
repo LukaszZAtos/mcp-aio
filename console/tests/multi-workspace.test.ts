@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
 
 import { config as baseConfig } from '../agent-env-mcp-server/src/config.js'
 import { parseExtraWorkspaceRoots, resolveWorkspaceRoots, resolveWorkspaceTarget } from '../agent-env-mcp-server/src/lib/workspace-roots.js'
@@ -39,7 +39,7 @@ async function main() {
     await writeFile(join(outside, 'secret.txt'), 'do not read\n', 'utf8')
 
     // 1. parseExtraWorkspaceRoots
-    const parsed = parseExtraWorkspaceRoots(`${wsB}, ${wsB} : ${outside}`)
+    const parsed = parseExtraWorkspaceRoots(`${wsB}, ${wsB} ${delimiter} ${outside}`)
     assert.deepEqual(parsed, [wsB, outside])
 
     const cfg = {
@@ -118,6 +118,10 @@ async function main() {
     await assert.rejects(() => resolveWorkspaceTarget(cfg, 'workspace', '../outside/secret.txt'))
 
     // 3. Real MCP tool invocations
+    const nested = join(wsA, 'container', 'nested')
+    await mkdir(nested, { recursive: true })
+    await writeFile(join(nested, 'keep.txt'), 'protected')
+    cfg.extraWorkspaceRoots.push(nested)
     const stores = await createUnifiedStores(cfg)
     const { server } = buildMcpServerInstance(stores, {
       sessionId: 'multi-ws-test-session',
@@ -128,7 +132,7 @@ async function main() {
     const overview = await callTool(server, 'env_overview', {})
     assert.equal(overview.isError, false, overview.text)
     const overviewJson = JSON.parse(overview.text)
-    assert.deepEqual(overviewJson.roots.extraWorkspaceRoots, [wsB])
+    assert.deepEqual(overviewJson.roots.extraWorkspaceRoots, [wsB, nested])
 
     const fsReadB = await callTool(server, 'fs_read', { path: join(wsB, 'beta.md') })
     assert.equal(fsReadB.isError, false, fsReadB.text)
@@ -147,6 +151,44 @@ async function main() {
     const symB = await callTool(server, 'symbol_search', { query: 'betaMultiRootFn', path: wsB })
     assert.equal(symB.isError, false, symB.text)
     assert.match(symB.text, /betaMultiRootFn/)
+
+    // A hit from B must never turn into an edit in A, even with identical contents.
+    const shared = 'export function sharedName() { return 1 }'
+    for (const dir of [wsA, wsB]) await writeFile(join(dir, 'shared.ts'), shared)
+    const grep = await callTool(server, 'fs_grep', { scope: 'workspace', path: wsB, pattern: 'sharedName', limit: 10 })
+    assert.equal(grep.isError, false, grep.text)
+    const hit = JSON.parse(grep.text).matches[0].path
+    assert.equal(resolve(hit), join(wsB, 'shared.ts'))
+    for (const path of [wsB, join(wsB, 'shared.ts')]) {
+      const symbols = await callTool(server, 'symbol_search', { scope: 'workspace', path, query: 'sharedName', limit: 10, language: 'auto' })
+      assert.equal(symbols.isError, false, symbols.text)
+      assert.equal(resolve(JSON.parse(symbols.text).matches[0].file), join(wsB, 'shared.ts'))
+    }
+    const edit = await callTool(server, 'fs_edit', { scope: 'workspace', path: hit, oldText: 'return 1', newText: 'return 2' })
+    assert.equal(edit.isError, false, edit.text)
+    assert.equal(await readFile(join(wsA, 'shared.ts'), 'utf8'), shared)
+    assert.equal(await readFile(join(wsB, 'shared.ts'), 'utf8'), shared.replace('return 1', 'return 2'))
+    const primary = await callTool(server, 'fs_grep', { scope: 'workspace', path: '.', pattern: 'sharedName', limit: 10 })
+    assert.equal(JSON.parse(primary.text).matches[0].path, 'shared.ts')
+
+    // A rejected relative path must not be retried in another project.
+    if (process.platform !== 'win32') {
+      await symlink(outside, join(wsA, 'blocked'))
+      await mkdir(join(wsB, 'blocked'))
+      const denied = await callTool(server, 'fs_write', { path: 'blocked/file', content: 'unexpected' })
+      assert.equal(denied.isError, true)
+      await assert.rejects(readFile(join(wsB, 'blocked/file')), { code: 'ENOENT' })
+    }
+
+    for (const path of [nested, 'container', wsA, wsB]) {
+      const removal = await callTool(server, 'fs_delete', { scope: 'workspace', path, recursive: true })
+      assert.equal(removal.isError, true, path)
+      assert.equal(await readFile(join(nested, 'keep.txt'), 'utf8'), 'protected')
+    }
+    await writeFile(join(wsB, 'ordinary.txt'), 'remove')
+    const removal = await callTool(server, 'fs_delete', { scope: 'workspace', path: join(wsB, 'ordinary.txt'), recursive: false })
+    assert.equal(removal.isError, false, removal.text)
+    await assert.rejects(readFile(join(wsB, 'ordinary.txt')), { code: 'ENOENT' })
 
     const ragB = await callTool(server, 'rag_index_workspace', { path: wsB, collection: 'wsb' })
     assert.equal(ragB.isError, false, ragB.text)

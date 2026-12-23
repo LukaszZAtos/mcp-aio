@@ -9,10 +9,16 @@ import hub
 CATALOG = {"source_list", "source_add", "skill_browse", "skill_import", "skill_read"}
 
 
+GATES = {"read_only", "standing", "temporary", "elevation_required", "profile_policy"}
+
+
 def advertised():
+    gates = set()
     names, seen, params = set(), set(), {}
     for _ in range(32):
         page = hub.rpc("tools/list", params)
+        gate = page.get("_aioWriteGate")
+        gates.add(gate if isinstance(gate, str) and gate in GATES else "unknown")
         if not isinstance(page["tools"], list):
             raise ValueError()
         for item in page["tools"]:
@@ -22,7 +28,7 @@ def advertised():
             names.add(name)
         cursor = page.get("nextCursor")
         if cursor is None:
-            return names
+            return names, gates.pop() if len(gates) == 1 else "unknown"
         if not isinstance(cursor, str) or not cursor or cursor in seen:
             raise ValueError()
         seen.add(cursor)
@@ -52,14 +58,14 @@ def project_state(workspace, revision):
 
 
 def connection_check(workspace: str = "", revision: str = "") -> dict:
-    """Check catalog capabilities. Optionally compare an exact server workspace and full Git SHA together. Never writes or runs host commands."""
-    result = {"attempt": str(uuid.uuid4()), "project": "not_checked", "host": "not_checked"}
+    """Check catalog visibility and the progressive write gate. No gate value authorizes a specific operation. Optionally compare an exact server workspace and full Git SHA together. Never writes or runs host commands."""
+    result = {"attempt": str(uuid.uuid4()), "project": "not_checked", "host": "not_checked", "writeGate": "unknown"}
     if (workspace or revision) and not (
         workspace.startswith("/") and re.fullmatch("[0-9a-fA-F]{40}", revision)
     ):
         return dict(result, status="invalid_target")
     try:
-        names = advertised()
+        names, result["writeGate"] = advertised()
         required = CATALOG | ({"env_overview", "git_log"} if workspace else set())
         result["missing"] = sorted(required - names)
         result["available"] = sorted(required & names)

@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto'
 import { rm, stat } from 'node:fs/promises'
-import { relative } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { outputSchemaFor } from '../lib/output-schemas.js'
 
 import type { Config } from '../config.js'
-import { readTextFile, resolveInsideReal, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
-import { resolveWorkspaceTarget as resolveTarget } from '../lib/workspace-roots.js'
+import { readTextFile, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
+import { containsWorkspaceRoot, resolveWorkspaceRoots, resolveWorkspaceTarget as resolveTarget, resultPathFor } from '../lib/workspace-roots.js'
 import {
   collectRepoPack,
   compactRepoPackFiles,
@@ -383,8 +382,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
     async (args) => {
       try {
         const { root, target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
-        const rootReal = await resolveInsideReal(root, '.')
-        const prefix = toPosix(relative(rootReal, target))
+        const resultPath = await resultPathFor(config, args.scope, root)
         const entries = await walk(target, { depth: 6, limit: 600 })
         const matcher = args.regex
           ? new RegExp(args.pattern, args.caseSensitive ? 'g' : 'gi')
@@ -406,10 +404,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
               ? (matcher.lastIndex = 0, matcher.test(line))
               : (args.caseSensitive ? line : line.toLowerCase()).includes(needle)
             if (hit) {
-              // R369: paths are relative to the workspace or sandbox root, so a
-              // match can be passed straight to fs_read or fs_edit.
-              const hitPath = prefix && prefix !== '.' ? `${prefix}/${entry.path}` : entry.path
-              matches.push({ path: hitPath, line: i + 1, text: safeSlice(line.trim(), 0, 240) })
+              matches.push({ path: resultPath(filePath), line: i + 1, text: safeSlice(line.trim(), 0, 240) })
             }
           }
         }
@@ -434,8 +429,9 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
     },
     async (args) => {
       try {
-        const { root, target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
-        if (target === (await resolveInsideReal(root, '.'))) {
+        const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
+        const roots = resolveWorkspaceRoots(config, 'workspace', options?.clientRoots)
+        if (await containsWorkspaceRoot(target, [...roots, config.sandboxDir])) {
           return fail('Cannot delete the root directory itself.')
         }
         await rm(target, { recursive: args.recursive, force: true })

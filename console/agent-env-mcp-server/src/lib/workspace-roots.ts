@@ -1,7 +1,7 @@
-import { delimiter, resolve } from 'node:path'
+import { delimiter, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import type { Config } from '../config.js'
-import { resolveInsideReal } from './fsx.js'
+import { resolveInsideReal, toPosix } from './fsx.js'
 
 /**
  * Parse comma- or path-delimiter-separated extra workspace roots from env.
@@ -65,6 +65,12 @@ export async function resolveWorkspaceTarget(
   clientRoots?: () => string[],
 ): Promise<{ root: string; target: string }> {
   const roots = resolveWorkspaceRoots(config, scope, clientRoots)
+  // Relative paths always belong to the primary root. A rejected symlink,
+  // traversal or permission error must never redirect an operation to a peer.
+  if (!isAbsolute((targetPath ?? '').trim())) {
+    const root = scope === 'sandbox' ? config.sandboxDir : config.workspaceDir
+    return { root, target: await resolveInsideReal(root, targetPath) }
+  }
   let firstError: unknown
   for (const root of roots) {
     try {
@@ -74,4 +80,26 @@ export async function resolveWorkspaceTarget(
     }
   }
   throw firstError instanceof Error ? firstError : new Error('Path is outside the allowed roots.')
+}
+
+/** Keep paths usable as input to the next tool, including through a root alias. */
+export async function resultPathFor(config: Config, scope: 'workspace' | 'sandbox', root: string) {
+  const canonical = await resolveInsideReal(root, '.')
+  const primary = scope === 'sandbox' || resolve(root) === resolve(config.workspaceDir)
+  return (file: string): string => {
+    const path = relative(canonical, file)
+    if (path === '..' || path.startsWith('..' + sep) || isAbsolute(path)) {
+      throw new Error('Result is outside the selected workspace.')
+    }
+    return toPosix(primary ? path : resolve(root, path))
+  }
+}
+
+/** Protect nested roots and their parents even when the outer root matched first. */
+export async function containsWorkspaceRoot(target: string, roots: string[]): Promise<boolean> {
+  for (const root of roots) {
+    const path = relative(target, await resolveInsideReal(root, '.'))
+    if (!isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep)) return true
+  }
+  return false
 }

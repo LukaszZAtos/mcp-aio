@@ -57,3 +57,26 @@ class Diagnostics(unittest.TestCase):
             self.assertNotIn("private", str(result))
         self.rpc.side_effect = URLError("private")
         self.assertEqual(connection_check()["status"], "unreachable")
+
+    def test_write_gate_is_advisory_and_never_promotes_access(self):
+        for gate in ("read_only", "standing", "temporary", "elevation_required", "profile_policy"):
+            self.rpc.return_value["_aioWriteGate"] = gate
+            self.assertEqual(connection_check()["writeGate"], gate)
+        self.rpc.return_value["_aioWriteGate"] = "unexpected private content"
+        self.assertEqual(connection_check()["writeGate"], "unknown")
+        self.rpc.side_effect = [
+            {"tools": [], "nextCursor": "second", "_aioWriteGate": "temporary"},
+            {"tools": [], "_aioWriteGate": "elevation_required"},
+        ]
+        self.assertEqual(connection_check()["writeGate"], "unknown")
+        self.tool.assert_not_called()
+
+    def test_header_overrides_payload(self):
+        import hub
+        with patch("hub.u.build_opener") as opener:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.read.return_value = b'{"id":1,"result":{"tools":[],"_aioWriteGate":"standing"}}'
+            for headers, expected in [({}, None), ({"X-MCP-AIO-Write-Gate": "read_only"}, "read_only")]:
+                response.headers = headers
+                packet = hub.api("test", "https://example.invalid/mcp", {"method": "tools/list", "id": 1})
+                self.assertEqual(packet["result"]["_aioWriteGate"], expected)

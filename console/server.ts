@@ -2955,6 +2955,17 @@ export async function createMcpAioApp(
         req.body && typeof req.body === 'object'
           ? (req.body as { params?: { name?: unknown } }).params?.name
           : undefined
+      // Describe only the progressive write gate. Tool policy, approvals and
+      // workspace checks still apply independently at the point of execution.
+      const progressiveWriteGate = () => {
+        if (enforcedProfile.profileId !== 'gateway' && enforcedProfile.profileId !== 'minimal') return 'profile_policy'
+        if (hasStandingWriteGrant(caller)) return 'standing'
+        return activeElevation(req) ? 'temporary' : 'elevation_required'
+      }
+      if (requestMethod === 'tools/list' && !presentedLegacySession) {
+        res.setHeader('X-MCP-AIO-Write-Gate', stores.config.readOnly ? 'read_only' : progressiveWriteGate())
+        res.setHeader('Cache-Control', 'private, no-store')
+      }
       const skipToolsDigest = requestMethod === 'tools/call' || requestMethod === 'tools/list'
       const onApprovalRequired = (approvalId: string, tool: string, reason: string) => {
         const current = mcpExchangeStorage.getStore() ?? exchange
@@ -3065,13 +3076,7 @@ export async function createMcpAioApp(
           // R5 part 2: progressive authorization for privileged write tools.
           authorizeWrite: (tool) => {
             const current = mcpExchangeStorage.getStore() ?? exchange
-            // Progressive authorization guards the minimal entry profiles.
-            // The full/coding profiles keep their existing scope policy.
-            if (enforcedProfile.profileId !== 'gateway' && enforcedProfile.profileId !== 'minimal') {
-              return { allowed: true }
-            }
-            if (hasStandingWriteGrant(caller)) return { allowed: true }
-            if (activeElevation(req)) return { allowed: true }
+            if (progressiveWriteGate() !== 'elevation_required') return { allowed: true }
             current.scopeChallengeHeader = `Bearer error="insufficient_scope", scope="${WRITE_SCOPE}", resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}", error_description="Call POST /api/mcp/elevate with this Bearer token before a privileged write tool."`
             return {
               allowed: false,
