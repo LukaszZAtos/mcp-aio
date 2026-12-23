@@ -32,7 +32,7 @@ import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
 import { validateWorkspaceConfigs } from './agent-env-mcp-server/src/lib/config-validate.js'
-import { DEV_TOOLKIT_OPS, runDevUtility } from './agent-env-mcp-server/src/lib/dev-toolkit.js'
+import { DEV_TOOLKIT_OPS, runDevUtilityAsync } from './agent-env-mcp-server/src/lib/dev-toolkit.js'
 import { buildWorkspaceImportGraph } from './agent-env-mcp-server/src/lib/import-graph.js'
 import { runWorkspaceDoctor } from './agent-env-mcp-server/src/lib/workspace-doctor.js'
 import { validateWorkspaceLinks } from './agent-env-mcp-server/src/lib/workspace-links.js'
@@ -9499,11 +9499,11 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ops: DEV_TOOLKIT_OPS })
   })
 
-  app.post('/api/utils/run', requireScope('traces:read'), (req, res) => {
+  app.post('/api/utils/run', requireScope('traces:read'), async (req, res) => {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
       ? (req.body as Record<string, unknown>)
       : {}
-    const result = runDevUtility(body)
+    const result = await runDevUtilityAsync(body)
     sendRedactedJson(res, result.ok ? 200 : 400, result)
   })
 

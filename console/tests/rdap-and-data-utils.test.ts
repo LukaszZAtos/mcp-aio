@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 
-import { runDevUtility } from '../agent-env-mcp-server/src/lib/dev-toolkit.js'
+import { runDevUtility, runDevUtilityAsync } from '../agent-env-mcp-server/src/lib/dev-toolkit.js'
 import {
   inspectNetworkTarget,
   inspectRdap,
@@ -133,7 +133,27 @@ async function run(): Promise<void> {
   assert.equal(cidr31.ok, true)
   if (cidr31.ok) assert.equal(cidr31.usableHosts, 2)
 
-  console.log('PASS rdap-and-data-utils tests (RDAP domain/IP/SSRF, csv_to_json, json_to_csv, yaml_to_json, ip_cidr)')
+  // 5. regex_test runs in a bounded worker so a catastrophic pattern cannot hang the event loop.
+  const startedAt = Date.now()
+  const pathological = await runDevUtilityAsync({
+    op: 'regex_test',
+    pattern: '^(a+)+$',
+    text: 'a'.repeat(12000) + 'b',
+    flags: 'g',
+  })
+  assert.equal(pathological.ok, false)
+  if (!pathological.ok) assert.match(pathological.error, /exceeded 250 ms/)
+  assert.ok(Date.now() - startedAt < 2000, 'pathological regex must be stopped by the worker timeout')
+  const normalRegex = await runDevUtilityAsync({
+    op: 'regex_test',
+    pattern: 'mcp-[0-9]+',
+    text: 'mcp-1 mcp-22',
+    flags: 'g',
+  })
+  assert.equal(normalRegex.ok, true)
+  if (normalRegex.ok) assert.equal(normalRegex.count, 2)
+
+  console.log('PASS rdap-and-data-utils tests (RDAP domain/IP/SSRF, csv_to_json, json_to_csv, yaml_to_json, ip_cidr, regex timeout)')
 }
 
 await run()
