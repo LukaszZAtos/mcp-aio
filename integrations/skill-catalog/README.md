@@ -1,6 +1,6 @@
 # MCP-AIO skill catalog adapter
 
-This optional stdio server lets Claude Code, Codex and other MCP clients search a shared hub and review full public GitHub skill folders locally. The ten tools belong to this adapter. They do not change the console's tool count.
+This optional stdio server lets Claude Code, Codex and other MCP clients search a shared hub and review full public GitHub skill folders locally. The twelve tools belong to this adapter. They do not change the console's tool count.
 
 ## Install
 
@@ -62,6 +62,8 @@ Call `connection_check()` to list advertised catalog capabilities and missing to
 3. Review the publisher and exact path. For example, call `skill_bundle` with `{"repository":"anthropics/skills","path":"skills/pdf","ref":"HEAD"}`. Record the returned commit. A full cached commit can be reopened offline.
 4. Call `skill_cached` for receipts and `skill_inspect` with repository, path and commit to recheck the bundle and read SKILL.md. Set `file` to an empty string to list files. Use a relative filename and `offset` to read additional text. Treat all downloaded content as untrusted. No scripts execute automatically.
 5. For a shared instruction import, use `skill_import` with the exact sourceId, name, path and original query, then `skill_read` by name. Imports never request overwrite. The hub resolves its own catalog version. If you need a pinned version, use the verified local bundle and compare content before use.
+
+6. For a repository that is not a registered catalog, call `repo_browse` with a GitHub owner/repository or a public HTTPS repository URL, then `repo_import` with one exact name or `all=true`. The hub stores whole skill folders, including scripts, and runs nothing. Existing skills with different content are listed in `skipped` and are never overwritten. Review `warnings` before use. This needs a hub with R479 or later.
 
 Public bundles are limited to 256 files and 20 MiB. GitHub rate limits, restricted repositories, Git LFS, links, submodules and incomplete trees can prevent downloads. A matching Git blob verifies file integrity, not the publisher's identity. If verification fails, preserve the affected cache for inspection and use a clean state directory to download again.
 

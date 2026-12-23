@@ -66,6 +66,10 @@ class NoRedirect(u.HTTPRedirectHandler):
         return None
 
 
+# Reading a whole repository takes longer than a catalog lookup.
+TIMEOUTS = {"skill_browse": 70, "skill_import": 190}
+
+
 def api(key, endpoint, data):
     request = u.Request(
         endpoint,
@@ -77,7 +81,8 @@ def api(key, endpoint, data):
         },
     )
     with u.build_opener(u.ProxyHandler({}), NoRedirect()).open(
-        request, timeout=40
+        request,
+        timeout=TIMEOUTS.get((data.get("params") or {}).get("name"), 40),
     ) as res:
         gate = res.headers.get("X-MCP-AIO-Write-Gate")
         raw = res.read(4194305)

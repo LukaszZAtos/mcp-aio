@@ -71,6 +71,8 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                         "source_add",
                         "skill_search",
                         "skill_import",
+                        "repo_browse",
+                        "repo_import",
                         "skill_read",
                         "skill_bundle",
                         "skill_cached",
