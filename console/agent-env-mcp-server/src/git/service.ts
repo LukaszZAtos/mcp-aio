@@ -112,6 +112,24 @@ export interface GitInsightsReport {
   contributors: GitContributorEntry[]
 }
 
+export interface GitReleaseNoteEntry {
+  hash: string
+  date: string
+  author: string
+  subject: string
+  type: string
+  breaking: boolean
+}
+
+export interface GitReleaseNotesReport {
+  isRepo: boolean
+  since: string | null
+  commitCount: number
+  breakingCount: number
+  sections: Record<string, GitReleaseNoteEntry[]>
+  markdown: string
+}
+
 function validateBranchName(raw: string): string {
   const name = raw.trim()
   if (
@@ -1346,5 +1364,99 @@ export class GitService {
       .slice(0, 15)
 
     return { isRepo: true, worktrees, stashCount, stashes, tags, analyzedCommits, hotspots, contributors }
+  }
+
+  /**
+   * Read-only Conventional Commits release-notes generator. Auto-detects the
+   * latest tag when `since` is omitted and validates explicit refs strictly.
+   */
+  async releaseNotes(options: { since?: string; maxCommits?: number } = {}): Promise<GitReleaseNotesReport> {
+    if (!(await this.isRepo())) {
+      return { isRepo: false, since: null, commitCount: 0, breakingCount: 0, sections: {}, markdown: '' }
+    }
+    const maxCommits = Math.min(Math.max(Math.trunc(options.maxCommits ?? 100), 1), 200)
+    let since: string | null = null
+    if (options.since !== undefined && options.since.trim().length > 0) {
+      const candidate = options.since.trim()
+      if (candidate.startsWith('-') || !/^[A-Za-z0-9._/^~-]{1,120}$/.test(candidate)) {
+        throw new Error(`Invalid git ref "${candidate}".`)
+      }
+      since = candidate
+    } else {
+      try {
+        const tagRes = await this.runGit(['describe', '--tags', '--abbrev=0'])
+        const found = tagRes.stdout.trim()
+        if (found) since = found
+      } catch {
+        since = null
+      }
+    }
+
+    const args = ['log']
+    if (since) args.push(`${since}..HEAD`)
+    args.push('-n', String(maxCommits), '--format=%H%x1f%h%x1f%cs%x1f%an%x1f%s%x1e')
+
+    let stdout = ''
+    try {
+      stdout = (await this.runGit(args)).stdout
+    } catch {
+      return { isRepo: true, since, commitCount: 0, breakingCount: 0, sections: {}, markdown: '' }
+    }
+
+    const sections: Record<string, GitReleaseNoteEntry[]> = {}
+    const pushSection = (heading: string, entry: GitReleaseNoteEntry) => {
+      if (!sections[heading]) sections[heading] = []
+      sections[heading]!.push(entry)
+    }
+
+    let commitCount = 0
+    let breakingCount = 0
+    for (const rawRec of stdout.split('\x1e')) {
+      const rec = rawRec.trim()
+      if (!rec) continue
+      const fields = rec.split('\x1f')
+      const hash = (fields[1] ?? '').trim()
+      const date = (fields[2] ?? '').trim()
+      const author = (fields[3] ?? '').trim()
+      const subject = (fields[4] ?? '').trim()
+      if (!subject) continue
+      commitCount += 1
+
+      const cc = /^([a-z]+)(?:\([^)]*\))?(!)?:\s*(.+)$/i.exec(subject)
+      const type = (cc?.[1] ?? 'other').toLowerCase()
+      const breaking = Boolean(cc?.[2]) || /BREAKING CHANGE/i.test(subject)
+      const entry: GitReleaseNoteEntry = { hash, date, author, subject, type, breaking }
+
+      if (breaking) {
+        breakingCount += 1
+        pushSection('Breaking Changes', entry)
+      }
+      if (type === 'feat') pushSection('Features', entry)
+      else if (type === 'fix') pushSection('Bug Fixes', entry)
+      else if (type === 'perf') pushSection('Performance', entry)
+      else if (type === 'security' || type === 'sec') pushSection('Security', entry)
+      else if (type === 'docs') pushSection('Documentation', entry)
+      else pushSection('Other', entry)
+    }
+
+    const order = ['Breaking Changes', 'Features', 'Bug Fixes', 'Performance', 'Security', 'Documentation', 'Other']
+    const mdLines: string[] = [since ? `# Release Notes (since ${since})` : '# Release Notes']
+    for (const heading of order) {
+      const list = sections[heading]
+      if (!list || list.length === 0) continue
+      mdLines.push('', `## ${heading}`)
+      for (const item of list) {
+        mdLines.push(`- ${item.subject} (${item.hash}, ${item.date})`)
+      }
+    }
+
+    return {
+      isRepo: true,
+      since,
+      commitCount,
+      breakingCount,
+      sections,
+      markdown: mdLines.join('\n'),
+    }
   }
 }
