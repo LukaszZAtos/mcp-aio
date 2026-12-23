@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Period value/cost report (`/api/operator/value-report`) and unified agent panel (`/api/operator/agent-panel`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/period-value-report.ts` (zero deps): `buildPeriodValueReport()` computes the 5 core period metrics (`successRatePct`, `p50DurationMs`/`p95DurationMs`, verified `outcomes`, measured/estimated `tokens`, `estimatedCostUsd`/`costPerVerifiedOutcomeUsd`) plus `topTools`, `topFailures` and deterministic `recommendations`; `buildAgentPanelReport()` joins public token metadata (no prefixes/hashes/secrets) with period activity and budget utilization (`healthy`, `warning`, `over_budget`, `inactive`, `revoked`). Expose admin-scoped `GET /api/operator/value-report?days=7` and `GET /api/operator/agent-panel?days=7`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/period-value-and-agent-panel.test.ts`.
+
 ### Checkpointable resumable run ledger (`/api/runs/resumable`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/resumable-run.ts` (`ResumableRunStore` backed by locked `resumable-runs.json`, zero deps) tracking multi-domain workflows (`repo`, `test`, `file`, `browser`, `service`) with explicit `not_run`/`running`/`passed`/`failed`/`skipped` separation (unexecuted required steps produce `incomplete`, never `completed`), idempotent `attemptKey` checkpoints preventing duplicate charges, hard `costBudgetMicroUsd` halting (`budget_exceeded`), and deterministic resume plans skipping already-passed steps. Expose `GET /api/runs/resumable`, `POST /api/runs/resumable`, `POST /api/runs/resumable/:runId/checkpoint` and `GET /api/runs/resumable/:runId/resume`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/resumable-run.test.ts`.

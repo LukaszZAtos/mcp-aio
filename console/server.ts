@@ -48,6 +48,10 @@ import {
   searchMcpCatalog,
 } from './agent-env-mcp-server/src/lib/mcp-catalog.js'
 import { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
+import {
+  buildAgentPanelReport,
+  buildPeriodValueReport,
+} from './agent-env-mcp-server/src/lib/period-value-report.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   EvalReceiptStore,
@@ -16936,6 +16940,56 @@ export async function createMcpAioApp(
   app.get('/api/operator/client-compatibility', requireScope('memory:read'), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     sendRedactedJson(res, 200, buildClientCompatibilityReport({ version: stores.config.version }))
+  })
+
+  const valueReportOutcomes = new OutcomeStore(stores.config.outcomesFile)
+
+  app.get('/api/operator/value-report', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 7
+    const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(parsedDays, 90)) : 7
+    const [traces, outcomesData, tokensWithBudgets] = await Promise.all([
+      stores.traces.read({ limit: 5000 }),
+      valueReportOutcomes.all(),
+      stores.tokens.listWithBudgets(),
+    ])
+    sendRedactedJson(
+      res,
+      200,
+      {
+        ok: true,
+        ...buildPeriodValueReport({
+          days,
+          traces,
+          outcomes: outcomesData.records,
+          tokensWithBudgets,
+        }),
+      },
+    )
+  })
+
+  app.get('/api/operator/agent-panel', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 7
+    const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(parsedDays, 90)) : 7
+    const [traces, outcomesData, tokensWithBudgets] = await Promise.all([
+      stores.traces.read({ limit: 5000 }),
+      valueReportOutcomes.all(),
+      stores.tokens.listWithBudgets(),
+    ])
+    sendRedactedJson(
+      res,
+      200,
+      {
+        ok: true,
+        ...buildAgentPanelReport({
+          days,
+          traces,
+          outcomes: outcomesData.records,
+          tokensWithBudgets,
+        }),
+      },
+    )
   })
 
   app.get('/api/hooks', requireScope('memory:read'), async (_req, res) => {
