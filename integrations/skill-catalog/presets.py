@@ -6,6 +6,7 @@ from urllib.error import HTTPError
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, TypeAdapter
 
+import diagnostics
 import resolver
 from ranking import tokens
 
@@ -53,6 +54,8 @@ class Match(BaseModel):
 class Report(BaseModel):
     source: Literal["bundled", "console"]
     console: Literal["disabled", "ok", "denied", "unavailable"]
+    profile: Literal["disabled", "ok", "denied", "unavailable"]
+    visibleHints: list[str]
     inventoryProvided: bool
     alreadyAvailable: list[str]
     recommendations: list[Match]
@@ -89,6 +92,37 @@ def catalog(use_console):
         return items, "unavailable"
 
 
+def profile_hints(candidates):
+    # The bridge uses a sanitized server slug and a bracketed display title.
+    # Neither is proof of identity. Never remove recommendations on this basis.
+    aliases = {"postgresql": "postgres", "jira (atlassian)": "jira",
+               "brave search": "brave-search", "exa search": "exa-search"}
+    found = set()
+
+    def observe(name, title):
+        if not name.startswith("bridge_") or not isinstance(title, str) or not title.startswith("["):
+            return
+        label, separator, tool = title[1:].partition("] ")
+        if not separator or not tool.strip():
+            return
+        label = label.lower()
+        preset = aliases.get(label, label)
+        if preset not in candidates:
+            return
+        slug = label.replace(" (", "_").rstrip(")").replace(" ", "_")
+        prefix = f"bridge_{slug}_"
+        if name.startswith(prefix) and len(name) > len(prefix):
+            found.add(preset)
+
+    try:
+        diagnostics.advertised(observe=observe)
+        return "ok", sorted(found)
+    except HTTPError as exc:
+        return ("denied" if exc.code in (401, 403) else "unavailable"), []
+    except resolver.SOURCE_ERRORS:
+        return "unavailable", []
+
+
 def register_presets(server):
     server.tool()(mcp_recommend)
 
@@ -96,12 +130,15 @@ def register_presets(server):
 def mcp_recommend(
     task: str, available: list[Identifier] | None = None, limit: StrictInt = 5,
     transport: Transport | None = None, useConsole: StrictBool = False,
+    inspectProfile: StrictBool = False,
 ) -> Report:
-    """Recommend server presets for an English or Polish task. Pass a complete list of available preset IDs to omit them. Without inventory, availability is unknown. Optional console metadata verification sends no task. Never installs, starts or authorizes a server."""
+    """Recommend server presets for an English or Polish task. Pass a complete list of available preset IDs to omit them. Without inventory, availability is unknown. Set inspectProfile only without available for unverified tools/list hints. Optional console metadata verification sends no task. Never installs, starts or authorizes a server."""
     if not 0 < len(task.strip()) <= 500 or not 1 <= limit <= 10:
         raise ValueError("Provide a short task and a limit of 1–10.")
     if available is not None and len(available) > 500:
         raise ValueError("Provide up to 500 preset IDs.")
+    if inspectProfile and available is not None:
+        raise ValueError("Choose either available or inspectProfile.")
     items, status = catalog(useConsole)
     inventory = set(available or [])
     phrase = " " + " ".join(tokens(task)) + " "
@@ -139,5 +176,9 @@ def mcp_recommend(
                 requiresCredentials=item.requiresCredentials, matchedTerms=reasons,
                 availability="missing" if available is not None else "unknown",
             ))
-    return Report(source="console" if status == "ok" else "bundled", console=status,
+    profile, hints = "disabled", []
+    if inspectProfile:
+        profile, hints = profile_hints({m.id for m in matches})
+    return Report(profile=profile, visibleHints=hints,
+                  source="console" if status == "ok" else "bundled", console=status,
                   inventoryProvided=available is not None, alreadyAvailable=present, recommendations=matches)

@@ -1179,9 +1179,10 @@ class TaskDiscovery(BaseModel):
 def task_discover(
     task: str, available: list[Identifier] | None = None, limit: StrictInt = 5,
     transport: Transport | None = None, evidence: list[SkillEvidence] | None = None,
+    inspectProfile: StrictBool = False,
 ) -> TaskDiscovery:
-    """Find skills and MCP servers in one read-only call. Fetch hub and pinned ECC inventories without sending task text. Pass complete preset IDs as available or omit for unknown availability. Limit applies to each list. Check skills.coverage and withheld before use. Never installs or executes results."""
-    servers = mcp_recommend(task, available, limit, transport)
+    """Find skills and MCP servers in one read-only call. Fetch hub and pinned ECC inventories without sending task text. Pass complete preset IDs as available or omit for unknown availability. Use inspectProfile without available for unverified visibility hints. Limit applies to each list. Check skills.coverage and withheld before use. Never installs or executes results."""
+    servers = mcp_recommend(task, available, limit, transport, inspectProfile=inspectProfile)
     skills = skill_resolve(task, limit=limit, evidence=evidence)
     return TaskDiscovery(skills=skills, servers=servers)
 

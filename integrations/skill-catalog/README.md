@@ -254,9 +254,26 @@ The limit applies separately to skills and servers. Optional evidence follows
    Require exact expected sets in CI before changing ranking rules.
 3. Implemented. Check bundled preset freshness against the upstream TypeScript catalog
    on each change. Reject unexpected credentials, commands and metadata drift.
-4. Next. Evaluate compact responses on the same frozen tasks. Require identical
-   selected IDs and source statuses, then measure serialized bytes saved.
+4. A 13-case offline experiment saved 13.8% of JSON bytes by dropping match details. Keep the full schema for compatibility.
+5. Implemented optional discovery of visible bridge tools.
+6. Next, measure latency and call counts for partial inventory failures.
+7. Compare skill outcomes by pinned revision on the same task set before promotion.
 
 References for the interface and evaluation method are the
 [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 and [ECC evaluation harness](https://github.com/affaan-m/ECC/blob/main/skills/eval-harness/SKILL.md).
+
+#### Check tools visible in a profile
+
+For either `mcp_recommend` or `task_discover`, pass
+`{"task":"Jira and PostgreSQL","inspectProfile":true}` without `available`.
+The adapter follows [MCP tools/list pagination](https://modelcontextprotocol.io/specification/2025-11-25/server/utilities/pagination)
+and compares bridge tool names and titles locally. It sends no task or
+credentials from another service. The default skips this extra lookup.
+
+`visibleHints` contains only preset IDs in the returned recommendations.
+Names can be customized or spoofed. Hints confirm neither identity nor access.
+Availability stays unknown. Only an explicit complete inventory can exclude
+a recommendation. Profile status `ok` indicates completed pagination, even if
+the current profile exposes no recognized tools. A denial, malformed page or
+cursor loop discards all hints and preserves local recommendations.

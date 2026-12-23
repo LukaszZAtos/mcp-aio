@@ -98,3 +98,51 @@ class Presets(TestCase):
         for task, expected in cases.items():
             with self.subTest(task=task):
                 self.assertEqual({m.id for m in recommend(task).recommendations}, expected)
+
+    def test_scoped_visibility(self):
+        pages = [
+            {"tools": [{"name": "bridge_github_team_read", "title": "[GitHub Team] read"},
+                       {"name": "bridge_gitlab_read", "title": "[GitHub] read"}],
+             "nextCursor": "opaque+1"},
+            {"tools": [{"name": "bridge_postgresql_read", "title": "[PostgreSQL] read"},
+                       {"name": "bridge_github_issues", "title": "[GitHub] issues"},
+                       {"name": "bridge_slack_private", "title": "[Slack] private"}]},
+        ]
+        with patch.object(hub, "rpc", side_effect=pages) as rpc:
+            report = recommend("GitHub GitLab PostgreSQL", inspectProfile=True)
+            self.assertEqual(report.profile, "ok")
+            self.assertEqual(report.visibleHints, ["github", "postgres"])
+            self.assertFalse(report.inventoryProvided)
+            self.assertEqual({m.availability for m in report.recommendations}, {"unknown"})
+            self.assertEqual(len(report.recommendations), 3)
+            self.assertNotIn("private", report.model_dump_json())
+            self.assertEqual([x.args for x in rpc.call_args_list],
+                             [("tools/list", {}), ("tools/list", {"cursor": "opaque+1"})])
+
+    def test_partial_pages_are_discarded(self):
+        page = {"tools": [{"name": "bridge_github_read", "title": "[GitHub] read"}],
+                "nextCursor": "again"}
+        with patch.object(hub, "rpc", return_value=page):
+            result = recommend("github", inspectProfile=True)
+            self.assertEqual(result.profile, "unavailable")
+            self.assertEqual(result.visibleHints, [])
+            self.assertEqual(result.recommendations[0].availability, "unknown")
+
+    def test_visibility_is_opt_in(self):
+        with patch.object(hub, "rpc", side_effect=OSError("private")) as rpc:
+            self.assertEqual(recommend("jira").profile, "disabled")
+            rpc.assert_not_called()
+            self.assertEqual(recommend("jira", inspectProfile=True).profile, "unavailable")
+            with self.assertRaises(ValueError):
+                recommend("jira", [], inspectProfile=True)
+            rpc.assert_called_once()
+
+    def test_denial_and_display_names(self):
+        with patch.object(hub, "rpc", side_effect=HTTPError("", 403, "", {}, None)):
+            self.assertEqual(recommend("jira", inspectProfile=True).profile, "denied")
+        with patch.object(hub, "rpc", return_value={"tools": [
+            {"name": "bridge_jira_atlassian_read", "title": "[Jira (Atlassian)] read"},
+            {"name": "bridge_exa_search_find", "title": "[Exa Search] find"},
+        ]}):
+            report = recommend("Jira and semantic search", inspectProfile=True)
+            self.assertEqual(report.visibleHints, ["exa-search", "jira"])
