@@ -240,3 +240,5 @@ echo 'client|server'
   Date.now = now
   await rm(dir, { recursive: true, force: true })
 }
+
+await import('./cron-and-trace-recovery.test.js')

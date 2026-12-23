@@ -83,75 +83,76 @@ function constantTimeHexMatch(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB)
 }
 
-function matchCronField(field: string, value: number, min: number, max: number): boolean {
-  const parts = field
-    .split(',')
-    .map((p) => p.trim())
-    .filter(Boolean)
-  for (const part of parts) {
-    if (part === '*') return true
-    if (part.startsWith('*/')) {
-      const step = Number.parseInt(part.slice(2), 10)
-      if (Number.isFinite(step) && step > 0 && (value - min) % step === 0) return true
-      continue
+function parseCronField(field: string, min: number, max: number): Set<number> {
+  const values = new Set<number>()
+  for (const part of field.split(',')) {
+    const match = /^(?:\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(part)
+    if (!match) throw new Error(`Invalid cron expression field: "${field}".`)
+    const start = match[1] === undefined ? min : Number(match[1])
+    const end = match[2] !== undefined ? Number(match[2]) : match[3] || part === '*' ? max : start
+    const step = Number(match[3] ?? 1)
+    if (start < min || end > max || start > end || !Number.isSafeInteger(step) || step < 1) {
+      throw new Error(`Invalid cron range or step: "${field}".`)
     }
-    const rangeMatch = /^(\d+)-(\d+)(?:\/(\d+))?$/.exec(part)
-    if (rangeMatch) {
-      const start = Number.parseInt(rangeMatch[1]!, 10)
-      const end = Number.parseInt(rangeMatch[2]!, 10)
-      const step = rangeMatch[3] ? Number.parseInt(rangeMatch[3], 10) : 1
-      if (start >= min && end <= max && value >= start && value <= end && step > 0 && (value - start) % step === 0) {
-        return true
-      }
-      continue
-    }
-    const exact = Number.parseInt(part, 10)
-    if (Number.isFinite(exact) && exact === value) return true
+    for (let value = start; value <= end; value += step) values.add(value)
   }
-  return false
+  return values
+}
+
+function parseCron(expr: string) {
+  const parts = expr.trim().split(/\s+/)
+  if (parts.length !== 5) throw new Error('A cron expression must have 5 fields: minute hour day-of-month month day-of-week (for example "*/15 * * * *").')
+  const minutes = parseCronField(parts[0]!, 0, 59)
+  const hours = parseCronField(parts[1]!, 0, 23)
+  const days = parseCronField(parts[2]!, 1, 31)
+  const months = parseCronField(parts[3]!, 1, 12)
+  const weekdays = parseCronField(parts[4]!, 0, 7)
+  if (weekdays.has(7)) weekdays.add(0)
+  // Use a leap year so 29 February remains a valid schedule.
+  if (![...months].some((month) => new Date(2000, month, 0).getDate() >= Math.min(...days))) {
+    throw new Error('The cron expression does not match any calendar date.')
+  }
+  return {
+    expression: parts.join(' '),
+    matchesDay: (date: Date) => months.has(date.getMonth() + 1) && days.has(date.getDate()) && weekdays.has(date.getDay()),
+    matchesTime: (date: Date) => hours.has(date.getHours()) && minutes.has(date.getMinutes()),
+  }
 }
 
 export function validateCronExpression(expr: string): string {
-  const parts = expr.trim().split(/\s+/)
-  if (parts.length !== 5) {
-    throw new Error(
-      'A cron expression must have 5 fields: minute hour day-of-month month day-of-week (for example "*/15 * * * *").',
-    )
-  }
-  for (const p of parts) {
-    if (!/^[\d*,/-]+$/.test(p)) {
-      throw new Error(`Invalid cron expression field: "${p}".`)
-    }
-  }
-  return parts.join(' ')
+  return parseCron(expr).expression
 }
 
 export function matchesCronExpression(expr: string, date: Date): boolean {
-  const parts = expr.trim().split(/\s+/)
-  if (parts.length !== 5) return false
-  return (
-    matchCronField(parts[0]!, date.getMinutes(), 0, 59) &&
-    matchCronField(parts[1]!, date.getHours(), 0, 23) &&
-    matchCronField(parts[2]!, date.getDate(), 1, 31) &&
-    matchCronField(parts[3]!, date.getMonth() + 1, 1, 12) &&
-    matchCronField(parts[4]!, date.getDay(), 0, 6)
-  )
+  try {
+    const cron = parseCron(expr)
+    return cron.matchesDay(date) && cron.matchesTime(date)
+  } catch {
+    return false
+  }
 }
 
-export function computeNextRunIso(
-  job: { intervalMinutes: number; cronExpr: string | null; enabled: boolean },
-  fromMs = Date.now(),
-): string | null {
+export function computeNextRunIso(job: { intervalMinutes: number; cronExpr: string | null; enabled: boolean }, fromMs = Date.now()): string | null {
   if (!job.enabled) return null
   if (job.cronExpr) {
-    // Search forward up to 14 days minute by minute
-    const start = new Date(fromMs + 60_000)
-    start.setSeconds(0, 0)
-    for (let i = 0; i < 14 * 24 * 60; i++) {
-      const candidate = new Date(start.getTime() + i * 60_000)
-      if (matchesCronExpression(job.cronExpr, candidate)) {
-        return candidate.toISOString()
+    let cron: ReturnType<typeof parseCron>
+    try {
+      cron = parseCron(job.cronExpr)
+    } catch {
+      // Older versions accepted malformed expressions. Never run these on an interval.
+      return null
+    }
+    const candidate = new Date(Math.floor(fromMs / 60_000) * 60_000 + 60_000)
+    // The Gregorian calendar repeats every 400 years. Skip nonmatching local dates
+    // and advance by elapsed minutes on matching dates to include repeated DST hours.
+    const endYear = candidate.getFullYear() + 400
+    while (candidate.getFullYear() <= endYear) {
+      if (!cron.matchesDay(candidate)) {
+        candidate.setHours(24, 0, 0, 0)
+        continue
       }
+      if (cron.matchesTime(candidate)) return candidate.toISOString()
+      candidate.setTime(candidate.getTime() + 60_000)
     }
     return null
   }

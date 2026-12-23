@@ -440,7 +440,9 @@ export class TraceStore {
       const trimmed = line.trim()
       if (!trimmed) continue
       try {
-        events.push(JSON.parse(trimmed) as TraceEvent)
+        const event: unknown = JSON.parse(trimmed)
+        // A torn write can leave valid JSON that is not an event.
+        if (event && typeof event === 'object' && !Array.isArray(event)) events.push(event as TraceEvent)
       } catch {
         // skip malformed line
       }

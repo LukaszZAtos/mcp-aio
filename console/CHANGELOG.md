@@ -87,6 +87,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 - Support configuring additional allowed workspace directories via `AGENT_ENV_EXTRA_ROOTS` (or `AGENT_ENV_ALLOWED_WORKSPACES`, comma- or path-delimiter-separated) and unify path resolution in `console/agent-env-mcp-server/src/lib/workspace-roots.ts` without changing `tools/list`, tool counts, groups, profiles or version (392 tools in 52 groups at 0.1.75). Propagate per-session `clientRoots` from `roots/list` alongside `config.extraWorkspaceRoots` into `fs_*`, `doc_to_markdown`, `archive_read`, `symbol_search`, `symbol_trace`, `code_impact`, `test_detect`, `test_run`, `test_rerun_failed` and `rag_index_workspace`, while keeping `sandbox` strictly confined to `config.sandboxDir` and rejecting traversal or paths outside allowed roots. `env_overview` now includes `roots.extraWorkspaceRoots`. Added `console/tests/multi-workspace.test.ts` covering root parsing, allowed cross-root reads/indexing, traversal/outside blocking, and `env_overview`.
 
+### Distant cron dates and damaged trace lines (23 December 2026)
+
+- A cron schedule whose next date is more than 14 days away, such as a monthly job, now gets a next run. Previously it got none and stopped. Out-of-range fields and dates that never occur are refused, and `7` means Sunday.
+- A trace line that is valid JSON but not an event no longer breaks trace reads and summaries.
+
 ### Install skills from any public git repository (R479 / 23 December 2026)
 
 - `skill_browse` and `skill_import` accept `repo`: `owner/repo`, `owner/repo@skill`, a GitHub, GitLab, Codeberg or skills.sh page, or any public https git URL, with optional `ref` and `path`. `skill_import` with `all: true` installs every skill in the repository. No tool, group or profile is added.
