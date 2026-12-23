@@ -54,6 +54,11 @@ import {
 import { probeHostCli } from './agent-env-mcp-server/src/lib/host-cli-probe.js'
 import { HostCliOpError, HostCliOpLedger } from './agent-env-mcp-server/src/lib/host-cli-ops.js'
 import { previewCronSchedule } from './agent-env-mcp-server/src/lib/schedule-preview.js'
+import {
+  buildClientCompatibilityReport,
+  exportSanitizedSettings,
+  runPostUpdateSelfDiagnostics,
+} from './agent-env-mcp-server/src/lib/operator-export.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
 import { inspectNetworkTarget } from './agent-env-mcp-server/src/lib/net-inspect.js'
@@ -16697,6 +16702,119 @@ export async function createMcpAioApp(
     }
     const result = previewCronSchedule(parsed.data)
     sendRedactedJson(res, result.ok ? 200 : 400, result)
+  })
+
+  // --- Operator Quality: Secret-Free Export, Post-Update Check & Client Compatibility ---
+  app.get('/api/operator/settings-export', requireScope('admin'), async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const [allowed, sources, tokens, updateState] = await Promise.all([
+      listAllowedProjects(stores.config),
+      stores.sources.list(),
+      stores.tokens.list(),
+      autoUpdate.config.enabled ? autoUpdate.loadState() : Promise.resolve(null),
+    ])
+    const exported = exportSanitizedSettings({
+      version: stores.config.version,
+      config: stores.config,
+      projects: allowed.projects,
+      sources,
+      tokens,
+      autoUpdate: autoUpdate.config.enabled
+        ? {
+            enabled: true,
+            branch: autoUpdate.config.branch,
+            currentSha: updateState?.currentSha ?? null,
+            lastResult: updateState?.lastResult ?? 'idle',
+          }
+        : { enabled: false },
+    })
+    sendRedactedJson(res, 200, exported)
+  })
+
+  app.get('/api/operator/post-update-check', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const includeHostCli = req.query.includeHostCli === '1' || req.query.includeHostCli === 'true'
+    const updateState = autoUpdate.config.enabled ? await autoUpdate.loadState() : null
+    const report = await runPostUpdateSelfDiagnostics({
+      version: stores.config.version,
+      autoUpdate: updateState
+        ? {
+            currentSha: updateState.currentSha,
+            previousSha: updateState.previousSha,
+            lastResult: updateState.lastResult,
+            failedAttempts: updateState.failedAttempts,
+            updatedAt: updateState.updatedAt,
+          }
+        : null,
+      checks: [
+        {
+          id: 'auto_update',
+          label: 'Auto-update state',
+          enabled: autoUpdate.config.enabled,
+          skipReason: 'Auto-update is disabled on this instance.',
+          run: async () => ({
+            ok: updateState?.lastResult !== 'failure' && updateState?.lastResult !== 'rollback',
+            detail: `lastResult=${updateState?.lastResult ?? 'idle'} failedAttempts=${updateState?.failedAttempts ?? 0}`,
+          }),
+        },
+        {
+          id: 'skills_store',
+          label: 'Skills store readable',
+          run: async () => {
+            const list = await stores.skills.list()
+            return { ok: true, detail: `skills=${list.length}` }
+          },
+        },
+        {
+          id: 'sources_store',
+          label: 'Catalog sources readable',
+          run: async () => {
+            const list = await stores.sources.list()
+            return { ok: true, detail: `sources=${list.length}` }
+          },
+        },
+        {
+          id: 'memory_store',
+          label: 'Memory store readable',
+          run: async () => {
+            const list = await stores.memory.list()
+            return { ok: true, detail: `notes=${list.length}` }
+          },
+        },
+        {
+          id: 'tasks_store',
+          label: 'Tasks store readable',
+          run: async () => {
+            const list = await stores.tasks.list()
+            return { ok: true, detail: `tasks=${list.length}` }
+          },
+        },
+        {
+          id: 'workspace_projects',
+          label: 'Workspace allowlist probe',
+          run: async () => {
+            const allowed = await listAllowedProjects(stores.config)
+            return { ok: allowed.projects.length > 0, detail: `projects=${allowed.projects.length}` }
+          },
+        },
+        {
+          id: 'host_cli',
+          label: 'Host CLI probe',
+          enabled: includeHostCli,
+          run: async () => {
+            const probe = await probeHostCli({ tools: ['node', 'git'] })
+            const ok = probe.tools.every((t) => t.installed)
+            return { ok, detail: probe.tools.map((t) => `${t.tool}=${t.installedVersion ?? 'missing'}`).join(', ') }
+          },
+        },
+      ],
+    })
+    sendRedactedJson(res, 200, report)
+  })
+
+  app.get('/api/operator/client-compatibility', requireScope('memory:read'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    sendRedactedJson(res, 200, buildClientCompatibilityReport({ version: stores.config.version }))
   })
 
   registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })

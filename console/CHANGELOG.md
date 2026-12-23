@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Secret-free settings export, post-update self-diagnostics and client compatibility report (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/operator-export.ts` (zero deps): `exportSanitizedSettings()` exports runtime flags, opaque project IDs, catalog sources, public token metadata (no hashes/prefixes/secrets/host paths) and auto-update status with defense-in-depth `scanSecretText()` self-audit (`secretFreeVerified`); `runPostUpdateSelfDiagnostics()` cleanly separates `passed`, `failed`, `not_run` and `skipped` so unexecuted checks always report `overall: 'incomplete'` rather than `'healthy'`; `buildClientCompatibilityReport()` exposes the machine-readable `HOST_MATRIX` compatibility report highlighting pilot clients `claude-code` and `codex`. Expose `admin`-scoped `GET /api/operator/settings-export`, `GET /api/operator/post-update-check` (optional `?includeHostCli=1`) and `GET /api/operator/client-compatibility`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/operator-export-and-compat.test.ts`.
+
 ### Idempotent host CLI operation ledger (`/api/host/cli-ops`) and cron schedule preview (`/api/schedules/preview`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/host-cli-ops.ts` (`HostCliOpLedger` backed by locked `host-cli-ops.jsonl`) for dry-run host CLI update planning on the strict `claude`/`codex` allowlist: refuses catalog/skill self-approval (`403`), validates exact semver or `latest`, guarantees idempotent replay by `(hostId, tool, idempotencyKey)` after interrupted responses, and verifies live installed version proofs via `probeHostCli()`. Add `console/agent-env-mcp-server/src/lib/schedule-preview.ts` for zero-mutation UTC 5-field cron previews with bounded downtime simulation matching `catchUpMissedRuns`. Expose `GET /api/host/cli-ops`, `admin`-scoped `POST /api/host/cli-ops/plan`, `POST /api/host/cli-ops/:id/verify` and `POST /api/schedules/preview`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/host-cli-ops-and-schedule-preview.test.ts`.
