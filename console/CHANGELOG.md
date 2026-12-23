@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Checkpointable resumable run ledger (`/api/runs/resumable`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/resumable-run.ts` (`ResumableRunStore` backed by locked `resumable-runs.json`, zero deps) tracking multi-domain workflows (`repo`, `test`, `file`, `browser`, `service`) with explicit `not_run`/`running`/`passed`/`failed`/`skipped` separation (unexecuted required steps produce `incomplete`, never `completed`), idempotent `attemptKey` checkpoints preventing duplicate charges, hard `costBudgetMicroUsd` halting (`budget_exceeded`), and deterministic resume plans skipping already-passed steps. Expose `GET /api/runs/resumable`, `POST /api/runs/resumable`, `POST /api/runs/resumable/:runId/checkpoint` and `GET /api/runs/resumable/:runId/resume`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/resumable-run.test.ts`.
+
 ### Curated MCP server preset catalog and secret-gated bridge installer (`/api/mcp-catalog`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/mcp-catalog.ts` (`MCP-SERVER-CATALOG-1`, zero deps): 18 data-only MCP server presets (GitHub, GitLab, Linear, Jira, Slack, Notion, PostgreSQL, SQLite, Redis, Supabase, Cloudflare, Sentry, Grafana, Context7, Brave Search, Exa Search, Playwright, Filesystem) using SecretStore placeholder names only. `prepareOrInstallPreset()` checks `SecretStore.availability()` and refuses installation (`400`) when any required secret is missing rather than creating an empty-token bridge entry, defaults to `dryRun: true` and `enabled: false`. Expose `GET /api/mcp-catalog`, `GET /api/mcp-catalog/:presetId` and `admin`-scoped `POST /api/mcp-catalog/:presetId/install`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/mcp-catalog.test.ts`.
