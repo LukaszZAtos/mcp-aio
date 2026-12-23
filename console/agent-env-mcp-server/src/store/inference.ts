@@ -7,6 +7,7 @@ import type { Config } from '../config.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
+import { isLoopbackIp, isPrivateOrReservedIp } from '../lib/ssrf.js'
 import type { SecretStore } from './secrets.js'
 
 export type InferenceApiFormat = 'gemini' | 'openai-compatible' | 'anthropic'
@@ -251,38 +252,6 @@ const FORBIDDEN_HEADER_NAMES = new Set([
   'x-api-key',
 ])
 
-function isPrivateOrMetadataIp(ip: string): boolean {
-  const lower = ip.toLowerCase()
-  if (
-    lower === '::1' ||
-    lower === '::' ||
-    lower.startsWith('fe80:') ||
-    lower.startsWith('fc') ||
-    lower.startsWith('fd')
-  ) {
-    return true
-  }
-  const v4 = lower.startsWith('::ffff:') ? lower.slice(7) : lower
-  const parts = v4.split('.').map((p) => Number.parseInt(p, 10))
-  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n) || n < 0 || n > 255)) {
-    return false
-  }
-  const [a, b] = parts as [number, number, number, number]
-  if (a === 0 || a === 10 || a === 127) return true
-  if (a === 169 && b === 254) return true
-  if (a === 172 && b >= 16 && b <= 31) return true
-  if (a === 192 && b === 168) return true
-  if (a === 100 && b >= 64 && b <= 127) return true
-  return false
-}
-
-function isLoopbackIp(ip: string): boolean {
-  const lower = ip.toLowerCase()
-  if (lower === '::1') return true
-  const v4 = lower.startsWith('::ffff:') ? lower.slice(7) : lower
-  return v4.startsWith('127.')
-}
-
 export async function validateInferenceBaseUrl(rawUrl: string, allowLoopback = false): Promise<string> {
   const trimmed = rawUrl.trim().replace(/\/+$/, '')
   let parsed: URL
@@ -297,7 +266,8 @@ export async function validateInferenceBaseUrl(rawUrl: string, allowLoopback = f
   if (parsed.username || parsed.password) {
     throw new Error('The URL must not contain credentials (user:pass@).')
   }
-  const host = parsed.hostname.toLowerCase()
+  // URL.hostname keeps IPv6 brackets (`[::1]`), so strip brackets, zone IDs and trailing dots.
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').split('%')[0]!.replace(/\.+$/, '')
   const isLocalHostName = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '::1'
   if (parsed.protocol === 'http:' && !(allowLoopback && isLocalHostName)) {
     throw new Error('Remote inference APIs require the encrypted HTTPS protocol.')
@@ -313,7 +283,7 @@ export async function validateInferenceBaseUrl(rawUrl: string, allowLoopback = f
   }
 
   if (isIP(host)) {
-    if (isPrivateOrMetadataIp(host) && !(allowLoopback && isLoopbackIp(host))) {
+    if (isPrivateOrReservedIp(host) && !(allowLoopback && isLoopbackIp(host))) {
       throw new Error(`IP address "${host}" belongs to a private or metadata network and is blocked.`)
     }
     return trimmed
@@ -322,7 +292,7 @@ export async function validateInferenceBaseUrl(rawUrl: string, allowLoopback = f
   try {
     const records = await lookup(host, { all: true })
     for (const rec of records) {
-      if (isPrivateOrMetadataIp(rec.address) && !(allowLoopback && isLoopbackIp(rec.address))) {
+      if (isPrivateOrReservedIp(rec.address) && !(allowLoopback && isLoopbackIp(rec.address))) {
         throw new Error(`Host "${host}" resolves to a blocked private address (${rec.address}).`)
       }
     }

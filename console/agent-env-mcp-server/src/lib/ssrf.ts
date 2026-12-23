@@ -123,7 +123,7 @@ export function isPrivateOrReservedIp(raw: string): boolean {
   return true
 }
 
-function isLoopbackIp(raw: string): boolean {
+export function isLoopbackIp(raw: string): boolean {
   const ip = raw.trim().replace(/^\[|\]$/g, '')
   const family = isIP(ip)
   if (family === 4) return ip.split('.')[0] === '127'

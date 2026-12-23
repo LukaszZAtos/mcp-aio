@@ -36,6 +36,7 @@ import { assessUpstreamCatalog, FEDERATION_CONTEXT_LIMITS, measureFederationCont
 import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-server/src/federation/test-factory.js'
 import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/validation.js'
 import { validateBridgeUrl } from '../agent-env-mcp-server/src/store/bridge.js'
+import { validateInferenceBaseUrl } from '../agent-env-mcp-server/src/store/inference.js'
 import { UpstreamStore, type UpstreamRecord, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import type { UnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
@@ -5009,6 +5010,7 @@ async function main(): Promise<void> {
   await testMemoryPathSymlink()
   await testPullRequestSymlinkScan()
   await testBridgeUrlSsrf()
+  await testInferenceBaseUrlSsrf()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5298,6 +5300,30 @@ async function testBridgeUrlSsrf(): Promise<void> {
   assert.equal(await validateBridgeUrl('http://localhost:4100/mcp', true), 'http://localhost:4100/mcp')
   assert.equal(await validateBridgeUrl('http://[::1]:4100/mcp', true), 'http://[::1]:4100/mcp')
   console.log('PASS bridge URL SSRF guard: bracket IPv6, mapped IPv6 and reserved IPv4 are blocked')
+}
+
+async function testInferenceBaseUrlSsrf(): Promise<void> {
+  const blocked = [
+    'https://[::1]:4100/v1',
+    'https://[::ffff:127.0.0.1]:4100/v1',
+    'https://[::ffff:7f00:1]:4100/v1',
+    'https://[fe80::1]/v1',
+    'https://198.18.0.1/v1',
+    'https://192.0.2.1/v1',
+    'https://239.1.1.1/v1',
+    'https://127.0.0.1/v1',
+  ]
+  for (const url of blocked) {
+    await assert.rejects(
+      () => validateInferenceBaseUrl(url, false),
+      /private or metadata network|blocked/i,
+      `inference URL must be refused: ${url}`,
+    )
+  }
+  assert.equal(await validateInferenceBaseUrl('https://8.8.8.8/v1', false), 'https://8.8.8.8/v1')
+  assert.equal(await validateInferenceBaseUrl('http://localhost:4100/v1', true), 'http://localhost:4100/v1')
+  assert.equal(await validateInferenceBaseUrl('https://[::1]:4100/v1', true), 'https://[::1]:4100/v1')
+  console.log('PASS inference base URL SSRF guard: bracket IPv6, mapped IPv6 and reserved IPv4 are blocked')
 }
 
 async function testR163QuarantineAllStores(): Promise<void> {
