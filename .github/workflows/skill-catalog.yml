@@ -1,0 +1,30 @@
+name: Skill catalog adapter
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'integrations/skill-catalog/**'
+      - '.github/workflows/skill-catalog.yml'
+  pull_request:
+    paths:
+      - 'integrations/skill-catalog/**'
+      - '.github/workflows/skill-catalog.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: integrations/skill-catalog
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m venv .venv
+      - run: .venv/bin/python -m pip install --only-binary=:all: -r requirements.lock
+      - run: .venv/bin/python -m unittest discover -v

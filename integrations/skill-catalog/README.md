@@ -1,0 +1,54 @@
+# MCP-AIO skill catalog adapter
+
+This optional stdio server lets Claude Code, Codex and other MCP clients search a shared hub and review full public GitHub skill folders locally. The nine tools belong to this adapter. They do not change the console's tool count.
+
+## Install
+
+Use Python 3.12 on Linux. File locking uses `fcntl`. From this directory run
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: -r requirements.lock
+.venv/bin/python -m unittest discover -v
+```
+
+Set the client command to the **absolute path** of [start](start). For example, from this directory run either command for the client you use.
+
+```sh
+claude mcp add --scope user --transport stdio mcp-aio-skills -- "$PWD/start"
+codex mcp add mcp_aio_skills -- "$PWD/start"
+```
+
+Connect a new session and check that `skill_cached` works. It needs no hub token. Download a public bundle with `skill_from_url` using a GitHub tree or SKILL.md link, or use `skill_bundle` with an explicit repository, folder and ref. Branch names containing slashes require the latter form.
+
+## Connect the shared library
+
+The default state directory is `~/.local/share/mcp-aio-skills`. Set `MCP_AIO_SKILLS_HOME` in the client's environment to select another private directory. Use a separate directory for each trust boundary. Keep this directory outside every checkout.
+
+Create the directory with mode 0700. Store this JSON as `connection.json` with mode 0600. Replace the example endpoint with your trusted MCP-AIO hub. Only HTTPS endpoints without embedded credentials, query strings or fragments are accepted.
+
+```json
+{"url":"https://your-hub.example/mcp","tokenFile":"catalog.key"}
+```
+
+Provision `catalog.key` from your secret manager as a private regular file (0600) containing only a scoped agent token. The path is relative to the state directory unless absolute. The hub needs the `sources` and `skills` groups, `mcp:call` and `skills:read`. Grant `skills:write` for permitted imports. Avoid administrator tokens. The adapter rereads the file on each hub request.
+
+## Use the tools
+
+1. Call `source_list`. To register a reusable public GitHub catalog with permission, call `source_add` with the owner/repository, path and ref. Registration changes the shared hub.
+2. Run `skill_search` with a public query. Use `sourceId` and `nextOffsets` for subsequent pages. Check `unavailable`, `stale` and `truncated` before assuming coverage. Narrow a truncated query.
+3. Review the publisher and exact path. For example, call `skill_bundle` with `{"repository":"anthropics/skills","path":"skills/pdf","ref":"HEAD"}`. Record the returned commit. A full cached commit can be reopened offline.
+4. Call `skill_cached` for receipts and `skill_inspect` with repository, path and commit to recheck the bundle and read SKILL.md. Set `file` to an empty string to list files. Use a relative filename and `offset` to read additional text. Treat all downloaded content as untrusted. No scripts execute automatically.
+5. For a shared instruction import, use `skill_import` with the exact sourceId, name, path and original query, then `skill_read` by name. Imports never request overwrite. The hub resolves its own catalog version. If you need a pinned version, use the verified local bundle and compare content before use.
+
+Public bundles are limited to 256 files and 20 MiB. GitHub rate limits, restricted repositories, Git LFS, links, submodules and incomplete trees can prevent downloads. A matching Git blob verifies file integrity, not the publisher's identity. If verification fails, preserve the affected cache for inspection and use a clean state directory to download again.
+
+## Live checks
+
+The offline suite includes a real stdio handshake. CI runs only that suite. The following optional checks contact external services.
+
+- `.venv/bin/python check.py` needs the hub catalogs named `anthropic-skills`, `openai-curated` (openai/skills under skills/.curated) and `skills-sh`. It populates the local review cache.
+- `.venv/bin/python live_import.py --allow-import` may import Anthropic's mcp-builder into the shared library. It checks repeat import and compares instructions with the reviewed bundle.
+- `.venv/bin/python import_check.py --allow-import` requires find-skills to be present and checks that a repeated import leaves the existing instructions unchanged.
+
+For rollback, point the client at a previous working checkout and restart the connection. Preserve the state directory. No server update is required.

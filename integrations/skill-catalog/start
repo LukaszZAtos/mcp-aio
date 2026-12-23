@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")"
+if [ ! -x .venv/bin/python ]; then
+    echo 'Create .venv in integrations/skill-catalog and install requirements.lock first.' >&2
+    exit 1
+fi
+exec .venv/bin/python -I -c 'import sys; sys.path.insert(0,sys.argv[1]); from catalog import server; server.run(transport="stdio")' "$(pwd -P)"

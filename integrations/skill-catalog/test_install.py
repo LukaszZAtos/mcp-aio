@@ -1,0 +1,81 @@
+"""Portable configuration and a real stdio handshake without live credentials."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+import hub
+
+
+class Configuration(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.enterContext(patch.object(hub, "root", home))
+        self.config = home / "connection.json"
+        self.key = home / "catalog.key"
+        self.key.write_text("test-only\n")
+        self.key.chmod(0o600)
+        self.config.write_text(json.dumps({"url": "https://example.invalid/mcp"}))
+        self.config.chmod(0o600)
+
+    def test_scoped_config(self):
+        self.assertEqual(hub.connection(), ("https://example.invalid/mcp", "test-only"))
+
+    def test_private_files(self):
+        for path in (self.config, self.key):
+            path.chmod(0o644)
+            with self.assertRaises(hub.ConfigurationError):
+                hub.connection()
+            path.chmod(0o600)
+
+    def test_reject_unsafe_endpoint(self):
+        for url in (
+            "http://example.invalid/mcp",
+            "https://name@example.invalid/mcp",
+            "https://example.invalid/mcp?q=1",
+        ):
+            self.config.write_text(json.dumps({"url": url}))
+            with self.assertRaises(hub.ConfigurationError):
+                hub.connection()
+
+    def test_missing_secret(self):
+        self.key.unlink()
+        with self.assertRaises(hub.ConfigurationError):
+            hub.connection()
+
+
+class Adapter(unittest.IsolatedAsyncioTestCase):
+    async def test_stdio_without_hub(self):
+        with tempfile.TemporaryDirectory() as home:
+            settings = StdioServerParameters(
+                command=str(Path(__file__).with_name("start").resolve()),
+                env={"MCP_AIO_SKILLS_HOME": home},
+            )
+            async with (
+                stdio_client(settings) as (read, write),
+                ClientSession(read, write) as client,
+            ):
+                await client.initialize()
+                self.assertEqual(
+                    {t.name for t in (await client.list_tools()).tools},
+                    {
+                        "source_list",
+                        "source_add",
+                        "skill_search",
+                        "skill_import",
+                        "skill_read",
+                        "skill_bundle",
+                        "skill_cached",
+                        "skill_inspect",
+                        "skill_from_url",
+                    },
+                )
+                self.assertFalse((await client.call_tool("skill_cached", {})).isError)
+                self.assertTrue((await client.call_tool("source_list", {})).isError)
