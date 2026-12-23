@@ -25,6 +25,8 @@ import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from
 import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
+import { auditWorkspaceEnvKeys } from './agent-env-mcp-server/src/lib/env-audit.js'
+import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-metrics.js'
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
@@ -9087,6 +9089,26 @@ export async function createMcpAioApp(
     try {
       const result = await generateProjectSbom(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/sbom'))
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/code/env-audit', requireScope('traces:read'), async (req, res) => {
+    const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
+    try {
+      const result = await auditWorkspaceEnvKeys(stores.config, { path: pathParam })
+      sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/env-audit'))
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/code/metrics', requireScope('traces:read'), async (req, res) => {
+    const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
+    try {
+      const result = await computeProjectMetrics(stores.config, { path: pathParam })
+      sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/metrics'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }

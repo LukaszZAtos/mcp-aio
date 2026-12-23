@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Secret-safe env-key drift audit and codebase metrics endpoints (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/env-audit.ts` (zero subprocesses, zero deps) comparing environment key names across `.env.example`/`.env.sample`/`.env.template`, `.env`, Compose files and source references (JS/TS/Python/Go/Rust) while discarding all values immediately after `=` so secrets can never leak. Add `console/agent-env-mcp-server/src/lib/project-metrics.ts` computing per-language file/line counts, largest files, `TODO`/`FIXME`/`HACK` marker counts and project signals (`hasGit`, `hasDocker`, `hasCi`, `hasTests`, `hasEnvExample`). Exposed via authenticated `GET /api/code/env-audit?path=.` and `GET /api/code/metrics?path=.` with `resolveWorkspaceTarget` path-jail protection and zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/env-audit-and-metrics.test.ts`.
+
 ### HTTP security headers, `.well-known` discovery and Google Chat / PagerDuty / ntfy webhooks (23 December 2026)
 
 - Extend `console/agent-env-mcp-server/src/lib/net-inspect.ts` with two zero-dependency, SSRF-guarded (`fetchGuarded`) inspection modes dispatched through both `web_fetch` (inheriting `_untrustedContent`) and `GET /api/net/inspect?target=...`: `headers:<url>` (grades 7 core security headers `A+`–`F` with 0–100 score) and `wellknown:<host|url>` (parallel discovery of `/robots.txt`, `/.well-known/security.txt`, and `/.well-known/openid-configuration` / `oauth-authorization-server`). Extend `WebhookService` `formatWebhookBodyForUrl()` in `console/agent-env-mcp-server/src/store/webhooks.ts` with deterministic payloads for Google Chat (`chat.googleapis.com/.../messages`), PagerDuty Events v2 (`events.pagerduty.com/v2/enqueue?routing_key=...`) and `ntfy.sh/<topic>`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/headers-wellknown-webhooks.test.ts`.
