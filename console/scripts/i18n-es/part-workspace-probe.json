@@ -1,0 +1,18 @@
+{
+  "probe.title": "Proyecto del servidor",
+  "probe.label": "SHA del commit esperado (opcional)",
+  "probe.check": "Comprobar conexión",
+  "probe.attempt": "ID del intento",
+  "probe.empty": "Sin archivos de proyecto visibles. Revisa el directorio.",
+  "probe.unreadable": "No se puede leer el directorio.",
+  "probe.noRepo": "Sin repositorio Git.",
+  "probe.noHead": "Sin commit HEAD.",
+  "probe.gitError": "No se puede leer la revisión Git.",
+  "probe.detected": "Revisión detectada sin comparar.",
+  "probe.match": "La revisión coincide.",
+  "probe.mismatch": "La revisión difiere. Revisa el proyecto antes de escribir.",
+  "probe.access": "Revisa la sesión y el acceso de lectura.",
+  "probe.offline": "Sin respuesta de diagnóstico.",
+  "probe.rate": "Límite alcanzado. Inténtalo más tarde.",
+  "probe.invalid": "Introduce 40 caracteres hexadecimales."
+}

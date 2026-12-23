@@ -12,6 +12,7 @@ import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
 import { createBrotliDecompress, createGunzip, createInflate, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
 import { createRequire } from 'node:module'
+import { workspaceProbe } from './src/server/workspace-probe.js'
 import { createCatalogCache } from './src/server/catalog-cache.js'
 import { installAsyncRouteErrorForwarding } from './src/server/async-route-errors.js'
 import type { Client } from '@modelcontextprotocol/client'
@@ -7761,6 +7762,17 @@ export async function createMcpAioApp(
   })
 
   // --- Workspace Explorer & Sources ---
+  app.get('/api/workspace/diagnostics', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const expected = req.query.revision
+    if (expected !== undefined && (typeof expected !== 'string' || !/^[a-f0-9]{40}$/i.test(expected))) {
+      sendRedactedJson(res, 400, { error: 'invalid-revision' })
+      return
+    }
+    const result = await workspaceProbe(stores.config.workspaceDir, () => stores.git.log(1), expected)
+    sendRedactedJson(res, 200, result)
+  })
+
   app.get('/api/workspace/files', requireScope('memory:read'), async (_req, res) => {
     const entries = await walk(stores.config.workspaceDir, { limit: 250, depth: 3 })
     const filtered = entries.filter(

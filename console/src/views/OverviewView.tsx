@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import { apiRequest, copyTextSafe, formatRelativeSeconds } from '../lib/api'
 import { useViewSearch } from '../lib/view-state'
 import { matchesSearch } from '../lib/view-url'
+import { WorkspaceProbe } from '../components/WorkspaceProbe'
 import { ClampedText } from '../components/ClampedText'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { RouteStates } from '../components/RouteStates'
@@ -831,6 +832,8 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               </pre>
             </div>
           </section>
+
+          <WorkspaceProbe />
 
           {/* Honest Runtime Capabilities & Daemon Probe */}
           <section data-card="panel" className="bg-surface border border-line rounded-lg p-3 space-y-2">

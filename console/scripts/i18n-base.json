@@ -8603,5 +8603,85 @@
     "key": "healthCost.field.unavailable",
     "pl": "Niedostępne",
     "en": "Unavailable"
+  },
+  {
+    "key": "probe.title",
+    "pl": "Projekt na serwerze",
+    "en": "Server workspace"
+  },
+  {
+    "key": "probe.label",
+    "pl": "Oczekiwany SHA commita (opcjonalnie)",
+    "en": "Expected commit SHA (optional)"
+  },
+  {
+    "key": "probe.check",
+    "pl": "Sprawdź połączenie",
+    "en": "Check connection"
+  },
+  {
+    "key": "probe.attempt",
+    "pl": "Identyfikator próby",
+    "en": "Attempt ID"
+  },
+  {
+    "key": "probe.empty",
+    "pl": "Brak widocznych plików projektu. Sprawdź katalog.",
+    "en": "No visible project files. Check the directory."
+  },
+  {
+    "key": "probe.unreadable",
+    "pl": "Nie można odczytać katalogu.",
+    "en": "Cannot read the directory."
+  },
+  {
+    "key": "probe.noRepo",
+    "pl": "Brak repozytorium Git.",
+    "en": "No Git repository."
+  },
+  {
+    "key": "probe.noHead",
+    "pl": "Brak commita HEAD.",
+    "en": "No HEAD commit."
+  },
+  {
+    "key": "probe.gitError",
+    "pl": "Nie udało się odczytać rewizji Git.",
+    "en": "Cannot read Git revision."
+  },
+  {
+    "key": "probe.detected",
+    "pl": "Odczytano rewizję bez porównania.",
+    "en": "Revision detected without comparison."
+  },
+  {
+    "key": "probe.match",
+    "pl": "Rewizja zgodna.",
+    "en": "Revision matches."
+  },
+  {
+    "key": "probe.mismatch",
+    "pl": "Inna rewizja. Sprawdź projekt przed zapisem.",
+    "en": "Revision mismatch. Check the project before writing."
+  },
+  {
+    "key": "probe.access",
+    "pl": "Sprawdź logowanie i dostęp do odczytu.",
+    "en": "Check sign-in and read access."
+  },
+  {
+    "key": "probe.offline",
+    "pl": "Brak odpowiedzi diagnostycznej.",
+    "en": "No diagnostic response."
+  },
+  {
+    "key": "probe.rate",
+    "pl": "Przekroczono limit. Spróbuj później.",
+    "en": "Rate limit reached. Retry later."
+  },
+  {
+    "key": "probe.invalid",
+    "pl": "Podaj 40 znaków szesnastkowych.",
+    "en": "Enter 40 hexadecimal characters."
   }
 ]
