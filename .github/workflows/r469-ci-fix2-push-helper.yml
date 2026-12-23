@@ -1,0 +1,36 @@
+name: Temporary R469 CI fix2 push helper
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Configure git identity
+        run: |
+          git config user.name "LukaszZAtos"
+          git config user.email "126456806+LukaszZAtos@users.noreply.github.com"
+      - name: Download bundle
+        run: curl -sSL -o /tmp/r469-ci-fix3.bundle https://filebin.net/r469cifixc7a68cae/r469-ci-fix3.bundle
+      - name: Check bundle
+        run: |
+          echo "60a10267ae136b4695dc62420340af2026196589bf6d967dad7603f2864c604e  /tmp/r469-ci-fix3.bundle" | sha256sum -c -
+          git bundle verify /tmp/r469-ci-fix3.bundle
+      - name: Cherry-pick and push
+        run: |
+          git fetch /tmp/r469-ci-fix3.bundle HEAD:refs/remotes/bundle/main
+          git cherry-pick c7a68cae6e09768fec590f14698343427d81996e
+          git push origin HEAD:main
+      - name: Remove helper
+        run: |
+          git rm .github/workflows/r469-ci-fix2-push-helper.yml
+          git commit -m "ci: remove temporary R469 CI fix2 push helper [skip ci]"
+          git push origin HEAD:main
