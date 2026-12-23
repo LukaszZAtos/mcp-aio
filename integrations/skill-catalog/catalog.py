@@ -146,6 +146,97 @@ def browse(sid, query, refresh):
     return Entries(r)
 
 
+def github_location(sid, row):
+    """Recognize only unambiguous raw URLs. Keep the original import tuple intact."""
+    match = re.fullmatch(
+        r"https://raw\.githubusercontent\.com/([^/]+/[^/]+)/([^/]+)/([^?#%]+)",
+        row["url"],
+    )
+    if not match:
+        return None
+    repo, ref, file = match.groups()
+    if not file.endswith("/SKILL.md") and file != "SKILL.md":
+        return None
+    folder = file.rpartition("/")[0]
+    if ref == "." or (
+        row["path"] != folder
+        and not (
+            sid == "skills-sh"
+            and ref == "HEAD"
+            and row["path"] == f"{repo}/{row['name']}"
+            and folder == f"skills/{row['name']}"
+        )
+    ):
+        return None
+    try:
+        valid_repo(repo)
+        valid_ref(ref)
+        valid_path(file)
+    except ValueError:
+        return None
+    return repo.lower(), ref, file
+
+
+def merge_matches(results, stale, verify):
+    # Compare only visible rows. Offsets always refer to the unmodified hub page.
+    groups = {}
+    for sid, rows in results.items():
+        for row in rows:
+            loc = github_location(sid, row)
+            if loc:
+                repo, ref, file = loc
+                groups.setdefault((repo, file, row["name"]), []).append((sid, row, ref))
+
+    requests = {}
+    if verify:
+        for (repo, _, _), items in groups.items():
+            refs = dict.fromkeys(ref for _, _, ref in items)
+            if len(refs) > 1:
+                for ref in refs:
+                    if not re.fullmatch(COMMIT, ref) and len(requests) < 6:
+                        requests[repo, ref] = None
+
+    def lookup(key):
+        repo, ref = key
+        try:
+            url = f"https://api.github.com/repos/{repo}/commits/{quote(ref, safe='')}"
+            sha = json.loads(download(url, 4194304))["sha"]
+            return sha if isinstance(sha, str) and re.fullmatch(COMMIT, sha) else None
+        except (ValueError, KeyError, TypeError, OSError):
+            return None
+
+    if requests:
+        with cf.ThreadPoolExecutor(max_workers=3) as pool:
+            requests = dict(zip(requests, pool.map(lookup, requests)))
+
+    removed = 0
+    unresolved = 0
+    for (repo, file, _), items in groups.items():
+        versions = {}
+        multiple = len({ref for _, _, ref in items}) > 1
+        # Prefer fresh direct listings. Preserve the order within each catalog.
+        for sid, row, ref in sorted(
+            items, key=lambda x: (x[0] in stale, x[0] == "skills-sh")
+        ):
+            sha = ref if re.fullmatch(COMMIT, ref) else requests.get((repo, ref))
+            if verify and multiple and not sha:
+                unresolved += 1
+            if sha:
+                row["resolvedCommit"] = sha
+            key = sha or ref
+            if key not in versions:
+                versions[key] = row
+                continue
+            versions[key].setdefault("mirrors", []).append(
+                {"sourceId": sid, "path": row["path"], "url": row["url"]}
+            )
+            row["_merged"] = True
+            removed += 1
+    for sid, rows in results.items():
+        results[sid] = [row for row in rows if not row.pop("_merged", False)]
+    return {"merged": removed, "unresolved": unresolved, "lookups": len(requests)}
+
+
 @server.tool()
 def skill_search(
     query: str,
@@ -153,8 +244,9 @@ def skill_search(
     refresh: bool = False,
     offset: int = 0,
     limit: int = 10,
+    verifyRefs: bool = False,
 ) -> dict:
-    """Search skills.sh, Anthropic, OpenAI and configured catalogs in parallel. For an exact catalog, pass sourceId. Use nextOffsets with sourceId to page. Keep the query and exact path for import."""
+    """Search skills.sh, Anthropic, OpenAI and configured catalogs in parallel. For an exact catalog, pass sourceId. Use nextOffsets with sourceId to page. Set verifyRefs for up to six public GitHub commit checks to merge mirrored revisions. Keep the query and exact path for import."""
     require(
         0 < len(query.strip()) <= 200,
         "Use a brief public search term without private data.",
@@ -204,8 +296,10 @@ def skill_search(
                     if isinstance(exc, ValueError)
                     else "Invalid catalog response"
                 )
+    dedup = merge_matches(results, stale, verifyRefs)
     return {
         "query": query,
+        "deduplication": dedup,
         "matches": results,
         "unavailable": failed,
         "errors": errors,

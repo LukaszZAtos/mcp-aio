@@ -45,6 +45,14 @@ Provision `catalog.key` from your secret manager as a private regular file (0600
 | `profile_policy` | This profile uses its own policy outside the progressive gate. |
 | `unknown` | The header is absent, unrecognized or inconsistent between pages. |
 
+## Mirrored search results
+
+Within one page, `skill_search` groups matching GitHub entries by repository, exact folder, skill name and ref. Pass `verifyRefs=true` to compare different refs such as HEAD and main using at most six public GitHub commit requests. Only matching full commit IDs merge across refs. The query stays out of these requests. Unknown URLs, ambiguous paths and unresolved revisions stay separate. This comparison checks source identity, not file contents or publisher trust.
+
+The preferred row uses a fresh catalog when possible, then a direct listing. Its `mirrors` preserve the other source IDs, import paths and URLs. Use the preferred row’s original source ID, name and path for import. For a pinned review use `resolvedCommit` with `skill_bundle`. A later import from a moving ref may differ.
+
+`deduplication` reports merged rows, unresolved rows during verification and GitHub lookups. `returnedByHub` and `nextOffsets` describe the original catalog pages, including pages whose visible matches were all grouped under another source.
+
 ## Use the tools
 
 Call `connection_check()` to list advertised catalog capabilities and missing tools. Pass both `workspace` (absolute server path) and `revision` (40 hex characters) to check a project. Require `project=match` before relying on that revision. Catalog credentials alone usually lack project access. The check never executes a host command or proves write access.

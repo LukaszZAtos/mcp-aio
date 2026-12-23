@@ -274,3 +274,82 @@ class TestSourceIdentity(unittest.TestCase):
             with self.assertRaises(ValueError):
                 c.skill_import("same", "one", "exact", "one")
             request.assert_called_once_with("skill_read", name="one")
+
+
+class CatalogMirrors(unittest.TestCase):
+    @staticmethod
+    def entry(ref="main", repo="example/demo", path="skills/pdf"):
+        return {
+            "name": "pdf",
+            "path": path,
+            "url": f"https://raw.githubusercontent.com/{repo}/{ref}/{path}/SKILL.md",
+        }
+
+    def test_exact_identity_only(self):
+        rows = {
+            "first": [self.entry()],
+            "second": [
+                self.entry(repo="Example/Demo"),
+                self.entry(repo="other/demo"),
+                self.entry(path="skills/PDF"),
+                self.entry(ref="v2"),
+                dict(self.entry(), path="different"),
+                dict(self.entry(), url=""),
+            ],
+        }
+        with patch.object(c, "download") as download:
+            stats = c.merge_matches(rows, [], False)
+            download.assert_not_called()
+        self.assertEqual(stats["merged"], 1)
+        self.assertEqual(len(rows["second"]), 5)
+        self.assertEqual(rows["first"][0]["mirrors"][0]["sourceId"], "second")
+
+    def test_resolved_mirror_preserves_selection_and_pagination(self):
+        def browse(sid, query, refresh):
+            first = (
+                dict(self.entry("HEAD"), path="example/demo/pdf")
+                if sid == "skills-sh"
+                else self.entry()
+            )
+            return [first, self.entry("v2")]
+
+        with (
+            patch.object(
+                c, "sources", return_value=[{"id": "skills-sh"}, {"id": "direct"}]
+            ),
+            patch.object(c, "browse", side_effect=browse),
+            patch.object(c, "download", return_value=json.dumps({"sha": SHA})),
+        ):
+            result = c.skill_search("pdf", limit=1, verifyRefs=True)
+        self.assertEqual(result["matches"]["skills-sh"], [])
+        match = result["matches"]["direct"][0]
+        self.assertEqual(match["path"], "skills/pdf")
+        self.assertEqual(match["resolvedCommit"], SHA)
+        self.assertEqual(match["mirrors"][0]["path"], "example/demo/pdf")
+        self.assertEqual(result["nextOffsets"], {"direct": 1, "skills-sh": 1})
+        self.assertEqual(result["returnedByHub"], {"direct": 2, "skills-sh": 2})
+
+    def test_different_revisions_and_outages(self):
+        for other in (
+            TimeoutError(),
+            b"invalid",
+            b'{"sha":"short"}',
+            json.dumps({"sha": "b" * 40}),
+        ):
+            rows = {"one": [self.entry(SHA)], "two": [self.entry("other")]}
+            with patch.object(c, "download", side_effect=[other]):
+                stats = c.merge_matches(rows, [], True)
+            self.assertEqual(stats["merged"], 0)
+            self.assertEqual(stats["unresolved"], int(not isinstance(other, str)))
+
+    def test_fresh_mirror_wins_and_requests_are_bounded(self):
+        rows = {"old": [self.entry()], "new": [self.entry()]}
+        c.merge_matches(rows, ["old"], False)
+        self.assertEqual(rows["old"], [])
+        self.assertEqual(rows["new"][0]["mirrors"][0]["sourceId"], "old")
+        rows = {"source": [self.entry(f"v{i}") for i in range(12)]}
+        with patch.object(c, "download", side_effect=TimeoutError()) as get:
+            stats = c.merge_matches(rows, [], True)
+        self.assertEqual(get.call_count, 6)
+        self.assertEqual(stats["unresolved"], 12)
+        self.assertEqual(len(rows["source"]), 12)
