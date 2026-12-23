@@ -328,14 +328,14 @@ export class TraceStore {
         if (this.pendingBatch === batch) this.pendingBatch = null
         await ensureDir(this.dir)
         const valid: TraceEvent[] = []
-        let failure: Error | undefined
+        let failure: unknown
         let line = ''
         for (const entry of batch) {
           try {
             line += JSON.stringify(entry) + '\n'
             valid.push(entry)
-          } catch {
-            failure = new Error('Trace event could not be serialized')
+          } catch (error) {
+            failure ??= error ?? new Error('Trace event could not be serialized')
           }
         }
         if (!valid.length) throw failure
