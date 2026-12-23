@@ -1,5 +1,5 @@
 /*
-  Real code-intelligence example data for the site, from the R472 tool run on
+  Real code-intelligence example data for the site, from the 1c4ac3da replay of R472 on
   this repository. The outputs are shortened excerpts of the real stdio MCP
   responses; "..." marks omitted fields. Values match
   console/docs/proof/r472-symbol-trace-code-impact.md and the source lines in
@@ -22,7 +22,7 @@ export const CODE_INTELLIGENCE_SYMBOL_OUTPUT = String.raw`{
   "symbol": "analyzeCodeHealth",
   "scope": "workspace",
   "path": "console/agent-env-mcp-server/src",
-  "filesScanned": 295,
+  "filesScanned": 298,
   "found": true,
   "counts": {
     "definitions": 1,
@@ -45,12 +45,12 @@ export const CODE_INTELLIGENCE_SYMBOL_OUTPUT = String.raw`{
     },
     {
       "file": "console/agent-env-mcp-server/src/tools/symbols.ts",
-      "line": 640,
+      "line": 643,
       "kind": "reference"
     }
   ],
   "partial": true,
-  "message": "Found 3 hit(s) for \"analyzeCodeHealth\" (1 definition, 1 import, 0 export, 1 reference) in 295 scanned file(s); result is partial.",
+  "message": "Found 3 hit(s) for \"analyzeCodeHealth\" (1 definition, 1 import, 0 export, 1 reference) in 298 scanned file(s); result is partial.",
   ...
 }`
 
@@ -67,7 +67,7 @@ export const CODE_INTELLIGENCE_IMPACT_OUTPUT = String.raw`{
       "kind": "function"
     }
   ],
-  "filesScanned": 414,
+  "filesScanned": 417,
   "hits": [
     {
       "file": "console/agent-env-mcp-server/src/tools/symbols.ts",
@@ -76,7 +76,7 @@ export const CODE_INTELLIGENCE_IMPACT_OUTPUT = String.raw`{
       "dependentSymbols": [
         {
           "name": "registerSymbolTools",
-          "line": 326,
+          "line": 329,
           "kind": "function"
         }
       ],

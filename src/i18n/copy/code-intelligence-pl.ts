@@ -10,7 +10,7 @@ export const codeIntelligencePl: CodeIntelligenceCopy = {
   inputLabel: 'Wej\u015bcie',
   symbolAsk: 'Gdzie symbol jest zdefiniowany, zaimportowany i wywo\u0142any? Zwraca plik, lini\u0119 i rodzaj ka\u017cdego trafienia.',
   impactAsk: 'Kt\u00f3re pliki zale\u017c\u0105 od symbolu lub zmienionego pliku? Zwraca ranking z powodem dla ka\u017cdego trafienia.',
-  symbolSummary: 'Definicja w code-health.ts:417, import w symbols.ts:10 i wywo\u0142anie w symbols.ts:640. Wynik jest cz\u0119\u015bciowy.',
+  symbolSummary: 'Definicja w code-health.ts:417, import w symbols.ts:10 i wywo\u0142anie w symbols.ts:643. Wynik jest cz\u0119\u015bciowy.',
   impactSummary: 'symbols.ts jest pierwszy: pow\u00f3d direct_import, punktacja 50, zale\u017cny symbol registerSymbolTools. Wynik jest cz\u0119\u015bciowy.',
   copyAria: (tool) => `Kopiuj przyk\u0142adow\u0105 odpowied\u017a ${tool}`,
   outputAria: (tool) => `Przyk\u0142adowa odpowied\u017a ${tool}`,

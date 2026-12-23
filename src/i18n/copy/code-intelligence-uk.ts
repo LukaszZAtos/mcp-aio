@@ -10,7 +10,7 @@ export const codeIntelligenceUk: CodeIntelligenceCopy = {
   inputLabel: 'Вхід',
   symbolAsk: 'Де символ визначено, імпортовано й викликано? Повертає файл, рядок і вид для кожного збігу.',
   impactAsk: 'Які файли залежать від символу або зміненого файлу? Повертає рейтинг із причиною для кожного збігу.',
-  symbolSummary: 'Визначення в code-health.ts:417, імпорт у symbols.ts:10 і виклик у symbols.ts:640. Результат частковий.',
+  symbolSummary: 'Визначення в code-health.ts:417, імпорт у symbols.ts:10 і виклик у symbols.ts:643. Результат частковий.',
   impactSummary: 'symbols.ts на першому місці: причина direct_import, бал 50, залежний символ registerSymbolTools. Результат частковий.',
   copyAria: (tool) => `Копіювати приклад відповіді ${tool}`,
   outputAria: (tool) => `Приклад відповіді ${tool}`,
