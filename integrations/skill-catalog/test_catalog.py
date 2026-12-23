@@ -249,6 +249,53 @@ class TestHub(unittest.TestCase):
             parse_response(b'{"id":2,"result":{}}', 1)
 
 
+class TestRepository(unittest.TestCase):
+    def test_browse(self):
+        reply = {"repo": "r", "commit": "c", "count": 1, "entries": [{"name": "one"}]}
+        with patch.object(c, "checked", return_value=reply) as send:
+            found = c.repo_browse("https://codeberg.org/a/b", " pdf ", "main", "skills")
+            self.assertEqual(found["skills"][0]["name"], "one")
+            send.assert_called_once_with(
+                "skill_browse",
+                repo="https://codeberg.org/a/b",
+                ref="main",
+                path="skills",
+                query="pdf",
+            )
+
+    def test_import_never_overwrites(self):
+        reply = {"installed": [], "unchanged": [], "skipped": [{"name": "one"}]}
+        with patch.object(c, "checked", return_value=reply) as send:
+            self.assertEqual(c.repo_import("a/b", "one")["skipped"][0]["name"], "one")
+            send.assert_called_with(
+                "skill_import", repo="a/b", overwrite=False, name="one"
+            )
+            c.repo_import("a/b", all=True)
+            send.assert_called_with("skill_import", repo="a/b", overwrite=False, all=True)
+
+    def test_refuses_unsafe_input(self):
+        with patch.object(c, "checked") as send:
+            for repo in (
+                "http://example.com/a/b",
+                "https://user:pw@example.com/a/b",
+                "https://example.com/a/b?token=x",
+                "file:///etc",
+                "a/..",
+                "--upload-pack=x",
+            ):
+                with self.assertRaises(ValueError):
+                    c.repo_browse(repo)
+            for args in ({}, {"name": "one", "all": True}, {"name": "x", "path": "../a"}):
+                with self.assertRaises(ValueError):
+                    c.repo_import("a/b", **args)
+            send.assert_not_called()
+
+    def test_missing_receipt(self):
+        with patch.object(c, "checked", return_value={}):
+            with self.assertRaises(ValueError):
+                c.repo_import("a/b", "one")
+
+
 class TestSourceIdentity(unittest.TestCase):
     def test_different_publisher(self):
         with (

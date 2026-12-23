@@ -9,7 +9,7 @@ import shutil
 import stat
 import tempfile
 from urllib.error import HTTPError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from mcp.server.fastmcp import FastMCP
 
@@ -369,6 +369,89 @@ def skill_import(sourceId: str, name: str, path: str, query: str) -> dict:
         "sourceId": sourceId,
         "path": path,
         "status": "imported for review",
+    }
+
+
+def repo_args(repository, ref, path):
+    if "://" in repository:
+        try:
+            url = urlsplit(repository)
+            valid = (
+                url.scheme == "https"
+                and bool(url.hostname)
+                and url.username is None
+                and url.password is None
+                and not url.query
+                and not url.fragment
+            )
+        except ValueError:
+            valid = False
+        require(
+            valid and len(repository) <= 400 and repository.isprintable(),
+            "Expected a public HTTPS repository URL without credentials or query.",
+        )
+    else:
+        valid_repo(repository)
+    args = {"repo": repository}
+    if ref:
+        valid_ref(ref)
+        args["ref"] = ref
+    if path:
+        valid_path(path)
+        args["path"] = path
+    return args
+
+
+@server.tool()
+def repo_browse(
+    repository: str, query: str = "", ref: str = "", path: str = ""
+) -> dict:
+    """List the skills in any public Git repository through the hub. Pass GitHub owner/repository or an HTTPS repository URL. Nothing is installed or registered."""
+    require(len(query) <= 200, "Use a brief search term.")
+    args = repo_args(repository, ref, path)
+    if query.strip():
+        args["query"] = query.strip()
+    result = checked("skill_browse", **args)
+    require(
+        isinstance(result.get("entries"), list),
+        "Listing too large. Narrow it with query or path.",
+    )
+    return {
+        "repository": result.get("repo"),
+        "commit": result.get("commit"),
+        "count": result.get("count"),
+        "skills": [
+            {k: str(x.get(k) or "")[:512] for k in ("name", "path", "description")}
+            for x in result["entries"]
+        ],
+    }
+
+
+@server.tool()
+def repo_import(
+    repository: str,
+    name: str = "",
+    ref: str = "",
+    path: str = "",
+    all: bool = False,
+) -> dict:
+    """Import whole skill folders from any public Git repository into the shared MCP-AIO SkillStore. Pass one exact name from repo_browse, or all=true for every skill. Never overwrites. Review warnings before use."""
+    require(
+        bool(name.strip()) != all and len(name) <= 120,
+        "Pass either one skill name or all=true.",
+    )
+    args = repo_args(repository, ref, path) | {"overwrite": False}
+    args |= {"all": True} if all else {"name": name.strip()}
+    result = checked("skill_import", **args)
+    if not isinstance(result.get("installed"), list):
+        require(
+            result.get("spilledToArtifact") or result.get("trimmed"),
+            "Import did not return a receipt.",
+        )
+        return {"status": "Large import. Check the skills with skill_read."}
+    return {
+        k: result.get(k)
+        for k in ("repo", "commit", "installed", "unchanged", "skipped")
     }
 
 
