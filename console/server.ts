@@ -33,6 +33,7 @@ import { validateWorkspaceLinks } from './agent-env-mcp-server/src/lib/workspace
 import { auditWorkspaceEnvKeys } from './agent-env-mcp-server/src/lib/env-audit.js'
 import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-metrics.js'
 import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-audit.js'
+import { auditWorkspaceLicenses } from './agent-env-mcp-server/src/lib/license-audit.js'
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
@@ -9100,6 +9101,16 @@ export async function createMcpAioApp(
     }
   })
 
+  app.get('/api/code/licenses', requireScope('traces:read'), async (req, res) => {
+    const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
+    try {
+      const result = await auditWorkspaceLicenses(stores.config, { path: pathParam })
+      sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/licenses'))
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
   app.get('/api/code/dep-audit', requireScope('traces:read'), async (req, res) => {
     const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
     const rawLimit = Number.parseInt(String(req.query.limit ?? '20'), 10)
@@ -9208,6 +9219,18 @@ export async function createMcpAioApp(
     const maxCommits = Number.isFinite(rawCommits) ? rawCommits : 100
     const result = await stores.git.insights({ maxCommits })
     sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'git/insights'))
+  })
+
+  app.get('/api/git/release-notes', requireScope('traces:read'), async (req, res) => {
+    const since = typeof req.query.since === 'string' ? req.query.since.trim() : undefined
+    const rawCommits = Number.parseInt(String(req.query.commits ?? '100'), 10)
+    const maxCommits = Number.isFinite(rawCommits) ? rawCommits : 100
+    try {
+      const result = await stores.git.releaseNotes({ since, maxCommits })
+      sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'git/release-notes'))
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
   })
 
   app.get('/api/web/intel', requireScope('traces:read'), async (req, res) => {
