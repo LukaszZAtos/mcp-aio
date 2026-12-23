@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Hacker News (`hn:`), Stack Overflow (`so:`) and Wayback Machine (`wayback:`) connectors (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/tech-connectors.ts` (zero deps, SSRF-guarded `fetchGuarded`, automatic bounded `gunzipSync` decompression for gzipped APIs like Stack Exchange): `hn:top|new|ask|show|search/<q>|item/<id>` (HN Algolia API including nested comments), `so:<query>` (Stack Overflow API v2.3 with HTML entity decoding) and `wayback:<url>` (Internet Archive closest snapshot lookup). Dispatched through `research-feeds.ts` so both `web_fetch` (with `_untrustedContent`) and `GET /api/web/intel?target=...` support them with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/tech-connectors.test.ts`.
+
 ### Deterministic developer toolkit API (`/api/utils/ops`, `/api/utils/run`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/dev-toolkit.ts` (pure Node `node:crypto`, zero deps, zero subprocesses, zero `eval`) exposing 12 deterministic operations via authenticated `GET /api/utils/ops` and `POST /api/utils/run`: `hash` (SHA/MD5 + optional HMAC without echoing keys), `uuid`, `jwt_decode` (Base64URL header/payload decoding without echoing raw tokens/signatures), `cron_explain` (5-field UTC next-runs), `regex_test`, `base64_encode`/`base64_decode`, `url_encode`/`url_decode`, `json_query` (safe path traversal + `sort_keys`/`minify`), `text_diff` (bounded LCS unified diff) and `semver_compare`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/dev-toolkit.test.ts`.
