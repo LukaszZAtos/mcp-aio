@@ -69,7 +69,7 @@ Stan na 2026-12-18 (katalog `console/`):
   commicie.
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, 38 testów gate,
   verify:registry, verify:docs: 29 plików/170 linków, smoke: 557/557).
-- `npm run check:facts` — exit 0 (382 narzędzia, 52 grupy, 88 suit, 0.1.72).
+- `npm run check:facts` — exit 0 (382 narzędzia, 53 grupy, 88 suit, 0.1.72).
 
 Bez nowej suity (88), bez nowego narzędzia (378/52), bez nowej zależności,
 bez zmian progów i zestawów pomiarowych, bez `npm publish`, tagu i force push.

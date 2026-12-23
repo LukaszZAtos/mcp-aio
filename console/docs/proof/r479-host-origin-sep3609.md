@@ -2,7 +2,7 @@
 
 Date: 2026-12-23. Repository `mcp-aio`, branch `main`, console version
 `0.1.75`. No tool, group, profile, threshold, budget or version changed:
-392 tools in 52 groups, 88 suites, 20 hosts and 7 profiles stay the same.
+397 tools in 53 groups, 88 suites, 20 hosts and 7 profiles stay the same.
 
 ## 1. Research pass (read 2026-12-23)
 
@@ -52,8 +52,8 @@ Date: 2026-12-23. Repository `mcp-aio`, branch `main`, console version
 - `cd console && npm run security:scan` -> report refreshed; `high=0`.
 - `cd console && npm run verify:docs` (console) / repository docs checks ->
   result recorded in the round summary.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> facts match 0.1.75, 392
-  tools, 52 groups, 88 suites.
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> facts match 0.1.75, 397
+  tools, 53 groups, 88 suites.
 - `cd console && npm run verify:generated` -> 21/21 artifacts fresh.
 - `cd console && npm test` -> see the round summary for the full run.
 

@@ -119,7 +119,7 @@ localized titles and exit-code label).
   `src/hero.generated.json`: `capturedAt` `2026-12-21T15:30:06.867Z`, commit
   `496a0a27f15e217113f8128e63de2c40eda2da0a`, `consoleUiCommit`
   `752ee43272814cb3e3551838e86645a69652dc03`, version 0.1.75, 382 distinct
-  tools in 52 groups. The six `public/images/hero/console-overview-<lang>.png`
+  tools in 53 groups. The six `public/images/hero/console-overview-<lang>.png`
   bytes are unchanged (same SHA-256 values as before), and
   `node scripts/check-screenshots.mjs --check` passes.
 - Fresh section screenshots were taken from the production preview in real
@@ -157,7 +157,7 @@ pushed tree.
 | `cd console && npm run build` | exit 0 |
 | `cd console && npm run i18n:gate` | exit 0 (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0 |
-| root `npm run check:facts` | exit 0 (0.1.75, 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles) |
+| root `npm run check:facts` | exit 0 (0.1.75, 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles) |
 | `cd console && npm run verify:generated` | exit 0; 14/14 artifacts fresh |
 | `cd console && npm run security:scan` | exit 0; high=0 medium=113 files=391 packages=394 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
 | `git diff --check` | exit 0 |

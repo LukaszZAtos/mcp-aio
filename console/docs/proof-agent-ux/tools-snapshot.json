@@ -2910,7 +2910,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "cd095e14032e9ffdb4376c8278f28ec0d47637223cf7f55040caf93a436d6eeb",
+      "hash": "12248e381461d455e05768aa851feecfb59e108c53322a359d8abd61a7339423",
       "tools": [
         {
           "name": "artifact_delete",
@@ -3223,6 +3223,13 @@
                 "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 3,
+                "type": "string"
+              },
+              "projectId": {
+                "description": "Project id for action \"pack\". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
                 "type": "string"
               },
               "query": {
@@ -14362,7 +14369,7 @@
     },
     "research": {
       "count": 181,
-      "hash": "8ddf83ce5ca2497c37505708aa0648b06e2af37c7e8a1dae504c045431aaa645",
+      "hash": "d429a6f4b1a9d10fa79f098a8b507f5a678775751b9100ff5cad838d0cfeeecd",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -18348,6 +18355,13 @@
                 "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 3,
+                "type": "string"
+              },
+              "projectId": {
+                "description": "Project id for action \"pack\". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
                 "type": "string"
               },
               "query": {
@@ -27477,7 +27491,7 @@
     },
     "ops": {
       "count": 229,
-      "hash": "ae7c4fb30a548cb972a474c71bf60b03c54cb309cd4beedbfaaf2dc7b9395aec",
+      "hash": "b352d88dda6566e0fc69237de40cdc89428d2496ff904855e848a6402d925648",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -32221,6 +32235,13 @@
                 "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 3,
+                "type": "string"
+              },
+              "projectId": {
+                "description": "Project id for action \"pack\". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
                 "type": "string"
               },
               "query": {
@@ -43900,8 +43921,8 @@
       ]
     },
     "full": {
-      "count": 392,
-      "hash": "0b5738d6fcc86a1ab3b0e7cf29d61515c6cfdded0fa96ce3014592a0d833120c",
+      "count": 397,
+      "hash": "11a51a485843b85ff61a532c7bc80561148ad2332389e43f9448e88b16661f65",
       "tools": [
         {
           "name": "agent_activity",
@@ -44943,6 +44964,7 @@
                         "environment",
                         "discovery",
                         "memory",
+                        "instincts",
                         "skills",
                         "evolution",
                         "graph",
@@ -47991,6 +48013,7 @@
                         "environment",
                         "discovery",
                         "memory",
+                        "instincts",
                         "skills",
                         "evolution",
                         "graph",
@@ -51642,6 +51665,13 @@
                 "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 3,
+                "type": "string"
+              },
+              "projectId": {
+                "description": "Project id for action \"pack\". When instincts are enabled and this project is opted in, promoted instincts are added as cited candidates; candidates and disabled projects add nothing. Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
                 "type": "string"
               },
               "query": {
@@ -57846,6 +57876,286 @@
             "destructiveHint": false,
             "idempotentHint": false,
             "openWorldHint": true,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "instinct_delete",
+          "title": "Delete a project-scoped instinct",
+          "description": "Permanently remove one. When to use: remove state; not other tasks (use instinct_list). Returns: target and status. Side effects: destructive write. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "pattern": "^inst_[a-f0-9]{16}$",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "Opaque project identifier (letters, digits, dot, underscore, hyphen; up to 64 characters). Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "projectId",
+              "id"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "instinct_list",
+          "title": "List project-scoped instincts",
+          "description": "List instincts for one. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "projectId": {
+                "description": "Opaque project identifier (letters, digits, dot, underscore, hyphen; up to 64 characters). Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "projectId"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "instinct_review",
+          "title": "Review instinct candidates and promotion evidence",
+          "description": "Review all instincts. When to use: read data; not other tasks (use instinct_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "Optional instinct id for one detailed promotion review.",
+                "pattern": "^inst_[a-f0-9]{16}$",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "Opaque project identifier (letters, digits, dot, underscore, hyphen; up to 64 characters). Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "projectId"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "hash"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "instinct_save",
+          "title": "Save a project-scoped instinct candidate with evidence",
+          "description": "Save or update a small. When to use: modify state; not other tasks (use instinct_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "description": "What the agent should do differently; at most 500 characters. Minimum length: 1. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "evidence": {
+                "additionalProperties": false,
+                "description": "Counts from completed runs. The server computes confidence and status from these counts.",
+                "properties": {
+                  "failures": {
+                    "description": "Completed runs that failed. Minimum value: 0. Maximum value: 1000000.",
+                    "maximum": 1000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "successes": {
+                    "description": "Completed runs that succeeded. Minimum value: 0. Maximum value: 1000000.",
+                    "maximum": 1000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "successes",
+                  "failures"
+                ],
+                "type": "object"
+              },
+              "id": {
+                "description": "Existing instinct id to update.",
+                "pattern": "^inst_[a-f0-9]{16}$",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "Opaque project identifier (letters, digits, dot, underscore, hyphen; up to 64 characters). Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                "type": "string"
+              },
+              "source": {
+                "default": "manual",
+                "description": "Origin of the lesson: session, eval or manual.",
+                "enum": [
+                  "session",
+                  "eval",
+                  "manual"
+                ],
+                "type": "string"
+              },
+              "trigger": {
+                "description": "When the instinct should fire; at most 200 characters. Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "projectId",
+              "trigger",
+              "action"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "instinct_toggle",
+          "title": "Enable or disable instincts for one project",
+          "description": "Record explicit user. When to use: modify state; not other tasks (use instinct_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "description": "true to opt in after explicit user consent; false to disable.",
+                "type": "boolean"
+              },
+              "projectId": {
+                "description": "Opaque project identifier (letters, digits, dot, underscore, hyphen; up to 64 characters). Minimum length: 1. Maximum length: 64.",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "projectId",
+              "enabled"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
             "readOnlyHint": false
           }
         },

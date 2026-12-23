@@ -263,6 +263,7 @@ export const fr: Copy = {
       { id: 'artifacts', name: 'Artefacts' },
       { id: 'discovery', name: 'Découverte' },
       { id: 'feedback', name: 'Retours' },
+      { id: 'instincts', name: 'Instincts de projet' },
     ],
   },
   diagrams: {

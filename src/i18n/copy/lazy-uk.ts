@@ -1014,6 +1014,7 @@ export const lazyUk: LazyCopy = {
       sourcesTitle: 'Що він збирає',
       sourcesNote: 'Усі вхідні дані — локальні сховища робочого простору під AGENT_ENV_HOME; мережевих викликів немає. Кожен кандидат зберігає тип і посилання джерела як цитату.',
       sourceNames: {
+        instinct: 'Інстинкти проєкту',
         prompt_history: 'Історія промптів',
         handover: 'Handover-и',
         handoff_capsule: 'Капсули передачі',

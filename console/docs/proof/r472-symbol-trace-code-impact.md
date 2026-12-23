@@ -10,7 +10,7 @@ publish, tag or deploy.
 **Existing names, reshaped contract.** T174 (`symbol_trace` and `code_impact`)
 had already landed in R449 with call-graph and diff-mapping behavior. This
 round keeps the two existing tool names and has no new tool, so the surface
-count stays **392 tools in 52 groups**, 7 profiles, 20 hosts and **88 suites**.
+count stays **397 tools in 53 groups**, 7 profiles, 20 hosts and **88 suites**.
 Both tools live in the existing `files` group (`code-intelligence` capability);
 the repository has no separate `code` group. They remain excluded from the
 40-tool `coding` and 5-tool `gateway` profiles. All generated files are
@@ -171,7 +171,7 @@ low-confidence hits are asserted in the same section.
 | TypeScript | `cd console && npx tsc --noEmit` | exit 0 |
 | Lint | `cd console && npm run lint` | exit 0 |
 | Docs | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; every link/anchor/number matches |
-| Facts | `MCP_AIO_DIR=. bun run check:facts` | exit 0; 392 tools in 52 groups, 20 hosts, 88 suites, 7 profiles, 0.1.75 |
+| Facts | `MCP_AIO_DIR=. bun run check:facts` | exit 0; 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles, 0.1.75 |
 | Generated | `cd console && npm run verify:generated` | exit 0; 19/19 artifacts fresh |
 | Security | `cd console && npm run security:scan` | exit 0; `high=0`, `poisoningBlocking=0`, `poisoningExempted=3`, `surfacePin=match`, `surfaceManifest=match` |
 | Task cost | `cd console && npm run eval:task-cost` | exit 0; 15/15 checks pass |
@@ -214,7 +214,7 @@ PASS verify:generated: 19/19 artifacts fresh
 
 ```text
 $ MCP_AIO_DIR=. bun run check:facts
-facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)
+facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)
 ```
 
 ```text

@@ -1014,6 +1014,7 @@ export const lazyPl: LazyCopy = {
       sourcesTitle: 'Co zbiera',
       sourcesNote: 'Wszystkie dane pochodzą z lokalnych magazynów obszaru roboczego pod AGENT_ENV_HOME; brak połączeń sieciowych. Każdy kandydat zachowuje typ i referencję źródła jako cytat.',
       sourceNames: {
+        instinct: 'Instynkty projektu',
         prompt_history: 'Historia promptów',
         handover: 'Handovery',
         handoff_capsule: 'Kapsuły przekazania',

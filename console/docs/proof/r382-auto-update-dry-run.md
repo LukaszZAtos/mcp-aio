@@ -6,7 +6,7 @@ onto `57a4cd0b` (which keeps upstream's retry of transient npm install errors),
 then fast-forwarded to `ef8c93d9`. The full `npm test` passed on `57a4cd0b`;
 after the final rebase the affected upstream tests (`execution-security`,
 `site-start-data`, `token-budget`) and all local gates were rerun and passed.
-**Version:** console `0.1.73` (unchanged), 392 tools in 52 groups, 88 suites,
+**Version:** console `0.1.73` (unchanged), 397 tools in 53 groups, 88 suites,
 6 languages. No publish, tag, force push, tool or threshold change.
 
 ## Current path before this round
@@ -191,7 +191,7 @@ trace. `pendingSha` is `null` at the end.
 | `cd console && npm run i18n:gate` | pass, 0 gaps |
 | `cd console && npm run security:scan` | pass, high=0, fresh report |
 | `cd console && npm run verify:generated` | pass, 7/7 fresh |
-| `npm run check:facts` (repo root) | pass, 0.1.73 / 392 tools / 52 groups / 88 suites |
+| `npm run check:facts` (repo root) | pass, 0.1.73 / 397 tools / 53 groups / 88 suites |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass; initial run before this proof file existed failed only on the three missing-proof links |
 | `cd console && npm test` | pass, exit 0, all 88 suites (after rebase onto `57a4cd0b`) |
 | CI check-runs on the pushed commit | reported in the final message after push |

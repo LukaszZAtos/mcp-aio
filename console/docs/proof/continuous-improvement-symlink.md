@@ -1,7 +1,7 @@
 # Frozen-set verification refuses workspace symlinks — proof
 
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, based on `28775927`.
-Version stays `0.1.75`; tools stay 392 in 52 groups, 88 suites stay 88, no
+Version stays `0.1.75`; tools stay 392 in 53 groups, 88 suites stay 88, no
 profile, dependency or tool-surface change.
 
 ## 1. Bug proved before the fix
@@ -54,7 +54,7 @@ continuous-improvement.test.ts: failed AssertionError [ERR_ASSERTION]: a workspa
 - `node scripts/build-id.mjs --write` — refreshed if needed;
   `npx tsx scripts/verify-generated.mts` — 18/18 fresh.
 - `agent-env-mcp-server`: `npm run verify:docs` — PASS.
-- `bun run check:facts` — 0.1.75 with 392 tools, 88 suites.
+- `bun run check:facts` — 0.1.75 with 397 tools, 88 suites.
 
 ## 4. Limits
 

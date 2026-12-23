@@ -153,7 +153,7 @@ cheapest profile that fits the job:
 | `orchestrator` | Multi-step work across tasks and agents | 62 | 1 | 136716 | 34179 | 12454 |
 | `research` | Research: search, RAG, web and sources | 181 | 1 | 313794 | 78449 | 37709 |
 | `ops` | Operations, hosting and governance | 229 | 1 | 395768 | 98942 | 46740 |
-| `full` | Only when a host really needs everything | 392 | 1 | 691097 | 172775 | 79411 |
+| `full` | Only when a host really needs everything | 397 | 1 | 699637 | 174910 | 80388 |
 
 Measured 2026-12-22 from the real `/mcp` `tools/list` on every profile; token
 estimate is `ceil(jsonChars / 4)`. Reproduce from `console/` with

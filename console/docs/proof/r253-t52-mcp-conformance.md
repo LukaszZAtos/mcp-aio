@@ -55,5 +55,5 @@ document.
 - Helper run: exit 0; server suite runs completed with expected fixture failures
   and both authorization metadata runs passed.
 - `cd agent-env-mcp-server && npm run verify:docs`: pass.
-- `cd agent-env-mcp-server && npm run check:facts`: pass; 392 tools, 52 groups,
+- `cd agent-env-mcp-server && npm run check:facts`: pass; 397 tools, 53 groups,
   88 suites, 7 profiles, version 0.1.72 unchanged.

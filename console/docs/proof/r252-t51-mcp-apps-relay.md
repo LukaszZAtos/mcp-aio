@@ -1,6 +1,6 @@
 # R252 / T51 — MCP Apps relay, CSP and cross-origin regression tests
 
-Date: 2026-12-19. Version stays 0.1.72; 392 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 397 tools in 53 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No new tool, no version bump,
 no threshold, gate, ranking, limit, frozen-set or publish/tag/force-push change.
 D17 stays as chosen: the views remain read-only and no write action is added.
@@ -127,9 +127,9 @@ From `console/`:
 - `npm run lint` (`tsc --noEmit`) → exit 0.
 - `cd ../agent-env-mcp-server && npm run verify:docs` → exit 0, 29 files,
   171 links, 27 numbers, 88 documented tools for 88 registered, console
-  392 tools in 52 groups and 88 suites.
+  397 tools in 53 groups and 88 suites.
 - `npm run check:facts` in the repo root and `node scripts/check-facts.mjs`
-  in `console/` → exit 0, `facts match: 0.1.72 with 392 tools in 52 groups,
+  in `console/` → exit 0, `facts match: 0.1.72 with 397 tools in 53 groups,
   88 test suites, 7 client profiles (github main)`.
 - Root `npm run typecheck` → exit 0.
 

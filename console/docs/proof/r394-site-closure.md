@@ -123,8 +123,8 @@ both `/` (24) and `/r394-no-such-page` (24).
 - **Deferred sections:** after the first scroll all 29 home sections render,
   all `aria-busy` placeholders clear, and `#savings`, `#tools`,
   `#catalog-search`, `#inside` and the footer are present. The click-only
-  search panel opens in EN and loads 392 tools in 52 groups (12 initial
-  results, counter `392 tools in 52 groups`).
+  search panel opens in EN and loads 397 tools in 53 groups (12 initial
+  results, counter `397 tools in 53 groups`).
 - **Overflow:** document scroll width equals the viewport width in every
   case; maximum section scroll width is 0; **0** visible elements sit outside
   the viewport.
@@ -146,7 +146,7 @@ both `/` (24) and `/r394-no-such-page` (24).
   schemes were scanned as in R385/R390.
 
 Full-page axe found one pre-existing duplicate landmark name: `#tools` and
-`#tool-catalog` both exposed the region name `392 tools in 52 groups`.
+`#tool-catalog` both exposed the region name `397 tools in 53 groups`.
 `src/sections/Tools.tsx` now adds a screen-reader-only `— {copy.eyebrow}`
 suffix to the lazy Tools heading, so the two regions have unique names with
 no visible change. After that fix all 52 scans report 0 violations.
@@ -176,7 +176,7 @@ All three runs pass every current threshold; no run warnings.
 | --- | --- |
 | Root `npm run build` | PASS — `check-budget: within budget`; initial JS 90,002 B gzip; `index-DCy5PN5u.js` 87.9 kB main JS / 100.4 kB EN page |
 | Root `npm run typecheck` | PASS |
-| Root `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — 0.1.75, 392 tools / 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| Root `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — 0.1.75, 397 tools / 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | Root `node scripts/check-release-sync.mjs` | PASS — `Site release sync: PASS` (76 releases from CHANGELOG.md) |
 | `cd console && npm run lint` | PASS — `tsc --noEmit` |
 | `cd console && npm run i18n:gate` | PASS — 115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths |

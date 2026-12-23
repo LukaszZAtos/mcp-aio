@@ -259,6 +259,7 @@ export const en = {
       { id: 'artifacts', name: 'Artifacts' },
       { id: 'discovery', name: 'Discovery' },
       { id: 'feedback', name: 'Feedback' },
+      { id: 'instincts', name: 'Project instincts' },
     ],
   },
   diagrams: {

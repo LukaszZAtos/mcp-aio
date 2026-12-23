@@ -2,7 +2,7 @@
 
 Data: 2026-12-18. Zakres: `console/agent-env-mcp-server/src/lib/events-extension.ts`,
 `console/agent-env-mcp-server/src/store/webhooks.ts`,
-`console/tests/events-extension.test.ts`. Wersja 0.1.72, 382 narzędzia / 52 grupy /
+`console/tests/events-extension.test.ts`. Wersja 0.1.72, 382 narzędzia / 53 grupy /
 88 suit bez zmian, bez nowej zależności.
 
 ## Co zmieniono

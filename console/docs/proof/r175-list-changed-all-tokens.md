@@ -73,7 +73,7 @@ Stan na 2026-12-18 (katalog `console/`):
 - `npm run security:scan` — exit 0 (`high=0`).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, testy gate,
   verify:registry, verify:docs, smoke).
-- `npm run check:facts` (katalog główny repo) — exit 0 (382 narzędzia, 52 grupy,
+- `npm run check:facts` (katalog główny repo) — exit 0 (382 narzędzia, 53 grupy,
   88 suit, 0.1.72).
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0.
 

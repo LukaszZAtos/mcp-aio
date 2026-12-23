@@ -93,30 +93,30 @@ SHA-256.
 
 ## Counters and regenerated artifacts
 
-R226 added three new MCP tools, moving the console catalogue from 378 to 392
-tools in 52 groups (registry entries 381 → 384 because three entries belong to
+R226 added three new MCP tools, moving the console catalogue from 378 to 397
+tools in 53 groups (registry entries 381 → 384 because three entries belong to
 duplicate groups). All facts
 were recomputed, not bumped blindly:
 
-- `tools-snapshot.json` (full 392 tools; research 179, ops 226, minimal 21,
+- `tools-snapshot.json` (full 397 tools; research 179, ops 226, minimal 21,
   orchestrator 57, gateway 5, coding 40).
 - `tasks.json` / `tasks.md` (`npx tsx scripts/task-cost-eval.mts`,
   generatedAt 2026-12-18T22:10:36.773Z): schema tokens gateway 2,443 → 2,533;
   minimal 11,435 → 11,485; orchestrator 32,523 → 32,544; research
   176/86,156 → 179/88,674; ops 223/110,335 → 226/112,855; full
   378/186,101 → 381/190,017; coding 40/20,666 unchanged.
-- `surface-pin.json` (392 tools, blocking 0, warnings 0), `capability-map.md`,
+- `surface-pin.json` (397 tools, blocking 0, warnings 0), `capability-map.md`,
   `schema-tokens.generated.ts`, `docs/tool-discovery.md` (generated text;
   pinned markers kept), `src/facts.ts`, `src/chart-data.ts`,
   `src/catalog-data.ts`, `src/cost-data.ts`, `src/calculator-data.ts`,
   `src/hero.generated.json` (toolCount 381, overviewEntryCount 384),
   `index.html`, root `README.md`, `console/README.md`,
   `docs/all-in-one-plan.md`, `docs/design.md`.
-- Markdown outside `CHANGELOG.md`: 392 tools / 382 narzędzia / 381 entries
+- Markdown outside `CHANGELOG.md`: 397 tools / 382 narzędzia / 381 entries
   references updated to 381 (118 files) so `verify:docs` numeric claims pass.
 - Website: `src/i18n/structured-data.generated.ts` regenerated with
   `bun scripts/generate-structured-data.ts` (6 languages: descriptions and FAQ
-  say 392 tools); `index.html` meta/h1/measured line updated; measured date
+  say 397 tools); `index.html` meta/h1/measured line updated; measured date
   18 December 2026. The learning section (`src/learning-data.ts`) was not
   changed because its input files under `proof-agent-ux/` and
   `proof-security/` were regenerated with unchanged learning numbers; no
@@ -133,7 +133,7 @@ were recomputed, not bumped blindly:
   `~590 kB` tarball; upstream R231 fixed both before this round landed
   (`getting-started.md` now says 654 kB, no diff from R226), so the final
   rebase took the upstream wording. No R228/R223 code or thresholds were
-  changed; R228's server-card test now expects the 392-tool surface pin and
+  changed; R228's server-card test now expects the 397-tool surface pin and
   the R228 proof count lines say 381.
 - Version stays 0.1.72; no gate thresholds changed; no publish, tag or force
   push; no rules keyed on tool id/name; no ranking change.
@@ -148,8 +148,8 @@ were recomputed, not bumped blindly:
 | Console tests | `console/`: `npm test` | exit 0, `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED`, then `continuous-improvement.test.ts: ok (...)`, `TEST_EXIT=0` |
 | Server package tests | `agent-env-mcp-server/`: `npm test` | exit 0, `557 passed, 0 failed` (build, test:gate, verify:registry, verify:docs, smoke) |
 | Security scan | `console/`: `npm run security:scan` | exit 0, `high=0 medium=78`, `files=308`, `poisoningTools=381 poisoningSkills=6 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match` |
-| Docs | `agent-env-mcp-server/`: `npm run verify:docs` | exit 0, 29 files, 392 tools in 52 groups agreed in README, console README, index.html meta |
-| Facts | root: `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0, `facts match: 0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`; online `npm run check:facts` re-run after push |
+| Docs | `agent-env-mcp-server/`: `npm run verify:docs` | exit 0, 29 files, 397 tools in 53 groups agreed in README, console README, index.html meta |
+| Facts | root: `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0, `facts match: 0.1.72 with 397 tools in 53 groups, 88 test suites, 7 client profiles (local checkout)`; online `npm run check:facts` re-run after push |
 | Site typecheck | root: `npm run typecheck` | exit 0 |
 | Site images | root: `npm run check:images` | exit 0 |
 

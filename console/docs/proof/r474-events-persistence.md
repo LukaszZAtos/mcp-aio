@@ -5,7 +5,7 @@ Date: 2026-12-23. Repository: `mcp-aio`, branch `main`, console version
 
 Events stay off by default behind `AGENT_ENV_EVENTS_ENABLED=1`. This change
 adds no tool, group, profile, version bump, publish or tag; the surface stays
-392 tools in 52 groups and 88 suites. The JSON-RPC surface, `GET /mcp = 405`
+397 tools in 53 groups and 88 suites. The JSON-RPC surface, `GET /mcp = 405`
 and the existing transport behaviour are unchanged.
 
 ## 1. What changed
@@ -272,7 +272,7 @@ The directory mode was restored to `0755` after the run.
   - `cd console && npm run lint` (`tsc --noEmit`) → PASS.
   - `cd agent-env-mcp-server && npm run verify:docs` → PASS.
   - `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repository root →
-    `facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites,
+    `facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites,
     7 client profiles (local checkout)`.
   - `cd console && npm run verify:generated` → PASS, 19/19 artifacts fresh
     after refreshing `security:scan` and `src/build-id.ts`.

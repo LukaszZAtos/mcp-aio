@@ -8,7 +8,7 @@ repository and the product site facts. No code, tests, thresholds, version or
 
 - Version: `console/package.json` is `0.1.72`; root `README.md` badge and the
   site `src/facts.ts` state `0.1.72`; the standalone package stays `0.2.0`.
-- Counts: 392 tools in 52 groups, 88 suites, 7 profiles (`src/facts.ts`,
+- Counts: 397 tools in 53 groups, 88 suites, 7 profiles (`src/facts.ts`,
   `console/package.json`, `README.md`, `console/README.md`,
   `agent-env-mcp-server/README.md` 88 tools in 22 groups, `SETUP_HOSTS` 14).
 - Hosts: `SETUP_HOSTS` has 14 hosts (`claude-code`, `codex`, `cursor`, `vscode`,
@@ -39,7 +39,7 @@ repository and the product site facts. No code, tests, thresholds, version or
 | `console/README.md` (languages) | "Polish (the default), English, German and Spanish", four locale files, `PL/EN/DE/ES`, `pl-PL/en-GB/de-DE/es-ES`, "Suite 83", "all four languages", two proofs | six languages (`pl`, `en`, `de`, `es`, `uk`, `fr`), six locale files, six Intl tags, the i18n suite in `tests/self-improvement.test.ts`, "all six languages", link to `docs/proof-i18n/README.md` |
 | `console/README.md` (stdio sample) | `"AGENT_ENV_WORKSPACE"` | `"AGENT_ENV_WORKSPACE_DIR"` (matches `src/config.ts` and the host generator) |
 | `console/README.md` (overview heading and TOC) | "27 Operational Views" | "50 Console Views" (the sidebar `NAV_ITEMS` has 50 entries; the list keeps the 27 original modules) |
-| `console/README.md` (directory tree) | "27 sections, Light/Dark themes", the old tool-group count | "50 sections, eight colour themes", "52 groups" |
+| `console/README.md` (directory tree) | "27 sections, Light/Dark themes", the old tool-group count | "50 sections, eight colour themes", "53 groups" |
 | `console/README.md` (playbooks) | Polish titles (Pierwsze uruchomienie, Napraw test, Research z RAG, Audyt bezpieczeństwa/OWASP) | English titles from `playbooks.ts`: First run, Fix a failing test, Research with RAG, Deploy, Triage PR/issue, Security / OWASP audit |
 | `console/docs/doctor.md` | "The server name is `agent-env`", example `"agent-env": {`, unknown-host list with nine hosts | server name `mcp-aio`, example `"mcp-aio": {`, full list of all fourteen hosts in the actual order |
 | `console/docs/hosts/inspector.md` | heading "OAuth i DPoP (Inspector 2.19.0+)" | "OAuth and DPoP (Inspector 2.19.0+)" |

@@ -1,6 +1,6 @@
 # R141 proof — zero-config agent setup in `#start`
 
-Date: 2026-12-17. Version stays 0.1.72; 392 tools in 52 groups; 88 test suites.
+Date: 2026-12-17. Version stays 0.1.72; 397 tools in 53 groups; 88 test suites.
 Production: https://mcp-aio.freebuff.site (deployed 2026-12-17T19:29:44.835Z from
 commit `e9f23d6`, workflow cleanup `7eda8fc`).
 
@@ -48,7 +48,7 @@ no Polish diacritics.
 | Main JS | `100 kB gzip of 100 kB` (unchanged) |
 | EN page | `112.2 kB gzip of 120 kB` (unchanged) |
 | PL page | `126.7 kB gzip of 155 kB` (unchanged) |
-| `npm run check:facts` | pass, 0.1.72 with 392 tools in 52 groups, 88 test suites |
+| `npm run check:facts` | pass, 0.1.72 with 397 tools in 53 groups, 88 test suites |
 | `cd console && npx tsx tests/site-start-data.test.ts` | pass: R141 zero-config block, 3 documented command blocks, 6 languages, render, copy and keyboard checks |
 | `cd console && npm run lint && npm run i18n:gate` | pass, 96 allowlisted texts, 2 allowlisted paths |
 | `cd console && npm run security:scan` (after last rebase) | pass, high 0, medium 73, files 280, packages 394; `docs/proof-security/dependency-scan.md` regenerated and unchanged against HEAD |

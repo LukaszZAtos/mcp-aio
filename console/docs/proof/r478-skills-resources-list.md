@@ -2,7 +2,7 @@
 
 Date: 2026-12-23. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75`. No tool, group, profile, version, threshold or budget changed: the
-surface stays 392 tools in 52 groups, 88 test suites, 20 hosts and 7 profiles.
+surface stays 397 tools in 53 groups, 88 test suites, 20 hosts and 7 profiles.
 
 ## 1. Research pass (read 2026-12-23)
 
@@ -71,7 +71,7 @@ Repository gates:
   poisoningFindings=3 poisoningExempted=3 poisoningBlocking=0
   poisoningWarnings=0 surfacePin=match surfaceManifest=match` (report updated).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> `facts match: 0.1.75 with
-  392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`.
+  397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles`.
 - `cd console && npm run verify:generated` -> `PASS verify:generated: 21/21
   artifacts fresh` after the rebase onto `108b5454`, the hero capture and the
   build-id rewrite.

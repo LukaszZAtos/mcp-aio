@@ -1,7 +1,7 @@
 # R194 — właściciel w trace/run i filtr per token na trasach `traces:read`
 
 Data: 2026-12-18. Repo: `LukaszZAtos/mcp-aio`, `main`. Wersja 0.1.72,
-382 narzędzia w 52 grupach, 88 suit bez zmian; bez zmian bramek i progów, bez
+382 narzędzia w 53 grupach, 88 suit bez zmian; bez zmian bramek i progów, bez
 `npm publish`, tagów i force push.
 
 ## Problem
@@ -173,5 +173,5 @@ ponownie na końcowym drzewie:
   nadpisanie `PORT` nie zmienia kodu ani testów), 39/39 testów, 557/557 smoke,
   `verify:registry` i `verify:docs` OK.
 - katalog główny: `npm run check:facts` — exit 0 po odświeżeniu snapshotu
-  (0.1.72, 382 narzędzia / 52 grupy / 88 suit / 7 profili).
+  (0.1.72, 382 narzędzia / 53 grupy / 88 suit / 7 profili).
 - `agent-env-mcp-server`: `npm run verify:docs` — exit 0 (29 plików).

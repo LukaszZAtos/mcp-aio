@@ -3,9 +3,9 @@
   "source": "console/agent-env-mcp-server/src/tools/env.ts",
   "summarySource": "console/docs/proof-agent-ux/tools-snapshot.json",
   "counts": {
-    "tools": 392,
-    "groups": 52,
-    "entries": 395
+    "tools": 397,
+    "groups": 53,
+    "entries": 400
   },
   "groups": [
     {
@@ -60,6 +60,31 @@
         {
           "name": "memory_consolidate",
           "summary": "Report and consolidate duplicate memory notes"
+        }
+      ]
+    },
+    {
+      "id": "instincts",
+      "tools": [
+        {
+          "name": "instinct_save",
+          "summary": "Save a project-scoped instinct candidate with evidence"
+        },
+        {
+          "name": "instinct_list",
+          "summary": "List project-scoped instincts"
+        },
+        {
+          "name": "instinct_toggle",
+          "summary": "Enable or disable instincts for one project"
+        },
+        {
+          "name": "instinct_review",
+          "summary": "Review instinct candidates and promotion evidence"
+        },
+        {
+          "name": "instinct_delete",
+          "summary": "Delete a project-scoped instinct"
         }
       ]
     },

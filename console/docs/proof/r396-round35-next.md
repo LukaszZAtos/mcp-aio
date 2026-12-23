@@ -28,8 +28,8 @@
   and manifest match.
 - Gates PASS: `npm test` (88 suites, exit 0), targeted
   `transport-conformance.test.ts` (section 12b passed, exit 0), lint, build,
-  `verify:docs` (29 files, all links and numbers), `check:facts` (392 tools in
-  52 groups, 88 test suites, version unchanged at 0.1.74),
+  `verify:docs` (29 files, all links and numbers), `check:facts` (397 tools in
+  53 groups, 88 test suites, version unchanged at 0.1.74),
   `verify:generated` (9/9 fresh), `security:scan` (high=0 medium=111 files=373),
   `i18n:gate`, memory load (rssAfter100Mb=132.64, growth=4.21%, gc=15.38%),
   startup gate (coldStartMs=334.93, rssAfterStartMb=103.51,

@@ -3,7 +3,7 @@
 Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (measured by `check:facts`; not bumped). Round-37 follow-up to R417;
 no new task ID. No publish, tag or force push. No product, doctor, setup CLI or
-MCP tool code changed in the shipped change. 392 tools in 52 groups, 88 suites,
+MCP tool code changed in the shipped change. 397 tools in 53 groups, 88 suites,
 20 hosts, 7 profiles, setup defaults, budgets and every threshold stay
 unchanged; the baseline file `console/docs/proof-agent-ux/startup-baseline.json`
 (247.21 ms) is untouched.
@@ -198,8 +198,8 @@ Run on the final tree (temporary slowdown reverted; `memory.ts` has no diff):
 | --- | --- | --- |
 | Full test chain | `cd console && npm test` | exit 0 on the rebased final tree (`496a0a27` + this change); 88 suites unchanged, 0 `FAIL` / `not ok` lines, log ends `context-ci-hook.test.ts: ok` and `NPMTEST_RC:0` |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 392 tools in 52 groups |
-| Facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 392 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 397 tools in 53 groups |
+| Facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
 | Security scan | `cd console && npm run security:scan` | exit 0; high=0, medium=113, files=391, packages=394, `surfacePin=match`; refreshed `docs/proof-security/dependency-scan.md` |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; 13/13 artifacts fresh (upstream added `site-agent-skill`) |
 | Whitespace | `git diff --check` | exit 0 |
@@ -207,7 +207,7 @@ Run on the final tree (temporary slowdown reverted; `memory.ts` has no diff):
 | Benchmark smoke | `npx tsx scripts/bench-server.mts --runs=1 --calls=20 --no-write --json --report=/tmp/r417b-smoke.json` | exit 0; three latency processes, 45 merged trials at 50 clients |
 
 Thresholds, limits, baseline `startup-baseline.json` (247.21 ms), tool count (382
-in 52 groups), suite count (88), hosts (20), profiles (7), version 0.1.75,
+in 53 groups), suite count (88), hosts (20), profiles (7), version 0.1.75,
 budgets and workflow files are unchanged. No `npm publish`, tag or force push.
 
 ## 7. CI

@@ -1,6 +1,6 @@
 # R259 / T56 — cost-per-correct-answer fields in the real-model eval harness
 
-Date: 2026-12-19. Version stays 0.1.72 with 392 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72 with 397 tools in 53 groups, 88 test
 suites, 7 client profiles, 20 hosts and 6 languages. No tool, ranking, limit,
 threshold, site number or version change. The frozen 17-task set
 (`console/scripts/real-model-eval-tasks.json`) and its `.sha256` sidecar are
@@ -112,4 +112,4 @@ The site `#quality` data and tests were not changed and still show
 | `console/`: `npm test` | PASS, all 60 entries exit 0 (run in staged loops because one invocation exceeds the 5-minute command limit) |
 | `console/`: `npm run security:scan` | PASS, exit 0, `high=0 medium=82 files=316 packages=394`, `surfacePin=match surfaceManifest=match`; `docs/proof-security/dependency-scan.md` refreshed for the shifted `real-model-eval.mts` line numbers |
 | `agent-env-mcp-server/`: `npm run verify:docs` | PASS, exit 0 (29 files) |
-| root: `npm run check:facts` | PASS, exit 0 (0.1.72, 392 tools / 52 groups / 88 suites / 7 profiles) |
+| root: `npm run check:facts` | PASS, exit 0 (0.1.72, 397 tools / 53 groups / 88 suites / 7 profiles) |

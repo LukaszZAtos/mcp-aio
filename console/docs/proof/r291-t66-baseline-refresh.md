@@ -107,7 +107,7 @@ for those scenarios were removed as stale.
 No change to `runtime.ts`, `task-jobs.ts`, `tasks-extension.ts`, the fixture
 adapter, `mcp-conformance-audit.mts`, conformance docs/spec, git tools, console
 routes or `context-cost-check.mts`. The untracked `console/p3/` was not touched.
-No new tool, `TASK_TOOLS` change or version bump; 392 tools / 52 groups / 88
+No new tool, `TASK_TOOLS` change or version bump; 397 tools / 53 groups / 88
 suites / 7 profiles / 20 hosts / 6 languages unchanged.
 
 ## Gates

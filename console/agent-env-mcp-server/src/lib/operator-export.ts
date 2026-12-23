@@ -88,7 +88,7 @@ export function exportSanitizedSettings(opts: {
       extraWorkspaceCount: Array.isArray(opts.config.extraWorkspaceRoots) ? opts.config.extraWorkspaceRoots.length : 0,
       ragMaxChunks: Number.parseInt(process.env.AGENT_ENV_RAG_MAX_CHUNKS ?? '', 10) || 6000,
       ragMaxBytes: Number.parseInt(process.env.AGENT_ENV_RAG_MAX_BYTES ?? '', 10) || 64 * 1024 * 1024,
-      toolCount: 392,
+      toolCount: 397,
       profiles: DEFAULT_PROFILES,
     },
     projects: opts.projects.map((p) => ({

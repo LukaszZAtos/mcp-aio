@@ -2,7 +2,7 @@
 
 Cel: człowiek nie musi nic konfigurować ani czytać dokumentacji przed
 pierwszym połączeniem. Serwer sam mówi agentowi, jak się podłączyć, i prowadzi
-go przy pierwszym kontakcie. Bez nowego narzędzia (392 narzędzi w 52 grupach)
+go przy pierwszym kontakcie. Bez nowego narzędzia (397 narzędzi w 53 grupach)
 i bez nowej zależności; wersja zostaje 0.1.72.
 
 ## 1. `instructions` w `initialize` i `server/discover`
@@ -160,7 +160,7 @@ five causes in order. Each cause has one thing to check and one fix.
    still rejects a schema, use the `gateway` profile below so it loads the
    short list of discovery tools.
 5. **A host that truncates or hides a long list (some hosts stop around 100
-   entries).** The full profile lists 392 tools. Check how many tools the host
+   entries).** The full profile lists 397 tools. Check how many tools the host
    shows and whether it stops at a fixed limit or has a hidden-tools or
    load-more setting. Fix: connect with the `gateway` profile
    (`?profile=gateway`). It keeps `tools/list` short: the discovery path is
@@ -191,11 +191,11 @@ fits the job:
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `gateway` | Hosts with a small context budget, or hosts that use routed discovery | 5 | 1 | 9080 | 2270 | 1538 |
 | `minimal` | Daily coding work with the smallest useful core set | 22 | 1 | 44961 | 11241 | 4215 |
-| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 74046 | 18512 | 7544 |
+| `coding` | Daily coding work: files, tests and sandboxes | 40 | 1 | 74391 | 18598 | 7544 |
 | `orchestrator` | Multi-step work across tasks and agents | 62 | 1 | 136716 | 34179 | 12454 |
-| `research` | Research: search, RAG, web and sources | 181 | 1 | 313794 | 78449 | 37709 |
-| `ops` | Operations, hosting and governance | 229 | 1 | 395768 | 98942 | 46740 |
-| `full` | Only when a host really needs everything | 392 | 1 | 691097 | 172775 | 79411 |
+| `research` | Research: search, RAG, web and sources | 181 | 1 | 314139 | 78535 | 37709 |
+| `ops` | Operations, hosting and governance | 229 | 1 | 396113 | 99029 | 46740 |
+| `full` | Only when a host really needs everything | 397 | 1 | 699637 | 174910 | 80388 |
 
 Numbers are measured from the real `/mcp` `tools/list` on 2026-12-23; token
 estimate is `ceil(jsonChars / 4)`. Reproduce with

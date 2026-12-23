@@ -1,7 +1,7 @@
 # Bounded worker timeout for `/api/utils/run` `regex_test` (ReDoS) — proof
 
 Date: 2026-12-23. Repository: `mcp-aio`, branch `main`, based on `39a3fa95`.
-Console version unchanged (`0.1.75`); tool surface unchanged (392 tools in 52
+Console version unchanged (`0.1.75`); tool surface unchanged (397 tools in 53
 groups).
 
 ## 1. Reproduction (RED)

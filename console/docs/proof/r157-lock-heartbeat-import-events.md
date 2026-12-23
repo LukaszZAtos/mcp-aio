@@ -112,7 +112,7 @@ grupach, 88 suit, bez nowej zależności, bez zmian `tools/list` i rankingu.
 | `cd console && npm test` | pass — exit 0 (88 suit, log `/tmp/r157-test2.log`) |
 | `cd agent-env-mcp-server && npm run build && node --test scripts/state-cli.test.mjs` | pass (1/1) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass |
-| `npm run check:facts` (root) | pass — 0.1.72, 392 tools / 52 groups, 88 suites, 7 profiles |
+| `npm run check:facts` (root) | pass — 0.1.72, 397 tools / 53 groups, 88 suites, 7 profiles |
 | `cd console && npm run security:scan` | pass — high 0, medium 74, files 282, packages 394; `console/docs/proof-security/dependency-scan.md` regenerated |
 
 ## CI

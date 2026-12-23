@@ -25,6 +25,7 @@ export const GROUP_COUNTS: GroupCount[] = [
   { group: 'budget', tools: 5 },
   { group: 'dojo_scheduler', tools: 5 },
   { group: 'git', tools: 5 },
+  { group: 'instincts', tools: 5 },
   { group: 'prompts', tools: 5 },
   { group: 'rag', tools: 5 },
   { group: 'routing', tools: 5 },

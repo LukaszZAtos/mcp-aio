@@ -8,7 +8,7 @@ regenerated `console/docs/proof-security/dependency-scan.md`, resolved to keep
 both changes (L3, L4, L5 and L8 closed). Full console tests, lint, build and
 i18n were run after the R180/R187 merge; after the final R183 rebase, lint,
 `security:scan`, `verify:docs` and `check:facts` were rerun (R183 touches state
-export and stores, not OAuth metadata or the extension advertisement). Scope: round 20 gap L3 (P2). Version stays 0.1.72, 392 tools in 52
+export and stores, not OAuth metadata or the extension advertisement). Scope: round 20 gap L3 (P2). Version stays 0.1.72, 397 tools in 53
 groups, 88 suites, no new dependency.
 
 ## Problem
@@ -75,7 +75,7 @@ in `server/discover` or the Server Card.
 | `cd console && npm test` | exit 0, full suite (88 suites as before) |
 | `cd console && npm run security:scan` | exit 0; `high=0 medium=74 files=285 packages=394` |
 | `cd agent-env-mcp-server && npm test` | exit 0 (build, `test:gate`, `verify:registry`, `verify:docs`, `smoke`) |
-| root `npm run check:facts` | exit 0: `0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles` |
+| root `npm run check:facts` | exit 0: `0.1.72 with 397 tools in 53 groups, 88 test suites, 7 client profiles` |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: links, anchors, numbers, registry and unpublished versions OK |
 
 Site code and budget thresholds were not touched, so no site build or

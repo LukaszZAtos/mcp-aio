@@ -1,7 +1,7 @@
 # R146 — headless OAuth (`client_credentials`) in `setup` and host cards
 
 Date: 2026-12-17 (UTC). Round 15, gap L2 (`console/docs/research/round15-2026-12.md`
-section L2). Version stays `0.1.72`, tools 378 in 52 groups, suites 88; no
+section L2). Version stays `0.1.72`, tools 378 in 53 groups, suites 88; no
 `npm publish`, tag, force push, registry/`server.json`, nightly, MCP Apps or
 site change.
 
@@ -75,7 +75,7 @@ All after rebasing on `origin/main` at `688cc35` (R144):
 | `cd console && npm run lint` (`tsc --noEmit`) | exit 0 |
 | `cd console && npm run typecheck` (`tsc --noEmit`) | exit 0 |
 | `cd console && npm run build` | exit 0 (`dist-server/` wrote server/stdio bundles) |
-| root `npm run check:facts` | exit 0: `facts match: 0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles (github main)` |
+| root `npm run check:facts` | exit 0: `facts match: 0.1.72 with 397 tools in 53 groups, 88 test suites, 7 client profiles (github main)` |
 | `cd console && npm run security:scan` (after the last rebase) | exit 0; `high=0 medium=73 files=281 packages=394 report=docs/proof-security/dependency-scan.md`; fresh report committed (source lines 153421 -> 153541) |
 | `cd console && npm test` | Not completed inside the 5-minute command window on this VM; reached `PASS OAuth ...` and the tail showed passing security/OAuth suites, then the command was stopped by the sandbox timeout. CI runs the full console suite. |
 

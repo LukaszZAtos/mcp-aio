@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Version stays `0.1.73` on the rebased tree (no version bump,
 publish, tag or force push in this change). No gate threshold, frozen question
-set, tool name/count (392 tools in 52 groups), `memory_search` response shape
+set, tool name/count (397 tools in 53 groups), `memory_search` response shape
 or workflow was changed.
 
 Frozen question set SHA-256 stays
@@ -65,7 +65,7 @@ Command from `console/`:
 | RAG p95 latency | 55.153 ms | **41.020 ms** | <= 400 ms | PASS |
 | `tool_search` recall@1 / recall@5 | 0.9 / 0.9 | 0.9 / 0.9 | not in gate | unchanged |
 | Frozen set SHA-256 | `c625de1d…5758c` | `c625de1d…5758c` | unchanged | PASS |
-| Tool name count | 382 in 52 groups | 382 in 52 groups | unchanged | PASS |
+| Tool name count | 382 in 53 groups | 382 in 53 groups | unchanged | PASS |
 
 Gate command: `npx tsx scripts/memory-recall-eval.mts --gate --no-json` -> exit
 0, all four thresholds PASS (actual 0.725 / 0.925 / 36.653 ms / 46.434 ms).

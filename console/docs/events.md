@@ -9,7 +9,7 @@ The contract follows the MCP Events extension (SEP-3415,
 `AGENT_ENV_EVENTS_ENABLED=1` to advertise it in `server/discover` and
 `/server-card` and register `events/*`. Without the flag the default surface
 has no Events extension, `events/list` is an unknown method, and the tool
-count is unchanged (392 tools in 52 groups). `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`
+count is unchanged (397 tools in 53 groups). `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`
 only adds webhook methods while the Events extension itself is enabled.
 
 ## Client compatibility: `Mcp-Name` on `events/*` (read 2026-12-21)
@@ -56,7 +56,7 @@ Sources (read 2026-12-21):
 
 `server/discover`, `/server-card` and `initialize` advertise
 `io.modelcontextprotocol/events`. The extension adds three core MCP methods,
-plus three opt-in webhook methods, never tools: the tool catalogue stays at 392 tools in 52 groups, gateway five tools
+plus three opt-in webhook methods, never tools: the tool catalogue stays at 397 tools in 53 groups, gateway five tools
 and 2,533 measured schema tokens, and the `tools/list` snapshot is unchanged.
 The methods require the 2026-07-28 revision and `AGENT_ENV_EVENTS_ENABLED=1`.
 While webhooks are disabled the enabled extension capability carries `delivery: ["poll", "stream"]` and
@@ -503,7 +503,7 @@ dated harness addendum in [host-capabilities.md](host-capabilities.md). Claude
 Code 2.1.349+ adds MCP event subscriptions as an opt-in public beta
 (`CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, 2026-07-28 HTTP/stdio only, not
 claude.ai connectors); it stays off by default and does not change this
-server's Events extension, the event types, the 392 tools in 52 groups or the
+server's Events extension, the event types, the 397 tools in 53 groups or the
 five-tool gateway. Host-side Events rows stay in `host-matrix.md`: Inspector
 2.20.0, Postman 12.39.0+ and OpenCode support Events; OpenClaw supports
 webhook delivery only; VS Code, Cursor, Codex, Goose, Claude Desktop, Copilot
@@ -533,7 +533,7 @@ CLI and the other tracked hosts have no dated Events support.
   healthy approval subscription still receives the signed event;
 
 - `server/discover` and `/server-card` advertise the extension; gateway five
-  tools, full 392 tools, no `events/*` in `tools/list`;
+  tools, full 397 tools, no `events/*` in `tools/list`;
 - `events/list` returns the twelve types with schemas, `delivery: ["poll", "stream"]`
   and paginated pages; the extension capability and `/server-card` advertise
   both delivery modes and `events/stream`;

@@ -257,7 +257,7 @@ change is the refreshed site build identity (`src/build-id.ts` =
 | Root `npm run typecheck` | PASS — `tsc --noEmit` |
 | `cd console && npm run lint` | PASS — `tsc --noEmit` |
 | `cd console && npm run typecheck` | PASS — `tsc --noEmit` |
-| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — `facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles` |
+| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS — `facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles` |
 | `cd console && npm run verify:generated` | PASS — 11/11 artifacts fresh (includes `site-screenshots`) |
 | `cd console && npm run security:scan` | PASS — `high=0 medium=112 files=378 packages=394 poisoningTools=382 poisoningSkills=6 ... surfacePin=match surfaceManifest=match`; report refreshed in `console/docs/proof-security/dependency-scan.md` |
 | `cd console && npm run i18n:gate` | PASS — `115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths` |

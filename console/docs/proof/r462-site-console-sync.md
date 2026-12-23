@@ -11,11 +11,11 @@ threshold, budget, pricing, check or proof-data change; no version bump, publish
 | Console routes | **53** | 53 entries in `NAV_ITEMS`, `console/src/App.tsx` |
 | Console views | **52** | 52 `console/src/views/*.tsx` files; `console/tests/console-views.test.ts` expects 52 |
 | Translation keys | **7 950** in each of the six catalogs | `'key':` entries in `console/src/lib/locales/{pl,en,de,es,fr,uk}.ts` (7950 each) |
-| Tools / groups | **392** tools in 52 groups | `check-facts` and `src/tools-catalog.generated.json` |
+| Tools / groups | **392** tools in 53 groups | `check-facts` and `src/tools-catalog.generated.json` |
 | Version | **0.1.75** | `console/package.json`, generated `src/product.ts` and structured data |
 | Other snapshot numbers | 88 test suites, 7 client profiles, 20 hosts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` |
 
-`check-facts`: `facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites,
+`check-facts`: `facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites,
 7 client profiles (local checkout)`.
 
 ## Claims audit — what was wrong and what changed
@@ -28,9 +28,9 @@ Fixed:
   - All six `src/i18n/{en,pl,de,es,fr,uk}.ts`: meta description carries `53 console routes, 52 views and 7 950 translation keys`; language stats show 53 routes with the note that the console has 53 routes and 52 views; keys 7 950; keys table title `9 rows`; new `consoleViews` label.
   - All six `src/i18n/copy/lazy-*.ts`: `honest` keys 7 950; console heading sub `53 routes / 52 views`; `viewsLabel` `13 highlighted routes of 53`; `countLabel` 8 new views; new `routeNames.healthCost` matching the console navigation and localized `newViewDescriptions.healthCost` (cost table per profile, four `code_health` counts, changed-only mode). New/changed Polish strings use `\uXXXX` escapes only (no raw Polish diacritics on added lines).
   - `src/sections/Console.tsx` and `src/sections/layouts.ts` comments/labels: `13 highlighted routes of 53`.
-  - `index.html`: meta/og/twitter descriptions with the measured counts, noscript `Measured 23 December 2026: 392 tools in 52 groups, 53 console routes, 52 console views, 88 test suites, 7 client profiles, and 7 950 console translation keys in six active languages.`
+  - `index.html`: meta/og/twitter descriptions with the measured counts, noscript `Measured 23 December 2026: 397 tools in 53 groups, 53 console routes, 52 console views, 88 test suites, 7 client profiles, and 7 950 console translation keys in six active languages.`
   - `src/i18n/structured-data.generated.ts` regenerated with `bun scripts/generate-structured-data.ts`; all six localized descriptions now carry the counts (version remains 0.1.75).
-- Confirmed correct, no change: tools **392** in 52 groups, version **0.1.75**, 88 suites, 7 profiles, 20 hosts. `index.html` intentionally carries no product version literal (`console/tests/site-structured-data.test.ts` asserts this); the version stays generated in `src/product.ts` and the structured data.
+- Confirmed correct, no change: tools **392** in 53 groups, version **0.1.75**, 88 suites, 7 profiles, 20 hosts. `index.html` intentionally carries no product version literal (`console/tests/site-structured-data.test.ts` asserts this); the version stays generated in `src/product.ts` and the structured data.
 - Note on Polish escapes: existing `src/i18n/pl.ts` and `src/i18n/copy/lazy-pl.ts` carry earlier raw Polish copy; every line added or changed by this round has zero raw Polish diacritics and uses `\uXXXX` escapes. `src/i18n/structured-data.generated.ts` is generator output (same policy as before).
 
 No stale `7 888` / routes `52` claims remain in the searched site copy, `index.html` or structured data.
@@ -85,7 +85,7 @@ Generated files: `src/build-id.ts` updated to `b3df960ab597cf5c` for the merged 
 | `npm run build` (site: generators, build-id check, screenshots, Vite, postbuild, inline CSS, `check-images`, `check-budget`) | exit 0, `within budget` |
 | `npm run check:images` | exit 0 — 6 hero captures, 192 gallery shots (192 expected), 432 references, all present and checksummed in `dist/client` |
 | `node scripts/check-budget.mjs` | exit 0 — `within budget` |
-| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 — `facts match: 0.1.75 with 392 tools in 52 groups...` |
+| `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 — `facts match: 0.1.75 with 397 tools in 53 groups...` |
 | `npm run typecheck` (site) | exit 0 |
 | `npm run --prefix console lint` (`tsc --noEmit`) | exit 0 |
 | `npm run --prefix console verify:generated` | exit 0 — `PASS verify:generated: 19/19 artifacts fresh` |

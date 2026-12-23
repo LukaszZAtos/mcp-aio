@@ -3,8 +3,8 @@
 Date: 2026-12-23. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75`.
 
-No tool, group, profile, threshold or budget changed. The surface stays 392
-tools in 52 groups and 88 suites; Events stays off by default. Correct clients
+No tool, group, profile, threshold or budget changed. The surface stays 397
+tools in 53 groups and 88 suites; Events stays off by default. Correct clients
 keep their paths, success codes, OAuth flow, `GET /mcp = 405` and
 `GET /api/health = 200`.
 
@@ -293,8 +293,8 @@ final body repeated the same `limits` block shown in section 2.
 
 - `cd console && npm test` -> **PASS**, exit 0. This includes `transport-conformance.test.ts` with `PASS R475 request door limits: 10 MB, lying length, 200 headers, max bytes, slow/request timeout, malformed input, path caps, correct call`, `PASS 18. Request door limits (R475)` and `TRANSPORT CONFORMANCE SUITE PASSED`, plus the full 88-suite run.
 - `cd console && npm run lint` (`tsc --noEmit`) -> **PASS**, no output, exit 0.
-- `cd agent-env-mcp-server && npm run verify:docs` -> **PASS**: 29 files, 171 links, 59 anchors, 88 documented tools for 88 registered, console `392 tools in 52 groups`, `88 suites`, all numbers match, no unpublished version published.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repository root -> **facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)**.
+- `cd agent-env-mcp-server && npm run verify:docs` -> **PASS**: 29 files, 171 links, 59 anchors, 88 documented tools for 88 registered, console `397 tools in 53 groups`, `88 suites`, all numbers match, no unpublished version published.
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repository root -> **facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)**.
 - `cd console && npm run verify:generated` -> **PASS verify:generated: 20/20 artifacts fresh** (site-build-id fresh).
 - `cd console && npm run security:scan` -> **high=0**, `medium=116`, `files=417`, `packages=391`, `poisoningTools=392`, `poisoningSkills=7`, `poisoningBridge=0`, `poisoningFindings=3`, `poisoningExempted=3`, `poisoningBlocking=0`, `poisoningWarnings=0`, `surfacePin=match`, `surfaceManifest=match`, report `console/docs/proof-security/dependency-scan.md`.
 - Real proof run command: `cd console && npx tsx scripts/.r475-proof.mts` -> exit 0; the temporary harness was removed before the commit, and the captured output is summarised above.

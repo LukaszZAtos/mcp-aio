@@ -146,7 +146,7 @@ const scanLine = mustMatch(
   /poisoningTools=(\d+) poisoningSkills=(\d+) poisoningBridge=(\d+) poisoningFindings=(\d+) poisoningExempted=(\d+) poisoningBlocking=(\d+) poisoningWarnings=(\d+)/,
   `${TRUST_PROOF} security:scan line`,
 )
-mustInclude(flat(scannerDocs), '392 scanned, 0 unexempted, 3 exempted', SCANNER_DOCS)
+mustInclude(flat(scannerDocs), '397 scanned, 0 unexempted, 3 exempted', SCANNER_DOCS)
 mustInclude(flat(scannerDocs), '20 samples, 0 false positives', SCANNER_DOCS)
 mustInclude(flat(scannerDocs), '13 samples, all 13 detected', SCANNER_DOCS)
 const classesBlock = poisonSource.slice(poisonSource.indexOf('export const POISONING_CLASSES'), poisonSource.indexOf('] as const', poisonSource.indexOf('export const POISONING_CLASSES')))

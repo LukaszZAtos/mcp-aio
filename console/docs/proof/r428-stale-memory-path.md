@@ -4,7 +4,7 @@ Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75` (not bumped). Round 38 task T156 / R428 (`metadata/adopt`). No npm
 publish, tag or force push. No new tool, no ranking change, no change to the
 frozen recall set or its thresholds, and no change to vector index, embedder or
-corpus files. 392 tools in 52 groups, 20 hosts, 7 profiles and 88 suites stay
+corpus files. 397 tools in 53 groups, 20 hosts, 7 profiles and 88 suites stay
 unchanged.
 
 ## 1. Problem and change
@@ -109,8 +109,8 @@ suite on the pushed tree):
 | --- | --- | --- |
 | Full test chain | `cd console && npm test` | exit 0 on the R428 tree (same memory code as pushed); 88 suites unchanged, 0 `FAIL` / `not ok` lines, log ends `context-ci-hook.test.ts: ok` and `NPMTEST_RC:0`; `state.test.ts` contains `PASS R428 stale memory path hints` and `snapshot round trip` passes; full suite on the pushed tree is recorded under CI below |
 | Lint / typecheck | `cd console && npm run lint` | exit 0 |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 392 tools in 52 groups. After the pre-commit rebase, one backticked non-git build-asset path in newly pulled upstream `console/docs/proof/site-auto-update.md` made this gate fail; fixed with a one-line wording change to "entry JavaScript bundle" (no R428 behavior change) |
-| Facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 392 tools in 52 groups, 20 hosts, 88 suites, 7 profiles |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 59 anchors, 27 numbers, 88/88 documented tools, 397 tools in 53 groups. After the pre-commit rebase, one backticked non-git build-asset path in newly pulled upstream `console/docs/proof/site-auto-update.md` made this gate fail; fixed with a one-line wording change to "entry JavaScript bundle" (no R428 behavior change) |
+| Facts | `MCP_AIO_DIR=. npm run check:facts` | exit 0; 0.1.75, 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles |
 | Security scan | `cd console && npm run security:scan` | exit 0; high=0, medium=114, files=389, packages=394, `surfacePin=match`; refreshed `docs/proof-security/dependency-scan.md` |
 | Generated artifacts | `cd console && npm run verify:generated` | exit 0; 14/14 artifacts fresh |
 | Whitespace | `git diff --check` | exit 0 |

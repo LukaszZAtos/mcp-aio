@@ -47,7 +47,7 @@ No gate job depends on the checked-out commit remaining the newest commit on `ma
 
 - **Workflow YAML parse:** installed `js-yaml` in `/tmp/r294-yaml` (not in the repository) and parsed every `.github/workflows/*.yml`. Result: `YAML PARSE OK: 9 files`; each file has a `name`, an `on` block and jobs. Parsed concurrency values match the table above.
 - **`npm run verify:docs`** (from `agent-env-mcp-server/`): exit 0 after this proof file was added.
-- **`npm run check:facts`** (from the repository root): exit 0 (`facts match: 0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles`).
+- **`npm run check:facts`** (from the repository root): exit 0 (`facts match: 0.1.72 with 397 tools in 53 groups, 88 test suites, 7 client profiles`).
 
 ## What could not be tested locally
 

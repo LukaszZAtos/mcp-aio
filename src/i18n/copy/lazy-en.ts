@@ -1058,6 +1058,7 @@ export const lazyEn = {
       sourcesTitle: 'What it collects',
       sourcesNote: 'All input is local workspace data under AGENT_ENV_HOME; no network call. Every candidate keeps its source type and reference as a citation.',
       sourceNames: {
+        instinct: 'Project instincts',
         prompt_history: 'Prompt history',
         handover: 'Handovers',
         handoff_capsule: 'Handoff capsules',

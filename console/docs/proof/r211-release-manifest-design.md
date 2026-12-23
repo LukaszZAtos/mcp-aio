@@ -6,7 +6,7 @@ serializacja, podpis Ed25519, klucz publiczny, rotacja), test na atrapie
 `console/tests/release-manifest.test.ts`, linki w `console/docs/auto-update.md`
 i `console/docs/upgrade.md`. Bez wymuszania podpisu w auto-update i `upgrade`
 (decyzja D3 jeszcze nie zapadła). Bez nowych paczek npm, bez zmian wersji:
-0.1.72, 382 narzędzia w 52 grupach, 88 suit, 7 profili.
+0.1.72, 382 narzędzia w 53 grupach, 88 suit, 7 profili.
 
 ## Co powstało
 

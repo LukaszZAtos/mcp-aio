@@ -1,7 +1,7 @@
 # R177 — sprzątanie wygasłych rekordów zadań (`TaskJobStore`, L7)
 
 Data: 2026-12-18. Zakres: luka L7 (P3) z `console/docs/research/round19-2026-12.md`.
-Wersja 0.1.72, 382 narzędzia w 52 grupach, 88 suit, bez nowej zależności, bez
+Wersja 0.1.72, 382 narzędzia w 53 grupach, 88 suit, bez nowej zależności, bez
 zmian domyślnych TTL, kształtu `GET /api/tasks`, eventu `task.finished`, liczników
 `page` dla niewygasłych zadań ani rankingu narzędzi.
 
@@ -79,7 +79,7 @@ Stan na 2026-12-18 (katalog `console/`):
 - `npm run security:scan` — exit 0 (`high=0`).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, testy gate,
   verify:registry, verify:docs, smoke).
-- `npm run check:facts` (katalog główny repo) — exit 0 (382 narzędzia, 52 grupy,
+- `npm run check:facts` (katalog główny repo) — exit 0 (382 narzędzia, 53 grupy,
   88 suit, 0.1.72).
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0.
 

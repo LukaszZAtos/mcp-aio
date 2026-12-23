@@ -1,7 +1,7 @@
 # R244 site: R225 context optimizer block
 
-Date: 2026-12-19. Base: `main` at f3b06477 (rebased from 0cb76ec8 after upstream R240/R242/R246 landed during the round). Version stays 0.1.72: 392 tools
-in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages. R244 adds no tool,
+Date: 2026-12-19. Base: `main` at f3b06477 (rebased from 0cb76ec8 after upstream R240/R242/R246 landed during the round). Version stays 0.1.72: 397 tools
+in 53 groups, 88 suites, 7 profiles, 20 hosts, 6 languages. R244 adds no tool,
 version, threshold, ranking, limit, publish, tag or force-push change.
 
 ## What was added
@@ -115,8 +115,8 @@ Local checks on 2026-12-19 before commit:
   `site-calculator-data`, `site-gallery-data`, `site-structured-data` all
   exit 0; `npx tsx scripts/i18n-hardcoded-gate.mts` exit 0 (108 UI files plus
   server files, 98 allowlisted texts, 4 allowlisted paths).
-- root: `npm run typecheck` exit 0; `npm run check:facts` exit 0 (0.1.72, 392
-  tools in 52 groups, 88 suites, 7 profiles, github main); `npm run build` exit
+- root: `npm run typecheck` exit 0; `npm run check:facts` exit 0 (0.1.72, 397
+  tools in 53 groups, 88 suites, 7 profiles, github main); `npm run build` exit
   0 and within budget. Main JS 99.4 kB gzip of 100 kB; EN page 111.7 kB gzip of
   120 kB; locale pages DE 125.7, ES 125.4, FR 125.8, UK 128.1, PL 126.1 kB
   gzip of 155 kB; lazy Improvement chunk 7.7 kB gzip; entry asset
@@ -129,7 +129,7 @@ Local checks on 2026-12-19 before commit:
   chart rows data before tokens 2084 hits 4 and after tokens 415 hits 4; ten
   source names and citation examples; technical terms kept in every language;
   four `#improvement` articles (R226, R223, R241, R244); R232 8 iframes and 8
-  UI resource URIs; 392 tools present, 381 absent; no Polish fallback or
+  UI resource URIs; 397 tools present, 381 absent; no Polish fallback or
   Polish-only diacritics outside PL. Visual review of the EN and PL card
   screenshots showed a readable card with no clipped text or broken bars.
 
@@ -154,5 +154,5 @@ Live checks after the deployment:
   badge, chart aria-label, chart rows before 2084/4 and after 415/4, ten source
   names and citation examples, technical terms, four `#improvement` articles
   (R226, R223, R230/R241, R225/R244), R232 8 iframes and the same 8 UI resource
-  URIs, 392 tools present and 381 absent, no Polish fallback or Polish-only
+  URIs, 397 tools present and 381 absent, no Polish fallback or Polish-only
   diacritics outside PL.

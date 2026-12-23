@@ -155,7 +155,7 @@ All run on the final tree after the last source edit:
 | `npm run build` (includes generated data, build-id check, screenshots, Vite build, inline CSS, images, budget) | exit 0, `check-budget: within budget` |
 | `npm run check:images` | exit 0, 432 references present and checksummed |
 | `npm run check:budget` | exit 0, main JS 80.1 kB of 100 kB, EN page 96.1 kB of 120 kB, `within budget` |
-| `npm run check:facts` | exit 0, `facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles` |
+| `npm run check:facts` | exit 0, `facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles` |
 | `npm run typecheck` | exit 0 |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0, 29 files, links/numbers match |
 | `cd console && npm run verify:generated` | exit 0, `PASS verify:generated: 20/20 artifacts fresh` |

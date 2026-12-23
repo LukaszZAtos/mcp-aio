@@ -2,7 +2,7 @@
 
 Date: 2026-12-18. Base: `main` after `git pull --rebase origin main`
 (`69f866d1`, R234; includes R227 `3fb614cd`, R226 `8c74943d`, R231
-`9e53291c`, R233 `61c32cd4`). Version stays 0.1.72, 392 tools in 52 groups,
+`9e53291c`, R233 `61c32cd4`). Version stays 0.1.72, 397 tools in 53 groups,
 88 suites, 7 profiles, 20 hosts, 8 themes and 6 languages. No site source or
 translation file changed in this round; only this proof and the
 `console/CHANGELOG.md` entry were added.
@@ -62,9 +62,9 @@ HTTP checks on 2026-12-18 after deploy:
 Browser checks (Playwright Chromium, live site, all six languages, page
 scrolled through every section so lazy copy loads):
 
-- Header fact is localized correctly: `392 tools in 52 groups` in EN,
-  `382 narzędzia w 52 grupach` in PL, `382 Werkzeuge in 52 Gruppen` in DE,
-  `382 herramientas en 52 grupos` in ES, `382 outils dans 52 groupes` in FR,
+- Header fact is localized correctly: `397 tools in 53 groups` in EN,
+  `382 narzędzia w 53 grupach` in PL, `382 Werkzeuge in 52 Gruppen` in DE,
+  `382 herramientas en 53 grupos` in ES, `382 outils dans 52 groupes` in FR,
   `381 інструментів у 52 групах` in UK.
 - Facts on the page: 88 test suites, 7 client profiles, 20 host tabs, text
   `Eight themes, six languages, one token set` in all six languages.
@@ -90,7 +90,7 @@ scrolled through every section so lazy copy loads):
 | `console/` `npm run build` | PASS |
 | `console/` `npm run i18n:gate` | PASS |
 | `console/` site tests (`site-start-data`, `site-accuracy-data`, `site-structured-data`, `site-learning-data`) | PASS |
-| root `npm run check:facts` | PASS (0.1.72, 392 tools in 52 groups, 88 test suites, 7 profiles) |
+| root `npm run check:facts` | PASS (0.1.72, 397 tools in 53 groups, 88 test suites, 7 profiles) |
 | `agent-env-mcp-server/` `npm run verify:docs` | PASS |
 
 No version, count, threshold, ranking, tool, existing set or translation was

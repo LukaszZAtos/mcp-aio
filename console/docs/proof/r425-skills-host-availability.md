@@ -1,8 +1,8 @@
 # R425 / T153 proof — Skills over MCP host availability
 
 Date: 2026-12-21. Repository: `mcp-aio`, branch `main`. Base at start:
-`0acfa7d8`. No version bump, publish, tag or force push. 88 suites, 392 tools
-in 52 groups, 20 hosts, host ids, setup defaults and served skill bytes stay
+`0acfa7d8`. No version bump, publish, tag or force push. 88 suites, 397 tools
+in 53 groups, 20 hosts, host ids, setup defaults and served skill bytes stay
 unchanged.
 
 ## 1. Sources read on 2026-12-21
@@ -136,7 +136,7 @@ In `console/tests/host-smoke.test.ts` (suite count stays 88):
 - `cd console && npm run lint`: exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (all links, anchors
   and registry counts match).
-- `MCP_AIO_DIR=. npm run check:facts`: exit 0 (0.1.75, 392 tools in 52 groups,
+- `MCP_AIO_DIR=. npm run check:facts`: exit 0 (0.1.75, 397 tools in 53 groups,
   20 hosts, 88 test suites, 7 client profiles).
 - `cd console && npm run security:scan`: exit 0, `high=0 medium=113 files=391
   packages=394 poisoningTools=382 poisoningSkills=7 poisoningBridge=0

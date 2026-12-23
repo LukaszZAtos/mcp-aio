@@ -1,6 +1,6 @@
 # R427 (T155): MCP Apps opt-in view state and real tool entrypoints
 
-Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version `0.1.75` (not bumped). No publish, tag or force push. Round-38 item T155 maps to R427 in the task table. The eight MCP Apps views now save small versioned UI state through `ui/set-view-state` when the host advertises `hostCapabilities.viewState`, restore it from `hostContext.viewState`, and ignore corrupt or foreign state; nine real tools callable with `{}` declare `_meta.ui.entrypoints`. 392 tools in 52 groups, 20 hosts, 7 profiles, 8 views, 88 suites, setup defaults and capability defaults stay unchanged.
+Date: 2026-12-21. Repository: `mcp-aio`, branch `main`, console version `0.1.75` (not bumped). No publish, tag or force push. Round-38 item T155 maps to R427 in the task table. The eight MCP Apps views now save small versioned UI state through `ui/set-view-state` when the host advertises `hostCapabilities.viewState`, restore it from `hostContext.viewState`, and ignore corrupt or foreign state; nine real tools callable with `{}` declare `_meta.ui.entrypoints`. 397 tools in 53 groups, 20 hosts, 7 profiles, 8 views, 88 suites, setup defaults and capability defaults stay unchanged.
 
 ## 1. ext-apps v2.2.0 protocol checked
 
@@ -57,7 +57,7 @@ Full gates on 2026-12-21 on the final rebased tree:
 - `cd console && npm test` -> exit 0 (`NPM_TEST_EXIT:0`; all suites passed, including the new R427 checks in `tests/mcp-apps.test.ts`).
 - `cd console && npm run lint` -> exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171 relative and repository links, 59 with an anchor, every link and anchor resolves, numbers match).
-- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`).
+- `npm run check:facts` -> exit 0 (`facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles`).
 - `cd console && npm run verify:generated` -> exit 0 (`PASS verify:generated: 14/14 artifacts fresh`; upstream site auto-update accounts for the 14th artifact).
 - `cd console && npm run security:scan` -> exit 0 (`security:scan high=0 medium=113 files=391 packages=394 poisoningTools=382 poisoningSkills=7 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match report=docs/proof-security/dependency-scan.md`); it refreshed `console/docs/proof-security/dependency-scan.md` source lines from 196301 to 196453, committed with this change.
 - `git diff --check` -> exit 0.

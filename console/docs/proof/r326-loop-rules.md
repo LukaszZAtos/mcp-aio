@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Base: `main` at `b5aa31db` (`docs(proof): record R322 build
 identity check`), after `git pull --rebase origin main`; all other chats'
-changes were kept. Console version stays `0.1.72`; 392 tools in 52 groups, 88
+changes were kept. Console version stays `0.1.72`; 397 tools in 53 groups, 88
 suites, 7 client profiles, 20 hosts, 6 languages. No version bump, no CHANGELOG
 entry (no documented number moved), no threshold, workflow, research report,
 older proof or product code change. No new test file; the suite count stays 88.
@@ -104,8 +104,8 @@ older proof or product code change. No new test file; the suite count stays 88.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (`verify:docs 29
   files`; links, claims, console catalogue and unpublished-version checks
   pass, including the new task-loop check).
-- `MCP_AIO_DIR=. npm run check:facts`: exit 0 (`facts match: 0.1.72 with 392
-  tools in 52 groups, 88 test suites, 7 client profiles (local checkout)`).
+- `MCP_AIO_DIR=. npm run check:facts`: exit 0 (`facts match: 0.1.72 with 397
+  tools in 53 groups, 88 test suites, 7 client profiles (local checkout)`).
 - `git diff --check`: clean.
 - No older proof, research report, threshold, workflow or product code was
   changed; the proof file is added with `git add -f` because

@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, base `49dfff8c` (R464),
 console version `0.1.75`. This is a **documentation-only** task: it adds no MCP
 tool, no code path, no dependency, no `tools/list` byte and no prefix hash.
-Default surface stays **392 tools in 52 groups** (394 group entries), 7
+Default surface stays **397 tools in 53 groups** (394 group entries), 7
 profiles, 20 hosts, 88 suites, version 0.1.75.
 
 ## 1. Deliverables
@@ -64,8 +64,8 @@ lists the actual 11 and keeps the honest limitation wording.
   only registration gate for this block.
 - `cd console && npx tsx scripts/verify-generated.mts` → `PASS
   verify:generated: 18/18 artifacts fresh` (generated data unaffected by docs).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → facts match 0.1.75 with 392
-  tools in 52 groups, 20 hosts, 88 suites, 7 client profiles.
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → facts match 0.1.75 with 397
+  tools in 53 groups, 20 hosts, 88 suites, 7 client profiles.
 - `git diff --stat` for this commit touches only Markdown files.
 
 ## 5. Unchanged and left alone
