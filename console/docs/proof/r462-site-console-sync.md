@@ -1,6 +1,6 @@
 # R462 — product site synced with the console (health and cost view)
 
-Date: 23 December 2026. Branch: `main`, started from `a8fe4dbf` (R461) and rebased onto `5c065853` (R472 tools change) before push. Scope: site copy, site
+Date: 23 December 2026. Branch: `main`, started from `a8fe4dbf` (R461) and rebased onto `5c065853` (R472) before push. Scope: site copy, site
 screenshots and the gallery capture tooling only. No console behaviour, MCP tool surface,
 threshold, budget, pricing, check or proof-data change; no version bump, publish or tag.
 
