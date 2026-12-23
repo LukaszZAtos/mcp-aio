@@ -69,6 +69,11 @@ const LazyBrowserIntelligence = deferred('browser-intelligence', 'scroll-mt-24 b
 const LazyTrustChecks = deferred('trust-checks', 'scroll-mt-24 band-page rhythm-tall', () =>
   import('../sections/TrustChecks').then((m) => ({ default: m.TrustChecks })),
 )
+/* Real symbol_trace and code_impact examples read the shortened run data;
+   their copy and outputs load only when the reader approaches them. */
+const LazyCodeIntelligence = deferred('code-intelligence', 'scroll-mt-24 band-panel rhythm-tall', () =>
+  import('../sections/CodeIntelligence').then((m) => ({ default: m.CodeIntelligence })),
+)
 
 const LazyConnect = deferred('connect', 'scroll-mt-24 band-page rhythm-short', () =>
   import('../sections/Connect').then((m) => ({ default: m.Connect })),
@@ -199,6 +204,7 @@ const RENDER: Record<string, () => ReactElement> = {
   speed: LazySpeed,
   'browser-intelligence': LazyBrowserIntelligence,
   'trust-checks': LazyTrustChecks,
+  'code-intelligence': LazyCodeIntelligence,
   'whats-new': LazyReleases,
   start: LazyStart,
   install: LazyInstall,

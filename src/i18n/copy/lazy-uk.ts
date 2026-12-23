@@ -10,6 +10,7 @@ import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserUk } from './install-chooser-uk'
+import { codeIntelligenceUk } from './code-intelligence-uk'
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('uk-UA', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
@@ -2173,4 +2174,5 @@ export const lazyUk: LazyCopy = {
     snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
       `Знімок: v${version} · ${tools} інструментів у ${groups} групах · ${suites} наборів · ${hosts} хостів · ${profiles} профілів.`,
   },
+  codeIntelligence: codeIntelligenceUk,
 }

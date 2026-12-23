@@ -23,6 +23,16 @@ import { formatNumber } from '../../src/i18n/index.tsx'
 import { HOSTS } from '../../src/connect-content.ts'
 import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
 import { INSTALL_ENDPOINT, INSTALL_GATEWAY_TOOL_COUNT, INSTALL_GATEWAY_TOOLS, INSTALL_HOSTS } from '../../src/install-chooser-data.ts'
+import {
+  CODE_INTELLIGENCE_COMMANDS,
+  CODE_INTELLIGENCE_DOC,
+  CODE_INTELLIGENCE_GROUP,
+  CODE_INTELLIGENCE_IMPACT_OUTPUT,
+  CODE_INTELLIGENCE_PROFILES,
+  CODE_INTELLIGENCE_PROOF,
+  CODE_INTELLIGENCE_SYMBOL_OUTPUT,
+  CODE_INTELLIGENCE_TOOLS,
+} from '../../src/code-intelligence-data.ts'
 import { START_ENDPOINT, START_HOSTS, ZERO_CONFIG_BLOCKS } from '../../src/start-data.ts'
 import { DPOP_ENV, TRANSPORT_ERRORS, TRANSPORT_FACTS } from '../../src/transport-data.ts'
 
@@ -3670,7 +3680,130 @@ async function main(): Promise<void> {
   }
   assert.ok(!/aenv_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(html), 'R463 index.html noscript has no secret value')
 
-  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks')
+  // R464: code-intelligence section with real symbol_trace and code_impact examples.
+  assert.deepEqual([...CODE_INTELLIGENCE_TOOLS], ['symbol_trace', 'code_impact'], 'R464 names both code-intelligence tools')
+  assert.equal(CODE_INTELLIGENCE_GROUP, 'files', 'R464 group matches the tool registry')
+  assert.deepEqual([...CODE_INTELLIGENCE_PROFILES], ['orchestrator', 'full'], 'R464 standard profiles match the registry')
+  const catalogData = await readFile(join(root, 'src', 'catalog-data.ts'), 'utf8')
+  for (const tool of CODE_INTELLIGENCE_TOOLS) {
+    const toolLine = catalogData.split('\n').find((line) => line.includes(`name: "${tool}"`))
+    assert.ok(toolLine, `R464 ${tool} exists in src/catalog-data.ts`)
+    assert.ok(toolLine.includes('groups: ["files"]'), `R464 ${tool} is in the files group`)
+    assert.ok(toolLine.includes('profiles: ["orchestrator","full"]'), `R464 ${tool} is in the standard orchestrator and full profiles`)
+    assert.ok(toolLine.includes('Side effects: read-only.'), `R464 ${tool} is read-only`)
+  }
+  for (const path of [CODE_INTELLIGENCE_DOC, CODE_INTELLIGENCE_PROOF]) {
+    await access(join(root, path))
+  }
+  const r472Proof = await readFile(join(root, CODE_INTELLIGENCE_PROOF), 'utf8')
+  for (const term of [
+    'console/agent-env-mcp-server/src/lib/code-health.ts:417',
+    'console/agent-env-mcp-server/src/tools/symbols.ts:10',
+    'symbols.ts:640',
+    '295 files scanned',
+    'direct_import',
+    'score 50',
+  ]) {
+    assert.ok(r472Proof.includes(term), `R464 r472 proof backs ${term}`)
+  }
+  const codeHealthLines = (await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'lib', 'code-health.ts'), 'utf8')).split('\n')
+  assert.ok(codeHealthLines[416]?.includes('export async function analyzeCodeHealth('), 'R464 analyzeCodeHealth is defined at code-health.ts:417')
+  const symbolsLines = (await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'symbols.ts'), 'utf8')).split('\n')
+  assert.ok(symbolsLines[9]?.includes('analyzeCodeHealth,'), 'R464 analyzeCodeHealth is imported at symbols.ts:10')
+  assert.ok(symbolsLines[325]?.includes('export function registerSymbolTools'), 'R464 registerSymbolTools is at symbols.ts:326')
+  assert.ok(symbolsLines[639]?.includes('const data = await analyzeCodeHealth('), 'R464 analyzeCodeHealth is called at symbols.ts:640')
+  assert.equal(CODE_INTELLIGENCE_COMMANDS.symbol_trace, 'symbol_trace {"symbol":"analyzeCodeHealth","path":"console/agent-env-mcp-server/src","maxResults":5}', 'R464 trace command matches the real run input')
+  assert.equal(CODE_INTELLIGENCE_COMMANDS.code_impact, 'code_impact {"symbol":"analyzeCodeHealth","maxResults":5}', 'R464 impact command matches the real run input')
+  for (const term of [
+    '"file": "console/agent-env-mcp-server/src/lib/code-health.ts"',
+    '"line": 417',
+    '"kind": "definition"',
+    '"file": "console/agent-env-mcp-server/src/tools/symbols.ts"',
+    '"line": 10',
+    '"kind": "import"',
+    '"line": 640',
+    '"kind": "reference"',
+    '"filesScanned": 295',
+    '"partial": true',
+    'result is partial.',
+  ]) {
+    assert.ok(CODE_INTELLIGENCE_SYMBOL_OUTPUT.includes(term), `R464 symbol_trace example shows ${term}`)
+  }
+  assert.ok(CODE_INTELLIGENCE_SYMBOL_OUTPUT.includes('\n  ...\n'), 'R464 symbol_trace example is marked shortened')
+  for (const term of [
+    '"file": "console/agent-env-mcp-server/src/tools/symbols.ts"',
+    '"reason": "direct_import"',
+    '"name": "registerSymbolTools"',
+    '"line": 326',
+    '"score": 50',
+    '"rank": 1',
+    '"filesScanned": 414',
+    '"partial": true',
+    '"truncated": true',
+    'result is partial.',
+  ]) {
+    assert.ok(CODE_INTELLIGENCE_IMPACT_OUTPUT.includes(term), `R464 code_impact example shows ${term}`)
+  }
+  assert.ok(CODE_INTELLIGENCE_IMPACT_OUTPUT.includes('\n  ...\n'), 'R464 code_impact example is marked shortened')
+  const ciCopies: Record<string, string> = {}
+  for (const lang of LANGS) {
+    const copy = await readFile(join(root, 'src', 'i18n', 'copy', `code-intelligence-${lang}.ts`), 'utf8')
+    ciCopies[lang] = copy
+    if (lang === 'en') {
+      assert.ok(copy.includes('export type CodeIntelligenceCopy = {'), 'en code-intelligence copy exports the shared type')
+    } else {
+      assert.ok(copy.includes("import type { CodeIntelligenceCopy } from './code-intelligence-en'"), `${lang} code-intelligence copy uses the shared type`)
+    }
+    for (const marker of [
+      'eyebrow:', 'title:', 'sub:', 'realBadge:', 'realNote:', 'excerptLabel:', 'inputLabel:',
+      'symbolAsk:', 'impactAsk:', 'symbolSummary:', 'impactSummary:', 'copyAria:', 'outputAria:',
+      'readOnlyTitle:', 'readOnlyBody:', 'groupLabel:', 'profilesLabel:', 'limitsTitle:', 'limits: [', 'sourceLabel:',
+    ]) {
+      assert.ok(copy.includes(marker), `${lang} code-intelligence copy has ${marker}`)
+    }
+    if (lang === 'pl') {
+      assert.equal(POLISH_RAW.test(copy), false, 'pl code-intelligence copy has no raw Polish diacritics')
+      assert.ok(copy.includes('\\u017c'), 'pl code-intelligence copy uses \\uXXXX escapes')
+    } else {
+      assert.equal(POLISH_ONLY.test(copy), false, `${lang} code-intelligence copy has no Polish-only diacritics`)
+    }
+    const lazy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
+    const cap = `${lang[0]!.toUpperCase()}${lang.slice(1)}`
+    assert.ok(lazy.includes(`import { codeIntelligence${cap} } from './code-intelligence-${lang}'`), `${lang} lazy copy imports code intelligence`)
+    assert.ok(lazy.includes(`codeIntelligence: codeIntelligence${cap},`), `${lang} lazy copy exposes code intelligence`)
+  }
+  assert.ok(ciCopies.pl.includes('\\u00b7'), 'pl code-intelligence copy escapes the middle dot')
+  assert.ok(ciCopies.en.includes('orchestrator and full'), 'en copy names the standard profiles')
+  assert.ok(ciCopies.en.includes('read-only'), 'en copy states read-only')
+  assert.ok(ciCopies.en.includes('need no setup'), 'en copy states no setup')
+  assert.ok(ciCopies.en.includes('A hit is a hint, not proof'), 'en copy states the hint limit')
+  assert.ok(ciCopies.en.includes('Dynamic imports and string-built paths are not seen'), 'en copy states the dynamic limit')
+  assert.ok(ciCopies.en.includes('partial: true'), 'en copy states the partial limit')
+  const ciSection = await readFile(join(root, 'src', 'sections', 'CodeIntelligence.tsx'), 'utf8')
+  for (const marker of [
+    'data-code-intelligence', 'SectionHeading', 'CopyButton', 'data-code-intelligence-output={example.tool}',
+    'ariaLabel={c.copyAria(example.tool)}', 'role="region"', 'tabIndex={0}', 'whitespace-pre-wrap', 'break-words',
+    'CODE_INTELLIGENCE_SYMBOL_OUTPUT', 'CODE_INTELLIGENCE_IMPACT_OUTPUT', 'CODE_INTELLIGENCE_PROFILES.map',
+    'CODE_INTELLIGENCE_DOC', 'CODE_INTELLIGENCE_PROOF', 'data-code-intelligence-note', 'data-code-intelligence-limits',
+  ]) {
+    assert.ok(ciSection.includes(marker), `R464 CodeIntelligence.tsx has ${marker}`)
+  }
+  const ciLayouts = await readFile(join(root, 'src', 'sections', 'layouts.ts'), 'utf8')
+  assert.ok(ciLayouts.includes("'code-intelligence'"), 'R464 section order includes code-intelligence')
+  assert.ok(ciLayouts.includes("s('code-intelligence', 'CodeIntelligence', 'duo', 'tall'"), 'R464 layout spec matches the section rhythm')
+  const ciHome = await readFile(join(root, 'src', 'pages', 'Home.tsx'), 'utf8')
+  for (const marker of ["deferred('code-intelligence'", "import('../sections/CodeIntelligence')", "'code-intelligence': LazyCodeIntelligence"]) {
+    assert.ok(ciHome.includes(marker), `R464 Home.tsx has ${marker}`)
+  }
+  const ciData = await readFile(join(root, 'src', 'code-intelligence-data.ts'), 'utf8')
+  for (const marker of [
+    'String.raw', 'r472-symbol-trace-code-impact.md', 'console/docs/code-intelligence.md',
+    'CODE_INTELLIGENCE_GROUP', 'CODE_INTELLIGENCE_PROFILES', 'CODE_INTELLIGENCE_COMMANDS',
+  ]) {
+    assert.ok(ciData.includes(marker), `R464 code-intelligence-data.ts has ${marker}`)
+  }
+
+  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks, R464 code-intelligence examples from the real symbol_trace and code_impact run with six-language copy, limits, read-only profiles and shortened output checks')
 }
 
 main().catch((error) => {

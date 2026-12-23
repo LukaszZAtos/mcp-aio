@@ -10,6 +10,7 @@ import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserEs } from './install-chooser-es'
+import { codeIntelligenceEs } from './code-intelligence-es'
 
 const fmt = (value: number, digits = 0) => {
   const fixed = Math.abs(value).toFixed(digits)
@@ -2170,4 +2171,5 @@ export const lazyEs: LazyCopy = {
     snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
       `Instantánea: v${version} · ${tools} herramientas en ${groups} grupos · ${suites} suites · ${hosts} hosts · ${profiles} perfiles.`,
   },
+  codeIntelligence: codeIntelligenceEs,
 }

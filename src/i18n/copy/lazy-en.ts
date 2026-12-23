@@ -9,6 +9,7 @@ import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import { installChooserEn } from './install-chooser-en'
+import { codeIntelligenceEn } from './code-intelligence-en'
 
 const date = MEASURED.date
 
@@ -57,6 +58,7 @@ export type LazyCopy = {
   browserIntelligence: (typeof lazyEn)['browserIntelligence']
   trust: (typeof lazyEn)['trust']
   trustChecks: (typeof lazyEn)['trustChecks']
+  codeIntelligence: (typeof lazyEn)['codeIntelligence']
 }
 
 export const lazyEn = {
@@ -2208,4 +2210,5 @@ export const lazyEn = {
     snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
       `Snapshot: v${version} · ${tools} tools in ${groups} groups · ${suites} suites · ${hosts} hosts · ${profiles} profiles.`,
   },
+  codeIntelligence: codeIntelligenceEn,
 }

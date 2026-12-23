@@ -10,6 +10,7 @@ import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserFr } from './install-chooser-fr'
+import { codeIntelligenceFr } from './code-intelligence-fr'
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
@@ -2167,4 +2168,5 @@ export const lazyFr: LazyCopy = {
     snapshot: (version: string, tools: string, groups: string, suites: string, hosts: string, profiles: string) =>
       `Instantané : v${version} · ${tools} outils dans ${groups} groupes · ${suites} suites · ${hosts} hôtes · ${profiles} profils.`,
   },
+  codeIntelligence: codeIntelligenceFr,
 }
