@@ -21,7 +21,7 @@ jobs:
           echo "bbe446eb0163f635308622578faa0d51e37d492bfb8519e06ea85558553b5587  /tmp/r465-site.bundle" | sha256sum -c -
           git bundle verify /tmp/r465-site.bundle
           git fetch /tmp/r465-site.bundle HEAD:refs/remotes/bundle/r465
-          git merge --ff-only refs/remotes/bundle/r465
+          git -c user.name="LukaszZAtos" -c user.email="126456806+LukaszZAtos@users.noreply.github.com" cherry-pick refs/remotes/bundle/r465
           git push origin HEAD:main
           git rm .github/workflows/r465-push-helper.yml
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "ci: remove temporary R465 push helper [skip ci]"
