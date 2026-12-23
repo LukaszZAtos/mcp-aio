@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { dirname, extname, join, relative } from 'node:path'
 
 import type { Config } from '../config.js'
+import { convertDocument } from '../lib/document-convert.js'
 import { ensureDir, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
 import { resolveWorkspaceTarget } from '../lib/workspace-roots.js'
 import { computeChunksSignature, RagFtsSidecar, type RagFtsStats } from './rag-fts.js'
@@ -596,6 +597,20 @@ function chunkTextWithLines(
   return chunks
 }
 
+const CONVERTIBLE_DOC_EXTENSIONS = new Set([
+  '.pdf',
+  '.docx',
+  '.xlsx',
+  '.pptx',
+  '.odt',
+  '.ods',
+  '.odp',
+  '.epub',
+  '.eml',
+  '.ics',
+])
+const RAG_MAX_DOC_FILE_BYTES = 4 * 1024 * 1024
+
 function isIndexableRelativePath(relPath: string): boolean {
   const normalized = relPath.replace(/\\/g, '/')
   const parts = normalized.split('/')
@@ -604,7 +619,7 @@ function isIndexableRelativePath(relPath: string): boolean {
   const base = parts[parts.length - 1] ?? ''
   if (base === 'Dockerfile' || base === 'Makefile' || base === 'README') return true
   const ext = extname(base).toLowerCase()
-  return ALLOWED_TEXT_EXTENSIONS.has(ext)
+  return ALLOWED_TEXT_EXTENSIONS.has(ext) || CONVERTIBLE_DOC_EXTENSIONS.has(ext)
 }
 
 function isRagIndexFile(value: unknown): boolean {
@@ -1501,9 +1516,12 @@ export class RagStore {
         : null
 
     const RAG_MAX_FILE_BYTES = 256_000
-    const acceptsFile = (path: string, size: number) =>
-      size > 0 && size <= RAG_MAX_FILE_BYTES && isIndexableRelativePath(path) &&
-      (!extAllow || extAllow.has(extname(path).toLowerCase()))
+    const acceptsFile = (path: string, size: number) => {
+      const ext = extname(path).toLowerCase()
+      const cap = CONVERTIBLE_DOC_EXTENSIONS.has(ext) ? RAG_MAX_DOC_FILE_BYTES : RAG_MAX_FILE_BYTES
+      return size > 0 && size <= cap && isIndexableRelativePath(path) &&
+        (!extAllow || extAllow.has(ext))
+    }
 
     let candidateFiles: string[] = []
     if (st.isFile()) {
@@ -1530,6 +1548,29 @@ export class RagStore {
       try {
         const absFile = await resolveInsideReal(targetRoot, relPath)
         const buf = await readFile(absFile)
+        const ext = extname(relPath).toLowerCase()
+        if (CONVERTIBLE_DOC_EXTENSIONS.has(ext)) {
+          if (buf.byteLength > RAG_MAX_DOC_FILE_BYTES) {
+            skippedFiles += 1
+            continue
+          }
+          const converted = convertDocument(relPath, buf, { maxChars: 120_000 })
+          if (!converted.markdown.trim()) {
+            skippedFiles += 1
+            continue
+          }
+          const res = await this.ingestText({
+            collection,
+            title: relPath,
+            sourcePath: relPath,
+            content: converted.markdown,
+            tags: ['workspace', converted.format],
+          })
+          indexedFiles += 1
+          totalChunksAdded += res.chunksAdded
+          indexedList.push(relPath)
+          continue
+        }
         if (buf.byteLength > RAG_MAX_FILE_BYTES) {
           skippedFiles += 1
           continue
@@ -1545,7 +1586,7 @@ export class RagStore {
           title: relPath,
           sourcePath: relPath,
           content: text,
-          tags: ['workspace', extname(relPath).replace('.', '') || 'file'],
+          tags: ['workspace', ext.replace('.', '') || 'file'],
         })
         indexedFiles += 1
         totalChunksAdded += res.chunksAdded

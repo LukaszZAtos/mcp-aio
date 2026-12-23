@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Extended document formats (`ODT`/`ODS`/`ODP`/`EPUB`/`EML`/`ICS`) and document-aware `rag_index_workspace` (23 December 2026)
+
+- Extend `convertDocument()` (`console/agent-env-mcp-server/src/lib/document-convert.ts`) with pure-Node converters for OpenDocument (`.odt`, `.ods`, `.odp`), `.epub` (container/OPF spine traversal), `.eml` (RFC 5322 headers, `multipart/*`, `quoted-printable`, `base64`, HTML fallback) and `.ics` (RFC 5545 folded-line `VEVENT`/`VTODO` parsing). Extend `RagStore.indexWorkspace()` (`console/agent-env-mcp-server/src/store/rag.ts`) to automatically convert and index `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`, `.epub`, `.eml` and `.ics` files (up to 4 MiB each, capped at 120,000 Markdown chars) with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/extended-docs-and-rag.test.ts`.
+
 ### Multi-language compiler/linter diagnostics runner and `/api/code/diagnostics` (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/code-diagnostics.ts` with read-only auto-detection and deterministic parsers (`shell: false`, 30 s timeout, 200-item cap) for TypeScript (`tsc --noEmit`), Python (`ruff`, `pyright`), Go (`go vet`) and Rust (`cargo check --message-format=json`), exposed via authenticated `GET /api/code/diagnostics?path=.&tool=auto` with `resolveWorkspaceTarget` path-jail protection and zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/code-diagnostics.test.ts`.
