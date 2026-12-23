@@ -8,7 +8,7 @@
  * - crates: `https://crates.io/api/v1/crates/<pkg>` description + documentation/repository URLs.
  */
 import { extractTitle, htmlToText } from '../browser/engine.js'
-import { fetchGuarded, SsrfBlockedError, type SsrfOptions } from './ssrf.js'
+import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError, type SsrfOptions } from './ssrf.js'
 import { runWithSsrfLocalTest } from './ssrf-test-hook.js'
 
 export type DocsEcosystem = 'auto' | 'npm' | 'pypi' | 'crates' | 'url'
@@ -52,7 +52,7 @@ export interface DocsLookupOptions {
 }
 
 const DEFAULT_CACHE_TTL_MS = 10 * 60_000
-const MAX_DOC_BYTES = 3 * 1024 * 1024
+const MAX_DOC_BYTES = 5 * 1024 * 1024
 const defaultDocsCache = new Map<string, DocsLookupCacheEntry>()
 
 function ssrfOpts(options: DocsLookupOptions): SsrfOptions {
@@ -274,26 +274,38 @@ export async function lookupLibraryDocs(
     }
 
     if (ecosystem === 'npm') {
-      const url = `https://registry.npmjs.org/${encodeURIComponent(library)}`
-      const res = await guardedGet(url, 'application/json', options)
-      if (!res.response.ok) {
-        return finish({
-          ok: false,
-          mode: 'docs_lookup',
-          ecosystem,
-          library,
-          version: null,
-          sourceUrl: url,
-          homepage: null,
-          repository: null,
-          title: null,
-          content: '',
-          note: `npm registry returned HTTP ${res.response.status} for "${library}".`,
-        })
+      const encoded = encodeURIComponent(library)
+      const url = `https://registry.npmjs.org/${encoded}`
+      let data: Record<string, unknown>
+      let version: string | null = null
+      try {
+        const res = await guardedGet(url, 'application/json', options)
+        if (!res.response.ok) {
+          return finish({
+            ok: false,
+            mode: 'docs_lookup',
+            ecosystem,
+            library,
+            version: null,
+            sourceUrl: url,
+            homepage: null,
+            repository: null,
+            title: null,
+            content: '',
+            note: `npm registry returned HTTP ${res.response.status} for "${library}".`,
+          })
+        }
+        data = JSON.parse(res.body.toString('utf8')) as Record<string, unknown>
+        const distTags = (data['dist-tags'] ?? {}) as Record<string, unknown>
+        version = typeof distTags.latest === 'string' ? distTags.latest : null
+      } catch (npmErr) {
+        if (!(npmErr instanceof ResponseTooLargeError)) throw npmErr
+        // Large packages (e.g. zod, typescript) exceed the packument cap; fetch /latest metadata + README.
+        const latestRes = await guardedGet(`https://registry.npmjs.org/${encoded}/latest`, 'application/json', options)
+        if (!latestRes.response.ok) throw npmErr
+        data = JSON.parse(latestRes.body.toString('utf8')) as Record<string, unknown>
+        version = typeof data.version === 'string' ? data.version : null
       }
-      const data = JSON.parse(res.body.toString('utf8')) as Record<string, unknown>
-      const distTags = (data['dist-tags'] ?? {}) as Record<string, unknown>
-      const version = typeof distTags.latest === 'string' ? distTags.latest : null
       const homepage = typeof data.homepage === 'string' ? data.homepage : null
       const repoObj = data.repository as { url?: string } | string | undefined
       const repository =
@@ -305,6 +317,21 @@ export async function lookupLibraryDocs(
         if (llms) {
           content = llms.content
           sourceUrl = llms.sourceUrl
+        }
+      }
+      if (!content && version) {
+        try {
+          const readmeUrl = `https://unpkg.com/${encodeURIComponent(library)}@${encodeURIComponent(version)}/README.md`
+          const readmeRes = await guardedGet(readmeUrl, 'text/plain, text/markdown', options)
+          if (readmeRes.response.ok) {
+            const text = readmeRes.body.toString('utf8').trim()
+            if (text) {
+              content = text
+              sourceUrl = readmeUrl
+            }
+          }
+        } catch {
+          // ignore unpkg fallback failure
         }
       }
       if (!content && typeof data.description === 'string') {
