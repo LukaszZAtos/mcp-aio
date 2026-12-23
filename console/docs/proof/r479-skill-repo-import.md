@@ -1,4 +1,4 @@
-# R478 — install skills from any public git repository
+# R479 — install skills from any public git repository
 
 **Date:** 2026-12-23. Console 0.1.75, 392 tools in 52 groups (unchanged).
 

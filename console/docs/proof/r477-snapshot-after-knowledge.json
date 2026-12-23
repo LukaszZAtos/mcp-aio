@@ -1,0 +1,710 @@
+{
+  "base": "after",
+  "dist": "/workspace/chats/51724990c6676908840d4277/.work/lh/dist/client",
+  "targetId": "knowledge",
+  "capturedAt": "2026-12-23T10:35:18.696Z",
+  "langs": {
+    "en": {
+      "title": "MCP-AIO: the most complete working environment for an MCP agent",
+      "lang": "en",
+      "nav": [
+        {
+          "label": "Start in 2 min",
+          "href": "/#start"
+        },
+        {
+          "label": "Why it pays",
+          "href": "/#savings"
+        },
+        {
+          "label": "Catalogue",
+          "href": "/#tools"
+        },
+        {
+          "label": "Memory",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Security",
+          "href": "/#security"
+        },
+        {
+          "label": "Console",
+          "href": "/#console"
+        },
+        {
+          "label": "Inside",
+          "href": "/#inside"
+        },
+        {
+          "label": "Proof",
+          "href": "/#proof"
+        },
+        {
+          "label": "Verified",
+          "href": "/#verified"
+        },
+        {
+          "label": "Install",
+          "href": "/#install"
+        },
+        {
+          "label": "Questions",
+          "href": "/#faq"
+        },
+        {
+          "label": "Auto-update",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "What's new",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "hasMemorySection": true,
+      "memoryLoaded": false,
+      "overflow": 0,
+      "errors": [],
+      "target": {
+        "id": "knowledge",
+        "exists": true,
+        "busy": null,
+        "chars": 1640,
+        "sha256": "00713b1bfd587c9d46e994528222b3031e598b992250678aafb3e277949e68c1",
+        "text": "MEMORY AND SKILLS A memory that outlives the window One loop reads the folder, writes it back, and leaves a trace of both. Model plans one call MCP tools 392 tools in 52 groups Environment files, memo"
+      }
+    },
+    "pl": {
+      "title": "MCP-AIO: najpełniejsze środowisko pracy dla agenta MCP",
+      "lang": "pl",
+      "nav": [
+        {
+          "label": "Start w 2 min",
+          "href": "/#start"
+        },
+        {
+          "label": "Dlaczego się opłaca",
+          "href": "/#savings"
+        },
+        {
+          "label": "Katalog",
+          "href": "/#tools"
+        },
+        {
+          "label": "Pamięć",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Bezpieczeństwo",
+          "href": "/#security"
+        },
+        {
+          "label": "Konsola",
+          "href": "/#console"
+        },
+        {
+          "label": "Wnętrze",
+          "href": "/#inside"
+        },
+        {
+          "label": "Dowody",
+          "href": "/#proof"
+        },
+        {
+          "label": "Zweryfikowane",
+          "href": "/#verified"
+        },
+        {
+          "label": "Instalacja",
+          "href": "/#install"
+        },
+        {
+          "label": "Pytania",
+          "href": "/#faq"
+        },
+        {
+          "label": "Automatyczne aktualizacje",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Nowości",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "hasMemorySection": true,
+      "memoryLoaded": false,
+      "overflow": 0,
+      "errors": [],
+      "target": {
+        "id": "knowledge",
+        "exists": true,
+        "busy": null,
+        "chars": 1763,
+        "sha256": "61ae40980aa492020ef992ef4a3c7821813974f6e5da46f60da5b698ded78e32",
+        "text": "PAMIĘĆ I UMIEJĘTNOŚCI Pamięć, która przeżywa okno Jedna pętla czyta folder, zapisuje go z powrotem i zostawia ślad po jednym i drugim. Model planuje jedno wywołanie Narzędzia MCP 392 narzędzi w 52 gru"
+      }
+    },
+    "de": {
+      "title": "MCP-AIO: die vollständigste Arbeitsumgebung für einen MCP-Agenten",
+      "lang": "de",
+      "nav": [
+        {
+          "label": "Start in 2 Min",
+          "href": "/#start"
+        },
+        {
+          "label": "Vorteile",
+          "href": "/#savings"
+        },
+        {
+          "label": "Katalog",
+          "href": "/#tools"
+        },
+        {
+          "label": "Gedächtnis",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Sicherheit",
+          "href": "/#security"
+        },
+        {
+          "label": "Konsole",
+          "href": "/#console"
+        },
+        {
+          "label": "Einblick",
+          "href": "/#inside"
+        },
+        {
+          "label": "Nachweis",
+          "href": "/#proof"
+        },
+        {
+          "label": "Verifiziert",
+          "href": "/#verified"
+        },
+        {
+          "label": "Installation",
+          "href": "/#install"
+        },
+        {
+          "label": "Fragen",
+          "href": "/#faq"
+        },
+        {
+          "label": "Automatische Updates",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Neues",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "hasMemorySection": true,
+      "memoryLoaded": false,
+      "overflow": 0,
+      "errors": [],
+      "target": {
+        "id": "knowledge",
+        "exists": true,
+        "busy": null,
+        "chars": 1942,
+        "sha256": "7860126dfd0e81e2c01743b3711f0d53e9d01172f1a305f55afb8146593e442b",
+        "text": "GEDÄCHTNIS UND SKILLS Ein Gedächtnis, das das Fenster überdauert Eine Schleife liest den Ordner, schreibt ihn zurück und hinterlässt von beidem eine Spur. Modell plant einen Aufruf MCP-Werkzeuge 392 W"
+      }
+    },
+    "es": {
+      "title": "MCP-AIO: el entorno de trabajo más completo para un agente MCP",
+      "lang": "es",
+      "nav": [
+        {
+          "label": "Inicio en 2 min",
+          "href": "/#start"
+        },
+        {
+          "label": "Por qué compensa",
+          "href": "/#savings"
+        },
+        {
+          "label": "Catálogo",
+          "href": "/#tools"
+        },
+        {
+          "label": "Memoria",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Seguridad",
+          "href": "/#security"
+        },
+        {
+          "label": "Consola",
+          "href": "/#console"
+        },
+        {
+          "label": "Interior",
+          "href": "/#inside"
+        },
+        {
+          "label": "Pruebas",
+          "href": "/#proof"
+        },
+        {
+          "label": "Verificado",
+          "href": "/#verified"
+        },
+        {
+          "label": "Instalar",
+          "href": "/#install"
+        },
+        {
+          "label": "Preguntas",
+          "href": "/#faq"
+        },
+        {
+          "label": "Actualización automática",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Novedades",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "hasMemorySection": true,
+      "memoryLoaded": false,
+      "overflow": 0,
+      "errors": [],
+      "target": {
+        "id": "knowledge",
+        "exists": true,
+        "busy": null,
+        "chars": 1961,
+        "sha256": "457e89bb2961a1c66e1949cb7ab5c7c13ebc1533443239ecaae5c79d527dcf52",
+        "text": "MEMORIA Y HABILIDADES Una memoria que dura más que la ventana Un bucle lee la carpeta, la escribe de nuevo y deja una traza de ambas cosas. Modelo planifica una llamada Herramientas MCP 392 herramient"
+      }
+    },
+    "fr": {
+      "title": "MCP-AIO : l’environnement de travail le plus complet pour un agent MCP",
+      "lang": "fr",
+      "nav": [
+        {
+          "label": "Démarrer",
+          "href": "/#start"
+        },
+        {
+          "label": "Pourquoi c’est rentable",
+          "href": "/#savings"
+        },
+        {
+          "label": "Catalogue",
+          "href": "/#tools"
+        },
+        {
+          "label": "Mémoire",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Sécurité",
+          "href": "/#security"
+        },
+        {
+          "label": "Console",
+          "href": "/#console"
+        },
+        {
+          "label": "Sous le capot",
+          "href": "/#inside"
+        },
+        {
+          "label": "Preuves",
+          "href": "/#proof"
+        },
+        {
+          "label": "Vérifié",
+          "href": "/#verified"
+        },
+        {
+          "label": "Installer",
+          "href": "/#install"
+        },
+        {
+          "label": "Questions",
+          "href": "/#faq"
+        },
+        {
+          "label": "Mise à jour auto",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Nouveautés",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "hasMemorySection": true,
+      "memoryLoaded": false,
+      "overflow": 0,
+      "errors": [],
+      "target": {
+        "id": "knowledge",
+        "exists": true,
+        "busy": null,
+        "chars": 1931,
+        "sha256": "87ff2b18047e464c8e4a90359854d8d8d39fcf3da4ef1b89941b42c526d028f1",
+        "text": "MÉMOIRE ET COMPÉTENCES Une mémoire qui survit à la fenêtre Une seule boucle lit le dossier, y réécrit et laisse une trace des deux. Modèle planifie un appel Outils MCP 392 outils dans 52 groupes Envir"
+      }
+    },
+    "uk": {
+      "title": "MCP-AIO: найповніше робоче середовище для агента MCP",
+      "lang": "uk",
+      "nav": [
+        {
+          "label": "Старт за 2 хв",
+          "href": "/#start"
+        },
+        {
+          "label": "Чому це вигідно",
+          "href": "/#savings"
+        },
+        {
+          "label": "Каталог",
+          "href": "/#tools"
+        },
+        {
+          "label": "Пам'ять",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Безпека",
+          "href": "/#security"
+        },
+        {
+          "label": "Консоль",
+          "href": "/#console"
+        },
+        {
+          "label": "Усередині",
+          "href": "/#inside"
+        },
+        {
+          "label": "Докази",
+          "href": "/#proof"
+        },
+        {
+          "label": "Перевірено",
+          "href": "/#verified"
+        },
+        {
+          "label": "Встановлення",
+          "href": "/#install"
+        },
+        {
+          "label": "Питання",
+          "href": "/#faq"
+        },
+        {
+          "label": "Автооновлення",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Що нового",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "hasMemorySection": true,
+      "memoryLoaded": false,
+      "overflow": 0,
+      "errors": [],
+      "target": {
+        "id": "knowledge",
+        "exists": true,
+        "busy": null,
+        "chars": 1694,
+        "sha256": "0a675242744d4653c467c79e3aad9ffb65522023e47b9c84916150e751382f5f",
+        "text": "ПАМ’ЯТЬ І НАВИЧКИ Пам’ять, яка переживає вікно Один цикл читає теку, записує назад і залишає слід обох. Модель планує виклик Інструменти MCP 392 інструментів у 52 групах Середовище файли, пам’ять, нав"
+      }
+    }
+  }
+}

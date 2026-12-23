@@ -11,6 +11,7 @@ import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 import { installChooserPl } from './install-chooser-pl'
 import { codeIntelligencePl } from './code-intelligence-pl'
+import { memorySearchPl } from './memory-search-pl'
 import { pl as baseCopy } from '../pl'
 
 const fmt = (value: number, digits = 0) =>
@@ -2189,4 +2190,5 @@ export const lazyPl: LazyCopy = {
       `Migawka: v${version} · ${tools} narz\u0119dzi w ${groups} grupach · ${suites} zestaw\u00f3w · ${hosts} host\u00f3w · ${profiles} profili.`,
   },
   codeIntelligence: codeIntelligencePl,
+  memorySearch: memorySearchPl,
 }

@@ -5,7 +5,7 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
-### Install skills from any public git repository (23 December 2026)
+### Install skills from any public git repository (R479 / 23 December 2026)
 
 - `skill_browse` and `skill_import` accept `repo`: `owner/repo`, `owner/repo@skill`, a GitHub, GitLab, Codeberg or skills.sh page, or any public https git URL, with optional `ref` and `path`. `skill_import` with `all: true` installs every skill in the repository. No tool, group or profile is added.
 - An import now stores the whole skill folder (scripts, references, assets), not only `SKILL.md`. This also applies to the `github`, `git` and `skills.sh` sources and to the console import. Binary files are stored byte for byte. Symlinks and hidden files are not stored and are listed in `skippedFiles`. Limits: 200 files and 16 MiB per skill (`AGENT_ENV_SKILL_IMPORT_MAX_TOTAL_BYTES`), 256 KiB per `SKILL.md`.
@@ -13,6 +13,10 @@ Notable changes to the operator console in `console/`. The format follows
 - Importing the same content again writes nothing (`unchanged`). A skill that differs from the repository is replaced only with `overwrite: true`; local files the repository does not have are kept and listed in `extraFiles`.
 - `skill_read` accepts `file` and returns one extra file of the skill; a binary file is returned as a data URL.
 - Repositories are read with git under the SSRF guard, with the address pinned and hooks, filters, credentials and symlinks off. Nothing is executed. Poisoning-scan findings are returned as `warnings`, and imported skills stay gate candidates. Private repositories are not supported.
+
+### Full skill tree in standard MCP resources/list (R478 / 23 December 2026)
+
+- Expose the complete published Skills tree through standard `resources/list` without adding a tool, group, profile, version, threshold or budget change (392 tools in 52 groups, 88 suites at 0.1.75). `SkillSource.listResources` now lists every published skill root and subdirectory as `mimeType: "inode/directory"` (URIs without a trailing slash) plus every published supporting file with its media type, while `SKILL.md` keeps the frontmatter name, title and description. The tree is built only from published skill manifests, so candidate/demoted/rejected/secret skills, secret files, symlinks and unlisted files never appear; the namespace root `skill://mcp-aio` stays available through `resources/directory/read` because the SDK filters `resources/list` to the `skill://mcp-aio/` base. Generic MCP resource clients can now discover supporting files and directories with the standard list method, and `resources/read` still checks each file against the manifest digest. Tests in existing `console/tests/skills-extension.test.ts` cover skill roots, subdirectories, supporting files, SKILL.md metadata, trailing-slash rules and secret/excluded-skill exclusion (88 suites stay 88). Docs: `console/docs/skills-over-mcp.md`; proof `console/docs/proof/r478-skills-resources-list.md`.
 
 ### Read-only MCP Apps views for code health and security scan (R477 / 23 December 2026)
 

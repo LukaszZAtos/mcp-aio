@@ -1,0 +1,1356 @@
+{
+  "base": "after",
+  "capturedAt": "2026-12-23T10:35:06.901Z",
+  "langs": {
+    "en": {
+      "title": "MCP-AIO: the most complete working environment for an MCP agent",
+      "lang": "en",
+      "nav": [
+        {
+          "label": "Start in 2 min",
+          "href": "/#start"
+        },
+        {
+          "label": "Why it pays",
+          "href": "/#savings"
+        },
+        {
+          "label": "Catalogue",
+          "href": "/#tools"
+        },
+        {
+          "label": "Memory",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Security",
+          "href": "/#security"
+        },
+        {
+          "label": "Console",
+          "href": "/#console"
+        },
+        {
+          "label": "Inside",
+          "href": "/#inside"
+        },
+        {
+          "label": "Proof",
+          "href": "/#proof"
+        },
+        {
+          "label": "Verified",
+          "href": "/#verified"
+        },
+        {
+          "label": "Install",
+          "href": "/#install"
+        },
+        {
+          "label": "Questions",
+          "href": "/#faq"
+        },
+        {
+          "label": "Auto-update",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "What's new",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "navMemoryIndex": 3,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "busy": 41,
+      "overflow": 0,
+      "memory": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 2505,
+        "text": "MEMORY AND SEARCH Notes that come back when you need them 6 tools in group memory save, find, list and consolidate notes. 6 of 7 client profiles list them directly; the gateway profile reaches them through tool_search and tool_dispatch. A q",
+        "textChars": 3777,
+        "textSha": "41a42245ac2ecf64150c6d39d2c75c1de4d59bacc567be0eae60e3df40f793df",
+        "stats": {
+          "tools": {
+            "raw": "6/memory",
+            "text": "6 · memory Memory tools · group"
+          },
+          "profiles": {
+            "raw": "6/7",
+            "text": "6 / 7 Profiles listing them directly"
+          },
+          "keyMax": {
+            "raw": "200",
+            "text": "200 Key length max (chars)"
+          },
+          "valueMax": {
+            "raw": "100000",
+            "text": "100,000 Note value max (chars)"
+          },
+          "tags": {
+            "raw": "20/40",
+            "text": "20 × 40 Tags per note · chars each"
+          },
+          "duplicate": {
+            "raw": "0.85",
+            "text": "0.85 Near-duplicate threshold (Jaccard)"
+          },
+          "searchLimit": {
+            "raw": "20/100",
+            "text": "20 / 100 Search hits default / max"
+          },
+          "listLimit": {
+            "raw": "50/500",
+            "text": "50 / 500 List rows default / max"
+          },
+          "ragChunks": {
+            "raw": "8192",
+            "text": "8,192 RAG index chunks max"
+          },
+          "ragBytes": {
+            "raw": "16/12",
+            "text": "16 / 12 MiB RAG text / vector bytes max"
+          },
+          "vectorDim": {
+            "raw": "128",
+            "text": "128 Local vector dimensions (int8)"
+          },
+          "vectorCosine": {
+            "raw": "0.25",
+            "text": "0.25 Minimum cosine, vector-only hit"
+          },
+          "frozenSet": {
+            "raw": "40+20",
+            "text": "40 + 20 Frozen recall questions + paraphrases"
+          },
+          "gate": {
+            "raw": "0.65/0.85",
+            "text": "0.65 / 0.85 Recall@1 / recall@5 minimum"
+          },
+          "latency": {
+            "raw": "250/400",
+            "text": "250 / 400 Recall median / p95 max (ms)"
+          }
+        },
+        "tools": [
+          "memory_set",
+          "memory_get",
+          "memory_search",
+          "memory_list",
+          "memory_delete",
+          "memory_consolidate"
+        ],
+        "profiles": [
+          "minimal:6",
+          "coding:5",
+          "orchestrator:6",
+          "research:6",
+          "ops:6",
+          "full:6"
+        ],
+        "demoQuestion": "QUESTION Where does the backup runbook live?",
+        "demoAnswer": "MEMORY_SEARCH HIT → MEMORY_GET r344/profile-coding/notes/runbook The backup runbook lives in docs/runbook.md and restores from the nightly archive.",
+        "demoKey": "r344/profile-coding/notes/runbook",
+        "cards": [
+          "save",
+          "search",
+          "recall"
+        ],
+        "sourceLinks": [
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/src/memory.generated.json",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/scripts/memory-data.mjs",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/tools/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/store/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/memory-recall.md",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/vector-memory.md"
+        ],
+        "demoClass": "memory-demo-q min-w-0 rounded-[10px] border border-line bg-panel p-3",
+        "answerClass": "memory-demo-a min-w-0 rounded-[10px] border border-proof/40 bg-panel p-3",
+        "headings": [
+          "Notes that come back when you need them",
+          "Save a note",
+          "Find a note by its words",
+          "Recall without the exact words",
+          "One profile keeps its own notes",
+          "Numbers from the server code",
+          "Sources"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r477-memory-search-en-1440.png",
+        "bytes": 347174
+      }
+    },
+    "pl": {
+      "title": "MCP-AIO: najpełniejsze środowisko pracy dla agenta MCP",
+      "lang": "pl",
+      "nav": [
+        {
+          "label": "Start w 2 min",
+          "href": "/#start"
+        },
+        {
+          "label": "Dlaczego się opłaca",
+          "href": "/#savings"
+        },
+        {
+          "label": "Katalog",
+          "href": "/#tools"
+        },
+        {
+          "label": "Pamięć",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Bezpieczeństwo",
+          "href": "/#security"
+        },
+        {
+          "label": "Konsola",
+          "href": "/#console"
+        },
+        {
+          "label": "Wnętrze",
+          "href": "/#inside"
+        },
+        {
+          "label": "Dowody",
+          "href": "/#proof"
+        },
+        {
+          "label": "Zweryfikowane",
+          "href": "/#verified"
+        },
+        {
+          "label": "Instalacja",
+          "href": "/#install"
+        },
+        {
+          "label": "Pytania",
+          "href": "/#faq"
+        },
+        {
+          "label": "Automatyczne aktualizacje",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Nowości",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "navMemoryIndex": 3,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "busy": 41,
+      "overflow": 0,
+      "memory": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 2564,
+        "text": "PAMIĘĆ I WYSZUKIWANIE Notatki, które wracają, gdy ich potrzebujesz 6 narzędzi w grupie memory zapisuje, wyszukuje, listuje i konsoliduje notatki. 6 z 7 profili klienta listuje je bezpośrednio; profil gateway sięga po nie przez tool_search i",
+        "textChars": 4007,
+        "textSha": "a38b8985f189e2be5390dc424beb60ab02b9f11de06eba6d99a19c74dd48dabc",
+        "stats": {
+          "tools": {
+            "raw": "6/memory",
+            "text": "6 · memory Narzędzia pamięci · grupa"
+          },
+          "profiles": {
+            "raw": "6/7",
+            "text": "6 / 7 Profile listujące je bezpośrednio"
+          },
+          "keyMax": {
+            "raw": "200",
+            "text": "200 Maksymalna długość klucza (znaki)"
+          },
+          "valueMax": {
+            "raw": "100000",
+            "text": "100 000 Maksymalna wartość notatki (znaki)"
+          },
+          "tags": {
+            "raw": "20/40",
+            "text": "20 × 40 Tagi na notatkę · znaków każdy"
+          },
+          "duplicate": {
+            "raw": "0.85",
+            "text": "0,85 Próg prawie duplikatów (Jaccard)"
+          },
+          "searchLimit": {
+            "raw": "20/100",
+            "text": "20 / 100 Trafienia wyszukiwania domyślnie / maks."
+          },
+          "listLimit": {
+            "raw": "50/500",
+            "text": "50 / 500 Wiersze listy domyślnie / maks."
+          },
+          "ragChunks": {
+            "raw": "8192",
+            "text": "8 192 Maksimum fragmentów indeksu RAG"
+          },
+          "ragBytes": {
+            "raw": "16/12",
+            "text": "16 / 12 MiB Maksimum bajtów RAG tekst / wektor"
+          },
+          "vectorDim": {
+            "raw": "128",
+            "text": "128 Lokalne wymiary wektora (int8)"
+          },
+          "vectorCosine": {
+            "raw": "0.25",
+            "text": "0,25 Minimalny kosinus, trafienie tylko wektorowe"
+          },
+          "frozenSet": {
+            "raw": "40+20",
+            "text": "40 + 20 Zamrożone pytania recall + parafrazy"
+          },
+          "gate": {
+            "raw": "0.65/0.85",
+            "text": "0,65 / 0,85 Minimum recall@1 / recall@5"
+          },
+          "latency": {
+            "raw": "250/400",
+            "text": "250 / 400 Mediana / p95 maks. recall (ms)"
+          }
+        },
+        "tools": [
+          "memory_set",
+          "memory_get",
+          "memory_search",
+          "memory_list",
+          "memory_delete",
+          "memory_consolidate"
+        ],
+        "profiles": [
+          "minimal:6",
+          "coding:5",
+          "orchestrator:6",
+          "research:6",
+          "ops:6",
+          "full:6"
+        ],
+        "demoQuestion": "PYTANIE Gdzie leży runbook kopii zapasowej?",
+        "demoAnswer": "TRAFIENIE MEMORY_SEARCH → MEMORY_GET r344/profile-coding/notes/runbook The backup runbook lives in docs/runbook.md and restores from the nightly archive.",
+        "demoKey": "r344/profile-coding/notes/runbook",
+        "cards": [
+          "save",
+          "search",
+          "recall"
+        ],
+        "sourceLinks": [
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/src/memory.generated.json",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/scripts/memory-data.mjs",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/tools/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/store/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/memory-recall.md",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/vector-memory.md"
+        ],
+        "demoClass": "memory-demo-q min-w-0 rounded-[10px] border border-line bg-panel p-3",
+        "answerClass": "memory-demo-a min-w-0 rounded-[10px] border border-proof/40 bg-panel p-3",
+        "headings": [
+          "Notatki, które wracają, gdy ich potrzebujesz",
+          "Zapisz notatkę",
+          "Znajdź notatkę po słowach",
+          "Przypomnij sobie bez dokładnych słów",
+          "Jeden profil trzyma własne notatki",
+          "Liczby z kodu serwera",
+          "Źródła"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r477-memory-search-pl-1440.png",
+        "bytes": 404268
+      }
+    },
+    "de": {
+      "title": "MCP-AIO: die vollständigste Arbeitsumgebung für einen MCP-Agenten",
+      "lang": "de",
+      "nav": [
+        {
+          "label": "Start in 2 Min",
+          "href": "/#start"
+        },
+        {
+          "label": "Vorteile",
+          "href": "/#savings"
+        },
+        {
+          "label": "Katalog",
+          "href": "/#tools"
+        },
+        {
+          "label": "Gedächtnis",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Sicherheit",
+          "href": "/#security"
+        },
+        {
+          "label": "Konsole",
+          "href": "/#console"
+        },
+        {
+          "label": "Einblick",
+          "href": "/#inside"
+        },
+        {
+          "label": "Nachweis",
+          "href": "/#proof"
+        },
+        {
+          "label": "Verifiziert",
+          "href": "/#verified"
+        },
+        {
+          "label": "Installation",
+          "href": "/#install"
+        },
+        {
+          "label": "Fragen",
+          "href": "/#faq"
+        },
+        {
+          "label": "Automatische Updates",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Neues",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "navMemoryIndex": 3,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "busy": 41,
+      "overflow": 0,
+      "memory": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 2600,
+        "text": "GEDÄCHTNIS UND SUCHE Notizen, die zurückkommen, wenn du sie brauchst 6 Werkzeuge in der Gruppe memory speichern, finden, listen und konsolidieren Notizen. 6 von 7 Client-Profilen listen sie direkt; das Profil gateway erreicht sie über tool_",
+        "textChars": 4139,
+        "textSha": "46b139091962fab1081bd87aa11baecc6c4b998a5d7dfefc247aa3dc9c15c12c",
+        "stats": {
+          "tools": {
+            "raw": "6/memory",
+            "text": "6 · memory Gedächtniswerkzeuge · Gruppe"
+          },
+          "profiles": {
+            "raw": "6/7",
+            "text": "6 / 7 Profile, die sie direkt listen"
+          },
+          "keyMax": {
+            "raw": "200",
+            "text": "200 Schlüssellänge max (Zeichen)"
+          },
+          "valueMax": {
+            "raw": "100000",
+            "text": "100.000 Notizwert max (Zeichen)"
+          },
+          "tags": {
+            "raw": "20/40",
+            "text": "20 × 40 Tags pro Notiz · Zeichen je Tag"
+          },
+          "duplicate": {
+            "raw": "0.85",
+            "text": "0,85 Schwelle für Fast-Duplikate (Jaccard)"
+          },
+          "searchLimit": {
+            "raw": "20/100",
+            "text": "20 / 100 Suchtreffer Standard / max"
+          },
+          "listLimit": {
+            "raw": "50/500",
+            "text": "50 / 500 Listenzeilen Standard / max"
+          },
+          "ragChunks": {
+            "raw": "8192",
+            "text": "8.192 RAG-Index-Chunks max"
+          },
+          "ragBytes": {
+            "raw": "16/12",
+            "text": "16 / 12 MiB RAG-Text / Vektor-Bytes max"
+          },
+          "vectorDim": {
+            "raw": "128",
+            "text": "128 Lokale Vektordimensionen (int8)"
+          },
+          "vectorCosine": {
+            "raw": "0.25",
+            "text": "0,25 Minimaler Cosinus, reiner Vektortreffer"
+          },
+          "frozenSet": {
+            "raw": "40+20",
+            "text": "40 + 20 Eingefrorene Recall-Fragen + Paraphrasen"
+          },
+          "gate": {
+            "raw": "0.65/0.85",
+            "text": "0,65 / 0,85 Recall@1 / recall@5 Minimum"
+          },
+          "latency": {
+            "raw": "250/400",
+            "text": "250 / 400 Recall Median / p95 max (ms)"
+          }
+        },
+        "tools": [
+          "memory_set",
+          "memory_get",
+          "memory_search",
+          "memory_list",
+          "memory_delete",
+          "memory_consolidate"
+        ],
+        "profiles": [
+          "minimal:6",
+          "coding:5",
+          "orchestrator:6",
+          "research:6",
+          "ops:6",
+          "full:6"
+        ],
+        "demoQuestion": "FRAGE Wo liegt das Backup-Runbook?",
+        "demoAnswer": "MEMORY_SEARCH-TREFFER → MEMORY_GET r344/profile-coding/notes/runbook The backup runbook lives in docs/runbook.md and restores from the nightly archive.",
+        "demoKey": "r344/profile-coding/notes/runbook",
+        "cards": [
+          "save",
+          "search",
+          "recall"
+        ],
+        "sourceLinks": [
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/src/memory.generated.json",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/scripts/memory-data.mjs",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/tools/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/store/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/memory-recall.md",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/vector-memory.md"
+        ],
+        "demoClass": "memory-demo-q min-w-0 rounded-[10px] border border-line bg-panel p-3",
+        "answerClass": "memory-demo-a min-w-0 rounded-[10px] border border-proof/40 bg-panel p-3",
+        "headings": [
+          "Notizen, die zurückkommen, wenn du sie brauchst",
+          "Eine Notiz speichern",
+          "Eine Notiz über ihre Wörter finden",
+          "Erinnern ohne die genauen Wörter",
+          "Ein Profil behält seine eigenen Notizen",
+          "Zahlen aus dem Servercode",
+          "Quellen"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r477-memory-search-de-1440.png",
+        "bytes": 399900
+      }
+    },
+    "es": {
+      "title": "MCP-AIO: el entorno de trabajo más completo para un agente MCP",
+      "lang": "es",
+      "nav": [
+        {
+          "label": "Inicio en 2 min",
+          "href": "/#start"
+        },
+        {
+          "label": "Por qué compensa",
+          "href": "/#savings"
+        },
+        {
+          "label": "Catálogo",
+          "href": "/#tools"
+        },
+        {
+          "label": "Memoria",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Seguridad",
+          "href": "/#security"
+        },
+        {
+          "label": "Consola",
+          "href": "/#console"
+        },
+        {
+          "label": "Interior",
+          "href": "/#inside"
+        },
+        {
+          "label": "Pruebas",
+          "href": "/#proof"
+        },
+        {
+          "label": "Verificado",
+          "href": "/#verified"
+        },
+        {
+          "label": "Instalar",
+          "href": "/#install"
+        },
+        {
+          "label": "Preguntas",
+          "href": "/#faq"
+        },
+        {
+          "label": "Actualización automática",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Novedades",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "navMemoryIndex": 3,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "busy": 41,
+      "overflow": 0,
+      "memory": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 2515,
+        "text": "MEMORIA Y BÚSQUEDA Notas que vuelven cuando las necesitas 6 herramientas del grupo memory guardan, buscan, listan y consolidan notas. 6 de 7 perfiles de cliente las listan directamente; el perfil gateway las alcanza con tool_search y tool_d",
+        "textChars": 4273,
+        "textSha": "86bfc7a2d671d34d78da855d13c031269c22e9d216e7878f81f34ee62f173271",
+        "stats": {
+          "tools": {
+            "raw": "6/memory",
+            "text": "6 · memory Herramientas de memoria · grupo"
+          },
+          "profiles": {
+            "raw": "6/7",
+            "text": "6 / 7 Perfiles que las listan directamente"
+          },
+          "keyMax": {
+            "raw": "200",
+            "text": "200 Longitud máxima de clave (caracteres)"
+          },
+          "valueMax": {
+            "raw": "100000",
+            "text": "100.000 Valor máximo de nota (caracteres)"
+          },
+          "tags": {
+            "raw": "20/40",
+            "text": "20 × 40 Etiquetas por nota · caracteres cada una"
+          },
+          "duplicate": {
+            "raw": "0.85",
+            "text": "0,85 Umbral de casi duplicados (Jaccard)"
+          },
+          "searchLimit": {
+            "raw": "20/100",
+            "text": "20 / 100 Aciertos de búsqueda por defecto / máx."
+          },
+          "listLimit": {
+            "raw": "50/500",
+            "text": "50 / 500 Filas de lista por defecto / máx."
+          },
+          "ragChunks": {
+            "raw": "8192",
+            "text": "8.192 Fragmentos máximos del índice RAG"
+          },
+          "ragBytes": {
+            "raw": "16/12",
+            "text": "16 / 12 MiB Bytes máximos RAG texto / vector"
+          },
+          "vectorDim": {
+            "raw": "128",
+            "text": "128 Dimensiones vectoriales locales (int8)"
+          },
+          "vectorCosine": {
+            "raw": "0.25",
+            "text": "0,25 Coseno mínimo, acierto solo vectorial"
+          },
+          "frozenSet": {
+            "raw": "40+20",
+            "text": "40 + 20 Preguntas fijas de recall + paráfrasis"
+          },
+          "gate": {
+            "raw": "0.65/0.85",
+            "text": "0,65 / 0,85 Recall@1 / recall@5 mínimo"
+          },
+          "latency": {
+            "raw": "250/400",
+            "text": "250 / 400 Recall mediana / p95 máx. (ms)"
+          }
+        },
+        "tools": [
+          "memory_set",
+          "memory_get",
+          "memory_search",
+          "memory_list",
+          "memory_delete",
+          "memory_consolidate"
+        ],
+        "profiles": [
+          "minimal:6",
+          "coding:5",
+          "orchestrator:6",
+          "research:6",
+          "ops:6",
+          "full:6"
+        ],
+        "demoQuestion": "PREGUNTA ¿Dónde está el runbook de copias de seguridad?",
+        "demoAnswer": "ACIERTO DE MEMORY_SEARCH → MEMORY_GET r344/profile-coding/notes/runbook The backup runbook lives in docs/runbook.md and restores from the nightly archive.",
+        "demoKey": "r344/profile-coding/notes/runbook",
+        "cards": [
+          "save",
+          "search",
+          "recall"
+        ],
+        "sourceLinks": [
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/src/memory.generated.json",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/scripts/memory-data.mjs",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/tools/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/store/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/memory-recall.md",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/vector-memory.md"
+        ],
+        "demoClass": "memory-demo-q min-w-0 rounded-[10px] border border-line bg-panel p-3",
+        "answerClass": "memory-demo-a min-w-0 rounded-[10px] border border-proof/40 bg-panel p-3",
+        "headings": [
+          "Notas que vuelven cuando las necesitas",
+          "Guardar una nota",
+          "Encontrar una nota por sus palabras",
+          "Recordar sin las palabras exactas",
+          "Un perfil conserva sus propias notas",
+          "Números del código del servidor",
+          "Fuentes"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r477-memory-search-es-1440.png",
+        "bytes": 364046
+      }
+    },
+    "fr": {
+      "title": "MCP-AIO : l’environnement de travail le plus complet pour un agent MCP",
+      "lang": "fr",
+      "nav": [
+        {
+          "label": "Démarrer",
+          "href": "/#start"
+        },
+        {
+          "label": "Pourquoi c’est rentable",
+          "href": "/#savings"
+        },
+        {
+          "label": "Catalogue",
+          "href": "/#tools"
+        },
+        {
+          "label": "Mémoire",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Sécurité",
+          "href": "/#security"
+        },
+        {
+          "label": "Console",
+          "href": "/#console"
+        },
+        {
+          "label": "Sous le capot",
+          "href": "/#inside"
+        },
+        {
+          "label": "Preuves",
+          "href": "/#proof"
+        },
+        {
+          "label": "Vérifié",
+          "href": "/#verified"
+        },
+        {
+          "label": "Installer",
+          "href": "/#install"
+        },
+        {
+          "label": "Questions",
+          "href": "/#faq"
+        },
+        {
+          "label": "Mise à jour auto",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Nouveautés",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "navMemoryIndex": 3,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "busy": 41,
+      "overflow": 0,
+      "memory": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 2549,
+        "text": "MÉMOIRE ET RECHERCHE Des notes qui reviennent quand vous en avez besoin 6 outils du groupe memory enregistrent, cherchent, listent et consolident des notes. 6 des 7 profils client les listent directement ; le profil gateway les atteint avec",
+        "textChars": 4319,
+        "textSha": "2270cb6bebf14152bb574d0e2b87a09c86af41b942a860449caeec5b452ee933",
+        "stats": {
+          "tools": {
+            "raw": "6/memory",
+            "text": "6 · memory Outils de mémoire · groupe"
+          },
+          "profiles": {
+            "raw": "6/7",
+            "text": "6 / 7 Profils qui les listent directement"
+          },
+          "keyMax": {
+            "raw": "200",
+            "text": "200 Longueur max de clé (caractères)"
+          },
+          "valueMax": {
+            "raw": "100000",
+            "text": "100 000 Valeur max de note (caractères)"
+          },
+          "tags": {
+            "raw": "20/40",
+            "text": "20 × 40 Étiquettes par note · caractères chacune"
+          },
+          "duplicate": {
+            "raw": "0.85",
+            "text": "0,85 Seuil de quasi-doublon (Jaccard)"
+          },
+          "searchLimit": {
+            "raw": "20/100",
+            "text": "20 / 100 Résultats de recherche défaut / max"
+          },
+          "listLimit": {
+            "raw": "50/500",
+            "text": "50 / 500 Lignes de liste défaut / max"
+          },
+          "ragChunks": {
+            "raw": "8192",
+            "text": "8 192 Fragments max de l’index RAG"
+          },
+          "ragBytes": {
+            "raw": "16/12",
+            "text": "16 / 12 MiB Octets max RAG texte / vecteur"
+          },
+          "vectorDim": {
+            "raw": "128",
+            "text": "128 Dimensions vectorielles locales (int8)"
+          },
+          "vectorCosine": {
+            "raw": "0.25",
+            "text": "0,25 Cosinus minimum, résultat vectoriel seul"
+          },
+          "frozenSet": {
+            "raw": "40+20",
+            "text": "40 + 20 Questions figées de recall + paraphrases"
+          },
+          "gate": {
+            "raw": "0.65/0.85",
+            "text": "0,65 / 0,85 Recall@1 / recall@5 minimum"
+          },
+          "latency": {
+            "raw": "250/400",
+            "text": "250 / 400 Recall médiane / p95 max (ms)"
+          }
+        },
+        "tools": [
+          "memory_set",
+          "memory_get",
+          "memory_search",
+          "memory_list",
+          "memory_delete",
+          "memory_consolidate"
+        ],
+        "profiles": [
+          "minimal:6",
+          "coding:5",
+          "orchestrator:6",
+          "research:6",
+          "ops:6",
+          "full:6"
+        ],
+        "demoQuestion": "QUESTION Où se trouve le runbook de sauvegarde ?",
+        "demoAnswer": "RÉSULTAT MEMORY_SEARCH → MEMORY_GET r344/profile-coding/notes/runbook The backup runbook lives in docs/runbook.md and restores from the nightly archive.",
+        "demoKey": "r344/profile-coding/notes/runbook",
+        "cards": [
+          "save",
+          "search",
+          "recall"
+        ],
+        "sourceLinks": [
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/src/memory.generated.json",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/scripts/memory-data.mjs",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/tools/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/store/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/memory-recall.md",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/vector-memory.md"
+        ],
+        "demoClass": "memory-demo-q min-w-0 rounded-[10px] border border-line bg-panel p-3",
+        "answerClass": "memory-demo-a min-w-0 rounded-[10px] border border-proof/40 bg-panel p-3",
+        "headings": [
+          "Des notes qui reviennent quand vous en avez besoin",
+          "Enregistrer une note",
+          "Trouver une note par ses mots",
+          "Se souvenir sans les mots exacts",
+          "Un profil garde ses propres notes",
+          "Nombres issus du code du serveur",
+          "Sources"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r477-memory-search-fr-1440.png",
+        "bytes": 365530
+      }
+    },
+    "uk": {
+      "title": "MCP-AIO: найповніше робоче середовище для агента MCP",
+      "lang": "uk",
+      "nav": [
+        {
+          "label": "Старт за 2 хв",
+          "href": "/#start"
+        },
+        {
+          "label": "Чому це вигідно",
+          "href": "/#savings"
+        },
+        {
+          "label": "Каталог",
+          "href": "/#tools"
+        },
+        {
+          "label": "Пам'ять",
+          "href": "/#memory-search"
+        },
+        {
+          "label": "Безпека",
+          "href": "/#security"
+        },
+        {
+          "label": "Консоль",
+          "href": "/#console"
+        },
+        {
+          "label": "Усередині",
+          "href": "/#inside"
+        },
+        {
+          "label": "Докази",
+          "href": "/#proof"
+        },
+        {
+          "label": "Перевірено",
+          "href": "/#verified"
+        },
+        {
+          "label": "Встановлення",
+          "href": "/#install"
+        },
+        {
+          "label": "Питання",
+          "href": "/#faq"
+        },
+        {
+          "label": "Автооновлення",
+          "href": "/#auto-update"
+        },
+        {
+          "label": "Що нового",
+          "href": "/#whats-new"
+        }
+      ],
+      "navCount": 13,
+      "navMemoryIndex": 3,
+      "sections": [
+        "(hero)",
+        "savings",
+        "tools",
+        "tool-catalog",
+        "hosts",
+        "catalog-search",
+        "knowledge",
+        "memory-search",
+        "ai",
+        "hosting",
+        "security",
+        "protections",
+        "approval-events",
+        "console",
+        "federation",
+        "quality",
+        "learning",
+        "improvement",
+        "inside",
+        "proof",
+        "conformance-watchlist",
+        "verified",
+        "agent-ux",
+        "mcp-apps",
+        "app-only",
+        "agent-skill",
+        "auto-update",
+        "troubleshooting",
+        "speed",
+        "browser-intelligence",
+        "trust-checks",
+        "code-intelligence",
+        "whats-new",
+        "start",
+        "install",
+        "connect",
+        "profiles",
+        "context-cost",
+        "pricing",
+        "kalkulator",
+        "faq",
+        "cta"
+      ],
+      "sectionCount": 42,
+      "sectionsWithId": 41,
+      "busy": 41,
+      "overflow": 0,
+      "memory": {
+        "overflow": 0,
+        "width": 1440,
+        "height": 2660,
+        "text": "ПАМ'ЯТЬ І ПОШУК Нотатки, що повертаються, коли вони потрібні 6 інструментів у групі memory зберігають, шукають, перелічують і консолідують нотатки. 6 з 7 профілів клієнта перелічують їх напряму; профіль gateway дістає їх через tool_search і",
+        "textChars": 3994,
+        "textSha": "d8ce85e0b255de523b49ffcc6552d0a87b476a142edbcf1db9074bf5205e6265",
+        "stats": {
+          "tools": {
+            "raw": "6/memory",
+            "text": "6 · memory Інструменти пам'яті · група"
+          },
+          "profiles": {
+            "raw": "6/7",
+            "text": "6 / 7 Профілі, що перелічують їх напряму"
+          },
+          "keyMax": {
+            "raw": "200",
+            "text": "200 Максимальна довжина ключа (символи)"
+          },
+          "valueMax": {
+            "raw": "100000",
+            "text": "100 000 Максимальне значення нотатки (символи)"
+          },
+          "tags": {
+            "raw": "20/40",
+            "text": "20 × 40 Теги на нотатку · символів кожен"
+          },
+          "duplicate": {
+            "raw": "0.85",
+            "text": "0,85 Поріг майже дублікатів (Jaccard)"
+          },
+          "searchLimit": {
+            "raw": "20/100",
+            "text": "20 / 100 Збіги пошуку за замовчуванням / макс."
+          },
+          "listLimit": {
+            "raw": "50/500",
+            "text": "50 / 500 Рядки списку за замовчуванням / макс."
+          },
+          "ragChunks": {
+            "raw": "8192",
+            "text": "8 192 Максимум фрагментів індексу RAG"
+          },
+          "ragBytes": {
+            "raw": "16/12",
+            "text": "16 / 12 MiB Максимум байтів RAG текст / вектор"
+          },
+          "vectorDim": {
+            "raw": "128",
+            "text": "128 Локальні виміри вектора (int8)"
+          },
+          "vectorCosine": {
+            "raw": "0.25",
+            "text": "0,25 Мінімальний косинус, суто векторний збіг"
+          },
+          "frozenSet": {
+            "raw": "40+20",
+            "text": "40 + 20 Заморожені питання recall + перефрази"
+          },
+          "gate": {
+            "raw": "0.65/0.85",
+            "text": "0,65 / 0,85 Мінімум recall@1 / recall@5"
+          },
+          "latency": {
+            "raw": "250/400",
+            "text": "250 / 400 Медіана / p95 максимум recall (мс)"
+          }
+        },
+        "tools": [
+          "memory_set",
+          "memory_get",
+          "memory_search",
+          "memory_list",
+          "memory_delete",
+          "memory_consolidate"
+        ],
+        "profiles": [
+          "minimal:6",
+          "coding:5",
+          "orchestrator:6",
+          "research:6",
+          "ops:6",
+          "full:6"
+        ],
+        "demoQuestion": "ПИТАННЯ Де лежить runbook резервного копіювання?",
+        "demoAnswer": "ЗБІГ MEMORY_SEARCH → MEMORY_GET r344/profile-coding/notes/runbook The backup runbook lives in docs/runbook.md and restores from the nightly archive.",
+        "demoKey": "r344/profile-coding/notes/runbook",
+        "cards": [
+          "save",
+          "search",
+          "recall"
+        ],
+        "sourceLinks": [
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/src/memory.generated.json",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/scripts/memory-data.mjs",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/tools/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/agent-env-mcp-server/src/store/memory.ts",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/memory-recall.md",
+          "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/vector-memory.md"
+        ],
+        "demoClass": "memory-demo-q min-w-0 rounded-[10px] border border-line bg-panel p-3",
+        "answerClass": "memory-demo-a min-w-0 rounded-[10px] border border-proof/40 bg-panel p-3",
+        "headings": [
+          "Нотатки, що повертаються, коли вони потрібні",
+          "Зберегти нотатку",
+          "Знайти нотатку за словами",
+          "Згадати без точних слів",
+          "Один профіль зберігає власні нотатки",
+          "Числа з коду сервера",
+          "Джерела"
+        ]
+      },
+      "screenshot": {
+        "file": "console/docs/proof/r477-memory-search-uk-1440.png",
+        "bytes": 371697
+      }
+    }
+  }
+}

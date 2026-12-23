@@ -1,0 +1,10 @@
+.venv/
+venv/
+*.key
+*.log
+*.err
+.env*
+bundles/
+receipts/
+.ruff_cache/
+connection.json

@@ -1,8 +1,43 @@
-# MCP-AIO — plan rozwoju i wdrożeń, 18 grudnia 2026
+# MCP-AIO — plan rozwoju i wdrożeń, 23 grudnia 2026
 
 Celem jest skrócenie drogi od pytania użytkownika do poprawnie wykonanego zadania. Mierzymy poprawność, czas, koszt i liczbę interwencji. Sama liczba narzędzi nie świadczy o jakości.
 
-## Punkt wyjścia i badania
+## Plan na 90 dni od 23 grudnia 2026
+
+**Cel produktu.** Użytkownik podaje rezultat. MCP-AIO rozpoznaje dostępne możliwości, dobiera narzędzie lub instrukcję, wykonuje dozwolone działania i przedstawia dowód wyniku. Ten sam proces ma działać w Claude Code, Codex i konsoli. Głównym miernikiem będzie odsetek poprawnie zakończonych zadań, dla których użytkownik nie musiał ręcznie przenosić informacji między aplikacjami.
+
+**Stan początkowy.** [Opcjonalny adapter katalogu](../integrations/skill-catalog/README.md) udostępnia dziewięć narzędzi przez stdio. Pozwala wyszukać i zaimportować instrukcje, pobrać pełny katalog z publicznego GitHuba i ponownie zweryfikować jego pliki offline. Rozdziela bibliotekę huba i lokalne kopie. Sam import nie uruchamia skryptów. Zadania poniżej są planowane. Wartości docelowe nie są wynikami pomiarów.
+
+### Przykład odbioru od początku do końca
+
+Użytkownik pisze „Zaktualizuj Claude Code”. Agent ustala, na którym komputerze działa CLI, sprawdza jego wersję i metodę instalacji. Pokazuje źródło aktualizacji i wymagane uprawnienia. Jeśli ma uprawnienia oraz właściwe narzędzie hosta, wykonuje aktualizację i ponownie odczytuje wersję. Jeżeli wersja jest już aktualna, kończy bez zmian. Przy braku połączenia z hostem podaje konkretny brak. Wznowienie po zerwaniu połączenia zaczyna się od sprawdzenia skutku poprzedniej próby. Przypadek testujemy także z błędnym hostem, wygasłym dostępem i odmową użytkownika.
+
+### Kolejność wdrażania
+
+| Termin i zespół | Co dostarczamy | Warunek odbioru |
+| --- | --- | --- |
+| Dni 1–14 · integracje | Jedna diagnostyka klienta, konta, projektu, rewizji, dozwolonych narzędzi i osobnego hosta wykonawczego. W konsoli przycisk „Sprawdź połączenie” z identyfikatorem próby. | Testy pustego workspace, innej rewizji, braku zakresu, limitu API i niedostępnego hosta wskazują właściwą przyczynę. Zero zapisów przy niezgodnym projekcie. |
+| Dni 15–30 · katalog i wyszukiwanie | Wspólne wyszukiwanie w bibliotece, rejestrach i pamięci lokalnej. Filtry języka, wydawcy, licencji, wymaganych narzędzi i zgodności z klientem. Deduplikacja po źródle, ścieżce i wersji. Osobne oznaczenia wyników niepełnych i nieaktualnych. | Na trudnym zbiorze 80 prób co najmniej 56 trafień w pierwszej trójce wobec wcześniejszych 52. Wynik nie spada na zbiorze podstawowym. Konflikt nazw zawsze pokazuje wydawców. |
+| Dni 31–45 · biblioteka i bezpieczeństwo | Podgląd różnic przed aktualizacją, zapis wybranej rewizji, powrót do poprzedniej wersji i kopia offline. Osobne zezwolenia na odczyt, import i wykonanie. Dostęp do prywatnych źródeł wyłącznie w granicach właściciela. | Wszystkie testy zmienionego pliku, zmiany wydawcy, cofniętego dostępu i izolacji projektów przechodzą. Uszkodzona aktualizacja pozostawia ostatnią działającą wersję. |
+| Dni 46–60 · wykonawca hosta | Pierwsze trzy jawne operacje hosta, obejmujące odczyt wersji, sprawdzenie dostępności aktualizacji i zatwierdzoną aktualizację CLI. Zdefiniowane parametry, limity czasu, podgląd skutków i zapis wyniku. | Przykład Claude Code przechodzi na dwóch klientach. Powtórzenie tej samej operacji po przerwaniu nie powoduje drugiej aktualizacji. Instrukcja z katalogu nie może sama przyznać uprawnień. |
+| Dni 61–75 · automatyzacja i konsola | Widok wspólnego przebiegu dla repozytorium, testów, plików, przeglądarki i usług zewnętrznych. Punkty wznowienia, limit kosztu oraz rozdzielenie stanu „nie uruchomiono” od „test nie przeszedł”. | Wymuszone przerwanie na każdym kroku trzech przykładowych procesów pozwala wznowić pracę bez duplikatów. Brak wyniku testu nie może dać statusu ukończenia. |
+| Dni 76–90 · wydania i jakość | Instalator dla nowych użytkowników, diagnostyka po aktualizacji, eksport ustawień bez sekretów i raport zgodności klientów. Pilotaż w kolejności zespół, chętni użytkownicy, wydanie stabilne. | Czysta instalacja i cofnięcie wersji przechodzą w Claude Code i Codex. Co najmniej 90% scenariuszy kończy się prawidłowym wynikiem z dowodem. Obowiązują wszystkie bramki bezpieczeństwa. |
+
+### Jak sprawdzamy postęp
+
+1. **W pierwszym tygodniu** przygotowujemy 60 scenariuszy, po 10 dla wyszukiwania, pracy z repozytorium, dokumentów, operacji na hoście, integracji usług i wznowień. Połowa poleceń po polsku, połowa po angielsku. Dla każdej próby zapisujemy oczekiwany efekt, sposób jego sprawdzenia oraz dopuszczalne działania. Próby wymagające odmowy oceniamy osobno.
+2. **Przy każdym wydaniu** odtwarzamy te same przypadki na dwóch klientach i porównujemy z ostatnią stabilną wersją. Raport pokazuje licznik i mianownik, odsetek ukończeń z dowodem, medianę i p95 czasu do wyniku, koszt na ukończone zadanie i liczbę interwencji. Osobno mierzymy zimny start, lokalną pamięć i awarie dostawców. Nie zapisujemy treści prywatnych zadań ani tokenów.
+3. **Wydanie zatrzymujemy** po choćby jednym nieautoryzowanym zapisie, naruszeniu izolacji, zdublowaniu skutku lub fałszywym potwierdzeniu sukcesu. Cofamy zmianę dla pilotażu i dodajemy przypadek do testów regresji. Przy spadku ukończeń lub wzroście p95 o ponad 20% wymagamy analizy przed rozszerzeniem wdrożenia.
+4. **Co dwa tygodnie** wybieramy trzy najczęstsze przyczyny przerwania zadań. Nową integrację dodajemy, jeśli usuwa mierzalną przeszkodę albo umożliwia nowy, powtarzalny proces. W pierwszej kolejności domykamy diagnostykę i wiarygodność katalogu. Automatyczne wykonanie czeka na testy uprawnień i wznowień.
+
+### Pierwszy sprint
+
+- [ ] Integracje: polecenie diagnostyczne porównujące projekt, rewizję i narzędzia widoczne na obu końcach połączenia. Wynik ma być czytelny także bez konsoli.
+- [ ] QA: wersjonowany zestaw 60 zadań, osobna grupa prób odmowy i raport bazowy dla obu klientów.
+- [ ] Katalog: kontrakt wspólnego identyfikatora wersji oraz test, w którym dwa źródła oferują tę samą nazwę z inną zawartością.
+- [ ] Konsola: widok ostatniej próby z przyczyną błędu i jedną konkretną czynnością naprawczą. Sprawdzenie na pustym katalogu, odciętej sieci i wygasłym dostępie.
+
+## Punkt wyjścia i badania z 18 grudnia 2026
 
 Na produkcji przed zmianami odczytano 382 narzędzia, 18 skilli i 125 dokumentów RAG. Pojedynczy odczyt katalogu trwał 7,8 s. To próbka diagnostyczna, a nie percentyl. Włączono ranking. Dziewięć zapytań w raporcie to za mało, aby ocenić jego wpływ.
 

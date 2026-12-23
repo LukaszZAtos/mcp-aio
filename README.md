@@ -145,6 +145,7 @@ flowchart LR
 | `console/` | Operator console: Express server, React UI, APIs and tests. |
 | `console/agent-env-mcp-server/` | MCP server bundled with the console, with the full tool registry. |
 | `agent-env-mcp-server/` | Standalone npm package `agent-env-mcp-server` (version 0.2.0) and CLI. |
+| [`integrations/skill-catalog/`](integrations/skill-catalog/README.md) | Optional Python stdio adapter for skill discovery, verified downloads and offline review. |
 | `console/docs/` | Host guides, protocol docs, runbook, proofs and research notes. |
 | `docs/` | Design, distribution, performance and project documents. |
 
@@ -183,6 +184,7 @@ Pull requests also run one bounded live upstream check against the public DeepWi
 
 | Document | What it covers |
 | --- | --- |
+| [90-day roadmap (Polski)](docs/roadmap-mcp-aio-pl.md) | Priorities, acceptance tests and release criteria for end-to-end workflows. |
 | [console/README.md](console/README.md) | Console, tools, API and architecture reference. |
 | [console/docs/agent-skill.md](console/docs/agent-skill.md) | Agent skill: how agents load it on launch and how the server publishes it. |
 | [console/docs/self-setup.md](console/docs/self-setup.md) | Zero-config setup: `initialize` instructions, Server Card, `next_step` errors. |

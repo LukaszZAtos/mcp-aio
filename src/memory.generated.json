@@ -1,0 +1,247 @@
+{
+  "generatedBy": "scripts/memory-data.mjs",
+  "sources": {
+    "registry": "console/agent-env-mcp-server/src/tools/env.ts",
+    "memoryTools": "console/agent-env-mcp-server/src/tools/memory.ts",
+    "memoryStore": "console/agent-env-mcp-server/src/store/memory.ts",
+    "memoryFacts": "console/agent-env-mcp-server/src/store/memory-facts.ts",
+    "memoryConsolidate": "console/agent-env-mcp-server/src/lib/memory-consolidate.ts",
+    "ragTools": "console/agent-env-mcp-server/src/tools/rag.ts",
+    "ragStore": "console/agent-env-mcp-server/src/store/rag.ts",
+    "ragEmbed": "console/agent-env-mcp-server/src/store/rag-embed.ts",
+    "toolsSnapshot": "console/docs/proof-agent-ux/tools-snapshot.json",
+    "recallGate": "console/scripts/memory-recall-gate-config.json",
+    "frozenQuestions": "console/docs/eval/memory-recall/memory-recall-questions.json",
+    "paraphraseQuestions": "console/docs/eval/memory-recall/memory-recall-paraphrase-questions.json",
+    "docs": [
+      "console/docs/memory-recall.md",
+      "console/docs/vector-memory.md"
+    ]
+  },
+  "claims": {
+    "version": "0.1.75",
+    "tools": 392,
+    "groups": 52,
+    "hosts": 20,
+    "suites": 88,
+    "profiles": 7
+  },
+  "group": "memory",
+  "toolCount": 6,
+  "tools": [
+    "memory_set",
+    "memory_get",
+    "memory_search",
+    "memory_list",
+    "memory_delete",
+    "memory_consolidate"
+  ],
+  "profileCount": 6,
+  "profiles": [
+    {
+      "id": "minimal",
+      "count": 6,
+      "tools": [
+        "memory_set",
+        "memory_get",
+        "memory_search",
+        "memory_list",
+        "memory_delete",
+        "memory_consolidate"
+      ]
+    },
+    {
+      "id": "coding",
+      "count": 5,
+      "tools": [
+        "memory_set",
+        "memory_get",
+        "memory_search",
+        "memory_list",
+        "memory_delete"
+      ]
+    },
+    {
+      "id": "orchestrator",
+      "count": 6,
+      "tools": [
+        "memory_set",
+        "memory_get",
+        "memory_search",
+        "memory_list",
+        "memory_delete",
+        "memory_consolidate"
+      ]
+    },
+    {
+      "id": "research",
+      "count": 6,
+      "tools": [
+        "memory_set",
+        "memory_get",
+        "memory_search",
+        "memory_list",
+        "memory_delete",
+        "memory_consolidate"
+      ]
+    },
+    {
+      "id": "ops",
+      "count": 6,
+      "tools": [
+        "memory_set",
+        "memory_get",
+        "memory_search",
+        "memory_list",
+        "memory_delete",
+        "memory_consolidate"
+      ]
+    },
+    {
+      "id": "full",
+      "count": 6,
+      "tools": [
+        "memory_set",
+        "memory_get",
+        "memory_search",
+        "memory_list",
+        "memory_delete",
+        "memory_consolidate"
+      ]
+    }
+  ],
+  "gateway": {
+    "id": "gateway",
+    "directTools": 0,
+    "reachTools": [
+      "tool_search",
+      "tool_describe",
+      "tool_dispatch"
+    ]
+  },
+  "limits": {
+    "keyMax": 200,
+    "valueMax": 100000,
+    "tagMax": 40,
+    "tagsMax": 20,
+    "search": {
+      "queryMax": 400,
+      "tagMax": 60,
+      "defaultLimit": 20,
+      "maxLimit": 100,
+      "includeSupersededDefault": false,
+      "excerptChars": 220,
+      "excerptBefore": 40,
+      "scoring": {
+        "fullQueryKey": 10,
+        "fullQueryTags": 6,
+        "fullQueryValue": 5,
+        "termKey": 4,
+        "termTags": 3,
+        "termValue": 2
+      }
+    },
+    "list": {
+      "prefixMax": 200,
+      "tagMax": 60,
+      "defaultLimit": 50,
+      "maxLimit": 500,
+      "prefixFilter": true
+    },
+    "consolidate": {
+      "keysMin": 2,
+      "keysMax": 50,
+      "keyMax": 200,
+      "limitMin": 1,
+      "limitMax": 50,
+      "limitDefault": 20,
+      "staleDaysDefault": 90,
+      "staleDaysMin": 1,
+      "staleDaysMax": 3650,
+      "compareNotesMax": 500,
+      "groupsMax": 50,
+      "contradictionsMax": 100,
+      "chainsMax": 100,
+      "staleNotesMax": 100,
+      "chainDepthMax": 50
+    },
+    "duplicateThreshold": 0.85
+  },
+  "isolation": {
+    "namespace": "parent path before the last slash",
+    "dedupeScoped": true,
+    "supersedeScoped": true,
+    "listPrefix": true
+  },
+  "rag": {
+    "tool": "rag_search",
+    "group": "rag",
+    "profileCount": 2,
+    "profiles": [
+      "research",
+      "full"
+    ],
+    "queryMax": 1000,
+    "limitDefault": 8,
+    "limitMax": 25,
+    "collectionMax": 48,
+    "constants": {
+      "indexMaxChunks": 8192,
+      "indexMaxBytes": 16777216,
+      "indexMaxMiB": 16,
+      "vectorMaxEntries": 8192,
+      "vectorMaxBytes": 12582912,
+      "vectorMaxMiB": 12,
+      "vectorMinCosine": 0.25,
+      "vectorCandidateLimit": 60,
+      "fusionLexicalWeight": 1,
+      "fusionLexicalCosineWeight": 0.2,
+      "fusionBilingualCosineWeight": 1,
+      "fusionVectorWeight": 1,
+      "fusionLexicalScale": 5,
+      "titleWeight": 1.5,
+      "sameFilePenalty": 0.72,
+      "minScore": 0.12
+    },
+    "embed": {
+      "dim": 128,
+      "model": "mcp-aio/local-hash-v2-d128",
+      "algorithm": "hashed-char3-word-bigram-glossary-v2",
+      "quantization": "int8",
+      "batch": 64,
+      "charNgram": 3,
+      "bigramWeight": 0.5,
+      "charWeight": 0.35,
+      "expansionWeight": 0.9,
+      "variantWeight": 0.6
+    }
+  },
+  "recall": {
+    "frozenAt": "2026-12-19",
+    "questions": 40,
+    "categories": {
+      "tool": 10,
+      "doc": 10,
+      "constant": 8,
+      "proof": 6,
+      "memory": 6
+    },
+    "sha256": "c625de1d6a2f10ca977195f543f52d9ea81966b86e968814947da6509435758c",
+    "paraphraseFrozenAt": "2026-12-20",
+    "paraphraseQuestions": 20,
+    "paraphraseCategories": {
+      "tool": 4,
+      "doc": 4,
+      "constant": 4,
+      "proof": 4,
+      "memory": 4
+    },
+    "paraphraseSha256": "f5d8e0a3d07aee686e3f90c9983eb98d5fcf34eacd011716b4fab91cdbddd855",
+    "thresholds": {
+      "ragRecallAt1Min": 0.65,
+      "ragRecallAt5Min": 0.85,
+      "ragMedianMsMax": 250,
+      "ragP95MsMax": 400
+    }
+  }
+}
