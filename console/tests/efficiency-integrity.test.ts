@@ -17,6 +17,30 @@ async function load() {
   return store
 }
 try {
+  // Multiple batches, including a warm read cache and two distinct owners.
+  const burstDir = join(home, 'trace-burst')
+  const burst = new TraceStore(burstDir)
+  const base = { sessionId: 'test', agent: 'test', kind: 'custom', status: 'ok' } as const
+  burst.record({ ...base, id: 'initial' })
+  assert.equal((await burst.read()).length, 1)
+  const ids = Array.from({ length: 135 }, (_, i) =>
+    burst.record({ ...base, id: String(i), tokenId: i % 2 ? 'odd' : 'even' }).id)
+  await burst.waitForPendingStrict()
+  const persisted = (await readFile(join(burstDir, 'events.jsonl'), 'utf8')).trim().split('\n')
+  assert.deepEqual(persisted.map(line => JSON.parse(line).id), ['initial', ...ids])
+  const visible = { access: { ownerId: 'odd' } }
+  const odd = ids.filter((_, i) => i % 2).reverse()
+  for (const store of [burst, new TraceStore(burstDir)]) {
+    assert.deepEqual((await store.read(visible)).map(e => e.id), odd)
+  }
+  burst.record({ ...base, id: 'before' })
+  burst.record({ ...base, id: 'malformed', meta: { invalid: BigInt(1) } })
+  burst.record({ ...base, id: 'after' })
+  await assert.rejects(burst.waitForPendingStrict(), /could not be serialized/)
+  burst.record({ ...base, id: 'recovered' })
+  await burst.waitForPendingStrict()
+  assert.deepEqual((await burst.read({ limit: 3 })).map(e => e.id), ['recovered', 'after', 'before'])
+
   const fresh = (await load()).getOverviewReport()
   assert.equal(fresh.summary.totalEfficiencyInvocations, 0)
   assert.equal(fresh.summary.totalTokensSavedByHub, 0)
