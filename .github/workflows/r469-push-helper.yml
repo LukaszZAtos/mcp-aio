@@ -1,0 +1,36 @@
+name: Temporary R469 push helper
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Configure git identity
+        run: |
+          git config user.name "LukaszZAtos"
+          git config user.email "126456806+LukaszZAtos@users.noreply.github.com"
+      - name: Download bundle
+        run: curl -sSL -o /tmp/r469-site.bundle https://filebin.net/r469ci1798011200/r469-site.bundle
+      - name: Check bundle
+        run: |
+          echo "40020931347a82f261dd67a0bc6a62881d517002ae6bacf47db5b46ca924a40f  /tmp/r469-site.bundle" | sha256sum -c -
+          git bundle verify /tmp/r469-site.bundle
+      - name: Cherry-pick and push
+        run: |
+          git fetch /tmp/r469-site.bundle HEAD:refs/remotes/bundle/main
+          git cherry-pick 4e09e9311c49c6749dae323dd360b2a6456529d8
+          git push origin HEAD:main
+      - name: Remove helper
+        run: |
+          git rm .github/workflows/r469-push-helper.yml
+          git commit -m "ci: remove temporary R469 push helper [skip ci]"
+          git push origin HEAD:main
