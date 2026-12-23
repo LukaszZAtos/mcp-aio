@@ -45,6 +45,7 @@ Entry chunk: assets/index-B77sP45l.js (49889 B gzip; the hash changes with each 
 | deliveries | DeliveriesView | 135424 | 135424 | 142195 | 19240 |
 | call-health | CallHealthView | 133142 | 133142 | 139799 | 19240 |
 | costs | CostsView | 134963 | 134963 | 141711 | 19240 |
+| health-cost | RepoHealthCostView | 132959 | 132959 | 139606 | 19251 |
 | skills | SkillsGateView | 133409 | 133409 | 140079 | 19240 |
 | audit | AuditView | 133980 | 133980 | 140679 | 19240 |
 | heatmap | PerformanceHeatmapView | 173829 | 173829 | 182520 | 19240 |

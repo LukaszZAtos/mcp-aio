@@ -190,6 +190,11 @@
       "limitJsGzip": 141711
     },
     {
+      "route": "health-cost",
+      "baselineJsGzip": 132959,
+      "limitJsGzip": 139606
+    },
+    {
       "route": "skills",
       "baselineJsGzip": 133409,
       "limitJsGzip": 140079
