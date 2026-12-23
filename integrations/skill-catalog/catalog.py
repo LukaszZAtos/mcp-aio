@@ -1129,6 +1129,7 @@ def verification_report(revision: str, results: list[dict]) -> dict:
     failed = 0
     skipped = 0
     rejected = []
+    seen = set()
     for result in results:
         require(isinstance(result, dict), "Each result must be an object.")
         rid = result.get("id")
@@ -1138,16 +1139,17 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         duration = result.get("duration")
         if duration is not None:
             require(type(duration) in (int, float) and duration >= 0, "Invalid duration.")
-        if rid not in known:
+        if rid not in known or rid in seen or result.get("revision", revision) != revision:
             rejected.append(rid)
             continue
+        seen.add(rid)
         if status == "passed":
             passed += 1
         elif status == "failed":
             failed += 1
         else:
             skipped += 1
-    ok = failed == 0 and passed == len(items)
+    ok = not rejected and seen == known and passed == len(items)
     return {
         "revision": revision,
         "passed": passed,
@@ -1156,7 +1158,7 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         "total": len(items),
         "verificationPassed": ok,
         "rejected": rejected,
-
+        "missing": sorted(known - seen),
     }
 
 

@@ -121,3 +121,16 @@ class Verification(unittest.TestCase):
             c.verification_report(rev, ["bad"])
         with self.assertRaises(ValueError):
             c.verification_report(rev, [{"id": "check-1", "status": "nope"}])
+
+    def test_duplicates_and_stale_results_never_replace_a_required_check(self):
+        rev = "a" * 40
+        c.verification_plan(["lint", "build"], rev)
+        one = {"id": "check-1", "status": "passed"}
+        two = {"id": "check-2", "status": "passed"}
+        for results in ([one, one], [one, two, one],
+                        [one, dict(two, revision="b" * 40)],
+                        [one, two, dict(two, id="unknown")]):
+            report = c.verification_report(rev, results)
+            self.assertFalse(report["verificationPassed"])
+            self.assertTrue(report["rejected"])
+        self.assertEqual(c.verification_report(rev, [one, one])["missing"], ["check-2"])
