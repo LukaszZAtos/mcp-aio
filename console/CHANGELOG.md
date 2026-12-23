@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Image metadata inspection and optional local Tesseract OCR in `doc_to_markdown` (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/image-ocr.ts` with zero-dependency binary header inspection for PNG, JPEG, GIF, BMP and WebP images (plus TIFF format detection) and optional local `tesseract` OCR (`shell: false`, 15 s timeout, configurable via `AGENT_ENV_TESSERACT_BIN`). Wired into `doc_to_markdown` without changing `tools/list` (392 tools in 52 groups at 0.1.75); missing `tesseract` degrades gracefully to metadata + warning instead of failing. Added `console/tests/doc-image-ocr.test.ts`.
+
 ### External read-only databases (PostgreSQL, MySQL, native Redis RESP) and workspace SQLite in `db_*` (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/external-db.ts` supporting zero-dependency read-only access inside the existing `db_list`, `db_schema` and `db_query` tools without changing `tools/list` (392 tools in 52 groups at 0.1.75): `ws:<relative-path>` (workspace SQLite opened strictly read-only via `DatabaseSync({ readOnly: true })` and `resolveWorkspaceTarget`), `redis:<profile>` (native Node RESP client over `node:net`/`node:tls` restricted to read-only commands), `pg:<profile>` (`psql`, `shell: false`, `PGPASSWORD`, `SET default_transaction_read_only = on`) and `mysql:<profile>` (`mysql`, `shell: false`, `MYSQL_PWD`, `SET SESSION TRANSACTION READ ONLY`). Profiles are loaded from `AGENT_ENV_DB_PROFILES` or SecretStore (`db_pg_*`, `db_mysql_*`, `db_redis_*`) and listed under `externalProfiles` in `db_list` without leaking credentials; `db_execute` refuses all external/workspace prefixes. Added `console/tests/external-db.test.ts`.
