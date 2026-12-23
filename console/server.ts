@@ -7720,7 +7720,7 @@ export async function createMcpAioApp(
       id: z.string().regex(INSTINCT_ID_PATTERN).optional(),
       trigger: z.string().trim().min(1).max(INSTINCT_TRIGGER_MAX),
       action: z.string().trim().min(1).max(INSTINCT_ACTION_MAX),
-      source: z.enum(INSTINCT_SOURCES).optional().default('manual'),
+      source: z.enum(INSTINCT_SOURCES).optional(),
       evidence: z
         .object({
           successes: z.number().int().min(0).max(1_000_000),

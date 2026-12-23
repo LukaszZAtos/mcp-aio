@@ -59,7 +59,7 @@ export function registerInstinctTools(server: McpServer, deps: InstinctToolDeps)
         id: z.string().regex(INSTINCT_ID_PATTERN).optional().describe('Existing instinct id to update.'),
         trigger: z.string().trim().min(1).max(INSTINCT_TRIGGER_MAX).describe('When the instinct should fire; at most 200 characters.'),
         action: z.string().trim().min(1).max(INSTINCT_ACTION_MAX).describe('What the agent should do differently; at most 500 characters.'),
-        source: z.enum(INSTINCT_SOURCES).optional().default('manual').describe('Origin of the lesson: session, eval or manual.'),
+        source: z.enum(INSTINCT_SOURCES).optional().describe('Origin of the lesson: session, eval or manual. Omit when updating an existing instinct to keep its original source.'),
         evidence: evidence.optional(),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },

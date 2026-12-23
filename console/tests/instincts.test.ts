@@ -268,6 +268,13 @@ async function testToolsAndInjection(): Promise<void> {
     })
     assert.equal(saved.ok, true)
     assert.equal(saved.instinct.status, 'promoted')
+    assert.equal(saved.instinct.source, 'eval')
+    // Updating without a source keeps the original provenance (eval), never resets it to manual.
+    const updated = await call('instinct_save', {
+      projectId: 'proj-a', id: saved.instinct.id, trigger: 'on deploy', action: 'run the smoke check first', evidence: { successes: 5, failures: 0 },
+    })
+    assert.equal(updated.ok, true)
+    assert.equal(updated.instinct.source, 'eval')
     const listed = await call('instinct_list', { projectId: 'proj-a' })
     assert.equal(listed.enabled, true)
     assert.equal(listed.projectEnabled, true)
