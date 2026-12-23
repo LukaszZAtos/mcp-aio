@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fix after review: instinct updates keep their original source (23 December 2026)
+
+- `console/agent-env-mcp-server/src/tools/instincts.ts` and `console/server.ts`: `instinct_save` and `POST /api/instincts` defaulted `source` to `manual`, so updating an existing `session` or `eval` instinct silently rewrote its provenance. Both schemas now leave a missing source unset and the store keeps the existing value; `console/tests/instincts.test.ts` checks that an update without a source stays `eval`.
+
 ### Fixes after Hermes review: required install arguments for SQLite and Filesystem presets (23 December 2026)
 
 - `console/agent-env-mcp-server/src/lib/mcp-catalog.ts`: the `sqlite` and `filesystem` presets installed without their required arguments (database path, allowed directory), so the bridge entry could never start. Presets can now declare `requiredArguments`, `prepareOrInstallPreset()` refuses installation with HTTP 400 and `missingArguments` until they are provided, and `POST /api/mcp-catalog/:presetId/install` accepts `argValues` (for example `{"dbPath":"/data/app.sqlite"}` or `{"directory":"/srv/data"}`). Values are trimmed, length-checked and free of control characters; `console/tests/mcp-catalog.test.ts` covers the refusal, both installed argument lists and a bad value.
