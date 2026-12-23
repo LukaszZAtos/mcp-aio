@@ -67,3 +67,27 @@ The hook only removes matching regular archive and directory pairs older
 than 24 hours, excluding the current link target and all SHAs in state.json.
 It skips symlinks and incomplete pairs. Cleanup failure does not block
 startup. Running the script without arguments only counts eligible pairs.
+
+## Hourly updates under systemd
+
+`updater-catalog.mjs` is the supervisor that runs the console on
+mcp.zielu.uk. It is a verbatim copy of the file on that host, kept here so the
+host can be rebuilt. It is a bundled script. Installing this checkout does not
+change the host.
+
+On start it boots the last confirmed release, then checks `main`. After that it
+checks at the configured interval. A new release is built in a staging
+directory, probed, and started. If it does not become healthy, the previous
+release is started again. The supervisor removes the in-process update schedule
+from `server.ts` in each release. All other source files stay as in the commit.
+
+It needs `AGENT_ENV_AUTO_UPDATE=1`, an absolute `AGENT_ENV_AUTO_UPDATE_DIR` and
+`PORT`. Run it once with `--bootstrap` before the first start. To pick up
+`main` without waiting, restart the unit.
+
+```sh
+install -Dm644 updater-catalog.mjs /opt/mcp-aio/supervisor/updater-catalog.mjs
+systemctl restart mcp-aio
+```
+
+Point `WorkingDirectory` and `ExecStart` of the unit at the installed file.
