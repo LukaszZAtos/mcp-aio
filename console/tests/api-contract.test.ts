@@ -9,6 +9,7 @@ import {
   buildApiContractDocument,
   diffApiContracts,
 } from '../agent-env-mcp-server/src/lib/api-contract.js'
+import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
 
 const execFileAsync = promisify(execFile)
 const tempDir = await mkdtemp(join(tmpdir(), 'api-contract-'))
@@ -146,7 +147,9 @@ try {
   assert.equal(downgrade.compatible, false)
   assert.ok(downgrade.violations.some((v) => v.code === 'store_schema_downgrade'))
 
-  // 8. CLI smoke: scripts/print-schema.mts outputs valid JSON Schema 2020-12 with 392 tools / 52 groups.
+  // 8. CLI smoke: scripts/print-schema.mts outputs valid JSON Schema 2020-12 matching TOOL_GROUPS.
+  const expectedGroupCount = TOOL_GROUPS.length
+  const expectedToolCount = new Set(TOOL_GROUPS.flatMap((g) => g.tools)).size
   const { stdout } = await execFileAsync(
     process.execPath,
     ['--import', 'tsx', 'scripts/print-schema.mts'],
@@ -156,14 +159,16 @@ try {
     $schema: string
     surface: { toolCount: number; groupCount: number; surfaceDigest: string }
     deprecations: Array<{ tool: string; status: string }>
+    stores: { declared: Array<{ id: string }> }
   }
   assert.equal(emitted.$schema, 'https://json-schema.org/draft/2020-12/schema')
-  assert.equal(emitted.surface.toolCount, 392)
-  assert.equal(emitted.surface.groupCount, 52)
+  assert.equal(emitted.surface.groupCount, expectedGroupCount)
+  assert.equal(emitted.surface.toolCount, expectedToolCount)
   assert.match(emitted.surface.surfaceDigest, /^[a-f0-9]{64}$/)
   assert.ok(emitted.deprecations.some((d) => d.tool === 'mcp_booster_blast_radius' && d.status === 'retired'))
+  assert.ok(emitted.stores.declared.some((s) => s.id === 'instincts'))
 
-  console.log('PASS api-contract tests (2020-12 schema, deterministic digest, relative homeAudit, diff breaking/warning rules, print-schema CLI 392/52)')
+  console.log(`PASS api-contract tests (2020-12 schema, deterministic digest, relative homeAudit, diff rules, print-schema CLI ${emitted.surface.toolCount}/${emitted.surface.groupCount})`)
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }

@@ -176,6 +176,13 @@ export const DECLARED_STORES: readonly StoreContractDescriptor[] = [
     description: 'Ed25519-signed evaluation verification receipts.',
   },
   {
+    id: 'instincts',
+    filename: 'instincts.json',
+    format: 'json',
+    schemaVersion: STORE_SCHEMA_VERSION,
+    description: 'Opt-in project-scoped learned instincts and promotion metadata.',
+  },
+  {
     id: 'host-cli-ops',
     filename: 'host-cli-ops.jsonl',
     format: 'jsonl',

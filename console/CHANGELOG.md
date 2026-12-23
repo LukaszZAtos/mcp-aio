@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Skill effectiveness aggregation, paired A/B comparator (`/api/skills/effectiveness`, `/api/skills/compare-versions`) and dynamic contract counts (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/skill-effectiveness.ts` (pure ASCII English, zero deps): aggregates real-task skill outcomes/traces (`computeSkillEffectiveness()` with `insufficient`/`low`/`medium`/`high` confidence tiers) and provides a stateless paired A/B comparator (`compareSkillVersions()`) that rejects duplicate `runId`s, unmatched task sets and unequal trial counts per task, returning deterministic `promote`/`hold`/`reject` recommendations. Expose `GET /api/skills/effectiveness` and `POST /api/skills/compare-versions` under `requireAnyScope(['skills:read', 'memory:read'])` ahead of `/api/skills/:slug`.
+- Register `instincts.json` in `console/agent-env-mcp-server/src/lib/api-contract.ts` (`DECLARED_STORES`) and compute expected tool/group counts dynamically from `TOOL_GROUPS` in `console/tests/api-contract.test.ts` (compatible with the 397-tool / 53-group surface after R483). Added `console/tests/skill-effectiveness.test.ts`.
+
 ### Fix after review: instinct updates keep their original source (23 December 2026)
 
 - `console/agent-env-mcp-server/src/tools/instincts.ts` and `console/server.ts`: `instinct_save` and `POST /api/instincts` defaulted `source` to `manual`, so updating an existing `session` or `eval` instinct silently rewrote its provenance. Both schemas now leave a missing source unset and the store keeps the existing value; `console/tests/instincts.test.ts` checks that an update without a source stays `eval`.

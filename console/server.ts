@@ -69,6 +69,10 @@ import {
   resolveSkillTriggers,
 } from './agent-env-mcp-server/src/lib/skill-triggers.js'
 import {
+  compareSkillVersions,
+  computeSkillEffectiveness,
+} from './agent-env-mcp-server/src/lib/skill-effectiveness.js'
+import {
   buildOfflineSkillBundle,
   verifyOfflineSkillBundle,
 } from './agent-env-mcp-server/src/lib/skill-offline-bundle.js'
@@ -6270,6 +6274,54 @@ export async function createMcpAioApp(
     res.setHeader('Cache-Control', 'no-store')
     const manifest = await loadCurrentTriggerManifest()
     sendRedactedJson(res, 200, { ok: true, manifest })
+  })
+
+  app.get('/api/skills/effectiveness', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 30
+    const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(parsedDays, 90)) : 30
+    const slugFilter = typeof req.query.slug === 'string' ? req.query.slug.trim() : undefined
+    const outcomesStore = new OutcomeStore(stores.config.outcomesFile)
+    const [traces, outcomesData] = await Promise.all([
+      stores.traces.read({ limit: 5000 }),
+      outcomesStore.all(),
+    ])
+    const report = computeSkillEffectiveness({
+      days,
+      slugFilter,
+      outcomes: outcomesData.records,
+      traces,
+    })
+    sendRedactedJson(res, 200, { ok: true, ...report })
+  })
+
+  app.post('/api/skills/compare-versions', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      baselineVersion: z.string().min(1).max(80),
+      candidateVersion: z.string().min(1).max(80),
+      trials: z
+        .array(
+          z.object({
+            taskId: z.string().min(1).max(120),
+            runId: z.string().min(1).max(120),
+            version: z.string().min(1).max(80),
+            status: z.enum(['pass', 'fail', 'blocked', 'incident']),
+            durationMs: z.number().int().min(0).optional(),
+            tokens: z.number().int().min(0).optional(),
+            costMicroUsd: z.number().int().min(0).optional(),
+          }),
+        )
+        .min(1)
+        .max(1000),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-skill-compare-request' })
+      return
+    }
+    const result = compareSkillVersions(parsed.data)
+    sendRedactedJson(res, result.ok ? 200 : result.statusCode, result)
   })
 
   app.post('/api/skills/resolve', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
