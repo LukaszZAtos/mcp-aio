@@ -4,6 +4,7 @@ import { dirname, extname, join, relative } from 'node:path'
 
 import type { Config } from '../config.js'
 import { ensureDir, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
+import { resolveWorkspaceTarget } from '../lib/workspace-roots.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import {
   ragIndexTerm,
@@ -1428,6 +1429,7 @@ export class RagStore {
     path?: string
     maxFiles?: number
     extensions?: string[]
+    extraRoots?: string[]
   }): Promise<{
     collection: string
     indexedFiles: number
@@ -1437,7 +1439,12 @@ export class RagStore {
   }> {
     const collection = normalizeCollection(input.collection ?? 'workspace')
     const relTarget = (input.path ?? '.').trim() || '.'
-    const absTarget = await resolveInsideReal(this.config.workspaceDir, relTarget)
+    const { root: targetRoot, target: absTarget } = await resolveWorkspaceTarget(
+      this.config,
+      'workspace',
+      relTarget,
+      input.extraRoots ? () => input.extraRoots! : undefined,
+    )
     const st = await stat(absTarget).catch(() => null)
     if (!st) {
       throw new Error(`Path "${relTarget}" does not exist in the workspace.`)
@@ -1456,11 +1463,11 @@ export class RagStore {
 
     let candidateFiles: string[] = []
     if (st.isFile()) {
-      const rel = relative(this.config.workspaceDir, absTarget).replace(/\\/g, '/')
+      const rel = relative(targetRoot, absTarget).replace(/\\/g, '/')
       if (acceptsFile(rel, st.size)) candidateFiles = [rel]
     } else {
       const entries = await walk(absTarget, { limit: maxFiles * 4, depth: 6 })
-      const baseRel = relative(this.config.workspaceDir, absTarget).replace(/\\/g, '/')
+      const baseRel = relative(targetRoot, absTarget).replace(/\\/g, '/')
       for (const entry of entries) {
         if (entry.type !== 'file') continue
         const fullRel = baseRel ? `${baseRel}/${entry.path}` : entry.path
@@ -1477,7 +1484,7 @@ export class RagStore {
 
     for (const relPath of candidateFiles) {
       try {
-        const absFile = await resolveInsideReal(this.config.workspaceDir, relPath)
+        const absFile = await resolveInsideReal(targetRoot, relPath)
         const buf = await readFile(absFile)
         if (buf.byteLength > RAG_MAX_FILE_BYTES) {
           skippedFiles += 1

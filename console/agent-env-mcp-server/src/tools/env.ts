@@ -933,6 +933,7 @@ export function registerEnvTools(
           roots: {
             home: config.home,
             workspace: config.workspaceDir,
+            extraWorkspaceRoots: config.extraWorkspaceRoots ?? [],
             sandbox: config.sandboxDir,
             memory: config.memoryDir,
             skills: config.skillsDir,

@@ -33,6 +33,7 @@ import {
   type ImpactChangedFile,
 } from '../lib/code-references.js'
 import { resolveInsideReal, toPosix, walk } from '../lib/fsx.js'
+import { resolveWorkspaceTarget } from '../lib/workspace-roots.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { languageForExtension, searchSymbolsInContent, type SymbolMatch } from '../lib/symbol-search.js'
 import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
@@ -305,6 +306,8 @@ async function changedFilesSince(config: Config, git: GitService, ref: string): 
 export interface SymbolToolOptions {
   artifacts?: ArtifactSpillStore
   context?: { sessionId: string; agent: string; ownerId?: string | null }
+  /** R159 / multi-workspace: extra client roots from `roots/list`. */
+  clientRoots?: () => string[]
 }
 
 function rootFor(config: Config, scope: 'workspace' | 'sandbox'): string {
@@ -344,8 +347,7 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
     },
     async (args) => {
       try {
-        const root = rootFor(config, args.scope)
-        const target = await resolveInsideReal(root, args.path)
+        const { root, target } = await resolveWorkspaceTarget(config, args.scope, args.path, options?.clientRoots)
         const info = await stat(target)
         const files: Array<{ abs: string; rel: string; language: 'typescript' | 'javascript' | 'python' }> = []
         const warnings: string[] = []
@@ -445,7 +447,7 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
     },
     async (args) => {
       try {
-        const root = rootFor(config, args.scope)
+        const { root } = await resolveWorkspaceTarget(config, args.scope, args.path, options?.clientRoots)
         const data = await traceSymbolReferences(root, {
           symbol: args.symbol,
           path: args.path,
@@ -545,7 +547,8 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
             changes = mergeImpactChanges([...unstaged, ...staged])
           }
         }
-        const root = rootFor(config, args.scope)
+        const targetLookup = args.file ?? '.'
+        const { root } = await resolveWorkspaceTarget(config, args.scope, targetLookup, options?.clientRoots)
         const data = await analyzeCodeImpact(root, {
           ...(args.symbol ? { symbol: args.symbol } : {}),
           ...(args.file ? { file: args.file } : {}),

@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
 
 import { readProductVersion, SERVER_CARD_NAME } from './lib/server-identity.js'
 
@@ -58,6 +58,8 @@ export interface Config {
   agentLabel: string
   home: string
   workspaceDir: string
+  /** Optional additional workspace roots (AGENT_ENV_EXTRA_ROOTS / AGENT_ENV_ALLOWED_WORKSPACES). */
+  extraWorkspaceRoots: string[]
   memoryDir: string
   skillsDir: string
   sandboxDir: string
@@ -275,6 +277,26 @@ export interface Config {
 }
 
 const workspaceDir = resolve(process.env.AGENT_ENV_WORKSPACE_DIR?.trim() || process.cwd())
+const extraWorkspaceRoots = (() => {
+  const raw =
+    process.env.AGENT_ENV_EXTRA_ROOTS?.trim() ||
+    process.env.AGENT_ENV_ALLOWED_WORKSPACES?.trim() ||
+    ''
+  if (!raw) return []
+  const sep = delimiter === ':' ? ':' : ';'
+  const seen = new Set<string>([workspaceDir])
+  const out: string[] = []
+  for (const part of raw.split(new RegExp(`[,${sep}]`))) {
+    const clean = part.trim()
+    if (!clean || clean.includes('\0')) continue
+    const abs = resolve(clean)
+    if (!seen.has(abs)) {
+      seen.add(abs)
+      out.push(abs)
+    }
+  }
+  return out
+})()
 const home = resolve(
   process.env.AGENT_ENV_HOME?.trim() ||
     join(workspaceDir, '.agent-env') ||
@@ -287,6 +309,7 @@ export const config: Config = {
   agentLabel: process.env.AGENT_ENV_LABEL?.trim() || 'agent',
   home,
   workspaceDir,
+  extraWorkspaceRoots,
   memoryDir: resolve(process.env.AGENT_ENV_MEMORY_DIR?.trim() || join(home, 'memory')),
   skillsDir: resolve(process.env.AGENT_ENV_SKILLS_DIR?.trim() || join(home, 'skills')),
   sandboxDir: resolve(process.env.AGENT_ENV_SANDBOX_DIR?.trim() || join(home, 'sandbox')),
