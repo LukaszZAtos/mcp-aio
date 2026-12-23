@@ -758,11 +758,96 @@ export class AgentEfficiencyHubStore {
 
     const lines = content.split('\n')
     const symbols: ExtractedSymbolItem[] = []
+    const ext = safeRelPath.includes('.') ? safeRelPath.slice(safeRelPath.lastIndexOf('.')).toLowerCase() : ''
 
     for (let i = 0; i < lines.length; i += 1) {
       const rawLine = lines[i]
       const trimmed = rawLine.trim()
-      if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('*')) continue
+      if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('--')) continue
+      if (trimmed.startsWith('#') && ext !== '.py' && ext !== '.sh' && ext !== '.bash' && ext !== '.rb') continue
+
+      // Extra language support: Python, Go, Rust, Java, C#, Ruby, PHP, Shell, SQL
+      if (ext === '.py') {
+        const pyCls = trimmed.match(/^class\s+([A-Za-z_][A-Za-z0-9_]*)\s*[:(]/)
+        const pyDef = trimmed.match(/^(async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/)
+        if (pyCls) {
+          symbols.push({ kind: 'class', name: pyCls[1], exported: !pyCls[1].startsWith('_'), lineStart: i + 1, lineEnd: i + 1, signature: trimmed.slice(0, 120) })
+          continue
+        }
+        if (pyDef) {
+          symbols.push({ kind: 'function', name: pyDef[2], exported: !pyDef[2].startsWith('_'), lineStart: i + 1, lineEnd: i + 1, signature: trimmed.slice(0, 120) })
+          continue
+        }
+      } else if (ext === '.go') {
+        const goFunc = trimmed.match(/^func\s+(?:\([^)]+\)\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*\(/)
+        const goType = trimmed.match(/^type\s+([A-Za-z_][A-Za-z0-9_]*)\s+(struct|interface)\b/)
+        if (goFunc) {
+          symbols.push({ kind: 'function', name: goFunc[1], exported: /^[A-Z]/.test(goFunc[1]), lineStart: i + 1, lineEnd: i + 1, signature: trimmed.replace(/\{.*$/, '').trim().slice(0, 120) })
+          continue
+        }
+        if (goType) {
+          symbols.push({ kind: goType[2] === 'interface' ? 'interface' : 'type', name: goType[1], exported: /^[A-Z]/.test(goType[1]), lineStart: i + 1, lineEnd: i + 1, signature: trimmed.replace(/\{.*$/, '').trim().slice(0, 120) })
+          continue
+        }
+      } else if (ext === '.rs') {
+        const rsFn = trimmed.match(/^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)/)
+        const rsType = trimmed.match(/^(?:pub(?:\([^)]*\))?\s+)?(struct|enum|trait)\s+([A-Za-z_][A-Za-z0-9_]*)/)
+        if (rsFn) {
+          symbols.push({ kind: 'function', name: rsFn[1], exported: /^pub\b/.test(trimmed), lineStart: i + 1, lineEnd: i + 1, signature: trimmed.replace(/\{.*$/, '').trim().slice(0, 120) })
+          continue
+        }
+        if (rsType) {
+          symbols.push({ kind: rsType[1] === 'trait' ? 'interface' : 'type', name: rsType[2], exported: /^pub\b/.test(trimmed), lineStart: i + 1, lineEnd: i + 1, signature: trimmed.replace(/\{.*$/, '').trim().slice(0, 120) })
+          continue
+        }
+      } else if (ext === '.java' || ext === '.cs') {
+        const jvmType = trimmed.match(/^(?:(?:public|private|protected|internal|static|final|abstract|sealed|partial|readonly)\s+)*(class|interface|record|enum)\s+([A-Za-z_][A-Za-z0-9_]*)/)
+        const jvmMethod = trimmed.match(/^(?:(?:public|private|protected|internal|static|async|virtual|override|abstract|final)\s+)+[A-Za-z0-9_<>,[\]?]+\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/)
+        if (jvmType) {
+          symbols.push({ kind: jvmType[1] === 'interface' ? 'interface' : jvmType[1] === 'enum' || jvmType[1] === 'record' ? 'type' : 'class', name: jvmType[2], exported: /^public\b/.test(trimmed), lineStart: i + 1, lineEnd: i + 1, signature: trimmed.replace(/\{.*$/, '').trim().slice(0, 120) })
+          continue
+        }
+        if (jvmMethod && !['if', 'for', 'while', 'switch', 'catch', 'return'].includes(jvmMethod[1])) {
+          symbols.push({ kind: 'function', name: jvmMethod[1], exported: /^public\b/.test(trimmed), lineStart: i + 1, lineEnd: i + 1, signature: trimmed.replace(/\{.*$/, '').trim().slice(0, 120) })
+          continue
+        }
+      } else if (ext === '.rb') {
+        const rbCls = trimmed.match(/^(class|module)\s+([A-Za-z_][A-Za-z0-9_:]*)/)
+        const rbDef = trimmed.match(/^def\s+(?:self\.)?([A-Za-z_][A-Za-z0-9_!?=]*)/)
+        if (rbCls) {
+          symbols.push({ kind: 'class', name: rbCls[2], exported: true, lineStart: i + 1, lineEnd: i + 1, signature: trimmed.slice(0, 120) })
+          continue
+        }
+        if (rbDef) {
+          symbols.push({ kind: 'function', name: rbDef[1], exported: true, lineStart: i + 1, lineEnd: i + 1, signature: trimmed.slice(0, 120) })
+          continue
+        }
+      } else if (ext === '.php') {
+        const phpType = trimmed.match(/^(?:(?:abstract|final)\s+)?(class|interface|trait)\s+([A-Za-z_][A-Za-z0-9_]*)/)
+        const phpFn = trimmed.match(/^(?:(?:public|protected|private|static)\s+)*function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/)
+        if (phpType) {
+          symbols.push({ kind: phpType[1] === 'class' ? 'class' : 'interface', name: phpType[2], exported: true, lineStart: i + 1, lineEnd: i + 1, signature: trimmed.replace(/\{.*$/, '').trim().slice(0, 120) })
+          continue
+        }
+        if (phpFn) {
+          symbols.push({ kind: 'function', name: phpFn[1], exported: !/^private\b/.test(trimmed), lineStart: i + 1, lineEnd: i + 1, signature: trimmed.replace(/\{.*$/, '').trim().slice(0, 120) })
+          continue
+        }
+      } else if (ext === '.sh' || ext === '.bash') {
+        const shFn = trimmed.match(/^(?:function\s+)?([A-Za-z_][A-Za-z0-9_-]*)\s*\(\s*\)\s*\{?/) ?? trimmed.match(/^function\s+([A-Za-z_][A-Za-z0-9_-]*)\s*\{/)
+        if (shFn) {
+          symbols.push({ kind: 'function', name: shFn[1], exported: true, lineStart: i + 1, lineEnd: i + 1, signature: trimmed.replace(/\{.*$/, '').trim().slice(0, 120) })
+          continue
+        }
+      } else if (ext === '.sql') {
+        const sqlObj = trimmed.match(/^create\s+(?:or\s+replace\s+)?(?:temp(?:orary)?\s+)?(table|view|function|procedure|index)\s+(?:if\s+not\s+exists\s+)?([A-Za-z_"`][A-Za-z0-9_."`]*)/i)
+        if (sqlObj) {
+          const objKind = sqlObj[1].toLowerCase()
+          const name = sqlObj[2].replace(/["`]/g, '')
+          symbols.push({ kind: objKind === 'function' || objKind === 'procedure' ? 'function' : 'type', name, exported: true, lineStart: i + 1, lineEnd: i + 1, signature: trimmed.slice(0, 120) })
+          continue
+        }
+      }
 
       const interfaceMatch = trimmed.match(/^(export\s+)?interface\s+([A-Za-z0-9_]+)/)
       const typeMatch = trimmed.match(/^(export\s+)?type\s+([A-Za-z0-9_]+)\s*=/)

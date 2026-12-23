@@ -23,6 +23,9 @@ import { z } from 'zod'
 import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from './agent-env-mcp-server/src/ai/router.js'
 import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
+import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
+import { discoverMcpRegistryServers } from './agent-env-mcp-server/src/lib/registry-discover.js'
+import { runWebSearch, type WebSearchProvider } from './agent-env-mcp-server/src/lib/web-search.js'
 import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
 import { runDueGoldenEvaluations } from './agent-env-mcp-server/src/eval/nightly.js'
 import { renderHostConfig } from './agent-env-mcp-server/src/hostconfig.js'
@@ -8944,6 +8947,60 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
+  })
+
+  // --- All-in-One Power Pack: Web Search, Live Docs, Official MCP Registry Discovery ---
+  app.get('/api/web/search', requireScope('traces:read'), async (req, res) => {
+    const query = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+    const rawProvider = typeof req.query.provider === 'string' ? req.query.provider.trim().toLowerCase() : 'auto'
+    const allowedProviders = new Set(['auto', 'searxng', 'brave', 'tavily', 'exa', 'ddg'])
+    const provider = (allowedProviders.has(rawProvider) ? rawProvider : 'auto') as WebSearchProvider
+    const limit = Number.parseInt(String(req.query.limit ?? '5'), 10) || 5
+    const language = typeof req.query.language === 'string' ? req.query.language.trim() : undefined
+    const result = await runWebSearch(
+      { query, provider, limit, language },
+      {
+        timeoutMs: stores.config.fetchTimeoutMs,
+        userAgent: `${stores.config.name}/${stores.config.version} web_search`,
+        secrets: stores.secrets,
+        allowLocal: stores.config.ssrfAllowLocal,
+      },
+    )
+    sendRedactedJson(res, result.ok ? 200 : 400, neutralizeDiscoveryValue(result, 'web/search'))
+  })
+
+  app.get('/api/docs/lookup', requireScope('traces:read'), async (req, res) => {
+    const library = typeof req.query.library === 'string' ? req.query.library.trim() : ''
+    const rawEco = typeof req.query.ecosystem === 'string' ? req.query.ecosystem.trim().toLowerCase() : 'auto'
+    const allowedEco = new Set(['auto', 'npm', 'pypi', 'crates', 'url'])
+    const ecosystem = (allowedEco.has(rawEco) ? rawEco : 'auto') as 'auto' | 'npm' | 'pypi' | 'crates' | 'url'
+    const query = typeof req.query.query === 'string' ? req.query.query.trim() : undefined
+    const maxChars = Number.parseInt(String(req.query.maxChars ?? '12000'), 10) || 12_000
+    const result = await lookupLibraryDocs(
+      { library, ecosystem, query, maxChars },
+      {
+        timeoutMs: stores.config.fetchTimeoutMs,
+        userAgent: `${stores.config.name}/${stores.config.version} docs_lookup`,
+        allowLocal: stores.config.ssrfAllowLocal,
+      },
+    )
+    sendRedactedJson(res, result.ok ? 200 : 404, neutralizeDiscoveryValue(result, 'docs/lookup'))
+  })
+
+  app.get('/api/mcp-bridge/discover', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    const query = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+    const limit = Number.parseInt(String(req.query.limit ?? '8'), 10) || 8
+    const cursor = typeof req.query.cursor === 'string' ? req.query.cursor.trim() : undefined
+    const result = await discoverMcpRegistryServers(
+      { query, limit, cursor },
+      {
+        registryBaseUrl: stores.config.mcpRegistry,
+        timeoutMs: stores.config.fetchTimeoutMs,
+        userAgent: `${stores.config.name}/${stores.config.version} mcp_bridge_discover`,
+        allowLocal: stores.config.ssrfAllowLocal,
+      },
+    )
+    sendRedactedJson(res, result.ok ? 200 : 400, neutralizeDiscoveryValue(result, 'mcp-bridge/discover'))
   })
 
   // --- External MCP Bridge ---

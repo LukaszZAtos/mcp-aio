@@ -3,13 +3,17 @@ import { z } from 'zod'
 
 import { extractLinks, extractTitle, htmlToText, normalizeUrl } from '../browser/engine.js'
 import type { Config } from '../config.js'
+import { lookupLibraryDocs, parseDocsSpec } from '../lib/docs-lookup.js'
 import { verifyPackages } from '../lib/package-verify.js'
+import { discoverMcpRegistryServers } from '../lib/registry-discover.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
 import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError } from '../lib/ssrf.js'
 import { decodeUtf8Capped } from '../lib/text-safety.js'
 import { runWithSsrfLocalTest } from '../lib/ssrf-test-hook.js'
+import { runWebSearch, type WebSearchProvider } from '../lib/web-search.js'
+import type { SecretStore } from '../store/secrets.js'
 
-export function registerWebTools(server: McpServer, config: Config): void {
+export function registerWebTools(server: McpServer, config: Config, secrets?: SecretStore): void {
   server.registerTool(
     'web_fetch',
     {
@@ -24,6 +28,52 @@ export function registerWebTools(server: McpServer, config: Config): void {
     },
     async (args) => {
       try {
+        const rawTarget = args.url.trim()
+        if (/^search:/i.test(rawTarget)) {
+          const spec = rawTarget.slice('search:'.length).trim()
+          let provider: WebSearchProvider = 'auto'
+          let query = spec
+          const slashProvider = /^\/\/(auto|searxng|brave|tavily|exa|ddg)\/(.+)$/i.exec(spec)
+          if (slashProvider) {
+            provider = slashProvider[1]!.toLowerCase() as WebSearchProvider
+            query = slashProvider[2]!.trim()
+          }
+          const searchResult = await runWebSearch(
+            { query, provider, limit: 8 },
+            {
+              timeoutMs: config.fetchTimeoutMs,
+              userAgent: `${config.name}/${config.version} web_search`,
+              secrets,
+              allowLocal: config.ssrfAllowLocal,
+            },
+          )
+          return withResultLimit(okJson(searchResult), args.maxChars)
+        }
+        if (/^docs:/i.test(rawTarget)) {
+          const spec = parseDocsSpec(rawTarget.slice('docs:'.length))
+          const docsResult = await lookupLibraryDocs(
+            { ...spec, maxChars: args.maxChars },
+            {
+              timeoutMs: config.fetchTimeoutMs,
+              userAgent: `${config.name}/${config.version} docs_lookup`,
+              allowLocal: config.ssrfAllowLocal,
+            },
+          )
+          return withResultLimit(okJson(docsResult), args.maxChars)
+        }
+        if (/^mcp-registry:/i.test(rawTarget)) {
+          const query = rawTarget.slice('mcp-registry:'.length).trim()
+          const registryResult = await discoverMcpRegistryServers(
+            { query, limit: 8 },
+            {
+              registryBaseUrl: config.mcpRegistry,
+              timeoutMs: config.fetchTimeoutMs,
+              userAgent: `${config.name}/${config.version} mcp_bridge_discover`,
+              allowLocal: config.ssrfAllowLocal,
+            },
+          )
+          return withResultLimit(okJson(registryResult), args.maxChars)
+        }
         const url = normalizeUrl(args.url)
         const fetchPage = () => fetchGuarded(
           url,
