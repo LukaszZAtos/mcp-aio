@@ -35,6 +35,7 @@ import { callUpstream } from '../agent-env-mcp-server/src/federation/call.js'
 import { assessUpstreamCatalog, FEDERATION_CONTEXT_LIMITS, measureFederationContextCost, readyUsage, UPSTREAM_BUDGET } from '../agent-env-mcp-server/src/federation/budget.js'
 import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-server/src/federation/test-factory.js'
 import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/validation.js'
+import { validateBridgeUrl } from '../agent-env-mcp-server/src/store/bridge.js'
 import { UpstreamStore, type UpstreamRecord, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import type { UnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
@@ -5007,6 +5008,7 @@ async function main(): Promise<void> {
   await testLexicalPathGuardGate()
   await testMemoryPathSymlink()
   await testPullRequestSymlinkScan()
+  await testBridgeUrlSsrf()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5272,6 +5274,30 @@ async function testWorkspaceFileSymlink(): Promise<void> {
     await app.close()
     await rm(home, { recursive: true, force: true }).catch(() => undefined)
   }
+}
+
+async function testBridgeUrlSsrf(): Promise<void> {
+  // Bracketed IPv6, IPv4-mapped IPv6, IPv6 link-local and reserved IPv4 ranges must not bypass the bridge guard.
+  const blocked = [
+    'http://[::1]:4100/mcp',
+    'http://[::ffff:127.0.0.1]:4100/mcp',
+    'http://[::ffff:7f00:1]:4100/mcp',
+    'http://[fe80::1]/mcp',
+    'http://198.18.0.1/mcp',
+    'http://192.0.2.1/mcp',
+    'http://239.1.1.1/mcp',
+  ]
+  for (const url of blocked) {
+    await assert.rejects(
+      () => validateBridgeUrl(url, false),
+      /blocked|private address|local addresses/i,
+      `bridge URL must be refused: ${url}`,
+    )
+  }
+  // Explicit loopback opt-in still allows localhost and bracketed ::1.
+  assert.equal(await validateBridgeUrl('http://localhost:4100/mcp', true), 'http://localhost:4100/mcp')
+  assert.equal(await validateBridgeUrl('http://[::1]:4100/mcp', true), 'http://[::1]:4100/mcp')
+  console.log('PASS bridge URL SSRF guard: bracket IPv6, mapped IPv6 and reserved IPv4 are blocked')
 }
 
 async function testR163QuarantineAllStores(): Promise<void> {

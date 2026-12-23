@@ -14,6 +14,7 @@ import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactMessage, redactText } from '../lib/redact.js'
 import { computeToolDescriptionsDigest } from '../lib/surface-pin.js'
+import { isPrivateOrReservedIp } from '../lib/ssrf.js'
 import {
   neutralizeDiscoveryName,
   neutralizeDiscoveryText,
@@ -225,31 +226,6 @@ export function buildBridgedToolZodSchema(
 
 const ALLOWED_STDIO_BINARIES = new Set(['node', 'npx', 'uvx', 'python', 'python3', 'tsx', 'bun', 'deno'])
 
-function isPrivateOrMetadataIp(ip: string): boolean {
-  const lower = ip.toLowerCase()
-  if (
-    lower === '::1' ||
-    lower === '::' ||
-    lower.startsWith('fe80:') ||
-    lower.startsWith('fc') ||
-    lower.startsWith('fd')
-  ) {
-    return true
-  }
-  const v4 = lower.startsWith('::ffff:') ? lower.slice(7) : lower
-  const parts = v4.split('.').map((p) => Number.parseInt(p, 10))
-  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n) || n < 0 || n > 255)) {
-    return false
-  }
-  const [a, b] = parts as [number, number, number, number]
-  if (a === 0 || a === 10 || a === 127) return true
-  if (a === 169 && b === 254) return true
-  if (a === 172 && b >= 16 && b <= 31) return true
-  if (a === 192 && b === 168) return true
-  if (a === 100 && b >= 64 && b <= 127) return true
-  return false
-}
-
 export async function validateBridgeUrl(raw: string, allowLoopback = false): Promise<string> {
   let parsed: URL
   try {
@@ -260,7 +236,8 @@ export async function validateBridgeUrl(raw: string, allowLoopback = false): Pro
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error(`The MCP Bridge accepts only http:// or https:// addresses (got ${parsed.protocol}).`)
   }
-  const host = parsed.hostname.toLowerCase()
+  // URL.hostname keeps IPv6 brackets (`[::1]`), so strip them before IP checks.
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').split('%')[0]!.replace(/\.+$/, '')
   if (host === 'metadata.google.internal' || host === '169.254.169.254') {
     throw new Error('Access to cloud metadata addresses is blocked.')
   }
@@ -271,14 +248,14 @@ export async function validateBridgeUrl(raw: string, allowLoopback = false): Pro
     }
     return parsed.toString()
   }
-  if (isIP(host) && isPrivateOrMetadataIp(host)) {
-    throw new Error(`Connecting to a private IP address (${host}) is blocked.`)
+  if (isIP(host) && isPrivateOrReservedIp(host)) {
+    throw new Error(`Connecting to a private address (${host}) is blocked.`)
   }
   try {
     const resolved = await lookup(host, { all: true })
     for (const addr of resolved) {
-      if (isPrivateOrMetadataIp(addr.address)) {
-        throw new Error(`Host "${host}" resolves to a private or reserved network address.`)
+      if (isPrivateOrReservedIp(addr.address)) {
+        throw new Error(`Host "${host}" resolves to a private address or reserved range.`)
       }
     }
   } catch (err) {
