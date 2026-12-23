@@ -11,6 +11,13 @@ export interface BridgeToolOptions {
   auditFile?: string
   auditPathLabel?: string
   knownTools?: string[]
+  /** Applies the bridge trust policy (allowlist, egress fields, budget, circuit, timeout). */
+  guardCall?: <T extends { isError?: boolean }>(
+    serverId: string,
+    toolName: string,
+    args: Record<string, unknown>,
+    run: (sanitizedArgs: Record<string, unknown>) => Promise<T>,
+  ) => Promise<T>
 }
 
 export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
@@ -130,13 +137,19 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
     },
     async (args) => {
       try {
-        if (args.serverId.startsWith('upstream:')) {
-          if (!upstream) return fail('Upstream unavailable.')
-          const response = await upstream(args.serverId, args.toolName, args.arguments)
-          return { ...okJson(response.data), isError: response.isError }
+        const invoke = async (callArgs: Record<string, unknown>) => {
+          if (args.serverId.startsWith('upstream:')) {
+            if (!upstream) return fail('Upstream unavailable.')
+            const response = await upstream(args.serverId, args.toolName, callArgs)
+            return { ...okJson(response.data), isError: response.isError }
+          }
+          const outcome = await bridge.callTool(args.serverId, args.toolName, callArgs)
+          return okJson(outcome)
         }
-        const outcome = await bridge.callTool(args.serverId, args.toolName, args.arguments)
-        return okJson(outcome)
+        if (args.serverId.startsWith('upstream:') || !options?.guardCall) {
+          return await invoke(args.arguments)
+        }
+        return await options.guardCall(args.serverId, args.toolName, args.arguments, invoke)
       } catch (error) {
         return fail(describeError(error))
       }
