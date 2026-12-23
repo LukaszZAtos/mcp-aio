@@ -27,6 +27,7 @@ import { config as defaultConfig, type Config } from './agent-env-mcp-server/src
 import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
 import { auditWorkspaceEnvKeys } from './agent-env-mcp-server/src/lib/env-audit.js'
 import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-metrics.js'
+import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-audit.js'
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
@@ -9089,6 +9090,26 @@ export async function createMcpAioApp(
     try {
       const result = await generateProjectSbom(stores.config, { path: pathParam })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/sbom'))
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/code/dep-audit', requireScope('traces:read'), async (req, res) => {
+    const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
+    const rawLimit = Number.parseInt(String(req.query.limit ?? '20'), 10)
+    const limit = Number.isFinite(rawLimit) ? rawLimit : 20
+    try {
+      const result = await auditWorkspaceDependencies(
+        stores.config,
+        { path: pathParam, limit },
+        {
+          timeoutMs: stores.config.fetchTimeoutMs,
+          userAgent: `${stores.config.name}/${stores.config.version} dep_audit`,
+          allowLocal: stores.config.ssrfAllowLocal,
+        },
+      )
+      sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/dep-audit'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
