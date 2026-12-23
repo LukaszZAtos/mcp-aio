@@ -81,28 +81,28 @@ async function main(): Promise<void> {
     assert.equal(snapshot.profiles[row.id].count, row.tools, `${row.id}: tools-snapshot count matches`)
   }
   assert.equal(CALCULATOR_FULL.id, 'full')
-  assert.equal(CALCULATOR_FULL.tools, 378)
+  assert.equal(CALCULATOR_FULL.tools, 381)
 
   // Facts and hard-query reference evidence.
-  assert.equal(FACTS.tools, 378)
+  assert.equal(FACTS.tools, 381)
   assert.equal(FACTS.groups, 52)
   assert.equal(FACTS.profiles, 7)
-  assert.deepEqual(CALCULATOR_EVIDENCE.facts, { tools: 378, groups: 52, profiles: 7 })
+  assert.deepEqual(CALCULATOR_EVIDENCE.facts, { tools: 381, groups: 52, profiles: 7 })
   const evalJson = JSON.parse(await readFile(join(root, 'console', 'docs', 'proof-agent-ux', 'eval.json'), 'utf8'))
   assert.equal(evalJson.discovery.queries, 48)
   assert.equal(evalJson.discovery.gateway.schemaTokens, 1744)
-  assert.equal(evalJson.discovery.full.schemaTokens, 133135)
-  assert.equal(evalJson.discovery.gateway.avgScenarioTokens, 2494)
-  assert.equal(evalJson.discovery.full.avgScenarioTokens, 133147)
+  assert.equal(evalJson.discovery.full.schemaTokens, 134709)
+  assert.equal(evalJson.discovery.gateway.avgScenarioTokens, 2533)
+  assert.equal(evalJson.discovery.full.avgScenarioTokens, 134721)
   assert.equal(CALCULATOR_EVIDENCE.hardQueries.queries, 48)
-  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.schemaOnly, { gateway: 1744, full: 133135 })
-  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.averageTask, { gateway: 2494, full: 133147 })
+  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.schemaOnly, { gateway: 1744, full: 134709 })
+  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.averageTask, { gateway: 2533, full: 134721 })
   assert.equal(CALCULATOR_EVIDENCE.hardQueries.generatedAt, evalJson.generatedAt.slice(0, 10))
   assert.equal(CALCULATOR_EVIDENCE.schemaRange.gateway, schema.gateway.tokens)
   assert.equal(CALCULATOR_EVIDENCE.schemaRange.full, schema.full.tokens)
 
   const discovery = await readFile(join(root, 'console', 'docs', 'tool-discovery.md'), 'utf8')
-  for (const marker of ['| 5 | 378 |', '1,744', '133,135', '2,494', '133,147']) {
+  for (const marker of ['| 5 | 381 |', '1,744', '134,709', '2,533', '134,721']) {
     assert.ok(discovery.includes(marker), `tool-discovery.md has ${marker}`)
   }
 
@@ -122,15 +122,15 @@ async function main(): Promise<void> {
   assert.equal(parseCalls('0'), 1)
   assert.equal(parseCalls('250'), 250)
   assert.equal(parseCalls('10001'), 10000)
-  assert.equal(sessionTokens('gateway', 10), 24430)
-  assert.equal(sessionTokens('gateway', 0), 2443)
-  assert.equal(sessionTokens('minimal', 25), 11435 * 25)
-  assert.equal(sessionTokens('coding', 250), 20666 * 250)
-  assert.equal(sessionTokens('full', 10), 1861010)
-  assert.equal(sessionTokens('full', 99999), 186101 * 10000)
-  assert.equal(sessionTokens('unknown', 10), 24430)
+  assert.equal(sessionTokens('gateway', 10), 24400)
+  assert.equal(sessionTokens('gateway', 0), 2440)
+  assert.equal(sessionTokens('minimal', 25), 12476 * 25)
+  assert.equal(sessionTokens('coding', 250), 21150 * 250)
+  assert.equal(sessionTokens('full', 10), 1880150)
+  assert.equal(sessionTokens('full', 99999), 188015 * 10000)
+  assert.equal(sessionTokens('unknown', 10), 24400)
   const gatewaySavings = savingsPercent('gateway')
-  assert.ok(Math.abs(gatewaySavings - ((186101 - 2443) / 186101) * 100) < 1e-9, 'gateway saving formula')
+  assert.ok(Math.abs(gatewaySavings - ((188015 - 2440) / 188015) * 100) < 1e-9, 'gateway saving formula')
   assert.ok(gatewaySavings > 98.6 && gatewaySavings < 98.8, 'gateway saving is about 98.7%')
   assert.equal(savingsPercent('full'), 0)
   assert.ok(savingsPercent('coding') > 88 && savingsPercent('coding') < 90, 'coding saving is about 88.9%')
@@ -261,13 +261,13 @@ async function main(): Promise<void> {
     const result = container.querySelector('[data-calc-result]') as HTMLElement
     assert.equal(result.getAttribute('aria-live'), 'polite', `${lang}: result is polite aria-live`)
     const tokenNode = container.querySelector('[data-calc-session-tokens]') as HTMLElement
-    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), '24430', `${lang}: gateway 10 calls = 24,430 tokens`)
-    assert.ok(container.textContent?.includes(formatNumber(24430, lang)), `${lang}: formatted session tokens render`)
+    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), '24400', `${lang}: gateway 10 calls = 24,400 tokens`)
+    assert.ok(container.textContent?.includes(formatNumber(24400, lang)), `${lang}: formatted session tokens render`)
     const savingNode = container.querySelector('[data-calc-savings]') as HTMLElement
     assert.ok(Number(savingNode.getAttribute('data-calc-savings')) > 98.6, `${lang}: saving vs full shows about 98.7%`)
     assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('console/docs/proof-agent-ux/tasks.json'), `${lang}: source file renders`)
     assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('console/docs/tool-discovery.md'), `${lang}: hard-query source renders`)
-    assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('378'), `${lang}: catalogue total renders`)
+    assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('381'), `${lang}: catalogue total renders`)
     const profileFill = container.querySelector('[data-calc-fill="profile"]') as HTMLElement
     const fullFill = container.querySelector('[data-calc-fill="full"]') as HTMLElement
     assert.ok(profileFill.style.width.endsWith('%') && parseFloat(profileFill.style.width) > 1, `${lang}: profile bar has a visible width`)
@@ -280,18 +280,18 @@ async function main(): Promise<void> {
       coding.click()
     })
     assert.equal(coding.checked, true, `${lang}: coding radio becomes checked`)
-    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), '206660', `${lang}: coding 10 calls = 206,660 tokens`)
+    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), '211500', `${lang}: coding 10 calls = 211,500 tokens`)
     assert.ok(Number((container.querySelector('[data-calc-savings]') as HTMLElement).getAttribute('data-calc-savings')) > 88, `${lang}: coding saving near 88.9%`)
 
     // Number field change: 250 calls on coding.
     await setInput(numberInput, '250')
-    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), String(20666 * 250), `${lang}: number field updates the result`)
+    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), String(21150 * 250), `${lang}: number field updates the result`)
     assert.equal(range.value, '250', `${lang}: slider follows the number field`)
-    assert.ok(container.textContent?.includes(formatNumber(20666 * 250, lang)), `${lang}: locale-formatted call total`)
+    assert.ok(container.textContent?.includes(formatNumber(21150 * 250, lang)), `${lang}: locale-formatted call total`)
 
     // Extreme high value clamps to 10,000 and normalizes on blur.
     await setInput(numberInput, '99999')
-    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), String(20666 * 10000), `${lang}: high value clamps to 10,000 calls`)
+    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), String(21150 * 10000), `${lang}: high value clamps to 10,000 calls`)
     numberInput.focus()
     await act(async () => {
       numberInput.blur()
@@ -301,7 +301,7 @@ async function main(): Promise<void> {
     // Slider change updates the number field and the live total.
     await setInput(range, '5')
     assert.equal(numberInput.value, '5', `${lang}: slider updates the number field`)
-    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), String(20666 * 5), `${lang}: slider updates the result`)
+    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), String(21150 * 5), `${lang}: slider updates the result`)
 
     // Keyboard focus reaches the number field and the radio.
     numberInput.focus()

@@ -374,8 +374,8 @@
       ]
     },
     "minimal": {
-      "count": 21,
-      "hash": "e62a31f1a1e71e0bd9ff893661858e2a32c1df153231894c38290b0befffb150",
+      "count": 22,
+      "hash": "413d0c6db6b85e9005fb05cb7390867e99f4853a22f6b79d1f139f3a60a640b5",
       "tools": [
         {
           "name": "capability_lookup",
@@ -798,6 +798,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -809,6 +815,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -824,6 +833,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -903,40 +915,78 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "prefix": {
-                "description": "Maximum length: 200.",
-                "maxLength": 200,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "prefix": {
+                    "description": "Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -1088,41 +1138,79 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "query": {
-                "default": "",
-                "description": "Maximum length: 400.",
-                "maxLength": 400,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "query": {
+                    "default": "",
+                    "description": "Maximum length: 400.",
+                    "maxLength": 400,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -1284,11 +1372,34 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "kind": {
+                "description": "What the note is (decision, lesson, handoff, ...). Default note; an existing note keeps its kind.",
+                "enum": [
+                  "context",
+                  "decision",
+                  "fact",
+                  "handoff",
+                  "lesson",
+                  "note",
+                  "preference",
+                  "runbook"
+                ],
+                "type": "string"
+              },
               "mode": {
                 "default": "overwrite",
                 "enum": [
                   "overwrite",
                   "append"
+                ],
+                "type": "string"
+              },
+              "scope": {
+                "description": "How far the note travels. Default team.",
+                "enum": [
+                  "project",
+                  "team",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -1303,6 +1414,14 @@
                 },
                 "maxItems": 20,
                 "type": "array"
+              },
+              "trust": {
+                "description": "reviewed = a human or verifier accepted the claim. Trust only ratchets up, never back down.",
+                "enum": [
+                  "unreviewed",
+                  "reviewed"
+                ],
+                "type": "string"
               },
               "value": {
                 "description": "Note content Minimum length: 1. Maximum length: 100000.",
@@ -1344,6 +1463,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -1355,6 +1480,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -1370,6 +1498,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -1567,6 +1698,17 @@
                 "description": "Maximum length: 300.",
                 "maxLength": 300,
                 "type": "string"
+              },
+              "triggers": {
+                "description": "Task phrases that should resolve to this skill; replaces the stored list when provided. Maximum items: 20.",
+                "items": {
+                  "description": "Minimum length: 2. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
               }
             },
             "required": [
@@ -2262,6 +2404,93 @@
           }
         },
         {
+          "name": "skill_resolve",
+          "title": "Resolve which skills a task needs, deterministically",
+          "description": "Match a task against. When to use: read data; not other tasks (use skill_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "default": 5,
+                "description": "Minimum value: 1. Maximum value: 20.",
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "minScore": {
+                "description": "Minimum score to report a skill; the default requires at least one trigger hit. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "task": {
+                "description": "The task text, as written by the operator or the plan. Minimum length: 3. Maximum length: 2000.",
+                "maxLength": 2000,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "task"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
           "name": "skill_semantic_search",
           "title": "Discover reusable skills by intent using vector cosine similarity",
           "description": "Find skills whose purpose. When to use: read data; not other tasks (use skill_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
@@ -2757,7 +2986,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "b35a0bca70c89fc20c14753208627ed6c7d2d8d4ba7ad1599e20115a8999ed7d",
+      "hash": "9cf443e0f88f2cd3acafe6feeeb8db6bb27d88e2d7333a9e4a909308cafd236a",
       "tools": [
         {
           "name": "artifact_delete",
@@ -4132,6 +4361,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -4143,6 +4378,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -4158,6 +4396,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -4237,40 +4478,78 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "prefix": {
-                "description": "Maximum length: 200.",
-                "maxLength": 200,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "prefix": {
+                    "description": "Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -4422,41 +4701,79 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "query": {
-                "default": "",
-                "description": "Maximum length: 400.",
-                "maxLength": 400,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "query": {
+                    "default": "",
+                    "description": "Maximum length: 400.",
+                    "maxLength": 400,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -4618,11 +4935,34 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "kind": {
+                "description": "What the note is (decision, lesson, handoff, ...). Default note; an existing note keeps its kind.",
+                "enum": [
+                  "context",
+                  "decision",
+                  "fact",
+                  "handoff",
+                  "lesson",
+                  "note",
+                  "preference",
+                  "runbook"
+                ],
+                "type": "string"
+              },
               "mode": {
                 "default": "overwrite",
                 "enum": [
                   "overwrite",
                   "append"
+                ],
+                "type": "string"
+              },
+              "scope": {
+                "description": "How far the note travels. Default team.",
+                "enum": [
+                  "project",
+                  "team",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -4637,6 +4977,14 @@
                 },
                 "maxItems": 20,
                 "type": "array"
+              },
+              "trust": {
+                "description": "reviewed = a human or verifier accepted the claim. Trust only ratchets up, never back down.",
+                "enum": [
+                  "unreviewed",
+                  "reviewed"
+                ],
+                "type": "string"
               },
               "value": {
                 "description": "Note content Minimum length: 1. Maximum length: 100000.",
@@ -4678,6 +5026,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -4689,6 +5043,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -4704,6 +5061,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -5492,6 +5852,17 @@
                 "description": "Maximum length: 300.",
                 "maxLength": 300,
                 "type": "string"
+              },
+              "triggers": {
+                "description": "Task phrases that should resolve to this skill; replaces the stored list when provided. Maximum items: 20.",
+                "items": {
+                  "description": "Minimum length: 2. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
               }
             },
             "required": [
@@ -6489,8 +6860,8 @@
       ]
     },
     "orchestrator": {
-      "count": 57,
-      "hash": "530116549a098039d833679cb078dc0779334b5d48f3b85a240eea93ab5cad4c",
+      "count": 58,
+      "hash": "2cb3d9687582439699b67e8c6194855b8d3129d5946f98abf39bcae28d2f47da",
       "tools": [
         {
           "name": "archive_read",
@@ -9553,6 +9924,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -9564,6 +9941,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -9579,6 +9959,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -9658,40 +10041,78 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "prefix": {
-                "description": "Maximum length: 200.",
-                "maxLength": 200,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "prefix": {
+                    "description": "Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -9843,41 +10264,79 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "query": {
-                "default": "",
-                "description": "Maximum length: 400.",
-                "maxLength": 400,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "query": {
+                    "default": "",
+                    "description": "Maximum length: 400.",
+                    "maxLength": 400,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -10039,11 +10498,34 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "kind": {
+                "description": "What the note is (decision, lesson, handoff, ...). Default note; an existing note keeps its kind.",
+                "enum": [
+                  "context",
+                  "decision",
+                  "fact",
+                  "handoff",
+                  "lesson",
+                  "note",
+                  "preference",
+                  "runbook"
+                ],
+                "type": "string"
+              },
               "mode": {
                 "default": "overwrite",
                 "enum": [
                   "overwrite",
                   "append"
+                ],
+                "type": "string"
+              },
+              "scope": {
+                "description": "How far the note travels. Default team.",
+                "enum": [
+                  "project",
+                  "team",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -10058,6 +10540,14 @@
                 },
                 "maxItems": 20,
                 "type": "array"
+              },
+              "trust": {
+                "description": "reviewed = a human or verifier accepted the claim. Trust only ratchets up, never back down.",
+                "enum": [
+                  "unreviewed",
+                  "reviewed"
+                ],
+                "type": "string"
               },
               "value": {
                 "description": "Note content Minimum length: 1. Maximum length: 100000.",
@@ -10099,6 +10589,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -10110,6 +10606,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -10125,6 +10624,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -11237,6 +11739,17 @@
                 "description": "Maximum length: 300.",
                 "maxLength": 300,
                 "type": "string"
+              },
+              "triggers": {
+                "description": "Task phrases that should resolve to this skill; replaces the stored list when provided. Maximum items: 20.",
+                "items": {
+                  "description": "Minimum length: 2. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
               }
             },
             "required": [
@@ -11883,6 +12396,93 @@
                 "type": "object"
               }
             ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "skill_resolve",
+          "title": "Resolve which skills a task needs, deterministically",
+          "description": "Match a task against. When to use: read data; not other tasks (use skill_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "default": 5,
+                "description": "Minimum value: 1. Maximum value: 20.",
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "minScore": {
+                "description": "Minimum score to report a skill; the default requires at least one trigger hit. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "task": {
+                "description": "The task text, as written by the operator or the plan. Minimum length: 3. Maximum length: 2000.",
+                "maxLength": 2000,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "task"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
             "type": "object"
           },
           "annotations": {
@@ -12903,8 +13503,8 @@
       ]
     },
     "research": {
-      "count": 176,
-      "hash": "1ef56a3e816832cffb97491d034c5017279661fbb29f696ba69dfd153c83d930",
+      "count": 177,
+      "hash": "68453b0729f6f3e3d8e4a94acdbd9f1baa344827abcd4586c79fe99c40dadddc",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -21268,6 +21868,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -21279,6 +21885,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -21294,6 +21903,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -21373,40 +21985,78 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "prefix": {
-                "description": "Maximum length: 200.",
-                "maxLength": 200,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "prefix": {
+                    "description": "Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -21558,41 +22208,79 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "query": {
-                "default": "",
-                "description": "Maximum length: 400.",
-                "maxLength": 400,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "query": {
+                    "default": "",
+                    "description": "Maximum length: 400.",
+                    "maxLength": 400,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -21754,11 +22442,34 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "kind": {
+                "description": "What the note is (decision, lesson, handoff, ...). Default note; an existing note keeps its kind.",
+                "enum": [
+                  "context",
+                  "decision",
+                  "fact",
+                  "handoff",
+                  "lesson",
+                  "note",
+                  "preference",
+                  "runbook"
+                ],
+                "type": "string"
+              },
               "mode": {
                 "default": "overwrite",
                 "enum": [
                   "overwrite",
                   "append"
+                ],
+                "type": "string"
+              },
+              "scope": {
+                "description": "How far the note travels. Default team.",
+                "enum": [
+                  "project",
+                  "team",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -21773,6 +22484,14 @@
                 },
                 "maxItems": 20,
                 "type": "array"
+              },
+              "trust": {
+                "description": "reviewed = a human or verifier accepted the claim. Trust only ratchets up, never back down.",
+                "enum": [
+                  "unreviewed",
+                  "reviewed"
+                ],
+                "type": "string"
               },
               "value": {
                 "description": "Note content Minimum length: 1. Maximum length: 100000.",
@@ -21814,6 +22533,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -21825,6 +22550,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -21840,6 +22568,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -24201,6 +24932,17 @@
                 "description": "Maximum length: 300.",
                 "maxLength": 300,
                 "type": "string"
+              },
+              "triggers": {
+                "description": "Task phrases that should resolve to this skill; replaces the stored list when provided. Maximum items: 20.",
+                "items": {
+                  "description": "Minimum length: 2. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
               }
             },
             "required": [
@@ -25228,6 +25970,93 @@
           }
         },
         {
+          "name": "skill_resolve",
+          "title": "Resolve which skills a task needs, deterministically",
+          "description": "Match a task against. When to use: read data; not other tasks (use skill_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "default": 5,
+                "description": "Minimum value: 1. Maximum value: 20.",
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "minScore": {
+                "description": "Minimum score to report a skill; the default requires at least one trigger hit. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "task": {
+                "description": "The task text, as written by the operator or the plan. Minimum length: 3. Maximum length: 2000.",
+                "maxLength": 2000,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "task"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
           "name": "skill_semantic_search",
           "title": "Discover reusable skills by intent using vector cosine similarity",
           "description": "Find skills whose purpose. When to use: read data; not other tasks (use skill_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
@@ -25962,8 +26791,8 @@
       ]
     },
     "ops": {
-      "count": 223,
-      "hash": "d66e0d7293bcad46344d4fa5e55241082ce38d582ca201b4884666dd92b69e8d",
+      "count": 226,
+      "hash": "f5be2c58c1f69eb096bb52e4952571b891828bea71ba568e1b535f42c6b8e363",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -36137,6 +36966,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -36148,6 +36983,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -36163,6 +37001,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -36242,40 +37083,78 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "prefix": {
-                "description": "Maximum length: 200.",
-                "maxLength": 200,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "prefix": {
+                    "description": "Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -36427,41 +37306,79 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "query": {
-                "default": "",
-                "description": "Maximum length: 400.",
-                "maxLength": 400,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "query": {
+                    "default": "",
+                    "description": "Maximum length: 400.",
+                    "maxLength": 400,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -36623,11 +37540,34 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "kind": {
+                "description": "What the note is (decision, lesson, handoff, ...). Default note; an existing note keeps its kind.",
+                "enum": [
+                  "context",
+                  "decision",
+                  "fact",
+                  "handoff",
+                  "lesson",
+                  "note",
+                  "preference",
+                  "runbook"
+                ],
+                "type": "string"
+              },
               "mode": {
                 "default": "overwrite",
                 "enum": [
                   "overwrite",
                   "append"
+                ],
+                "type": "string"
+              },
+              "scope": {
+                "description": "How far the note travels. Default team.",
+                "enum": [
+                  "project",
+                  "team",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -36642,6 +37582,14 @@
                 },
                 "maxItems": 20,
                 "type": "array"
+              },
+              "trust": {
+                "description": "reviewed = a human or verifier accepted the claim. Trust only ratchets up, never back down.",
+                "enum": [
+                  "unreviewed",
+                  "reviewed"
+                ],
+                "type": "string"
               },
               "value": {
                 "description": "Note content Minimum length: 1. Maximum length: 100000.",
@@ -36683,6 +37631,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -36694,6 +37648,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -36709,6 +37666,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -38005,6 +38965,34 @@
           }
         },
         {
+          "name": "policy_delete",
+          "title": "Delete an operator-authored safety policy rule",
+          "description": "Remove one saved safety. When to use: remove state; not other tasks (use policy_status). Returns: target and status. Side effects: destructive write. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "Rule id returned by policy_status or policy_upsert. Minimum length: 2. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 2,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
           "name": "policy_simulate",
           "title": "Simulate what-if safety policy rules against test tool calls and historical traces",
           "description": "Test hypothetical safety. When to use: read data; not other tasks (use policy_status). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
@@ -38023,6 +39011,11 @@
                         "require_approval",
                         "deny"
                       ],
+                      "type": "string"
+                    },
+                    "argPattern": {
+                      "description": "Regular expression tested against the canonical JSON of the call arguments. Maximum length: 400.",
+                      "maxLength": 400,
                       "type": "string"
                     },
                     "description": {
@@ -38238,6 +39231,81 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "policy_upsert",
+          "title": "Create or update a safety policy rule",
+          "description": "Add or update one safety. When to use: modify state; not other tasks (use policy_status). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "allow",
+                  "require_approval",
+                  "deny"
+                ],
+                "type": "string"
+              },
+              "argPattern": {
+                "description": "Regular expression tested against the canonical JSON of the call arguments. Maximum length: 400.",
+                "maxLength": 400,
+                "type": "string"
+              },
+              "description": {
+                "description": "Why the rule exists, shown to the operator on a hit. Minimum length: 3. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 3,
+                "type": "string"
+              },
+              "id": {
+                "description": "Stable rule id. The pol_ prefix is reserved for built-in rules. Minimum length: 2. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 2,
+                "pattern": "^[a-zA-Z0-9_.-]+$",
+                "type": "string"
+              },
+              "matchCondition": {
+                "enum": [
+                  "always",
+                  "http_mutating",
+                  "workspace_write",
+                  "git_mutating"
+                ],
+                "type": "string"
+              },
+              "riskLevel": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              "toolPattern": {
+                "description": "Tool name or glob, for example fs_write or bridge_*. Minimum length: 1. Maximum length: 300.",
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "toolPattern",
+              "riskLevel",
+              "action",
+              "description"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
           }
         },
         {
@@ -39846,6 +40914,17 @@
                 "description": "Maximum length: 300.",
                 "maxLength": 300,
                 "type": "string"
+              },
+              "triggers": {
+                "description": "Task phrases that should resolve to this skill; replaces the stored list when provided. Maximum items: 20.",
+                "items": {
+                  "description": "Minimum length: 2. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
               }
             },
             "required": [
@@ -40989,6 +42068,93 @@
                 "type": "object"
               }
             ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "skill_resolve",
+          "title": "Resolve which skills a task needs, deterministically",
+          "description": "Match a task against. When to use: read data; not other tasks (use skill_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "default": 5,
+                "description": "Minimum value: 1. Maximum value: 20.",
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "minScore": {
+                "description": "Minimum score to report a skill; the default requires at least one trigger hit. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "task": {
+                "description": "The task text, as written by the operator or the plan. Minimum length: 3. Maximum length: 2000.",
+                "maxLength": 2000,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "task"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
             "type": "object"
           },
           "annotations": {
@@ -42602,8 +43768,8 @@
       ]
     },
     "full": {
-      "count": 378,
-      "hash": "6d6eb54e2431a23334e523f42f49189cbbdc06f4c845ebdd4e3bb55fbf7cc6ed",
+      "count": 381,
+      "hash": "d6250f93d34b88fe825ae223243562194071c73a7446d1a64b653770bb304639",
       "tools": [
         {
           "name": "agent_activity",
@@ -58624,6 +59790,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -58635,6 +59807,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -58650,6 +59825,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -58729,40 +59907,78 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "prefix": {
-                "description": "Maximum length: 200.",
-                "maxLength": 200,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "prefix": {
+                    "description": "Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -58914,41 +60130,79 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "cursor": {
-                "description": "Maximum length: 512.",
-                "maxLength": 512,
-                "type": "string"
-              },
-              "detail": {
-                "default": "compact",
-                "enum": [
-                  "compact",
-                  "full"
-                ],
-                "type": "string"
-              },
-              "limit": {
-                "description": "Minimum value: 1. Maximum value: 500.",
-                "maximum": 500,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "offset": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "query": {
-                "default": "",
-                "description": "Maximum length: 400.",
-                "maxLength": 400,
-                "type": "string"
-              },
-              "tag": {
-                "description": "Maximum length: 60.",
-                "maxLength": 60,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "cursor": {
+                    "description": "Maximum length: 512.",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "compact",
+                    "enum": [
+                      "compact",
+                      "full"
+                    ],
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Only notes of this kind.",
+                    "enum": [
+                      "context",
+                      "decision",
+                      "fact",
+                      "handoff",
+                      "lesson",
+                      "note",
+                      "preference",
+                      "runbook"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "query": {
+                    "default": "",
+                    "description": "Maximum length: 400.",
+                    "maxLength": 400,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Only notes with this scope.",
+                    "enum": [
+                      "project",
+                      "team",
+                      "user"
+                    ],
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "Maximum length: 60.",
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "trust": {
+                    "description": "Only notes with this trust level.",
+                    "enum": [
+                      "unreviewed",
+                      "reviewed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -59110,11 +60364,34 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "kind": {
+                "description": "What the note is (decision, lesson, handoff, ...). Default note; an existing note keeps its kind.",
+                "enum": [
+                  "context",
+                  "decision",
+                  "fact",
+                  "handoff",
+                  "lesson",
+                  "note",
+                  "preference",
+                  "runbook"
+                ],
+                "type": "string"
+              },
               "mode": {
                 "default": "overwrite",
                 "enum": [
                   "overwrite",
                   "append"
+                ],
+                "type": "string"
+              },
+              "scope": {
+                "description": "How far the note travels. Default team.",
+                "enum": [
+                  "project",
+                  "team",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -59129,6 +60406,14 @@
                 },
                 "maxItems": 20,
                 "type": "array"
+              },
+              "trust": {
+                "description": "reviewed = a human or verifier accepted the claim. Trust only ratchets up, never back down.",
+                "enum": [
+                  "unreviewed",
+                  "reviewed"
+                ],
+                "type": "string"
               },
               "value": {
                 "description": "Note content Minimum length: 1. Maximum length: 100000.",
@@ -59170,6 +60455,12 @@
                       "key": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
                       "sessionId": {
                         "type": [
                           "string",
@@ -59181,6 +60472,9 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      "trust": {
+                        "type": "string"
                       },
                       "updatedAt": {
                         "type": "string"
@@ -59196,6 +60490,9 @@
                       "author",
                       "authors",
                       "sessionId",
+                      "kind",
+                      "scope",
+                      "trust",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -61741,6 +63038,34 @@
           }
         },
         {
+          "name": "policy_delete",
+          "title": "Delete an operator-authored safety policy rule",
+          "description": "Remove one saved safety. When to use: remove state; not other tasks (use policy_status). Returns: target and status. Side effects: destructive write. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "Rule id returned by policy_status or policy_upsert. Minimum length: 2. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 2,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
           "name": "policy_simulate",
           "title": "Simulate what-if safety policy rules against test tool calls and historical traces",
           "description": "Test hypothetical safety. When to use: read data; not other tasks (use policy_status). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
@@ -61759,6 +63084,11 @@
                         "require_approval",
                         "deny"
                       ],
+                      "type": "string"
+                    },
+                    "argPattern": {
+                      "description": "Regular expression tested against the canonical JSON of the call arguments. Maximum length: 400.",
+                      "maxLength": 400,
                       "type": "string"
                     },
                     "description": {
@@ -61974,6 +63304,81 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "policy_upsert",
+          "title": "Create or update a safety policy rule",
+          "description": "Add or update one safety. When to use: modify state; not other tasks (use policy_status). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "allow",
+                  "require_approval",
+                  "deny"
+                ],
+                "type": "string"
+              },
+              "argPattern": {
+                "description": "Regular expression tested against the canonical JSON of the call arguments. Maximum length: 400.",
+                "maxLength": 400,
+                "type": "string"
+              },
+              "description": {
+                "description": "Why the rule exists, shown to the operator on a hit. Minimum length: 3. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 3,
+                "type": "string"
+              },
+              "id": {
+                "description": "Stable rule id. The pol_ prefix is reserved for built-in rules. Minimum length: 2. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 2,
+                "pattern": "^[a-zA-Z0-9_.-]+$",
+                "type": "string"
+              },
+              "matchCondition": {
+                "enum": [
+                  "always",
+                  "http_mutating",
+                  "workspace_write",
+                  "git_mutating"
+                ],
+                "type": "string"
+              },
+              "riskLevel": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              "toolPattern": {
+                "description": "Tool name or glob, for example fs_write or bridge_*. Minimum length: 1. Maximum length: 300.",
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "toolPattern",
+              "riskLevel",
+              "action",
+              "description"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
           }
         },
         {
@@ -66178,6 +67583,17 @@
                 "description": "Maximum length: 300.",
                 "maxLength": 300,
                 "type": "string"
+              },
+              "triggers": {
+                "description": "Task phrases that should resolve to this skill; replaces the stored list when provided. Maximum items: 20.",
+                "items": {
+                  "description": "Minimum length: 2. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
               }
             },
             "required": [
@@ -67448,6 +68864,93 @@
                 "type": "object"
               }
             ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "skill_resolve",
+          "title": "Resolve which skills a task needs, deterministically",
+          "description": "Match a task against. When to use: read data; not other tasks (use skill_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "default": 5,
+                "description": "Minimum value: 1. Maximum value: 20.",
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "minScore": {
+                "description": "Minimum score to report a skill; the default requires at least one trigger hit. Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "task": {
+                "description": "The task text, as written by the operator or the plan. Minimum length: 3. Maximum length: 2000.",
+                "maxLength": 2000,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "task"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
             "type": "object"
           },
           "annotations": {
