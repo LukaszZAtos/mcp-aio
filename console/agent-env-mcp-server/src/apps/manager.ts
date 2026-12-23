@@ -1,4 +1,10 @@
 import type { Config } from '../config.js'
+import {
+  discoverComposeFiles,
+  listHostContainers,
+  type ComposeFileSummary,
+  type HostContainerSummary,
+} from '../lib/container-inspect.js'
 import { engineInfo, runDocker, type DockerEngineInfo } from '../lib/docker.js'
 import { resolveInsideReal, slugify } from '../lib/fsx.js'
 import type { AppRecord, AppStore } from '../store/apps.js'
@@ -6,6 +12,8 @@ import type { AppRecord, AppStore } from '../store/apps.js'
 export interface AppsListResult {
   engine: DockerEngineInfo
   apps: AppRecord[]
+  hostContainers: HostContainerSummary[]
+  composeFiles: ComposeFileSummary[]
 }
 
 export class AppsManager {
@@ -32,11 +40,15 @@ export class AppsManager {
   }
 
   async list(): Promise<AppsListResult> {
-    const [engine, apps] = await Promise.all([
+    const [engine, apps, composeFiles] = await Promise.all([
       engineInfo(this.config.dockerBin, Math.min(this.config.dockerTimeoutMs, 8_000)),
       this.store.list(),
+      discoverComposeFiles(this.config.workspaceDir),
     ])
-    return { engine, apps }
+    const hostContainers = engine.available
+      ? (await listHostContainers(this.config.dockerBin, Math.min(this.config.dockerTimeoutMs, 6_000))).containers
+      : []
+    return { engine, apps, hostContainers, composeFiles }
   }
 
   async deploy(input: {

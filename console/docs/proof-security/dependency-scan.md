@@ -16,8 +16,8 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 428 |
-| Source lines scanned | 220737 |
+| Source files scanned | 429 |
+| Source lines scanned | 221014 |
 | `server.registerTool(` registrations | 276 |
 | `fetch(` call sites | 135 |
 | `shell: false` occurrences | 36 |
@@ -93,7 +93,7 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/esbuild` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/fsevents` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
-| plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:68,102` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:80,114` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:437` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/config.ts:473` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/container-doctor.ts:65` | Plain HTTP URL literal in source; check localhost-only use. |

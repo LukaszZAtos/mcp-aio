@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Read-only Docker/Compose inspector and diagnostic tool detection in `test_detect` (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/container-inspect.ts` providing read-only host container enumeration (`docker ps -a --no-trunc --format '{{json .}}'`, `shell: false`, capped at 100 containers, graceful fallback when Docker is unavailable) and root Compose file discovery (`docker-compose.yml`, `docker-compose.yaml`, `compose.yml`, `compose.yaml`) that strictly strips environment variable values and exposes key names only. Wire into `AppsManager.list()` (`app_list` adds `hostContainers` and `composeFiles`) and expose authenticated `GET /api/apps/containers`. Export `detectDiagnosticTools()` from `console/agent-env-mcp-server/src/lib/code-diagnostics.ts` (zero subprocesses) and surface `diagnosticsTools` in `test_detect` responses with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/container-inspect-and-detect.test.ts`.
+
 ### Research, feed and security intelligence schemes in `web_fetch` and `/api/web/intel` (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/research-feeds.ts` with zero-dependency, SSRF-guarded (`fetchGuarded`) adapters for `rss:`/`feed:` (RSS 2.0 and Atom with CDATA/entity decoding, up to 25 items), `sitemap:` (`urlset` and `sitemapindex`, up to 100 entries), `arxiv:` (ID lookup or search query returning paper metadata and PDF links), `wiki:` (English or `<lang>/<title>` Wikipedia REST summary API) and `cve:`/`osv:` (OSV.dev `/v1/vulns/<id>` advisory details). Exposed via `web_fetch` (inheriting `_untrustedContent` markers and HMAC provenance) and authenticated `GET /api/web/intel?target=...` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/research-feeds.test.ts`.

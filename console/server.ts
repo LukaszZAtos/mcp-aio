@@ -88,6 +88,7 @@ import {
   type LegacyMcpLimits,
 } from './src/server/legacy-mcp.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
+import { discoverComposeFiles, listHostContainers } from './agent-env-mcp-server/src/lib/container-inspect.js'
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
 import { ensureDir, PathError, readTextFile, resolveInsideReal, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
@@ -9034,6 +9035,17 @@ export async function createMcpAioApp(
       allowLocal: stores.config.ssrfAllowLocal,
     })
     sendRedactedJson(res, result.ok ? 200 : 400, neutralizeDiscoveryValue(result, 'web/intel'))
+  })
+
+  app.get('/api/apps/containers', requireScope('traces:read'), async (_req, res) => {
+    const [engine, composeFiles] = await Promise.all([
+      engineInfo(stores.config.dockerBin, Math.min(stores.config.dockerTimeoutMs, 8_000)),
+      discoverComposeFiles(stores.config.workspaceDir),
+    ])
+    const hostResult = engine.available
+      ? await listHostContainers(stores.config.dockerBin, Math.min(stores.config.dockerTimeoutMs, 6_000))
+      : { available: false, containers: [] }
+    sendRedactedJson(res, 200, { engine, containers: hostResult.containers, composeFiles })
   })
 
   // --- External MCP Bridge ---
