@@ -158,3 +158,17 @@ Each command requires the reviewed version. Stale writes fail. A no-op keeps the
 Agents can read the current checklist with `skill_guidance(project, skill, revision)`. Use `skill_guidance_history` with the same arguments for the newest ten snapshots. Pass `nextBefore` as `before` for the preceding page. Stop when the cursor is null. A restore appends a snapshot. `skill_learning_clear` only clears session observations.
 
 History lives in `$MCP_AIO_SKILLS_HOME/guidance/<project>/<skill>/<revision>.json` on a private local Linux filesystem. Writes use a directory lock and atomic replacement. Keep directories at 0700 and files at 0600. The CLI rejects unknown or changed preset text and histories with inconsistent snapshots. Preserve existing presets across upgrades. If a ledger reaches 200 versions, stop its adapter and writers and archive the ledger outside the active home before starting a fresh history. Restoring version 0 does not erase the archive.
+
+### Choosing a skill for a task
+
+Use `skill_recommend` for a short task description in Polish or English. Example:
+
+```json
+{"task": "Sprawdź zmiany przed scaleniem", "limit": 3}
+```
+
+The adapter ranks the pinned ECC folder names using exact phrases, normalized terms and a small set of explicit intent rules. It discounts generic words and discards weak alternatives. Matching happens locally. The initial fetch uses the public GitHub tree without sending the task. Avoid secrets in MCP inputs. The result contains the repository and ref for `skill_bundle`. No bundle is installed or executed. Review each match before use. An empty list means no strong match. Try `ecc_search` to browse the full index.
+
+Each result explains the match with catalog terms and phrase or intent flags. The default `unmeasured` means task relevance only. To screen an update, optionally pass `evidence` containing up to ten objects with `path`, `baselineRef`, `candidateRef` and `tasks`. Use the exact returned path and pinned candidate SHA. Each entry takes 1–50 paired tasks in the format of `skill_compare`. Keep the skill, evaluation suite and grader fixed. The adapter checks consistency of caller-supplied data and cannot independently authenticate the measurements.
+
+A single task with fewer successful attempts moves that match to `withheld` even if average performance rose. `successRateDelta` is the change in equally weighted passAtK at k=1. A value of 0.1 means ten percentage points. The report lists counts without evaluation task IDs. `no_observed_regression` describes only the submitted trials. The limit applies after withholding. No outcomes are persisted or inferred from prior sessions.

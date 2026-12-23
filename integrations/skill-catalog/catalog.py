@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 from diagnostics import connection_check
 from learning import register_learning
 from guidance import register_guidance
+from ranking import rank
 from hub import ConfigurationError, NoRedirect, SkillMissing, call, json, root, u
 
 os.umask(0o077)
@@ -1029,6 +1030,72 @@ def skill_compare(
         "delta": {key: after[key] - before[key] for key in ("passAtK", "passAllK")},
         **changes,
     }
+
+
+class SkillEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: str = Field(pattern=r"^skills/[A-Za-z0-9._-]{1,128}$")
+    baselineRef: Revision
+    candidateRef: Revision
+    tasks: list[PairedTrials] = Field(min_length=1, max_length=50)
+
+
+class SkillMatch(BaseModel):
+    path: str
+    matchedTerms: list[str]
+    intentMatch: bool
+    exactPhrase: bool
+    evidence: Literal["unmeasured", "no_observed_regression", "regression"]
+    comparedTasks: int
+    regressedTasks: int
+    successRateDelta: float | None
+
+
+class Recommendations(BaseModel):
+    repository: str
+    ref: str
+    recommendations: list[SkillMatch]
+    withheld: list[SkillMatch]
+    matched: int
+
+
+@server.tool()
+def skill_recommend(
+    task: str, limit: StrictInt = 5, evidence: list[SkillEvidence] | None = None,
+) -> Recommendations:
+    """Rank pinned ECC folders from English or Polish task keywords locally. Optional paired trials must cover the pinned candidate. Any observed task regression withholds that match. Unmeasured means no supplied trials. Review with skill_bundle before use."""
+    require(0 < len(task.strip()) <= 500, "Provide a task of up to 500 characters.")
+    require(1 <= limit <= 10, "Use a limit of 1 to 10.")
+    require(len(evidence or []) <= 10, "Compare at most ten skills.")
+    names = _ecc_names()
+    measured = {}
+    for item in evidence or []:
+        require(item.candidateRef == ECC_COMMIT, "Evidence does not match the pinned ECC revision.")
+        require(item.path[7:] in names, "Unknown ECC skill path.")
+        require(item.path not in measured, "Duplicate skill evidence.")
+        measured[item.path] = skill_compare(item.baselineRef, item.candidateRef, item.tasks)
+
+    ranked = rank(task, names)
+    results, withheld = [], []
+    for _, _, name, terms, hinted, exact in ranked:
+        path = "skills/" + name
+        stats = measured.get(path)
+        losses = len(stats["regressed"]) if stats else 0
+        match = SkillMatch(
+            path=path, matchedTerms=terms, intentMatch=hinted, exactPhrase=exact,
+            evidence="regression" if losses else "no_observed_regression" if stats else "unmeasured",
+            comparedTasks=stats["baseline"]["tasks"] if stats else 0,
+            regressedTasks=losses,
+            successRateDelta=stats["delta"]["passAtK"] if stats else None,
+        )
+        if losses:
+            withheld.append(match)
+        elif len(results) < limit:
+            results.append(match)
+    return Recommendations(
+        repository=ECC_REPOSITORY, ref=ECC_COMMIT, recommendations=results,
+        withheld=withheld, matched=len(ranked),
+    )
 
 
 if __name__ == "__main__":

@@ -81,6 +81,7 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                         "ecc_search",
                         "skill_reliability",
                         "skill_compare",
+                        "skill_recommend",
                         "verification_review",
                         "skill_improvement",
                         "skill_learning_clear",
@@ -117,3 +118,9 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                         "revision": revision, "required": ["tests"], "results": []
                     })
                     self.assertTrue(invalid.isError)
+                for payload in [
+                    {"task": ""},
+                    {"task": "pytest", "limit": 11},
+                    {"task": "pytest", "evidence": [{"path": "invalid"}]},
+                ]:
+                    self.assertTrue((await client.call_tool("skill_recommend", payload)).isError)
