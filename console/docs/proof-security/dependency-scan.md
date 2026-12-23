@@ -11,13 +11,13 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 118 |
+| Medium findings | 119 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 424 |
-| Source lines scanned | 218513 |
+| Source files scanned | 425 |
+| Source lines scanned | 218797 |
 | `server.registerTool(` registrations | 276 |
 | `fetch(` call sites | 135 |
 | `shell: false` occurrences | 34 |
@@ -102,6 +102,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts:3245,5430,8114,14204` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/dojo-multimodal-drift.ts:218` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/sandboxes.ts:144,145,146,147` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/store/webhooks.ts:352` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/ui/server.ts:62` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-control-audit.mts:17` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-bench.mts:170` | Plain HTTP URL literal in source; check localhost-only use. |

@@ -24,6 +24,7 @@ import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from
 import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
+import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
 import { discoverMcpRegistryServers } from './agent-env-mcp-server/src/lib/registry-discover.js'
 import { runWebSearch, type WebSearchProvider } from './agent-env-mcp-server/src/lib/web-search.js'
 import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
@@ -9006,6 +9007,17 @@ export async function createMcpAioApp(
       },
     )
     sendRedactedJson(res, result.ok ? 200 : 400, neutralizeDiscoveryValue(result, 'mcp-bridge/discover'))
+  })
+
+  app.get('/api/git/forge', requireScope('traces:read'), async (req, res) => {
+    const spec = typeof req.query.spec === 'string' ? req.query.spec.trim() : ''
+    const result = await queryForgeApi(spec, {
+      timeoutMs: stores.config.fetchTimeoutMs,
+      userAgent: `${stores.config.name}/${stores.config.version} forge_api`,
+      secrets: stores.secrets,
+      allowLocal: stores.config.ssrfAllowLocal,
+    })
+    sendRedactedJson(res, result.ok ? 200 : 400, neutralizeDiscoveryValue(result, 'git/forge'))
   })
 
   // --- External MCP Bridge ---

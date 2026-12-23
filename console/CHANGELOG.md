@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### GitHub/GitLab Forge API (`gh:` / `gitlab:`) and Telegram/Teams webhook formatting (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/forge-api.ts` for read-only, SSRF-guarded GitHub (`issues`, `pulls`, `runs`, `releases`, plus issue/PR details) and GitLab (`issues`, `mrs`, `pipelines`, `releases`) lookups — keyless for public repositories or authenticated via `GITHUB_TOKEN`/`github_token` and `GITLAB_TOKEN`/`gitlab_token`. Exposed via `web_fetch` (`gh:`, `github:`, `gitlab:` schemes inheriting `_untrustedContent` markers and HMAC provenance) and `GET /api/git/forge?spec=...` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Extend `WebhookService` `formatWebhookBodyForUrl()` with deterministic Telegram Bot API (`api.telegram.org/bot.../sendMessage?chat_id=...`) and Microsoft Teams (`*.webhook.office.com` / `*.logic.azure.com` MessageCard) payloads. Added `console/tests/forge-and-chat-webhooks.test.ts`.
+
 ### Image metadata inspection and optional local Tesseract OCR in `doc_to_markdown` (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/image-ocr.ts` with zero-dependency binary header inspection for PNG, JPEG, GIF, BMP and WebP images (plus TIFF format detection) and optional local `tesseract` OCR (`shell: false`, 15 s timeout, configurable via `AGENT_ENV_TESSERACT_BIN`). Wired into `doc_to_markdown` without changing `tools/list` (392 tools in 52 groups at 0.1.75); missing `tesseract` degrades gracefully to metadata + warning instead of failing. Added `console/tests/doc-image-ocr.test.ts`.

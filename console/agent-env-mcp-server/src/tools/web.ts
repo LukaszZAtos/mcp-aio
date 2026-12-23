@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { extractLinks, extractTitle, htmlToText, normalizeUrl } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { lookupLibraryDocs, parseDocsSpec } from '../lib/docs-lookup.js'
+import { queryForgeApi } from '../lib/forge-api.js'
 import { verifyPackages } from '../lib/package-verify.js'
 import { discoverMcpRegistryServers } from '../lib/registry-discover.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
@@ -73,6 +74,15 @@ export function registerWebTools(server: McpServer, config: Config, secrets?: Se
             },
           )
           return withResultLimit(okJson(registryResult), args.maxChars)
+        }
+        if (/^(gh|github|gitlab):/i.test(rawTarget)) {
+          const forgeResult = await queryForgeApi(rawTarget, {
+            timeoutMs: config.fetchTimeoutMs,
+            userAgent: `${config.name}/${config.version} forge_api`,
+            secrets,
+            allowLocal: config.ssrfAllowLocal,
+          })
+          return withResultLimit(okJson(forgeResult), args.maxChars)
         }
         const url = normalizeUrl(args.url)
         const fetchPage = () => fetchGuarded(
