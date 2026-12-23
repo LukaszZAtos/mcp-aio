@@ -42,6 +42,10 @@ import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-a
 import { auditWorkspaceLicenses } from './agent-env-mcp-server/src/lib/license-audit.js'
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
 import {
+  buildOfflineSkillBundle,
+  verifyOfflineSkillBundle,
+} from './agent-env-mcp-server/src/lib/skill-offline-bundle.js'
+import {
   previewSkillUpdateDiff,
   searchUnifiedCatalog,
   type CatalogProvider,
@@ -6300,6 +6304,109 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
+  })
+
+  app.get('/api/skills/:slug/offline-bundle', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const skill = await stores.skills.read(req.params.slug!, true)
+    if (!skill) {
+      sendRedactedJson(res, 404, { ok: false, error: 'skill-not-found' })
+      return
+    }
+    const bundle = await buildOfflineSkillBundle(skill, async (relPath) => {
+      const full = await resolveInsideReal(skill.dir, relPath)
+      return readTextFile(full)
+    })
+    sendRedactedJson(res, 200, { ok: true, bundle })
+  })
+
+  app.post('/api/skills/offline-bundle/verify', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const rawBody = req.body && typeof req.body === 'object' && 'bundle' in req.body
+      ? (req.body as { bundle: unknown }).bundle
+      : req.body
+    const verification = verifyOfflineSkillBundle(rawBody)
+    let existingVersion: string | null = null
+    let diffPreview: ReturnType<typeof previewSkillUpdateDiff> | null = null
+    if (verification.bundle) {
+      const existing = await stores.skills.read(verification.bundle.slug, true)
+      if (existing) {
+        existingVersion = existing.latestVersion ?? 'v1'
+        diffPreview = previewSkillUpdateDiff(existing.instructions, verification.bundle.instructions)
+      }
+    }
+    sendRedactedJson(res, 200, {
+      ok: verification.ok,
+      errors: verification.errors,
+      warnings: verification.warnings,
+      secretFindingsCount: verification.secretFindingsCount,
+      computedBundleSha256: verification.computedBundleSha256,
+      existingVersion,
+      diffPreview,
+    })
+  })
+
+  app.post('/api/skills/offline-bundle/import', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      bundle: z.unknown(),
+      dryRun: z.boolean().optional().default(true),
+      reason: z.string().max(240).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-bundle-import-request' })
+      return
+    }
+    const verification = verifyOfflineSkillBundle(parsed.data.bundle)
+    if (!verification.ok || !verification.bundle) {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        errors: verification.errors,
+        warnings: verification.warnings,
+        secretFindingsCount: verification.secretFindingsCount,
+      })
+      return
+    }
+    const bundle = verification.bundle
+    const existing = await stores.skills.read(bundle.slug, true)
+    const diffPreview = previewSkillUpdateDiff(existing?.instructions ?? '', bundle.instructions)
+    if (parsed.data.dryRun !== false) {
+      sendRedactedJson(res, 200, {
+        ok: true,
+        dryRun: true,
+        wouldCreate: !existing,
+        existingVersion: existing?.latestVersion ?? null,
+        diffPreview,
+        warnings: verification.warnings,
+        secretFindingsCount: 0,
+      })
+      return
+    }
+    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const saved = await stores.skills.save(
+      {
+        name: bundle.name,
+        description: bundle.description,
+        instructions: bundle.instructions,
+        files: bundle.files,
+        overwrite: Boolean(existing),
+        author: caller.label,
+        source: `offline-bundle:${bundle.canonicalVersionKey}`,
+        reason: parsed.data.reason ?? `Offline bundle import (${bundle.versionId})`,
+      },
+      bundle.slug,
+    )
+    await stores.skillGate.registerCandidate(saved.record.name, saved.record.slug)
+    sendRedactedJson(res, 201, {
+      ok: true,
+      dryRun: false,
+      created: saved.created,
+      record: saved.record,
+      version: saved.version,
+      previousVersion: existing?.latestVersion ?? null,
+      rollbackHint: `POST /api/skills/${bundle.slug}/rollback`,
+    })
   })
 
   // --- Eval Suites & Benchmarks ---
