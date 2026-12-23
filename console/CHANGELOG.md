@@ -13,6 +13,10 @@ Notable changes to the operator console in `console/`. The format follows
 - Agent runs that end in an error now say why in the trace.
 - Retrying a run from the Health Guardian starts it. Before, it stayed queued forever. Runs left open by an earlier server process are closed at startup.
 
+### Fix: bounded RAG consolidation pair scan (23 December 2026)
+
+- `RagStore.findConsolidationPair` built a pair Map entry for every term co-occurrence. At the scale of the memory-recall gate a common term in thousands of chunks could exceed the JavaScript `Map` maximum size (`RangeError: Map maximum size exceeded`, `console/agent-env-mcp-server/src/store/rag.ts`). Terms in more than 64 chunks no longer contribute candidates, and candidate pairs are capped at 500,000. `console/tests/rag-index-integrity.test.ts` covers a 6,000-chunk common-term index.
+
 ### Fix: bridge trust policy enforced on MCP bridge calls (23 December 2026)
 
 - `mcp_bridge_call` and dynamically mounted `bridge_*` tools called the bridge service directly, so the operator bridge trust policy (tool allowlist, denied tools, egress fields, call budget, circuit breaker, timeout) applied only to the console REST route. `runWithBridgePolicy` in `console/agent-env-mcp-server/src/lib/bridge-policy.ts` now evaluates the policy, passes only sanitized arguments, bounds the call by `timeoutMs` and records the outcome on both MCP paths. Proof: `console/docs/proof/r484-bridge-policy-mcp.md`; docs: `console/docs/bridge-policy.md`; test: `console/tests/bridge-policy.test.ts`.

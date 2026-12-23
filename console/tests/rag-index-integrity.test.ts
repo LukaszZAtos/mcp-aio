@@ -494,6 +494,25 @@ try {
     'a full index must refuse with the RAG_INDEX_FULL reason code',
   )
   assert.equal(await readFile(fullPath, 'utf8'), beforeFull, 'a refused write must not change the index')
+  // Large index guard: a common term in thousands of chunks must not build a
+  // multi-million-entry pair Map (RangeError: Map maximum size exceeded).
+  const scaleStore = new RagStore(join(dir, 'consolidation-scale.json'), budgetConfig)
+  const scaleChunks = Array.from({ length: 6000 }, (_, index) => ({
+    id: `scale-${index}`,
+    docId: `doc-${index}`,
+    collection: 'scale',
+    sourcePath: `scale-${index}.md`,
+    title: 'scale',
+    chunkIndex: 0,
+    startLine: 1,
+    endLine: 2,
+    text: `alpha beta gamma delta epsilon common token ${index % 7}`,
+    tokenCount: 8,
+  })) as unknown as RagChunk[]
+  const scalePair = (
+    scaleStore as unknown as { findConsolidationPair(data: unknown): [number, number] | null }
+  ).findConsolidationPair({ chunks: scaleChunks, documents: [] })
+  assert.ok(Array.isArray(scalePair) && scalePair.length === 2, 'a large common-term index must not overrun the pair Map')
   console.log('PASS R398 memory budget caps, consolidation, deterministic eviction, summary chunk and full-index refusal')
 
   // R406: hybrid vector memory. Local embedder is deterministic and works
