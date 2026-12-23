@@ -54,6 +54,10 @@ import {
   buildAgentPanelReport,
   buildPeriodValueReport,
 } from './agent-env-mcp-server/src/lib/period-value-report.js'
+import {
+  buildApiContractDocument,
+  diffApiContracts,
+} from './agent-env-mcp-server/src/lib/api-contract.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   EvalReceiptStore,
@@ -17134,6 +17138,104 @@ export async function createMcpAioApp(
         }),
       },
     )
+  })
+
+  let cachedContractTools: { version: string; tools: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }> } | null = null
+  const loadContractTools = async () => {
+    if (cachedContractTools && cachedContractTools.version === stores.config.version) {
+      return cachedContractTools.tools
+    }
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const { server } = buildMcpServerInstance(stores, {
+      enforcePolicyGates: false,
+      internalCatalog: true,
+    })
+    let client: Client | null = null
+    try {
+      await server.connect(serverTransport)
+      client = await createMcpClient({ name: 'schema-contract-reader', version: stores.config.version })
+      await client.connect(clientTransport)
+      const listed = await client.listTools()
+      const tools = (listed.tools ?? []).map((t) => ({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.inputSchema as Record<string, unknown> | undefined,
+      }))
+      cachedContractTools = { version: stores.config.version, tools }
+      return tools
+    } finally {
+      if (client) await client.close().catch(() => {})
+      await server.close().catch(() => {})
+    }
+  }
+
+  app.get('/api/operator/schema-contract', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const includeToolSchemas = req.query.includeToolSchemas === 'true' || req.query.includeToolSchemas === '1'
+    const includeStoreAudit = req.query.includeStoreAudit !== 'false' && req.query.includeStoreAudit !== '0'
+    try {
+      const tools = await loadContractTools()
+      const contract = await buildApiContractDocument({
+        serverName: stores.config.name,
+        serverVersion: stores.config.version,
+        tools,
+        home: stores.config.home,
+        includeToolSchemas,
+        includeStoreAudit,
+      })
+      sendRedactedJson(res, 200, { ok: true, contract })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/operator/schema-contract/diff', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      baseline: z.object({
+        storeSchemaVersion: z.number().int().min(1),
+        surface: z.object({
+          surfaceDigest: z.string(),
+          tools: z.array(
+            z.object({
+              name: z.string().min(1),
+              group: z.string().optional().default('system'),
+              deprecated: z.boolean().optional().default(false),
+              requiredParams: z.array(z.string()).optional().default([]),
+              inputSchemaDigest: z.string().optional().default(''),
+            }),
+          ),
+        }),
+        deprecations: z
+          .array(
+            z.object({
+              tool: z.string().min(1),
+              status: z.enum(['deprecated', 'retired']),
+            }),
+          )
+          .optional()
+          .default([]),
+      }),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-schema-contract-diff-request' })
+      return
+    }
+    try {
+      const tools = await loadContractTools()
+      const current = await buildApiContractDocument({
+        serverName: stores.config.name,
+        serverVersion: stores.config.version,
+        tools,
+        includeToolSchemas: false,
+        includeStoreAudit: false,
+      })
+      const diff = diffApiContracts(parsed.data.baseline, current)
+      sendRedactedJson(res, 200, { ok: true, diff })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
   })
 
   app.get('/api/hooks', requireScope('memory:read'), async (_req, res) => {

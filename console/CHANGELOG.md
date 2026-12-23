@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Frozen API contract, store schema auditor & deprecation registry (`scripts/print-schema.mts`, `/api/operator/schema-contract`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/api-contract.ts` (`all-in-one-plan.md` D8, zero deps): emits a JSON Schema 2020-12 contract document (`$schema`, `$id`, `$defs`, canonical `surfaceDigest`, declared deprecation registry including retired `mcp_booster_blast_radius` -> `code_impact`, and 13 declared stores pinned to `STORE_SCHEMA_VERSION`), optional relative-path-only `inspectAgentHome()` audit (zero absolute host paths), and `diffApiContracts()` detecting `tool_removed_without_deprecation`, `required_param_added`, `store_schema_downgrade`, `tool_deprecated` and `tool_retired_after_deprecation`.
+- Add standalone CLI `console/scripts/print-schema.mts` (`--full`, `--audit-home`) and admin-scoped `GET /api/operator/schema-contract` and `POST /api/operator/schema-contract/diff`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/api-contract.test.ts`.
+
 ### Fixes after Hermes review: bridge policy timeout and egress prototype safety (23 December 2026)
 
 - `console/server.ts`: a bridge call now stops after the server's policy `timeoutMs` (answered with 504 and counted as a circuit-breaker failure), so the configured timeout bounds the real call instead of only appearing in the policy document.
