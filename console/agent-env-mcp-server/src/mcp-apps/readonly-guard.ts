@@ -2,6 +2,7 @@ import { failCode, type ToolTextResult } from '../lib/result.js'
 import {
   MCP_APPS_ATTACHED_TOOL_RESOURCE,
   MCP_APPS_TOOL_RESOURCE,
+  mcpAppsToolVisibility,
 } from './spec.js'
 
 /**
@@ -34,6 +35,10 @@ export const APP_ONLY_TOOL_CODE = 'APP_ONLY_TOOL'
 export const APP_ONLY_TOOL_MESSAGE = 'This tool is available only to an MCP Apps app context.'
 export const APP_ONLY_TOOL_HINT =
   'Call this helper from its MCP Apps view. The model cannot list or call app-only tools.'
+export const APP_TOOL_NOT_VISIBLE_CODE = 'APP_TOOL_NOT_VISIBLE'
+export const APP_TOOL_NOT_VISIBLE_MESSAGE = 'This tool is not available to an MCP Apps view.'
+export const APP_TOOL_NOT_VISIBLE_HINT =
+  'The tool declares _meta.ui.visibility without "app". The host must refuse this view call; ask the agent to call the tool outside the view.'
 export const UI_HOST_READ_ONLY_MESSAGE = 'This action is not available to UI hosts.'
 export const UI_HOST_READ_ONLY_HINT =
   'UI hosts can call read-only tools only. Nothing ran and no state changed. Ask the agent to run this action outside the view, or use the operator CLI or console route.'
@@ -149,6 +154,18 @@ export function appOnlyToolRefusal(input: AppOnlyToolGuardInput): ToolTextResult
   const exposure = uiToolExposure(input.tool, input.toolConfig)
   if (!exposure.appOnly) return null
   return failCode(APP_ONLY_TOOL_CODE, APP_ONLY_TOOL_MESSAGE, APP_ONLY_TOOL_HINT)
+}
+
+/**
+ * R480: the inverse of `appOnlyToolRefusal`. An app-context `tools/call` for
+ * a tool whose `_meta.ui.visibility` does not include `"app"` (explicit
+ * `["model"]`, `[]`, malformed, or absent from the app-visible list) is refused
+ * before policy, approval, audit or the handler. GHSA-6977-jcvm-w66h.
+ */
+export function appVisibilityRefusal(input: AppOnlyToolGuardInput): ToolTextResult | null {
+  if (!isAppUiRequestMeta(input.requestMeta)) return null
+  if (mcpAppsToolVisibility(input.toolConfig).appVisible) return null
+  return failCode(APP_TOOL_NOT_VISIBLE_CODE, APP_TOOL_NOT_VISIBLE_MESSAGE, APP_TOOL_NOT_VISIBLE_HINT)
 }
 
 export interface UiHostGuardInput {

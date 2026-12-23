@@ -126,7 +126,7 @@ import {
 import { maybeElicitMissingField } from './lib/elicitation.js'
 import { ClientRootsRegistry, refreshClientRoots } from './lib/client-roots.js'
 import { isSubscribableResourceUri, resourceUrisForToolCall, toolCallChangesResourceList } from './lib/resource-subscriptions.js'
-import { appOnlyToolRefusal, uiHostGuardRefusal } from './mcp-apps/readonly-guard.js'
+import { appOnlyToolRefusal, appVisibilityRefusal, uiHostGuardRefusal } from './mcp-apps/readonly-guard.js'
 import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
 import { registerMcpAppsResources } from './mcp-apps/resources.js'
 import { registerMcpAppsTools } from './mcp-apps/tools.js'
@@ -2034,6 +2034,14 @@ function installPolicyGuardAndFilter(
         requestMeta: envelopeOfContext(ctx),
       })
       if (appOnlyRefusal) return appOnlyRefusal
+      // R480: an app-context call to a model-only tool is refused before any
+      // policy, approval, audit or handler work (GHSA-6977-jcvm-w66h).
+      const appVisibilityDenial = appVisibilityRefusal({
+        tool: name,
+        toolConfig,
+        requestMeta: envelopeOfContext(ctx),
+      })
+      if (appVisibilityDenial) return appVisibilityDenial
       const uiHostRefusal = uiHostGuardRefusal({
         tool: name,
         args: rawArgs,

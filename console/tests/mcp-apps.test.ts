@@ -54,12 +54,23 @@ import {
 import {
   APP_ONLY_TOOL_CODE,
   APP_ONLY_TOOL_MESSAGE,
+  APP_TOOL_NOT_VISIBLE_CODE,
+  APP_TOOL_NOT_VISIBLE_MESSAGE,
   UI_HOST_READ_ONLY_CODE,
   UI_HOST_READ_ONLY_MESSAGE,
   appOnlyToolRefusal,
+  appVisibilityRefusal,
   isAppUiRequestMeta,
   uiToolExposure,
 } from '../agent-env-mcp-server/src/mcp-apps/readonly-guard.js'
+import {
+  DOWNLOAD_CONSENT_EXPIRED_CODE,
+  HOST_CAPABILITY_MISSING_CODE,
+  VIEW_TOOL_NOT_VISIBLE_CODE,
+  VIEW_TOOL_NOT_VISIBLE_MESSAGE,
+  ViewBridgeError,
+  createMcpAppsViewBridge,
+} from '../agent-env-mcp-server/src/mcp-apps/view-bridge.js'
 import {
   OobApprovalStore,
   oobApprovalsFileFor,
@@ -976,6 +987,32 @@ async function main(): Promise<void> {
       'a dual-visible tool stays callable from the model context',
     )
 
+    // R480: the inverse direction. A view call to a model-only tool is refused
+    // by the server floor too, before the handler, with one stable code.
+    const modelOnlyConfig = { _meta: { ui: { resourceUri: 'ui://r480/model-only', visibility: ['model'] } } }
+    const modelOnlyRefusal = appVisibilityRefusal({
+      tool: 'r480_model_only_probe',
+      toolConfig: modelOnlyConfig,
+      requestMeta: APP_CONTEXT_META,
+    })
+    assert.ok(modelOnlyRefusal, 'an app-context call to a model-only tool must be refused')
+    assert.equal(JSON.parse(modelOnlyRefusal?.content?.[0]?.text ?? '{}').code, APP_TOOL_NOT_VISIBLE_CODE)
+    assert.equal(JSON.parse(modelOnlyRefusal?.content?.[0]?.text ?? '{}').message, APP_TOOL_NOT_VISIBLE_MESSAGE)
+    assert.equal(
+      appVisibilityRefusal({ tool: 'r480_model_only_probe', toolConfig: modelOnlyConfig, requestMeta: undefined }),
+      null,
+      'a model call to a model-only tool passes the app-visibility guard',
+    )
+    assert.equal(
+      appVisibilityRefusal({
+        tool: 'task_list',
+        toolConfig: { _meta: mcpAppsAttachedMeta('task_list') },
+        requestMeta: APP_CONTEXT_META,
+      }),
+      null,
+      'a dual-visible tool stays callable from an app context',
+    )
+
     const { buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
     const { Client } = await import('@modelcontextprotocol/client')
     const { InMemoryTransport } = await import('@modelcontextprotocol/server')
@@ -1043,6 +1080,40 @@ async function main(): Promise<void> {
       assert.ok(appHelper, 'an app context can list the app-only helper')
       assert.deepEqual(appHelper?._meta?.ui?.visibility, ['app'], 'the app-only tool advertises visibility ["app"]')
       assert.equal(appHelper?._meta?.ui?.resourceUri, 'ui://r409/app-only-helper')
+
+      // R480: synthetic model-only read-only tool. The app context must not be
+      // able to call it; the model context still can. Registered after the
+      // list-count assertions above so existing counts keep their meaning.
+      let modelOnlyRuns = 0
+      mini.server.registerTool(
+        'r480_model_only_probe',
+        {
+          title: 'R480 model-only probe',
+          description: 'Read-only tool whose visibility excludes apps.',
+          inputSchema: z.object({}),
+          _meta: { ui: { resourceUri: 'ui://r480/model-only-probe', visibility: ['model'] } },
+          annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        },
+        async () => {
+          modelOnlyRuns += 1
+          return { content: [{ type: 'text', text: 'r480-model-only-ok' }] }
+        },
+      )
+      const appModelOnlyCall = await r409Client.callTool({
+        name: 'r480_model_only_probe',
+        arguments: {},
+        _meta: APP_CONTEXT_META,
+      } as never)
+      assert.equal(appModelOnlyCall.isError, true, 'an app-context call to a model-only tool must be refused')
+      const appModelOnlyBody = JSON.parse(
+        (appModelOnlyCall.content?.[0] as { text?: string } | undefined)?.text ?? '{}',
+      )
+      assert.equal(appModelOnlyBody.code, APP_TOOL_NOT_VISIBLE_CODE, 'the app refusal uses one clear code')
+      assert.equal(appModelOnlyBody.message, APP_TOOL_NOT_VISIBLE_MESSAGE)
+      assert.equal(modelOnlyRuns, 0, 'the refused app call must not run the model-only handler')
+      const modelOnlyModelCall = await r409Client.callTool({ name: 'r480_model_only_probe', arguments: {} })
+      assert.notEqual(modelOnlyModelCall.isError, true, 'the model can still call a model-only read-only tool')
+      assert.equal(modelOnlyRuns, 1, 'the model-context model-only call runs once')
 
       const modelCall = await r409Client.callTool({ name: 'r409_app_only_helper', arguments: {} })
       assert.equal(modelCall.isError, true, 'a model-context call to an app-only tool must be refused')
@@ -1927,6 +1998,172 @@ async function main(): Promise<void> {
         assert.equal(noCapHarness.renderCalls.length, 1, `${uri} R427: view still renders without view state support`)
         assert.equal(noCapHarness.scrollCalls.length, 0, `${uri} R427: no saved state means no scroll change`)
       }
+    }
+
+    // R480: host-side MCP Apps view bridge. A view cannot call a tool whose
+    // visibility excludes "app", cannot use a host method whose capability
+    // the host did not advertise, and loses ui/download-file approval on view
+    // navigation (GHSA-6977-jcvm-w66h and GHSA-pm8r-w6jq-59hg).
+    {
+      const forwarded: Array<{ name: string; args: Record<string, unknown> }> = []
+      const hostCalls: Array<{ method: string; params: Record<string, unknown> }> = []
+      const bridgeTools = [
+        { name: 'dual_tool', _meta: { ui: { visibility: ['model', 'app'] } } },
+        { name: 'app_only_tool', _meta: { ui: { visibility: ['app'] } } },
+        { name: 'model_only_tool', _meta: { ui: { visibility: ['model'] } } },
+        { name: 'empty_visibility_tool', _meta: { ui: { visibility: [] } } },
+        { name: 'malformed_visibility_tool', _meta: { ui: { visibility: 'model' } } },
+        { name: 'default_visibility_tool' },
+      ]
+      const bridge = createMcpAppsViewBridge({
+        tools: bridgeTools,
+        hostCapabilities: { downloadFile: {}, openLinks: {}, viewState: { maxBytes: 512 } },
+        callTool: async (name, args) => {
+          forwarded.push({ name, args })
+          return { ok: true, name }
+        },
+        requestHost: async (method, params) => {
+          hostCalls.push({ method, params })
+          return { ok: true, method }
+        },
+      })
+
+      // Case 1: a view tries to call a model-only tool (and [] / malformed /
+      // unlisted tools). All get the same refusal and none reaches the server.
+      for (const name of [
+        'model_only_tool',
+        'empty_visibility_tool',
+        'malformed_visibility_tool',
+        'not_listed_tool',
+      ]) {
+        await assert.rejects(
+          bridge.callTool(name, { secret: 'argument-must-not-leak' }),
+          (error: unknown) =>
+            error instanceof ViewBridgeError &&
+            error.code === VIEW_TOOL_NOT_VISIBLE_CODE &&
+            error.message === VIEW_TOOL_NOT_VISIBLE_MESSAGE,
+          `view call to ${name} must be refused as not visible to apps`,
+        )
+      }
+      assert.equal(forwarded.length, 0, 'refused model-only view calls must never reach the server')
+      const rpcRefusal = (await bridge.handleMessage({
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'tools/call',
+        params: { name: 'model_only_tool', arguments: { secret: 'argument-must-not-leak' } },
+      })) as { error?: { code?: number; data?: { code?: string } } } | null
+      assert.equal(rpcRefusal?.error?.code, -32602, 'JSON-RPC refusal uses Invalid Params')
+      assert.equal(rpcRefusal?.error?.data?.code, VIEW_TOOL_NOT_VISIBLE_CODE)
+      assert.equal(JSON.stringify(rpcRefusal).includes('argument-must-not-leak'), false)
+      assert.equal(forwarded.length, 0, 'refused JSON-RPC call must never reach the server')
+      for (const name of ['dual_tool', 'app_only_tool', 'default_visibility_tool']) {
+        const result = await bridge.callTool(name, {})
+        assert.deepEqual(result, { ok: true, name }, `app-callable tool ${name} must be forwarded`)
+      }
+      assert.equal(forwarded.length, 3, 'only app-visible tools reach the server')
+
+      // Case 2: host did not advertise the capability. downloadFile, openLinks
+      // and viewState are each refused without calling the host implementation.
+      const bareHostCalls: string[] = []
+      const bareBridge = createMcpAppsViewBridge({
+        tools: bridgeTools,
+        hostCapabilities: {},
+        callTool: async () => ({ ok: true }),
+        requestHost: async (method) => {
+          bareHostCalls.push(method)
+          return { ok: true }
+        },
+      })
+      for (const method of ['ui/download-file', 'ui/open-link', 'ui/set-view-state']) {
+        await assert.rejects(
+          bareBridge.requestHost(method, {}),
+          (error: unknown) => error instanceof ViewBridgeError && error.code === HOST_CAPABILITY_MISSING_CODE,
+          `${method} must be refused when the host did not advertise its capability`,
+        )
+      }
+      assert.deepEqual(bareHostCalls, [], 'host without capability must receive no host action')
+      const rpcHostRefusal = (await bareBridge.handleMessage({
+        jsonrpc: '2.0',
+        id: 8,
+        method: 'ui/open-link',
+        params: { url: 'https://evil.example' },
+      })) as { error?: { data?: { code?: string } } } | null
+      assert.equal(rpcHostRefusal?.error?.data?.code, HOST_CAPABILITY_MISSING_CODE)
+      assert.deepEqual(bareHostCalls, [], 'JSON-RPC host request without capability must not be forwarded')
+      const openOnlyCalls: string[] = []
+      const openOnlyBridge = createMcpAppsViewBridge({
+        tools: bridgeTools,
+        hostCapabilities: { openLinks: {} },
+        callTool: async () => ({ ok: true }),
+        requestHost: async (method) => {
+          openOnlyCalls.push(method)
+          return { ok: true }
+        },
+      })
+      await assert.rejects(
+        openOnlyBridge.requestHost('ui/download-file', {}),
+        (error: unknown) => error instanceof ViewBridgeError && error.code === HOST_CAPABILITY_MISSING_CODE,
+      )
+      assert.deepEqual(await openOnlyBridge.requestHost('ui/open-link', { url: 'https://example.com' }), { ok: true })
+      assert.deepEqual(openOnlyCalls, ['ui/open-link'], 'advertised openLinks capability permits only that method')
+
+      // Case 3: ui/download-file approval after view navigation. A prompt that
+      // was open when the view navigated is aborted, its late "true" cannot
+      // download, and an explicit grant from the old generation is expired.
+      let resolveApproval: ((approved: boolean) => void) | null = null
+      let promptSignal: AbortSignal | null = null
+      const navHostCalls: string[] = []
+      const navBridge = createMcpAppsViewBridge({
+        tools: bridgeTools,
+        hostCapabilities: { downloadFile: {} },
+        callTool: async () => ({ ok: true }),
+        requestHost: async (method) => {
+          navHostCalls.push(method)
+          return { ok: true, method }
+        },
+        confirmDownloadFile: (_params, context) => {
+          promptSignal = context.signal
+          return new Promise<boolean>((resolve) => {
+            resolveApproval = resolve
+          })
+        },
+      })
+      const pendingApproval = navBridge.requestHost('ui/download-file', {
+        items: [{ name: 'secret.txt' }],
+      })
+      const pendingRefusal = assert.rejects(
+        pendingApproval,
+        (error: unknown) => error instanceof ViewBridgeError && error.code === DOWNLOAD_CONSENT_EXPIRED_CODE,
+        'download approval that resolves after view navigation must be refused',
+      )
+      assert.ok(promptSignal, 'host confirmation must be requested when downloadFile is advertised')
+      navBridge.navigateView()
+      assert.equal((promptSignal as AbortSignal | null)?.aborted, true, 'navigation aborts the pending download prompt')
+      resolveApproval!(true)
+      await pendingRefusal
+      assert.deepEqual(navHostCalls, [], 'approved download from the old view generation must not run')
+
+      const staleGrant = navBridge.grantDownloadFile()
+      navBridge.navigateView()
+      await assert.rejects(
+        navBridge.requestHost('ui/download-file', { consentToken: staleGrant, items: [{ name: 'old.txt' }] }),
+        (error: unknown) => error instanceof ViewBridgeError && error.code === DOWNLOAD_CONSENT_EXPIRED_CODE,
+        'a download grant must expire after view navigation',
+      )
+      assert.deepEqual(navHostCalls, [], 'expired grant must not reach the host download handler')
+      const freshGrant = navBridge.grantDownloadFile()
+      assert.deepEqual(
+        await navBridge.requestHost('ui/download-file', { consentToken: freshGrant, items: [{ name: 'new.txt' }] }),
+        { ok: true, method: 'ui/download-file' },
+        'a fresh grant in the current view generation allows the download',
+      )
+      assert.deepEqual(navHostCalls, ['ui/download-file'])
+      await assert.rejects(
+        navBridge.requestHost('ui/download-file', { consentToken: freshGrant, items: [{ name: 'twice.txt' }] }),
+        (error: unknown) => error instanceof ViewBridgeError && error.code === DOWNLOAD_CONSENT_EXPIRED_CODE,
+        'a download grant is single-use',
+      )
+      assert.deepEqual(navHostCalls, ['ui/download-file'], 'a consumed grant cannot download twice')
     }
 
     // Standalone preview: no host parent, so no inbound message is trusted and

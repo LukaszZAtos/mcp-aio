@@ -200,6 +200,23 @@ Blob or object URL, `download` action, `window.open`, `location` navigation,
 `<a href>` or `data:text/html` link, and no network API or external origin.
 Those checks run over all ten views and fail if a view adds one.
 
+R480 adds the host-side counterpart as a library,
+`console/agent-env-mcp-server/src/mcp-apps/view-bridge.ts` (`McpAppsViewBridge`).
+For a rendered view it enforces the two host obligations from the MCP Apps
+specification: `callTool` / JSON-RPC `tools/call` refuses unknown tools and
+tools whose `_meta.ui.visibility` lacks `"app"` with `VIEW_TOOL_NOT_VISIBLE`
+(JSON-RPC `-32602`), and `requestHost` refuses `ui/download-file`,
+`ui/open-link` and `ui/set-view-state` with `HOST_CAPABILITY_MISSING` unless
+`hostCapabilities` advertised `downloadFile`, `openLinks` or `viewState`.
+A `ui/download-file` approval is bound to the current view generation:
+`navigateView()` aborts a pending confirmation and expires earlier grants, so a
+late approval or stale grant fails with `DOWNLOAD_CONSENT_EXPIRED` and never
+reaches the host handler; grants are single-use. The server floor also refuses
+an app-marked call to a model-only or unlisted tool with `APP_TOOL_NOT_VISIBLE`
+before policy or the handler (`runtime.ts`). The bridge is not yet embedded in
+a console host; its behavior is unit-tested in `console/tests/mcp-apps.test.ts`.
+The existing views still contain no download or link actions.
+
 ## App-only tools (R409 / T132)
 
 Sources checked on 20 December 2026:
