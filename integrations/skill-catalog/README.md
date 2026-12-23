@@ -233,3 +233,29 @@ Both optional console calls require memory:read, which also allows reading hub
 memory. To separate credentials, set `consoleTokenFile` in connection.json to a
 private file (0600). If omitted, console calls use the existing catalog credential.
 Unlike preset verification, opting into the skill resolver console sends its task.
+
+### Discover skills and servers together
+
+Call `task_discover` with `{"task":"pytest GitHub CI i testy w przeglądarce","available":["github"]}`.
+The output schema has two required objects. Inspect `skills.coverage` and
+`skills.withheld` before using matches. Inspect `servers.inventoryProvided`
+before interpreting missing servers. The adapter fetches hub and pinned ECC
+inventories, ranks both locally, and never forwards the task to the console.
+A failed inventory does not suppress offline server recommendations.
+The limit applies separately to skills and servers. Optional evidence follows
+`skill_resolve`. No component is installed or executed.
+
+#### Implementation queue
+
+1. Combine discovery with typed results and tests for partial outages,
+   provenance, withheld revisions and input validation.
+2. Freeze Polish and English matching examples, including false positives.
+   Require exact expected sets in CI before changing ranking rules.
+3. Check bundled preset freshness against the upstream TypeScript catalog
+   on each change. Reject unexpected credentials, commands and metadata drift.
+4. Evaluate compact responses on the same frozen tasks. Require identical
+   selected IDs and source statuses, then measure serialized bytes saved.
+
+References for the interface and evaluation method are the
+[MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
+and [ECC evaluation harness](https://github.com/affaan-m/ECC/blob/main/skills/eval-harness/SKILL.md).

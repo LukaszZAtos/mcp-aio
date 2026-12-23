@@ -17,6 +17,39 @@ class Resolve(unittest.TestCase):
         self.ecc = self.enterContext(patch.object(c, "_ecc_names", return_value=("python-testing", "mcp-server-patterns")))
         self.hub = self.enterContext(patch.object(r.hub, "call", return_value=inventory("python-testing", "find-skills")))
         self.console = self.enterContext(patch.object(r, "console_matches"))
+    def test_discovery_uses_one_inventory_per_source(self):
+        plan = c.task_discover("pytest GitHub CI i testy w przeglądarce", ["github"])
+        self.assertEqual([m.source for m in plan.skills.matches], ["hub", "ecc"])
+        self.assertEqual(plan.servers.alreadyAvailable, ["github"])
+        self.assertEqual([m.id for m in plan.servers.recommendations], ["playwright"])
+        self.assertEqual(plan.servers.recommendations[0].availability, "missing")
+        self.console.assert_not_called()
+        self.hub.assert_called_once_with("skill_list")
+        self.ecc.assert_called_once_with()
+        self.assertNotIn("private text", plan.model_dump_json())
+
+    def test_discovery_offline_does_not_infer_missing_servers(self):
+        self.hub.side_effect = self.ecc.side_effect = OSError("private failure")
+        plan = c.task_discover("testy w przeglądarce")
+        self.assertEqual(plan.skills.coverage, "unavailable")
+        self.assertEqual(plan.servers.recommendations[0].availability, "unknown")
+        self.assertNotIn("private failure", plan.model_dump_json())
+
+    def test_discovery_regression(self):
+        evidence = c.SkillEvidence(
+            path="skills/python-testing", baselineRef="a"*40, candidateRef=c.ECC_COMMIT,
+            tasks=[{"task":"task1", "baseline":[True], "candidate":[False]}],
+        )
+        plan = c.task_discover("pytest", evidence=[evidence])
+        self.assertEqual([m.source for m in plan.skills.matches], ["hub"])
+        self.assertEqual(plan.skills.withheld[0].regressedTasks, 1)
+
+    def test_discovery_validates_before_network(self):
+        with self.assertRaises(ValueError):
+            c.task_discover("pytest", ["github"] * 501)
+        self.hub.assert_not_called()
+        self.ecc.assert_not_called()
+
 
     def test_default_does_not_forward_task_and_preserves_origins(self):
         result = c.skill_resolve("pytest private-input")

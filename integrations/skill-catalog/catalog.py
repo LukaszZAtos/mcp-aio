@@ -23,7 +23,8 @@ from learning import register_learning
 from guidance import register_guidance
 from ranking import rank
 from resolver import collect
-from presets import register_presets
+from presets import Identifier, Report as ServerReport, Transport, mcp_recommend, register_presets
+from mcp.types import ToolAnnotations
 from hub import ConfigurationError, NoRedirect, SkillMissing, call, json, root, u
 
 os.umask(0o077)
@@ -1167,6 +1168,22 @@ def skill_resolve(
         sources=status, coverage=coverage, matches=matches, withheld=withheld,
         repository=ECC_REPOSITORY, ref=ECC_COMMIT,
     )
+
+
+class TaskDiscovery(BaseModel):
+    skills: Resolution
+    servers: ServerReport
+
+
+@server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True))
+def task_discover(
+    task: str, available: list[Identifier] | None = None, limit: StrictInt = 5,
+    transport: Transport | None = None, evidence: list[SkillEvidence] | None = None,
+) -> TaskDiscovery:
+    """Find skills and MCP servers in one read-only call. Fetch hub and pinned ECC inventories without sending task text. Pass complete preset IDs as available or omit for unknown availability. Limit applies to each list. Check skills.coverage and withheld before use. Never installs or executes results."""
+    servers = mcp_recommend(task, available, limit, transport)
+    skills = skill_resolve(task, limit=limit, evidence=evidence)
+    return TaskDiscovery(skills=skills, servers=servers)
 
 
 @server.tool()
