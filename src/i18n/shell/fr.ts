@@ -57,6 +57,7 @@ export const shellFr: ShellCopy = {
       { id: 'savings', label: 'Pourquoi c’est rentable' },
       { id: 'tools', label: 'Catalogue' },
       { id: 'memory-search', label: 'Mémoire' },
+      { id: 'new-features', label: 'Nouveau' },
       { id: 'security', label: 'Sécurité' },
       { id: 'console', label: 'Console' },
       { id: 'inside', label: 'Sous le capot' },

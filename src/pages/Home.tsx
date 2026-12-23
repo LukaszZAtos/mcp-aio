@@ -159,6 +159,9 @@ const LazyKnowledge = deferred('knowledge', 'scroll-mt-24 band-panel rhythm-mid'
 const LazyMemorySearch = deferred('memory-search', 'scroll-mt-24 band-page rhythm-tall', () =>
   import('../sections/MemorySearch').then((m) => ({ default: m.MemorySearch })),
 )
+const LazyNewFeatures = deferred('new-features', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/NewFeatures').then((m) => ({ default: m.NewFeatures })),
+)
 const LazyConsole = deferred('console', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Console').then((m) => ({ default: m.Console })),
 )
@@ -187,6 +190,7 @@ const RENDER: Record<string, () => ReactElement> = {
   'catalog-search': LazyCatalogSearch,
   knowledge: LazyKnowledge,
   'memory-search': LazyMemorySearch,
+  'new-features': LazyNewFeatures,
   ai: LazyAi,
   hosting: LazyHosting,
   security: LazyControl,

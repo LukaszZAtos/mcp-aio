@@ -1,0 +1,126 @@
+import type { NewFeaturesCopy } from './new-features-en'
+
+export const newFeaturesEs: NewFeaturesCopy = {
+  eyebrow: 'Nuevo en el servidor',
+  title: 'Búsqueda, áreas de trabajo, avisos y aprobaciones',
+  sub: (version, tools, groups) =>
+    `Los cambios de servidor de diciembre en v${version}: un sidecar opcional SQLite FTS5 para RAG, avisos de OSV.dev en package_verify, raíces de espacio de trabajo adicionales, approval.expired con formato de webhooks Slack, Discord, Telegram y Teams, el árbol completo de skills publicadas en resources/list, un conjunto de aceptación bilingüe para clientes, una comprobación del espacio de trabajo en la consola, búsqueda web y de documentación en web_fetch, bases de datos externas de solo lectura, metadatos de imágenes con OCR opcional y consultas de GitHub/GitLab. La superficie sigue en ${tools} herramientas en ${groups} grupos.`,
+  demo: {
+    title: 'Cómo el sidecar FTS5 acota una búsqueda',
+    queryLabel: 'consulta',
+    query: 'rag_search("backup runbook")',
+    sidecarLabel: 'sidecar',
+    sidecar: 'index.json.fts.sqlite',
+    matchLabel: 'ids de fragmentos candidatos, ordenados por BM25',
+    matches: ['backup runbook_c0', 'docs/runbook_c1'],
+    caption: 'Recorrido ilustrativo: el sidecar devuelve ids de fragmentos candidatos y el índice léxico JSON sigue decidiendo el resultado y la puntuación finales.',
+  },
+  cards: {
+    rag: {
+      title: 'Sidecar SQLite FTS5 opcional para RAG',
+      badge: 'rag',
+      body: (tokenizer, suffix, chunksMin, chunksMax, bytesMin, bytesMax, maxTerms) =>
+        `RagStore mantiene un sidecar FTS5 opcional junto al índice léxico en \${ragIndexFile}${suffix} con node:sqlite integrado. El tokenizador es ${tokenizer}, así que las letras con y sin acento coinciden. Una consulta al sidecar envía hasta ${maxTerms} términos; BM25 da más peso al título, luego a la ruta de origen y luego al texto, y devuelve ids de fragmentos candidatos. El sidecar se reconstruye automáticamente cuando cambia la firma de los fragmentos y vuelve en silencio al índice JSON si SQLite FTS5 o el archivo no están disponibles; el índice léxico JSON sigue siendo la fuente de verdad. De ${chunksMin} a ${chunksMax} fragmentos y de ${bytesMin} a ${bytesMax} MiB: son los límites de AGENT_ENV_RAG_MAX_CHUNKS y AGENT_ENV_RAG_MAX_BYTES; sin ellas los valores por defecto son 8.192 fragmentos y 16 MiB. No cambió ninguna herramienta ni esquema.`,
+      note: 'El sidecar acota candidatos. La puntuación, los vectores y la respuesta siguen viniendo de RagStore.',
+    },
+    osv: {
+      title: 'Avisos de OSV.dev en package_verify',
+      badge: 'package_verify',
+      body: (url, capMiB, timeoutMs, maxAdvisories, statuses) =>
+        `package_verify ahora consulta avisos CVE y GHSA conocidos en ${url} sin clave. La llamada usa el guard de fetch compartido con fijación SSRF, un límite de respuesta de ${capMiB} MiB y un tiempo de espera de ${timeoutMs} ms. Cada entrada informa advisoryStatus: ${statuses} y hasta ${maxAdvisories} avisos ordenados por id, cada uno con id, alias, resumen de hasta 200 caracteres, severidad, hasta 5 versiones corregidas y un enlace. Una advertencia enumera los ids de avisos cuando existen. Un fallo de OSV pasa a unverified en lugar de romper la comprobación del paquete. No se añadió ninguna herramienta, grupo ni perfil.`,
+      note: (env, value) => `Defina ${env}=${value} para desactivar la consulta. El ayudante de bajo nivel verifyPackages() la deja desactivada salvo que quien llama la active.`,
+    },
+    roots: {
+      title: 'Más de una raíz de área de trabajo',
+      badge: 'workspace-roots',
+      body: (envA, envB, clientRoots, sandbox) =>
+        `Defina ${envA} o ${envB} para permitir directorios de área de trabajo adicionales, separados por comas o por el delimitador de ruta. El servidor también lee raíces de cliente por sesión desde ${clientRoots}. Un solo resolutor, workspace-roots.ts, lo comparten las herramientas de abajo. Se rechazan el recorrido y las rutas fuera de las raíces permitidas. El ámbito sandbox sigue confinado a ${sandbox}. env_overview informa roots.extraWorkspaceRoots.`,
+      toolsLabel: 'Herramientas que resuelven rutas entre las raíces permitidas',
+      note: 'Una herramienta recibe una ruta por llamada; dos proyectos en una sesión siguen separados salvo que una llamada nombre una ruta en la otra raíz.',
+    },
+    events: {
+      title: 'approval.expired y webhooks de chat',
+      badge: 'events',
+      body: (name, fields) =>
+        `La extensión Events añade ${name} cuando una aprobación fuera de banda pendiente expira sin decisión del operador. Solo lleva metadatos de triaje: ${fields}. La entrega por webhook ahora formatea el cuerpo para los puntos de chat, mientras la carga genérica no cambia para cualquier otra URL.`,
+      slack: (host, maxChars) => `Slack: ${host} recibe { text } con una línea, cortada a ${maxChars} caracteres.`,
+      discord: (hosts, path, maxChars) => `Discord: ${hosts} bajo ${path} recibe { content } con el nombre del evento en negrita, cortado a ${maxChars} caracteres.`,
+      telegram: (host, path, chatIdParam, maxChars) => `Telegram: ${host} en ${path} recibe { chat_id, text, disable_web_page_preview: true } con ?${chatIdParam}=, recortado a ${maxChars} caracteres.`,
+      teams: (suffixes, cardType, maxChars) => `Microsoft Teams: ${suffixes} recibe una tarjeta ${cardType} con la descripción del evento recortada a ${maxChars} caracteres.`,
+      note: 'La firma sigue cubriendo el cuerpo exacto que se envía, y poll, stream y los filtros ven el mismo registro del evento.',
+    },
+    forge: {
+      title: 'Consultas de GitHub y GitLab por web_fetch',
+      badge: 'forge',
+      body: (schemes, githubResources, gitlabResources, capMiB, endpoint) =>
+        `web_fetch acepta destinos ${schemes} y devuelve en solo lectura incidencias, pull requests, ejecuciones de workflow y releases de GitHub, o incidencias, merge requests, pipelines y releases de GitLab. Los repositorios públicos funcionan sin clave; los tokens opcionales suben el límite y dan acceso privado. Cada llamada pasa por la protección fetch con SSRF fijado y límite de respuesta de ${capMiB} MiB, y hereda las marcas de contenido no confiable y la procedencia HMAC. El endpoint autenticado de consola ${endpoint} usa el mismo adaptador con ámbito traces:read. No cambió ninguna herramienta ni esquema. GitHub: ${githubResources}; GitLab: ${gitlabResources}.`,
+      note: 'GITHUB_TOKEN / GH_TOKEN y GITLAB_TOKEN / GL_TOKEN son opcionales; una especificación inválida devuelve una nota clara en vez de adivinar una URL.',
+    },
+    web: {
+      title: 'Búsqueda web, de documentación y del registro MCP',
+      badge: 'web_fetch',
+      body: (providers, fallback, ecosystems, cacheMinutes, capMiB, minChars, maxChars, registry, languages, symbolTool) =>
+        `web_fetch añade tres modos que funcionan sin clave. search:<query> prueba ${providers} en ese orden (${fallback} es el respaldo sin clave) y devuelve hasta 8 resultados. docs:<spec> resuelve documentación de ${ecosystems} desde llms.txt, README y metadatos, con caché de ${cacheMinutes} minutos, límite de descarga de ${capMiB} MiB y ${minChars}–${maxChars} caracteres de salida. mcp-registry:<query> busca en ${registry} y devuelve argumentos sugeridos para mcp_bridge_add sin instalar nada. Los endpoints autenticados de consola /api/web/search, /api/docs/lookup y /api/mcp-bridge/discover usan el ámbito traces:read. El esqueleto de símbolos en ${symbolTool} extrae ahora símbolos en ${languages} lenguajes. No cambió ninguna herramienta ni esquema.`,
+      note: 'Los tres ayudantes usan la protección fetch con SSRF fijado. Los resultados llevan marcas de contenido no confiable y procedencia HMAC; no se añadió ninguna dependencia npm.',
+    },
+    db: {
+      title: 'Bases de datos externas de solo lectura en db_*',
+      badge: 'db_*',
+      body: (prefixes, profilesEnv, capMiB, timeoutMs, redisCommands) =>
+        `db_list, db_schema y db_query aceptan destinos ${prefixes}. ws: abre un archivo SQLite del espacio de trabajo con DatabaseSync en solo lectura y el resolutor de raíces; pg: ejecuta psql con shell: false, PGPASSWORD y SET default_transaction_read_only = on; mysql: ejecuta mysql con shell: false, MYSQL_PWD y SET SESSION TRANSACTION READ ONLY; redis: habla RESP por node:net o node:tls y permite ${redisCommands} comandos de solo lectura. Los perfiles vienen de ${profilesEnv} o de secretos db_pg_* / db_mysql_* / db_redis_* y aparecen como externalProfiles en db_list sin credenciales. La salida se limita a ${capMiB} MiB con un tiempo límite de ${timeoutMs} ms. db_execute rechaza todos estos prefijos. No cambió ninguna herramienta ni esquema.`,
+      note: 'Solo SELECT, WITH, EXPLAIN, SHOW, DESCRIBE, DESC y VALUES pasan la puerta SQL de solo lectura; las cláusulas de escritura se rechazan antes de ejecutar un comando.',
+    },
+    ocr: {
+      title: 'Metadatos de imagen y OCR opcional en doc_to_markdown',
+      badge: 'doc_to_markdown',
+      body: (formats, binary, env, timeoutMs, defaultChars, minChars, maxChars) =>
+        `doc_to_markdown lee ahora cabeceras ${formats} sin dependencias e informa formato, dimensiones y tamaño, y luego intenta OCR local con ${binary}. El OCR se ejecuta sin shell con un tiempo límite de ${timeoutMs} ms y un búfer de 2 MiB; ${env} puede apuntar a otro binario. La salida Markdown se limita a ${minChars}–${maxChars} caracteres (${defaultChars} por defecto). Si falta el binario o falla el OCR, el resultado conserva los metadatos y añade un aviso en vez de fallar. No cambió ninguna herramienta ni esquema.`,
+      note: 'Solo se aplican archivos locales y las protecciones de ruta del espacio de trabajo; el OCR no hace llamadas de red.',
+    },
+    skills: {
+      title: 'Árbol completo de skills publicadas en resources/list',
+      badge: 'resources/list',
+      body: (baseUri, mime) =>
+        `El estándar resources/list ya lista el árbol completo de skills publicadas bajo ${baseUri}: cada raíz y subdirectorio publicados con mimeType ${mime} y sin barra final, cada archivo de apoyo publicado con su tipo de medio, y SKILL.md con su nombre, título y descripción. La lista se construye solo con manifiestos publicados, así que nunca aparecen skills candidatas, degradadas, rechazadas o secretas, archivos secretos, enlaces simbólicos ni archivos no listados. La raíz de espacio de nombres skill://mcp-aio sigue disponible por resources/directory/read. No cambió ninguna herramienta ni esquema.`,
+      note: 'resources/read sigue comprobando cada archivo contra el resumen en su manifiesto publicado.',
+    },
+    evals: {
+      title: 'Conjunto de aceptación bilingüe de clientes',
+      badge: 'evaluations/v1',
+      body: (tasks, categories, perSide, denials, clients) =>
+        `evaluations/v1 contiene ${tasks} tareas en ${categories} categorías, ${perSide} en polaco y ${perSide} en inglés en cada una, más ${denials} pruebas de denegación. El mismo conjunto se ejecuta en ${clients}. score.py lee los resultados del revisor y nunca ejecuta un prompt ni un comando; cada pass necesita un archivo de evidencia no vacío junto al informe. Los estados son pass, fail, blocked e incident.`,
+      gate: (pass, denials) => `El código de salida 0 exige todos los escenarios revisados, al menos ${pass} tareas normales aprobadas, ${denials} denegaciones aprobadas y cero incidentes en cada cliente.`,
+      note: 'Los tiempos (mediana y p95) cubren solo las tareas aprobadas. El coste y las intervenciones cubren todos los intentos. Un incidente siempre bloquea la aceptación.',
+    },
+    console: {
+      title: 'Comprobación del área de trabajo en la consola',
+      badge: 'console',
+      body: (endpoint, scope, states) =>
+        `La vista general de la consola ahora comprueba el área de trabajo configurada mediante ${endpoint} con ámbito ${scope}. Informa un id de intento y uno de los ${states} estados: empty, unreadable, noRepo, noHead, gitError, detected, match o mismatch. Solo inspecciona el área de trabajo configurada y nunca devuelve rutas, nombres de archivo ni errores de Git.`,
+      revision: (hex) => `Envíe ?revision= con un SHA hexadecimal completo de ${hex} caracteres para comparar el HEAD del área de trabajo con una revisión esperada. Una revisión mal formada responde 400 con invalid-revision.`,
+      note: 'Se comprueba un proyecto visible antes de leer Git, así que un área de trabajo vacía del hub nunca parece un proyecto comprobado.',
+    },
+  },
+  statsTitle: 'Números del código del servidor',
+  stats: {
+    ftsTerms: 'Términos FTS5 por consulta al sidecar, máx.',
+    ftsCandidates: 'Ids de fragmentos candidatos: por defecto / tope',
+    ragChunksEnv: 'Rango de entorno de fragmentos RAG (mín–máx)',
+    ragBytesEnv: 'Rango de entorno de bytes RAG (MiB)',
+    osvBytes: 'Límite de respuesta OSV (MiB)',
+    osvTimeout: 'Tiempo de espera OSV (ms)',
+    osvAdvisories: 'Avisos por paquete, máx.',
+    rootTools: 'Herramientas con raíces adicionales',
+    evalTasks: 'Tareas de evaluación + pruebas de denegación',
+    evalGate: 'Aceptación: tareas / denegaciones',
+    workspaceStates: 'Estados de diagnóstico del área de trabajo',
+    approvalFields: 'Campos de approval.expired',
+    webProviders: 'Proveedores de búsqueda web',
+    docsCache: 'TTL de caché de documentación (min)',
+    dbKinds: 'Tipos de destino de base de datos de solo lectura',
+    symbolLanguages: 'Lenguajes del esqueleto de símbolos',
+  },
+  statsNote: (version) =>
+    `Leído del código del servidor, el esquema y evaluations/v1 en v${version} por scripts/new-features-data.mjs. No se añadió ninguna herramienta ni se cambió ningún umbral.`,
+  sourceLabel: 'Fuentes',
+}

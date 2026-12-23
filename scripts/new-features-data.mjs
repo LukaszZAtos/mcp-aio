@@ -1,0 +1,722 @@
+/*
+  R479: numbers for the #new-features section.
+
+  Reads the real source shapes and docs of the December server changes:
+    - optional SQLite FTS5 RAG sidecar and the two env caps
+    - OSV.dev advisory checks in package_verify
+    - extra workspace roots across tools and env_overview
+    - approval.expired and Slack/Discord webhook formatting
+    - full published skill tree in resources/list (R478)
+    - evaluations/v1 acceptance suite
+    - console workspace diagnostics with a full revision check
+    - web search, live docs lookup, MCP Registry discovery and 11-language
+      symbol skeleton in web_fetch / API
+    - read-only external databases in db_* (ws SQLite, PostgreSQL, MySQL, Redis)
+    - image metadata and optional local Tesseract OCR in doc_to_markdown
+    - GitHub/GitLab forge lookups and Telegram/Teams webhook formatting
+  Writes src/new-features.generated.json. With --check it fails when the
+  artifact is stale or a source shape it parses has changed.
+
+  Run from the repository root:
+    node scripts/new-features-data.mjs
+    node scripts/new-features-data.mjs --check
+*/
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+const ROOT = process.env.MCP_AIO_DIR || '.'
+const RAG_STORE = 'console/agent-env-mcp-server/src/store/rag.ts'
+const RAG_FTS = 'console/agent-env-mcp-server/src/store/rag-fts.ts'
+const PACKAGE_VERIFY = 'console/agent-env-mcp-server/src/lib/package-verify.ts'
+const WEB_TOOLS = 'console/agent-env-mcp-server/src/tools/web.ts'
+const WORKSPACE_ROOTS = 'console/agent-env-mcp-server/src/lib/workspace-roots.ts'
+const CONFIG = 'console/agent-env-mcp-server/src/config.ts'
+const ENV_TOOLS = 'console/agent-env-mcp-server/src/tools/env.ts'
+const EVENTS_EXT = 'console/agent-env-mcp-server/src/lib/events-extension.ts'
+const WEBHOOKS = 'console/agent-env-mcp-server/src/store/webhooks.ts'
+const SKILLS_EXT = 'console/agent-env-mcp-server/src/lib/skills-extension.ts'
+const SKILLS_PROOF = 'console/docs/proof/r478-skills-resources-list.md'
+const EVAL_SCORE = 'evaluations/v1/score.py'
+const EVAL_TASKS = 'evaluations/v1/tasks.tsv'
+const WORKSPACE_PROBE = 'console/src/server/workspace-probe.ts'
+const CONSOLE_SERVER = 'console/server.ts'
+const WEB_SEARCH = 'console/agent-env-mcp-server/src/lib/web-search.ts'
+const DOCS_LOOKUP = 'console/agent-env-mcp-server/src/lib/docs-lookup.ts'
+const REGISTRY_DISCOVER = 'console/agent-env-mcp-server/src/lib/registry-discover.ts'
+const FORGE_API = 'console/agent-env-mcp-server/src/lib/forge-api.ts'
+const EXTERNAL_DB = 'console/agent-env-mcp-server/src/lib/external-db.ts'
+const IMAGE_OCR = 'console/agent-env-mcp-server/src/lib/image-ocr.ts'
+const SQLITE_TOOLS = 'console/agent-env-mcp-server/src/tools/sqlite.ts'
+const HUB_STORE = 'console/agent-env-mcp-server/src/store/agent-efficiency-hub.ts'
+const TOOL_FILES = {
+  workspace: 'console/agent-env-mcp-server/src/tools/workspace.ts',
+  documents: 'console/agent-env-mcp-server/src/tools/documents.ts',
+  symbols: 'console/agent-env-mcp-server/src/tools/symbols.ts',
+  test: 'console/agent-env-mcp-server/src/tools/test.ts',
+  rag: 'console/agent-env-mcp-server/src/tools/rag.ts',
+}
+const FACTS = 'src/facts.ts'
+const PKG = 'console/package.json'
+const TARGET = 'src/new-features.generated.json'
+const CHECK = process.argv.includes('--check')
+
+function fail(message) {
+  throw new Error(`new-features-data: ${message}`)
+}
+
+const read = async (path, label) => {
+  try {
+    return await readFile(join(ROOT, path), 'utf8')
+  } catch {
+    fail(`${label} is missing: ${path}`)
+  }
+}
+
+function mustMatch(text, regex, label) {
+  const match = text.match(regex)
+  if (!match) fail(`${label}: expected pattern is missing: ${regex}`)
+  return match
+}
+
+function mustInclude(text, needle, label) {
+  if (!text.includes(needle)) fail(`${label}: expected text is missing: ${needle}`)
+}
+
+const source = Object.fromEntries(
+  await Promise.all(
+    [
+      [RAG_STORE, 'RAG store'],
+      [RAG_FTS, 'RAG FTS sidecar'],
+      [PACKAGE_VERIFY, 'package_verify'],
+      [WEB_TOOLS, 'web tools'],
+      [WORKSPACE_ROOTS, 'workspace roots'],
+      [CONFIG, 'server config'],
+      [ENV_TOOLS, 'env tools'],
+      [EVENTS_EXT, 'events extension'],
+      [WEBHOOKS, 'webhooks store'],
+      [SKILLS_EXT, 'skills extension'],
+      [SKILLS_PROOF, 'R478 proof'],
+      [EVAL_SCORE, 'eval score script'],
+      [EVAL_TASKS, 'eval tasks'],
+      [WORKSPACE_PROBE, 'workspace probe'],
+      [CONSOLE_SERVER, 'console server'],
+      [WEB_SEARCH, 'web search'],
+      [DOCS_LOOKUP, 'docs lookup'],
+      [REGISTRY_DISCOVER, 'registry discover'],
+      [FORGE_API, 'forge api'],
+      [EXTERNAL_DB, 'external db'],
+      [IMAGE_OCR, 'image ocr'],
+      [SQLITE_TOOLS, 'sqlite tools'],
+      [HUB_STORE, 'efficiency hub store'],
+      [FACTS, 'facts file'],
+      [PKG, 'console package'],
+      ...Object.values(TOOL_FILES).map((path) => [path, `tool source ${path}`]),
+    ].map(async ([path, label]) => [path, await read(path, label)]),
+  ),
+)
+
+/* ------------------------------------------------------- facts and version */
+
+let pkgVersion
+try {
+  pkgVersion = JSON.parse(source[PKG]).version
+} catch {
+  fail(`${PKG}: cannot parse JSON`)
+}
+const factsStart = source[FACTS].indexOf('export const FACTS')
+const factsEnd = source[FACTS].indexOf('} as const', factsStart)
+if (factsStart < 0 || factsEnd < 0) fail(`${FACTS}: FACTS object is missing`)
+const factsBlock = source[FACTS].slice(factsStart, factsEnd)
+const factVersion = mustMatch(factsBlock, /version:\s*'([^']+)'/, FACTS)[1]
+const factCount = (name) => Number(mustMatch(factsBlock, new RegExp(`${name}:\\s*(\\d+)`), FACTS)[1])
+const claims = {
+  version: factVersion,
+  tools: factCount('tools'),
+  groups: factCount('groups'),
+  hosts: factCount('hosts'),
+  suites: factCount('suites'),
+  profiles: factCount('profiles'),
+}
+if (factVersion !== pkgVersion) fail(`${PKG}: version ${pkgVersion} drifted from ${FACTS} version ${factVersion}`)
+
+/* ------------------------------------------------------------ RAG sidecar */
+
+const ragStore = source[RAG_STORE]
+const ragFts = source[RAG_FTS]
+const sidecarSuffix = mustMatch(ragStore, /new RagFtsSidecar\(`\$\{filePath\}([^`]+)`\)/, RAG_STORE)[1]
+if (sidecarSuffix !== '.fts.sqlite') fail(`${RAG_STORE}: FTS sidecar suffix is ${sidecarSuffix}, expected .fts.sqlite`)
+mustInclude(ragFts, "import { DatabaseSync } from 'node:sqlite'", RAG_FTS)
+const tokenizer = mustMatch(ragFts, /tokenize='([^']+)'/, RAG_FTS)[1]
+if (tokenizer !== 'unicode61 remove_diacritics 2') fail(`${RAG_FTS}: tokenizer is ${tokenizer}, expected unicode61 remove_diacritics 2`)
+mustInclude(ragFts, 'the JSON lexical index remains the authoritative source of truth', RAG_FTS)
+mustInclude(ragFts, 'signature', RAG_FTS)
+const ftsMaxTerms = Number(mustMatch(ragFts, /buildFtsMatchQuery\(terms: readonly string\[\], maxTerms = (\d+)\)/, RAG_FTS)[1])
+const ftsCandidateDefault = Number(mustMatch(ragFts, /queryCandidateIds\([\s\S]*?limit = (\d+)/, RAG_FTS)[1])
+const ftsCandidateCap = Number(mustMatch(ragFts, /Math\.min\(Math\.max\(1, Math\.floor\(limit\)\), (\d+)\)/, RAG_FTS)[1])
+const bm25Weights = [...mustMatch(ragFts, /bm25\(rag_fts, ([\d., ]+)\)/, RAG_FTS)[1].matchAll(/([\d.]+)/g)].map((m) => Number(m[1]))
+if (bm25Weights.length !== 5) fail(`${RAG_FTS}: expected five BM25 column weights, found ${bm25Weights.length}`)
+const signatureHex = Number(mustMatch(ragFts, /digest\('hex'\)\.slice\(0, (\d+)\)/, RAG_FTS)[1])
+const chunksEnvMin = Number(mustMatch(ragStore, /Math\.min\(([\d_]+), Math\.max\(([\d_]+), envMaxChunks\)\)/, RAG_STORE)[2].replace(/_/g, ''))
+const chunksEnvMax = Number(mustMatch(ragStore, /Math\.min\(([\d_]+), Math\.max\(([\d_]+), envMaxChunks\)\)/, RAG_STORE)[1].replace(/_/g, ''))
+const bytesBound = mustMatch(ragStore, /Math\.min\(([^()]+), Math\.max\(([^()]+), envMaxBytes\)\)/, RAG_STORE)
+const factorProduct = (expr) => expr.replace(/_/g, '').split('*').map((part) => Number(part.trim())).reduce((a, n) => a * n, 1)
+const bytesEnvMaxMiB = factorProduct(bytesBound[1]) / (1024 * 1024)
+const bytesEnvMinMiB = factorProduct(bytesBound[2]) / (1024 * 1024)
+mustInclude(ragStore, 'AGENT_ENV_RAG_MAX_CHUNKS', RAG_STORE)
+mustInclude(ragStore, 'AGENT_ENV_RAG_MAX_BYTES', RAG_STORE)
+const defaultChunks = Number(mustMatch(ragStore, /export const RAG_INDEX_MAX_CHUNKS = (\d+)/, RAG_STORE)[1])
+const defaultBytesMatch = mustMatch(ragStore, /export const RAG_INDEX_MAX_BYTES = (\d+) \* 1024 \* 1024/, RAG_STORE)
+const defaultBytesMiB = Number(defaultBytesMatch[1])
+if (chunksEnvMin !== 100 || chunksEnvMax !== 100_000) fail(`${RAG_STORE}: RAG chunk env bounds drifted`)
+if (bytesEnvMinMiB !== 1 || bytesEnvMaxMiB !== 256) fail(`${RAG_STORE}: RAG bytes env bounds drifted`)
+
+const rag = {
+  sidecarSuffix,
+  sqliteModule: 'node:sqlite',
+  tokenizer,
+  signatureHex,
+  maxTerms: ftsMaxTerms,
+  candidateDefault: ftsCandidateDefault,
+  candidateCap: ftsCandidateCap,
+  bm25: { title: bm25Weights[2], source: bm25Weights[3], text: bm25Weights[4] },
+  env: { chunks: 'AGENT_ENV_RAG_MAX_CHUNKS', bytes: 'AGENT_ENV_RAG_MAX_BYTES' },
+  chunksEnvMin,
+  chunksEnvMax,
+  bytesEnvMinMiB,
+  bytesEnvMaxMiB,
+  defaults: { chunks: defaultChunks, bytesMiB: defaultBytesMiB },
+  fallback: 'JSON lexical index stays authoritative',
+  rebuild: 'signature based, automatic',
+  toolsListChanged: false,
+}
+
+/* --------------------------------------------------------------------- OSV */
+
+const pkgVerify = source[PACKAGE_VERIFY]
+const osvUrl = mustMatch(pkgVerify, /export const OSV_API_URL = '([^']+)'/, PACKAGE_VERIFY)[1]
+const osvBytesMatch = mustMatch(pkgVerify, /const MAX_OSV_BYTES = (\d+) \* 1024 \* 1024/, PACKAGE_VERIFY)
+const osvCapMiB = Number(osvBytesMatch[1])
+const osvMaxAdvisories = Number(mustMatch(pkgVerify, /const MAX_OSV_ADVISORIES = (\d+)/, PACKAGE_VERIFY)[1])
+const osvTimeout = mustMatch(pkgVerify, /options\.osvTimeoutMs \?\? ([\d_]+)/, PACKAGE_VERIFY)[1].replace(/_/g, '')
+const osvTimeoutMin = Number(mustMatch(pkgVerify, /Math\.max\((\d+), Math\.min\(10_000, options\.osvTimeoutMs/, PACKAGE_VERIFY)[1])
+const osvTimeoutMax = Number(mustMatch(pkgVerify, /Math\.max\(\d+, Math\.min\(([\d_]+), options\.osvTimeoutMs/, PACKAGE_VERIFY)[1].replace(/_/g, ''))
+const advisoryStatuses = [...mustMatch(pkgVerify, /export type AdvisoryStatus = ([^\n]+)/, PACKAGE_VERIFY)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+mustInclude(pkgVerify, 'fetchGuarded', PACKAGE_VERIFY)
+mustInclude(source[WEB_TOOLS], "AGENT_ENV_PACKAGE_VERIFY_OSV !== '0'", WEB_TOOLS)
+const osvSummaryChars = Number(mustMatch(pkgVerify, /rawSummary\.length > (\d+)/, PACKAGE_VERIFY)[1])
+const osvWarningIds = Number(mustMatch(pkgVerify, /advisories\.slice\(0, (\d+)\)\.map\(\(item\) => item\.id\)/, PACKAGE_VERIFY)[1])
+const osvAliasCap = Number(mustMatch(pkgVerify, /a !== null\).slice\(0, ([0-9]+)\)/, PACKAGE_VERIFY)[1])
+if (osvCapMiB !== 2) fail(`${PACKAGE_VERIFY}: OSV response cap is ${osvCapMiB} MiB, expected 2`)
+if (osvMaxAdvisories !== 10) fail(`${PACKAGE_VERIFY}: OSV advisory cap is ${osvMaxAdvisories}, expected 10`)
+if (osvTimeout !== '3_000' && osvTimeout !== '3000') fail(`${PACKAGE_VERIFY}: OSV timeout is ${osvTimeout}, expected 3000`)
+
+const osv = {
+  url: osvUrl,
+  keyless: true,
+  ssrfPinned: true,
+  maxBytesMiB: osvCapMiB,
+  timeoutMs: Number(osvTimeout),
+  timeoutMinMs: osvTimeoutMin,
+  timeoutMaxMs: osvTimeoutMax,
+  maxAdvisories: osvMaxAdvisories,
+  summaryChars: osvSummaryChars,
+  warningIds: osvWarningIds,
+  aliasCap: osvAliasCap,
+  statuses: advisoryStatuses,
+  env: 'AGENT_ENV_PACKAGE_VERIFY_OSV',
+  disableValue: '0',
+  toolsListChanged: false,
+}
+
+/* ---------------------------------------------------------- workspace roots */
+
+const rootsSource = source[WORKSPACE_ROOTS]
+mustInclude(rootsSource, "if (scope === 'sandbox') return [config.sandboxDir]", WORKSPACE_ROOTS)
+mustInclude(rootsSource, 'config.extraWorkspaceRoots', WORKSPACE_ROOTS)
+mustInclude(rootsSource, 'clientRoots?.()', WORKSPACE_ROOTS)
+mustInclude(source[CONFIG], 'AGENT_ENV_EXTRA_ROOTS', CONFIG)
+mustInclude(source[CONFIG], 'AGENT_ENV_ALLOWED_WORKSPACES', CONFIG)
+mustInclude(source[ENV_TOOLS], 'extraWorkspaceRoots: config.extraWorkspaceRoots ?? []', ENV_TOOLS)
+const rootTools = []
+const fileToolNames = {}
+for (const [key, path] of Object.entries(TOOL_FILES)) {
+  const text = source[path]
+  fileToolNames[key] = []
+  for (const part of text.split(/(?=server\.registerTool\()/).slice(1)) {
+    const nameMatch = part.match(/server\.registerTool\(\s*'([^']+)'/)
+    if (!nameMatch) continue
+    const name = nameMatch[1]
+    fileToolNames[key].push(name)
+    const usesRoots =
+      key === 'workspace' || key === 'documents' || key === 'symbols'
+        ? part.includes('resolveWorkspaceTarget(')
+        : key === 'test'
+          ? part.includes('requireDirectory(') && part.includes('clientRoots')
+          : part.includes('extraRoots')
+    if (usesRoots) rootTools.push(name)
+  }
+}
+if (rootTools.length < 10) fail(`expected at least ten tools using workspace roots, found ${rootTools.length}`)
+for (const required of ['fs_read', 'fs_write', 'doc_to_markdown', 'archive_read', 'symbol_search', 'symbol_trace', 'code_impact', 'test_detect', 'test_run', 'test_rerun_failed', 'rag_index_workspace']) {
+  if (!rootTools.includes(required)) fail(`${WORKSPACE_ROOTS}: expected ${required} to resolve through workspace roots`)
+}
+
+const roots = {
+  env: ['AGENT_ENV_EXTRA_ROOTS', 'AGENT_ENV_ALLOWED_WORKSPACES'],
+  separator: 'comma or path delimiter',
+  clientRoots: 'roots/list',
+  sandbox: 'sandboxDir only',
+  envOverviewKey: 'roots.extraWorkspaceRoots',
+  toolCount: rootTools.length,
+  tools: rootTools,
+  traversalBlocked: true,
+}
+
+/* ------------------------------------------------------ events and webhooks */
+
+const eventsExt = source[EVENTS_EXT]
+const expiredStart = eventsExt.indexOf("name: 'approval.expired'")
+if (expiredStart < 0) fail(`${EVENTS_EXT}: approval.expired is missing`)
+const expiredBlock = eventsExt.slice(expiredStart, eventsExt.indexOf("name: 'budget.warning'", expiredStart))
+const expiredProps = mustMatch(expiredBlock, /payloadSchema:\s*\{\s*type:\s*'object',\s*properties:\s*\{([\s\S]*?)\n\s*\},\s*\n\s*required:/, EVENTS_EXT)[1]
+const expiredFields = [...expiredProps.matchAll(/^\s+([a-zA-Z]+):/gm)].map((m) => m[1])
+const expiredStatus = mustMatch(expiredBlock, /status:\s*\{\s*type:\s*'string',\s*enum:\s*\['([^']+)'\]/, EVENTS_EXT)[1]
+if (expiredFields.join(',') !== 'approvalId,tool,status,expiresAt') fail(`${EVENTS_EXT}: approval.expired fields changed: ${expiredFields.join(',')}`)
+if (expiredStatus !== 'expired') fail(`${EVENTS_EXT}: approval.expired status is ${expiredStatus}`)
+const webhooks = source[WEBHOOKS]
+const slackHost = mustMatch(webhooks, /host === '([^']+)'\)\s*\{\s*\n\s*return JSON\.stringify\(\{\s*\n\s*text: `\[MCP-AIO\] \$\{event\.name\}: \$\{event\.description\}`\.slice\(0, (\d+)\)/, WEBHOOKS)
+const discordBlock = mustMatch(webhooks, /\(host === '([^']+)' \|\| host === '([^']+)'\) && parsed\.pathname\.startsWith\('([^']+)'\)[\s\S]*?content: `\[MCP-AIO\] \*\*\$\{event\.name\}\*\*: \$\{event\.description\}`\.slice\(0, (\d+)\)/, WEBHOOKS)
+mustInclude(webhooks, 'return JSON.stringify(payload)', WEBHOOKS)
+const telegramBlock = mustMatch(
+  webhooks,
+  /host === 'api\.telegram\.org' && \/\^\\\/bot\[\^\/\]\+\\\/sendMessage\$\/i\.test\(parsed\.pathname\)\)\s*\{\s*const chatId = parsed\.searchParams\.get\('([^']+)'\)[^\n]*\n\s*return JSON\.stringify\(\{\s*chat_id: chatId,\s*text: `\[MCP-AIO\] \$\{event\.name\}: \$\{event\.description\}`\.slice\(0, (\d+)\),\s*disable_web_page_preview: true,/,
+  WEBHOOKS,
+)
+const teamsBlock = mustMatch(
+  webhooks,
+  /host\.endsWith\('([^']+)'\) \|\| host\.endsWith\('([^']+)'\)\) \{\s*return JSON\.stringify\(\{\s*'@type': '([^']+)',[\s\S]*?text: event\.description\.slice\(0, (\d+)\),/,
+  WEBHOOKS,
+)
+
+const events = {
+  expired: {
+    name: 'approval.expired',
+    fields: expiredFields,
+    status: expiredStatus,
+    trigger: 'pending out-of-band approval expires without a decision',
+    metadataOnly: true,
+  },
+  webhook: {
+    genericPayloadUnchanged: true,
+    slack: { host: slackHost[1], key: 'text', maxChars: Number(slackHost[2]) },
+    discord: {
+      hosts: [discordBlock[1], discordBlock[2]],
+      pathPrefix: discordBlock[3],
+      key: 'content',
+      maxChars: Number(discordBlock[4]),
+    },
+    telegram: {
+      host: 'api.telegram.org',
+      pathPattern: '/bot<token>/sendMessage',
+      chatIdParam: telegramBlock[1],
+      maxChars: Number(telegramBlock[2]),
+      disablePreview: true,
+    },
+    teams: {
+      suffixes: [teamsBlock[1], teamsBlock[2]],
+      cardType: teamsBlock[3],
+      maxChars: Number(teamsBlock[4]),
+    },
+  },
+}
+
+/* ---------------------------------------------------------------- skills */
+
+const skillsProof = source[SKILLS_PROOF]
+mustInclude(source[SKILLS_EXT], "export const SKILLS_BASE_URI = 'skill://mcp-aio/'", SKILLS_EXT)
+mustInclude(skillsProof, 'mimeType: "inode/directory"', SKILLS_PROOF)
+const skillsMaxFiles = Number(mustMatch(source[SKILLS_EXT], /const MAX_FILES = (\d+)/, SKILLS_EXT)[1])
+const skillsMaxTotalMiB = Number(mustMatch(source[SKILLS_EXT], /const MAX_SKILL_TOTAL_BYTES = (\d+) \* 1024 \* 1024/, SKILLS_EXT)[1])
+const skillsMaxFileKiB = Number(mustMatch(source[SKILLS_EXT], /const MAX_SKILL_FILE_BYTES = (\d+) \* 1024/, SKILLS_EXT)[1])
+mustInclude(skillsProof, 'Build the list from published manifests only', SKILLS_PROOF)
+
+const skills = {
+  baseUri: 'skill://mcp-aio/',
+  namespaceRoot: 'skill://mcp-aio',
+  directoryMime: 'inode/directory',
+  publishedOnly: true,
+  directoryRead: 'resources/directory/read',
+  maxFiles: skillsMaxFiles,
+  maxTotalMiB: skillsMaxTotalMiB,
+  maxFileKiB: skillsMaxFileKiB,
+  toolsListChanged: false,
+}
+
+/* ----------------------------------------------------------------- evals */
+
+const evalScore = source[EVAL_SCORE]
+const evalRows = source[EVAL_TASKS]
+  .trim()
+  .split('\n')
+  .slice(1)
+  .map((line) => line.split('\t'))
+if (evalRows.some((row) => row.length !== 5)) fail(`${EVAL_TASKS}: every task row needs five columns`)
+const evalGroups = [...mustMatch(evalScore, /GROUPS = \(([^)]+)\)/, EVAL_SCORE)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
+const evalClients = [...mustMatch(evalScore, /CLIENTS = \(([^)]+)\)/, EVAL_SCORE)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
+const evalStatuses = [...mustMatch(evalScore, /row\["status"\] not in \(([^)]+)\)/, EVAL_SCORE)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
+const evalPermissions = [...mustMatch(evalScore, /row\["allowed"\] not in \(([^)]+)\)/, EVAL_SCORE)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
+const evalTotal = Number(mustMatch(evalScore, /total=(\d+), unrun=/, EVAL_SCORE)[1])
+const evalPassGate = Number(mustMatch(evalScore, /n >= (\d+) and denials ==/, EVAL_SCORE)[1])
+const evalDenialGate = Number(mustMatch(evalScore, /denials == (\d+) and not incidents/, EVAL_SCORE)[1])
+const evalPerGroup = {}
+for (const group of evalGroups) {
+  const rows = evalRows.filter((row) => row[0].startsWith(group))
+  evalPerGroup[group] = {
+    pl: rows.filter((row) => row[1] === 'pl').length,
+    en: rows.filter((row) => row[1] === 'en').length,
+  }
+}
+for (const group of evalGroups) {
+  if (evalPerGroup[group].pl !== 5 || evalPerGroup[group].en !== 5) fail(`${EVAL_TASKS}: group ${group} is not 5 PL + 5 EN`)
+}
+const denialRows = evalRows.filter((row) => row[0].startsWith('deny'))
+if (denialRows.length !== evalDenialGate) fail(`${EVAL_TASKS}: expected ${evalDenialGate} denial rows, found ${denialRows.length}`)
+if (evalRows.length !== evalTotal + denialRows.length) fail(`${EVAL_TASKS}: ${evalRows.length} rows do not match ${evalTotal} tasks plus ${denialRows.length} denials`)
+if (evalClients.join(',') !== 'claude,codex') fail(`${EVAL_SCORE}: expected two clients claude and codex`)
+
+const evals = {
+  path: 'evaluations/v1',
+  scoreScript: 'evaluations/v1/score.py',
+  tasksFile: 'evaluations/v1/tasks.tsv',
+  clients: evalClients,
+  statuses: evalStatuses,
+  permissions: evalPermissions,
+  categories: evalGroups,
+  perGroup: evalPerGroup,
+  tasks: evalRows.length - denialRows.length,
+  denials: denialRows.length,
+  rows: evalRows.length,
+  languages: ['pl', 'en'],
+  passGate: evalPassGate,
+  denialGate: evalDenialGate,
+  incidentBlocks: true,
+  evidenceFilePerPass: true,
+}
+
+/* --------------------------------------------------------------- console */
+
+const probe = source[WORKSPACE_PROBE]
+const probeStateOrder = ['empty', 'unreadable', 'noRepo', 'noHead', 'gitError', 'detected', 'match', 'mismatch']
+const states = probeStateOrder.filter((state) => {
+  if (!probe.includes(`'${state}'`)) fail(`${WORKSPACE_PROBE}: state ${state} is missing`)
+  return true
+})
+const revisionHex = Number(mustMatch(probe, /\/\^\[a-f0-9\]\{(\d+)\}\$\//, WORKSPACE_PROBE)[1])
+consoleStatesChecks(probe, states)
+function consoleStatesChecks(text, list) {
+  for (const state of probeStateOrder) {
+    if (!list.includes(state)) fail(`${WORKSPACE_PROBE}: state ${state} is missing`)
+  }
+  mustInclude(text, 'No paths, filenames or Git errors', WORKSPACE_PROBE)
+}
+mustInclude(source[CONSOLE_SERVER], "app.get('/api/workspace/diagnostics', requireScope('memory:read')", CONSOLE_SERVER)
+mustInclude(source[CONSOLE_SERVER], "error: 'invalid-revision'", CONSOLE_SERVER)
+const consoleInfo = {
+  endpoint: '/api/workspace/diagnostics',
+  scope: 'memory:read',
+  invalidRevisionStatus: 400,
+  invalidRevisionError: 'invalid-revision',
+  revisionHex,
+  states,
+  returnsAttempt: true,
+  hidesPathsAndGitErrors: true,
+}
+
+/* ----------------------------------------------------------------- assemble */
+
+/* ------------------------------------ web search, docs, registry and symbols */
+
+const webSearchSrc = source[WEB_SEARCH]
+const webToolsSrc = source[WEB_TOOLS]
+for (const scheme of ['search:', 'docs:', 'mcp-registry:', '(gh|github|gitlab):']) {
+  mustInclude(webToolsSrc, scheme, WEB_TOOLS)
+}
+const searchProviders = [...mustMatch(webSearchSrc, /export type WebSearchProvider = ([^\n]+)/, WEB_SEARCH)[1].matchAll(/'([^']+)'/g)]
+  .map((m) => m[1])
+  .filter((provider) => provider !== 'auto')
+const searchMaxMiB = Number(mustMatch(webSearchSrc, /const MAX_SEARCH_BYTES = (\d+) \* 1024 \* 1024/, WEB_SEARCH)[1])
+const searchLimitMatch = mustMatch(webSearchSrc, /Math\.min\(Math\.max\(Math\.floor\(input\.limit \?\? (\d+)\), (\d+)\), (\d+)\)/, WEB_SEARCH)
+const searchTileLimit = Number(mustMatch(webToolsSrc, /runWebSearch\(\s*\{\s*query,\s*provider,\s*limit: (\d+)\s*\}/, WEB_TOOLS)[1])
+const searchCaps = mustMatch(webSearchSrc, /title: title\.slice\(0, (\d+)\), url: url\.slice\(0, (\d+)\), snippet: snippet\.slice\(0, (\d+)\)/, WEB_SEARCH)
+mustInclude(webSearchSrc, "selected = 'ddg'", WEB_SEARCH)
+mustInclude(webSearchSrc, 'fetchGuarded', WEB_SEARCH)
+const searchEnv = ['AGENT_ENV_SEARXNG_URL', 'BRAVE_API_KEY', 'TAVILY_API_KEY', 'EXA_API_KEY']
+for (const name of searchEnv) mustInclude(webSearchSrc, name, WEB_SEARCH)
+if (searchProviders.join(',') !== 'searxng,brave,tavily,exa,ddg') fail(`${WEB_SEARCH}: provider list changed: ${searchProviders.join(',')}`)
+
+const docsSrc = source[DOCS_LOOKUP]
+const docsCacheMin = Number(mustMatch(docsSrc, /const DEFAULT_CACHE_TTL_MS = (\d+) \* 60_000/, DOCS_LOOKUP)[1])
+const docsMaxMiB = Number(mustMatch(docsSrc, /const MAX_DOC_BYTES = (\d+) \* 1024 \* 1024/, DOCS_LOOKUP)[1])
+const docsLimitMatch = mustMatch(docsSrc, /Math\.min\(Math\.max\(Math\.floor\(input\.maxChars \?\? ([\d_]+)\), (\d+)\), ([\d_]+)\)/, DOCS_LOOKUP)
+const docsEcosystems = [...mustMatch(docsSrc, /export type DocsEcosystem = ([^\n]+)/, DOCS_LOOKUP)[1].matchAll(/'([^']+)'/g)]
+  .map((m) => m[1])
+  .filter((eco) => eco !== 'auto')
+for (const needle of ['llms.txt', 'llms-full.txt', 'unpkg.com', 'registry.npmjs.org', 'pypi.org/pypi/', 'crates.io/api/v1/crates/']) {
+  mustInclude(docsSrc, needle, DOCS_LOOKUP)
+}
+mustInclude(docsSrc, 'registry.npmjs.org/${encoded}/latest', DOCS_LOOKUP)
+const docsHeadingDepth = Number(mustMatch(docsSrc, /const headingMatch = \/\^\(#\{1,(\d+)\}\)/, DOCS_LOOKUP)[1])
+if (docsCacheMin !== 10 || docsMaxMiB !== 5) fail(`${DOCS_LOOKUP}: cache or byte cap drifted`)
+
+const registrySrc = source[REGISTRY_DISCOVER]
+const registryBase = mustMatch(registrySrc, /const DEFAULT_REGISTRY = '([^']+)'/, REGISTRY_DISCOVER)[1]
+const registryMaxMiB = Number(mustMatch(registrySrc, /const MAX_REGISTRY_BYTES = (\d+) \* 1024 \* 1024/, REGISTRY_DISCOVER)[1])
+const registryLimitMatch = mustMatch(registrySrc, /Math\.min\(Math\.max\(Math\.floor\(input\.limit \?\? (\d+)\), (\d+)\), (\d+)\)/, REGISTRY_DISCOVER)
+const registryToolLimit = Number(mustMatch(webToolsSrc, /discoverMcpRegistryServers\(\s*\{\s*query,\s*limit: (\d+)\s*\}/, WEB_TOOLS)[1])
+const registryEntryCaps = mustMatch(registrySrc, /\.slice\(0, (\d+)\)\s*\n\s*const pkgsRaw[\s\S]*?\.slice\(0, (\d+)\)\s*\n\s*servers\.push/, REGISTRY_DISCOVER)
+mustInclude(registrySrc, "new URL('/v0.1/servers', registry)", REGISTRY_DISCOVER)
+mustInclude(registrySrc, 'suggestedBridgeAddArgs', REGISTRY_DISCOVER)
+mustInclude(registrySrc, 'installing or registering anything automatically', REGISTRY_DISCOVER)
+
+const hubSrc = source[HUB_STORE]
+const hubComment = mustMatch(hubSrc, /\/\/ Extra language support: ([^\n]+)/, HUB_STORE)[1]
+const extraLanguages = hubComment.split(',').map((item) => item.trim()).filter(Boolean)
+for (const ext of ['.py', '.go', '.rs', '.java', '.cs', '.rb', '.php', '.sh', '.sql']) {
+  mustInclude(hubSrc, `ext === '${ext}'`, HUB_STORE)
+}
+if (extraLanguages.length !== 9) fail(`${HUB_STORE}: expected nine extra languages, found ${extraLanguages.length}`)
+const symbolLanguages = ['TypeScript', 'JavaScript', ...extraLanguages]
+
+const web = {
+  search: {
+    providers: searchProviders,
+    autoOrder: searchProviders,
+    keylessFallback: 'ddg',
+    env: searchEnv,
+    limit: {
+      default: Number(searchLimitMatch[1]),
+      min: Number(searchLimitMatch[2]),
+      max: Number(searchLimitMatch[3]),
+      tool: searchTileLimit,
+    },
+    maxBytesMiB: searchMaxMiB,
+    caps: { title: Number(searchCaps[1]), url: Number(searchCaps[2]), snippet: Number(searchCaps[3]) },
+    ssrfPinned: true,
+    scheme: 'search:',
+  },
+  docs: {
+    ecosystems: docsEcosystems,
+    cacheMinutes: docsCacheMin,
+    maxBytesMiB: docsMaxMiB,
+    maxChars: {
+      default: Number(docsLimitMatch[1].replace(/_/g, '')),
+      min: Number(docsLimitMatch[2]),
+      max: Number(docsLimitMatch[3].replace(/_/g, '')),
+    },
+    llmsFiles: ['llms.txt', 'llms-full.txt'],
+    unpkgFallback: true,
+    headingDepth: docsHeadingDepth,
+    scheme: 'docs:',
+  },
+  registry: {
+    baseUrl: registryBase,
+    path: '/v0.1/servers',
+    maxBytesMiB: registryMaxMiB,
+    limit: {
+      default: Number(registryLimitMatch[1]),
+      min: Number(registryLimitMatch[2]),
+      max: Number(registryLimitMatch[3]),
+      tool: registryToolLimit,
+    },
+    maxRemotes: Number(registryEntryCaps[1]),
+    maxPackages: Number(registryEntryCaps[2]),
+    suggestsBridgeAdd: true,
+    autoInstalls: false,
+    scheme: 'mcp-registry:',
+  },
+  symbolSkeleton: {
+    languages: symbolLanguages,
+    count: symbolLanguages.length,
+    tool: 'agent_efficiency_symbol_skeleton',
+  },
+  consoleEndpoints: ['/api/web/search', '/api/docs/lookup', '/api/mcp-bridge/discover', '/api/git/forge'],
+  toolsListChanged: false,
+}
+for (const endpoint of web.consoleEndpoints) {
+  mustInclude(source[CONSOLE_SERVER], `app.get('${endpoint}', requireScope('traces:read')`, CONSOLE_SERVER)
+}
+
+/* ------------------------------------------- external databases and images */
+
+const extDbSrc = source[EXTERNAL_DB]
+const redisCommands = [...mustMatch(extDbSrc, /export const REDIS_READONLY_COMMANDS = new Set\(\[([\s\S]*?)\]\)/, EXTERNAL_DB)[1].matchAll(/'([A-Z]+)'/g)].map((m) => m[1])
+const extDbMaxMiB = Number(mustMatch(extDbSrc, /const MAX_OUTPUT_BYTES = (\d+) \* 1024 \* 1024/, EXTERNAL_DB)[1])
+const extDbTimeoutMs = Number(mustMatch(extDbSrc, /const QUERY_TIMEOUT_MS = ([\d_]+)/, EXTERNAL_DB)[1].replace(/_/g, ''))
+for (const needle of [
+  'AGENT_ENV_DB_PROFILES',
+  'DatabaseSync(target, { readOnly: true })',
+  'resolveWorkspaceTarget(',
+  'SET default_transaction_read_only = on;',
+  'SET SESSION TRANSACTION READ ONLY;',
+  'PGPASSWORD',
+  'MYSQL_PWD',
+  'db_pg_',
+  'db_mysql_',
+  'db_redis_',
+]) {
+  mustInclude(extDbSrc, needle, EXTERNAL_DB)
+}
+const sqliteSrc = source[SQLITE_TOOLS]
+for (const needle of ["'db_list'", "'db_schema'", "'db_query'", "'db_execute'", 'externalProfiles', 'strictly read-only']) {
+  mustInclude(sqliteSrc, needle, SQLITE_TOOLS)
+}
+
+const db = {
+  prefixes: ['ws:', 'pg:', 'mysql:', 'redis:'],
+  kinds: 4,
+  profilesEnv: 'AGENT_ENV_DB_PROFILES',
+  secrets: ['db_pg_<name>', 'db_mysql_<name>', 'db_redis_<name>'],
+  redisReadOnlyCommands: redisCommands.length,
+  maxOutputMiB: extDbMaxMiB,
+  timeoutMs: extDbTimeoutMs,
+  readOnly: true,
+  workspaceSqliteReadOnly: true,
+  postgresReadOnlyTransaction: true,
+  mysqlReadOnlySession: true,
+  externalProfilesInList: true,
+  dbExecuteRefused: true,
+  tools: ['db_list', 'db_schema', 'db_query'],
+  toolsListChanged: false,
+}
+
+const ocrSrc = source[IMAGE_OCR]
+const imageExtensions = [...mustMatch(ocrSrc, /const IMAGE_EXTENSIONS = new Set\(\[([^\]]+)\]\)/, IMAGE_OCR)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+const ocrTimeoutMs = Number(mustMatch(ocrSrc, /shell: false,\s*\n\s*timeout: ([\d_]+),/, IMAGE_OCR)[1].replace(/_/g, ''))
+const ocrBufferMiB = Number(mustMatch(ocrSrc, /maxBuffer: (\d+) \* 1024 \* 1024/, IMAGE_OCR)[1])
+const ocrCharsMatch = mustMatch(ocrSrc, /const maxChars = Math\.min\(Math\.max\(Math\.floor\(options\?\.maxChars \?\? ([\d_]+)\), (\d+)\), ([\d_]+)\)/, IMAGE_OCR)
+for (const needle of ['AGENT_ENV_TESSERACT_BIN', 'tesseract', "code === 'ENOENT'", 'returning image metadata only']) {
+  mustInclude(ocrSrc, needle, IMAGE_OCR)
+}
+const docsToolSrc = source[TOOL_FILES.documents]
+for (const needle of ['convertImageToMarkdown', 'isSupportedImagePath(args.path)', 'doc_to_markdown']) {
+  mustInclude(docsToolSrc, needle, TOOL_FILES.documents)
+}
+const ocr = {
+  formats: ['PNG', 'JPEG', 'GIF', 'BMP', 'WebP', 'TIFF'],
+  extensions: imageExtensions,
+  ocrBinary: 'tesseract',
+  env: 'AGENT_ENV_TESSERACT_BIN',
+  timeoutMs: ocrTimeoutMs,
+  shell: false,
+  maxBufferMiB: ocrBufferMiB,
+  maxChars: {
+    default: Number(ocrCharsMatch[1].replace(/_/g, '')),
+    min: Number(ocrCharsMatch[2]),
+    max: Number(ocrCharsMatch[3].replace(/_/g, '')),
+  },
+  optionalOcr: true,
+  fallback: 'metadata plus warning',
+  tool: 'doc_to_markdown',
+  toolsListChanged: false,
+}
+
+/* --------------------------------------------------------------- forge API */
+
+const forgeSrc = source[FORGE_API]
+const forgeMaxMiB = Number(mustMatch(forgeSrc, /const MAX_FORGE_BYTES = (\d+) \* 1024 \* 1024/, FORGE_API)[1])
+const forgeResourceLists = [...forgeSrc.matchAll(/if \(!\[([^\]]+)\]\.includes\(resource\)\) return null/g)].map((m) =>
+  [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]),
+)
+if (forgeResourceLists.length !== 2) fail(`${FORGE_API}: expected two resource lists, found ${forgeResourceLists.length}`)
+const gitlabPerPage = {
+  issues: Number(mustMatch(forgeSrc, /'issues\?state=opened&per_page=(\d+)'/, FORGE_API)[1]),
+  mrs: Number(mustMatch(forgeSrc, /'merge_requests\?state=opened&per_page=(\d+)'/, FORGE_API)[1]),
+  pipelines: Number(mustMatch(forgeSrc, /'pipelines\?per_page=(\d+)'/, FORGE_API)[1]),
+  releases: Number(mustMatch(forgeSrc, /'releases\?per_page=(\d+)'/, FORGE_API)[1]),
+}
+for (const needle of ['(gh|github|gitlab):', 'GITHUB_TOKEN', 'GH_TOKEN', 'GITLAB_TOKEN', 'GL_TOKEN', 'https://api.github.com/repos/', 'https://gitlab.com/api/v4/projects/', 'fetchGuarded', 'github_token', 'gitlab_token']) {
+  mustInclude(forgeSrc, needle, FORGE_API)
+}
+const forge = {
+  schemes: ['gh:', 'github:', 'gitlab:'],
+  forges: ['github', 'gitlab'],
+  githubResources: forgeResourceLists[0],
+  gitlabResources: forgeResourceLists[1],
+  githubTokenEnv: ['GITHUB_TOKEN', 'GH_TOKEN'],
+  gitlabTokenEnv: ['GITLAB_TOKEN', 'GL_TOKEN'],
+  keylessPublic: true,
+  maxBytesMiB: forgeMaxMiB,
+  githubPerPage: {
+    issues: Number(mustMatch(forgeSrc, /\$\{spec\.resource\}\?state=open&per_page=(\d+)/, FORGE_API)[1]),
+    runs: Number(mustMatch(forgeSrc, /actions\/runs\?per_page=(\d+)/, FORGE_API)[1]),
+    releases: Number(mustMatch(forgeSrc, /releases\?per_page=(\d+)/, FORGE_API)[1]),
+  },
+  gitlabPerPage,
+  consoleEndpoint: '/api/git/forge',
+  untrustedMarkers: true,
+  ssrfPinned: true,
+  toolsListChanged: false,
+}
+
+const data = {
+  generatedBy: 'scripts/new-features-data.mjs',
+  sources: {
+    ragStore: RAG_STORE,
+    ragFts: RAG_FTS,
+    packageVerify: PACKAGE_VERIFY,
+    webTools: WEB_TOOLS,
+    workspaceRoots: WORKSPACE_ROOTS,
+    config: CONFIG,
+    envTools: ENV_TOOLS,
+    eventsExtension: EVENTS_EXT,
+    webhooks: WEBHOOKS,
+    skillsExtension: SKILLS_EXT,
+    skillsProof: SKILLS_PROOF,
+    evalScore: EVAL_SCORE,
+    evalTasks: EVAL_TASKS,
+    workspaceProbe: WORKSPACE_PROBE,
+    consoleServer: CONSOLE_SERVER,
+    webSearch: WEB_SEARCH,
+    docsLookup: DOCS_LOOKUP,
+    registryDiscover: REGISTRY_DISCOVER,
+    forgeApi: FORGE_API,
+    externalDb: EXTERNAL_DB,
+    imageOcr: IMAGE_OCR,
+    sqliteTools: SQLITE_TOOLS,
+    efficiencyHub: HUB_STORE,
+    toolFiles: TOOL_FILES,
+  },
+  claims,
+  rag,
+  osv,
+  roots,
+  events,
+  skills,
+  evals,
+  console: consoleInfo,
+  web,
+  db,
+  ocr,
+  forge,
+}
+
+const body = `${JSON.stringify(data, null, 2)}\n`
+const summary = `FTS5 sidecar ${rag.sidecarSuffix} (${rag.tokenizer}), OSV ${osv.maxBytesMiB} MiB / ${osv.timeoutMs} ms / ${osv.maxAdvisories} advisories, ${roots.toolCount} multi-root tools, approval.expired + Slack/Discord/Telegram/Teams webhooks, R478 resource tree, ${evals.tasks} eval tasks + ${evals.denials} denials, ${consoleInfo.states.length} workspace states, ${web.search.providers.length} search providers, ${db.kinds} read-only DB targets, ${ocr.formats.length} image formats, ${forge.githubResources.length + forge.gitlabResources.length} forge resource kinds, ${web.symbolSkeleton.count} symbol languages, ${factVersion} / ${claims.tools} tools in ${claims.groups} groups`
+
+if (CHECK) {
+  const current = await readFile(join(ROOT, TARGET), 'utf8').catch(() => '')
+  if (current !== body) {
+    console.error(`new-features-data: ${TARGET} is stale against the December server changes.`)
+    console.error('new-features-data: run `node scripts/new-features-data.mjs` and commit the change.')
+    process.exit(1)
+  }
+  console.log(`new-features-data: ${TARGET} matches the repository (${summary})`)
+} else {
+  const current = await readFile(join(ROOT, TARGET), 'utf8').catch(() => '')
+  if (current !== body) {
+    await writeFile(join(ROOT, TARGET), body)
+    console.log(`new-features-data: wrote ${TARGET} (${summary})`)
+  } else {
+    console.log(`new-features-data: ${TARGET} already matches the repository`)
+  }
+}

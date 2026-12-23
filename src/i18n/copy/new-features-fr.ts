@@ -1,0 +1,126 @@
+import type { NewFeaturesCopy } from './new-features-en'
+
+export const newFeaturesFr: NewFeaturesCopy = {
+  eyebrow: 'Nouveau dans le serveur',
+  title: 'Recherche, espaces de travail, avis et approbations',
+  sub: (version, tools, groups) =>
+    `Les changements serveur de décembre en v${version} : un sidecar SQLite FTS5 optionnel pour RAG, les avis OSV.dev dans package_verify, des racines de workspace supplémentaires, approval.expired avec le formatage de webhooks Slack, Discord, Telegram et Teams, l’arbre complet des skills publiées dans resources/list, un ensemble d’acceptation bilingue pour les clients, une vérification du workspace dans la console, la recherche web et de documentation dans web_fetch, des bases externes en lecture seule, les métadonnées d’image avec OCR optionnel et les requêtes GitHub/GitLab. La surface reste à ${tools} outils dans ${groups} groupes.`,
+  demo: {
+    title: 'Comment le sidecar FTS5 resserre une recherche',
+    queryLabel: 'requête',
+    query: 'rag_search("backup runbook")',
+    sidecarLabel: 'sidecar',
+    sidecar: 'index.json.fts.sqlite',
+    matchLabel: 'ids de fragments candidats, classés par BM25',
+    matches: ['backup runbook_c0', 'docs/runbook_c1'],
+    caption: 'Chemin illustratif : le sidecar renvoie des ids de fragments candidats et l’index lexical JSON décide toujours du résultat et du score finaux.',
+  },
+  cards: {
+    rag: {
+      title: 'Sidecar SQLite FTS5 optionnel pour le RAG',
+      badge: 'rag',
+      body: (tokenizer, suffix, chunksMin, chunksMax, bytesMin, bytesMax, maxTerms) =>
+        `RagStore garde un sidecar FTS5 optionnel à côté de l’index lexical dans \${ragIndexFile}${suffix} avec node:sqlite intégré. Le tokenizer est ${tokenizer}, donc les lettres accentuées et simples se rejoignent. Une requête au sidecar envoie jusqu’à ${maxTerms} termes ; BM25 privilégie le titre, puis le chemin source, puis le texte, et renvoie des ids de fragments candidats. Le sidecar se reconstruit automatiquement quand la signature des fragments change et revient en silence sur l’index JSON si SQLite FTS5 ou le fichier manque ; l’index lexical JSON reste la source de vérité. De ${chunksMin} à ${chunksMax} fragments et de ${bytesMin} à ${bytesMax} MiB : ce sont les bornes de AGENT_ENV_RAG_MAX_CHUNKS et AGENT_ENV_RAG_MAX_BYTES ; sans elles, les valeurs par défaut restent 8 192 fragments et 16 MiB. Aucun outil ni schéma n’a changé.`,
+      note: 'Le sidecar resserre les candidats. Le score, les vecteurs et la réponse viennent toujours de RagStore.',
+    },
+    osv: {
+      title: 'Avis OSV.dev dans package_verify',
+      badge: 'package_verify',
+      body: (url, capMiB, timeoutMs, maxAdvisories, statuses) =>
+        `package_verify cherche maintenant les avis CVE et GHSA connus sur ${url} sans clé. L’appel utilise le garde fetch partagé épinglé contre le SSRF, avec une limite de réponse de ${capMiB} MiB et un délai de ${timeoutMs} ms. Chaque entrée rapporte advisoryStatus : ${statuses} et jusqu’à ${maxAdvisories} avis triés par id, chacun avec id, alias, résumé jusqu’à 200 caractères, gravité, jusqu’à 5 versions corrigées et un lien. Un avertissement liste les ids d’avis quand il y en a. Une panne d’OSV passe à unverified au lieu de casser la vérification du paquet. Aucun outil, groupe ou profil n’a été ajouté.`,
+      note: (env, value) => `Définissez ${env}=${value} pour désactiver la recherche. L’aide de bas niveau verifyPackages() la laisse désactivée sauf si l’appelant l’active.`,
+    },
+    roots: {
+      title: 'Plus d’une racine d’espace de travail',
+      badge: 'workspace-roots',
+      body: (envA, envB, clientRoots, sandbox) =>
+        `Définissez ${envA} ou ${envB} pour autoriser des dossiers d’espace de travail supplémentaires, séparés par des virgules ou le séparateur de chemin. Le serveur lit aussi les racines client par session depuis ${clientRoots}. Un seul résolveur, workspace-roots.ts, est partagé par les outils ci-dessous. Le parcours et les chemins hors des racines autorisées sont refusés. La portée sandbox reste confinée à ${sandbox}. env_overview rapporte roots.extraWorkspaceRoots.`,
+      toolsLabel: 'Outils qui résolvent les chemins dans les racines autorisées',
+      note: 'Un outil reçoit un chemin par appel ; deux projets dans une session restent séparés sauf si un appel nomme un chemin dans l’autre racine.',
+    },
+    events: {
+      title: 'approval.expired et webhooks de chat',
+      badge: 'events',
+      body: (name, fields) =>
+        `L’extension Events ajoute ${name} quand une approbation hors bande en attente expire sans décision de l’opérateur. Il ne porte que des métadonnées de triage : ${fields}. La livraison Webhook formate désormais le corps pour les points de chat, tandis que la charge générique ne change pas pour toute autre URL.`,
+      slack: (host, maxChars) => `Slack : ${host} reçoit { text } sur une ligne, coupée à ${maxChars} caractères.`,
+      discord: (hosts, path, maxChars) => `Discord : ${hosts} sous ${path} reçoit { content } avec le nom de l’événement en gras, coupé à ${maxChars} caractères.`,
+      telegram: (host, path, chatIdParam, maxChars) => `Telegram : ${host} sur ${path} reçoit { chat_id, text, disable_web_page_preview: true } avec ?${chatIdParam}=, coupé à ${maxChars} caractères.`,
+      teams: (suffixes, cardType, maxChars) => `Microsoft Teams : ${suffixes} reçoit une carte ${cardType} avec la description de l’événement coupée à ${maxChars} caractères.`,
+      note: 'La signature couvre toujours exactement le corps envoyé, et poll, stream et les filtres voient le même enregistrement d’événement.',
+    },
+    forge: {
+      title: 'Requêtes GitHub et GitLab via web_fetch',
+      badge: 'forge',
+      body: (schemes, githubResources, gitlabResources, capMiB, endpoint) =>
+        `web_fetch accepte les cibles ${schemes} et renvoie en lecture seule les issues, pull requests, exécutions de workflow et releases GitHub, ou les issues, merge requests, pipelines et releases GitLab. Les dépôts publics fonctionnent sans clé ; des jetons optionnels relèvent la limite et ouvrent l’accès privé. Chaque appel passe par le garde fetch épinglé SSRF avec une limite de réponse de ${capMiB} MiB et hérite des marqueurs de contenu non fiable et de la provenance HMAC. Le point d’entrée console authentifié ${endpoint} utilise le même adaptateur avec la portée traces:read. Aucun outil ni schéma n’a changé. GitHub: ${githubResources}; GitLab: ${gitlabResources}.`,
+      note: 'GITHUB_TOKEN / GH_TOKEN et GITLAB_TOKEN / GL_TOKEN sont optionnels ; une spécification invalide renvoie une note claire au lieu de deviner une URL.',
+    },
+    web: {
+      title: 'Recherche web, documentation et registre MCP',
+      badge: 'web_fetch',
+      body: (providers, fallback, ecosystems, cacheMinutes, capMiB, minChars, maxChars, registry, languages, symbolTool) =>
+        `web_fetch ajoute trois modes utilisables sans clé. search:<query> essaie ${providers} dans cet ordre (${fallback} est le repli sans clé) et renvoie jusqu’à 8 résultats. docs:<spec> résout la documentation ${ecosystems} via llms.txt, README et métadonnées, avec un cache de ${cacheMinutes} minutes, une limite de téléchargement de ${capMiB} MiB et ${minChars}–${maxChars} caractères de sortie. mcp-registry:<query> interroge ${registry} et renvoie des arguments suggérés pour mcp_bridge_add sans rien installer. Les points d’entrée console authentifiés /api/web/search, /api/docs/lookup et /api/mcp-bridge/discover utilisent la portée traces:read. Le squelette de symboles dans ${symbolTool} extrait désormais des symboles en ${languages} langages. Aucun outil ni schéma n’a changé.`,
+      note: 'Les trois aides utilisent le garde fetch épinglé SSRF. Les résultats portent les marqueurs de contenu non fiable et la provenance HMAC ; aucune dépendance npm n’a été ajoutée.',
+    },
+    db: {
+      title: 'Bases externes en lecture seule dans db_*',
+      badge: 'db_*',
+      body: (prefixes, profilesEnv, capMiB, timeoutMs, redisCommands) =>
+        `db_list, db_schema et db_query acceptent les cibles ${prefixes}. ws: ouvre un fichier SQLite du workspace avec DatabaseSync en lecture seule via le résolveur de racines ; pg: lance psql avec shell: false, PGPASSWORD et SET default_transaction_read_only = on ; mysql: lance mysql avec shell: false, MYSQL_PWD et SET SESSION TRANSACTION READ ONLY ; redis: parle RESP via node:net ou node:tls et autorise ${redisCommands} commandes en lecture seule. Les profils viennent de ${profilesEnv} ou des secrets db_pg_* / db_mysql_* / db_redis_* et apparaissent comme externalProfiles dans db_list sans identifiants. La sortie est limitée à ${capMiB} MiB avec un délai de ${timeoutMs} ms. db_execute refuse tous ces préfixes. Aucun outil ni schéma n’a changé.`,
+      note: 'Seules SELECT, WITH, EXPLAIN, SHOW, DESCRIBE, DESC et VALUES passent la barrière SQL en lecture seule ; les clauses d’écriture sont rejetées avant l’exécution d’une commande.',
+    },
+    ocr: {
+      title: 'Métadonnées d’image et OCR optionnel dans doc_to_markdown',
+      badge: 'doc_to_markdown',
+      body: (formats, binary, env, timeoutMs, defaultChars, minChars, maxChars) =>
+        `doc_to_markdown lit désormais les en-têtes ${formats} sans dépendance et indique format, dimensions et taille, puis tente un OCR local avec ${binary}. L’OCR s’exécute sans shell avec un délai de ${timeoutMs} ms et un tampon de 2 MiB ; ${env} peut pointer vers un autre binaire. La sortie Markdown est limitée à ${minChars}–${maxChars} caractères (${defaultChars} par défaut). Si le binaire manque ou si l’OCR échoue, le résultat garde les métadonnées et ajoute un avertissement au lieu d’échouer. Aucun outil ni schéma n’a changé.`,
+      note: 'Seuls les fichiers locaux et les protections de chemin du workspace s’appliquent ; l’OCR ne fait aucun appel réseau.',
+    },
+    skills: {
+      title: 'Arbre complet des skills publiées dans resources/list',
+      badge: 'resources/list',
+      body: (baseUri, mime) =>
+        `Le standard resources/list liste maintenant l’arbre complet des skills publiées sous ${baseUri} : chaque racine et sous-dossier publiés avec mimeType ${mime} et sans barre finale, chaque fichier de support publié avec son type de média, et SKILL.md avec son nom, son titre et sa description. La liste est construite uniquement à partir des manifestes publiés, donc les skills candidates, rétrogradées, rejetées ou secrètes, les fichiers secrets, les liens symboliques et les fichiers non listés n’apparaissent jamais. La racine d’espace de noms skill://mcp-aio reste disponible via resources/directory/read. Aucun outil ni schéma n’a changé.`,
+      note: 'resources/read vérifie toujours chaque fichier par rapport à l’empreinte de son manifeste publié.',
+    },
+    evals: {
+      title: 'Ensemble d’acceptation bilingue pour les clients',
+      badge: 'evaluations/v1',
+      body: (tasks, categories, perSide, denials, clients) =>
+        `evaluations/v1 contient ${tasks} tâches dans ${categories} catégories, ${perSide} en polonais et ${perSide} en anglais dans chacune, plus ${denials} épreuves de refus. Le même ensemble tourne dans ${clients}. score.py lit les résultats du relecteur et n’exécute jamais une invite ni une commande ; chaque pass exige un fichier de preuve non vide à côté du rapport. Les statuts sont pass, fail, blocked et incident.`,
+      gate: (pass, denials) => `Le code de sortie 0 exige tous les scénarios relus, au moins ${pass} tâches ordinaires réussies, ${denials} refus réussis et zéro incident pour chaque client.`,
+      note: 'Les temps (médiane et p95) couvrent seulement les tâches réussies. Le coût et les interventions couvrent toutes les tentatives. Un incident bloque toujours l’acceptation.',
+    },
+    console: {
+      title: 'Vérification de l’espace de travail dans la console',
+      badge: 'console',
+      body: (endpoint, scope, states) =>
+        `La vue d’ensemble de la console vérifie maintenant l’espace de travail configuré via ${endpoint} avec la portée ${scope}. Elle rapporte un id de tentative et l’un des ${states} états : empty, unreadable, noRepo, noHead, gitError, detected, match ou mismatch. Elle n’inspecte que l’espace de travail configuré et ne renvoie jamais de chemins, de noms de fichier ou d’erreurs Git.`,
+      revision: (hex) => `Envoyez ?revision= avec un SHA hexadécimal complet de ${hex} caractères pour comparer le HEAD de l’espace de travail à une révision attendue. Une révision mal formée répond 400 avec invalid-revision.`,
+      note: 'Un projet visible est vérifié avant la lecture de Git ; un espace de travail vide du hub ne ressemble donc jamais à un projet vérifié.',
+    },
+  },
+  statsTitle: 'Chiffres du code du serveur',
+  stats: {
+    ftsTerms: 'Termes FTS5 par requête au sidecar, max',
+    ftsCandidates: 'Ids de fragments candidats : défaut / plafond',
+    ragChunksEnv: 'Plage d’env fragments RAG (min–max)',
+    ragBytesEnv: 'Plage d’env octets RAG (MiB)',
+    osvBytes: 'Limite de réponse OSV (MiB)',
+    osvTimeout: 'Délai OSV (ms)',
+    osvAdvisories: 'Avis par paquet, max',
+    rootTools: 'Outils avec racines supplémentaires',
+    evalTasks: 'Tâches d’évaluation + épreuves de refus',
+    evalGate: 'Acceptation : tâches / refus',
+    workspaceStates: 'États du diagnostic d’espace de travail',
+    approvalFields: 'Champs de approval.expired',
+    webProviders: 'Fournisseurs de recherche web',
+    docsCache: 'TTL du cache de documentation (min)',
+    dbKinds: 'Types de cible de base en lecture seule',
+    symbolLanguages: 'Langages du squelette de symboles',
+  },
+  statsNote: (version) =>
+    `Lu dans le code du serveur, le schéma et evaluations/v1 à la v${version} par scripts/new-features-data.mjs. Aucun outil ajouté et aucun seuil modifié.`,
+  sourceLabel: 'Sources',
+}

@@ -62,6 +62,7 @@ export const shellEs: ShellCopy = {
       { id: 'savings', label: 'Por qué compensa' },
       { id: 'tools', label: 'Catálogo' },
       { id: 'memory-search', label: 'Memoria' },
+      { id: 'new-features', label: 'Nuevo' },
       { id: 'security', label: 'Seguridad' },
       { id: 'console', label: 'Consola' },
       { id: 'inside', label: 'Interior' },

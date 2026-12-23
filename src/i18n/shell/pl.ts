@@ -53,6 +53,7 @@ export const shellPl: ShellCopy = {
       { id: 'savings', label: 'Dlaczego się opłaca' },
       { id: 'tools', label: 'Katalog' },
       { id: 'memory-search', label: 'Pami\u0119\u0107' },
+      { id: 'new-features', label: 'Nowe' },
       { id: 'security', label: 'Bezpieczeństwo' },
       { id: 'console', label: 'Konsola' },
       { id: 'inside', label: 'Wnętrze' },
