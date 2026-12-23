@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import type { GitService } from '../git/service.js'
+import { detectDiagnosticTools } from '../lib/code-diagnostics.js'
 import { summarizeCoverageReport } from '../lib/coverage-report.js'
 import { resolveWorkspaceTarget } from '../lib/workspace-roots.js'
 import { describeError, fail, okJson } from '../lib/result.js'
@@ -140,7 +141,10 @@ export function registerTestTools(
     async (args) => {
       try {
         const { resolved: cwd } = await requireDirectory(config, args.cwd, options?.clientRoots)
-        const detection = await detectTestRunner(cwd)
+        const [detection, diagnosticsTools] = await Promise.all([
+          detectTestRunner(cwd),
+          detectDiagnosticTools(cwd),
+        ])
         return okJson({
           ok: detection.runner !== null,
           cwd,
@@ -152,6 +156,7 @@ export function registerTestTools(
           evidence: detection.evidence,
           rejected: detection.rejected,
           reason: detection.reason ?? null,
+          diagnosticsTools,
         })
       } catch (error) {
         return fail(describeError(error))

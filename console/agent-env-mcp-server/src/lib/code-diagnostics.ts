@@ -63,6 +63,21 @@ export function detectDiagnosticsTool(cwd: string): Exclude<DiagnosticsTool, 'au
   return null
 }
 
+/** Return all diagnostic toolchains whose config files exist in `cwd` (zero subprocesses). */
+export async function detectDiagnosticTools(
+  cwd: string,
+): Promise<Array<Exclude<DiagnosticsTool, 'auto'>>> {
+  const found: Array<Exclude<DiagnosticsTool, 'auto'>> = []
+  if (existsSync(join(cwd, 'tsconfig.json'))) found.push('tsc')
+  if (existsSync(join(cwd, 'ruff.toml')) || existsSync(join(cwd, '.ruff.toml')) || existsSync(join(cwd, 'pyproject.toml'))) {
+    found.push('ruff')
+  }
+  if (existsSync(join(cwd, 'pyrightconfig.json'))) found.push('pyright')
+  if (existsSync(join(cwd, 'go.mod'))) found.push('go')
+  if (existsSync(join(cwd, 'Cargo.toml'))) found.push('cargo')
+  return found
+}
+
 export function parseTscDiagnostics(output: string): DiagnosticItem[] {
   const items: DiagnosticItem[] = []
   const re = /^(.+?)\((\d+),(\d+)\):\s+(error|warning)\s+(TS\d+):\s+(.+)$/gm
