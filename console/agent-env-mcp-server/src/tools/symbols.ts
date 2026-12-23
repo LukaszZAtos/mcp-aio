@@ -1,11 +1,11 @@
 import { readFile, stat } from 'node:fs/promises'
-import { relative } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import type { GitService } from '../git/service.js'
 import type { ArtifactSpillStore } from '../store/artifacts.js'
+
 import {
   analyzeCodeHealth,
   CODE_HEALTH_ACTIONS,
@@ -32,8 +32,8 @@ import {
   traceSymbolReferences,
   type ImpactChangedFile,
 } from '../lib/code-references.js'
-import { resolveInsideReal, toPosix, walk } from '../lib/fsx.js'
-import { resolveWorkspaceTarget } from '../lib/workspace-roots.js'
+import { resolveInsideReal, walk } from '../lib/fsx.js'
+import { resolveWorkspaceTarget, resultPathFor } from '../lib/workspace-roots.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { languageForExtension, searchSymbolsInContent, type SymbolMatch } from '../lib/symbol-search.js'
 import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
@@ -348,14 +348,14 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
     async (args) => {
       try {
         const { root, target } = await resolveWorkspaceTarget(config, args.scope, args.path, options?.clientRoots)
+        const resultPath = await resultPathFor(config, args.scope, root)
         const info = await stat(target)
         const files: Array<{ abs: string; rel: string; language: 'typescript' | 'javascript' | 'python' }> = []
         const warnings: string[] = []
-
         if (info.isFile()) {
           const language = languageForExtension(target.slice(target.lastIndexOf('.')))
           if (!language) return fail(`Unsupported source file "${args.path}". Use .ts, .tsx, .js, .jsx, .mts, .mjs, .cts, .cjs or .py.`)
-          files.push({ abs: target, rel: toPosix(relative(root, target)), language })
+          files.push({ abs: target, rel: resultPath(target), language })
         } else if (info.isDirectory()) {
           const entries = await walk(target, {
             depth: 12,
@@ -370,7 +370,7 @@ export function registerSymbolTools(server: McpServer, config: Config, git: GitS
             if (!language) continue
             if (args.language !== 'auto' && language !== args.language) continue
             const abs = await resolveInsideReal(target, entry.path)
-            files.push({ abs, rel: toPosix(relative(root, abs)), language })
+            files.push({ abs, rel: resultPath(abs), language })
           }
         } else {
           return fail(`Path "${args.path}" is neither a file nor a directory.`)

@@ -204,6 +204,12 @@ Tool discovery on `gateway`: `tool_search` accepts a natural-language query and 
 
 ---
 
+### Using multiple workspaces
+
+Set the primary directory with `AGENT_ENV_WORKSPACE_DIR` and add approved directories with `AGENT_ENV_EXTRA_ROOTS` (comma-separated absolute paths). Relative paths always resolve in the primary directory. Use an absolute path for another workspace. If a relative path is rejected, the server stops without retrying it in another directory.
+
+Pass the paths returned by `fs_grep` and `symbol_search` unchanged to file tools. Matches in additional workspaces include the root so that a same-named file in the primary project stays untouched. `fs_delete` refuses to remove a workspace root, the sandbox root, or any directory containing one of these roots. These rules do not grant any additional tool permissions.
+
 ## 4. Multi-Provider AI Inference Router
 
 The inference layer supports three native API formats across any number of configured provider profiles:
