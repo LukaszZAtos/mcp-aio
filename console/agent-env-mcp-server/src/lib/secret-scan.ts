@@ -84,7 +84,69 @@ export const SECRET_RULES: SecretRule[] = [
 ]
 
 export const SECRET_GIT_GREP_REGEX =
-  '(AIza[0-9A-Za-z_-]{30,}|sk-ant-[A-Za-z0-9_-]{15,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,}|AKIA[0-9A-Z]{16}|xox[baprs]-[0-9A-Za-z-]{15,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(postgres|postgresql|mongodb|mysql)(\\+srv)?://[^ ]+@[^ ]+|aenv_[0-9a-f]{24,})'
+  '(AIza[0-9A-Za-z_-]{30,}|sk-ant-[A-Za-z0-9_-]{15,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,}|AKIA[0-9A-Z]{16}|xox[baprs]-[0-9A-Za-z-]{15,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(postgres|postgresql|mongodb|mysql)(\\+srv)?://[^ ]+@[^ ]+|aenv_[0-9a-f]{24,}|glpat-[A-Za-z0-9_-]{20,}|(sk|rk)_live_[0-9A-Za-z]{20,}|SG\\.[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{30,}|npm_[A-Za-z0-9]{30,}|pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{30,}|hf_[A-Za-z0-9]{30,}|https://(ptb\\.|canary\\.)?discord(app)?\\.com/api/webhooks/[0-9]{17,20}/[A-Za-z0-9_-]{40,}|(rediss?|amqps?)://[^ ]+@[^ ]+)'
+
+/** Additional high-confidence rules kept outside the R464-pinned `SECRET_RULES` list. */
+export const EXTENDED_SECRET_RULES: SecretRule[] = [
+  {
+    id: 'gitlab-pat',
+    kind: 'GitLab Personal Access Token',
+    severity: 'high',
+    regex: /\bglpat-[A-Za-z0-9_-]{20,}\b/,
+    detail: 'Potential GitLab personal access token found.',
+  },
+  {
+    id: 'stripe-secret-key',
+    kind: 'Stripe Live Secret Key',
+    severity: 'high',
+    regex: /\b(?:sk|rk)_live_[0-9A-Za-z]{20,}\b/,
+    detail: 'Potential Stripe live secret or restricted key found.',
+  },
+  {
+    id: 'sendgrid-api-key',
+    kind: 'SendGrid API Key',
+    severity: 'high',
+    regex: /\bSG\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{30,}\b/,
+    detail: 'Potential SendGrid API key found.',
+  },
+  {
+    id: 'npm-token',
+    kind: 'npm Access Token',
+    severity: 'high',
+    regex: /\bnpm_[A-Za-z0-9]{30,}\b/,
+    detail: 'Potential npm access token found.',
+  },
+  {
+    id: 'pypi-token',
+    kind: 'PyPI API Token',
+    severity: 'high',
+    regex: /\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{30,}\b/,
+    detail: 'Potential PyPI API token found.',
+  },
+  {
+    id: 'huggingface-token',
+    kind: 'Hugging Face Access Token',
+    severity: 'high',
+    regex: /\bhf_[A-Za-z0-9]{30,}\b/,
+    detail: 'Potential Hugging Face access token found.',
+  },
+  {
+    id: 'discord-webhook',
+    kind: 'Discord Webhook URL',
+    severity: 'high',
+    regex: /https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d{17,20}\/[A-Za-z0-9_-]{40,}/,
+    detail: 'Potential Discord webhook URL with embedded token found.',
+  },
+  {
+    id: 'cache-broker-uri',
+    kind: 'Redis/AMQP URI with Password',
+    severity: 'medium',
+    regex: /\b(?:rediss?|amqps?):\/\/[^/\s:@]+:[^/\s@]+@[^\s"'<>]+/,
+    detail: 'Redis or AMQP connection URI with an embedded password found.',
+  },
+]
+
+export const ALL_SECRET_RULES: SecretRule[] = [...SECRET_RULES, ...EXTENDED_SECRET_RULES]
 
 export const SECRET_SCAN_DEFAULT_MAX_FINDINGS = 50
 export const SECRET_SCAN_MAX_FINDINGS = 200
@@ -180,7 +242,7 @@ export function isLikelyTestFixture(path: string, lineText: string): boolean {
 export function matchSecretLine(lineText: string, context: Omit<SecretMatchContext, 'lineText'>): SecretFinding[] {
   const findings: SecretFinding[] = []
   const bounded = lineText.length > MAX_LINE_CHARS ? lineText.slice(0, MAX_LINE_CHARS) : lineText
-  for (const rule of SECRET_RULES) {
+  for (const rule of ALL_SECRET_RULES) {
     const match = rule.regex.exec(bounded)
     if (!match || match[0].length === 0) continue
     findings.push({

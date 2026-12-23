@@ -24,6 +24,7 @@ import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from
 import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { runCodeDiagnostics, type DiagnosticsTool } from './agent-env-mcp-server/src/lib/code-diagnostics.js'
+import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
 import { inspectNetworkTarget } from './agent-env-mcp-server/src/lib/net-inspect.js'
@@ -9012,6 +9013,16 @@ export async function createMcpAioApp(
     try {
       const result = await runCodeDiagnostics(stores.config, { path: pathParam, tool })
       sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/diagnostics'))
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/code/sbom', requireScope('traces:read'), async (req, res) => {
+    const pathParam = typeof req.query.path === 'string' ? req.query.path.trim() : '.'
+    try {
+      const result = await generateProjectSbom(stores.config, { path: pathParam })
+      sendRedactedJson(res, 200, neutralizeDiscoveryValue(result, 'code/sbom'))
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }

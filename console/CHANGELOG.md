@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Expanded secret scanner rules and multi-ecosystem `/api/code/sbom` generator (23 December 2026)
+
+- Add `EXTENDED_SECRET_RULES` (8 new high-confidence rules) and `ALL_SECRET_RULES` (17 combined rules) in `console/agent-env-mcp-server/src/lib/secret-scan.ts` while preserving the 9 R464-pinned entries in `SECRET_RULES` (and updating `SECRET_GIT_GREP_REGEX` plus `verification.ts` callers): GitLab PAT (`glpat-`), Stripe live keys (`sk_live_`/`rk_live_`), SendGrid API keys (`SG.`), npm tokens (`npm_`), PyPI API tokens (`pypi-AgEIcHlwaS5vcmc`), Hugging Face tokens (`hf_`), Discord webhook URLs and Redis/AMQP URIs with embedded passwords. Add `console/agent-env-mcp-server/src/lib/project-sbom.ts` (zero subprocesses, zero new deps) generating normalized `mcp-aio-sbom-v1` dependency inventories across `package.json` (+ `package-lock.json` license lookup), `pyproject.toml`, `requirements.txt`, `go.mod` and `Cargo.toml`, exposed via authenticated `GET /api/code/sbom?path=.` with `resolveWorkspaceTarget` path-jail protection and zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/sbom-and-secret-rules.test.ts`.
+
 ### SSRF-safe DNS and TLS certificate inspection (`dns:` / `tls:`) and `/api/net/inspect` (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/net-inspect.ts` with zero-dependency public DNS lookups (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`, filtering private/reserved IPs via `isPrivateOrReservedIp`) and pinned-IP TLS certificate inspection (refusing any hostname resolving to a private/reserved IP before opening a socket, returning `authorized`, `protocol`, `cipher`, `subject`, `issuer`, `daysRemaining`, `expired`, `subjectAltNames` and `fingerprint256`). Rejects raw IPs and `.local`/`.internal`/`.localhost`/`.lan`/`.home.arpa` suffixes. Exposed via `web_fetch` (`dns:`, `tls:` inheriting `_untrustedContent`) and authenticated `GET /api/net/inspect?target=...` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/net-inspect.test.ts`.

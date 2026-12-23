@@ -19,7 +19,7 @@ import {
   type WorkspaceAttributeScanResult,
 } from '../git/service.js'
 import { validateGitArgv } from '../lib/git-remote.js'
-import { SECRET_GIT_GREP_REGEX, SECRET_RULES, isLikelyTestFixture, maskSecretMatch } from '../lib/secret-scan.js'
+import { ALL_SECRET_RULES, SECRET_GIT_GREP_REGEX, isLikelyTestFixture, maskSecretMatch } from '../lib/secret-scan.js'
 import {
   matchProfessionalWorkflows,
   PROFESSIONAL_WORKFLOW_CATALOG,
@@ -159,7 +159,7 @@ const SECURITY_PATTERNS: Array<{
   detail: string
   excludePaths?: RegExp
 }> = [
-  ...SECRET_RULES.map((rule) => ({
+  ...ALL_SECRET_RULES.map((rule) => ({
     rule: rule.id,
     severity: rule.severity,
     regex: rule.regex,
@@ -1360,7 +1360,7 @@ export async function runRepoSecretsAndHygieneAudit(
         const lines = content.split('\n')
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i]!
-          for (const pat of SECRET_RULES) {
+          for (const pat of ALL_SECRET_RULES) {
             const match = pat.regex.exec(line)
             if (match) {
               const fixture = isLikelyTestFixture(rel, line)
@@ -1450,7 +1450,7 @@ export async function runRepoSecretsAndHygieneAudit(
           const dedupKey = `git:${filePath}:${lineNo}:${fixture ? 'f' : 'r'}`
           if (seenSecretKeys.has(dedupKey)) continue
           seenSecretKeys.add(dedupKey)
-          const matchedToken = SECRET_RULES.map((p) => ({ kind: p.kind, m: p.regex.exec(snippet) })).find((x) => x.m)
+          const matchedToken = ALL_SECRET_RULES.map((p) => ({ kind: p.kind, m: p.regex.exec(snippet) })).find((x) => x.m)
           secretFindings.push({
             severity: fixture ? 'warning' : 'critical',
             kind: matchedToken?.kind ?? 'Token / Secret in Git History',
