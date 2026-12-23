@@ -41,6 +41,13 @@ import { computeProjectMetrics } from './agent-env-mcp-server/src/lib/project-me
 import { auditWorkspaceDependencies } from './agent-env-mcp-server/src/lib/dep-audit.js'
 import { auditWorkspaceLicenses } from './agent-env-mcp-server/src/lib/license-audit.js'
 import { generateProjectSbom } from './agent-env-mcp-server/src/lib/project-sbom.js'
+import {
+  previewSkillUpdateDiff,
+  searchUnifiedCatalog,
+  type CatalogProvider,
+  type UnifiedCatalogInput,
+} from './agent-env-mcp-server/src/lib/unified-catalog.js'
+import { probeHostCli } from './agent-env-mcp-server/src/lib/host-cli-probe.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
 import { inspectNetworkTarget } from './agent-env-mcp-server/src/lib/net-inspect.js'
@@ -16379,6 +16386,143 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
+  })
+
+  // --- Unified Catalog Search, Pre-Update Diff Preview & Read-Only Host CLI Probe ---
+  app.get('/api/catalog/unified', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const query = typeof req.query.q === 'string' ? req.query.q : typeof req.query.query === 'string' ? req.query.query : ''
+    const license = typeof req.query.license === 'string' ? req.query.license : undefined
+    const language = typeof req.query.language === 'string' ? req.query.language : undefined
+    const publisher = typeof req.query.publisher === 'string' ? req.query.publisher : undefined
+    const requiredTool = typeof req.query.requiredTool === 'string' ? req.query.requiredTool : undefined
+    const rawProvider = typeof req.query.provider === 'string' ? req.query.provider.trim().toLowerCase() : ''
+    const provider: CatalogProvider | undefined =
+      rawProvider === 'hub' || rawProvider === 'registry' || rawProvider === 'local'
+        ? rawProvider
+        : undefined
+    const parsedLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 50
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(parsedLimit, 200)) : 50
+
+    const result = await searchUnifiedCatalog({
+      query,
+      license,
+      language,
+      publisher,
+      requiredTool,
+      provider,
+      limit,
+      hubSkills: async (): Promise<UnifiedCatalogInput[]> => {
+        const list = await stores.skills.list()
+        return list.map((s) => ({
+          name: s.name,
+          slug: s.slug,
+          description: s.description,
+          provider: 'hub',
+          sourceId: 'hub',
+          publisher: s.author ?? 'mcp-aio',
+          repository: s.source ?? 'hub',
+          path: s.slug,
+          revision: s.latestVersion ?? 'v1',
+          refreshedAt: s.updatedAt,
+          url: s.sourceUrl ?? undefined,
+        }))
+      },
+      registrySources: async (): Promise<UnifiedCatalogInput[]> => {
+        const sources = await stores.sources.list()
+        const out: UnifiedCatalogInput[] = []
+        for (const src of sources) {
+          const cached = await stores.sources.readCatalog(src.id)
+          if (!cached) continue
+          for (const entry of cached.entries) {
+            out.push({
+              name: entry.name,
+              description: entry.description,
+              provider: 'registry',
+              sourceId: src.id,
+              publisher: src.label || src.id,
+              repository: src.target || src.id,
+              path: entry.path || entry.name,
+              revision: src.revision || src.ref || 'unpinned',
+              refreshedAt: cached.fetchedAt,
+              url: entry.url,
+              markdown: entry.instructions,
+            })
+          }
+        }
+        return out
+      },
+      localSkills: async (): Promise<UnifiedCatalogInput[]> => {
+        const entries = await walk(stores.config.workspaceDir, { limit: 200, depth: 4, includeHidden: true })
+        const skillFiles = entries
+          .filter((e) => e.path.endsWith('/SKILL.md') || e.path === 'SKILL.md')
+          .slice(0, 40)
+        const out: UnifiedCatalogInput[] = []
+        for (const file of skillFiles) {
+          try {
+            const full = await resolveInsideReal(stores.config.workspaceDir, file.path)
+            const content = await readTextFile(full)
+            if (!content) continue
+            const dirName = basename(dirname(file.path)) || 'workspace-skill'
+            out.push({
+              name: dirName,
+              slug: dirName,
+              description: content.slice(0, 180).replace(/\s+/g, ' ').trim(),
+              provider: 'local',
+              sourceId: 'workspace',
+              publisher: 'local-workspace',
+              repository: 'workspace',
+              path: file.path,
+              revision: 'working-tree',
+              markdown: content,
+            })
+          } catch {
+            // Skip unreadable local skill entries without failing the whole catalog search.
+          }
+        }
+        return out
+      },
+    })
+    sendRedactedJson(res, 200, result)
+  })
+
+  app.post('/api/catalog/preview-diff', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      slug: z.string().min(1).max(120).optional(),
+      currentContent: z.string().max(200_000).optional(),
+      candidateContent: z.string().min(1).max(200_000),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-diff-preview-request' })
+      return
+    }
+    let current = parsed.data.currentContent
+    if (current === undefined && parsed.data.slug) {
+      const existing = await stores.skills.read(parsed.data.slug, true)
+      if (!existing) {
+        sendRedactedJson(res, 404, { ok: false, error: 'skill-not-found' })
+        return
+      }
+      current = existing.instructions
+    }
+    const diff = previewSkillUpdateDiff(current ?? '', parsed.data.candidateContent)
+    sendRedactedJson(res, 200, { ok: true, ...diff })
+  })
+
+  app.get('/api/host/cli-status', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const rawTools = typeof req.query.tools === 'string' && req.query.tools.trim()
+      ? req.query.tools.split(',').map((t) => t.trim()).filter(Boolean)
+      : undefined
+    const checkUpdates = req.query.checkUpdates === '1' || req.query.checkUpdates === 'true'
+    const result = await probeHostCli({ tools: rawTools, checkUpdates })
+    if (rawTools && rawTools.length > 0 && result.tools.length === 0) {
+      sendRedactedJson(res, 400, { ok: false, error: 'no-allowed-host-cli-tools', rejected: result.rejected, allowed: result.allowed })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, ...result })
   })
 
   registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })

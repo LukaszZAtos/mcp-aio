@@ -241,6 +241,17 @@ def merge_matches(results, stale, verify):
     return {"merged": removed, "unresolved": unresolved, "lookups": len(requests)}
 
 
+def canonical_version_key(sid, row):
+    loc = github_location(sid, row)
+    if loc:
+        repo, ref, file = loc
+        rev = row.get("resolvedCommit") or ref or "unpinned"
+        return f"github:{repo}:{file}@{rev}"
+    path = str(row.get("path") or row.get("name") or "").lstrip("./") or "SKILL.md"
+    rev = row.get("resolvedCommit") or "unpinned"
+    return f"{sid}:{path}@{rev}"
+
+
 @server.tool()
 def skill_search(
     query: str,
@@ -249,6 +260,9 @@ def skill_search(
     offset: int = 0,
     limit: int = 10,
     verifyRefs: bool = False,
+    license: str = "",
+    language: str = "",
+    publisher: str = "",
 ) -> dict:
     """Search skills.sh, Anthropic, OpenAI and configured catalogs in parallel. For an exact catalog, pass sourceId. Use nextOffsets with sourceId to page. Set verifyRefs for up to six public GitHub commit checks to merge mirrored revisions. Keep the query and exact path for import."""
     require(
@@ -261,6 +275,9 @@ def skill_search(
         "Use a nonnegative offset and a limit of 1–60.",
     )
     ids = [sourceId] if sourceId else [s["id"] for s in sources()]
+    lic_f = license.strip().lower()
+    lang_f = language.strip().lower()
+    pub_f = publisher.strip().lower()
     next_offsets = {}
     counts = {}
     truncated = {}
@@ -284,15 +301,23 @@ def skill_search(
                     stale.append(sid)
                 if offset + limit < len(entries):
                     next_offsets[sid] = offset + limit
-                results[sid] = [
-                    {
-                        k: str(x.get(k) or "")[:512]
-                        if k == "description"
-                        else str(x.get(k) or "")
-                        for k in ("name", "path", "description", "url")
-                    }
-                    for x in entries[offset : offset + limit]
-                ]
+                picked = []
+                for x in entries[offset : offset + limit]:
+                    if lic_f and str(x.get("license") or "unknown").lower() != lic_f:
+                        continue
+                    if lang_f and str(x.get("language") or "unknown").lower() != lang_f:
+                        continue
+                    if pub_f and pub_f not in str(x.get("publisher") or sid).lower():
+                        continue
+                    picked.append(
+                        {
+                            k: str(x.get(k) or "")[:512]
+                            if k == "description"
+                            else str(x.get(k) or "")
+                            for k in ("name", "path", "description", "url")
+                        }
+                    )
+                results[sid] = picked
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
                 failed.append(sid)
                 errors[sid] = (
@@ -301,9 +326,31 @@ def skill_search(
                     else "Invalid catalog response"
                 )
     dedup = merge_matches(results, stale, verifyRefs)
+    by_name = {}
+    for sid, rows in results.items():
+        for row in rows:
+            vk = canonical_version_key(sid, row)
+            row["versionKey"] = vk
+            nm = row.get("name", "").lower()
+            if nm:
+                by_name.setdefault(nm, []).append((row["name"], sid, vk))
+    name_collisions = []
+    for entries in by_name.values():
+        vkeys = sorted({vk for _, _, vk in entries})
+        srcs = sorted({sid for _, sid, _ in entries})
+        if len(vkeys) > 1 or len(srcs) > 1:
+            name_collisions.append(
+                {
+                    "name": entries[0][0],
+                    "sources": srcs,
+                    "versionKeys": vkeys,
+                }
+            )
     return {
         "query": query,
+        "coverage": "partial" if failed else "complete",
         "deduplication": dedup,
+        "nameCollisions": name_collisions,
         "matches": results,
         "unavailable": failed,
         "errors": errors,

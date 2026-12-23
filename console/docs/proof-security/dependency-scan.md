@@ -11,17 +11,17 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 122 |
+| Medium findings | 123 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 445 |
-| Source lines scanned | 227260 |
+| Source files scanned | 447 |
+| Source lines scanned | 228067 |
 | `server.registerTool(` registrations | 276 |
 | `fetch(` call sites | 135 |
-| `shell: false` occurrences | 36 |
-| Files importing `node:child_process` | 57 |
+| `shell: false` occurrences | 37 |
+| Files importing `node:child_process` | 58 |
 
 ## High findings
 
@@ -43,6 +43,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `agent-env-mcp-server/src/lib/code-diagnostics.ts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/lib/docker.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/lib/external-db.ts:14` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/lib/host-cli-probe.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/lib/image-ocr.ts:5` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/lib/memory-paths.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/runtime/processes.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -151,7 +152,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts:300` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `server.ts:2261` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `server.ts:2268` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:417,431,433,803` | node:vm context is used for the JavaScript sandbox. |
 | vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:757,767` | node:vm context is used for the JavaScript sandbox. |
 

@@ -400,3 +400,33 @@ class CatalogMirrors(unittest.TestCase):
         self.assertEqual(get.call_count, 6)
         self.assertEqual(stats["unresolved"], 12)
         self.assertEqual(len(rows["source"]), 12)
+
+    def test_version_key_collisions_and_partial_coverage(self):
+        def browse(sid, query, refresh):
+            if sid == "broken":
+                raise ValueError("Source timeout")
+            return [
+                {
+                    "name": "deploy",
+                    "path": f"skills/{sid}/deploy",
+                    "description": "Deploy helper",
+                    "url": f"https://raw.githubusercontent.com/{sid}/repo/main/skills/{sid}/deploy/SKILL.md",
+                }
+            ]
+
+        with (
+            patch.object(
+                c,
+                "sources",
+                return_value=[{"id": "pub-a"}, {"id": "pub-b"}, {"id": "broken"}],
+            ),
+            patch.object(c, "browse", side_effect=browse),
+        ):
+            res = c.skill_search("deploy")
+        self.assertEqual(res["coverage"], "partial")
+        self.assertEqual(res["unavailable"], ["broken"])
+        self.assertIn("versionKey", res["matches"]["pub-a"][0])
+        self.assertIn("github:pub-a/repo:", res["matches"]["pub-a"][0]["versionKey"])
+        self.assertEqual(len(res["nameCollisions"]), 1)
+        self.assertEqual(res["nameCollisions"][0]["name"], "deploy")
+        self.assertEqual(res["nameCollisions"][0]["sources"], ["pub-a", "pub-b"])
