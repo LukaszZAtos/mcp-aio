@@ -5,6 +5,7 @@
  * Strict input bounds keep every operation fast and safe for agents.
  */
 import { createHash, createHmac, randomUUID } from 'node:crypto'
+import { isPrivateOrReservedIp } from './ssrf.js'
 
 export const DEV_TOOLKIT_OPS = [
   'hash',
@@ -19,6 +20,10 @@ export const DEV_TOOLKIT_OPS = [
   'json_query',
   'text_diff',
   'semver_compare',
+  'csv_to_json',
+  'json_to_csv',
+  'yaml_to_json',
+  'ip_cidr',
 ] as const
 
 export type DevToolkitOp = (typeof DEV_TOOLKIT_OPS)[number]
@@ -389,6 +394,296 @@ function runSemverCompare(input: Record<string, unknown>): DevToolkitResult {
   }
 }
 
+const MAX_CSV_ROWS = 1_000
+
+function parseDelimitedText(text: string, delimiter: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
+  let field = ''
+  let quoted = false
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i += 1 }
+        else quoted = false
+      } else field += ch
+    } else if (ch === '"' && field.length === 0) {
+      quoted = true
+    } else if (ch === delimiter) {
+      row.push(field)
+      field = ''
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1
+      row.push(field)
+      if (row.some((c) => c.length > 0)) rows.push(row)
+      row = []
+      field = ''
+    } else {
+      field += ch
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field)
+    if (row.some((c) => c.length > 0)) rows.push(row)
+  }
+  return rows
+}
+
+function resolveDelimiter(raw: unknown): string | null {
+  if (raw === undefined) return ','
+  if (raw === ',' || raw === '\t' || raw === ';') return raw
+  return null
+}
+
+function runCsvToJson(input: Record<string, unknown>): DevToolkitResult {
+  const text = checkString(input.text, 'text')
+  if (text === null) return { ok: false, error: 'csv_to_json requires string "text".' }
+  const delimiter = resolveDelimiter(input.delimiter)
+  if (!delimiter) return { ok: false, error: 'delimiter must be ",", "\\t" or ";".' }
+  const allRows = parseDelimitedText(text.replace(/^\uFEFF/, ''), delimiter)
+  if (allRows.length === 0) return { ok: true, op: 'csv_to_json', headers: [], count: 0, truncated: false, rows: [] }
+  const headers = allRows[0]!.map((h, i) => h.trim() || `col_${i + 1}`)
+  const dataRows = allRows.slice(1)
+  const truncated = dataRows.length > MAX_CSV_ROWS
+  const rows = dataRows.slice(0, MAX_CSV_ROWS).map((cells) => {
+    const obj: Record<string, string> = {}
+    headers.forEach((h, idx) => { obj[h] = cells[idx] ?? '' })
+    return obj
+  })
+  return { ok: true, op: 'csv_to_json', headers, count: rows.length, truncated, rows }
+}
+
+function escapeCsvCell(val: unknown, delimiter: string): string {
+  const s = val === null || val === undefined ? '' : (typeof val === 'object' ? JSON.stringify(val) : String(val))
+  if (s.includes('"') || s.includes(delimiter) || s.includes('\n') || s.includes('\r')) {
+    return `"${s.replace(/"/g, '""')}"`
+  }
+  return s
+}
+
+function runJsonToCsv(input: Record<string, unknown>): DevToolkitResult {
+  const delimiter = resolveDelimiter(input.delimiter)
+  if (!delimiter) return { ok: false, error: 'delimiter must be ",", "\\t" or ";".' }
+  let parsed: unknown
+  if (typeof input.data === 'string') {
+    const text = checkString(input.data, 'data')!
+    try { parsed = JSON.parse(text) } catch { return { ok: false, error: 'data string is not valid JSON.' } }
+  } else {
+    parsed = input.data
+  }
+  if (!Array.isArray(parsed)) return { ok: false, error: 'json_to_csv requires an array of objects in "data".' }
+  const truncated = parsed.length > MAX_CSV_ROWS
+  const items = parsed.slice(0, MAX_CSV_ROWS)
+  const headers: string[] = []
+  for (const item of items) {
+    if (item && typeof item === 'object' && !Array.isArray(item)) {
+      for (const k of Object.keys(item as Record<string, unknown>)) {
+        if (!headers.includes(k)) headers.push(k)
+      }
+    }
+  }
+  const lines = [headers.map((h) => escapeCsvCell(h, delimiter)).join(delimiter)]
+  for (const item of items) {
+    const rec = item && typeof item === 'object' && !Array.isArray(item) ? (item as Record<string, unknown>) : {}
+    lines.push(headers.map((h) => escapeCsvCell(rec[h], delimiter)).join(delimiter))
+  }
+  return { ok: true, op: 'json_to_csv', headers, count: items.length, truncated, csv: lines.join('\n') }
+}
+
+function parseYamlScalar(raw: string): unknown {
+  const s = raw.trim()
+  if (s === '' || s === 'null' || s === '~') return null
+  if (s === 'true') return true
+  if (s === 'false') return false
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1)
+  }
+  if (/^-?\d+(?:\.\d+)?$/.test(s)) return Number(s)
+  if ((s.startsWith('[') && s.endsWith(']')) || (s.startsWith('{') && s.endsWith('}'))) {
+    try { return JSON.parse(s) } catch { return s }
+  }
+  return s
+}
+
+function stripYamlComment(line: string): string {
+  let inQuote: string | null = null
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!
+    if (inQuote) {
+      if (ch === inQuote && line[i - 1] !== '\\') inQuote = null
+    } else if (ch === '"' || ch === "'") {
+      inQuote = ch
+    } else if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]!))) {
+      return line.slice(0, i).trimEnd()
+    }
+  }
+  return line
+}
+
+function parseSimpleYaml(text: string): unknown {
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map((raw) => stripYamlComment(raw))
+    .filter((l) => l.trim().length > 0 && l.trim() !== '---' && l.trim() !== '...')
+    .map((l) => ({ indent: l.length - l.trimStart().length, text: l.trim() }))
+
+  if (lines.length === 0) return null
+
+  const parseBlock = (startIdx: number, minIndent: number): { value: unknown; nextIdx: number } => {
+    const first = lines[startIdx]!
+    if (first.text.startsWith('- ') || first.text === '-') {
+      const arr: unknown[] = []
+      let i = startIdx
+      while (i < lines.length && lines[i]!.indent === minIndent && (lines[i]!.text.startsWith('- ') || lines[i]!.text === '-')) {
+        const rest = lines[i]!.text.slice(1).trim()
+        if (!rest) {
+          if (i + 1 < lines.length && lines[i + 1]!.indent > minIndent) {
+            const sub = parseBlock(i + 1, lines[i + 1]!.indent)
+            arr.push(sub.value)
+            i = sub.nextIdx
+          } else {
+            arr.push(null)
+            i += 1
+          }
+          continue
+        }
+        const kv = /^([A-Za-z0-9_.-]+):\s*(.*)$/.exec(rest)
+        if (kv) {
+          const obj: Record<string, unknown> = {}
+          if (kv[2]!.length > 0) obj[kv[1]!] = parseYamlScalar(kv[2]!)
+          else if (i + 1 < lines.length && lines[i + 1]!.indent > minIndent) {
+            const sub = parseBlock(i + 1, lines[i + 1]!.indent)
+            obj[kv[1]!] = sub.value
+            i = sub.nextIdx - 1
+          } else obj[kv[1]!] = null
+          i += 1
+          while (i < lines.length && lines[i]!.indent > minIndent) {
+            const itemKv = /^([A-Za-z0-9_.-]+):\s*(.*)$/.exec(lines[i]!.text)
+            if (!itemKv) { i += 1; continue }
+            if (itemKv[2]!.length > 0) { obj[itemKv[1]!] = parseYamlScalar(itemKv[2]!); i += 1 }
+            else if (i + 1 < lines.length && lines[i + 1]!.indent > lines[i]!.indent) {
+              const sub = parseBlock(i + 1, lines[i + 1]!.indent)
+              obj[itemKv[1]!] = sub.value
+              i = sub.nextIdx
+            } else { obj[itemKv[1]!] = null; i += 1 }
+          }
+          arr.push(obj)
+        } else {
+          arr.push(parseYamlScalar(rest))
+          i += 1
+        }
+      }
+      return { value: arr, nextIdx: i }
+    }
+
+    const obj: Record<string, unknown> = {}
+    let i = startIdx
+    while (i < lines.length && lines[i]!.indent === minIndent) {
+      const m = /^(['"]?[^:'"]+['"]?):\s*(.*)$/.exec(lines[i]!.text)
+      if (!m) { i += 1; continue }
+      const key = m[1]!.replace(/^['"]|['"]$/g, '')
+      const rest = m[2]!.trim()
+      if (rest.length > 0) {
+        obj[key] = parseYamlScalar(rest)
+        i += 1
+      } else if (i + 1 < lines.length && lines[i + 1]!.indent > minIndent) {
+        const sub = parseBlock(i + 1, lines[i + 1]!.indent)
+        obj[key] = sub.value
+        i = sub.nextIdx
+      } else {
+        obj[key] = null
+        i += 1
+      }
+    }
+    return { value: obj, nextIdx: i }
+  }
+
+  return parseBlock(0, lines[0]!.indent).value
+}
+
+function runYamlToJson(input: Record<string, unknown>): DevToolkitResult {
+  const text = checkString(input.text, 'text')
+  if (text === null) return { ok: false, error: 'yaml_to_json requires string "text".' }
+  try {
+    const value = parseSimpleYaml(text)
+    return { ok: true, op: 'yaml_to_json', value, formatted: JSON.stringify(value, null, 2) }
+  } catch (err) {
+    return { ok: false, error: `Failed to parse YAML: ${err instanceof Error ? err.message : String(err)}` }
+  }
+}
+
+function parseIpv4Int(raw: string): number | null {
+  const parts = raw.trim().split('.')
+  if (parts.length !== 4) return null
+  let num = 0
+  for (const p of parts) {
+    if (!/^\d{1,3}$/.test(p)) return null
+    const octet = Number.parseInt(p, 10)
+    if (octet < 0 || octet > 255) return null
+    num = ((num << 8) | octet) >>> 0
+  }
+  return num >>> 0
+}
+
+function intToIpv4(num: number): string {
+  return [
+    (num >>> 24) & 255,
+    (num >>> 16) & 255,
+    (num >>> 8) & 255,
+    num & 255,
+  ].join('.')
+}
+
+function runIpCidr(input: Record<string, unknown>): DevToolkitResult {
+  const rawCidr = checkString(input.cidr, 'cidr', 64)?.trim()
+  if (!rawCidr) return { ok: false, error: 'ip_cidr requires string "cidr" (e.g. "192.168.1.0/24").' }
+  const slash = rawCidr.indexOf('/')
+  if (slash <= 0) return { ok: false, error: 'Expected IPv4 CIDR notation like 192.168.1.0/24.' }
+  const ipStr = rawCidr.slice(0, slash)
+  const prefixStr = rawCidr.slice(slash + 1)
+  if (!/^\d{1,2}$/.test(prefixStr)) return { ok: false, error: 'CIDR prefix must be an integer 0–32.' }
+  const prefix = Number.parseInt(prefixStr, 10)
+  if (prefix < 0 || prefix > 32) return { ok: false, error: 'CIDR prefix must be between 0 and 32.' }
+  const ipInt = parseIpv4Int(ipStr)
+  if (ipInt === null) return { ok: false, error: `Invalid IPv4 address "${ipStr}".` }
+
+  const mask = prefix === 0 ? 0 : ((0xffffffff << (32 - prefix)) >>> 0)
+  const wildcard = (~mask) >>> 0
+  const network = (ipInt & mask) >>> 0
+  const broadcast = (network | wildcard) >>> 0
+  const totalAddresses = Math.pow(2, 32 - prefix)
+  const usableHosts = prefix === 32 ? 1 : (prefix === 31 ? 2 : Math.max(0, totalAddresses - 2))
+  const firstHost = prefix >= 31 ? network : ((network + 1) >>> 0)
+  const lastHost = prefix >= 31 ? broadcast : ((broadcast - 1) >>> 0)
+
+  let contains: boolean | null = null
+  if (typeof input.containsIp === 'string' && input.containsIp.trim()) {
+    const checkInt = parseIpv4Int(input.containsIp)
+    if (checkInt === null) return { ok: false, error: `Invalid containsIp "${input.containsIp}".` }
+    contains = ((checkInt & mask) >>> 0) === network
+  }
+
+  return {
+    ok: true,
+    op: 'ip_cidr',
+    cidr: rawCidr,
+    ip: ipStr,
+    prefix,
+    network: intToIpv4(network),
+    broadcast: intToIpv4(broadcast),
+    firstHost: intToIpv4(firstHost),
+    lastHost: intToIpv4(lastHost),
+    netmask: intToIpv4(mask),
+    wildcardMask: intToIpv4(wildcard),
+    totalAddresses,
+    usableHosts,
+    isPrivate: isPrivateOrReservedIp(ipStr),
+    contains,
+  }
+}
+
 export function runDevUtility(input: Record<string, unknown>): DevToolkitResult {
   try {
     const op = typeof input.op === 'string' ? input.op.trim().toLowerCase() : ''
@@ -421,6 +716,10 @@ export function runDevUtility(input: Record<string, unknown>): DevToolkitResult 
       case 'json_query': return runJsonQuery(input)
       case 'text_diff': return runTextDiff(input)
       case 'semver_compare': return runSemverCompare(input)
+      case 'csv_to_json': return runCsvToJson(input)
+      case 'json_to_csv': return runJsonToCsv(input)
+      case 'yaml_to_json': return runYamlToJson(input)
+      case 'ip_cidr': return runIpCidr(input)
       default:
         return { ok: false, error: `Unknown op "${op}". Supported: ${DEV_TOOLKIT_OPS.join(', ')}.` }
     }

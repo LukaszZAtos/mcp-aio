@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### RDAP domain/IP registration (`rdap:`) and CSV/YAML/CIDR utilities in `/api/utils/run` (23 December 2026)
+
+- Extend `console/agent-env-mcp-server/src/lib/net-inspect.ts` with `rdap:<domain|ip>` (SSRF-guarded `fetchGuarded` against `rdap.org`, refusing private/reserved IPs via `isPrivateOrReservedIp`, returning registrar, nameservers, events, DNSSEC status and IP range details) across both `web_fetch` (with `_untrustedContent`) and `GET /api/net/inspect`. Extend `console/agent-env-mcp-server/src/lib/dev-toolkit.ts` (`GET /api/utils/ops`, `POST /api/utils/run`) with 4 new deterministic operations (16 total): `csv_to_json`, `json_to_csv`, `yaml_to_json` and `ip_cidr` (IPv4 subnet calculator with `containsIp` check). Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/rdap-and-data-utils.test.ts`.
+
 ### Markdown link validator (`/api/code/links`) and module import graph analyzer (`/api/code/deps-graph`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/workspace-links.ts` (read-only, zero subprocesses, zero network) validating relative Markdown links and `#heading` anchors across up to 300 `.md`/`.mdx` files while skipping fenced code blocks, line references (`#L10`) and external protocols, flagging `missing_file`, `missing_anchor` and `escapes_workspace`. Add `console/agent-env-mcp-server/src/lib/import-graph.ts` building local relative import graphs across up to 500 JS/TS/Python files to surface `topHubs`, `topFanOut`, candidate `orphanFiles` and canonical `cycles` via bounded DFS. Exposed via authenticated `GET /api/code/links?path=.` and `GET /api/code/deps-graph?path=.` with `resolveWorkspaceTarget` path-jail protection and zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/links-and-import-graph.test.ts`.
