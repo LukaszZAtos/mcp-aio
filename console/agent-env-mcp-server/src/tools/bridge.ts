@@ -1,10 +1,107 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { catalogAddInput, findCatalogEntry, searchCatalog } from '../lib/mcp-catalog.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { McpBridgeService } from '../store/bridge.js'
+import type { SecretStore } from '../store/secrets.js'
 
-export function registerBridgeTools(server: McpServer, bridge: McpBridgeService): void {
+export function registerBridgeTools(server: McpServer, bridge: McpBridgeService, secrets?: SecretStore): void {
+  const secretNames = async (): Promise<string[]> => {
+    if (!secrets) return []
+    try {
+      return (await secrets.list()).map((meta) => meta.name)
+    } catch {
+      return []
+    }
+  }
+
+  server.registerTool(
+    'mcp_catalog_list',
+    {
+      title: 'Search the catalogue of known MCP servers',
+      description:
+        'List installable MCP server presets with their transport, command or URL, and the SecretStore names each one needs; a preset is marked ready only when those secrets already exist.',
+      inputSchema: z.object({
+        query: z.string().max(120).optional().describe('Match against id, name, description and category'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const available = await secretNames()
+        const matches = searchCatalog(args.query ?? '', available)
+        return okJson({
+          count: matches.length,
+          readyCount: matches.filter((match) => match.ready).length,
+          secretsAvailable: available.length,
+          matches,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'mcp_catalog_install',
+    {
+      title: 'Install an MCP server preset into the bridge',
+      description:
+        'Register one catalogue preset as an external MCP server, refusing to continue when a required SecretStore entry is missing so no bridge is created with an empty token.',
+      inputSchema: z.object({
+        id: z.string().min(2).max(60).describe('Catalogue preset id, for example filesystem or github'),
+        secretName: z
+          .string()
+          .max(100)
+          .optional()
+          .describe('SecretStore name to use instead of the preset default; never a raw token'),
+        syncNow: z.boolean().optional().default(true).describe('Connect and discover tools after registration'),
+        exposeNativeTools: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe('Mount the discovered tools as first-class bridge_* tools'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        const entry = findCatalogEntry(args.id)
+        if (!entry) return fail(`unknown catalogue preset "${args.id}"; call mcp_catalog_list to see the ids`)
+        const available = await secretNames()
+        const needed = args.secretName ? [args.secretName] : entry.requiredSecrets
+        const missing = needed.filter((name) => available.length > 0 && !available.includes(name))
+        if (needed.length > 0 && !secrets) {
+          return fail(`preset "${entry.id}" needs a secret but no SecretStore is wired into this server`)
+        }
+        if (missing.length > 0) {
+          return fail(
+            `preset "${entry.id}" needs the SecretStore entry ${missing.map((name) => `"${name}"`).join(', ')}; add it first so no bridge is created with an empty token`,
+          )
+        }
+        const created = await bridge.add({
+          ...catalogAddInput(entry, { secretName: args.secretName }),
+          exposeNativeTools: args.exposeNativeTools,
+        })
+        if (!args.syncNow) return okJson({ server: created, synced: false, preset: entry.id })
+        try {
+          const synced = await bridge.sync(created.id)
+          return okJson({ server: synced, synced: true, preset: entry.id })
+        } catch (syncError) {
+          return okJson({
+            server: created,
+            synced: false,
+            preset: entry.id,
+            syncError: describeError(syncError),
+          })
+        }
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
   server.registerTool(
     'mcp_bridge_list',
     {

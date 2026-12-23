@@ -167,6 +167,8 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     group: 'mcp_bridge',
     tools: [
       'mcp_bridge_list',
+      'mcp_catalog_list',
+      'mcp_catalog_install',
       'mcp_bridge_add',
       'mcp_bridge_sync',
       'mcp_bridge_call',

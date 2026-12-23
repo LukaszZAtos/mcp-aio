@@ -5,7 +5,12 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { redactText } from '../lib/redact.js'
 import { withLock } from '../lib/lock.js'
 
-export type PolicyAction = 'allow' | 'require_approval' | 'deny'
+/**
+ * `observe` is the shadow mode: the call goes through, but the outcome ledger records that a rule
+ * would have stopped it. Without it, rolling out a new deny rule means either blocking traffic
+ * blind or not writing the rule at all.
+ */
+export type PolicyAction = 'allow' | 'observe' | 'require_approval' | 'deny'
 export type RiskLevel = 'low' | 'medium' | 'high'
 
 export interface ToolPolicyRule {
@@ -175,10 +180,10 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
     },
     {
       id: 'pol_mcp_bridge',
-      toolPattern: 'mcp_bridge_add,mcp_bridge_remove,mcp_bridge_call',
+      toolPattern: 'mcp_bridge_add,mcp_bridge_remove,mcp_bridge_call,mcp_catalog_install',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Registering, removing and calling tools on external MCP servers requires operator approval.',
+      description: 'Registering (including installing a catalogue preset), removing and calling tools on external MCP servers requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -302,7 +307,9 @@ export function isSystemRuleId(id: string): boolean {
   return defaultPolicyRules().some((r) => r.id === id)
 }
 
-const ACTION_STRICTNESS: Record<PolicyAction, number> = { allow: 0, require_approval: 1, deny: 2 }
+// Order used by the write guard: `observe` sits between "let it run" and "ask a human", because
+// turning a blocking rule into a shadow rule is exactly the kind of quiet relaxation to refuse.
+const ACTION_STRICTNESS: Record<PolicyAction, number> = { allow: 0, observe: 1, require_approval: 2, deny: 3 }
 
 export function isWeakening(current: ToolPolicyRule, next: { action: PolicyAction; toolPattern: string }): boolean {
   if (next.toolPattern !== current.toolPattern) return true

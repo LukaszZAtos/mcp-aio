@@ -1601,7 +1601,7 @@ export function registerOptimizationJournalTools(
               id: z.string().max(80).optional().default(''),
               toolPattern: z.string().min(1).max(80),
               matchArgsSubstring: z.string().max(120).optional(),
-              action: z.enum(['allow', 'require_approval', 'deny']),
+              action: z.enum(['allow', 'observe', 'require_approval', 'deny']),
               riskLevel: z.enum(['low', 'medium', 'high', 'critical']),
               description: z.string().min(2).max(300),
               enabled: z.boolean().optional().default(true),

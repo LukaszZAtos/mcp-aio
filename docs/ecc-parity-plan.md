@@ -88,10 +88,24 @@ Zrobione w drugim PR (`feat/vibe/policy-authoring`):
 - Test `console/tests/policy-authoring.test.ts` (9 sprawdzeń: idempotencja, kolejność przed
   catch-all, trwałość po restarcie, odrzucony zapis nie zmienia stanu).
 
+- Audyt zapisu reguły (`lib/policy-audit.ts`): `policy_upsert`/`policy_delete` zapisują wpis do
+  ledgera outcome (`policy_rule_write` / `policy_rule_delete`, `source: mcp`, sesja, agent,
+  dawna i nowa postać reguły). Odrzucenie też jest zapisywane — „ktoś próbował i został
+  zatrzymany” to właśnie to, czego audyt szuka. Ledger jest best effort: jego awaria nie może
+  wywalić zmiany, o którą prosił operator. `policy_status` mówi „co robi bramka teraz”, ledger
+  mówi „jak do tego doszło”. Test `console/tests/policy-audit.test.ts` (7 sprawdzeń).
+
+- Post-observacje (`observe`): trzeci tryb obok `allow`/`require_approval`/`deny` — wywołanie
+  przechodzi, ale ledger dostaje wpis `policy_observe` z regułą, narzędziem, celem i digestem
+  parametrów, więc regułę można dostroić na prawdziwym ruchu **zanim** zacznie blokować.
+  Kolejność surowości w osłonie zapisu: `allow` < `observe` < `require_approval` < `deny`, więc
+  blokującej reguły nie da się po cichu zamienić w cień. Aplikacja reguły w `agent_efficiency`
+  dry-run pokazuje „observe” jako gotowy krok z uzasadnieniem, nie jako blokadę.
+  Test `console/tests/policy-observe.test.ts` (7 sprawdzeń).
+
 Zostało:
-- Post-observacje: `post` → wpis do audytu z pokwitowaniem sha256 wywołania, żeby „obserwuj”
-  było osobnym trybem od „blokuj”, a nie tylko `allow` z opisu.
-- Audyt zapisu reguły (`policy_upsert`/`policy_delete` nie zostawiają jeszcze wpisu w audycie).
+- Pokwitowanie sha256 wywołania w audycie (dziś audyt ma digest parametrów i wpis w ledgerze,
+  ale nie podpisane pokwitowanie per wywołanie).
 - Reguły operatorskie wchodzą **za** reguły wbudowane, więc nie rozluźnią `fs_delete`; jeśli
   kiedyś będzie potrzebne wyjątki od wbudowanych, to świadomy priorytet, nie kolejność listy.
 
@@ -118,12 +132,25 @@ Zostało:
 - UI/panel do podpowiadania triggerów przy edycji skilla (dziś tylko API).
 - Zasilenie istniejących skilli triggerami (backfill) — wymaga decyzji per skill, nie automatu.
 
-### Faza 5 — MCP-SERVER-CATALOG-1
-- Katalog presetów serwerów MCP (kształt z `mcp-configs/mcp-servers.json`: `command/args/env/
-  type/url/description`) jako **dane**, nie konfiguracja: `lib/mcp-catalog.ts` +
-  `catalog_mcp_servers(query)` i `bridge_install_from_catalog(presetId, env?)`.
-- Sekrety wyłącznie przez istniejący `SecretStore`; w katalogu tylko placeholdery.
-- Test: instalacja presetu bez sekretów = czytelny błąd, nie wpis z pustym tokenem.
+### Faza 5 — MCP-SERVER-CATALOG-1 (zrobione: `lib/mcp-catalog.ts`)
+- Katalog presetów jako **dane**: 12 serwerów (filesystem, git, fetch, time, memory,
+  sequential-thinking, github, postgres, sqlite, playwright, context7, slack) z transportem,
+  komendą/URL-em, kategorią, `requiredSecrets` i linkiem do dokumentacji.
+- `mcp_catalog_list(query)`: szuka po id/nazwie/opisie/kategorii i oznacza preset jako `ready`
+  tylko wtedy, gdy wymagane wpisy **już są** w `SecretStore` (brakujące nazwy w odpowiedzi).
+- `mcp_catalog_install(id, secretName?, syncNow?, exposeNativeTools?)`: rejestruje preset przez
+  istniejący `McpBridgeService.add`; brak sekretu = czytelny błąd, **nie** wpis z pustym tokenem.
+  Sekret zawsze przez referencję do `SecretStore`, więc rotacja tokenu nie wymaga reinstalacji.
+- Instalacja presetu jest w bramce approvals (`pol_mcp_bridge` obejmuje `mcp_catalog_install`) —
+  podłączenie zewnętrznego serwera to nowy kod, nie zwykły read.
+- Test `console/tests/mcp-catalog.test.ts` (7 sprawdzeń), w tym dowód, że **każdy** preset
+  przechodzi walidację prawdziwego bridge'a (allowlista stdio, wymóg URL) i że w pliku nie ma
+  żadnych poświadczeń, tylko nazwy sekretów.
+
+Zostało:
+- Katalog nie zna jeszcze serwerów wymagających OAuth (flow jest osobny) — na razie tylko
+  nagłówki i zmienne środowiskowe.
+- UI: podgląd katalogu w panelu bridge (dziś przez narzędzie).
 
 ## 4. Kolejność i zależności
 

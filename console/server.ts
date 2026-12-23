@@ -3871,7 +3871,7 @@ export async function createMcpAioApp(
     const schema = z.object({
       toolPattern: z.string().min(1).max(300),
       riskLevel: z.enum(['low', 'medium', 'high']),
-      action: z.enum(['allow', 'require_approval', 'deny']),
+      action: z.enum(['allow', 'observe', 'require_approval', 'deny']),
       description: z.string().min(3).max(400),
       matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
     })
@@ -3978,7 +3978,7 @@ export async function createMcpAioApp(
             id: z.string().trim().min(1).max(80),
             toolPattern: z.string().trim().min(1).max(300),
             riskLevel: z.enum(['low', 'medium', 'high']),
-            action: z.enum(['allow', 'require_approval', 'deny']),
+            action: z.enum(['allow', 'observe', 'require_approval', 'deny']),
             description: z.string().trim().min(3).max(400),
             matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
           }),
@@ -10581,7 +10581,7 @@ export async function createMcpAioApp(
             id: z.string().max(80).optional().default(''),
             toolPattern: z.string().min(1).max(80),
             matchArgsSubstring: z.string().max(120).optional(),
-            action: z.enum(['allow', 'require_approval', 'deny']),
+            action: z.enum(['allow', 'observe', 'require_approval', 'deny']),
             riskLevel: z.enum(['low', 'medium', 'high', 'critical']),
             description: z.string().min(2).max(300),
             enabled: z.boolean().optional().default(true),

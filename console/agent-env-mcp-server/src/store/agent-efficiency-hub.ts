@@ -95,7 +95,8 @@ export interface DryRunStepEvaluation {
   tool: string
   targetPath: string | null
   verdict: 'ready' | 'requires_approval' | 'blocked_by_lease' | 'missing_target_file' | 'denied_by_policy'
-  policyAction: 'allow' | 'require_approval' | 'deny'
+  /** `observe` means the call runs and the ledger records that a rule would have blocked it. */
+  policyAction: 'allow' | 'observe' | 'require_approval' | 'deny'
   leaseAllowed: boolean
   fileExistsOnDisk: boolean | null
   estimatedTokens: number
@@ -1122,6 +1123,10 @@ export class AgentEfficiencyHubStore {
       if (polEval.action === 'deny') {
         verdict = 'denied_by_policy'
         reason = `Policy blocked the call: ${polEval.rule.description}`
+      } else if (polEval.action === 'observe') {
+        // Shadow rule: the step is ready, the operator just needs to know it was watched.
+        readyStepsCount += 1
+        reason = `Rule "${polEval.rule.id}" is in observe mode: the call would run and be recorded, not blocked.`
       } else if (!leaseAllowed) {
         verdict = 'blocked_by_lease'
         leaseConflictsCount += 1

@@ -1972,6 +1972,27 @@ function installPolicyGuardAndFilter(
 
       if (options.enforcePolicyGates) {
         const evaluation = await stores.policies.evaluateToolCall(name, rawArgs)
+        if (evaluation.action === 'observe') {
+          // Shadow mode: the call runs, the ledger records that a rule would have stopped it, so
+          // a new rule can be rolled out on real traffic before it starts blocking anyone.
+          await options.outcomes
+            ?.record({
+              source: 'mcp',
+              kind: 'policy_observe',
+              outcome: 'success',
+              sessionId: options.sessionId,
+              agent: options.agent,
+              evidence: {
+                ruleId: evaluation.rule.id,
+                tool: name,
+                riskLevel: evaluation.riskLevel,
+                target: evaluation.target,
+                paramsHash: evaluation.paramsHash,
+                wouldBe: evaluation.rule.action === 'observe' ? 'deny' : evaluation.rule.action,
+              },
+            })
+            .catch(() => undefined)
+        }
         if (evaluation.action === 'deny') {
           const refusal = fail(`The security policy blocked the call to tool "${name}".`, evaluation.rule.description)
           return attachAuthorizationDenial(
@@ -3103,7 +3124,7 @@ export function buildMcpServerInstance(
     outcomes: outcomeStore,
   })
   registerSqliteTools(server, stores.sqlite)
-  registerBridgeTools(server, stores.bridge)
+  registerBridgeTools(server, stores.bridge, stores.secrets)
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined
   const mountedBridgeNames = new Set<string>(handlerRegistry.keys())
   for (const srv of stores.bridge.listCached()) {
@@ -3261,6 +3282,7 @@ export function buildMcpServerInstance(
       evals: stores.evals,
       runs: stores.runs,
       snapshots: stores.snapshots,
+      outcomes: outcomeStore,
     },
     context,
   )

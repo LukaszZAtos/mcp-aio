@@ -3,11 +3,13 @@ import { z } from 'zod'
 
 import type { AgentContext } from '../lib/context.js'
 import { analyzeAgentExecutionPatterns, estimateTaskCost } from '../lib/profiler.js'
+import { recordPolicyChange } from '../lib/policy-audit.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { searchSkillsLocalVector } from '../lib/skill-vectors.js'
 import type { EvalStore } from '../store/evals.js'
 import type { GraphEntityKind, GraphRelation, GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
+import type { OutcomeStore } from '../store/outcomes.js'
 import { validateArgPattern, type PolicyStore } from '../store/policies.js'
 import type { ReflectionStore } from '../store/reflections.js'
 import type { RunStore } from '../store/runs.js'
@@ -39,10 +41,12 @@ export function registerEvolutionTools(
     evals: EvalStore
     runs: RunStore
     snapshots?: SnapshotStore
+    /** Optional outcome ledger: a policy write is an operator-visible change, so it is recorded. */
+    outcomes?: OutcomeStore
   },
   context: AgentContext,
 ): void {
-  const { skills, memory, traces, graph, policies, reflections, evals, runs, snapshots } = deps
+  const { skills, memory, traces, graph, policies, reflections, evals, runs, snapshots, outcomes } = deps
 
   // 1. Skill Versioning & Diff / Rollback
   server.registerTool(
@@ -475,7 +479,7 @@ export function registerEvolutionTools(
           .describe('Stable rule id; reuse an id to update that rule in place.'),
         toolPattern: z.string().min(1).max(300).describe('Tool name or glob, for example fs_write or bridge_*.'),
         riskLevel: z.enum(['low', 'medium', 'high']),
-        action: z.enum(['allow', 'require_approval', 'deny']),
+        action: z.enum(['allow', 'observe', 'require_approval', 'deny']),
         description: z.string().min(3).max(400).describe('Why the rule exists, shown to the operator on a hit.'),
         matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
         argPattern: z
@@ -494,7 +498,10 @@ export function registerEvolutionTools(
     async (args) => {
       try {
         const problem = args.argPattern === undefined ? null : validateArgPattern(args.argPattern)
-        if (problem) return fail(problem)
+        if (problem) {
+          await recordPolicyChange(outcomes, context, 'policy_rule_write', 'failed', { ruleId: args.id, reason: problem })
+          return fail(problem)
+        }
         const saved = await policies.upsertAgentRule({
           id: args.id,
           toolPattern: args.toolPattern,
@@ -504,8 +511,18 @@ export function registerEvolutionTools(
           matchCondition: args.matchCondition ?? 'always',
           ...(args.argPattern === undefined ? {} : { argPattern: args.argPattern }),
         })
+        await recordPolicyChange(outcomes, context, 'policy_rule_write', 'success', {
+          ruleId: saved.id,
+          action: saved.action,
+          riskLevel: saved.riskLevel,
+          toolPattern: saved.toolPattern,
+          matchCondition: saved.matchCondition,
+          argPattern: saved.argPattern ?? null,
+          updatedAt: saved.updatedAt,
+        })
         return okJson({ saved })
       } catch (error) {
+        await recordPolicyChange(outcomes, context, 'policy_rule_write', 'failed', { ruleId: args.id, reason: describeError(error) })
         return fail(describeError(error))
       }
     },
@@ -530,9 +547,19 @@ export function registerEvolutionTools(
     async (args) => {
       try {
         const result = await policies.deleteRule(args.id)
-        if (!result.deleted) return fail(`no policy rule with id "${args.id}"`)
+        if (!result.deleted) {
+          await recordPolicyChange(outcomes, context, 'policy_rule_delete', 'failed', { ruleId: args.id, reason: 'not found' })
+          return fail(`no policy rule with id "${args.id}"`)
+        }
+        await recordPolicyChange(outcomes, context, 'policy_rule_delete', 'success', {
+          ruleId: args.id,
+          removed: result.rule
+            ? { action: result.rule.action, toolPattern: result.rule.toolPattern, argPattern: result.rule.argPattern ?? null }
+            : null,
+        })
         return okJson({ deleted: true, rule: result.rule })
       } catch (error) {
+        await recordPolicyChange(outcomes, context, 'policy_rule_delete', 'failed', { ruleId: args.id, reason: describeError(error) })
         return fail(describeError(error))
       }
     },
@@ -749,7 +776,7 @@ export function registerEvolutionTools(
               id: z.string().min(1).max(80),
               toolPattern: z.string().min(1).max(300),
               riskLevel: z.enum(['low', 'medium', 'high']),
-              action: z.enum(['allow', 'require_approval', 'deny']),
+              action: z.enum(['allow', 'observe', 'require_approval', 'deny']),
               description: z.string().min(3).max(400),
               matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
               argPattern: z
