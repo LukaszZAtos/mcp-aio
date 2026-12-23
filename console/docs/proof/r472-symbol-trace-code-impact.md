@@ -239,3 +239,13 @@ PASS context-cost CI (recorded): all 7 profile prefix hashes and token totals, e
 - No live host or build execution was used by either tool. No version bump,
   threshold, budget or publish/tag change was made. The site and console view
   source other than generated artifacts were not hand-edited.
+
+## Replay on 1c4ac3da (23 December 2026)
+
+Using the same two stdio commands with the repository as workspace, the
+multi-workspace revision returned a definition at code-health.ts:417, an
+import at symbols.ts:10 and a reference at symbols.ts:643 (298 files scanned).
+The impact result covered 417 files and ranked registerSymbolTools at
+symbols.ts:329 first (direct_import, score 50). Both results were partial
+and the impact result was truncated. The site excerpts reflect this replay.
+The original R472 measurements above remain historical.

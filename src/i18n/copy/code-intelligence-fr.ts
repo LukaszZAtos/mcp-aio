@@ -10,7 +10,7 @@ export const codeIntelligenceFr: CodeIntelligenceCopy = {
   inputLabel: 'Entrée',
   symbolAsk: 'Où un symbole est-il défini, importé et appelé ? Renvoie le fichier, la ligne et le type de chaque résultat.',
   impactAsk: 'Quels fichiers dépendent d’un symbole ou d’un fichier modifié ? Renvoie un classement avec une raison par résultat.',
-  symbolSummary: 'Définition dans code-health.ts:417, import dans symbols.ts:10 et appel dans symbols.ts:640. Le résultat est partiel.',
+  symbolSummary: 'Définition dans code-health.ts:417, import dans symbols.ts:10 et appel dans symbols.ts:643. Le résultat est partiel.',
   impactSummary: 'symbols.ts arrive en premier : raison direct_import, score 50, symbole dépendant registerSymbolTools. Le résultat est partiel.',
   copyAria: (tool) => `Copier la sortie d’exemple de ${tool}`,
   outputAria: (tool) => `Sortie d’exemple de ${tool}`,

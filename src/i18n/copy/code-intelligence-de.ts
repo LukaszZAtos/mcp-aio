@@ -10,7 +10,7 @@ export const codeIntelligenceDe: CodeIntelligenceCopy = {
   inputLabel: 'Eingabe',
   symbolAsk: 'Wo ist ein Symbol definiert, importiert und aufgerufen? Liefert Datei, Zeile und Art für jeden Treffer.',
   impactAsk: 'Welche Dateien hängen von einem Symbol oder einer geänderten Datei ab? Liefert eine Rangliste mit einem Grund pro Treffer.',
-  symbolSummary: 'Definition in code-health.ts:417, Import in symbols.ts:10 und Aufruf in symbols.ts:640. Das Ergebnis ist teilweise.',
+  symbolSummary: 'Definition in code-health.ts:417, Import in symbols.ts:10 und Aufruf in symbols.ts:643. Das Ergebnis ist teilweise.',
   impactSummary: 'symbols.ts steht an erster Stelle: Grund direct_import, Punktzahl 50, abhängiges Symbol registerSymbolTools. Das Ergebnis ist teilweise.',
   copyAria: (tool) => `Beispielausgabe ${tool} kopieren`,
   outputAria: (tool) => `Beispielausgabe ${tool}`,

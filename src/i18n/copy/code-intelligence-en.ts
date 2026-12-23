@@ -31,7 +31,7 @@ export const codeIntelligenceEn: CodeIntelligenceCopy = {
   inputLabel: 'Input',
   symbolAsk: 'Where is a symbol defined, imported and called? Returns file, line and kind for every hit.',
   impactAsk: 'Which files depend on a symbol or a changed file? Returns a ranked list with a reason for each hit.',
-  symbolSummary: 'Definition at code-health.ts:417, import at symbols.ts:10 and call at symbols.ts:640. The result is partial.',
+  symbolSummary: 'Definition at code-health.ts:417, import at symbols.ts:10 and call at symbols.ts:643. The result is partial.',
   impactSummary: 'symbols.ts ranks first: reason direct_import, score 50, dependent symbol registerSymbolTools. The result is partial.',
   copyAria: (tool) => `Copy the ${tool} example output`,
   outputAria: (tool) => `${tool} example output`,

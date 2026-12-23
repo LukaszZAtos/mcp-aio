@@ -3839,8 +3839,8 @@ async function main(): Promise<void> {
   for (const term of [
     'console/agent-env-mcp-server/src/lib/code-health.ts:417',
     'console/agent-env-mcp-server/src/tools/symbols.ts:10',
-    'symbols.ts:640',
-    '295 files scanned',
+    'symbols.ts:643',
+    '298 files scanned',
     'direct_import',
     'score 50',
   ]) {
@@ -3850,8 +3850,8 @@ async function main(): Promise<void> {
   assert.ok(codeHealthLines[416]?.includes('export async function analyzeCodeHealth('), 'R464 analyzeCodeHealth is defined at code-health.ts:417')
   const symbolsLines = (await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'symbols.ts'), 'utf8')).split('\n')
   assert.ok(symbolsLines[9]?.includes('analyzeCodeHealth,'), 'R464 analyzeCodeHealth is imported at symbols.ts:10')
-  assert.ok(symbolsLines[325]?.includes('export function registerSymbolTools'), 'R464 registerSymbolTools is at symbols.ts:326')
-  assert.ok(symbolsLines[639]?.includes('const data = await analyzeCodeHealth('), 'R464 analyzeCodeHealth is called at symbols.ts:640')
+  assert.ok(symbolsLines[328]?.includes('export function registerSymbolTools'), 'R464 registerSymbolTools is at symbols.ts:329')
+  assert.ok(symbolsLines[642]?.includes('const data = await analyzeCodeHealth('), 'R464 analyzeCodeHealth is called at symbols.ts:643')
   assert.equal(CODE_INTELLIGENCE_COMMANDS.symbol_trace, 'symbol_trace {"symbol":"analyzeCodeHealth","path":"console/agent-env-mcp-server/src","maxResults":5}', 'R464 trace command matches the real run input')
   assert.equal(CODE_INTELLIGENCE_COMMANDS.code_impact, 'code_impact {"symbol":"analyzeCodeHealth","maxResults":5}', 'R464 impact command matches the real run input')
   for (const term of [
@@ -3861,9 +3861,9 @@ async function main(): Promise<void> {
     '"file": "console/agent-env-mcp-server/src/tools/symbols.ts"',
     '"line": 10',
     '"kind": "import"',
-    '"line": 640',
+    '"line": 643',
     '"kind": "reference"',
-    '"filesScanned": 295',
+    '"filesScanned": 298',
     '"partial": true',
     'result is partial.',
   ]) {
@@ -3874,10 +3874,10 @@ async function main(): Promise<void> {
     '"file": "console/agent-env-mcp-server/src/tools/symbols.ts"',
     '"reason": "direct_import"',
     '"name": "registerSymbolTools"',
-    '"line": 326',
+    '"line": 329',
     '"score": 50',
     '"rank": 1',
-    '"filesScanned": 414',
+    '"filesScanned": 417',
     '"partial": true',
     '"truncated": true',
     'result is partial.',
@@ -3889,6 +3889,7 @@ async function main(): Promise<void> {
   for (const lang of LANGS) {
     const copy = await readFile(join(root, 'src', 'i18n', 'copy', `code-intelligence-${lang}.ts`), 'utf8')
     ciCopies[lang] = copy
+    assert.ok(copy.includes('symbols.ts:643'), lang + ' summary points to the current analyzeCodeHealth call')
     if (lang === 'en') {
       assert.ok(copy.includes('export type CodeIntelligenceCopy = {'), 'en code-intelligence copy exports the shared type')
     } else {
