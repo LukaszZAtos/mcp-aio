@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Least-privilege `skills:read` catalog routes and MCP server task recommender (`POST /api/mcp-catalog/recommend`) (23 December 2026)
+
+- Add `requireAnyScope()` in `console/server.ts` and grant `skills:read` (alongside `memory:read`) on read-only skill/catalog discovery routes (`GET /api/skills/triggers`, `POST /api/skills/resolve`, `GET /api/skills/:slug/offline-bundle`, `POST /api/skills/offline-bundle/verify`, `GET /api/catalog/unified`, `POST /api/catalog/preview-diff`, `GET /api/mcp-catalog`, `GET /api/mcp-catalog/:presetId`), unblocking least-privilege catalog tokens that previously received HTTP 403.
+- Add deterministic zero-LLM `recommendMcpPresetsForTask()` in `console/agent-env-mcp-server/src/lib/mcp-catalog.ts` and mount `POST /api/mcp-catalog/recommend` before `:presetId`: matches English/Polish task descriptions to curated MCP presets, marks availability honestly as `unknown` when no server inventory is provided (never exposing bridge inventory to non-admin callers), and reports `connected`/`disabled`/`missing` plus secret readiness without leaking secret values. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Extended `console/tests/mcp-catalog.test.ts`.
+
 ### Fixes after Hermes review: Jira preset, verification plan memory, budget periods, skipped run steps (23 December 2026)
 
 - `console/agent-env-mcp-server/src/lib/mcp-catalog.ts`: the `jira` preset pointed at `https://mcp.atlassian.com/v1/sse` while declaring `transport: 'streamable-http'`, so an installed Jira server would connect with the wrong protocol. It now declares `sse`; `console/tests/mcp-catalog.test.ts` checks every preset URL ending in `/sse` uses the `sse` transport.

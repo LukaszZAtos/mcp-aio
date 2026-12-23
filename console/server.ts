@@ -45,6 +45,7 @@ import {
   getMcpPreset,
   inspectPresetSecrets,
   prepareOrInstallPreset,
+  recommendMcpPresetsForTask,
   searchMcpCatalog,
 } from './agent-env-mcp-server/src/lib/mcp-catalog.js'
 import { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
@@ -1698,7 +1699,7 @@ export async function createMcpAioApp(
     return (await extractCallerResult(req)).caller
   }
 
-  function requireScope(scope: Scope) {
+  function requireAnyScope(scopes: readonly [Scope, ...Scope[]]) {
     return async (req: Request, res: Response, next: NextFunction) => {
       try {
         if (!guardHostAndOrigin(req, res)) return
@@ -1711,8 +1712,8 @@ export async function createMcpAioApp(
           const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
           const denial = authDenial({
             code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
-            requiredScopes: [scope],
-            remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid token and the required scope.',
+            requiredScopes: [...scopes],
+            remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid token and one of the required scopes.',
           })
           res.status(401).json({
             error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang),
@@ -1721,15 +1722,15 @@ export async function createMcpAioApp(
           })
           return
         }
-        if (!hasScope(caller, scope)) {
+        if (!scopes.some((scope) => hasScope(caller, scope))) {
           res.setHeader('Link', AGENT_FEEDBACK_LINK)
           const denial = authDenial({
             code: 'AUTH_SCOPE_REQUIRED',
-            requiredScopes: [scope],
-            remediationHint: `Use a token with the "${scope}" scope; ask the operator to issue one.`,
+            requiredScopes: [...scopes],
+            remediationHint: `Use a token with one of: ${scopes.join(', ')}; ask the operator to issue one.`,
           })
           res.status(403).json({
-            error: localizeServerText(`Brak wymaganego uprawnienia (${scope}) dla tego zasobu.`, lang),
+            error: localizeServerText(`Brak wymaganego uprawnienia (${scopes.join(' | ')}) dla tego zasobu.`, lang),
             denial,
           })
           return
@@ -1741,6 +1742,10 @@ export async function createMcpAioApp(
         res.status(500).json({ error: describeError(error) })
       }
     }
+  }
+
+  function requireScope(scope: Scope) {
+    return requireAnyScope([scope])
   }
 
   function sendRedactedJson(res: Response, status: number, payload: unknown): void {
@@ -6249,13 +6254,13 @@ export async function createMcpAioApp(
     return buildSkillTriggerManifest(skillInputs)
   }
 
-  app.get('/api/skills/triggers', requireScope('memory:read'), async (_req, res) => {
+  app.get('/api/skills/triggers', requireAnyScope(['skills:read', 'memory:read']), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const manifest = await loadCurrentTriggerManifest()
     sendRedactedJson(res, 200, { ok: true, manifest })
   })
 
-  app.post('/api/skills/resolve', requireScope('memory:read'), async (req, res) => {
+  app.post('/api/skills/resolve', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       task: z.string().min(1).max(1000),
@@ -6418,7 +6423,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/skills/:slug/offline-bundle', requireScope('memory:read'), async (req, res) => {
+  app.get('/api/skills/:slug/offline-bundle', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const skill = await stores.skills.read(req.params.slug!, true)
     if (!skill) {
@@ -6432,7 +6437,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, bundle })
   })
 
-  app.post('/api/skills/offline-bundle/verify', requireScope('memory:read'), async (req, res) => {
+  app.post('/api/skills/offline-bundle/verify', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const rawBody = req.body && typeof req.body === 'object' && 'bundle' in req.body
       ? (req.body as { bundle: unknown }).bundle
@@ -16628,7 +16633,7 @@ export async function createMcpAioApp(
   })
 
   // --- Unified Catalog Search, Pre-Update Diff Preview & Read-Only Host CLI Probe ---
-  app.get('/api/catalog/unified', requireScope('memory:read'), async (req, res) => {
+  app.get('/api/catalog/unified', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const query = typeof req.query.q === 'string' ? req.query.q : typeof req.query.query === 'string' ? req.query.query : ''
     const license = typeof req.query.license === 'string' ? req.query.license : undefined
@@ -16725,7 +16730,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, result)
   })
 
-  app.post('/api/catalog/preview-diff', requireScope('memory:read'), async (req, res) => {
+  app.post('/api/catalog/preview-diff', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       slug: z.string().min(1).max(120).optional(),
@@ -17091,7 +17096,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, verification)
   })
 
-  app.get('/api/mcp-catalog', requireScope('memory:read'), (req, res) => {
+  app.get('/api/mcp-catalog', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const query = typeof req.query.q === 'string' ? req.query.q : undefined
     const category = typeof req.query.category === 'string' ? req.query.category : undefined
@@ -17101,7 +17106,60 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...searchMcpCatalog({ query, category, transport, limit }) })
   })
 
-  app.get('/api/mcp-catalog/:presetId', requireScope('memory:read'), async (req, res) => {
+  app.post('/api/mcp-catalog/recommend', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      task: z.string().min(1).max(1000),
+      connectedServers: z
+        .array(
+          z.union([
+            z.string().min(1).max(120),
+            z.object({
+              id: z.string().max(120).optional(),
+              name: z.string().min(1).max(120),
+              enabled: z.boolean().optional(),
+              url: z.string().max(300).nullable().optional(),
+              command: z.string().max(120).nullable().optional(),
+            }),
+          ]),
+        )
+        .max(100)
+        .optional(),
+      limit: z.number().int().min(1).max(20).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-mcp-catalog-recommend-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    let connectedServers: Array<string | { id?: string; name: string; enabled?: boolean; url?: string | null; command?: string | null }> | undefined =
+      parsed.data.connectedServers
+    let inventorySource: 'caller_supplied' | 'bridge_store' | 'not_provided' = 'not_provided'
+    if (connectedServers !== undefined) {
+      inventorySource = 'caller_supplied'
+    } else if (caller && hasScope(caller, 'admin')) {
+      const bridgeList = await stores.bridge.list()
+      connectedServers = bridgeList.map((srv) => ({
+        id: srv.id,
+        name: srv.name,
+        enabled: srv.enabled,
+        url: srv.url,
+        command: srv.command,
+      }))
+      inventorySource = 'bridge_store'
+    }
+    const result = await recommendMcpPresetsForTask({
+      task: parsed.data.task,
+      connectedServers,
+      inventorySource,
+      secrets: stores.secrets,
+      limit: parsed.data.limit,
+    })
+    sendRedactedJson(res, 200, { ok: true, ...result })
+  })
+
+  app.get('/api/mcp-catalog/:presetId', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const preset = getMcpPreset(req.params.presetId!)
     if (!preset) {

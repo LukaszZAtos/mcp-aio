@@ -463,6 +463,285 @@ export type PrepareOrInstallResult =
       missingSecrets?: string[]
     }
 
+export type McpPresetAvailability = 'connected' | 'disabled' | 'missing' | 'unknown'
+
+export interface McpConnectedServerRef {
+  id?: string
+  name: string
+  enabled?: boolean
+  url?: string | null
+  command?: string | null
+}
+
+export interface McpPresetRecommendation {
+  presetId: string
+  name: string
+  category: McpPresetCategory
+  transport: BridgeTransportKind
+  score: number
+  matchedTerms: string[]
+  availability: McpPresetAvailability
+  matchedServerName: string | null
+  requiredSecrets: string[]
+  missingSecrets: string[]
+  installReady: boolean
+  docsUrl: string
+}
+
+export interface McpCatalogRecommendResult {
+  task: string
+  inventorySource: 'caller_supplied' | 'bridge_store' | 'not_provided'
+  totalCandidates: number
+  recommendations: McpPresetRecommendation[]
+  missingRecommended: string[]
+  hint: string | null
+}
+
+const RECOMMEND_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'have', 'want', 'need', 'use', 'using',
+  'can', 'will', 'our', 'your', 'about', 'after', 'before', 'make', 'run', 'check', 'get', 'set',
+  'nie', 'dla', 'oraz', 'czy', 'jak', 'jest', 'bez', 'pod', 'nad', 'przez', 'przy', 'lub', 'ale',
+  'aby', 'zeby', 'chce', 'potrzebuje', 'uzyj', 'sprawdz', 'zrob', 'uruchom', 'pokaz', 'dodaj',
+])
+
+const PRESET_SYNONYMS: Record<string, readonly string[]> = {
+  github: ['pr', 'pull', 'pulls', 'issue', 'issues', 'repo', 'repository', 'repozytorium', 'actions', 'workflow', 'commit', 'branch', 'github', 'ci'],
+  gitlab: ['mr', 'merge', 'pipeline', 'gitlab', 'repo', 'ci'],
+  linear: ['linear', 'ticket', 'cycle', 'roadmap', 'sprint', 'zadanie', 'issue', 'issues'],
+  jira: ['jira', 'atlassian', 'confluence', 'ticket', 'sprint', 'backlog', 'board'],
+  slack: ['slack', 'chat', 'channel', 'kanal', 'message', 'wiadomosc', 'notify', 'powiadom', 'powiadomienie'],
+  notion: ['notion', 'wiki', 'page', 'strona', 'notes', 'notatki', 'knowledge', 'wiedza', 'docs'],
+  postgres: ['postgres', 'postgresql', 'psql', 'pg', 'sql', 'baza', 'database', 'query', 'zapytanie', 'tabela', 'table', 'schema', 'schemat'],
+  sqlite: ['sqlite', 'sql', 'baza', 'database', 'local', 'lokalna', 'query', 'tabela'],
+  redis: ['redis', 'cache', 'kv', 'queue', 'stream', 'ttl', 'session'],
+  supabase: ['supabase', 'postgres', 'baas', 'auth', 'storage', 'edge', 'baza', 'database', 'sql'],
+  cloudflare: ['cloudflare', 'deploy', 'wdroz', 'dns', 'worker', 'workers', 'pages', 'r2', 'd1', 'kv', 'edge', 'cloud', 'chmura'],
+  sentry: ['sentry', 'error', 'errors', 'blad', 'bledy', 'crash', 'exception', 'stack', 'trace', 'alert', 'release'],
+  grafana: ['grafana', 'metric', 'metrics', 'metryki', 'prometheus', 'loki', 'log', 'logs', 'logi', 'dashboard', 'alert', 'incident'],
+  context7: ['context7', 'docs', 'doc', 'dokumentacj', 'dokumentacja', 'api', 'sdk', 'library', 'bibliotek', 'biblioteka', 'framework', 'reference'],
+  'brave-search': ['brave', 'search', 'szukaj', 'wyszukaj', 'web', 'internet', 'google'],
+  'exa-search': ['exa', 'search', 'szukaj', 'wyszukaj', 'semantic', 'semantyczne', 'research', 'web'],
+  playwright: ['playwright', 'browser', 'przegladark', 'przegladarka', 'e2e', 'screenshot', 'zrzut', 'dom', 'ui', 'click', 'kliknij', 'automation'],
+  filesystem: ['filesystem', 'files', 'file', 'plik', 'pliki', 'folder', 'directory', 'katalog', 'local', 'fs'],
+}
+
+function foldDiacritics(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/ą/g, 'a')
+    .replace(/ć/g, 'c')
+    .replace(/ę/g, 'e')
+    .replace(/ł/g, 'l')
+    .replace(/ń/g, 'n')
+    .replace(/ó/g, 'o')
+    .replace(/ś/g, 's')
+    .replace(/[źż]/g, 'z')
+}
+
+function tokenizeTask(task: string): string[] {
+  const folded = foldDiacritics(task)
+  const raw = folded.match(/[a-z0-9_-]{2,}/g) ?? []
+  const seen = new Set<string>()
+  const tokens: string[] = []
+  for (const tok of raw) {
+    if (RECOMMEND_STOPWORDS.has(tok)) continue
+    if (!seen.has(tok)) {
+      seen.add(tok)
+      tokens.push(tok)
+    }
+  }
+  return tokens
+}
+
+function normalizeServerList(
+  connectedServers: Array<string | McpConnectedServerRef>,
+): McpConnectedServerRef[] {
+  return connectedServers
+    .map((entry): McpConnectedServerRef | null => {
+      if (typeof entry === 'string') {
+        const clean = entry.trim()
+        return clean ? { name: clean, enabled: true } : null
+      }
+      const clean = entry.name?.trim()
+      if (!clean) return null
+      return {
+        ...(entry.id ? { id: entry.id } : {}),
+        name: clean,
+        enabled: entry.enabled !== false,
+        url: entry.url ?? null,
+        command: entry.command ?? null,
+      }
+    })
+    .filter((item): item is McpConnectedServerRef => item !== null)
+}
+
+function matchConnectedServer(
+  preset: McpServerPreset,
+  servers: McpConnectedServerRef[],
+): McpConnectedServerRef | null {
+  const presetId = preset.id.toLowerCase()
+  const presetName = preset.name.toLowerCase()
+  const presetUrlHost = (() => {
+    if (!preset.url) return null
+    try {
+      return new URL(preset.url).hostname.toLowerCase()
+    } catch {
+      return null
+    }
+  })()
+  const pkgHint = (preset.args ?? []).find((a) => a.includes('mcp') || a.includes('server-'))?.toLowerCase() ?? null
+
+  for (const srv of servers) {
+    const srvId = (srv.id ?? '').toLowerCase()
+    const srvName = srv.name.toLowerCase()
+    const srvTokens = new Set(srvName.match(/[a-z0-9-]+/g) ?? [])
+    if (
+      srvId === presetId ||
+      srvName === presetId ||
+      srvName === presetName ||
+      srvTokens.has(presetId) ||
+      srvName.includes(presetId)
+    ) {
+      return srv
+    }
+    if (presetUrlHost && srv.url) {
+      try {
+        if (new URL(srv.url).hostname.toLowerCase() === presetUrlHost) return srv
+      } catch {
+        // Ignore malformed caller-supplied URLs.
+      }
+    }
+    if (pkgHint && srv.command && srv.command.toLowerCase().includes(pkgHint)) {
+      return srv
+    }
+  }
+  return null
+}
+
+/**
+ * Deterministic zero-LLM recommender mapping a task description to curated MCP server presets.
+ * When `connectedServers` is omitted, availability is explicitly reported as `unknown`.
+ */
+export async function recommendMcpPresetsForTask(input: {
+  task: string
+  connectedServers?: Array<string | McpConnectedServerRef>
+  inventorySource?: 'caller_supplied' | 'bridge_store' | 'not_provided'
+  secrets?: Pick<SecretStore, 'availability'>
+  limit?: number
+}): Promise<McpCatalogRecommendResult> {
+  const task = input.task.trim()
+  const limit = Math.max(1, Math.min(input.limit ?? 5, 20))
+  const tokens = tokenizeTask(task)
+  const foldedTask = foldDiacritics(task)
+
+  const hasInventory = input.connectedServers !== undefined
+  const inventorySource: McpCatalogRecommendResult['inventorySource'] =
+    input.inventorySource ?? (hasInventory ? 'caller_supplied' : 'not_provided')
+  const normalizedServers = hasInventory ? normalizeServerList(input.connectedServers ?? []) : []
+
+  const scored: Array<{ preset: McpServerPreset; score: number; matchedTerms: string[] }> = []
+  for (const preset of MCP_SERVER_PRESETS) {
+    let score = 0
+    const matched = new Set<string>()
+    const idLower = preset.id.toLowerCase()
+    const nameLower = foldDiacritics(preset.name)
+    const tagSet = new Set(preset.tags.map((t) => foldDiacritics(t)))
+    const descTokens = new Set(tokenizeTask(preset.description))
+    const synonyms = PRESET_SYNONYMS[preset.id] ?? []
+
+    if (foldedTask.includes(idLower) || tokens.includes(idLower)) {
+      score += 10
+      matched.add(preset.id)
+    } else if (foldedTask.includes(nameLower)) {
+      score += 9
+      matched.add(preset.name.toLowerCase())
+    }
+
+    for (const tok of tokens) {
+      if (tagSet.has(tok)) {
+        score += 4
+        matched.add(tok)
+      }
+      if (synonyms.some((syn) => syn === tok || (syn.length >= 5 && tok.startsWith(syn)))) {
+        score += 5
+        matched.add(tok)
+      } else if (descTokens.has(tok)) {
+        score += 2
+        matched.add(tok)
+      }
+    }
+
+    if (score > 0) {
+      scored.push({
+        preset,
+        score,
+        matchedTerms: [...matched].slice(0, 8),
+      })
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.preset.id.localeCompare(b.preset.id))
+  const selected = scored.slice(0, limit)
+
+  const recommendations: McpPresetRecommendation[] = []
+  for (const entry of selected) {
+    let availability: McpPresetAvailability = 'unknown'
+    let matchedServerName: string | null = null
+    if (hasInventory) {
+      const hit = matchConnectedServer(entry.preset, normalizedServers)
+      if (hit) {
+        matchedServerName = hit.name
+        availability = hit.enabled === false ? 'disabled' : 'connected'
+      } else {
+        availability = 'missing'
+      }
+    }
+
+    let missingSecrets: string[] = []
+    let installReady = entry.preset.requiredSecrets.every((s) => !s.required)
+    if (input.secrets) {
+      const secretStatus = await inspectPresetSecrets(entry.preset, input.secrets)
+      missingSecrets = secretStatus.missingSecrets
+      installReady = secretStatus.ready
+    }
+
+    recommendations.push({
+      presetId: entry.preset.id,
+      name: entry.preset.name,
+      category: entry.preset.category,
+      transport: entry.preset.transport,
+      score: entry.score,
+      matchedTerms: entry.matchedTerms,
+      availability,
+      matchedServerName,
+      requiredSecrets: entry.preset.requiredSecrets.filter((s) => s.required).map((s) => s.secretName),
+      missingSecrets,
+      installReady,
+      docsUrl: entry.preset.docsUrl,
+    })
+  }
+
+  const missingRecommended = recommendations
+    .filter((r) => r.availability === 'missing' || r.availability === 'disabled')
+    .map((r) => r.presetId)
+
+  const hint =
+    recommendations.length === 0
+      ? 'No curated MCP server preset matched this task. Try naming a service or domain (e.g. github, postgres, playwright, sentry, context7, cloudflare).'
+      : !hasInventory
+        ? 'Connected-server inventory was not provided; availability is marked unknown. Supply connectedServers or query with an admin token.'
+        : null
+
+  return {
+    task,
+    inventorySource,
+    totalCandidates: scored.length,
+    recommendations,
+    missingRecommended,
+    hint,
+  }
+}
+
 export async function prepareOrInstallPreset(opts: {
   presetId: string
   name?: string
