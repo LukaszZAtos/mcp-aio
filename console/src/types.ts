@@ -28,6 +28,7 @@ export type NavSection =
   | 'deliveries'
   | 'call-health'
   | 'costs'
+  | 'health-cost'
   | 'audit'
   | 'reflections'
   | 'health'

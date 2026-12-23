@@ -127,6 +127,8 @@ import { bridgeServersForOperator } from './agent-env-mcp-server/src/store/bridg
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
 import type { GitService } from './agent-env-mcp-server/src/git/service.js'
+import { analyzeCodeHealth, CODE_HEALTH_ACTIONS, CODE_HEALTH_MAX_FINDINGS } from './agent-env-mcp-server/src/lib/code-health.js'
+import { parseUnifiedDiff } from './agent-env-mcp-server/src/lib/code-intel.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
 import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
 import {
@@ -646,6 +648,123 @@ function markFeedbackEntryForRead(entry: FeedbackEntry): FeedbackEntry & { _untr
   }) as unknown as FeedbackEntry & { _untrustedContent?: Record<string, unknown> }
 }
 
+// R461: the health and cost view reads the measured profile report and runs the
+// same code-health analyzer the code_health tool uses, without adding a tool.
+const PROFILE_COST_ARTIFACT = 'profile-token-cost.generated.json'
+
+interface ProfileCostArtifactRow {
+  id: string
+  tools: number
+  pages: number | null
+  jsonChars: number | null
+  estimatedTokens: number
+  descriptionChars: number | null
+}
+
+interface ProfileCostArtifact {
+  available: boolean
+  reason: 'report-missing' | 'report-invalid' | null
+  generatedAt: string | null
+  source: string | null
+  tokenEstimate: string | null
+  profiles: ProfileCostArtifactRow[]
+}
+
+function readProfileTokenCostArtifact(): ProfileCostArtifact {
+  const candidates = [
+    shippedAsset(`docs/${PROFILE_COST_ARTIFACT}`),
+    resolve(consoleRoot(), '..', 'src', PROFILE_COST_ARTIFACT),
+    resolve(process.cwd(), 'src', PROFILE_COST_ARTIFACT),
+    resolve(process.cwd(), '..', 'src', PROFILE_COST_ARTIFACT),
+  ]
+  const found = candidates.find((candidate) => existsSync(candidate))
+  if (!found) {
+    return {
+      available: false,
+      reason: 'report-missing',
+      generatedAt: null,
+      source: null,
+      tokenEstimate: null,
+      profiles: [],
+    }
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(found, 'utf8')) as {
+      generatedAt?: unknown
+      source?: unknown
+      tokenEstimate?: unknown
+      profiles?: unknown
+    }
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.profiles)) throw new Error('profiles')
+    const rows: ProfileCostArtifactRow[] = []
+    for (const raw of parsed.profiles) {
+      if (!raw || typeof raw !== 'object') throw new Error('row')
+      const row = raw as Record<string, unknown>
+      const id = typeof row.id === 'string' ? row.id.trim() : ''
+      const tools = typeof row.tools === 'number' && Number.isFinite(row.tools) ? row.tools : null
+      const estimatedTokens =
+        typeof row.estimatedTokens === 'number' && Number.isFinite(row.estimatedTokens) ? row.estimatedTokens : null
+      if (!id || tools === null || estimatedTokens === null) throw new Error('row')
+      rows.push({
+        id,
+        tools,
+        pages: typeof row.pages === 'number' && Number.isFinite(row.pages) ? row.pages : null,
+        jsonChars: typeof row.jsonChars === 'number' && Number.isFinite(row.jsonChars) ? row.jsonChars : null,
+        estimatedTokens,
+        descriptionChars:
+          typeof row.descriptionChars === 'number' && Number.isFinite(row.descriptionChars) ? row.descriptionChars : null,
+      })
+    }
+    rows.sort((a, b) => a.estimatedTokens - b.estimatedTokens || a.id.localeCompare(b.id))
+    return {
+      available: true,
+      reason: null,
+      generatedAt: typeof parsed.generatedAt === 'string' ? parsed.generatedAt : null,
+      source: typeof parsed.source === 'string' ? parsed.source : null,
+      tokenEstimate: typeof parsed.tokenEstimate === 'string' ? parsed.tokenEstimate : null,
+      profiles: rows,
+    }
+  } catch {
+    return {
+      available: false,
+      reason: 'report-invalid',
+      generatedAt: null,
+      source: null,
+      tokenEstimate: null,
+      profiles: [],
+    }
+  }
+}
+
+function isValidChangedSinceRef(ref: string): boolean {
+  return (
+    ref.length > 0 &&
+    ref.length <= 200 &&
+    !ref.startsWith('-') &&
+    !ref.includes('..') &&
+    /^[A-Za-z0-9_./~^@{}+-]+$/.test(ref)
+  )
+}
+
+async function changedFilesForHealthRef(git: GitService, ref: string): Promise<Set<string>> {
+  if (!(await git.isRepo())) throw new Error('NOT_A_GIT_REPO')
+  const paths = new Set<string>()
+  for (const options of [{ range: `${ref}..HEAD` }, { staged: true }, {}] as const) {
+    const diff = await git.rangeDiff(options)
+    for (const change of parseUnifiedDiff(diff)) {
+      paths.add(change.path)
+      if (change.oldPath) paths.add(change.oldPath)
+    }
+  }
+  return paths
+}
+
+function unavailableCodeHealthActions(): Record<string, { count: null; truncated: boolean; available: boolean }> {
+  return Object.fromEntries(
+    CODE_HEALTH_ACTIONS.map((action) => [action, { count: null, truncated: false, available: false }]),
+  )
+}
+
 export async function createMcpAioApp(
   customConfig?: Config,
   options?: {
@@ -1126,7 +1245,7 @@ export async function createMcpAioApp(
         memorySessions.delete(trimmed)
         return null
       }
-      return { role: mem.role, label: mem.label, scopes: mem.scopes }
+      return { role: mem.role, label: mem.label, scopes: mem.scopes, tokenId: mem.tokenId ?? null }
     }
 
     // 2. Check configured server env token (AGENT_ENV_UI_TOKEN)
@@ -3190,6 +3309,147 @@ export async function createMcpAioApp(
         estimatedTokensPerToolSchema: ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
         mcpHttpBaseUrl,
         stdioEntryPath,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // R461: profile tool cost from the measured tools/list report. The current
+  // profile is the MCP profile bound to the caller's token or agent, if any.
+  app.get('/api/health-cost/profiles', requireScope('traces:read'), async (req, res) => {
+    try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      let currentProfile: string | null = caller?.mcpProfile ?? null
+      if (!currentProfile && caller?.tokenId) {
+        try {
+          const record = (await stores.tokens.list()).find((token) => token.id === caller.tokenId)
+          currentProfile = record?.mcpProfile ?? null
+        } catch {
+          currentProfile = null
+        }
+      }
+      sendRedactedJson(res, 200, {
+        ...readProfileTokenCostArtifact(),
+        currentProfile,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // R461: latest code_health counts for the four actions. Same analyzer and
+  // changedSince resolution as the code_health tool; no new MCP tool, no trace
+  // rows for the dashboard read.
+  app.get('/api/health-cost/code', requireScope('traces:read'), async (req, res) => {
+    const rawRef = typeof req.query.changedSince === 'string' ? req.query.changedSince.trim() : ''
+    const changedSince = rawRef || null
+    const generatedAt = new Date().toISOString()
+    try {
+      let commit: { hash: string; shortHash: string; date: string; subject: string } | null = null
+      let commitReason: 'not-a-git-repo' | 'no-commits' | 'git-failed' | null = null
+      try {
+        const log = await stores.git.log(1)
+        const top = log.commits[0]
+        if (!log.isRepo) commitReason = 'not-a-git-repo'
+        else if (!top) commitReason = 'no-commits'
+        else commit = { hash: top.hash, shortHash: top.shortHash, date: top.date, subject: top.subject }
+      } catch {
+        commitReason = 'git-failed'
+      }
+
+      const unavailable = (reason: string) => {
+        sendRedactedJson(res, 200, {
+          available: false,
+          reason,
+          commit,
+          commitReason,
+          generatedAt,
+          changedSince,
+          filesScanned: null,
+          changedFilesCount: null,
+          complexityThreshold: null,
+          actions: unavailableCodeHealthActions(),
+          truncated: false,
+          warnings: [],
+        })
+      }
+
+      if (changedSince && !isValidChangedSinceRef(changedSince)) {
+        unavailable('invalid-changed-since')
+        return
+      }
+
+      let changedFiles: Set<string> | null = null
+      if (changedSince) {
+        try {
+          changedFiles = await changedFilesForHealthRef(stores.git, changedSince)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          const isRepo = await stores.git.isRepo().catch(() => false)
+          unavailable(message.includes('NOT_A_GIT_REPO') || !isRepo ? 'not-a-git-repo' : 'changed-since-failed')
+          return
+        }
+      }
+
+      const settled = await Promise.allSettled(
+        CODE_HEALTH_ACTIONS.map((action) =>
+          analyzeCodeHealth(stores.config.workspaceDir, {
+            action,
+            changedFiles,
+            maxFindings: CODE_HEALTH_MAX_FINDINGS,
+          }),
+        ),
+      )
+
+      const actions: Record<string, { count: number | null; truncated: boolean; available: boolean }> = {}
+      const warnings: string[] = []
+      let filesScanned: number | null = null
+      let changedFilesCount: number | null = null
+      let complexityThreshold: number | null = null
+      let truncated = false
+      let completed = 0
+      settled.forEach((result, index) => {
+        const action = CODE_HEALTH_ACTIONS[index]!
+        if (result.status !== 'fulfilled' || !result.value || !Array.isArray(result.value.findings)) {
+          actions[action] = { count: null, truncated: false, available: false }
+          return
+        }
+        const data = result.value
+        completed += 1
+        actions[action] = {
+          count: data.findings.length,
+          truncated: data.truncated,
+          available: true,
+        }
+        if (filesScanned === null) filesScanned = data.filesScanned
+        if (changedSince && changedFilesCount === null) changedFilesCount = changedFiles?.size ?? 0
+        if (action === 'complexity') complexityThreshold = data.complexityThreshold ?? null
+        if (data.truncated) truncated = true
+        for (const warning of data.warnings) {
+          const text = typeof warning === 'string' ? warning : String(warning)
+          if (text && !warnings.includes(text)) warnings.push(text)
+        }
+      })
+
+      if (completed === 0) {
+        unavailable('scan-failed')
+        return
+      }
+
+      sendRedactedJson(res, 200, {
+        available: true,
+        reason: null,
+        commit,
+        commitReason,
+        generatedAt,
+        changedSince,
+        filesScanned,
+        changedFilesCount,
+        complexityThreshold,
+        actions,
+        truncated,
+        warnings,
       })
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })

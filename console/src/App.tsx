@@ -246,6 +246,9 @@ const CallHealthView = lazy(() =>
 const CostsView = lazy(() =>
   import('./views/CostsView').then((m) => ({ default: m.CostsView })),
 )
+const RepoHealthCostView = lazy(() =>
+  import('./views/RepoHealthCostView').then((m) => ({ default: m.RepoHealthCostView })),
+)
 const SkillsGateView = lazy(() =>
   import('./views/SkillsGateView').then((m) => ({ default: m.SkillsGateView })),
 )
@@ -324,6 +327,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'deliveries', labelKey: 'nav.deliveries', icon: Webhook, actionKey: 'nav.action.efficiency-audit' },
   { id: 'call-health', labelKey: 'nav.call-health', icon: HeartPulse, actionKey: 'nav.action.efficiency-audit' },
   { id: 'costs', labelKey: 'nav.costs', icon: Coins, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'health-cost', labelKey: 'nav.health-cost', icon: Activity, actionKey: 'nav.action.efficiency-audit' },
   { id: 'skills', labelKey: 'nav.skills', icon: ListChecks, actionKey: 'nav.action.efficiency-audit' },
   { id: 'audit', labelKey: 'nav.audit', icon: History, actionKey: 'nav.action.efficiency-audit' },
   { id: 'heatmap', labelKey: 'nav.heatmap', icon: Flame, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
@@ -1291,6 +1295,7 @@ export default function App() {
           {section === 'deliveries' && <DeliveriesView refreshSignal={refreshSignal} />}
           {section === 'call-health' && <CallHealthView refreshSignal={refreshSignal} />}
           {section === 'costs' && <CostsView refreshSignal={refreshSignal} />}
+          {section === 'health-cost' && <RepoHealthCostView refreshSignal={refreshSignal} />}
           {section === 'skills' && <SkillsGateView refreshSignal={refreshSignal} />}
           {section === 'audit' && (
             <AuditView refreshSignal={refreshSignal} initialEntryId={selectedEntityId} />

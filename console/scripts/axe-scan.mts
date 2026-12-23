@@ -23,7 +23,7 @@ const ROUTES = [
   'prompts', 'mcp-catalog', 'mcp-fleet', 'dojo', 'brainstorming', 'coordination-hub',
   'orchestrator', 'collaboration', 'interaction-log', 'dojo-scheduler', 'timeline', 'batches',
   'approvals', 'sandboxes', 'git', 'database', 'automations', 'skills-evals', 'skill-matrix',
-  'training', 'agent-ux-eval', 'quality', 'learning', 'search', 'feedback', 'consents', 'discovery', 'deliveries', 'call-health', 'costs', 'skills', 'audit', 'heatmap', 'health', 'reflections', 'graph', 'memory-fusion', 'workspace',
+  'training', 'agent-ux-eval', 'quality', 'learning', 'search', 'feedback', 'consents', 'discovery', 'deliveries', 'call-health', 'costs', 'health-cost', 'skills', 'audit', 'heatmap', 'health', 'reflections', 'graph', 'memory-fusion', 'workspace',
   'cloudflare', 'access', 'optimization-journal', 'cost-attribution', 'knowledge-vault',
 ] as const
 

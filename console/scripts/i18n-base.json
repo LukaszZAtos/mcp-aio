@@ -2500,6 +2500,16 @@
     "en": "Costs"
   },
   {
+    "key": "nav.health-cost",
+    "pl": "Zdrowie i koszty",
+    "en": "Health and cost"
+  },
+  {
+    "key": "navShort.health-cost",
+    "pl": "Zdrowie",
+    "en": "Health"
+  },
+  {
     "key": "nav.audit",
     "pl": "Dziennik",
     "en": "Audit log"
@@ -8293,5 +8303,305 @@
     "key": "guardian.lastError",
     "pl": "Ostatni błąd w sekwencji — {0}",
     "en": "Last error in sequence — {0}"
+  },
+  {
+    "key": "healthCost.title",
+    "pl": "Zdrowie repozytorium i koszt narzędzi",
+    "en": "Repository health and tool cost"
+  },
+  {
+    "key": "healthCost.subtitle",
+    "pl": "Jedno miejsce na koszt profili MCP z pomiaru tools/list i najnowszy wynik code_health.",
+    "en": "One place for the measured tools/list cost of each MCP profile and the latest code_health result."
+  },
+  {
+    "key": "healthCost.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "healthCost.retry",
+    "pl": "Ponów",
+    "en": "Retry"
+  },
+  {
+    "key": "healthCost.loading",
+    "pl": "Ładowanie…",
+    "en": "Loading…"
+  },
+  {
+    "key": "healthCost.summary.loading",
+    "pl": "ładowanie…",
+    "en": "loading…"
+  },
+  {
+    "key": "healthCost.summary.commit",
+    "pl": "commit {commit}",
+    "en": "commit {commit}"
+  },
+  {
+    "key": "healthCost.summary.commitUnavailable",
+    "pl": "brak commitu",
+    "en": "commit unavailable"
+  },
+  {
+    "key": "healthCost.summary.deadCode",
+    "pl": "martwy kod {count}",
+    "en": "dead code {count}"
+  },
+  {
+    "key": "healthCost.summary.duplication",
+    "pl": "duplikacja {count}",
+    "en": "duplication {count}"
+  },
+  {
+    "key": "healthCost.summary.cycles",
+    "pl": "cykle {count}",
+    "en": "cycles {count}"
+  },
+  {
+    "key": "healthCost.summary.complexity",
+    "pl": "złożoność {count}",
+    "en": "complexity {count}"
+  },
+  {
+    "key": "healthCost.summary.profile",
+    "pl": "profil {profile}: {tools} narzędzi, {tokens} tokenów",
+    "en": "profile {profile}: {tools} tools, {tokens} tokens"
+  },
+  {
+    "key": "healthCost.summary.noProfile",
+    "pl": "profil nieprzypisany",
+    "en": "profile not bound"
+  },
+  {
+    "key": "healthCost.summary.costUnavailable",
+    "pl": "koszt niedostępny",
+    "en": "cost unavailable"
+  },
+  {
+    "key": "healthCost.summary.healthUnavailable",
+    "pl": "zdrowie niedostępne",
+    "en": "health unavailable"
+  },
+  {
+    "key": "healthCost.summary.changed",
+    "pl": "{files} plików zmienionych od {ref}",
+    "en": "{files} files changed since {ref}"
+  },
+  {
+    "key": "healthCost.summary.scanned",
+    "pl": "przeskanowano {files} plików",
+    "en": "{files} files scanned"
+  },
+  {
+    "key": "healthCost.action.dead_code",
+    "pl": "Martwy kod",
+    "en": "Dead code"
+  },
+  {
+    "key": "healthCost.action.duplication",
+    "pl": "Duplikacja",
+    "en": "Duplication"
+  },
+  {
+    "key": "healthCost.action.cycles",
+    "pl": "Cykle importów",
+    "en": "Import cycles"
+  },
+  {
+    "key": "healthCost.action.complexity",
+    "pl": "Złożoność",
+    "en": "Complexity"
+  },
+  {
+    "key": "healthCost.cost.title",
+    "pl": "Koszt profili narzędzi",
+    "en": "Profile tool cost"
+  },
+  {
+    "key": "healthCost.cost.hint",
+    "pl": "Pomiar tools/list dla każdego profilu; tokeny = ceil(znaki JSON / 4).",
+    "en": "Measured tools/list per profile; tokens = ceil(JSON chars / 4)."
+  },
+  {
+    "key": "healthCost.cost.col.profile",
+    "pl": "Profil",
+    "en": "Profile"
+  },
+  {
+    "key": "healthCost.cost.col.tools",
+    "pl": "Narzędzia",
+    "en": "Tools"
+  },
+  {
+    "key": "healthCost.cost.col.tokens",
+    "pl": "Szac. tokeny",
+    "en": "Est. tokens"
+  },
+  {
+    "key": "healthCost.cost.col.chars",
+    "pl": "Znaki JSON",
+    "en": "JSON chars"
+  },
+  {
+    "key": "healthCost.cost.current",
+    "pl": "Bieżący",
+    "en": "Current"
+  },
+  {
+    "key": "healthCost.cost.source",
+    "pl": "Pomiar {when} · {estimate}",
+    "en": "Measured {when} · {estimate}"
+  },
+  {
+    "key": "healthCost.cost.currentNote",
+    "pl": "Bieżący profil: {profile}",
+    "en": "Current profile: {profile}"
+  },
+  {
+    "key": "healthCost.cost.noCurrent",
+    "pl": "Do tej sesji nie przypisano profilu MCP, więc żaden wiersz nie jest oznaczony jako bieżący.",
+    "en": "No MCP profile is bound to this session, so no row is marked current."
+  },
+  {
+    "key": "healthCost.cost.empty",
+    "pl": "Raport kosztu nie zawiera żadnych profili.",
+    "en": "The cost report has no profile rows."
+  },
+  {
+    "key": "healthCost.cost.unavailable",
+    "pl": "Tabela kosztów niedostępna: {reason}",
+    "en": "Cost table unavailable: {reason}"
+  },
+  {
+    "key": "healthCost.cost.error",
+    "pl": "Nie udało się wczytać tabeli kosztów profili.",
+    "en": "Could not load the profile cost table."
+  },
+  {
+    "key": "healthCost.cost.reason.missing",
+    "pl": "nie znaleziono wygenerowanego raportu profil-token-cost.",
+    "en": "the generated profile-token-cost report was not found."
+  },
+  {
+    "key": "healthCost.cost.reason.invalid",
+    "pl": "wygenerowany raport profil-token-cost ma nieprawidłowy format.",
+    "en": "the generated profile-token-cost report is malformed."
+  },
+  {
+    "key": "healthCost.reason.unknown",
+    "pl": "nieznany powód.",
+    "en": "unknown reason."
+  },
+  {
+    "key": "healthCost.reason.notGit",
+    "pl": "obszar roboczy nie jest repozytorium Git.",
+    "en": "the workspace is not a Git repository."
+  },
+  {
+    "key": "healthCost.reason.invalidRef",
+    "pl": "tego odwołania nie można użyć jako prostego refa Git.",
+    "en": "the changed-since reference is not a simple Git ref."
+  },
+  {
+    "key": "healthCost.reason.changedFailed",
+    "pl": "nie udało się ustalić plików zmienionych od {ref}.",
+    "en": "changed files since {ref} could not be resolved."
+  },
+  {
+    "key": "healthCost.reason.scanFailed",
+    "pl": "skan nie został ukończony.",
+    "en": "the scan did not complete."
+  },
+  {
+    "key": "healthCost.commit.reason.notGit",
+    "pl": "obszar roboczy nie jest repozytorium Git.",
+    "en": "the workspace is not a Git repository."
+  },
+  {
+    "key": "healthCost.commit.reason.noCommits",
+    "pl": "repozytorium nie ma jeszcze żadnych commitów.",
+    "en": "the repository has no commits yet."
+  },
+  {
+    "key": "healthCost.commit.reason.failed",
+    "pl": "Git nie mógł odczytać HEAD.",
+    "en": "Git could not read HEAD."
+  },
+  {
+    "key": "healthCost.commit.unavailable",
+    "pl": "Brak commitu: {reason}",
+    "en": "Commit unavailable: {reason}"
+  },
+  {
+    "key": "healthCost.health.title",
+    "pl": "Najnowszy wynik code_health",
+    "en": "Latest code_health"
+  },
+  {
+    "key": "healthCost.health.changedOnly",
+    "pl": "Tylko zmienione",
+    "en": "Changed only"
+  },
+  {
+    "key": "healthCost.health.ref",
+    "pl": "Ref Git",
+    "en": "Git ref"
+  },
+  {
+    "key": "healthCost.health.unavailable",
+    "pl": "code_health niedostępny: {reason}",
+    "en": "code_health unavailable: {reason}"
+  },
+  {
+    "key": "healthCost.health.empty",
+    "pl": "Brak plików TypeScript, JavaScript lub Python do przeskanowania.",
+    "en": "No TypeScript, JavaScript or Python source files to scan."
+  },
+  {
+    "key": "healthCost.health.changedFiles",
+    "pl": "Pliki zmienione od {ref}: {files}",
+    "en": "Files changed since {ref}: {files}"
+  },
+  {
+    "key": "healthCost.health.allFiles",
+    "pl": "Cały obszar roboczy",
+    "en": "Whole workspace"
+  },
+  {
+    "key": "healthCost.health.scanned",
+    "pl": "przeskanowano {files} plików",
+    "en": "{files} source files scanned"
+  },
+  {
+    "key": "healthCost.health.updated",
+    "pl": "Wynik z {when}",
+    "en": "Result from {when}"
+  },
+  {
+    "key": "healthCost.health.threshold",
+    "pl": "Próg złożoności: {threshold}",
+    "en": "Complexity threshold: {threshold}"
+  },
+  {
+    "key": "healthCost.health.truncated",
+    "pl": "Lista ucięta; liczba jest dolnym ograniczeniem.",
+    "en": "Truncated list; the count is a lower bound."
+  },
+  {
+    "key": "healthCost.health.warnings",
+    "pl": "Ostrzeżenia skanu: {count}",
+    "en": "Scan warnings: {count}"
+  },
+  {
+    "key": "healthCost.health.error",
+    "pl": "Nie udało się wczytać wyniku code_health.",
+    "en": "Could not load the result of code_health."
+  },
+  {
+    "key": "healthCost.field.unavailable",
+    "pl": "Niedostępne",
+    "en": "Unavailable"
   }
 ]

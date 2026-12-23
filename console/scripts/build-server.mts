@@ -15,6 +15,7 @@
  * Run from console/: `npm run build:server` (also part of `npm run build`).
  */
 import { build, type Plugin } from 'esbuild'
+import { existsSync } from 'node:fs'
 import { copyFile, cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, relative } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -299,6 +300,13 @@ await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'routing', 'prices.json
 await cp(join(consoleRoot, 'agent-env-mcp-server', 'golden', 'tasks'), join(outDir, 'golden', 'tasks'), { recursive: true })
 await mkdir(join(outDir, 'docs', 'proof-agent-ux'), { recursive: true })
 await copyFile(join(consoleRoot, 'docs', 'proof-agent-ux', 'eval.json'), join(outDir, 'docs', 'proof-agent-ux', 'eval.json'))
+// R461: the health and cost view reads the same measured report the site ships.
+if (existsSync(join(consoleRoot, '..', 'src', 'profile-token-cost.generated.json'))) {
+  await copyFile(
+    join(consoleRoot, '..', 'src', 'profile-token-cost.generated.json'),
+    join(outDir, 'docs', 'profile-token-cost.generated.json'),
+  )
+}
 
 await mkdir(join(outDir, 'skills', 'mcp-aio'), { recursive: true })
 await copyFile(

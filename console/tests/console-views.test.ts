@@ -455,7 +455,7 @@ async function main(): Promise<void> {
     // --- R372 / T119: ListState covers every list/error view or a documented exception ---
     const viewDir = join(process.cwd(), 'src', 'views')
     const viewFiles = (await readdir(viewDir)).filter((name) => name.endsWith('View.tsx'))
-    assert.equal(viewFiles.length, 51, 'the view inventory stays at 51 files')
+    assert.equal(viewFiles.length, 52, 'the view inventory stays at 52 files')
     const localSectionExceptions = [
       'ConsentsView.tsx',
       'DeliveriesView.tsx',
@@ -469,8 +469,8 @@ async function main(): Promise<void> {
       if (!usesListState) missingListState.push(file)
     }
     assert.ok(
-      viewFiles.length - missingListState.length >= 47,
-      `ListState covers ${viewFiles.length - missingListState.length}/51 views, needs at least 47`,
+      viewFiles.length - missingListState.length >= 48,
+      `ListState covers ${viewFiles.length - missingListState.length}/52 views, needs at least 48`,
     )
     assert.deepEqual(
       missingListState.sort(),

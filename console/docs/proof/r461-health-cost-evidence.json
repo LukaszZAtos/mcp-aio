@@ -1,0 +1,210 @@
+{
+  "startedAt": "2026-12-23T00:39:30.233Z",
+  "shots": {
+    "r461-health-cost-en-1440.png": {
+      "bytes": 221957,
+      "sha256": "1838529184f399156032d83ff1f9c92c22f5323f27ff0822b56d1a8481779592"
+    },
+    "r461-health-cost-en-390.png": {
+      "bytes": 162693,
+      "sha256": "9c139e27aef57e34230600f5401f195fbf5b3eeefa6f66a626acba91c47a3bdf"
+    },
+    "r461-health-cost-pl-1440.png": {
+      "bytes": 234124,
+      "sha256": "3e22c684505db3250aa1af18c5b6d9a5fe3855c2b2d2b514310c9e1c730b07c4"
+    },
+    "r461-health-cost-pl-390.png": {
+      "bytes": 170817,
+      "sha256": "f2779be9fc7f89a9acdde3a953ab2f2192a9cc8c32fec1aaccbc0d336b1f59f8"
+    },
+    "r461-health-cost-en-1440-changed.png": {
+      "bytes": 224001,
+      "sha256": "d77ddfff99cdb2dbbf12f3f92ba7d1abf91cc33514137c802bb8b99dd5fdf97a"
+    }
+  },
+  "axe": {
+    "en1440": [],
+    "en390": [],
+    "pl1440": [],
+    "pl390": []
+  },
+  "states": {
+    "loading": 2,
+    "error": [
+      "simulated profile outage\n\nRetry",
+      "simulated scan outage\n\nRetry"
+    ],
+    "unavailable": [
+      "Cost table unavailable: the generated profile-token-cost report was not found.\n\nRetry",
+      "code_health unavailable: the workspace is not a Git repository.\n\nRetry"
+    ],
+    "empty": [
+      "The cost report has no profile rows.\n\nRetry",
+      "No TypeScript, JavaScript or Python source files to scan.\n\nRetry"
+    ],
+    "partialUnavailable": "DUPLICATION Unavailable the scan did not complete."
+  },
+  "languages": {
+    "de": {
+      "heading": "Repository-Zustand und Werkzeugkosten",
+      "summary": "Commit 8e8e24d7 · toter Code 200+ · Duplizierung 200+ · Zyklen 7+ · Komplexität 200+ · Profil coding: 40 Werkzeuge, 18.436 Token · 271 Dateien gescannt"
+    },
+    "es": {
+      "heading": "Salud del repositorio y coste de herramientas",
+      "summary": "Commit 8e8e24d7 · código muerto 200+ · duplicación 200+ · ciclos 7+ · complejidad 200+ · perfil coding: 40 herramientas, 18.436 tokens · 271 archivos analizados"
+    },
+    "fr": {
+      "heading": "Santé du dépôt et coût des outils",
+      "summary": "Commit 8e8e24d7 · code mort 200+ · duplication de code 200+ · cycles d'importation 7+ · complexité 200+ · profil coding : 40 outils, 18 436 jetons · 271 fichiers analysés"
+    },
+    "uk": {
+      "heading": "Стан репозиторію та вартість інструментів",
+      "summary": "Коміт 8e8e24d7 · мертвий код 200+ · дублювання 200+ · цикли 7+ · складність 200+ · профіль coding: 40 інструментів, 18 436 токенів · проскановано 271 файлів"
+    }
+  },
+  "themes": {
+    "phosphor": "rgb(11, 15, 23)",
+    "paper": "rgb(246, 245, 241)",
+    "graphite": "rgb(22, 24, 27)",
+    "sand": "rgb(243, 234, 217)",
+    "nord": "rgb(46, 52, 64)",
+    "contrast": "rgb(0, 0, 0)",
+    "solarized": "rgb(253, 246, 227)",
+    "pastel": "rgb(253, 243, 247)"
+  },
+  "api": {
+    "tokenProfile": "coding",
+    "profiles": {
+      "available": true,
+      "reason": null,
+      "currentProfile": "coding",
+      "generatedAt": "2026-12-22T19:19:54.991Z",
+      "tokenEstimate": "ceil(jsonChars / 4)",
+      "rows": [
+        {
+          "id": "gateway",
+          "tools": 5,
+          "estimatedTokens": 2270,
+          "jsonChars": 9080
+        },
+        {
+          "id": "minimal",
+          "tools": 22,
+          "estimatedTokens": 10922,
+          "jsonChars": 43688
+        },
+        {
+          "id": "coding",
+          "tools": 40,
+          "estimatedTokens": 18436,
+          "jsonChars": 73743
+        },
+        {
+          "id": "orchestrator",
+          "tools": 62,
+          "estimatedTokens": 34127,
+          "jsonChars": 136506
+        },
+        {
+          "id": "research",
+          "tools": 181,
+          "estimatedTokens": 78131,
+          "jsonChars": 312521
+        },
+        {
+          "id": "ops",
+          "tools": 229,
+          "estimatedTokens": 98867,
+          "jsonChars": 395465
+        },
+        {
+          "id": "full",
+          "tools": 392,
+          "estimatedTokens": 172480,
+          "jsonChars": 689917
+        }
+      ]
+    },
+    "healthMs": 2697,
+    "health": {
+      "available": true,
+      "reason": null,
+      "commit": {
+        "hash": "8e8e24d7eaf17966a52a09f6c8b91b13e6f1bc41",
+        "shortHash": "8e8e24d7",
+        "date": "2026-12-23T00:51:53+01:00",
+        "subject": "ci: remove temporary R460 site push helper [skip ci]"
+      },
+      "commitReason": null,
+      "filesScanned": 271,
+      "changedFilesCount": null,
+      "complexityThreshold": 8,
+      "actions": {
+        "dead_code": {
+          "count": 200,
+          "truncated": true,
+          "available": true
+        },
+        "duplication": {
+          "count": 200,
+          "truncated": true,
+          "available": true
+        },
+        "cycles": {
+          "count": 7,
+          "truncated": true,
+          "available": true
+        },
+        "complexity": {
+          "count": 200,
+          "truncated": true,
+          "available": true
+        }
+      },
+      "truncated": true,
+      "warnings": [
+        "Directory scan stopped at 2000 entries.",
+        "Skipped 1 file(s) in unsupported languages: Shell (1). Supported languages: TypeScript, JavaScript, Python.",
+        "Stopped at 4194304 total bytes; more files may exist.",
+        "Finding list capped at 1000 during analysis."
+      ]
+    },
+    "changed": {
+      "available": true,
+      "changedSince": "HEAD~1",
+      "changedFilesCount": 17,
+      "filesScanned": 271,
+      "actions": {
+        "dead_code": {
+          "count": 0,
+          "truncated": true,
+          "available": true
+        },
+        "duplication": {
+          "count": 0,
+          "truncated": true,
+          "available": true
+        },
+        "cycles": {
+          "count": 0,
+          "truncated": true,
+          "available": true
+        },
+        "complexity": {
+          "count": 0,
+          "truncated": true,
+          "available": true
+        }
+      }
+    }
+  },
+  "summaryEn": "commit 8e8e24d7 · dead code 200+ · duplication 200+ · cycles 7+ · complexity 200+ · profile coding: 40 tools, 18,436 tokens · 271 files scanned",
+  "changedScopeText": "Files changed since HEAD~1: 17 · 271 source files scanned",
+  "overflow": {
+    "en390": 0,
+    "en375": 0,
+    "pl390": 0
+  },
+  "plHeading": "Zdrowie repozytorium i koszt narzędzi",
+  "completedAt": "2026-12-23T00:41:01.102Z"
+}

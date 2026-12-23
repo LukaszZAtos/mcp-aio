@@ -44,6 +44,7 @@ export const plSectionLoaders: Record<string, PlSectionLoader | undefined> = {
   'deliveries': () => import('./pl-split/DeliveriesView').then((module) => module.plViewKeys),
   'call-health': () => import('./pl-split/CallHealthView').then((module) => module.plViewKeys),
   'costs': () => import('./pl-split/CostsView').then((module) => module.plViewKeys),
+  'health-cost': () => import('./pl-split/RepoHealthCostView').then((module) => module.plViewKeys),
   'skills': () => import('./pl-split/SkillsGateView').then((module) => module.plViewKeys),
   'audit': () => import('./pl-split/AuditView').then((module) => module.plViewKeys),
   'heatmap': () => import('./pl-split/PerformanceHeatmapView').then((module) => module.plViewKeys),
