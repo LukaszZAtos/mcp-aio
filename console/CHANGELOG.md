@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Live FX (`fx:`), weather (`weather:`) and GitHub raw file (`gh-raw:`) connectors (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/reference-connectors.ts` (zero deps, SSRF-guarded `fetchGuarded`): `fx:<FROM>/<TO>` or `fx:<AMOUNT>/<FROM>/<TO>` (Frankfurter ECB FX rates), `weather:<city|lat,lon>` (Open-Meteo geocoding + 3-day forecast + WMO condition labels) and `gh-raw:<owner>/<repo>/<ref>/<path>` (keyless public GitHub raw file fetch with traversal blocking and 60,000-char cap). Dispatched through `research-feeds.ts` so both `web_fetch` (with `_untrustedContent`) and `GET /api/web/intel?target=...` support them with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/reference-connectors.test.ts`.
+
 ### RDAP domain/IP registration (`rdap:`) and CSV/YAML/CIDR utilities in `/api/utils/run` (23 December 2026)
 
 - Extend `console/agent-env-mcp-server/src/lib/net-inspect.ts` with `rdap:<domain|ip>` (SSRF-guarded `fetchGuarded` against `rdap.org`, refusing private/reserved IPs via `isPrivateOrReservedIp`, returning registrar, nameservers, events, DNSSEC status and IP range details) across both `web_fetch` (with `_untrustedContent`) and `GET /api/net/inspect`. Extend `console/agent-env-mcp-server/src/lib/dev-toolkit.ts` (`GET /api/utils/ops`, `POST /api/utils/run`) with 4 new deterministic operations (16 total): `csv_to_json`, `json_to_csv`, `yaml_to_json` and `ip_cidr` (IPv4 subnet calculator with `containsIp` check). Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/rdap-and-data-utils.test.ts`.

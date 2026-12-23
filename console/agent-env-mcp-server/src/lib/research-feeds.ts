@@ -13,6 +13,14 @@ import {
   type OpenApiSpecResult,
 } from './api-schema-inspect.js'
 import { lookupPackageRegistry, type PackageInfoResult } from './dep-audit.js'
+import {
+  fetchFxRate,
+  fetchGithubRawFile,
+  fetchWeather,
+  type FxRateResult,
+  type GithubRawResult,
+  type WeatherResult,
+} from './reference-connectors.js'
 import { checkServiceStatus, type ServiceStatusResult } from './status-check.js'
 import {
   fetchHackerNews,
@@ -38,6 +46,9 @@ export type WebIntelMode =
   | 'hacker_news'
   | 'stackoverflow'
   | 'wayback'
+  | 'fx_rate'
+  | 'weather'
+  | 'github_raw'
 
 export interface WebIntelOptions {
   timeoutMs: number
@@ -157,8 +168,11 @@ export type WebIntelResult =
   | HackerNewsResult
   | StackOverflowResult
   | WaybackResult
+  | FxRateResult
+  | WeatherResult
+  | GithubRawResult
 
-const INTEL_PREFIX_RE = /^(rss|feed|sitemap|arxiv|wiki|cve|osv|graphql|openapi|pkg|status|hn|so|wayback):/i
+const INTEL_PREFIX_RE = /^(rss|feed|sitemap|arxiv|wiki|cve|osv|graphql|openapi|pkg|status|hn|so|wayback|fx|weather|gh-raw):/i
 const ARXIV_ID_RE = /^(\d{4}\.\d{4,5}(v\d+)?|[a-z-]+(\.[a-z-]+)?\/\d{7}(v\d+)?)$/i
 const VULN_ID_RE = /^[A-Za-z0-9_.-]{3,64}$/
 const MAX_FEED_BYTES = 2 * 1024 * 1024
@@ -555,7 +569,7 @@ export async function fetchWebIntel(target: string, options: WebIntelOptions): P
     return {
       ok: false,
       mode: 'unknown',
-      error: 'Unsupported web intel target. Use rss:, feed:, sitemap:, arxiv:, wiki:, cve:, osv:, graphql:, openapi:, pkg:, status:, hn:, so: or wayback:.',
+      error: 'Unsupported web intel target. Use rss:, feed:, sitemap:, arxiv:, wiki:, cve:, osv:, graphql:, openapi:, pkg:, status:, hn:, so:, wayback:, fx:, weather: or gh-raw:.',
     }
   }
   const scheme = match[1]!.toLowerCase()
@@ -571,5 +585,8 @@ export async function fetchWebIntel(target: string, options: WebIntelOptions): P
   if (scheme === 'hn') return fetchHackerNews(rest, options)
   if (scheme === 'so') return fetchStackOverflow(rest, options)
   if (scheme === 'wayback') return fetchWaybackSnapshot(rest, options)
+  if (scheme === 'fx') return fetchFxRate(rest, options)
+  if (scheme === 'weather') return fetchWeather(rest, options)
+  if (scheme === 'gh-raw') return fetchGithubRawFile(rest, options)
   return fetchOsvVuln(rest, options)
 }
