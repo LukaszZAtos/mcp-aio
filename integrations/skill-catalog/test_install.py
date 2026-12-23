@@ -78,7 +78,17 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                         "skill_cached",
                         "skill_inspect",
                         "skill_from_url",
+                        "ecc_search",
+                        "skill_reliability",
                     },
                 )
                 self.assertFalse((await client.call_tool("skill_cached", {})).isError)
                 self.assertTrue((await client.call_tool("source_list", {})).isError)
+                scores = await client.call_tool(
+                    "skill_reliability", {"trials": [[True, False, True]], "k": 2}
+                )
+                self.assertFalse(scores.isError)
+                self.assertEqual(scores.structuredContent["passAtK"], 1)
+                self.assertAlmostEqual(scores.structuredContent["passAllK"], 1 / 3)
+                invalid = await client.call_tool("skill_reliability", {"trials": [[1]]})
+                self.assertTrue(invalid.isError)

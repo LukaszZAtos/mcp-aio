@@ -8,10 +8,14 @@ import re
 import shutil
 import stat
 import tempfile
+from functools import lru_cache
+from math import comb
+from statistics import fmean
 from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
 
 from mcp.server.fastmcp import FastMCP
+from pydantic import StrictBool, StrictInt
 
 from diagnostics import connection_check
 from hub import ConfigurationError, NoRedirect, SkillMissing, call, json, root, u
@@ -825,6 +829,66 @@ def skill_from_url(url: str) -> dict:
         require(len(parts) > 4 and parts[-1] == "SKILL.md", "Expected a SKILL.md file.")
         parts.pop()
     return skill_bundle("/".join(parts[:2]), "/".join(parts[4:]), parts[3])
+
+
+ECC_REPOSITORY = "affaan-m/ECC"
+ECC_COMMIT = "88e768f5966094ce7ee163d205ce61c0a566ae31"
+
+
+@lru_cache(maxsize=1)
+def _ecc_names():
+    files = tree(f"https://api.github.com/repos/{ECC_REPOSITORY}", ECC_COMMIT, "skills")
+    names = []
+    for item in files:
+        name, _, leaf = item["path"].partition("/")
+        if leaf != "SKILL.md" or item["type"] != "blob" or item["mode"] not in ("100644", "100755"):
+            continue
+        valid_path(name)
+        names.append(name)
+    require(names, "No ECC skill manifests in the pinned tree.")
+    return tuple(sorted(names))
+
+
+@server.tool()
+def ecc_search(query: str = "", offset: int = 0, limit: int = 20) -> dict[str, str | int | list[str] | None]:
+    """Search all pinned ECC skill folder names, including entries beyond hub limits. Filter locally. Pass repository, path and ref to skill_bundle for review. Never installs or executes."""
+    require(len(query) <= 200, "Use a shorter query.")
+    require(offset >= 0 and 1 <= limit <= 50, "Invalid offset or limit.")
+    names = _ecc_names()
+    words = query.casefold().split()
+    matches = [name for name in names if all(word in name.casefold() for word in words)]
+    end = offset + limit
+    return {
+        "repository": ECC_REPOSITORY,
+        "ref": ECC_COMMIT,
+        "total": len(names),
+        "matched": len(matches),
+        "paths": ["skills/" + name for name in matches[offset:end]],
+        "nextOffset": end if end < len(matches) else None,
+    }
+
+
+@server.tool()
+def skill_reliability(trials: list[list[StrictBool]], k: StrictInt = 1) -> dict[str, int | float]:
+    """Score one skill version offline. Each row is one task's repeated true/false outcomes. passAtK = at least one success, passAllK = all k succeed, sampled without replacement. Equal weight per task. No logs or prompts."""
+    require(type(k) is int and 1 <= k <= 100, "Use k between 1 and 100.")
+    require(1 <= len(trials) <= 500, "Provide 1 to 500 tasks.")
+    any_success = []
+    all_success = []
+    for row in trials:
+        require(k <= len(row) <= 1000, "Each task needs k to 1000 trials.")
+        require(all(type(value) is bool for value in row), "Use boolean outcomes.")
+        passed = sum(row)
+        draws = comb(len(row), k)
+        any_success.append((draws - comb(len(row) - passed, k)) / draws)
+        all_success.append(comb(passed, k) / draws)
+    return {
+        "tasks": len(trials),
+        "attempts": sum(map(len, trials)),
+        "k": k,
+        "passAtK": fmean(any_success),
+        "passAllK": fmean(all_success),
+    }
 
 
 if __name__ == "__main__":

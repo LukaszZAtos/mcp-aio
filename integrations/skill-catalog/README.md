@@ -76,3 +76,18 @@ The offline suite includes a real stdio handshake. CI runs only that suite. The 
 - `.venv/bin/python import_check.py --allow-import` requires find-skills to be present and checks that a repeated import leaves the existing instructions unchanged.
 
 For rollback, point the client at a previous working checkout and restart the connection. Preserve the state directory. No server update is required.
+
+## ECC discovery and evaluation
+
+The stdio adapter exposes two tools inspired by [ECC](https://github.com/affaan-m/ECC/tree/88e768f5966094ce7ee163d205ce61c0a566ae31). They do not install plugins or hooks.
+
+- `ecc_search(query="verification loop")` searches names under `skills/<folder>/SKILL.md` at a fixed public revision. The first call downloads the GitHub tree. Later pages and queries reuse that process-local index. No query text goes to GitHub. The page size defaults to 20 and is capped at 50. Use `nextOffset` until null. Empty results mean no matching name. An incomplete listing or network error fails the call. For large catalogs use this tool even when a general hub search has no matches.
+- Pass `repository`, a returned path and `ref` to `skill_bundle`. Review the cached files with `skill_inspect` before using any instructions. To update the index, review and change ECC_COMMIT in code, test pagination and known entries, then restart the adapter. A separately registered hub source has its own revision.
+- `skill_reliability(trials=[[true,false,true]], k=2)` computes two estimates for a single skill version. For each task, consider all equally likely draws of k distinct attempts from that row. Here all three pairs include a success (passAtK = 1), but only one pair has two successes (passAllK = 1/3). Average each metric equally across tasks. There must be 1–500 tasks with k–1000 boolean outcomes each and 1 ≤ k ≤ 100. Use comparable independent attempts per task. The tool does not run tasks, collect sessions or persist outcomes. Do not compare results across different evaluation sets or budgets.
+
+### Rollout plan
+
+1. **Available now.** Pinned discovery and offline scoring. Check all pages for unique paths and compare with the upstream manifest count. The first pin has 329 folders.
+2. **Next.** Adapt [verification-loop](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/verification-loop/SKILL.md) into a structured checklist based on project commands. Distinguish skipped, failed and successful checks. Reject evidence from another revision. Keep execution behind the existing permission checks.
+3. **Evaluation.** Use the [evaluation framework](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/eval-harness/SKILL.md) to compare skill revisions on fixed tasks. Track both metrics, failure categories and cost. Include a deliberately broken skill as a negative control.
+4. **Learning.** Pilot [project-scoped learning](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/continuous-learning-v2/SKILL.md) with explicit opt-in and review before any promotion. Test project isolation, deletion and redaction before using real sessions. Leave hooks disabled by default.
