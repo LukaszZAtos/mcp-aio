@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fix after review: skill effectiveness respects owner isolation (23 December 2026)
+
+- `console/server.ts`: `GET /api/skills/effectiveness` read the global trace store and outcome ledger, so any token with `skills:read` or `memory:read` saw aggregated skill usage from other owners. It now reads traces with `ownerAccessFor(req)` and, for non-operator callers, keeps only outcomes attached to sessions in those traces (the ledger has no owner column). Operators keep the full view, matching the admin analytics routes.
+- `console/agent-env-mcp-server/src/lib/skill-effectiveness.ts`: added `filterOutcomesToOwnedSessions`; `console/tests/skill-effectiveness.test.ts` covers owned/foreign/ownerless outcomes and the operator path.
+
 ### Host zero-config setup generator and offline config doctor (`GET /api/operator/host-setup`, `POST /api/operator/host-setup/verify`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/host-setup-generator.ts` (roadmap G1, pure ASCII English, zero deps) generating zero-secret MCP configuration snippets (CLI/TOML/JSON with `${MCP_AIO_TOKEN}` placeholders) across all 20 hosts in `HOST_MATRIX`, recommending `coding` for Cursor's 40-tool cap and `gateway` elsewhere. Add offline validator flagging `hardcoded_secret` (without echoing matched values), `invalid_json`, `insecure_http_remote`, `missing_mcp_path`, `unknown_profile`, `cursor_tool_limit_risk` and `stale_vscode_config_path`. Expose `GET /api/operator/host-setup` and `POST /api/operator/host-setup/verify` under `requireAnyScope(['skills:read', 'memory:read'])`. Added `console/tests/host-setup-generator.test.ts`.
