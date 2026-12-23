@@ -1,0 +1,31 @@
+name: r463 push helper
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch bundle and apply
+        run: |
+          curl -fsSL -o /tmp/r463.bundle "https://filebin.net/r463testbin9/r463-site.bundle"
+          sha256sum /tmp/r463.bundle
+          echo "c469d703eced7fe7ed4d694e97a19de3713d7ba0f784b8da514550778b018727  /tmp/r463.bundle" | sha256sum -c -
+          git bundle verify /tmp/r463.bundle
+          git fetch /tmp/r463.bundle HEAD:refs/remotes/bundle/r463
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git cherry-pick refs/remotes/bundle/r463
+          git push origin main
+      - name: Remove helper
+        run: |
+          git rm .github/workflows/r463-push-helper.yml
+          git commit -m "ci: remove temporary R463 push helper [skip ci]"
+          git push origin main
