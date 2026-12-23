@@ -103,11 +103,22 @@ Zrobione w drugim PR (`feat/vibe/policy-authoring`):
   dry-run pokazuje „observe” jako gotowy krok z uzasadnieniem, nie jako blokadę.
   Test `console/tests/policy-observe.test.ts` (7 sprawdzeń).
 
+- Pokwitowanie wywołania (`CALL-RECEIPT-1`): każda decyzja bramki inna niż `allow` zapisuje w
+  ledgerze `{body, canonical, digest}` — kanoniczne bajty widzianych pól i ich sha256; odmowa
+  (`deny`, `require_approval`) dostaje dodatkowo podpis Ed25519 tym samym kluczem co snapshoty.
+  `policy_receipt_verify` liczy digest od zera, sprawdza, czy `canonical` naprawdę opisuje `body`
+  (para „spójna, ale o czymś innym" nie przechodzi), i weryfikuje podpis kluczem z pokwitowania
+  albo podanym. Pokwitowanie cienia (`observe`) jest **niespodpisane celowo** — leci na zdrowym
+  ruchu — a weryfikator raportuje to jako `absent`, nie `invalid`.
+  Test `console/tests/policy-receipt.test.ts` (10 sprawdzeń: determinizm, pokrycie każdego pola,
+  podmiana pola, rozjazd `body`/`canonical`, poprawny i obcy klucz, śmieci na wejściu).
+
 Zostało:
-- Pokwitowanie sha256 wywołania w audycie (dziś audyt ma digest parametrów i wpis w ledgerze,
-  ale nie podpisane pokwitowanie per wywołanie).
 - Reguły operatorskie wchodzą **za** reguły wbudowane, więc nie rozluźnią `fs_delete`; jeśli
   kiedyś będzie potrzebne wyjątki od wbudowanych, to świadomy priorytet, nie kolejność listy.
+- Pokwitowania nie są jeszcze zbierane w jeden eksportowalny plik (dziś są w ledgerze i w
+  `audit_bundle`); `audit_verify` weryfikuje bundle, nie pojedyncze pokwitowanie — do tego służy
+  `policy_receipt_verify`.
 
 ### Faza 3 — EVAL-RECEIPT-1
 - `lib/eval-receipt.ts`: podpisany (Ed25519, istniejący `SnapshotStore`) artefakt
