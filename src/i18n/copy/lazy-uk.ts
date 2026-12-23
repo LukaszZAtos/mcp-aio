@@ -9,6 +9,7 @@ import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
+import { installChooserUk } from './install-chooser-uk'
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('uk-UA', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
@@ -516,6 +517,7 @@ export const lazyUk: LazyCopy = {
       { app: 'Необов’язково', needs: 'Docker із запущеним демоном для app_*, браузер родини Chromium для browser_* і токен Cloudflare для Pages.' },
     ],
     reference: { prefix: 'Кожен аргумент є в', linkLabel: 'довіднику інструментів', suffix: '.' },
+    chooser: installChooserUk,
   },
   profileGuide: {
     head: {

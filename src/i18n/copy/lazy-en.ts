@@ -8,6 +8,7 @@ import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
+import { installChooserEn } from './install-chooser-en'
 
 const date = MEASURED.date
 
@@ -551,6 +552,7 @@ export const lazyEn = {
       { app: 'Optional', needs: 'Docker with a running daemon for app_*, a Chromium-family browser for browser_*, and a Cloudflare token for Pages.' },
     ],
     reference: { prefix: 'Every argument is in the', linkLabel: 'tool reference', suffix: '.' },
+    chooser: installChooserEn,
   },
   profileGuide: {
     head: {

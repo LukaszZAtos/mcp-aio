@@ -9,6 +9,7 @@ import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
+import { installChooserEs } from './install-chooser-es'
 
 const fmt = (value: number, digits = 0) => {
   const fixed = Math.abs(value).toFixed(digits)
@@ -513,6 +514,7 @@ export const lazyEs: LazyCopy = {
       { app: 'Opcional', needs: 'Docker con un demonio en ejecución para app_*, un navegador de la familia Chromium para browser_* y un token de Cloudflare para Pages.' },
     ],
     reference: { prefix: 'Cada argumento está en la', linkLabel: 'referencia de herramientas', suffix: '.' },
+    chooser: installChooserEs,
   },
   profileGuide: {
     head: {

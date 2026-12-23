@@ -22,6 +22,7 @@ import { CONTEXT_COST } from '../../src/context-cost-data.ts'
 import { formatNumber } from '../../src/i18n/index.tsx'
 import { HOSTS } from '../../src/connect-content.ts'
 import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
+import { INSTALL_ENDPOINT, INSTALL_GATEWAY_TOOL_COUNT, INSTALL_GATEWAY_TOOLS, INSTALL_HOSTS } from '../../src/install-chooser-data.ts'
 import { START_ENDPOINT, START_HOSTS, ZERO_CONFIG_BLOCKS } from '../../src/start-data.ts'
 import { DPOP_ENV, TRANSPORT_ERRORS, TRANSPORT_FACTS } from '../../src/transport-data.ts'
 
@@ -3562,7 +3563,114 @@ async function main(): Promise<void> {
     container.remove()
   }
 
-  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, copy and keyboard checks')
+  // R463: install chooser for the agent the reader already uses.
+  assert.equal(INSTALL_ENDPOINT, START_ENDPOINT, 'R463 chooser uses the documented remote endpoint')
+  assert.equal(INSTALL_GATEWAY_TOOL_COUNT, 5, 'R463 gateway profile exposes five tools')
+  assert.deepEqual(INSTALL_GATEWAY_TOOLS, ['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback'], 'R463 gateway tool names come from generated troubleshooting data')
+  const installIds = [
+    'claude-desktop', 'claude-code', 'cursor', 'vscode', 'windsurf', 'kiro', 'hermes', 'codex',
+    'gemini-cli', 'copilot-cli', 'goose', 'zed', 'continue', 'opencode', 'antigravity', 'grok-build',
+  ]
+  assert.deepEqual(INSTALL_HOSTS.map((host) => host.id), installIds, 'R463 chooser covers the documented hosts in order')
+  const catalog = JSON.parse(await readFile(join(root, 'src', 'hosts.generated.json'), 'utf8')) as {
+    endpoint: string
+    hosts: Array<{ id: string; configPath: string; docPath: string; config: string }>
+  }
+  assert.equal(catalog.endpoint, INSTALL_ENDPOINT, 'R463 generated catalog endpoint matches')
+  const generatedById = new Map(catalog.hosts.map((host) => [host.id, host]))
+  const realConfigPath = /(^|[\s(])(~\/|\.\/|\.(cursor|vscode|gemini|mcp|codex|devin|kiro|grok|github)|~[A-Za-z0-9_./-]*|[A-Za-z0-9_./-]+\.(json|jsonc|toml|yaml|yml))/;
+  const hostReadme = await readFile(join(root, 'console', 'docs', 'hosts', 'README.md'), 'utf8')
+  for (const host of INSTALL_HOSTS) {
+    const generated = generatedById.get(host.id)
+    assert.ok(generated, `R463 ${host.id} exists in src/hosts.generated.json`)
+    assert.ok(realConfigPath.test(generated!.configPath), `R463 ${host.id} has a real checked config path in the host registry`)
+    assert.equal(host.config, generated!.config, `R463 ${host.id} config equals the generated host registry config`)
+    assert.equal(host.docPath, generated!.docPath, `R463 ${host.id} doc path equals the generated host registry doc path`)
+    assert.ok(host.config.includes(INSTALL_ENDPOINT), `R463 ${host.id} config uses the documented remote endpoint`)
+    const doc = await readFile(join(root, host.docPath), 'utf8')
+    for (const path of host.paths) {
+      const jsonc = path.replace(/\.jsonc$/, '.json(c)')
+      assert.ok(doc.includes(path) || hostReadme.includes(path) || doc.includes(jsonc) || hostReadme.includes(jsonc), `R463 ${host.id} path comes from the host docs: ${path}`)
+    }
+    for (const command of host.commands) {
+      assert.ok(command.code.includes(INSTALL_ENDPOINT), `R463 ${host.id} command uses the documented endpoint`)
+      for (const line of command.code.split('\n')) {
+        const hermesAdd = host.id === 'hermes' && line === `hermes mcp add mcp-aio --url ${INSTALL_ENDPOINT} --auth oauth`
+        if (hermesAdd) {
+          assert.ok(doc.includes(`hermes mcp add mcp-aio --url ${INSTALL_ENDPOINT}`), 'R463 Hermes add command comes from hermes.md')
+          assert.ok(doc.includes('--auth oauth') && hostReadme.includes('--auth oauth'), 'R463 Hermes add --auth oauth comes from the docs')
+        } else {
+          assert.ok(doc.includes(line) || hostReadme.includes(line), `R463 ${host.id} command comes from the host docs: ${line}`)
+        }
+        assert.ok(!/aenv_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(line), `R463 ${host.id} command has no secret value`)
+      }
+    }
+  }
+  for (const excluded of ['inspector', 'openclaw', 'postman', 'microsoft-365-copilot']) {
+    assert.ok(!INSTALL_HOSTS.some((host) => host.id === excluded), `R463 ${excluded} is left out for lack of a verified config path`)
+    const generated = generatedById.get(excluded)
+    assert.ok(generated, `R463 ${excluded} is still in the generated host catalog`)
+    assert.equal(realConfigPath.test(generated!.configPath), false, `R463 ${excluded} registry configPath is not a real file path`)
+  }
+  assert.ok(!INSTALL_HOSTS.some((host) => /openclaw|postman|microsoft-365|inspector/i.test(`${host.id} ${host.label}`)), 'R463 excluded hosts are not listed in the chooser')
+  const hermes = INSTALL_HOSTS.find((host) => host.id === 'hermes')!
+  assert.equal(hermes.label, 'Hermes Agent', 'R463 Hermes Agent is labelled as its users expect')
+  assert.ok(hermes.config.includes('mcp_servers:') && hermes.config.includes('auth: oauth'), 'R463 Hermes config uses mcp_servers and auth: oauth')
+  assert.ok(hermes.commands.some((command) => command.code.includes('hermes mcp add') && command.code.includes('hermes mcp login') && command.code.includes('hermes mcp test') && command.code.includes('hermes mcp list')), 'R463 Hermes commands cover add, login, test and list')
+
+  const chooserEn = await readFile(join(root, 'src', 'i18n', 'copy', 'install-chooser-en.ts'), 'utf8')
+  const chooserPl = await readFile(join(root, 'src', 'i18n', 'copy', 'install-chooser-pl.ts'), 'utf8')
+  assert.equal(POLISH_RAW.test(chooserPl), false, 'R463 Polish chooser copy source uses only \\uXXXX escapes')
+  assert.ok(chooserPl.includes('\\u') && chooserPl.includes('u0142'), 'R463 Polish chooser copy is escaped')
+  for (const lang of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const source = await readFile(join(root, 'src', 'i18n', 'copy', `install-chooser-${lang}.ts`), 'utf8')
+    for (const id of installIds) {
+      assert.ok(
+        source.includes(`'${id}': {`) || source.includes(`\n    ${id}: {`),
+        `R463 ${lang} chooser has a copy block for ${id}`,
+      )
+    }
+    assert.ok(source.includes('panelAria:') && source.includes('copyAria:') && source.includes('success:'), `R463 ${lang} chooser has localized labels and success line`)
+    if (lang !== 'pl') assert.equal(POLISH_ONLY.test(source), false, `R463 ${lang} chooser has no Polish-only diacritics`)
+    const lazySource = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
+    const cap = { en: 'En', pl: 'Pl', de: 'De', es: 'Es', fr: 'Fr', uk: 'Uk' }[lang]
+    assert.ok(lazySource.includes(`import { installChooser${cap} } from './install-chooser-${lang}'`), `R463 ${lang} lazy copy imports its chooser copy`)
+    assert.ok(lazySource.includes(`chooser: installChooser${cap},`), `R463 ${lang} lazy install copy exposes the chooser`)
+  }
+  assert.ok(chooserEn.includes('five tools'), 'R463 EN chooser success copy names the five tools in words')
+  const chooserComponent = await readFile(join(root, 'src', 'components', 'InstallChooser.tsx'), 'utf8')
+  for (const marker of [
+    'data-install-chooser', 'type="radio"', 'name="install-host"', 'grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-4',
+    'data-install-host-list', 'data-install-panel', 'overflow-x-auto', 'whitespace-pre', 'CopyButton',
+    'role="region"', 'aria-label={c.panelAria', 'ariaLabel={c.copyAria', 'c.success(active.label, tools)',
+    'INSTALL_ENDPOINT', 'INSTALL_LOCAL_STDIO', 'INSTALL_GATEWAY_TOOLS', 'INSTALL_HOSTS.map',
+  ]) {
+    assert.ok(chooserComponent.includes(marker), `R463 InstallChooser.tsx has ${marker}`)
+  }
+  assert.ok(!/https:\/\/mcp\.zielu\.uk/.test(chooserComponent), 'R463 chooser takes the endpoint from generated data, not a literal')
+  const installSection = await readFile(join(root, 'src', 'sections', 'Install.tsx'), 'utf8')
+  assert.ok(installSection.includes('<InstallChooser />'), 'R463 Install section renders the chooser')
+  const installData = await readFile(join(root, 'src', 'install-chooser-data.ts'), 'utf8')
+  for (const marker of ['hosts.generated.json', 'INSTALL_LOCAL_STDIO', 'INSTALL_GATEWAY_TOOLS', 'SPECS: HostSpec[]', 'console/docs/hosts']) {
+    assert.ok(installData.includes(marker), `R463 install-chooser-data.ts has ${marker}`)
+  }
+  const html = await readFile(join(root, 'index.html'), 'utf8')
+  const noscript = html.slice(html.indexOf('<noscript>'), html.indexOf('</noscript>'))
+  assert.ok(noscript.includes('Install for the agent you already use'), 'R463 noscript has the install chooser heading')
+  assert.ok(noscript.includes(INSTALL_ENDPOINT), 'R463 noscript names the remote endpoint')
+  assert.ok(noscript.includes('node console/dist-server/stdio.mjs --profile gateway'), 'R463 noscript names the local stdio command')
+  for (const host of INSTALL_HOSTS) {
+    assert.ok(noscript.includes(host.label), `R463 noscript lists ${host.label}`)
+    assert.ok(noscript.includes(host.paths[0]!), `R463 noscript gives ${host.id} config path`)
+    const configLines = host.config.split('\n').filter((line) => line.trim().length > 0)
+    for (const line of configLines) {
+      assert.ok(noscript.includes(line.replaceAll('&', '&amp;').replaceAll('<', '&lt;')), `R463 noscript shows ${host.id} config line: ${line}`)
+    }
+    assert.ok(noscript.includes(`${host.label}: mcp-aio connected with five tools:`), `R463 noscript gives ${host.id} success line`)
+  }
+  assert.ok(!/aenv_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(html), 'R463 index.html noscript has no secret value')
+
+  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks')
 }
 
 main().catch((error) => {

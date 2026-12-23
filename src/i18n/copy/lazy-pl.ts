@@ -9,6 +9,7 @@ import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
+import { installChooserPl } from './install-chooser-pl'
 
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('pl-PL', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
@@ -516,6 +517,7 @@ export const lazyPl: LazyCopy = {
       { app: 'Opcjonalnie', needs: 'Docker z działającym demonem dla app_*, przeglądarka z rodziny Chromium dla browser_* oraz token Cloudflare dla Pages.' },
     ],
     reference: { prefix: 'Każdy argument jest w', linkLabel: 'dokumentacji narzędzi', suffix: '.' },
+    chooser: installChooserPl,
   },
   profileGuide: {
     head: {

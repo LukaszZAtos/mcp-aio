@@ -1,5 +1,6 @@
 import { Container } from '../components/Container'
 import { CopyButton } from '../components/CopyButton'
+import { InstallChooser } from '../components/InstallChooser'
 import { SectionHeading } from '../components/SectionHeading'
 import { DISTRIBUTION_COMMANDS, INSTALL_CONFIG_JSON, INSTALL_STEPS_CODE, TOOL_REF } from '../content'
 import { useI18n } from '../i18n'
@@ -20,6 +21,8 @@ export function Install() {
       <span id="distribution" className="sr-only" />
       <Container>
         <SectionHeading id="install-title" eyebrow={inst.heading.eyebrow} title={inst.heading.title} sub={inst.heading.sub} />
+
+        <InstallChooser />
 
         <div className="col-span-12 mt-12 grid gap-x-12 gap-y-12 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-5">
