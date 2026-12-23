@@ -10266,6 +10266,26 @@ export async function createMcpAioApp(
     }
   })
 
+  const toolHookStore = new ToolHookStore(stores.config.home)
+
+  app.post('/api/hooks/evaluate', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      phase: z.enum(['pre_tool_call', 'post_tool_call']),
+      tool: z.string().min(1).max(120),
+      group: z.string().max(60).optional(),
+      args: z.unknown().optional(),
+      resultStatus: z.enum(['ok', 'error']).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-hook-eval-request' })
+      return
+    }
+    const evaluation = await toolHookStore.evaluate(parsed.data)
+    sendRedactedJson(res, 200, { ok: true, ...evaluation })
+  })
+
   // --- Public Incoming Webhook Ingress (Token verified in constant time) ---
   app.post('/api/hooks/:slug', async (req, res) => {
     const webhook: WebhookRecord | null = await stores.automations.getWebhookBySlug(req.params.slug ?? '')
@@ -16911,8 +16931,6 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, buildClientCompatibilityReport({ version: stores.config.version }))
   })
 
-  const toolHookStore = new ToolHookStore(stores.config.home)
-
   app.get('/api/hooks', requireScope('memory:read'), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const rules = await toolHookStore.list()
@@ -16951,24 +16969,6 @@ export async function createMcpAioApp(
     res.setHeader('Cache-Control', 'no-store')
     const removed = await toolHookStore.remove(req.params.id!)
     sendRedactedJson(res, removed ? 200 : 404, { ok: removed, removed })
-  })
-
-  app.post('/api/hooks/evaluate', requireScope('memory:read'), async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store')
-    const schema = z.object({
-      phase: z.enum(['pre_tool_call', 'post_tool_call']),
-      tool: z.string().min(1).max(120),
-      group: z.string().max(60).optional(),
-      args: z.unknown().optional(),
-      resultStatus: z.enum(['ok', 'error']).optional(),
-    })
-    const parsed = schema.safeParse(req.body)
-    if (!parsed.success) {
-      sendRedactedJson(res, 400, { ok: false, error: 'invalid-hook-eval-request' })
-      return
-    }
-    const evaluation = await toolHookStore.evaluate(parsed.data)
-    sendRedactedJson(res, 200, { ok: true, ...evaluation })
   })
 
   const evalReceiptStore = new EvalReceiptStore(stores.config.home)
