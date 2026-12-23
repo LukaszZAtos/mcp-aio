@@ -13,6 +13,10 @@ Notable changes to the operator console in `console/`. The format follows
 - Agent runs that end in an error now say why in the trace.
 - Retrying a run from the Health Guardian starts it. Before, it stayed queued forever. Runs left open by an earlier server process are closed at startup.
 
+### Fix: bridge trust policy enforced on MCP bridge calls (23 December 2026)
+
+- `mcp_bridge_call` and dynamically mounted `bridge_*` tools called the bridge service directly, so the operator bridge trust policy (tool allowlist, denied tools, egress fields, call budget, circuit breaker, timeout) applied only to the console REST route. `runWithBridgePolicy` in `console/agent-env-mcp-server/src/lib/bridge-policy.ts` now evaluates the policy, passes only sanitized arguments, bounds the call by `timeoutMs` and records the outcome on both MCP paths. Proof: `console/docs/proof/r484-bridge-policy-mcp.md`; docs: `console/docs/bridge-policy.md`; test: `console/tests/bridge-policy.test.ts`.
+
 ### Fix after review: skill effectiveness respects owner isolation (23 December 2026)
 
 - `console/server.ts`: `GET /api/skills/effectiveness` read the global trace store and outcome ledger, so any token with `skills:read` or `memory:read` saw aggregated skill usage from other owners. It now reads traces with `ownerAccessFor(req)` and, for non-operator callers, keeps only outcomes attached to sessions in those traces (the ledger has no owner column). Operators keep the full view, matching the admin analytics routes.

@@ -1,4 +1,5 @@
 import { isCheckedSearch } from './lib/search-learning.js'
+import { BridgePolicyStore, runWithBridgePolicy } from './lib/bridge-policy.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -3602,6 +3603,7 @@ export function buildMcpServerInstance(
     secrets: stores.secrets,
     clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
   })
+  const bridgePolicyStore = new BridgePolicyStore(stores.config.home)
   registerBridgeTools(server, stores.bridge, async (serverId, toolName, args) => {
     const target = upstreamInvocation.getStore()
     if (!target || target.serverId !== serverId || target.originalName !== toolName) {
@@ -3611,6 +3613,8 @@ export function buildMcpServerInstance(
   }, {
     auditFile: join(stores.config.home, 'audit', 'bridge-audit.json'),
     auditPathLabel: 'audit/bridge-audit.json',
+    guardCall: (serverId, toolName, args, run) =>
+      runWithBridgePolicy(bridgePolicyStore, { serverId, toolName, args }, run),
   })
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined
   const mountedBridgeNames = new Set<string>(handlerRegistry.keys())
@@ -3650,7 +3654,11 @@ export function buildMcpServerInstance(
               rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
                 ? (rawArgs as Record<string, unknown>)
                 : {}
-            const outcome = await stores.bridge.callTool(srv.id, bt.name, safeArgs)
+            const outcome = await runWithBridgePolicy(
+              bridgePolicyStore,
+              { serverId: srv.id, toolName: bt.name, args: safeArgs },
+              (sanitizedArgs) => stores.bridge.callTool(srv.id, bt.name, sanitizedArgs),
+            )
             return {
               isError: outcome.isError,
               content: [

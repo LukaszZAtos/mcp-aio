@@ -7,6 +7,53 @@ import { CorruptStateFileError, readJsonStateFile } from './json-store.js'
 import { withLock } from './lock.js'
 
 export type BridgeEgressMode = 'reject' | 'strip'
+
+/**
+ * Enforcement wrapper for MCP bridge calls (mcp_bridge_call and mounted bridge_*
+ * tools). The console REST route already evaluates the policy itself; every
+ * other bridge call path must go through this helper so the configured
+ * allowlist, egress fields, call budget, circuit breaker and timeout apply.
+ */
+export async function runWithBridgePolicy<T extends { isError?: boolean }>(
+  store: BridgePolicyStore,
+  input: { serverId: string; toolName: string; args: Record<string, unknown> },
+  run: (sanitizedArgs: Record<string, unknown>) => Promise<T>,
+): Promise<T> {
+  const decision = await store.evaluateCall(input.serverId, input.toolName, input.args)
+  if (!decision.allowed) {
+    throw new Error(
+      `BRIDGE_POLICY_${decision.code.toUpperCase()}: ${decision.reason ?? decision.code}`,
+    )
+  }
+  const policy = await store.getPolicy(input.serverId)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const result = await Promise.race([
+      run(decision.sanitizedArgs),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Bridge call timed out after ${policy.timeoutMs} ms.`)),
+          policy.timeoutMs,
+        )
+      }),
+    ]).finally(() => {
+      if (timer) clearTimeout(timer)
+    })
+    await store.recordOutcome(
+      input.serverId,
+      result.isError !== true,
+      result.isError === true ? 'bridge tool returned isError' : null,
+    )
+    return result
+  } catch (error) {
+    await store.recordOutcome(
+      input.serverId,
+      false,
+      (error instanceof Error ? error.message : 'bridge call failed').slice(0, 200),
+    )
+    throw error
+  }
+}
 export type BridgeCircuitState = 'closed' | 'open' | 'half_open'
 
 export interface BridgeCircuitBreakerConfig {

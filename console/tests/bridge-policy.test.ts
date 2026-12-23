@@ -7,6 +7,7 @@ import {
   BridgePolicyStore,
   filterBridgeEgressArgs,
   matchesToolPattern,
+  runWithBridgePolicy,
 } from '../agent-env-mcp-server/src/lib/bridge-policy.js'
 import type { BridgedServerRecord } from '../agent-env-mcp-server/src/store/bridge.js'
 
@@ -157,6 +158,54 @@ try {
 
   const reset = reloaded.resetCircuit('srv-gh')
   assert.equal(reset.state, 'closed')
+
+  // 6. MCP bridge call enforcement: deny skips the call, strip sanitizes args, failures reach the circuit.
+  const enforced = new BridgePolicyStore(tempDir)
+  await enforced.setPolicy('srv-mcp', {
+    allowedTools: ['read_*'],
+    allowedEgressFields: ['query'],
+    egressMode: 'strip',
+    timeoutMs: 1000,
+    circuitBreaker: { failureThreshold: 2, cooldownMs: 5000 },
+  })
+  let calls = 0
+  await assert.rejects(
+    runWithBridgePolicy(enforced, { serverId: 'srv-mcp', toolName: 'delete_repo', args: { query: 'x' } }, async () => {
+      calls += 1
+      return { isError: false }
+    }),
+    /BRIDGE_POLICY_TOOL_NOT_IN_ALLOWLIST/,
+  )
+  assert.equal(calls, 0, 'denied call must not reach the bridge')
+  let received: Record<string, unknown> | null = null
+  const strippedResult = await runWithBridgePolicy(
+    enforced,
+    { serverId: 'srv-mcp', toolName: 'read_issues', args: { query: 'bugs', internal: canary } },
+    async (sanitized) => {
+      calls += 1
+      received = sanitized
+      return { isError: false, text: 'ok' }
+    },
+  )
+  assert.equal(strippedResult.text, 'ok')
+  assert.deepEqual(received, { query: 'bugs' })
+  assert.equal(JSON.stringify(received).includes(canary), false)
+  await assert.rejects(
+    runWithBridgePolicy(enforced, { serverId: 'srv-mcp', toolName: 'read_issues', args: { query: 'x' } }, async () => {
+      throw new Error('upstream down')
+    }),
+    /upstream down/,
+  )
+  await assert.rejects(
+    runWithBridgePolicy(enforced, { serverId: 'srv-mcp', toolName: 'read_issues', args: { query: 'y' } }, async () => {
+      throw new Error('upstream down again')
+    }),
+    /upstream down again/,
+  )
+  await assert.rejects(
+    runWithBridgePolicy(enforced, { serverId: 'srv-mcp', toolName: 'read_issues', args: { query: 'z' } }, async () => ({ isError: false })),
+    /BRIDGE_POLICY_CIRCUIT_OPEN/,
+  )
 
   console.log('PASS bridge-policy tests (wildcards, egress canary reject/strip, allowlist/deny precedence, budget 429, circuit breaker, persistence, health)')
 } finally {
