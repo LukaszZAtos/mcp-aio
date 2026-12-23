@@ -134,38 +134,49 @@ function chunkTextWithLines(
 ): Array<{ text: string; startLine: number; endLine: number; tokenCount: number }> {
   const lines = text.replace(/\r\n/g, '\n').split('\n')
   const chunks: Array<{ text: string; startLine: number; endLine: number; tokenCount: number }> = []
-  let i = 0
-
-  while (i < lines.length) {
-    let charCount = 0
-    const startIdx = i
-    const buf: string[] = []
-
-    while (i < lines.length) {
-      const line = lines[i]!
-      if (buf.length > 0 && charCount + line.length + 1 > maxChars) {
-        break
-      }
-      buf.push(line)
-      charCount += line.length + 1
-      i += 1
-    }
-
-    const joined = buf.join('\n').trim()
-    if (joined) {
-      chunks.push({
-        text: joined,
-        startLine: startIdx + 1,
-        endLine: i,
-        tokenCount: Math.max(1, Math.ceil(joined.length / 4)),
-      })
-    }
-
-    if (i >= lines.length) break
-    const nextStart = Math.max(startIdx + 1, i - overlapLines)
-    i = nextStart
+  function add(raw: string, startLine: number, endLine: number) {
+    const text = raw.trim()
+    if (text) chunks.push({ text, startLine, endLine, tokenCount: Math.ceil(text.length / 4) })
   }
 
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i]!
+    if (!line.trim()) {
+      i++
+      continue
+    }
+    if (line.length > maxChars) {
+      // Preserve source coordinates and overlap words across long-line boundaries.
+      for (let start = 0; start < line.length;) {
+        let end = Math.min(start + maxChars, line.length)
+        if (end < line.length && /[\uD800-\uDBFF]/.test(line[end - 1]!)) end--
+        add(line.slice(start, end), i + 1, i + 1)
+        if (end === line.length) break
+        start = end - 40
+        if (/[\uDC00-\uDFFF]/.test(line[start]!)) start--
+      }
+      i++
+      continue
+    }
+
+    const start = i++
+    let size = line.length
+    while (i < lines.length && size + 1 + lines[i]!.length <= maxChars) {
+      size += 1 + lines[i++]!.length
+    }
+    let end = i
+    while (end > start + 1 && !lines[end - 1]!.trim()) end--
+    add(lines.slice(start, end).join('\n'), start + 1, end)
+    if (i === lines.length) break
+
+    // Only overlap lines if the next chunk can include new content.
+    let nextSize = lines[i]!.length
+    const earliest = Math.max(start + 1, i - overlapLines)
+    while (i > earliest && nextSize + 1 + lines[i - 1]!.length <= maxChars) {
+      nextSize += 1 + lines[--i]!.length
+    }
+  }
   return chunks
 }
 
@@ -180,6 +191,8 @@ function isIndexableRelativePath(relPath: string): boolean {
   return ALLOWED_TEXT_EXTENSIONS.has(ext)
 }
 
+class InvalidRagIndexError extends Error {}
+
 export class RagStore {
   private readonly lockDir: string
 
@@ -192,28 +205,26 @@ export class RagStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (raw === null) {
-      await this.writeFile({ version: 1, documents: [], chunks: [] })
-    }
+    await withLock(this.lockDir, 'rag-index', async () => {
+      if (await readTextFile(this.filePath) === null) {
+        await this.writeFile({ version: 1, documents: [], chunks: [] })
+      }
+    })
   }
 
   private async readFile(): Promise<RagIndexFile> {
     const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, documents: [], chunks: [] }
+    if (raw === null) return { version: 1, documents: [], chunks: [] }
+    let parsed: Partial<RagIndexFile> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<RagIndexFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, documents: [], chunks: [] }
-      }
-      return {
-        version: 1,
-        documents: Array.isArray(parsed.documents) ? parsed.documents : [],
-        chunks: Array.isArray(parsed.chunks) ? parsed.chunks : [],
-      }
+      parsed = JSON.parse(raw)
     } catch {
-      return { version: 1, documents: [], chunks: [] }
+      throw new InvalidRagIndexError('Nieprawidłowy JSON w indeksie RAG.')
     }
+    if (parsed?.version !== 1 || !Array.isArray(parsed.documents) || !Array.isArray(parsed.chunks)) {
+      throw new InvalidRagIndexError('Nieprawidłowa struktura lub wersja indeksu RAG.')
+    }
+    return { version: 1, documents: parsed.documents, chunks: parsed.chunks }
   }
 
   private async writeFile(data: RagIndexFile): Promise<void> {
@@ -257,7 +268,7 @@ export class RagStore {
     sourcePath?: string | null
     tags?: string[]
     chunkSize?: number
-  }): Promise<{ document: RagDocumentRecord; replaced: boolean }> {
+  }): Promise<{ document: RagDocumentRecord; replaced: boolean; chunksWritten: number }> {
     const collection = normalizeCollection(input.collection)
     const title = input.title.trim().slice(0, 180)
     if (!title) throw new Error('Wymagany jest tytuł dokumentu do zaindeksowania.')
@@ -267,7 +278,7 @@ export class RagStore {
       throw new Error('Dokument przekracza maksymalny limit 512 KB dla pojedynczego wpisu RAG.')
     }
 
-    const chunkSize = Math.min(Math.max(input.chunkSize ?? 1100, 300), 3000)
+    const chunkSize = Math.trunc(Math.min(Math.max(input.chunkSize ?? 1100, 300), 3000))
     const contentHash = createHash('sha256').update(content).digest('hex').slice(0, 24)
     const sourcePath = input.sourcePath ? input.sourcePath.trim().replace(/\\/g, '/') : null
     const tags = (input.tags ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 12)
@@ -279,16 +290,23 @@ export class RagStore {
       const existingIdx = data.documents.findIndex(
         (d) =>
           d.collection === collection &&
-          ((sourcePath && d.sourcePath === sourcePath) || (!sourcePath && d.title.toLowerCase() === title.toLowerCase())),
+          ((sourcePath && d.sourcePath === sourcePath) || (!sourcePath && !d.sourcePath && d.title.toLowerCase() === title.toLowerCase())),
       )
 
       const existing = existingIdx >= 0 ? data.documents[existingIdx]! : null
-      if (existing && existing.contentHash === contentHash && existing.title === title) {
-        return { document: existing, replaced: false }
+      const docId = existing?.id ?? `doc_${randomBytes(5).toString('hex')}`
+      const rawChunks = chunkTextWithLines(input.content, chunkSize)
+      if (existing && existing.contentHash === contentHash && existing.title === title &&
+          existing.tags.length === tags.length && existing.tags.every((tag, i) => tag === tags[i])) {
+        const previous = data.chunks.filter((chunk) => chunk.docId === docId)
+        if (previous.length === rawChunks.length && previous.every((chunk, i) => {
+          const next = rawChunks[i]!
+          return chunk.text === next.text && chunk.startLine === next.startLine && chunk.endLine === next.endLine
+        })) {
+          return { document: existing, replaced: false, chunksWritten: 0 }
+        }
       }
 
-      const docId = existing?.id ?? `doc_${randomBytes(5).toString('hex')}`
-      const rawChunks = chunkTextWithLines(content, chunkSize)
       const builtChunks: RagChunk[] = rawChunks.map((c, idx) => ({
         id: `${docId}_c${idx}`,
         docId,
@@ -329,7 +347,7 @@ export class RagStore {
       }
 
       await this.writeFile(data)
-      return { document: docRecord, replaced: existingIdx >= 0 }
+      return { document: docRecord, replaced: existingIdx >= 0, chunksWritten: builtChunks.length }
     })
   }
 
@@ -400,9 +418,10 @@ export class RagStore {
           tags: ['workspace', extname(relPath).replace('.', '') || 'file'],
         })
         indexedFiles += 1
-        totalChunksAdded += res.document.chunkCount
+        totalChunksAdded += res.chunksWritten
         indexedList.push(relPath)
-      } catch {
+      } catch (error) {
+        if (error instanceof InvalidRagIndexError) throw error
         skippedFiles += 1
       }
     }
@@ -482,13 +501,19 @@ export class RagStore {
       }
 
       const triScore = cosineSimilarity(qTrigrams, trigramMap(`${chunk.title}\n${chunk.text}`))
-      const exactBonus = chunk.text.toLowerCase().includes(lowerQuery) ? 1.25 : 0
+      const matchIndex = chunk.text.toLowerCase().indexOf(lowerQuery)
+      const exactBonus = matchIndex >= 0 ? 1.25 : 0
       const titleBonus = chunk.title.toLowerCase().includes(lowerQuery) ? 0.9 : 0
 
       const hybridScore = bm25 * 0.65 + triScore * 3.0 + exactBonus + titleBonus
       if (hybridScore <= 0.12) continue
 
       const doc = docById.get(chunk.docId)
+      const padding = Math.max(0, Math.floor((700 - query.length) / 2))
+      let excerptStart = Math.max(0, Math.min(matchIndex - padding, chunk.text.length - 700))
+      if (/[\uDC00-\uDFFF]/.test(chunk.text[excerptStart]!)) excerptStart++
+      let excerptEnd = Math.min(chunk.text.length, excerptStart + 700)
+      if (/[\uD800-\uDBFF]/.test(chunk.text[excerptEnd - 1]!)) excerptEnd--
       scored.push({
         score: Number(hybridScore.toFixed(4)),
         docId: chunk.docId,
@@ -498,7 +523,7 @@ export class RagStore {
         chunkIndex: chunk.chunkIndex,
         startLine: chunk.startLine,
         endLine: chunk.endLine,
-        excerpt: chunk.text.slice(0, 700),
+        excerpt: chunk.text.slice(excerptStart, excerptEnd),
         tags: doc?.tags ?? [],
       })
     }

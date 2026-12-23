@@ -17,7 +17,8 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 import type { GraphStore, KnowledgeEdge } from './graph.js'
 import type { MemoryRecord, MemoryStore } from './memory.js'
-import type { SkillRecord, SkillStore } from './skills.js'
+import { RestoreJournal } from './restore-journal.js'
+import type { SkillStore } from './skills.js'
 
 export type AutoSnapshotMilestone =
   | 'dojo_run_succeeded'
@@ -258,7 +259,7 @@ export class SnapshotStore {
     await ensureDir(this.itemsDir)
     await this.ensureSigningKeyPair()
     const cfgRaw = await readTextFile(this.configFile)
-    if (!cfgRaw) {
+    if (cfgRaw === null) {
       const initialCfg: SnapshotAutoConfig = {
         enabled: true,
         triggers: [...ALL_AUTO_MILESTONES],
@@ -364,17 +365,15 @@ export class SnapshotStore {
   async getConfig(): Promise<SnapshotAutoConfig> {
     await this.init()
     const raw = await readTextFile(this.configFile)
-    if (!raw) {
-      return {
-        enabled: true,
-        triggers: [...ALL_AUTO_MILESTONES],
-        maxRetained: 40,
-        dedupeIdenticalState: true,
-        updatedAt: new Date().toISOString(),
-      }
-    }
+    if (!raw) throw new Error('Brak konfiguracji automatycznych kopii.')
     try {
       const parsed = JSON.parse(raw) as Partial<SnapshotAutoConfig>
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+          (parsed.enabled !== undefined && typeof parsed.enabled !== 'boolean') ||
+          (parsed.triggers !== undefined && !Array.isArray(parsed.triggers)) ||
+          (parsed.maxRetained !== undefined && !Number.isInteger(parsed.maxRetained))) {
+        throw new Error('Invalid snapshot config')
+      }
       return {
         enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
         triggers: Array.isArray(parsed.triggers)
@@ -387,13 +386,7 @@ export class SnapshotStore {
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
       }
     } catch {
-      return {
-        enabled: true,
-        triggers: [...ALL_AUTO_MILESTONES],
-        maxRetained: 40,
-        dedupeIdenticalState: true,
-        updatedAt: new Date().toISOString(),
-      }
+      throw new Error('Nieprawidłowa konfiguracja automatycznych kopii.')
     }
   }
 
@@ -428,13 +421,16 @@ export class SnapshotStore {
     skills: SkillStore
   }): Promise<SnapshotStatePayload> {
     const [memories, graphEdges, skillMetas] = await Promise.all([
-      deps.memory.list(),
+      deps.memory.listForSnapshot(),
       deps.graph.listEdges(),
       deps.skills.list(),
     ])
-    const fullSkills = await Promise.all(skillMetas.map((s) => deps.skills.read(s.slug)))
+    const fullSkills = await Promise.all(skillMetas.map(async ({ slug }) => {
+      const skill = await deps.skills.read(slug)
+      if (!skill || skill.slug !== slug) throw new Error(`Nie można odczytać umiejętności "${slug}" podczas tworzenia kopii.`)
+      return skill
+    }))
     const skills: SnapshotSkillEntry[] = fullSkills
-      .filter((s): s is SkillRecord => s !== null)
       .map((s) => ({
         slug: s.slug,
         name: s.name,
@@ -476,15 +472,20 @@ export class SnapshotStore {
 
   async list(limit = 50): Promise<WorkspaceSnapshotSummary[]> {
     await this.init()
-    const files = await readdir(this.itemsDir, { withFileTypes: true }).catch(() => [])
+    const items = await this.listAllSummaries()
+    return items.slice(0, Math.max(1, Math.min(limit, 200)))
+  }
+
+  private async listAllSummaries(): Promise<WorkspaceSnapshotSummary[]> {
+    const files = await readdir(this.itemsDir, { withFileTypes: true })
     const items: WorkspaceSnapshotSummary[] = []
     for (const entry of files) {
-      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+      if (!entry.isFile() || !/^snap_[a-z0-9_]+\.json$/i.test(entry.name)) continue
       const raw = await readTextFile(join(this.itemsDir, entry.name))
       if (!raw) continue
       try {
         const parsed = JSON.parse(raw) as WorkspaceSnapshotRecord
-        if (parsed && typeof parsed.id === 'string' && parsed.envelope) {
+        if (parsed && entry.name === `${parsed.id}.json` && typeof parsed.createdAt === 'string' && parsed.envelope) {
           items.push(this.toSummary(parsed))
         }
       } catch {
@@ -493,7 +494,6 @@ export class SnapshotStore {
     }
     return items
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
-      .slice(0, Math.max(1, Math.min(limit, 200)))
   }
 
   async get(id: string): Promise<WorkspaceSnapshotRecord | null> {
@@ -503,7 +503,7 @@ export class SnapshotStore {
     if (!raw) return null
     try {
       const parsed = JSON.parse(raw) as WorkspaceSnapshotRecord
-      if (!parsed || typeof parsed.id !== 'string' || !parsed.payload || !parsed.envelope) return null
+      if (!parsed || parsed.id !== clean || !parsed.payload || !parsed.envelope) return null
       return parsed
     } catch {
       return null
@@ -522,31 +522,25 @@ export class SnapshotStore {
       skillSlug?: string | null
       force?: boolean
     },
-  ): Promise<{ created: boolean; snapshot: WorkspaceSnapshotSummary; skippedReason?: string }> {
+  ): Promise<
+    | { created: true; snapshot: WorkspaceSnapshotSummary }
+    | { created: false; snapshot: WorkspaceSnapshotSummary | null; skippedReason: string }
+  > {
     await this.init()
     return withLock(this.lockDir, 'snapshot-write', async () => {
       const cfg = await this.getConfig()
       const isAutoMilestone = ALL_AUTO_MILESTONES.includes(input.milestone)
-      if (isAutoMilestone && !input.force) {
-        if (!cfg.enabled) {
-          const existing = (await this.list(1))[0]
-          if (existing) {
-            return { created: false, snapshot: existing, skippedReason: 'Auto-Snapshot jest wyłączony w konfiguracji.' }
-          }
-        }
-        if (!cfg.triggers.includes(input.milestone)) {
-          const existing = (await this.list(1))[0]
-          if (existing) {
-            return {
-              created: false,
-              snapshot: existing,
-              skippedReason: `Wyzwalacz ${input.milestone} jest wyłączony.`,
-            }
-          }
+      if (isAutoMilestone && !input.force && (!cfg.enabled || !cfg.triggers.includes(input.milestone))) {
+        return {
+          created: false,
+          snapshot: (await this.list(1))[0] ?? null,
+          skippedReason: cfg.enabled
+            ? `Wyzwalacz ${input.milestone} jest wyłączony.`
+            : 'Auto-Snapshot jest wyłączony w konfiguracji.',
         }
       }
 
-      const recent = await this.list(200)
+      const recent = await this.listAllSummaries()
       const latest = recent[0] ?? null
       const payload = await this.captureCurrentPayload(deps)
       const now = new Date().toISOString()
@@ -614,13 +608,12 @@ export class SnapshotStore {
 
       await writeFileAtomic(join(this.itemsDir, `${id}.json`), `${JSON.stringify(record, null, 2)}\n`)
 
-      // Prune oldest snapshots beyond maxRetained
-      const allAfter = await this.list(250)
-      if (allAfter.length > cfg.maxRetained) {
-        const toPrune = allAfter.slice(cfg.maxRetained)
-        for (const old of toPrune) {
-          await unlink(join(this.itemsDir, `${old.id}.json`)).catch(() => undefined)
-        }
+      // The write lock protects the full pre-write inventory. Reserve one slot
+      // for this checkpoint even when several timestamps are identical.
+      for (const old of recent.slice(cfg.maxRetained - 1)) {
+        await unlink(join(this.itemsDir, `${old.id}.json`)).catch(() => {
+          console.error('Nie udało się usunąć starej kopii podczas rotacji snapshotów.')
+        })
       }
 
       return { created: true, snapshot: this.toSummary(record) }
@@ -631,6 +624,10 @@ export class SnapshotStore {
     const record = await this.get(id)
     if (!record) return null
 
+    return this.verifyRecord(record)
+  }
+
+  private async verifyRecord(record: WorkspaceSnapshotRecord): Promise<SnapshotVerificationResult> {
     const recomputed = computeDigests(
       record.id,
       record.milestone,
@@ -644,7 +641,10 @@ export class SnapshotStore {
     if (recomputed.memoryDigest !== record.envelope.memoryDigest) tampered.push('memory')
     if (recomputed.graphDigest !== record.envelope.graphDigest) tampered.push('graph')
     if (recomputed.skillsDigest !== record.envelope.skillsDigest) tampered.push('skills')
-    if (recomputed.stateRootHash !== record.envelope.stateRootHash) tampered.push('state_root')
+    const countsValid = record.counts?.memories === record.payload.memories.length &&
+      record.counts.graphEdges === record.payload.graphEdges.length &&
+      record.counts.skills === record.payload.skills.length
+    if (!countsValid || recomputed.stateRootHash !== record.envelope.stateRootHash) tampered.push('state_root')
 
     let signatureValid = false
     try {
@@ -666,6 +666,7 @@ export class SnapshotStore {
     }
 
     const digestsValid =
+      countsValid &&
       recomputed.memoryDigest === record.envelope.memoryDigest &&
       recomputed.graphDigest === record.envelope.graphDigest &&
       recomputed.skillsDigest === record.envelope.skillsDigest &&
@@ -777,6 +778,14 @@ export class SnapshotStore {
     }
   }
 
+  async recoverInterruptedRestore(): Promise<void> {
+    await ensureDir(this.dir)
+    await withLock(this.lockDir, 'snapshot-restore', async () => {
+      const key = this.secretSeed.trim() || (await readTextFile(this.masterFile))?.trim() || ''
+      await RestoreJournal.recover(this.dir, key)
+    })
+  }
+
   async restoreSnapshot(
     id: string,
     deps: { memory: MemoryStore; graph: GraphStore; skills: SkillStore },
@@ -785,19 +794,29 @@ export class SnapshotStore {
     restoredSnapshot: WorkspaceSnapshotSummary
     safetyBackupSnapshot: WorkspaceSnapshotSummary
     restoredCounts: SnapshotCounts
+    archivedSkillSlugs: string[]
   }> {
-    const verification = await this.verifySnapshot(id)
-    if (!verification) {
-      throw new Error(`Nie znaleziono punktu kontrolnego "${id}".`)
-    }
+    return withLock(this.lockDir, 'snapshot-restore', async () => {
+      const key = await this.resolveKekSeed()
+      await RestoreJournal.recover(this.dir, key)
+      return this.restoreVerified(id, deps, actor, key)
+    })
+  }
+
+  private async restoreVerified(
+    id: string,
+    deps: { memory: MemoryStore; graph: GraphStore; skills: SkillStore },
+    actor: string,
+    key: string,
+  ) {
+    const record = await this.get(id)
+    if (!record) throw new Error(`Nie znaleziono punktu kontrolnego "${id}".`)
+    const verification = await this.verifyRecord(record)
     if (!verification.valid) {
       throw new Error(
         `Odmowa przywrócenia punktu kontrolnego "${id}" — weryfikacja podpisu Ed25519 nie powiodła się (${verification.reason}).`,
       )
     }
-    const record = await this.get(id)
-    if (!record) throw new Error(`Nie znaleziono danych punktu kontrolnego "${id}".`)
-
     // 1. Create a signed safety backup before mutating live stores
     const backup = await this.createCheckpoint(deps, {
       label: `Kopia bezpieczeństwa przed przywróceniem ${record.id}`,
@@ -806,35 +825,48 @@ export class SnapshotStore {
       force: true,
     })
 
-    // 2. Restore memories & graph edges atomically
-    await deps.memory.replaceAll(record.payload.memories)
-    await deps.graph.replaceAllEdges(record.payload.graphEdges)
+    if (!backup.created) throw new Error('Nie utworzono kopii bezpieczeństwa.')
+    const archivedSkillSlugs: string[] = []
+    const journal = await RestoreJournal.begin(this.dir, backup.snapshot.id, key)
+    try {
+      await deps.memory.replaceAll(record.payload.memories, journal)
+      await deps.graph.replaceAllEdges(record.payload.graphEdges, journal)
 
-    // 3. Synchronize skills (restore snapshot skills and remove skills created after snapshot)
-    const currentSkills = await deps.skills.list()
-    const targetSlugs = new Set(record.payload.skills.map((s) => s.slug))
-    for (const liveSkill of currentSkills) {
-      if (!targetSlugs.has(liveSkill.slug)) {
-        await deps.skills.delete(liveSkill.slug)
+      // The signed payload covers instructions, not auxiliary files or prior versions.
+      const currentSkills = await deps.skills.list()
+      const targetSlugs = new Set(record.payload.skills.map((s) => s.slug))
+      for (const liveSkill of currentSkills) {
+        if (!targetSlugs.has(liveSkill.slug)) {
+          await deps.skills.archiveForRestore(liveSkill.slug, backup.snapshot.id, journal)
+          archivedSkillSlugs.push(liveSkill.slug)
+        }
       }
-    }
-    for (const snapSkill of record.payload.skills) {
-      await deps.skills.save({
-        name: snapSkill.name,
-        description: snapSkill.description,
-        instructions: snapSkill.instructions,
-        overwrite: true,
-        author: actor,
-        source: snapSkill.source ?? undefined,
-        sourceUrl: snapSkill.sourceUrl ?? undefined,
-        reason: `Przywrócono z podpisanego snapshotu ${record.id}`,
-      })
+      for (const snapSkill of record.payload.skills) {
+        await deps.skills.save({
+          name: snapSkill.name,
+          description: snapSkill.description,
+          instructions: snapSkill.instructions,
+          overwrite: true,
+          author: actor,
+          source: snapSkill.source ?? undefined,
+          sourceUrl: snapSkill.sourceUrl ?? undefined,
+          reason: `Przywrócono z podpisanego snapshotu ${record.id}`,
+        }, journal)
+      }
+      await journal.commit()
+    } catch (cause) {
+      const failures = await journal.rollback()
+      const result = failures
+        ? `Nie udało się wycofać wszystkich zmian (liczba błędów: ${failures}).`
+        : 'Wycofano zmiany.'
+      throw new Error(`Przywracanie nie powiodło się. ${result} Kopia bezpieczeństwa: ${backup.snapshot.id}.`, { cause })
     }
 
     return {
       restoredSnapshot: this.toSummary(record),
       safetyBackupSnapshot: backup.snapshot,
       restoredCounts: record.counts,
+      archivedSkillSlugs,
     }
   }
 

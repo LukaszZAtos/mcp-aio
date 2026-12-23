@@ -24,6 +24,7 @@ export interface ManagedProcessSummary {
 
 interface ManagedProcessEntry extends ManagedProcessSummary {
   child: ChildProcess | null
+  stopping?: Promise<ManagedProcessSummary>
   logs: string[]
   logBytes: number
 }
@@ -73,20 +74,20 @@ export class ProcessManager {
     }
   }
 
-  private appendLog(entry: ManagedProcessEntry, stream: 'stdout' | 'stderr', chunk: Buffer): void {
-    const text = chunk.toString('utf8')
+  private appendLog(entry: ManagedProcessEntry, stream: 'stdout' | 'stderr', text: string): void {
     const lines = text.replace(/\r\n/g, '\n').split('\n')
     const ts = new Date().toISOString().slice(11, 19)
     for (const line of lines) {
       if (!line) continue
-      const formatted = `[${ts} ${stream}] ${line.slice(0, 1200)}`
+      const clipped = line.slice(0, 1200).replace(/[\uD800-\uDBFF]$/, '')
+      const formatted = `[${ts} ${stream}] ${clipped}`
       entry.logs.push(formatted)
-      entry.logBytes += formatted.length
+      entry.logBytes += Buffer.byteLength(formatted)
     }
     while (entry.logs.length > MAX_LOG_LINES || entry.logBytes > MAX_LOG_BYTES) {
       const removed = entry.logs.shift()
       if (!removed) break
-      entry.logBytes -= removed.length
+      entry.logBytes -= Buffer.byteLength(removed)
     }
   }
 
@@ -129,11 +130,6 @@ export class ProcessManager {
       throw new Error(`Odrzucono uruchomienie procesu: polecenie wygląda na próbę (${blocked}).`)
     }
 
-    const runningCount = [...this.processes.values()].filter((p) => p.status === 'running').length
-    if (runningCount >= MAX_CONCURRENT_RUNNING) {
-      throw new Error(`Osiągnięto limit ${MAX_CONCURRENT_RUNNING} równolegle uruchomionych procesów w tle. Zatrzymaj jeden z nich.`)
-    }
-
     const workdir = input.workdir === 'workspace' ? 'workspace' : 'sandbox'
     const root = workdir === 'workspace' ? this.config.workspaceDir : this.config.sandboxDir
     const relCwd = (input.cwd ?? '.').trim() || '.'
@@ -143,6 +139,12 @@ export class ProcessManager {
       throw new Error(`Katalog "${relCwd}" nie istnieje w ${workdir}.`)
     }
     await ensureDir(join(this.config.sandboxDir, '.tmp'))
+
+    // No await between checking capacity and registering the child.
+    const runningCount = [...this.processes.values()].filter((p) => p.status === 'running').length
+    if (runningCount >= MAX_CONCURRENT_RUNNING) {
+      throw new Error(`Osiągnięto limit ${MAX_CONCURRENT_RUNNING} równolegle uruchomionych procesów w tle. Zatrzymaj jeden z nich.`)
+    }
 
     const id = `proc_${randomBytes(4).toString('hex')}`
     const name = (input.name?.trim() || command.slice(0, 48)).slice(0, 80)
@@ -176,17 +178,17 @@ export class ProcessManager {
     this.processes.set(id, entry)
     this.pruneOldHistory()
 
-    child.stdout?.on('data', (chunk: Buffer) => this.appendLog(entry, 'stdout', chunk))
-    child.stderr?.on('data', (chunk: Buffer) => this.appendLog(entry, 'stderr', chunk))
+    child.stdout?.setEncoding('utf8').on('data', (chunk: string) => this.appendLog(entry, 'stdout', chunk))
+    child.stderr?.setEncoding('utf8').on('data', (chunk: string) => this.appendLog(entry, 'stderr', chunk))
     child.on('error', (err) => {
       entry.status = 'error'
       entry.endedAt = new Date().toISOString()
-      entry.logs.push(`[error] ${err.message}`)
+      this.appendLog(entry, 'stderr', `[error] ${err.message}`)
       entry.child = null
     })
-    child.on('exit', (code, signal) => {
+    child.on('close', (code, signal) => {
       if (entry.status === 'running') {
-        entry.status = code === 0 ? 'exited' : 'error'
+        entry.status = entry.stopping ? 'stopped' : code === 0 ? 'exited' : 'error'
       }
       entry.exitCode = code
       entry.signal = signal
@@ -214,44 +216,47 @@ export class ProcessManager {
       return this.toSummary(entry)
     }
 
-    entry.status = 'stopped'
-    const pid = entry.child.pid
+    if (entry.stopping) return entry.stopping
+    entry.stopping = this.stopChild(entry, entry.child)
     try {
-      if (pid && process.platform !== 'win32') {
-        process.kill(-pid, 'SIGTERM')
-      } else {
-        entry.child.kill('SIGTERM')
+      return await entry.stopping
+    } finally {
+      entry.stopping = undefined
+    }
+  }
+
+  private async stopChild(entry: ManagedProcessEntry, child: ChildProcess): Promise<ManagedProcessSummary> {
+    const signal = (name: NodeJS.Signals) => {
+      try {
+        if (child.pid && process.platform !== 'win32') {
+          process.kill(-child.pid, name)
+        } else {
+          child.kill(name)
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
       }
-    } catch {
-      // Process may have already exited
     }
 
-    await new Promise<void>((resolveWait) => {
-      const timer = setTimeout(() => {
-        try {
-          if (pid && process.platform !== 'win32') {
-            process.kill(-pid, 'SIGKILL')
-          } else {
-            entry.child?.kill('SIGKILL')
-          }
-        } catch {
-          // ignore
-        }
-        resolveWait()
-      }, 1500)
-      if (!entry.child) {
+    // Keep the slot occupied until the child and its output streams have closed.
+    const waitForClose = () => new Promise<boolean>((resolve) => {
+      if (!entry.child) return resolve(true)
+      const onClose = () => {
         clearTimeout(timer)
-        resolveWait()
-        return
+        resolve(true)
       }
-      entry.child.once('exit', () => {
-        clearTimeout(timer)
-        resolveWait()
-      })
+      const timer = setTimeout(() => {
+        child.off('close', onClose)
+        resolve(false)
+      }, 1500)
+      child.once('close', onClose)
     })
 
-    entry.endedAt = entry.endedAt ?? new Date().toISOString()
-    entry.child = null
+    signal('SIGTERM')
+    if (!(await waitForClose())) {
+      signal('SIGKILL')
+      if (!(await waitForClose())) throw new Error('Nie potwierdzono zakończenia procesu.')
+    }
     return this.toSummary(entry)
   }
 

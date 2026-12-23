@@ -133,42 +133,41 @@ function createGeminiClient(apiKey: string): GoogleGenAI {
   })
 }
 
-function safeParseJsonObject(raw: string): Record<string, unknown> {
-  const trimmed = raw.trim()
-  if (!trimmed) return {}
-  try {
-    const parsed = JSON.parse(trimmed) as unknown
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
+function parseObject(raw: unknown): Record<string, unknown> {
+  let value = raw
+  if (typeof raw === 'string') {
+    try {
+      value = JSON.parse(raw)
+    } catch {
+      throw new Error('Dostawca AI zwrócił nieprawidłowy JSON.')
     }
-    return {}
-  } catch {
-    // Attempt extracting fenced JSON block
-    const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed)
-    if (fence?.[1]) {
-      try {
-        const inner = JSON.parse(fence[1].trim()) as unknown
-        if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
-          return inner as Record<string, unknown>
-        }
-      } catch {
-        // Fall through
-      }
-    }
-    const start = trimmed.indexOf('{')
-    const end = trimmed.lastIndexOf('}')
-    if (start >= 0 && end > start) {
-      try {
-        const sliced = JSON.parse(trimmed.slice(start, end + 1)) as unknown
-        if (sliced && typeof sliced === 'object' && !Array.isArray(sliced)) {
-          return sliced as Record<string, unknown>
-        }
-      } catch {
-        // Fall through
-      }
-    }
-    return {}
   }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Oczekiwano obiektu JSON od dostawcy AI.')
+  }
+  return value as Record<string, unknown>
+}
+
+function parseStructuredResponse(text: string): Record<string, unknown> {
+  const fenced = /^```(?:json)?\s*([\s\S]*?)```$/i.exec(text.trim())
+  return parseObject(fenced?.[1] ?? text)
+}
+
+function inferenceSignal(timeoutMs = 90_000, signal?: AbortSignal): AbortSignal {
+  signal?.throwIfAborted()
+  const timeout = AbortSignal.timeout(timeoutMs)
+  return signal ? AbortSignal.any([signal, timeout]) : timeout
+}
+
+function validateTurn(turn: ChatTurnResult): ChatTurnResult {
+  if (!turn.text && !turn.toolCalls.length) throw new Error('Dostawca AI zwrócił pustą odpowiedź.')
+  if (turn.toolCalls.some(call => typeof call.name !== 'string' || !call.name.trim())) {
+    throw new Error('Brak nazwy narzędzia w odpowiedzi dostawcy AI.')
+  }
+  if (!Number.isSafeInteger(turn.usageTokens) || turn.usageTokens <= 0) {
+    turn.usageTokens = Math.max(1, Math.ceil((turn.text.length + JSON.stringify(turn.toolCalls).length) / 4))
+  }
+  return turn
 }
 
 function extractOpenAiContentText(content: unknown): string {
@@ -204,6 +203,7 @@ async function runGeminiTurn(input: {
   systemInstruction: string
   messages: NormalizedChatMessage[]
   tools: NormalizedToolDef[]
+  signal: AbortSignal
 }): Promise<ChatTurnResult> {
   const ai = createGeminiClient(input.apiKey)
   const functionDeclarations: FunctionDeclaration[] = input.tools.map((tool) => ({
@@ -243,17 +243,18 @@ async function runGeminiTurn(input: {
     model: input.model,
     contents,
     config: {
+      abortSignal: input.signal,
       systemInstruction: input.systemInstruction,
       ...(functionDeclarations.length > 0 ? { tools: [{ functionDeclarations }] } : {}),
     },
   })
 
   const calls: NormalizedToolCall[] = (response.functionCalls ?? []).map((c, idx) => {
-    const rawArgs = (c.args && typeof c.args === 'object' ? { ...c.args } : {}) as Record<string, unknown>
+    const rawArgs = { ...parseObject(c.args === undefined ? {} : c.args) }
     delete rawArgs._context
     return {
       id: c.id ?? `call_${Date.now().toString(36)}_${idx}`,
-      name: c.name ?? 'unknown',
+      name: c.name ?? '',
       args: rawArgs,
     }
   })
@@ -276,8 +277,7 @@ async function runOpenAiCompatibleTurn(input: {
   messages: NormalizedChatMessage[]
   tools: NormalizedToolDef[]
   allowLoopback: boolean
-  timeoutMs: number
-  signal?: AbortSignal
+  signal: AbortSignal
   jsonMode?: boolean
 }): Promise<ChatTurnResult> {
   const baseUrl = await validateInferenceBaseUrl(input.provider.baseUrl, input.allowLoopback)
@@ -334,20 +334,19 @@ async function runOpenAiCompatibleTurn(input: {
     ...(input.jsonMode ? { response_format: { type: 'json_object' } } : {}),
   }
 
-  const timeoutSignal = AbortSignal.timeout(input.timeoutMs)
-  const combinedSignal = input.signal ? AbortSignal.any([input.signal, timeoutSignal]) : timeoutSignal
 
   const doRequest = async (payload: Record<string, unknown>) =>
     fetch(endpoint, {
       method: 'POST',
       headers: buildOpenAiHeaders(input.provider, input.apiKey),
       body: JSON.stringify(payload),
-      signal: combinedSignal,
+      signal: input.signal,
     })
 
   let res = await doRequest(body)
   // Some OpenAI-compatible routers/models don't support response_format: json_object -> retry once without it
   if (!res.ok && input.jsonMode && (res.status === 400 || res.status === 422)) {
+    await res.body?.cancel()
     const fallbackBody = { ...body }
     delete fallbackBody.response_format
     res = await doRequest(fallbackBody)
@@ -378,13 +377,14 @@ async function runOpenAiCompatibleTurn(input: {
     throw new Error(`Nieprawidłowa odpowiedź JSON z ${input.provider.name}: ${redactText(rawText).slice(0, 240)}`)
   }
 
-  const message = parsed.choices?.[0]?.message
+  const message = parsed?.choices?.[0]?.message
+  if (!message) throw new Error('Brak wiadomości w odpowiedzi dostawcy AI.')
   const text = extractOpenAiContentText(message?.content).trim()
   const rawCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : []
   const toolCalls: NormalizedToolCall[] = rawCalls.map((tc, idx) => ({
     id: tc.id || `call_${Date.now().toString(36)}_${idx}`,
-    name: tc.function?.name || 'unknown',
-    args: typeof tc.function?.arguments === 'string' ? safeParseJsonObject(tc.function.arguments) : {},
+    name: tc.function?.name ?? '',
+    args: parseObject(tc.function?.arguments === undefined ? {} : tc.function.arguments),
   }))
 
   const usageTokens = parsed.usage?.total_tokens ?? Math.max(1, Math.ceil(text.length / 4))
@@ -399,8 +399,7 @@ async function runAnthropicTurn(input: {
   messages: NormalizedChatMessage[]
   tools: NormalizedToolDef[]
   allowLoopback: boolean
-  timeoutMs: number
-  signal?: AbortSignal
+  signal: AbortSignal
 }): Promise<ChatTurnResult> {
   const baseUrl = await validateInferenceBaseUrl(input.provider.baseUrl, input.allowLoopback)
   const endpoint = baseUrl.endsWith('/v1') ? `${baseUrl}/messages` : `${baseUrl}/v1/messages`
@@ -435,8 +434,6 @@ async function runAnthropicTurn(input: {
     input_schema: normalizeOpenAiParameters(t.inputSchema),
   }))
 
-  const timeoutSignal = AbortSignal.timeout(input.timeoutMs)
-  const combinedSignal = input.signal ? AbortSignal.any([input.signal, timeoutSignal]) : timeoutSignal
 
   const res = await fetch(endpoint, {
     method: 'POST',
@@ -453,7 +450,7 @@ async function runAnthropicTurn(input: {
       messages: anthropicMessages,
       ...(anthropicTools.length > 0 ? { tools: anthropicTools } : {}),
     }),
-    signal: combinedSignal,
+    signal: input.signal,
   })
 
   const rawText = await res.text()
@@ -463,7 +460,7 @@ async function runAnthropicTurn(input: {
     )
   }
 
-  const parsed = JSON.parse(rawText) as {
+  const parsed = parseObject(rawText) as {
     content?: Array<{ type?: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }>
     usage?: { input_tokens?: number; output_tokens?: number }
   }
@@ -474,11 +471,11 @@ async function runAnthropicTurn(input: {
     .join('\n')
     .trim()
   const toolCalls: NormalizedToolCall[] = blocks
-    .filter((b) => b.type === 'tool_use' && typeof b.name === 'string')
+    .filter((b) => b.type === 'tool_use')
     .map((b, idx) => ({
       id: b.id || `toolu_${Date.now().toString(36)}_${idx}`,
       name: b.name!,
-      args: b.input && typeof b.input === 'object' ? b.input : {},
+      args: parseObject(b.input === undefined ? {} : b.input),
     }))
 
   const usageTokens =
@@ -500,42 +497,23 @@ export async function runInferenceChatTurn(input: {
 }): Promise<ChatTurnResult> {
   const model = input.model?.trim() || input.provider.defaultModel
   const tools = input.tools ?? []
-  const timeoutMs = input.timeoutMs ?? 90_000
-
-  if (input.provider.apiFormat === 'gemini') {
-    return runGeminiTurn({
-      apiKey: input.apiKey,
-      model,
-      systemInstruction: input.systemInstruction,
-      messages: input.messages,
-      tools,
-    })
-  }
-  if (input.provider.apiFormat === 'anthropic') {
-    return runAnthropicTurn({
-      provider: input.provider,
-      apiKey: input.apiKey,
-      model,
-      systemInstruction: input.systemInstruction,
-      messages: input.messages,
-      tools,
-      allowLoopback: Boolean(input.allowLoopback),
-      timeoutMs,
-      signal: input.signal,
-    })
-  }
-  return runOpenAiCompatibleTurn({
-    provider: input.provider,
+  const signal = inferenceSignal(input.timeoutMs, input.signal)
+  const common = {
     apiKey: input.apiKey,
     model,
     systemInstruction: input.systemInstruction,
     messages: input.messages,
     tools,
-    allowLoopback: Boolean(input.allowLoopback),
-    timeoutMs,
-    signal: input.signal,
-    jsonMode: input.jsonMode,
-  })
+    signal,
+  }
+  if (input.provider.apiFormat === 'gemini') {
+    return validateTurn(await runGeminiTurn(common))
+  }
+  const request = { ...common, provider: input.provider, allowLoopback: Boolean(input.allowLoopback) }
+  if (input.provider.apiFormat === 'anthropic') {
+    return validateTurn(await runAnthropicTurn(request))
+  }
+  return validateTurn(await runOpenAiCompatibleTurn({ ...request, jsonMode: input.jsonMode }))
 }
 
 export async function generateStructuredJsonWithProvider<T>(input: {
@@ -547,6 +525,7 @@ export async function generateStructuredJsonWithProvider<T>(input: {
   geminiResponseSchema?: Record<string, unknown>
   allowLoopback?: boolean
   timeoutMs?: number
+  signal?: AbortSignal
 }): Promise<T> {
   const model = input.model?.trim() || input.provider.defaultModel
 
@@ -557,11 +536,12 @@ export async function generateStructuredJsonWithProvider<T>(input: {
       contents: input.prompt,
       config: {
         systemInstruction: input.systemInstruction,
+        abortSignal: inferenceSignal(input.timeoutMs, input.signal),
         responseMimeType: 'application/json',
         responseSchema: input.geminiResponseSchema as never,
       },
     })
-    return safeParseJsonObject(response.text ?? '{}') as T
+    return parseStructuredResponse(response.text ?? '') as T
   }
 
   const turn = await runInferenceChatTurn({
@@ -572,10 +552,11 @@ export async function generateStructuredJsonWithProvider<T>(input: {
     messages: [{ role: 'user', text: input.prompt }],
     allowLoopback: input.allowLoopback,
     timeoutMs: input.timeoutMs,
+    signal: input.signal,
     jsonMode: true,
   })
 
-  return safeParseJsonObject(turn.text) as T
+  return parseStructuredResponse(turn.text) as T
 }
 
 export async function fetchProviderModels(

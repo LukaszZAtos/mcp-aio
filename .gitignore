@@ -9,3 +9,4 @@ coverage/
 .agent-env/
 .aistudio/
 debug.keystore
+.credentials

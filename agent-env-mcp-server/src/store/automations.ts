@@ -21,6 +21,8 @@ export interface CronJobRecord {
   lastRunAt: string | null
   nextRunAt: string | null
   lastStatus: 'idle' | 'running' | 'ok' | 'error'
+  ownerPid?: number
+  ownerInstance?: string
   lastOutput: string | null
   runCount: number
   author: string
@@ -69,6 +71,23 @@ interface AutomationsFile {
   executions: AutomationExecutionRecord[]
 }
 
+const cronInstance = randomBytes(12).toString('hex')
+
+function hasLiveOwner(job: CronJobRecord): boolean {
+  if (!job.ownerPid) return false
+  if (job.ownerPid === process.pid) return job.ownerInstance === cronInstance
+  try {
+    process.kill(job.ownerPid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+  }
+}
+
+function isDue(job: CronJobRecord, now: number): boolean {
+  return job.enabled && job.lastStatus !== 'running' && !!job.nextRunAt && Date.parse(job.nextRunAt) <= now
+}
+
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,48}$/
 
 function sha256Hex(value: string): string {
@@ -82,67 +101,76 @@ function constantTimeHexMatch(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB)
 }
 
-function matchCronField(field: string, value: number, min: number, max: number): boolean {
-  const parts = field.split(',').map((p) => p.trim()).filter(Boolean)
-  for (const part of parts) {
-    if (part === '*') return true
-    if (part.startsWith('*/')) {
-      const step = Number.parseInt(part.slice(2), 10)
-      if (Number.isFinite(step) && step > 0 && (value - min) % step === 0) return true
-      continue
+function parseCronField(field: string, min: number, max: number): Set<number> {
+  const values = new Set<number>()
+  for (const part of field.split(',')) {
+    const match = /^(?:\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(part)
+    if (!match) throw new Error(`Nieprawidłowe pole wyrażenia cron: "${field}".`)
+    const start = match[1] === undefined ? min : Number(match[1])
+    const end = match[2] !== undefined ? Number(match[2]) : match[3] || part === '*' ? max : start
+    const step = Number(match[3] ?? 1)
+    if (start < min || end > max || start > end || !Number.isSafeInteger(step) || step < 1) {
+      throw new Error(`Nieprawidłowy zakres lub krok cron: "${field}".`)
     }
-    const rangeMatch = /^(\d+)-(\d+)(?:\/(\d+))?$/.exec(part)
-    if (rangeMatch) {
-      const start = Number.parseInt(rangeMatch[1]!, 10)
-      const end = Number.parseInt(rangeMatch[2]!, 10)
-      const step = rangeMatch[3] ? Number.parseInt(rangeMatch[3], 10) : 1
-      if (start >= min && end <= max && value >= start && value <= end && step > 0 && (value - start) % step === 0) {
-        return true
-      }
-      continue
-    }
-    const exact = Number.parseInt(part, 10)
-    if (Number.isFinite(exact) && exact === value) return true
+    for (let value = start; value <= end; value += step) values.add(value)
   }
-  return false
+  return values
+}
+
+function parseCron(expr: string) {
+  const parts = expr.trim().split(/\s+/)
+  if (parts.length !== 5) throw new Error('Wyrażenie cron musi składać się z 5 pól.')
+  const minutes = parseCronField(parts[0]!, 0, 59)
+  const hours = parseCronField(parts[1]!, 0, 23)
+  const days = parseCronField(parts[2]!, 1, 31)
+  const months = parseCronField(parts[3]!, 1, 12)
+  const weekdays = parseCronField(parts[4]!, 0, 7)
+  if (weekdays.has(7)) weekdays.add(0)
+  // Use a leap year so 29 February remains a valid schedule.
+  if (![...months].some((month) => new Date(2000, month, 0).getDate() >= Math.min(...days))) {
+    throw new Error('Wyrażenie cron nie wskazuje istniejącej daty.')
+  }
+  return {
+    expression: parts.join(' '),
+    matchesDay: (date: Date) => months.has(date.getMonth() + 1) && days.has(date.getDate()) && weekdays.has(date.getDay()),
+    matchesTime: (date: Date) => hours.has(date.getHours()) && minutes.has(date.getMinutes()),
+  }
 }
 
 export function validateCronExpression(expr: string): string {
-  const parts = expr.trim().split(/\s+/)
-  if (parts.length !== 5) {
-    throw new Error('Wyrażenie cron musi składać się z 5 pól: minuta godzina dzień-miesiąca miesiąc dzień-tygodnia (np. "*/15 * * * *").')
-  }
-  for (const p of parts) {
-    if (!/^[\d*,/-]+$/.test(p)) {
-      throw new Error(`Nieprawidłowe pole wyrażenia cron: "${p}".`)
-    }
-  }
-  return parts.join(' ')
+  return parseCron(expr).expression
 }
 
 export function matchesCronExpression(expr: string, date: Date): boolean {
-  const parts = expr.trim().split(/\s+/)
-  if (parts.length !== 5) return false
-  return (
-    matchCronField(parts[0]!, date.getMinutes(), 0, 59) &&
-    matchCronField(parts[1]!, date.getHours(), 0, 23) &&
-    matchCronField(parts[2]!, date.getDate(), 1, 31) &&
-    matchCronField(parts[3]!, date.getMonth() + 1, 1, 12) &&
-    matchCronField(parts[4]!, date.getDay(), 0, 6)
-  )
+  try {
+    const cron = parseCron(expr)
+    return cron.matchesDay(date) && cron.matchesTime(date)
+  } catch {
+    return false
+  }
 }
 
 export function computeNextRunIso(job: { intervalMinutes: number; cronExpr: string | null; enabled: boolean }, fromMs = Date.now()): string | null {
   if (!job.enabled) return null
   if (job.cronExpr) {
-    // Search forward up to 14 days minute by minute
-    const start = new Date(fromMs + 60_000)
-    start.setSeconds(0, 0)
-    for (let i = 0; i < 14 * 24 * 60; i++) {
-      const candidate = new Date(start.getTime() + i * 60_000)
-      if (matchesCronExpression(job.cronExpr, candidate)) {
-        return candidate.toISOString()
+    let cron: ReturnType<typeof parseCron>
+    try {
+      cron = parseCron(job.cronExpr)
+    } catch {
+      // Older versions accepted malformed expressions. Never run these on an interval.
+      return null
+    }
+    const candidate = new Date(Math.floor(fromMs / 60_000) * 60_000 + 60_000)
+    // The Gregorian calendar repeats every 400 years. Skip nonmatching local dates
+    // and advance by elapsed minutes on matching dates to include repeated DST hours.
+    const endYear = candidate.getFullYear() + 400
+    while (candidate.getFullYear() <= endYear) {
+      if (!cron.matchesDay(candidate)) {
+        candidate.setHours(24, 0, 0, 0)
+        continue
       }
+      if (cron.matchesTime(candidate)) return candidate.toISOString()
+      candidate.setTime(candidate.getTime() + 60_000)
     }
     return null
   }
@@ -163,21 +191,24 @@ export class AutomationStore {
 
   private async load(): Promise<AutomationsFile> {
     const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+    if (raw === null) return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+    let parsed: Partial<AutomationsFile> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<AutomationsFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, cronJobs: [], webhooks: [], executions: [] }
-      }
-      return {
-        version: 1,
-        cronJobs: Array.isArray(parsed.cronJobs) ? parsed.cronJobs : [],
-        webhooks: Array.isArray(parsed.webhooks) ? parsed.webhooks : [],
-        executions: Array.isArray(parsed.executions) ? parsed.executions : [],
-      }
+      parsed = JSON.parse(raw)
     } catch {
-      return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+      throw new Error('Invalid JSON in automations file.')
     }
+    if (
+      parsed?.version !== 1 ||
+      !Array.isArray(parsed.cronJobs) ||
+      !Array.isArray(parsed.webhooks) ||
+      !Array.isArray(parsed.executions) ||
+      ![parsed.cronJobs, parsed.webhooks, parsed.executions].every((items) =>
+        items.every((item) => typeof item?.id === 'string'))
+    ) {
+      throw new Error('Invalid or unsupported automations file.')
+    }
+    return { version: 1, cronJobs: parsed.cronJobs, webhooks: parsed.webhooks, executions: parsed.executions }
   }
 
   private async save(data: AutomationsFile): Promise<void> {
@@ -271,6 +302,7 @@ export class AutomationStore {
       const data = await this.load()
       const job = data.cronJobs.find((j) => j.id === id)
       if (!job) throw new Error(`Nie znaleziono zadania cron "${id}".`)
+      if (job.enabled === enabled && (!enabled || job.nextRunAt)) return job
       job.enabled = enabled
       job.nextRunAt = computeNextRunIso(job)
       job.updatedAt = new Date().toISOString()
@@ -292,21 +324,39 @@ export class AutomationStore {
 
   async listDueCronJobs(nowMs = Date.now()): Promise<CronJobRecord[]> {
     const data = await this.load()
-    return data.cronJobs.filter((j) => {
-      if (!j.enabled || j.lastStatus === 'running') return false
-      if (!j.nextRunAt) return false
-      return Date.parse(j.nextRunAt) <= nowMs
+    return data.cronJobs.filter(job => isDue(job, nowMs))
+  }
+
+  async recoverInterruptedCronJobs(): Promise<number> {
+    return withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      let recovered = 0
+      for (const job of data.cronJobs) {
+        if (job.lastStatus !== 'running' || hasLiveOwner(job)) continue
+        this.finishCron(data, job, {
+          status: 'error',
+          summary: 'Przerwano obsługę zadania cron. Wynik nieznany. Nie ponowiono wykonania.',
+          durationMs: 0,
+        })
+        recovered++
+      }
+      if (recovered) await this.save(data)
+      return recovered
     })
   }
 
-  async markCronStarted(id: string): Promise<void> {
-    await withLock(this.lockDir, 'automations', async () => {
+  async claimCronJob(id: string, mode: 'scheduled' | 'manual'): Promise<CronJobRecord | null> {
+    return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
       const job = data.cronJobs.find((j) => j.id === id)
-      if (!job) return
+      if (!job || job.lastStatus === 'running') return null
+      if (mode === 'scheduled' && !isDue(job, Date.now())) return null
       job.lastStatus = 'running'
+      job.ownerPid = process.pid
+      job.ownerInstance = cronInstance
       job.updatedAt = new Date().toISOString()
       await this.save(data)
+      return job
     })
   }
 
@@ -317,32 +367,42 @@ export class AutomationStore {
     return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
       const job = data.cronJobs.find((j) => j.id === id)
-      if (!job) return null
-      const now = Date.now()
-      const iso = new Date(now).toISOString()
-      job.lastRunAt = iso
-      job.nextRunAt = computeNextRunIso(job, now)
-      job.lastStatus = outcome.status
-      job.lastOutput = redactText(outcome.summary).slice(0, 600)
-      job.runCount += 1
-      job.updatedAt = iso
-
-      const execRecord: AutomationExecutionRecord = {
-        id: `aex_${now.toString(36)}${randomBytes(3).toString('hex')}`,
-        sourceType: 'cron',
-        sourceId: job.id,
-        sourceName: job.name,
-        actionType: job.actionType,
-        status: outcome.status,
-        runId: outcome.runId ?? null,
-        summary: redactText(outcome.summary).slice(0, 600),
-        durationMs: outcome.durationMs,
-        createdAt: iso,
-      }
-      data.executions.unshift(execRecord)
+      if (!job || job.lastStatus !== 'running' || job.ownerInstance !== cronInstance) return null
+      const execRecord = this.finishCron(data, job, outcome)
       await this.save(data)
       return execRecord
     })
+  }
+
+  private finishCron(
+    data: AutomationsFile,
+    job: CronJobRecord,
+    outcome: { status: 'ok' | 'error'; summary: string; runId?: string | null; durationMs: number },
+  ): AutomationExecutionRecord {
+    delete job.ownerPid
+    delete job.ownerInstance
+    const now = Date.now()
+    const iso = new Date(now).toISOString()
+    job.lastRunAt = iso
+    job.nextRunAt = computeNextRunIso(job, now)
+    job.lastStatus = outcome.status
+    job.lastOutput = redactText(outcome.summary).slice(0, 600)
+    job.runCount += 1
+    job.updatedAt = iso
+    const execRecord: AutomationExecutionRecord = {
+      id: `aex_${now.toString(36)}${randomBytes(3).toString('hex')}`,
+      sourceType: 'cron',
+      sourceId: job.id,
+      sourceName: job.name,
+      actionType: job.actionType,
+      status: outcome.status,
+      runId: outcome.runId ?? null,
+      summary: redactText(outcome.summary).slice(0, 600),
+      durationMs: outcome.durationMs,
+      createdAt: iso,
+    }
+    data.executions.unshift(execRecord)
+    return execRecord
   }
 
   async listWebhooks(): Promise<WebhookRecord[]> {

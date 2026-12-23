@@ -69,6 +69,7 @@ export interface AgentRunRecord {
   model: string | null
   allowedToolGroups: string[]
   status: AgentRunStatus
+  runnerOwner?: { pid: number; instance: string }
   maxSteps: number
   maxDurationMs: number
   maxTokenBudget: number
@@ -90,6 +91,7 @@ interface RunsFile {
   runs: AgentRunRecord[]
 }
 
+const runnerInstance = randomBytes(12).toString('hex')
 const MAX_STEPS_STORED = 120
 const MAX_EXCERPT_CHARS = 2000
 
@@ -110,20 +112,61 @@ export class RunStore {
 
   private async loadAll(): Promise<AgentRunRecord[]> {
     const raw = await readTextFile(this.file)
-    if (!raw) return []
+    if (raw === null) return []
+    let parsed: Partial<RunsFile> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<RunsFile>
-      if (!Array.isArray(parsed.runs)) return []
-      return parsed.runs.filter((r): r is AgentRunRecord => typeof r?.id === 'string' && typeof r?.status === 'string')
+      parsed = JSON.parse(raw)
     } catch {
-      return []
+      throw new Error('Nieprawidłowy JSON w historii uruchomień agentów.')
     }
+    if (parsed?.version !== 1 || !Array.isArray(parsed.runs) ||
+        !parsed.runs.every(r => typeof r?.id === 'string' && Object.hasOwn(ALLOWED_TRANSITIONS, r.status) && Array.isArray(r.steps))) {
+      throw new Error('Nieprawidłowa struktura historii uruchomień agentów.')
+    }
+    return parsed.runs
   }
 
   private async saveAll(runs: AgentRunRecord[]): Promise<void> {
     await this.init()
-    const payload: RunsFile = { version: 1, runs: runs.slice(-300) }
+    let excess = runs.length - 300
+    const retained = runs.filter(run => {
+      if (excess <= 0 || !TERMINAL_RUN_STATUSES.has(run.status)) return true
+      excess--
+      return false
+    })
+    if (excess > 0) throw new Error('Osiągnięto limit 300 aktywnych uruchomień agentów.')
+    const payload: RunsFile = { version: 1, runs: retained }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
+  }
+
+  async recoverInterruptedRuns(): Promise<number> {
+    return withLock(this.lockDir, 'runs', async () => {
+      const runs = await this.loadAll()
+      let recovered = 0
+      for (const run of runs) {
+        const owner = run.runnerOwner
+        // Legacy records and externally managed runs have no verifiable owner.
+        if (!owner || TERMINAL_RUN_STATUSES.has(run.status)) continue
+        if (owner.pid === process.pid) {
+          if (owner.instance === runnerInstance) continue
+        } else {
+          try {
+            process.kill(owner.pid, 0)
+            continue
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ESRCH') continue
+          }
+        }
+        run.status = run.status === 'cancelling' ? 'cancelled' : 'failed'
+        run.finishedAt = run.updatedAt = new Date().toISOString()
+        run.errorReason = 'Przerwano proces obsługujący agenta. Nie ponowiono zadania automatycznie.'
+        run.pendingApprovalId = null
+        delete run.runnerOwner
+        recovered++
+      }
+      if (recovered) await this.saveAll(runs)
+      return recovered
+    })
   }
 
   async list(limit = 50): Promise<AgentRunRecord[]> {
@@ -138,6 +181,7 @@ export class RunStore {
   }
 
   async create(input: {
+    managedByRunner?: boolean
     idempotencyKey?: string | null
     sessionId: string
     title: string
@@ -181,6 +225,7 @@ export class RunStore {
           ? input.allowedToolGroups
           : ['memory', 'skills', 'files', 'tasks', 'traces', 'environment'],
         status: 'queued',
+        ...(input.managedByRunner ? { runnerOwner: { pid: process.pid, instance: runnerInstance } } : {}),
         maxSteps: Math.max(1, Math.min(input.maxSteps ?? 8, 25)),
         maxDurationMs: Math.max(5_000, Math.min(input.maxDurationMs ?? 90_000, 300_000)),
         maxTokenBudget: Math.max(500, Math.min(input.maxTokenBudget ?? 32_000, 200_000)),
@@ -224,11 +269,12 @@ export class RunStore {
       const now = new Date().toISOString()
       run.status = nextStatus
       if (nextStatus === 'running' && !run.startedAt) run.startedAt = now
+      if (patch?.pendingApprovalId !== undefined) run.pendingApprovalId = patch.pendingApprovalId
       if (TERMINAL_RUN_STATUSES.has(nextStatus)) {
+        delete run.runnerOwner
         run.finishedAt = now
         run.pendingApprovalId = null
       }
-      if (patch?.pendingApprovalId !== undefined) run.pendingApprovalId = patch.pendingApprovalId
       if (patch?.providerId !== undefined) run.providerId = patch.providerId
       if (patch?.model !== undefined) run.model = patch.model
       if (patch?.finalOutput !== undefined) {
@@ -257,7 +303,7 @@ export class RunStore {
       const boundedOut = rawOut ? rawOut.slice(0, MAX_EXCERPT_CHARS) : undefined
 
       const entry: AgentRunStep = {
-        index: run.steps.length + 1,
+        index: (run.steps.at(-1)?.index ?? 0) + 1,
         ts: now,
         kind: step.kind,
         title: redactText(step.title),

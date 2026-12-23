@@ -269,19 +269,30 @@ export class BatchRunnerManager {
 
   private async loadAll(): Promise<BatchRecord[]> {
     const raw = await readTextFile(this.file)
-    if (!raw) return []
+    if (raw === null) return []
+    let parsed: Partial<BatchesFile> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<BatchesFile>
-      if (!Array.isArray(parsed.batches)) return []
-      return parsed.batches.filter((b): b is BatchRecord => typeof b?.id === 'string' && Array.isArray(b?.tasks))
+      parsed = JSON.parse(raw)
     } catch {
-      return []
+      throw new Error('Nieprawidłowy JSON w pliku zadań grupowych.')
     }
+    if (parsed?.version !== 1 || !Array.isArray(parsed.batches) ||
+        !parsed.batches.every(b => typeof b?.id === 'string' && Array.isArray(b.tasks))) {
+      throw new Error('Nieprawidłowa struktura pliku zadań grupowych.')
+    }
+    return parsed.batches
   }
 
   private async saveAll(batches: BatchRecord[]): Promise<void> {
     await this.init()
-    const payload: BatchesFile = { version: 1, batches: batches.slice(-MAX_BATCHES_STORED) }
+    let excess = batches.length - MAX_BATCHES_STORED
+    const retained = batches.filter(batch => {
+      if (excess <= 0 || batch.status === 'running' || batch.status === 'queued') return true
+      excess--
+      return false
+    })
+    if (excess > 0) throw new Error('Osiągnięto limit aktywnych grup zadań.')
+    const payload: BatchesFile = { version: 1, batches: retained }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
@@ -412,24 +423,20 @@ export class BatchRunnerManager {
   }
 
   async startBatch(batchId: string): Promise<BatchRecord> {
-    const existing = await this.get(batchId)
-    if (!existing) {
-      throw new Error(`Nie znaleziono batcha ${batchId}.`)
-    }
-    if (this.activeLoops.has(batchId)) {
-      return existing.batch
-    }
-    if (existing.batch.status !== 'queued') {
-      throw new Error(`Batch ${batchId} ma status "${existing.batch.status}" i nie może zostać ponownie uruchomiony bezpośrednio (użyj opcji ponowienia nieudanych zadań).`)
-    }
-
+    let claimed = false
     const updated = await this.mutateBatch(batchId, (b) => {
+      if (b.status === 'running') return
+      if (b.status !== 'queued') {
+        throw new Error(`Batch ${batchId} ma status "${b.status}" i nie może zostać ponownie uruchomiony bezpośrednio.`)
+      }
+      claimed = true
       b.status = 'running'
       if (!b.startedAt) b.startedAt = new Date().toISOString()
       b.finishedAt = null
     })
     if (!updated) throw new Error(`Nie znaleziono batcha ${batchId}.`)
 
+    if (!claimed) return updated
     this.hub.publish('batch_updated', { batchId, status: updated.status })
     this.spawnOrchestrator(batchId)
     return updated
@@ -440,6 +447,7 @@ export class BatchRunnerManager {
       throw new Error(`Batch ${batchId} jest aktualnie w trakcie wykonywania.`)
     }
     const updated = await this.mutateBatch(batchId, (b) => {
+      if (b.status === 'running') throw new Error('Batch jest aktualnie w trakcie wykonywania.')
       const retryable = b.tasks.filter((t) => t.status === 'failed' || t.status === 'blocked' || t.status === 'cancelled')
       if (retryable.length === 0) {
         throw new Error('Brak nieudanych, zablokowanych lub anulowanych zadań do ponowienia.')
@@ -470,21 +478,12 @@ export class BatchRunnerManager {
       loopState.cancelled = true
     }
 
-    const detail = await this.get(batchId)
-    if (!detail) throw new Error(`Nie znaleziono batcha ${batchId}.`)
-
-    // Cancel all active child Dojo runs
-    const cancelRunPromises: Promise<unknown>[] = []
-    for (const t of detail.batch.tasks) {
-      if (t.runId && (t.status === 'running' || t.status === 'awaiting_approval')) {
-        cancelRunPromises.push(this.runner.requestCancel(t.runId).catch(() => undefined))
-      }
-    }
-    await Promise.all(cancelRunPromises)
-
+    const runIds: string[] = []
     const now = new Date().toISOString()
     const updated = await this.mutateBatch(batchId, (b) => {
+      if (b.status !== 'running' && b.status !== 'queued') return
       for (const t of b.tasks) {
+        if (t.runId && (t.status === 'running' || t.status === 'awaiting_approval')) runIds.push(t.runId)
         if (t.status === 'pending' || t.status === 'running' || t.status === 'awaiting_approval') {
           t.status = 'cancelled'
           t.finishedAt = now
@@ -496,6 +495,7 @@ export class BatchRunnerManager {
     })
     if (!updated) throw new Error(`Nie znaleziono batcha ${batchId}.`)
 
+    await Promise.all(runIds.map(id => this.runner.requestCancel(id).catch(() => undefined)))
     this.hub.publish('batch_updated', { batchId, status: updated.status })
     return updated
   }
@@ -544,7 +544,7 @@ export class BatchRunnerManager {
             b.status = 'failed'
             b.finishedAt = new Date().toISOString()
             for (const t of b.tasks) {
-              if (t.status === 'pending' || t.status === 'running') {
+              if (t.status === 'pending' || t.status === 'running' || t.status === 'awaiting_approval') {
                 t.status = 'failed'
                 t.error = describeError(err)
                 t.finishedAt = b.finishedAt
@@ -577,6 +577,7 @@ export class BatchRunnerManager {
     }
 
     while (!loopState.cancelled) {
+      const activeAtRead = inFlight.size
       const batch = await syncCompletedOutputs()
       if (!batch || batch.status === 'cancelled') break
 
@@ -619,15 +620,13 @@ export class BatchRunnerManager {
           }
         })
         this.hub.publish('batch_updated', { batchId, status: 'running' })
-        if (batch.failurePolicy === 'fail_fast' && anyFailed) {
-          // Cancel any in-flight tasks on fail_fast
-          for (const task of batch.tasks) {
-            if (task.runId && (task.status === 'running' || task.status === 'awaiting_approval')) {
-              void this.runner.requestCancel(task.runId).catch(() => undefined)
-            }
-          }
-        }
         continue
+      }
+
+      if (batch.failurePolicy === 'fail_fast' && anyFailed) {
+        const active = batch.tasks.filter(t => t.runId && (t.status === 'running' || t.status === 'awaiting_approval'))
+        await Promise.all(active.map(t => this.runner.requestCancel(t.runId!).catch(() => undefined)))
+        break
       }
 
       // 2. Find ready tasks whose dependencies have all succeeded
@@ -660,6 +659,9 @@ export class BatchRunnerManager {
         })
       }
 
+      // A watcher can finish while the governor is evaluating. Refresh dependency
+      // states before dispatching more work or finalizing from an outdated snapshot.
+      if (inFlight.size !== activeAtRead) continue
       const inFlightTaskMeta = batch.tasks
         .filter((t) => inFlight.has(t.key))
         .map((t) => ({ key: t.key, priority: normalizeTaskPriority(t.priority) }))
@@ -671,10 +673,10 @@ export class BatchRunnerManager {
         governorState,
       )
 
-      let launchedAny = false
+      let launched = 0
       for (const task of dispatchPlan.selectedTasks) {
-        if (loopState.cancelled) break
-        launchedAny = true
+        if (loopState.cancelled || inFlight.size !== activeAtRead + launched) break
+        launched++
 
         const effectivePrompt = renderTaskPromptWithUpstream(task, completedOutputs, batch.passUpstreamContext)
         const startedAt = new Date().toISOString()
@@ -694,15 +696,19 @@ export class BatchRunnerManager {
           })
 
           const runId = started.run.id
-          await this.mutateBatch(batchId, (b) => {
+          const registered = await this.mutateBatch(batchId, (b) => {
             const target = b.tasks.find((t) => t.key === task.key)
-            if (target) {
+            if (target?.status === 'pending' && b.status === 'running' && !loopState.cancelled) {
               target.status = 'running'
               target.runId = runId
               target.startedAt = startedAt
               target.error = null
             }
           })
+          if (loopState.cancelled || !registered?.tasks.some(t => t.runId === runId)) {
+            await this.runner.requestCancel(runId).catch(() => undefined)
+            break
+          }
           this.hub.publish('batch_updated', { batchId, taskKey: task.key, runId, status: 'running' })
 
           const watcher = this.monitorTaskRun(batchId, task.key, runId, task.maxDurationMs, loopState)
@@ -714,18 +720,20 @@ export class BatchRunnerManager {
           const now = new Date().toISOString()
           await this.mutateBatch(batchId, (b) => {
             const target = b.tasks.find((t) => t.key === task.key)
-            if (target) {
+            if (target?.status === 'pending' && b.status === 'running') {
               target.status = 'failed'
               target.startedAt = startedAt
               target.finishedAt = now
               target.error = describeError(err)
             }
           })
+          if (loopState.cancelled) break
           this.hub.publish('batch_updated', { batchId, taskKey: task.key, status: 'failed' })
+          if (batch.failurePolicy === 'fail_fast') break
         }
       }
 
-      if (launchedAny) continue
+      if (launched) continue
 
       // 4. Wait for at least one in-flight task to finish, or exit if done
       if (inFlight.size > 0) {
@@ -743,13 +751,19 @@ export class BatchRunnerManager {
 
     // Finalize terminal batch status
     const finalized = await this.mutateBatch(batchId, (b) => {
-      if (b.status === 'cancelled') return
+      if (b.status !== 'running') return
       const succeeded = b.tasks.filter((t) => t.status === 'succeeded').length
       const failedOrBlocked = b.tasks.filter(
         (t) => t.status === 'failed' || t.status === 'blocked' || t.status === 'cancelled',
       ).length
       if (loopState.cancelled) {
         b.status = 'cancelled'
+        for (const task of b.tasks) {
+          if (['pending', 'running', 'awaiting_approval'].includes(task.status)) {
+            task.status = 'cancelled'
+            task.finishedAt = new Date().toISOString()
+          }
+        }
       } else if (failedOrBlocked === 0 && succeeded === b.tasks.length) {
         b.status = 'succeeded'
       } else if (succeeded > 0 && failedOrBlocked > 0) {
@@ -781,7 +795,7 @@ export class BatchRunnerManager {
       if (!run) {
         await this.mutateBatch(batchId, (b) => {
           const target = b.tasks.find((t) => t.key === taskKey)
-          if (target) {
+          if (target?.runId === runId && target.status !== 'cancelled') {
             target.status = 'failed'
             target.error = `Uruchomienie ${runId} nie istnieje.`
             target.finishedAt = new Date().toISOString()
@@ -804,7 +818,7 @@ export class BatchRunnerManager {
 
         await this.mutateBatch(batchId, (b) => {
           const target = b.tasks.find((t) => t.key === taskKey)
-          if (target) {
+          if (target?.runId === runId && target.status !== 'cancelled') {
             target.status = mappedStatus
             target.stepsUsed = run.stepsUsed
             target.tokensUsed = run.tokensUsed
@@ -824,7 +838,7 @@ export class BatchRunnerManager {
         lastStatus = mappedLive
         await this.mutateBatch(batchId, (b) => {
           const target = b.tasks.find((t) => t.key === taskKey)
-          if (target && target.status !== 'cancelled') {
+          if (target?.runId === runId && target.status !== 'cancelled') {
             target.status = mappedLive
             target.stepsUsed = run.stepsUsed
             target.tokensUsed = run.tokensUsed
@@ -844,7 +858,7 @@ export class BatchRunnerManager {
     await this.runner.requestCancel(runId).catch(() => undefined)
     await this.mutateBatch(batchId, (b) => {
       const target = b.tasks.find((t) => t.key === taskKey)
-      if (target) {
+      if (target?.runId === runId && target.status !== 'cancelled') {
         target.status = 'failed'
         target.error = 'Przekroczono limit czasu monitorowania zadania w batchu.'
         target.finishedAt = new Date().toISOString()

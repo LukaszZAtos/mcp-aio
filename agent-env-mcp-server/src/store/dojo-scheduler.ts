@@ -73,6 +73,7 @@ interface DojoSchedulesFile {
   executions: DojoScheduleExecutionRecord[]
 }
 
+const MAX_SCHEDULED_TASKS = 150
 const DEFAULT_DOJO_TOOL_GROUPS = ['environment', 'files', 'memory', 'skills', 'orchestrator', 'traces']
 
 export class DojoScheduleStore {
@@ -88,27 +89,30 @@ export class DojoScheduleStore {
 
   private async load(): Promise<DojoSchedulesFile> {
     const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, tasks: [], executions: [] }
+    if (raw === null) return { version: 1, tasks: [], executions: [] }
+    let parsed: Partial<DojoSchedulesFile> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<DojoSchedulesFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, tasks: [], executions: [] }
-      }
-      return {
-        version: 1,
-        tasks: Array.isArray(parsed.tasks) ? parsed.tasks.filter((t): t is DojoScheduledTaskRecord => typeof t?.id === 'string') : [],
-        executions: Array.isArray(parsed.executions) ? parsed.executions.filter((e): e is DojoScheduleExecutionRecord => typeof e?.id === 'string') : [],
-      }
+      parsed = JSON.parse(raw)
     } catch {
-      return { version: 1, tasks: [], executions: [] }
+      throw new Error('Invalid JSON in dojo-scheduler file.')
     }
+    if (
+      parsed?.version !== 1 ||
+      !Array.isArray(parsed.tasks) ||
+      !parsed.tasks.every((task) => typeof task?.id === 'string') ||
+      !Array.isArray(parsed.executions) ||
+      !parsed.executions.every((execution) => typeof execution?.id === 'string')
+    ) {
+      throw new Error('Invalid or unsupported Dojo schedule file.')
+    }
+    return { ...parsed, version: 1, tasks: parsed.tasks, executions: parsed.executions }
   }
 
   private async save(data: DojoSchedulesFile): Promise<void> {
     await this.init()
     const trimmed: DojoSchedulesFile = {
       version: 1,
-      tasks: data.tasks.slice(-150),
+      tasks: data.tasks,
       executions: data.executions.slice(-400),
     }
     await writeFileAtomic(this.filePath, `${JSON.stringify(trimmed, null, 2)}\n`)
@@ -166,6 +170,9 @@ export class DojoScheduleStore {
 
     return withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()
+      if (data.tasks.length >= MAX_SCHEDULED_TASKS) {
+        throw new Error(`Osiągnięto limit ${MAX_SCHEDULED_TASKS} zadań harmonogramu Dojo.`)
+      }
       const task: DojoScheduledTaskRecord = {
         id: `dsched_${nowMs.toString(36)}${randomBytes(3).toString('hex')}`,
         name: redactText(input.name.trim()).slice(0, 120),
@@ -230,6 +237,7 @@ export class DojoScheduleStore {
       if (!task) throw new Error(`Nie znaleziono zadania harmonogramu Dojo "${id}".`)
 
       const nowMs = Date.now()
+      const { enabled, cronExpr, intervalMinutes } = task
       if (patch.enabled !== undefined) task.enabled = patch.enabled
       if (validatedCron !== undefined) task.cronExpr = validatedCron
       if (patch.intervalMinutes !== undefined) {
@@ -244,7 +252,7 @@ export class DojoScheduleStore {
 
       if (patch.nextRunAt !== undefined) {
         task.nextRunAt = patch.nextRunAt
-      } else {
+      } else if (enabled !== task.enabled || cronExpr !== task.cronExpr || intervalMinutes !== task.intervalMinutes) {
         task.nextRunAt = task.enabled
           ? computeNextRunIso({ intervalMinutes: task.intervalMinutes, cronExpr: task.cronExpr, enabled: true }, nowMs)
           : null

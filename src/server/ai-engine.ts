@@ -124,6 +124,23 @@ interface PendingApprovalWaiter {
   resolve: (decision: 'approved' | 'rejected', note: string | null) => void
 }
 
+type StartRunInput = {
+  idempotencyKey?: string | null
+  sessionId?: string
+  title: string
+  prompt: string
+  skillSlug?: string | null
+  skillVersion?: string | null
+  personaSlug?: string | null
+  evalSuiteId?: string | null
+  providerId?: string | null
+  model?: string | null
+  allowedToolGroups?: string[]
+  maxSteps?: number
+  maxDurationMs?: number
+  maxTokenBudget?: number
+}
+
 export class AgentRunnerManager {
   private readonly stores: UnifiedStores
   private readonly hub: ServerEventHub
@@ -131,6 +148,8 @@ export class AgentRunnerManager {
   private readonly activeLoops = new Map<string, Promise<void>>()
   private readonly pendingQueue: string[] = []
   private drainingQueue = false
+  private stopping = false
+  private readonly starting = new Set<Promise<unknown>>()
   private readonly approvalWaiters = new Map<string, PendingApprovalWaiter>()
   private governorGuard:
     | ((runId: string, sessionId: string, stepIndex: number) => Promise<{ allowed: boolean; reason?: string }>)
@@ -196,22 +215,18 @@ export class AgentRunnerManager {
     return updated
   }
 
-  async startRun(input: {
-    idempotencyKey?: string | null
-    sessionId?: string
-    title: string
-    prompt: string
-    skillSlug?: string | null
-    skillVersion?: string | null
-    personaSlug?: string | null
-    evalSuiteId?: string | null
-    providerId?: string | null
-    model?: string | null
-    allowedToolGroups?: string[]
-    maxSteps?: number
-    maxDurationMs?: number
-    maxTokenBudget?: number
-  }): Promise<{ created: boolean; run: AgentRunRecord }> {
+  async startRun(input: StartRunInput): Promise<{ created: boolean; run: AgentRunRecord }> {
+    if (this.stopping) throw new Error('Trwa zatrzymywanie serwera.')
+    const pending = this.prepareRun(input)
+    this.starting.add(pending)
+    try {
+      return await pending
+    } finally {
+      this.starting.delete(pending)
+    }
+  }
+
+  private async prepareRun(input: StartRunInput): Promise<{ created: boolean; run: AgentRunRecord }> {
     const sessionId = input.sessionId?.trim() || newSessionId()
 
     // Resolve active or explicitly chosen Agent Persona Archetype from YAML Modeler
@@ -235,6 +250,7 @@ export class AgentRunnerManager {
 
     const createdResult = await this.stores.runs.create({
       ...input,
+      managedByRunner: true,
       sessionId,
       personaSlug: resolvedPersonaSlug,
       personaName: resolvedPersonaName,
@@ -263,6 +279,7 @@ export class AgentRunnerManager {
     this.hub.publish('run_updated', { runId: run.id, status: run.status })
 
     const telemetry = await this.stores.resourceGovernor.evaluate(this.stores.runs, this.stores.traces)
+    if (this.stopping) return { created: true, run: await this.requestCancel(run.id) }
     const effectiveLimit = Math.max(1, telemetry.effectiveConcurrencyLimit)
     const autoScaleOn = telemetry.config.autoScaleConcurrencyEnabled && telemetry.config.autoThrottleEnabled
     const runBudget = Math.max(1000, run.maxTokenBudget || 24_000)
@@ -298,24 +315,7 @@ export class AgentRunnerManager {
       return { created: true, run: queuedRun }
     }
 
-    // Fire background execution loop; state transitions are persisted in RunStore
-    const loopPromise = this.executeRunLoop(run.id)
-      .catch(async (err) => {
-        const latest = await this.stores.runs.get(run.id)
-        if (latest && !['succeeded', 'failed', 'cancelled', 'timed_out'].includes(latest.status)) {
-          const nextStatus = latest.status === 'cancelling' ? 'cancelled' : 'failed'
-          await this.stores.runs.transition(run.id, nextStatus, {
-            errorReason: describeError(err),
-          })
-          this.hub.publish('run_updated', { runId: run.id, status: nextStatus })
-        }
-      })
-      .finally(() => {
-        this.activeLoops.delete(run.id)
-        void this.drainPendingQueue()
-      })
-    this.activeLoops.set(run.id, loopPromise)
-
+    this.launchRunLoop(run.id)
     return createdResult
   }
 
@@ -340,7 +340,7 @@ export class AgentRunnerManager {
   }
 
   async drainPendingQueue(): Promise<void> {
-    if (this.drainingQueue || this.pendingQueue.length === 0) return
+    if (this.stopping || this.drainingQueue || this.pendingQueue.length === 0) return
     this.drainingQueue = true
     try {
       const telemetry = await this.stores.resourceGovernor.evaluate(this.stores.runs, this.stores.traces)
@@ -351,6 +351,10 @@ export class AgentRunnerManager {
       while (this.pendingQueue.length > 0 && this.activeLoops.size < effectiveLimit) {
         const nextRunId = this.pendingQueue[0]!
         const nextRun = await this.stores.runs.get(nextRunId)
+        // Cancellation may have removed the head while the store was being read.
+        if (this.stopping) return
+        if (this.pendingQueue[0] !== nextRunId) continue
+        if (this.activeLoops.size >= effectiveLimit) break
         if (!nextRun || nextRun.status !== 'queued') {
           this.pendingQueue.shift()
           continue
@@ -378,13 +382,10 @@ export class AgentRunnerManager {
   }
 
   async stopAll(): Promise<void> {
-    for (const controller of this.controllers.values()) {
-      controller.abort(new Error('Zatrzymano serwer'))
-    }
-    const pending = Array.from(this.activeLoops.values())
-    if (pending.length > 0) {
-      await Promise.allSettled(pending)
-    }
+    this.stopping = true
+    const ids = [...this.pendingQueue.splice(0), ...this.activeLoops.keys()]
+    await Promise.allSettled(ids.map(id => this.requestCancel(id)))
+    await Promise.allSettled([...this.starting, ...this.activeLoops.values()])
   }
 
   async waitForCompletion(runId: string, maxWaitMs = 180_000): Promise<AgentRunRecord> {
@@ -408,8 +409,9 @@ export class AgentRunnerManager {
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.approvalWaiters.delete(approvalId)
+        signal.removeEventListener('abort', onAbort)
         resolve({ decision: 'timeout', note: null })
-      }, Math.max(1_000, remainingMs))
+      }, Math.max(0, remainingMs))
 
       const onAbort = () => {
         clearTimeout(timer)
@@ -436,7 +438,7 @@ export class AgentRunnerManager {
 
   private async executeRunLoop(runId: string): Promise<void> {
     const initialRun = await this.stores.runs.get(runId)
-    if (!initialRun) return
+    if (!initialRun || initialRun.status !== 'queued') return
 
     const controller = new AbortController()
     this.controllers.set(runId, controller)
@@ -446,9 +448,11 @@ export class AgentRunnerManager {
     let mcpClose: (() => Promise<void>) | null = null
 
     let runnerLabel = 'ai-runner'
+    let succeeded = false
 
     try {
       const resolved = await this.stores.inference.resolveActiveProvider(initialRun.providerId)
+      controller.signal.throwIfAborted()
       const chosenModel = initialRun.model?.trim() || resolved.provider.defaultModel
       runnerLabel = `${resolved.provider.id}:${chosenModel}`
 
@@ -616,6 +620,7 @@ export class AgentRunnerManager {
           signal: controller.signal,
         })
 
+        controller.signal.throwIfAborted()
         messages.push({
           role: 'assistant',
           text: turn.text || undefined,
@@ -663,6 +668,7 @@ export class AgentRunnerManager {
           await this.stores.runs.transition(runId, 'succeeded', {
             finalOutput: finalText,
           })
+          succeeded = true
           this.hub.publish('run_updated', { runId, status: 'succeeded' })
           return
         }
@@ -797,7 +803,7 @@ export class AgentRunnerManager {
         sessionId: initialRun.sessionId,
         agent: runnerLabel,
         kind: 'session-end',
-        status: 'ok',
+        status: succeeded ? 'ok' : 'error',
         durationMs: Date.now() - startedAtMs,
         meta: { runId },
       })

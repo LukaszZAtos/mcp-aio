@@ -91,7 +91,9 @@ export class DojoTaskSchedulerService {
     if (this.timer) return
     this.timer = setInterval(() => {
       if (this.tickBusy) return
-      void this.tickDueTasks(Date.now(), 'cron_tick')
+      void this.tickDueTasks(Date.now(), 'cron_tick').catch(() => {
+        console.error('Dojo scheduler tick failed. Check the schedule file and storage access.')
+      })
     }, Math.max(2_000, intervalMs))
     this.timer.unref()
   }

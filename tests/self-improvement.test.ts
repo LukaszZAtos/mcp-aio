@@ -1,14 +1,31 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createServer as createHttpServer } from 'node:http'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
 
 import { computeCloudflareAssetHash } from '../agent-env-mcp-server/src/cloudflare/pages.js'
 import { config, type Config } from '../agent-env-mcp-server/src/config.js'
+import { AutomationStore, computeNextRunIso, matchesCronExpression, validateCronExpression } from '../agent-env-mcp-server/src/store/automations.js'
+import { WorkflowStore } from '../agent-env-mcp-server/src/store/workflows.js'
+import { executeWorkflowDefinition } from '../agent-env-mcp-server/src/tools/workflows.js'
+import { generateStructuredJsonWithProvider, runInferenceChatTurn } from '../agent-env-mcp-server/src/ai/router.js'
+import type { InferenceProviderRecord } from '../agent-env-mcp-server/src/store/inference.js'
+import { CollaborationStore } from '../agent-env-mcp-server/src/store/collaborations.js'
+import { BatchRunnerManager } from '../src/server/batch-runner.js'
+import { AgentRunnerManager, ServerEventHub } from '../src/server/ai-engine.js'
+import { ProcessManager } from '../agent-env-mcp-server/src/runtime/processes.js'
+import { RagStore } from '../agent-env-mcp-server/src/store/rag.js'
+import { MemoryStore } from '../agent-env-mcp-server/src/store/memory.js'
+import { withLock } from '../agent-env-mcp-server/src/lib/lock.js'
+import { utimes } from 'node:fs/promises'
+import { TaskStore } from '../agent-env-mcp-server/src/store/tasks.js'
+import { DojoScheduleStore } from '../agent-env-mcp-server/src/store/dojo-scheduler.js'
 import { createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { EvalStore } from '../agent-env-mcp-server/src/store/evals.js'
+import { SnapshotStore } from '../agent-env-mcp-server/src/store/snapshots.js'
 import { GraphStore } from '../agent-env-mcp-server/src/store/graph.js'
 import {
   validateInferenceBaseUrl,
@@ -17,6 +34,7 @@ import {
 import { McpBridgeService } from '../agent-env-mcp-server/src/store/bridge.js'
 import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
 import { ReflectionStore } from '../agent-env-mcp-server/src/store/reflections.js'
+import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
 import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
@@ -71,9 +89,776 @@ function testConfig(homeDir: string): Config {
   }
 }
 
+async function runRestoreRestartRegressions(tempRoot: string): Promise<void> {
+  const cfg = testConfig(join(tempRoot, 'restore-restart'))
+  cfg.secretKey = 'local-recovery-test'
+  const stores = await createUnifiedStores(cfg)
+  await stores.memory.set('test', 'original')
+  const target = await stores.snapshots.createCheckpoint(stores, {
+    label: 'restart', milestone: 'manual_checkpoint', triggeredBy: 'test', force: true,
+  })
+  assert.ok(target.created)
+  await stores.memory.set('test', 'current')
+  await stores.skills.save({
+    name: 'added-later', description: 'test', instructions: 'test', overwrite: true,
+    files: { 'assets/example.txt': 'preserve' },
+  })
+  await stores.graph.addEdge({ fromKind: 'memory', fromId: 'test', toKind: 'skill', toId: 'added-later', relation: 'relates_to' })
+
+  // Exit without unwinding the restore stack, including its file lock.
+  const child = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+    import { SnapshotStore } from './agent-env-mcp-server/src/store/snapshots.ts'
+    import { MemoryStore } from './agent-env-mcp-server/src/store/memory.ts'
+    import { GraphStore } from './agent-env-mcp-server/src/store/graph.ts'
+    import { SkillStore } from './agent-env-mcp-server/src/store/skills.ts'
+    import { join } from 'node:path'
+    const [root, id] = process.argv.slice(1)
+    const snapshots = new SnapshotStore(join(root, 'snapshots'), 'local-recovery-test')
+    const memory = new MemoryStore(join(root, 'memory'))
+    const graph = new GraphStore(join(root, 'graph.json'), join(root, 'embeddings.json'))
+    const skills = new SkillStore(join(root, 'skills'))
+    const archive = skills.archiveForRestore.bind(skills)
+    skills.archiveForRestore = async (...args) => {
+      await archive(...args)
+      process.exit(42)
+    }
+    await snapshots.restoreSnapshot(id, { memory, graph, skills })
+  `, cfg.home, target.snapshot.id], { encoding: 'utf8', timeout: 60000 })
+  assert.equal(child.status, 42, child.stderr)
+  assert.equal((await stores.memory.get('test'))?.value, 'original')
+  assert.equal((await stores.graph.listEdges()).length, 0)
+  assert.equal(await stores.skills.read('added-later'), null)
+
+  const wrongKey = new SnapshotStore(cfg.snapshotsDir!, 'different-test-key')
+  await assert.rejects(wrongKey.recoverInterruptedRestore(), /dziennik/)
+  assert.equal((await stores.memory.get('test'))?.value, 'original')
+
+  const pending = (await readdir(cfg.snapshotsDir!)).find(name => name.startsWith('.restore-pending-'))
+  assert.ok(pending)
+  const journalDir = join(cfg.snapshotsDir!, pending)
+  const last = (await readdir(journalDir)).filter(name => name.endsWith('.json')).sort().at(-1)
+  assert.ok(last)
+  const lastPath = join(journalDir, last)
+  const entry = await readFile(lastPath)
+  await rm(lastPath)
+  await assert.rejects(stores.snapshots.recoverInterruptedRestore(), /dziennik/)
+  assert.equal((await stores.memory.get('test'))?.value, 'original')
+  await writeFile(lastPath, entry, { mode: 0o600 })
+  const recovered = await createUnifiedStores(cfg)
+  assert.equal((await recovered.memory.get('test'))?.value, 'current')
+  assert.equal((await recovered.graph.listEdges()).length, 1)
+  assert.equal(await readFile(join(cfg.skillsDir, 'added-later/assets/example.txt'), 'utf8'), 'preserve')
+  assert.equal((await recovered.skills.listVersions('added-later')).length, 1)
+  assert.ok(!(await readdir(cfg.snapshotsDir!)).some(name => name.startsWith('.restore-pending-')))
+  await recovered.memory.set('test', 'subsequent')
+  await recovered.snapshots.recoverInterruptedRestore()
+  assert.equal((await recovered.memory.get('test'))?.value, 'subsequent')
+}
+
+async function runRestoreFailureRegressions(tempRoot: string): Promise<void> {
+  const dir = join(tempRoot, 'restore-failure')
+  const snapshots = new SnapshotStore(join(dir, 'snapshots'), 'local-restore-test')
+  const memory = new MemoryStore(join(dir, 'memory'))
+  const graph = new GraphStore(join(dir, 'graph.json'), join(dir, 'embeddings.json'))
+  const skills = new SkillStore(join(dir, 'skills'))
+  const deps = { memory, graph, skills }
+  const skill = { name: 'shared', description: 'example', instructions: 'before', overwrite: true }
+  await memory.set('shared', 'before')
+  await memory.set('old', 'before')
+  const originalSkill = await skills.save(skill)
+  const checkpoint = await snapshots.createCheckpoint(deps, {
+    label: 'rollback target', milestone: 'manual_checkpoint', triggeredBy: 'test', force: true,
+  })
+  assert.ok(checkpoint.created)
+  const id = checkpoint.snapshot.id
+  await memory.set('shared', 'current')
+  await memory.delete('old')
+  await memory.set('new', 'keep')
+  await graph.addEdge({ fromKind: 'memory', fromId: 'new', toKind: 'skill', toId: 'shared', relation: 'relates_to' })
+  await skills.save({ ...skill, instructions: 'current' })
+  await skills.save({ ...skill, name: 'extra', files: { 'assets/example.txt': 'keep me' } })
+
+  const previousMemory = await memory.list()
+  const previousGraph = await graph.listEdges()
+  const previousSkill = await skills.read('shared')
+  const previousVersions = await skills.listVersions('shared')
+  const save = skills.save.bind(skills)
+  skills.save = async (...args) => {
+    await save(...args)
+    throw new Error('test failure after skill write')
+  }
+  await assert.rejects(snapshots.restoreSnapshot(id, deps), /Wycofano zmiany.*snap_/)
+  skills.save = save
+  assert.deepEqual(await memory.list(), previousMemory)
+  assert.deepEqual(await graph.listEdges(), previousGraph)
+  assert.deepEqual(await skills.read('shared'), previousSkill)
+  assert.deepEqual(await skills.listVersions('shared'), previousVersions)
+  assert.equal(await readFile(join(dir, 'skills/extra/assets/example.txt'), 'utf8'), 'keep me')
+  assert.equal((await skills.listVersions('extra')).length, 1)
+
+  const replace = graph.replaceAllEdges.bind(graph)
+  graph.replaceAllEdges = async () => {
+    await memory.set('shared', 'concurrent update')
+    throw new Error('test graph failure')
+  }
+  await assert.rejects(snapshots.restoreSnapshot(id, deps), /Nie udało się wycofać.*snap_/)
+  graph.replaceAllEdges = replace
+  assert.equal((await memory.get('shared'))?.value, 'concurrent update')
+  assert.equal((await memory.get('new'))?.value, 'keep')
+  assert.equal(await memory.get('old'), null)
+  assert.deepEqual(await graph.listEdges(), previousGraph)
+
+  await snapshots.restoreSnapshot(id, deps)
+  assert.equal((await memory.get('shared'))?.value, 'before')
+  assert.equal((await skills.read('shared'))?.instructions, originalSkill.record.instructions)
+  assert.equal(await skills.read('extra'), null)
+  assert.deepEqual(await graph.listEdges(), [])
+}
+
+async function runSnapshotRegressions(tempRoot: string): Promise<void> {
+  const dir = join(tempRoot, 'snapshot-regressions')
+  const checkpoints = join(dir, 'checkpoints')
+  const snapshots = new SnapshotStore(dir, 'temporary-test-seed')
+  const graphFile = join(dir, 'graph.json')
+  const deps = {
+    memory: new MemoryStore(join(dir, 'memory')),
+    graph: new GraphStore(graphFile, join(dir, 'embeddings.json')),
+    skills: new SkillStore(join(dir, 'skills')),
+  }
+  const input = { label: 'test', triggeredBy: 'test', milestone: 'skill_evolved' as const }
+  await snapshots.updateConfig({ enabled: false })
+  const disabled = await snapshots.createCheckpoint(deps, input)
+  assert.equal(disabled.created, false)
+  assert.equal(disabled.snapshot, null)
+  await snapshots.updateConfig({ enabled: true, triggers: [] })
+  assert.equal((await snapshots.createCheckpoint(deps, input)).created, false)
+  assert.deepEqual(await snapshots.list(), [])
+
+  await deps.memory.set('test', 'original')
+  const first = await snapshots.createCheckpoint(deps, { ...input, force: true })
+  assert.ok(first.created)
+  const id = first.snapshot.id
+  const path = join(checkpoints, id + '.json')
+  const original = await readFile(path, 'utf8')
+  const parsed = JSON.parse(original)
+  await deps.memory.set('test', 'current')
+  await writeFile(path, JSON.stringify({ ...parsed, counts: { ...parsed.counts, memories: 0 } }))
+  assert.equal((await snapshots.verifySnapshot(id))?.valid, false)
+  await assert.rejects(snapshots.restoreSnapshot(id, deps))
+  await writeFile(path, original)
+
+  for (const raw of ['{', '{"version":1,"edges":[null]}']) {
+    await writeFile(graphFile, raw)
+    await assert.rejects(snapshots.restoreSnapshot(id, deps))
+    assert.equal(await readFile(graphFile, 'utf8'), raw)
+    assert.equal((await deps.memory.get('test'))?.value, 'current')
+    assert.equal((await snapshots.list()).length, 1)
+  }
+  await rm(graphFile)
+  await deps.skills.save({
+    name: 'late-skill', description: 'test', instructions: 'test instructions',
+    files: { 'assets/example.txt': 'preserve this' }, overwrite: true,
+  })
+  const get = snapshots.get.bind(snapshots)
+  let reads = 0
+  snapshots.get = async key => {
+    if (key === id) reads++
+    return get(key)
+  }
+  const restored = await snapshots.restoreSnapshot(id, deps)
+  assert.equal(reads, 1)
+  assert.deepEqual(restored.archivedSkillSlugs, ['late-skill'])
+  assert.equal(await deps.skills.read('late-skill'), null)
+  const archive = join(dir, 'skills', '.restore-archive', restored.safetyBackupSnapshot.id)
+  assert.equal(await readFile(join(archive, 'late-skill/assets/example.txt'), 'utf8'), 'preserve this')
+  assert.deepEqual(await readdir(join(archive, '.versions/late-skill')), ['v0001.json'])
+  assert.equal((await deps.memory.get('test'))?.value, 'original')
+  assert.equal((await get(restored.safetyBackupSnapshot.id))?.payload.memories[0]?.value, 'current')
+
+  await snapshots.updateConfig({ maxRetained: 200 })
+  for (let i = 0; i < 201; i++) {
+    const old = { ...parsed, id: 'snap_old_' + i, createdAt: new Date(i).toISOString() }
+    await writeFile(join(checkpoints, old.id + '.json'), JSON.stringify(old))
+  }
+  await snapshots.createCheckpoint(deps, { ...input, force: true })
+  assert.equal((await readdir(checkpoints)).length, 200)
+  await writeFile(join(dir, 'config.json'), '{')
+  await assert.rejects(snapshots.createCheckpoint(deps, input))
+  assert.equal(await readFile(join(dir, 'config.json'), 'utf8'), '{')
+}
+
+async function runTraceRegressions(tempRoot: string): Promise<void> {
+  const dir = join(tempRoot, 'trace-regressions')
+  const path = join(dir, 'events.jsonl')
+  const store = new TraceStore(dir, 4)
+  const peer = new TraceStore(dir, 4)
+  const event = { sessionId: 'test', kind: 'tool' as const, agent: 'agent', status: 'ok' as const }
+  for (let i = 0; i < 20; i++) store.record({ ...event, id: String(i) })
+  await store.waitForPending()
+  const disk = await readFile(path, 'utf8')
+  assert.equal(disk.trim().split('\n').length, 4)
+  assert.deepEqual((await store.read()).map(e => e.id), ['19', '18', '17', '16'])
+  assert.deepEqual(await store.read({ limit: 0 }), [])
+  assert.equal(await readFile(path, 'utf8'), disk)
+
+  await writeFile(path, 'null\n42\n{}\n' + disk + '{"partial":')
+  assert.equal((await store.summary()).events, 4)
+  const meta = { label: 'original' }
+  store.record({ ...event, id: 'after', meta })
+  meta.label = 'changed'
+  await store.waitForPending()
+  assert.equal((await store.read())[0]?.meta?.label, 'original')
+  for (let i = 0; i < 8; i++) {
+    store.record({ ...event, id: 'left' + i })
+    peer.record({ ...event, id: 'right' + i })
+    await Promise.all([store.waitForPending(), peer.waitForPending()])
+    const ids = (await store.read()).map(e => e.id)
+    assert.equal(ids.length, 4)
+    assert.ok(ids.includes('left' + i) && ids.includes('right' + i))
+    assert.ok((await readFile(path, 'utf8')).trim().split('\n').length <= 5)
+  }
+
+  await writeFile(path, '{"unfinished":')
+  peer.record({ ...event, id: 'complete' })
+  assert.deepEqual((await peer.read()).map(e => e.id), ['complete'])
+  const cyclic: Record<string, unknown> = {}
+  cyclic.self = cyclic
+  peer.record({ ...event, id: 'cyclic', meta: cyclic })
+  assert.equal((await peer.read())[0]?.meta?.serializationFailed, true)
+}
+
+async function runAgentQueueRegressions(tempRoot: string): Promise<void> {
+  const stores = await createUnifiedStores(testConfig(join(tempRoot, 'agent-queue')))
+  const runner = new AgentRunnerManager(stores, new ServerEventHub())
+  const telemetry = await stores.resourceGovernor.evaluate(stores.runs, stores.traces)
+  stores.resourceGovernor.evaluate = async () => ({ ...telemetry, effectiveConcurrencyLimit: 1 })
+  let releaseFirst!: () => void
+  const gate = new Promise<void>(resolve => { releaseFirst = resolve })
+  let calls = 0
+  stores.inference.resolveActiveProvider = async () => {
+    if (++calls === 1) await gate
+    throw new Error('test provider unavailable')
+  }
+  const input = { title: 'test', prompt: 'test', personaSlug: 'none' }
+  await runner.startRun(input)
+  const head = await runner.startRun(input)
+  const tail = await runner.startRun(input)
+  assert.deepEqual(runner.getConcurrencyStatus().queuedRunIds, [head.run.id, tail.run.id])
+
+  // Cancel the head after the dispatcher reads it but before it removes the item.
+  const read = stores.runs.get.bind(stores.runs)
+  let intercepted = false
+  stores.runs.get = async id => {
+    const record = await read(id)
+    if (!intercepted && id === head.run.id) {
+      intercepted = true
+      await runner.requestCancel(id)
+    }
+    return record
+  }
+  releaseFirst()
+  assert.equal((await runner.waitForCompletion(tail.run.id, 10000)).status, 'failed')
+  assert.equal((await read(head.run.id))?.status, 'cancelled')
+  assert.equal(calls, 2)
+  assert.equal(runner.getConcurrencyStatus().queuedInstancesCount, 0)
+  await runner.stopAll()
+  await stores.traces.waitForPending()
+  const traces = await stores.traces.read({ sessionId: tail.run.sessionId })
+  assert.equal(traces.find(t => t.kind === 'session-end')?.status, 'error')
+
+  const shutdown = new AgentRunnerManager(stores, new ServerEventHub())
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  stores.inference.resolveActiveProvider = async () => {
+    calls++
+    await pending
+    throw new Error('shutdown')
+  }
+  const active = await shutdown.startRun(input)
+  const queued = await shutdown.startRun(input)
+  const stopping = shutdown.stopAll()
+  await assert.rejects(shutdown.startRun(input), /zatrzymywanie/)
+  release()
+  await stopping
+  assert.equal(calls, 3)
+  assert.equal((await read(queued.run.id))?.status, 'cancelled')
+  assert.ok(['cancelled', 'failed'].includes((await read(active.run.id))!.status))
+  assert.equal(shutdown.getConcurrencyStatus().queuedInstancesCount, 0)
+  assert.equal(shutdown.getConcurrencyStatus().activeInstancesCount, 0)
+
+  const path = join(tempRoot, 'run-recovery.json')
+  const runs = new RunStore(path)
+  const { run } = await runs.create({ ...input, sessionId: 'live', managedByRunner: true })
+  const stale = { ...run, runnerOwner: { pid: process.pid, instance: 'previous-instance' } }
+  const interrupted = [
+    { ...stale, id: 'pending', status: 'queued' },
+    { ...stale, id: 'approval', status: 'awaiting_approval', pendingApprovalId: 'ticket' },
+    { ...stale, id: 'stopping', status: 'cancelling' },
+    { ...stale, id: 'legacy', status: 'running', runnerOwner: undefined },
+  ]
+  await writeFile(path, JSON.stringify({ version: 1, runs: [run, ...interrupted] }))
+  assert.equal(await runs.recoverInterruptedRuns(), 3)
+  assert.equal(await runs.recoverInterruptedRuns(), 0)
+  assert.equal((await runs.get(run.id))?.status, 'queued')
+  assert.equal((await runs.get('legacy'))?.status, 'running')
+  assert.equal((await runs.get('pending'))?.status, 'failed')
+  assert.equal((await runs.get('approval'))?.pendingApprovalId, null)
+  assert.equal((await runs.get('stopping'))?.status, 'cancelled')
+
+  const history = Array.from({ length: 299 }, (_, i) => ({ ...run, id: String(i), status: 'succeeded' }))
+  const steps = Array.from({ length: 120 }, (_, i) => ({ index: i + 1, title: 'test', kind: 'system', ts: run.createdAt }))
+  await writeFile(path, JSON.stringify({ version: 1, runs: [{ ...run, steps }, ...history] }))
+  await runs.create({ ...input, sessionId: 'new' })
+  for (const index of [121, 122]) {
+    const updated = await runs.appendStep(run.id, { kind: 'system', title: 'test' })
+    assert.equal(updated.steps.length, 120)
+    assert.equal(updated.steps.at(-1)?.index, index)
+  }
+  await writeFile(path, '{')
+  await assert.rejects(runs.create({ ...input, sessionId: 'broken' }))
+  assert.equal(await readFile(path, 'utf8'), '{')
+}
+
+async function runInferenceRegressions(): Promise<void> {
+  const provider: InferenceProviderRecord = {
+    id: 'mock', name: 'Mock', presetId: null, apiFormat: 'openai-compatible',
+    baseUrl: 'http://127.0.0.1:12345/v1', defaultModel: 'test-model', models: [],
+    secretName: null, envVarName: null, extraHeaders: {}, enabled: true, builtin: false,
+    lastTestedAt: null, lastTestOk: null, lastTestError: null, createdAt: '', updatedAt: '',
+  }
+  const input = {
+    provider, apiKey: 'mock', allowLoopback: true, systemInstruction: 'test',
+    messages: [{ role: 'user' as const, text: 'test' }], prompt: 'test',
+  }
+  const originalFetch = globalThis.fetch
+  try {
+    let reply: unknown = { choices: [] }
+    globalThis.fetch = async () => Response.json(reply)
+    await assert.rejects(runInferenceChatTurn(input), /wiadomości/)
+    reply = { choices: [{ message: { content: '  ' } }] }
+    await assert.rejects(runInferenceChatTurn(input), /pustą/)
+    for (const args of ['{"broken":', '[]', 'null']) {
+      reply = { choices: [{ message: { tool_calls: [{ function: { name: 'mock', arguments: args } }] } }] }
+      await assert.rejects(runInferenceChatTurn(input), /JSON/)
+    }
+    reply = { choices: [{ message: { tool_calls: [{ function: { name: 'mock', arguments: '{}' } }] } }] }
+    assert.deepEqual((await runInferenceChatTurn(input)).toolCalls[0]?.args, {})
+    reply = { choices: [{ message: { content: 'invalid' } }] }
+    await assert.rejects(generateStructuredJsonWithProvider(input), /JSON/)
+    const requests: RequestInit[] = []
+    globalThis.fetch = async (_, options) => {
+      requests.push(options!)
+      if (requests.length === 1) return new Response('unsupported response_format', { status: 422 })
+      return Response.json({ choices: [{ message: { content: '```json\n{"ok":true}\n```' } }] })
+    }
+    assert.deepEqual(await generateStructuredJsonWithProvider(input), { ok: true })
+    assert.equal(requests.length, 2)
+    assert.equal(requests[0]?.signal, requests[1]?.signal)
+    assert.ok(!JSON.parse(String(requests[1]?.body)).response_format)
+
+    provider.apiFormat = 'anthropic'
+    globalThis.fetch = async () => Response.json(reply)
+    reply = { content: [{ type: 'tool_use', name: 'mock', input: [] }] }
+    await assert.rejects(runInferenceChatTurn(input), /JSON/)
+    reply = { content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 4, output_tokens: 7 } }
+    assert.equal((await runInferenceChatTurn(input)).usageTokens, 11)
+
+    provider.apiFormat = 'gemini'
+    let attempts = 0
+    globalThis.fetch = async (_, options) => {
+      attempts++
+      const signal = options?.signal
+      assert.ok(signal)
+      signal.throwIfAborted()
+      return new Promise<Response>((_, reject) => {
+        const timer = setTimeout(() => reject(new Error('Missing cancellation')), 3000)
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer)
+          reject(signal.reason)
+        }, { once: true })
+      })
+    }
+    await assert.rejects(runInferenceChatTurn({ ...input, signal: AbortSignal.abort() }), /abort/i)
+    assert.equal(attempts, 0)
+    await assert.rejects(runInferenceChatTurn({ ...input, timeoutMs: 200 }), /abort|timeout/i)
+    await assert.rejects(generateStructuredJsonWithProvider({
+      ...input, geminiResponseSchema: { type: 'OBJECT' }, timeoutMs: 200,
+    }), /abort|timeout/i)
+    assert.equal(attempts, 2)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+}
+
+async function checkCollaborationBudget(
+  base: string, headers: HeadersInit, providerId: string,
+  stores: Awaited<ReturnType<typeof createUnifiedStores>>,
+): Promise<void> {
+  const agent = { name: 'Budget', role: 'test', personaPrompt: 'test budget', providerId, model: 'budget-test' }
+  const response = await fetch(`${base}/api/collaborations`, {
+    method: 'POST', headers,
+    body: JSON.stringify({
+      title: 'Budget check', problemPrompt: 'Budget test', maxRounds: 1, maxTokenBudget: 2000,
+      allowedToolGroups: ['memory'], agentAlpha: agent, agentBeta: agent,
+    }),
+  })
+  assert.equal(response.status, 201)
+  const { session } = await response.json() as { session: { id: string } }
+  for (let i = 0; i < 100; i++) {
+    const current = await stores.collaborations.get(session.id)
+    if (current?.finishedAt) {
+      assert.equal(current.status, 'failed')
+      assert.equal(current.tokensUsed, 2000)
+      assert.match(current.errorReason ?? '', /budżet/)
+      assert.equal(await stores.memory.get('collab/budget-check'), null)
+      return
+    }
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  assert.fail('Budget test did not finish')
+}
+
+async function runCollaborationRegressions(tempRoot: string): Promise<void> {
+  const path = join(tempRoot, 'collaboration-history.json')
+  const store = new CollaborationStore(path)
+  const agent = { name: 'agent', role: 'test', personaPrompt: 'test role', skillSlug: null, providerId: null, model: null }
+  const input = {
+    sessionId: 'session', title: 'test', problemPrompt: 'question', createdBy: 'test',
+    agentAlpha: agent, agentBeta: agent,
+  }
+  const session = await store.create(input)
+  const note = { round: 1, speaker: 'alpha' as const, speakerName: 'agent', kind: 'reasoning' as const, content: 'text' }
+  const turns = Array.from({ length: 160 }, (_, i) => ({ ...note, index: i + 1, ts: session.createdAt }))
+  const history = Array.from({ length: 149 }, (_, i) => ({ ...session, id: String(i), status: 'failed' }))
+  await writeFile(path, JSON.stringify({ version: 1, sessions: [{ ...session, turns }, ...history] }))
+  await store.create(input)
+  const first = await store.appendTurn(session.id, note)
+  assert.equal(first.turns.at(-1)?.index, 161)
+  const second = await store.enqueueOperatorMessage(session.id, 'test', 'operator')
+  assert.equal(second.turns.length, 160)
+  assert.equal(second.turns.at(-1)?.index, 162)
+  await store.updateStatus(session.id, 'awaiting_approval', { pendingApprovalId: 'approval' })
+  await store.updateStatus(session.id, 'cancelling')
+  await assert.rejects(store.updateStatus(session.id, 'running'))
+  await assert.rejects(store.updateStatus(session.id, 'succeeded'))
+  const cancelled = await store.updateStatus(session.id, 'cancelled')
+  assert.equal(cancelled.pendingApprovalId, null)
+  await assert.rejects(store.enqueueOperatorMessage(session.id, 'late', 'operator'))
+  await assert.rejects(store.updateStatus(session.id, 'running'))
+  assert.deepEqual(await store.get(session.id), cancelled)
+  await writeFile(path, '{')
+  await assert.rejects(store.create(input))
+  assert.equal(await readFile(path, 'utf8'), '{')
+}
+
+async function runBatchRegressions(tempRoot: string): Promise<void> {
+  const stores = await createUnifiedStores(testConfig(join(tempRoot, 'batch-regressions')))
+  const hub = new ServerEventHub()
+  const runner = new AgentRunnerManager(stores, hub)
+  const batches = new BatchRunnerManager(stores, runner, hub)
+  // Force one wave regardless of load on the test host.
+  stores.resourceGovernor.planWaveDispatch = ready => ({ selectedTasks: ready, deferredByLoadBalancer: [] })
+  const tasks = ['first', 'second'].map(key => ({ key, title: key, prompt: key }))
+  async function waitForIdle() {
+    for (let i = 0; i < 250 && batches.getActiveBatchesCount(); i++) {
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    assert.equal(batches.getActiveBatchesCount(), 0)
+  }
+
+  let starts = 0
+  runner.startRun = async () => {
+    starts++
+    throw new Error('test launch failure')
+  }
+  const failed = await batches.createBatch({ name: 'early failure', failurePolicy: 'fail_fast', tasks })
+  await waitForIdle()
+  assert.equal(starts, 1)
+  assert.deepEqual((await batches.get(failed.id))?.batch.tasks.map(t => t.status), ['failed', 'blocked'])
+  assert.equal((await batches.cancelBatch(failed.id)).status, 'failed')
+
+  const child = await stores.runs.create({ sessionId: 'batch-test', title: 'child', prompt: 'test' })
+  runner.startRun = async input => {
+    if (input.prompt === 'second') throw new Error('second launch failed')
+    return child
+  }
+  const parallel = await batches.createBatch({ name: 'parallel', failurePolicy: 'fail_fast', tasks })
+  await waitForIdle()
+  assert.deepEqual((await batches.get(parallel.id))?.batch.tasks.map(t => t.status), ['cancelled', 'failed'])
+
+  const late = await stores.runs.create({ sessionId: 'batch-late', title: 'late', prompt: 'test' })
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  starts = 0
+  runner.startRun = async () => {
+    starts++
+    await gate
+    return late
+  }
+  const queued = await batches.createBatch({ name: 'late', autoStart: false, tasks: [tasks[0]!] })
+  await Promise.all([batches.startBatch(queued.id), batches.startBatch(queued.id)])
+  for (let i = 0; i < 250 && !starts; i++) await new Promise(resolve => setTimeout(resolve, 20))
+  await batches.cancelBatch(queued.id)
+  release()
+  await waitForIdle()
+  assert.equal(starts, 1)
+  assert.equal((await stores.runs.get(late.run.id))?.status, 'cancelled')
+  assert.equal((await batches.get(queued.id))?.batch.tasks[0]?.status, 'cancelled')
+
+  const upstream = await stores.runs.create({ sessionId: 'batch-upstream', title: 'first', prompt: 'first' })
+  runner.startRun = async input => {
+    if (input.title.endsWith('first')) return upstream
+    const next = await stores.runs.create({ ...input, sessionId: 'batch-downstream' })
+    await stores.runs.transition(next.run.id, 'running')
+    await stores.runs.transition(next.run.id, 'succeeded')
+    return next
+  }
+  const evaluate = stores.resourceGovernor.evaluate.bind(stores.resourceGovernor)
+  let evaluations = 0
+  let upstreamDone = false
+  const unsubscribe = hub.subscribe(event => {
+    if (event.payload.runId === upstream.run.id && event.payload.status === 'succeeded') upstreamDone = true
+  })
+  stores.resourceGovernor.evaluate = async (...args) => {
+    if (++evaluations === 2) {
+      await stores.runs.transition(upstream.run.id, 'running')
+      await stores.runs.transition(upstream.run.id, 'succeeded')
+      for (let i = 0; i < 100 && !upstreamDone; i++) await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    return evaluate(...args)
+  }
+  const chained = await batches.createBatch({
+    name: 'dependency updated during evaluation',
+    tasks: [tasks[0]!, { ...tasks[1]!, dependsOn: ['first'] }],
+  })
+  await waitForIdle()
+  unsubscribe()
+  assert.ok(upstreamDone)
+  assert.equal((await batches.get(chained.id))?.batch.status, 'succeeded')
+
+  const path = join(stores.config.home, 'batches.json')
+  const history = Array.from({ length: 99 }, (_, i) => ({ ...failed, id: String(i), status: 'failed' }))
+  await writeFile(path, JSON.stringify({ version: 1, batches: [queued, ...history] }))
+  await batches.createBatch({ name: 'new', autoStart: false, tasks })
+  assert.ok(await batches.get(queued.id))
+  await writeFile(path, '{')
+  await assert.rejects(batches.createBatch({ name: 'new', autoStart: false, tasks }))
+  assert.equal(await readFile(path, 'utf8'), '{')
+}
+
+async function runStoreAndProcessRegressions(tempRoot: string): Promise<void> {
+  {
+    const tasksPath = join(tempRoot, 'plan.json')
+    const schedulePath = join(tempRoot, 'schedule.json')
+    const tasks = new TaskStore(tasksPath)
+    const schedule = new DojoScheduleStore(schedulePath)
+    const input = { name: 'daily', prompt: 'check', registeredByAgent: 'test' }
+    for (const raw of ['', '{"version":', '{"version":2,"tasks":[],"executions":[]}']) {
+      await writeFile(tasksPath, raw)
+      await writeFile(schedulePath, raw)
+      await assert.rejects(tasks.add({ title: 'new' }))
+      await assert.rejects(schedule.createTask(input))
+      assert.equal(await readFile(tasksPath, 'utf8'), raw)
+      assert.equal(await readFile(schedulePath, 'utf8'), raw)
+    }
+    await rm(tasksPath)
+    await rm(schedulePath)
+    const task = await tasks.add({ title: 'original' })
+    await assert.rejects(tasks.update(task.id, { title: '   ' }), /title/)
+    assert.equal((await tasks.list())[0].title, 'original')
+
+    const nextRunAt = '2035-01-01T00:00:00.000Z'
+    const first = await schedule.createTask({ ...input, nextRunAtOverride: nextRunAt })
+    const edited = await schedule.updateTask(first.id, { prompt: 'changed', enabled: true })
+    assert.equal(edited.nextRunAt, nextRunAt)
+    assert.equal((await schedule.updateTask(first.id, { enabled: false })).nextRunAt, null)
+    assert.ok((await schedule.updateTask(first.id, { enabled: true })).nextRunAt)
+
+    const full = Array.from({ length: 150 }, (_, i) => ({ ...first, id: String(i) }))
+    await writeFile(schedulePath, JSON.stringify({ version: 1, tasks: full, executions: [] }))
+    await assert.rejects(schedule.createTask(input), /150/)
+    assert.deepEqual(JSON.parse(await readFile(schedulePath, 'utf8')).tasks, full)
+  }
+
+  {
+    const next = (cronExpr: string, from: Date) =>
+      computeNextRunIso({ cronExpr, enabled: true, intervalMinutes: 60 }, from.getTime())
+    assert.equal(next('0 0 1 * *', new Date(2026, 0, 2)), new Date(2026, 1, 1).toISOString())
+    assert.equal(next('0 12 29 2 *', new Date(2025, 2, 1)), new Date(2028, 1, 29, 12).toISOString())
+    assert.equal(next('5-20/5,45 * * * *', new Date(2026, 0, 1, 10, 5, 59)), new Date(2026, 0, 1, 10, 10).toISOString())
+    assert.ok(matchesCronExpression('0 12 * * 7', new Date(2026, 0, 4, 12)))
+    for (const field of ['60', '*/0', '5,,6', '10-2', '1/2/3']) {
+      assert.throws(() => validateCronExpression(field + ' * * * *'))
+    }
+    assert.throws(() => validateCronExpression('0 0 31 2 *'))
+
+    const path = join(tempRoot, 'cron-store.json')
+    const store = new AutomationStore(path)
+    const input = { name: 'test', actionType: 'agent_run' as const, prompt: 'check', author: 'test' }
+    const job = await store.createCronJob(input)
+    const nextRunAt = '2035-01-01T00:00:00.000Z'
+    await writeFile(path, JSON.stringify({ version: 1, cronJobs: [{ ...job, nextRunAt }], webhooks: [], executions: [] }))
+    assert.equal((await store.toggleCronJob(job.id, true)).nextRunAt, nextRunAt)
+    assert.equal(await store.claimCronJob(job.id, 'scheduled'), null)
+    const overdue = { ...job, nextRunAt: new Date(0).toISOString() }
+    await writeFile(path, JSON.stringify({ version: 1, cronJobs: [overdue], webhooks: [], executions: [] }))
+    const peer = new AutomationStore(path)
+    const claims = await Promise.all([
+      store.claimCronJob(job.id, 'scheduled'),
+      peer.claimCronJob(job.id, 'manual'),
+    ])
+    assert.equal(claims.filter(Boolean).length, 1)
+    assert.equal(await peer.recoverInterruptedCronJobs(), 0)
+    await store.recordCronFinished(job.id, { status: 'ok', summary: 'done', durationMs: 1 })
+    assert.equal(await peer.claimCronJob(job.id, 'scheduled'), null)
+    assert.equal((await peer.listAll()).executions.length, 1)
+
+    const interrupted = { ...overdue, lastStatus: 'running' }
+    const disabled = { ...interrupted, id: 'disabled', enabled: false, ownerPid: process.pid, ownerInstance: 'old' }
+    await writeFile(path, JSON.stringify({ version: 1, cronJobs: [interrupted, disabled], webhooks: [], executions: [] }))
+    assert.equal(await peer.recoverInterruptedCronJobs(), 2)
+    assert.equal(await store.recoverInterruptedCronJobs(), 0)
+    const recovered = await store.listAll()
+    assert.equal(recovered.executions.length, 2)
+    assert.ok(recovered.executions.every(entry => entry.status === 'error'))
+    assert.equal(recovered.cronJobs[0]?.lastStatus, 'error')
+    assert.ok(Date.parse(recovered.cronJobs[0]!.nextRunAt!) > Date.now())
+    assert.equal(recovered.cronJobs[1]?.nextRunAt, null)
+    assert.equal((await store.listDueCronJobs()).length, 0)
+    assert.equal((await store.listDueCronJobs(Date.now() + 7200000)).length, 1)
+    for (const raw of ['', '{"version":', '{"version":1,"cronJobs":[],"webhooks":null,"executions":[]}']) {
+      await writeFile(path, raw)
+      await assert.rejects(store.createCronJob(input))
+      assert.equal(await readFile(path, 'utf8'), raw)
+    }
+  }
+
+  {
+    const dir = join(tempRoot, 'memory-write-tests')
+    const memory = new MemoryStore(dir)
+    const key = 'ż'.repeat(200)
+    const first = await memory.set(key, 'start')
+    await Promise.all(['one', 'two'].map(value => memory.set(key, value, [], 'append')))
+    const saved = await memory.get(key)
+    assert.deepEqual(saved?.value.split('\n\n').sort(), ['one', 'start', 'two'])
+    await assert.rejects(memory.replaceAll([first, { ...first, key: '///' }]))
+    await assert.rejects(memory.replaceAll([first, first]))
+    assert.deepEqual(await memory.get(key), saved)
+    const path = join(dir, 'YQ.json')
+    await writeFile(path, '{')
+    await assert.rejects(memory.set('a', 'new', [], 'append'))
+    await assert.rejects(memory.listForSnapshot())
+    assert.equal(await readFile(path, 'utf8'), '{')
+    assert.equal((await memory.list()).length, 1)
+    await rm(path)
+    await memory.replaceAll([first])
+    assert.deepEqual(await memory.listForSnapshot(), [first])
+    assert.ok(await memory.delete(key))
+
+    const lock = join(dir, 'live.lock')
+    await writeFile(lock, JSON.stringify({ pid: process.pid }))
+    await utimes(lock, 1, 1)
+    let entered = false
+    const waiting = withLock(dir, 'live', async () => { entered = true })
+    await new Promise(resolve => setTimeout(resolve, 100))
+    assert.equal(entered, false)
+    await rm(lock)
+    await waiting
+    assert.equal(entered, true)
+  }
+
+  {
+    const path = join(tempRoot, 'rag-regression.json')
+    const rag = new RagStore(path, { ...config, workspaceDir: tempRoot })
+    await rag.init()
+    const doc = {
+      title: 'Guide', sourcePath: 'guide.txt', tags: ['old'],
+      content: '\n\n' + 'x'.repeat(295) + ' boundaryword ' + '😀'.repeat(400) + ' needle',
+      chunkSize: 300,
+    }
+    const first = await rag.ingestText(doc)
+    assert.ok(first.document.chunkCount > 1)
+    const chunks = JSON.parse(await readFile(path, 'utf8')).chunks
+    for (const chunk of chunks) {
+      assert.ok(chunk.text.length <= 300)
+      assert.equal(chunk.startLine, 3)
+      assert.equal(chunk.endLine, 3)
+      assert.equal(Buffer.from(chunk.text).toString(), chunk.text)
+    }
+    assert.ok((await rag.search({ query: 'boundaryword' })).hits[0]?.excerpt.includes('boundaryword'))
+    const tagged = { ...doc, tags: ['new'] }
+    assert.equal((await rag.ingestText(tagged)).replaced, true)
+    assert.equal((await rag.ingestText(tagged)).replaced, false)
+    const resized = await rag.ingestText({ ...tagged, chunkSize: 2000 })
+    assert.equal(resized.document.id, first.document.id)
+    assert.equal(resized.document.chunkCount, 1)
+    const hit = (await rag.search({ query: 'needle' })).hits[0]!
+    assert.deepEqual(hit.tags, ['new'])
+    assert.ok(hit.excerpt.includes('needle'))
+    assert.ok(hit.excerpt.length <= 700)
+    assert.equal(Buffer.from(hit.excerpt).toString(), hit.excerpt)
+    await writeFile(join(tempRoot, 'guide.txt'), 'Zażółć gęślą jaźń')
+    assert.equal((await rag.indexWorkspace({ path: 'guide.txt' })).totalChunksAdded, 1)
+    assert.equal((await rag.indexWorkspace({ path: 'guide.txt' })).totalChunksAdded, 0)
+    const manual = await rag.ingestText({ title: doc.title, content: 'separate' })
+    assert.notEqual(manual.document.id, first.document.id)
+    for (const raw of ['', '{', '{"version":1,"documents":[]}']) {
+      await writeFile(path, raw)
+      await assert.rejects(rag.ingestText(doc))
+      await assert.rejects(rag.indexWorkspace({ path: 'guide.txt' }))
+      assert.equal(await readFile(path, 'utf8'), raw)
+    }
+  }
+
+  if (process.platform !== 'win32') {
+    const manager = new ProcessManager({ ...config, sandboxDir: tempRoot })
+    try {
+      const starts = await Promise.allSettled(Array.from({ length: 7 }, () =>
+        manager.start({ command: 'sleep 15' })))
+      const failed = starts.filter(result => result.status === 'rejected')
+      assert.equal(failed.length, 1)
+      assert.match(failed[0]!.reason.message, /limit 6/)
+      assert.equal(manager.list().length, 6)
+      const id = manager.list()[0]!.id
+      const stopping = manager.stop(id)
+      assert.equal(manager.get(id)?.status, 'running')
+      const [first, second] = await Promise.all([stopping, manager.stop(id)])
+      assert.deepEqual(first, second)
+      assert.equal(first.status, 'stopped')
+      assert.ok(first.endedAt)
+      assert.ok(first.signal || first.exitCode !== null)
+      await manager.stopAll()
+
+      const output = await manager.start({
+        command: `node -e "console.log(('ż'.repeat(1000) + '\\n').repeat(100)); console.log('FINAL_MARKER')"`,
+      })
+      for (let i = 0; i < 100 && manager.get(output.id)?.status === 'running'; i++) {
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      const { process: finished, lines } = manager.logs(output.id, 500)
+      assert.equal(finished.status, 'exited')
+      assert.ok(lines.at(-1)?.includes('FINAL_MARKER'))
+      assert.ok(lines.every(line => !line.includes('�')))
+      assert.ok(lines.reduce((sum, line) => sum + Buffer.byteLength(line), 0) <= 96_000)
+    } finally {
+      await manager.stopAll()
+    }
+  }
+}
+
 async function runTests(): Promise<void> {
   const tempRoot = await mkdtemp(join(tmpdir(), 'mcp-aio-test-'))
   try {
+    await runRestoreRestartRegressions(tempRoot)
+    await runRestoreFailureRegressions(tempRoot)
+    await runSnapshotRegressions(tempRoot)
+    await runTraceRegressions(tempRoot)
+    await runAgentQueueRegressions(tempRoot)
+    await runInferenceRegressions()
+    await runCollaborationRegressions(tempRoot)
+    await runBatchRegressions(tempRoot)
+    await runStoreAndProcessRegressions(tempRoot)
+
     // 1. SkillStore versioning, diffing & auditable rollback
     {
       const skills = new SkillStore(join(tempRoot, 'skills-only'))
@@ -336,6 +1121,51 @@ async function runTests(): Promise<void> {
     {
       const cfg = testConfig(join(tempRoot, 'eval-env'))
       const stores = await createUnifiedStores(cfg)
+      {
+        const path = join(tempRoot, 'workflow-state.json')
+        const workflows = new WorkflowStore(path)
+        const workflow = await workflows.save({
+          name: 'Wait for agent',
+          steps: [
+            { id: 'agent', title: 'Agent', kind: 'agent_run', prompt: 'test' },
+            { id: 'next', title: 'Next', kind: 'mcp_tool', toolName: 'mock', toolArgs: { text: '{{steps.agent.output}}' } },
+          ],
+        })
+        const received: unknown[] = []
+        const execute = (status: string, finalOutput = '') => executeWorkflowDefinition({
+          workflow, workflows, inference: stores.inference, triggeredBy: 'test', timeoutMs: 100,
+          startAgentRun: async () => ({ status, runId: 'test-run', summary: 'pending', finalOutput }),
+          invokeTool: async (_, args) => {
+            received.push(args.text)
+            return { isError: false, output: 'done' }
+          },
+        })
+        const failed = await execute('running', 'partial')
+        assert.equal(failed.status, 'failed')
+        assert.deepEqual(failed.stepResults.map(step => step.status), ['error', 'skipped'])
+        assert.equal(failed.stepResults[0]?.runId, 'test-run')
+        assert.equal(received.length, 0)
+        assert.deepEqual((await workflows.listRuns())[0], failed)
+        const completed = await execute('succeeded', 'a'.repeat(17000))
+        assert.equal(received[0], completed.stepResults[0]?.output)
+        workflow.steps[0]!.waitForCompletion = false
+        assert.equal((await execute('running')).status, 'succeeded')
+        assert.equal((await execute('cancelled')).status, 'failed')
+        assert.equal(received.length, 2)
+
+        const active = { ...failed, id: 'active', status: 'running', finishedAt: null }
+        const history = Array.from({ length: 119 }, (_, i) => ({ ...failed, id: String(i) }))
+        await writeFile(path, JSON.stringify({ version: 1, workflows: [workflow], runs: [...history, active] }))
+        await workflows.recordRun(completed)
+        const runs = await workflows.listRuns(undefined, 200)
+        assert.equal(runs.length, 120)
+        assert.ok(runs.some(r => r.id === 'active'))
+        for (const raw of ['', '{', '{"version":1,"runs":[]}']) {
+          await writeFile(path, raw)
+          await assert.rejects(workflows.recordRun(completed))
+          assert.equal(await readFile(path, 'utf8'), raw)
+        }
+      }
       const suite = await stores.evals.saveSuite({
         name: 'Verify metadata',
         description: 'Check metadata.json exists and no errors',
@@ -805,7 +1635,7 @@ async function runTests(): Promise<void> {
       aioCfg.workspaceDir = aioWorkspace
 
       const { createMcpAioApp } = await import('../server.js')
-      const { app, stopBackground } = await createMcpAioApp(aioCfg, {
+      const { app, stores: aioStores, stopBackground } = await createMcpAioApp(aioCfg, {
         allowLocalBridge: true,
         disableScheduler: true,
       })
@@ -951,6 +1781,15 @@ async function runTests(): Promise<void> {
         assert.equal(cronRunRes.status, 200)
         const cronRunBody = (await cronRunRes.json()) as { outcome: { status: string } }
         assert.equal(cronRunBody.outcome.status, 'ok')
+
+        assert.ok(await aioStores.automations.claimCronJob(cronCreateBody.job.id, 'manual'))
+        const duplicate = await fetch(`${base}/api/automations/cron/${cronCreateBody.job.id}/run`, {
+          method: 'POST', headers: authHeaders,
+        })
+        assert.equal(duplicate.status, 409)
+        await aioStores.automations.recordCronFinished(cronCreateBody.job.id, {
+          status: 'ok', summary: 'test', durationMs: 1,
+        })
 
         const whCreateRes = await fetch(`${base}/api/automations/webhooks`, {
           method: 'POST',
@@ -2469,7 +3308,8 @@ async function runTests(): Promise<void> {
               // First sub-step of Alpha or Beta: invoke memory_set so Timeline Debugger can reconstruct memory mutations!
               const isAlpha = sysText.includes('Jesteś agentem "Agent Alpha"')
               if (!hasToolMsg) {
-                const memKey = isAlpha ? 'collab/alpha-finding' : 'collab/beta-verification'
+                const budgetTest = payload.model === 'budget-test'
+                const memKey = budgetTest ? 'collab/budget-check' : isAlpha ? 'collab/alpha-finding' : 'collab/beta-verification'
                 const memVal = isAlpha ? 'Hipoteza Alpha sprawdzona' : 'Dowód Beta potwierdzony'
                 res.end(
                   JSON.stringify({
@@ -2495,7 +3335,7 @@ async function runTests(): Promise<void> {
                         finish_reason: 'tool_calls',
                       },
                     ],
-                    usage: { prompt_tokens: 50, completion_tokens: 20, total_tokens: 70 },
+                    usage: { prompt_tokens: 50, completion_tokens: 20, total_tokens: budgetTest ? 2000 : 70 },
                   }),
                 )
                 return
@@ -2548,13 +3388,14 @@ async function runTests(): Promise<void> {
             const provBody = (await provRes.json()) as { provider: { id: string } }
             const collabProvId = provBody.provider.id
 
+            await checkCollaborationBudget(base, authHeaders, collabProvId, stores)
             const startCollabRes = await fetch(`${base}/api/collaborations`, {
               method: 'POST',
               headers: authHeaders,
               body: JSON.stringify({
                 title: 'Alpha + Beta Shared Audit',
                 problemPrompt: 'Wymień ustalenia w pamięci współdzielonej i przygotuj wspólną syntezę.',
-                maxRounds: 1,
+                maxRounds: 3,
                 maxTokenBudget: 20000,
                 allowedToolGroups: ['memory', 'environment'],
                 agentAlpha: {
@@ -2585,7 +3426,7 @@ async function runTests(): Promise<void> {
               sessionId: string
               status: string
               sharedSynthesis: string | null
-              turns: Array<{ speaker: string; kind: string; tool?: string }>
+              turns: Array<{ speaker: string; kind: string; tool?: string; tokens?: number }>
             }
             let finishedCollab: FinishedCollabSession | null = null
 
@@ -2607,6 +3448,11 @@ async function runTests(): Promise<void> {
             assert.ok(finishedCollab.sharedSynthesis?.includes('WSPÓLNA_SYNTEZA_OK'))
             assert.ok(finishedCollab.turns.some((t) => t.speaker === 'alpha' && t.kind === 'tool_call' && t.tool === 'memory_set'))
             assert.ok(finishedCollab.turns.some((t) => t.speaker === 'beta' && t.kind === 'tool_call' && t.tool === 'memory_set'))
+
+            assert.deepEqual(finishedCollab.turns.filter(t => t.kind === 'tool_call').map(t => t.tokens), [70, 70])
+            const logRes = await fetch(`${base}/api/interaction-logs?collaborationId=${finishedCollab.id}`, { headers: authHeaders })
+            const log = await logRes.json() as { entries: Array<{ kind: string; round: number; toAgent: string }> }
+            assert.equal(log.entries.find(e => e.kind === 'memory_share' && e.toAgent === 'operator')?.round, 1)
 
             // Verify shared synthesis was persisted in MemoryStore
             const persistedSynth = await stores.memory.get(`collab/${finishedCollab.id}/synthesis`)
@@ -2866,6 +3712,7 @@ async function runTests(): Promise<void> {
               force: true,
             },
           )
+          assert.ok(tamperCreated.created)
           const tamperSnapId = tamperCreated.snapshot.id
           const checkpointFile = join(stores.config.snapshotsDir, 'checkpoints', `${tamperSnapId}.json`)
           const rawCheckpoint = JSON.parse(await readFile(checkpointFile, 'utf8')) as {
@@ -4865,6 +5712,18 @@ async function runTests(): Promise<void> {
         const memAfterMcp = await stores.memory.get('audit/sub-agent-latest')
         assert.ok(memAfterMcp?.value.includes('Wynik sub-agenta (mcp-tool):'))
         assert.ok(memAfterMcp?.value.includes('OK_SUB_AGENT_PARITY_SUCCESS'))
+
+        const failing = await stores.workflows.save({
+          name: 'Failed tool call',
+          steps: [{ id: 'missing', title: 'Missing tool', kind: 'mcp_tool', toolName: 'missing_test_tool' }],
+        })
+        const failureRes = await fetch(`${base}/api/tools/invoke`, {
+          method: 'POST', headers,
+          body: JSON.stringify({ tool: 'workflow_run', args: { id: failing.id }, bypassApprovalGate: true }),
+        })
+        const failure = await failureRes.json() as { isError: boolean; output: string }
+        assert.equal(failure.isError, true)
+        assert.equal(JSON.parse(failure.output).status, 'failed')
       } finally {
         await stopBackground()
         s13Srv.closeAllConnections?.()
@@ -5738,6 +6597,27 @@ async function runTests(): Promise<void> {
         assert.ok(cmParsed.result.foundCount >= 1)
         assert.ok(cmParsed.logs.some((l) => l.includes('chaining memory tools')))
 
+        const limited = await callMcpRpc('/mcp?profile=gateway&session=gw_s17_cm', sessionToken, 'tools/call', {
+          name: 'code_mode_exec',
+          arguments: {
+            maxCalls: 1,
+            code: `
+              const read = () => mcp.call('memory_get', { key: 'gw/cm/num' });
+              const [first, second] = await Promise.allSettled([read(), read()]);
+              const page = mcp.search('memory', { limit: 1 });
+              return { first: first.status, error: String(second.reason), total: page.total, size: page.matches.length };
+            `,
+          },
+        })
+        const limitedResult = limited.body.result as { content: Array<{ text: string }> }
+        const budget = JSON.parse(limitedResult.content[0].text)
+        assert.equal(budget.callsCount, 1)
+        assert.equal(budget.result.first, 'fulfilled')
+        assert.match(budget.result.error, /CODE_MODE_MAX_CALLS/)
+        assert.equal(budget.result.size, 1)
+        assert.ok(budget.result.total > 1)
+        assert.equal(budget.result.total, cmParsed.result.foundCount)
+
         // Zero-I/O security check: process access must be blocked
         const cmEscape = await callMcpRpc('/mcp?profile=gateway&session=gw_s17_cm', sessionToken, 'tools/call', {
           name: 'code_mode_exec',
@@ -6588,6 +7468,12 @@ async function runTests(): Promise<void> {
     {
       const pruneHome = join(tempRoot, 'prune-governor-env')
       const pruneCfg = testConfig(pruneHome)
+      // These suites create, modify and remove workspace files, including plugin scaffolds.
+      pruneCfg.workspaceDir = join(tempRoot, 'prune-workspace')
+      await mkdir(join(pruneCfg.workspaceDir, 'src', 'server'), { recursive: true })
+      for (const file of ['package.json', 'server.ts', 'src/server/ai-engine.ts']) {
+        await writeFile(join(pruneCfg.workspaceDir, file), await readFile(file))
+      }
       const { createMcpAioApp } = await import('../server.js')
       const { app, stores, stopBackground } = await createMcpAioApp(pruneCfg, { disableScheduler: true })
       const srv = app.listen(0, '127.0.0.1')

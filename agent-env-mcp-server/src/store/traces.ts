@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { appendFile } from 'node:fs/promises'
+import { appendFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { withLock } from '../lib/lock.js'
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 
 export interface TraceEvent {
@@ -93,8 +94,31 @@ function percentile(values: number[], p: number): number {
   return Math.round(sorted[idx] ?? 0)
 }
 
+function parseEvents(raw: string): TraceEvent[] {
+  const events: TraceEvent[] = []
+  for (const line of raw.split('\n')) {
+    if (!line.trim()) continue
+    try {
+      const event = JSON.parse(line) as Partial<TraceEvent> | null
+      if (!event || typeof event.id !== 'string' || typeof event.sessionId !== 'string' ||
+          typeof event.agent !== 'string' || typeof event.ts !== 'string' || !Number.isFinite(Date.parse(event.ts)) ||
+          !['tool', 'custom', 'session-start', 'session-end'].includes(event.kind ?? '') ||
+          (event.status !== 'ok' && event.status !== 'error')) continue
+      if ([event.durationMs, event.tokens, event.outputChars].some(n => n !== undefined && !Number.isFinite(n))) continue
+      if ([event.error, event.tool, event.args].some(value => value !== undefined && typeof value !== 'string')) continue
+      events.push(event as TraceEvent)
+    } catch {
+      // Preserve readable events on either side of a damaged JSONL entry.
+    }
+  }
+  return events
+}
+
 export class TraceStore {
   private readonly filePath: string
+  private pending: string[] = []
+  private knownFile: { ino: number; size: number; mtimeMs: number } | undefined
+  private lineCount = 0
   private writeQueue: Promise<void> = Promise.resolve()
 
   constructor(
@@ -125,40 +149,72 @@ export class TraceStore {
       ...(input.meta !== undefined ? { meta: input.meta } : {}),
     }
 
-    this.writeQueue = this.writeQueue
-      .catch(() => {})
-      .then(async () => {
-        await ensureDir(this.dir)
-        await appendFile(this.filePath, `${JSON.stringify(event)}\n`, 'utf8')
+    // Snapshot mutable metadata before returning the event to the caller.
+    try {
+      this.pending.push(JSON.stringify(event))
+    } catch {
+      // Circular references or BigInt in optional metadata must not break the traced action.
+      event.meta = { serializationFailed: true }
+      this.pending.push(JSON.stringify(event))
+    }
+    if (this.pending.length === 1) {
+      this.writeQueue = this.writeQueue.then(async () => {
+        const batch = this.pending
+        this.pending = []
+        try {
+          await this.persist(batch)
+        } catch {
+          this.knownFile = undefined
+          // A telemetry failure must not make a completed tool call look retryable.
+          console.error(`Nie udało się zapisać zdarzeń w historii MCP (liczba wpisów: ${batch.length}).`)
+        }
       })
-
+    }
     return event
   }
 
+  private async persist(batch: string[]): Promise<void> {
+    await withLock(join(this.dir, '.locks'), 'events', async () => {
+      const file = await stat(this.filePath).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined
+        throw error
+      })
+      let previous: string | undefined
+      let separator = ''
+      if (!file || file.ino !== this.knownFile?.ino ||
+          file.size !== this.knownFile.size || file.mtimeMs !== this.knownFile.mtimeMs) {
+        previous = (await readTextFile(this.filePath)) ?? ''
+        this.lineCount = previous.split('\n').filter(Boolean).length
+        // An interrupted append must not swallow the next complete event.
+        if (previous && !previous.endsWith('\n')) separator = '\n'
+      }
+
+      // Amortize compaction, keeping at most 25% headroom on disk.
+      if (this.lineCount + batch.length > this.retention * 1.25) {
+        const existing = batch.length >= this.retention
+          ? []
+          : parseEvents(previous ?? await readTextFile(this.filePath) ?? '').map(event => JSON.stringify(event))
+        const kept = existing.concat(batch).slice(-this.retention)
+        const content = kept.join('\n') + '\n'
+        await writeFileAtomic(this.filePath, content)
+        this.lineCount = kept.length
+      } else {
+        const content = separator + batch.join('\n') + '\n'
+        await appendFile(this.filePath, content, 'utf8')
+        this.lineCount += batch.length
+      }
+      this.knownFile = await stat(this.filePath)
+    })
+  }
+
   async waitForPending(): Promise<void> {
-    await this.writeQueue.catch(() => {})
+    await this.writeQueue
   }
 
   private async loadAll(): Promise<TraceEvent[]> {
     await this.waitForPending()
     const raw = await readTextFile(this.filePath)
-    if (!raw) return []
-    const events: TraceEvent[] = []
-    for (const line of raw.split('\n')) {
-      const trimmed = line.trim()
-      if (!trimmed) continue
-      try {
-        events.push(JSON.parse(trimmed) as TraceEvent)
-      } catch {
-        // skip malformed line
-      }
-    }
-    if (events.length > this.retention * 1.25) {
-      const kept = events.slice(-this.retention)
-      await writeFileAtomic(this.filePath, `${kept.map((e) => JSON.stringify(e)).join('\n')}\n`).catch(() => {})
-      return kept
-    }
-    return events
+    return raw ? parseEvents(raw).slice(-this.retention) : []
   }
 
   async read(filter: TraceReadFilter = {}): Promise<TraceEvent[]> {
@@ -169,7 +225,8 @@ export class TraceStore {
       if (filter.status && e.status !== filter.status) return false
       return true
     })
-    const limit = filter.limit ?? 200
+    const limit = Math.trunc(filter.limit ?? 200)
+    if (!Number.isFinite(limit) || limit <= 0) return []
     return filtered.slice(-limit).reverse()
   }
 

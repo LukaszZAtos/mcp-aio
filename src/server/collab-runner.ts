@@ -66,6 +66,8 @@ export class CollaborationRunnerManager {
         })
         this.hub.publish('collab_updated', { collabId: record.id, status: next })
       }
+    }).catch(() => {
+      console.error('Nie udało się zapisać końcowego stanu sesji współpracy.')
     })
 
     return record
@@ -79,6 +81,7 @@ export class CollaborationRunnerManager {
     }
     const updated = await this.collaborations.updateStatus(collabId, 'cancelling')
     this.hub.publish('collab_updated', { collabId, status: updated.status })
+    if (updated.status !== 'cancelling') return updated
     const ctrl = this.controllers.get(collabId)
     if (ctrl) {
       ctrl.abort(new Error('Sesja współpracy zatrzymana przez operatora.'))
@@ -100,6 +103,7 @@ export class CollaborationRunnerManager {
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.approvalWaiters.delete(approvalId)
+        signal.removeEventListener('abort', onAbort)
         resolve({ decision: 'timeout', note: null })
       }, Math.max(2_000, timeoutMs))
 
@@ -246,7 +250,9 @@ export class CollaborationRunnerManager {
           geminiRawContent: turn.geminiRawContent,
         })
 
-        if (turn.text && turn.text.trim()) {
+        const hasText = Boolean(turn.text.trim())
+        const usage = Math.max(1, turn.usageTokens || Math.ceil(turn.text.length / 4))
+        if (hasText || turn.toolCalls.length === 0) {
           finalAgentText = turn.text.trim()
           const isResolved = finalAgentText.includes('[COLLAB_RESOLVED]')
           const cleanDisplay = finalAgentText.replace('[COLLAB_RESOLVED]', '').trim()
@@ -256,7 +262,7 @@ export class CollaborationRunnerManager {
             speakerName: `${agent.name} (${agent.role})`,
             kind: isResolved && turn.toolCalls.length === 0 ? 'synthesis' : 'reasoning',
             content: cleanDisplay,
-            tokens: Math.max(1, turn.usageTokens || Math.ceil(cleanDisplay.length / 4)),
+            tokens: usage,
           })
           const turnIdx = updatedCollab.turns.at(-1)?.index ?? null
           await this.stores.interactionLogs.record({
@@ -269,11 +275,14 @@ export class CollaborationRunnerManager {
             speakerRole: agent.id,
             kind: isResolved && turn.toolCalls.length === 0 ? 'synthesis' : 'reasoning',
             content: cleanDisplay,
-            tokens: Math.max(1, turn.usageTokens || Math.ceil(cleanDisplay.length / 4)),
+            tokens: usage,
             source: 'collab_runner',
           })
           this.hub.publish('collab_updated', { collabId: collab.id, round, speaker: agent.id })
           this.hub.publish('interaction_log_updated', { collaborationId: collab.id })
+          if (updatedCollab.tokensUsed > collab.maxTokenBudget) {
+            throw new Error(`Przekroczono wspólny budżet tokenów sesji (${updatedCollab.tokensUsed}/${collab.maxTokenBudget}).`)
+          }
         }
 
         if (turn.toolCalls.length === 0) {
@@ -281,7 +290,9 @@ export class CollaborationRunnerManager {
         }
 
         const toolResults: NormalizedToolResult[] = []
-        for (const call of turn.toolCalls) {
+        // Charge provider usage once, even when a response contains only tool calls.
+        for (const [index, call] of turn.toolCalls.entries()) {
+          const callTokens = !hasText && index === 0 ? usage : undefined
           if (signal.aborted) break
           const toolName = call.name || 'unknown'
           const rawArgs = { ...call.args }
@@ -295,6 +306,7 @@ export class CollaborationRunnerManager {
             speakerName: agent.name,
             kind: 'tool_call',
             content: `Wywołanie narzędzia ${toolName}`,
+            tokens: callTokens,
             tool: toolName,
             argsSummary: serializedArgs,
           })
@@ -310,10 +322,15 @@ export class CollaborationRunnerManager {
             tool: toolName,
             argsSummary: serializedArgs,
             content: `Wywołanie narzędzia ${toolName}`,
+            tokens: callTokens,
             source: 'collab_runner',
           })
           this.hub.publish('collab_updated', { collabId: collab.id, round, tool: toolName })
 
+          if (updatedCallCollab.tokensUsed >= collab.maxTokenBudget) {
+            throw new Error(`Wyczerpano wspólny budżet tokenów sesji (${updatedCallCollab.tokensUsed}/${collab.maxTokenBudget}).`)
+          }
+          signal.throwIfAborted()
           const t0 = Date.now()
           let mcpRes = await client.callTool({ name: toolName, arguments: rawArgs })
           let textOut = Array.isArray(mcpRes.content)
@@ -363,6 +380,7 @@ export class CollaborationRunnerManager {
             await this.collaborations.updateStatus(collab.id, 'running', { pendingApprovalId: null })
             this.hub.publish('collab_updated', { collabId: collab.id, status: 'running' })
 
+            signal.throwIfAborted()
             if (decision.decision === 'approved') {
               mcpRes = await client.callTool({ name: toolName, arguments: rawArgs })
               textOut = Array.isArray(mcpRes.content)
@@ -406,6 +424,9 @@ export class CollaborationRunnerManager {
           this.hub.publish('collab_updated', { collabId: collab.id, round })
           this.hub.publish('interaction_log_updated', { collaborationId: collab.id })
 
+          if (updatedResCollab.tokensUsed >= collab.maxTokenBudget) {
+            throw new Error(`Wyczerpano wspólny budżet tokenów sesji (${updatedResCollab.tokensUsed}/${collab.maxTokenBudget}).`)
+          }
           sharedTranscript.push(
             `[${agent.name} -> TOOL ${toolName}(${JSON.stringify(rawArgs).slice(0, 160)})]: ${textOut.slice(0, 900)}`,
           )
@@ -468,11 +489,13 @@ export class CollaborationRunnerManager {
 
       const sharedTranscript: string[] = []
       let finalSynthesis = ''
+      let lastRound = 0
 
       for (let round = 1; round <= initial.maxRounds; round += 1) {
         if (controller.signal.aborted) break
         await this.collaborations.updateStatus(collabId, 'running', { currentRound: round })
 
+        lastRound = round
         // Agent Alpha turn
         const alphaOut = await this.runSingleAgentSubTurn({
           collab: initial,
@@ -517,7 +540,7 @@ export class CollaborationRunnerManager {
       await this.stores.interactionLogs.record({
         collaborationId: collabId,
         sessionId: initial.sessionId,
-        round: initial.maxRounds,
+        round: lastRound,
         fromAgent: `${initial.agentAlpha.name} & ${initial.agentBeta.name}`,
         toAgent: 'operator',
         speakerRole: 'system',

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { directFiles, type RestoreJournal } from './restore-journal.js'
 
 export type GraphEntityKind =
   | 'memory'
@@ -89,6 +90,17 @@ export function cosineSimilarity(a: number[], b: number[]): number {
   return denom === 0 ? 0 : dot / denom
 }
 
+function validateEdges(edges: unknown): asserts edges is KnowledgeEdge[] {
+  if (!Array.isArray(edges) || !edges.every(edge =>
+    typeof edge?.id === 'string' && typeof edge.fromKind === 'string' &&
+    typeof edge.fromId === 'string' && typeof edge.toKind === 'string' &&
+    typeof edge.toId === 'string' && typeof edge.relation === 'string' &&
+    typeof edge.createdAt === 'string'
+  )) {
+    throw new Error('Nieprawidłowe wpisy grafu wiedzy.')
+  }
+}
+
 export class GraphStore {
   private readonly file: string
   private readonly embeddingsFile: string
@@ -109,28 +121,22 @@ export class GraphStore {
 
   private async loadEdges(): Promise<KnowledgeEdge[]> {
     const raw = await readTextFile(this.file)
-    if (!raw) return []
+    if (raw === null) return []
+    let parsed: Partial<GraphFile> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<GraphFile>
-      if (!Array.isArray(parsed.edges)) return []
-      return parsed.edges.filter(
-        (edge): edge is KnowledgeEdge =>
-          typeof edge?.id === 'string' &&
-          typeof edge?.fromKind === 'string' &&
-          typeof edge?.fromId === 'string' &&
-          typeof edge?.toKind === 'string' &&
-          typeof edge?.toId === 'string' &&
-          typeof edge?.relation === 'string',
-      )
+      parsed = JSON.parse(raw)
     } catch {
-      return []
+      throw new Error('Nieprawidłowy JSON w pliku grafu wiedzy.')
     }
+    if (parsed?.version !== 1) throw new Error('Nieobsługiwana wersja grafu wiedzy.')
+    validateEdges(parsed.edges)
+    return parsed.edges
   }
 
-  private async saveEdges(edges: KnowledgeEdge[]): Promise<void> {
+  private async saveEdges(edges: KnowledgeEdge[], files = directFiles): Promise<void> {
     await this.init()
     const payload: GraphFile = { version: 1, edges }
-    await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
+    await files.write(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
   async addEdge(input: {
@@ -192,18 +198,10 @@ export class GraphStore {
     })
   }
 
-  async replaceAllEdges(edges: KnowledgeEdge[]): Promise<void> {
+  async replaceAllEdges(edges: KnowledgeEdge[], journal?: RestoreJournal): Promise<void> {
     await withLock(this.lockDir, 'graph-edges', async () => {
-      const valid = edges.filter(
-        (edge): edge is KnowledgeEdge =>
-          typeof edge?.id === 'string' &&
-          typeof edge?.fromKind === 'string' &&
-          typeof edge?.fromId === 'string' &&
-          typeof edge?.toKind === 'string' &&
-          typeof edge?.toId === 'string' &&
-          typeof edge?.relation === 'string',
-      )
-      await this.saveEdges(valid)
+      validateEdges(edges)
+      await this.saveEdges(edges, journal?.filesFor(this.lockDir, 'graph-edges'))
     })
   }
 
