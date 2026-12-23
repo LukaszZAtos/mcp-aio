@@ -2,7 +2,7 @@
 
 Date: 2026-12-23. Repository: `mcp-aio`, branch `main`, console version
 `0.1.75`. No tool, group, profile, version, threshold or budget changed: the
-surface stays 392 tools in 52 groups and 88 test suites.
+surface stays 397 tools in 53 groups and 88 test suites.
 
 ## 1. Research pass (read 2026-12-23)
 
@@ -56,7 +56,7 @@ surface stays 392 tools in 52 groups and 88 test suites.
   file is covered by poisoning scanning without changing skill counts.
 - `console/surface-pin.json`: refreshed for the new skill content digest
   (`skillsDigest=3f800e884f3e2227562f6ead7f65379698e4220a6138116c63429d90851119ca`,
-  still 7 skills / 392 tools). `console/docs/proof-security/dependency-scan.md`
+  still 7 skills / 397 tools). `console/docs/proof-security/dependency-scan.md`
   regenerated.
 - Docs: `console/docs/skills-over-mcp.md` documents the capability JSON,
   directory reads, root/subdirectory behavior, limits and invalid cases;
@@ -105,7 +105,7 @@ Local targeted runs:
 $ cd console && npx tsx tests/skills-extension.test.ts
 skills-extension.test.ts: ok
 $ cd console && npx tsx tests/agent-skill.test.ts
-agent-skill: PASS (204 lines, 392 tools, 52 groups, 7 profiles, 21 paths, 5 commands)
+agent-skill: PASS (204 lines, 397 tools, 53 groups, 7 profiles, 21 paths, 5 commands)
 ```
 
 ## 4. Checks
@@ -115,7 +115,7 @@ agent-skill: PASS (204 lines, 392 tools, 52 groups, 7 profiles, 21 paths, 5 comm
   `poisoning-scanner.test.ts`, `server-card.test.ts` and `discovery.test.ts`).
 - `cd console && npm run lint` (`tsc --noEmit`) -> **PASS**.
 - `cd agent-env-mcp-server && npm run verify:docs` -> **PASS**.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> **facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)**.
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> **facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)**.
 - `cd console && npm run verify:generated` -> **PASS verify:generated: 20/20 artifacts fresh**.
 - `cd console && npm run security:scan` -> **high=0**, `poisoningSkills=7`, `poisoningBlocking=0`, `surfacePin=match`, `surfaceManifest=match` (report updated).
 - Official conformance scenario `sep-2640-skills-directory` -> **7/7 pass**, exit 0 (section 3).

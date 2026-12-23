@@ -8,7 +8,7 @@ text and stops text reads from silently losing or splitting characters at
 64 KiB and above. It uses one shared redactor in both package copies and one
 shared text-safety helper. Redaction is behaviour only, on by default, with no
 new tool, group, profile, flag, version bump, publish or tag. The surface stays
-392 tools in 52 groups, 20 hosts and 88 suites.
+397 tools in 53 groups, 20 hosts and 88 suites.
 
 ## 1. Shared default-on redactor
 
@@ -235,7 +235,7 @@ total <real> chars` while safe-slicing surrogate pairs.
   - `cd agent-env-mcp-server && npm run verify:docs` → PASS (29 files, links,
     anchors, counts, 88 documented tools for 88 registered, console catalogue).
   - `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repository root →
-    `facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites,
+    `facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites,
     7 client profiles (local checkout)`.
   - `cd console && npm run verify:generated` → `PASS verify:generated: 19/19
     artifacts fresh` (after `npm run security:scan` refreshed its report and

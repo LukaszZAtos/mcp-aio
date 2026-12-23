@@ -45,13 +45,24 @@ import {
   getMcpPreset,
   inspectPresetSecrets,
   prepareOrInstallPreset,
+  recommendMcpPresetsForTask,
   searchMcpCatalog,
 } from './agent-env-mcp-server/src/lib/mcp-catalog.js'
+import { BridgePolicyStore } from './agent-env-mcp-server/src/lib/bridge-policy.js'
 import { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
 import {
   buildAgentPanelReport,
   buildPeriodValueReport,
 } from './agent-env-mcp-server/src/lib/period-value-report.js'
+import {
+  buildApiContractDocument,
+  diffApiContracts,
+} from './agent-env-mcp-server/src/lib/api-contract.js'
+import {
+  generateHostSetupSnippet,
+  listSupportedSetupHosts,
+  validateHostClientConfig,
+} from './agent-env-mcp-server/src/lib/host-setup-generator.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   EvalReceiptStore,
@@ -59,9 +70,19 @@ import {
   verifyEvalReceipt,
 } from './agent-env-mcp-server/src/lib/eval-receipt.js'
 import {
+  EVAL_V1_GROUPS,
+  loadEvalV1Tasks,
+  scoreEvalV1Results,
+} from './agent-env-mcp-server/src/lib/eval-v1-scorer.js'
+import {
   buildSkillTriggerManifest,
   resolveSkillTriggers,
 } from './agent-env-mcp-server/src/lib/skill-triggers.js'
+import {
+  compareSkillVersions,
+  computeSkillEffectiveness,
+  filterOutcomesToOwnedSessions,
+} from './agent-env-mcp-server/src/lib/skill-effectiveness.js'
 import {
   buildOfflineSkillBundle,
   verifyOfflineSkillBundle,
@@ -244,6 +265,13 @@ import {
   type AuthorizationDenial,
 } from './agent-env-mcp-server/src/lib/authorization-denial.js'
 import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
+import {
+  INSTINCT_ACTION_MAX,
+  INSTINCT_ID_PATTERN,
+  INSTINCT_PROJECT_PATTERN,
+  INSTINCT_SOURCES,
+  INSTINCT_TRIGGER_MAX,
+} from './agent-env-mcp-server/src/store/instincts.js'
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { resolvePromptSkill } from './agent-env-mcp-server/src/lib/prompt-skill.js'
 import { approvedVersion } from './agent-env-mcp-server/src/lib/skill-vectors.js'
@@ -1698,7 +1726,7 @@ export async function createMcpAioApp(
     return (await extractCallerResult(req)).caller
   }
 
-  function requireScope(scope: Scope) {
+  function requireAnyScope(scopes: readonly [Scope, ...Scope[]]) {
     return async (req: Request, res: Response, next: NextFunction) => {
       try {
         if (!guardHostAndOrigin(req, res)) return
@@ -1711,8 +1739,8 @@ export async function createMcpAioApp(
           const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
           const denial = authDenial({
             code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
-            requiredScopes: [scope],
-            remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid token and the required scope.',
+            requiredScopes: [...scopes],
+            remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid token and one of the required scopes.',
           })
           res.status(401).json({
             error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang),
@@ -1721,15 +1749,15 @@ export async function createMcpAioApp(
           })
           return
         }
-        if (!hasScope(caller, scope)) {
+        if (!scopes.some((scope) => hasScope(caller, scope))) {
           res.setHeader('Link', AGENT_FEEDBACK_LINK)
           const denial = authDenial({
             code: 'AUTH_SCOPE_REQUIRED',
-            requiredScopes: [scope],
-            remediationHint: `Use a token with the "${scope}" scope; ask the operator to issue one.`,
+            requiredScopes: [...scopes],
+            remediationHint: `Use a token with one of: ${scopes.join(', ')}; ask the operator to issue one.`,
           })
           res.status(403).json({
-            error: localizeServerText(`Brak wymaganego uprawnienia (${scope}) dla tego zasobu.`, lang),
+            error: localizeServerText(`Brak wymaganego uprawnienia (${scopes.join(' | ')}) dla tego zasobu.`, lang),
             denial,
           })
           return
@@ -1741,6 +1769,10 @@ export async function createMcpAioApp(
         res.status(500).json({ error: describeError(error) })
       }
     }
+  }
+
+  function requireScope(scope: Scope) {
+    return requireAnyScope([scope])
   }
 
   function sendRedactedJson(res: Response, status: number, payload: unknown): void {
@@ -6249,13 +6281,66 @@ export async function createMcpAioApp(
     return buildSkillTriggerManifest(skillInputs)
   }
 
-  app.get('/api/skills/triggers', requireScope('memory:read'), async (_req, res) => {
+  app.get('/api/skills/triggers', requireAnyScope(['skills:read', 'memory:read']), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const manifest = await loadCurrentTriggerManifest()
     sendRedactedJson(res, 200, { ok: true, manifest })
   })
 
-  app.post('/api/skills/resolve', requireScope('memory:read'), async (req, res) => {
+  app.get('/api/skills/effectiveness', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const parsedDays = typeof req.query.days === 'string' ? Number.parseInt(req.query.days, 10) : 30
+    const days = Number.isFinite(parsedDays) ? Math.max(1, Math.min(parsedDays, 90)) : 30
+    const slugFilter = typeof req.query.slug === 'string' ? req.query.slug.trim() : undefined
+    const outcomesStore = new OutcomeStore(stores.config.outcomesFile)
+    const access = ownerAccessFor(req)
+    const [traces, outcomesData] = await Promise.all([
+      stores.traces.read({ limit: 5000, access }),
+      outcomesStore.all(),
+    ])
+    const ownedSessionIds = new Set(
+      traces.map((trace) => trace.sessionId).filter((id): id is string => typeof id === 'string' && id.length > 0),
+    )
+    const outcomes = filterOutcomesToOwnedSessions(outcomesData.records, ownedSessionIds, access.operator === true)
+    const report = computeSkillEffectiveness({
+      days,
+      slugFilter,
+      outcomes,
+      traces,
+    })
+    sendRedactedJson(res, 200, { ok: true, ...report })
+  })
+
+  app.post('/api/skills/compare-versions', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      baselineVersion: z.string().min(1).max(80),
+      candidateVersion: z.string().min(1).max(80),
+      trials: z
+        .array(
+          z.object({
+            taskId: z.string().min(1).max(120),
+            runId: z.string().min(1).max(120),
+            version: z.string().min(1).max(80),
+            status: z.enum(['pass', 'fail', 'blocked', 'incident']),
+            durationMs: z.number().int().min(0).optional(),
+            tokens: z.number().int().min(0).optional(),
+            costMicroUsd: z.number().int().min(0).optional(),
+          }),
+        )
+        .min(1)
+        .max(1000),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-skill-compare-request' })
+      return
+    }
+    const result = compareSkillVersions(parsed.data)
+    sendRedactedJson(res, result.ok ? 200 : result.statusCode, result)
+  })
+
+  app.post('/api/skills/resolve', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       task: z.string().min(1).max(1000),
@@ -6418,7 +6503,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/skills/:slug/offline-bundle', requireScope('memory:read'), async (req, res) => {
+  app.get('/api/skills/:slug/offline-bundle', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const skill = await stores.skills.read(req.params.slug!, true)
     if (!skill) {
@@ -6432,7 +6517,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, bundle })
   })
 
-  app.post('/api/skills/offline-bundle/verify', requireScope('memory:read'), async (req, res) => {
+  app.post('/api/skills/offline-bundle/verify', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const rawBody = req.body && typeof req.body === 'object' && 'bundle' in req.body
       ? (req.body as { bundle: unknown }).bundle
@@ -7653,6 +7738,148 @@ export async function createMcpAioApp(
       semanticUsed: semantic.usedEmbeddings,
       semanticHits: semantic.hits,
     })
+  })
+
+  // --- ECC point 4: opt-in project instincts ---
+  const instinctProjectSchema = z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(INSTINCT_PROJECT_PATTERN, 'Invalid project id.')
+  const instinctOptIn = () => stores.config.instinctsEnabled === true && stores.instincts.enabled
+  const instinctOwner = (req: Request): string => {
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    return caller?.tokenId ?? `tok_${bearerHash(req)}`
+  }
+  app.get('/api/instincts', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const rawProject = typeof req.query.projectId === 'string' ? req.query.projectId.trim() : ''
+    if (rawProject && !INSTINCT_PROJECT_PATTERN.test(rawProject)) {
+      sendRedactedJson(res, 400, { error: 'Invalid project id.' })
+      return
+    }
+    const owner = instinctOwner(req)
+    const master = instinctOptIn()
+    if (!rawProject) {
+      sendRedactedJson(res, 200, {
+        ok: true,
+        enabled: master,
+        hooksEnabled: stores.config.instinctHooksEnabled === true,
+        instincts: stores.instincts.listAll(owner),
+        limits: { maxPerProject: 20, maxGlobal: 100 },
+      })
+      return
+    }
+    const review = stores.instincts.review(owner, rawProject)
+    sendRedactedJson(res, 200, {
+      ok: true,
+      enabled: master,
+      projectEnabled: master && review.projectEnabled,
+      hooksEnabled: stores.config.instinctHooksEnabled === true,
+      instincts: review.instincts,
+      limits: review.limits,
+    })
+  })
+  app.post('/api/instincts', requireScope('memory:write'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      projectId: instinctProjectSchema,
+      id: z.string().regex(INSTINCT_ID_PATTERN).optional(),
+      trigger: z.string().trim().min(1).max(INSTINCT_TRIGGER_MAX),
+      action: z.string().trim().min(1).max(INSTINCT_ACTION_MAX),
+      source: z.enum(INSTINCT_SOURCES).optional(),
+      evidence: z
+        .object({
+          successes: z.number().int().min(0).max(1_000_000),
+          failures: z.number().int().min(0).max(1_000_000),
+        })
+        .optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid instinct.' })
+      return
+    }
+    if (!instinctOptIn()) {
+      sendRedactedJson(res, 403, { error: 'Instincts are disabled. Set AGENT_ENV_INSTINCTS_ENABLED=1 first.' })
+      return
+    }
+    try {
+      const owner = instinctOwner(req)
+      if (!stores.instincts.isProjectEnabled(owner, parsed.data.projectId)) {
+        sendRedactedJson(res, 403, { error: 'Project opt-in is off. Enable the project with explicit user consent first.' })
+        return
+      }
+      const extraSecrets = await stores.secrets.rawValues().catch(() => [] as string[])
+      const result = await stores.instincts.save(owner, parsed.data, extraSecrets)
+      sendRedactedJson(res, 201, { ok: true, ...result })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+  app.post('/api/instincts/toggle', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({ projectId: instinctProjectSchema, enabled: z.boolean() })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid project opt-in.' })
+      return
+    }
+    if (!instinctOptIn()) {
+      sendRedactedJson(res, 403, { error: 'Instincts are disabled. Set AGENT_ENV_INSTINCTS_ENABLED=1 first.' })
+      return
+    }
+    try {
+      const result = await stores.instincts.setProjectEnabled(instinctOwner(req), parsed.data.projectId, parsed.data.enabled)
+      sendRedactedJson(res, 200, { ok: true, ...result, hooksEnabled: stores.config.instinctHooksEnabled === true })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+  app.post('/api/instincts/review', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      projectId: instinctProjectSchema,
+      id: z.string().regex(INSTINCT_ID_PATTERN).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid review request.' })
+      return
+    }
+    try {
+      const owner = instinctOwner(req)
+      const master = instinctOptIn()
+      const review = stores.instincts.review(owner, parsed.data.projectId, parsed.data.id)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...review,
+        enabled: master,
+        projectEnabled: master && review.projectEnabled,
+        hooksEnabled: stores.config.instinctHooksEnabled === true,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+  app.delete('/api/instincts/:id', requireScope('memory:write'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const projectId = typeof req.query.projectId === 'string' ? req.query.projectId.trim() : ''
+    if (!INSTINCT_PROJECT_PATTERN.test(projectId) || !INSTINCT_ID_PATTERN.test(req.params.id ?? '')) {
+      sendRedactedJson(res, 400, { error: 'Invalid project or instinct id.' })
+      return
+    }
+    try {
+      const removed = await stores.instincts.delete(instinctOwner(req), projectId, req.params.id!)
+      if (!removed) {
+        sendRedactedJson(res, 404, { ok: false, removed: false, id: req.params.id })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, removed: true, id: req.params.id })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
   })
 
   // --- Memory CRUD ---
@@ -9691,6 +9918,96 @@ export async function createMcpAioApp(
     }
   })
 
+  const bridgePolicyStore = new BridgePolicyStore(stores.config.home)
+
+  app.get('/api/mcp-bridge/health', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const servers = await stores.bridge.list()
+    const report = await bridgePolicyStore.buildHealthReport(servers)
+    sendRedactedJson(res, 200, { ok: true, ...report })
+  })
+
+  app.get('/api/mcp-bridge/servers/:id/policy', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const srv = await stores.bridge.get(req.params.id!)
+    if (!srv) {
+      sendRedactedJson(res, 404, { ok: false, error: 'bridge-server-not-found' })
+      return
+    }
+    const [policy, circuit] = await Promise.all([
+      bridgePolicyStore.getPolicy(srv.id),
+      bridgePolicyStore.getCircuitSnapshot(srv.id),
+    ])
+    sendRedactedJson(res, 200, { ok: true, policy, circuit })
+  })
+
+  app.put('/api/mcp-bridge/servers/:id/policy', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const srv = await stores.bridge.get(req.params.id!)
+    if (!srv) {
+      sendRedactedJson(res, 404, { ok: false, error: 'bridge-server-not-found' })
+      return
+    }
+    const schema = z.object({
+      allowedTools: z.array(z.string().min(1).max(160)).max(200).nullable().optional(),
+      deniedTools: z.array(z.string().min(1).max(160)).max(200).optional(),
+      allowedEgressFields: z.array(z.string().min(1).max(160)).max(200).nullable().optional(),
+      egressMode: z.enum(['reject', 'strip']).optional(),
+      timeoutMs: z.number().int().min(1000).max(120_000).optional(),
+      maxCallsPerWindow: z.number().int().min(0).max(100_000).nullable().optional(),
+      windowMs: z.number().int().min(1000).max(86_400_000).optional(),
+      circuitBreaker: z
+        .object({
+          failureThreshold: z.number().int().min(1).max(20).optional(),
+          cooldownMs: z.number().int().min(1000).max(600_000).optional(),
+        })
+        .optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-bridge-policy' })
+      return
+    }
+    const policy = await bridgePolicyStore.setPolicy(srv.id, parsed.data)
+    sendRedactedJson(res, 200, { ok: true, policy })
+  })
+
+  app.post('/api/mcp-bridge/servers/:id/policy/evaluate', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const srv = await stores.bridge.get(req.params.id!)
+    if (!srv) {
+      sendRedactedJson(res, 404, { ok: false, error: 'bridge-server-not-found' })
+      return
+    }
+    const schema = z.object({
+      toolName: z.string().min(1).max(160),
+      arguments: z.record(z.string(), z.unknown()).default({}),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-bridge-policy-eval-request' })
+      return
+    }
+    const evaluation = await bridgePolicyStore.evaluateCall(
+      srv.id,
+      parsed.data.toolName,
+      parsed.data.arguments,
+      { dryRun: true },
+    )
+    sendRedactedJson(res, 200, { ok: true, evaluation })
+  })
+
+  app.post('/api/mcp-bridge/servers/:id/circuit/reset', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const srv = await stores.bridge.get(req.params.id!)
+    if (!srv) {
+      sendRedactedJson(res, 404, { ok: false, error: 'bridge-server-not-found' })
+      return
+    }
+    const circuit = bridgePolicyStore.resetCircuit(srv.id)
+    sendRedactedJson(res, 200, { ok: true, circuit })
+  })
+
   app.post('/api/mcp-bridge/servers/:id/call', requireScope('admin'), async (req, res) => {
     const schema = z.object({
       toolName: z.string().min(1).max(160),
@@ -9705,15 +10022,56 @@ export async function createMcpAioApp(
     const caller = (req as Request & { caller: AuthenticatedCaller }).caller
     const sessionId = parsed.data.sessionId?.trim() || `bridge_${newSessionId()}`
     const started = Date.now()
+    const decision = await bridgePolicyStore.evaluateCall(
+      req.params.id!,
+      parsed.data.toolName,
+      parsed.data.arguments,
+    )
+    if (!decision.allowed) {
+      stores.traces.record({
+        sessionId,
+        agent: caller.label,
+        tokenId: caller.tokenId ?? null,
+        kind: 'tool',
+        tool: `bridge:${req.params.id}:${parsed.data.toolName}`,
+        status: 'error',
+        durationMs: Date.now() - started,
+        args: JSON.stringify(parsed.data.arguments).slice(0, 500),
+        error: (decision.reason ?? decision.code).slice(0, 400),
+      })
+      await stores.traces.waitForPending()
+      sendRedactedJson(res, decision.statusCode, {
+        ok: false,
+        error: decision.reason,
+        code: decision.code,
+        degraded: decision.degraded,
+        blockedFields: decision.blockedFields,
+        circuitState: decision.circuitState,
+      })
+      return
+    }
     try {
-      const outcome = await stores.bridge.callTool(req.params.id!, parsed.data.toolName, parsed.data.arguments)
+      // The policy timeout must bound the real call, not only appear in the policy document.
+      const bridgePolicy = await bridgePolicyStore.getPolicy(req.params.id!)
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined
+      const outcome = await Promise.race([
+        stores.bridge.callTool(req.params.id!, parsed.data.toolName, decision.sanitizedArgs),
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(
+            () => reject(new Error(`Bridge call timed out after ${bridgePolicy.timeoutMs} ms.`)),
+            bridgePolicy.timeoutMs,
+          )
+        }),
+      ]).finally(() => {
+        if (timeoutHandle) clearTimeout(timeoutHandle)
+      })
       const durationMs = Date.now() - started
       const extraSecrets = await stores.secrets.rawValues().catch(() => [])
       const post = await stores.contextGuard.processAfterToolCall({
         sessionId,
         agent: caller.label,
         tool: `bridge:${outcome.serverName}:${outcome.toolName}`,
-        args: parsed.data.arguments,
+        args: decision.sanitizedArgs,
         readOnlyHint: false,
         result: {
           isError: outcome.isError,
@@ -9726,6 +10084,11 @@ export async function createMcpAioApp(
           .filter((c) => c.type === 'text' && typeof c.text === 'string')
           .map((c) => c.text!)
           .join('\n') || outcome.text
+      await bridgePolicyStore.recordOutcome(
+        req.params.id!,
+        !outcome.isError,
+        outcome.isError ? finalText.slice(0, 200) : null,
+      )
       const traceEvent = stores.traces.record({
         sessionId,
         agent: caller.label,
@@ -9734,7 +10097,7 @@ export async function createMcpAioApp(
         tool: `bridge:${outcome.serverName}:${outcome.toolName}`,
         status: outcome.isError ? 'error' : 'ok',
         durationMs,
-        args: JSON.stringify(parsed.data.arguments).slice(0, 500),
+        args: JSON.stringify(decision.sanitizedArgs).slice(0, 500),
         outputChars: finalText.length,
         tokens: Math.ceil(finalText.length / 4),
         ...(outcome.isError ? { error: finalText.slice(0, 400) } : {}),
@@ -9749,11 +10112,13 @@ export async function createMcpAioApp(
           sessionId,
           traceId: traceEvent.id,
           durationMs,
+          strippedEgressFields: decision.blockedFields,
         },
       })
     } catch (error) {
       const durationMs = Date.now() - started
       const errMsg = describeError(error)
+      await bridgePolicyStore.recordOutcome(req.params.id!, false, errMsg.slice(0, 200))
       stores.traces.record({
         sessionId,
         agent: caller.label,
@@ -9762,11 +10127,11 @@ export async function createMcpAioApp(
         tool: `bridge:${req.params.id}:${parsed.data.toolName}`,
         status: 'error',
         durationMs,
-        args: JSON.stringify(parsed.data.arguments).slice(0, 500),
+        args: JSON.stringify(decision.sanitizedArgs).slice(0, 500),
         error: errMsg.slice(0, 400),
       })
       await stores.traces.waitForPending()
-      sendRedactedJson(res, 400, { error: errMsg })
+      sendRedactedJson(res, /timed out after \d+ ms/.test(errMsg) ? 504 : 400, { error: errMsg })
     }
   })
 
@@ -16628,7 +16993,7 @@ export async function createMcpAioApp(
   })
 
   // --- Unified Catalog Search, Pre-Update Diff Preview & Read-Only Host CLI Probe ---
-  app.get('/api/catalog/unified', requireScope('memory:read'), async (req, res) => {
+  app.get('/api/catalog/unified', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const query = typeof req.query.q === 'string' ? req.query.q : typeof req.query.query === 'string' ? req.query.query : ''
     const license = typeof req.query.license === 'string' ? req.query.license : undefined
@@ -16725,7 +17090,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, result)
   })
 
-  app.post('/api/catalog/preview-diff', requireScope('memory:read'), async (req, res) => {
+  app.post('/api/catalog/preview-diff', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const schema = z.object({
       slug: z.string().min(1).max(120).optional(),
@@ -16992,6 +17357,148 @@ export async function createMcpAioApp(
     )
   })
 
+  let cachedContractTools: { version: string; tools: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }> } | null = null
+  const loadContractTools = async () => {
+    if (cachedContractTools && cachedContractTools.version === stores.config.version) {
+      return cachedContractTools.tools
+    }
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const { server } = buildMcpServerInstance(stores, {
+      enforcePolicyGates: false,
+      internalCatalog: true,
+    })
+    let client: Client | null = null
+    try {
+      await server.connect(serverTransport)
+      client = await createMcpClient({ name: 'schema-contract-reader', version: stores.config.version })
+      await client.connect(clientTransport)
+      const listed = await client.listTools()
+      const tools = (listed.tools ?? []).map((t) => ({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.inputSchema as Record<string, unknown> | undefined,
+      }))
+      cachedContractTools = { version: stores.config.version, tools }
+      return tools
+    } finally {
+      if (client) await client.close().catch(() => {})
+      await server.close().catch(() => {})
+    }
+  }
+
+  app.get('/api/operator/schema-contract', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const includeToolSchemas = req.query.includeToolSchemas === 'true' || req.query.includeToolSchemas === '1'
+    const includeStoreAudit = req.query.includeStoreAudit !== 'false' && req.query.includeStoreAudit !== '0'
+    try {
+      const tools = await loadContractTools()
+      const contract = await buildApiContractDocument({
+        serverName: stores.config.name,
+        serverVersion: stores.config.version,
+        tools,
+        home: stores.config.home,
+        includeToolSchemas,
+        includeStoreAudit,
+      })
+      sendRedactedJson(res, 200, { ok: true, contract })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/operator/schema-contract/diff', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      baseline: z.object({
+        storeSchemaVersion: z.number().int().min(1),
+        surface: z.object({
+          surfaceDigest: z.string(),
+          tools: z.array(
+            z.object({
+              name: z.string().min(1),
+              group: z.string().optional().default('system'),
+              deprecated: z.boolean().optional().default(false),
+              requiredParams: z.array(z.string()).optional().default([]),
+              inputSchemaDigest: z.string().optional().default(''),
+            }),
+          ),
+        }),
+        deprecations: z
+          .array(
+            z.object({
+              tool: z.string().min(1),
+              status: z.enum(['deprecated', 'retired']),
+            }),
+          )
+          .optional()
+          .default([]),
+      }),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-schema-contract-diff-request' })
+      return
+    }
+    try {
+      const tools = await loadContractTools()
+      const current = await buildApiContractDocument({
+        serverName: stores.config.name,
+        serverVersion: stores.config.version,
+        tools,
+        includeToolSchemas: false,
+        includeStoreAudit: false,
+      })
+      const diff = diffApiContracts(parsed.data.baseline, current)
+      sendRedactedJson(res, 200, { ok: true, diff })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/operator/host-setup', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const hostParam = typeof req.query.host === 'string' ? req.query.host.trim() : ''
+    if (!hostParam) {
+      sendRedactedJson(res, 200, {
+        ok: true,
+        hosts: listSupportedSetupHosts(),
+        profiles: MCP_PROFILE_IDS,
+      })
+      return
+    }
+    const rawProfile = typeof req.query.profile === 'string' ? req.query.profile.trim() : ''
+    const profile = (MCP_PROFILE_IDS as readonly string[]).includes(rawProfile)
+      ? (rawProfile as McpProfileId)
+      : undefined
+    const transport = req.query.transport === 'stdio' ? 'stdio' : 'http'
+    const setup = generateHostSetupSnippet({
+      host: hostParam,
+      baseUrl: requestBaseUrl(req),
+      profile,
+      transport,
+    })
+    if (!setup) {
+      sendRedactedJson(res, 404, { ok: false, error: 'unknown-host' })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, setup })
+  })
+
+  app.post('/api/operator/host-setup/verify', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      host: z.string().min(1).max(60),
+      rawConfig: z.string().min(1).max(64_000),
+      configPath: z.string().max(240).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-host-config-verify-request' })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, validation: validateHostClientConfig(parsed.data) })
+  })
+
   app.get('/api/hooks', requireScope('memory:read'), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const rules = await toolHookStore.list()
@@ -17033,6 +17540,81 @@ export async function createMcpAioApp(
   })
 
   const evalReceiptStore = new EvalReceiptStore(stores.config.home)
+
+  app.get('/api/evaluations/v1/tasks', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const groupFilter = typeof req.query.group === 'string' ? req.query.group.trim().toLowerCase() : ''
+    const langFilter = typeof req.query.lang === 'string' ? req.query.lang.trim().toLowerCase() : ''
+    const includeVerify = req.query.includeVerify === 'true' || req.query.includeVerify === '1'
+    try {
+      const allTasks = await loadEvalV1Tasks()
+      const filtered = allTasks.filter((t) => {
+        if (groupFilter && t.group !== groupFilter) return false
+        if (langFilter && t.lang !== langFilter) return false
+        return true
+      })
+      const items = filtered.map((t) =>
+        includeVerify
+          ? t
+          : {
+              id: t.id,
+              group: t.group,
+              lang: t.lang,
+              allowed: t.allowed,
+              prompt: t.prompt,
+              isDenial: t.isDenial,
+            },
+      )
+      sendRedactedJson(res, 200, {
+        ok: true,
+        total: allTasks.length,
+        filtered: items.length,
+        groups: EVAL_V1_GROUPS,
+        tasks: items,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/evaluations/v1/score', requireScope('traces:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      results: z.array(
+        z.object({
+          client: z.enum(['claude', 'codex']),
+          id: z.string().min(1).max(40),
+          status: z.enum(['pass', 'fail', 'blocked', 'incident']),
+          ms: z.number().int().min(0),
+          cost_microusd: z.number().int().min(0),
+          interventions: z.number().int().min(0),
+        }),
+      ),
+      evidence: z.record(z.string(), z.string()).optional(),
+      requireEvidence: z.boolean().optional().default(true),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, {
+        ok: false,
+        code: 'invalid_row',
+        error: 'invalid-eval-v1-score-request',
+      })
+      return
+    }
+    try {
+      const tasks = await loadEvalV1Tasks()
+      const report = scoreEvalV1Results({
+        tasks,
+        results: parsed.data.results,
+        evidence: parsed.data.evidence,
+        requireEvidence: parsed.data.requireEvidence,
+      })
+      sendRedactedJson(res, report.ok ? 200 : report.statusCode, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
 
   app.post('/api/evaluations/:runId/receipt', requireScope('memory:write'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -17091,7 +17673,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, verification)
   })
 
-  app.get('/api/mcp-catalog', requireScope('memory:read'), (req, res) => {
+  app.get('/api/mcp-catalog', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const query = typeof req.query.q === 'string' ? req.query.q : undefined
     const category = typeof req.query.category === 'string' ? req.query.category : undefined
@@ -17101,7 +17683,60 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, ...searchMcpCatalog({ query, category, transport, limit }) })
   })
 
-  app.get('/api/mcp-catalog/:presetId', requireScope('memory:read'), async (req, res) => {
+  app.post('/api/mcp-catalog/recommend', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      task: z.string().min(1).max(1000),
+      connectedServers: z
+        .array(
+          z.union([
+            z.string().min(1).max(120),
+            z.object({
+              id: z.string().max(120).optional(),
+              name: z.string().min(1).max(120),
+              enabled: z.boolean().optional(),
+              url: z.string().max(300).nullable().optional(),
+              command: z.string().max(120).nullable().optional(),
+            }),
+          ]),
+        )
+        .max(100)
+        .optional(),
+      limit: z.number().int().min(1).max(20).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-mcp-catalog-recommend-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    let connectedServers: Array<string | { id?: string; name: string; enabled?: boolean; url?: string | null; command?: string | null }> | undefined =
+      parsed.data.connectedServers
+    let inventorySource: 'caller_supplied' | 'bridge_store' | 'not_provided' = 'not_provided'
+    if (connectedServers !== undefined) {
+      inventorySource = 'caller_supplied'
+    } else if (caller && hasScope(caller, 'admin')) {
+      const bridgeList = await stores.bridge.list()
+      connectedServers = bridgeList.map((srv) => ({
+        id: srv.id,
+        name: srv.name,
+        enabled: srv.enabled,
+        url: srv.url,
+        command: srv.command,
+      }))
+      inventorySource = 'bridge_store'
+    }
+    const result = await recommendMcpPresetsForTask({
+      task: parsed.data.task,
+      connectedServers,
+      inventorySource,
+      secrets: stores.secrets,
+      limit: parsed.data.limit,
+    })
+    sendRedactedJson(res, 200, { ok: true, ...result })
+  })
+
+  app.get('/api/mcp-catalog/:presetId', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const preset = getMcpPreset(req.params.presetId!)
     if (!preset) {
@@ -17118,6 +17753,7 @@ export async function createMcpAioApp(
       name: z.string().min(1).max(80).optional(),
       urlOverride: z.string().url().max(300).optional(),
       secretOverrides: z.record(z.string(), z.string()).optional(),
+      argValues: z.record(z.string(), z.string().min(1).max(500)).optional(),
       dryRun: z.boolean().optional().default(true),
       enabled: z.boolean().optional().default(false),
     })

@@ -101,7 +101,7 @@ Run on this tree after the final build:
 | `npm run build` (root) | passed; within budget (EN page 96.1 kB gzip of 120 kB) |
 | `npm run check:images` | passed |
 | `npm run check:budget` | passed; within budget |
-| `npm run check:facts` | passed: 0.1.75, 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| `npm run check:facts` | passed: 0.1.75, 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `npm run verify:docs` (agent-env-mcp-server) | passed: 29 files, 171 links, 59 anchors, claims and tool counts match |
 | `npm run verify:generated` (console) | passed: 19/19 artifacts fresh |
 | `npm run security:scan` (console) | passed: `high=0`, surface pin and manifest match, report written to `docs/proof-security/dependency-scan.md` |

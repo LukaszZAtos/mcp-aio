@@ -1,7 +1,7 @@
 # R110 — untrusted-content boundary and prompt-injection corpus
 
 Date: 2026-12-17. Base: `1ad3977` (R107 on `main`). Version stays `0.1.72`;
-tools stay 378 in 52 groups; no ranking weights, approvals, consents or panel
+tools stay 378 in 53 groups; no ranking weights, approvals, consents or panel
 views were changed.
 
 ## What was implemented
@@ -77,7 +77,7 @@ All run from the repository after the changes:
 | `console`: `npx tsc --noEmit` | PASS |
 | root: `npm run typecheck` | PASS |
 | `agent-env-mcp-server`: `npm run verify:docs` | PASS (29 files, all links/claims/registry/version checks) |
-| root: `MCP_AIO_DIR="$PWD" node scripts/check-facts.mjs` | PASS (0.1.72, 392 tools / 52 groups, 88 suites, 7 profiles) |
+| root: `MCP_AIO_DIR="$PWD" node scripts/check-facts.mjs` | PASS (0.1.72, 397 tools / 53 groups, 88 suites, 7 profiles) |
 | `console`: `npm run i18n:gate` | PASS (99 UI files + server files, 129 allowlisted texts, 1 allowlisted path; two new JSON API error strings allowlisted) |
 | `console`: `npm test` (88 suites chain) | PASS, exit 0 |
 | `console`: `npm run security:scan` | run after the final rebase; fresh `console/docs/proof-security/dependency-scan.md` committed with this change |

@@ -265,6 +265,7 @@ export const es: Copy = {
       { id: 'artifacts', name: 'Artefactos' },
       { id: 'discovery', name: 'Descubrimiento' },
       { id: 'feedback', name: 'Comentarios' },
+      { id: 'instincts', name: 'Instintos de proyecto' },
     ],
   },
   diagrams: {

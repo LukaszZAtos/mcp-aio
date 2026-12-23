@@ -104,7 +104,22 @@ try {
   assert.equal(overPlan?.canResume, false)
   assert.equal(overPlan?.reason, 'cost_budget_exceeded')
 
-  console.log('PASS resumable-run tests (idempotency, restart resume, not_run vs failed, budget guard)')
+  // 7. A skipped required step keeps the run incomplete and can be retried from the resume plan.
+  const skipRun = await reloaded.create({
+    title: 'Skip guard run',
+    steps: [
+      { id: 's1', title: 'Step 1', domain: 'repo' },
+      { id: 's2', title: 'Step 2', domain: 'test' },
+    ],
+  })
+  const skipCp = await reloaded.checkpointStep({ runId: skipRun.runId, stepId: 's1', status: 'skipped' })
+  assert.notEqual(skipCp?.run.status, 'completed')
+  const skipPlan = await reloaded.getResumePlan(skipRun.runId)
+  assert.equal(skipPlan?.canResume, true)
+  assert.equal(skipPlan?.nextStep?.id, 's1')
+  assert.equal(skipPlan?.reason, 'resume_at_skipped')
+
+  console.log('PASS resumable-run tests (idempotency, restart resume, not_run vs failed, budget guard, skipped retry)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }

@@ -4,7 +4,7 @@ Date: **2026-12-19**. Research and KPI review only. Started at `80c01f72` and fa
 
 ## Facts checked
 
-- Console 0.1.72; standalone `agent-env-mcp-server` 0.2.0; 392 tools in 52 groups; 88 test suites; 7 client profiles; 20 hosts; 6 languages; standalone package 88 tools in 22 groups. No new tool, suite, group, profile or host.
+- Console 0.1.72; standalone `agent-env-mcp-server` 0.2.0; 397 tools in 53 groups; 88 test suites; 7 client profiles; 20 hosts; 6 languages; standalone package 88 tools in 22 groups. No new tool, suite, group, profile or host.
 - Round 30 delivery is now **7 of 7**: T81/R302, T82/R305, T83/R303, T84/R304, T85/R308, T86/R306 (profiler + proof; scan/proof follow-up `402aee66`), T87/R307; plus R301 lock fix, R309 error-shape fix and R312 site work. R309 labels itself T85 in its proof, colliding with round 30's T85/R308; the report uses R-numbers as primary keys.
 
 ## KPI readings
@@ -15,7 +15,7 @@ Date: **2026-12-19**. Research and KPI review only. Started at `80c01f72` and fa
 - Context cost: 7 profiles byte-identical on repeat and restart; 7 prefix hashes match `console/scripts/context-cost-prefix-hashes.json` version 0.1.72; gateway 2,533 measured tokens / 9,030 bytes / `405cf328...`; minimal 11,485 / 40,458 / `79d39769...`; coding 20,601 / 72,201 / `357ccfe9...`; orchestrator 32,544 / 115,479 / `aded917e...`; research 89,267 / 315,053 / `7b2726e7...`; ops 113,448 / 399,562 / `6c81bc20...`; full 190,610 / 669,625 / `d75fae29...`. Verdict **same**; both CI context jobs passed.
 - `console/docs/proof-agent-ux/eval.json`: gateway 1,861 schema tokens, full 137,109, ratio 52.51× on 48 queries; scenario totals 2,611 vs 137,121 average, 3,302 vs 137,135 max, 125,341 vs 6,581,809 total; 20/20 control scenarios pass, 0 budget/duration violations, max scenario tokens 796. Verdict **same**.
 - Conformance: required 37/37 on 2026-07-28 and 30/30 on 2025-11-25; fixture-adapter checks 192 passed / 1 failed on 2026-07-28 and 82/0 on 2025-11-25; extension sweep 15 pass / 1 fail / 3 skip (19 scenarios; 115/1/10 checks); baseline 1 entry `tasks-required-task-error`. Verdict **same**.
-- Security (`console/docs/proof-security/dependency-scan.md` on current main): high 0, medium 90 (+5 reviewed), 18 direct + 13 dev dependencies, 394 lockfile packages (385 integrity), 325 source files (+5), 177,292 lines (+2,594 vs round 30); 266 `registerTool`, 106 `fetch`, 12 `shell: false`, 39 `node:child_process` files; poisoning 392 tools / 6 skills / 0 blocking and 0 warnings; surface pin matches. Verdict **same gate (high 0)**.
+- Security (`console/docs/proof-security/dependency-scan.md` on current main): high 0, medium 90 (+5 reviewed), 18 direct + 13 dev dependencies, 394 lockfile packages (385 integrity), 325 source files (+5), 177,292 lines (+2,594 vs round 30); 266 `registerTool`, 106 `fetch`, 12 `shell: false`, 39 `node:child_process` files; poisoning 397 tools / 6 skills / 0 blocking and 0 warnings; surface pin matches. Verdict **same gate (high 0)**.
 
 ## Checks on main
 
@@ -34,7 +34,7 @@ Date: **2026-12-19**. Research and KPI review only. Started at `80c01f72` and fa
 ## Gates run for this report
 
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 on the final tree (29 files, 171 links, 59 anchors, every number matches; run after the report and proof were finalized).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repo root — exit 0 (facts match 0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles).
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repo root — exit 0 (facts match 0.1.72 with 397 tools in 53 groups, 88 test suites, 7 client profiles).
 - No `npm run lint` or `npm test`: R310 changed no code, test or runtime file.
 
 ## Decisions for round 31

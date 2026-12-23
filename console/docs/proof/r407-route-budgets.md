@@ -161,7 +161,7 @@ Run from `console/` unless noted, on the final rebased tree.
 | `npm run build` | PASS (exit 0) — Vite client plus `build:server` |
 | `npm run i18n:gate` | PASS (exit 0) — 115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths |
 | `npm run verify:docs` (from `agent-env-mcp-server/`) | PASS (exit 0) — every link resolves, every anchor exists, every number matches the registry |
-| `npm run check:facts` | PASS (exit 0) — `0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles` |
+| `npm run check:facts` | PASS (exit 0) — `0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles` |
 | `npm run verify:generated` | PASS (exit 0) — `11/11 artifacts fresh` |
 | `npm run security:scan` | PASS (exit 0) — `high=0 medium=113 files=382 packages=394`, report regenerated for the added generated locale files |
 | `node scripts/chunk-report.mjs --check-budget` | PASS (exit 0) — `52/52 pass`, default route 129,342 B under 333,587 B |

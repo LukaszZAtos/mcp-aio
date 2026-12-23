@@ -1,4 +1,5 @@
 import { isCheckedSearch } from './lib/search-learning.js'
+import { BridgePolicyStore, runWithBridgePolicy } from './lib/bridge-policy.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -236,6 +237,8 @@ import { PlanningNotebookStore } from './store/planning-notebook.js'
 import { FeedbackStore } from './store/feedback.js'
 import { PromptHistoryStore } from './store/prompt-history.js'
 import { ContextOptimizerStore } from './store/context-optimizer.js'
+import { InstinctStore } from './store/instincts.js'
+import { registerInstinctTools } from './tools/instincts.js'
 
 /** Homes whose quarantine report already reached the log in this process. */
 const loggedQuarantineHomes = new Set<string>()
@@ -255,6 +258,8 @@ export interface UnifiedStores {
   /** R225: short redacted prompt history and learned context relevance weights. */
   promptHistory: PromptHistoryStore
   contextOptimizer: ContextOptimizerStore
+  /** ECC point 4: opt-in project instincts, bounded and owner-scoped. */
+  instincts: InstinctStore
   /** R89: durable lightweight event log for the Events extension. */
   events: EventStore
   /** R94: opt-in webhook subscriptions and delivery for the Events extension. */
@@ -1000,6 +1005,9 @@ export async function createUnifiedStores(
     maxBytes: cfg.promptHistoryMaxBytes,
   })
   const contextOptimizer = new ContextOptimizerStore(cfg.contextOptimizerFile)
+  const instincts = new InstinctStore(cfg.instinctsFile, {
+    enabled: cfg.instinctsEnabled === true,
+  })
   const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention, {
     maxEntries: cfg.traceCacheMaxEntries,
     maxBytes: cfg.traceCacheMaxBytes,
@@ -1161,6 +1169,7 @@ export async function createUnifiedStores(
     feedback.init(),
     promptHistory.init(),
     contextOptimizer.init(),
+    instincts.init(),
     tokens.init(),
     appStore.init(),
     agentControl.init(),
@@ -1240,6 +1249,7 @@ export async function createUnifiedStores(
     feedback,
     promptHistory,
     contextOptimizer,
+    instincts,
     events,
     webhooks,
     tokens,
@@ -3327,6 +3337,13 @@ export function buildMcpServerInstance(
       }
     },
   })
+  registerInstinctTools(server, {
+    config: stores.config,
+    store: stores.instincts,
+    context,
+    secrets: stores.secrets,
+    ownerId: () => context.ownerId ?? null,
+  })
   registerSkillTools(server, stores.skills, stores.config, context, stores.skillGate)
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
     getUpstreamTools,
@@ -3576,6 +3593,8 @@ export function buildMcpServerInstance(
       coordinationHub: stores.coordinationHub,
       secrets: stores.secrets,
       outcomes: outcomeStore,
+      instincts: stores.instincts,
+      ownerId: () => context.ownerId ?? null,
     },
     context,
   )
@@ -3584,6 +3603,7 @@ export function buildMcpServerInstance(
     secrets: stores.secrets,
     clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
   })
+  const bridgePolicyStore = new BridgePolicyStore(stores.config.home)
   registerBridgeTools(server, stores.bridge, async (serverId, toolName, args) => {
     const target = upstreamInvocation.getStore()
     if (!target || target.serverId !== serverId || target.originalName !== toolName) {
@@ -3593,6 +3613,8 @@ export function buildMcpServerInstance(
   }, {
     auditFile: join(stores.config.home, 'audit', 'bridge-audit.json'),
     auditPathLabel: 'audit/bridge-audit.json',
+    guardCall: (serverId, toolName, args, run) =>
+      runWithBridgePolicy(bridgePolicyStore, { serverId, toolName, args }, run),
   })
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined
   const mountedBridgeNames = new Set<string>(handlerRegistry.keys())
@@ -3632,7 +3654,11 @@ export function buildMcpServerInstance(
               rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
                 ? (rawArgs as Record<string, unknown>)
                 : {}
-            const outcome = await stores.bridge.callTool(srv.id, bt.name, safeArgs)
+            const outcome = await runWithBridgePolicy(
+              bridgePolicyStore,
+              { serverId: srv.id, toolName: bt.name, args: safeArgs },
+              (sanitizedArgs) => stores.bridge.callTool(srv.id, bt.name, sanitizedArgs),
+            )
             return {
               isError: outcome.isError,
               content: [

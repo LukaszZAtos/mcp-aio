@@ -1,7 +1,7 @@
 # Code-intelligence example lines and security scan report freshness — proof
 
 Date: 2026-12-23. Repository: `mcp-aio`, branch `main`, based on `1c4ac3da` (rebased onto current `origin/main`).
-Version stays `0.1.75`; tools stay 392 in 52 groups, 88 suites stay 88, no
+Version stays `0.1.75`; tools stay 392 in 53 groups, 88 suites stay 88, no
 profile, dependency or tool-surface change.
 
 ## 1. Task (roadmap P0 · 24–26 XII)
@@ -47,7 +47,7 @@ leaves a clean tree.
   tree leaves no diff.
 - `node scripts/build-id.mjs --write` — refreshed `src/build-id.ts` after the
   rebase; `npx tsx scripts/verify-generated.mts` — 21/21 fresh.
-- `bun run check:facts` from repo root — 0.1.75 with 392 tools in 52 groups,
+- `bun run check:facts` from repo root — 0.1.75 with 397 tools in 53 groups,
   20 hosts, 88 suites, 7 profiles.
 - Full `cd console && npm test` — recorded in the follow-up log after commit.
 

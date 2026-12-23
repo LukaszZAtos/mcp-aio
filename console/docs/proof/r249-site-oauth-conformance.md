@@ -1,7 +1,7 @@
 # R249 site: R245 OAuth conformance block
 
 Date: 2026-12-19. Base: `main` at 49041fb2 (R245 / T33). Version stays
-0.1.72: 392 tools in 52 groups, 88 suites, 7 profiles, 20 hosts, 6 languages.
+0.1.72: 397 tools in 53 groups, 88 suites, 7 profiles, 20 hosts, 6 languages.
 R249 adds no tool, version, threshold, ranking, limit, publish, tag or
 force-push change, and does not touch OAuth code or defaults.
 
@@ -87,8 +87,8 @@ Local checks on 2026-12-19 before commit:
   `site-context-optimizer-data` all exit 0; `npx tsx
   scripts/i18n-hardcoded-gate.mts` exit 0 (108 UI files plus server files,
   98 allowlisted texts, 4 allowlisted paths).
-- root: `npm run typecheck` exit 0; `npm run check:facts` exit 0 (0.1.72, 392
-  tools in 52 groups, 88 suites, 7 profiles, github main); `npm run build` exit
+- root: `npm run typecheck` exit 0; `npm run check:facts` exit 0 (0.1.72, 397
+  tools in 53 groups, 88 suites, 7 profiles, github main); `npm run build` exit
   0 and within budget. Main JS 99.4 kB gzip of 100 kB; EN page 111.7 kB gzip of
   120 kB; locale pages DE 125.7, ES 125.5, FR 125.8, UK 128.1, PL 126.1 kB
   gzip of 155 kB; entry asset `index-DigSA2Wh.js`; Control asset
@@ -119,5 +119,5 @@ Live checks after the deployment:
   R249 card title, 11 `[data-oauth-point]` checklist rows, chart areas
   `rfc9207:4`, `rfc8707:5`, `cimd:2`, positive 11 and negative 11 split rows,
   `11/11` coverage, RFC 9207 / RFC 8707 / CIMD / DCR / MCP 2026-07-28 / R245
-  terms, no-bug note present; 392 tools present and 381 absent; no Polish-only
+  terms, no-bug note present; 397 tools present and 381 absent; no Polish-only
   diacritics outside PL.

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T10:30:12.476Z",
+  "generatedAt": "2026-12-23T21:15:05.051Z",
   "tokenizer": "gpt-tokenizer r50k_base@4.1.2 (measured by the server trace; r50k_base is the lazy lightweight BPE route, not o200k_base)",
   "traceNote": "Calls, duplicate calls, status, duration and every token number come from the server trace (/api/traces?sessionId=...). tools/list results are measured into custom `tools/list` trace events; tools/call events measure arguments and response content with tokensMeasured=true. No token number in this report is estimated by ceil(chars/4) or counted in a separate script.",
   "comparisonToR14": "R14 used gpt-tokenizer o200k_base in this script on raw JSON-RPC/HTTP request and response bodies. R15 reads the server trace: the tokenizer is r50k_base (lighter, lazy-loaded for the memory budget), input adds the measured tools/list schema tokens from the trace to the measured tools/call arguments (not the full JSON-RPC envelope), and output is the measured response content text (not the HTTP envelope and headers). These three differences explain the change in every number.",
@@ -17,7 +17,7 @@
       "tokenizer": "gpt-tokenizer",
       "tokenizerEncoding": "r50k_base",
       "tokenizerVersion": "4.1.2",
-      "sessionId": "r15-schema-gateway-1798021770908"
+      "sessionId": "r15-schema-gateway-1798060494378"
     },
     "minimal": {
       "tools": 22,
@@ -26,16 +26,16 @@
       "tokenizer": "gpt-tokenizer",
       "tokenizerEncoding": "r50k_base",
       "tokenizerVersion": "4.1.2",
-      "sessionId": "r15-schema-minimal-1798021770908"
+      "sessionId": "r15-schema-minimal-1798060494378"
     },
     "coding": {
       "tools": 40,
-      "tokens": 21066,
+      "tokens": 21162,
       "tokensMeasured": true,
       "tokenizer": "gpt-tokenizer",
       "tokenizerEncoding": "r50k_base",
       "tokenizerVersion": "4.1.2",
-      "sessionId": "r15-schema-coding-1798021770908"
+      "sessionId": "r15-schema-coding-1798060494378"
     },
     "orchestrator": {
       "tools": 62,
@@ -44,34 +44,34 @@
       "tokenizer": "gpt-tokenizer",
       "tokenizerEncoding": "r50k_base",
       "tokenizerVersion": "4.1.2",
-      "sessionId": "r15-schema-orchestrator-1798021770908"
+      "sessionId": "r15-schema-orchestrator-1798060494378"
     },
     "research": {
       "tools": 181,
-      "tokens": 89154,
+      "tokens": 89250,
       "tokensMeasured": true,
       "tokenizer": "gpt-tokenizer",
       "tokenizerEncoding": "r50k_base",
       "tokenizerVersion": "4.1.2",
-      "sessionId": "r15-schema-research-1798021770908"
+      "sessionId": "r15-schema-research-1798060494378"
     },
     "ops": {
       "tools": 229,
-      "tokens": 112839,
+      "tokens": 112935,
       "tokensMeasured": true,
       "tokenizer": "gpt-tokenizer",
       "tokenizerEncoding": "r50k_base",
       "tokenizerVersion": "4.1.2",
-      "sessionId": "r15-schema-ops-1798021770908"
+      "sessionId": "r15-schema-ops-1798060494378"
     },
     "full": {
-      "tools": 392,
-      "tokens": 197139,
+      "tools": 397,
+      "tokens": 199676,
       "tokensMeasured": true,
       "tokenizer": "gpt-tokenizer",
       "tokenizerEncoding": "r50k_base",
       "tokenizerVersion": "4.1.2",
-      "sessionId": "r15-schema-full-1798021770908"
+      "sessionId": "r15-schema-full-1798060494378"
     }
   },
   "tasks": [
@@ -81,7 +81,7 @@
       "goal": "Find the failing sum function, fix the bug and run the test suite.",
       "profiles": {
         "gateway": {
-          "sessionId": "r14-fix-bug-gateway-1798021770908",
+          "sessionId": "r14-fix-bug-gateway-1798060494378",
           "schemaTools": 5,
           "schemaTokens": 2554,
           "steps": [
@@ -92,7 +92,7 @@
               "inputTokens": 2569,
               "outputTokens": 182,
               "totalTokens": 2751,
-              "durationMs": 437,
+              "durationMs": 149,
               "ok": true
             },
             {
@@ -102,7 +102,7 @@
               "inputTokens": 2562,
               "outputTokens": 738,
               "totalTokens": 3300,
-              "durationMs": 12,
+              "durationMs": 5,
               "ok": true
             },
             {
@@ -112,7 +112,7 @@
               "inputTokens": 2582,
               "outputTokens": 360,
               "totalTokens": 2942,
-              "durationMs": 52,
+              "durationMs": 14,
               "ok": true
             },
             {
@@ -122,7 +122,7 @@
               "inputTokens": 2570,
               "outputTokens": 179,
               "totalTokens": 2749,
-              "durationMs": 69,
+              "durationMs": 33,
               "ok": true
             },
             {
@@ -132,7 +132,7 @@
               "inputTokens": 2563,
               "outputTokens": 912,
               "totalTokens": 3475,
-              "durationMs": 26,
+              "durationMs": 4,
               "ok": true
             },
             {
@@ -142,7 +142,7 @@
               "inputTokens": 2583,
               "outputTokens": 170,
               "totalTokens": 2753,
-              "durationMs": 30,
+              "durationMs": 9,
               "ok": true
             },
             {
@@ -152,7 +152,7 @@
               "inputTokens": 2568,
               "outputTokens": 181,
               "totalTokens": 2749,
-              "durationMs": 204,
+              "durationMs": 22,
               "ok": true
             },
             {
@@ -162,7 +162,7 @@
               "inputTokens": 2562,
               "outputTokens": 867,
               "totalTokens": 3429,
-              "durationMs": 201,
+              "durationMs": 4,
               "ok": true
             },
             {
@@ -172,7 +172,7 @@
               "inputTokens": 2581,
               "outputTokens": 263,
               "totalTokens": 2844,
-              "durationMs": 59,
+              "durationMs": 9,
               "ok": true
             },
             {
@@ -182,7 +182,7 @@
               "inputTokens": 2570,
               "outputTokens": 225,
               "totalTokens": 2795,
-              "durationMs": 83,
+              "durationMs": 21,
               "ok": true
             },
             {
@@ -192,7 +192,7 @@
               "inputTokens": 2563,
               "outputTokens": 374,
               "totalTokens": 2937,
-              "durationMs": 21,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -200,9 +200,9 @@
               "logicalTool": "test_detect",
               "phase": "dispatch",
               "inputTokens": 2577,
-              "outputTokens": 246,
-              "totalTokens": 2823,
-              "durationMs": 25,
+              "outputTokens": 258,
+              "totalTokens": 2835,
+              "durationMs": 12,
               "ok": true
             },
             {
@@ -212,7 +212,7 @@
               "inputTokens": 2569,
               "outputTokens": 183,
               "totalTokens": 2752,
-              "durationMs": 101,
+              "durationMs": 22,
               "ok": true
             },
             {
@@ -222,7 +222,7 @@
               "inputTokens": 2562,
               "outputTokens": 800,
               "totalTokens": 3362,
-              "durationMs": 20,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -232,7 +232,7 @@
               "inputTokens": 2597,
               "outputTokens": 40,
               "totalTokens": 2637,
-              "durationMs": 83,
+              "durationMs": 8,
               "ok": true
             },
             {
@@ -242,7 +242,7 @@
               "inputTokens": 2581,
               "outputTokens": 276,
               "totalTokens": 2857,
-              "durationMs": 205,
+              "durationMs": 8,
               "ok": true
             },
             {
@@ -252,7 +252,7 @@
               "inputTokens": 2569,
               "outputTokens": 185,
               "totalTokens": 2754,
-              "durationMs": 396,
+              "durationMs": 21,
               "ok": true
             },
             {
@@ -262,7 +262,7 @@
               "inputTokens": 2562,
               "outputTokens": 944,
               "totalTokens": 3506,
-              "durationMs": 4,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -270,9 +270,9 @@
               "logicalTool": "test_run",
               "phase": "dispatch",
               "inputTokens": 2581,
-              "outputTokens": 421,
-              "totalTokens": 3002,
-              "durationMs": 553,
+              "outputTokens": 427,
+              "totalTokens": 3008,
+              "durationMs": 163,
               "ok": true
             },
             {
@@ -282,7 +282,7 @@
               "inputTokens": 2567,
               "outputTokens": 175,
               "totalTokens": 2742,
-              "durationMs": 63,
+              "durationMs": 26,
               "ok": true
             },
             {
@@ -292,7 +292,7 @@
               "inputTokens": 2562,
               "outputTokens": 854,
               "totalTokens": 3416,
-              "durationMs": 9,
+              "durationMs": 7,
               "ok": true
             },
             {
@@ -302,7 +302,7 @@
               "inputTokens": 2606,
               "outputTokens": 296,
               "totalTokens": 2902,
-              "durationMs": 111,
+              "durationMs": 11,
               "ok": true
             }
           ],
@@ -311,88 +311,88 @@
           "traceCalls": 22,
           "redundantCalls": 0,
           "inputTokens": 56606,
-          "outputTokens": 8871,
-          "totalTokens": 65477,
-          "durationMs": 2764,
-          "harnessDurationMs": 4758,
+          "outputTokens": 8889,
+          "totalTokens": 65495,
+          "durationMs": 557,
+          "harnessDurationMs": 1444,
           "ok": true,
           "problems": []
         },
         "coding": {
-          "sessionId": "r14-fix-bug-coding-1798021770908",
+          "sessionId": "r14-fix-bug-coding-1798060494378",
           "schemaTools": 40,
-          "schemaTokens": 21066,
+          "schemaTokens": 21162,
           "steps": [
             {
               "tool": "fs_list",
               "logicalTool": "fs_list",
-              "inputTokens": 21086,
+              "inputTokens": 21182,
               "outputTokens": 364,
-              "totalTokens": 21450,
-              "durationMs": 19,
+              "totalTokens": 21546,
+              "durationMs": 6,
               "ok": true
             },
             {
               "tool": "fs_grep",
               "logicalTool": "fs_grep",
-              "inputTokens": 21085,
+              "inputTokens": 21181,
               "outputTokens": 171,
-              "totalTokens": 21256,
-              "durationMs": 38,
+              "totalTokens": 21352,
+              "durationMs": 7,
               "ok": true
             },
             {
               "tool": "fs_read",
               "logicalTool": "fs_read",
-              "inputTokens": 21084,
+              "inputTokens": 21180,
               "outputTokens": 263,
-              "totalTokens": 21347,
-              "durationMs": 32,
+              "totalTokens": 21443,
+              "durationMs": 5,
               "ok": true
             },
             {
               "tool": "test_detect",
               "logicalTool": "test_detect",
-              "inputTokens": 21079,
-              "outputTokens": 247,
-              "totalTokens": 21326,
-              "durationMs": 79,
+              "inputTokens": 21175,
+              "outputTokens": 254,
+              "totalTokens": 21429,
+              "durationMs": 5,
               "ok": true
             },
             {
               "tool": "fs_edit",
               "logicalTool": "fs_edit",
-              "inputTokens": 21100,
+              "inputTokens": 21196,
               "outputTokens": 40,
-              "totalTokens": 21140,
-              "durationMs": 128,
+              "totalTokens": 21236,
+              "durationMs": 8,
               "ok": true
             },
             {
               "tool": "fs_read",
               "logicalTool": "fs_read",
-              "inputTokens": 21084,
+              "inputTokens": 21180,
               "outputTokens": 282,
-              "totalTokens": 21366,
-              "durationMs": 30,
+              "totalTokens": 21462,
+              "durationMs": 5,
               "ok": true
             },
             {
               "tool": "test_run",
               "logicalTool": "test_run",
-              "inputTokens": 21085,
-              "outputTokens": 427,
-              "totalTokens": 21512,
-              "durationMs": 661,
+              "inputTokens": 21181,
+              "outputTokens": 426,
+              "totalTokens": 21607,
+              "durationMs": 126,
               "ok": true
             },
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 21110,
-              "outputTokens": 298,
-              "totalTokens": 21408,
-              "durationMs": 37,
+              "inputTokens": 21206,
+              "outputTokens": 296,
+              "totalTokens": 21502,
+              "durationMs": 5,
               "ok": true
             }
           ],
@@ -400,89 +400,89 @@
           "modelCalls": 8,
           "traceCalls": 8,
           "redundantCalls": 0,
-          "inputTokens": 168713,
-          "outputTokens": 2092,
-          "totalTokens": 170805,
-          "durationMs": 1024,
-          "harnessDurationMs": 1957,
+          "inputTokens": 169481,
+          "outputTokens": 2096,
+          "totalTokens": 171577,
+          "durationMs": 167,
+          "harnessDurationMs": 236,
           "ok": true,
           "problems": []
         },
         "full": {
-          "sessionId": "r14-fix-bug-full-1798021770908",
-          "schemaTools": 392,
-          "schemaTokens": 197139,
+          "sessionId": "r14-fix-bug-full-1798060494378",
+          "schemaTools": 397,
+          "schemaTokens": 199676,
           "steps": [
             {
               "tool": "fs_list",
               "logicalTool": "fs_list",
-              "inputTokens": 197158,
+              "inputTokens": 199695,
               "outputTokens": 365,
-              "totalTokens": 197523,
-              "durationMs": 272,
+              "totalTokens": 200060,
+              "durationMs": 4,
               "ok": true
             },
             {
               "tool": "fs_grep",
               "logicalTool": "fs_grep",
-              "inputTokens": 197157,
+              "inputTokens": 199694,
               "outputTokens": 174,
-              "totalTokens": 197331,
-              "durationMs": 30,
+              "totalTokens": 199868,
+              "durationMs": 5,
               "ok": true
             },
             {
               "tool": "fs_read",
               "logicalTool": "fs_read",
-              "inputTokens": 197156,
+              "inputTokens": 199693,
               "outputTokens": 260,
-              "totalTokens": 197416,
-              "durationMs": 29,
+              "totalTokens": 199953,
+              "durationMs": 4,
               "ok": true
             },
             {
               "tool": "test_detect",
               "logicalTool": "test_detect",
-              "inputTokens": 197151,
-              "outputTokens": 244,
-              "totalTokens": 197395,
-              "durationMs": 32,
+              "inputTokens": 199688,
+              "outputTokens": 256,
+              "totalTokens": 199944,
+              "durationMs": 5,
               "ok": true
             },
             {
               "tool": "fs_edit",
               "logicalTool": "fs_edit",
-              "inputTokens": 197172,
+              "inputTokens": 199709,
               "outputTokens": 39,
-              "totalTokens": 197211,
-              "durationMs": 28,
+              "totalTokens": 199748,
+              "durationMs": 5,
               "ok": true
             },
             {
               "tool": "fs_read",
               "logicalTool": "fs_read",
-              "inputTokens": 197156,
+              "inputTokens": 199693,
               "outputTokens": 276,
-              "totalTokens": 197432,
-              "durationMs": 21,
+              "totalTokens": 199969,
+              "durationMs": 5,
               "ok": true
             },
             {
               "tool": "test_run",
               "logicalTool": "test_run",
-              "inputTokens": 197157,
-              "outputTokens": 422,
-              "totalTokens": 197579,
-              "durationMs": 421,
+              "inputTokens": 199694,
+              "outputTokens": 425,
+              "totalTokens": 200119,
+              "durationMs": 191,
               "ok": true
             },
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 197182,
+              "inputTokens": 199719,
               "outputTokens": 294,
-              "totalTokens": 197476,
-              "durationMs": 106,
+              "totalTokens": 200013,
+              "durationMs": 6,
               "ok": true
             }
           ],
@@ -490,11 +490,11 @@
           "modelCalls": 8,
           "traceCalls": 8,
           "redundantCalls": 0,
-          "inputTokens": 1577289,
-          "outputTokens": 2074,
-          "totalTokens": 1579363,
-          "durationMs": 939,
-          "harnessDurationMs": 1573,
+          "inputTokens": 1597585,
+          "outputTokens": 2089,
+          "totalTokens": 1599674,
+          "durationMs": 225,
+          "harnessDurationMs": 304,
           "ok": true,
           "problems": []
         }
@@ -506,7 +506,7 @@
       "goal": "Check installation health, repair the missing workspace health file and confirm.",
       "profiles": {
         "gateway": {
-          "sessionId": "r14-repair-install-gateway-1798021770908",
+          "sessionId": "r14-repair-install-gateway-1798060494378",
           "schemaTools": 5,
           "schemaTokens": 2554,
           "steps": [
@@ -517,7 +517,7 @@
               "inputTokens": 2568,
               "outputTokens": 180,
               "totalTokens": 2748,
-              "durationMs": 43,
+              "durationMs": 26,
               "ok": true
             },
             {
@@ -527,7 +527,7 @@
               "inputTokens": 2563,
               "outputTokens": 200,
               "totalTokens": 2763,
-              "durationMs": 10,
+              "durationMs": 2,
               "ok": true
             },
             {
@@ -535,9 +535,9 @@
               "logicalTool": "env_overview",
               "phase": "dispatch",
               "inputTokens": 2566,
-              "outputTokens": 9126,
-              "totalTokens": 11692,
-              "durationMs": 388,
+              "outputTokens": 9250,
+              "totalTokens": 11816,
+              "durationMs": 36,
               "ok": true
             },
             {
@@ -547,7 +547,7 @@
               "inputTokens": 2569,
               "outputTokens": 365,
               "totalTokens": 2934,
-              "durationMs": 77,
+              "durationMs": 21,
               "ok": true
             },
             {
@@ -557,7 +557,7 @@
               "inputTokens": 2562,
               "outputTokens": 478,
               "totalTokens": 3040,
-              "durationMs": 30,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -565,9 +565,9 @@
               "logicalTool": "env_check",
               "phase": "dispatch",
               "inputTokens": 2565,
-              "outputTokens": 700,
-              "totalTokens": 3265,
-              "durationMs": 357,
+              "outputTokens": 689,
+              "totalTokens": 3254,
+              "durationMs": 135,
               "ok": true
             },
             {
@@ -577,7 +577,7 @@
               "inputTokens": 2569,
               "outputTokens": 182,
               "totalTokens": 2751,
-              "durationMs": 42,
+              "durationMs": 21,
               "ok": true
             },
             {
@@ -587,7 +587,7 @@
               "inputTokens": 2562,
               "outputTokens": 738,
               "totalTokens": 3300,
-              "durationMs": 8,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -597,7 +597,7 @@
               "inputTokens": 2578,
               "outputTokens": 126,
               "totalTokens": 2704,
-              "durationMs": 50,
+              "durationMs": 7,
               "ok": true
             },
             {
@@ -607,7 +607,7 @@
               "inputTokens": 2569,
               "outputTokens": 230,
               "totalTokens": 2799,
-              "durationMs": 161,
+              "durationMs": 26,
               "ok": true
             },
             {
@@ -617,7 +617,7 @@
               "inputTokens": 2562,
               "outputTokens": 564,
               "totalTokens": 3126,
-              "durationMs": 44,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -627,7 +627,7 @@
               "inputTokens": 2593,
               "outputTokens": 40,
               "totalTokens": 2633,
-              "durationMs": 101,
+              "durationMs": 6,
               "ok": true
             },
             {
@@ -637,7 +637,7 @@
               "inputTokens": 2568,
               "outputTokens": 181,
               "totalTokens": 2749,
-              "durationMs": 44,
+              "durationMs": 18,
               "ok": true
             },
             {
@@ -647,7 +647,7 @@
               "inputTokens": 2562,
               "outputTokens": 867,
               "totalTokens": 3429,
-              "durationMs": 6,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -657,7 +657,7 @@
               "inputTokens": 2582,
               "outputTokens": 267,
               "totalTokens": 2849,
-              "durationMs": 23,
+              "durationMs": 7,
               "ok": true
             },
             {
@@ -665,9 +665,9 @@
               "logicalTool": "env_check",
               "phase": "dispatch",
               "inputTokens": 2565,
-              "outputTokens": 700,
-              "totalTokens": 3265,
-              "durationMs": 180,
+              "outputTokens": 689,
+              "totalTokens": 3254,
+              "durationMs": 117,
               "ok": true
             },
             {
@@ -677,7 +677,7 @@
               "inputTokens": 2567,
               "outputTokens": 175,
               "totalTokens": 2742,
-              "durationMs": 48,
+              "durationMs": 20,
               "ok": true
             },
             {
@@ -687,7 +687,7 @@
               "inputTokens": 2562,
               "outputTokens": 854,
               "totalTokens": 3416,
-              "durationMs": 12,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -695,9 +695,9 @@
               "logicalTool": "memory_set",
               "phase": "dispatch",
               "inputTokens": 2598,
-              "outputTokens": 288,
-              "totalTokens": 2886,
-              "durationMs": 75,
+              "outputTokens": 290,
+              "totalTokens": 2888,
+              "durationMs": 7,
               "ok": true
             },
             {
@@ -707,7 +707,7 @@
               "inputTokens": 2568,
               "outputTokens": 179,
               "totalTokens": 2747,
-              "durationMs": 153,
+              "durationMs": 20,
               "ok": true
             },
             {
@@ -717,7 +717,7 @@
               "inputTokens": 2562,
               "outputTokens": 345,
               "totalTokens": 2907,
-              "durationMs": 68,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -725,9 +725,9 @@
               "logicalTool": "memory_get",
               "phase": "dispatch",
               "inputTokens": 2586,
-              "outputTokens": 210,
-              "totalTokens": 2796,
-              "durationMs": 15,
+              "outputTokens": 212,
+              "totalTokens": 2798,
+              "durationMs": 7,
               "ok": true
             }
           ],
@@ -736,88 +736,88 @@
           "traceCalls": 22,
           "redundantCalls": 0,
           "inputTokens": 56546,
-          "outputTokens": 16995,
-          "totalTokens": 73541,
-          "durationMs": 1935,
-          "harnessDurationMs": 3604,
+          "outputTokens": 17101,
+          "totalTokens": 73647,
+          "durationMs": 494,
+          "harnessDurationMs": 1349,
           "ok": true,
           "problems": []
         },
         "coding": {
-          "sessionId": "r14-repair-install-coding-1798021770908",
+          "sessionId": "r14-repair-install-coding-1798060494378",
           "schemaTools": 40,
-          "schemaTokens": 21066,
+          "schemaTokens": 21162,
           "steps": [
             {
               "tool": "env_overview",
               "logicalTool": "env_overview",
-              "inputTokens": 21068,
-              "outputTokens": 9165,
-              "totalTokens": 30233,
-              "durationMs": 174,
+              "inputTokens": 21164,
+              "outputTokens": 9289,
+              "totalTokens": 30453,
+              "durationMs": 20,
               "ok": true
             },
             {
               "tool": "env_check",
               "logicalTool": "env_check",
-              "inputTokens": 21068,
-              "outputTokens": 700,
-              "totalTokens": 21768,
-              "durationMs": 482,
+              "inputTokens": 21164,
+              "outputTokens": 689,
+              "totalTokens": 21853,
+              "durationMs": 119,
               "ok": true
             },
             {
               "tool": "fs_list",
               "logicalTool": "fs_list",
-              "inputTokens": 21082,
+              "inputTokens": 21178,
               "outputTokens": 128,
-              "totalTokens": 21210,
-              "durationMs": 217,
+              "totalTokens": 21306,
+              "durationMs": 5,
               "ok": true
             },
             {
               "tool": "fs_write",
               "logicalTool": "fs_write",
-              "inputTokens": 21096,
+              "inputTokens": 21192,
               "outputTokens": 40,
-              "totalTokens": 21136,
-              "durationMs": 30,
+              "totalTokens": 21232,
+              "durationMs": 4,
               "ok": true
             },
             {
               "tool": "fs_read",
               "logicalTool": "fs_read",
-              "inputTokens": 21085,
+              "inputTokens": 21181,
               "outputTokens": 267,
-              "totalTokens": 21352,
-              "durationMs": 16,
+              "totalTokens": 21448,
+              "durationMs": 3,
               "ok": true
             },
             {
               "tool": "env_check",
               "logicalTool": "env_check",
-              "inputTokens": 21068,
-              "outputTokens": 700,
-              "totalTokens": 21768,
-              "durationMs": 192,
+              "inputTokens": 21164,
+              "outputTokens": 689,
+              "totalTokens": 21853,
+              "durationMs": 117,
               "ok": true
             },
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 21102,
+              "inputTokens": 21198,
               "outputTokens": 288,
-              "totalTokens": 21390,
-              "durationMs": 23,
+              "totalTokens": 21486,
+              "durationMs": 7,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 21089,
+              "inputTokens": 21185,
               "outputTokens": 210,
-              "totalTokens": 21299,
-              "durationMs": 13,
+              "totalTokens": 21395,
+              "durationMs": 3,
               "ok": true
             }
           ],
@@ -825,89 +825,89 @@
           "modelCalls": 8,
           "traceCalls": 8,
           "redundantCalls": 0,
-          "inputTokens": 168658,
-          "outputTokens": 11498,
-          "totalTokens": 180156,
-          "durationMs": 1147,
-          "harnessDurationMs": 1981,
+          "inputTokens": 169426,
+          "outputTokens": 11600,
+          "totalTokens": 181026,
+          "durationMs": 278,
+          "harnessDurationMs": 362,
           "ok": true,
           "problems": []
         },
         "full": {
-          "sessionId": "r14-repair-install-full-1798021770908",
-          "schemaTools": 392,
-          "schemaTokens": 197139,
+          "sessionId": "r14-repair-install-full-1798060494378",
+          "schemaTools": 397,
+          "schemaTokens": 199676,
           "steps": [
             {
               "tool": "env_overview",
               "logicalTool": "env_overview",
-              "inputTokens": 197141,
-              "outputTokens": 9203,
-              "totalTokens": 206344,
-              "durationMs": 215,
+              "inputTokens": 199678,
+              "outputTokens": 9327,
+              "totalTokens": 209005,
+              "durationMs": 19,
               "ok": true
             },
             {
               "tool": "env_check",
               "logicalTool": "env_check",
-              "inputTokens": 197141,
-              "outputTokens": 700,
-              "totalTokens": 197841,
-              "durationMs": 256,
+              "inputTokens": 199678,
+              "outputTokens": 689,
+              "totalTokens": 200367,
+              "durationMs": 126,
               "ok": true
             },
             {
               "tool": "fs_list",
               "logicalTool": "fs_list",
-              "inputTokens": 197154,
+              "inputTokens": 199691,
               "outputTokens": 125,
-              "totalTokens": 197279,
-              "durationMs": 23,
+              "totalTokens": 199816,
+              "durationMs": 3,
               "ok": true
             },
             {
               "tool": "fs_write",
               "logicalTool": "fs_write",
-              "inputTokens": 197168,
+              "inputTokens": 199705,
               "outputTokens": 39,
-              "totalTokens": 197207,
-              "durationMs": 19,
+              "totalTokens": 199744,
+              "durationMs": 3,
               "ok": true
             },
             {
               "tool": "fs_read",
               "logicalTool": "fs_read",
-              "inputTokens": 197157,
+              "inputTokens": 199694,
               "outputTokens": 268,
-              "totalTokens": 197425,
-              "durationMs": 42,
+              "totalTokens": 199962,
+              "durationMs": 4,
               "ok": true
             },
             {
               "tool": "env_check",
               "logicalTool": "env_check",
-              "inputTokens": 197141,
-              "outputTokens": 700,
-              "totalTokens": 197841,
-              "durationMs": 337,
+              "inputTokens": 199678,
+              "outputTokens": 689,
+              "totalTokens": 200367,
+              "durationMs": 122,
               "ok": true
             },
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 197174,
-              "outputTokens": 284,
-              "totalTokens": 197458,
-              "durationMs": 41,
+              "inputTokens": 199711,
+              "outputTokens": 286,
+              "totalTokens": 199997,
+              "durationMs": 6,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 197161,
-              "outputTokens": 208,
-              "totalTokens": 197369,
-              "durationMs": 8,
+              "inputTokens": 199698,
+              "outputTokens": 210,
+              "totalTokens": 199908,
+              "durationMs": 2,
               "ok": true
             }
           ],
@@ -915,11 +915,11 @@
           "modelCalls": 8,
           "traceCalls": 8,
           "redundantCalls": 0,
-          "inputTokens": 1577237,
-          "outputTokens": 11527,
-          "totalTokens": 1588764,
-          "durationMs": 941,
-          "harnessDurationMs": 1750,
+          "inputTokens": 1597533,
+          "outputTokens": 11633,
+          "totalTokens": 1609166,
+          "durationMs": 285,
+          "harnessDurationMs": 376,
           "ok": true,
           "problems": []
         }
@@ -931,7 +931,7 @@
       "goal": "Find an important old note, copy it to a safe key and verify search quality.",
       "profiles": {
         "gateway": {
-          "sessionId": "r14-rescue-memory-gateway-1798021770908",
+          "sessionId": "r14-rescue-memory-gateway-1798060494378",
           "schemaTools": 5,
           "schemaTokens": 2554,
           "steps": [
@@ -942,7 +942,7 @@
               "inputTokens": 2568,
               "outputTokens": 178,
               "totalTokens": 2746,
-              "durationMs": 62,
+              "durationMs": 20,
               "ok": true
             },
             {
@@ -952,7 +952,7 @@
               "inputTokens": 2562,
               "outputTokens": 729,
               "totalTokens": 3291,
-              "durationMs": 19,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -962,7 +962,7 @@
               "inputTokens": 2589,
               "outputTokens": 296,
               "totalTokens": 2885,
-              "durationMs": 53,
+              "durationMs": 10,
               "ok": true
             },
             {
@@ -972,7 +972,7 @@
               "inputTokens": 2568,
               "outputTokens": 179,
               "totalTokens": 2747,
-              "durationMs": 41,
+              "durationMs": 31,
               "ok": true
             },
             {
@@ -982,7 +982,7 @@
               "inputTokens": 2562,
               "outputTokens": 345,
               "totalTokens": 2907,
-              "durationMs": 10,
+              "durationMs": 2,
               "ok": true
             },
             {
@@ -992,7 +992,7 @@
               "inputTokens": 2589,
               "outputTokens": 239,
               "totalTokens": 2828,
-              "durationMs": 35,
+              "durationMs": 6,
               "ok": true
             },
             {
@@ -1002,7 +1002,7 @@
               "inputTokens": 2567,
               "outputTokens": 172,
               "totalTokens": 2739,
-              "durationMs": 54,
+              "durationMs": 19,
               "ok": true
             },
             {
@@ -1012,7 +1012,7 @@
               "inputTokens": 2562,
               "outputTokens": 903,
               "totalTokens": 3465,
-              "durationMs": 9,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1022,7 +1022,7 @@
               "inputTokens": 2574,
               "outputTokens": 340,
               "totalTokens": 2914,
-              "durationMs": 44,
+              "durationMs": 94,
               "ok": true
             },
             {
@@ -1032,7 +1032,7 @@
               "inputTokens": 2567,
               "outputTokens": 175,
               "totalTokens": 2742,
-              "durationMs": 67,
+              "durationMs": 19,
               "ok": true
             },
             {
@@ -1042,7 +1042,7 @@
               "inputTokens": 2562,
               "outputTokens": 854,
               "totalTokens": 3416,
-              "durationMs": 11,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1052,7 +1052,7 @@
               "inputTokens": 2620,
               "outputTokens": 335,
               "totalTokens": 2955,
-              "durationMs": 65,
+              "durationMs": 9,
               "ok": true
             },
             {
@@ -1062,7 +1062,7 @@
               "inputTokens": 2590,
               "outputTokens": 249,
               "totalTokens": 2839,
-              "durationMs": 109,
+              "durationMs": 4,
               "ok": true
             },
             {
@@ -1072,7 +1072,7 @@
               "inputTokens": 2576,
               "outputTokens": 502,
               "totalTokens": 3078,
-              "durationMs": 73,
+              "durationMs": 88,
               "ok": true
             },
             {
@@ -1082,7 +1082,7 @@
               "inputTokens": 2590,
               "outputTokens": 299,
               "totalTokens": 2889,
-              "durationMs": 65,
+              "durationMs": 8,
               "ok": true
             },
             {
@@ -1092,7 +1092,7 @@
               "inputTokens": 2569,
               "outputTokens": 230,
               "totalTokens": 2799,
-              "durationMs": 54,
+              "durationMs": 21,
               "ok": true
             },
             {
@@ -1102,7 +1102,7 @@
               "inputTokens": 2562,
               "outputTokens": 564,
               "totalTokens": 3126,
-              "durationMs": 6,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1112,7 +1112,7 @@
               "inputTokens": 2597,
               "outputTokens": 41,
               "totalTokens": 2638,
-              "durationMs": 100,
+              "durationMs": 6,
               "ok": true
             }
           ],
@@ -1123,176 +1123,86 @@
           "inputTokens": 46374,
           "outputTokens": 6630,
           "totalTokens": 53004,
-          "durationMs": 877,
-          "harnessDurationMs": 2110,
+          "durationMs": 349,
+          "harnessDurationMs": 946,
           "ok": true,
           "problems": []
         },
         "coding": {
-          "sessionId": "r14-rescue-memory-coding-1798021770908",
+          "sessionId": "r14-rescue-memory-coding-1798060494378",
           "schemaTools": 40,
-          "schemaTokens": 21066,
+          "schemaTokens": 21162,
           "steps": [
             {
               "tool": "memory_list",
               "logicalTool": "memory_list",
-              "inputTokens": 21093,
+              "inputTokens": 21189,
               "outputTokens": 296,
-              "totalTokens": 21389,
-              "durationMs": 33,
-              "ok": true
-            },
-            {
-              "tool": "memory_get",
-              "logicalTool": "memory_get",
-              "inputTokens": 21092,
-              "outputTokens": 240,
-              "totalTokens": 21332,
-              "durationMs": 55,
-              "ok": true
-            },
-            {
-              "tool": "memory_search",
-              "logicalTool": "memory_search",
-              "inputTokens": 21078,
-              "outputTokens": 661,
-              "totalTokens": 21739,
-              "durationMs": 73,
-              "ok": true
-            },
-            {
-              "tool": "memory_set",
-              "logicalTool": "memory_set",
-              "inputTokens": 21124,
-              "outputTokens": 335,
-              "totalTokens": 21459,
-              "durationMs": 55,
-              "ok": true
-            },
-            {
-              "tool": "memory_get",
-              "logicalTool": "memory_get",
-              "inputTokens": 21093,
-              "outputTokens": 249,
-              "totalTokens": 21342,
-              "durationMs": 13,
-              "ok": true
-            },
-            {
-              "tool": "memory_search",
-              "logicalTool": "memory_search",
-              "inputTokens": 21080,
-              "outputTokens": 823,
-              "totalTokens": 21903,
-              "durationMs": 25,
-              "ok": true
-            },
-            {
-              "tool": "memory_list",
-              "logicalTool": "memory_list",
-              "inputTokens": 21094,
-              "outputTokens": 299,
-              "totalTokens": 21393,
-              "durationMs": 232,
-              "ok": true
-            },
-            {
-              "tool": "fs_write",
-              "logicalTool": "fs_write",
-              "inputTokens": 21100,
-              "outputTokens": 41,
-              "totalTokens": 21141,
-              "durationMs": 88,
-              "ok": true
-            }
-          ],
-          "logicalSteps": 8,
-          "modelCalls": 8,
-          "traceCalls": 8,
-          "redundantCalls": 0,
-          "inputTokens": 168754,
-          "outputTokens": 2944,
-          "totalTokens": 171698,
-          "durationMs": 574,
-          "harnessDurationMs": 1280,
-          "ok": true,
-          "problems": []
-        },
-        "full": {
-          "sessionId": "r14-rescue-memory-full-1798021770908",
-          "schemaTools": 392,
-          "schemaTokens": 197139,
-          "steps": [
-            {
-              "tool": "memory_list",
-              "logicalTool": "memory_list",
-              "inputTokens": 197165,
-              "outputTokens": 293,
-              "totalTokens": 197458,
-              "durationMs": 34,
-              "ok": true
-            },
-            {
-              "tool": "memory_get",
-              "logicalTool": "memory_get",
-              "inputTokens": 197164,
-              "outputTokens": 240,
-              "totalTokens": 197404,
+              "totalTokens": 21485,
               "durationMs": 6,
               "ok": true
             },
             {
+              "tool": "memory_get",
+              "logicalTool": "memory_get",
+              "inputTokens": 21188,
+              "outputTokens": 241,
+              "totalTokens": 21429,
+              "durationMs": 3,
+              "ok": true
+            },
+            {
               "tool": "memory_search",
               "logicalTool": "memory_search",
-              "inputTokens": 197151,
-              "outputTokens": 979,
-              "totalTokens": 198130,
-              "durationMs": 83,
+              "inputTokens": 21174,
+              "outputTokens": 661,
+              "totalTokens": 21835,
+              "durationMs": 5,
               "ok": true
             },
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 197196,
-              "outputTokens": 331,
-              "totalTokens": 197527,
-              "durationMs": 47,
+              "inputTokens": 21220,
+              "outputTokens": 335,
+              "totalTokens": 21555,
+              "durationMs": 6,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 197165,
-              "outputTokens": 247,
-              "totalTokens": 197412,
-              "durationMs": 14,
+              "inputTokens": 21189,
+              "outputTokens": 249,
+              "totalTokens": 21438,
+              "durationMs": 2,
               "ok": true
             },
             {
               "tool": "memory_search",
               "logicalTool": "memory_search",
-              "inputTokens": 197153,
-              "outputTokens": 1138,
-              "totalTokens": 198291,
-              "durationMs": 91,
+              "inputTokens": 21176,
+              "outputTokens": 823,
+              "totalTokens": 21999,
+              "durationMs": 6,
               "ok": true
             },
             {
               "tool": "memory_list",
               "logicalTool": "memory_list",
-              "inputTokens": 197166,
-              "outputTokens": 296,
-              "totalTokens": 197462,
-              "durationMs": 24,
+              "inputTokens": 21190,
+              "outputTokens": 299,
+              "totalTokens": 21489,
+              "durationMs": 4,
               "ok": true
             },
             {
               "tool": "fs_write",
               "logicalTool": "fs_write",
-              "inputTokens": 197172,
-              "outputTokens": 40,
-              "totalTokens": 197212,
-              "durationMs": 35,
+              "inputTokens": 21196,
+              "outputTokens": 41,
+              "totalTokens": 21237,
+              "durationMs": 5,
               "ok": true
             }
           ],
@@ -1300,11 +1210,101 @@
           "modelCalls": 8,
           "traceCalls": 8,
           "redundantCalls": 0,
-          "inputTokens": 1577332,
-          "outputTokens": 3564,
-          "totalTokens": 1580896,
-          "durationMs": 334,
-          "harnessDurationMs": 1167,
+          "inputTokens": 169522,
+          "outputTokens": 2945,
+          "totalTokens": 172467,
+          "durationMs": 37,
+          "harnessDurationMs": 277,
+          "ok": true,
+          "problems": []
+        },
+        "full": {
+          "sessionId": "r14-rescue-memory-full-1798060494378",
+          "schemaTools": 397,
+          "schemaTokens": 199676,
+          "steps": [
+            {
+              "tool": "memory_list",
+              "logicalTool": "memory_list",
+              "inputTokens": 199702,
+              "outputTokens": 293,
+              "totalTokens": 199995,
+              "durationMs": 9,
+              "ok": true
+            },
+            {
+              "tool": "memory_get",
+              "logicalTool": "memory_get",
+              "inputTokens": 199701,
+              "outputTokens": 238,
+              "totalTokens": 199939,
+              "durationMs": 3,
+              "ok": true
+            },
+            {
+              "tool": "memory_search",
+              "logicalTool": "memory_search",
+              "inputTokens": 199688,
+              "outputTokens": 979,
+              "totalTokens": 200667,
+              "durationMs": 6,
+              "ok": true
+            },
+            {
+              "tool": "memory_set",
+              "logicalTool": "memory_set",
+              "inputTokens": 199733,
+              "outputTokens": 331,
+              "totalTokens": 200064,
+              "durationMs": 7,
+              "ok": true
+            },
+            {
+              "tool": "memory_get",
+              "logicalTool": "memory_get",
+              "inputTokens": 199702,
+              "outputTokens": 247,
+              "totalTokens": 199949,
+              "durationMs": 3,
+              "ok": true
+            },
+            {
+              "tool": "memory_search",
+              "logicalTool": "memory_search",
+              "inputTokens": 199690,
+              "outputTokens": 1138,
+              "totalTokens": 200828,
+              "durationMs": 6,
+              "ok": true
+            },
+            {
+              "tool": "memory_list",
+              "logicalTool": "memory_list",
+              "inputTokens": 199703,
+              "outputTokens": 296,
+              "totalTokens": 199999,
+              "durationMs": 6,
+              "ok": true
+            },
+            {
+              "tool": "fs_write",
+              "logicalTool": "fs_write",
+              "inputTokens": 199709,
+              "outputTokens": 40,
+              "totalTokens": 199749,
+              "durationMs": 4,
+              "ok": true
+            }
+          ],
+          "logicalSteps": 8,
+          "modelCalls": 8,
+          "traceCalls": 8,
+          "redundantCalls": 0,
+          "inputTokens": 1597628,
+          "outputTokens": 3562,
+          "totalTokens": 1601190,
+          "durationMs": 44,
+          "harnessDurationMs": 284,
           "ok": true,
           "problems": []
         }
@@ -1316,7 +1316,7 @@
       "goal": "Read two source notes and write one combined report file and memory note.",
       "profiles": {
         "gateway": {
-          "sessionId": "r14-two-source-report-gateway-1798021770908",
+          "sessionId": "r14-two-source-report-gateway-1798060494378",
           "schemaTools": 5,
           "schemaTokens": 2554,
           "steps": [
@@ -1327,7 +1327,7 @@
               "inputTokens": 2568,
               "outputTokens": 178,
               "totalTokens": 2746,
-              "durationMs": 51,
+              "durationMs": 20,
               "ok": true
             },
             {
@@ -1337,7 +1337,7 @@
               "inputTokens": 2562,
               "outputTokens": 729,
               "totalTokens": 3291,
-              "durationMs": 113,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1347,7 +1347,7 @@
               "inputTokens": 2590,
               "outputTokens": 405,
               "totalTokens": 2995,
-              "durationMs": 120,
+              "durationMs": 11,
               "ok": true
             },
             {
@@ -1357,7 +1357,7 @@
               "inputTokens": 2568,
               "outputTokens": 179,
               "totalTokens": 2747,
-              "durationMs": 63,
+              "durationMs": 18,
               "ok": true
             },
             {
@@ -1367,7 +1367,7 @@
               "inputTokens": 2562,
               "outputTokens": 345,
               "totalTokens": 2907,
-              "durationMs": 14,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1375,9 +1375,9 @@
               "logicalTool": "memory_get",
               "phase": "dispatch",
               "inputTokens": 2589,
-              "outputTokens": 204,
-              "totalTokens": 2793,
-              "durationMs": 22,
+              "outputTokens": 206,
+              "totalTokens": 2795,
+              "durationMs": 6,
               "ok": true
             },
             {
@@ -1385,9 +1385,9 @@
               "logicalTool": "memory_get",
               "phase": "dispatch",
               "inputTokens": 2589,
-              "outputTokens": 207,
-              "totalTokens": 2796,
-              "durationMs": 298,
+              "outputTokens": 208,
+              "totalTokens": 2797,
+              "durationMs": 4,
               "ok": true
             },
             {
@@ -1397,7 +1397,7 @@
               "inputTokens": 2569,
               "outputTokens": 230,
               "totalTokens": 2799,
-              "durationMs": 48,
+              "durationMs": 19,
               "ok": true
             },
             {
@@ -1407,7 +1407,7 @@
               "inputTokens": 2562,
               "outputTokens": 564,
               "totalTokens": 3126,
-              "durationMs": 89,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1417,7 +1417,7 @@
               "inputTokens": 2630,
               "outputTokens": 39,
               "totalTokens": 2669,
-              "durationMs": 95,
+              "durationMs": 7,
               "ok": true
             },
             {
@@ -1427,7 +1427,7 @@
               "inputTokens": 2568,
               "outputTokens": 181,
               "totalTokens": 2749,
-              "durationMs": 95,
+              "durationMs": 16,
               "ok": true
             },
             {
@@ -1437,7 +1437,7 @@
               "inputTokens": 2562,
               "outputTokens": 867,
               "totalTokens": 3429,
-              "durationMs": 20,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1447,7 +1447,7 @@
               "inputTokens": 2581,
               "outputTokens": 302,
               "totalTokens": 2883,
-              "durationMs": 60,
+              "durationMs": 7,
               "ok": true
             },
             {
@@ -1457,7 +1457,7 @@
               "inputTokens": 2567,
               "outputTokens": 175,
               "totalTokens": 2742,
-              "durationMs": 93,
+              "durationMs": 19,
               "ok": true
             },
             {
@@ -1467,7 +1467,7 @@
               "inputTokens": 2562,
               "outputTokens": 854,
               "totalTokens": 3416,
-              "durationMs": 45,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1477,7 +1477,7 @@
               "inputTokens": 2610,
               "outputTokens": 306,
               "totalTokens": 2916,
-              "durationMs": 238,
+              "durationMs": 10,
               "ok": true
             },
             {
@@ -1487,7 +1487,7 @@
               "inputTokens": 2588,
               "outputTokens": 224,
               "totalTokens": 2812,
-              "durationMs": 21,
+              "durationMs": 5,
               "ok": true
             },
             {
@@ -1497,7 +1497,7 @@
               "inputTokens": 2569,
               "outputTokens": 182,
               "totalTokens": 2751,
-              "durationMs": 120,
+              "durationMs": 18,
               "ok": true
             },
             {
@@ -1507,7 +1507,7 @@
               "inputTokens": 2562,
               "outputTokens": 738,
               "totalTokens": 3300,
-              "durationMs": 9,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1517,7 +1517,7 @@
               "inputTokens": 2580,
               "outputTokens": 175,
               "totalTokens": 2755,
-              "durationMs": 33,
+              "durationMs": 6,
               "ok": true
             }
           ],
@@ -1526,88 +1526,88 @@
           "traceCalls": 20,
           "redundantCalls": 0,
           "inputTokens": 51538,
-          "outputTokens": 7084,
-          "totalTokens": 58622,
-          "durationMs": 1647,
-          "harnessDurationMs": 3255,
+          "outputTokens": 7087,
+          "totalTokens": 58625,
+          "durationMs": 184,
+          "harnessDurationMs": 838,
           "ok": true,
           "problems": []
         },
         "coding": {
-          "sessionId": "r14-two-source-report-coding-1798021770908",
+          "sessionId": "r14-two-source-report-coding-1798060494378",
           "schemaTools": 40,
-          "schemaTokens": 21066,
+          "schemaTokens": 21162,
           "steps": [
             {
               "tool": "memory_list",
               "logicalTool": "memory_list",
-              "inputTokens": 21094,
+              "inputTokens": 21190,
               "outputTokens": 405,
-              "totalTokens": 21499,
-              "durationMs": 25,
+              "totalTokens": 21595,
+              "durationMs": 6,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 21092,
-              "outputTokens": 204,
-              "totalTokens": 21296,
-              "durationMs": 8,
+              "inputTokens": 21188,
+              "outputTokens": 207,
+              "totalTokens": 21395,
+              "durationMs": 2,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 21092,
-              "outputTokens": 205,
-              "totalTokens": 21297,
-              "durationMs": 13,
+              "inputTokens": 21188,
+              "outputTokens": 207,
+              "totalTokens": 21395,
+              "durationMs": 2,
               "ok": true
             },
             {
               "tool": "fs_write",
               "logicalTool": "fs_write",
-              "inputTokens": 21133,
+              "inputTokens": 21229,
               "outputTokens": 39,
-              "totalTokens": 21172,
-              "durationMs": 16,
+              "totalTokens": 21268,
+              "durationMs": 4,
               "ok": true
             },
             {
               "tool": "fs_read",
               "logicalTool": "fs_read",
-              "inputTokens": 21084,
+              "inputTokens": 21180,
               "outputTokens": 297,
-              "totalTokens": 21381,
-              "durationMs": 19,
+              "totalTokens": 21477,
+              "durationMs": 3,
               "ok": true
             },
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 21114,
+              "inputTokens": 21210,
               "outputTokens": 306,
-              "totalTokens": 21420,
-              "durationMs": 129,
+              "totalTokens": 21516,
+              "durationMs": 7,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 21091,
+              "inputTokens": 21187,
               "outputTokens": 224,
-              "totalTokens": 21315,
-              "durationMs": 39,
+              "totalTokens": 21411,
+              "durationMs": 3,
               "ok": true
             },
             {
               "tool": "fs_list",
               "logicalTool": "fs_list",
-              "inputTokens": 21084,
+              "inputTokens": 21180,
               "outputTokens": 175,
-              "totalTokens": 21259,
-              "durationMs": 17,
+              "totalTokens": 21355,
+              "durationMs": 3,
               "ok": true
             }
           ],
@@ -1615,89 +1615,89 @@
           "modelCalls": 8,
           "traceCalls": 8,
           "redundantCalls": 0,
-          "inputTokens": 168784,
-          "outputTokens": 1855,
-          "totalTokens": 170639,
-          "durationMs": 266,
-          "harnessDurationMs": 621,
+          "inputTokens": 169552,
+          "outputTokens": 1860,
+          "totalTokens": 171412,
+          "durationMs": 30,
+          "harnessDurationMs": 86,
           "ok": true,
           "problems": []
         },
         "full": {
-          "sessionId": "r14-two-source-report-full-1798021770908",
-          "schemaTools": 392,
-          "schemaTokens": 197139,
+          "sessionId": "r14-two-source-report-full-1798060494378",
+          "schemaTools": 397,
+          "schemaTokens": 199676,
           "steps": [
             {
               "tool": "memory_list",
               "logicalTool": "memory_list",
-              "inputTokens": 197166,
+              "inputTokens": 199703,
               "outputTokens": 399,
-              "totalTokens": 197565,
-              "durationMs": 49,
+              "totalTokens": 200102,
+              "durationMs": 6,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 197164,
-              "outputTokens": 203,
-              "totalTokens": 197367,
-              "durationMs": 9,
+              "inputTokens": 199701,
+              "outputTokens": 206,
+              "totalTokens": 199907,
+              "durationMs": 3,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 197164,
-              "outputTokens": 205,
-              "totalTokens": 197369,
-              "durationMs": 20,
+              "inputTokens": 199701,
+              "outputTokens": 208,
+              "totalTokens": 199909,
+              "durationMs": 3,
               "ok": true
             },
             {
               "tool": "fs_write",
               "logicalTool": "fs_write",
-              "inputTokens": 197205,
+              "inputTokens": 199742,
               "outputTokens": 38,
-              "totalTokens": 197243,
-              "durationMs": 41,
+              "totalTokens": 199780,
+              "durationMs": 4,
               "ok": true
             },
             {
               "tool": "fs_read",
               "logicalTool": "fs_read",
-              "inputTokens": 197156,
+              "inputTokens": 199693,
               "outputTokens": 296,
-              "totalTokens": 197452,
-              "durationMs": 41,
+              "totalTokens": 199989,
+              "durationMs": 4,
               "ok": true
             },
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 197186,
+              "inputTokens": 199723,
               "outputTokens": 302,
-              "totalTokens": 197488,
-              "durationMs": 112,
+              "totalTokens": 200025,
+              "durationMs": 16,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 197163,
+              "inputTokens": 199700,
               "outputTokens": 222,
-              "totalTokens": 197385,
-              "durationMs": 9,
+              "totalTokens": 199922,
+              "durationMs": 2,
               "ok": true
             },
             {
               "tool": "fs_list",
               "logicalTool": "fs_list",
-              "inputTokens": 197156,
+              "inputTokens": 199693,
               "outputTokens": 174,
-              "totalTokens": 197330,
-              "durationMs": 64,
+              "totalTokens": 199867,
+              "durationMs": 3,
               "ok": true
             }
           ],
@@ -1705,11 +1705,11 @@
           "modelCalls": 8,
           "traceCalls": 8,
           "redundantCalls": 0,
-          "inputTokens": 1577360,
-          "outputTokens": 1839,
-          "totalTokens": 1579199,
-          "durationMs": 345,
-          "harnessDurationMs": 908,
+          "inputTokens": 1597656,
+          "outputTokens": 1845,
+          "totalTokens": 1599501,
+          "durationMs": 41,
+          "harnessDurationMs": 96,
           "ok": true,
           "problems": []
         }
@@ -1721,7 +1721,7 @@
       "goal": "Delete a note through the consent gate: request, operator approval, retry and audit.",
       "profiles": {
         "gateway": {
-          "sessionId": "r14-consent-action-gateway-1798021770908",
+          "sessionId": "r14-consent-action-gateway-1798060494378",
           "schemaTools": 5,
           "schemaTokens": 2554,
           "steps": [
@@ -1732,7 +1732,7 @@
               "inputTokens": 2567,
               "outputTokens": 175,
               "totalTokens": 2742,
-              "durationMs": 167,
+              "durationMs": 28,
               "ok": true
             },
             {
@@ -1742,7 +1742,7 @@
               "inputTokens": 2562,
               "outputTokens": 854,
               "totalTokens": 3416,
-              "durationMs": 39,
+              "durationMs": 2,
               "ok": true
             },
             {
@@ -1752,7 +1752,7 @@
               "inputTokens": 2598,
               "outputTokens": 293,
               "totalTokens": 2891,
-              "durationMs": 516,
+              "durationMs": 10,
               "ok": true
             },
             {
@@ -1762,7 +1762,7 @@
               "inputTokens": 2568,
               "outputTokens": 179,
               "totalTokens": 2747,
-              "durationMs": 160,
+              "durationMs": 18,
               "ok": true
             },
             {
@@ -1772,7 +1772,7 @@
               "inputTokens": 2562,
               "outputTokens": 345,
               "totalTokens": 2907,
-              "durationMs": 9,
+              "durationMs": 4,
               "ok": true
             },
             {
@@ -1782,7 +1782,7 @@
               "inputTokens": 2588,
               "outputTokens": 211,
               "totalTokens": 2799,
-              "durationMs": 96,
+              "durationMs": 6,
               "ok": true
             },
             {
@@ -1792,7 +1792,7 @@
               "inputTokens": 2568,
               "outputTokens": 178,
               "totalTokens": 2746,
-              "durationMs": 37,
+              "durationMs": 20,
               "ok": true
             },
             {
@@ -1802,7 +1802,7 @@
               "inputTokens": 2562,
               "outputTokens": 729,
               "totalTokens": 3291,
-              "durationMs": 7,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1812,7 +1812,7 @@
               "inputTokens": 2589,
               "outputTokens": 293,
               "totalTokens": 2882,
-              "durationMs": 74,
+              "durationMs": 9,
               "ok": true
             },
             {
@@ -1822,7 +1822,7 @@
               "inputTokens": 2568,
               "outputTokens": 176,
               "totalTokens": 2744,
-              "durationMs": 36,
+              "durationMs": 18,
               "ok": true
             },
             {
@@ -1832,7 +1832,7 @@
               "inputTokens": 2562,
               "outputTokens": 343,
               "totalTokens": 2905,
-              "durationMs": 7,
+              "durationMs": 3,
               "ok": true
             },
             {
@@ -1840,9 +1840,9 @@
               "logicalTool": "memory_delete",
               "phase": "dispatch",
               "inputTokens": 2588,
-              "outputTokens": 169,
-              "totalTokens": 2757,
-              "durationMs": 41,
+              "outputTokens": 180,
+              "totalTokens": 2768,
+              "durationMs": 8,
               "ok": false
             },
             {
@@ -1850,9 +1850,9 @@
               "logicalTool": "memory_delete",
               "phase": "dispatch",
               "inputTokens": 2588,
-              "outputTokens": 102,
-              "totalTokens": 2690,
-              "durationMs": 105,
+              "outputTokens": 101,
+              "totalTokens": 2689,
+              "durationMs": 8,
               "ok": false
             },
             {
@@ -1862,7 +1862,7 @@
               "inputTokens": 2588,
               "outputTokens": 38,
               "totalTokens": 2626,
-              "durationMs": 27,
+              "durationMs": 8,
               "ok": true
             },
             {
@@ -1872,7 +1872,7 @@
               "inputTokens": 2588,
               "outputTokens": 97,
               "totalTokens": 2685,
-              "durationMs": 43,
+              "durationMs": 5,
               "ok": false
             },
             {
@@ -1880,9 +1880,9 @@
               "logicalTool": "memory_set",
               "phase": "dispatch",
               "inputTokens": 2603,
-              "outputTokens": 303,
-              "totalTokens": 2906,
-              "durationMs": 239,
+              "outputTokens": 301,
+              "totalTokens": 2904,
+              "durationMs": 13,
               "ok": true
             },
             {
@@ -1890,9 +1890,9 @@
               "logicalTool": "memory_get",
               "phase": "dispatch",
               "inputTokens": 2589,
-              "outputTokens": 219,
-              "totalTokens": 2808,
-              "durationMs": 104,
+              "outputTokens": 217,
+              "totalTokens": 2806,
+              "durationMs": 7,
               "ok": true
             }
           ],
@@ -1901,97 +1901,97 @@
           "traceCalls": 17,
           "redundantCalls": 0,
           "inputTokens": 43838,
-          "outputTokens": 4704,
-          "totalTokens": 48542,
-          "durationMs": 1707,
-          "harnessDurationMs": 3005,
+          "outputTokens": 4710,
+          "totalTokens": 48548,
+          "durationMs": 170,
+          "harnessDurationMs": 638,
           "ok": true,
           "problems": []
         },
         "coding": {
-          "sessionId": "r14-consent-action-coding-1798021770908",
+          "sessionId": "r14-consent-action-coding-1798060494378",
           "schemaTools": 40,
-          "schemaTokens": 21066,
+          "schemaTokens": 21162,
           "steps": [
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 21101,
+              "inputTokens": 21197,
               "outputTokens": 293,
-              "totalTokens": 21394,
-              "durationMs": 103,
+              "totalTokens": 21490,
+              "durationMs": 10,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 21091,
+              "inputTokens": 21187,
               "outputTokens": 211,
-              "totalTokens": 21302,
-              "durationMs": 9,
+              "totalTokens": 21398,
+              "durationMs": 4,
               "ok": true
             },
             {
               "tool": "memory_list",
               "logicalTool": "memory_list",
-              "inputTokens": 21093,
+              "inputTokens": 21189,
               "outputTokens": 293,
-              "totalTokens": 21386,
-              "durationMs": 45,
+              "totalTokens": 21482,
+              "durationMs": 6,
               "ok": true
             },
             {
               "tool": "memory_delete",
               "logicalTool": "memory_delete",
-              "inputTokens": 21091,
-              "outputTokens": 169,
-              "totalTokens": 21260,
-              "durationMs": 9,
+              "inputTokens": 21187,
+              "outputTokens": 180,
+              "totalTokens": 21367,
+              "durationMs": 2,
               "ok": false
             },
             {
               "tool": "memory_delete",
               "logicalTool": "memory_delete",
-              "inputTokens": 21091,
-              "outputTokens": 101,
-              "totalTokens": 21192,
-              "durationMs": 41,
+              "inputTokens": 21187,
+              "outputTokens": 104,
+              "totalTokens": 21291,
+              "durationMs": 5,
               "ok": false
             },
             {
               "tool": "memory_delete",
               "logicalTool": "memory_delete",
-              "inputTokens": 21091,
+              "inputTokens": 21187,
               "outputTokens": 38,
-              "totalTokens": 21129,
-              "durationMs": 126,
+              "totalTokens": 21225,
+              "durationMs": 6,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 21091,
+              "inputTokens": 21187,
               "outputTokens": 97,
-              "totalTokens": 21188,
-              "durationMs": 9,
+              "totalTokens": 21284,
+              "durationMs": 5,
               "ok": false
             },
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 21107,
+              "inputTokens": 21203,
               "outputTokens": 303,
-              "totalTokens": 21410,
-              "durationMs": 95,
+              "totalTokens": 21506,
+              "durationMs": 8,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 21092,
+              "inputTokens": 21188,
               "outputTokens": 219,
-              "totalTokens": 21311,
-              "durationMs": 15,
+              "totalTokens": 21407,
+              "durationMs": 3,
               "ok": true
             }
           ],
@@ -1999,98 +1999,98 @@
           "modelCalls": 9,
           "traceCalls": 9,
           "redundantCalls": 0,
-          "inputTokens": 189848,
-          "outputTokens": 1724,
-          "totalTokens": 191572,
-          "durationMs": 452,
-          "harnessDurationMs": 755,
+          "inputTokens": 190712,
+          "outputTokens": 1738,
+          "totalTokens": 192450,
+          "durationMs": 49,
+          "harnessDurationMs": 125,
           "ok": true,
           "problems": []
         },
         "full": {
-          "sessionId": "r14-consent-action-full-1798021770908",
-          "schemaTools": 392,
-          "schemaTokens": 197139,
+          "sessionId": "r14-consent-action-full-1798060494378",
+          "schemaTools": 397,
+          "schemaTokens": 199676,
           "steps": [
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 197173,
-              "outputTokens": 289,
-              "totalTokens": 197462,
-              "durationMs": 47,
+              "inputTokens": 199710,
+              "outputTokens": 291,
+              "totalTokens": 200001,
+              "durationMs": 11,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 197163,
-              "outputTokens": 209,
-              "totalTokens": 197372,
-              "durationMs": 15,
+              "inputTokens": 199700,
+              "outputTokens": 211,
+              "totalTokens": 199911,
+              "durationMs": 3,
               "ok": true
             },
             {
               "tool": "memory_list",
               "logicalTool": "memory_list",
-              "inputTokens": 197165,
+              "inputTokens": 199702,
               "outputTokens": 290,
-              "totalTokens": 197455,
-              "durationMs": 57,
+              "totalTokens": 199992,
+              "durationMs": 12,
               "ok": true
             },
             {
               "tool": "memory_delete",
               "logicalTool": "memory_delete",
-              "inputTokens": 197163,
-              "outputTokens": 169,
-              "totalTokens": 197332,
-              "durationMs": 10,
+              "inputTokens": 199700,
+              "outputTokens": 180,
+              "totalTokens": 199880,
+              "durationMs": 4,
               "ok": false
             },
             {
               "tool": "memory_delete",
               "logicalTool": "memory_delete",
-              "inputTokens": 197163,
-              "outputTokens": 102,
-              "totalTokens": 197265,
-              "durationMs": 79,
+              "inputTokens": 199700,
+              "outputTokens": 107,
+              "totalTokens": 199807,
+              "durationMs": 4,
               "ok": false
             },
             {
               "tool": "memory_delete",
               "logicalTool": "memory_delete",
-              "inputTokens": 197163,
+              "inputTokens": 199700,
               "outputTokens": 37,
-              "totalTokens": 197200,
-              "durationMs": 41,
+              "totalTokens": 199737,
+              "durationMs": 6,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 197163,
+              "inputTokens": 199700,
               "outputTokens": 96,
-              "totalTokens": 197259,
-              "durationMs": 11,
+              "totalTokens": 199796,
+              "durationMs": 3,
               "ok": false
             },
             {
               "tool": "memory_set",
               "logicalTool": "memory_set",
-              "inputTokens": 197179,
-              "outputTokens": 299,
-              "totalTokens": 197478,
-              "durationMs": 219,
+              "inputTokens": 199716,
+              "outputTokens": 297,
+              "totalTokens": 200013,
+              "durationMs": 7,
               "ok": true
             },
             {
               "tool": "memory_get",
               "logicalTool": "memory_get",
-              "inputTokens": 197164,
-              "outputTokens": 217,
-              "totalTokens": 197381,
-              "durationMs": 18,
+              "inputTokens": 199701,
+              "outputTokens": 215,
+              "totalTokens": 199916,
+              "durationMs": 2,
               "ok": true
             }
           ],
@@ -2098,11 +2098,11 @@
           "modelCalls": 9,
           "traceCalls": 9,
           "redundantCalls": 0,
-          "inputTokens": 1774496,
-          "outputTokens": 1708,
-          "totalTokens": 1776204,
-          "durationMs": 497,
-          "harnessDurationMs": 975,
+          "inputTokens": 1797329,
+          "outputTokens": 1724,
+          "totalTokens": 1799053,
+          "durationMs": 52,
+          "harnessDurationMs": 116,
           "ok": true,
           "problems": []
         }

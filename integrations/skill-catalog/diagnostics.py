@@ -12,7 +12,7 @@ CATALOG = {"source_list", "source_add", "skill_browse", "skill_import", "skill_r
 GATES = {"read_only", "standing", "temporary", "elevation_required", "profile_policy"}
 
 
-def advertised():
+def advertised(*, observe=None):
     gates = set()
     names, seen, params = set(), set(), {}
     for _ in range(32):
@@ -26,6 +26,8 @@ def advertised():
             if not isinstance(name, str) or not name:
                 raise ValueError()
             names.add(name)
+            if observe is not None:
+                observe(name, item.get("title"))
         cursor = page.get("nextCursor")
         if cursor is None:
             return names, gates.pop() if len(gates) == 1 else "unknown"

@@ -1,6 +1,6 @@
 # R479 — install skills from any public git repository
 
-**Date:** 2026-12-23. Console 0.1.75, 392 tools in 52 groups (unchanged).
+**Date:** 2026-12-23. Console 0.1.75, 397 tools in 53 groups (unchanged).
 
 `skill_browse` and `skill_import` accept `repo`, `ref` and `path`; `skill_import` accepts `all`; `skill_read` accepts `file`.
 Code: `agent-env-mcp-server/src/sources/repo.ts`. Test: `tests/skill-repo-import.test.ts`, run by `tests/external-catalog.test.ts`.

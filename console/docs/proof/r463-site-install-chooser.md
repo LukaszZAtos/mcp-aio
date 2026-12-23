@@ -150,7 +150,7 @@ All run on the final tree after the last source edit:
 | --- | --- |
 | `npm run build` (includes generated data, build-id, screenshots check, Vite build, inline CSS, images and budget) | exit 0, `check-budget: within budget` |
 | `npm run typecheck` | exit 0 |
-| `npm run check:facts` | exit 0, facts match 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles |
+| `npm run check:facts` | exit 0, facts match 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles |
 | `npm run check:images` | exit 0, all references present and checksummed |
 | `npm run check:budget` | exit 0, main JS 88.8 kB of 100 kB, EN page 104.7 kB of 120 kB |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0, links and numbers match |

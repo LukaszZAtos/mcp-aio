@@ -1006,6 +1006,7 @@ export const lazyDe: LazyCopy = {
       sourcesTitle: 'Was er sammelt',
       sourcesNote: 'Alle Eingaben sind lokale Workspace-Daten unter AGENT_ENV_HOME; kein Netzwerkaufruf. Jeder Kandidat behält Quelltyp und Referenz als Zitat.',
       sourceNames: {
+        instinct: 'Projekt-Instinkte',
         prompt_history: 'Prompt-Historie',
         handover: 'Handovers',
         handoff_capsule: 'Handoff-Kapseln',

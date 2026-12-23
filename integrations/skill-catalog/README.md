@@ -136,7 +136,21 @@ Retained records are scoped to one project, skill and revision. Replaying a run 
 
 2. **Available now.** Adapted [verification-loop](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/verification-loop/SKILL.md) into a structured checklist based on project commands. Distinguish skipped, failed and successful checks. Reject evidence from another revision. Keep execution behind the existing permission checks.
 3. **Available now (CLI).** Use the [evaluation framework](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/eval-harness/SKILL.md) to compare skill revisions on fixed tasks. Track both metrics, failure categories and cost. Include a deliberately broken skill as a negative control. The harness is `eval_harness.py` with frozen tasks in `evals/tasks.json`; see [Comparing skill revisions](#comparing-skill-revisions-eval-harness). It adds no MCP tool.
-4. **Session pilot available.** Adapted [project-scoped learning](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/continuous-learning-v2/SKILL.md) with explicit opt-in and review before any promotion. Project isolation and deletion are tested with synthetic observations. Hooks remain disabled.
+4. **Available now (console MCP, opt-in).** Adapted [project-scoped learning](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/continuous-learning-v2/SKILL.md) as project-scoped *instincts* with explicit opt-in, deterministic evidence-based promotion, per-owner/project isolation, deletion, redaction, memory limits and a console API. Hooks and automation remain disabled by default. Proof: `console/docs/proof/r483-instincts.md`.
+
+### Project instincts (ECC rollout point 4)
+
+The console MCP server can keep small, structured lessons about one project and reuse them only after the user opts that project in and only after the evidence clears a fixed statistical bar. This is independent of the ECC adapter; the adapter's tool count does not change.
+
+**Double opt-in, default off.** The operator must set `AGENT_ENV_INSTINCTS_ENABLED=1` (default off) and the owner must explicitly enable each project with `instinct_toggle` or `POST /api/instincts/toggle` (`admin` scope). While either switch is off, `instinct_save` is refused and no instinct is injected into a prompt. `AGENT_ENV_INSTINCT_HOOKS_ENABLED` is also off by default; hooks are not wired to this feature. The save path makes no network or model call and adds no dependency.
+
+**Record.** Each instinct has `id` (`inst_` + 16 hex), `projectId`, `trigger` (max 200 characters), `action` (max 500 characters), `confidence` (0..1), `evidence: {successes, failures}` (counts from completed runs), `createdAt`, `updatedAt`, `source` (`session`, `eval` or `manual`) and `status` (`candidate` or `promoted`). The store is `$AGENT_ENV_HOME/instincts.json` (`AGENT_ENV_INSTINCTS_FILE`), written atomically under a file lock.
+
+**Deterministic promotion.** The agent cannot set `confidence` or `status`. The server computes `confidence` as the two-sided 95% lower Wilson bound from the existing `wilsonLowerBound` helper (the same metric code used by the reliability gates) over `successes` and `failures`. Promotion requires at least 5 successful runs **and** a lower bound above 0.5, otherwise the record stays `candidate`. Examples: 4 successes / 0 failures is still `candidate` (minimum success count fails); 5 / 0 is `promoted` (lower bound 0.5655); 5 / 1 falls back to `candidate` (lower bound 0.4365); 5 / 10 stays `candidate` (0.1518). Only `promoted` instincts for an enabled project are returned by `activeForPrompt` and added to `context_optimizer` (`action: "pack"` with optional `projectId`) as an `instinct` source.
+
+**Isolation, redaction, limits and delete.** Every row is scoped by owner and project; another owner or another project cannot list, review, inject or delete it. Secrets and personal data are redacted on write with the existing console redactor plus personal-data redaction (e-mail and phone placeholders); responses and the file never contain the raw values. Limits are 20 instincts per project and 100 per owner globally; on overflow the weakest (`candidate` before `promoted`, lower confidence, then oldest) rows are evicted. `instinct_delete` / `DELETE /api/instincts/:id` removes the row from the file (and the file when empty).
+
+**MCP tools and console API.** New group `instincts` (full profile only) adds `instinct_save`, `instinct_list`, `instinct_toggle`, `instinct_review` and `instinct_delete` (397 tools in 53 groups; profiles other than `full` are unchanged). Console endpoints: `GET /api/instincts?projectId=...` (`memory:read`), `POST /api/instincts` (`memory:write`), `POST /api/instincts/toggle` (`admin`), `POST /api/instincts/review` (`memory:read`) and `DELETE /api/instincts/:id?projectId=...` (`memory:write`). All use `Cache-Control: no-store`, the existing redaction filter and caller-scoped owners. Docs are in `console/README.md`; tests in `console/tests/instincts.test.ts`.
 
 ### Comparing skill revisions (eval harness)
 
@@ -213,3 +227,127 @@ If the task can be shared with the configured console, set `useConsole: true` to
 Check `sources` and `coverage` before interpreting an empty list. Complete coverage refers to the requested sources. An unavailable or denied source produces partial coverage if another source responded. An unavailable result means no source succeeded. A disabled console is intentional. Truncated hub inventories are partial.
 
 Results identify the origin. Read hub entries with `skill_read`, inspect local entries in the corresponding workspace and use the exact ECC repository, ref and external path with `skill_bundle`. Same-name entries from different sources remain separate. Only ECC matches accept `evidence` in the format of `skill_recommend`. If ECC is unavailable, the response flags supplied evidence as not evaluated. Withheld ECC revisions are never promoted to local matches. Separate hub installations have independent provenance and no implied quality rating.
+
+### Recommend MCP servers
+
+Call `mcp_recommend` with e.g. `{"task":"GitHub CI i testy w przeglądarce","available":["github"]}`.
+This suggests Playwright and lists GitHub under `alreadyAvailable`. Supply the complete
+inventory of preset IDs. An empty list means no presets are available. Omit the
+inventory to report availability as `unknown` instead of `missing`. Matching uses
+English and Polish keywords. Filter with `transport` (stdio, streamable-http or sse)
+and set `limit` from 1 to 10. Recommendations never install or launch servers.
+
+The default uses 18 bundled presets offline. For this tool, `useConsole: true`
+only checks reviewed metadata via GET /api/mcp-catalog. Neither the task nor
+inventory leaves the adapter. A denial or catalog mismatch retains local results
+with console status `denied` or `unavailable`. Review upstream changes before
+regenerating the snapshot with `bun export-presets.ts` from this directory.
+
+Both optional console calls accept skills:read on current servers. Older servers
+may require memory:read, which also allows reading hub
+memory. To separate credentials, set `consoleTokenFile` in connection.json to a
+private file (0600). If omitted, console calls use the existing catalog credential.
+Unlike preset verification, opting into the skill resolver console sends its task.
+
+### Discover skills and servers together
+
+Call `task_discover` with `{"task":"pytest GitHub CI i testy w przeglądarce","available":["github"]}`.
+The output schema has two required objects. Inspect `skills.coverage` and
+`skills.withheld` before using matches. Inspect `servers.inventoryProvided`
+before interpreting missing servers. The adapter fetches hub and pinned ECC
+inventories, ranks both locally, and never forwards the task to the console.
+A failed inventory does not suppress offline server recommendations.
+The limit applies separately to skills and servers. Optional evidence follows
+`skill_resolve`. No component is installed or executed.
+
+#### Implementation progress
+
+1. Implemented. Combine discovery with typed results and tests for partial outages,
+   provenance, withheld revisions and input validation.
+2. Implemented. Freeze Polish and English matching examples, including false positives.
+   Require exact expected sets in CI before changing ranking rules.
+3. Implemented. Check bundled preset freshness against the upstream TypeScript catalog
+   on each change. Reject unexpected credentials, commands and metadata drift.
+4. A 13-case offline experiment saved 13.8% of JSON bytes by dropping match details. Keep the full schema for compatibility.
+5. Implemented optional discovery of visible bridge tools.
+6. Implemented bounded parallel skill inventory reads and partial failure tests.
+7. Implemented comparison of reported skill outcomes by pinned revision on the same task set before promotion.
+
+References for the interface and evaluation method are the
+[MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
+and [ECC evaluation harness](https://github.com/affaan-m/ECC/blob/main/skills/eval-harness/SKILL.md).
+
+#### Check tools visible in a profile
+
+For either `mcp_recommend` or `task_discover`, pass
+`{"task":"Jira and PostgreSQL","inspectProfile":true}` without `available`.
+The adapter follows [MCP tools/list pagination](https://modelcontextprotocol.io/specification/2025-11-25/server/utilities/pagination)
+and compares bridge tool names and titles locally. It sends no task or
+credentials from another service. The default skips this extra lookup.
+
+`visibleHints` contains only preset IDs in the returned recommendations.
+Names can be customized or spoofed. Hints confirm neither identity nor access.
+Availability stays unknown. Only an explicit complete inventory can exclude
+a recommendation. Profile status `ok` indicates completed pagination, even if
+the current profile exposes no recognized tools. A denial, malformed page or
+cursor loop discards all hints and preserves local recommendations.
+
+#### Discovery during outages
+
+The skill lookup phase of `task_discover` and `skill_resolve` waits up to
+eight seconds for concurrent hub and pinned ECC inventory reads. The optional
+console lookup joins the same wait only for `skill_resolve(useConsole=true)`.
+Only that explicit option sends the task to the console. The separate opt-in
+profile scan and local ranking are outside this wait.
+
+Inspect `sources` for `timeout` or `busy`. A timed-out read can finish in the
+background under its network timeout. Its late result cannot change a returned
+report. Each provider has two slots per adapter process. If both are occupied,
+the adapter skips that provider for the current request and reports `busy`.
+Completed sources still contribute matches in the usual ranking order.
+A partial result cannot establish that an unmatched skill is absent.
+
+#### Compare reported task outcomes
+
+Use `skill_outcomes` with `project`, `skill` (slug), `baselineRef` and
+`candidateRef` (full skill revisions). For a stateless preview also pass
+`baseline` and `candidate`, each an array of observations such as
+`{"run":"r12","task":"t7","outcome":"passed"}`. Omit both lists to compare
+observations previously retained through `skill_improvement` in the same
+project-bound process. No new observations are stored by this tool.
+
+Use distinct run IDs across revisions and identical tasks, grading criteria
+and attempt counts per task. The limit is 50 tasks and 1000 runs per revision.
+Only `passed` counts as success. The report weights tasks equally and lists
+regressions even when the average improves. Optional `k` defaults to 1.
+The tool cannot verify who performed a run or which grader was used.
+
+For a matching pinned ECC skill, pass the returned `evidence` object inside
+the evidence array of `task_discover`. Discovery evaluates raw trials at k=1
+and withholds any regressing ECC candidate. The comparison never changes
+ranking on its own. Use opaque IDs only. Results include task IDs and boolean
+outcomes and omit run IDs. Do not mix unrelated projects or skill sources.
+
+#### Convert verification results into skill observations
+
+1. Call `verification_plan` with commands, a 40-character code SHA in
+   `revision` and an optional `skillRun` object containing `project`, `skill`,
+   `skillRevision`, `task` and `run`. Supply the skill revision separately
+   from the code SHA. Use opaque IDs and a fresh run ID for each attempt.
+2. Run the checks externally. Keep the returned `planId` and exact item IDs.
+   Call `verification_report` in the same process with that plan ID, the code
+   revision and results containing `id`, `status` and the tested `revision`
+   on **every** row. Missing, stale, unknown or duplicate results produce no
+   observation. A failure takes precedence over a skip. Only all passes yield
+   `passed`. The adapter accepts reported results and cannot attest execution.
+3. By default, use the returned `observation` in the corresponding list for
+   `skill_outcomes`. With consent, a project-bound process can instead set
+   `retain: true` on the report and compare retained observations directly.
+   Retention stores the observation under the skill revision in process memory.
+   It never stores command text or logs. Reusing an ID with a conflicting
+   observation fails. Keep tasks, commands and grading identical across versions.
+
+The adapter keeps up to 100 plans. Bound plans have independent random IDs
+even for identical code revisions. Unbound plans keep the original revision
+lookup and cannot retain observations. After eviction or restart, create a
+new plan and rerun checks.

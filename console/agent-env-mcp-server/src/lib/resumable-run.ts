@@ -274,6 +274,7 @@ export class ResumableRunStore {
     const nextStep =
       run.steps.find((s) => s.status === 'failed') ??
       run.steps.find((s) => s.status === 'running') ??
+      run.steps.find((s) => s.status === 'skipped' && s.required) ??
       run.steps.find((s) => s.status === 'not_run') ??
       null
 

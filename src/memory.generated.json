@@ -20,8 +20,8 @@
   },
   "claims": {
     "version": "0.1.75",
-    "tools": 392,
-    "groups": 52,
+    "tools": 397,
+    "groups": 53,
     "hosts": 20,
     "suites": 88,
     "profiles": 7

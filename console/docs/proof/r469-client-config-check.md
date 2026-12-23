@@ -1,8 +1,8 @@
 # R469 / T194 workspace MCP client config check — proof
 
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, based on `c4f41cbc`
-(R465 / T190 `code_health` and T192 / R468 OpenAPI validation already landed). Version stays `0.1.75`, 392 tools
-in 52 groups, 88 suites, 7 profiles, 20 hosts.
+(R465 / T190 `code_health` and T192 / R468 OpenAPI validation already landed). Version stays `0.1.75`, 397 tools
+in 53 groups, 88 suites, 7 profiles, 20 hosts.
 
 ## 1. Task
 

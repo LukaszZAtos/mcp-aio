@@ -26,6 +26,7 @@ export const CONTEXT_OPTIMIZER_FACTS = {
     { id: 'skill', citation: 'skill:<slug>' },
     { id: 'knowledge', citation: 'knowledge:<slug>' },
     { id: 'rag', citation: 'rag:<doc>#<chunk>' },
+    { id: 'instinct', citation: 'instinct:<id>' },
   ],
   promptHistory: {
     file: '$AGENT_ENV_HOME/prompt-history.jsonl',

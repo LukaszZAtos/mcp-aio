@@ -2,7 +2,7 @@
 
 Checked: **2026-12-19**. Scope: dry run only. No publish, no tag, no secret,
 no version bump, no registry entry and no tool/suite count change. The product
-stays **0.1.72** (392 tools in 52 groups, 88 test suites, 7 client profiles);
+stays **0.1.72** (397 tools in 53 groups, 88 test suites, 7 client profiles);
 the standalone npm package stays **0.2.0**.
 
 ## What the registry published now

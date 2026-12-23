@@ -96,7 +96,7 @@ Bez zmian wersji (0.1.72), narzędzi (378/52), suit (88), zależności, rankingu
 - `npm run security:scan` (w `console/`) — pass: `high=0 medium=74 files=285
   packages=394`; raport `console/docs/proof-security/dependency-scan.md`
   odświeżony po rebase na R164 (liczba linii źródeł 156412).
-- `npm run check:facts` (w katalogu głównym) — pass: 382 narzędzia, 52 grupy,
+- `npm run check:facts` (w katalogu głównym) — pass: 382 narzędzia, 53 grupy,
   88 suit, 7 profili, 0.1.72; dane świeże.
 - `npm run verify:docs` (w `agent-env-mcp-server/`) — pass: 29 plików, 170
   linków, 378/52, 88 udokumentowanych narzędzi.

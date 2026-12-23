@@ -1,7 +1,7 @@
 # Lexical path-guard regression gate — proof
 
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, based on `5d705b58`.
-Version stays `0.1.75`; tools stay 392 in 52 groups, 88 suites stay 88, no
+Version stays `0.1.75`; tools stay 392 in 53 groups, 88 suites stay 88, no
 profile, dependency or tool-surface change.
 
 ## 1. Why a gate
@@ -63,7 +63,7 @@ is called from the suite's `main()` and runs in `npm test` / CI.
 - `npm run lint` — exit 0.
 - `npx tsx scripts/verify-generated.mts` — 18/18 fresh.
 - `agent-env-mcp-server`: `npm run verify:docs` — PASS.
-- `bun run check:facts` from repo root — 0.1.75 with 392 tools, 88 suites.
+- `bun run check:facts` from repo root — 0.1.75 with 397 tools, 88 suites.
 
 ## 5. Limits
 

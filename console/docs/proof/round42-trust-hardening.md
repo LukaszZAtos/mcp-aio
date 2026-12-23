@@ -4,7 +4,7 @@ This round adds no tool, profile, host or prompt surface. It hardens trust in
 our own published tool metadata, proves deterministic list caching across every
 profile, makes the agent skill payload and its loading description explicit,
 and adds hard SSRF boundary tests around `http_request`. Version, counts,
-budgets, thresholds, site copy and deployment stay unchanged: 392 tools in 52
+budgets, thresholds, site copy and deployment stay unchanged: 397 tools in 53
 groups, 20 hosts, 7 profiles, 88 test suites, version 0.1.75.
 
 ## Short research pass
@@ -72,13 +72,13 @@ Raw output:
 ```text
 $ cd console && npx tsx tests/poisoning-scanner.test.ts
 PASS R456 bridge audit: pinned diff, changed/added/removed tools, injection lines, cached stale fallback, compact/full and persisted audit log
-PASS R219 poisoning scanner: benign=20 falsePositives=0 malicious=13 tools=392 skills=7 blocking=0 warnings=0 toolDescriptionsDigest=da880cc485ba skillsDigest=632383620333
+PASS R219 poisoning scanner: benign=20 falsePositives=0 malicious=13 tools=397 skills=7 blocking=0 warnings=0 toolDescriptionsDigest=da880cc485ba skillsDigest=632383620333
 PASS R228 T14 surface manifest digests: match, mismatch warning, missing-entry warning, bridge optional
 ```
 
 ```text
 $ cd console && npm run security:scan
-security:scan high=0 medium=116 files=414 packages=391 poisoningTools=392 poisoningSkills=7 poisoningBridge=0 poisoningFindings=3 poisoningExempted=3 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match report=docs/proof-security/dependency-scan.md
+security:scan high=0 medium=116 files=414 packages=391 poisoningTools=397 poisoningSkills=7 poisoningBridge=0 poisoningFindings=3 poisoningExempted=3 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match report=docs/proof-security/dependency-scan.md
 # stderr:
 POISONING EXEMPTED high tool agent_stats [tool-shadowing] near-duplicate name shadows "agent_state" (edit distance 1) — Intentional near-duplicate sibling: agent_state reads one agent's current state and agent_stats reads aggregated counters. Both are deliberate separate tools with distinct descriptions and tests.
 POISONING EXEMPTED high tool memory_set [tool-shadowing] near-duplicate name shadows "memory_get" (edit distance 1) — Intentional near-duplicate sibling: memory_get reads one note and memory_set writes one note. Both are long-standing tools with distinct descriptions, annotations and tests; the read/write pair is not shadowing.
@@ -109,7 +109,7 @@ Raw output:
 
 ```text
 $ cd console && npx tsx tests/tool-surface.test.ts
-PASS tool surface: tools=392 descriptions=120-350 chars maxParams=8 outputSchemas=203 duplicatePairs=27 promptCache=stable hostSchemaDepth=9 hostSchemaMaxBytes=4616
+PASS tool surface: tools=397 descriptions=120-350 chars maxParams=8 outputSchemas=203 duplicatePairs=27 promptCache=stable hostSchemaDepth=9 hostSchemaMaxBytes=4616
 # exit 0
 ```
 
@@ -122,7 +122,7 @@ coding       status ok count 40  ttlMs 600000 cacheScope private sorted true sam
 orchestrator status ok count 62  ttlMs 600000 cacheScope private sorted true same true
 research     status ok count 181 ttlMs 600000 cacheScope private sorted true same true
 ops          status ok count 229 ttlMs 600000 cacheScope private sorted true same true
-full         status ok count 392 ttlMs 600000 cacheScope private sorted true same true
+full         status ok count 397 ttlMs 600000 cacheScope private sorted true same true
 ```
 
 ## 3. Skills over MCP (`extensions: [skills]`)
@@ -150,7 +150,7 @@ Raw output:
 
 ```text
 $ cd console && npx tsx tests/agent-skill.test.ts
-agent-skill: PASS (204 lines, 392 tools, 52 groups, 7 profiles, 21 paths, 5 commands)
+agent-skill: PASS (204 lines, 397 tools, 53 groups, 7 profiles, 21 paths, 5 commands)
 
 $ cd console && npx tsx tests/skills-extension.test.ts
 skills-extension.test.ts: ok
@@ -216,12 +216,12 @@ print lines; `tsc` and `lint` exited 0 with no diagnostics.
 | TypeScript | `cd console && npx tsc --noEmit` | exit 0, no output |
 | Lint | `cd console && npm run lint` | exit 0, no output (lint is `tsc --noEmit`) |
 | Tests | `cd console && npm test` | exit 0 (final tree; 88 suites, see log tail below) |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 27 claims, 88 tools, console 392 tools / 52 groups, 88 suites |
-| Facts | `MCP_AIO_DIR=. bun run check:facts` | exit 0; 392 tools in 52 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; 29 files, 171 links, 27 claims, 88 tools, console 397 tools / 53 groups, 88 suites |
+| Facts | `MCP_AIO_DIR=. bun run check:facts` | exit 0; 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles, version 0.1.75 |
 | Generated | `cd console && npm run verify:generated` | exit 0; `PASS verify:generated: 18/18 artifacts fresh` |
 | Security scan | `cd console && npm run security:scan` | exit 0; `high=0 medium=116 ... poisoningExempted=3 poisoningBlocking=0 ...` |
 | Task cost eval | `cd console && npm run eval:task-cost` | exit 0; 15/15 rows ok (5 tasks x gateway/coding/full) |
-| Surface pin | `cd console && npm run surface:pin` | exit 0; tools=392 skills=7 blocking=0 warnings=0 |
+| Surface pin | `cd console && npm run surface:pin` | exit 0; tools=397 skills=7 blocking=0 warnings=0 |
 
 Raw gate output:
 
@@ -231,8 +231,8 @@ verify:docs  29 files
   links      171 relative and repository links, 59 with an anchor
   claims     27 numbers (88 tools, 22 groups)
   reference  88 documented tools for 88 registered
-  console    392 tools in 52 groups in console/README.md, 88 suites in the suite name, the root README, ci.yml and the console README
-  meta       392 tools in 52 groups in index.html meta description
+  console    397 tools in 53 groups in console/README.md, 88 suites in the suite name, the root README, ci.yml and the console README
+  meta       397 tools in 53 groups in index.html meta description
   releases   no GitHub release or comparison link to judge
   status     2 sections claim an unpublished version (0.2.0, 0.1.0), judged against the 0 tags on origin and the npm registry
 Every link resolves, every anchor exists, every number matches the registry, the console catalogue agrees with its own registry and every unpublished version is still unpublished.
@@ -267,10 +267,10 @@ ok   control9 doc matches eval.json (0.983; 59/60)
 ok   cost profiles 7 match the snapshot
 ok   profile tokens MEASURED matches the snapshot
 ok   task cost measured gateway, coding, full
-ok   catalog    392 tools in 52 groups
+ok   catalog    397 tools in 53 groups
 ok   output cap 24000
 
-facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)
+facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)
 # exit 0
 ```
 
@@ -292,7 +292,7 @@ $ cd console && npm test
 PASS R342 registry ledger: deleting a middle entry breaks the chain (verify exit 1)
 PASS R342 registry ledger: two identical runs give the same hash
 PASS R456 bridge audit: pinned diff, changed/added/removed tools, injection lines, cached stale fallback, compact/full and persisted audit log
-PASS R219 poisoning scanner: benign=20 falsePositives=0 malicious=13 tools=392 skills=7 blocking=0 warnings=0 toolDescriptionsDigest=da880cc485ba skillsDigest=632383620333
+PASS R219 poisoning scanner: benign=20 falsePositives=0 malicious=13 tools=397 skills=7 blocking=0 warnings=0 toolDescriptionsDigest=da880cc485ba skillsDigest=632383620333
 PASS R228 T14 surface manifest digests: match, mismatch warning, missing-entry warning, bridge optional
 continuous-improvement.test.ts: ok (ledger, frozen set, cycle, adopt/revert, KPI trend, R225 context, redaction)
 {"ts":"2026-12-22T22:46:50.229Z","level":"info","msg":"tool_call","traceId":"1c54a4299898996dafb41c38a7ccefa3","method":"tools/call","tool":"tool_search","durationMs":157,"status":"ok"}

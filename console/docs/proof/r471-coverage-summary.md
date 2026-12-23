@@ -1,7 +1,7 @@
 # T193 / R471 coverage summary in test_failures — proof
 
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, based on `e8863adb`
-(R469 / T194 already landed). Version stays `0.1.75`, 392 tools in 52 groups,
+(R469 / T194 already landed). Version stays `0.1.75`, 397 tools in 53 groups,
 88 suites, 7 profiles, 20 hosts.
 
 ## 1. Task

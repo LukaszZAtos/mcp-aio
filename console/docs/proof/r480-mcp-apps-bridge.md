@@ -6,7 +6,7 @@ This follow-up adds the missing host/view side of MCP Apps authorization after
 the SEP-3609 `Host`/`Origin` work (commit `f1c0d2b`, not repeated here) and
 builds on the existing R409 app-only path, R415 view action guard, R252 message
 hardening and R427 view-state checks. No page, tool, profile, version, limit or
-threshold changed: 0.1.75 with 392 tools in 52 groups.
+threshold changed: 0.1.75 with 397 tools in 53 groups.
 
 - `console/agent-env-mcp-server/src/mcp-apps/readonly-guard.ts`: add
   `APP_TOOL_NOT_VISIBLE_CODE`, `APP_TOOL_NOT_VISIBLE_MESSAGE`,
@@ -73,7 +73,7 @@ threshold changed: 0.1.75 with 392 tools in 52 groups.
 - `cd console && npm run security:scan` → exit 0 (0 high findings; refresh of
   `console/docs/proof-security/dependency-scan.md` for the one added source
   file, 445 source files / 227260 lines, is part of this change).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → 392 tools in 52 groups,
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → 397 tools in 53 groups,
   20 hosts, 88 suites, 7 profiles at 0.1.75.
 - `git diff --check` → clean.
 
@@ -84,7 +84,7 @@ console/package.json after placeholder commit") replaced
 `console/package.json` with the single line `PLACEHOLDER_WILL_FIX`, so every
 npm script and `check-facts` failed. The file is restored byte-for-byte from
 its parent `582ce7de` (and is identical to the valid restore in `b7cb2a64`).
-No dependency, script or version changed: 0.1.75, 392 tools in 52 groups.
+No dependency, script or version changed: 0.1.75, 397 tools in 53 groups.
 
 ## 5. Limits
 

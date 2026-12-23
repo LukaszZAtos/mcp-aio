@@ -178,7 +178,7 @@ Run on the committed tree `2e858d0d` unless noted:
 | build | PASS |
 | `i18n:gate` | PASS (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | `verify:docs` | PASS |
-| `check:facts` | PASS (0.1.75, 392 tools / 52 groups, 20 hosts, 88 suites) |
+| `check:facts` | PASS (0.1.75, 397 tools / 53 groups, 20 hosts, 88 suites) |
 | `verify:generated` | PASS 10/10 after refreshing `console/docs/proof-security/dependency-scan.md` (other chats' main changes made it stale: source lines 191116 -> 191564) |
 | `security:scan` | PASS high=0 medium=112 files=378 packages=394 |
 | memory load | PASS 3/3 (rssAfter100Mb=203.43/450, growthFinalVs100Pct=3.02/15, rssAfterGcVsStartPct=7.12/20) |

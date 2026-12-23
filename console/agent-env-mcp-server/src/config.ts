@@ -97,6 +97,10 @@ export interface Config {
   promptHistoryFile: string
   promptHistoryEnabled: boolean
   promptHistoryMaxBytes: number
+  /** ECC point 4: opt-in project instincts. Off by default; hooks/automation stay off. */
+  instinctsEnabled: boolean
+  instinctHooksEnabled: boolean
+  instinctsFile: string
   /** R225: context optimizer packs and learned relevance weights. */
   contextOptimizerFile: string
   contextOptimizerBudget: number
@@ -345,6 +349,9 @@ export const config: Config = {
   promptHistoryFile: resolve(process.env.AGENT_ENV_PROMPT_HISTORY_FILE?.trim() || join(home, 'prompt-history.jsonl')),
   promptHistoryEnabled: boolEnv('AGENT_ENV_PROMPT_HISTORY', true),
   promptHistoryMaxBytes: intEnv('AGENT_ENV_PROMPT_HISTORY_MAX_BYTES', 4 * 1024 * 1024),
+  instinctsEnabled: boolEnv('AGENT_ENV_INSTINCTS_ENABLED', false),
+  instinctHooksEnabled: boolEnv('AGENT_ENV_INSTINCT_HOOKS_ENABLED', false),
+  instinctsFile: resolve(process.env.AGENT_ENV_INSTINCTS_FILE?.trim() || join(home, 'instincts.json')),
   contextOptimizerFile: resolve(
     process.env.AGENT_ENV_CONTEXT_OPTIMIZER_FILE?.trim() || join(home, 'context-optimizer.json'),
   ),

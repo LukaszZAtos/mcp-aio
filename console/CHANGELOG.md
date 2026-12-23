@@ -5,6 +5,84 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fix: bounded RAG consolidation pair scan (23 December 2026)
+
+- `RagStore.findConsolidationPair` built a pair Map entry for every term co-occurrence. At the scale of the memory-recall gate a common term in thousands of chunks could exceed the JavaScript `Map` maximum size (`RangeError: Map maximum size exceeded`, `console/agent-env-mcp-server/src/store/rag.ts`). Terms in more than 64 chunks no longer contribute candidates, and candidate pairs are capped at 500,000. `console/tests/rag-index-integrity.test.ts` covers a 6,000-chunk common-term index.
+
+### Fix: bridge trust policy enforced on MCP bridge calls (23 December 2026)
+
+- `mcp_bridge_call` and dynamically mounted `bridge_*` tools called the bridge service directly, so the operator bridge trust policy (tool allowlist, denied tools, egress fields, call budget, circuit breaker, timeout) applied only to the console REST route. `runWithBridgePolicy` in `console/agent-env-mcp-server/src/lib/bridge-policy.ts` now evaluates the policy, passes only sanitized arguments, bounds the call by `timeoutMs` and records the outcome on both MCP paths. Proof: `console/docs/proof/r484-bridge-policy-mcp.md`; docs: `console/docs/bridge-policy.md`; test: `console/tests/bridge-policy.test.ts`.
+
+### Fix after review: skill effectiveness respects owner isolation (23 December 2026)
+
+- `console/server.ts`: `GET /api/skills/effectiveness` read the global trace store and outcome ledger, so any token with `skills:read` or `memory:read` saw aggregated skill usage from other owners. It now reads traces with `ownerAccessFor(req)` and, for non-operator callers, keeps only outcomes attached to sessions in those traces (the ledger has no owner column). Operators keep the full view, matching the admin analytics routes.
+- `console/agent-env-mcp-server/src/lib/skill-effectiveness.ts`: added `filterOutcomesToOwnedSessions`; `console/tests/skill-effectiveness.test.ts` covers owned/foreign/ownerless outcomes and the operator path.
+
+### Pin and SSRF-guard HTTP probe and HTTP contract verification (23 December 2026)
+
+- Route production `probeHttp` (`console/agent-env-mcp-server/src/tools/browser.ts`) and `runHttpContractVerification` (`console/agent-env-mcp-server/src/tools/verification.ts`) through `fetchGuarded` instead of plain `fetch`: every redirect hop is validated, DNS is pinned to the validated address, and the response is bounded. Add an optional `discardBody` mode to `fetchGuarded`/`requestPinned` so the status-only probe does not buffer page bodies; the test-only `runWithSsrfLocalTest` hook is honored by `assertSafeBrowserUrl` so local integration tests keep reaching the loopback server while production has no toggle. Regression in `console/tests/browser-probe.test.ts` covers probes and contract checks over a local redirect through the guarded path. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/guarded-http-probe-ssrf.md`.
+
+### Host zero-config setup generator and offline config doctor (`GET /api/operator/host-setup`, `POST /api/operator/host-setup/verify`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/host-setup-generator.ts` (roadmap G1, pure ASCII English, zero deps) generating zero-secret MCP configuration snippets (CLI/TOML/JSON with `${MCP_AIO_TOKEN}` placeholders) across all 20 hosts in `HOST_MATRIX`, recommending `coding` for Cursor's 40-tool cap and `gateway` elsewhere. Add offline validator flagging `hardcoded_secret` (without echoing matched values), `invalid_json`, `insecure_http_remote`, `missing_mcp_path`, `unknown_profile`, `cursor_tool_limit_risk` and `stale_vscode_config_path`. Expose `GET /api/operator/host-setup` and `POST /api/operator/host-setup/verify` under `requireAnyScope(['skills:read', 'memory:read'])`. Added `console/tests/host-setup-generator.test.ts`.
+
+### Canonical `evaluations/v1` benchmark API and strict gate scorer (`GET /api/evaluations/v1/tasks`, `POST /api/evaluations/v1/score`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/eval-v1-scorer.ts` (pure ASCII English, zero deps) mirroring `evaluations/v1/score.py`: loads all 66 canonical tasks from `evaluations/v1/tasks.tsv` via `consoleRoot()` (works under both `tsx` and bundled `dist-server/server.mjs`), enforces non-empty evidence on passing runs, rejects duplicate/unknown/negative rows, prevents cross-client compensation, and flags any incident as an automatic gate failure. Expose `GET /api/evaluations/v1/tasks` (`skills:read` | `memory:read`, hiding reviewer `verify` answers unless `includeVerify=true`) and `POST /api/evaluations/v1/score` (`traces:read`) ahead of `/api/evaluations/:runId/receipt`. Added `console/tests/eval-v1-scorer.test.ts`.
+
+### Skill effectiveness aggregation, paired A/B comparator (`/api/skills/effectiveness`, `/api/skills/compare-versions`) and dynamic contract counts (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/skill-effectiveness.ts` (pure ASCII English, zero deps): aggregates real-task skill outcomes/traces (`computeSkillEffectiveness()` with `insufficient`/`low`/`medium`/`high` confidence tiers) and provides a stateless paired A/B comparator (`compareSkillVersions()`) that rejects duplicate `runId`s, unmatched task sets and unequal trial counts per task, returning deterministic `promote`/`hold`/`reject` recommendations. Expose `GET /api/skills/effectiveness` and `POST /api/skills/compare-versions` under `requireAnyScope(['skills:read', 'memory:read'])` ahead of `/api/skills/:slug`.
+- Register `instincts.json` in `console/agent-env-mcp-server/src/lib/api-contract.ts` (`DECLARED_STORES`) and compute expected tool/group counts dynamically from `TOOL_GROUPS` in `console/tests/api-contract.test.ts` (compatible with the 397-tool / 53-group surface after R483). Added `console/tests/skill-effectiveness.test.ts`.
+
+### Close browser URL guard SSRF bypass for mapped IPv6 and reserved IPv4 (23 December 2026)
+
+- Fix `isPrivateOrRestrictedHost` in `console/agent-env-mcp-server/src/browser/engine.ts`: reuse `isLoopbackIp` and `isPrivateOrReservedIp` from `lib/ssrf.ts` for bracketed IPv6, zoned addresses and trailing-dot hostnames. Previously `http://[::ffff:127.0.0.1]/` and `http://[::ffff:7f00:1]/` were allowed despite loopback protection, `http://[::ffff:a9fe:a9fe]/` reached the IPv4-mapped cloud metadata address, and `198.18.0.1`, `192.0.2.1`, multicast and `localhost.` bypassed the browser guard. Add regression `testBrowserUrlSsrf` in `console/tests/execution-security.test.ts`; `allowLoopback` still permits `localhost` and `[::1]`. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/browser-url-ssrf-bypass.md`.
+
+### Fix after review: instinct updates keep their original source (23 December 2026)
+
+- `console/agent-env-mcp-server/src/tools/instincts.ts` and `console/server.ts`: `instinct_save` and `POST /api/instincts` defaulted `source` to `manual`, so updating an existing `session` or `eval` instinct silently rewrote its provenance. Both schemas now leave a missing source unset and the store keeps the existing value; `console/tests/instincts.test.ts` checks that an update without a source stays `eval`.
+
+### Fixes after Hermes review: required install arguments for SQLite and Filesystem presets (23 December 2026)
+
+- `console/agent-env-mcp-server/src/lib/mcp-catalog.ts`: the `sqlite` and `filesystem` presets installed without their required arguments (database path, allowed directory), so the bridge entry could never start. Presets can now declare `requiredArguments`, `prepareOrInstallPreset()` refuses installation with HTTP 400 and `missingArguments` until they are provided, and `POST /api/mcp-catalog/:presetId/install` accepts `argValues` (for example `{"dbPath":"/data/app.sqlite"}` or `{"directory":"/srv/data"}`). Values are trimmed, length-checked and free of control characters; `console/tests/mcp-catalog.test.ts` covers the refusal, both installed argument lists and a bad value.
+
+### Frozen API contract, store schema auditor & deprecation registry (`scripts/print-schema.mts`, `/api/operator/schema-contract`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/api-contract.ts` (`all-in-one-plan.md` D8, zero deps): emits a JSON Schema 2020-12 contract document (`$schema`, `$id`, `$defs`, canonical `surfaceDigest`, declared deprecation registry including retired `mcp_booster_blast_radius` -> `code_impact`, and 13 declared stores pinned to `STORE_SCHEMA_VERSION`), optional relative-path-only `inspectAgentHome()` audit (zero absolute host paths), and `diffApiContracts()` detecting `tool_removed_without_deprecation`, `required_param_added`, `store_schema_downgrade`, `tool_deprecated` and `tool_retired_after_deprecation`.
+- Add standalone CLI `console/scripts/print-schema.mts` (`--full`, `--audit-home`) and admin-scoped `GET /api/operator/schema-contract` and `POST /api/operator/schema-contract/diff`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/api-contract.test.ts`.
+
+### Close inference provider base URL SSRF bypass for IPv6 and reserved IPv4 (23 December 2026)
+
+- Fix the same bracketed-IPv6 bypass in `validateInferenceBaseUrl` (`console/agent-env-mcp-server/src/store/inference.ts`): normalize `URL.hostname` by stripping IPv6 brackets, zone IDs and trailing dots, and replace the incomplete local private-IP helper with the shared `isPrivateOrReservedIp` (exported `isLoopbackIp`) from `lib/ssrf.ts`. `https://[::1]:4100/v1`, `https://[::ffff:127.0.0.1]:4100/v1`, `https://[fe80::1]/v1`, `https://198.18.0.1/v1`, `https://192.0.2.1/v1` and multicast are now blocked; explicit `allowLoopback` still permits `localhost`, `127.0.0.1` and `[::1]`. Add regression `testInferenceBaseUrlSsrf` in `console/tests/execution-security.test.ts`. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/inference-base-url-ssrf-bypass.md`.
+
+### Fixes after Hermes review: bridge policy timeout and egress prototype safety (23 December 2026)
+
+- `console/server.ts`: a bridge call now stops after the server's policy `timeoutMs` (answered with 504 and counted as a circuit-breaker failure), so the configured timeout bounds the real call instead of only appearing in the policy document.
+- `console/agent-env-mcp-server/src/lib/bridge-policy.ts`: egress filtering writes fields with `Object.defineProperty`, so a JSON key named `__proto__` stays a normal field and cannot change the prototype of the filtered arguments; verified in `console/tests/bridge-policy.test.ts`.
+
+
+### Per-bridge trust policy, egress field allowlist & circuit breaker (`/api/mcp-bridge/health`, `.../policy`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/bridge-policy.ts` (`all-in-one-plan.md` B6, zero deps, locked `bridge-policies.json`): per-bridge tool allowlist (`*` linear wildcard matcher, no arbitrary regex), `deniedTools` precedence, outgoing `allowedEgressFields` filter (`reject` or `strip` modes with dot-path support), sliding-window call budget (`429`), bounded `timeoutMs` config, and circuit breaker (`closed`/`open`/`half_open` fast-failing with `503` + `degraded: true` so dead bridges never stall runs). Wire into `POST /api/mcp-bridge/servers/:id/call` (passing only `sanitizedArgs` upstream) and expose admin-scoped `GET /api/mcp-bridge/health`, `GET/PUT /api/mcp-bridge/servers/:id/policy`, `POST /api/mcp-bridge/servers/:id/policy/evaluate` (dry-run) and `POST /api/mcp-bridge/servers/:id/circuit/reset`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/bridge-policy.test.ts`.
+
+
+### Least-privilege `skills:read` catalog routes and MCP server task recommender (`POST /api/mcp-catalog/recommend`) (23 December 2026)
+
+- Add `requireAnyScope()` in `console/server.ts` and grant `skills:read` (alongside `memory:read`) on read-only skill/catalog discovery routes (`GET /api/skills/triggers`, `POST /api/skills/resolve`, `GET /api/skills/:slug/offline-bundle`, `POST /api/skills/offline-bundle/verify`, `GET /api/catalog/unified`, `POST /api/catalog/preview-diff`, `GET /api/mcp-catalog`, `GET /api/mcp-catalog/:presetId`), unblocking least-privilege catalog tokens that previously received HTTP 403.
+- Add deterministic zero-LLM `recommendMcpPresetsForTask()` in `console/agent-env-mcp-server/src/lib/mcp-catalog.ts` and mount `POST /api/mcp-catalog/recommend` before `:presetId`: matches English/Polish task descriptions to curated MCP presets, marks availability honestly as `unknown` when no server inventory is provided (never exposing bridge inventory to non-admin callers), and reports `connected`/`disabled`/`missing` plus secret readiness without leaking secret values. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Extended `console/tests/mcp-catalog.test.ts`.
+
+### Fixes after Hermes review: Jira preset, verification plan memory, budget periods, skipped run steps (23 December 2026)
+
+- `console/agent-env-mcp-server/src/lib/mcp-catalog.ts`: the `jira` preset pointed at `https://mcp.atlassian.com/v1/sse` while declaring `transport: 'streamable-http'`, so an installed Jira server would connect with the wrong protocol. It now declares `sse`; `console/tests/mcp-catalog.test.ts` checks every preset URL ending in `/sse` uses the `sse` transport.
+- `integrations/skill-catalog/catalog.py`: `verification_plan` now keeps at most 100 plans and evicts the oldest, so repeated calls with new revisions cannot grow process memory without bound; verified by `test_ecc.py` (`test_plan_limit_evicts_oldest`).
+- `console/agent-env-mcp-server/src/lib/period-value-report.ts`: the agent panel compared usage over the whole report window (for example 7 days) with a token budget limit that applies to one period (day, week or month), so a daily limit was reported as exceeded by several days of traffic. Budget utilization and `over_budget` now use the current budget period window; verified in `console/tests/period-value-and-agent-panel.test.ts`.
+- `console/agent-env-mcp-server/src/lib/resumable-run.ts`: a run with a skipped required step was `incomplete` but its resume plan had no next step and `canResume: false`. The resume plan now offers the skipped required step for a retry; verified in `console/tests/resumable-run.test.ts`.
+
+### Close MCP bridge URL SSRF bypass for IPv6, mapped IPv6 and reserved IPv4 (23 December 2026)
+
+- Fix `validateBridgeUrl` in `console/agent-env-mcp-server/src/store/bridge.ts`: `URL.hostname` keeps IPv6 brackets (`[::1]`), so the local-host check never matched and `isIP('[::1]')` was false; `http://[::1]:4100/mcp`, `http://[::ffff:127.0.0.1]:4100/mcp` and `http://[::ffff:7f00:1]:4100/mcp` were accepted with loopback disabled. The duplicated private-IP list also missed IPv6 link-local and reserved IPv4 ranges (`198.18.0.1`, `192.0.2.1`, multicast). Strip brackets and zone IDs, normalize trailing dots and reuse `isPrivateOrReservedIp` from `lib/ssrf.ts` for literal hosts and DNS results. Add regression `testBridgeUrlSsrf` in `console/tests/execution-security.test.ts`; explicit `allowLoopback` still allows `localhost` and `[::1]`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Proof: `console/docs/proof/bridge-url-ssrf-bypass.md`.
+
 ### Period value/cost report (`/api/operator/value-report`) and unified agent panel (`/api/operator/agent-panel`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/period-value-report.ts` (zero deps): `buildPeriodValueReport()` computes the 5 core period metrics (`successRatePct`, `p50DurationMs`/`p95DurationMs`, verified `outcomes`, measured/estimated `tokens`, `estimatedCostUsd`/`costPerVerifiedOutcomeUsd`) plus `topTools`, `topFailures` and deterministic `recommendations`; `buildAgentPanelReport()` joins public token metadata (no prefixes/hashes/secrets) with period activity and budget utilization (`healthy`, `warning`, `over_budget`, `inactive`, `revoked`). Expose admin-scoped `GET /api/operator/value-report?days=7` and `GET /api/operator/agent-panel?days=7`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/period-value-and-agent-panel.test.ts`.
@@ -16,6 +94,7 @@ Notable changes to the operator console in `console/`. The format follows
 ### Curated MCP server preset catalog and secret-gated bridge installer (`/api/mcp-catalog`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/mcp-catalog.ts` (`MCP-SERVER-CATALOG-1`, zero deps): 18 data-only MCP server presets (GitHub, GitLab, Linear, Jira, Slack, Notion, PostgreSQL, SQLite, Redis, Supabase, Cloudflare, Sentry, Grafana, Context7, Brave Search, Exa Search, Playwright, Filesystem) using SecretStore placeholder names only. `prepareOrInstallPreset()` checks `SecretStore.availability()` and refuses installation (`400`) when any required secret is missing rather than creating an empty-token bridge entry, defaults to `dryRun: true` and `enabled: false`. Expose `GET /api/mcp-catalog`, `GET /api/mcp-catalog/:presetId` and `admin`-scoped `POST /api/mcp-catalog/:presetId/install`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/mcp-catalog.test.ts`.
+
 
 ### Skill revision evaluation harness (ECC rollout point 3, R482)
 
@@ -528,6 +607,11 @@ Notable changes to the operator console in `console/`. The format follows
 - Watch a new build for a short window after the `current` switch: a health check plus one real `task_list` tool call. A failure restores the previous build, restarts it, logs one line with the reason, and marks the failed commit so it is not retried in a loop.
 - Add `mcp-aio update --status` (current version, previous version, last attempt result and why) and `mcp-aio update --rollback` (back to the last good build, with atomic state and symlink writes).
 - Extend the loopback dry run with a sixth case: a build that answers health but fails a tool call after the switch ends with the old build serving and the failed version not retried. Proof: `console/docs/proof/r395-auto-update-rollback.md`.
+
+
+### Opt-in project instincts, MCP tools and console API (ECC rollout point 4, R483)
+
+- Add `console/agent-env-mcp-server/src/store/instincts.ts` and `src/tools/instincts.ts`: small structured project lessons (`id`, `projectId`, `trigger` max 200 chars, `action` max 500, `confidence`, `evidence` success/failure counts, `source` session/eval/manual, timestamps, `status` candidate/promoted). Double opt-in: `AGENT_ENV_INSTINCTS_ENABLED=1` (default off) plus explicit per-owner/per-project consent through the `instincts` MCP group (`instinct_save`, `instinct_list`, `instinct_toggle`, `instinct_review`, `instinct_delete`) or `POST /api/instincts/toggle`; while off nothing is saved or injected. Promotion is deterministic from evidence only, reusing `wilsonLowerBound`: at least 5 successes and a 95% lower bound above 0.5 promote; otherwise the record stays `candidate` and is never injected (4/0 is candidate, 5/0 promoted at 0.5655, 5/1 demotes at 0.4365). `context_optimizer` accepts `projectId` and adds only promoted instincts for the enabled project. Per-owner/project isolation, secret and personal-data redaction on write, real deletion, caps (20 per project, 100 per owner) with weakest/oldest eviction, hooks off by default, no network or LLM call in the save path, zero new dependencies. Console endpoints `GET /api/instincts`, `POST /api/instincts`, `POST /api/instincts/toggle` (`admin`), `POST /api/instincts/review` (`memory:read`), `DELETE /api/instincts/:id` (`memory:write`) use `requireScope`, `sendRedactedJson` and `Cache-Control: no-store`. Adds 5 tools in group `instincts` (397 tools in 53 groups, 400 entries; full 397, other profiles unchanged, version 0.1.75, thresholds and budgets unchanged). Updated `integrations/skill-catalog/README.md` rollout point 4 and usage, console docs, generated snapshot/surface/capability/facts/site artifacts, tests `console/tests/instincts.test.ts`, and proof `console/docs/proof/r483-instincts.md`.
 
 ## 0.1.75 - 2026-12-20
 

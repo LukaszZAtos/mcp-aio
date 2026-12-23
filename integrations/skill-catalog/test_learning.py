@@ -108,6 +108,15 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(other.isError)
                     report = await client.call_tool("skill_improvement", args)
                     self.assertEqual(len(report.structuredContent["proposals"]), 1)
+                    pair = dict(project="one", skill="qa", baselineRef=REV, candidateRef=OTHER)
+                    self.assertTrue((await client.call_tool("skill_outcomes", pair)).isError)
+                    successes = [sample(n + 2, f"task-{n}", "passed").model_dump() for n in (1, 2)]
+                    saved = await client.call_tool("skill_improvement", dict(
+                        args, revision=OTHER, observations=successes))
+                    self.assertFalse(saved.isError)
+                    comparison = await client.call_tool("skill_outcomes", pair)
+                    self.assertEqual(comparison.structuredContent["improved"], ["task-1", "task-2"])
+                    self.assertEqual(comparison.structuredContent["mode"], "session")
                     cleared = await client.call_tool("skill_learning_clear", scope)
                     self.assertEqual(cleared.structuredContent["removed"], 2)
                     await client.call_tool("skill_improvement", args)

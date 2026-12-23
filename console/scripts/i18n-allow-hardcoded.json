@@ -419,6 +419,34 @@
     {
       "text": "Invalid query string.",
       "reason": "wire-level request-door error envelope (MALFORMED_QUERY): must stay byte-identical on /mcp, legacy SSE and the console API; sent as JSON error JSON, not console UI copy"
+    },
+    {
+      "text": "Invalid project id.",
+      "reason": "machine-facing API error from /api/instincts*, not console UI copy; tests assert the exact JSON wording"
+    },
+    {
+      "text": "Invalid instinct.",
+      "reason": "machine-facing API error from /api/instincts*, not console UI copy; tests assert the exact JSON wording"
+    },
+    {
+      "text": "Instincts are disabled. Set AGENT_ENV_INSTINCTS_ENABLED=1 first.",
+      "reason": "machine-facing API error from /api/instincts*, not console UI copy; tests assert the exact JSON wording"
+    },
+    {
+      "text": "Project opt-in is off. Enable the project with explicit user consent first.",
+      "reason": "machine-facing API error from /api/instincts*, not console UI copy; tests assert the exact JSON wording"
+    },
+    {
+      "text": "Invalid project opt-in.",
+      "reason": "machine-facing API error from /api/instincts*, not console UI copy; tests assert the exact JSON wording"
+    },
+    {
+      "text": "Invalid review request.",
+      "reason": "machine-facing API error from /api/instincts*, not console UI copy; tests assert the exact JSON wording"
+    },
+    {
+      "text": "Invalid project or instinct id.",
+      "reason": "machine-facing API error from /api/instincts*, not console UI copy; tests assert the exact JSON wording"
     }
   ],
   "paths": [

@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, starting commit
 `4c97328d` (R465/T190 built on top of R466/T191, R464/T189, R463/T188, R449/T174
 and earlier). Console version stays `0.1.75` (not bumped). No publish, tag or
-deploy. Final surface: **392 tools in 52 groups** (394 group entries); R465 adds
+deploy. Final surface: **397 tools in 53 groups** (394 group entries); R465 adds
 one read-only tool `code_health` and retires the overlapping hidden
 `mcp_booster_blast_radius` into T174 `code_impact`, so the net tool count stays
 391. Profiles: gateway 5, minimal 21, coding 40 (no `code_health`),
@@ -55,14 +55,14 @@ profiles stay unchanged.
   annotations, `_untrustedContent`, capability map and coding/gateway
   exclusions; plus tests that `mcp_booster_blast_radius` is no longer listed or
   in the registry while `code_impact` remains. 88 suites stay 88.
-- Generated/re-pinned artifacts for the final 392-tool/394-entry surface:
+- Generated/re-pinned artifacts for the final 397-tool/394-entry surface:
   profile token cost, tools snapshot, eval/discovery
   (full schema 140,501, avg scenario 140,513), task-cost and context-cost model
   (full schema 195,888 tokens), 7 prefix hashes, host-schema scan, capability
   map, surface pin/manifest, security report, site facts/catalogues/structured
   data/build id and mirrored counts; README, console README, skill and host
   profile tables updated. Hero PNGs were not recaptured; the read-only hero
-  manifest metadata already matches 392 tools / 395 entries.
+  manifest metadata already matches 397 tools / 395 entries.
 - `console/CHANGELOG.md`: one R465/T190 entry. Round 41 plan table and landed
   line updated to landed 4. Docs updated:
   `console/docs/security.md`, `console/docs/untrusted-content.md` and the
@@ -213,7 +213,7 @@ Run from the repository root unless noted.
 - `cd console && npm run lint` — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — PASS: 29 files, every link
   resolves, every anchor exists, every number matches the registry.
-- `MCP_AIO_DIR=. bun run check:facts` — PASS: 0.1.75 with 392 tools in 52
+- `MCP_AIO_DIR=. bun run check:facts` — PASS: 0.1.75 with 397 tools in 53
   groups, 20 hosts, 88 test suites, 7 client profiles.
 - `cd console && npx tsx scripts/context-cost-check.mts --recorded --check-doc`
   — PASS.
@@ -233,7 +233,7 @@ Run from the repository root unless noted.
 ## 6. What the website should say
 
 - Mention `code_health` in the **files** group and in the **full** profile
-  (392 tools, 52 groups): read-only static hints for dead code, duplication,
+  (397 tools, 53 groups): read-only static hints for dead code, duplication,
   import cycles and complexity hotspots in TypeScript, JavaScript and Python,
   with optional `changedSince` filtering and artifact recovery for large
   reports.

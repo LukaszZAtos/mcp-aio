@@ -269,6 +269,7 @@ export const uk: Copy = {
       { id: 'artifacts', name: 'Артефакти' },
       { id: 'discovery', name: 'Виявлення' },
       { id: 'feedback', name: 'Відгуки' },
+      { id: 'instincts', name: 'Інстинкти проєкту' },
     ],
   },
   diagrams: {

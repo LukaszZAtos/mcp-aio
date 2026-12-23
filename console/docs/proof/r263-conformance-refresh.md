@@ -75,6 +75,6 @@ profile, tool count, version or fact changed; the 382/52/88/7/20 facts and
   failures (2026-07-28 119/57 checks, 2025-11-25 45/23 checks); both
   authorization metadata runs passed 2/2.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (all links and
-  numeric claims match; 392 tools in 52 groups, 88 suites).
+  numeric claims match; 397 tools in 53 groups, 88 suites).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (`facts match: 0.1.72`,
-  392 tools in 52 groups, 88 test suites, 7 client profiles).
+  397 tools in 53 groups, 88 test suites, 7 client profiles).

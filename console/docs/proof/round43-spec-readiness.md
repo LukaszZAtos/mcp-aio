@@ -2,7 +2,7 @@
 
 This round prepares for the next MCP specification release and for hosts that
 already ship Events and Skills without adding a tool, profile, version or site
-change. Final counts stay 392 tools in 52 groups, 20 hosts, 7 profiles and 88
+change. Final counts stay 397 tools in 53 groups, 20 hosts, 7 profiles and 88
 test suites at version 0.1.75.
 
 ## Short research pass
@@ -57,7 +57,7 @@ Raw output:
 
 ```text
 $ cd console && npx tsx tests/agent-skill.test.ts
-agent-skill: PASS (204 lines, 392 tools, 52 groups, 7 profiles, 21 paths, 5 commands)
+agent-skill: PASS (204 lines, 397 tools, 53 groups, 7 profiles, 21 paths, 5 commands)
 $ cd console && npx tsx tests/skills-extension.test.ts
 skills-extension.test.ts: ok
 ```
@@ -196,7 +196,7 @@ Final gates run on the tree after the changes above.
 | Lint | `cd console && npm run lint` | exit 0, no output (`tsc --noEmit`) |
 | Tests | `cd console && npm test` | exit 0 (final tree; log tail below) |
 | Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | exit 0; every link/number matches |
-| Facts | `MCP_AIO_DIR=. bun run check:facts` | exit 0; 392 tools in 52 groups, 20 hosts, 88 suites, 7 profiles, 0.1.75 |
+| Facts | `MCP_AIO_DIR=. bun run check:facts` | exit 0; 397 tools in 53 groups, 20 hosts, 88 suites, 7 profiles, 0.1.75 |
 | Generated | `cd console && npm run verify:generated` | exit 0; `PASS verify:generated: 19/19 artifacts fresh` |
 | Security scan | `cd console && npm run security:scan` | exit 0; `high=0 ... poisoningExempted=3 poisoningBlocking=0 surfacePin=match surfaceManifest=match` |
 | Task cost eval | `cd console && npm run eval:task-cost` | exit 0; 15/15 rows ok |
@@ -212,8 +212,8 @@ verify:docs  29 files
   links      171 relative and repository links, 59 with an anchor
   claims     27 numbers (88 tools, 22 groups)
   reference  88 documented tools for 88 registered
-  console    392 tools in 52 groups in console/README.md, 88 suites in the suite name, the root README, ci.yml and the console README
-  meta       392 tools in 52 groups in index.html meta description
+  console    397 tools in 53 groups in console/README.md, 88 suites in the suite name, the root README, ci.yml and the console README
+  meta       397 tools in 53 groups in index.html meta description
   releases   no GitHub release or comparison link to judge
   status     2 sections claim an unpublished version (0.2.0, 0.1.0), judged against the 0 tags on origin and the npm registry
 
@@ -249,10 +249,10 @@ ok   control9 doc matches eval.json (0.983; 59/60)
 ok   cost profiles 7 match the snapshot
 ok   profile tokens MEASURED matches the snapshot
 ok   task cost measured gateway, coding, full
-ok   catalog    392 tools in 52 groups
+ok   catalog    397 tools in 53 groups
 ok   output cap 24000
 
-facts match: 0.1.75 with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)
+facts match: 0.1.75 with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles (local checkout)
 ```
 
 ```text

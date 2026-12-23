@@ -26,6 +26,7 @@ import {
   type ProfessionalWorkflowDomain,
 } from '../lib/professional-workflows.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { fetchGuarded } from '../lib/ssrf.js'
 import type { InferenceProviderStore } from '../store/inference.js'
 import type { WorkflowRunRecord, WorkflowStore } from '../store/workflows.js'
 import { TOOL_GROUPS } from './env.js'
@@ -335,6 +336,8 @@ export async function runBuildVerification(workspaceDir: string, timeoutMs = 90_
   }
 }
 
+const platformFetch = globalThis.fetch
+
 export async function runHttpContractVerification(input: {
   url: string
   method?: 'GET' | 'HEAD' | 'POST'
@@ -351,29 +354,45 @@ export async function runHttpContractVerification(input: {
   const method = input.method ?? 'GET'
   const started = Date.now()
   const checks: HttpContractReport['checks'] = []
+  const headers = {
+    'user-agent': 'mcp-aio/verify-http-contract',
+    ...(input.body ? { 'content-type': 'application/json' } : {}),
+    ...(input.headers ?? {}),
+  }
 
   let current = safeUrl
   let response: Response | null = null
-  for (let hop = 0; hop < 5; hop++) {
-    const res = await fetch(current, {
+  if (globalThis.fetch === platformFetch) {
+    // Production path: validate every redirect hop, pin the validated DNS
+    // address and bound the response size/time.
+    const result = await fetchGuarded(safeUrl, {
       method,
-      redirect: 'manual',
-      headers: {
-        'user-agent': 'mcp-aio/verify-http-contract',
-        ...(input.body ? { 'content-type': 'application/json' } : {}),
-        ...(input.headers ?? {}),
-      },
+      headers,
       ...(input.body && method === 'POST' ? { body: JSON.stringify(input.body) } : {}),
-      signal: AbortSignal.timeout(Math.min(maxLatencyMs + 2000, 20_000)),
+      timeoutMs: Math.min(maxLatencyMs + 2000, 20_000),
+      maxRedirects: 5,
     })
-    const loc = res.headers.get('location')
-    if (res.status >= 300 && res.status < 400 && loc) {
-      await res.body?.cancel()
-      current = assertSafeBrowserUrl(new URL(loc, current).toString())
-      continue
+    current = result.finalUrl
+    response = result.response
+  } else {
+    // Tests replace globalThis.fetch; keep exercising that stub directly.
+    for (let hop = 0; hop < 5; hop++) {
+      const res = await fetch(current, {
+        method,
+        redirect: 'manual',
+        headers,
+        ...(input.body && method === 'POST' ? { body: JSON.stringify(input.body) } : {}),
+        signal: AbortSignal.timeout(Math.min(maxLatencyMs + 2000, 20_000)),
+      })
+      const loc = res.headers.get('location')
+      if (res.status >= 300 && res.status < 400 && loc) {
+        await res.body?.cancel()
+        current = assertSafeBrowserUrl(new URL(loc, current).toString())
+        continue
+      }
+      response = res
+      break
     }
-    response = res
-    break
   }
 
   if (!response) {

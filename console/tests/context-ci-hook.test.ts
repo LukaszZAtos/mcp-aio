@@ -118,7 +118,7 @@ async function checkProfileTokenCostArtifact(): Promise<void> {
   )
 
   for (const [profile, tools] of [
-    ['full', 392],
+    ['full', 397],
     ['ops', 229],
   ] as const) {
     const hint = profileCostRecommendation(`http://127.0.0.1:3000/mcp?profile=${profile}`, tools)

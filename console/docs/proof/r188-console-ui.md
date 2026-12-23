@@ -1,7 +1,7 @@
 # R188 — audyt i dopracowanie UI konsoli MCP (8 motywów, 6 języków, 391/1024/1440 px)
 
 Data: 2026-12-18. Repo: `LukaszZAtos/mcp-aio`, `main`. Wersja 0.1.72,
-382 narzędzia w 52 grupach, 88 suit bez zmian; bez zmian API, rankingu, progów,
+382 narzędzia w 53 grupach, 88 suit bez zmian; bez zmian API, rankingu, progów,
 bramek, `#quality`, bez `npm publish`, tagów i force push.
 
 ## Środowisko
@@ -14,7 +14,7 @@ bramek, `#quality`, bez `npm publish`, tagów i force push.
   `POST /api/auth/login` (ekran `#auth-credential`).
 - Demo home `/tmp/r188-home-final` (żadnych danych produkcyjnych).
 - Stan API po testach: `GET /api/overview` → `totalTools=378`,
-  `toolGroups.length=52`; `GET /api/tools/catalog` → 382 narzędzia w 52 grupach;
+  `toolGroups.length=52`; `GET /api/tools/catalog` → 382 narzędzia w 53 grupach;
   `GET /api/feedback?limit=5` → 200.
 
 ## Macierz widoków

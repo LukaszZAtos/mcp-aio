@@ -5,12 +5,14 @@ import fcntl
 import hashlib
 import os
 import re
+import secrets
 import shutil
 import stat
 import tempfile
 from functools import lru_cache
 from math import comb
 from statistics import fmean
+from threading import Lock
 from typing import Annotated, Literal
 from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
@@ -19,10 +21,12 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from diagnostics import connection_check
-from learning import register_learning
+from learning import Label, Observation, register_learning
 from guidance import register_guidance
 from ranking import rank
 from resolver import collect
+from presets import Identifier, Report as ServerReport, Transport, mcp_recommend, register_presets
+from mcp.types import ToolAnnotations
 from hub import ConfigurationError, NoRedirect, SkillMissing, call, json, root, u
 
 os.umask(0o077)
@@ -33,8 +37,9 @@ server = FastMCP(
 
 
 server.tool()(connection_check)
-register_learning(server)
+learning_session = register_learning(server)
 register_guidance(server)
+register_presets(server)
 
 
 def require(ok, msg):
@@ -1041,6 +1046,57 @@ class SkillEvidence(BaseModel):
     tasks: list[PairedTrials] = Field(min_length=1, max_length=50)
 
 
+class OutcomeReport(BaseModel):
+    mode: Literal["preview", "session"]
+    baseline: dict[str, int | float]
+    candidate: dict[str, int | float]
+    delta: dict[str, int | float]
+    improved: list[str]
+    regressed: list[str]
+    unchanged: list[str]
+    evidence: SkillEvidence
+
+
+@server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def skill_outcomes(
+    project: Label, skill: Label, baselineRef: Revision, candidateRef: Revision,
+    baseline: list[Observation] | None = None, candidate: list[Observation] | None = None,
+    k: StrictInt = 1,
+) -> OutcomeReport:
+    """Compare reported outcomes for two revisions of one skill on identical tasks and graders. Supply both lists for stateless preview or omit both to read retained project observations. Use unique opaque run IDs. Only passed counts as success. Evidence is caller-reported, never independently verified or automatically applied."""
+    require((baseline is None) == (candidate is None), "Supply both outcome lists or neither.")
+    require(baselineRef != candidateRef, "Use distinct revisions.")
+    mode = "preview"
+    if baseline is None:
+        mode = "session"
+        baseline, candidate = learning_session.snapshot_pair(project, skill, baselineRef, candidateRef)
+    else:
+        learning_session.authorize(project, False)
+
+    seen = set()
+
+    def group(rows):
+        require(1 <= len(rows) <= 1000, "Provide 1 to 1000 observations per revision.")
+        grouped = {}
+        for row in rows:
+            require(row.run not in seen, "Run IDs must be unique across both revisions.")
+            seen.add(row.run)
+            grouped.setdefault(row.task, []).append(row.outcome == "passed")
+        return grouped
+
+    before, after = group(baseline), group(candidate)
+    require(before.keys() == after.keys(), "Use the same tasks on both revisions.")
+    require(len(before) <= 50, "Compare up to 50 distinct tasks.")
+    tasks = [PairedTrials(task=task, baseline=before[task], candidate=after[task])
+             for task in sorted(before)]
+    stats = skill_compare(baselineRef, candidateRef, tasks, k)
+    evidence = SkillEvidence(path="skills/" + skill, baselineRef=baselineRef,
+                             candidateRef=candidateRef, tasks=tasks)
+    return OutcomeReport(mode=mode, evidence=evidence, **{
+        key: stats[key] for key in ("baseline", "candidate", "delta", "improved", "regressed", "unchanged")
+    })
+
+
 class SkillMatch(BaseModel):
     path: str
     matchedTerms: list[str]
@@ -1167,9 +1223,35 @@ def skill_resolve(
     )
 
 
+class TaskDiscovery(BaseModel):
+    skills: Resolution
+    servers: ServerReport
+
+
+@server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True))
+def task_discover(
+    task: str, available: list[Identifier] | None = None, limit: StrictInt = 5,
+    transport: Transport | None = None, evidence: list[SkillEvidence] | None = None,
+    inspectProfile: StrictBool = False,
+) -> TaskDiscovery:
+    """Find skills and MCP servers in one read-only call. Fetch hub and pinned ECC inventories without sending task text. Pass complete preset IDs as available or omit for unknown availability. Use inspectProfile without available for unverified visibility hints. Limit applies to each list. Check skills.coverage and withheld before use. Never installs or executes results."""
+    servers = mcp_recommend(task, available, limit, transport, inspectProfile=inspectProfile)
+    skills = skill_resolve(task, limit=limit, evidence=evidence)
+    return TaskDiscovery(skills=skills, servers=servers)
+
+
+class SkillRun(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    project: Label
+    skill: Label
+    skillRevision: Revision
+    run: Label
+    task: Label
+
+
 @server.tool()
-def verification_plan(commands: list[str], revision: str = "") -> dict:
-    """Build a structured verification checklist from project commands. No commands are executed and no shell is used. Each item starts pending."""
+def verification_plan(commands: list[str], revision: str = "", skillRun: SkillRun | None = None) -> dict:
+    """Plan checks without executing them. Optional skillRun binds a unique plan to one reported skill run. Use the code SHA as revision. Keep planId and exact check IDs for verification_report."""
     require(isinstance(commands, list) and 1 <= len(commands) <= 100, "Provide 1 to 100 checks.")
     items = []
     for index, command in enumerate(commands, 1):
@@ -1178,23 +1260,48 @@ def verification_plan(commands: list[str], revision: str = "") -> dict:
     rev = revision.strip() if isinstance(revision, str) else ""
     if rev:
         require(re.fullmatch(COMMIT, rev), "Revision must be 40 hex characters.")
-    _verification_plans[rev] = items
-    return {"revision": rev, "items": items}
+    plan = {"revision": rev, "items": items}
+    key = rev
+    if skillRun is not None:
+        require(bool(rev), "Skill runs require the code revision.")
+        learning_session.authorize(skillRun.project, False)
+        key = secrets.token_hex(16)
+        plan["planId"] = key
+        for item in items:
+            item["id"] = key + "-" + item["id"]
+    with _plans_lock:
+        _verification_plans.pop(key, None)
+        _verification_plans[key] = (rev, tuple(item["id"] for item in items), skillRun)
+        while len(_verification_plans) > _MAX_VERIFICATION_PLANS:
+            _verification_plans.pop(next(iter(_verification_plans)))
+    return plan
 
 
+_MAX_VERIFICATION_PLANS = 100
 _verification_plans = {}
+_plans_lock = Lock()
 
 
 @server.tool()
-def verification_report(revision: str, results: list[dict]) -> dict:
-    """Summarize verification results for a plan revision. Rejects evidence from another revision or unknown check ids."""
+def verification_report(
+    revision: str, results: list[dict], planId: str | None = None, retain: StrictBool = False,
+) -> dict:
+    """Summarize reported results. For a skill run provide planId and the code revision on every check. Complete valid reports produce a reported observation. Only retain=true with explicit consent stores it in the bound session. Never runs checks or verifies their origin."""
     require(isinstance(revision, str) and re.fullmatch(COMMIT, revision.strip()), "Revision must be 40 hex characters.")
     revision = revision.strip()
     require(isinstance(results, list) and len(results) <= 1000, "Provide at most 1000 results.")
-    if revision not in _verification_plans:
-        raise ValueError("No verification plan for this revision.")
-    items = _verification_plans[revision]
-    known = {item["id"] for item in items}
+    if planId is not None:
+        require(re.fullmatch(r"[a-f0-9]{32}", planId), "Invalid plan ID.")
+    with _plans_lock:
+        plan = _verification_plans.get(planId or revision)
+    if plan is None or plan[0] != revision:
+        raise ValueError("No matching verification plan for this revision.")
+    _, items, scope = plan
+    if scope is not None:
+        learning_session.authorize(scope.project, retain)
+    else:
+        require(not retain, "Only a skill run can retain an observation.")
+    known = set(items)
     passed = 0
     failed = 0
     skipped = 0
@@ -1209,7 +1316,7 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         duration = result.get("duration")
         if duration is not None:
             require(type(duration) in (int, float) and duration >= 0, "Invalid duration.")
-        if rid not in known or rid in seen or result.get("revision", revision) != revision:
+        if rid not in known or rid in seen or result.get("revision", None if scope else revision) != revision:
             rejected.append(rid)
             continue
         seen.add(rid)
@@ -1220,7 +1327,7 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         else:
             skipped += 1
     ok = not rejected and seen == known and passed == len(items)
-    return {
+    report = {
         "revision": revision,
         "passed": passed,
         "failed": failed,
@@ -1230,6 +1337,14 @@ def verification_report(revision: str, results: list[dict]) -> dict:
         "rejected": rejected,
         "missing": sorted(known - seen),
     }
+    if scope is not None and not rejected and seen == known:
+        outcome = "failed_check" if failed else "skipped_check" if skipped else "passed"
+        observation = Observation(run=scope.run, task=scope.task, outcome=outcome)
+        if retain:
+            learning_session.review(scope.project, scope.skill, scope.skillRevision, [observation], True)
+        report.update(planId=planId, skillRevision=scope.skillRevision,
+                      observation=observation.model_dump(), retained=retain)
+    return report
 
 
 if __name__ == "__main__":

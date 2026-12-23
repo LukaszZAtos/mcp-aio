@@ -94,9 +94,9 @@ Negative:
 
 - `npm test` from `console/` — exit 0. Same 88-suite chain in `console/package.json`; latest combined run (after the rebase onto `96c22c3b`): `ALL MCP APPS TESTS PASSED` at line 1054 of `/tmp/r302-npm-test3.log`.
 - `npm run lint` from `console/` — exit 0 (`tsc --noEmit`, no output).
-- `node scripts/verify-docs.mjs` from `agent-env-mcp-server/` — exit 0: 29 files, 171 links (59 with anchors), 27 numbers, 88 documented tools for 88 registered, 392 tools in 52 groups and 88 suites in the named docs, every link/anchor/number matches.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repo root — exit 0: `facts match: 0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles`.
-- `npm run security:scan` from `console/` (after the rebase onto upstream R301/R303/R304/R305) — exit 0: `high=0 medium=86 files=322 packages=394`, poisoning 392 tools / 6 skills / 0 blocking, `surfacePin=match surfaceManifest=match`; only the generated `console/docs/proof-security/dependency-scan.md` counts changed.
+- `node scripts/verify-docs.mjs` from `agent-env-mcp-server/` — exit 0: 29 files, 171 links (59 with anchors), 27 numbers, 88 documented tools for 88 registered, 397 tools in 53 groups and 88 suites in the named docs, every link/anchor/number matches.
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repo root — exit 0: `facts match: 0.1.72 with 397 tools in 53 groups, 88 test suites, 7 client profiles`.
+- `npm run security:scan` from `console/` (after the rebase onto upstream R301/R303/R304/R305) — exit 0: `high=0 medium=86 files=322 packages=394`, poisoning 397 tools / 6 skills / 0 blocking, `surfacePin=match surfaceManifest=match`; only the generated `console/docs/proof-security/dependency-scan.md` counts changed.
 - `npx tsx scripts/context-cost-check.mts --live` from `console/` — exit 0: all 7 profiles byte-identical across repeat calls and restart, tokens match the profile table (gateway 2533, minimal 11485, coding 20601, orchestrator 32544, research 89267, ops 113448, full 190610), hashes match `console/scripts/context-cost-prefix-hashes.json`, order ok, restart ok. The guard adds no `tools/list` tool, description, schema, annotation or `_meta.ui` bytes.
 - `tools/list` size check: same live run above reports the exact bytes per profile (gateway 9030, full 669625) and the seven unchanged prefix hashes; no visible token cost.
 

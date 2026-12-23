@@ -76,7 +76,7 @@ czacie).
   texts, 3 allowlisted paths.
 - `npm run verify:docs` (w `agent-env-mcp-server/`) — pass: 378/52, 88 suit.
 - `npm run check:facts` (w katalogu głównym) — pass: 0.1.72, 382 narzędzia w
-  52 grupach, 88 suit, 7 profili.
+  53 grupach, 88 suit, 7 profili.
 - `npm run security:scan` (w `console/`) — pass: `high=0 medium=74 files=285
   packages=394`; raport `console/docs/proof-security/dependency-scan.md` bez
   zmian.

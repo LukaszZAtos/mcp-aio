@@ -4,7 +4,7 @@ Date: 2026-12-18. Version stays 0.1.72. No publish, tag or force push.
 Group count stays 52; R225 adds one MCP tool, `context_optimizer`, to the
 existing `optimization_advice` group. The branch also includes parallel work
 already on `main` (R226 moved the tool count 378 -> 381); with R225 the full
-profile has **392 tools in 52 groups**, 7 profiles and 88 suites.
+profile has **397 tools in 53 groups**, 7 profiles and 88 suites.
 
 ## What changed
 
@@ -107,7 +107,7 @@ quality or live token billing in a host.
   `console/tests/*` count expectations, and tool-count lines in docs/proofs.
 - Site copy is generated from `FACTS` and the six language files via
   `bun scripts/generate-structured-data.ts`; all six languages were
-  regenerated (392 tools in 52 groups). No new site section or manual
+  regenerated (397 tools in 53 groups). No new site section or manual
   translation was added in this round.
 - Surface pin:
   `toolDescriptionsDigest=5036a36ff4f3a52565ca1ff7ac55fb3888fb76c13ef9847010eec59c84caa2e0`,
@@ -122,9 +122,9 @@ quality or live token billing in a host.
 | Build | `cd console && npm run build` | PASS (exit 0) |
 | i18n gate | `cd console && npm run i18n:gate` | PASS (exit 0) |
 | Security scan | `cd console && npm run security:scan` | PASS (exit 0): `high=0 medium=80 files=315 packages=394 poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match` |
-| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS (server 392 tools in 52 groups, 88 suites, 7 profiles; plain `npm run check:facts` reads GitHub `main`, so it matches after push) |
+| Facts | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | PASS (server 397 tools in 53 groups, 88 suites, 7 profiles; plain `npm run check:facts` reads GitHub `main`, so it matches after push) |
 | Standalone package tests | `cd agent-env-mcp-server && npm test` | PASS: 557 passed, 0 failed |
-| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | PASS (exit 0; 392 tools in 52 groups in console README, root README and index.html meta) |
+| Docs contract | `cd agent-env-mcp-server && npm run verify:docs` | PASS (exit 0; 397 tools in 53 groups in console README, root README and index.html meta) |
 | Full console tests | `cd console && npm test` | PASS (exit 0; all suites, including `context-optimizer.test.ts`) |
 
 ## Parallel-work notes

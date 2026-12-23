@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-19 (R289 / T77)
 **Base commit:** `a4cc1d8a` (`main` after R286, R283 and R278)
-**Facts:** console 0.1.72; 392 tools / 52 groups / 88 suites / 7 profiles / 20
+**Facts:** console 0.1.72; 397 tools / 53 groups / 88 suites / 7 profiles / 20
 hosts / 6 languages. No version bump, no new MCP tool, no new suite, no change
 to test assertions, suite counts, `context-cost-check.mts`, `runtime.ts` or git
 tools. No threshold, baseline, `gate-integrity` or retry policy change.
@@ -142,8 +142,8 @@ Commands from `console/` unless shown otherwise:
 - `npm test` — exit 0, all existing suites pass (88 stay 88).
 - `npm run lint` (`tsc --noEmit`) — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0.
-- `npm run check:facts` (from repository root) — exit 0 (`0.1.72 with 392 tools
-  in 52 groups, 88 test suites, 7 client profiles`).
+- `npm run check:facts` (from repository root) — exit 0 (`0.1.72 with 397 tools
+  in 53 groups, 88 test suites, 7 client profiles`).
 
 `npm run security:scan` — exit 0 (`high=0 medium=84 files=320 packages=394
 poisoningTools=382 poisoningSkills=6 surfacePin=match surfaceManifest=match`);

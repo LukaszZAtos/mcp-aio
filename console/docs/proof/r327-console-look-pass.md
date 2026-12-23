@@ -1,8 +1,8 @@
 # R327 — operator console look pass at 375 / 768 / 1024 / 1440 (proof)
 
 Date: 2026-12-19. Based on `main` at `b5aa31db` after `git pull --rebase
-origin main`; no earlier R327 work was present. Version stays `0.1.72`; 392
-tools in 52 groups, 88 test suites, 7 client profiles. CHANGELOG entry is under
+origin main`; no earlier R327 work was present. Version stays `0.1.72`; 397
+tools in 53 groups, 88 test suites, 7 client profiles. CHANGELOG entry is under
 `## 0.1.72` in `console/CHANGELOG.md`. Default theme is Phosphor ("Retro
 terminal"), captured in every shot. No palette/theme rename, no new UI string,
 no locale change, no server request path, threshold, conformance baseline,
@@ -147,8 +147,8 @@ Other verified pairs: Tools admin checkbox/filter rows
   `src/product.ts` restored afterward (site source unchanged).
 - `cd console && npm run i18n:gate` -> exit 0 (`108 UI files + server files,
   101 allowlisted texts, 4 allowlisted paths`).
-- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 392
-  tools in 52 groups, 88 test suites, 7 client profiles`).
+- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 397
+  tools in 53 groups, 88 test suites, 7 client profiles`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (every link,
   anchor and registry number matches).
 - `cd console && npm test` -> full 60-suite chain passed; the log ends at

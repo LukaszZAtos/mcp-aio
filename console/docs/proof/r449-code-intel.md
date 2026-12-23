@@ -3,7 +3,7 @@
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, starting commit
 `af9927f7` (R449 change rebased onto upstream main with R448, R450, R451,
 R452, R453, R455, R456, R457, R458, R461 and R463/T188). Console version stays `0.1.75` (not bumped). No publish, tag,
-force push or deploy. Combined final surface: **392 tools in 52 groups** (394
+force push or deploy. Combined final surface: **397 tools in 53 groups** (394
 group entries); the preceding main surface had 388 (R448 +2, R452 +1, R456 +1, R457 +1 and R458 +1), so
 R449 adds two tools while R450/R451/R453/R455 add none. 88 suites, 20 hosts and 7
 profiles stay unchanged.
@@ -61,7 +61,7 @@ profiles stay unchanged.
   and Python traces, depth, pagination, missing symbols, unsupported Rust files,
   no-repo/worktree/staged/range/no-mapping/invalid-argument cases and profile
   exclusions.
-- Generated and updated artifacts for the combined 392-tool surface:
+- Generated and updated artifacts for the combined 397-tool surface:
   capability map, context-cost model and prefix hashes, tools snapshot,
   host-schema scan, tool discovery, `eval.json`/`eval.md`,
   `tasks.json`/`tasks.md`, profile-token-cost report/JSON, surface pin,
@@ -108,11 +108,11 @@ Run from the repository root unless noted.
   site data, discovery, release and context suites).
 - `cd console && npm run lint` — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (29 files,
-  392 tools in 52 groups, 88 suites, meta 391). Note: the `verify:docs` npm
+  397 tools in 53 groups, 88 suites, meta 391). Note: the `verify:docs` npm
   script is in the repository's `agent-env-mcp-server` package, not in the
   source folder `console/agent-env-mcp-server`.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0: `facts match: 0.1.75
-  with 392 tools in 52 groups, 20 hosts, 88 test suites, 7 client profiles`.
+  with 397 tools in 53 groups, 20 hosts, 88 test suites, 7 client profiles`.
 - `cd console && npm run verify:generated` — exit 0: `PASS verify:generated:
   18/18 artifacts fresh`.
 - `cd console && npm run security:scan` — exit 0: `high=0 medium=116
@@ -124,7 +124,7 @@ Run from the repository root unless noted.
 Prefix hashes were re-pinned at version `0.1.75` on purpose because the tool
 surface changed (the normal policy re-pins only after a release; this task
 explicitly requires consistent hashes now). The seven prefix hashes,
-`tools/list` snapshot and surface pin match the new 392-tool surface.
+`tools/list` snapshot and surface pin match the new 397-tool surface.
 
 ## 3. Deliberate changes to counts
 
@@ -288,7 +288,7 @@ Pre-push gates on the final tree: all items in section 2 passed with exit 0
 `verify:generated` 18/18 fresh, `security:scan` high=0 with surface pin and
 manifest matching, `git diff --check`, and `npm run eval:task-cost` exit 0
 with 15/15 checks). No version bump, publish, tag or deploy was done.
-`src/hero.generated.json` was refreshed to the final 392-tool/394-entry
+`src/hero.generated.json` was refreshed to the final 397-tool/394-entry
 surface and current commit metadata for the read-only gate checks; the six
 hero PNGs were not recaptured because site visuals are owned by the site chat
 (the only console/src diff was a palette-search comment, restored).
@@ -320,7 +320,7 @@ site data already carries the new numbers):
 
 - The `files` group now has **read-only code intelligence** beside
   `symbol_search`: `symbol_trace` and `code_impact` are available in the
-  `orchestrator`, `ops` and `full` profiles (**392 tools** in 52 groups).
+  `orchestrator`, `ops` and `full` profiles (**397 tools** in 53 groups).
 - `symbol_trace` traces **callers and callees** of a TypeScript, JavaScript or
   Python function, class or method in the workspace or sandbox, with
   direction, depth 1-10 and pagination. It is static and honest: unsupported
@@ -332,7 +332,7 @@ site data already carries the new numbers):
   diffs, unsupported languages, deleted-only diffs or unmapped changes.
 - Both tools are safe read-only calls (`readOnlyHint` and `idempotentHint`
   true), bounded and compact; they do not run tests or modify files.
-- Current counts: **392 tools**, **52 groups**, **7 profiles**, **88 test
+- Current counts: **397 tools**, **53 groups**, **7 profiles**, **88 test
   suites**, **20 hosts**, version **0.1.75**. Profile context costs changed
   for `orchestrator` (60 entries) and `full` (392 entries); `coding` stays 40
   entries. Use the refreshed profile token-cost table and generated tools

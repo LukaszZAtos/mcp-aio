@@ -91,7 +91,7 @@ Uruchomione w `console/` (po zmianach kodu i testów):
 - `npm run verify:docs` (w `agent-env-mcp-server`) — pass: 29 files, 170
   linków, 88 narzędzi, 378/52; po usunięciu czterech nieistniejących ścieżek
   `events/...` z backticków w `state.md`.
-- `npm run check:facts` — pass: 382 narzędzia, 52 grupy, 88 suit, 7 profili,
+- `npm run check:facts` — pass: 382 narzędzia, 53 grupy, 88 suit, 7 profili,
   0.1.72; dane świeże.
 - `npm test` (w `console/`) — pass, exit 0 na `5867202e` przed rebase (pełny
   przebieg, log `/tmp/r163-test.log`, status `/tmp/r163-test.exit`); ostatnia

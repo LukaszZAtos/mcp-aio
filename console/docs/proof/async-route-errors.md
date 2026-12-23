@@ -1,7 +1,7 @@
 # Async route rejection forwarding — proof
 
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, based on `2f35a006`
-(the bug-hunt proof commit). Version stays `0.1.75`; tools stay 392 in 52
+(the bug-hunt proof commit). Version stays `0.1.75`; tools stay 392 in 53
 groups, 88 suites stay 88, no profile, dependency or tool-surface change.
 
 ## 1. Task

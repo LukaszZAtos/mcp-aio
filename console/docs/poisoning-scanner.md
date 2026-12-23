@@ -35,7 +35,7 @@ is not flagged by name; it is flagged only when the text matches a rule.
 
 ## What is scanned
 
-- **Our tool surface:** all 392 names, descriptions and input schemas from the
+- **Our tool surface:** all 397 names, descriptions and input schemas from the
   full profile (`tools/list` equivalent, registered definitions). Hidden text,
   instruction overrides, cross-tool references, embedded URLs and absolute paths
   are checked in descriptions and schema strings; tool names are checked for
@@ -63,7 +63,7 @@ the report with `exempted: true` and the reason; any other finding fails
 
 ## Results on this repository (2026-12-22)
 
-- Tool names, descriptions and schemas: **392 scanned, 0 unexempted, 3 exempted,
+- Tool names, descriptions and schemas: **397 scanned, 0 unexempted, 3 exempted,
   0 warnings** (the three intentional sibling pairs above).
 - Skill texts: **7 scanned, 0 blocking, 0 warnings**.
 - Bridge-pinned tools in the repository home: **0 scanned**; a malicious

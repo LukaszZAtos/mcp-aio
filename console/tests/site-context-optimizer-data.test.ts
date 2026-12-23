@@ -99,12 +99,12 @@ async function main(): Promise<void> {
   assert.ok(proof.includes('`AGENT_ENV_CONTEXT_PACK_BUDGET` default 900, clamped 200-4000'), 'proof documents budget')
   assert.ok(guide.includes('hard token budget') && proof.includes('hard token budget'), 'docs call the budget hard')
 
-  // Ten sources and their citation shapes match the source union and guide table.
+  // Eleven sources and their citation shapes match the source union and guide table.
   const unionMatch = libSource.match(/export type ContextSourceType =\n([\s\S]*?)\n\n/)
   assert.ok(unionMatch, 'ContextSourceType union exists')
   const unionIds = [...unionMatch![1].matchAll(/'([a-z_]+)'/g)].map((match) => match[1])
   assert.deepEqual([...unionIds].sort(), CONTEXT_OPTIMIZER_FACTS.sources.map((source) => source.id).sort())
-  assert.equal(CONTEXT_OPTIMIZER_FACTS.sources.length, 10)
+  assert.equal(CONTEXT_OPTIMIZER_FACTS.sources.length, 11)
   for (const source of CONTEXT_OPTIMIZER_FACTS.sources) {
     assert.ok(guide.includes(`\`${source.citation}\``), `guide lists citation ${source.citation}`)
     assert.ok(guide.includes(source.id.replace(/_/g, ' ')) || guide.includes(source.id), `guide names source ${source.id}`)
@@ -517,7 +517,7 @@ async function main(): Promise<void> {
   const toolsSnapshot = JSON.parse(await read('console/docs/proof-agent-ux/tools-snapshot.json'))
   const rebuiltCatalog = buildToolsCatalog({ registry: registrySource, snapshot: toolsSnapshot })
   assert.equal(toolsCatalogSource(rebuiltCatalog), toolsCatalogText, 'src/tools-catalog.generated.json is fresh from env.ts and tools-snapshot.json')
-  assert.deepEqual(toolsCatalog.counts, { tools: FACTS.tools, groups: FACTS.groups, entries: 395 }, 'generated catalogue counts match facts (392 tools in 52 groups, 395 group entries)')
+  assert.deepEqual(toolsCatalog.counts, { tools: FACTS.tools, groups: FACTS.groups, entries: 400 }, 'generated catalogue counts match facts (397 tools in 53 groups, 400 group entries)')
   assert.equal(toolsCatalog.groups.length, FACTS.groups)
   const manifestGroups = parseToolGroups(registrySource)
   assert.deepEqual(toolsCatalog.groups.map((group: any) => group.id), manifestGroups.map((group: any) => group.group), 'generated groups follow TOOL_GROUPS order')
@@ -531,7 +531,7 @@ async function main(): Promise<void> {
       assert.equal(tool.summary, snapshotTitles.get(tool.name), `${tool.name} summary equals the server title`)
     }
   }
-  assert.equal(new Set(toolsCatalog.groups.flatMap((group: any) => group.tools.map((tool: any) => tool.name))).size, FACTS.tools, 'generated catalogue has 392 distinct tools')
+  assert.equal(new Set(toolsCatalog.groups.flatMap((group: any) => group.tools.map((tool: any) => tool.name))).size, FACTS.tools, 'generated catalogue has 397 distinct tools')
   const toolsHomeSource = await read('src/pages/Home.tsx')
   const toolsLayoutsSource = await read('src/sections/layouts.ts')
   const toolsSection = await read('src/sections/Tools.tsx')
@@ -550,7 +550,7 @@ async function main(): Promise<void> {
     const copy = toolsCopies[code]
     assert.ok(copy, `${code} lazy copy has a tools block`)
     assert.deepEqual(shape(copy), shape(toolsCopies.en), `${code} tools copy has the same key shape as EN`)
-    assert.ok(copy.title.includes(String(FACTS.tools)) && copy.title.includes(String(FACTS.groups)), `${code} tools heading carries 392 and 52`)
+    assert.ok(copy.title.includes(String(FACTS.tools)) && copy.title.includes(String(FACTS.groups)), `${code} tools heading carries 397 and 53`)
     assert.ok(typeof copy.eyebrow === 'string' && copy.eyebrow.length > 0 && typeof copy.sub === 'string' && copy.sub.length > 0, `${code} tools headings are present`)
     assert.ok(typeof copy.searchLabel === 'string' && copy.searchLabel.length > 0, `${code} tools search label is present`)
     assert.ok(copy.searchPlaceholder.includes(String(FACTS.tools)) && copy.searchPlaceholder.includes(String(FACTS.groups)), `${code} tools placeholder carries the counts`)
@@ -584,7 +584,7 @@ async function main(): Promise<void> {
   const fakeSource = toolsCatalogSource(fakeCatalog)
   assert.notEqual(fakeSource, toolsCatalogText, 'a fake added tool changes the generated file')
   assert.equal(fakeCatalog.counts.tools, FACTS.tools + 1, 'fake generated file counts 383 tools')
-  assert.equal(fakeCatalog.counts.groups, FACTS.groups, 'fake generated file keeps 52 groups')
+  assert.equal(fakeCatalog.counts.groups, FACTS.groups, 'fake generated file keeps 53 groups')
   assert.ok(fakeSource.includes('__KEEP_R386_TOOL__') && fakeSource.includes('Fake tool added by the R386 test'), 'fake generated file carries the fake tool and summary')
   const fakeMismatch = evaluateReleaseSync({
     ...base,
@@ -720,13 +720,13 @@ async function main(): Promise<void> {
   assert.equal(gateRun.status, 0, `Site release sync CLI passes: ${gateRun.stdout}${gateRun.stderr}`)
   assert.match(gateRun.stdout, /Site release sync: PASS/)
   assert.match(gateRun.stdout, /hosts catalogue matches check:facts: 20 hosts/)
-  assert.match(gateRun.stdout, /tools catalogue matches check:facts: 392 tools in 52 groups \(395 group entries\)/)
+  assert.match(gateRun.stdout, /tools catalogue matches check:facts: 397 tools in 53 groups \(400 group entries\)/)
 
   console.log(
     'site release sync tests: generated history matches CHANGELOG.md, last two entries present in six languages, gate red on newer version/missing history/check:facts drift, fake tool count mismatch and stale tools catalogue, and green on the current tree',
   )
   console.log(
-    'site tools catalogue tests: generated from TOOL_GROUPS + tools/list snapshot (392 tools, 52 groups, 395 entries), lazy Tools section in six languages, fake added tool changes the file and fails the gate on the count mismatch',
+    'site tools catalogue tests: generated from TOOL_GROUPS + tools/list snapshot (397 tools, 53 groups, 400 entries), lazy Tools section in six languages, fake added tool changes the file and fails the gate on the count mismatch',
   )
   console.log(
     'site hosts catalogue tests: generated from installer SETUP_HOSTS + console HOST_CONFIGS (20 hosts), lazy Hosts section in six languages, fake added host changes the file and fails the gate on the count mismatch',
@@ -752,7 +752,7 @@ async function main(): Promise<void> {
   assert.ok(fedCopies.pl.heading.title.length > 0 && fedCopies.pl.probeRules.length === 5)
 
   console.log(
-    'site context optimizer data tests passed: R225 10 sources, hard budget 900 (200-4000), prompt history 200-char snippet and 4 MiB cap without full text, feedback weights and ledger, citations/redaction and frozen measurement 2084 -> 415 with 4/4 hits match source and docs; 6 language copies complete',
+    'site context optimizer data tests passed: R225 11 sources, hard budget 900 (200-4000), prompt history 200-char snippet and 4 MiB cap without full text, feedback weights and ledger, citations/redaction and frozen measurement 2084 -> 415 with 4/4 hits match source and docs; 6 language copies complete',
   )
 }
 

@@ -40,6 +40,7 @@ network calls. Each candidate keeps its source type and reference as a citation.
 | Skills | skill store | `skill:<slug>` |
 | Knowledge vault | knowledge vault entries | `knowledge:<slug>` |
 | RAG | RAG search hits | `rag:<doc>#<chunk>` |
+| Project instincts | promoted project instincts (opt-in) | `instinct:<id>` |
 
 ## Ranking, dedupe and hard budget
 

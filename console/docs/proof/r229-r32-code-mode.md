@@ -1,6 +1,6 @@
 # R229 / R32 — Code Mode usable projections (T24 + T26)
 
-Date: 2026-12-18. Branch: `main`. Version `0.1.72`, 392 tools in 52 groups,
+Date: 2026-12-18. Branch: `main`. Version `0.1.72`, 397 tools in 53 groups,
 88 suites, 7 profiles. R226 moved the tool count from 378 to 381 during this
 round; R229 adds no MCP tool.
 
@@ -99,7 +99,7 @@ File: `console/tests/agent-ux-gateway.test.ts`.
 | `cd console && npm test` | exit 0 (full suite after rebasing onto `8c74943d`) |
 | `cd agent-env-mcp-server && npm test` | exit 0: `build`, `test:gate`, `verify:registry`, `verify:docs` and `smoke` all pass; smoke 557 passed, 0 failed |
 | `cd console && npm run security:scan` | exit 0: high=0 medium=80 files=310 packages=394 poisoningTools=381 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match surfaceManifest=match |
-| `npm run check:facts` | exit 0: 0.1.72, 392 tools in 52 groups, 88 test suites, 7 client profiles |
+| `npm run check:facts` | exit 0: 0.1.72, 397 tools in 53 groups, 88 test suites, 7 client profiles |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: every link resolves, every anchor exists, every number matches the registry |
 | `npm run build` (root site) | exit 0: `main JS 100 kB gzip of 100 kB`, `within budget` |
 

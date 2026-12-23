@@ -1,6 +1,6 @@
 # Opt-in QA mode (extended verify tools) — R466 / T191
 
-**Date:** 2026-12-22. **Version:** 0.1.75; default surface **392 tools in 52
+**Date:** 2026-12-22. **Version:** 0.1.75; default surface **397 tools in 53
 groups**, 7 profiles, 20 hosts, 88 suites. **Scope:** documentation and an
 operator example only. This page adds no tool, no dependency, no `tools/list`
 byte and no prefix-hash change; it documents an existing opt-in switch.
@@ -83,7 +83,7 @@ workflow, optionally running `verify_work_gate`) and `tool_recommend_plan`
   run `verify_build`, `verify_ui_browser_e2e` and `verify_http_contract` only
   when the task needs them and the environment has the binary/network.
 - Keep `AGENT_ENV_EXTENDED_VERIFY=1` out of shared production units unless an
-  operator explicitly wants the wider surface; the default 392-tool server
+  operator explicitly wants the wider surface; the default 397-tool server
   already gives agents `test_*`, `git_*`, `secret_scan` and the read-only
   browser tools.
 - The existing optional flags are summarised in

@@ -7,7 +7,7 @@ This closes point 3 of the ECC rollout plan in
 using the pinned ECC `eval-harness` skill at
 `88e768f5966094ce7ee163d205ce61c0a566ae31` as inspiration. It adds a CLI module
 and test only; no new MCP tool, no version, count, profile, threshold, site
-budget, gate or site change (0.1.75, 392 tools in 52 groups).
+budget, gate or site change (0.1.75, 397 tools in 53 groups).
 
 New files:
 
@@ -93,7 +93,7 @@ model was called because no model key is set in this environment.
 - `cd console && npm run lint` → exit 0.
 - `cd console && npm test` → exit 0.
 - `cd console && npm run verify:generated` → PASS.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → 0.1.75 with 392 tools in 52
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → 0.1.75 with 397 tools in 53
   groups, 20 hosts, 88 test suites, 7 profiles.
 - `node agent-env-mcp-server/scripts/verify-docs.mjs` → exit 0.
 - `cd console && npm run security:scan` → exit 0; generated dependency scan
@@ -107,7 +107,7 @@ upstream check: `integrations/skill-catalog/test_install.py` still expected the
 old tool-name set, while upstream commits `91233210` and `be65c348` added the
 `verification_plan` and `verification_report` tools to `catalog.py`. The test's
 expected set now lists both names; no tool was added, removed or changed by
-this commit and the console MCP surface stays at 392 tools in 52 groups.
+this commit and the console MCP surface stays at 397 tools in 53 groups.
 
 ## 5. Limits
 

@@ -1,0 +1,216 @@
+[
+  {
+    "id": "github",
+    "category": "dev",
+    "transport": "streamable-http",
+    "tags": [
+      "git",
+      "vcs",
+      "pr",
+      "issues",
+      "ci"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "gitlab",
+    "category": "dev",
+    "transport": "stdio",
+    "tags": [
+      "git",
+      "vcs",
+      "mr",
+      "ci"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "linear",
+    "category": "dev",
+    "transport": "streamable-http",
+    "tags": [
+      "issues",
+      "planning",
+      "roadmap",
+      "agile"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "jira",
+    "category": "dev",
+    "transport": "sse",
+    "tags": [
+      "issues",
+      "atlassian",
+      "tickets",
+      "confluence"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "slack",
+    "category": "comms",
+    "transport": "stdio",
+    "tags": [
+      "chat",
+      "messaging",
+      "notifications",
+      "team"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "notion",
+    "category": "docs",
+    "transport": "streamable-http",
+    "tags": [
+      "wiki",
+      "notes",
+      "knowledge",
+      "docs"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "postgres",
+    "category": "db",
+    "transport": "stdio",
+    "tags": [
+      "sql",
+      "database",
+      "postgres",
+      "schema"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "sqlite",
+    "category": "db",
+    "transport": "stdio",
+    "tags": [
+      "sql",
+      "database",
+      "sqlite",
+      "local"
+    ],
+    "requiresCredentials": false
+  },
+  {
+    "id": "redis",
+    "category": "db",
+    "transport": "stdio",
+    "tags": [
+      "cache",
+      "kv",
+      "redis",
+      "database"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "supabase",
+    "category": "db",
+    "transport": "streamable-http",
+    "tags": [
+      "postgres",
+      "baas",
+      "supabase",
+      "database"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "cloudflare",
+    "category": "cloud",
+    "transport": "streamable-http",
+    "tags": [
+      "cloud",
+      "workers",
+      "dns",
+      "edge"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "sentry",
+    "category": "observability",
+    "transport": "streamable-http",
+    "tags": [
+      "errors",
+      "monitoring",
+      "alerts",
+      "observability"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "grafana",
+    "category": "observability",
+    "transport": "stdio",
+    "tags": [
+      "metrics",
+      "logs",
+      "prometheus",
+      "loki",
+      "observability"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "context7",
+    "category": "docs",
+    "transport": "streamable-http",
+    "tags": [
+      "docs",
+      "libraries",
+      "api-reference"
+    ],
+    "requiresCredentials": false
+  },
+  {
+    "id": "brave-search",
+    "category": "search",
+    "transport": "stdio",
+    "tags": [
+      "web",
+      "search",
+      "brave"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "exa-search",
+    "category": "search",
+    "transport": "streamable-http",
+    "tags": [
+      "web",
+      "search",
+      "semantic"
+    ],
+    "requiresCredentials": true
+  },
+  {
+    "id": "playwright",
+    "category": "browser",
+    "transport": "stdio",
+    "tags": [
+      "browser",
+      "e2e",
+      "automation",
+      "ui"
+    ],
+    "requiresCredentials": false
+  },
+  {
+    "id": "filesystem",
+    "category": "dev",
+    "transport": "stdio",
+    "tags": [
+      "files",
+      "local",
+      "fs"
+    ],
+    "requiresCredentials": false
+  }
+]

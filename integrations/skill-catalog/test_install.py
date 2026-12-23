@@ -83,15 +83,21 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                         "skill_compare",
                         "skill_recommend",
                         "skill_resolve",
+                        "mcp_recommend",
+                        "task_discover",
                         "verification_review",
                         "verification_plan",
                         "verification_report",
                         "skill_improvement",
+                        "skill_outcomes",
                         "skill_learning_clear",
                         "skill_guidance",
                         "skill_guidance_history",
                     },
                 )
+                discovery = next(t for t in (await client.list_tools()).tools if t.name == "task_discover")
+                self.assertEqual(set(discovery.outputSchema["required"]), {"skills", "servers"})
+                self.assertTrue(discovery.annotations.readOnlyHint)
                 self.assertFalse((await client.call_tool("skill_cached", {})).isError)
                 self.assertTrue((await client.call_tool("source_list", {})).isError)
                 scores = await client.call_tool(

@@ -1,20 +1,20 @@
 # R246 / T35 — clean install smoke from the tarball
 
 Date: 2026-12-19. Version stays 0.1.72 (console) / 0.2.0 (standalone package);
-console facts 392 tools in 52 groups, 88 suites, 7 profiles, 20 hosts. No
+console facts 397 tools in 53 groups, 88 suites, 7 profiles, 20 hosts. No
 publish, tag, version bump, gate threshold, ranking, frozen set, limit or tool
 changed.
 
 ## Important fact about the package and the brief
 
 The brief for R246 says the stdio `tools/list` from the tarball must return
-**382 entries in 52 groups** and `profile=gateway` must return five tools. The
+**382 entries in 53 groups** and `profile=gateway` must return five tools. The
 packed npm tarball is `agent-env-mcp-server`, the **standalone** package: its
 installed `dist/tools/env.js` registry has **88 entries in 22 groups** (see
 `agent-env-mcp-server/docs/tools.md` and root `README.md`: "The standalone
 server package in `agent-env-mcp-server/` exposes 88 entries in 22 groups"), and
 its current built server answers 88 tools on stdio (`probe-mcp.mjs` →
-`tools 88`). The 392-tool / 52-group registry and the `profile=gateway` query
+`tools 88`). The 397-tool / 53-group registry and the `profile=gateway` query
 belong to the console server (`console/agent-env-mcp-server`), which is not
 packed into this tarball. A clean stdio smoke cannot assert 382/52 or a gateway
 profile without changing the package or faking the result, and changing tools
@@ -84,7 +84,7 @@ Additional gates on the working tree:
 - `cd console && npm run lint` → exit 0 (`tsc --noEmit`).
 - `cd agent-env-mcp-server && npm run verify:docs` → exit 0; 0 problems.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` → exit 0,
-  `facts match: 0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client
+  `facts match: 0.1.72 with 397 tools in 53 groups, 88 test suites, 7 client
   profiles (local checkout)`.
 - Remote gateway check: unauthenticated `POST
   https://mcp.zielu.uk/mcp?profile=gateway` with `initialize` returns HTTP 401

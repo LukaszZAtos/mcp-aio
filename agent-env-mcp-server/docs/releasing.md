@@ -200,7 +200,7 @@ directory, so only the tarball's dependencies are installed;
 tarball `package.json`, that `tools/list` returns exactly the installed
 registry names, and that the count is the documented standalone package
 contract: **88 tools in 22 groups** (see `docs/tools.md` and the root README).
-The full console server in `console/` exposes 382 entries in 52 groups; it is not
+The full console server in `console/` exposes 382 entries in 53 groups; it is not
 this tarball;
 4. tries the public remote gateway
 `https://mcp.zielu.uk/mcp?profile=gateway` without any secret. That check is

@@ -1,6 +1,6 @@
 # R295 — tool-discovery cost table and agent-UX baseline refresh (proof)
 
-Date: 2026-12-19. Version stays 0.1.72; 392 tools in 52 groups, 88 test
+Date: 2026-12-19. Version stays 0.1.72; 397 tools in 53 groups, 88 test
 suites, 7 client profiles, 20 hosts, 6 languages. No version bump, no new MCP
 tool, no route, git tool, route guard, timing gate, conformance baseline or
 workflow change. `runtime.ts`, the `console/p3/` folder and the workflow
@@ -130,8 +130,8 @@ drift from R290.
 - `cd console && npm run lint` -> exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files, 171
   links).
-- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 392
-  tools in 52 groups, 88 suites, 7 profiles; calculator evidence fresh;
+- root `MCP_AIO_DIR=. node scripts/check-facts.mjs` -> exit 0 (0.1.72, 397
+  tools in 53 groups, 88 suites, 7 profiles; calculator evidence fresh;
   discovery doc matches eval.json 1,861 / 137,109).
 
 ## CI after push

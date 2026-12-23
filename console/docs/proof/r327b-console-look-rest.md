@@ -1,7 +1,7 @@
 # R327b — console look pass follow-up (proof)
 
 Date: 2026-12-20. Started from `main` at `fb550d9e` after `git pull --rebase
-origin main`; rebased on `main` at `228721ba` before the commit. Version stays `0.1.72`; 392 tools in 52 groups, 88 test suites, 7 client
+origin main`; rebased on `main` at `228721ba` before the commit. Version stays `0.1.72`; 397 tools in 53 groups, 88 test suites, 7 client
 profiles. No theme name, palette, i18n key, locale, layout language, threshold,
 server request path, workflow or test change. No new UI string. `console/p3/`
 is untracked and was not staged. Default theme is Phosphor; all captures use
@@ -10,7 +10,7 @@ Phosphor.
 ## What changed
 
 1. **Overview at 1440 px.** The grouped-tools table now splits into two
-   side-by-side tables at `xl` (52 groups as two 26-row columns) and the recent
+   side-by-side tables at `xl` (53 groups as two 26-row columns) and the recent
    runs, recent reflections, MCP client configuration and runtime diagnostics
    share one right column. The right column is now the taller column, so the
    blank area under diagnostics beside the tall table is gone. Below `xl` the
@@ -123,7 +123,7 @@ under 32 px and `scrollWidth == viewport` at every captured width.
 - `cd console && npm run verify:generated` → exit 0 (`PASS verify:generated:
   6/6 artifacts fresh`).
 - `MCP_AIO_DIR=. npm run check:facts` at repo root → exit 0 (`facts match:
-  0.1.72 with 392 tools in 52 groups, 88 test suites, 7 client profiles`).
+  0.1.72 with 397 tools in 53 groups, 88 test suites, 7 client profiles`).
 - `cd agent-env-mcp-server && npm run verify:docs` → exit 0 (every link,
   anchor and registry number matches).
 - `cd console && npm test` → exit 0 (60-suite chain passed; log ends at

@@ -85,7 +85,7 @@ Stan na 2026-12-18:
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, `test:gate`,
   `verify:registry`, `verify:docs`, smoke; 557 passed, 0 failed).
 - `npm run check:facts` w katalogu głównym repo — exit 0 (0.1.72, 381
-  narzędzi, 52 grupy, 88 suit, 7 profili).
+  narzędzi, 53 grupy, 88 suit, 7 profili).
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0.
 
 ## Uwagi

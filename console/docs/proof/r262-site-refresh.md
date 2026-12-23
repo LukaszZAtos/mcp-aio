@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Base: `main` at `5e828d49` (after `git pull --rebase origin
 main`; includes R256 / T54 plus upstream R259, R260 and R263). Version stays
-0.1.72: 392 tools in 52 groups, 88 suites, 7 profiles, 20 hosts and 6
+0.1.72: 397 tools in 53 groups, 88 suites, 7 profiles, 20 hosts and 6
 languages. No tool, ranking, threshold, limit, profile, console logic,
 publish, tag or force-push change.
 
@@ -92,7 +92,7 @@ dollar prices" claim, and the gateway five-tool wording.
 - **R248 other fixes**: only the stored-snippet hash has a direct site
   copy claim; the other R248 fixes have no corresponding site text to
   refresh.
-- Facts 392 tools, 52 groups, 88 suites, 7 profiles, 20 hosts, 20 eval
+- Facts 397 tools, 53 groups, 88 suites, 7 profiles, 20 hosts, 20 eval
   scenarios and version 0.1.72 are unchanged.
 
 ## Local gates
@@ -102,7 +102,7 @@ Run in the workspace on 2026-12-19 before commit:
 | Gate | Result |
 | --- | --- |
 | root `npm run typecheck` | PASS |
-| root `npm run check:facts` | PASS (0.1.72, 392 tools / 52 groups / 88 suites / 7 profiles, github main) |
+| root `npm run check:facts` | PASS (0.1.72, 397 tools / 53 groups / 88 suites / 7 profiles, github main) |
 | root `npm run build` | PASS, `within budget`; entry `index-B-Cu0qKS.js`, `index-jD2aHd87.css`; EN page 111.7 kB gzip of 120 kB, DE 125.7, ES 125.5, FR 125.9, UK 128.2, PL 126.1 kB gzip of 155 kB; new lazy chunks `lazy-en-L8dJ7mIw.js`, `lazy-pl-A936c0rX.js`, `lazy-de-Lbvjzkg_.js`, `lazy-es-CZiREiAi.js`, `lazy-fr-0E30VjTp.js`, `lazy-uk-Cj_OU2z3.js`; `McpApps-CI0j7Ciq.js` |
 | console `npm run i18n:gate` | PASS (108 UI files + server files, 98 allowlisted texts, 4 allowlisted paths) |
 | console `npm run lint` (`tsc --noEmit`) | PASS |

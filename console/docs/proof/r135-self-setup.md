@@ -1,6 +1,6 @@
 # R135 proof — self-setup for AI agents
 
-Date: 2026-12-17. Version stays 0.1.72, tools 378 in 52 groups, suites 88, no
+Date: 2026-12-17. Version stays 0.1.72, tools 378 in 53 groups, suites 88, no
 new dependency, no new tool. No tokens appear below.
 
 ## What changed
@@ -40,7 +40,7 @@ new dependency, no new tool. No tokens appear below.
 | `cd console && npm run lint` (`tsc --noEmit`) | pass |
 | `npx tsc --noEmit` (repository root) | pass |
 | `cd console && npm run i18n:gate` | pass, OK (103 UI files + server files) |
-| `npm run check:facts` | pass, 392 tools / 52 groups / 88 suites / 0.1.72 |
+| `npm run check:facts` | pass, 397 tools / 53 groups / 88 suites / 0.1.72 |
 | `cd console && npx tsx tests/playbooks.test.ts` | pass; instructions 160 before, 247 after (limit 400, growth 87/90) |
 | `cd console && npx tsx tests/server-card.test.ts` | pass; connection section equal in card, catalog and discover instructions |
 | `cd console && npx tsx tests/execution-security.test.ts` | pass; includes `PASS R135 first-contact errors` |

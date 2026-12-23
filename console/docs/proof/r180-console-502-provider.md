@@ -2,7 +2,7 @@
 
 Data: 2026-12-18. Zgłoszenie: „Nie da się ustawić dostawcy z UI” oraz
 `/api/tools/catalog:1 Failed to load resource: the server responded with a
-status of 502`. Wersja 0.1.72, 382 narzędzia w 52 grupach, 88 suit, bez nowej
+status of 502`. Wersja 0.1.72, 382 narzędzia w 53 grupach, 88 suit, bez nowej
 zależności, bez zmian progów ani zestawów pomiarowych.
 
 ## Przyczyna 502
@@ -98,7 +98,7 @@ Uruchomione 2026-12-18 w katalogu `console/` i repo głównym:
 - `npm run security:scan` — exit 0 (`high=0`).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (557 passed, 0 failed).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (0.1.72, 381
-  narzędzi, 52 grupy, 88 suit, 7 profili).
+  narzędzi, 53 grupy, 88 suit, 7 profili).
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0.
 
 ## Wdrożenie na `mcp.zielu.uk`

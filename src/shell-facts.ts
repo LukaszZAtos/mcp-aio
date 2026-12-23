@@ -6,8 +6,8 @@
 */
 export const FACTS = {
   version: '0.1.75',
-  tools: 392,
-  groups: 52,
+  tools: 397,
+  groups: 53,
   hosts: 20,
   suites: 88,
   profiles: 7,
@@ -16,7 +16,7 @@ export const FACTS = {
 export const MEASURED = {
   manifest: {
     gateway: { tools: 5, tokens: 2554 },
-    coding: { tools: 40, groups: 8, tokens: 21066 },
-    full: { tools: 392, tokens: 197139 },
+    coding: { tools: 40, groups: 8, tokens: 21162 },
+    full: { tools: 397, tokens: 199676 },
   },
 } as const

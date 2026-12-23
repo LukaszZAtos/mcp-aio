@@ -2,8 +2,8 @@
 
 Date: 2026-12-19. Requirements: one operator page for a suspected malicious MCP
 server, package or release (gap G21 in
-`console/docs/research/round26-2026-12.md`). Version stays 0.1.72; 392 tools,
-52 groups, 88 suites, 7 client profiles and 20 hosts are unchanged.
+`console/docs/research/round26-2026-12.md`). Version stays 0.1.72; 397 tools,
+53 groups, 88 suites, 7 client profiles and 20 hosts are unchanged.
 
 ## What changed
 
@@ -77,9 +77,9 @@ Both gates passed on the final tree:
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0; 29 files, 171
   relative and repository links, 59 anchors, every link resolves, every anchor
   exists and every number matches the registry (88 tools / 22 groups packaged,
-  392 tools / 52 groups console, 88 suites, 7 profiles, version 0.1.72).
+  397 tools / 53 groups console, 88 suites, 7 profiles, version 0.1.72).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0; `facts match: 0.1.72
-  with 392 tools in 52 groups, 88 test suites, 7 client profiles (local
+  with 397 tools in 53 groups, 88 test suites, 7 client profiles (local
   checkout)`. No counts changed.
 
 No runtime or test code changed; no test suite or build was needed for this

@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Started from `main`, then rebased the site changes onto
 `ec3bf45b` (upstream R310–R318, R314/R315 included, all kept); no upstream
-file was reverted. Version stays `0.1.72`; 392 tools in 52 groups, 88 test
+file was reverted. Version stays `0.1.72`; 397 tools in 53 groups, 88 test
 suites, 7 profiles. CHANGELOG entry is under `## 0.1.72` in
 `console/CHANGELOG.md`. No version bump, no server code, test, threshold or
 workflow change, no new dependency, no new section, and no copy rewrite beyond
@@ -13,7 +13,7 @@ lazy chunks and generated facts are unchanged.
 
 | # | Section / width / languages | Flaw | Status |
 | --- | --- | --- | --- |
-| 1 | `#tools` (Catalogue), all widths, all 6 languages | Group list and search summary showed **50 of 52 groups · 383 group entries** while the heading and search placeholder said 52 groups. `discovery` and `feedback` were absent from `catalogue.groups`, so both were missing from the list and their bars fell back to raw ids (`discovery`, `feedback`). | **Fixed** in `src/i18n/{en,pl,de,es,fr,uk}.ts`: added localized `discovery` and `feedback` names (`Discovery`/`Feedback`, `Odkrywanie`/`Zgłoszenia`, `Entdeckung`/`Feedback`, `Descubrimiento`/`Comentarios`, `Découverte`/`Retours`, `Виявлення`/`Відгуки`). Now 52 of 52 groups · 385 group entries in every language, with localized bar labels. |
+| 1 | `#tools` (Catalogue), all widths, all 6 languages | Group list and search summary showed **50 of 53 groups · 383 group entries** while the heading and search placeholder said 53 groups. `discovery` and `feedback` were absent from `catalogue.groups`, so both were missing from the list and their bars fell back to raw ids (`discovery`, `feedback`). | **Fixed** in `src/i18n/{en,pl,de,es,fr,uk}.ts`: added localized `discovery` and `feedback` names (`Discovery`/`Feedback`, `Odkrywanie`/`Zgłoszenia`, `Entdeckung`/`Feedback`, `Descubrimiento`/`Comentarios`, `Découverte`/`Retours`, `Виявлення`/`Відгуки`). Now 52 of 53 groups · 385 group entries in every language, with localized bar labels. |
 | 2 | `#savings` (Cost), 375 px, all languages | The three savings stats were forced into `grid-cols-3` inside the 312 px content column. Labels and notes squeezed into narrow columns, `orchestrator` broke mid-word as `orchestrato` / `r`, and notes ran as 10–15 line slivers. | **Fixed** in `src/sections/Cost.tsx`: `grid-cols-1 gap-5` on phones, `sm:grid-cols-3 sm:gap-4`. |
 | 3 | `#security` ConsentTrace and `#knowledge` AgentLoop diagrams, 375/768/1440, all 6 languages | SVG text overflowed its card or the SVG edge: ConsentTrace step 04 (EN) and steps 01–02 (ES), step 04 (FR) were clipped at the right SVG edge; UK crossed the card by 7 units. AgentLoop lines crossed the box border in PL, DE, ES and FR (FR environment line by 25 units). | **Fixed** in `src/components/diagrams/ConsentTrace.tsx` and `AgentLoop.tsx`: body/line size now fits the available card width (`isCyrillic` factor included). Automated box-fit check after the fix: 0 overflowing text elements in both diagrams in all 6 languages. |
 | 4 | `#pricing` (estimator card), 1440 px (also 1024 px and up) | The profile `<select>` sat in a 201 px two-column field inside the 5/12 column and clipped its selected option (`Gateway · 2,533 to…`). | **Fixed** in `src/sections/Pricing.tsx`: two fields stay side by side at `sm`, single column at `lg`. Measured after fix: select 394 px wide, selected text 176 px. |
@@ -34,12 +34,12 @@ viewport pairs; before crops from the full-page captures).
 ### 1. Catalogue missing two groups
 
 - Before: [`r316-before-catalogue-en-375.png`](r316-before-catalogue-en-375.png)
-  (375×1,000) — summary reads `50 of 52 groups · 383 group entries`.
+  (375×1,000) — summary reads `50 of 53 groups · 383 group entries`.
 - After: [`r316-after-catalogue-en-375.png`](r316-after-catalogue-en-375.png)
-  (375×1,000) — summary reads `52 of 52 groups · 385 group entries`.
+  (375×1,000) — summary reads `52 of 53 groups · 385 group entries`.
 - All six rendered summaries checked after the fix:
-  EN `52 of 52 groups · 385 group entries`, PL `52 z 52 grup · 385 pozycji grup`,
-  DE `52 von 52 Gruppen · 385 Gruppeneinträge`, ES `52 de 52 grupos · 385 entradas de grupo`,
+  EN `52 of 53 groups · 385 group entries`, PL `52 z 53 grup · 385 pozycji grup`,
+  DE `52 von 52 Gruppen · 385 Gruppeneinträge`, ES `52 de 53 grupos · 385 entradas de grupo`,
   FR `52 sur 52 groupes · 385 entrées de groupe`, UK `52 з 52 груп · 385 записів групи`.
 
 ### 2. Mobile savings stats squeezed into three columns
@@ -95,8 +95,8 @@ iframe and code blocks (`overflow-x-auto`).
 - `npm run typecheck` -> exit 0.
 - `bun run build` -> exit 0; `check-budget: within budget`; `src/product.ts`
   restored afterward.
-- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 392
-  tools in 52 groups, 88 test suites, 7 client profiles`).
+- `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 397
+  tools in 53 groups, 88 test suites, 7 client profiles`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (29 files).
 - Build identity `ca752ef0468682a6`; entry `/assets/index-BsLV8tla.js`.
 

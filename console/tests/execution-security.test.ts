@@ -35,6 +35,9 @@ import { callUpstream } from '../agent-env-mcp-server/src/federation/call.js'
 import { assessUpstreamCatalog, FEDERATION_CONTEXT_LIMITS, measureFederationContextCost, readyUsage, UPSTREAM_BUDGET } from '../agent-env-mcp-server/src/federation/budget.js'
 import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-server/src/federation/test-factory.js'
 import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/validation.js'
+import { validateBridgeUrl } from '../agent-env-mcp-server/src/store/bridge.js'
+import { validateInferenceBaseUrl } from '../agent-env-mcp-server/src/store/inference.js'
+import { assertSafeBrowserUrl } from '../agent-env-mcp-server/src/browser/engine.js'
 import { UpstreamStore, type UpstreamRecord, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import type { UnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
@@ -3160,7 +3163,7 @@ async function testR365ProbeRealSocketAndErrors(): Promise<void> {
  * Two fake upstreams are probed through the real store and HTTP gateway: probing,
  * degraded and disabled records stay hidden; ready tools appear in tool_search,
  * tool_describe, tool_dispatch and Code Mode; the duplicate tool name resolves to
- * `__2`; the untrusted marker and canary redaction hold; the static 392/52
+ * `__2`; the untrusted marker and canary redaction hold; the static 397/53
  * surface, 7 prefix hashes and federation budget caps stay unchanged.
  */
 async function testR374FederationEndToEnd(): Promise<void> {
@@ -3296,9 +3299,9 @@ async function testR374FederationEndToEnd(): Promise<void> {
     const gateway = rpcCall(app.base, agentToken, 'gateway')
     const fullBefore = await full('tools/list')
     const fullToolsBefore = ((fullBefore.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
-    assert.equal(fullToolsBefore.length, 392, 'full profile keeps 392 static tools')
-    assert.equal(TOOL_GROUPS.length, 52, 'tool groups stay 52')
-    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 392, 'tool registry stays 392 unique names')
+    assert.equal(fullToolsBefore.length, 397, 'full profile keeps 397 static tools')
+    assert.equal(TOOL_GROUPS.length, 53, 'tool groups stay 53')
+    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 397, 'tool registry stays 397 unique names')
     const gatewayBefore = await gatewayAdmin('tools/list')
     const gatewayToolsBefore = ((gatewayBefore.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
     assert.equal(gatewayToolsBefore.length, 5, 'gateway profile keeps 5 meta-tools')
@@ -3307,7 +3310,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
     }
     assert.equal(Object.keys(prefixHashes.profiles).length, 7, '7 context prefix profiles stay recorded')
     assert.equal(prefixHashes.profiles.gateway?.tools, 5)
-    assert.equal(prefixHashes.profiles.full?.tools, 392)
+    assert.equal(prefixHashes.profiles.full?.tools, 397)
     for (const [name, profile] of Object.entries(prefixHashes.profiles)) {
       assert.match(profile.hash, /^[a-f0-9]{64}$/, `${name} prefix hash must be SHA-256`)
     }
@@ -3432,7 +3435,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
 
     const fullAfter = await full('tools/list')
     const fullToolsAfter = ((fullAfter.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
-    assert.deepEqual(fullToolsAfter, fullToolsBefore, 'federation must not change the 392-tool static surface')
+    assert.deepEqual(fullToolsAfter, fullToolsBefore, 'federation must not change the 397-tool static surface')
     const gatewayAfter = await gatewayAdmin('tools/list')
     const gatewayToolsAfter = ((gatewayAfter.payload.result ?? {}) as { tools?: unknown[] }).tools ?? []
     assert.deepEqual(gatewayToolsAfter, gatewayToolsBefore, 'federation must not change the 5-tool gateway surface')
@@ -3539,7 +3542,7 @@ async function testR374FederationEndToEnd(): Promise<void> {
     if (app) await app.close()
     await rm(home, { recursive: true, force: true })
   }
-  console.log('PASS R374 federation end to end: two offline upstreams, __2 collision, hidden probing/degraded/disabled, tool_search/describe/dispatch/Code Mode, untrusted markers, canary redaction, budget caps and static 392/52 + 7 hashes')
+  console.log('PASS R374 federation end to end: two offline upstreams, __2 collision, hidden probing/degraded/disabled, tool_search/describe/dispatch/Code Mode, untrusted markers, canary redaction, budget caps and static 397/53 + 7 hashes')
 }
 
 async function testR379TrackedAttributesAndLfsAfter(): Promise<void> {
@@ -3727,7 +3730,7 @@ async function testR387StandardSha1LfsStore(): Promise<void> {
  * tokens. Each race pauses both transports at tools/list, then releases them
  * together. Commit serialization must admit exactly one and reject the other
  * with the exact global failure code. Ready totals and the 10,000-token
- * one-step worst case stay inside their caps; the static 392/52 registry stays.
+ * one-step worst case stay inside their caps; the static 397/53 registry stays.
  */
 async function testR389ConcurrentProbeBudget(): Promise<void> {
   const json = (payload: unknown): RawPinnedResponse => ({
@@ -3746,8 +3749,8 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
     globalTools: 30, globalTokens: 8_000, discoveryTokens: 10_000,
   })
   assert.deepEqual(FEDERATION_CONTEXT_LIMITS, { gateway: 600, tool_search: 4_000, full: 8_000, worstCase: 10_000 })
-  assert.equal(TOOL_GROUPS.length, 52, 'local tool groups stay 52')
-  assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 392, 'local tools stay 392')
+  assert.equal(TOOL_GROUPS.length, 53, 'local tool groups stay 53')
+  assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 397, 'local tools stay 397')
   assert.ok(TOOL_GROUPS.some(group => group.tools.includes('tool_search')), 'local tool_search stays registered')
 
   const race = async (
@@ -3839,8 +3842,8 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
       assert.ok(cost.full.tokens <= 8_000)
       assert.ok(cost.worstCase.tokens <= 10_000, `${label}: one-step worst case stays <= 10,000 tokens`)
       assert.equal(cost.readyTools, expectedReadyTools)
-      assert.equal(TOOL_GROUPS.length, 52)
-      assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 392)
+      assert.equal(TOOL_GROUPS.length, 53)
+      assert.equal(new Set(TOOL_GROUPS.flatMap(group => group.tools)).size, 397)
     } finally {
       await rm(home, { recursive: true, force: true }).catch(() => undefined)
     }
@@ -3858,7 +3861,7 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
     [{ name: 'tokena', host: 'tokena.r389.test', tools: sizedTools(1, 500) },
      { name: 'tokenb', host: 'tokenb.r389.test', tools: sizedTools(1, 500) }],
     'global_budget_exceeded', 1, 18, 7_990)
-  console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 392/52 stay')
+  console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 397/53 stay')
 }
 
 async function testR403DiscoveryNeutralization(): Promise<void> {
@@ -4097,7 +4100,7 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
     const fullTools = (((fullList.payload.result ?? {}) as { tools?: Array<Record<string, unknown>> }).tools ?? [])
     const bridgeNative = fullTools.filter((tool) => String(tool.name ?? '').startsWith('bridge_'))
     assert.equal(bridgeNative.length, 3, 'three clean native bridge tools must be registered')
-    assert.equal(fullTools.length - bridgeNative.length, 392, 'full profile keeps 392 static tools')
+    assert.equal(fullTools.length - bridgeNative.length, 397, 'full profile keeps 397 static tools')
     const fullText = JSON.stringify(fullTools)
     assert.equal(scanDiscoveryHiddenText(fullText).count, 0, 'tools/list must not carry hidden characters')
     assert.equal(fullText.includes('remoteName'), false)
@@ -4179,13 +4182,13 @@ async function testR403DiscoveryNeutralization(): Promise<void> {
 
     // 5. Prefix hashes and the frozen recall hash are untouched.
     const prefixFile = await readFile(new URL('../scripts/context-cost-prefix-hashes.json', import.meta.url), 'utf8')
-    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '5c04bc59854fa4f1ac21e2d88564273c935cf00aa98828b07a902531cdaae28f')
+    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), '32a3828a45b025dbb04ffeaa887e05f9d17ebb471f610fefa01b20f4250f5c5f')
     const prefix = JSON.parse(prefixFile) as { profiles: Record<string, { tools: number; hash: string }> }
     assert.equal(Object.keys(prefix.profiles).length, 7)
     assert.equal(prefix.profiles.gateway?.tools, 5)
-    assert.equal(prefix.profiles.full?.tools, 392)
-    assert.equal(TOOL_GROUPS.length, 52)
-    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 392)
+    assert.equal(prefix.profiles.full?.tools, 397)
+    assert.equal(TOOL_GROUPS.length, 53)
+    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 397)
     const recallFile = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json', import.meta.url), 'utf8')
     const recallSidecar = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json.sha256', import.meta.url), 'utf8')
     const recallHash = createHash('sha256').update(recallFile).digest('hex')
@@ -5007,6 +5010,9 @@ async function main(): Promise<void> {
   await testLexicalPathGuardGate()
   await testMemoryPathSymlink()
   await testPullRequestSymlinkScan()
+  await testBridgeUrlSsrf()
+  await testInferenceBaseUrlSsrf()
+  await testBrowserUrlSsrf()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5272,6 +5278,79 @@ async function testWorkspaceFileSymlink(): Promise<void> {
     await app.close()
     await rm(home, { recursive: true, force: true }).catch(() => undefined)
   }
+}
+
+async function testBridgeUrlSsrf(): Promise<void> {
+  // Bracketed IPv6, IPv4-mapped IPv6, IPv6 link-local and reserved IPv4 ranges must not bypass the bridge guard.
+  const blocked = [
+    'http://[::1]:4100/mcp',
+    'http://[::ffff:127.0.0.1]:4100/mcp',
+    'http://[::ffff:7f00:1]:4100/mcp',
+    'http://[fe80::1]/mcp',
+    'http://198.18.0.1/mcp',
+    'http://192.0.2.1/mcp',
+    'http://239.1.1.1/mcp',
+  ]
+  for (const url of blocked) {
+    await assert.rejects(
+      () => validateBridgeUrl(url, false),
+      /blocked|private address|local addresses/i,
+      `bridge URL must be refused: ${url}`,
+    )
+  }
+  // Explicit loopback opt-in still allows localhost and bracketed ::1.
+  assert.equal(await validateBridgeUrl('http://localhost:4100/mcp', true), 'http://localhost:4100/mcp')
+  assert.equal(await validateBridgeUrl('http://[::1]:4100/mcp', true), 'http://[::1]:4100/mcp')
+  console.log('PASS bridge URL SSRF guard: bracket IPv6, mapped IPv6 and reserved IPv4 are blocked')
+}
+
+async function testInferenceBaseUrlSsrf(): Promise<void> {
+  const blocked = [
+    'https://[::1]:4100/v1',
+    'https://[::ffff:127.0.0.1]:4100/v1',
+    'https://[::ffff:7f00:1]:4100/v1',
+    'https://[fe80::1]/v1',
+    'https://198.18.0.1/v1',
+    'https://192.0.2.1/v1',
+    'https://239.1.1.1/v1',
+    'https://127.0.0.1/v1',
+  ]
+  for (const url of blocked) {
+    await assert.rejects(
+      () => validateInferenceBaseUrl(url, false),
+      /private or metadata network|blocked/i,
+      `inference URL must be refused: ${url}`,
+    )
+  }
+  assert.equal(await validateInferenceBaseUrl('https://8.8.8.8/v1', false), 'https://8.8.8.8/v1')
+  assert.equal(await validateInferenceBaseUrl('http://localhost:4100/v1', true), 'http://localhost:4100/v1')
+  assert.equal(await validateInferenceBaseUrl('https://[::1]:4100/v1', true), 'https://[::1]:4100/v1')
+  console.log('PASS inference base URL SSRF guard: bracket IPv6, mapped IPv6 and reserved IPv4 are blocked')
+}
+
+async function testBrowserUrlSsrf(): Promise<void> {
+  const blocked = [
+    'http://[::1]/',
+    'http://[::ffff:127.0.0.1]/',
+    'http://[::ffff:7f00:1]/',
+    'http://[::ffff:a9fe:a9fe]/',
+    'http://[fe80::1]/',
+    'http://198.18.0.1/',
+    'http://192.0.2.1/',
+    'http://224.0.0.1/',
+    'http://localhost.:4100/',
+  ]
+  for (const url of blocked) {
+    assert.throws(
+      () => assertSafeBrowserUrl(url),
+      /Browser access to|Access to private|Access to the private/i,
+      `browser URL must be refused: ${url}`,
+    )
+  }
+  assert.equal(assertSafeBrowserUrl('https://8.8.8.8/'), 'https://8.8.8.8/')
+  assert.equal(assertSafeBrowserUrl('http://localhost:4100/', { allowLoopback: true }), 'http://localhost:4100/')
+  assert.equal(assertSafeBrowserUrl('http://[::1]:4100/', { allowLoopback: true }), 'http://[::1]:4100/')
+  console.log('PASS browser URL SSRF guard: mapped IPv6 metadata/loopback, reserved IPv4 and trailing-dot localhost blocked')
 }
 
 async function testR163QuarantineAllStores(): Promise<void> {

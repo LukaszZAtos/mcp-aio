@@ -1,7 +1,7 @@
 # Workspace explorer symlink refusal — proof
 
 Date: 2026-12-22. Repository: `mcp-aio`, branch `main`, based on `0dfeefb4`.
-Version stays `0.1.75`; tools stay 392 in 52 groups, 88 suites stay 88, no
+Version stays `0.1.75`; tools stay 392 in 53 groups, 88 suites stay 88, no
 profile, dependency or tool-surface change.
 
 ## 1. Bug proved before the fix

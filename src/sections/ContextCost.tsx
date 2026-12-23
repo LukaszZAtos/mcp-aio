@@ -15,7 +15,7 @@ const CARD = 'min-w-0 rounded-card border border-line-strong bg-page p-4 sm:p-5'
 /*
   Layout: duo. Context cost of the real tools/list from
   src/profile-token-cost.generated.json (R447, refreshed by R450): all seven profiles from gateway
-  5 tools / 2,270 estimated tokens up to full 392 tools / 196,082, plus the
+  5 tools / 2,270 estimated tokens up to full 397 tools / 174,922, plus the
   public GitHub MCP 46 tools / 19,426 comparison from research round20. The
   comparison labels its different measurement method. The report, proof,
   script and research links sit in the section.

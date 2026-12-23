@@ -5,7 +5,7 @@
 main`; round 29 research is `a4cc1d8a`), rebased onto `c61c76a0` (R285 tasks
 input fix and temporary R289 CI workflow) before push. All gates below ran on
 the rebased tree.
-**Facts:** console 0.1.72; 392 tools / 52 groups / 88 suites / 7 profiles / 20
+**Facts:** console 0.1.72; 397 tools / 53 groups / 88 suites / 7 profiles / 20
 hosts / 6 languages. No version bump, no new MCP tool, no new suite, no limit
 change, no tool name or argument change.
 
@@ -100,9 +100,9 @@ Run from `console/` unless shown otherwise:
 - `npm test` — exit 0 (all 88 suites, including the focused suite).
 - `npm run lint` (`tsc --noEmit`) — exit 0.
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0 (29 files, 171
-  links, 59 anchors; console 392 tools in 52 groups, 88 suites).
+  links, 59 anchors; console 397 tools in 53 groups, 88 suites).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (`facts match: 0.1.72
-  with 392 tools in 52 groups, 88 test suites, 7 client profiles`).
+  with 397 tools in 53 groups, 88 test suites, 7 client profiles`).
 - `npm run security:scan` — exit 0 (`high=0 medium=84 files=320 packages=394`,
   `poisoningTools=382 poisoningSkills=6 poisoningBlocking=0`, surface pin and
   manifest match); `console/docs/proof-security/dependency-scan.md` refreshed

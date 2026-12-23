@@ -38,7 +38,7 @@ Changes:
   Oversized catalog responses fail before parsing and are not cached.
 - Docs: `console/docs/large-results.md` table rows for skill import and skill
   catalog; `console/docs/state.md` R204/R481 limits bullet.
-- No version (0.1.75), tool count (392 in 52 groups), profile, threshold (675 ms,
+- No version (0.1.75), tool count (392 in 53 groups), profile, threshold (675 ms,
   p95 5%), site budget (102 400 B gzip, main JS 100 kB), gate, dependency or
   site file changed.
 
@@ -77,7 +77,7 @@ fallback) still pass unchanged.
 - `cd console && npx tsx tests/skill-routing.test.ts` → exit 0.
 - `cd console && npm test` → exit 0 (full suite).
 - `cd console && npm run verify:generated` → PASS.
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → 0.1.75 with 392 tools in 52
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` → 0.1.75 with 397 tools in 53
   groups, 20 hosts, 88 test suites, 7 profiles.
 - `node agent-env-mcp-server/scripts/verify-docs.mjs` → exit 0.
 - `cd console && npm run security:scan` → exit 0; generated dependency scan

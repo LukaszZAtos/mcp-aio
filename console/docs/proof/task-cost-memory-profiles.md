@@ -1130,7 +1130,7 @@ This was not a stale expectation or a harness-only store leak: `memory_set` itse
 ## Fix
 
 - `console/agent-env-mcp-server/src/store/memory.ts`: add `memoryKeyNamespace(key)` (the substring before the last `/`, or `""` for a single-segment key) and filter the `active` set used by duplicate detection and contradiction supersession to records with the same namespace. Same-key overwrite/append behavior, thresholds and R344 rules are unchanged.
-- No assertion weakened, no case skipped and no budget or threshold changed. Tool count stays 391 in 52 groups; tool descriptions and schema/profile/site generated files are unchanged. `console/docs/proof-security/dependency-scan.md` was refreshed only for the source-line count (`205,346` -> `205,357`) after adding the helper lines.
+- No assertion weakened, no case skipped and no budget or threshold changed. Tool count stays 391 in 53 groups; tool descriptions and schema/profile/site generated files are unchanged. `console/docs/proof-security/dependency-scan.md` was refreshed only for the source-line count (`205,346` -> `205,357`) after adding the helper lines.
 - `console/docs/memory-recall.md`: document namespace-scoped duplicate/supersession and profile isolation.
 - `console/docs/context-cost-model.md`: note the R461 namespace fix and the passing task-cost run while keeping the recorded R15 table numbers.
 - `console/CHANGELOG.md`: one R461 entry.

@@ -1,7 +1,7 @@
 # R330 — the container proves itself with doctor and a health check (proof)
 
 Date: 2026-12-19. Base: `main` at `22197422` (after R325). Product version
-unchanged: `0.1.72`, 392 tools in 52 groups, 20 hosts, 6 languages, 88 suites,
+unchanged: `0.1.72`, 397 tools in 53 groups, 20 hosts, 6 languages, 88 suites,
 7 client profiles. No server route, tool definition, count, threshold,
 conformance baseline, workflow file or past proof changed; no new MCP tool and
 no new dependency.
@@ -72,8 +72,8 @@ healthcheck exit: 0
 ```text
 ok   health: http://127.0.0.1:42920/api/health answered HTTP 200 in 33 ms
 ok   version: 0.1.72 (health and /server-card agree)
-ok   tools: 392 tools
-ok   groups: 52 groups
+ok   tools: 397 tools
+ok   groups: 53 groups
 ok   hosts: 20 hosts
 ok   languages: 6 languages (pl, en, de, es, fr, uk)
 ok   cache: on (/cache/node, pre-warmed and writable)
@@ -124,8 +124,8 @@ healthcheck exit: 0
 ```text
 ok   health: http://127.0.0.1:42920/api/health answered HTTP 200 in 26 ms
 ok   version: 0.1.72 (health and /server-card agree)
-ok   tools: 392 tools
-ok   groups: 52 groups
+ok   tools: 397 tools
+ok   groups: 53 groups
 ok   hosts: 20 hosts
 ok   languages: 6 languages (pl, en, de, es, fr, uk)
 warn cache: off (/cache/node, not writable)
@@ -175,8 +175,8 @@ healthcheck exit: 0
 ```text
 ok   health: http://127.0.0.1:42920/api/health answered HTTP 200 in 24 ms
 ok   version: 0.1.72 (health and /server-card agree)
-ok   tools: 392 tools
-ok   groups: 52 groups
+ok   tools: 397 tools
+ok   groups: 53 groups
 ok   hosts: 20 hosts
 ok   languages: 6 languages (pl, en, de, es, fr, uk)
 warn cache: off (no path, NODE_COMPILE_CACHE unset)

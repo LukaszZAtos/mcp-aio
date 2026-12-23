@@ -427,7 +427,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     category: 'Skills, evaluation and learning',
     jobs: 'Create and search skills, versions and reflections, run evals, mine trajectories, create and restore state snapshots and promote skills through the gate',
     // i18n-data:
-    keywords: ['skill', 'skills', 'learn', 'learning', 'promote', 'promotion', 'eval', 'evaluation', 'judge', 'rubric', 'grade', 'advisory', 'model-graded', 'reflection', 'benchmark', 'candidate', 'trajectory', 'backup', 'snapshot', 'snapshots', 'restore', 'recovery', 'zabezpieczenie', 'awaria', 'odzyskanie', 'umiej\u0119tno\u015bci', 'umiejetnosci', 'uczenie', 'ewaluacja', 'promocja', 'odzwierciedlenie'],
+    keywords: ['skill', 'skills', 'instinct', 'instincts', 'instynkt', 'instynkty', 'learn', 'learning', 'promote', 'promotion', 'eval', 'evaluation', 'judge', 'rubric', 'grade', 'advisory', 'model-graded', 'reflection', 'benchmark', 'candidate', 'trajectory', 'backup', 'snapshot', 'snapshots', 'restore', 'recovery', 'zabezpieczenie', 'awaria', 'odzyskanie', 'umiej\u0119tno\u015bci', 'umiejetnosci', 'uczenie', 'ewaluacja', 'promocja', 'odzwierciedlenie'],
     // i18n-data-end
     tools: unique(
       groupTools('skills'),
@@ -437,6 +437,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
       groupTools('evaluation'),
       groupTools('reflections'),
       groupTools('sources'),
+      groupTools('instincts'),
       OPT_SKILLS,
     ),
     status: 'full',

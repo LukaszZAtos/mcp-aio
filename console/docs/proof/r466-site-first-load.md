@@ -155,7 +155,7 @@ All passed on the final build (version stays 0.1.75, no publish or tags):
 - `npm run check:images` — 6 hero captures, 192 gallery shots, 432 references
 - `npm run check:budget` — main JS 80 kB / 100 kB, EN 96 kB / 120 kB, PL 98 kB
   / 155 kB, within budget
-- `npm run check:facts` — 0.1.75, 392 tools in 52 groups, 20 hosts, 88 suites,
+- `npm run check:facts` — 0.1.75, 397 tools in 53 groups, 20 hosts, 88 suites,
   7 profiles
 - `cd agent-env-mcp-server && npm run verify:docs`
 - `cd console && npm run verify:generated` — 19/19 artifacts fresh
