@@ -98,6 +98,12 @@ class LearningSession:
             ],
         )
 
+    def snapshot_pair(self, project, skill, baseline, candidate):
+        self.authorize(project, True)
+        with self.lock:
+            return tuple(list(self.samples.get((project, skill, ref), {}).values())
+                         for ref in (baseline, candidate))
+
     def clear(self, project, skill, revision):
         self.authorize(project, True)
         with self.lock:
@@ -119,3 +125,5 @@ def register_learning(server):
     def skill_learning_clear(project: Label, skill: Label, revision: Revision) -> dict[str, int]:
         """Forget retained observations for this exact project, skill and revision in this process."""
         return {"removed": session.clear(project, skill, revision)}
+
+    return session

@@ -271,7 +271,7 @@ The limit applies separately to skills and servers. Optional evidence follows
 4. A 13-case offline experiment saved 13.8% of JSON bytes by dropping match details. Keep the full schema for compatibility.
 5. Implemented optional discovery of visible bridge tools.
 6. Implemented bounded parallel skill inventory reads and partial failure tests.
-7. Compare skill outcomes by pinned revision on the same task set before promotion.
+7. Implemented comparison of reported skill outcomes by pinned revision on the same task set before promotion.
 
 References for the interface and evaluation method are the
 [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
@@ -306,3 +306,24 @@ report. Each provider has two slots per adapter process. If both are occupied,
 the adapter skips that provider for the current request and reports `busy`.
 Completed sources still contribute matches in the usual ranking order.
 A partial result cannot establish that an unmatched skill is absent.
+
+#### Compare reported task outcomes
+
+Use `skill_outcomes` with `project`, `skill` (slug), `baselineRef` and
+`candidateRef` (full skill revisions). For a stateless preview also pass
+`baseline` and `candidate`, each an array of observations such as
+`{"run":"r12","task":"t7","outcome":"passed"}`. Omit both lists to compare
+observations previously retained through `skill_improvement` in the same
+project-bound process. No new observations are stored by this tool.
+
+Use distinct run IDs across revisions and identical tasks, grading criteria
+and attempt counts per task. The limit is 50 tasks and 1000 runs per revision.
+Only `passed` counts as success. The report weights tasks equally and lists
+regressions even when the average improves. Optional `k` defaults to 1.
+The tool cannot verify who performed a run or which grader was used.
+
+For a matching pinned ECC skill, pass the returned `evidence` object inside
+the evidence array of `task_discover`. Discovery evaluates raw trials at k=1
+and withholds any regressing ECC candidate. The comparison never changes
+ranking on its own. Use opaque IDs only. Results include task IDs and boolean
+outcomes and omit run IDs. Do not mix unrelated projects or skill sources.

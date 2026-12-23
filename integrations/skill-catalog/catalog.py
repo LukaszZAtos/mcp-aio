@@ -19,7 +19,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from diagnostics import connection_check
-from learning import register_learning
+from learning import Label, Observation, register_learning
 from guidance import register_guidance
 from ranking import rank
 from resolver import collect
@@ -35,7 +35,7 @@ server = FastMCP(
 
 
 server.tool()(connection_check)
-register_learning(server)
+learning_session = register_learning(server)
 register_guidance(server)
 register_presets(server)
 
@@ -1042,6 +1042,57 @@ class SkillEvidence(BaseModel):
     baselineRef: Revision
     candidateRef: Revision
     tasks: list[PairedTrials] = Field(min_length=1, max_length=50)
+
+
+class OutcomeReport(BaseModel):
+    mode: Literal["preview", "session"]
+    baseline: dict[str, int | float]
+    candidate: dict[str, int | float]
+    delta: dict[str, int | float]
+    improved: list[str]
+    regressed: list[str]
+    unchanged: list[str]
+    evidence: SkillEvidence
+
+
+@server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def skill_outcomes(
+    project: Label, skill: Label, baselineRef: Revision, candidateRef: Revision,
+    baseline: list[Observation] | None = None, candidate: list[Observation] | None = None,
+    k: StrictInt = 1,
+) -> OutcomeReport:
+    """Compare reported outcomes for two revisions of one skill on identical tasks and graders. Supply both lists for stateless preview or omit both to read retained project observations. Use unique opaque run IDs. Only passed counts as success. Evidence is caller-reported, never independently verified or automatically applied."""
+    require((baseline is None) == (candidate is None), "Supply both outcome lists or neither.")
+    require(baselineRef != candidateRef, "Use distinct revisions.")
+    mode = "preview"
+    if baseline is None:
+        mode = "session"
+        baseline, candidate = learning_session.snapshot_pair(project, skill, baselineRef, candidateRef)
+    else:
+        learning_session.authorize(project, False)
+
+    seen = set()
+
+    def group(rows):
+        require(1 <= len(rows) <= 1000, "Provide 1 to 1000 observations per revision.")
+        grouped = {}
+        for row in rows:
+            require(row.run not in seen, "Run IDs must be unique across both revisions.")
+            seen.add(row.run)
+            grouped.setdefault(row.task, []).append(row.outcome == "passed")
+        return grouped
+
+    before, after = group(baseline), group(candidate)
+    require(before.keys() == after.keys(), "Use the same tasks on both revisions.")
+    require(len(before) <= 50, "Compare up to 50 distinct tasks.")
+    tasks = [PairedTrials(task=task, baseline=before[task], candidate=after[task])
+             for task in sorted(before)]
+    stats = skill_compare(baselineRef, candidateRef, tasks, k)
+    evidence = SkillEvidence(path="skills/" + skill, baselineRef=baselineRef,
+                             candidateRef=candidateRef, tasks=tasks)
+    return OutcomeReport(mode=mode, evidence=evidence, **{
+        key: stats[key] for key in ("baseline", "candidate", "delta", "improved", "regressed", "unchanged")
+    })
 
 
 class SkillMatch(BaseModel):

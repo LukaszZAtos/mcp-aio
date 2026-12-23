@@ -89,6 +89,7 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                         "verification_plan",
                         "verification_report",
                         "skill_improvement",
+                        "skill_outcomes",
                         "skill_learning_clear",
                         "skill_guidance",
                         "skill_guidance_history",
