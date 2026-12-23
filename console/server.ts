@@ -99,6 +99,14 @@ import { markUntrustedObject } from './agent-env-mcp-server/src/lib/untrusted.js
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
 import { logSafeError } from './agent-env-mcp-server/src/lib/safe-log.js'
 import {
+  DEFAULT_REQUEST_LIMITS,
+  bodyLimitForPath,
+  formatByteLimit,
+  requestLimitsHealthSummary,
+  resolveRequestLimits,
+  type RequestLimits,
+} from './agent-env-mcp-server/src/lib/request-limits.js'
+import {
   describeUnexpectedError,
   internalErrorResponse,
   newCorrelationId,
@@ -369,19 +377,24 @@ function hashPasscode(passcode: string, saltHex: string): string {
 }
 
 export const SUPPORTED_REQUEST_ENCODINGS = ['gzip', 'deflate', 'br'] as const
-export const REQUEST_BODY_JSON_LIMIT_BYTES = 1024 * 1024
-export const REQUEST_BODY_FORM_LIMIT_BYTES = 64 * 1024
+export const REQUEST_BODY_JSON_LIMIT_BYTES = DEFAULT_REQUEST_LIMITS.maxBodyBytes
+export const REQUEST_BODY_FORM_LIMIT_BYTES = DEFAULT_REQUEST_LIMITS.maxFormBytes
 
 interface RequestBodyError {
   status: number
   error: string
   code: string
   hint: string
+  limitBytes?: number
+  limitCount?: number
+  declaredBytes?: number
+  timeoutMs?: number
 }
 
 type RequestBodyReadResult = { ok: true; text: string } | { ok: false; error: RequestBodyError }
-
+type RawBodyReadResult = { ok: true } | { ok: false; error: RequestBodyError }
 type RequestBodyDecoder = BrotliDecompress | Gunzip | Inflate
+type LimitedRequest = Request & { _body?: boolean; _limitRejected?: boolean }
 
 function requestHasBody(req: Request): boolean {
   if (req.headers['transfer-encoding'] !== undefined) return true
@@ -392,8 +405,41 @@ function requestHasBody(req: Request): boolean {
   return Number.isFinite(parsed) && parsed > 0
 }
 
-function sendRequestBodyError(res: Response, error: RequestBodyError): void {
-  res.status(error.status).json({ error: error.error, code: error.code, hint: error.hint })
+function requestPath(req: Request): string {
+  if (typeof req.path === 'string' && req.path) return req.path
+  const raw = typeof req.originalUrl === 'string' ? req.originalUrl : req.url
+  return String(raw ?? '/').split('?', 1)[0] || '/'
+}
+
+function headerContentType(req: Request): string {
+  const raw = req.headers['content-type']
+  return Array.isArray(raw) ? raw.join(',') : (raw ?? '')
+}
+
+/**
+ * Send one short JSON error and stop reading the body. Connection: close makes
+ * Node close the socket after the response flush, so a refused sender cannot
+ * keep a worker busy streaming the rest of a huge body.
+ */
+function sendRequestBodyError(req: Request, res: Response, error: RequestBodyError): void {
+  const request = req as LimitedRequest
+  request._limitRejected = true
+  if (res.headersSent || res.writableEnded || res.destroyed) return
+  res.setHeader('Connection', 'close')
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-store')
+  res.status(error.status).send(
+    JSON.stringify({
+      error: error.error,
+      code: error.code,
+      hint: error.hint,
+      ...(error.limitBytes !== undefined ? { limitBytes: error.limitBytes } : {}),
+      ...(error.limitCount !== undefined ? { limitCount: error.limitCount } : {}),
+      ...(error.declaredBytes !== undefined ? { declaredBytes: error.declaredBytes } : {}),
+      ...(error.timeoutMs !== undefined ? { timeoutMs: error.timeoutMs } : {}),
+    }),
+  )
+  req.pause()
 }
 
 function unsupportedContentEncodingError(encoding: string): RequestBodyError {
@@ -415,17 +461,100 @@ function invalidCompressedBodyError(encoding: string): RequestBodyError {
 }
 
 function tooLargeBodyError(limitBytes: number): RequestBodyError {
-  const label =
-    limitBytes % (1024 * 1024) === 0 ? `${limitBytes / (1024 * 1024)} MB` : `${Math.ceil(limitBytes / 1024)} KB`
+  const label = formatByteLimit(limitBytes)
   return {
     status: 413,
     error: `Ciało żądania jest za duże (limit ${label}).`,
     code: 'REQUEST_BODY_TOO_LARGE',
     hint: `Send a request body of at most ${label} after decompression.`,
+    limitBytes,
   }
 }
 
-function readDecodedRequestBody(req: Request, encoding: string, limitBytes: number): Promise<RequestBodyReadResult> {
+function unsupportedMediaTypeError(path: string): RequestBodyError {
+  const mcp = path.toLowerCase() === '/mcp'
+  return {
+    status: 415,
+    error: mcp
+      ? 'Unsupported Media Type: Content-Type must be application/json.'
+      : 'Unsupported Media Type: Content-Type must be application/json or application/x-www-form-urlencoded.',
+    code: 'UNSUPPORTED_MEDIA_TYPE',
+    hint: mcp
+      ? 'Send the request body as application/json.'
+      : 'Send the request body as application/json or application/x-www-form-urlencoded.',
+  }
+}
+
+function invalidJsonError(): RequestBodyError {
+  return {
+    status: 400,
+    error: 'Nieprawidłowy JSON w żądaniu.',
+    code: 'INVALID_JSON',
+    hint: 'Send a valid JSON object or array.',
+  }
+}
+
+function unreadableBodyError(): RequestBodyError {
+  return {
+    status: 400,
+    error: 'Nie udało się odczytać ciała żądania.',
+    code: 'REQUEST_BODY_UNREADABLE',
+    hint: 'Resend the request body.',
+  }
+}
+
+function slowBodyTimeoutError(timeoutMs: number): RequestBodyError {
+  return {
+    status: 408,
+    error: `Request body was not received in time (slow-body timeout ${timeoutMs} ms).`,
+    code: 'SLOW_BODY_TIMEOUT',
+    hint: `Send the complete request body within ${timeoutMs} ms.`,
+    timeoutMs,
+  }
+}
+
+function requestTimeoutError(timeoutMs: number): RequestBodyError {
+  return {
+    status: 408,
+    error: `Request timed out (limit ${timeoutMs} ms).`,
+    code: 'REQUEST_TIMEOUT',
+    hint: 'Retry the request.',
+    timeoutMs,
+  }
+}
+
+function cursorTooLongError(limits: RequestLimits): RequestBodyError {
+  return {
+    status: 400,
+    error: `Cursor is too long (limit ${limits.maxCursorLength} characters).`,
+    code: 'CURSOR_TOO_LARGE',
+    hint: `Send a cursor of at most ${limits.maxCursorLength} characters.`,
+  }
+}
+
+function sessionIdTooLongError(limits: RequestLimits): RequestBodyError {
+  return {
+    status: 400,
+    error: `Session id is too long (limit ${limits.maxSessionIdLength} characters).`,
+    code: 'SESSION_ID_TOO_LARGE',
+    hint: `Send a session id of at most ${limits.maxSessionIdLength} characters.`,
+  }
+}
+
+function stopRequestBodyUpstream(req: Request, decoder: RequestBodyDecoder | null): void {
+  if (decoder) {
+    req.unpipe(decoder)
+    decoder.destroy()
+  }
+  req.pause()
+}
+
+function readDecodedRequestBody(
+  req: Request,
+  encoding: string,
+  limitBytes: number,
+  slowBodyTimeoutMs: number,
+): Promise<RequestBodyReadResult> {
   return new Promise((resolve) => {
     let decoder: RequestBodyDecoder | null = null
     if (encoding === 'gzip') decoder = createGunzip()
@@ -434,7 +563,14 @@ function readDecodedRequestBody(req: Request, encoding: string, limitBytes: numb
     const chunks: Buffer[] = []
     let total = 0
     let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      stopRequestBodyUpstream(req, decoder)
+      finish({ ok: false, error: slowBodyTimeoutError(slowBodyTimeoutMs) })
+    }, slowBodyTimeoutMs)
+    timer.unref?.()
     const cleanup = (): void => {
+      clearTimeout(timer)
       if (decoder) {
         decoder.removeListener('data', onData)
         decoder.removeListener('end', onEnd)
@@ -452,19 +588,12 @@ function readDecodedRequestBody(req: Request, encoding: string, limitBytes: numb
       cleanup()
       resolve(result)
     }
-    const stopUpstream = (): void => {
-      if (decoder) {
-        req.unpipe(decoder)
-        decoder.destroy()
-      }
-      req.resume()
-    }
     const onData = (chunk: Buffer | string): void => {
       const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
       total += buffer.length
       if (total > limitBytes) {
         // Refuse while streaming: the parser never buffers bytes above the cap.
-        stopUpstream()
+        stopRequestBodyUpstream(req, decoder)
         finish({ ok: false, error: tooLargeBodyError(limitBytes) })
         return
       }
@@ -474,19 +603,11 @@ function readDecodedRequestBody(req: Request, encoding: string, limitBytes: numb
       finish({ ok: true, text: Buffer.concat(chunks, total).toString('utf8') })
     }
     const onDecoderError = (): void => {
-      stopUpstream()
+      stopRequestBodyUpstream(req, decoder)
       finish({ ok: false, error: invalidCompressedBodyError(encoding) })
     }
     const onRequestError = (): void => {
-      finish({
-        ok: false,
-        error: {
-          status: 400,
-          error: 'Nie udało się odczytać ciała żądania.',
-          code: 'REQUEST_BODY_UNREADABLE',
-          hint: 'Resend the request body.',
-        },
-      })
+      finish({ ok: false, error: unreadableBodyError() })
     }
     if (decoder) {
       decoder.on('error', onDecoderError)
@@ -504,6 +625,46 @@ function readDecodedRequestBody(req: Request, encoding: string, limitBytes: numb
   })
 }
 
+/** Drain a body whose content type is not JSON/form, without buffering it. */
+function readRawRequestBody(req: Request, limitBytes: number, slowBodyTimeoutMs: number): Promise<RawBodyReadResult> {
+  return new Promise((resolve) => {
+    let total = 0
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      req.pause()
+      finish({ ok: false, error: slowBodyTimeoutError(slowBodyTimeoutMs) })
+    }, slowBodyTimeoutMs)
+    timer.unref?.()
+    const cleanup = (): void => {
+      clearTimeout(timer)
+      req.removeListener('data', onData)
+      req.removeListener('end', onEnd)
+      req.removeListener('error', onRequestError)
+      req.removeListener('aborted', onRequestError)
+    }
+    const finish = (result: RawBodyReadResult): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve(result)
+    }
+    const onData = (chunk: Buffer | string): void => {
+      total += typeof chunk === 'string' ? Buffer.byteLength(chunk, 'utf8') : chunk.length
+      if (total > limitBytes) {
+        req.pause()
+        finish({ ok: false, error: tooLargeBodyError(limitBytes) })
+      }
+    }
+    const onEnd = (): void => finish({ ok: true })
+    const onRequestError = (): void => finish({ ok: false, error: unreadableBodyError() })
+    req.on('error', onRequestError)
+    req.on('aborted', onRequestError)
+    req.on('data', onData)
+    req.on('end', onEnd)
+  })
+}
+
 function parseJsonRequestBody(text: string): unknown {
   if (text.length === 0) return {}
   const first = /^[\x20\x09\x0a\x0d]*([^\x20\x09\x0a\x0d])/.exec(text)?.[1]
@@ -511,73 +672,224 @@ function parseJsonRequestBody(text: string): unknown {
   return JSON.parse(text)
 }
 
+function checkOversizedIdentifiers(parsed: unknown, limits: RequestLimits): RequestBodyError | null {
+  const records: Array<Record<string, unknown>> = []
+  if (Array.isArray(parsed)) {
+    for (const item of parsed) if (item && typeof item === 'object' && !Array.isArray(item)) records.push(item as Record<string, unknown>)
+  } else if (parsed && typeof parsed === 'object') {
+    records.push(parsed as Record<string, unknown>)
+  }
+  for (const record of records) {
+    const candidates: Array<Record<string, unknown>> = [record]
+    for (const key of ['params', 'arguments']) {
+      const nested = record[key]
+      if (nested && typeof nested === 'object' && !Array.isArray(nested)) candidates.push(nested as Record<string, unknown>)
+    }
+    for (const candidate of candidates) {
+      if (typeof candidate.cursor === 'string' && candidate.cursor.length > limits.maxCursorLength) {
+        return cursorTooLongError(limits)
+      }
+      for (const key of ['session', 'sessionId']) {
+        if (typeof candidate[key] === 'string' && (candidate[key] as string).length > limits.maxSessionIdLength) {
+          return sessionIdTooLongError(limits)
+        }
+      }
+    }
+  }
+  return null
+}
+
+function queryValueTooLong(value: unknown, maxLength: number): boolean {
+  if (typeof value === 'string') return value.length > maxLength
+  if (Array.isArray(value)) return value.some((item) => typeof item === 'string' && item.length > maxLength)
+  return false
+}
+
+function headerValueTooLong(value: string | string[] | undefined, maxLength: number): boolean {
+  if (value === undefined) return false
+  if (Array.isArray(value)) return value.some((item) => item.length > maxLength)
+  return value.length > maxLength
+}
+
 /**
- * R321 (T92): one bounded request-body parser for every JSON and form route.
- * gzip, deflate and br decode through a streaming zlib transform with the size
- * cap on the decompressed bytes; any other Content-Encoding gets the same 415
- * error on /mcp, legacy SSE, ?profile=gateway, the console API and OAuth.
+ * R475: request-door guard. Header count/bytes, oversized cursor/session ids,
+ * the declared Content-Length cap and the overall request timer all run before
+ * the body parser, so a declared huge body is refused before any body byte is
+ * read.
  */
-function parseRequestBody(req: Request, res: Response, next: NextFunction): void {
-  const request = req as Request & { _body?: boolean }
-  if (request._body) {
-    next()
-    return
-  }
-  if (req.body === undefined) req.body = {}
-  if (!requestHasBody(req)) {
-    next()
-    return
-  }
-  const rawEncoding = req.headers['content-encoding']
-  const presentedEncoding = (Array.isArray(rawEncoding) ? rawEncoding.join(',') : (rawEncoding ?? '')).trim().toLowerCase()
-  const encoding = presentedEncoding === '' ? 'identity' : presentedEncoding
-  if (encoding !== 'identity' && !(SUPPORTED_REQUEST_ENCODINGS as readonly string[]).includes(encoding)) {
-    sendRequestBodyError(res, unsupportedContentEncodingError(presentedEncoding || 'unknown'))
-    return
-  }
-  const rawContentType = req.headers['content-type']
-  const presentedContentType = Array.isArray(rawContentType) ? rawContentType.join(',') : (rawContentType ?? '')
-  const mediaType = presentedContentType.split(';', 1)[0]!.trim().toLowerCase()
-  const isJson = mediaType === 'application/json'
-  const isForm = mediaType === 'application/x-www-form-urlencoded'
-  if (!isJson && !isForm) {
-    next()
-    return
-  }
-  const charset = /;\s*charset\s*=\s*"?([^";\s]+)"?/i.exec(presentedContentType)?.[1]?.toLowerCase() ?? 'utf-8'
-  if (!charset.startsWith('utf-')) {
-    sendRequestBodyError(res, {
-      status: 415,
-      error: `Unsupported charset "${charset}" for ${mediaType} request body.`,
-      code: 'UNSUPPORTED_CHARSET',
-      hint: 'Send the request body as UTF-8.',
-    })
-    return
-  }
-  const limitBytes = isJson ? REQUEST_BODY_JSON_LIMIT_BYTES : REQUEST_BODY_FORM_LIMIT_BYTES
-  void readDecodedRequestBody(req, encoding, limitBytes).then((result) => {
-    if (!result.ok) {
-      sendRequestBodyError(res, result.error)
+function createRequestGuard(limits: RequestLimits): (req: Request, res: Response, next: NextFunction) => void {
+  return (req, res, next) => {
+    const rawHeaders = req.rawHeaders ?? []
+    const headerCount = Math.floor(rawHeaders.length / 2)
+    if (headerCount > limits.maxHeaderCount) {
+      sendRequestBodyError(req, res, {
+        status: 431,
+        error: `Too many request headers (limit ${limits.maxHeaderCount}).`,
+        code: 'TOO_MANY_HEADERS',
+        hint: `Send at most ${limits.maxHeaderCount} request headers.`,
+        limitCount: limits.maxHeaderCount,
+      })
       return
     }
-    if (isJson) {
-      try {
-        req.body = parseJsonRequestBody(result.text)
-      } catch {
-        sendRequestBodyError(res, {
-          status: 400,
-          error: 'Nieprawidłowy JSON w żądaniu.',
-          code: 'INVALID_JSON',
-          hint: 'Send a valid JSON object or array.',
-        })
+    let headerBytes = 0
+    for (let i = 0; i < rawHeaders.length; i += 2) {
+      headerBytes +=
+        Buffer.byteLength(String(rawHeaders[i] ?? ''), 'utf8') +
+        Buffer.byteLength(String(rawHeaders[i + 1] ?? ''), 'utf8') +
+        4
+    }
+    if (headerBytes > limits.maxHeaderBytes) {
+      sendRequestBodyError(req, res, {
+        status: 431,
+        error: `Request headers are too large (limit ${formatByteLimit(limits.maxHeaderBytes)}).`,
+        code: 'HEADERS_TOO_LARGE',
+        hint: `Send request headers of at most ${formatByteLimit(limits.maxHeaderBytes)}.`,
+        limitBytes: limits.maxHeaderBytes,
+      })
+      return
+    }
+    let query: Record<string, unknown>
+    try {
+      query = (req.query && typeof req.query === 'object' ? req.query : {}) as Record<string, unknown>
+    } catch {
+      sendRequestBodyError(req, res, {
+        status: 400,
+        error: 'Invalid query string.',
+        code: 'MALFORMED_QUERY',
+        hint: 'Send a valid query string.',
+      })
+      return
+    }
+    for (const key of ['cursor', 'cursorToken']) {
+      if (queryValueTooLong(query[key], limits.maxCursorLength)) {
+        sendRequestBodyError(req, res, cursorTooLongError(limits))
         return
       }
-    } else {
-      req.body = parseQueryString(result.text)
     }
-    request._body = true
+    for (const key of ['session', 'sessionId']) {
+      if (queryValueTooLong(query[key], limits.maxSessionIdLength)) {
+        sendRequestBodyError(req, res, sessionIdTooLongError(limits))
+        return
+      }
+    }
+    for (const name of ['mcp-session-id', 'x-mcp-session-id']) {
+      if (headerValueTooLong(req.headers[name], limits.maxSessionIdLength)) {
+        sendRequestBodyError(req, res, sessionIdTooLongError(limits))
+        return
+      }
+    }
+    if (headerValueTooLong(req.headers['last-event-id'], limits.maxCursorLength)) {
+      sendRequestBodyError(req, res, cursorTooLongError(limits))
+      return
+    }
+    if (requestHasBody(req)) {
+      const rawLength = req.headers['content-length']
+      if (rawLength !== undefined) {
+        const single = Array.isArray(rawLength) ? rawLength[0] : rawLength
+        const trimmed = String(single ?? '').trim()
+        if (/^\d+$/.test(trimmed)) {
+          const declared = Number.parseInt(trimmed, 10)
+          if (Number.isSafeInteger(declared)) {
+            const pathLimit = bodyLimitForPath(requestPath(req), limits, headerContentType(req))
+            if (declared > pathLimit.limitBytes) {
+              sendRequestBodyError(req, res, { ...tooLargeBodyError(pathLimit.limitBytes), declaredBytes: declared })
+              return
+            }
+          }
+        }
+      }
+    }
+    const timer = setTimeout(() => {
+      if (res.headersSent || res.writableEnded || res.destroyed) return
+      sendRequestBodyError(req, res, requestTimeoutError(limits.requestTimeoutMs))
+    }, limits.requestTimeoutMs)
+    timer.unref?.()
+    const clear = (): void => clearTimeout(timer)
+    res.once('finish', clear)
+    res.once('close', clear)
     next()
-  })
+  }
+}
+
+/**
+ * R321 + R475: one bounded request-body parser for every route. JSON and form
+ * routes keep the decompressed cap (gzip, deflate, br); a non-JSON/form body
+ * is drained only up to the same path cap, then gets a clear 415. Every body
+ * read has a slow-body deadline and stops reading as soon as the cap is hit.
+ */
+function createRequestBodyParser(limits: RequestLimits): (req: Request, res: Response, next: NextFunction) => void {
+  return (req, res, next) => {
+    const request = req as LimitedRequest
+    if (request._body) {
+      next()
+      return
+    }
+    if (req.body === undefined) req.body = {}
+    if (!requestHasBody(req)) {
+      next()
+      return
+    }
+    const rawEncoding = req.headers['content-encoding']
+    const presentedEncoding = (Array.isArray(rawEncoding) ? rawEncoding.join(',') : (rawEncoding ?? '')).trim().toLowerCase()
+    const encoding = presentedEncoding === '' ? 'identity' : presentedEncoding
+    if (encoding !== 'identity' && !(SUPPORTED_REQUEST_ENCODINGS as readonly string[]).includes(encoding)) {
+      sendRequestBodyError(req, res, unsupportedContentEncodingError(presentedEncoding || 'unknown'))
+      return
+    }
+    const path = requestPath(req)
+    const presentedContentType = headerContentType(req)
+    const mediaType = presentedContentType.split(';', 1)[0]!.trim().toLowerCase()
+    const isJson = mediaType === 'application/json'
+    const isForm = mediaType === 'application/x-www-form-urlencoded'
+    const pathLimit = bodyLimitForPath(path, limits, presentedContentType)
+    if (!isJson && !isForm) {
+      void readRawRequestBody(req, pathLimit.limitBytes, limits.slowBodyTimeoutMs).then((result) => {
+        if (res.headersSent || request._limitRejected) return
+        if (!result.ok) {
+          sendRequestBodyError(req, res, result.error)
+          return
+        }
+        sendRequestBodyError(req, res, unsupportedMediaTypeError(path))
+      })
+      return
+    }
+    const charset = /;\s*charset\s*=\s*"?([^";\s]+)"?/i.exec(presentedContentType)?.[1]?.toLowerCase() ?? 'utf-8'
+    if (!charset.startsWith('utf-')) {
+      sendRequestBodyError(req, res, {
+        status: 415,
+        error: `Unsupported charset "${charset}" for ${mediaType} request body.`,
+        code: 'UNSUPPORTED_CHARSET',
+        hint: 'Send the request body as UTF-8.',
+      })
+      return
+    }
+    void readDecodedRequestBody(req, encoding, pathLimit.limitBytes, limits.slowBodyTimeoutMs).then((result) => {
+      if (res.headersSent || request._limitRejected) return
+      if (!result.ok) {
+        sendRequestBodyError(req, res, result.error)
+        return
+      }
+      let parsed: unknown
+      if (isJson) {
+        try {
+          parsed = parseJsonRequestBody(result.text)
+        } catch {
+          sendRequestBodyError(req, res, invalidJsonError())
+          return
+        }
+      } else {
+        parsed = parseQueryString(result.text)
+      }
+      const identifierError = checkOversizedIdentifiers(parsed, limits)
+      if (identifierError) {
+        sendRequestBodyError(req, res, identifierError)
+        return
+      }
+      req.body = parsed
+      request._body = true
+      next()
+    })
+  }
 }
 
 /**
@@ -1540,6 +1852,7 @@ export async function createMcpAioApp(
   })
 
   const app = express()
+  const requestLimits = resolveRequestLimits()
   // R455: rejected promises from async routes must reach the JSON error middleware.
   installAsyncRouteErrorForwarding(app)
 
@@ -1561,7 +1874,8 @@ export async function createMcpAioApp(
     next()
   })
 
-  app.use(parseRequestBody)
+  app.use(createRequestGuard(requestLimits))
+  app.use(createRequestBodyParser(requestLimits))
 
   // --- Public Health & Auth Bootstrap Endpoints ---
   app.get('/api/health', async (_req, res) => {
@@ -1573,6 +1887,7 @@ export async function createMcpAioApp(
       geminiConfigured: isGeminiConfigured(),
       aiConfigured: inf.anyConfigured,
       defaultProviderId: inf.defaultProviderId,
+      limits: requestLimitsHealthSummary(requestLimits),
     })
   })
 
@@ -1980,8 +2295,13 @@ export async function createMcpAioApp(
         if (!normalized || !allowedMcpOriginsFor(req).has(normalized)) {
           res.status(403).json({
             jsonrpc: '2.0',
-            error: { code: -32000, message: 'Forbidden: Origin header is not allowed for this endpoint.' },
+            error: {
+              code: -32000,
+              message: 'Forbidden: Origin header is not allowed for this endpoint.',
+              data: { code: 'ORIGIN_NOT_ALLOWED' },
+            },
             id: null,
+            code: 'ORIGIN_NOT_ALLOWED',
           })
           return false
         }
@@ -2458,6 +2778,26 @@ export async function createMcpAioApp(
         (rawRequestMeta &&
           typeof rawRequestMeta === 'object' &&
           rawRequestMeta['io.modelcontextprotocol/protocolVersion'] === '2026-07-28')
+
+      // R475: legacy POST with a body needs both media types in Accept. Auth
+      // and scope checks run first, so an unauthorised caller keeps 401/403.
+      if (req.method === 'POST' && !requestIsModern && hasPostBody(req)) {
+        const rawAccept = req.headers.accept
+        const accept = Array.isArray(rawAccept) ? rawAccept.join(',') : (rawAccept ?? '')
+        if (!accept.includes('application/json') || !accept.includes('text/event-stream')) {
+          res.status(406).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: 'Not Acceptable: Client must accept both application/json and text/event-stream',
+              data: { code: 'NOT_ACCEPTABLE' },
+            },
+            id: null,
+            code: 'NOT_ACCEPTABLE',
+          })
+          return
+        }
+      }
 
       const bodyMessageList: Array<Record<string, unknown>> = Array.isArray(req.body)
         ? (req.body as unknown[]).filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
@@ -15671,18 +16011,41 @@ export async function createMcpAioApp(
       }
       return null
     }
-    const status = readStatus(error) ?? 500
+    const status = readStatus(error) ?? (error instanceof URIError ? 400 : 500)
+    const code =
+      status === 413
+        ? 'REQUEST_BODY_TOO_LARGE'
+        : status === 431
+          ? 'HEADERS_TOO_LARGE'
+          : status === 408
+            ? 'REQUEST_TIMEOUT'
+            : status === 415
+              ? 'UNSUPPORTED_MEDIA_TYPE'
+              : status === 400
+                ? error instanceof SyntaxError
+                  ? 'INVALID_JSON'
+                  : 'BAD_REQUEST'
+                : 'INTERNAL_ERROR'
     const message =
       status === 413
-        ? 'Ciało żądania jest za duże (limit 1 MB).'
+        ? 'Ciało żądania jest za duże.'
         : status === 400
-          ? 'Nieprawidłowy JSON w żądaniu.'
-          : 'Wewnętrzny błąd serwera.'
-    sendRedactedJson(res, status, { error: message })
+          ? error instanceof SyntaxError
+            ? 'Nieprawidłowy JSON w żądaniu.'
+            : 'Nieprawidłowe żądanie.'
+          : status === 431
+            ? 'Request headers are too large.'
+            : status === 408
+              ? 'Request timed out.'
+              : status === 415
+                ? 'Unsupported Media Type.'
+                : 'Wewnętrzny błąd serwera.'
+    sendRedactedJson(res, status, { error: message, code })
   })
 
   return {
     app,
+    requestLimits,
     stores,
     runner,
     batchRunner,
@@ -15697,6 +16060,59 @@ export async function createMcpAioApp(
     autoUpdate,
     stopBackground,
   }
+}
+
+/**
+ * R475: apply HTTP server door limits. maxHeaderSize is passed to
+ * createHttpServer; this installs the JSON clientError answer, the header
+ * count bypass and Node's fallback timeouts. The Express guard owns the
+ * per-request JSON 408/431 answers.
+ */
+export function applyHttpServerRequestLimits(
+  httpServer: ReturnType<typeof createHttpServer>,
+  limits: RequestLimits = resolveRequestLimits(),
+): void {
+  httpServer.maxHeadersCount = 0
+  httpServer.headersTimeout = Math.min(limits.requestTimeoutMs, limits.slowBodyTimeoutMs)
+  // The Express request timer answers 408 JSON first; Node's server timeout is
+  // a backup for requests that never reach Express (for example slow headers).
+  httpServer.requestTimeout = limits.requestTimeoutMs + 1000
+  httpServer.keepAliveTimeout = Math.min(5000, limits.requestTimeoutMs)
+  httpServer.on('clientError', (error, socket) => {
+    if (!socket.writable || socket.destroyed) return
+    const errno = (error as NodeJS.ErrnoException).code ?? ''
+    const status = errno === 'HPE_HEADER_OVERFLOW' ? 431 : errno === 'ERR_HTTP_REQUEST_TIMEOUT' ? 408 : 400
+    const code = status === 431 ? 'HEADERS_TOO_LARGE' : status === 408 ? 'REQUEST_TIMEOUT' : 'MALFORMED_HTTP_REQUEST'
+    const message =
+      status === 431
+        ? 'Request headers are too large.'
+        : status === 408
+          ? 'Request timed out.'
+          : 'Malformed HTTP request.'
+    const hint =
+      status === 431
+        ? `Send request headers of at most ${formatByteLimit(limits.maxHeaderBytes)}.`
+        : status === 408
+          ? 'Retry the request.'
+          : 'Send a valid HTTP request.'
+    const body = JSON.stringify({
+      error: message,
+      code,
+      hint,
+      ...(status === 431 ? { limitBytes: limits.maxHeaderBytes } : {}),
+      ...(status === 408 ? { timeoutMs: limits.requestTimeoutMs } : {}),
+    })
+    const reason =
+      status === 431 ? 'Request Header Fields Too Large' : status === 408 ? 'Request Timeout' : 'Bad Request'
+    try {
+      socket.end(
+        `HTTP/1.1 ${status} ${reason}\r\nContent-Type: application/json; charset=utf-8\r\n` +
+          `Content-Length: ${Buffer.byteLength(body)}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n${body}`,
+      )
+    } catch {
+      socket.destroy()
+    }
+  })
 }
 
 /**
@@ -15730,11 +16146,12 @@ async function startServer() {
   process.on('unhandledRejection', (reason) => {
     logSafeError('[unhandled-rejection]', reason, { includeMessage: true })
   })
-  const { app, stores, autoUpdate, stopBackground } = await createMcpAioApp(undefined, { startupPhase })
+  const { app, requestLimits, stores, autoUpdate, stopBackground } = await createMcpAioApp(undefined, { startupPhase })
   startupPhase('routes')
   startupDiag('app-ready')
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
-  const httpServer = createHttpServer(app)
+  const httpServer = createHttpServer({ maxHeaderSize: requestLimits.maxHeaderBytes }, app)
+  applyHttpServerRequestLimits(httpServer, requestLimits)
 
   // R148: graceful restart after a verified auto-update. Let in-flight
   // requests finish, close the listener, then either ask the entrypoint to

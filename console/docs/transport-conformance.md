@@ -340,6 +340,66 @@ bomb is refused before its bytes are buffered.
 | Invalid JSON after decompression | `400` | `INVALID_JSON` | `Nieprawidłowy JSON w żądaniu.` | `Send a valid JSON object or array.` |
 | Non-JSON `Content-Type` with a compressed body on `/mcp` | `415` | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type must be application/json.` | none (unchanged) |
 
+### Request door limits (R475)
+
+All request-door limits live in one module,
+`console/agent-env-mcp-server/src/lib/request-limits.ts`. Defaults stay as
+they were for normal clients; every value has one `AGENT_ENV_HTTP_*` override.
+The same values are returned by `GET /api/health` under `limits` (body,
+headers, timeouts, ids and the per-path `paths` table), so the console or an
+operator can show them without reading the source.
+
+| Limit | Default | Environment override |
+| --- | --- | --- |
+| JSON, `/mcp`, upload, feedback and other non-form body | 1 MiB (1,048,576 bytes) | `AGENT_ENV_HTTP_MAX_BODY_BYTES` |
+| `application/x-www-form-urlencoded` body (any path) | 64 KiB (65,536 bytes) | `AGENT_ENV_HTTP_MAX_FORM_BYTES` |
+| `/token`, `/oauth/*`, `/api/auth/*` body | 64 KiB (65,536 bytes) | `AGENT_ENV_HTTP_MAX_OAUTH_BODY_BYTES` |
+| `/api/sources/:id/import`, `/api/sandboxes/:id/files`, `/api/uploads*`, `/upload*` body | 1 MiB (1,048,576 bytes) | `AGENT_ENV_HTTP_MAX_UPLOAD_BODY_BYTES` |
+| `/api/feedback*` body | 1 MiB (1,048,576 bytes) | `AGENT_ENV_HTTP_MAX_FEEDBACK_BODY_BYTES` |
+| Request headers, count | 100 | `AGENT_ENV_HTTP_MAX_HEADER_COUNT` |
+| Request headers, raw name/value bytes | 16 KiB (16,384 bytes) | `AGENT_ENV_HTTP_MAX_HEADER_BYTES` |
+| Whole request deadline | 30 s (30,000 ms) | `AGENT_ENV_HTTP_REQUEST_TIMEOUT_MS` |
+| Slow body deadline (also caps slow headers to the smaller value) | 5 s (5,000 ms) | `AGENT_ENV_HTTP_SLOW_BODY_TIMEOUT_MS` |
+| Cursor string (`cursor`, `last-event-id`, body `cursor`) | 512 chars | `AGENT_ENV_HTTP_MAX_CURSOR_LENGTH` |
+| Session id (`session`, `sessionId`, `Mcp-Session-Id`) | 128 chars | `AGENT_ENV_HTTP_MAX_SESSION_ID_LENGTH` |
+
+Path caps use the minimum of the path cap and the form cap for form bodies.
+An empty, invalid or non-positive override falls back to the default.
+
+Door behaviour:
+
+- A declared `Content-Length` above the path cap is refused with `413` JSON
+  before any body byte is read. The response carries `code`
+  `REQUEST_BODY_TOO_LARGE`, `limitBytes` and `declaredBytes`, sets
+  `Connection: close` and stops the incoming stream, so the whole body is
+  never buffered. A chunked or compressed body that passes the cap while
+  streaming is stopped at the first chunk over the cap with the same `413`
+  JSON. Non-JSON/form bodies are drained only up to the cap, then refused with
+  `415 UNSUPPORTED_MEDIA_TYPE`.
+- Header count over the cap gets `431` JSON `TOO_MANY_HEADERS`; header bytes
+  over the cap get `431` JSON `HEADERS_TOO_LARGE` from the HTTP server
+  `clientError` answer (no stack, connection closed). The server uses
+  `maxHeadersCount = 0` so the count check returns JSON instead of Node's
+  parser-level 431.
+- A slow body gets `408 SLOW_BODY_TIMEOUT` and a request past the whole
+  request deadline gets `408 REQUEST_TIMEOUT`; both are short JSON responses
+  with `Connection: close`. Slow headers hit Node's `headersTimeout` (the
+  smaller of the request and slow-body timeouts).
+- Malformed input gets a short JSON code: broken JSON `400 INVALID_JSON`,
+  wrong content type `415 UNSUPPORTED_MEDIA_TYPE`, bad `Origin` `403
+  ORIGIN_NOT_ALLOWED`, missing legacy `Accept` `406 NOT_ACCEPTABLE`, oversized
+  cursor `400 CURSOR_TOO_LARGE`, oversized session id `400
+  SESSION_ID_TOO_LARGE`, malformed HTTP framing `400 MALFORMED_HTTP_REQUEST`.
+  No stack trace, file path or internal detail is returned. Correct clients
+  keep their paths, success codes, OAuth flow, `GET /mcp = 405` and
+  `GET /api/health = 200`.
+- Test section 18 in `console/tests/transport-conformance.test.ts` sends a real
+  10 MiB body, both lying-`Content-Length` directions, 200 headers, an
+  oversized header block, slow and request-timeout trickles, broken JSON, bad
+  `Origin`, missing `Accept`, wrong content type, oversized cursor/session
+  ids, oversized OAuth/auth/upload/feedback bodies and a normal correct MCP
+  call after all refusals.
+
 `Host` and `Origin` still refuse a compressed request before dispatch: a
 foreign `Host` with a valid `gzip` body gets `421 HOST_NOT_ALLOWED` and a
 foreign `Origin` gets `403`, on `/mcp`, legacy SSE and the console API. Body

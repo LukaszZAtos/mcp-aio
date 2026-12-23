@@ -33,7 +33,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { createServer as createLocalServer, request as httpRequest } from 'node:http'
+import { createServer as createHttpServer, createServer as createLocalServer, request as httpRequest } from 'node:http'
 import { connect as netConnect } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -196,7 +196,7 @@ async function main(): Promise<void> {
   const home = join('/tmp', `transport-conformance-${Date.now()}`)
   await mkdir(home, { recursive: true })
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stores, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+  const { app, requestLimits, stores, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -4634,6 +4634,492 @@ async function main(): Promise<void> {
       } finally {
         process.stderr.write = originalWrite
       }
+    })
+
+    // ---------------------------------------------------------------
+    // 18. Request door limits (R475)
+    // ---------------------------------------------------------------
+    await section('18. Request door limits (R475)', async () => {
+      {
+        const { applyHttpServerRequestLimits } = await import('../server.js')
+        applyHttpServerRequestLimits(server as unknown as ReturnType<typeof createHttpServer>, requestLimits)
+      }
+      function doorResponse(raw: Buffer): { status: number; headers: Record<string, string>; text: string } | null {
+        const marker = raw.indexOf('\r\n\r\n')
+        if (marker < 0) return null
+        const head = raw.subarray(0, marker).toString('latin1')
+        const lines = head.split('\r\n')
+        const status = Number.parseInt(lines[0]?.split(' ')[1] ?? '', 10)
+        if (!Number.isFinite(status)) return null
+        const headers: Record<string, string> = {}
+        for (const line of lines.slice(1)) {
+          const idx = line.indexOf(':')
+          if (idx > 0) headers[line.slice(0, idx).trim().toLowerCase()] = line.slice(idx + 1).trim()
+        }
+        return { status, headers, text: raw.subarray(marker + 4).toString('utf8') }
+      }
+
+      interface DoorRawResult {
+        status: number
+        headers: Record<string, string>
+        text: string
+        closed: boolean
+        elapsedMs: number
+        writeError: string | null
+      }
+
+      function rawDoor(
+        targetPort: number,
+        chunks: Array<{ data: string | Buffer; delayMs?: number }>,
+        timeoutMs = 6000,
+      ): Promise<DoorRawResult> {
+        return new Promise((resolve) => {
+          const started = Date.now()
+          let raw = Buffer.alloc(0)
+          let settled = false
+          let closed = false
+          let writeError: string | null = null
+          const socket = netConnect(targetPort, '127.0.0.1')
+          const finish = (): void => {
+            if (settled) return
+            settled = true
+            clearTimeout(timer)
+            const parsed = doorResponse(raw)
+            try {
+              socket.destroy()
+            } catch {
+              // ignore
+            }
+            resolve({
+              status: parsed?.status ?? 0,
+              headers: parsed?.headers ?? {},
+              text: parsed?.text ?? raw.toString('utf8'),
+              closed,
+              elapsedMs: Date.now() - started,
+              writeError,
+            })
+          }
+          const timer = setTimeout(finish, timeoutMs)
+          socket.on('connect', () => {
+            let index = 0
+            const writeNext = (): void => {
+              if (settled || index >= chunks.length) return
+              const chunk = chunks[index]!
+              index += 1
+              const send = (): void => {
+                if (settled) return
+                socket.write(chunk.data, (error) => {
+                  if (error && !writeError) {
+                    writeError = `${(error as NodeJS.ErrnoException).code ?? 'ERROR'}: ${error.message}`
+                  }
+                })
+                writeNext()
+              }
+              if (chunk.delayMs) setTimeout(send, chunk.delayMs)
+              else send()
+            }
+            writeNext()
+          })
+          socket.on('data', (chunk) => {
+            raw = Buffer.concat([raw, chunk])
+            const parsed = doorResponse(raw)
+            if (parsed) {
+              const declared = Number.parseInt(parsed.headers['content-length'] ?? '', 10)
+              if (Number.isFinite(declared) && Buffer.byteLength(parsed.text) >= declared) {
+                setTimeout(finish, 30)
+              }
+            }
+          })
+          socket.on('error', (error) => {
+            if (!writeError) writeError = `${(error as NodeJS.ErrnoException).code ?? 'ERROR'}: ${error.message}`
+          })
+          socket.on('close', () => {
+            closed = true
+            finish()
+          })
+        })
+      }
+
+      function rawHead(targetPort: number, method: string, path: string, headers: Record<string, string>): string {
+        const lines = Object.entries(headers).map(([key, value]) => `${key}: ${value}\r\n`).join('')
+        return `${method} ${path} HTTP/1.1\r\nHost: 127.0.0.1:${targetPort}\r\nConnection: close\r\n${lines}\r\n`
+      }
+
+      function assertShortJsonError(text: string): void {
+        assert.equal(text.includes('node_modules'), false, 'error body leaks no path')
+        assert.equal(/\n\s+at\s/.test(text), false, 'error body has no stack trace')
+        assert.equal(/\"stack\"\s*:/.test(text), false, 'error body has no stack field')
+        assert.ok(text.length < 500, 'error body is short JSON')
+      }
+
+      async function withAuxApp(
+        overrides: Record<string, string>,
+        run: (port: number, origin: string) => Promise<void>,
+      ): Promise<void> {
+        const saved = new Map<string, string | undefined>()
+        for (const [key, value] of Object.entries(overrides)) {
+          saved.set(key, process.env[key])
+          process.env[key] = value
+        }
+        const auxHome = join('/tmp', `r475-door-${Date.now()}-${randomBytes(4).toString('hex')}`)
+        await mkdir(auxHome, { recursive: true })
+        let created: Awaited<ReturnType<typeof createMcpAioApp>> | null = null
+        let auxServer: ReturnType<typeof createHttpServer> | null = null
+        try {
+          created = await createMcpAioApp(testConfig(auxHome), { disableScheduler: true })
+          const { applyHttpServerRequestLimits } = await import('../server.js')
+          auxServer = createHttpServer({ maxHeaderSize: created.requestLimits.maxHeaderBytes }, created.app)
+          applyHttpServerRequestLimits(auxServer, created.requestLimits)
+          auxServer.listen(0, '127.0.0.1')
+          await new Promise<void>((done) => auxServer!.once('listening', () => done()))
+          const address = auxServer.address()
+          if (!address || typeof address !== 'object') throw new Error('aux door server did not bind')
+          const auxPort = (address as { port: number }).port
+          await run(auxPort, `http://127.0.0.1:${auxPort}`)
+        } finally {
+          if (auxServer) {
+            auxServer.closeAllConnections?.()
+            await new Promise<void>((done) => auxServer!.close(() => done()))
+          }
+          if (created) await created.stopBackground()
+          for (const [key, value] of saved) {
+            if (value === undefined) delete process.env[key]
+            else process.env[key] = value
+          }
+          await rm(auxHome, { recursive: true, force: true })
+        }
+      }
+
+      function bigBody(amount: number): Promise<{ status: number; text: string; connection: string; error: string | null }> {
+        return new Promise((resolve) => {
+          let writeError: string | null = null
+          const body = Buffer.alloc(amount, 0x61)
+          const req = httpRequest(
+            {
+              host: '127.0.0.1',
+              port: listenPort,
+              method: 'POST',
+              path: '/mcp?profile=gateway',
+              headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json, text/event-stream',
+                Authorization: `Bearer ${token}`,
+                'Content-Length': String(body.length),
+              },
+            },
+            (res) => {
+              let text = ''
+              res.on('data', (chunk) => {
+                text += String(chunk)
+              })
+              res.on('end', () => {
+                resolve({
+                  status: res.statusCode ?? 0,
+                  text,
+                  connection: String(res.headers.connection ?? ''),
+                  error: writeError,
+                })
+              })
+            },
+          )
+          req.on('error', (error) => {
+            if (!writeError) writeError = `${(error as NodeJS.ErrnoException).code ?? 'ERROR'}: ${error.message}`
+          })
+          req.end(body)
+          setTimeout(() => {
+            if (!req.destroyed) req.destroy()
+          }, 8000).unref?.()
+        })
+      }
+
+      // Stated defaults in /api/health and defaults in the one limits module.
+      const health = await fetch(`${base}/api/health`)
+      assert.equal(health.status, 200, 'health stays 200')
+      const healthBody = (await health.json()) as Record<string, any>
+      assert.equal(healthBody.ok, true)
+      assert.equal(healthBody.limits?.body?.maxBodyBytes, 1024 * 1024, 'health states the JSON body cap')
+      assert.equal(healthBody.limits?.body?.maxFormBytes, 64 * 1024, 'health states the form body cap')
+      assert.equal(healthBody.limits?.body?.maxOAuthBodyBytes, 64 * 1024, 'health states the OAuth/auth cap')
+      assert.equal(healthBody.limits?.headers?.maxCount, 100, 'health states the header count cap')
+      assert.equal(healthBody.limits?.headers?.maxBytes, 16 * 1024, 'health states the header bytes cap')
+      assert.equal(healthBody.limits?.timeouts?.requestMs, 30_000, 'health states the request timeout')
+      assert.equal(healthBody.limits?.timeouts?.slowBodyMs, 5_000, 'health states the slow-body timeout')
+      assert.ok(Array.isArray(healthBody.limits?.paths) && healthBody.limits.paths.length >= 5, 'health states per-path caps')
+
+      // 1. A real 10 MB body gets one short 413 JSON and the connection closes.
+      const tenMb = await bigBody(10 * 1024 * 1024)
+      assert.equal(tenMb.status, 413, '10 MB body is refused with 413')
+      const tenJson = JSON.parse(tenMb.text) as Record<string, unknown>
+      assert.equal(tenJson.code, 'REQUEST_BODY_TOO_LARGE')
+      assert.equal(tenJson.limitBytes, 1024 * 1024)
+      assert.equal(tenMb.connection, 'close', 'oversized body response closes the connection')
+      assertShortJsonError(tenMb.text)
+      assert.equal((await fetch(`${base}/api/health`)).status, 200, 'server still answers health after 10 MB body')
+
+      // 2. Declared Content-Length over the cap is refused before reading the body.
+      const declaredOver = await rawDoor(listenPort, [
+        {
+          data: rawHead(listenPort, 'POST', '/mcp?profile=gateway', {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            'Content-Length': String(10 * 1024 * 1024),
+          }),
+        },
+        { data: '{"jsonrpc"' },
+      ])
+      assert.equal(declaredOver.status, 413, 'declared length over cap is 413 before reading')
+      assert.equal((JSON.parse(declaredOver.text) as Record<string, unknown>).code, 'REQUEST_BODY_TOO_LARGE')
+      assert.equal((JSON.parse(declaredOver.text) as Record<string, unknown>).declaredBytes, 10 * 1024 * 1024)
+      assert.ok(declaredOver.elapsedMs < 1500, 'declared length over cap is refused fast')
+      assert.equal(declaredOver.closed, true, 'declared length refusal closes the connection')
+      assertShortJsonError(declaredOver.text)
+
+      // 2b. Lying Content-Length smaller than the real bytes: extra bytes are malformed HTTP, never buffered.
+      const lieHead = rawHead(listenPort, 'POST', '/mcp?profile=gateway', {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'Content-Length': '10',
+      })
+      const lieBody = Buffer.concat([Buffer.from('{"x":"aaaa'), Buffer.alloc(2 * 1024 * 1024, 0x62), Buffer.from('"]}')])
+      const lying = await rawDoor(listenPort, [{ data: lieHead }, { data: lieBody }])
+      assert.ok([400, 413].includes(lying.status), `lying Content-Length is refused, got ${lying.status}`)
+      const lyingCode = (JSON.parse(lying.text) as Record<string, unknown>).code
+      assert.ok(
+        lyingCode === 'MALFORMED_HTTP_REQUEST' || lyingCode === 'REQUEST_BODY_TOO_LARGE',
+        `lying Content-Length has a clear code, got ${String(lyingCode)}`,
+      )
+      assert.equal(lying.closed, true, 'lying Content-Length closes the connection')
+      assertShortJsonError(lying.text)
+
+      // 3. 200 headers -> 431 TOO_MANY_HEADERS JSON and closed connection.
+      const manyHeaders: Record<string, string> = { 'Content-Type': 'application/json', 'Content-Length': '0' }
+      for (let i = 0; i < 200; i += 1) manyHeaders[`X-R475-Test-${i}`] = `v${i}`
+      const headers200 = await rawDoor(listenPort, [
+        { data: rawHead(listenPort, 'POST', '/mcp?profile=gateway', manyHeaders) },
+      ])
+      assert.equal(headers200.status, 431, '200 headers get 431')
+      assert.equal((JSON.parse(headers200.text) as Record<string, unknown>).code, 'TOO_MANY_HEADERS')
+      assert.equal((JSON.parse(headers200.text) as Record<string, unknown>).limitCount, 100)
+      assert.equal(headers200.closed, true, 'too many headers closes the connection')
+      assertShortJsonError(headers200.text)
+
+      // 3b. Header bytes over the server maxHeaderSize: JSON 431 from clientError.
+      {
+        const { applyHttpServerRequestLimits } = await import('../server.js')
+        const headerServer = createHttpServer({ maxHeaderSize: 1024 }, app)
+        applyHttpServerRequestLimits(headerServer, { ...requestLimits, maxHeaderBytes: 1024 })
+        headerServer.listen(0, '127.0.0.1')
+        await new Promise<void>((done) => headerServer.once('listening', () => done()))
+        const headerPort = (headerServer.address() as { port: number }).port
+        try {
+          const hugeHeader = await rawDoor(headerPort, [
+            { data: rawHead(headerPort, 'GET', '/api/health', { 'X-R475-Big': 'a'.repeat(2000) }) },
+          ])
+          assert.equal(hugeHeader.status, 431, 'oversized header block is 431')
+          assert.equal((JSON.parse(hugeHeader.text) as Record<string, unknown>).code, 'HEADERS_TOO_LARGE')
+          assert.match(String((JSON.parse(hugeHeader.text) as Record<string, unknown>).error), /headers are too large/i)
+          assert.equal(hugeHeader.closed, true, 'oversized headers close the connection')
+          assertShortJsonError(hugeHeader.text)
+        } finally {
+          headerServer.closeAllConnections?.()
+          await new Promise<void>((done) => headerServer.close(() => done()))
+        }
+      }
+
+      // 4a. Slow-body timeout: a trickle cannot hold a worker; 408 SLOW_BODY_TIMEOUT JSON.
+      await withAuxApp(
+        { AGENT_ENV_HTTP_SLOW_BODY_TIMEOUT_MS: '300', AGENT_ENV_HTTP_REQUEST_TIMEOUT_MS: '5000' },
+        async (auxPort) => {
+          const head = rawHead(auxPort, 'POST', '/mcp?profile=gateway', {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            'Content-Length': '100',
+          })
+          const trickle = await rawDoor(auxPort, [
+            { data: head },
+            { data: '{', delayMs: 40 },
+            { data: '"', delayMs: 120 },
+            { data: 'j', delayMs: 120 },
+            { data: 's', delayMs: 120 },
+            { data: 'o', delayMs: 120 },
+          ])
+          assert.equal(trickle.status, 408, 'slow body gets 408')
+          const parsed = JSON.parse(trickle.text) as Record<string, unknown>
+          assert.equal(parsed.code, 'SLOW_BODY_TIMEOUT')
+          assert.equal(parsed.timeoutMs, 300)
+          assert.equal(trickle.closed, true, 'slow-body timeout closes the connection')
+          assertShortJsonError(trickle.text)
+        },
+      )
+
+      // 4b. Request timeout: overall request deadline fires with 408 REQUEST_TIMEOUT JSON.
+      await withAuxApp(
+        { AGENT_ENV_HTTP_REQUEST_TIMEOUT_MS: '300', AGENT_ENV_HTTP_SLOW_BODY_TIMEOUT_MS: '5000' },
+        async (auxPort) => {
+          const head = rawHead(auxPort, 'POST', '/mcp?profile=gateway', {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            'Content-Length': '100',
+          })
+          const trickle = await rawDoor(auxPort, [
+            { data: head },
+            { data: '{', delayMs: 40 },
+            { data: '"', delayMs: 120 },
+            { data: 'j', delayMs: 120 },
+            { data: 's', delayMs: 120 },
+            { data: 'o', delayMs: 120 },
+          ])
+          assert.equal(trickle.status, 408, 'request deadline gets 408')
+          const parsed = JSON.parse(trickle.text) as Record<string, unknown>
+          assert.equal(parsed.code, 'REQUEST_TIMEOUT')
+          assert.equal(parsed.timeoutMs, 300)
+          assert.equal(trickle.closed, true, 'request timeout closes the connection')
+          assertShortJsonError(trickle.text)
+        },
+      )
+
+      // 5. Broken JSON, wrong Content-Type, bad Origin, missing Accept each get one short code.
+      const brokenHead = rawHead(listenPort, 'POST', '/mcp?profile=gateway', {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        'Content-Length': '11',
+      })
+      const broken = await rawDoor(listenPort, [{ data: brokenHead }, { data: '{"jsonrpc":' }])
+      assert.equal(broken.status, 400, 'broken JSON is 400')
+      assert.equal((JSON.parse(broken.text) as Record<string, unknown>).code, 'INVALID_JSON')
+      assertShortJsonError(broken.text)
+
+      const wrongType = await rawDoor(listenPort, [
+        {
+          data: rawHead(listenPort, 'POST', '/mcp?profile=gateway', {
+            'Content-Type': 'text/plain',
+            Accept: 'application/json, text/event-stream',
+            'Content-Length': '5',
+          }),
+          },
+        { data: 'hello' },
+      ])
+      assert.equal(wrongType.status, 415, 'wrong Content-Type is 415')
+      assert.equal((JSON.parse(wrongType.text) as Record<string, unknown>).code, 'UNSUPPORTED_MEDIA_TYPE')
+      assertShortJsonError(wrongType.text)
+
+      const pingText = JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'ping', params: {} })
+      const badOrigin = await rawDoor(listenPort, [
+        {
+          data: rawHead(listenPort, 'POST', '/mcp?profile=gateway', {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${token}`,
+            Origin: 'https://evil.example',
+            'Content-Length': String(Buffer.byteLength(pingText)),
+          }),
+          },
+        { data: pingText },
+      ])
+      assert.equal(badOrigin.status, 403, 'bad Origin is 403')
+      assert.equal((JSON.parse(badOrigin.text) as Record<string, unknown>).code, 'ORIGIN_NOT_ALLOWED')
+      assert.match(badOrigin.text, /Origin header is not allowed/)
+      assertShortJsonError(badOrigin.text)
+
+      const missingAccept = await rawDoor(listenPort, [
+        {
+          data: rawHead(listenPort, 'POST', '/mcp?profile=gateway', {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            'Content-Length': String(Buffer.byteLength(pingText)),
+          }),
+          },
+        { data: pingText },
+      ])
+      assert.equal(missingAccept.status, 406, 'missing Accept is 406')
+      assert.equal((JSON.parse(missingAccept.text) as Record<string, unknown>).code, 'NOT_ACCEPTABLE')
+      assertShortJsonError(missingAccept.text)
+
+      // 6. Oversized cursor and session id get clear 400 codes.
+      const hugeCursor = await rawDoor(listenPort, [
+        { data: rawHead(listenPort, 'GET', `/api/audit?cursor=${'c'.repeat(2000)}`, { Accept: 'application/json' }) },
+      ])
+      assert.equal(hugeCursor.status, 400, 'oversized cursor is 400')
+      assert.equal((JSON.parse(hugeCursor.text) as Record<string, unknown>).code, 'CURSOR_TOO_LARGE')
+      assertShortJsonError(hugeCursor.text)
+
+      const hugeSession = await rawDoor(listenPort, [
+        {
+          data: rawHead(listenPort, 'POST', '/mcp?profile=gateway', {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${token}`,
+            'Mcp-Session-Id': 's'.repeat(300),
+            'Content-Length': String(Buffer.byteLength(pingText)),
+          }),
+          },
+        { data: pingText },
+      ])
+      assert.equal(hugeSession.status, 400, 'oversized session id is 400')
+      assert.equal((JSON.parse(hugeSession.text) as Record<string, unknown>).code, 'SESSION_ID_TOO_LARGE')
+      assertShortJsonError(hugeSession.text)
+
+      // 7. OAuth token, register/user auth, upload and feedback paths use their stated caps.
+      const tokenDeclared = await rawDoor(listenPort, [
+        {
+          data: rawHead(listenPort, 'POST', '/token', {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Content-Length': String(10 * 1024 * 1024),
+          }),
+        },
+      ])
+      assert.equal(tokenDeclared.status, 413, 'token endpoint 10 MB declared body is 413')
+      const tokenJson = JSON.parse(tokenDeclared.text) as Record<string, unknown>
+      assert.equal(tokenJson.code, 'REQUEST_BODY_TOO_LARGE')
+      assert.equal(tokenJson.limitBytes, 64 * 1024)
+      assert.equal(tokenDeclared.closed, true, 'token oversized body closes the connection')
+
+      const chunkedHead = rawHead(listenPort, 'POST', '/token', {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Transfer-Encoding': 'chunked',
+      })
+      const chunkedChunks: Array<{ data: string | Buffer }> = [{ data: chunkedHead }]
+      for (let i = 0; i < 40; i += 1) {
+        const chunk = Buffer.alloc(4096, 0x61)
+        chunkedChunks.push({ data: `${chunk.length.toString(16)}\r\n` }, { data: chunk }, { data: '\r\n' })
+      }
+      chunkedChunks.push({ data: '0\r\n\r\n' })
+      const tokenChunked = await rawDoor(listenPort, chunkedChunks)
+      assert.equal(tokenChunked.status, 413, 'chunked token body over 64 KB is 413')
+      assert.equal((JSON.parse(tokenChunked.text) as Record<string, unknown>).code, 'REQUEST_BODY_TOO_LARGE')
+      assert.equal((JSON.parse(tokenChunked.text) as Record<string, unknown>).limitBytes, 64 * 1024)
+      assert.equal(tokenChunked.closed, true, 'chunked token oversized body closes the connection')
+
+      for (const [path, cap] of [
+        ['/oauth/register', 64 * 1024],
+        ['/api/auth/login', 64 * 1024],
+        ['/api/sources/demo/import', 1024 * 1024],
+        ['/api/feedback/demo/review', 1024 * 1024],
+      ] as Array<[string, number]>) {
+        const tooBig = await rawDoor(listenPort, [
+          {
+            data: rawHead(listenPort, 'POST', path, {
+              'Content-Type': 'application/json',
+              'Content-Length': String(2 * 1024 * 1024),
+            }),
+          },
+        ])
+        assert.equal(tooBig.status, 413, `${path} oversized declared body is 413`)
+        const parsed = JSON.parse(tooBig.text) as Record<string, unknown>
+        assert.equal(parsed.code, 'REQUEST_BODY_TOO_LARGE', `${path} too-large code`)
+        assert.equal(parsed.limitBytes, cap, `${path} stated cap`)
+        assert.equal(tooBig.closed, true, `${path} closes the connection`)
+      }
+
+      // 8. Correct clients still work after every refused request.
+      const afterHealth = await fetch(`${base}/api/health`)
+      assert.equal(afterHealth.status, 200, 'health still 200 after hostile requests')
+      const correct = await post(legacyList, { headers: { 'MCP-Protocol-Version': LEGACY_WITH_HEADER } })
+      assert.equal(correct.status, 200, 'normal legacy MCP tools/list still succeeds')
+      const modern = await post(modernBody('server/discover'), { headers: modernHeaders('server/discover') })
+      assert.equal(modern.status, 200, 'normal modern MCP server/discover still succeeds')
+      console.log('PASS R475 request door limits: 10 MB, lying length, 200 headers, max bytes, slow/request timeout, malformed input, path caps, correct call')
     })
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')
