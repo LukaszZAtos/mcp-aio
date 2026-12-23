@@ -375,7 +375,7 @@
     },
     "minimal": {
       "count": 22,
-      "hash": "413d0c6db6b85e9005fb05cb7390867e99f4853a22f6b79d1f139f3a60a640b5",
+      "hash": "75b140322144c9c8f02603e1c58b28bf8816f099b390ca544e9427c119ec9459",
       "tools": [
         {
           "name": "capability_lookup",
@@ -1781,6 +1781,12 @@
                               "null"
                             ]
                           },
+                          "triggers": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
                           "updatedAt": {
                             "type": "string"
                           },
@@ -1799,6 +1805,7 @@
                           "authors",
                           "source",
                           "sourceUrl",
+                          "triggers",
                           "instructions"
                         ],
                         "type": "object"
@@ -2148,6 +2155,12 @@
                             "null"
                           ]
                         },
+                        "triggers": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
                         "updatedAt": {
                           "type": "string"
                         },
@@ -2165,7 +2178,8 @@
                         "author",
                         "authors",
                         "source",
-                        "sourceUrl"
+                        "sourceUrl",
+                        "triggers"
                       ],
                       "type": "object"
                     },
@@ -2315,6 +2329,12 @@
                           "null"
                         ]
                       },
+                      "triggers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
                       "updatedAt": {
                         "type": "string"
                       },
@@ -2333,6 +2353,7 @@
                       "authors",
                       "source",
                       "sourceUrl",
+                      "triggers",
                       "instructions"
                     ],
                     "type": "object"
@@ -2986,7 +3007,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "9cf443e0f88f2cd3acafe6feeeb8db6bb27d88e2d7333a9e4a909308cafd236a",
+      "hash": "66324599b0f87a815b22641e893d4a706c942689638074ba41da120c4091bb42",
       "tools": [
         {
           "name": "artifact_delete",
@@ -5935,6 +5956,12 @@
                               "null"
                             ]
                           },
+                          "triggers": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
                           "updatedAt": {
                             "type": "string"
                           },
@@ -5953,6 +5980,7 @@
                           "authors",
                           "source",
                           "sourceUrl",
+                          "triggers",
                           "instructions"
                         ],
                         "type": "object"
@@ -6263,6 +6291,12 @@
                             "null"
                           ]
                         },
+                        "triggers": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
                         "updatedAt": {
                           "type": "string"
                         },
@@ -6280,7 +6314,8 @@
                         "author",
                         "authors",
                         "source",
-                        "sourceUrl"
+                        "sourceUrl",
+                        "triggers"
                       ],
                       "type": "object"
                     },
@@ -6430,6 +6465,12 @@
                           "null"
                         ]
                       },
+                      "triggers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
                       "updatedAt": {
                         "type": "string"
                       },
@@ -6448,6 +6489,7 @@
                       "authors",
                       "source",
                       "sourceUrl",
+                      "triggers",
                       "instructions"
                     ],
                     "type": "object"
@@ -6861,7 +6903,7 @@
     },
     "orchestrator": {
       "count": 58,
-      "hash": "2cb3d9687582439699b67e8c6194855b8d3129d5946f98abf39bcae28d2f47da",
+      "hash": "9c8ed911211e497c6518f8aeda70799580e64b2c44011e4b01fff47686c1f88c",
       "tools": [
         {
           "name": "archive_read",
@@ -11822,6 +11864,12 @@
                               "null"
                             ]
                           },
+                          "triggers": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
                           "updatedAt": {
                             "type": "string"
                           },
@@ -11840,6 +11888,7 @@
                           "authors",
                           "source",
                           "sourceUrl",
+                          "triggers",
                           "instructions"
                         ],
                         "type": "object"
@@ -12150,6 +12199,12 @@
                             "null"
                           ]
                         },
+                        "triggers": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
                         "updatedAt": {
                           "type": "string"
                         },
@@ -12167,7 +12222,8 @@
                         "author",
                         "authors",
                         "source",
-                        "sourceUrl"
+                        "sourceUrl",
+                        "triggers"
                       ],
                       "type": "object"
                     },
@@ -12317,6 +12373,12 @@
                           "null"
                         ]
                       },
+                      "triggers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
                       "updatedAt": {
                         "type": "string"
                       },
@@ -12335,6 +12397,7 @@
                       "authors",
                       "source",
                       "sourceUrl",
+                      "triggers",
                       "instructions"
                     ],
                     "type": "object"
@@ -13504,7 +13567,7 @@
     },
     "research": {
       "count": 177,
-      "hash": "68453b0729f6f3e3d8e4a94acdbd9f1baa344827abcd4586c79fe99c40dadddc",
+      "hash": "1e9b2424244cf7992433986109426278f4a7999ffe1d499f92f4717254967b4c",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -25015,6 +25078,12 @@
                               "null"
                             ]
                           },
+                          "triggers": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
                           "updatedAt": {
                             "type": "string"
                           },
@@ -25033,6 +25102,7 @@
                           "authors",
                           "source",
                           "sourceUrl",
+                          "triggers",
                           "instructions"
                         ],
                         "type": "object"
@@ -25382,6 +25452,12 @@
                             "null"
                           ]
                         },
+                        "triggers": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
                         "updatedAt": {
                           "type": "string"
                         },
@@ -25399,7 +25475,8 @@
                         "author",
                         "authors",
                         "source",
-                        "sourceUrl"
+                        "sourceUrl",
+                        "triggers"
                       ],
                       "type": "object"
                     },
@@ -25881,6 +25958,12 @@
                           "null"
                         ]
                       },
+                      "triggers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
                       "updatedAt": {
                         "type": "string"
                       },
@@ -25899,6 +25982,7 @@
                       "authors",
                       "source",
                       "sourceUrl",
+                      "triggers",
                       "instructions"
                     ],
                     "type": "object"
@@ -26791,8 +26875,8 @@
       ]
     },
     "ops": {
-      "count": 226,
-      "hash": "f5be2c58c1f69eb096bb52e4952571b891828bea71ba568e1b535f42c6b8e363",
+      "count": 228,
+      "hash": "4f5d4b33057c7008cca6597662ec741d7cf92cc97cf1879315a0287d86986b58",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -35768,7 +35852,7 @@
         {
           "name": "mcp_bridge_list",
           "title": "List connected external MCP servers and bridged tools",
-          "description": "Return all registered. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Return all registered. When to use: read data; not other tasks (use mcp_catalog_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -35947,6 +36031,119 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "mcp_catalog_install",
+          "title": "Install an MCP server preset into the bridge",
+          "description": "Register one catalogue. When to use: run action; not other tasks (use mcp_bridge_list). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "exposeNativeTools": {
+                "default": false,
+                "description": "Mount the discovered tools as first-class bridge_* tools",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "Catalogue preset id, for example filesystem or github Minimum length: 2. Maximum length: 60.",
+                "maxLength": 60,
+                "minLength": 2,
+                "type": "string"
+              },
+              "secretName": {
+                "description": "SecretStore name to use instead of the preset default; never a raw token Maximum length: 100.",
+                "maxLength": 100,
+                "type": "string"
+              },
+              "syncNow": {
+                "default": true,
+                "description": "Connect and discover tools after registration",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "mcp_catalog_list",
+          "title": "Search the catalogue of known MCP servers",
+          "description": "List installable MCP. When to use: read data; not other tasks (use mcp_bridge_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "description": "Match against id, name, description and category Maximum length: 120.",
+                "maxLength": 120,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {
@@ -39261,7 +39458,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "Stable rule id. The pol_ prefix is reserved for built-in rules. Minimum length: 2. Maximum length: 80.",
+                "description": "Stable rule id; reuse an id to update that rule in place. Minimum length: 2. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 2,
                 "pattern": "^[a-zA-Z0-9_.-]+$",
@@ -40997,6 +41194,12 @@
                               "null"
                             ]
                           },
+                          "triggers": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
                           "updatedAt": {
                             "type": "string"
                           },
@@ -41015,6 +41218,7 @@
                           "authors",
                           "source",
                           "sourceUrl",
+                          "triggers",
                           "instructions"
                         ],
                         "type": "object"
@@ -41404,6 +41608,12 @@
                             "null"
                           ]
                         },
+                        "triggers": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
                         "updatedAt": {
                           "type": "string"
                         },
@@ -41421,7 +41631,8 @@
                         "author",
                         "authors",
                         "source",
-                        "sourceUrl"
+                        "sourceUrl",
+                        "triggers"
                       ],
                       "type": "object"
                     },
@@ -41989,6 +42200,12 @@
                           "null"
                         ]
                       },
+                      "triggers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
                       "updatedAt": {
                         "type": "string"
                       },
@@ -42007,6 +42224,7 @@
                       "authors",
                       "source",
                       "sourceUrl",
+                      "triggers",
                       "instructions"
                     ],
                     "type": "object"
@@ -43768,8 +43986,8 @@
       ]
     },
     "full": {
-      "count": 381,
-      "hash": "d6250f93d34b88fe825ae223243562194071c73a7446d1a64b653770bb304639",
+      "count": 383,
+      "hash": "aa44c82282f53fda37813b188a86d71c9ca545c143a1ef6b61c5575679edd85d",
       "tools": [
         {
           "name": "agent_activity",
@@ -58552,7 +58770,7 @@
         {
           "name": "mcp_bridge_list",
           "title": "List connected external MCP servers and bridged tools",
-          "description": "Return all registered. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Return all registered. When to use: read data; not other tasks (use mcp_catalog_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -58731,6 +58949,119 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "mcp_catalog_install",
+          "title": "Install an MCP server preset into the bridge",
+          "description": "Register one catalogue. When to use: run action; not other tasks (use mcp_bridge_list). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "exposeNativeTools": {
+                "default": false,
+                "description": "Mount the discovered tools as first-class bridge_* tools",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "Catalogue preset id, for example filesystem or github Minimum length: 2. Maximum length: 60.",
+                "maxLength": 60,
+                "minLength": 2,
+                "type": "string"
+              },
+              "secretName": {
+                "description": "SecretStore name to use instead of the preset default; never a raw token Maximum length: 100.",
+                "maxLength": 100,
+                "type": "string"
+              },
+              "syncNow": {
+                "default": true,
+                "description": "Connect and discover tools after registration",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "mcp_catalog_list",
+          "title": "Search the catalogue of known MCP servers",
+          "description": "List installable MCP. When to use: read data; not other tasks (use mcp_bridge_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "description": "Match against id, name, description and category Maximum length: 120.",
+                "maxLength": 120,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {
@@ -63334,7 +63665,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "Stable rule id. The pol_ prefix is reserved for built-in rules. Minimum length: 2. Maximum length: 80.",
+                "description": "Stable rule id; reuse an id to update that rule in place. Minimum length: 2. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 2,
                 "pattern": "^[a-zA-Z0-9_.-]+$",
@@ -67666,6 +67997,12 @@
                               "null"
                             ]
                           },
+                          "triggers": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
                           "updatedAt": {
                             "type": "string"
                           },
@@ -67684,6 +68021,7 @@
                           "authors",
                           "source",
                           "sourceUrl",
+                          "triggers",
                           "instructions"
                         ],
                         "type": "object"
@@ -68200,6 +68538,12 @@
                             "null"
                           ]
                         },
+                        "triggers": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
                         "updatedAt": {
                           "type": "string"
                         },
@@ -68217,7 +68561,8 @@
                         "author",
                         "authors",
                         "source",
-                        "sourceUrl"
+                        "sourceUrl",
+                        "triggers"
                       ],
                       "type": "object"
                     },
@@ -68785,6 +69130,12 @@
                           "null"
                         ]
                       },
+                      "triggers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
                       "updatedAt": {
                         "type": "string"
                       },
@@ -68803,6 +69154,7 @@
                       "authors",
                       "source",
                       "sourceUrl",
+                      "triggers",
                       "instructions"
                     ],
                     "type": "object"

@@ -5,7 +5,7 @@
     console/docs/proof-agent-ux/tasks.json (generated 2026-12-16, server trace,
     tokensMeasured: true, gpt-tokenizer r50k_base@4.1.2), mirrored in
     src/cost-data.ts;
-  - catalogue totals: src/facts.ts (381 tools in 52 groups, 7 profiles);
+  - catalogue totals: src/facts.ts (383 tools in 52 groups, 7 profiles);
   - hard-query reference: console/docs/tool-discovery.md and
     console/docs/proof-agent-ux/eval.json (generated 2026-12-17, 48 hard
     queries, tokens = ceil(chars / 4)).
@@ -33,8 +33,8 @@ export const CALCULATOR_EVIDENCE = {
   hardQueries: {
     queries: 48,
     generatedAt: '2026-12-23',
-    schemaOnly: { gateway: 1744, full: 134709 },
-    averageTask: { gateway: 2533, full: 134721 },
+    schemaOnly: { gateway: 1744, full: 135369 },
+    averageTask: { gateway: 2533, full: 135381 },
   },
   measuredAt: '2026-12-23',
   tokenizer: 'gpt-tokenizer r50k_base@4.1.2',

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T19:43:45.748Z",
+  "generatedAt": "2026-12-23T20:39:39.759Z",
   "version": "0.1.72",
   "configVersion": 8,
   "thresholds": {
@@ -44,12 +44,12 @@
         {
           "name": "unique tool names",
           "ok": true,
-          "detail": "381/381 unique"
+          "detail": "383/383 unique"
         },
         {
           "name": "strict input schemas (object + additionalProperties: false)",
           "ok": true,
-          "detail": "381/381"
+          "detail": "383/383"
         },
         {
           "name": "invalid input rejected before side effect",
@@ -74,7 +74,7 @@
         {
           "name": "tools/list discovery through real client",
           "ok": true,
-          "detail": "381 tools"
+          "detail": "383 tools"
         },
         {
           "name": "call sequence (read note then list)",
@@ -175,7 +175,7 @@
     "searchTokensTotal": 7723,
     "searchTokensAvg": 386,
     "searchTokensMax": 460,
-    "maxScenarioMs": 659,
+    "maxScenarioMs": 544,
     "elicitationPassed": 6,
     "thresholdPass": true,
     "failedThresholds": []
@@ -274,7 +274,7 @@
     {
       "metric": "discovery full/gateway token ratio",
       "threshold": ">= 10x",
-      "actual": "53.18x",
+      "actual": "53.44x",
       "ok": true
     },
     {
@@ -505,12 +505,12 @@
     {
       "name": "unique tool names",
       "ok": true,
-      "detail": "381/381 unique"
+      "detail": "383/383 unique"
     },
     {
       "name": "strict input schemas (object + additionalProperties: false)",
       "ok": true,
-      "detail": "381/381"
+      "detail": "383/383"
     },
     {
       "name": "invalid input rejected before side effect",
@@ -532,7 +532,7 @@
     {
       "name": "tools/list discovery through real client",
       "ok": true,
-      "detail": "381 tools"
+      "detail": "383 tools"
     },
     {
       "name": "call sequence (read note then list)",
@@ -578,7 +578,7 @@
       "tokens": 554,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 214,
+      "durationMs": 443,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -611,7 +611,7 @@
       "tokens": 536,
       "searchTokens": 428,
       "tokenLimit": 1500,
-      "durationMs": 102,
+      "durationMs": 246,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -644,7 +644,7 @@
       "tokens": 555,
       "searchTokens": 437,
       "tokenLimit": 1500,
-      "durationMs": 81,
+      "durationMs": 544,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -677,7 +677,7 @@
       "tokens": 515,
       "searchTokens": 460,
       "tokenLimit": 1500,
-      "durationMs": 112,
+      "durationMs": 125,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -710,7 +710,7 @@
       "tokens": 796,
       "searchTokens": 447,
       "tokenLimit": 1500,
-      "durationMs": 147,
+      "durationMs": 151,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -746,7 +746,7 @@
       "tokens": 452,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 101,
+      "durationMs": 111,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -782,7 +782,7 @@
       "tokens": 500,
       "searchTokens": 430,
       "tokenLimit": 1500,
-      "durationMs": 86,
+      "durationMs": 148,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -817,7 +817,7 @@
       "tokens": 508,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 104,
+      "durationMs": 227,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -850,7 +850,7 @@
       "tokens": 355,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 257,
+      "durationMs": 144,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -883,7 +883,7 @@
       "tokens": 381,
       "searchTokens": 381,
       "tokenLimit": 1500,
-      "durationMs": 340,
+      "durationMs": 159,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -916,7 +916,7 @@
       "tokens": 515,
       "searchTokens": 355,
       "tokenLimit": 1800,
-      "durationMs": 306,
+      "durationMs": 224,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -949,7 +949,7 @@
       "tokens": 622,
       "searchTokens": 381,
       "tokenLimit": 1800,
-      "durationMs": 307,
+      "durationMs": 223,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -982,7 +982,7 @@
       "tokens": 351,
       "searchTokens": 351,
       "tokenLimit": 1200,
-      "durationMs": 191,
+      "durationMs": 268,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -1015,7 +1015,7 @@
       "tokens": 351,
       "searchTokens": 351,
       "tokenLimit": 1200,
-      "durationMs": 458,
+      "durationMs": 265,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -1051,7 +1051,7 @@
       "tokens": 491,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 161,
+      "durationMs": 325,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1087,7 +1087,7 @@
       "tokens": 488,
       "searchTokens": 352,
       "tokenLimit": 1500,
-      "durationMs": 224,
+      "durationMs": 475,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1120,7 +1120,7 @@
       "tokens": 465,
       "searchTokens": 405,
       "tokenLimit": 1500,
-      "durationMs": 118,
+      "durationMs": 312,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1153,7 +1153,7 @@
       "tokens": 464,
       "searchTokens": 404,
       "tokenLimit": 1500,
-      "durationMs": 101,
+      "durationMs": 171,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1186,7 +1186,7 @@
       "tokens": 456,
       "searchTokens": 390,
       "tokenLimit": 1500,
-      "durationMs": 616,
+      "durationMs": 149,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1219,7 +1219,7 @@
       "tokens": 446,
       "searchTokens": 380,
       "tokenLimit": 1500,
-      "durationMs": 659,
+      "durationMs": 514,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1239,8 +1239,8 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 381,
-          "catalogTokens": 123860,
+          "tools": 383,
+          "catalogTokens": 124464,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
@@ -1251,8 +1251,8 @@
         },
         {
           "multiplier": 3,
-          "tools": 1143,
-          "catalogTokens": 372762,
+          "tools": 1149,
+          "catalogTokens": 374579,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
@@ -1263,8 +1263,8 @@
         },
         {
           "multiplier": 5,
-          "tools": 1905,
-          "catalogTokens": 621846,
+          "tools": 1915,
+          "catalogTokens": 624877,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
@@ -1287,8 +1287,8 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 381,
-          "catalogTokens": 123860,
+          "tools": 383,
+          "catalogTokens": 124464,
           "top1": 0.85,
           "top3": 0.95,
           "mrr": 0.8917,
@@ -1417,8 +1417,8 @@
         },
         {
           "multiplier": 3,
-          "tools": 1143,
-          "catalogTokens": 372762,
+          "tools": 1149,
+          "catalogTokens": 374579,
           "top1": 0.8667,
           "top3": 0.9333,
           "mrr": 0.9019,
@@ -1534,8 +1534,8 @@
         },
         {
           "multiplier": 5,
-          "tools": 1905,
-          "catalogTokens": 621846,
+          "tools": 1915,
+          "catalogTokens": 624877,
           "top1": 0.8667,
           "top3": 0.9333,
           "mrr": 0.9028,
@@ -2594,7 +2594,7 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 381,
+        "tools": 383,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -2778,7 +2778,7 @@
       },
       {
         "multiplier": 3,
-        "tools": 1143,
+        "tools": 1149,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -2962,7 +2962,7 @@
       },
       {
         "multiplier": 5,
-        "tools": 1905,
+        "tools": 1915,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -3174,12 +3174,12 @@
       "correctToolInvocations": 38,
       "toolQueries": 42,
       "invocationRate": 0.9048,
-      "schemaTokens": 134709,
-      "totalScenarioTokens": 6466609,
-      "avgScenarioTokens": 134721,
-      "maxScenarioTokens": 134735
+      "schemaTokens": 135369,
+      "totalScenarioTokens": 6498289,
+      "avgScenarioTokens": 135381,
+      "maxScenarioTokens": 135395
     },
-    "costRatio": 53.18,
+    "costRatio": 53.44,
     "example": {
       "query": "Check whether anyone has approved my latest changes yet.",
       "searchText": "{\n  \"query\": \"Check whether anyone has approved my latest changes yet.\",\n  \"count\": 8,\n  \"matches\": [\n    {\n      \"name\": \"pr_status\",\n      \"description\": \"Inspect a pull request: state, reviews, conflicts.\",\n      \"whenToUse\": \"Use when: Inspect a pull request: state, reviews, conflicts.\"\n    },\n    {\n      \"name\": \"pr_checks\",\n      \"description\": \"Inspect pull request checks: green or red.\",\n      \"whenToUse\": \"Use when: Inspect pull request checks: green or red.\"\n    },\n    {\n      \"name\": \"pr_prepare\",\n      \"description\": \"Prepare a pull request from the current branch.\",\n      \"whenToUse\": \"Use when: Prepare a pull request from the current branch.\"\n    },\n    {\n      \"name\": \"pr_create\",\n      \"description\": \"Commit, push the branch and open a pull request.\",\n      \"whenToUse\": \"Use when: Commit, push the branch and open a pull request.\"\n    },\n    {\n      \"name\": \"policy_status\",\n      \"description\": \"Inspect active security policies and pending approvals.\",\n      \"whenToUse\": \"Use when: Inspect active security policies and pending approvals.\"\n    },\n    {\n      \"name\": \"pages_status\",\n      \"description\": \"Check Cloudflare Pages credentials and projects.\",\n      \"whenToUse\": \"Use when: Check Cloudflare Pages credentials and projects.\"\n    },\n    {\n      \"name\": \"deploy_status\",\n      \"description\": \"Read the deploy history and the live version.\",\n      \"whenToUse\": \"Use when: Read the deploy history and the live version.\"\n    },\n    {\n      \"name\": \"agent_state_sync_status\",\n      \"description\": \"Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector.\",\n      \"whenToUse\": \"Use when: Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector.\"\n    }\n  ],\n  \"missing\": null,\n  \"nearestCategory\": null\n}",
@@ -3190,9 +3190,9 @@
       "describeTokens": 289
     },
     "gatewayTools": 5,
-    "fullTools": 381,
+    "fullTools": 383,
     "gatewaySchemaTokens": 1744,
-    "fullSchemaTokens": 134709,
+    "fullSchemaTokens": 135369,
     "averageSearchTokens": 404,
     "maxSearchTokens": 555,
     "averageDescribeTokens": 374,
@@ -12652,10 +12652,10 @@
         {
           "metric": "control control9 top-1 (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.983",
-          "actualValue": 0.9833,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": 0.1333,
+          "margin": 0.15,
           "ok": true,
           "nearBoundary": false
         },
@@ -12672,10 +12672,10 @@
         {
           "metric": "control control9 MRR (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.992",
-          "actualValue": 0.9917,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": 0.1417,
+          "margin": 0.15,
           "ok": true,
           "nearBoundary": false
         }
@@ -13482,36 +13482,20 @@
         ],
         "metrics": {
           "total": 60,
-          "top1": 0.9833,
+          "top1": 1,
           "top3": 1,
-          "mrr": 0.9917,
+          "mrr": 1,
           "noToolTotal": 6,
           "noToolCorrect": 6,
           "avgSearchTokens": 200,
           "maxSearchTokens": 277,
-          "misses": [
-            {
-              "id": "c9-58",
-              "lang": "pl",
-              "kind": "support_shorthand",
-              "query": "faq runbook: oznacz zadanie w planie jako zrobione",
-              "rank": 2,
-              "predicted": [
-                "planning_notebook",
-                "task_update",
-                "task_add"
-              ],
-              "expected": [
-                "task_update"
-              ]
-            }
-          ],
+          "misses": [],
           "byKind": {
             "support_shorthand": {
               "total": 35,
-              "top1": 0.9714,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9857
+              "mrr": 1
             },
             "support_shorthand_typo": {
               "total": 19,
@@ -13559,23 +13543,23 @@
             },
             "pl": {
               "total": 10,
-              "top1": 0.9,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.95
+              "mrr": 1
             }
           },
           "byTag": {
             "measurement": {
               "total": 60,
-              "top1": 0.9833,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9917
+              "mrr": 1
             },
             "support_shorthand": {
               "total": 60,
-              "top1": 0.9833,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9917
+              "mrr": 1
             },
             "typo": {
               "total": 19,
@@ -17249,9 +17233,9 @@
         "calls": 21,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 47,
-        "p95Ms": 75,
-        "tokens": 13126,
+        "p50Ms": 58,
+        "p95Ms": 223,
+        "tokens": 13129,
         "averageTokens": 625,
         "throttled": 0
       },
@@ -17260,9 +17244,9 @@
         "calls": 16,
         "errors": 4,
         "errorRate": 0.25,
-        "p50Ms": 17,
-        "p95Ms": 94,
-        "tokens": 2541,
+        "p50Ms": 21,
+        "p95Ms": 145,
+        "tokens": 2537,
         "averageTokens": 159,
         "throttled": 0
       },
@@ -17271,9 +17255,9 @@
         "calls": 6,
         "errors": 3,
         "errorRate": 0.5,
-        "p50Ms": 28,
-        "p95Ms": 546,
-        "tokens": 601,
+        "p50Ms": 14,
+        "p95Ms": 51,
+        "tokens": 600,
         "averageTokens": 100,
         "throttled": 0
       },
@@ -17282,9 +17266,9 @@
         "calls": 5,
         "errors": 1,
         "errorRate": 0.2,
-        "p50Ms": 15,
-        "p95Ms": 72,
-        "tokens": 1067,
+        "p50Ms": 20,
+        "p95Ms": 150,
+        "tokens": 1065,
         "averageTokens": 213,
         "throttled": 0
       },
@@ -17293,8 +17277,8 @@
         "calls": 3,
         "errors": 1,
         "errorRate": 0.333,
-        "p50Ms": 15,
-        "p95Ms": 17,
+        "p50Ms": 12,
+        "p95Ms": 21,
         "tokens": 200,
         "averageTokens": 67,
         "throttled": 0
@@ -17304,10 +17288,10 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 8,
-        "p95Ms": 21,
-        "tokens": 336,
-        "averageTokens": 168,
+        "p50Ms": 29,
+        "p95Ms": 47,
+        "tokens": 334,
+        "averageTokens": 167,
         "throttled": 0
       },
       {
@@ -17315,8 +17299,8 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 14,
-        "p95Ms": 15,
+        "p50Ms": 16,
+        "p95Ms": 72,
         "tokens": 828,
         "averageTokens": 414,
         "throttled": 0
@@ -17326,8 +17310,8 @@
         "calls": 2,
         "errors": 2,
         "errorRate": 1,
-        "p50Ms": 31,
-        "p95Ms": 54,
+        "p50Ms": 94,
+        "p95Ms": 132,
         "tokens": 168,
         "averageTokens": 84,
         "throttled": 0
@@ -17337,36 +17321,14 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 18,
-        "p95Ms": 18,
-        "tokens": 574,
-        "averageTokens": 574,
+        "p50Ms": 187,
+        "p95Ms": 187,
+        "tokens": 575,
+        "averageTokens": 575,
         "throttled": 0
       },
       {
         "tool": "goal_get",
-        "calls": 1,
-        "errors": 0,
-        "errorRate": 0,
-        "p50Ms": 8,
-        "p95Ms": 8,
-        "tokens": 2,
-        "averageTokens": 2,
-        "throttled": 0
-      },
-      {
-        "tool": "handover_read",
-        "calls": 1,
-        "errors": 0,
-        "errorRate": 0,
-        "p50Ms": 18,
-        "p95Ms": 18,
-        "tokens": 2,
-        "averageTokens": 2,
-        "throttled": 0
-      },
-      {
-        "tool": "skill_read",
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
@@ -17377,14 +17339,36 @@
         "throttled": 0
       },
       {
+        "tool": "handover_read",
+        "calls": 1,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 9,
+        "p95Ms": 9,
+        "tokens": 2,
+        "averageTokens": 2,
+        "throttled": 0
+      },
+      {
+        "tool": "skill_read",
+        "calls": 1,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 6,
+        "p95Ms": 6,
+        "tokens": 2,
+        "averageTokens": 2,
+        "throttled": 0
+      },
+      {
         "tool": "task_list",
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 13,
-        "p95Ms": 13,
-        "tokens": 236,
-        "averageTokens": 236,
+        "p50Ms": 14,
+        "p95Ms": 14,
+        "tokens": 237,
+        "averageTokens": 237,
         "throttled": 0
       },
       {
@@ -17392,10 +17376,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 10,
-        "p95Ms": 10,
-        "tokens": 250,
-        "averageTokens": 250,
+        "p50Ms": 132,
+        "p95Ms": 132,
+        "tokens": 252,
+        "averageTokens": 252,
         "throttled": 0
       },
       {
@@ -17403,8 +17387,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 8,
-        "p95Ms": 8,
+        "p50Ms": 6,
+        "p95Ms": 6,
         "tokens": 110,
         "averageTokens": 110,
         "throttled": 0
@@ -17414,8 +17398,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 15,
-        "p95Ms": 15,
+        "p50Ms": 84,
+        "p95Ms": 84,
         "tokens": 317,
         "averageTokens": 317,
         "throttled": 0
