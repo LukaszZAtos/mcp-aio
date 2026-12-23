@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import type { AgentContext } from '../lib/context.js'
 import { analyzeAgentExecutionPatterns, estimateTaskCost } from '../lib/profiler.js'
+import { verifyCallReceipt } from '../lib/call-receipt.js'
 import { recordPolicyChange } from '../lib/policy-audit.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { searchSkillsLocalVector } from '../lib/skill-vectors.js'
@@ -562,6 +563,49 @@ export function registerEvolutionTools(
         await recordPolicyChange(outcomes, context, 'policy_rule_delete', 'failed', { ruleId: args.id, reason: describeError(error) })
         return fail(describeError(error))
       }
+    },
+  )
+
+  server.registerTool(
+    'policy_receipt_verify',
+    {
+      title: 'Verify one policy gate receipt offline',
+      description:
+        'Check a receipt copied out of the outcome ledger (a policy_observe or policy_denied entry): recompute the sha256 of the canonical fields, confirm the canonical text really describes the body it carries, and verify the Ed25519 signature with the key inside the receipt or with the key you pass. Answers separately for the digest and the signature, so an unsigned shadow-mode receipt reads as intact, not as broken. Needs no store, no home and no key from this process.',
+      inputSchema: z.object({
+        receipt: z
+          .record(z.string(), z.unknown())
+          .describe('The receipt object: { body, canonical, digest, signature? } as stored in the ledger evidence.'),
+        publicKeyPem: z
+          .string()
+          .max(4000)
+          .optional()
+          .describe('Verify against this PEM key instead of the one the receipt carries.'),
+      }),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => {
+      const verdict = verifyCallReceipt(args.receipt, args.publicKeyPem)
+      if (verdict.digest === 'malformed') {
+        return fail('The receipt is not a policy receipt: it needs a body object and a canonical string.')
+      }
+      if (verdict.digest === 'mismatch') {
+        return fail(
+          `RECEIPT_DIGEST_MISMATCH — the receipt does not match its own digest (expected ${verdict.expected ?? 'none'}, got ${verdict.actual ?? 'none'}).`,
+        )
+      }
+      return okJson({
+        valid: verdict.valid,
+        digest: verdict.digest,
+        signature: verdict.signature,
+        digestValue: verdict.actual,
+        body: (args.receipt as { body?: unknown }).body ?? null,
+      })
     },
   )
 

@@ -57,7 +57,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     group: 'graph',
     tools: ['graph_link', 'graph_neighbors', 'knowledge_context'],
   },
-  { group: 'governance', tools: ['policy_status', 'policy_simulate', 'policy_upsert', 'policy_delete'] },
+  { group: 'governance', tools: ['policy_status', 'policy_simulate', 'policy_upsert', 'policy_delete', 'policy_receipt_verify'] },
   { group: 'audit', tools: ['audit_bundle', 'audit_verify'] },
   { group: 'feedback', tools: ['submit_feedback'] },
   { group: 'product', tools: ['product_metrics'] },

@@ -193,6 +193,7 @@ import { registerSymbolTools } from './tools/symbols.js'
 import { registerPlanningNotebookTool } from './tools/notebook.js'
 import { PlanningNotebookStore } from './store/planning-notebook.js'
 import { FeedbackStore } from './store/feedback.js'
+import { buildCallReceipt, signCallReceipt } from './lib/call-receipt.js'
 
 /** Homes whose quarantine report already reached the log in this process. */
 const loggedQuarantineHomes = new Set<string>()
@@ -1972,26 +1973,70 @@ function installPolicyGuardAndFilter(
 
       if (options.enforcePolicyGates) {
         const evaluation = await stores.policies.evaluateToolCall(name, rawArgs)
-        if (evaluation.action === 'observe') {
-          // Shadow mode: the call runs, the ledger records that a rule would have stopped it, so
-          // a new rule can be rolled out on real traffic before it starts blocking anyone.
-          await options.outcomes
-            ?.record({
-              source: 'mcp',
-              kind: 'policy_observe',
-              outcome: 'success',
-              sessionId: options.sessionId,
-              agent: options.agent,
-              evidence: {
-                ruleId: evaluation.rule.id,
-                tool: name,
-                riskLevel: evaluation.riskLevel,
-                target: evaluation.target,
-                paramsHash: evaluation.paramsHash,
-                wouldBe: evaluation.rule.action === 'observe' ? 'deny' : evaluation.rule.action,
-              },
-            })
-            .catch(() => undefined)
+        if (evaluation.action !== 'allow') {
+          // One receipt per gate decision: the canonical bytes of the fields the gate saw, their
+          // sha256, and, for the decisions that stop a call, a signature an outsider can check.
+          // Shadow mode stays unsigned on purpose: it fires on healthy traffic, so signing every
+          // observe would spend the key on calls nobody disputes.
+          const receipt = buildCallReceipt({
+            tool: name,
+            action: evaluation.action,
+            ruleId: evaluation.rule.id,
+            riskLevel: evaluation.riskLevel,
+            target: evaluation.target,
+            paramsHash: evaluation.paramsHash,
+            sessionId: options.sessionId,
+            agent: options.agent,
+          })
+          // Shadow records stay unsigned (they fire on healthy traffic); a refusal gets the
+          // signature, because that is the decision someone will dispute later.
+          const signed =
+            evaluation.action === 'observe' ? receipt : await signCallReceipt(receipt, stores.snapshots).catch(() => receipt)
+          if (evaluation.action === 'observe') {
+            // Shadow mode: the call runs, the ledger records that a rule would have stopped it, so
+            // a new rule can be rolled out on real traffic before it starts blocking anyone.
+            await options.outcomes
+              ?.record({
+                source: 'mcp',
+                kind: 'policy_observe',
+                outcome: 'success',
+                sessionId: options.sessionId,
+                agent: options.agent,
+                evidence: {
+                  ruleId: evaluation.rule.id,
+                  tool: name,
+                  riskLevel: evaluation.riskLevel,
+                  target: evaluation.target,
+                  paramsHash: evaluation.paramsHash,
+                  wouldBe: evaluation.rule.action === 'observe' ? 'deny' : evaluation.rule.action,
+                  receiptDigest: signed.digest,
+                  receipt: signed,
+                },
+              })
+              .catch(() => undefined)
+          } else {
+            // A refusal is the decision someone will dispute later, so it lands in the ledger with
+            // its receipt before the caller gets the error back.
+            await options.outcomes
+              ?.record({
+                source: 'mcp',
+                kind: 'policy_denied',
+                outcome: 'failed',
+                sessionId: options.sessionId,
+                agent: options.agent,
+                evidence: {
+                  ruleId: evaluation.rule.id,
+                  tool: name,
+                  riskLevel: evaluation.riskLevel,
+                  target: evaluation.target,
+                  paramsHash: evaluation.paramsHash,
+                  action: evaluation.action,
+                  receiptDigest: signed.digest,
+                  receipt: signed,
+                },
+              })
+              .catch(() => undefined)
+          }
         }
         if (evaluation.action === 'deny') {
           const refusal = fail(`The security policy blocked the call to tool "${name}".`, evaluation.rule.description)

@@ -26876,8 +26876,8 @@
       ]
     },
     "ops": {
-      "count": 228,
-      "hash": "830cb33865ef0d2ea74061597b84115b38e58cd20fbcf440a30a3d1d6f6aa641",
+      "count": 229,
+      "hash": "02fa08fc5b914bee0371845b1c297ba95549dd95d2206878f25a58f19cf60638",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -39192,6 +39192,87 @@
           }
         },
         {
+          "name": "policy_receipt_verify",
+          "title": "Verify one policy gate receipt offline",
+          "description": "Check a receipt copied. When to use: read data; not other tasks (use policy_status). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "publicKeyPem": {
+                "description": "Verify against this PEM key instead of the one the receipt carries. Maximum length: 4000.",
+                "maxLength": 4000,
+                "type": "string"
+              },
+              "receipt": {
+                "additionalProperties": {},
+                "description": "The receipt object: { body, canonical, digest, signature? } as stored in the ledger evidence.",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "receipt"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
           "name": "policy_simulate",
           "title": "Simulate what-if safety policy rules against test tool calls and historical traces",
           "description": "Test hypothetical safety. When to use: read data; not other tasks (use policy_status). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
@@ -43990,8 +44071,8 @@
       ]
     },
     "full": {
-      "count": 383,
-      "hash": "73e00e27473a0eb47d15f69470065a396c40d5305511230132e8d3a43af076e6",
+      "count": 384,
+      "hash": "460cdc58ccaff77cecdf491a9220c90bd5162aa03081f17174cf66103faea12b",
       "tools": [
         {
           "name": "agent_activity",
@@ -63399,6 +63480,87 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "policy_receipt_verify",
+          "title": "Verify one policy gate receipt offline",
+          "description": "Check a receipt copied. When to use: read data; not other tasks (use policy_status). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "publicKeyPem": {
+                "description": "Verify against this PEM key instead of the one the receipt carries. Maximum length: 4000.",
+                "maxLength": 4000,
+                "type": "string"
+              },
+              "receipt": {
+                "additionalProperties": {},
+                "description": "The receipt object: { body, canonical, digest, signature? } as stored in the ledger evidence.",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "receipt"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {

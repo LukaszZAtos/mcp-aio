@@ -7,7 +7,7 @@
 */
 export const FACTS = {
   version: '0.1.72',
-  tools: 383,
+  tools: 384,
   groups: 52,
   suites: 88,
   profiles: 7,
@@ -38,8 +38,8 @@ export const MEASURED = {
     coding: { tools: 40, groups: 8, tokens: 21207 },
     orchestrator: { tools: 58, tokens: 33618 },
     research: { tools: 177, tokens: 87255 },
-    ops: { tools: 228, tokens: 113198 },
-    full: { tools: 383, tokens: 188964 },
+    ops: { tools: 229, tokens: 113723 },
+    full: { tools: 384, tokens: 189489 },
   },
   selection: {
     ref: 'a051114',
