@@ -672,6 +672,11 @@ export function registerEvolutionTools(
               action: z.enum(['allow', 'require_approval', 'deny']),
               description: z.string().min(3).max(400),
               matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
+              argPattern: z
+                .string()
+                .max(400)
+                .optional()
+                .describe('Regular expression tested against the canonical JSON of the call arguments.'),
             }),
           )
           .max(30)

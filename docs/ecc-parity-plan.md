@@ -63,15 +63,27 @@ Sprawdzone w `console/agent-env-mcp-server/src` (to jest kanoniczne drzewo; kata
 - Ryzyko: średnie (migracja indeksu) → łagodzone tym, że indeks jest pochodny, a brak
   kolumn w starej bazie kończy się `disableIndex()` i odczytem z JSON.
 
-### Faza 2 — HOOKS-AS-MIDDLEWARE-1
-- `lib/tool-hooks.ts`: czysty ewaluator reguł (`when: {tool, group, argPattern}`,
-  `action: observe|block`, `reason`), kontrakt JSON jak w ECC, fail-open przy błędzie reguły.
-- Rejestr reguł w `.agent-env/hooks.json` + narzędzia `hook_list`/`hook_upsert`/`hook_delete`
-  (grupa `ops`, `destructiveHint` na delete).
-- Wpięcie w `runtime.ts` obok Policy Gate: `pre` → blokada z uzasadnieniem, `post` →
-  wpis do audytu z pokwitowaniem sha256.
-- Test: blokada działa i nie mutuje, reguła z błędem nie wyłącza narzędzia (fail-open),
-  `post` pisze audyt raz na wywołanie.
+### Faza 2 — HOOKS-ON-ARGS-1 (częściowo zrobione)
+Bramka polityk już istniała (`PolicyStore.evaluateRulesPure`, `matchCondition`, audyt + approvals),
+więc druga bramka dla hooków byłaby regresją. Rozszerzamy istniejącą.
+
+Zrobione (PR `feat/vibe/policy-hooks-arg-pattern`):
+- `argPattern` w `ToolPolicyRule`: reguła testowana na kanonicznym JSON argumentów
+  (`argsSignature`, klucze sortowane rekurencyjnie — kolejność kluczy nie zmienia werdyktu),
+  wzorzec niepasujący przepuszcza do następnej reguły, niepoprawne wyrażenie **nigdy** nie pasuje.
+- Walidacja przy zapisie (`validateArgPattern`: kompilacja, długość ≤ 400, brak pustego wzorca),
+  żeby zepsuta reguła nie leżała w liście jako „uzbrojona”.
+- `policy_simulate` przenosi `argPattern` do reguł hipotetycznych (wcześniej gubił to pole
+  w normalizacji draftu i podglądał inną regułę, niż zostałaby zapisana).
+- Test `console/tests/policy-hooks-arg-pattern.test.ts` (9 sprawdzeń).
+
+Zostało:
+- Autoring reguł przez MCP: `policy_upsert` / `policy_delete` (dziś reguły tylko czyta
+  `policy_status` i symuluje `policy_simulate`). `destructiveHint` na delete, audyt zapisu.
+- Post-observacje: `post` → wpis do audytu z pokwitowaniem sha256 wywołania, żeby „obserwuj”
+  było osobnym trybem od „blokuj”, a nie tylko `allow` z opisu.
+- Fail-open przy błędzie reguły uzupełnić testem (dziś pokryte: niepoprawny `argPattern`
+  = brak dopasowania, nie wyjątek).
 
 ### Faza 3 — EVAL-RECEIPT-1
 - `lib/eval-receipt.ts`: podpisany (Ed25519, istniejący `SnapshotStore`) artefakt
