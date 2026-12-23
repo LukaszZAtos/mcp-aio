@@ -1120,7 +1120,7 @@ async function main(): Promise<void> {
       }
       const pagedNames = pages.flatMap((page) => (page.events as Array<Record<string, any>>).map((type) => type.name as string))
       assert.deepEqual([...pagedNames].sort(), typeNames, 'events/list cursor pages cover each type once')
-      assert.equal(new Set(pagedNames).size, typeNames.length)
+      assert.equal(new Set(pagedNames).size, typeNames.length, 'events/list cursor pages cover every event type')
       await assert.rejects(
         () => customRequest(modernClient!, 'events/list', { cursor: 'not-a-cursor' }),
         'events/list must refuse an invalid cursor',
