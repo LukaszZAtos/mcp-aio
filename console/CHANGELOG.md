@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Read-only Git repository insights and `/api/git/insights` (23 December 2026)
+
+- Add `GitService.insights({ maxCommits })` in `console/agent-env-mcp-server/src/git/service.ts` inheriting all R287/R367 safe Git flags/env (read-only, capped): parses `worktree list --porcelain` (up to 50 worktrees), `stash list` (total count + up to 20 entries), recent tags sorted by creator date (up to 20), top file churn hotspots (up to 15) and top contributors (up to 15) across up to 300 commits. Exposed via authenticated `GET /api/git/insights?commits=100` with zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/git-insights.test.ts`.
+
 ### Secret-safe env-key drift audit and codebase metrics endpoints (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/env-audit.ts` (zero subprocesses, zero deps) comparing environment key names across `.env.example`/`.env.sample`/`.env.template`, `.env`, Compose files and source references (JS/TS/Python/Go/Rust) while discarding all values immediately after `=` so secrets can never leak. Add `console/agent-env-mcp-server/src/lib/project-metrics.ts` computing per-language file/line counts, largest files, `TODO`/`FIXME`/`HACK` marker counts and project signals (`hasGit`, `hasDocker`, `hasCi`, `hasTests`, `hasEnvExample`). Exposed via authenticated `GET /api/code/env-audit?path=.` and `GET /api/code/metrics?path=.` with `resolveWorkspaceTarget` path-jail protection and zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/env-audit-and-metrics.test.ts`.
