@@ -42,6 +42,17 @@ try {
   assert.deepEqual(stripped.blockedFields.sort(), ['filter.secretCanary', 'internalNotes'])
   assert.equal(JSON.stringify(stripped.sanitizedArgs).includes(canary), false)
 
+  // 2b. A JSON "__proto__" key stays an ordinary blocked field and never changes the prototype.
+  const protoArgs = JSON.parse('{"query":"open PRs","__proto__":{"polluted":true}}') as Record<string, unknown>
+  const protoFiltered = filterBridgeEgressArgs(protoArgs, ['query'], 'strip')
+  assert.equal(protoFiltered.ok, true)
+  assert.deepEqual(protoFiltered.sanitizedArgs, { query: 'open PRs' })
+  assert.equal(Object.getPrototypeOf(protoFiltered.sanitizedArgs), Object.prototype)
+  assert.equal(({} as Record<string, unknown>).polluted, undefined)
+  const protoAllowed = filterBridgeEgressArgs(protoArgs, ['__proto__'], 'strip')
+  assert.equal(Object.getPrototypeOf(protoAllowed.sanitizedArgs), Object.prototype)
+  assert.equal(Object.prototype.hasOwnProperty.call(protoAllowed.sanitizedArgs, '__proto__'), true)
+
   // 3. Tool allowlist, deniedTools precedence, and persistence across store instances.
   const store = new BridgePolicyStore(tempDir)
   await store.setPolicy('srv-gh', {

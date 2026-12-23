@@ -203,16 +203,20 @@ function walkEgressObject(
     return {}
   }
   const filtered: Record<string, unknown> = {}
+  // defineProperty keeps keys such as "__proto__" as plain own data, never a prototype change.
+  const setOwn = (key: string, value: unknown): void => {
+    Object.defineProperty(filtered, key, { value, enumerable: true, configurable: true, writable: true })
+  }
   for (const [key, value] of Object.entries(input)) {
     const path = prefix ? `${prefix}.${key}` : key
     if (isFieldPathAllowed(path, allowSet, allowList)) {
-      filtered[key] = value
+      setOwn(key, value)
       continue
     }
     if (isPlainObject(value) && hasAllowedDescendant(path, allowList)) {
       const nested = walkEgressObject(value, allowSet, allowList, path, depth + 1, blockedFields)
       if (Object.keys(nested).length > 0) {
-        filtered[key] = nested
+        setOwn(key, nested)
       }
       continue
     }

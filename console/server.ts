@@ -9830,7 +9830,20 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const outcome = await stores.bridge.callTool(req.params.id!, parsed.data.toolName, decision.sanitizedArgs)
+      // The policy timeout must bound the real call, not only appear in the policy document.
+      const bridgePolicy = await bridgePolicyStore.getPolicy(req.params.id!)
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined
+      const outcome = await Promise.race([
+        stores.bridge.callTool(req.params.id!, parsed.data.toolName, decision.sanitizedArgs),
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(
+            () => reject(new Error(`Bridge call timed out after ${bridgePolicy.timeoutMs} ms.`)),
+            bridgePolicy.timeoutMs,
+          )
+        }),
+      ]).finally(() => {
+        if (timeoutHandle) clearTimeout(timeoutHandle)
+      })
       const durationMs = Date.now() - started
       const extraSecrets = await stores.secrets.rawValues().catch(() => [])
       const post = await stores.contextGuard.processAfterToolCall({
@@ -9897,7 +9910,7 @@ export async function createMcpAioApp(
         error: errMsg.slice(0, 400),
       })
       await stores.traces.waitForPending()
-      sendRedactedJson(res, 400, { error: errMsg })
+      sendRedactedJson(res, /timed out after \d+ ms/.test(errMsg) ? 504 : 400, { error: errMsg })
     }
   })
 

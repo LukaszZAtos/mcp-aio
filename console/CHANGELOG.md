@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fixes after Hermes review: bridge policy timeout and egress prototype safety (23 December 2026)
+
+- `console/server.ts`: a bridge call now stops after the server's policy `timeoutMs` (answered with 504 and counted as a circuit-breaker failure), so the configured timeout bounds the real call instead of only appearing in the policy document.
+- `console/agent-env-mcp-server/src/lib/bridge-policy.ts`: egress filtering writes fields with `Object.defineProperty`, so a JSON key named `__proto__` stays a normal field and cannot change the prototype of the filtered arguments; verified in `console/tests/bridge-policy.test.ts`.
+
 ### Per-bridge trust policy, egress field allowlist & circuit breaker (`/api/mcp-bridge/health`, `.../policy`) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/bridge-policy.ts` (`all-in-one-plan.md` B6, zero deps, locked `bridge-policies.json`): per-bridge tool allowlist (`*` linear wildcard matcher, no arbitrary regex), `deniedTools` precedence, outgoing `allowedEgressFields` filter (`reject` or `strip` modes with dot-path support), sliding-window call budget (`429`), bounded `timeoutMs` config, and circuit breaker (`closed`/`open`/`half_open` fast-failing with `503` + `degraded: true` so dead bridges never stall runs). Wire into `POST /api/mcp-bridge/servers/:id/call` (passing only `sanitizedArgs` upstream) and expose admin-scoped `GET /api/mcp-bridge/health`, `GET/PUT /api/mcp-bridge/servers/:id/policy`, `POST /api/mcp-bridge/servers/:id/policy/evaluate` (dry-run) and `POST /api/mcp-bridge/servers/:id/circuit/reset`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/bridge-policy.test.ts`.
