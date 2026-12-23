@@ -4,7 +4,7 @@ export const newFeaturesDe: NewFeaturesCopy = {
   eyebrow: 'Neu im Server',
   title: 'Suche, Arbeitsbereiche, Hinweise und Freigaben',
   sub: (version, tools, groups) =>
-    `Die Serveränderungen im Dezember bei v${version}: ein optionaler SQLite-FTS5-RAG-Sidecar, OSV.dev-Hinweise in package_verify, zusätzliche Arbeitsbereichswurzeln, approval.expired mit Slack-, Discord-, Telegram- und Teams-Webhook-Formatierung, der vollständige veröffentlichte Skill-Baum in resources/list, ein zweisprachiges Abnahmeset für Clients, eine Arbeitsbereichsprüfung in der Konsole, Websuche und Doku-Suche in web_fetch, schreibgeschützte externe Datenbanken, Bildmetadaten mit optionalem OCR und GitHub/GitLab-Abfragen, Compiler-/Linter-Diagnostik, OpenDocument-/EPUB-/E-Mail-/Kalender-Konvertierung, Recherche-Feeds, einen schreibgeschützten Docker-/Compose-Inspektor und Skill-Import aus öffentlichen Git-Repositorys. Die Oberfläche bleibt bei ${tools} Werkzeugen in ${groups} Gruppen.`,
+    `Die Serveränderungen im Dezember bei v${version}: ein optionaler SQLite-FTS5-RAG-Sidecar, OSV.dev-Hinweise in package_verify, zusätzliche Arbeitsbereichswurzeln, approval.expired mit Slack-, Discord-, Telegram- und Teams-Webhook-Formatierung, der vollständige veröffentlichte Skill-Baum in resources/list, ein zweisprachiges Abnahmeset für Clients, eine Arbeitsbereichsprüfung in der Konsole, Websuche und Doku-Suche in web_fetch, schreibgeschützte externe Datenbanken, Bildmetadaten mit optionalem OCR und GitHub/GitLab-Abfragen, Compiler-/Linter-Diagnostik, OpenDocument-/EPUB-/E-Mail-/Kalender-Konvertierung, Recherche-Feeds, einen schreibgeschützten Docker-/Compose-Inspektor und Skill-Import aus öffentlichen Git-Repositorys, Paket-Registry-Abfragen, Validierung der Workspace-Konfiguration, JSONL-/SVG-Konvertierung, Dienststatus-Prüfungen, einen einheitlichen Workspace-Doktor und gebündelte Playbooks in skill_read. Die Oberfläche bleibt bei ${tools} Werkzeugen in ${groups} Gruppen.`,
   demo: {
     title: 'Wie der FTS5-Sidecar eine Suche eingrenzt',
     queryLabel: 'Abfrage',
@@ -135,6 +135,34 @@ export const newFeaturesDe: NewFeaturesCopy = {
         `skill_browse und skill_import akzeptieren repo: owner/repo, owner/repo@skill, eine GitHub-, GitLab-, Codeberg- oder skills.sh-Seite oder jede öffentliche https-Git-URL, mit optionalen ref und path; skill_import mit all: true installiert alle gefundenen Skills. Ein Import speichert den ganzen Skill-Ordner samt Skripten, Referenzen und Binärdateien und listet Symlinks und versteckte Dateien in skippedFiles. Grenzen sind ${f.maxFiles} Dateien und ${f.maxTotalMiB} MiB pro Skill über ${f.envTotal} sowie ${f.maxSkillKiB} KiB pro SKILL.md über ${f.envSkill}. Ein erneuter Import desselben Inhalts schreibt nichts (unchanged); anderer Inhalt braucht overwrite: true, und lokale Dateien, die das Repository nicht hat, bleiben in extraFiles gelistet. skill_read akzeptiert file und liefert Text oder eine Binär-Data-URL. Git läuft unter dem SSRF-Guard mit ${f.gitTimeout} Timeout, Hooks, Filter, Zugangsdaten und Symlinks aus; nichts wird ausgeführt, private Repositorys werden nicht unterstützt, Poisoning-Befunde kommen als warnings zurück und importierte Skills bleiben Gate-Kandidaten. Kein Werkzeug, keine Gruppe und kein Profil wurde hinzugefügt.`,
       note: (tools) => `${tools}: ein fehlendes Repository, ein unbekannter Ref oder eine URL mit Zugangsdaten liefert einen lesbaren Fehler und speichert nichts.`,
     },
+    pkgAudit: {
+      title: "Paket-Registry-Abfrage und Abhängigkeitsaudit",
+      badge: "pkg:",
+      body: (f) =>
+        `web_fetch akzeptiert pkg:<Ökosystem>/<Name> für ${f.ecosystems}: npm, PyPI, crates.io, den Go-Proxy und Docker Hub und liefert die neueste Version, die Lizenz, sofern die Registry sie angibt, eine Beschreibung bis ${f.descriptionChars} Zeichen, die Homepage und Registry-Extras. Aufrufe nutzen den SSRF-geschützten Fetch mit ${f.maxRegistryMiB} MiB Antwortgrenze und ${f.timeout} Timeout (mindestens ${f.timeoutMin}). Der authentifizierte Endpunkt ${f.endpoint} mit Scope ${f.scope} auditert Runtime-Abhängigkeiten aus dem Workspace-SBOM: ?limit= ist standardmäßig ${f.auditLimitDefault}, begrenzt auf ${f.auditLimitMin}–${f.auditLimitMax}, mit ${f.concurrency} parallelen Abfragen und ${f.lookupTimeout} Timeout pro Abfrage. Jeder Eintrag wird als ${f.statuses} eingestuft; fehlgeschlagene Abfragen bleiben unverified und lassen das Audit nicht scheitern. Kein Werkzeug und kein Schema wurde geändert.`,
+      note: "Das Audit liest nur Runtime-Abhängigkeiten und installiert, aktualisiert oder startet nie ein Paket.",
+    },
+    configValidate: {
+      title: "Konfigurations-, Dockerfile- und Actions-Validierung sowie JSONL- und SVG-Konvertierung",
+      badge: "config-validate",
+      body: (f) =>
+        `Die Konsole validiert die Workspace-Konfiguration ohne Subprozess: JSON-Syntax (Kommentare in tsconfig, jsconfig und .vscode-Dateien erlaubt), Wildcard-Versionen, HTTP-Adressen und Installationsskripte in package.json, ungepinnte Basisimages, entferntes ADD, curl/wget an eine Shell weitergeleitet, fest eingetragene ENV/ARG-Secrets und fehlendes USER in Dockerfiles sowie GitHub-Actions-Workflows mit pull_request_target und Pull-Request-Head-Refs, beweglichen Action-Branches, permissions: write-all und unvertrauenswürdigen github.event-Ausdrücken in run-Schritten. ${f.rules} Regeln prüfen bis ${f.maxFiles} Dateien mit höchstens ${f.maxFileKiB} KiB bis Tiefe ${f.depth}, überspringen ${f.ignoredDirs} Build- und Vendor-Verzeichnisse und stoppen bei ${f.maxFindings} Befunden. GET ${f.endpoint} mit Scope ${f.scope} liefert Zähler, truncated und Befunde; Pfade bleiben im Workspace-Root-Resolver. doc_to_markdown und convertDocument konvertieren auch JSONL/NDJSON (bis ${f.jsonlMaxLines} Datensätze, Tabelle mit bis ${f.jsonlMaxKeys} Schlüsseln) und SVG (Titel, Beschreibung, Größe, viewBox und bis ${f.svgTextMaxNodes} Textknoten). Kein Werkzeug und kein Schema wurde geändert.`,
+      note: "JSONL und SVG sind Konvertierungsziele in doc_to_markdown; die Formatliste von rag_index_workspace bleibt unverändert.",
+    },
+    statusDoctor: {
+      title: "Dienststatus-Prüfungen und ein einheitlicher Workspace-Doktor",
+      badge: "status:",
+      body: (f) =>
+        `web_fetch akzeptiert status:<Dienst> für ${f.aliases} und jede Statuspage-v2-URL (an eine https-URL ohne .json wird /api/v2/summary.json angehängt), mit dem SSRF-geschützten Fetch, ${f.maxBytesMiB} MiB Grenze und ${f.timeout} Timeout (mindestens ${f.timeoutMin}). Es liefert Indikator und Beschreibung der Seite, bis ${f.degradedMax} nicht betriebsbereite Komponenten und bis ${f.incidentMax} aktive Vorfälle über ${f.webIntelEndpoint}. Der authentifizierte Endpunkt ${f.doctorEndpoint} mit Scope ${f.doctorScope} erstellt einen schreibgeschützten Workspace-Bericht: Projektmetriken, SBOM-Zusammenfassung, Env-Key-Drift-Audit, Konfigurationsvalidierung, Diagnose-Toolchains und Compose-Dateianzahl. Die Bewertung beginnt bei ${f.scoreStart} und bleibt in ${f.scoreMin}–${f.scoreMax} mit Note ${f.grades}: Konfigurationsfehler kosten bis ${f.errorPenalty}, Warnungen bis ${f.warningPenalty}, fehlende Env-Vorlagenschlüssel bis ${f.envPenalty}, fehlende Tests oder CI je ${f.missingTestsPenalty}. Er liefert bis ${f.maxRecommendations} Empfehlungen und ${f.topFindings} Top-Befunde, hält Pfade im Workspace-Root-Resolver und startet keinen Subprozess. Kein Werkzeug und kein Schema wurde geändert.`,
+      note: "Die Statusprüfung liest nur öffentliche Statusdaten; der Doktor ist schreibgeschützt und ändert den Workspace nie.",
+    },
+    builtinSkills: {
+      title: "skill_read liest die gebündelten Playbooks",
+      badge: "skill_read",
+      body: (f) =>
+        `skill_read löst jetzt die ${f.count} gebündelten Playbooks (${f.playbooks}) als eingebaute Skills auf. Gib den kurzen Namen ${f.prefix}<id> oder die exakte URI ${f.baseUri}${f.prefix}<id>/${f.files} an; der Datensatz hat Quelle builtin, eine Datei ${f.files}, YAML-Frontmatter und den Playbook-Text. Das Lesen eines gebündelten Playbooks speichert nichts. Ein gespeicherter Skill mit demselben kurzen Namen gewinnt weiterhin; die exakte skill://-URI wählt die gebündelte Kopie. Ein gebündelter Skill hat keinen Ordner auf der Festplatte, daher liefert file dafür einen Fehler, und die Secret-Prüfung läuft vor der Rückgabe des Playbooks. Kein Werkzeug, keine Gruppe und kein Profil wurde hinzugefügt.`,
+      note: "Gebündelte Playbooks bleiben schreibgeschützt; der polnische Leitfaden zur ersten Verbindung ist nur Dokumentation und es wird kein Skill-Datensatz geschrieben.",
+    },
   },
   statsTitle: 'Zahlen aus dem Serverquelltext',
   stats: {
@@ -159,6 +187,12 @@ export const newFeaturesDe: NewFeaturesCopy = {
     intelModes: 'Recherche- und Feed-Modi in web_fetch',
     containerCap: 'Gelesene Host-Container max',
     skillRepoFiles: 'Dateien pro Repository-Skill max',
+    pkgEcosystems: "Paket-Ökosysteme in pkg:",
+    depAuditLimit: "Audit-Limit Standard / Max",
+    configFiles: "Geprüfte Konfigurationsdateien max",
+    configRules: "Regeln für Konfigurations-/CI-Validierung",
+    statusAliases: "Statuspage-Dienst-Aliase",
+    playbooks: "Gebündelte Playbooks in skill_read",
   },
   statsNote: (version) =>
     `Gelesen aus Serverquelltext, Schema und evaluations/v1 bei v${version} durch scripts/new-features-data.mjs. Kein Werkzeug wurde ergänzt und kein Schwellenwert geändert.`,

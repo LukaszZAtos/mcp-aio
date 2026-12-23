@@ -4,7 +4,7 @@ export const newFeaturesPl: NewFeaturesCopy = {
   eyebrow: 'Nowe w serwerze',
   title: 'Szukanie, obszary robocze, ostrze\u017cenia i zatwierdzenia',
   sub: (version, tools, groups) =>
-    `Grudniowe zmiany serwera w v${version}: opcjonalny sidecar SQLite FTS5 dla RAG, ostrze\u017cenia OSV.dev w package_verify, dodatkowe katalogi obszaru roboczego, approval.expired z formatowaniem webhook\u00f3w Slack, Discord, Telegram i Teams, pe\u0142ne drzewo opublikowanych umiej\u0119tno\u015bci w resources/list, dwuj\u0119zyczny zestaw akceptacyjny dla klient\u00f3w, sprawdzenie obszaru roboczego w konsoli, wyszukiwanie w sieci i wyszukiwanie dokumentacji w web_fetch, zewn\u0119trzne bazy tylko do odczytu, metadane obraz\u00f3w z opcjonalnym OCR oraz odczyt GitHub/GitLab, diagnostyka kompilator\u00f3w i linter\u00f3w, konwersja OpenDocument/EPUB/e-mail/kalendarza, kana\u0142y badawcze, inspektor Docker/Compose tylko do odczytu oraz import umiej\u0119tno\u015bci z publicznych repozytori\u00f3w Git. Powierzchnia zostaje bez zmian: ${tools} narz\u0119dzi w ${groups} grupach.`,
+    `Grudniowe zmiany serwera w v${version}: opcjonalny sidecar SQLite FTS5 dla RAG, ostrze\u017cenia OSV.dev w package_verify, dodatkowe katalogi obszaru roboczego, approval.expired z formatowaniem webhook\u00f3w Slack, Discord, Telegram i Teams, pe\u0142ne drzewo opublikowanych umiej\u0119tno\u015bci w resources/list, dwuj\u0119zyczny zestaw akceptacyjny dla klient\u00f3w, sprawdzenie obszaru roboczego w konsoli, wyszukiwanie w sieci i wyszukiwanie dokumentacji w web_fetch, zewn\u0119trzne bazy tylko do odczytu, metadane obraz\u00f3w z opcjonalnym OCR oraz odczyt GitHub/GitLab, diagnostyka kompilator\u00f3w i linter\u00f3w, konwersja OpenDocument/EPUB/e-mail/kalendarza, kana\u0142y badawcze, inspektor Docker/Compose tylko do odczytu oraz import umiej\u0119tno\u015bci z publicznych repozytori\u00f3w Git, wyszukiwanie paczek w rejestrach, walidacj\u0119 konfiguracji obszaru roboczego, konwersj\u0119 JSONL/SVG, sprawdzanie stanu us\u0142ug, wsp\u00f3lnego doktora obszaru roboczego i wbudowane playbooki w skill_read. Powierzchnia zostaje bez zmian: ${tools} narz\u0119dzi w ${groups} grupach.`,
   demo: {
     title: 'Jak sidecar FTS5 zaw\u0119\u017ca wyszukiwanie',
     queryLabel: 'zapytanie',
@@ -135,6 +135,34 @@ export const newFeaturesPl: NewFeaturesCopy = {
         `skill_browse i skill_import przyjmuj\u0105 repo: owner/repo, owner/repo@skill, stron\u0119 GitHub, GitLab, Codeberg lub skills.sh albo dowolny publiczny adres https repozytorium Git, z opcjonalnymi ref i path; skill_import z all: true instaluje wszystkie umiej\u0119tno\u015bci znalezione w repozytorium. Import zapisuje ca\u0142y katalog umiej\u0119tno\u015bci, w tym skrypty, odwo\u0142ania i pliki binarne, a dowi\u0105zania symboliczne i ukryte pliki trafiaj\u0105 do skippedFiles. Limity to ${f.maxFiles} plik\u00f3w i ${f.maxTotalMiB} MiB na umiej\u0119tno\u015b\u0107 przez ${f.envTotal} oraz ${f.maxSkillKiB} KiB na SKILL.md przez ${f.envSkill}. Ponowny import tej samej tre\u015bci nic nie zapisuje (unchanged); inna tre\u015b\u0107 wymaga overwrite: true, a lokalne pliki, kt\u00f3rych repozytorium nie ma, zostaj\u0105 wymienione w extraFiles. skill_read przyjmuje file i zwraca tekst albo adres danych w base64 dla pliku binarnego. Git dzia\u0142a pod ochron\u0105 SSRF z limitem czasu ${f.gitTimeout}, bez hook\u00f3w, filtr\u00f3w, po\u015bwiadcze\u0144 i dowi\u0105za\u0144 symbolicznych; nic nie jest wykonywane, prywatne repozytoria nie s\u0105 obs\u0142ugiwane, wyniki skanera zatru\u0107 wracaj\u0105 jako warnings, a zaimportowane umiej\u0119tno\u015bci zostaj\u0105 kandydatami bramki. Nie dodano narz\u0119dzia, grupy ani profilu.`,
       note: (tools) => `${tools}: brak repozytorium, nieznany ref albo adres z po\u015bwiadczeniami zwraca czytelny b\u0142\u0105d i nic nie zapisuje.`,
     },
+    pkgAudit: {
+      title: "Wyszukiwanie paczek w rejestrach i audyt zale\u017cno\u015bci",
+      badge: "pkg:",
+      body: (f) =>
+        `web_fetch przyjmuje pkg:<ekosystem>/<nazwa> dla ${f.ecosystems}: npm, PyPI, crates.io, proxy Go i Docker Hub i zwraca najnowsz\u0105 wersj\u0119, licencj\u0119, je\u015bli rejestr j\u0105 podaje, opis do ${f.descriptionChars} znak\u00f3w, stron\u0119 g\u0142\u00f3wn\u0105 i dodatkowe dane rejestru. Wywo\u0142ania korzystaj\u0105 z chronionego przed SSRF pobierania z limitem odpowiedzi ${f.maxRegistryMiB} MiB i limitem czasu ${f.timeout} (minimum ${f.timeoutMin}). Uwierzytelniona ko\u0144c\u00f3wka ${f.endpoint} z zakresem ${f.scope} audytuje zale\u017cno\u015bci runtime z SBOM obszaru roboczego: ?limit= ma domy\u015blnie ${f.auditLimitDefault}, jest ograniczane do ${f.auditLimitMin}\u2013${f.auditLimitMax}, z ${f.concurrency} r\u00f3wnoleg\u0142ymi sprawdzeniami i limitem ${f.lookupTimeout} na sprawdzenie. Ka\u017cdy wpis ma status ${f.statuses}; nieudane sprawdzenia zostaj\u0105 jako unverified i nie przerywaj\u0105 audytu. Nie zmieniono \u017cadnego narz\u0119dzia ani schematu.`,
+      note: "Audyt czyta tylko zale\u017cno\u015bci runtime i nigdy nie instaluje, nie aktualizuje ani nie uruchamia paczek.",
+    },
+    configValidate: {
+      title: "Walidacja konfiguracji, Dockerfile i Actions oraz konwersja JSONL i SVG",
+      badge: "config-validate",
+      body: (f) =>
+        `Konsola waliduje konfiguracj\u0119 obszaru roboczego bez subproces\u00f3w: sk\u0142adni\u0119 JSON (komentarze dozwolone w tsconfig, jsconfig i plikach .vscode), wersje z gwiazdk\u0105, adresy HTTP i skrypty instalacyjne w package.json, obraz bazowy bez wersji, zdalny ADD, curl/wget pod\u0142\u0105czone do pow\u0142oki, wpisane na sta\u0142e sekrety w ENV/ARG i brak USER w Dockerfile oraz workflow GitHub Actions z pull_request_target i refami pull request head, ruchomymi ga\u0142\u0119ziami akcji, permissions: write-all i niezaufanymi wyra\u017ceniami github.event w krokach run. ${f.rules} regu\u0142 sprawdza do ${f.maxFiles} plik\u00f3w po ${f.maxFileKiB} KiB na g\u0142\u0119boko\u015bci ${f.depth}, pomija ${f.ignoredDirs} katalog\u00f3w budowania i zale\u017cno\u015bci i zatrzymuje si\u0119 na ${f.maxFindings} wynikach. GET ${f.endpoint} z zakresem ${f.scope} zwraca liczniki, truncated i wyniki; \u015bcie\u017cki zostaj\u0105 w resolverze korzeni obszaru roboczego. doc_to_markdown i convertDocument konwertuj\u0105 te\u017c JSONL/NDJSON (do ${f.jsonlMaxLines} rekord\u00f3w, tabela do ${f.jsonlMaxKeys} kluczy) oraz SVG (tytu\u0142, opis, rozmiar, viewBox i do ${f.svgTextMaxNodes} w\u0119z\u0142\u00f3w tekstu). Nie zmieniono \u017cadnego narz\u0119dzia ani schematu.`,
+      note: "JSONL i SVG s\u0105 obs\u0142ugiwane w konwersji doc_to_markdown; lista format\u00f3w rag_index_workspace si\u0119 nie zmieni\u0142a.",
+    },
+    statusDoctor: {
+      title: "Sprawdzanie stanu us\u0142ug i wsp\u00f3lny doktor obszaru roboczego",
+      badge: "status:",
+      body: (f) =>
+        `web_fetch przyjmuje status:<us\u0142uga> dla ${f.aliases} oraz dowolny adres Statuspage v2 (do adresu https bez .json dopisuje /api/v2/summary.json), korzystaj\u0105c z chronionego przed SSRF pobierania z limitem ${f.maxBytesMiB} MiB i limitem czasu ${f.timeout} (minimum ${f.timeoutMin}). Zwraca wska\u017anik i opis strony, do ${f.degradedMax} sk\u0142adnik\u00f3w innych ni\u017c operational i do ${f.incidentMax} aktywnych incydent\u00f3w przez ${f.webIntelEndpoint}. Uwierzytelniona ko\u0144c\u00f3wka ${f.doctorEndpoint} z zakresem ${f.doctorScope} tworzy jeden raport tylko do czytania: metryki projektu, podsumowanie SBOM, audyt kluczy \u015brodowiska, walidacj\u0119 konfiguracji, \u0142a\u0144cuchy narz\u0119dzi diagnostycznych i liczb\u0119 plik\u00f3w Compose. Wynik zaczyna od ${f.scoreStart} i mie\u015bci si\u0119 w ${f.scoreMin}\u2013${f.scoreMax} z ocen\u0105 ${f.grades}: b\u0142\u0119dy konfiguracji kosztuj\u0105 do ${f.errorPenalty}, ostrze\u017cenia do ${f.warningPenalty}, brakuj\u0105ce klucze szablonu \u015brodowiska do ${f.envPenalty}, a brak test\u00f3w lub CI po ${f.missingTestsPenalty}. Zwraca do ${f.maxRecommendations} rekomendacji i ${f.topFindings} najwa\u017cniejszych wynik\u00f3w, trzyma \u015bcie\u017cki w resolverze korzeni obszaru roboczego i nie uruchamia subproces\u00f3w. Nie zmieniono \u017cadnego narz\u0119dzia ani schematu.`,
+      note: "Sprawdzenie stanu czyta tylko publiczne dane statusu; doktor dzia\u0142a tylko do czytania i nie zmienia obszaru roboczego.",
+    },
+    builtinSkills: {
+      title: "skill_read czyta wbudowane playbooki",
+      badge: "skill_read",
+      body: (f) =>
+        `skill_read rozwi\u0105zuje teraz ${f.count} wbudowanych playbook\u00f3w (${f.playbooks}) jako wbudowane umiej\u0119tno\u015bci. Podaj kr\u00f3tk\u0105 nazw\u0119 ${f.prefix}<id> albo dok\u0142adny URI ${f.baseUri}${f.prefix}<id>/${f.files}; rekord ma \u017ar\u00f3d\u0142o builtin, jeden plik ${f.files}, frontmatter YAML i tre\u015b\u0107 playbooka. Odczyt wbudowanego playbooka niczego nie zapisuje. Zapisana umiej\u0119tno\u015b\u0107 o tej samej kr\u00f3tkiej nazwie nadal wygrywa; dok\u0142adny URI skill:// wybiera kopi\u0119 wbudowan\u0105. Wbudowana umiej\u0119tno\u015b\u0107 nie ma katalogu na dysku, wi\u0119c argument file zwraca dla niej b\u0142\u0105d, a sprawdzenie sekret\u00f3w dzia\u0142a przed zwr\u00f3ceniem playbooka. Nie dodano narz\u0119dzia, grupy ani profilu.`,
+      note: "Wbudowane playbooki s\u0105 tylko do czytania; polski poradnik pierwszego po\u0142\u0105czenia jest dokumentacj\u0105 i nie zapisuje rekordu umiej\u0119tno\u015bci.",
+    },
   },
   statsTitle: 'Liczby z kodu serwera',
   stats: {
@@ -159,6 +187,12 @@ export const newFeaturesPl: NewFeaturesCopy = {
     intelModes: 'Tryby kana\u0142\u00f3w badawczych w web_fetch',
     containerCap: 'Maks. liczba kontener\u00f3w hosta',
     skillRepoFiles: 'Maks. plik\u00f3w na umiej\u0119tno\u015b\u0107 z repozytorium',
+    pkgEcosystems: "Ekosystemy paczek w pkg:",
+    depAuditLimit: "Limit audytu zale\u017cno\u015bci: typowo / maks.",
+    configFiles: "Sprawdzane pliki konfiguracji maks.",
+    configRules: "Regu\u0142y walidacji konfiguracji i CI",
+    statusAliases: "Aliasy us\u0142ug Statuspage",
+    playbooks: "Wbudowane playbooki w skill_read",
   },
   statsNote: (version) =>
     `Odczytane z kodu serwera, schematu i evaluations/v1 w v${version} przez scripts/new-features-data.mjs. Nie dodano narz\u0119dzia ani nie zmieniono progu.`,

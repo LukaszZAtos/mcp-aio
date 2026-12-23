@@ -4,7 +4,7 @@ export const newFeaturesUk: NewFeaturesCopy = {
   eyebrow: 'Нове в сервері',
   title: 'Пошук, робочі області, попередження та погодження',
   sub: (version, tools, groups) =>
-    `Грудневі зміни сервера у v${version}: необов’язковий SQLite FTS5 sidecar для RAG, попередження OSV.dev у package_verify, додаткові корені робочої області, approval.expired із форматом вебхуків Slack, Discord, Telegram і Teams, повне опубліковане дерево skills у resources/list, двомовний набір приймання для клієнтів, перевірка робочої області в консолі, вебпошук і пошук документації у web_fetch, зовнішні бази лише для читання, метадані зображень з необов’язковим OCR і запити GitHub/GitLab, діагностику компіляторів і лінтерів, конвертацію OpenDocument/EPUB/пошти/календаря, дослідницькі канали, інспектор Docker/Compose лише для читання та імпорт skills із публічних Git-репозиторіїв. Поверхня залишається ${tools} інструментів у ${groups} групах.`,
+    `Грудневі зміни сервера у v${version}: необов’язковий SQLite FTS5 sidecar для RAG, попередження OSV.dev у package_verify, додаткові корені робочої області, approval.expired із форматом вебхуків Slack, Discord, Telegram і Teams, повне опубліковане дерево skills у resources/list, двомовний набір приймання для клієнтів, перевірка робочої області в консолі, вебпошук і пошук документації у web_fetch, зовнішні бази лише для читання, метадані зображень з необов’язковим OCR і запити GitHub/GitLab, діагностику компіляторів і лінтерів, конвертацію OpenDocument/EPUB/пошти/календаря, дослідницькі канали, інспектор Docker/Compose лише для читання та імпорт skills із публічних Git-репозиторіїв, пошук пакетів у реєстрах, валідацію конфігурації робочої області, конвертацію JSONL/SVG, перевірку стану сервісів, спільного доктора робочої області та вбудовані playbooks у skill_read. Поверхня залишається ${tools} інструментів у ${groups} групах.`,
   demo: {
     title: 'Як FTS5 sidecar звужує пошук',
     queryLabel: 'запит',
@@ -135,6 +135,34 @@ export const newFeaturesUk: NewFeaturesCopy = {
         `skill_browse і skill_import приймають repo: owner/repo, owner/repo@skill, сторінку GitHub, GitLab, Codeberg або skills.sh чи будь-який публічний https Git URL, з необов’язковими ref і path; skill_import із all: true встановлює всі знайдені skills. Імпорт зберігає всю теку skill, включно зі скриптами, посиланнями й бінарними файлами, а символьні посилання та приховані файли потрапляють у skippedFiles. Межі — ${f.maxFiles} файлів і ${f.maxTotalMiB} MiB на skill через ${f.envTotal}, а також ${f.maxSkillKiB} KiB на SKILL.md через ${f.envSkill}. Повторний імпорт того самого вмісту нічого не записує (unchanged); інший вміст потребує overwrite: true, а локальні файли, яких немає в репозиторії, лишаються в extraFiles. skill_read приймає file і повертає текст або бінарний data URL. Git працює під захистом SSRF із таймаутом ${f.gitTimeout}, без хуків, фільтрів, облікових даних і символьних посилань; нічого не виконується, приватні репозиторії не підтримуються, знахідки сканера отруєння повертаються як warnings, а імпортовані skills лишаються кандидатами брами. Жодного інструмента, групи чи профілю не додано.`,
       note: (tools) => `${tools}: відсутній репозиторій, невідомий ref або URL із обліковими даними повертає зрозумілу помилку й нічого не записує.`,
     },
+    pkgAudit: {
+      title: "Пошук пакетів у реєстрах і аудит залежностей",
+      badge: "pkg:",
+      body: (f) =>
+        `web_fetch приймає pkg:<екосистема>/<назва> для ${f.ecosystems}: npm, PyPI, crates.io, проксі Go і Docker Hub, і повертає останню версію, ліцензію, якщо реєстр її надає, опис до ${f.descriptionChars} символів, головну сторінку й додаткові дані реєстру. Виклики використовують захищене від SSRF завантаження з лімітом відповіді ${f.maxRegistryMiB} MiB і таймаутом ${f.timeout} (мінімум ${f.timeoutMin}). Автентифікована точка ${f.endpoint} з областю ${f.scope} аудитує залежності runtime із SBOM робочої області: ?limit= типово ${f.auditLimitDefault}, обмежений ${f.auditLimitMin}–${f.auditLimitMax}, із ${f.concurrency} паралельними перевірками й таймаутом ${f.lookupTimeout} на перевірку. Кожен запис має статус ${f.statuses}; невдалі перевірки лишаються unverified і не зривають аудит. Жоден інструмент і жодна схема не змінилися.`,
+      note: "Аудит читає лише залежності runtime і ніколи не встановлює, не оновлює й не запускає пакети.",
+    },
+    configValidate: {
+      title: "Валідація конфігурації, Dockerfile і Actions, а також конвертація JSONL і SVG",
+      badge: "config-validate",
+      body: (f) =>
+        `Консоль валідує конфігурацію робочої області без дочірніх процесів: синтаксис JSON (коментарі дозволені в tsconfig, jsconfig і файлах .vscode), версії з зірочкою, HTTP-адреси та скрипти встановлення в package.json, базові образи без версії, віддалений ADD, curl/wget у конвеєрі до оболонки, вписані в ENV/ARG секрети й відсутній USER у Dockerfile, а також workflow GitHub Actions із pull_request_target і ref pull request head, рухомими гілками дій, permissions: write-all і ненадійними виразами github.event у кроках run. ${f.rules} правил перевіряють до ${f.maxFiles} файлів до ${f.maxFileKiB} KiB на глибині ${f.depth}, пропускають ${f.ignoredDirs} каталогів збірки й залежностей і зупиняються на ${f.maxFindings} знахідках. GET ${f.endpoint} з областю ${f.scope} повертає лічильники, truncated і знахідки; шляхи лишаються в резолвері коренів робочої області. doc_to_markdown і convertDocument також конвертують JSONL/NDJSON (до ${f.jsonlMaxLines} записів, таблиця до ${f.jsonlMaxKeys} ключів) і SVG (заголовок, опис, розмір, viewBox і до ${f.svgTextMaxNodes} текстових вузлів). Жоден інструмент і жодна схема не змінилися.`,
+      note: "JSONL і SVG обробляються в конвертації doc_to_markdown; список форматів rag_index_workspace не змінився.",
+    },
+    statusDoctor: {
+      title: "Перевірка стану сервісів і спільний доктор робочої області",
+      badge: "status:",
+      body: (f) =>
+        `web_fetch приймає status:<сервіс> для ${f.aliases} і будь-яку адресу Statuspage v2 (до https-адреси без .json додається /api/v2/summary.json), використовуючи захищене від SSRF завантаження з лімітом ${f.maxBytesMiB} MiB і таймаутом ${f.timeout} (мінімум ${f.timeoutMin}). Він повертає індикатор і опис сторінки, до ${f.degradedMax} компонентів не в стані operational і до ${f.incidentMax} активних інцидентів через ${f.webIntelEndpoint}. Автентифікована точка ${f.doctorEndpoint} з областю ${f.doctorScope} створює один звіт лише для читання: метрики проєкту, підсумок SBOM, аудит ключів середовища, валідацію конфігурації, ланцюжки діагностичних інструментів і кількість файлів Compose. Оцінка починається з ${f.scoreStart} і лишається в ${f.scoreMin}–${f.scoreMax} із оцінкою ${f.grades}: помилки конфігурації коштують до ${f.errorPenalty}, попередження до ${f.warningPenalty}, відсутні ключі шаблону середовища до ${f.envPenalty}, а відсутність тестів або CI по ${f.missingTestsPenalty}. Він повертає до ${f.maxRecommendations} рекомендацій і ${f.topFindings} головних знахідок, тримає шляхи в резолвері коренів робочої області й не запускає дочірніх процесів. Жоден інструмент і жодна схема не змінилися.`,
+      note: "Перевірка стану читає лише публічні дані статусу; доктор працює лише для читання й ніколи не змінює робочу область.",
+    },
+    builtinSkills: {
+      title: "skill_read читає вбудовані playbooks",
+      badge: "skill_read",
+      body: (f) =>
+        `skill_read тепер розпізнає ${f.count} вбудованих playbooks (${f.playbooks}) як вбудовані skills. Передайте коротку назву ${f.prefix}<id> або точний URI ${f.baseUri}${f.prefix}<id>/${f.files}; запис має джерело builtin, один файл ${f.files}, YAML frontmatter і текст playbook. Читання вбудованого playbook нічого не записує. Збережена skill із тією самою короткою назвою все одно має пріоритет; точний URI skill:// вибирає вбудовану копію. Вбудована skill не має теки на диску, тож file повертає для неї помилку, а перевірка секретів виконується перед поверненням playbook. Жодного інструмента, групи чи профілю не додано.`,
+      note: "Вбудовані playbooks лишаються лише для читання; польський посібник першого підключення є документацією і не записує жодного запису skill.",
+    },
   },
   statsTitle: 'Числа із коду сервера',
   stats: {
@@ -159,6 +187,12 @@ export const newFeaturesUk: NewFeaturesCopy = {
     intelModes: 'Режими каналів і досліджень у web_fetch',
     containerCap: 'Макс. контейнерів хоста для читання',
     skillRepoFiles: 'Макс. файлів на skill із репозиторію',
+    pkgEcosystems: "Екосистеми пакетів у pkg:",
+    depAuditLimit: "Ліміт аудиту залежностей: типово / макс.",
+    configFiles: "Перевірені файли конфігурації, макс.",
+    configRules: "Правила валідації конфігурації та CI",
+    statusAliases: "Псевдоніми сервісів Statuspage",
+    playbooks: "Вбудовані playbooks у skill_read",
   },
   statsNote: (version) =>
     `Прочитано з коду сервера, схеми та evaluations/v1 у v${version} скриптом scripts/new-features-data.mjs. Жодного інструмента не додано і жодного порогу не змінено.`,

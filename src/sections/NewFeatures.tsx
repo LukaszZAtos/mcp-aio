@@ -32,6 +32,12 @@ const SOURCES = [
   'console/agent-env-mcp-server/src/lib/research-feeds.ts',
   'console/agent-env-mcp-server/src/lib/container-inspect.ts',
   'console/agent-env-mcp-server/src/sources/repo.ts',
+  'console/agent-env-mcp-server/src/lib/dep-audit.ts',
+  'console/agent-env-mcp-server/src/lib/config-validate.ts',
+  'console/agent-env-mcp-server/src/lib/status-check.ts',
+  'console/agent-env-mcp-server/src/lib/workspace-doctor.ts',
+  'console/agent-env-mcp-server/src/lib/playbooks.ts',
+  'console/agent-env-mcp-server/src/tools/skills.ts',
 ]
 
 /*
@@ -43,7 +49,10 @@ const SOURCES = [
   docs lookup in web_fetch, read-only external databases, image metadata with
   optional OCR, GitHub/GitLab forge lookups, compiler/linter diagnostics,
   OpenDocument/EPUB/EML/ICS conversion, research feeds, a read-only
-  Docker/Compose inspector and skill import from public git repositories.
+  Docker/Compose inspector, skill import from public git repositories,
+  package registry lookup and dependency audit, config/CI validation with
+  JSONL and SVG conversion, service status checks with a workspace doctor,
+  and bundled playbooks in skill_read.
   The small demo is CSS only and stops under prefers-reduced-motion.
 */
 export function NewFeatures() {
@@ -51,7 +60,7 @@ export function NewFeatures() {
   const { lang } = useI18n()
   if (!lazy) return <section id="new-features" className="scroll-mt-24 band-page rhythm-tall" aria-busy="true" />
   const c = lazy.newFeatures
-  const { rag, osv, roots, events, skills, evals, console: consoleCheck, web, db, ocr, forge, diagnostics, docs, intel, containers, skillRepo, claims } = DATA
+  const { rag, osv, roots, events, skills, evals, console: consoleCheck, web, db, ocr, forge, diagnostics, docs, intel, containers, skillRepo, pkgAudit, configValidate, statusDoctor, builtinSkills, claims } = DATA
   const fmt = (value: number, digits = 0) => formatNumber(value, lang, digits)
 
   const stats = [
@@ -180,6 +189,42 @@ export function NewFeatures() {
       raw: String(skillRepo.repoMaxFiles),
       value: fmt(skillRepo.repoMaxFiles),
       label: c.stats.skillRepoFiles,
+    },
+    {
+      key: 'pkgEcosystems',
+      raw: String(pkgAudit.ecosystemCount),
+      value: fmt(pkgAudit.ecosystemCount),
+      label: c.stats.pkgEcosystems,
+    },
+    {
+      key: 'depAuditLimit',
+      raw: `${pkgAudit.auditLimitDefault}/${pkgAudit.auditLimitMax}`,
+      value: `${fmt(pkgAudit.auditLimitDefault)} / ${fmt(pkgAudit.auditLimitMax)}`,
+      label: c.stats.depAuditLimit,
+    },
+    {
+      key: 'configFiles',
+      raw: String(configValidate.maxFiles),
+      value: fmt(configValidate.maxFiles),
+      label: c.stats.configFiles,
+    },
+    {
+      key: 'configRules',
+      raw: String(configValidate.ruleCount),
+      value: fmt(configValidate.ruleCount),
+      label: c.stats.configRules,
+    },
+    {
+      key: 'statusAliases',
+      raw: String(statusDoctor.status.aliasCount),
+      value: fmt(statusDoctor.status.aliasCount),
+      label: c.stats.statusAliases,
+    },
+    {
+      key: 'playbooks',
+      raw: String(builtinSkills.count),
+      value: fmt(builtinSkills.count),
+      label: c.stats.playbooks,
     },
   ]
 
@@ -357,7 +402,7 @@ export function NewFeatures() {
             {fmt(web.docs.maxBytesMiB)} MiB · {fmt(web.docs.maxChars.default)} chars
           </li>
           <li className={CHIP}>
-            registry {fmt(web.registry.limit.default)}–{fmt(web.registry.limit.max)}
+            registry {fmt(web.registry.limit.default)}–{fmt(web.registry.limit.max ?? 0)}
           </li>
           {web.consoleEndpoints.map((endpoint) => (
             <li key={endpoint} className={CHIP}>
@@ -451,7 +496,7 @@ export function NewFeatures() {
             {fmt(ocr.timeoutMs)} ms · {fmt(ocr.maxBufferMiB)} MiB
           </li>
           <li className={CHIP}>
-            maxChars {fmt(ocr.maxChars.min)}–{fmt(ocr.maxChars.max)}
+            maxChars {fmt(ocr.maxChars.min)}–{fmt(ocr.maxChars.max ?? 0)}
           </li>
         </ul>
       ),
@@ -682,6 +727,155 @@ export function NewFeatures() {
           <li className={CHIP}>extraFiles</li>
           <li className={CHIP}>skippedFiles</li>
           <li className={CHIP}>unchanged</li>
+        </ul>
+      ),
+    },
+    {
+      key: 'pkgAudit',
+      title: c.cards.pkgAudit.title,
+      badge: c.cards.pkgAudit.badge,
+      body: c.cards.pkgAudit.body({
+        ecosystems: pkgAudit.ecosystems.join(', '),
+        maxRegistryMiB: fmt(pkgAudit.maxRegistryMiB),
+        timeout: `${fmt(pkgAudit.timeoutMs / 1000)} s`,
+        timeoutMin: `${fmt(pkgAudit.timeoutMinMs)} ms`,
+        descriptionChars: fmt(pkgAudit.descriptionChars),
+        auditLimitDefault: fmt(pkgAudit.auditLimitDefault),
+        auditLimitMin: fmt(pkgAudit.auditLimitMin),
+        auditLimitMax: fmt(pkgAudit.auditLimitMax),
+        concurrency: fmt(pkgAudit.auditConcurrency),
+        lookupTimeout: `${fmt(pkgAudit.auditLookupTimeoutMs / 1000)} s`,
+        statuses: pkgAudit.statuses.join(', '),
+        endpoint: pkgAudit.endpoint,
+        scope: pkgAudit.scope,
+        webIntelEndpoint: pkgAudit.webIntelEndpoint,
+      }),
+      note: c.cards.pkgAudit.note,
+      extra: (
+        <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5" data-new-feature-pkg-facts>
+          <li className={CHIP}>{pkgAudit.scheme}</li>
+          {pkgAudit.ecosystems.map((ecosystem) => (
+            <li key={ecosystem} className={CHIP}>
+              {ecosystem}
+            </li>
+          ))}
+          <li className={CHIP}>{pkgAudit.endpoint}</li>
+          <li className={CHIP}>{pkgAudit.scope}</li>
+          <li className={CHIP}>{pkgAudit.webIntelEndpoint}</li>
+          <li className={CHIP}>
+            {fmt(pkgAudit.auditLimitDefault)} / {fmt(pkgAudit.auditLimitMax)} · {fmt(pkgAudit.auditConcurrency)} workers
+          </li>
+          <li className={CHIP}>
+            {fmt(pkgAudit.maxRegistryMiB)} MiB · {fmt(pkgAudit.timeoutMs / 1000)} s
+          </li>
+        </ul>
+      ),
+    },
+    {
+      key: 'configValidate',
+      title: c.cards.configValidate.title,
+      badge: c.cards.configValidate.badge,
+      body: c.cards.configValidate.body({
+        rules: fmt(configValidate.ruleCount),
+        maxFiles: fmt(configValidate.maxFiles),
+        maxFileKiB: fmt(configValidate.maxFileKiB),
+        maxFindings: fmt(configValidate.maxFindings),
+        depth: fmt(configValidate.walkDepth),
+        ignoredDirs: fmt(configValidate.ignoredDirs),
+        jsonlMaxLines: fmt(configValidate.jsonlMaxLines),
+        jsonlMaxKeys: fmt(configValidate.jsonlMaxKeys),
+        svgTextMaxNodes: fmt(configValidate.svgTextMaxNodes),
+        endpoint: configValidate.endpoint,
+        scope: configValidate.scope,
+      }),
+      note: c.cards.configValidate.note,
+      extra: (
+        <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5" data-new-feature-config-facts>
+          <li className={CHIP}>{fmt(configValidate.ruleCount)} rules</li>
+          <li className={CHIP}>
+            {fmt(configValidate.maxFiles)} files · {fmt(configValidate.maxFileKiB)} KiB · {fmt(configValidate.maxFindings)} findings
+          </li>
+          <li className={CHIP}>JSON</li>
+          <li className={CHIP}>JSONC</li>
+          <li className={CHIP}>JSONL / NDJSON</li>
+          <li className={CHIP}>SVG</li>
+          <li className={CHIP}>{configValidate.endpoint}</li>
+          <li className={CHIP}>{configValidate.scope}</li>
+        </ul>
+      ),
+    },
+    {
+      key: 'statusDoctor',
+      title: c.cards.statusDoctor.title,
+      badge: c.cards.statusDoctor.badge,
+      body: c.cards.statusDoctor.body({
+        aliases: statusDoctor.status.aliases.join(', '),
+        maxBytesMiB: fmt(statusDoctor.status.maxBytesMiB),
+        timeout: `${fmt(statusDoctor.status.timeoutMs / 1000)} s`,
+        timeoutMin: `${fmt(statusDoctor.status.timeoutMinMs)} ms`,
+        degradedMax: fmt(statusDoctor.status.degradedMax),
+        incidentMax: fmt(statusDoctor.status.incidentMax),
+        webIntelEndpoint: statusDoctor.status.webIntelEndpoint,
+        doctorEndpoint: statusDoctor.doctor.endpoint,
+        doctorScope: statusDoctor.doctor.scope,
+        scoreStart: fmt(statusDoctor.doctor.scoreStart),
+        scoreMin: fmt(statusDoctor.doctor.scoreMin),
+        scoreMax: fmt(statusDoctor.doctor.scoreMax),
+        grades: statusDoctor.doctor.grades.map((g) => `${g.grade} ≥ ${fmt(g.min)}`).join(', ') + ', F < 40',
+        errorPenalty: `${fmt(statusDoctor.doctor.penaltyRules[0].max ?? 0)} (${fmt(statusDoctor.doctor.penaltyRules[0].per ?? 0)} per error)`,
+        warningPenalty: `${fmt(statusDoctor.doctor.penaltyRules[1].max ?? 0)} (${fmt(statusDoctor.doctor.penaltyRules[1].per ?? 0)} per warning)`,
+        envPenalty: `${fmt(statusDoctor.doctor.penaltyRules[2].max ?? 0)} (${fmt(statusDoctor.doctor.penaltyRules[2].per ?? 0)} per key)`,
+        missingTestsPenalty: fmt(statusDoctor.doctor.penaltyRules[3].per ?? 0),
+        maxRecommendations: fmt(statusDoctor.doctor.maxRecommendations),
+        topFindings: fmt(statusDoctor.doctor.topFindings),
+      }),
+      note: c.cards.statusDoctor.note,
+      extra: (
+        <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5" data-new-feature-status-doctor-facts>
+          <li className={CHIP}>{statusDoctor.status.scheme}</li>
+          <li className={CHIP}>{fmt(statusDoctor.status.aliasCount)} aliases</li>
+          <li className={CHIP}>
+            {fmt(statusDoctor.status.maxBytesMiB)} MiB · {fmt(statusDoctor.status.timeoutMs / 1000)} s
+          </li>
+          <li className={CHIP}>
+            {fmt(statusDoctor.status.degradedMax)} components · {fmt(statusDoctor.status.incidentMax)} incidents
+          </li>
+          <li className={CHIP}>{statusDoctor.status.webIntelEndpoint}</li>
+          <li className={CHIP}>{statusDoctor.doctor.endpoint}</li>
+          <li className={CHIP}>{statusDoctor.doctor.scope}</li>
+          <li className={CHIP}>
+            {fmt(statusDoctor.doctor.scoreMin)}–{fmt(statusDoctor.doctor.scoreMax)} · A–F
+          </li>
+        </ul>
+      ),
+    },
+    {
+      key: 'builtinSkills',
+      title: c.cards.builtinSkills.title,
+      badge: c.cards.builtinSkills.badge,
+      body: c.cards.builtinSkills.body({
+        tool: builtinSkills.tool,
+        playbooks: builtinSkills.playbooks.join(', '),
+        count: fmt(builtinSkills.count),
+        prefix: builtinSkills.prefix,
+        baseUri: builtinSkills.baseUri,
+        files: builtinSkills.files.join(', '),
+      }),
+      note: c.cards.builtinSkills.note,
+      extra: (
+        <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5" data-new-feature-builtin-skills-facts>
+          {builtinSkills.playbooks.map((playbook) => (
+            <li key={playbook} className={CHIP}>
+              {builtinSkills.prefix}
+              {playbook}
+            </li>
+          ))}
+          <li className={CHIP}>
+            {builtinSkills.baseUri}
+            {builtinSkills.prefix}
+            &lt;id&gt;/{builtinSkills.files.join(', ')}
+          </li>
+          <li className={CHIP}>source: {builtinSkills.source}</li>
         </ul>
       ),
     },

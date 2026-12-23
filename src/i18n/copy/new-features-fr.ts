@@ -4,7 +4,7 @@ export const newFeaturesFr: NewFeaturesCopy = {
   eyebrow: 'Nouveau dans le serveur',
   title: 'Recherche, espaces de travail, avis et approbations',
   sub: (version, tools, groups) =>
-    `Les changements serveur de décembre en v${version} : un sidecar SQLite FTS5 optionnel pour RAG, les avis OSV.dev dans package_verify, des racines de workspace supplémentaires, approval.expired avec le formatage de webhooks Slack, Discord, Telegram et Teams, l’arbre complet des skills publiées dans resources/list, un ensemble d’acceptation bilingue pour les clients, une vérification du workspace dans la console, la recherche web et de documentation dans web_fetch, des bases externes en lecture seule, les métadonnées d’image avec OCR optionnel et les requêtes GitHub/GitLab, le diagnostic de compilateurs et linters, la conversion OpenDocument/EPUB/e-mail/calendrier, les flux de recherche, un inspecteur Docker/Compose en lecture seule et l’import de skills depuis des dépôts Git publics. La surface reste à ${tools} outils dans ${groups} groupes.`,
+    `Les changements serveur de décembre en v${version} : un sidecar SQLite FTS5 optionnel pour RAG, les avis OSV.dev dans package_verify, des racines de workspace supplémentaires, approval.expired avec le formatage de webhooks Slack, Discord, Telegram et Teams, l’arbre complet des skills publiées dans resources/list, un ensemble d’acceptation bilingue pour les clients, une vérification du workspace dans la console, la recherche web et de documentation dans web_fetch, des bases externes en lecture seule, les métadonnées d’image avec OCR optionnel et les requêtes GitHub/GitLab, le diagnostic de compilateurs et linters, la conversion OpenDocument/EPUB/e-mail/calendrier, les flux de recherche, un inspecteur Docker/Compose en lecture seule et l’import de skills depuis des dépôts Git publics, la recherche de paquets dans les registres, la validation de la configuration du workspace, la conversion JSONL/SVG, les contrôles de statut des services, un docteur unifié du workspace et les playbooks intégrés dans skill_read. La surface reste à ${tools} outils dans ${groups} groupes.`,
   demo: {
     title: 'Comment le sidecar FTS5 resserre une recherche',
     queryLabel: 'requête',
@@ -135,6 +135,34 @@ export const newFeaturesFr: NewFeaturesCopy = {
         `skill_browse et skill_import acceptent repo: owner/repo, owner/repo@skill, une page GitHub, GitLab, Codeberg ou skills.sh, ou toute URL Git https publique, avec ref et path facultatifs ; skill_import avec all: true installe toutes les skills trouvées. Un import enregistre tout le dossier de la skill, scripts, références et fichiers binaires compris, et liste les liens symboliques et fichiers cachés dans skippedFiles. Les limites sont ${f.maxFiles} fichiers et ${f.maxTotalMiB} MiB par skill via ${f.envTotal}, et ${f.maxSkillKiB} KiB par SKILL.md via ${f.envSkill}. Réimporter le même contenu n’écrit rien (unchanged) ; un contenu différent exige overwrite: true, et les fichiers locaux absents du dépôt restent listés dans extraFiles. skill_read accepte file et renvoie du texte ou une URL de données binaire. Git tourne sous le garde SSRF avec un délai de ${f.gitTimeout}, hooks, filtres, identifiants et liens symboliques désactivés ; rien n’est exécuté, les dépôts privés ne sont pas pris en charge, les résultats du scanner d’empoisonnement reviennent en warnings et les skills importées restent candidates de la porte. Aucun outil, groupe ou profil n’a été ajouté.`,
       note: (tools) => `${tools} : un dépôt absent, une ref inconnue ou une URL avec identifiants renvoie une erreur lisible et n’enregistre rien.`,
     },
+    pkgAudit: {
+      title: "Recherche de paquets dans les registres et audit des dépendances",
+      badge: "pkg:",
+      body: (f) =>
+        `web_fetch accepte pkg:<écosystème>/<nom> pour ${f.ecosystems} : npm, PyPI, crates.io, le proxy Go et Docker Hub, et renvoie la dernière version, la licence quand le registre la fournit, une description jusqu’à ${f.descriptionChars} caractères, la page d’accueil et des extras du registre. Les appels utilisent le fetch protégé contre le SSRF avec une limite de réponse de ${f.maxRegistryMiB} MiB et un délai de ${f.timeout} (minimum ${f.timeoutMin}). Le point d’entrée authentifié ${f.endpoint} avec la portée ${f.scope} audite les dépendances runtime du SBOM du workspace : ?limit= vaut ${f.auditLimitDefault} par défaut, borné à ${f.auditLimitMin}–${f.auditLimitMax}, avec ${f.concurrency} requêtes simultanées et un délai de ${f.lookupTimeout} par requête. Chaque entrée est classée ${f.statuses} ; les requêtes échouées restent unverified et ne font pas échouer l’audit. Aucun outil ni schéma n’a changé.`,
+      note: "L’audit lit uniquement les dépendances runtime et n’installe, ne met à jour ni n’exécute jamais un paquet.",
+    },
+    configValidate: {
+      title: "Validation de configuration, Dockerfile et Actions, plus conversion JSONL et SVG",
+      badge: "config-validate",
+      body: (f) =>
+        `La console valide la configuration du workspace sans sous-processus : syntaxe JSON (commentaires permis dans tsconfig, jsconfig et les fichiers .vscode), versions génériques, URL HTTP et scripts d’installation dans package.json, images de base non épinglées, ADD distant, curl/wget envoyé à un shell, secrets écrits en dur dans ENV/ARG et USER absent dans les Dockerfile, et workflows GitHub Actions avec pull_request_target et des refs pull request head, des branches d’action mutables, permissions: write-all et des expressions github.event non fiables dans les étapes run. ${f.rules} règles vérifient jusqu’à ${f.maxFiles} fichiers de ${f.maxFileKiB} KiB au plus jusqu’à la profondeur ${f.depth}, ignorent ${f.ignoredDirs} dossiers de build et de dépendances et s’arrêtent à ${f.maxFindings} constats. GET ${f.endpoint} avec la portée ${f.scope} renvoie les compteurs, truncated et les constats ; les chemins restent dans le résolveur de racines du workspace. doc_to_markdown et convertDocument convertissent aussi JSONL/NDJSON (jusqu’à ${f.jsonlMaxLines} enregistrements, tableau jusqu’à ${f.jsonlMaxKeys} clés) et SVG (titre, description, taille, viewBox et jusqu’à ${f.svgTextMaxNodes} nœuds texte). Aucun outil ni schéma n’a changé.`,
+      note: "JSONL et SVG sont des cibles de conversion dans doc_to_markdown ; la liste de formats de rag_index_workspace reste inchangée.",
+    },
+    statusDoctor: {
+      title: "Contrôles de statut des services et docteur unifié du workspace",
+      badge: "status:",
+      body: (f) =>
+        `web_fetch accepte status:<service> pour ${f.aliases} et toute URL Statuspage v2 (une URL https sans .json reçoit /api/v2/summary.json), avec le fetch protégé contre le SSRF, une limite de ${f.maxBytesMiB} MiB et un délai de ${f.timeout} (minimum ${f.timeoutMin}). Il renvoie l’indicateur et la description de la page, jusqu’à ${f.degradedMax} composants non opérationnels et jusqu’à ${f.incidentMax} incidents actifs via ${f.webIntelEndpoint}. Le point d’entrée authentifié ${f.doctorEndpoint} avec la portée ${f.doctorScope} construit un rapport du workspace en lecture seule : métriques du projet, résumé SBOM, audit des clés d’environnement, validation de configuration, chaînes d’outils de diagnostic et nombre de fichiers Compose. Le score part de ${f.scoreStart} et reste dans ${f.scoreMin}–${f.scoreMax} avec la note ${f.grades} : les erreurs de configuration coûtent jusqu’à ${f.errorPenalty}, les avertissements jusqu’à ${f.warningPenalty}, les clés manquantes du modèle d’environnement jusqu’à ${f.envPenalty}, et l’absence de tests ou de CI ${f.missingTestsPenalty} chacun. Il renvoie jusqu’à ${f.maxRecommendations} recommandations et ${f.topFindings} constats principaux, garde les chemins dans le résolveur de racines du workspace et ne lance aucun sous-processus. Aucun outil ni schéma n’a changé.`,
+      note: "Le contrôle de statut ne lit que des données publiques de statut ; le docteur est en lecture seule et ne modifie jamais le workspace.",
+    },
+    builtinSkills: {
+      title: "skill_read lit les playbooks intégrés",
+      badge: "skill_read",
+      body: (f) =>
+        `skill_read résout désormais les ${f.count} playbooks intégrés (${f.playbooks}) comme skills intégrées. Passez le nom court ${f.prefix}<id> ou l’URI exacte ${f.baseUri}${f.prefix}<id>/${f.files} ; l’enregistrement a la source builtin, un fichier ${f.files}, un frontmatter YAML et le texte du playbook. Lire un playbook intégré n’enregistre rien. Une skill enregistrée avec le même nom court reste prioritaire ; l’URI skill:// exacte sélectionne la copie intégrée. Une skill intégrée n’a pas de dossier sur le disque, donc file renvoie une erreur pour elle, et le contrôle des secrets s’exécute avant de renvoyer le playbook. Aucun outil, groupe ou profil n’a été ajouté.`,
+      note: "Les playbooks intégrés restent en lecture seule ; le guide polonais de première connexion est une documentation et aucun enregistrement de skill n’est écrit.",
+    },
   },
   statsTitle: 'Chiffres du code du serveur',
   stats: {
@@ -159,6 +187,12 @@ export const newFeaturesFr: NewFeaturesCopy = {
     intelModes: 'Modes de recherche et flux dans web_fetch',
     containerCap: 'Conteneurs hôtes lus, max',
     skillRepoFiles: 'Fichiers par skill de dépôt, max',
+    pkgEcosystems: "Écosystèmes de paquets dans pkg:",
+    depAuditLimit: "Limite d’audit par défaut / max",
+    configFiles: "Fichiers de configuration vérifiés, max",
+    configRules: "Règles de validation config/CI",
+    statusAliases: "Alias de services Statuspage",
+    playbooks: "Playbooks intégrés dans skill_read",
   },
   statsNote: (version) =>
     `Lu dans le code du serveur, le schéma et evaluations/v1 à la v${version} par scripts/new-features-data.mjs. Aucun outil ajouté et aucun seuil modifié.`,

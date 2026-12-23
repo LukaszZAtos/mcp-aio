@@ -167,6 +167,84 @@ export type NewFeaturesCopy = {
       }) => string
       note: (tools: string) => string
     }
+    pkgAudit: {
+      title: string
+      badge: string
+      body: (f: {
+        ecosystems: string
+        maxRegistryMiB: string
+        timeout: string
+        timeoutMin: string
+        descriptionChars: string
+        auditLimitDefault: string
+        auditLimitMin: string
+        auditLimitMax: string
+        concurrency: string
+        lookupTimeout: string
+        statuses: string
+        endpoint: string
+        scope: string
+        webIntelEndpoint: string
+      }) => string
+      note: string
+    }
+    configValidate: {
+      title: string
+      badge: string
+      body: (f: {
+        rules: string
+        maxFiles: string
+        maxFileKiB: string
+        maxFindings: string
+        depth: string
+        ignoredDirs: string
+        jsonlMaxLines: string
+        jsonlMaxKeys: string
+        svgTextMaxNodes: string
+        endpoint: string
+        scope: string
+      }) => string
+      note: string
+    }
+    statusDoctor: {
+      title: string
+      badge: string
+      body: (f: {
+        aliases: string
+        maxBytesMiB: string
+        timeout: string
+        timeoutMin: string
+        degradedMax: string
+        incidentMax: string
+        webIntelEndpoint: string
+        doctorEndpoint: string
+        doctorScope: string
+        scoreStart: string
+        scoreMin: string
+        scoreMax: string
+        grades: string
+        errorPenalty: string
+        warningPenalty: string
+        envPenalty: string
+        missingTestsPenalty: string
+        maxRecommendations: string
+        topFindings: string
+      }) => string
+      note: string
+    }
+    builtinSkills: {
+      title: string
+      badge: string
+      body: (f: {
+        tool: string
+        playbooks: string
+        count: string
+        prefix: string
+        baseUri: string
+        files: string
+      }) => string
+      note: string
+    }
   }
   statsTitle: string
   stats: {
@@ -191,6 +269,12 @@ export type NewFeaturesCopy = {
     intelModes: string
     containerCap: string
     skillRepoFiles: string
+    pkgEcosystems: string
+    depAuditLimit: string
+    configFiles: string
+    configRules: string
+    statusAliases: string
+    playbooks: string
   }
   statsNote: (version: string) => string
   sourceLabel: string
@@ -200,7 +284,7 @@ export const newFeaturesEn: NewFeaturesCopy = {
   eyebrow: 'New in the server',
   title: 'Search, workspaces, advisories and approvals',
   sub: (version, tools, groups) =>
-    `The December server changes at v${version}: an optional SQLite FTS5 RAG sidecar, OSV.dev advisories in package_verify, extra workspace roots, approval.expired with Slack, Discord, Telegram and Teams webhook formatting, the full published skill tree in resources/list, a bilingual client acceptance set, a console workspace check, web search and docs lookup in web_fetch, read-only external databases, image metadata with optional OCR, GitHub/GitLab forge lookups, compiler/linter diagnostics, OpenDocument/EPUB/email/calendar conversion, research feeds, a read-only Docker/Compose inspector and skill import from public Git repositories. The surface stays ${tools} tools in ${groups} groups.`,
+    `The December server changes at v${version}: an optional SQLite FTS5 RAG sidecar, OSV.dev advisories in package_verify, extra workspace roots, approval.expired with Slack, Discord, Telegram and Teams webhook formatting, the full published skill tree in resources/list, a bilingual client acceptance set, a console workspace check, web search and docs lookup in web_fetch, read-only external databases, image metadata with optional OCR, GitHub/GitLab forge lookups, compiler/linter diagnostics, OpenDocument/EPUB/email/calendar conversion, research feeds, a read-only Docker/Compose inspector and skill import from public Git repositories, package registry lookups, workspace config validation, JSONL/SVG conversion, service status checks, a unified workspace doctor and bundled playbooks in skill_read. The surface stays ${tools} tools in ${groups} groups.`,
   demo: {
     title: 'How the FTS5 sidecar narrows a search',
     queryLabel: 'query',
@@ -331,6 +415,34 @@ export const newFeaturesEn: NewFeaturesCopy = {
         `skill_browse and skill_import accept repo: owner/repo, owner/repo@skill, a GitHub, GitLab, Codeberg or skills.sh page, or any public https Git URL, with optional ref and path; skill_import with all: true installs every skill found. An import stores the whole skill folder, including scripts, references and binary files, and lists symlinks and hidden files in skippedFiles. Limits are ${f.maxFiles} files and ${f.maxTotalMiB} MiB per skill via ${f.envTotal}, and ${f.maxSkillKiB} KiB per SKILL.md via ${f.envSkill}. Importing the same content again writes nothing (unchanged); different content needs overwrite: true, and local files the repository does not have stay listed in extraFiles. skill_read accepts file and returns text or a binary data URL. Git runs under the SSRF guard with a ${f.gitTimeout} timeout, hooks, filters, credentials and symlinks off; nothing is executed, private repositories are not supported, poisoning findings come back as warnings and imported skills stay gate candidates. No tool, group or profile was added.`,
       note: (tools) => `${tools}: a missing repository, unknown ref or credential-bearing URL returns a readable error and saves nothing.`,
     },
+    pkgAudit: {
+      title: "Package registry lookup and dependency audit",
+      badge: "pkg:",
+      body: (f) =>
+        `web_fetch accepts pkg:<ecosystem>/<name> for ${f.ecosystems}: npm, PyPI, crates.io, the Go proxy and Docker Hub, returning the latest version, license where the registry provides one, a description up to ${f.descriptionChars} characters, homepage and registry extras. Calls use the SSRF-pinned fetch guard with a ${f.maxRegistryMiB} MiB response cap and a ${f.timeout} timeout (minimum ${f.timeoutMin}). The authenticated endpoint ${f.endpoint} with scope ${f.scope} audits runtime dependencies from the workspace SBOM: ?limit= defaults to ${f.auditLimitDefault}, clamped ${f.auditLimitMin}–${f.auditLimitMax}, with ${f.concurrency} concurrent lookups and a ${f.lookupTimeout} lookup timeout. Each entry is classified as ${f.statuses}; failed lookups stay unverified instead of failing the audit. No tool or schema changed.`,
+      note: "The audit reads runtime dependencies only and never installs, updates or executes a package.",
+    },
+    configValidate: {
+      title: "Config, Dockerfile and Actions validation, plus JSONL and SVG conversion",
+      badge: "config-validate",
+      body: (f) =>
+        `The console validates workspace configuration with no subprocess: JSON syntax (comments allowed in tsconfig, jsconfig and .vscode files), package.json wildcard versions, plain-HTTP URLs and install scripts, Dockerfile unpinned base images, remote ADD, curl/wget piped to a shell, hardcoded ENV/ARG secrets and a missing USER, and GitHub Actions workflows with pull_request_target and pull request head refs, mutable action branches, permissions: write-all and untrusted github.event expressions in run steps. ${f.rules} rules check up to ${f.maxFiles} files of at most ${f.maxFileKiB} KiB within depth ${f.depth}, skip ${f.ignoredDirs} build and vendor directories and stop at ${f.maxFindings} findings. GET ${f.endpoint} with scope ${f.scope} returns counts, truncated and findings; paths stay inside the workspace-root resolver. doc_to_markdown and convertDocument also convert JSONL/NDJSON (up to ${f.jsonlMaxLines} records, table with up to ${f.jsonlMaxKeys} keys) and SVG (title, desc, size, viewBox and up to ${f.svgTextMaxNodes} text nodes). No tool or schema changed.`,
+      note: "JSONL and SVG are conversion targets in doc_to_markdown; the rag_index_workspace format list is unchanged.",
+    },
+    statusDoctor: {
+      title: "Service status checks and a unified workspace doctor",
+      badge: "status:",
+      body: (f) =>
+        `web_fetch accepts status:<service> for ${f.aliases} and any Statuspage v2 URL (an https URL without .json gets /api/v2/summary.json appended), using the SSRF-pinned fetch guard with a ${f.maxBytesMiB} MiB cap and a ${f.timeout} timeout (minimum ${f.timeoutMin}). It returns the page indicator and description, up to ${f.degradedMax} non-operational components and up to ${f.incidentMax} active incidents through ${f.webIntelEndpoint}. The authenticated endpoint ${f.doctorEndpoint} with scope ${f.doctorScope} builds one read-only workspace report: project metrics, SBOM summary, env-key drift audit, config validation, diagnostic toolchains and Compose file count. The score starts at ${f.scoreStart} and stays in ${f.scoreMin}–${f.scoreMax} with grade ${f.grades}: config errors cost up to ${f.errorPenalty}, warnings up to ${f.warningPenalty}, missing env template keys up to ${f.envPenalty}, and missing tests or CI ${f.missingTestsPenalty} each. It returns up to ${f.maxRecommendations} recommendations and ${f.topFindings} top findings, keeps paths inside the workspace-root resolver and runs no subprocess. No tool or schema changed.`,
+      note: "A status check reads public status data only; the doctor is read-only and never edits the workspace.",
+    },
+    builtinSkills: {
+      title: "skill_read reads the bundled playbooks",
+      badge: "skill_read",
+      body: (f) =>
+        `skill_read now resolves the ${f.count} bundled playbooks (${f.playbooks}) as built-in skills. Pass the short ${f.prefix}<id> name or the exact ${f.baseUri}${f.prefix}<id>/${f.files} URI; the record has source builtin, one file ${f.files}, YAML frontmatter and the playbook text. Reading a bundled playbook stores nothing. A saved skill with the same short name still wins; the exact skill:// URI selects the bundled copy. A bundled skill has no folder on disk, so file returns an error for it, and the secret check runs before a playbook is returned. No tool, group or profile was added.`,
+      note: "Bundled playbooks stay read-only; the Polish first-connection guide is documentation only and no skill record is written.",
+    },
   },
   statsTitle: 'Numbers from the server code',
   stats: {
@@ -355,6 +467,12 @@ export const newFeaturesEn: NewFeaturesCopy = {
     intelModes: 'Research and feed modes in web_fetch',
     containerCap: 'Host containers read max',
     skillRepoFiles: 'Files per repository skill max',
+    pkgEcosystems: "Package ecosystems in pkg:",
+    depAuditLimit: "Dependency audit limit default / max",
+    configFiles: "Config files checked max",
+    configRules: "Config/CI validation rules",
+    statusAliases: "Statuspage service aliases",
+    playbooks: "Bundled playbooks in skill_read",
   },
   statsNote: (version) =>
     `Read from the server source, schema and evaluations/v1 at v${version} by scripts/new-features-data.mjs. No tool was added and no threshold changed.`,
