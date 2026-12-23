@@ -378,7 +378,7 @@
     },
     "minimal": {
       "count": 22,
-      "hash": "fadb8d693d126af3c1e52613e8404e882031525a0b7879c0339ee1c7e09ac0d3",
+      "hash": "1344ae49b41d8d6db9259a96f4aa9a11689f59cc1c522ac3290dba82fcf25602",
       "tools": [
         {
           "name": "capability_lookup",
@@ -1571,14 +1571,24 @@
         },
         {
           "name": "skill_browse",
-          "title": "Browse skills from a source",
-          "description": "Fetch or search catalog. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "title": "Browse skills from a source or repository",
+          "description": "List skills in a source. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "path": {
+                "description": "Folder inside the repository Maximum length: 512.",
+                "maxLength": 512,
+                "type": "string"
+              },
               "query": {
                 "description": "Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "ref": {
+                "description": "Branch, tag or full commit SHA Maximum length: 200.",
                 "maxLength": 200,
                 "type": "string"
               },
@@ -1586,16 +1596,19 @@
                 "default": false,
                 "type": "boolean"
               },
+              "repo": {
+                "description": "owner/repo, a GitHub, GitLab or skills.sh page, or any public https repository URL Minimum length: 3. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 3,
+                "type": "string"
+              },
               "sourceId": {
-                "description": "Minimum length: 1. Maximum length: 80.",
+                "description": "Configured source; omit when repo is set Minimum length: 1. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 1,
                 "type": "string"
               }
             },
-            "required": [
-              "sourceId"
-            ],
             "type": "object"
           },
           "outputSchema": {
@@ -2017,14 +2030,19 @@
         },
         {
           "name": "skill_import",
-          "title": "Import a skill from a catalog source",
-          "description": "Download and install. When to use: run action; not other tasks (use source_list). Returns: status and output. Side effects: write or external call. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "title": "Import skills from a source or repository",
+          "description": "Install skills from. When to use: run action; not other tasks (use source_list). Returns: status and output. Side effects: write or external call. Retry safety: safe_idempotent (same arguments have no extra effect).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "all": {
+                "default": false,
+                "description": "Install every skill found in repo",
+                "type": "boolean"
+              },
               "name": {
-                "description": "Minimum length: 1. Maximum length: 120.",
+                "description": "Skill name; optional when repo or path holds one skill Minimum length: 1. Maximum length: 120.",
                 "maxLength": 120,
                 "minLength": 1,
                 "type": "string"
@@ -2034,7 +2052,7 @@
                 "type": "boolean"
               },
               "path": {
-                "description": "Maximum length: 512.",
+                "description": "Folder inside the repository, or the catalog path Maximum length: 512.",
                 "maxLength": 512,
                 "type": "string"
               },
@@ -2043,17 +2061,24 @@
                 "maxLength": 200,
                 "type": "string"
               },
+              "ref": {
+                "description": "Branch, tag or full commit SHA Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "repo": {
+                "description": "owner/repo, owner/repo@skill, a GitHub, GitLab or skills.sh page, or any public https repository URL Minimum length: 3. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 3,
+                "type": "string"
+              },
               "sourceId": {
-                "description": "Minimum length: 1. Maximum length: 80.",
+                "description": "Configured source; omit when repo is set Minimum length: 1. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 1,
                 "type": "string"
               }
             },
-            "required": [
-              "sourceId",
-              "name"
-            ],
             "type": "object"
           },
           "outputSchema": null,
@@ -2230,6 +2255,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "file": {
+                "description": "Extra file to read, from the files list Minimum length: 1. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
               "name": {
                 "description": "Minimum length: 1. Maximum length: 120.",
                 "maxLength": 120,
@@ -2248,6 +2279,22 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "file": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "content"
+                    ],
+                    "type": "object"
+                  },
                   "skill": {
                     "additionalProperties": false,
                     "properties": {
@@ -2863,7 +2910,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "36f698f5980f5c981515df94ae71842b252363c4048418f06051990c6eba04e9",
+      "hash": "cd095e14032e9ffdb4376c8278f28ec0d47637223cf7f55040caf93a436d6eeb",
       "tools": [
         {
           "name": "artifact_delete",
@@ -6009,6 +6056,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "file": {
+                "description": "Extra file to read, from the files list Minimum length: 1. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
               "name": {
                 "description": "Minimum length: 1. Maximum length: 120.",
                 "maxLength": 120,
@@ -6027,6 +6080,22 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "file": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "content"
+                    ],
+                    "type": "object"
+                  },
                   "skill": {
                     "additionalProperties": false,
                     "properties": {
@@ -6503,7 +6572,7 @@
     },
     "orchestrator": {
       "count": 62,
-      "hash": "66f486de494da6085575d5ae2209e10e51feadd030d804d3fa55a54bcbeb63b4",
+      "hash": "b267d0f5b620c103757531ef7f8e1a58dc95dc2d40a3d03d1acafa3b596ee655",
       "tools": [
         {
           "name": "archive_read",
@@ -12789,6 +12858,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "file": {
+                "description": "Extra file to read, from the files list Minimum length: 1. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
               "name": {
                 "description": "Minimum length: 1. Maximum length: 120.",
                 "maxLength": 120,
@@ -12807,6 +12882,22 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "file": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "content"
+                    ],
+                    "type": "object"
+                  },
                   "skill": {
                     "additionalProperties": false,
                     "properties": {
@@ -14271,7 +14362,7 @@
     },
     "research": {
       "count": 181,
-      "hash": "fe395ef64aac2e7e85b423d9d18db0759051503ea946f0a34e0ba135d682bb50",
+      "hash": "8ddf83ce5ca2497c37505708aa0648b06e2af37c7e8a1dae504c045431aaa645",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -25362,14 +25453,24 @@
         },
         {
           "name": "skill_browse",
-          "title": "Browse skills from a source",
-          "description": "Fetch or search catalog. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "title": "Browse skills from a source or repository",
+          "description": "List skills in a source. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "path": {
+                "description": "Folder inside the repository Maximum length: 512.",
+                "maxLength": 512,
+                "type": "string"
+              },
               "query": {
                 "description": "Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "ref": {
+                "description": "Branch, tag or full commit SHA Maximum length: 200.",
                 "maxLength": 200,
                 "type": "string"
               },
@@ -25377,16 +25478,19 @@
                 "default": false,
                 "type": "boolean"
               },
+              "repo": {
+                "description": "owner/repo, a GitHub, GitLab or skills.sh page, or any public https repository URL Minimum length: 3. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 3,
+                "type": "string"
+              },
               "sourceId": {
-                "description": "Minimum length: 1. Maximum length: 80.",
+                "description": "Configured source; omit when repo is set Minimum length: 1. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 1,
                 "type": "string"
               }
             },
-            "required": [
-              "sourceId"
-            ],
             "type": "object"
           },
           "outputSchema": {
@@ -25957,14 +26061,19 @@
         },
         {
           "name": "skill_import",
-          "title": "Import a skill from a catalog source",
-          "description": "Download and install. When to use: run action; not other tasks (use source_list). Returns: status and output. Side effects: write or external call. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "title": "Import skills from a source or repository",
+          "description": "Install skills from. When to use: run action; not other tasks (use source_list). Returns: status and output. Side effects: write or external call. Retry safety: safe_idempotent (same arguments have no extra effect).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "all": {
+                "default": false,
+                "description": "Install every skill found in repo",
+                "type": "boolean"
+              },
               "name": {
-                "description": "Minimum length: 1. Maximum length: 120.",
+                "description": "Skill name; optional when repo or path holds one skill Minimum length: 1. Maximum length: 120.",
                 "maxLength": 120,
                 "minLength": 1,
                 "type": "string"
@@ -25974,7 +26083,7 @@
                 "type": "boolean"
               },
               "path": {
-                "description": "Maximum length: 512.",
+                "description": "Folder inside the repository, or the catalog path Maximum length: 512.",
                 "maxLength": 512,
                 "type": "string"
               },
@@ -25983,17 +26092,24 @@
                 "maxLength": 200,
                 "type": "string"
               },
+              "ref": {
+                "description": "Branch, tag or full commit SHA Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "repo": {
+                "description": "owner/repo, owner/repo@skill, a GitHub, GitLab or skills.sh page, or any public https repository URL Minimum length: 3. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 3,
+                "type": "string"
+              },
               "sourceId": {
-                "description": "Minimum length: 1. Maximum length: 80.",
+                "description": "Configured source; omit when repo is set Minimum length: 1. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 1,
                 "type": "string"
               }
             },
-            "required": [
-              "sourceId",
-              "name"
-            ],
             "type": "object"
           },
           "outputSchema": null,
@@ -26478,6 +26594,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "file": {
+                "description": "Extra file to read, from the files list Minimum length: 1. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
               "name": {
                 "description": "Minimum length: 1. Maximum length: 120.",
                 "maxLength": 120,
@@ -26496,6 +26618,22 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "file": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "content"
+                    ],
+                    "type": "object"
+                  },
                   "skill": {
                     "additionalProperties": false,
                     "properties": {
@@ -27339,7 +27477,7 @@
     },
     "ops": {
       "count": 229,
-      "hash": "689177f78d430614619232f7e01938717301b01bbb0c22582f9640e67d2d2f1a",
+      "hash": "ae7c4fb30a548cb972a474c71bf60b03c54cb309cd4beedbfaaf2dc7b9395aec",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -42118,6 +42256,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "file": {
+                "description": "Extra file to read, from the files list Minimum length: 1. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
               "name": {
                 "description": "Minimum length: 1. Maximum length: 120.",
                 "maxLength": 120,
@@ -42136,6 +42280,22 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "file": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "content"
+                    ],
+                    "type": "object"
+                  },
                   "skill": {
                     "additionalProperties": false,
                     "properties": {
@@ -43741,7 +43901,7 @@
     },
     "full": {
       "count": 392,
-      "hash": "14c2a35644dc639e40fc1ee00c9c7c3c1fc8886dd74c3c79e179cdefcb4bd072",
+      "hash": "0b5738d6fcc86a1ab3b0e7cf29d61515c6cfdded0fa96ce3014592a0d833120c",
       "tools": [
         {
           "name": "agent_activity",
@@ -68268,14 +68428,24 @@
         },
         {
           "name": "skill_browse",
-          "title": "Browse skills from a source",
-          "description": "Fetch or search catalog. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "title": "Browse skills from a source or repository",
+          "description": "List skills in a source. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "path": {
+                "description": "Folder inside the repository Maximum length: 512.",
+                "maxLength": 512,
+                "type": "string"
+              },
               "query": {
                 "description": "Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "ref": {
+                "description": "Branch, tag or full commit SHA Maximum length: 200.",
                 "maxLength": 200,
                 "type": "string"
               },
@@ -68283,16 +68453,19 @@
                 "default": false,
                 "type": "boolean"
               },
+              "repo": {
+                "description": "owner/repo, a GitHub, GitLab or skills.sh page, or any public https repository URL Minimum length: 3. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 3,
+                "type": "string"
+              },
               "sourceId": {
-                "description": "Minimum length: 1. Maximum length: 80.",
+                "description": "Configured source; omit when repo is set Minimum length: 1. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 1,
                 "type": "string"
               }
             },
-            "required": [
-              "sourceId"
-            ],
             "type": "object"
           },
           "outputSchema": {
@@ -69319,14 +69492,19 @@
         },
         {
           "name": "skill_import",
-          "title": "Import a skill from a catalog source",
-          "description": "Download and install. When to use: run action; not other tasks (use source_list). Returns: status and output. Side effects: write or external call. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "title": "Import skills from a source or repository",
+          "description": "Install skills from. When to use: run action; not other tasks (use source_list). Returns: status and output. Side effects: write or external call. Retry safety: safe_idempotent (same arguments have no extra effect).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "all": {
+                "default": false,
+                "description": "Install every skill found in repo",
+                "type": "boolean"
+              },
               "name": {
-                "description": "Minimum length: 1. Maximum length: 120.",
+                "description": "Skill name; optional when repo or path holds one skill Minimum length: 1. Maximum length: 120.",
                 "maxLength": 120,
                 "minLength": 1,
                 "type": "string"
@@ -69336,7 +69514,7 @@
                 "type": "boolean"
               },
               "path": {
-                "description": "Maximum length: 512.",
+                "description": "Folder inside the repository, or the catalog path Maximum length: 512.",
                 "maxLength": 512,
                 "type": "string"
               },
@@ -69345,17 +69523,24 @@
                 "maxLength": 200,
                 "type": "string"
               },
+              "ref": {
+                "description": "Branch, tag or full commit SHA Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "repo": {
+                "description": "owner/repo, owner/repo@skill, a GitHub, GitLab or skills.sh page, or any public https repository URL Minimum length: 3. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 3,
+                "type": "string"
+              },
               "sourceId": {
-                "description": "Minimum length: 1. Maximum length: 80.",
+                "description": "Configured source; omit when repo is set Minimum length: 1. Maximum length: 80.",
                 "maxLength": 80,
                 "minLength": 1,
                 "type": "string"
               }
             },
-            "required": [
-              "sourceId",
-              "name"
-            ],
             "type": "object"
           },
           "outputSchema": null,
@@ -69926,6 +70111,12 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
+              "file": {
+                "description": "Extra file to read, from the files list Minimum length: 1. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
               "name": {
                 "description": "Minimum length: 1. Maximum length: 120.",
                 "maxLength": 120,
@@ -69944,6 +70135,22 @@
               {
                 "additionalProperties": {},
                 "properties": {
+                  "file": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "content"
+                    ],
+                    "type": "object"
+                  },
                   "skill": {
                     "additionalProperties": false,
                     "properties": {

@@ -231,11 +231,11 @@
         },
         {
           "name": "skill_browse",
-          "summary": "Browse skills from a source"
+          "summary": "Browse skills from a source or repository"
         },
         {
           "name": "skill_import",
-          "summary": "Import a skill from a catalog source"
+          "summary": "Import skills from a source or repository"
         },
         {
           "name": "skill_sync",

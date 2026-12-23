@@ -399,7 +399,7 @@ export class SkillStore {
     name: string
     description: string
     instructions: string
-    files?: Record<string, string>
+    files?: Record<string, string | Buffer>
     overwrite: boolean
     catalogImport?: boolean
     /** Last published content expected by a registry sync, checked under the skill lock. */
@@ -466,7 +466,7 @@ export class SkillStore {
       }
       // Validate the entire attachment batch before changing the live skill or its history.
       const dir = resolve(this.dir, slug)
-      const attachments = new Map<string, string>()
+      const attachments = new Map<string, string | Buffer>()
       const folders = new Set<string>([dir])
       for (const [relPath, content] of Object.entries(input.files ?? {})) {
         const path = await resolveInsideReal(dir, relPath)

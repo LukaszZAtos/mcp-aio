@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
+import { readFile } from 'node:fs/promises'
 
 import { outputSchemaFor } from '../lib/output-schemas.js'
 import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
@@ -7,6 +8,7 @@ import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { resolveInsideReal } from '../lib/fsx.js'
 import type { SkillStore } from '../store/skills.js'
 import type { SkillGateService, SkillGateStatus } from '../store/skill-gate.js'
 
@@ -81,6 +83,7 @@ export function registerSkillTools(
       description: 'Read the full SKILL.md instructions and metadata of a skill.',
       inputSchema: z.object({
         name: z.string().min(1).max(120),
+        file: z.string().min(1).max(500).optional().describe('Extra file to read, from the files list'),
       }),
       outputSchema: outputSchemaFor('skill_read'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -89,6 +92,15 @@ export function registerSkillTools(
       try {
         const record = await skills.read(args.name)
         if (!record) return fail(`Skill "${args.name}" not found.`)
+        if (args.file) {
+          const data = await readFile(await resolveInsideReal(record.dir, args.file)).catch(() => null)
+          const text = data?.toString('utf8')
+          // Binary files come back as a data URL, so no byte is lost.
+          const content = data && (Buffer.from(text!, 'utf8').equals(data) && !data.includes(0)
+            ? text! : `data:application/octet-stream;base64,${data.toString('base64')}`)
+          if (content === null) return fail(`File "${args.file}" not found in skill "${args.name}".`)
+          return okJson({ skill: { ...record, instructions: '' }, file: { path: args.file, content } })
+        }
         return okJson({ skill: record })
       } catch (error) {
         return fail(describeError(error))

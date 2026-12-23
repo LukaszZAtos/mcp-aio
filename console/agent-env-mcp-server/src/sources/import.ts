@@ -1,7 +1,9 @@
 import type { Config } from '../config.js'
 import { byteLimitFromEnv } from '../lib/bounded-read.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
-import type { CatalogEntry, SourceRecord } from '../store/sources.js'
+import type { CatalogEntry, SourceRecord, SourceStore } from '../store/sources.js'
+import { isRepoSource, loadCatalog } from './catalog.js'
+import { GitMissingError, installRepoSkills, type RepoImportResult, type RepoRequest } from './repo.js'
 
 export function entryFor(entries: CatalogEntry[], name: string, path?: string): CatalogEntry | null {
   const needle = name.trim().toLowerCase()
@@ -137,4 +139,66 @@ export async function importSkillEntry(options: {
     reason: `Imported from source ${options.source.label}`,
   })
   return saved.record
+}
+
+/**
+ * Import one skill from a configured source. Repository-backed sources install
+ * the whole skill folder; manifests, single .md files and hosts without git
+ * keep the plain SKILL.md download.
+ */
+export async function importFromSource(options: {
+  source: SourceRecord
+  sources: SourceStore
+  skills: SkillStore
+  config: Config
+  name: string
+  path?: string
+  query?: string
+  ref?: string
+  agent?: string
+  overwrite?: boolean
+  onInstalled?: (name: string, slug: string) => Promise<unknown>
+}): Promise<{ imported: SkillRecord } & Partial<RepoImportResult>> {
+  const { source, skills, config, name, path } = options
+  const catalogEntry = async () => {
+    const { catalog } = await loadCatalog({ source, store: options.sources, config, query: options.query, refresh: false })
+    const entry = entryFor(catalog.entries, name, path)
+    if (!entry) throw new Error(`Skill "${name}" not found in source "${source.id}".`)
+    return entry
+  }
+
+  let entry: CatalogEntry | undefined
+  let request: RepoRequest | undefined
+  if (isRepoSource(source)) {
+    if (!path?.endsWith('.md') || path.endsWith('SKILL.md')) {
+      const ref = options.ref ?? source.ref
+      const folder = path ?? source.path
+      request = { repo: source.target, ...(ref ? { ref } : {}), ...(folder ? { path: folder } : {}) }
+    }
+  } else if (source.kind === 'skills-sh') {
+    entry = await catalogEntry()
+    const repo = /^([\w-]+\/[\w-][\w.-]*)\/[\w-][\w.-]*$/.exec(entry.path ?? '')?.[1]
+    if (repo) request = { repo, ...(options.ref ? { ref: options.ref } : {}) }
+  }
+
+  if (request) {
+    try {
+      const result = await installRepoSkills(request, config, {
+        skills, name, source: source.id, overwrite: options.overwrite ?? false,
+        ...(options.agent ? { agent: options.agent } : {}),
+        ...(options.onInstalled ? { onInstalled: options.onInstalled } : {}),
+      })
+      const imported = await skills.read((result.installed[0] ?? result.unchanged[0])!.slug)
+      if (!imported) throw new Error(`Skill "${name}" could not be read back after writing.`)
+      return { imported, ...result }
+    } catch (error) {
+      if (!(error instanceof GitMissingError)) throw error
+    }
+  }
+  const imported = await importSkillEntry({
+    source, entry: entry ?? await catalogEntry(), skills, config,
+    overwrite: options.overwrite ?? false, ...(options.agent ? { agent: options.agent } : {}),
+  })
+  await options.onInstalled?.(imported.name, imported.slug)
+  return { imported }
 }

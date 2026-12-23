@@ -198,7 +198,7 @@ async function main() {
 
     console.log('PASS multi-workspace tests')
   } finally {
-    await rm(root, { recursive: true, force: true })
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 }
 

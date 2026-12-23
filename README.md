@@ -28,7 +28,7 @@ Built for 20 agent hosts: Claude Code, Cursor, VS Code, Codex, Devin Desktop (fo
 ## Why MCP-AIO
 
 - **One server, the whole toolset.** Memory, skills, files, shell and sandbox, browser, tests, git, web, RAG, orchestration, hosting, inference and an audit trail behind a single MCP connection.
-- **Cheap by default.** The `gateway` profile exposes 4 meta-tools plus `submit_feedback` instead of the full catalogue: the same accuracy on the 48-query discovery evaluation at about 53x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Measured `tools/list`: **2,554 tokens** for gateway against **196,841 tokens** for `full`.
+- **Cheap by default.** The `gateway` profile exposes 4 meta-tools plus `submit_feedback` instead of the full catalogue: the same accuracy on the 48-query discovery evaluation at about 53x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Measured `tools/list`: **2,554 tokens** for gateway against **197,139 tokens** for `full`.
 - **Safe to give an agent.** Scoped tokens, OAuth 2.1 (DCR and CIMD, optional client credentials), optional DPoP and enterprise ID-JAG, policy gate with approvals, a boundary for untrusted content, SSRF protection and rate limits.
 - **Improves with use.** Usage learning ranks and pins tools that work, records failed calls by kind, suggests the next likely tool, and reports where tokens are wasted.
 - **Ready to inspect.** A console with live traces, task queues, approvals, costs, tool catalogue, event deliveries, feedback review and measured quality proof across frozen evaluation sets. Hosts that support MCP Apps can also render five interactive views over the existing read-only `mcp_apps` tools: server status, diff, budget envelopes, per-token cost and budget with a forecast (day/week/month, `limitTokens`, `limitUsd`, `warningPct`), and pending OOB approvals with Approve and Reject actions (admin only, no secrets); see [console/docs/mcp-apps.md](console/docs/mcp-apps.md).
@@ -94,12 +94,12 @@ Every connection picks a profile. Start with `gateway` and widen only when a tas
 | Profile | Best for | Size | Schema tokens (`tools/list`) |
 | --- | --- | --- | --- |
 | `gateway` | General work through `tool_search` and `tool_dispatch` (includes `submit_feedback`) | 5 entries | 2,554 |
-| `minimal` | The smallest useful core set | 22 entries | 12,337 |
-| `coding` | Files, tests and sandboxes | 40 entries | 20,995 |
-| `orchestrator` | Multi-agent work | 62 entries | 38,357 |
-| `research` | Search, RAG and sources | 181 entries | 88,856 |
-| `ops` | Operations and hosting | 229 entries | 112,768 |
-| `full` | Everything in the registry | 392 entries | 196,841 |
+| `minimal` | The smallest useful core set | 22 entries | 12,635 |
+| `coding` | Files, tests and sandboxes | 40 entries | 21,066 |
+| `orchestrator` | Multi-agent work | 62 entries | 38,428 |
+| `research` | Search, RAG and sources | 181 entries | 89,154 |
+| `ops` | Operations and hosting | 229 entries | 112,839 |
+| `full` | Everything in the registry | 392 entries | 197,139 |
 
 Choose the profile with `?profile=<id>` on the URL or `X-MCP-Profile: <id>`. A token locked to a profile or group list cannot be widened. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md) and [console/docs/tool-search-quality.md](console/docs/tool-search-quality.md).
 

@@ -36,7 +36,7 @@ try {
   burst.record({ ...base, id: 'before' })
   burst.record({ ...base, id: 'malformed', meta: { invalid: BigInt(1) } })
   burst.record({ ...base, id: 'after' })
-  await assert.rejects(burst.waitForPendingStrict(), /could not be serialized/)
+  await assert.rejects(burst.waitForPendingStrict(), /serialize a BigInt/)
   burst.record({ ...base, id: 'recovered' })
   await burst.waitForPendingStrict()
   assert.deepEqual((await burst.read({ limit: 3 })).map(e => e.id), ['recovered', 'after', 'before'])
