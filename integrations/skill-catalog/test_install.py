@@ -66,6 +66,7 @@ class Adapter(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(
                     {t.name for t in (await client.list_tools()).tools},
                     {
+                        "connection_check",
                         "source_list",
                         "source_add",
                         "skill_search",
