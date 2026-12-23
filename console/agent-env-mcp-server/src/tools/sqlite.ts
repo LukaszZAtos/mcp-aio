@@ -1,12 +1,26 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import type { Config } from '../config.js'
+import {
+  inspectExternalDbSchema,
+  listExternalDbProfiles,
+  parseExternalDbSpec,
+  queryExternalDb,
+} from '../lib/external-db.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import type { SecretStore } from '../store/secrets.js'
 import type { SqliteStore } from '../store/sqlite.js'
 
 const sqlParamSchema = z.union([z.string(), z.number(), z.boolean(), z.null()])
 
-export function registerSqliteTools(server: McpServer, sqlite: SqliteStore): void {
+export interface SqliteToolOptions {
+  config?: Config
+  secrets?: SecretStore
+  clientRoots?: () => string[]
+}
+
+export function registerSqliteTools(server: McpServer, sqlite: SqliteStore, options?: SqliteToolOptions): void {
   server.registerTool(
     'db_list',
     {
@@ -17,7 +31,11 @@ export function registerSqliteTools(server: McpServer, sqlite: SqliteStore): voi
     },
     async () => {
       try {
-        return okJson({ databases: await sqlite.listDatabases() })
+        const [databases, externalProfiles] = await Promise.all([
+          sqlite.listDatabases(),
+          listExternalDbProfiles(options?.secrets),
+        ])
+        return okJson({ databases, externalProfiles })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -36,6 +54,10 @@ export function registerSqliteTools(server: McpServer, sqlite: SqliteStore): voi
     },
     async (args) => {
       try {
+        const external = parseExternalDbSpec(args.database)
+        if (external && options?.config) {
+          return okJson(await inspectExternalDbSchema(external, options.config, options.secrets, options.clientRoots))
+        }
         return okJson(await sqlite.getSchema(args.database))
       } catch (error) {
         return fail(describeError(error))
@@ -58,6 +80,12 @@ export function registerSqliteTools(server: McpServer, sqlite: SqliteStore): voi
     },
     async (args) => {
       try {
+        const external = parseExternalDbSpec(args.database)
+        if (external && options?.config) {
+          return okJson(
+            await queryExternalDb(external, args.sql, args.params, args.limit, options.config, options.secrets, options.clientRoots),
+          )
+        }
         return okJson(await sqlite.query(args.database, args.sql, args.params, args.limit))
       } catch (error) {
         return fail(describeError(error))
@@ -79,6 +107,11 @@ export function registerSqliteTools(server: McpServer, sqlite: SqliteStore): voi
     },
     async (args) => {
       try {
+        if (parseExternalDbSpec(args.database)) {
+          return fail(
+            `Database "${args.database}" is strictly read-only. db_execute only supports isolated local SQLite databases.`,
+          )
+        }
         return okJson(await sqlite.execute(args.database, args.sql, args.params))
       } catch (error) {
         return fail(describeError(error))
