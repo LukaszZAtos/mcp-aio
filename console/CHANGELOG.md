@@ -130,6 +130,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 - Support configuring additional allowed workspace directories via `AGENT_ENV_EXTRA_ROOTS` (or `AGENT_ENV_ALLOWED_WORKSPACES`, comma- or path-delimiter-separated) and unify path resolution in `console/agent-env-mcp-server/src/lib/workspace-roots.ts` without changing `tools/list`, tool counts, groups, profiles or version (392 tools in 52 groups at 0.1.75). Propagate per-session `clientRoots` from `roots/list` alongside `config.extraWorkspaceRoots` into `fs_*`, `doc_to_markdown`, `archive_read`, `symbol_search`, `symbol_trace`, `code_impact`, `test_detect`, `test_run`, `test_rerun_failed` and `rag_index_workspace`, while keeping `sandbox` strictly confined to `config.sandboxDir` and rejecting traversal or paths outside allowed roots. `env_overview` now includes `roots.extraWorkspaceRoots`. Added `console/tests/multi-workspace.test.ts` covering root parsing, allowed cross-root reads/indexing, traversal/outside blocking, and `env_overview`.
 
+### Dojo schedules survive a restart (23 December 2026)
+
+- A scheduled Dojo task whose run was cut off by a server restart no longer stays `running` forever. The next tick records the outcome, or marks the run failed after 10 minutes when no live process tracks it, and the schedule continues.
+- A due task is claimed under the store lock, so two schedulers start it once. A manual trigger of a task that is already running is refused, and an outcome is counted once.
+- `catchUpMissedRuns: false` now takes effect: a run missed while the server was down waits for the next date.
+
 ### Bundled playbooks through `skill_read` (23 December 2026)
 
 - `skill_read` also reads the bundled playbook skills, by short name (`playbook-first-run`) or exact address (`skill://mcp-aio/playbook-first-run/SKILL.md`), for clients that show only tools. A saved skill with the same short name wins. Nothing is stored.

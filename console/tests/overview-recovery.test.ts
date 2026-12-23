@@ -242,3 +242,4 @@ echo 'client|server'
 }
 
 await import('./cron-and-trace-recovery.test.js')
+await import('./dojo-schedule-recovery.test.js')

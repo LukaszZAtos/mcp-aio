@@ -274,11 +274,31 @@ export class DojoScheduleStore {
     })
   }
 
-  async markTaskStarted(taskId: string, nowMs = Date.now()): Promise<DojoScheduledTaskRecord | null> {
+  /**
+   * Claims a task for one launch. Returns null when it is missing, already
+   * running or, with onlyDue, no longer due, so two callers never both start it.
+   */
+  async markTaskStarted(
+    taskId: string,
+    nowMs = Date.now(),
+    options: { onlyDue?: boolean; schedulerStartedAt?: number } = {},
+  ): Promise<DojoScheduledTaskRecord | null> {
     return withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()
       const task = data.tasks.find((t) => t.id === taskId)
-      if (!task) return null
+      if (!task || task.lastStatus === 'running') return null
+      if (options.onlyDue) {
+        const dueMs = task.enabled && task.nextRunAt ? Date.parse(task.nextRunAt) : NaN
+        if (!(dueMs <= nowMs)) return null
+        // Missed while the server was down: wait for the next date instead.
+        if (task.catchUpMissedRuns === false && options.schedulerStartedAt !== undefined && dueMs < options.schedulerStartedAt) {
+          task.nextRunAt = computeNextRunIso(task, nowMs)
+          task.updatedAt = new Date(nowMs).toISOString()
+          await this.save(data)
+          return null
+        }
+      }
+      task.lastRunId = null
       const iso = new Date(nowMs).toISOString()
       task.lastStatus = 'running'
       task.lastRunAt = iso
@@ -351,6 +371,22 @@ export class DojoScheduleStore {
     })
   }
 
+  /** Releases a claim whose process stopped before it recorded a run. */
+  async failAbandonedStart(taskId: string, startedAt: string | null, summary: string): Promise<boolean> {
+    return withLock(this.lockDir, 'dojo-scheduler', async () => {
+      const data = await this.load()
+      const task = data.tasks.find((t) => t.id === taskId)
+      if (!task || task.lastStatus !== 'running' || task.lastRunId || task.lastRunAt !== startedAt) return false
+      task.lastStatus = 'failed'
+      task.lastError = summary
+      task.consecutiveFailures += 1
+      task.updatedAt = new Date().toISOString()
+      await this.save(data)
+      return true
+    })
+  }
+
+  /** Records the outcome once. Returns false when there was nothing left to finish. */
   async finalizeExecutionByRunId(
     runId: string,
     outcome: {
@@ -358,17 +394,18 @@ export class DojoScheduleStore {
       summary: string
       durationMs: number
     },
-  ): Promise<void> {
-    await withLock(this.lockDir, 'dojo-scheduler', async () => {
+  ): Promise<boolean> {
+    return withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()
       const nowIso = new Date().toISOString()
-      const exec = data.executions.find((e) => e.runId === runId)
+      const exec = data.executions.find((e) => e.runId === runId && e.status === 'started')
+      const task = data.tasks.find((t) => t.lastRunId === runId && t.lastStatus === 'running')
+      if (!exec && !task) return false
       if (exec) {
         exec.status = outcome.status
         exec.summary = redactText(outcome.summary).slice(0, 800)
         exec.durationMs = Math.max(0, Math.round(outcome.durationMs))
       }
-      const task = data.tasks.find((t) => t.lastRunId === runId)
       if (task) {
         task.lastStatus = outcome.status
         if (outcome.status === 'succeeded') {
@@ -381,6 +418,7 @@ export class DojoScheduleStore {
         task.updatedAt = nowIso
       }
       await this.save(data)
+      return true
     })
   }
 }

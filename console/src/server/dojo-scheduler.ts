@@ -6,8 +6,13 @@ import type {
   DojoScheduleTriggerSource,
 } from '../../agent-env-mcp-server/src/store/dojo-scheduler.js'
 import { newSessionId } from '../../agent-env-mcp-server/src/tools/telemetry.js'
+import { TERMINAL_RUN_STATUSES } from '../../agent-env-mcp-server/src/store/runs.js'
 import type { AgentRunnerManager, ServerEventHub } from './ai-engine.js'
 import type { GlobalResourceGovernorService } from './resource-governor.js'
+
+// Runs last at most 90 s. A run this old that no live process tracks was cut off.
+const ABANDONED_AFTER_MS = 10 * 60_000
+const ABANDONED_SUMMARY = 'The server stopped before this scheduled run finished.'
 
 export interface DojoSchedulerTriggerOutcome {
   task: DojoScheduledTaskRecord | null
@@ -19,6 +24,7 @@ export interface DojoSchedulerTriggerOutcome {
 export class DojoTaskSchedulerService {
   private timer: NodeJS.Timeout | null = null
   private tickBusy = false
+  private readonly startedAtMs = Date.now()
   private unsubscribeHub: (() => void) | null = null
   private readonly trackedRunIds = new Set<string>()
 
@@ -41,7 +47,7 @@ export class DojoTaskSchedulerService {
     })
   }
 
-  private async handleRunTerminalStatus(runId: string, status: string): Promise<void> {
+  private async handleRunTerminalStatus(runId: string, status: string, fallbackSummary?: string): Promise<void> {
     try {
       const run = await this.stores.runs.get(runId)
       const outcomeStatus: 'succeeded' | 'failed' = status === 'succeeded' ? 'succeeded' : 'failed'
@@ -52,13 +58,15 @@ export class DojoTaskSchedulerService {
       const summary =
         run?.finalOutput?.slice(0, 600) ||
         run?.errorReason ||
+        fallbackSummary ||
         `Dojo run ${runId} finished with state ${status}.`
 
-      await this.stores.dojoScheduler.finalizeExecutionByRunId(runId, {
+      const changed = await this.stores.dojoScheduler.finalizeExecutionByRunId(runId, {
         status: outcomeStatus,
         summary,
         durationMs,
       })
+      if (!changed) return
 
       // Update any linked workstream whose lastRunId matches this run
       const projects = await this.stores.orchestrator.listProjects()
@@ -84,6 +92,29 @@ export class DojoTaskSchedulerService {
       this.hub.publish('dojo_schedule_updated', { action: 'execution_finished', runId, status })
     } catch {
       // Keep scheduler listener resilient
+    }
+  }
+
+  /**
+   * A restart, or a run that ends before it is recorded, leaves a task marked
+   * running without a terminal event. Such a task would never be due again.
+   */
+  private async reconcileRunningTasks(nowMs: number): Promise<void> {
+    const { tasks } = await this.stores.dojoScheduler.listAll()
+    for (const task of tasks) {
+      if (task.lastStatus !== 'running') continue
+      const abandoned = !(nowMs - Date.parse(task.lastRunAt ?? '') < ABANDONED_AFTER_MS)
+      if (!task.lastRunId) {
+        if (abandoned) await this.stores.dojoScheduler.failAbandonedStart(task.id, task.lastRunAt, ABANDONED_SUMMARY)
+        continue
+      }
+      const run = await this.stores.runs.get(task.lastRunId)
+      if (run && TERMINAL_RUN_STATUSES.has(run.status)) {
+        this.trackedRunIds.delete(run.id)
+        await this.handleRunTerminalStatus(run.id, run.status)
+      } else if (abandoned && !this.trackedRunIds.has(task.lastRunId)) {
+        await this.handleRunTerminalStatus(task.lastRunId, 'failed', ABANDONED_SUMMARY)
+      }
     }
   }
 
@@ -128,14 +159,20 @@ export class DojoTaskSchedulerService {
     }
     this.tickBusy = true
     try {
+      await this.reconcileRunningTasks(nowMs)
       const due = await this.stores.dojoScheduler.listDueTasks(nowMs)
       const triggered: DojoSchedulerTriggerOutcome[] = []
-      for (const task of due) {
+      for (const candidate of due) {
+        const task = await this.stores.dojoScheduler.markTaskStarted(candidate.id, nowMs, {
+          onlyDue: true,
+          schedulerStartedAt: this.startedAtMs,
+        })
+        if (!task) continue
         const effectiveSource: DojoScheduleTriggerSource =
           task.projectId && this.getActiveUiClients() === 0 && triggerSource === 'cron_tick'
             ? 'orchestrator_offline'
             : triggerSource
-        const outcome = await this.executeScheduledTask(task, effectiveSource, nowMs)
+        const outcome = await this.executeScheduledTask(task, effectiveSource)
         triggered.push(outcome)
       }
       return {
@@ -174,7 +211,9 @@ export class DojoTaskSchedulerService {
     if (!task) {
       throw new Error(`No Dojo schedule task "${taskId}" found.`)
     }
-    return this.executeScheduledTask(task, triggerSource, Date.now())
+    const claimed = await this.stores.dojoScheduler.markTaskStarted(taskId)
+    if (!claimed) throw new Error(`Dojo schedule task "${taskId}" is already running.`)
+    return this.executeScheduledTask(claimed, triggerSource)
   }
 
   async triggerProjectScheduledTasks(
@@ -198,8 +237,10 @@ export class DojoTaskSchedulerService {
 
     const source = options?.triggerSource ?? 'orchestrator_offline'
     const triggered: DojoSchedulerTriggerOutcome[] = []
-    for (const task of candidates) {
-      triggered.push(await this.executeScheduledTask(task, source, nowMs))
+    for (const candidate of candidates) {
+      const task = await this.stores.dojoScheduler.markTaskStarted(candidate.id, nowMs, { onlyDue: options?.onlyDue })
+      if (!task) continue
+      triggered.push(await this.executeScheduledTask(task, source))
     }
     return {
       projectId,
@@ -211,11 +252,8 @@ export class DojoTaskSchedulerService {
   private async executeScheduledTask(
     task: DojoScheduledTaskRecord,
     triggerSource: DojoScheduleTriggerSource,
-    nowMs: number,
   ): Promise<DojoSchedulerTriggerOutcome> {
     const offlineExecution = this.getActiveUiClients() === 0
-    await this.stores.dojoScheduler.markTaskStarted(task.id, nowMs)
-
     let scopedPrompt = task.prompt
     let boundSessionId = newSessionId()
     let allowedGroups = [...task.allowedToolGroups]
