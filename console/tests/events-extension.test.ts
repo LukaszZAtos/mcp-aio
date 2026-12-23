@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { appendFile, chmod, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -22,6 +22,7 @@ const MODERN = '2026-07-28'
 const RAW_SECRET = 'sk-proj-EVENTSSECRETABCDEFGHIJKLMNOPQRSTUV'
 const PRIVATE_BODY = 'PRIVATE-FEEDBACK-BODY-never-in-events'
 const PRIVATE_FILE = 'SECRET-FILE-CONTENT-never-in-events'
+const R474_NOTE_SECRET = 'R474-PRIVATE-MEMORY-NOTE-never-in-store'
 
 // R424 (T152): the Events docs must keep the minimum client SDK 2.6.0 and the
 // dated source URLs. Pure document text checks; no network.
@@ -1966,6 +1967,236 @@ async function main(): Promise<void> {
       assert.ok(seen.events.some((event) => event.id === systemEvent.id), 'shared system events are visible to every token')
     } finally {
       await rm(unitDir, { recursive: true, force: true })
+    }
+
+    // 11. R474: append-only persistence, restart/since, retention gaps, crash/corrupt/read-only/two-process cases.
+    {
+      const r474Root = join('/tmp', `events-store-r474-${stamp}`)
+      await mkdir(r474Root, { recursive: true })
+      try {
+        // Flag off: no events directory or file is written at all.
+        const offDir = join(r474Root, 'flag-off')
+        process.env.AGENT_ENV_EVENTS_ENABLED = ''
+        try {
+          const offStore = new EventStore(offDir)
+          await offStore.init()
+          const offEvent = await offStore.record({ name: 'memory.changed', data: { profile: 'p', key: 'off', action: 'created' } })
+          const offPage = await offStore.list({ access: { operator: true }, since: new Date(0).toISOString() })
+          assert.equal(offEvent.seq, 1)
+          assert.equal(offPage.events.length, 1)
+          await offStore.setWatch('off', { exists: true, sizeBytes: 1, sha256Prefix: 'abc' })
+          assert.equal(await readdir(offDir).catch(() => null), null, 'flag off must not create the events directory or write files')
+        } finally {
+          process.env.AGENT_ENV_EVENTS_ENABLED = '1'
+        }
+
+        // Append-only log, restart + since/cursor, monotonic sequence, safe payload shape.
+        const persistDir = join(r474Root, 'persist')
+        const writer = new EventStore(persistDir, { maxEntries: 50, maxBytes: 64 * 1024 })
+        await writer.init()
+        const p1 = await writer.record({
+          name: 'memory.changed',
+          ownerId: null,
+          data: { profile: 'profiles/r474', key: 'note/one', action: 'created', note: R474_NOTE_SECRET, value: R474_NOTE_SECRET },
+        })
+        const p2 = await writer.record({
+          name: 'memory.changed',
+          ownerId: null,
+          data: { profile: 'profiles/r474', key: 'note/two', action: 'updated' },
+        })
+        const persistLog = join(persistDir, 'events.jsonl')
+        const rawBefore = await readFile(persistLog, 'utf8')
+        assert.equal(rawBefore.trim().split('\n').length, 2, 'append-only log stores one JSON line per event')
+        assert.equal(rawBefore.includes(R474_NOTE_SECRET), false, 'note content must never enter the event log')
+        assert.deepEqual(Object.keys(JSON.parse(rawBefore.trim().split('\n')[0]!).data).sort(), ['action', 'key', 'profile'])
+        const reopened = new EventStore(persistDir, { maxEntries: 50, maxBytes: 64 * 1024 })
+        await reopened.init()
+        const sincePage = await reopened.list({
+          access: { operator: true },
+          name: 'memory.changed',
+          cursor: null,
+          since: new Date(Date.parse(p1.ts) - 1_000).toISOString(),
+        })
+        assert.deepEqual(sincePage.events.map((event) => event.seq), [p1.seq, p2.seq], 'since returns pre-restart events after reopen')
+        assert.equal(sincePage.droppedEvents, 0)
+        assert.equal(sincePage.gap, null)
+        const cursorPage = await reopened.list({ access: { operator: true }, cursor: encodeEventCursor(p1.seq) })
+        assert.deepEqual(cursorPage.events.map((event) => event.seq), [p2.seq], 'cursor resumes after reopen')
+        const p3 = await reopened.record({ name: 'memory.changed', ownerId: null, data: { profile: 'profiles/r474', key: 'note/three', action: 'deleted' } })
+        assert.equal(p3.seq, p2.seq + 1, 'sequence numbers stay monotonic across restart')
+        const rawAfter = await readFile(persistLog, 'utf8')
+        assert.ok(rawAfter.startsWith(rawBefore), 'normal append keeps earlier JSON lines byte-identical')
+
+        // Count and byte retention, oldest first, with dropped/gap reporting after reopen.
+        const countDir = join(r474Root, 'count-cap')
+        const countStore = new EventStore(countDir, { maxEntries: 2, maxBytes: 64 * 1024 })
+        await countStore.init()
+        for (let index = 1; index <= 3; index += 1) {
+          await countStore.record({ name: 'memory.changed', data: { profile: 'cap', key: `count-${index}`, action: 'created' } })
+        }
+        const countReopened = new EventStore(countDir, { maxEntries: 2, maxBytes: 64 * 1024 })
+        await countReopened.init()
+        const countPage = await countReopened.list({ access: { operator: true }, cursor: encodeEventCursor(0) })
+        assert.deepEqual(countPage.events.map((event) => event.data.key), ['count-2', 'count-3'], 'count cap drops the oldest first')
+        assert.equal(countPage.droppedEvents, 1)
+        assert.ok(countPage.droppedBytes > 0)
+        assert.equal(countPage.gap?.detected, true)
+        assert.ok((countPage.gap?.count ?? 0) >= 1, 'an old cursor reports how many events it missed')
+        assert.equal(countPage.truncated, true)
+        const byteDir = join(r474Root, 'byte-cap')
+        const byteStore = new EventStore(byteDir, { maxEntries: 20, maxBytes: 1_024 })
+        await byteStore.init()
+        for (let index = 1; index <= 8; index += 1) {
+          await byteStore.record({
+            name: 'memory.changed',
+            data: { profile: 'bytes', key: `${'k'.repeat(70)}-${index}`, action: 'created' },
+          })
+        }
+        const byteReopened = new EventStore(byteDir, { maxEntries: 20, maxBytes: 1_024 })
+        await byteReopened.init()
+        const bytePage = await byteReopened.list({ access: { operator: true }, cursor: encodeEventCursor(0) })
+        assert.ok(bytePage.events.length > 0)
+        assert.ok(bytePage.retention.retainedBytes <= 1_024, 'byte cap retains at most its byte budget')
+        assert.ok((await readFile(join(byteDir, 'events.jsonl'), 'utf8')).length <= 1_024, 'byte-capped file stays small')
+        assert.ok(bytePage.droppedEvents >= 1 && bytePage.droppedBytes > 0, 'byte cap reports dropped events and bytes')
+        assert.equal(bytePage.events[bytePage.events.length - 1]!.seq, 8, 'byte cap drops oldest, keeps newest')
+        assert.equal(bytePage.truncated, true)
+
+        // Half-written last line after a crash: keep valid lines, warn, state the gap, keep appending.
+        const truncDir = join(r474Root, 'truncated-tail')
+        const truncStore = new EventStore(truncDir, { maxEntries: 50 })
+        await truncStore.init()
+        await truncStore.record({ name: 'memory.changed', data: { profile: 'trunc', key: 'one', action: 'created' } })
+        await truncStore.record({ name: 'memory.changed', data: { profile: 'trunc', key: 'two', action: 'updated' } })
+        await appendFile(join(truncDir, 'events.jsonl'), '{"id":"evt_partial","seq":3,"name":"memory.changed"')
+        const truncReopened = new EventStore(truncDir, { maxEntries: 50 })
+        await truncReopened.init()
+        const truncPage = await truncReopened.list({ access: { operator: true }, since: new Date(0).toISOString() })
+        assert.deepEqual(truncPage.events.map((event) => event.data.key), ['one', 'two'], 'valid lines before a truncated last line survive')
+        assert.ok(truncPage.warnings.some((line) => /incomplete|truncated|corrupt/i.test(line)), 'truncated last line produces a clear warning')
+        assert.equal(truncPage.gap?.detected, true, 'truncated last line produces a stated gap')
+        assert.equal(truncPage.truncated, true)
+        const truncNew = await truncReopened.record({ name: 'memory.changed', data: { profile: 'trunc', key: 'three', action: 'created' } })
+        const truncAfter = await truncReopened.list({ access: { operator: true }, since: new Date(0).toISOString() })
+        assert.equal(truncNew.seq, 3)
+        assert.deepEqual(truncAfter.events.map((event) => event.data.key), ['one', 'two', 'three'], 'Events keeps working after a truncated tail')
+        assert.ok(truncAfter.warnings.length > 0)
+
+        // Corrupt file: no crash, warning + gap, new events still work.
+        const corruptDir = join(r474Root, 'corrupt')
+        await mkdir(corruptDir, { recursive: true })
+        await writeFile(join(corruptDir, 'events.jsonl'), 'not json at all\n{"bad":1}\n', 'utf8')
+        const corruptStore = new EventStore(corruptDir, { maxEntries: 50 })
+        await corruptStore.init()
+        const corruptPage = await corruptStore.list({ access: { operator: true }, cursor: null, since: new Date(0).toISOString() })
+        assert.deepEqual(corruptPage.events, [])
+        assert.ok(corruptPage.warnings.some((line) => /corrupt/i.test(line)), 'corrupt file produces a clear warning')
+        assert.equal(corruptPage.gap?.detected, true)
+        assert.equal(corruptPage.truncated, true)
+        const corruptNew = await corruptStore.record({ name: 'memory.changed', data: { profile: 'corrupt', key: 'fresh', action: 'created' } })
+        const corruptAfter = await corruptStore.list({ access: { operator: true }, since: new Date(0).toISOString() })
+        assert.equal(corruptAfter.events.length, 1)
+        assert.equal(corruptAfter.events[0]!.data.key, 'fresh')
+        assert.equal(corruptNew.seq, 1)
+        assert.ok(corruptAfter.warnings.length > 0)
+
+        // Read-only data directory: read retained events, warn, state gap, never throw or write.
+        const readOnlyDir = join(r474Root, 'read-only')
+        const roSeed = new EventStore(readOnlyDir, { maxEntries: 50 })
+        await roSeed.init()
+        await roSeed.record({ name: 'memory.changed', data: { profile: 'ro', key: 'before', action: 'created' } })
+        const roBefore = await readFile(join(readOnlyDir, 'events.jsonl'), 'utf8')
+        await chmod(readOnlyDir, 0o555)
+        try {
+          const roStore = new EventStore(readOnlyDir, { maxEntries: 50 })
+          await roStore.init()
+          const roReturned = await roStore.record({ name: 'memory.changed', data: { profile: 'ro', key: 'after', action: 'created' } })
+          assert.ok(roReturned.seq > 0, 'record must not throw on a read-only directory')
+          const roPage = await roStore.list({ access: { operator: true }, cursor: null, since: new Date(0).toISOString() })
+          assert.deepEqual(roPage.events.map((event) => event.data.key), ['before'], 'retained events remain readable')
+          assert.ok(roPage.warnings.some((line) => /read-only|cannot persist/i.test(line)), 'read-only directory produces a clear warning')
+          assert.equal(roPage.gap?.detected, true, 'read-only directory states a gap')
+          assert.equal(roPage.truncated, true)
+          assert.equal(await readFile(join(readOnlyDir, 'events.jsonl'), 'utf8'), roBefore, 'read-only directory is not modified')
+        } finally {
+          await chmod(readOnlyDir, 0o755)
+        }
+
+        // Two server processes on the same file: one append-only sequence, no lost events.
+        const multiDir = join(r474Root, 'two-processes')
+        await mkdir(multiDir, { recursive: true })
+        const eventsModule = join(consoleRoot, 'agent-env-mcp-server', 'src', 'store', 'events.ts')
+        const worker = join(r474Root, 'r474-worker.ts')
+        await writeFile(
+          worker,
+          [
+            `import { EventStore } from '${eventsModule.replace(/\\/g, '/')}';`,
+            'async function run() {',
+            '  const [dir, id] = process.argv.slice(2);',
+            '  const store = new EventStore(dir, { maxEntries: 500, maxBytes: 2_000_000 });',
+            '  await store.init();',
+            '  for (let index = 0; index < 15; index += 1) {',
+            "    await store.record({ name: 'memory.changed', ownerId: null, data: { profile: 'multi', key: `${id}-${index}`, action: 'created' } });",
+            '  }',
+            '}',
+            "run().catch((error) => { console.error(error); process.exit(1); });",
+            '',
+          ].join('\n'),
+          'utf8',
+        )
+        const tsxBin = join(consoleRoot, 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx')
+        const runWorker = (id: string): Promise<string> =>
+          new Promise((resolve, reject) => {
+            const child = spawn(tsxBin, [worker, multiDir, id], {
+              cwd: consoleRoot,
+              env: { ...process.env, AGENT_ENV_EVENTS_ENABLED: '1' },
+              stdio: ['ignore', 'pipe', 'pipe'],
+            })
+            let stderr = ''
+            child.stderr?.on('data', (chunk) => { stderr += String(chunk) })
+            child.once('error', reject)
+            child.once('close', (code) => {
+              if (code === 0) resolve(stderr)
+              else reject(new Error(`worker ${id} exited ${code}: ${stderr}`))
+            })
+          })
+        await Promise.all([runWorker('alpha'), runWorker('beta')])
+        const multiStore = new EventStore(multiDir, { maxEntries: 500, maxBytes: 2_000_000 })
+        await multiStore.init()
+        const multiPage = await multiStore.list({ access: { operator: true }, since: new Date(0).toISOString(), limit: 100 })
+        assert.equal(multiPage.events.length, 30, 'two processes must not lose events')
+        const seqs = multiPage.events.map((event) => event.seq)
+        assert.equal(new Set(seqs).size, 30, 'two processes must not duplicate sequence numbers')
+        assert.deepEqual(seqs, Array.from({ length: 30 }, (_, index) => index + 1))
+        const keys = multiPage.events.map((event) => event.data.key)
+        assert.ok(keys.some((key) => String(key).startsWith('alpha-')) && keys.some((key) => String(key).startsWith('beta-')))
+        assert.equal(multiPage.warnings.length, 0, 'normal two-process appends report no degradation warning')
+        const multiLines = (await readFile(join(multiDir, 'events.jsonl'), 'utf8')).trim().split('\n')
+        assert.equal(multiLines.length, 30)
+        assert.ok(multiLines.every((line) => { try { return Boolean(JSON.parse(line).id) } catch { return false } }), 'every line is a complete JSON record')
+
+        // No secret or note content in any store file (home events dir and R474 fixtures).
+        const filesUnder = async (dir: string): Promise<string[]> => {
+          const out: string[] = []
+          for (const entry of await readdir(dir, { withFileTypes: true })) {
+            const full = join(dir, entry.name)
+            if (entry.isDirectory()) out.push(...(await filesUnder(full)))
+            else if (entry.isFile()) out.push(full)
+          }
+          return out
+        }
+        const storeFiles = [...(await filesUnder(join(home, 'events'))), ...(await filesUnder(r474Root))]
+        assert.ok(storeFiles.some((file) => file.endsWith('events.jsonl')), 'events.jsonl exists on disk')
+        for (const file of storeFiles) {
+          const text = await readFile(file, 'utf8').catch(() => '')
+          assert.equal(text.includes(RAW_SECRET), false, `${file} must not contain a secret token`)
+          assert.equal(text.includes(PRIVATE_BODY), false, `${file} must not contain feedback body text`)
+          assert.equal(text.includes(R474_NOTE_SECRET), false, `${file} must not contain memory note content`)
+        }
+      } finally {
+        await chmod(join(r474Root, 'read-only'), 0o755).catch(() => undefined)
+        await rm(r474Root, { recursive: true, force: true })
+      }
     }
 
     console.log('events-extension.test.ts: ok')

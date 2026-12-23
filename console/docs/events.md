@@ -93,6 +93,13 @@ and `maxEvents` (the buffer entry cap). Every type advertises
   "cursor": "…",
   "hasMore": false,
   "truncated": false,
+  "droppedEvents": 0,
+  "droppedBytes": 0,
+  "dropped": { "events": 0, "bytes": 0, "reason": null },
+  "gap": null,
+  "warning": null,
+  "warnings": [],
+  "retention": { "maxEntries": 500, "maxBytes": 524288, "ttlMs": 86400000, "retainedEvents": 0, "retainedBytes": 0 },
   "nextPollMs": 5000
 }
 ```
@@ -103,6 +110,13 @@ and `maxEvents` (the buffer entry cap). Every type advertises
   result resumes without a gap; every event repeats its `cursor`.
 - `since` (ISO 8601) replays the retained buffer from that time. With `since`
   the poll works without a saved cursor; with both, both filters apply.
+- `droppedEvents` and `droppedBytes` count events removed by retention
+  (`dropped` carries the same counts). When a cursor or `since` is older than
+  the retained window, `truncated: true` and `gap` state plainly what was
+  missed (`reason`, `count`, `bytes`, and sequence bounds when known).
+- `warnings` and `warning` report degraded storage: a corrupt log, a
+  half-written trailing line, a read-only data directory, or a failed write.
+  Events stays available and the server keeps serving other tools.
 - `arguments` applies the type's filters: `type` and `tool` for
   `feedback.created`; `tool` and `status` for `task.finished`,
   `approval.requested` and `approval.decided`; `tool` for
@@ -424,13 +438,32 @@ Events are lightweight by design:
 
 ## Buffer, TTL and isolation
 
-- Store: `$AGENT_ENV_HOME/events/events.json` (events and monotonic sequence)
-  and `watches.json` (file baselines), written atomically under a lock.
-- Buffer TTL: 24 h default, `AGENT_ENV_EVENTS_TTL_MS`. Entry cap: 500,
-  `AGENT_ENV_EVENTS_MAX_ENTRIES`. Byte cap: 512 KiB,
-  `AGENT_ENV_EVENTS_MAX_BYTES`. Expired events are pruned on every operation;
-  the oldest are trimmed first. Sequence numbers keep rising, so an old cursor
-  is detected and answers `truncated: true`.
+- Store: `$AGENT_ENV_HOME/events/events.jsonl` — an append-only JSON Lines log
+  under the server data directory, one `EventRecord` per line — plus
+  `events.meta.json` for the monotonic next sequence and retention drop totals;
+  `watches.json` holds file baselines. Writes are serialized with the events
+  lock and retained lines are compacted atomically only when retention drops
+  old events.
+- Retention is capped by both count and bytes: 24 h TTL default
+  (`AGENT_ENV_EVENTS_TTL_MS`), 500 entries (`AGENT_ENV_EVENTS_MAX_ENTRIES`) and
+  512 KiB (`AGENT_ENV_EVENTS_MAX_BYTES`). The oldest events are dropped first;
+  `events/poll` reports what was dropped and states a gap for an old cursor.
+  Sequence numbers keep rising across restart, so a saved cursor detects a
+  missed window instead of silently restarting at 1.
+- The same `AGENT_ENV_EVENTS_ENABLED=1` switch gates storage: with the flag off
+  Events is not registered and no events files or directory are written at all
+  (the store keeps only an in-memory fallback for internal callers).
+- Crash and damage cases degrade honestly: a half-written last line is
+  skipped, valid lines before it are kept, and new events still append; a
+  corrupt file produces a warning and a stated gap without crashing the server;
+  a read-only data directory leaves retained events readable, refuses new
+  writes with a warning and gap, and never fails another tool; two server
+  processes share the append lock and keep one monotonic sequence with no lost
+  events. Warning text never contains record content, secrets or note values.
+- Event payloads stay bounded and safe: `memory.changed` carries only
+  `profile`, `key` and `action` (no note value; `note`, `value`, `message`,
+  `intent`, `content`, `text`, `secret` and `token` keys are stripped from event
+  data). No secret or note content is written to the store.
 - Ownership: each event records the caller token id (`ownerId`). A token sees
   its own events and shared system events (`ownerId: null`, e.g.
   `skill.promoted`); the operator (admin token) sees all. Another token never

@@ -610,6 +610,7 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           deliveryModes: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
           bufferTtlMs: store.ttlMs,
           maxEvents: store.maxEntries,
+          maxBytes: store.maxBytes,
         }
       })
 
@@ -649,12 +650,19 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           if (cursor === null) {
             await store.setWatch(key, current)
             const fresh = await store.latestCursor()
+            const warnings = store.warnings().map((item) => item.message)
             return {
               resultType: 'complete',
               events: [],
               cursor: fresh,
               hasMore: false,
               truncated: false,
+              droppedEvents: 0,
+              droppedBytes: 0,
+              dropped: { events: 0, bytes: 0, reason: null },
+              gap: null,
+              warning: warnings[0] ?? null,
+              warnings,
               nextPollMs: EVENTS_POLL_INTERVAL_MS,
             }
           }
@@ -694,6 +702,13 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           cursor: page.cursor,
           hasMore: page.hasMore,
           truncated: page.truncated,
+          droppedEvents: page.droppedEvents,
+          droppedBytes: page.droppedBytes,
+          dropped: page.dropped,
+          gap: page.gap,
+          warning: page.warning,
+          warnings: page.warnings,
+          retention: page.retention,
           nextPollMs: page.hasMore ? 0 : EVENTS_POLL_INTERVAL_MS,
         }
       })
@@ -931,6 +946,10 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           await notify('notifications/events/active', {
             cursor: startCursor,
             truncated: firstPage.truncated,
+            droppedEvents: firstPage.droppedEvents,
+            droppedBytes: firstPage.droppedBytes,
+            gap: firstPage.gap,
+            warnings: firstPage.warnings,
             heartbeatMs,
             _meta: meta,
           })
@@ -987,6 +1006,10 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
               await notify('notifications/events/active', {
                 cursor: currentCursor,
                 truncated: true,
+                droppedEvents: live.droppedEvents,
+                droppedBytes: live.droppedBytes,
+                gap: live.gap,
+                warnings: live.warnings,
                 heartbeatMs,
                 _meta: meta,
               })

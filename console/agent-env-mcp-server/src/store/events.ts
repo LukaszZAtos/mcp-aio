@@ -10,12 +10,14 @@
  * lock, so a crash never leaves half a record.
  */
 import { randomBytes } from 'node:crypto'
-import { dirname, join } from 'node:path'
+import { constants } from 'node:fs'
+import { access, appendFile, readFile, stat } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
-import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
+import { eventsExtensionEnabled } from '../lib/server-identity.js'
 
 export const EVENT_NAMES = [
   'feedback.created',
@@ -86,12 +88,96 @@ export interface EventListQuery {
   filter?: (event: EventRecord) => boolean
 }
 
+export interface EventStoreWarning {
+  code: string
+  message: string
+}
+
+export interface EventRetentionSummary {
+  maxEntries: number
+  maxBytes: number
+  ttlMs: number
+  retainedEvents: number
+  retainedBytes: number
+}
+
+export interface EventDroppedSummary {
+  events: number
+  bytes: number
+  reason: string | null
+}
+
+export interface EventGap {
+  detected: boolean
+  reason: string
+  count: number
+  bytes: number
+  fromSeq?: number
+  toSeq?: number
+}
+
 export interface EventListPage {
   events: EventRecord[]
   cursor: string
   hasMore: boolean
   truncated: boolean
   total: number
+  /** Events removed by TTL/count/byte retention, cumulative in the store. */
+  droppedEvents: number
+  droppedBytes: number
+  dropped: EventDroppedSummary
+  /** True when the caller's cursor/since window is no longer fully retained. */
+  gap: EventGap | null
+  warning: string | null
+  warnings: string[]
+  retention: EventRetentionSummary
+}
+
+interface EventMetaFile {
+  version: 1
+  nextSeq: number
+  droppedEvents: number
+  droppedBytes: number
+}
+
+interface EventReadIssue {
+  code: string
+  message: string
+  count: number
+  bytes: number
+}
+
+interface LoadedEventLog {
+  events: EventRecord[]
+  nextSeq: number
+  droppedEvents: number
+  droppedBytes: number
+  issues: EventReadIssue[]
+  legacy: boolean
+  rawEmpty: boolean
+  rawEndsWithNewline: boolean
+}
+
+function isValidEventRecord(value: unknown): value is EventRecord {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const item = value as Partial<EventRecord>
+  return typeof item.id === 'string' && typeof item.seq === 'number' && Number.isInteger(item.seq) && item.seq > 0 &&
+    typeof item.name === 'string' && typeof item.ts === 'string' && typeof item.description === 'string' &&
+    (item.ownerId === null || typeof item.ownerId === 'string') &&
+    Boolean(item.data) && typeof item.data === 'object'
+}
+
+function eventLine(event: EventRecord): string {
+  return `${JSON.stringify(event)}\n`
+}
+
+function eventLineBytes(event: EventRecord): number {
+  return Buffer.byteLength(JSON.stringify(event), 'utf8') + 1
+}
+
+function errorText(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error)
+  return redactText(raw).replace(/\s+/g, ' ').trim().slice(0, 240)
 }
 
 export interface WatchSnapshot {
@@ -157,7 +243,7 @@ export function sanitizeEventData(value: unknown, depth = 0): unknown {
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(value as Record<string, unknown>).slice(0, 20)) {
-      if (key === 'message' || key === 'intent' || key === 'content' || key === 'text' || key === 'secret' || key === 'token') continue
+      if (key === 'message' || key === 'intent' || key === 'content' || key === 'text' || key === 'secret' || key === 'token' || key === 'note' || key === 'value') continue
       const clean = sanitizeEventData(entry, depth + 1)
       if (clean !== undefined) out[key] = clean
     }
@@ -245,7 +331,11 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
 
 export class EventStore {
   readonly dir: string
+  /** Append-only JSONL log; each line is one EventRecord. */
   readonly filePath: string
+  /** Small metadata sidecar: monotonic next sequence and retention drop totals. */
+  readonly metaPath: string
+  readonly legacyPath: string
   readonly watchPath: string
   readonly lockDir: string
   readonly ttlMs: number
@@ -257,10 +347,28 @@ export class EventStore {
   private activeStreamTotal = 0
   /** R97: change listeners for notifications/events/list_changed, per token id. */
   private readonly listChangedListeners = new Set<(ownerId: string, change: { reason: string; subscriptionId: string; name: string }) => void>()
+  /** R474: process-local warnings and degrade state; none of this is written to disk. */
+  private readonly warningMap = new Map<string, string>()
+  private readonly loggedWarnings = new Set<string>()
+  private writeFailures = 0
+  private lastWriteError: string | null = null
+  private readOnly = false
+  private lastKnownNextSeq = 1
+  private failureSeq = 1
+  /** R474: flag-off fallback stays purely in memory and writes no files. */
+  private readonly memoryState = {
+    events: [] as EventRecord[],
+    nextSeq: 1,
+    droppedEvents: 0,
+    droppedBytes: 0,
+  }
+  private readonly memoryWatches = new Map<string, WatchSnapshot>()
 
   constructor(dir: string, options: EventStoreOptions = {}) {
     this.dir = dir
-    this.filePath = join(dir, 'events.json')
+    this.filePath = join(dir, 'events.jsonl')
+    this.metaPath = join(dir, 'events.meta.json')
+    this.legacyPath = join(dir, 'events.json')
     this.watchPath = join(dir, 'watches.json')
     this.lockDir = join(dir, '.locks')
     this.ttlMs = Math.max(1, options.ttlMs ?? envInt('AGENT_ENV_EVENTS_TTL_MS', DEFAULT_EVENTS_TTL_MS))
@@ -269,10 +377,104 @@ export class EventStore {
     this.now = options.now ?? (() => Date.now())
   }
 
+  private enabled(): boolean {
+    return eventsExtensionEnabled()
+  }
+
+  private setWarning(code: string, message: string): void {
+    const existed = this.warningMap.has(code)
+    this.warningMap.set(code, message)
+    if (!existed && !this.loggedWarnings.has(code)) {
+      this.loggedWarnings.add(code)
+      try {
+        process.stderr.write(`[agent-env-mcp] events store warning: ${redactText(message)}\n`)
+      } catch {
+        // A closed stderr must not break Events or any tool.
+      }
+    }
+  }
+
+  private logWarningOnce(key: string, message: string): void {
+    const safe = redactText(message)
+    this.setWarning(key, safe)
+  }
+
+  private reportReadIssues(issues: EventReadIssue[]): void {
+    for (const issue of issues) this.logWarningOnce(issue.code, issue.message)
+  }
+
+  private warningSummary(): string[] {
+    const out = new Set<string>()
+    for (const message of this.warningMap.values()) out.add(message)
+    if (this.writeFailures > 0) {
+      out.add(
+        `events store could not persist ${this.writeFailures} event(s)${this.lastWriteError ? ` (${this.lastWriteError})` : ''}; ` +
+          'Events is degraded and those events are missing from the log.',
+      )
+    }
+    return [...out]
+  }
+
+  /** R474: clear, process-local storage warnings for diagnostics and tests. */
+  warnings(): EventStoreWarning[] {
+    return [...this.warningMap.entries()].map(([code, message]) => ({ code, message }))
+  }
+
+  private async directoryIsReadOnly(): Promise<boolean> {
+    try {
+      const info = await stat(this.dir)
+      if (!info.isDirectory()) return false
+      if ((info.mode & 0o222) === 0) return true
+    } catch {
+      return false
+    }
+    for (const file of [this.filePath, this.metaPath, this.watchPath]) {
+      try {
+        const info = await stat(file)
+        if ((info.mode & 0o222) === 0) return true
+      } catch {
+        // Missing files do not make the store read-only.
+      }
+    }
+    return false
+  }
+
+  private markReadOnly(): void {
+    this.readOnly = true
+    this.setWarning(
+      'events_dir_read_only',
+      `events data directory "${basename(this.dir)}" is read-only; Events can read retained events but cannot persist new ones.`,
+    )
+  }
+
+  private recordWriteFailure(error: unknown): void {
+    this.writeFailures += 1
+    this.lastWriteError = errorText(error)
+    this.setWarning(
+      'events_write_failed',
+      `events store cannot write to "${basename(this.dir)}" (${this.lastWriteError}); Events is degraded and a gap is possible.`,
+    )
+  }
+
   async init(): Promise<void> {
-    await ensureDir(this.dir)
-    await readJsonStateFile(this.filePath, { store: 'events', validate: isEventLogFile })
-    await readJsonStateFile(this.watchPath, { store: 'events-watches', validate: isWatchFile })
+    if (!this.enabled()) return
+    try {
+      await ensureDir(this.dir)
+      try {
+        await access(this.dir, constants.W_OK)
+      } catch {
+        this.markReadOnly()
+      }
+      if (await this.directoryIsReadOnly()) this.markReadOnly()
+      const state = await this.readStateUnlocked()
+      this.lastKnownNextSeq = Math.max(this.lastKnownNextSeq, state.nextSeq)
+      this.reportReadIssues(state.issues)
+    } catch (error) {
+      this.setWarning(
+        'events_dir_unavailable',
+        `events data directory is not usable (${errorText(error)}); Events is degraded and will report a gap.`,
+      )
+    }
   }
 
   /** Reserves one stream slot for a token; returns the reason when full. */
@@ -314,60 +516,310 @@ export class EventStore {
     }
   }
 
-  private async readLog(): Promise<EventLogFile> {
-    const read = await readJsonStateFile(this.filePath, { store: 'events', validate: isEventLogFile })
-    if (!read.ok) throw read.error
-    if (read.missing) return { version: 1, nextSeq: 1, events: [] }
-    const parsed = read.value as EventLogFile
-    const events = parsed.events.filter((event): event is EventRecord => {
-      if (!event || typeof event !== 'object') return false
-      const item = event as Partial<EventRecord>
-      return typeof item.id === 'string' && typeof item.seq === 'number' &&
-        typeof item.name === 'string' && typeof item.ts === 'string' &&
-        typeof item.description === 'string' &&
-        (item.ownerId === null || typeof item.ownerId === 'string') &&
-        Boolean(item.data) && typeof item.data === 'object'
-    })
-    const nextFromEvents = events.reduce((max, event) => Math.max(max, event.seq + 1), 1)
-    const nextSeq = typeof parsed.nextSeq === 'number' && Number.isFinite(parsed.nextSeq)
-      ? Math.max(parsed.nextSeq, nextFromEvents)
-      : nextFromEvents
-    return { version: 1, nextSeq, events: events.sort((a, b) => a.seq - b.seq) }
+  private async readMetaUnlocked(): Promise<{ meta: EventMetaFile; issue: EventReadIssue | null }> {
+    try {
+      const raw = await readFile(this.metaPath, 'utf8')
+      const parsed = JSON.parse(raw) as Partial<EventMetaFile>
+      if (
+        parsed &&
+        parsed.version === 1 &&
+        typeof parsed.nextSeq === 'number' &&
+        Number.isFinite(parsed.nextSeq) &&
+        parsed.nextSeq >= 1 &&
+        typeof parsed.droppedEvents === 'number' &&
+        Number.isFinite(parsed.droppedEvents) &&
+        parsed.droppedEvents >= 0 &&
+        typeof parsed.droppedBytes === 'number' &&
+        Number.isFinite(parsed.droppedBytes) &&
+        parsed.droppedBytes >= 0
+      ) {
+        return { meta: parsed as EventMetaFile, issue: null }
+      }
+      return {
+        meta: { version: 1, nextSeq: 1, droppedEvents: 0, droppedBytes: 0 },
+        issue: {
+          code: 'events_meta_corrupt',
+          message: 'events metadata file is corrupt or has the wrong shape; sequence numbers were rebuilt from the retained log.',
+          count: 1,
+          bytes: Buffer.byteLength(raw, 'utf8'),
+        },
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code
+      if (code === 'ENOENT') return { meta: { version: 1, nextSeq: 1, droppedEvents: 0, droppedBytes: 0 }, issue: null }
+      if (error instanceof SyntaxError) {
+        return {
+          meta: { version: 1, nextSeq: 1, droppedEvents: 0, droppedBytes: 0 },
+          issue: {
+            code: 'events_meta_corrupt',
+            message: 'events metadata file is corrupt; sequence numbers were rebuilt from the retained log.',
+            count: 1,
+            bytes: 0,
+          },
+        }
+      }
+      throw error
+    }
   }
 
-  private prune(log: EventLogFile, now: number): EventLogFile {
-    let events = log.events.filter((event) => {
-      const ts = Date.parse(event.ts)
-      return Number.isFinite(ts) && ts >= now - this.ttlMs
-    })
-    const bytesOf = (list: EventRecord[]): number => Buffer.byteLength(JSON.stringify(list), 'utf8')
-    while (events.length > this.maxEntries || (events.length > 1 && bytesOf(events) > this.maxBytes)) {
-      events = events.slice(1)
+  private async readStateUnlocked(): Promise<LoadedEventLog> {
+    const issues: EventReadIssue[] = []
+    const metaRead = await this.readMetaUnlocked()
+    if (metaRead.issue) issues.push(metaRead.issue)
+    const meta = metaRead.meta
+    let raw: string | null = null
+    let missingLog = false
+    try {
+      raw = await readFile(this.filePath, 'utf8')
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code
+      if (code === 'ENOENT') missingLog = true
+      else throw error
     }
-    return { ...log, events }
+    let events: EventRecord[] = []
+    let nextFromEvents = 1
+    let legacy = false
+    if (missingLog) {
+      try {
+        const legacyRaw = await readFile(this.legacyPath, 'utf8')
+        const parsed = JSON.parse(legacyRaw) as Partial<EventLogFile>
+        if (isEventLogFile(parsed)) {
+          legacy = true
+          for (const item of parsed.events as unknown[]) {
+            if (isValidEventRecord(item)) {
+              events.push(item)
+              nextFromEvents = Math.max(nextFromEvents, item.seq + 1)
+            }
+          }
+          if (typeof parsed.nextSeq === 'number' && Number.isFinite(parsed.nextSeq)) {
+            nextFromEvents = Math.max(nextFromEvents, parsed.nextSeq)
+          }
+        } else {
+          issues.push({
+            code: 'events_legacy_corrupt',
+            message: 'legacy events file is corrupt or has the wrong shape; it was not loaded and a gap may exist.',
+            count: 1,
+            bytes: Buffer.byteLength(legacyRaw, 'utf8'),
+          })
+        }
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException)?.code
+        if (code !== 'ENOENT') {
+          if (error instanceof SyntaxError) {
+            issues.push({
+              code: 'events_legacy_corrupt',
+              message: 'legacy events file is corrupt; it was not loaded and a gap may exist.',
+              count: 1,
+              bytes: 0,
+            })
+          } else {
+            throw error
+          }
+        }
+      }
+    } else if (raw !== null && raw.length > 0) {
+      const lines = raw.split('\n')
+      const endsWithNewline = raw.endsWith('\n')
+      if (endsWithNewline) lines.pop()
+      let invalidCount = 0
+      let invalidBytes = 0
+      let trailingPartial = false
+      let trailingBytes = 0
+      for (let index = 0; index < lines.length; index += 1) {
+        const line = lines[index] ?? ''
+        if (line.length === 0) continue
+        const isLast = index === lines.length - 1
+        const lineBytes = Buffer.byteLength(line, 'utf8') + 1
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(line)
+        } catch {
+          invalidCount += 1
+          invalidBytes += lineBytes
+          if (isLast && !endsWithNewline) {
+            trailingPartial = true
+            trailingBytes = Buffer.byteLength(line, 'utf8')
+          }
+          continue
+        }
+        if (!isValidEventRecord(parsed)) {
+          invalidCount += 1
+          invalidBytes += lineBytes
+          if (isLast && !endsWithNewline) {
+            trailingPartial = true
+            trailingBytes = Buffer.byteLength(line, 'utf8')
+          }
+          continue
+        }
+        events.push(parsed)
+        nextFromEvents = Math.max(nextFromEvents, parsed.seq + 1)
+      }
+      const nonTrailingInvalid = Math.max(0, invalidCount - (trailingPartial ? 1 : 0))
+      const nonTrailingBytes = Math.max(0, invalidBytes - (trailingPartial ? trailingBytes : 0))
+      if (nonTrailingInvalid > 0) {
+        issues.push({
+          code: 'events_log_corrupt',
+          message:
+            `events log has ${nonTrailingInvalid} corrupt line(s) (${nonTrailingBytes} bytes); valid records were kept and skipped records are part of the gap.`,
+          count: nonTrailingInvalid,
+          bytes: nonTrailingBytes,
+        })
+      }
+      if (trailingPartial) {
+        issues.push({
+          code: 'events_log_incomplete_tail',
+          message:
+            `events log has an incomplete/truncated trailing record (${trailingBytes} bytes); it was skipped and a gap may exist.`,
+          count: 1,
+          bytes: trailingBytes,
+        })
+      }
+    }
+    events.sort((a, b) => a.seq - b.seq)
+    const nextSeq = Math.max(meta.nextSeq, nextFromEvents, 1)
+    const rawEndsWithNewline = raw !== null ? raw.length === 0 || raw.endsWith('\n') : true
+    return {
+      events,
+      nextSeq,
+      droppedEvents: meta.droppedEvents,
+      droppedBytes: meta.droppedBytes,
+      issues,
+      legacy,
+      rawEmpty: raw === null || raw.length === 0,
+      rawEndsWithNewline,
+    }
+  }
+
+  private pruneEvents(events: EventRecord[], now: number): { events: EventRecord[]; droppedEvents: number; droppedBytes: number } {
+    let droppedEvents = 0
+    let droppedBytes = 0
+    const kept: EventRecord[] = []
+    for (const event of events) {
+      const ts = Date.parse(event.ts)
+      if (!Number.isFinite(ts) || ts < now - this.ttlMs) {
+        droppedEvents += 1
+        droppedBytes += eventLineBytes(event)
+      } else {
+        kept.push(event)
+      }
+    }
+    let bytes = kept.reduce((sum, event) => sum + eventLineBytes(event), 0)
+    while (kept.length > this.maxEntries || (kept.length > 1 && bytes > this.maxBytes)) {
+      const removed = kept.shift()!
+      droppedEvents += 1
+      const removedBytes = eventLineBytes(removed)
+      droppedBytes += removedBytes
+      bytes -= removedBytes
+    }
+    return { events: kept, droppedEvents, droppedBytes }
+  }
+
+  private async recordMemory(template: Omit<EventRecord, 'id' | 'seq'>): Promise<EventRecord> {
+    const now = this.now()
+    const prunedFirst = this.pruneEvents(this.memoryState.events, Date.parse(template.ts) || now)
+    const seq = this.memoryState.nextSeq
+    const record: EventRecord = { ...template, seq, id: `evt_${seq.toString(36)}_${randomBytes(4).toString('hex')}` }
+    this.memoryState.nextSeq = seq + 1
+    const combined = [...prunedFirst.events, record]
+    const finalPruned = this.pruneEvents(combined, now)
+    let newlyDropped = 0
+    let newlyDroppedBytes = 0
+    const retainedIds = new Set(finalPruned.events.map((event) => event.id))
+    for (const item of combined) {
+      if (!retainedIds.has(item.id)) {
+        newlyDropped += 1
+        newlyDroppedBytes += eventLineBytes(item)
+      }
+    }
+    this.memoryState.events = finalPruned.events
+    this.memoryState.droppedEvents += newlyDropped
+    this.memoryState.droppedBytes += newlyDroppedBytes
+    return record
   }
 
   async record(input: EventRecordInput): Promise<EventRecord> {
-    await this.init()
     const ts = input.ts ?? new Date(this.now()).toISOString()
     const data = (sanitizeEventData(input.data ?? {}) as Record<string, unknown>) ?? {}
-    const record: EventRecord = {
-      id: '',
-      seq: 0,
+    const template: Omit<EventRecord, 'id' | 'seq'> = {
       name: input.name,
       ts,
       ownerId: input.ownerId ?? null,
       data,
       description: shorten(describeEvent(input.name, data), 240),
     }
-    return withLock(this.lockDir, 'events', async () => {
-      const log = this.prune(await this.readLog(), Date.parse(ts) || this.now())
-      record.seq = log.nextSeq
-      record.id = `evt_${record.seq.toString(36)}_${randomBytes(4).toString('hex')}`
-      const next = this.prune({ ...log, nextSeq: log.nextSeq + 1, events: [...log.events, record] }, this.now())
-      await writeFileAtomic(this.filePath, `${JSON.stringify(next)}\n`)
-      return record
-    })
+    if (!this.enabled()) {
+      return this.recordMemory(template)
+    }
+    if ((await this.directoryIsReadOnly()) || this.readOnly) {
+      this.markReadOnly()
+      this.recordWriteFailure(new Error('the events data directory is read-only'))
+      const seq = Math.max(this.failureSeq, this.lastKnownNextSeq, 1)
+      this.failureSeq = seq + 1
+      this.lastKnownNextSeq = seq + 1
+      return { ...template, seq, id: `evt_${seq.toString(36)}_${randomBytes(4).toString('hex')}` }
+    }
+    try {
+      return await withLock(
+        this.lockDir,
+        'events',
+        async () => {
+          await ensureDir(this.dir)
+          if (await this.directoryIsReadOnly()) {
+            this.markReadOnly()
+            throw new Error('the events data directory is read-only')
+          }
+          const state = await this.readStateUnlocked()
+          this.reportReadIssues(state.issues)
+          this.lastKnownNextSeq = Math.max(this.lastKnownNextSeq, state.nextSeq)
+          const now = this.now()
+          const firstPrune = this.pruneEvents(state.events, Date.parse(template.ts) || now)
+          const seq = Math.max(state.nextSeq, 1)
+          const record: EventRecord = { ...template, seq, id: `evt_${seq.toString(36)}_${randomBytes(4).toString('hex')}` }
+          this.lastKnownNextSeq = seq + 1
+          const combined = [...firstPrune.events, record]
+          const finalPruned = this.pruneEvents(combined, now)
+          const retainedIds = new Set(finalPruned.events.map((event) => event.id))
+          let droppedNow = 0
+          let droppedBytesNow = 0
+          for (const item of [...state.events, record]) {
+            if (!retainedIds.has(item.id)) {
+              droppedNow += 1
+              droppedBytesNow += eventLineBytes(item)
+            }
+          }
+          const nextDroppedEvents = state.droppedEvents + droppedNow
+          const nextDroppedBytes = state.droppedBytes + droppedBytesNow
+          const meta: EventMetaFile = {
+            version: 1,
+            nextSeq: seq + 1,
+            droppedEvents: nextDroppedEvents,
+            droppedBytes: nextDroppedBytes,
+          }
+          if (droppedNow > 0 || state.legacy) {
+            await writeFileAtomic(this.filePath, finalPruned.events.map(eventLine).join(''))
+          } else {
+            const prefix = state.rawEmpty ? '' : state.rawEndsWithNewline ? '' : '\n'
+            await appendFile(this.filePath, `${prefix}${eventLine(record)}`, 'utf8')
+          }
+          try {
+            await writeFileAtomic(this.metaPath, `${JSON.stringify(meta)}\n`)
+          } catch (error) {
+            this.setWarning(
+              'events_meta_write_failed',
+              `events metadata could not be saved (${errorText(error)}); sequence numbers are rebuilt from retained events and retention totals may be approximate.`,
+            )
+          }
+          return record
+        },
+        { timeoutMs: 10_000 },
+      )
+    } catch (error) {
+      this.recordWriteFailure(error)
+      const seq = Math.max(this.failureSeq, this.lastKnownNextSeq, 1)
+      this.failureSeq = seq + 1
+      this.lastKnownNextSeq = seq + 1
+      return { ...template, seq, id: `evt_${seq.toString(36)}_${randomBytes(4).toString('hex')}` }
+    }
   }
 
   private visible(event: EventRecord, access: EventAccess): boolean {
@@ -376,80 +828,327 @@ export class EventStore {
     return Boolean(access.ownerId) && event.ownerId === access.ownerId
   }
 
-  /** Current sequence position, used for `cursor: null` ("start from now"). */
-  async latestCursor(): Promise<string> {
-    return withLock(this.lockDir, 'events', async () => {
-      const log = this.prune(await this.readLog(), this.now())
-      return encodeEventCursor(log.nextSeq - 1)
-    })
-  }
-
-  async list(query: EventListQuery): Promise<EventListPage> {
+  private buildPage(state: LoadedEventLog, query: EventListQuery): EventListPage {
     const now = this.now()
     const limit = Math.min(Math.max(query.limit ?? 20, 1), 100)
     const sinceMs = query.since ? Date.parse(query.since) : null
     const explicitSince = sinceMs !== null && Number.isFinite(sinceMs)
     const cursorSeq = query.cursor ? decodeEventCursor(query.cursor) : null
-    return withLock(this.lockDir, 'events', async () => {
-      const log = this.prune(await this.readLog(), now)
-      const latestSeq = log.nextSeq - 1
-      const oldestSeq = log.events.length > 0 ? log.events[0]!.seq : latestSeq + 1
-      // cursor null means "start from now"; an explicit `since` replays the
-      // retained window from that time instead.
-      const fromSeq = query.cursor === null || query.cursor === undefined
-        ? explicitSince ? 0 : latestSeq
+    const pruned = this.pruneEvents(state.events, now)
+    const events = pruned.events
+    const droppedEvents = state.droppedEvents + pruned.droppedEvents
+    const droppedBytes = state.droppedBytes + pruned.droppedBytes
+    const latestSeq = state.nextSeq - 1
+    const oldestSeq = events.length > 0 ? events[0]!.seq : latestSeq + 1
+    const fromSeq =
+      query.cursor === null || query.cursor === undefined
+        ? explicitSince
+          ? 0
+          : latestSeq
         : cursorSeq ?? latestSeq
-      const skipped = log.events.length > 0 && fromSeq < oldestSeq - 1 && !explicitSince
-      const matching = log.events.filter((event) => {
-        if (event.seq <= fromSeq) return false
-        if (!this.visible(event, query.access)) return false
-        if (query.name && event.name !== query.name) return false
-        if (explicitSince && Date.parse(event.ts) < (sinceMs as number)) return false
-        if (query.filter && !query.filter(event)) return false
-        return true
-      })
-      const page = matching.slice(0, limit)
-      const hasMore = matching.length > limit
-      const lastSeq = page.length > 0 ? page[page.length - 1]!.seq : latestSeq
-      const cursorSeqOut = hasMore ? lastSeq : Math.max(lastSeq, fromSeq)
-      return {
-        events: page,
-        cursor: encodeEventCursor(cursorSeqOut),
-        hasMore,
-        truncated: skipped,
-        total: matching.length,
-      }
+    const matching = events.filter((event) => {
+      if (event.seq <= fromSeq) return false
+      if (!this.visible(event, query.access)) return false
+      if (query.name && event.name !== query.name) return false
+      if (explicitSince && Date.parse(event.ts) < (sinceMs as number)) return false
+      if (query.filter && !query.filter(event)) return false
+      return true
     })
+    const page = matching.slice(0, limit)
+    const hasMore = matching.length > limit
+    const lastSeq = page.length > 0 ? page[page.length - 1]!.seq : latestSeq
+    const cursorSeqOut = hasMore ? lastSeq : Math.max(lastSeq, fromSeq)
+    const warnings = new Set(this.warningSummary())
+    for (const issue of state.issues) warnings.add(issue.message)
+    let gap: EventGap | null = null
+    const missedFromCursor = query.cursor !== null && query.cursor !== undefined ? Math.max(0, oldestSeq - 1 - fromSeq) : 0
+    if (missedFromCursor > 0) {
+      gap = {
+        detected: true,
+        reason: 'cursor_older_than_retained',
+        count: missedFromCursor,
+        bytes:
+          droppedEvents > 0
+            ? Math.min(droppedBytes, Math.ceil((droppedBytes * missedFromCursor) / droppedEvents))
+            : 0,
+        fromSeq: fromSeq + 1,
+        toSeq: oldestSeq - 1,
+      }
+    } else if (explicitSince && (query.cursor === null || query.cursor === undefined)) {
+      if (droppedEvents > 0 && sinceMs !== null && sinceMs <= now) {
+        const oldestTs = events.length > 0 ? Date.parse(events[0]!.ts) : null
+        if (oldestTs === null || sinceMs < oldestTs) {
+          gap = {
+            detected: true,
+            reason: 'since_older_than_retained',
+            count: Math.max(1, droppedEvents),
+            bytes: droppedBytes,
+            fromSeq: 1,
+            toSeq: Math.max(0, oldestSeq - 1),
+          }
+        }
+      }
+    }
+    const issueCount = state.issues.reduce((sum, issue) => sum + issue.count, 0)
+    const issueBytes = state.issues.reduce((sum, issue) => sum + issue.bytes, 0)
+    const persistenceGap =
+      issueCount > 0
+        ? { count: issueCount, bytes: issueBytes, reason: state.issues[0]!.code }
+        : this.writeFailures > 0
+          ? { count: this.writeFailures, bytes: 0, reason: 'write_failed' }
+          : this.readOnly
+            ? { count: 0, bytes: 0, reason: 'events_dir_read_only' }
+            : null
+    if (persistenceGap) {
+      const existing = gap as EventGap | null
+      gap = {
+        detected: true,
+        reason: existing ? `${existing.reason}+${persistenceGap.reason}` : persistenceGap.reason,
+        count: (existing?.count ?? 0) + persistenceGap.count,
+        bytes: (existing?.bytes ?? 0) + persistenceGap.bytes,
+        ...(existing?.fromSeq !== undefined ? { fromSeq: existing.fromSeq } : {}),
+        ...(existing?.toSeq !== undefined ? { toSeq: existing.toSeq } : {}),
+      }
+    }
+    const warningList = [...warnings]
+    return {
+      events: page,
+      cursor: encodeEventCursor(cursorSeqOut),
+      hasMore,
+      truncated: gap !== null,
+      total: matching.length,
+      droppedEvents,
+      droppedBytes,
+      dropped: {
+        events: droppedEvents,
+        bytes: droppedBytes,
+        reason: droppedEvents > 0 ? 'ttl_or_retention_cap' : null,
+      },
+      gap,
+      warning: warningList[0] ?? null,
+      warnings: warningList,
+      retention: {
+        maxEntries: this.maxEntries,
+        maxBytes: this.maxBytes,
+        ttlMs: this.ttlMs,
+        retainedEvents: events.length,
+        retainedBytes: events.reduce((sum, event) => sum + eventLineBytes(event), 0),
+      },
+    }
+  }
+
+  private defectPage(query: EventListQuery, warning: string): EventListPage {
+    const warnings = new Set(this.warningSummary())
+    warnings.add(warning)
+    const warningList = [...warnings]
+    const latestSeq = Math.max(0, this.lastKnownNextSeq - 1)
+    const cursorSeq = query.cursor ? decodeEventCursor(query.cursor) : null
+    const fromSeq =
+      query.cursor === null || query.cursor === undefined
+        ? query.since
+          ? 0
+          : latestSeq
+        : cursorSeq ?? latestSeq
+    return {
+      events: [],
+      cursor: encodeEventCursor(Math.max(fromSeq, latestSeq)),
+      hasMore: false,
+      truncated: true,
+      total: 0,
+      droppedEvents: this.writeFailures,
+      droppedBytes: 0,
+      dropped: { events: this.writeFailures, bytes: 0, reason: this.writeFailures > 0 ? 'write_failed' : null },
+      gap: {
+        detected: true,
+        reason: this.writeFailures > 0 ? 'write_failed' : 'read_failed',
+        count: Math.max(1, this.writeFailures),
+        bytes: 0,
+      },
+      warning: warningList[0] ?? warning,
+      warnings: warningList,
+      retention: {
+        maxEntries: this.maxEntries,
+        maxBytes: this.maxBytes,
+        ttlMs: this.ttlMs,
+        retainedEvents: 0,
+        retainedBytes: 0,
+      },
+    }
+  }
+
+  private async loadDiskState(): Promise<LoadedEventLog> {
+    if (this.readOnly || (await this.directoryIsReadOnly())) {
+      this.markReadOnly()
+      const state = await this.readStateUnlocked()
+      this.lastKnownNextSeq = Math.max(this.lastKnownNextSeq, state.nextSeq)
+      this.reportReadIssues(state.issues)
+      return state
+    }
+    try {
+      return await withLock(
+        this.lockDir,
+        'events',
+        async () => {
+          const state = await this.readStateUnlocked()
+          this.lastKnownNextSeq = Math.max(this.lastKnownNextSeq, state.nextSeq)
+          this.reportReadIssues(state.issues)
+          return state
+        },
+        { timeoutMs: 5_000 },
+      )
+    } catch (error) {
+      this.setWarning(
+        'events_lock_unavailable',
+        `events store lock is unavailable (${errorText(error)}); reading the retained log without cross-process locking and reporting a gap.`,
+      )
+      try {
+        const state = await this.readStateUnlocked()
+        this.lastKnownNextSeq = Math.max(this.lastKnownNextSeq, state.nextSeq)
+        this.reportReadIssues(state.issues)
+        return state
+      } catch (readError) {
+        throw readError
+      }
+    }
+  }
+
+  /** Current sequence position, used for `cursor: null` ("start from now"). */
+  async latestCursor(): Promise<string> {
+    if (!this.enabled()) return encodeEventCursor(this.memoryState.nextSeq - 1)
+    try {
+      const state = await this.loadDiskState()
+      return encodeEventCursor(state.nextSeq - 1)
+    } catch (error) {
+      this.setWarning(
+        'events_read_failed',
+        `events store could not be read (${errorText(error)}); the cursor is based on the last known position and a gap is possible.`,
+      )
+      return encodeEventCursor(Math.max(0, this.lastKnownNextSeq - 1))
+    }
+  }
+
+  async list(query: EventListQuery): Promise<EventListPage> {
+    if (!this.enabled()) {
+      return this.buildPage(
+        {
+          events: this.memoryState.events,
+          nextSeq: this.memoryState.nextSeq,
+          droppedEvents: this.memoryState.droppedEvents,
+          droppedBytes: this.memoryState.droppedBytes,
+          issues: [],
+          legacy: false,
+          rawEmpty: true,
+          rawEndsWithNewline: true,
+        },
+        query,
+      )
+    }
+    try {
+      const state = await this.loadDiskState()
+      return this.buildPage(state, query)
+    } catch (error) {
+      const message = `events store could not be read (${errorText(error)}); retained events are unavailable and a gap is possible.`
+      this.setWarning('events_read_failed', message)
+      return this.defectPage(query, message)
+    }
   }
 
   private async readWatches(): Promise<WatchFile> {
-    const read = await readJsonStateFile(this.watchPath, { store: 'events-watches', validate: isWatchFile })
-    if (!read.ok) throw read.error
-    if (read.missing) return { version: 1, watches: {} }
-    const parsed = read.value as WatchFile
-    return { version: 1, watches: parsed.watches }
+    if (this.readOnly) return { version: 1, watches: Object.fromEntries(this.memoryWatches) }
+    try {
+      const raw = await readFile(this.watchPath, 'utf8')
+      const parsed = JSON.parse(raw) as WatchFile
+      if (!isWatchFile(parsed)) {
+        this.setWarning('events_watches_corrupt', 'events watch baseline file is corrupt; file.changed baselines were reset.')
+        return { version: 1, watches: {} }
+      }
+      return { version: 1, watches: parsed.watches }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code
+      if (code === 'ENOENT') return { version: 1, watches: {} }
+      if (error instanceof SyntaxError) {
+        this.setWarning('events_watches_corrupt', 'events watch baseline file is corrupt; file.changed baselines were reset.')
+        return { version: 1, watches: {} }
+      }
+      throw error
+    }
   }
 
   async getWatch(key: string): Promise<WatchSnapshot | null> {
-    return withLock(this.lockDir, 'events', async () => {
-      const watch = (await this.readWatches()).watches[key]
-      return watch && typeof watch === 'object' ? watch : null
-    })
+    if (!this.enabled()) return this.memoryWatches.get(key) ?? null
+    try {
+      if (this.readOnly || (await this.directoryIsReadOnly())) {
+        this.markReadOnly()
+        const disk: WatchFile = await this.readWatches().catch(() => ({ version: 1, watches: {} }))
+        return this.memoryWatches.get(key) ?? disk.watches[key] ?? null
+      }
+      return await withLock(
+        this.lockDir,
+        'events',
+        async () => {
+          const watch = (await this.readWatches()).watches[key]
+          return watch && typeof watch === 'object' ? watch : null
+        },
+        { timeoutMs: 5_000 },
+      )
+    } catch (error) {
+      this.setWarning(
+        'events_watch_read_failed',
+        `events watch baselines could not be read (${errorText(error)}); file.changed uses a degraded in-memory baseline.`,
+      )
+      return this.memoryWatches.get(key) ?? null
+    }
   }
 
   async setWatch(key: string, snapshot: WatchSnapshot, replaceKeyPrefix?: string): Promise<void> {
-    await this.init()
-    await withLock(this.lockDir, 'events', async () => {
-      const file = await this.readWatches()
+    if (!this.enabled()) {
       if (replaceKeyPrefix) {
-        for (const existing of Object.keys(file.watches)) {
-          if (existing.startsWith(replaceKeyPrefix)) delete file.watches[existing]
+        for (const existing of [...this.memoryWatches.keys()]) {
+          if (existing.startsWith(replaceKeyPrefix)) this.memoryWatches.delete(existing)
         }
       }
-      file.watches[key] = snapshot
-      const keys = Object.keys(file.watches)
-      if (keys.length > 500) for (const old of keys.slice(0, keys.length - 500)) delete file.watches[old]
-      await writeFileAtomic(this.watchPath, `${JSON.stringify(file)}\n`)
-    })
+      this.memoryWatches.set(key, snapshot)
+      return
+    }
+    if (this.readOnly || (await this.directoryIsReadOnly())) {
+      this.markReadOnly()
+      if (replaceKeyPrefix) {
+        for (const existing of [...this.memoryWatches.keys()]) {
+          if (existing.startsWith(replaceKeyPrefix)) this.memoryWatches.delete(existing)
+        }
+      }
+      this.memoryWatches.set(key, snapshot)
+      return
+    }
+    try {
+      await withLock(
+        this.lockDir,
+        'events',
+        async () => {
+          const file = await this.readWatches()
+          if (replaceKeyPrefix) {
+            for (const existing of Object.keys(file.watches)) {
+              if (existing.startsWith(replaceKeyPrefix)) delete file.watches[existing]
+            }
+          }
+          file.watches[key] = snapshot
+          const keys = Object.keys(file.watches)
+          if (keys.length > 500) for (const old of keys.slice(0, keys.length - 500)) delete file.watches[old]
+          await writeFileAtomic(this.watchPath, `${JSON.stringify(file)}\n`)
+        },
+        { timeoutMs: 5_000 },
+      )
+    } catch (error) {
+      this.setWarning(
+        'events_watch_write_failed',
+        `events watch baselines could not be persisted (${errorText(error)}); file.changed keeps a degraded in-memory baseline.`,
+      )
+      if (replaceKeyPrefix) {
+        for (const existing of [...this.memoryWatches.keys()]) {
+          if (existing.startsWith(replaceKeyPrefix)) this.memoryWatches.delete(existing)
+        }
+      }
+      this.memoryWatches.set(key, snapshot)
+    }
   }
 }
