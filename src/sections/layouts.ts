@@ -86,7 +86,7 @@ export const SECTIONS: SectionSpec[] = [
   s('start', 'Start', 'split', 'mid', 'Start in two minutes: steps and configs.'),
   s('install', 'Install', 'split', 'tall', 'Distribution and quickstart.'),
   s('connect', 'Connect', 'duo', 'short', 'Six host configs and Docker.'),
-  s('profiles', 'ProfileGuide', 'table', 'mid', 'Goal switcher and seven profiles.'),
+  s('profiles', 'ProfileGuide', 'table', 'mid', 'Which profile to use: seven profiles, real tools/list token costs, starting points and the gateway vs full saving.'),
   s('context-cost', 'ContextCost', 'duo', 'tall', 'Real tools/list token cost across seven profiles and the GitHub MCP comparison.'),
   s('pricing', 'Pricing', 'metrics', 'mid', 'Profile and task token costs, plus estimate.'),
   s('kalkulator', 'Calculator', 'metrics', 'mid', 'Token cost calculator.'),

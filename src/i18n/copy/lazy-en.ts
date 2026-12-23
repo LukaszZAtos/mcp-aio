@@ -11,8 +11,6 @@ import { QUALITY_EVAL } from '../../quality-eval-data'
 import { installChooserEn } from './install-chooser-en'
 import { codeIntelligenceEn } from './code-intelligence-en'
 
-const date = MEASURED.date
-
 const fmt = (value: number, digits = 0) =>
   value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
@@ -559,35 +557,16 @@ export const lazyEn = {
   profileGuide: {
     head: {
       eyebrow: 'Choosing a profile',
-      title: 'Which profile should you choose?',
-      sub: 'All seven profiles filter the same server. Pick the work you do most and see the recommended profile, its tool count and the token cost of its tools/list response.',
+      title: 'Which profile should I use?',
+      sub: (date: string, gatewayTokens: string, fullTokens: string) =>
+        `Start with gateway for a small always-on agent, or with coding or orchestrator for code work. All seven profiles filter the same server; a real tools/list costs ${gatewayTokens} estimated tokens with gateway and ${fullTokens} with full, measured ${date}.`,
     },
-    startHeading: 'Start with what you do most',
-    startSub: 'Pick one goal. The recommendation uses the token cost and tool count measured from the repository.',
-    goalGroupAria: 'Choose your main goal',
-    goals: {
-      chat: 'I only chat and check things',
-      code: 'I write code',
-      research: 'I do research',
-      ops: 'Operations and deploy',
-      full: 'Everything, no compromises',
-    },
-    filterNote: 'A profile filters `tools/list` on the same server; it does not install or start anything extra.',
-    recommendedLabel: 'Recommended profile',
-    accessRead: 'read-only',
-    accessWrite: 'read and write',
-    defaultBadge: 'Default recommendation',
-    toolsLabel: 'Tools',
-    toolsIn: 'in',
-    tokenLabel: 'Token cost',
-    tokenNote: 'estimated tokens per',
-    allHeading: 'All seven profiles, cheapest first',
-    measuredPrefix: 'measured',
-    measuredText: `${date} · ref ${MEASURED.ref}`,
+    tableHeading: 'All seven profiles, cheapest first',
+    tableNote: (date: string, tokenRule: string) => `Measured ${date} from real /mcp tools/list; estimated tokens = ${tokenRule}.`,
     mobileToolsLabel: 'tools',
-    mobileTokensLabel: 'tokens',
-    tableCaption: 'All seven client profiles sorted from the lowest to the highest tools/list token cost.',
-    columns: { profile: 'Profile', tools: 'Tools', tokens: 'tools/list tokens', use: 'What it is for' },
+    mobileTokensLabel: 'est. tokens',
+    tableCaption: 'All seven client profiles sorted from the lowest to the highest tools/list token cost, with tool count, estimated tokens and what each profile is for.',
+    columns: { profile: 'Profile', tools: 'Tools', tokens: 'Est. tokens', use: 'What it is for' },
     use: {
       gateway: 'The small gateway set — tool_search, tool_describe, tool_dispatch, code_mode_exec and submit_feedback — in front of the whole catalogue.',
       minimal: 'Read-only memory, skills, environment and sources for light sessions that need to keep notes.',
@@ -597,15 +576,30 @@ export const lazyEn = {
       ops: 'Traces, budgets, workflows, automations, SQLite, MCP bridge and inference for running the server.',
       full: 'Every group in the registry with no filter, for sessions that want the complete catalogue.',
     },
+    startLabel: 'Start here',
+    startGateway: 'Small always-on agent',
+    startCode: 'Code work',
+    codeOr: 'or',
+    startGatewayLine: 'A small gateway that reaches the rest of the catalogue through tool_search, tool_describe and tool_dispatch.',
+    startCodeLine: 'Coding for everyday files, git, tests and sandboxes; orchestrator for tasks, goals, handovers and several agents on one folder.',
+    worthHeading: 'When to go bigger:',
+    worthLine: 'research is worth the cost for web, RAG and sources; ops for hosting, operations and governance; full only when one session needs every group.',
+    savingHeading: 'The saving: gateway vs full',
+    savingLine: (saving: string, times: string, gateway: string, full: string) => `${gateway} estimated tokens with gateway vs ${full} with full: ${saving} fewer per tools/list, about ${times}× less.`,
+    chartTitle: 'Estimated tools/list tokens: gateway and full',
+    chartNote: (tokenRule: string) => `Real /mcp tools/list measurement; estimated tokens = ${tokenRule}.`,
+    tokensUnit: 'est. tokens',
+    tradeoffHeading: 'The trade-off',
+    tradeoffLine: 'A bigger profile puts more tool schemas in context on every turn. The gateway profile reaches the same permitted tools through tool_search, tool_describe and tool_dispatch, at the cost of extra round trips.',
     source: {
       prefix: 'Source:',
       links: [
-        { label: 'gateway.md', href: `${REPO}/blob/main/console/docs/proof-agent-ux/gateway.md` },
-        { label: 'env.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/tools/env.ts` },
+        { label: 'profile-token-cost.generated.json', href: `${REPO}/blob/main/src/profile-token-cost.generated.json` },
+        { label: 'profile-token-cost.md', href: `${REPO}/blob/main/console/docs/profile-token-cost.md` },
       ],
       and: 'and',
-      code: 'src/profile-data.ts',
-      suffix: '. Token counts use the server tokenizer gpt-tokenizer r50k_base (lazy lightweight BPE); the meta-tool text is included.',
+      code: 'console/scripts/profile-token-cost.mts',
+      suffix: '. The report comes from real /mcp tools/list on a local ephemeral server; estimated tokens = ceil(jsonChars / 4).',
     },
   },
   pricing: {

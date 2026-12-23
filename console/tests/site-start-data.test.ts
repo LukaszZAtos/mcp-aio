@@ -3803,7 +3803,191 @@ async function main(): Promise<void> {
     assert.ok(ciData.includes(marker), `R464 code-intelligence-data.ts has ${marker}`)
   }
 
-  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks, R464 code-intelligence examples from the real symbol_trace and code_impact run with six-language copy, limits, read-only profiles and shortened output checks')
+  // R465: profile picker with real tools/list cost numbers from the generated report.
+  const profileCost = JSON.parse(await readFile(join(root, 'src', 'profile-token-cost.generated.json'), 'utf8'))
+  const expectedProfileCosts = [
+    ['gateway', 5, 2270],
+    ['minimal', 22, 10922],
+    ['coding', 40, 18436],
+    ['orchestrator', 62, 34104],
+    ['research', 181, 78131],
+    ['ops', 229, 98867],
+    ['full', 392, 172456],
+  ]
+  assert.equal(profileCost.profiles.length, 7, 'R465 generated profile report has seven profiles')
+  assert.equal(profileCost.tokenEstimate, 'ceil(jsonChars / 4)', 'R465 generated report states the token estimate rule')
+  assert.equal(profileCost.generatedAt, '2026-12-23T00:52:52.339Z', 'R465 generated report has the recorded generation time')
+  assert.deepEqual(
+    profileCost.profiles.map((row: any) => [row.id, row.tools, row.estimatedTokens]),
+    expectedProfileCosts,
+    'R465 profile cost rows match the generated report',
+  )
+  const r465ProofPath = join(root, 'console', 'docs', 'proof', 'r465-site-profile-costs.md')
+  await access(r465ProofPath)
+  const r465Proof = await readFile(r465ProofPath, 'utf8')
+  for (const term of [
+    'src/profile-token-cost.generated.json',
+    '5c065853d4a74115a94b30bec8fe89ca4ab3bb5a',
+    '2026-12-23T00:52:52.339Z',
+    '170,186',
+    '2,270',
+    '172,456',
+    'gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full',
+  ]) {
+    assert.ok(r465Proof.includes(term), `R465 proof records ${term}`)
+  }
+  const gatewayGatewaySource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'env.ts'), 'utf8')
+  const gatewayProfileBlock = gatewayGatewaySource.slice(gatewayGatewaySource.indexOf("id: 'gateway'"), gatewayGatewaySource.indexOf("id: 'minimal'"))
+  assert.ok(gatewayProfileBlock.includes("extraTools: ['tool_search', 'submit_feedback']"), 'R465 gateway profile carries tool_search')
+  assert.ok(gatewayGatewaySource.includes("tools: ['tool_dispatch', 'code_mode_exec', 'tool_describe']"), 'R465 gateway group carries tool_dispatch and tool_describe')
+  const runtimeSource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'runtime.ts'), 'utf8')
+  assert.ok(runtimeSource.includes('getToolCatalog: () => dispatchCatalogRegistry'), 'R465 tool_search reads the dispatchable catalogue')
+  assert.ok(runtimeSource.includes('listDispatchableCatalog: () => dispatchCatalogRegistry'), 'R465 gateway dispatch reads the dispatchable catalogue')
+  assert.ok(runtimeSource.includes('isToolDispatchable: (tool) => handlerRegistry.has(tool)'), 'R465 gateway dispatch checks the handler registry')
+  assert.ok(runtimeSource.includes('enableHiddenDispatch = !options?.allowedGroups || options.allowedGroups.includes(\'gateway\')'), 'R465 gateway enables hidden dispatch for the whole catalogue')
+  const gatewayToolsSource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'gateway.ts'), 'utf8')
+  assert.ok(gatewayToolsSource.includes("'tool_search'") || gatewayToolsSource.includes('tool_dispatch'), 'R465 gateway implementation exists')
+  const sourcesToolsSource = await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'tools', 'sources.ts'), 'utf8')
+  assert.ok(sourcesToolsSource.includes("extra?.getToolCatalog") && sourcesToolsSource.includes("const liveCatalog = extra?.getToolCatalog"), 'R465 tool_search searches the live dispatchable catalogue')
+  const profileGuideSource = await readFile(join(root, 'src', 'sections', 'ProfileGuide.tsx'), 'utf8')
+  for (const marker of [
+    'from \'../profile-token-cost.generated.json\'',
+    'import { Bars }',
+    'data-profile-guide',
+    'data-profile-guide-start="gateway"',
+    'data-profile-guide-start="code"',
+    'g.codeOr',
+    'data-profile-guide-worth',
+    'data-profile-guide-chart',
+    'data-profile-guide-saving',
+    'data-profile-guide-tradeoff',
+    'data-profile-guide-source',
+    'data-profile-guide-row={row.id}',
+    'data-profile-guide-card={row.id}',
+    'data-profile-guide-badge={row.id}',
+    'data-profile-guide-tools={row.id}',
+    'data-profile-guide-tokens={row.id}',
+    'sm:hidden',
+    'hidden max-w-full sm:block',
+    'whitespace-nowrap',
+    'tone: \'proof\'',
+    'tone: \'amber\'',
+    'max={full.estimatedTokens}',
+  ]) {
+    assert.ok(profileGuideSource.includes(marker), `R465 ProfileGuide.tsx has ${marker}`)
+  }
+  assert.equal(profileGuideSource.includes('MEASURED'), false, 'R465 profile section does not use the old hand-measured manifest')
+  assert.equal(POLISH_RAW.test(profileGuideSource), false, 'R465 profile section source has no Polish diacritics')
+  const homeSource465 = await readFile(join(root, 'src', 'pages', 'Home.tsx'), 'utf8')
+  assert.ok(homeSource465.includes("deferred('profiles'") && homeSource465.includes("import('../sections/ProfileGuide')"), 'R465 profile section stays lazy-loaded')
+  const layoutsSource465 = await readFile(join(root, 'src', 'sections', 'layouts.ts'), 'utf8')
+  assert.ok(layoutsSource465.includes("s('profiles', 'ProfileGuide', 'table', 'mid'"), 'R465 profile section keeps its layout and rhythm')
+  assert.ok(layoutsSource465.includes('real tools/list token costs'), 'R465 layout metadata names the real cost source')
+  const profileGuideCopies: Record<string, any> = {}
+  for (const code of LANGS) profileGuideCopies[code] = (await lazyFor(code)).profileGuide
+  const profileGuideShape = featureShape(profileGuideCopies.en)
+  for (const code of LANGS) {
+    const copy = profileGuideCopies[code]
+    assert.ok(copy, `${code} lazy copy has profileGuide`)
+    assert.deepEqual(featureShape(copy), profileGuideShape, `${code} profileGuide copy has the same shape as EN`)
+    assert.ok(copy.head.sub('2026-12-23', '2,270', '172,456').includes('2,270'), `${code} profileGuide sub includes gateway cost`)
+    assert.ok(copy.head.sub('2026-12-23', '2,270', '172,456').includes('172,456'), `${code} profileGuide sub includes full cost`)
+    assert.ok(copy.worthLine.includes('research') && copy.worthLine.includes('ops') && copy.worthLine.includes('full'), `${code} profileGuide worth line names research, ops and full`)
+    assert.ok(copy.tradeoffLine.includes('tool_search') && copy.tradeoffLine.includes('tool_describe') && copy.tradeoffLine.includes('tool_dispatch'), `${code} profileGuide trade-off names the gateway tools`)
+    assert.ok(copy.tradeoffLine.includes('gateway'), `${code} profileGuide trade-off names gateway`)
+    assert.ok(typeof copy.codeOr === 'string' && copy.codeOr.trim().length > 0, `${code} profileGuide separates coding and orchestrator with a word`)
+    assert.equal(copy.source.links.length, 2, `${code} profileGuide source lists the generated report and report doc`)
+    assert.ok(copy.source.links.some((link: any) => link.label === 'profile-token-cost.generated.json'), `${code} profileGuide links the generated report`)
+    assert.ok(copy.source.links.some((link: any) => link.label === 'profile-token-cost.md'), `${code} profileGuide links the report doc`)
+    assert.equal(copy.use.gateway.length > 0 && copy.use.minimal.length > 0 && copy.use.coding.length > 0 && copy.use.orchestrator.length > 0 && copy.use.research.length > 0 && copy.use.ops.length > 0 && copy.use.full.length > 0, true, `${code} profileGuide describes all seven profiles`)
+    if (code !== 'en') assert.notEqual(copy.head.title, profileGuideCopies.en.head.title, `${code} profileGuide title is translated`)
+    if (code !== 'pl') assert.equal(POLISH_ONLY.test(JSON.stringify(copy)), false, `${code} profileGuide copy has no Polish-only diacritics`)
+  }
+  const pgEn = profileGuideCopies.en
+  assert.ok(pgEn.head.title.includes('Which profile should I use'), 'R465 EN title answers which profile to use')
+  assert.ok(pgEn.head.sub('2026-12-23', '2,270', '172,456').includes('gateway') && pgEn.head.sub('2026-12-23', '2,270', '172,456').includes('coding or orchestrator'), 'R465 EN sub names gateway and coding/orchestrator starting points')
+  assert.ok(pgEn.startGateway.includes('always-on') && pgEn.startCode.includes('Code work'), 'R465 EN start badges name always-on and code work')
+  assert.ok(pgEn.worthLine.includes('worth the cost'), 'R465 EN worth line states when to go bigger')
+  assert.ok(pgEn.tradeoffLine.includes('every turn'), 'R465 EN trade-off states the per-turn context cost')
+  assert.ok(pgEn.tradeoffLine.includes('same permitted tools'), 'R465 EN trade-off states the same permitted tools remain reachable')
+  assert.ok(pgEn.tradeoffLine.includes('extra round trips'), 'R465 EN trade-off states the extra round-trip cost')
+  assert.ok(pgEn.savingLine('170,186', '76', '2,270', '172,456').includes('170,186'), 'R465 EN saving line includes the real token difference')
+  assert.ok(pgEn.chartNote('ceil(jsonChars / 4)').includes('ceil(jsonChars / 4)'), 'R465 EN chart note states the token rule')
+  const lazyPlSource465 = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')
+  const plProfileGuideBlock = lazyPlSource465.slice(lazyPlSource465.indexOf('  profileGuide: {'), lazyPlSource465.indexOf('  pricing: {', lazyPlSource465.indexOf('  profileGuide: {')))
+  assert.ok(plProfileGuideBlock.length > 0, 'R465 polish lazy copy has the profileGuide block')
+  assert.equal(POLISH_RAW.test(plProfileGuideBlock), false, 'R465 polish profileGuide copy has no raw Polish diacritics')
+  assert.equal(/[^\x00-\x7F]/.test(plProfileGuideBlock), false, 'R465 polish profileGuide copy is escape-only')
+  assert.ok(/\\u[0-9a-f]{4}/.test(plProfileGuideBlock), 'R465 polish profileGuide copy carries unicode escapes')
+
+  const { ProfileGuide } = await import('../../src/sections/ProfileGuide.tsx')
+  const expectedIds = expectedProfileCosts.map(([id]) => String(id))
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(ProfileGuide),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 40 && container.querySelectorAll('[data-profile-guide-row]').length !== 7; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    assert.ok(container.querySelector('#profiles[data-profile-guide]'), `${lang}: profile picker renders`)
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-profile-guide-row]')).map((el) => el.getAttribute('data-profile-guide-row')),
+      expectedIds,
+      `${lang}: seven desktop profile rows render cheapest first`,
+    )
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-profile-guide-card]')).map((el) => el.getAttribute('data-profile-guide-card')),
+      expectedIds,
+      `${lang}: seven phone profile cards render cheapest first`,
+    )
+    const digits = (value: string | null | undefined) => (value ?? '').replace(/[^0-9]/g, '')
+    for (const [id, tools, tokens] of expectedProfileCosts) {
+      assert.equal(digits(container.querySelector(`[data-profile-guide-tools="${id}"]`)?.textContent), String(tools), `${lang}: ${id} tools match the generated report`)
+      assert.equal(digits(container.querySelector(`[data-profile-guide-tokens="${id}"]`)?.textContent), String(tokens), `${lang}: ${id} tokens match the generated report`)
+    }
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-profile-guide-badge]')).map((el) => el.getAttribute('data-profile-guide-badge')),
+      ['gateway', 'coding', 'orchestrator'],
+      `${lang}: start badges mark gateway, coding and orchestrator`,
+    )
+    assert.deepEqual(
+      Array.from(container.querySelectorAll('[data-profile-guide-card-badge]')).map((el) => el.getAttribute('data-profile-guide-card-badge')),
+      ['gateway', 'coding', 'orchestrator'],
+      `${lang}: phone start badges mark gateway, coding and orchestrator`,
+    )
+    assert.ok(container.querySelector('[data-profile-guide-start="gateway"]')?.textContent?.includes('tool_search'), `${lang}: gateway start card names tool_search`)
+    assert.ok(container.querySelector('[data-profile-guide-start="code"]')?.textContent?.includes('orchestrator'), `${lang}: code start card names orchestrator`)
+    const worth = container.querySelector('[data-profile-guide-worth]')?.textContent ?? ''
+    assert.ok(worth.includes('research') && worth.includes('ops') && worth.includes('full'), `${lang}: worth line names research, ops and full`)
+    const savingText = digits(container.querySelector('[data-profile-guide-saving]')?.textContent)
+    assert.ok(savingText.includes('170186') && savingText.includes('76'), `${lang}: saving line shows the real difference and ratio`)
+    const chartSvg = container.querySelector('[data-profile-guide-chart] svg')
+    assert.ok(chartSvg, `${lang}: saving chart uses the shared Bars SVG`)
+    const chartDesc = digits(chartSvg?.querySelector('desc')?.textContent)
+    assert.ok(chartDesc.includes('2270') && chartDesc.includes('172456'), `${lang}: chart desc carries gateway and full token values`)
+    const tradeoff = container.querySelector('[data-profile-guide-tradeoff]')?.textContent ?? ''
+    assert.ok(tradeoff.includes('tool_search') && tradeoff.includes('tool_describe') && tradeoff.includes('tool_dispatch'), `${lang}: trade-off names the gateway reach tools`)
+    const sourceLinks = Array.from(container.querySelectorAll('[data-profile-guide-source] a')).map((el) => el.getAttribute('href') ?? '')
+    assert.ok(sourceLinks.some((href) => href.endsWith('/src/profile-token-cost.generated.json')), `${lang}: source links the generated report`)
+    assert.ok(sourceLinks.some((href) => href.endsWith('/console/docs/profile-token-cost.md')), `${lang}: source links the report doc`)
+    await act(async () => {
+      rootEl.unmount()
+    })
+    container.remove()
+  }
+
+  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks, R464 code-intelligence examples from the real symbol_trace and code_impact run with six-language copy, limits, read-only profiles and shortened output checks, R465 profile picker from the generated profile-token-cost report with seven rows, start badges, trade-off, gateway vs full chart and six-language copy checks')
 }
 
 main().catch((error) => {
