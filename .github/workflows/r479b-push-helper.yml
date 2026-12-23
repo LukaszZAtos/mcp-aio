@@ -13,8 +13,8 @@ jobs:
       - name: Fetch bundle
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/x.bundle "https://filebin.net/r479b-push-1798037472/r479b-push2.bundle"
-          echo "0c317b5d036a800a7f64f48c4123a36b22642865d74f35e2c06e761c89dd003a  /tmp/x.bundle" | sha256sum -c -
+          curl -fsSL -o /tmp/x.bundle "https://filebin.net/r479b-push3-1798037584/r479b-push3.bundle"
+          echo "b8977ad691991f37e3558d8def061b710756bfc24c10578666c57c2343e3969c  /tmp/x.bundle" | sha256sum -c -
       - name: Apply and push
         run: |
           set -euo pipefail
