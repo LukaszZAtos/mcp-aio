@@ -1,6 +1,6 @@
 # MCP-AIO skill catalog adapter
 
-This optional stdio server lets Claude Code, Codex and other MCP clients search a shared hub and review full public GitHub skill folders locally. The twelve tools belong to this adapter. They do not change the console's tool count.
+This optional stdio server lets Claude Code, Codex and other MCP clients search a shared hub and review full public GitHub skill folders locally. The tools belong to this adapter. They do not change the console's tool count.
 
 ## Install
 
@@ -104,9 +104,31 @@ Here `ready` is false. Only one matching `passed` per required ID qualifies. Fai
 
 Use `skill_compare` with distinct full Git revisions in `baselineRef` and `candidateRef`, a shared `k` and a list of `tasks`. Each task has a unique ID and two equally sized boolean lists, for example `{"task":"routing","baseline":[true,true],"candidate":[true,false]}`. The report shows both reliability metrics, their changes and IDs grouped by change in successful attempts. Keep inputs, grader and budget fixed. No task text or execution logs are needed.
 
+### Reviewing recurring failures
+
+`skill_improvement` suggests a fixed checklist change when the same failure category occurs on at least two distinct tasks. The threshold is a review heuristic. Each result includes counts and an explicit review requirement. The adapter never edits skills, executes suggestions or collects transcripts.
+
+```json
+{
+  "project": "demo",
+  "skill": "verification-loop",
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "observations": [
+    {"run":"r1","task":"case1","outcome":"missing_check"},
+    {"run":"r2","task":"case2","outcome":"missing_check"}
+  ]
+}
+```
+
+Use opaque identifiers of up to 64 characters (letters, digits, dot, underscore and hyphen, starting with a letter or digit). Supply the full lowercase Git SHA of the skill version. Use one unique run ID per attempt. Allowed outcomes are `passed`, `missing_check`, `stale_evidence`, `skipped_check`, `wrong_scope`, `regression` and `incomplete_search`. Never include private data in IDs. Unknown observation fields are rejected. Only aggregate counts, revision, review status and preset recommendations are returned.
+
+Preview is the default. It neither reads nor updates prior observations. For an explicitly authorized session, launch a **dedicated** adapter process with `MCP_AIO_LEARNING_PROJECT=demo` and set `retain: true` in each contributing call. Unbound processes reject retention. A bound process rejects other project labels. This binding is supplied by the launcher and does not authenticate clients. Use a separate process and private state directory for each trust boundary. Do not share a bound process between users.
+
+Retained records are scoped to one project, skill and revision. Replaying a run is idempotent. Conflicting repeats reject the entire batch. Submit 1–500 records per call. At 2,000 unique records across the process, new records are refused. Call `skill_learning_clear` with that exact project, skill and revision to forget its records. Closing the process forgets all observations. Client-side history is outside the adapter's control.
+
 ### Rollout plan
 
 1. **Available now.** Pinned discovery and offline scoring. Check all pages for unique paths and compare with the upstream manifest count. The first pin has 329 folders.
 2. **Available now.** Adapted [verification-loop](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/verification-loop/SKILL.md) into a structured checklist based on project commands. Distinguish skipped, failed and successful checks. Reject evidence from another revision. Keep execution behind the existing permission checks.
 3. **Paired comparison available.** Use the [evaluation framework](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/eval-harness/SKILL.md) to compare skill revisions on fixed tasks. Track both metrics, failure categories and cost. Include a deliberately broken skill as a negative control.
-4. **Learning.** Pilot [project-scoped learning](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/continuous-learning-v2/SKILL.md) with explicit opt-in and review before any promotion. Test project isolation, deletion and redaction before using real sessions. Leave hooks disabled by default.
+4. **Session pilot available.** Adapted [project-scoped learning](https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/continuous-learning-v2/SKILL.md) with explicit opt-in and review before any promotion. Project isolation and deletion are tested with synthetic observations. Hooks remain disabled.

@@ -19,6 +19,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from diagnostics import connection_check
+from learning import register_learning
 from hub import ConfigurationError, NoRedirect, SkillMissing, call, json, root, u
 
 os.umask(0o077)
@@ -29,6 +30,7 @@ server = FastMCP(
 
 
 server.tool()(connection_check)
+register_learning(server)
 
 
 def require(ok, msg):
