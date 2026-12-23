@@ -52,6 +52,8 @@ import {
   type UnifiedCatalogInput,
 } from './agent-env-mcp-server/src/lib/unified-catalog.js'
 import { probeHostCli } from './agent-env-mcp-server/src/lib/host-cli-probe.js'
+import { HostCliOpError, HostCliOpLedger } from './agent-env-mcp-server/src/lib/host-cli-ops.js'
+import { previewCronSchedule } from './agent-env-mcp-server/src/lib/schedule-preview.js'
 import { lookupLibraryDocs } from './agent-env-mcp-server/src/lib/docs-lookup.js'
 import { queryForgeApi } from './agent-env-mcp-server/src/lib/forge-api.js'
 import { inspectNetworkTarget } from './agent-env-mcp-server/src/lib/net-inspect.js'
@@ -16630,6 +16632,71 @@ export async function createMcpAioApp(
       return
     }
     sendRedactedJson(res, 200, { ok: true, ...result })
+  })
+
+  const hostCliLedger = new HostCliOpLedger(stores.config.home)
+
+  app.get('/api/host/cli-ops', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const parsedLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 50
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(parsedLimit, 200)) : 50
+    const operations = await hostCliLedger.listOperations(limit)
+    sendRedactedJson(res, 200, { ok: true, count: operations.length, operations })
+  })
+
+  app.post('/api/host/cli-ops/plan', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      tool: z.string().min(1).max(32),
+      targetVersion: z.string().max(48).optional(),
+      hostId: z.string().max(80).optional(),
+      idempotencyKey: z.string().min(4).max(120).optional(),
+      approvalSource: z.string().max(40).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-cli-op-request' })
+      return
+    }
+    try {
+      const record = await hostCliLedger.planOperation(parsed.data)
+      sendRedactedJson(res, record.replayed ? 200 : 201, { ok: true, ...record })
+    } catch (error) {
+      if (error instanceof HostCliOpError) {
+        sendRedactedJson(res, error.statusCode, { ok: false, error: error.message })
+        return
+      }
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/host/cli-ops/:id/verify', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const result = await hostCliLedger.verifyOperation(req.params.id!)
+    if (!result) {
+      sendRedactedJson(res, 404, { ok: false, error: 'cli-op-not-found' })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, ...result })
+  })
+
+  app.post('/api/schedules/preview', requireScope('memory:read'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      expression: z.string().min(5).max(100),
+      count: z.number().int().min(1).max(25).optional(),
+      fromIso: z.string().max(64).optional(),
+      downtimeStartIso: z.string().max(64).optional(),
+      downtimeEndIso: z.string().max(64).optional(),
+      catchUpMissedRuns: z.boolean().optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-schedule-preview-request' })
+      return
+    }
+    const result = previewCronSchedule(parsed.data)
+    sendRedactedJson(res, result.ok ? 200 : 400, result)
   })
 
   registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })

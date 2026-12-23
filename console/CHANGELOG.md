@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Idempotent host CLI operation ledger (`/api/host/cli-ops`) and cron schedule preview (`/api/schedules/preview`) (23 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/host-cli-ops.ts` (`HostCliOpLedger` backed by locked `host-cli-ops.jsonl`) for dry-run host CLI update planning on the strict `claude`/`codex` allowlist: refuses catalog/skill self-approval (`403`), validates exact semver or `latest`, guarantees idempotent replay by `(hostId, tool, idempotencyKey)` after interrupted responses, and verifies live installed version proofs via `probeHostCli()`. Add `console/agent-env-mcp-server/src/lib/schedule-preview.ts` for zero-mutation UTC 5-field cron previews with bounded downtime simulation matching `catchUpMissedRuns`. Expose `GET /api/host/cli-ops`, `admin`-scoped `POST /api/host/cli-ops/plan`, `POST /api/host/cli-ops/:id/verify` and `POST /api/schedules/preview`. Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/host-cli-ops-and-schedule-preview.test.ts`.
+
 ### SHA-256 sealed offline skill bundles (`/api/skills/:slug/offline-bundle`, verify, dry-run import) (23 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/skill-offline-bundle.ts` (zero deps) exporting canonical SHA-256-sealed offline skill bundles (up to 20 supporting text files / 512 KiB total, strict relative path validation, `license`/`requiredTools` metadata and `canonicalVersionKey`) and verifying integrity via constant-time `timingSafeEqual` plus `scanSecretText()` secret detection (blocking imports with potential secrets or tampered digests). Expose authenticated `GET /api/skills/:slug/offline-bundle`, `POST /api/skills/offline-bundle/verify` (with optional diff preview against existing hub skill) and `admin`-scoped `POST /api/skills/offline-bundle/import` (defaulting to `dryRun: true`, versioned save + rollback hint when `dryRun: false`). Zero `tools/list` drift (392 tools in 52 groups at 0.1.75). Added `console/tests/skill-offline-bundle.test.ts`.
