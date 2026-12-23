@@ -9,7 +9,7 @@ import type { CloudflareDns } from '../dns/cloudflare.js'
 import type { CloudflarePages } from '../pages/cloudflare.js'
 import { checkToolchain } from '../env/toolchain.js'
 import { HttpError as UpstreamHttpError } from '../lib/http.js'
-import { redactText } from '../lib/redact.js'
+import { redactText, redactTextKeepingFreshToken } from '../lib/redact.js'
 import { describeError } from '../lib/result.js'
 import { loadCatalog } from '../sources/catalog.js'
 import { ImportConflictError, entryFor, importSkillEntry } from '../sources/import.js'
@@ -64,10 +64,13 @@ function sameSecret(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right)
 }
 
-function sendJson(res: ServerResponse, status: number, value: unknown): void {
+function sendJson(res: ServerResponse, status: number, value: unknown, keepFreshToken = false): void {
   // Last line of defence: no stored secret value leaves through the API, even
-  // inside a trace line or a memory note that mentions it.
-  const body = redactText(JSON.stringify(value, null, 2))
+  // inside a trace line or a memory note that mentions it. A freshly minted
+  // token in the one POST response that returns it must stay usable; every
+  // other value in that response is still redacted.
+  const serialized = JSON.stringify(value, null, 2)
+  const body = keepFreshToken ? redactTextKeepingFreshToken(serialized) : redactText(serialized)
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(body),
@@ -470,16 +473,21 @@ export async function startUi(context: UiContext, options: { host: string; port:
           ...(role === 'agent' && scopes && scopes.length > 0 ? { scopes } : {}),
           ...(expiresInDays !== undefined ? { expiresInDays } : {}),
         })
-        sendJson(res, 201, {
-          id: created.id,
-          label: created.label,
-          role: created.role,
-          scopes: created.scopes,
-          prefix: created.prefix,
-          expiresAt: created.expiresAt,
-          token,
-          warning: 'The token is shown once. Store it now.',
-        })
+        sendJson(
+          res,
+          201,
+          {
+            id: created.id,
+            label: created.label,
+            role: created.role,
+            scopes: created.scopes,
+            prefix: created.prefix,
+            expiresAt: created.expiresAt,
+            token,
+            warning: 'The token is shown once. Store it now.',
+          },
+          true,
+        )
         return
       }
       if (method === 'DELETE' && id) {

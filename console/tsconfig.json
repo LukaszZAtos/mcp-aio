@@ -27,6 +27,12 @@
       ],
       "react/jsx-runtime": [
         "./node_modules/@types/react/jsx-runtime"
+      ],
+      "@modelcontextprotocol/server": [
+        "./node_modules/@modelcontextprotocol/server"
+      ],
+      "zod": [
+        "./node_modules/zod"
       ]
     },
     "allowImportingTsExtensions": true,
