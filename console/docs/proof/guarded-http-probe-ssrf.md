@@ -39,7 +39,7 @@ plain `fetch()` would connect to the loopback address.
 - `console/agent-env-mcp-server/src/browser/engine.ts`: honor the existing
   test-only `ssrfLocalTestActive()` context in `isPrivateOrRestrictedHost` so
   local integration tests can reach loopback; production never enters this
-  context (see `lib/ssrf-test-hook.ts`).
+  context (see `console/agent-env-mcp-server/src/lib/ssrf-test-hook.ts`).
 - `console/tests/browser-probe.test.ts`: after the stubbed fetch block, starts
   a local HTTP server with `/redirect -> /ok` and calls `probeHttp` and
   `runHttpContractVerification` inside `runWithSsrfLocalTest`; asserts status
