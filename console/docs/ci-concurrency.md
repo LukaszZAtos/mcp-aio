@@ -16,7 +16,7 @@ allows up to three waits of at least 30, 60 and 120 seconds. Retry-After can
 extend a wait within a five-minute total sleep budget. Longer delays and
 other non-200 responses fail the check. A 429 during collection still fails
 the audit. All seven URLs, three runs and median score requirements remain.
-Run `node --test scripts/lighthouse-ready.test.mjs` to test without network access.
+Run `node --test .github/scripts/lighthouse-ready.test.mjs` to test without network access.
 
 ## Problem
 

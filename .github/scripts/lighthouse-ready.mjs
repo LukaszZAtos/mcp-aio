@@ -30,6 +30,6 @@ export async function waitForSite(url, request = fetch, pause = sleep) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const config = JSON.parse(await readFile(new URL('../lighthouserc.json', import.meta.url), 'utf8'))
+  const config = JSON.parse(await readFile(new URL('../../lighthouserc.json', import.meta.url), 'utf8'))
   await waitForSite(config.ci.collect.url[0])
 }

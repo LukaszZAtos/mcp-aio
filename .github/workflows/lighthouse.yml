@@ -25,10 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Test rate-limit handling
-        run: node --test scripts/lighthouse-ready.test.mjs
+        run: node --test .github/scripts/lighthouse-ready.test.mjs
       - name: Wait for the live page to accept requests
         timeout-minutes: 7
-        run: node scripts/lighthouse-ready.mjs
+        run: node .github/scripts/lighthouse-ready.mjs
       - name: Lighthouse on the live page
         uses: treosh/lighthouse-ci-action@v12
         with:
