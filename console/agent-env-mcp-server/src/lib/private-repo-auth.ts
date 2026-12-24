@@ -46,8 +46,11 @@ const SENSITIVE_QUERY_KEYS = new Set([
   'key',
 ])
 
+const SENSITIVE_KEY_SUFFIX = /(token|secret|password|passwd|passphrase|apikey|credential|privatekey|accesskey)$/
+
 function isSensitiveQueryKey(key: string): boolean {
-  return SENSITIVE_QUERY_KEYS.has(key.toLowerCase().replace(/[^a-z0-9]/g, ''))
+  const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return SENSITIVE_QUERY_KEYS.has(normalized) || SENSITIVE_KEY_SUFFIX.test(normalized)
 }
 
 export type PrivateRepoAuthScheme = 'bearer' | 'private-token' | 'basic-x-access-token'

@@ -40,7 +40,7 @@ try {
     assert.equal(JSON.stringify(r3).includes(qSecret), false)
   }
 
-  for (const key of ['access-token', 'X-Amz-Security-Token', 'signature', 'auth_token', 'ClientSecret']) {
+  for (const key of ['access-token', 'X-Amz-Security-Token', 'signature', 'auth_token', 'ClientSecret', 'github_token', 'x-access-token', 'sessionToken', 'dbPassword', 'myApiKey']) {
     const value = `secret_${key}_12345`
     const r = await validateRepoUrlNoEmbeddedCredentials(
       `https://raw.githubusercontent.com/org/repo/main/SKILL.md?${encodeURIComponent(key)}=${encodeURIComponent(value)}`,

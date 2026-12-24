@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Catch credential query names by suffix in private repo URLs (24 December 2026)
+
+- The guard matched a fixed list of exact query names, so `github_token`, `x-access-token`, `sessionToken`, `dbPassword` and `myApiKey` passed and were echoed in `cleanUrl`. Keys are now also rejected when their normalized name ends in `token`, `secret`, `password`, `passwd`, `passphrase`, `apikey`, `credential`, `privatekey` or `accesskey`.
+- `private-repo-auth.test.ts` covers these five extra names.
+
 ### Loop guard stops counting while disabled (24 December 2026)
 
 - `TokenLoopGuard.recordCallResult` kept adding timestamps and errors even when the token policy was disabled, so re-enabling the guard could trip immediately on calls made while it was off. A disabled policy now records nothing, and `setPolicy` clears the token's in-memory counters when it disables the guard.
