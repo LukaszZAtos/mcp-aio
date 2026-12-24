@@ -20,6 +20,12 @@ import { z } from 'zod'
  * from a short answer by reading `trimmed: true`.
  */
 
+const memoryTypeFields = {
+  kind: z.string(),
+  scope: z.string(),
+  trust: z.string(),
+}
+
 const memoryRecord = z.object({
   key: z.string(),
   value: z.string(),
@@ -27,6 +33,7 @@ const memoryRecord = z.object({
   author: z.string().nullable(),
   authors: z.array(z.string()),
   sessionId: z.string().nullable(),
+  ...memoryTypeFields,
   createdAt: z.string(),
   updatedAt: z.string(),
 })

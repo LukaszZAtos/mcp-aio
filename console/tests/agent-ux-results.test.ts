@@ -207,7 +207,7 @@ async function main(): Promise<void> {
     const full = await call('memory_list', { prefix: 'r3/', limit: 2, detail: 'full' })
     assert.equal(full.result.isError, undefined, full.text)
     assert.equal(full.json.detail, 'full')
-    assert.deepEqual(Object.keys(full.json.items[0]).sort(), ['chars', 'id', 'key', 'tags', 'title', 'updatedAt'])
+    assert.deepEqual(Object.keys(full.json.items[0]).sort(), ['chars', 'id', 'key', 'kind', 'scope', 'tags', 'title', 'trust', 'updatedAt'])
 
     // 2. Pagination walks the whole list without duplicates or gaps.
     const seen: string[] = []

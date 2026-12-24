@@ -16,7 +16,7 @@ import {
   readPageWindow,
   resolveDetail,
 } from '../lib/tool-results.js'
-import type { MemoryStore } from '../store/memory.js'
+import { MEMORY_KINDS, MEMORY_SCOPES, MEMORY_TRUST_LEVELS, type MemoryStore } from '../store/memory.js'
 
 export function registerMemoryTools(
   server: McpServer,
@@ -34,6 +34,15 @@ export function registerMemoryTools(
         value: z.string().min(1).max(100_000).describe('Note content'),
         tags: z.array(z.string().min(1).max(40)).max(20).optional().default([]),
         mode: z.enum(['overwrite', 'append']).optional().default('overwrite'),
+        kind: z
+          .enum(MEMORY_KINDS)
+          .optional()
+          .describe('What the note is (decision, lesson, handoff, ...). Default note; an existing note keeps its kind.'),
+        scope: z.enum(MEMORY_SCOPES).optional().describe('How far the note travels. Default team.'),
+        trust: z
+          .enum(MEMORY_TRUST_LEVELS)
+          .optional()
+          .describe('reviewed = a human or verifier accepted the claim. Trust only ratchets up, never back down.'),
       }),
       outputSchema: outputSchemaFor('memory_set'),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -43,6 +52,9 @@ export function registerMemoryTools(
         const record = await memory.set(args.key, args.value, args.tags, args.mode, {
           author: context.agent,
           sessionId: context.sessionId,
+          kind: args.kind,
+          scope: args.scope,
+          trust: args.trust,
         })
         return okJson({ record })
       } catch (error) {
@@ -89,6 +101,9 @@ export function registerMemoryTools(
       inputSchema: z.object({
         query: z.string().max(400).default(''),
         tag: z.string().max(60).optional(),
+        kind: z.enum(MEMORY_KINDS).optional().describe('Only notes of this kind.'),
+        scope: z.enum(MEMORY_SCOPES).optional().describe('Only notes with this scope.'),
+        trust: z.enum(MEMORY_TRUST_LEVELS).optional().describe('Only notes with this trust level.'),
         limit: limitField,
         offset: offsetField,
         cursor: cursorField,
@@ -105,7 +120,15 @@ export function registerMemoryTools(
         )
         if (pageArgs.error) return pageArgs.error
         const detail = resolveDetail(args.detail)
-        const res = await memory.search({ query: args.query, tag: args.tag, limit: 1_000_000, offset: 0 })
+        const res = await memory.search({
+          query: args.query,
+          tag: args.tag,
+          kind: args.kind,
+          scope: args.scope,
+          trust: args.trust,
+          limit: 1_000_000,
+          offset: 0,
+        })
         const page = paginateItems(res.hits, pageArgs.window)
         const hits =
           detail === 'full'
@@ -129,10 +152,13 @@ export function registerMemoryTools(
     'memory_list',
     {
       title: 'List memory notes',
-      description: 'List memory notes optionally filtered by key prefix or tag.',
+      description: 'List memory notes optionally filtered by key prefix, tag, kind, scope or trust.',
       inputSchema: z.object({
         prefix: z.string().max(200).optional(),
         tag: z.string().max(60).optional(),
+        kind: z.enum(MEMORY_KINDS).optional().describe('Only notes of this kind.'),
+        scope: z.enum(MEMORY_SCOPES).optional().describe('Only notes with this scope.'),
+        trust: z.enum(MEMORY_TRUST_LEVELS).optional().describe('Only notes with this trust level.'),
         detail: detailField,
         cursor: cursorField,
         limit: limitField,
@@ -158,6 +184,9 @@ export function registerMemoryTools(
                 key: item.key,
                 title: item.key,
                 tags: item.tags,
+                kind: item.kind,
+                scope: item.scope,
+                trust: item.trust,
                 updatedAt: item.updatedAt,
                 chars: item.value.length,
               }))
