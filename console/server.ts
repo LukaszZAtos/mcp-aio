@@ -48,7 +48,6 @@ import {
   recommendMcpPresetsForTask,
   searchMcpCatalog,
 } from './agent-env-mcp-server/src/lib/mcp-catalog.js'
-import { BridgePolicyStore } from './agent-env-mcp-server/src/lib/bridge-policy.js'
 import { ResumableRunStore } from './agent-env-mcp-server/src/lib/resumable-run.js'
 import {
   buildAgentPanelReport,
@@ -10098,7 +10097,7 @@ export async function createMcpAioApp(
     }
   })
 
-  const bridgePolicyStore = new BridgePolicyStore(stores.config.home)
+  const bridgePolicyStore = stores.bridgePolicyStore
 
   app.get('/api/mcp-bridge/health', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')

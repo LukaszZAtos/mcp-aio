@@ -270,6 +270,8 @@ export interface UnifiedStores {
   /** R210: durable per-token period budget counters. */
   tokenBudgets: TokenBudgetStore
   tokenLoopGuard: TokenLoopGuard
+  /** Shared bridge trust policies, budgets and circuit state for API and MCP call paths. */
+  bridgePolicyStore: BridgePolicyStore
   appStore: AppStore
   apps: AppsManager
   agentControl: AgentControlStore
@@ -1055,6 +1057,7 @@ export async function createUnifiedStores(
   const tokens = new TokenStore(cfg.tokensFile)
   const tokenBudgets = new TokenBudgetStore(cfg.tokenBudgetStateFile ?? join(cfg.home, 'token-budget-state.json'))
   const tokenLoopGuard = new TokenLoopGuard(cfg.home)
+  const bridgePolicyStore = new BridgePolicyStore(cfg.home)
   const webhooks = new WebhookService(events, tokens)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
@@ -1260,6 +1263,7 @@ export async function createUnifiedStores(
     tokens,
     tokenBudgets,
     tokenLoopGuard,
+    bridgePolicyStore,
     appStore,
     apps,
     agentControl,
@@ -3643,7 +3647,7 @@ export function buildMcpServerInstance(
     secrets: stores.secrets,
     clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
   })
-  const bridgePolicyStore = new BridgePolicyStore(stores.config.home)
+  const bridgePolicyStore = stores.bridgePolicyStore
   registerBridgeTools(server, stores.bridge, async (serverId, toolName, args) => {
     const target = upstreamInvocation.getStore()
     if (!target || target.serverId !== serverId || target.originalName !== toolName) {

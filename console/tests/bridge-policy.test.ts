@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -207,7 +207,13 @@ try {
     /BRIDGE_POLICY_CIRCUIT_OPEN/,
   )
 
-  console.log('PASS bridge-policy tests (wildcards, egress canary reject/strip, allowlist/deny precedence, budget 429, circuit breaker, persistence, health)')
+  // 7. Console API and live MCP bridge calls must share one policy store instance
+  // (policies persist on disk, but call budgets and circuit state are in memory).
+  const serverSource = await readFile(new URL('../server.ts', import.meta.url), 'utf8')
+  const runtimeSource = await readFile(new URL('../agent-env-mcp-server/src/runtime.ts', import.meta.url), 'utf8')
+  assert.equal(/new BridgePolicyStore\(/.test(serverSource), false, 'console routes must reuse stores.bridgePolicyStore')
+  assert.equal((runtimeSource.match(/new BridgePolicyStore\(/g) ?? []).length, 1, 'runtime must construct exactly one shared BridgePolicyStore')
+  console.log('PASS bridge-policy tests (wildcards, egress canary reject/strip, allowlist/deny precedence, budget 429, circuit breaker, persistence, health, shared store wiring)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }
