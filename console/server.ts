@@ -87,7 +87,12 @@ import {
   applyRepoSkillCandidate,
   evaluateRepoSkillCandidates,
   repoSkillSlug,
+  scanSkillInstructions,
 } from './agent-env-mcp-server/src/lib/skill-repo-preview.js'
+import {
+  fetchPrivateRepoSkillText,
+  validateRepoUrlNoEmbeddedCredentials,
+} from './agent-env-mcp-server/src/lib/private-repo-auth.js'
 import {
   buildOfflineSkillBundle,
   verifyOfflineSkillBundle,
@@ -6416,6 +6421,64 @@ export async function createMcpAioApp(
       return
     }
     sendRedactedJson(res, result.dryRun ? 200 : 201, result)
+  })
+
+  app.post('/api/skills/private-repo/check', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      url: z.string().min(1).max(1000),
+      secretName: z.string().min(1).max(80).nullable().optional(),
+      authScheme: z.enum(['bearer', 'private-token', 'basic-x-access-token']).optional().default('bearer'),
+      fetchPreview: z.boolean().optional().default(false),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-private-repo-check-request' })
+      return
+    }
+    const urlCheck = await validateRepoUrlNoEmbeddedCredentials(parsed.data.url)
+    if (!urlCheck.ok) {
+      sendRedactedJson(res, urlCheck.statusCode, urlCheck)
+      return
+    }
+    const secretName = parsed.data.secretName?.trim() || null
+    let secretConfigured = false
+    if (secretName) {
+      const avail = await stores.secrets.availability([secretName])
+      secretConfigured = avail.configured.has(secretName.toLowerCase())
+    }
+    if (!parsed.data.fetchPreview) {
+      sendRedactedJson(res, 200, {
+        ok: true,
+        cleanUrl: urlCheck.cleanUrl,
+        hostname: urlCheck.hostname,
+        secretName,
+        secretConfigured,
+        authScheme: parsed.data.authScheme,
+      })
+      return
+    }
+    const fetched = await fetchPrivateRepoSkillText({
+      url: urlCheck.cleanUrl,
+      secretName,
+      authScheme: parsed.data.authScheme,
+      secrets: stores.secrets,
+      userAgent: `${stores.config.name}/${stores.config.version}`,
+    })
+    if (!fetched.ok) {
+      sendRedactedJson(res, fetched.statusCode, fetched)
+      return
+    }
+    const scan = scanSkillInstructions(fetched.content, 'private-repo-candidate')
+    sendRedactedJson(res, 200, {
+      ok: true,
+      url: fetched.url,
+      sha256: fetched.sha256,
+      bytes: fetched.bytes,
+      authUsed: fetched.authUsed,
+      secretName: fetched.secretName,
+      scan,
+    })
   })
 
   app.post('/api/skills/resolve', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {

@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Vault-only private repository auth & credential guard (`/api/skills/private-repo/check`) (24 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/private-repo-auth.ts` (Claude plan Etap 3 #8, pure ASCII English, zero deps): rejects embedded URL credentials (`user:pass@`, `token=`, `access_token=`, `private_token=`, etc.) without echoing them, enforces `https://` and SSRF protection via `validateOutboundUrl`, resolves credentials strictly from `SecretStore` (Bearer, `PRIVATE-TOKEN`, or `Basic x-access-token` headers only), and scrubs raw/URL-encoded/Base64 secrets from upstream errors and responses. Expose `admin`-scoped `POST /api/skills/private-repo/check` ahead of `/api/skills/:slug` (optional `fetchPreview: true` runs `scanSkillInstructions`). Added `console/tests/private-repo-auth.test.ts`.
+
 ### Fix: repository skill preview used a different slug than install (24 December 2026)
 
 - `POST /api/skills/repo-preview` looked up installed skills by the lowercased candidate name, but preview and apply create the slug with `slugify`. A candidate named `My Cool Skill` did not match the installed `my-cool-skill`, so it appeared as new and skipped the update approval gate. Preview, apply and the route now share `repoSkillSlug`. Added a regression check to `console/tests/skill-repo-preview.test.ts`.
