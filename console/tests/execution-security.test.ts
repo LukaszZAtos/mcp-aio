@@ -37,7 +37,7 @@ import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-serv
 import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/validation.js'
 import { validateBridgeUrl } from '../agent-env-mcp-server/src/store/bridge.js'
 import { validateInferenceBaseUrl } from '../agent-env-mcp-server/src/store/inference.js'
-import { assertSafeBrowserUrl } from '../agent-env-mcp-server/src/browser/engine.js'
+import { assertSafeBrowserUrl, assertSafeBrowserUrlResolved } from '../agent-env-mcp-server/src/browser/engine.js'
 import { UpstreamStore, type UpstreamRecord, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import type { UnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
@@ -5014,6 +5014,7 @@ async function main(): Promise<void> {
   await testBridgeUrlSsrf()
   await testInferenceBaseUrlSsrf()
   await testBrowserUrlSsrf()
+  await testBrowserUrlResolvedSsrf()
   await testGuardedCrossOriginRedirectHeaders()
   await testAuditVerifyPathGuard()
   await testIpv6EmbeddedIpv4Ssrf()
@@ -5355,6 +5356,24 @@ async function testBrowserUrlSsrf(): Promise<void> {
   assert.equal(assertSafeBrowserUrl('http://localhost:4100/', { allowLoopback: true }), 'http://localhost:4100/')
   assert.equal(assertSafeBrowserUrl('http://[::1]:4100/', { allowLoopback: true }), 'http://[::1]:4100/')
   console.log('PASS browser URL SSRF guard: mapped IPv6 metadata/loopback, reserved IPv4 and trailing-dot localhost blocked')
+}
+
+async function testBrowserUrlResolvedSsrf(): Promise<void> {
+  const resolveHost = async (host: string) => {
+    if (host === 'public.example') return [{ address: '93.184.216.34', family: 4 }]
+    if (host === 'compat.example') return [{ address: '::7f00:1', family: 6 }]
+    if (host === 'private.example') return [{ address: '10.0.0.5', family: 4 }]
+    return [{ address: '::1', family: 6 }]
+  }
+  assert.equal(await assertSafeBrowserUrlResolved('http://public.example/', { resolveHost }), 'http://public.example/')
+  for (const url of ['http://localtest.example/', 'http://compat.example/', 'http://private.example/']) {
+    await assert.rejects(
+      () => assertSafeBrowserUrlResolved(url, { resolveHost }),
+      /resolving to loopback|private, link-local|metadata/i,
+      `browser URL resolving to a private address must be refused: ${url}`,
+    )
+  }
+  console.log('PASS browser resolved-URL SSRF guard: public host allowed, loopback/private/IPv4-compatible DNS answers refused')
 }
 
 async function testIpv6EmbeddedIpv4Ssrf(): Promise<void> {
