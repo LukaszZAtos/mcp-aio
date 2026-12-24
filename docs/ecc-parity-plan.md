@@ -173,10 +173,25 @@ Zostało:
   przechodzi walidację prawdziwego bridge'a (allowlista stdio, wymóg URL) i że w pliku nie ma
   żadnych poświadczeń, tylko nazwy sekretów.
 
+- Klient OAuth dla zdalnych serwerów (`MCP-OAUTH-CLIENT-1`): `lib/oauth-client.ts` robi discovery
+  (RFC 9728 protected resource, potem RFC 8414 authorization server), PKCE **tylko S256**
+  (`plain` jest odrzucany, nie degradowany), URL autoryzacji z `resource` (RFC 8707 — token
+  związany z jednym serwerem), wymianę kodu i refresh. Każde wyjście idzie przez `fetchGuarded`,
+  więc złośliwy `authorization_servers` w metadanych nie przekieruje wymiany na adres prywatny.
+- `mcp_oauth_begin` / `mcp_oauth_complete`: pierwsze odkrywa endpointy i zwraca **jeden URL** do
+  otwarcia plus `state`; drugie wymienia kod dokładnie raz i zapisuje token do `SecretStore`
+  (`oauth-<host>`), więc bridge dostaje referencję, nie token. Stan i PKCE verifier leżą w
+  `store/oauth-pending.ts` z TTL 10 minut — proces, który odebrał callback, nie musi być tym,
+  który zaczął.
+- Test `console/tests/mcp-oauth-client.test.ts` (11 sprawdzeń na lokalnym, fałszywym serwerze
+  autoryzacji: discovery z dokumentem i bez, wektor S256 liczony niezależnie, `resource` w URL,
+  jednorazowy `state`, odrzucony verifier bez tokenu, refresh, brak S256, nazwa sekretu, brak
+  wartości tokenu w liście sekretów).
+
 Zostało:
-- Katalog nie zna jeszcze serwerów wymagających OAuth (flow jest osobny) — na razie tylko
-  nagłówki i zmienne środowiskowe.
-- UI: podgląd katalogu w panelu bridge (dziś przez narzędzie).
+- Katalog nie oznacza jeszcze presetów jako OAuth (dziś flow działa dla każdego adresu http/sse;
+  wpis w katalogu musi wiedzieć, jaki `clientId`/redirect podać, zanim to dodamy).
+- UI: podgląd katalogu i przycisk „połącz przez OAuth" w panelu bridge (dziś przez narzędzia).
 
 ## 4. Kolejność i zależności
 

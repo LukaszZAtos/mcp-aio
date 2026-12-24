@@ -175,6 +175,8 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
       'mcp_bridge_toggle',
       'mcp_bridge_repin',
       'mcp_bridge_remove',
+      'mcp_oauth_begin',
+      'mcp_oauth_complete',
     ],
   },
   {

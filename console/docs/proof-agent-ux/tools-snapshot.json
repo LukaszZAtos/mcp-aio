@@ -26876,8 +26876,8 @@
       ]
     },
     "ops": {
-      "count": 230,
-      "hash": "a97ac8ef022852dff3660173e9e2b8f575767a9e4ae17cdb43383631fc47729f",
+      "count": 232,
+      "hash": "b2cdff66b91ae55797ecde71e9797403a8192c56a5c1daf7a9fbeab3f850aca6",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -36470,6 +36470,115 @@
           }
         },
         {
+          "name": "mcp_oauth_begin",
+          "title": "Start the OAuth flow for a bridged MCP server",
+          "description": "Discover the OAuth. When to use: run action; not other tasks (use mcp_bridge_list). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "clientId": {
+                "description": "OAuth client id registered with the authorization server (a public client when no secret is used) Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "redirectUri": {
+                "description": "Where the authorization server sends the code back (default http://127.0.0.1:8765/oauth/callback) Maximum length: 600.",
+                "format": "uri",
+                "maxLength": 600,
+                "type": "string"
+              },
+              "scopes": {
+                "description": "Scopes to ask for; defaults to what the server advertises Maximum items: 20.",
+                "items": {
+                  "description": "Maximum length: 120.",
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "serverName": {
+                "description": "Bridge server name to remember with this flow; defaults to the URL host Minimum length: 2. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 2,
+                "type": "string"
+              },
+              "serverUrl": {
+                "description": "The remote MCP endpoint, for example https://mcp.example.com/mcp Maximum length: 600.",
+                "format": "uri",
+                "maxLength": 600,
+                "type": "string"
+              },
+              "state": {
+                "description": "Pre-generated state, when the caller wants to keep it itself Minimum length: 8. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 8,
+                "type": "string"
+              }
+            },
+            "required": [
+              "serverUrl",
+              "clientId"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "mcp_oauth_complete",
+          "title": "Finish the OAuth flow and store the token as a secret",
+          "description": "Redeem the authorization. When to use: run action; not other tasks (use mcp_bridge_list). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "clientSecret": {
+                "description": "Only for confidential clients; a public client must omit it Maximum length: 400.",
+                "maxLength": 400,
+                "type": "string"
+              },
+              "code": {
+                "description": "The authorization code from the redirect Minimum length: 1. Maximum length: 4000.",
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "secretName": {
+                "description": "SecretStore name to write; defaults to `oauth:<server>` Minimum length: 2. Maximum length: 100.",
+                "maxLength": 100,
+                "minLength": 2,
+                "type": "string"
+              },
+              "state": {
+                "description": "State returned by mcp_oauth_begin Minimum length: 8. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 8,
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "code"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          }
+        },
+        {
           "name": "mcp_plugin_scaffold_generate",
           "title": "Generate standardized TypeScript boilerplate for a new MCP server plugin based on a selected template",
           "description": "Generuje kompletny. When to use: modify state; not other tasks (use mcp_plugin_scaffold_templates). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
@@ -44114,8 +44223,8 @@
       ]
     },
     "full": {
-      "count": 385,
-      "hash": "8088b390861bf80f42167c1edec360081574748a9fc4f9a3980b2b7ef2b6df17",
+      "count": 387,
+      "hash": "7125781646b0ffc0c348b6bc21b56e0babc926c66dd9b21bd02546a7f4719e2a",
       "tools": [
         {
           "name": "agent_activity",
@@ -59512,6 +59621,115 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "mcp_oauth_begin",
+          "title": "Start the OAuth flow for a bridged MCP server",
+          "description": "Discover the OAuth. When to use: run action; not other tasks (use mcp_bridge_list). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "clientId": {
+                "description": "OAuth client id registered with the authorization server (a public client when no secret is used) Minimum length: 1. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "redirectUri": {
+                "description": "Where the authorization server sends the code back (default http://127.0.0.1:8765/oauth/callback) Maximum length: 600.",
+                "format": "uri",
+                "maxLength": 600,
+                "type": "string"
+              },
+              "scopes": {
+                "description": "Scopes to ask for; defaults to what the server advertises Maximum items: 20.",
+                "items": {
+                  "description": "Maximum length: 120.",
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "serverName": {
+                "description": "Bridge server name to remember with this flow; defaults to the URL host Minimum length: 2. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 2,
+                "type": "string"
+              },
+              "serverUrl": {
+                "description": "The remote MCP endpoint, for example https://mcp.example.com/mcp Maximum length: 600.",
+                "format": "uri",
+                "maxLength": 600,
+                "type": "string"
+              },
+              "state": {
+                "description": "Pre-generated state, when the caller wants to keep it itself Minimum length: 8. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 8,
+                "type": "string"
+              }
+            },
+            "required": [
+              "serverUrl",
+              "clientId"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "mcp_oauth_complete",
+          "title": "Finish the OAuth flow and store the token as a secret",
+          "description": "Redeem the authorization. When to use: run action; not other tasks (use mcp_bridge_list). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "clientSecret": {
+                "description": "Only for confidential clients; a public client must omit it Maximum length: 400.",
+                "maxLength": 400,
+                "type": "string"
+              },
+              "code": {
+                "description": "The authorization code from the redirect Minimum length: 1. Maximum length: 4000.",
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "secretName": {
+                "description": "SecretStore name to write; defaults to `oauth:<server>` Minimum length: 2. Maximum length: 100.",
+                "maxLength": 100,
+                "minLength": 2,
+                "type": "string"
+              },
+              "state": {
+                "description": "State returned by mcp_oauth_begin Minimum length: 8. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 8,
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "code"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
           }
         },
         {
