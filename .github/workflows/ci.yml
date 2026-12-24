@@ -826,6 +826,9 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Typecheck
         run: npm run lint
+      - name: Host updater tests
+        working-directory: .
+        run: node --test scripts/host/green-release.test.mjs
       - name: Hardcoded text gate
         run: npm run i18n:gate
       - name: Build the client bundle

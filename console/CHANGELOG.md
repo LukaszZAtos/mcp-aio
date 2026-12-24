@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Run host updater tests in GitHub Actions CI (24 December 2026)
+
+- Add `node --test scripts/host/green-release.test.mjs` to the `Operator console` job in `.github/workflows/ci.yml` (Claude plan Etap 1 #3) so changes to the CI-gated live update supervisor are tested automatically on every push and PR.
+
 ### Live git repository skill preview (`POST /api/skills/repo-preview/fetch`) and installed sources inventory (`GET /api/skills/installed-sources`) (24 December 2026)
 
 - Add `previewCheckoutSkills()` and `previewRepoSkills()` in `console/agent-env-mcp-server/src/sources/repo.ts` (Claude plan Etap 3 #7 & #9): validates target URLs via `validateRepoUrlNoEmbeddedCredentials()` before cloning, reads `SKILL.md` candidates via shallow `RepoCheckout` (no script execution), diffs against installed skills using `repoSkillSlug`, and runs `scanSkillInstructions`. Expose `admin`-scoped `POST /api/skills/repo-preview/fetch` and `GET /api/skills/installed-sources` (`skills:read` | `memory:read`) ahead of `/api/skills/:slug`. Extended `console/tests/skill-repo-preview.test.ts` with a real local `git init` checkout test.
