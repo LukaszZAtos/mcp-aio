@@ -1254,6 +1254,16 @@ async function testServerWiring(): Promise<void> {
     )
     assert.ok(withHints.json.failures.example?.description, 'report must include one English failure example')
 
+    // A typo can leave a required input missing. An extra field alongside all
+    // required inputs must still be rejected, but defaulted inputs are optional.
+    const extra = await call('full', 'memory_set', { key: 'valid', value: 'sample', ky: 'extra' })
+    assert.equal(extra.isError, true)
+    assert.equal(extra.json.code, 'INVALID_ARGUMENTS')
+    const afterExtra = await call('full', 'usage_learning_report', { limit: 10 })
+    assert.equal(afterExtra.json.failures.total, 7)
+    assert.equal(afterExtra.json.failures.byKind.missing_field, 2)
+    assert.equal(afterExtra.json.failures.byKind.invalid_arguments, 1)
+
     // R202: operator analytics routes need the admin scope; the operator
     // session has it, while the narrow token is denied (tested in large-results).
     const api = await fetch(`${base}/api/usage-learning?limit=5`, {

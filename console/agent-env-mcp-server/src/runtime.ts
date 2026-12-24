@@ -1617,9 +1617,10 @@ function recordValidationFailure(
   issues: z.ZodIssue[],
   rawInput: unknown,
   hinted: boolean,
+  missingRequired = false,
 ): void {
   if (!store) return
-  const hasMissing = issues.some(isMissingIssue)
+  const hasMissing = missingRequired || issues.some(isMissingIssue)
   const hasWrongType = issues.some(
     (issue) => issue.code === 'invalid_type' && !isMissingIssue(issue),
   )
@@ -1635,7 +1636,7 @@ function recordValidationFailure(
 function invalidArguments(
   name: string,
   issues: z.ZodIssue[],
-  options?: { store?: UsageLearningStore; schema?: unknown; rawInput?: unknown },
+  options?: { store?: UsageLearningStore; schema?: unknown; rawInput?: unknown; missingRequired?: boolean },
 ): ToolTextResult {
   const shown = issues.slice(0, 5)
   const fields = [...new Set(shown.map((issue) => issue.path.join('.') || 'args'))]
@@ -1649,7 +1650,7 @@ function invalidArguments(
   const detail = shown.map((issue) => `${issue.path.join('.') || 'args'}: ${issue.message}`).join('; ')
   const suggestion = argumentSuggestion(options?.schema, shown, options?.rawInput)
   const hint = MESSAGES.invalidArgumentsHint(fields, required)
-  recordValidationFailure(options?.store, name, shown, options?.rawInput, Boolean(suggestion))
+  recordValidationFailure(options?.store, name, shown, options?.rawInput, Boolean(suggestion), options?.missingRequired)
   return failCode(
     'INVALID_ARGUMENTS',
     MESSAGES.invalidArgumentsTitle(name, detail),
@@ -1793,6 +1794,7 @@ function installPolicyGuardAndFilter(
     const realSchema = config?.inputSchema
     let sourceZodSchema: z.ZodTypeAny | null = null
     let strictJsonSchema: Record<string, unknown> | null = null
+    let requiredInputs: string[] | undefined
     let foldsOptions = false
     if (realSchema && typeof realSchema === 'object' && 'safeParse' in (realSchema as object)) {
       const schema = realSchema as z.ZodTypeAny
@@ -1846,7 +1848,14 @@ function installPolicyGuardAndFilter(
               path: segments.map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment)),
               message: `Unrecognized key: "${segments[segments.length - 1]}"`,
             } as unknown as z.ZodIssue
+            // The strict guard runs before Zod can report a missing field.
+            // Use input requirements so defaulted fields do not count as missing.
+            if (!requiredInputs) {
+              const required = annotatedJsonSchema(schema, 'input').required
+              requiredInputs = Array.isArray(required) ? required.filter((key): key is string => typeof key === 'string') : []
+            }
             return invalidArguments(name, [issue], {
+              missingRequired: requiredInputs.some((key) => !Object.prototype.hasOwnProperty.call(rawInput, key)),
               store: stores.usageLearning,
               schema,
               rawInput,
