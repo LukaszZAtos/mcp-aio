@@ -120,11 +120,26 @@ Zostało:
   `audit_bundle`); `audit_verify` weryfikuje bundle, nie pojedyncze pokwitowanie — do tego służy
   `policy_receipt_verify`.
 
-### Faza 3 — EVAL-RECEIPT-1
-- `lib/eval-receipt.ts`: podpisany (Ed25519, istniejący `SnapshotStore`) artefakt
-  `{runId, skillVersion, assertions, passRate, digest}`, weryfikowalny bez zaufania.
-- Trasa `POST /api/evaluations/:runId/receipt` + narzędzie `evaluation_receipt_get`.
-- Test: pokwitowanie weryfikuje się po restarcie; zmieniony plik = `digest mismatch`.
+### Faza 3 — EVAL-RECEIPT-1 (zrobione)
+- `lib/eval-receipt.ts`: pokwitowanie runa golden jako **dane**, nie log: `{runId, at, label,
+  scope, total, passed, failed, passRate, assertions[], runDigest}` plus `canonical`, `digest`
+  i podpis Ed25519 z `SnapshotStore` (ten sam klucz co snapshoty i bundle audytu).
+- Dwa digesty, świadomie osobno: `runDigest` to sha256 kanonicznej postaci **zapisanego runa**,
+  a `digest` to sha256 samego pokwitowania. Weryfikator raportuje je niezależnie, bo „pokwitowanie
+  jest całe, ale run się zmienił" i „ktoś zmienił pokwitowanie" to dwie różne sprawy.
+- `evaluation_receipt_get(runId | latest, receipt?, publicKeyPem?)`: bez argumentu `receipt`
+  wystawia pokwitowanie (zapisuje `golden/receipts/<runId>.json`) i **weryfikuje to, co właśnie
+  wystawiło**, łącznie z `runMatch`; z `receipt` weryfikuje cudze pokwitowanie bez store'a, bez
+  home i bez naszego klucza. Szczegóły asercji są hashowane (`detailDigest`), bo w pokwitowaniu
+  nie może wyciekać cały log zadania.
+- `GoldenRunStore.getById` — pokwitowanie wskazuje **konkretny** run, nie najnowszy.
+- Test `console/tests/eval-receipt.test.ts` (9 sprawdzeń: determinizm, pokrycie pól, podmiana
+  werdyktu w pliku runów → `runMatch:false`, obcy klucz, zapis/odczyt po restarcie, śmieci).
+
+Zostało:
+- Trasa HTTP `POST /api/evaluations/:runId/receipt` (dziś narzędzie MCP; panel może czytać plik).
+- Pokwitowania nie są jeszcze wpinane automatycznie w nocny run — dziś wystawia je wywołujący,
+  więc noc bez odbiorcy nie zostawia artefaktu.
 
 ### Faza 4 — SKILL-TRIGGERS-1 (zrobione: `skill_resolve`)
 - `triggers:` w frontmatter `SKILL.md` (alias `when:` zgodny z ECC), normalizowane przy zapisie:
