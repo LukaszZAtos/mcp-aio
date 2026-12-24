@@ -111,6 +111,16 @@ try {
   const bypassed = await reloaded.checkBeforeCall({ tokenId: errToken, tool: 't8', args: {}, nowMs: t0 + 730 })
   assert.equal(bypassed.allowed, true)
 
+  // Errors and identical calls recorded while disabled do not survive re-enabling.
+  await reloaded.recordCallResult({ tokenId: errToken, tool: 't8', args: {}, ok: false, nowMs: t0 + 740 })
+  await reloaded.recordCallResult({ tokenId: errToken, tool: 't8', args: {}, ok: false, nowMs: t0 + 750 })
+  await reloaded.recordCallResult({ tokenId: errToken, tool: 't8', args: {}, ok: false, nowMs: t0 + 760 })
+  await reloaded.setPolicy(errToken, { enabled: true })
+  const reenabled = await reloaded.checkBeforeCall({ tokenId: errToken, tool: 't8', args: {}, nowMs: t0 + 770 })
+  assert.equal(reenabled.allowed, true, 'disabling clears counts instead of tripping after re-enable')
+  assert.equal(reenabled.consecutiveErrors, 0)
+  assert.equal(reenabled.identicalCallsInWindow, 0)
+
   console.log('PASS token-loop-guard tests (identical loop, error loop, ok reset, cooldown, resetToken, disabled bypass, persistence, redaction)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })

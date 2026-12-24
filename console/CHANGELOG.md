@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Loop guard stops counting while disabled (24 December 2026)
+
+- `TokenLoopGuard.recordCallResult` kept adding timestamps and errors even when the token policy was disabled, so re-enabling the guard could trip immediately on calls made while it was off. A disabled policy now records nothing, and `setPolicy` clears the token's in-memory counters when it disables the guard.
+- Added a disable, record three errors, re-enable check to `console/tests/token-loop-guard.test.ts`.
+
 ### Reject undeclared tool arguments instead of dropping them (24 December 2026)
 
 - Tool input schemas are advertised with `additionalProperties: false`, but Zod validation strips unknown keys by default, so a call with an extra field still succeeded and the field vanished. The runtime now checks normalized arguments against the generated strict JSON Schema before parsing and returns the usual invalid-arguments error with the offending key path.

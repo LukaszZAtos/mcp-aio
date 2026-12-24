@@ -175,6 +175,9 @@ export class TokenLoopGuard {
       })
       policies[ref] = next
       await this.writePolicies(policies)
+      // A disabled guard keeps no running counts, so enabling it later starts
+      // from a clean state instead of tripping on calls made while disabled.
+      if (!next.enabled) this.states.delete(ref)
       return next
     })
   }
@@ -323,6 +326,19 @@ export class TokenLoopGuard {
     const nowMs = input.nowMs ?? Date.now()
     const ref = shortTokenLabel(input.tokenId)
     const policy = await this.getPolicy(input.tokenId)
+    if (!policy.enabled) {
+      return {
+        allowed: true,
+        code: 'ok',
+        reason: null,
+        retryAfterMs: 0,
+        identicalCallsInWindow: 0,
+        maxIdenticalCallsInWindow: policy.maxIdenticalCallsInWindow,
+        consecutiveErrors: 0,
+        maxConsecutiveErrors: policy.maxConsecutiveErrors,
+        trippedUntil: null,
+      }
+    }
     const state = this.getOrCreateState(ref)
     this.pruneState(state, policy.windowMs, nowMs)
 
@@ -342,20 +358,6 @@ export class TokenLoopGuard {
       state.consecutiveErrors = 0
     } else {
       state.consecutiveErrors += 1
-    }
-
-    if (!policy.enabled) {
-      return {
-        allowed: true,
-        code: 'ok',
-        reason: null,
-        retryAfterMs: 0,
-        identicalCallsInWindow: list.length,
-        maxIdenticalCallsInWindow: policy.maxIdenticalCallsInWindow,
-        consecutiveErrors: state.consecutiveErrors,
-        maxConsecutiveErrors: policy.maxConsecutiveErrors,
-        trippedUntil: null,
-      }
     }
 
     if (list.length > policy.maxIdenticalCallsInWindow) {
