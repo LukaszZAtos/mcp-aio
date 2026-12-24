@@ -172,6 +172,7 @@ export const lazyDe: LazyCopy = {
       'Die Konsole sendet eine CSP mit script-src self, frame-ancestors none und object-src none sowie nosniff-, frame-, referrer- und permissions-Header.',
       'Anmeldungen sperren nach wiederholten Fehlern und antworten mit 429 und Retry-After.',
       'Das Audit-Bundle beweist im Nachhinein, was geschah: Inhaltsdigest, Event-Wurzel und eine Ed25519-Signatur über beides.',
+      'Tool-Argumente werden gegen das vollständige veröffentlichte Schema geprüft: nicht deklarierte Felder werden abgelehnt, unsichere reguläre Ausdrücke blockiert und Zugangsdaten folgen keiner Weiterleitung zu einem anderen Host.',
     ],
     approvals: {
       title: 'Lesbare Ablehnungen und Freigabe außerhalb des Bandes',

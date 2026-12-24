@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Strict argument checks cover unions and typed arrays; www lists the new guards (24 December 2026)
+
+- `strict-arguments.ts` now checks unknown keys inside `anyOf`/`oneOf` object branches and `prefixItems` tuples, so a union value must fit at least one branch with no undeclared keys.
+- `multi-workspace.test.ts` covers union acceptance, union rejection and tuple item rejection.
+- The product website security list in all six languages now mentions refusal of undeclared fields, unsafe regex blocking and credential-free cross-origin redirects.
+
 ### Catch credential query names by suffix in private repo URLs (24 December 2026)
 
 - The guard matched a fixed list of exact query names, so `github_token`, `x-access-token`, `sessionToken`, `dbPassword` and `myApiKey` passed and were echoed in `cleanUrl`. Keys are now also rejected when their normalized name ends in `token`, `secret`, `password`, `passwd`, `passphrase`, `apikey`, `credential`, `privatekey` or `accesskey`.

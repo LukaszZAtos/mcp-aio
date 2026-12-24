@@ -174,6 +174,7 @@ export const lazyFr: LazyCopy = {
       'La console envoie une CSP avec script-src self, frame-ancestors none et object-src none, plus les en-têtes nosniff, frame, referrer et permissions.',
       'Les connexions se verrouillent après des échecs répétés et répondent 429 avec Retry-After.',
       'Le paquet d’audit prouve ce qui s’est passé après coup\u00A0: empreinte du contenu, racine des événements et une signature Ed25519 sur les deux.',
+      'Les arguments des outils sont vérifiés avec le schéma publié complet\u00A0: les champs non déclarés sont refusés, les expressions régulières dangereuses bloquées et les identifiants ne suivent pas une redirection vers un autre hôte.',
     ],
     approvals: {
       title: 'Refus lisibles et approbation hors bande',

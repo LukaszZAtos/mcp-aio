@@ -180,6 +180,7 @@ export const lazyPl: LazyCopy = {
       'Konsola wysyła CSP z script-src self, frame-ancestors none i object-src none oraz nagłówki nosniff, frame, referrer i permissions.',
       'Logowania blokują się po powtarzanych niepowodzeniach i odpowiadają 429 z Retry-After.',
       'Pakiet audytu dowodzi, co się stało po fakcie: skrót treści, korzeń zdarzeń i podpis Ed25519 nad oboma.',
+      'Argumenty narzędzi są sprawdzane z pełnym opublikowanym schematem: nieznane pola są odrzucane, niebezpieczne wyrażenia regularne blokowane, a poświadczenia nie idą za przekierowaniem na inny host.',
     ],
     approvals: {
       title: 'Czytelne odmowy i zatwierdzanie poza pasmem',

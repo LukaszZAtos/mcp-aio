@@ -33,6 +33,29 @@ function resolveRef(node: JsonSchema, root: JsonSchema): JsonSchema {
   return current
 }
 
+function hasObjectRules(node: JsonSchema, root: JsonSchema): boolean {
+  const resolved = resolveRef(node, root)
+  if (isRecord(resolved.properties)) return true
+  if (isRecord(resolved.additionalProperties)) return true
+  if (Array.isArray(resolved.allOf)) {
+    return resolved.allOf.some((branch) => isRecord(branch) && hasObjectRules(branch, root))
+  }
+  return false
+}
+
+function checkUnion(value: unknown, branches: unknown, root: JsonSchema, path: string[]): string | null {
+  if (!Array.isArray(branches) || !isRecord(value)) return null
+  const objectBranches = branches.filter((branch): branch is JsonSchema => isRecord(branch) && hasObjectRules(branch, root))
+  if (objectBranches.length === 0) return null
+  let firstBad: string | null = null
+  for (const branch of objectBranches) {
+    const bad = checkValue(value, branch, root, path)
+    if (!bad) return null
+    firstBad ??= bad
+  }
+  return firstBad
+}
+
 function checkValue(value: unknown, node: JsonSchema, root: JsonSchema, path: string[]): string | null {
   const resolved = resolveRef(node, root)
   if (Array.isArray(resolved.allOf)) {
@@ -57,11 +80,25 @@ function checkValue(value: unknown, node: JsonSchema, root: JsonSchema, path: st
       }
     }
   }
-  if (Array.isArray(value) && isRecord(resolved.items)) {
-    for (let index = 0; index < value.length; index += 1) {
-      const bad = checkValue(value[index], resolved.items, root, [...path, String(index)])
-      if (bad) return bad
+  if (Array.isArray(value)) {
+    if (isRecord(resolved.items)) {
+      for (let index = 0; index < value.length; index += 1) {
+        const bad = checkValue(value[index], resolved.items, root, [...path, String(index)])
+        if (bad) return bad
+      }
     }
+    if (Array.isArray(resolved.prefixItems)) {
+      for (let index = 0; index < resolved.prefixItems.length && index < value.length; index += 1) {
+        const child = resolved.prefixItems[index]
+        if (!isRecord(child)) continue
+        const bad = checkValue(value[index], child, root, [...path, String(index)])
+        if (bad) return bad
+      }
+    }
+  }
+  for (const keyword of ['anyOf', 'oneOf'] as const) {
+    const bad = checkUnion(value, resolved[keyword], root, path)
+    if (bad) return bad
   }
   return null
 }

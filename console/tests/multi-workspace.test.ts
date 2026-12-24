@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 
 import { config as baseConfig } from '../agent-env-mcp-server/src/config.js'
+import { findUnknownArgument } from '../agent-env-mcp-server/src/lib/strict-arguments.js'
 import { parseExtraWorkspaceRoots, resolveWorkspaceRoots, resolveWorkspaceTarget } from '../agent-env-mcp-server/src/lib/workspace-roots.js'
 import { buildMcpServerInstance, createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 
@@ -173,6 +174,23 @@ async function main() {
     const extraArg = await callTool(server, 'fs_read', { scope: 'workspace', path: 'shared.ts', unexpectedField: true })
     assert.equal(extraArg.isError, true, 'undeclared arguments must be rejected')
     assert.match(extraArg.text, /unexpectedField/)
+    const unionSchema = {
+      anyOf: [
+        { type: 'object', properties: { a: { type: 'string' } }, additionalProperties: false },
+        { type: 'object', properties: { b: { type: 'number' } }, additionalProperties: false },
+      ],
+    }
+    assert.equal(findUnknownArgument({ a: 'ok' }, unionSchema), null)
+    assert.equal(findUnknownArgument({ b: 2 }, unionSchema), null)
+    assert.equal(findUnknownArgument({ a: 'ok', extra: true }, unionSchema), 'extra')
+    const nestedSchema = {
+      type: 'object',
+      properties: {
+        items: { type: 'array', prefixItems: [{ type: 'object', properties: { id: { type: 'string' } }, additionalProperties: false }] },
+      },
+      additionalProperties: false,
+    }
+    assert.equal(findUnknownArgument({ items: [{ id: 'x', bad: true }] }, nestedSchema), 'items.0.bad')
     const unsafeRegex = await callTool(server, 'fs_grep', { scope: 'workspace', pattern: '^(a+)+$', regex: true })
     assert.equal(unsafeRegex.isError, true)
     assert.match(unsafeRegex.text, /ReDoS/)

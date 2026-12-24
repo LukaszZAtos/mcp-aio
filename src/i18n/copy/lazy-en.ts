@@ -224,6 +224,7 @@ export const lazyEn = {
       'The console sends a CSP with script-src self, frame-ancestors none and object-src none, plus nosniff, frame, referrer and permissions headers.',
       'Logins lock after repeated failures and answer 429 with Retry-After.',
       'The audit bundle proves what happened after the fact: content digest, event root and an Ed25519 signature over both.',
+      'Tool arguments are checked against the full advertised schema: undeclared fields are refused, unsafe regular expressions are blocked, and credentials never follow a redirect to another host.',
     ],
     approvals: {
       title: 'Readable refusals and out-of-band approval',
