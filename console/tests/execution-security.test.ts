@@ -78,6 +78,7 @@ import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { fetchGuarded, isPrivateOrReservedIp, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
 import { fetchPublicJson } from '../src/server/oauth-cimd.js'
 import { registerAuditTools } from '../agent-env-mcp-server/src/tools/audit.js'
+import { validateWebhookTarget } from '../agent-env-mcp-server/src/store/webhooks.js'
 import {
   PACKAGE_PROVENANCE_WARNING,
   PACKAGE_VERIFY_NOTE,
@@ -5020,6 +5021,7 @@ async function main(): Promise<void> {
   await testAuditVerifyPathGuard()
   await testIpv6EmbeddedIpv4Ssrf()
   await testCimdMetadataMappedIpv6()
+  await testWebhookMetadataAlwaysBlocked()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5376,6 +5378,24 @@ async function testBrowserUrlResolvedSsrf(): Promise<void> {
     )
   }
   console.log('PASS browser resolved-URL SSRF guard: public host allowed, loopback/private/IPv4-compatible DNS answers refused')
+}
+
+async function testWebhookMetadataAlwaysBlocked(): Promise<void> {
+  for (const url of [
+    'https://169.254.169.254/latest/meta-data',
+    'https://[::ffff:a9fe:a9fe]/x',
+    'https://[::ffff:a9fe:0101]/x',
+    'https://metadata.google.internal/x',
+  ]) {
+    await assert.rejects(
+      () => validateWebhookTarget(url, { allowPrivate: true }),
+      /metadata|link-local|private/i,
+      `webhook must refuse metadata/link-local even with allowPrivate: ${url}`,
+    )
+  }
+  const allowed = await validateWebhookTarget('https://127.0.0.1:8080/hook', { allowPrivate: true, allowHttp: true })
+  assert.equal(allowed.url.port, '8080')
+  console.log('PASS webhook metadata guard: metadata/link-local refused even with allowPrivate, loopback receiver allowed')
 }
 
 async function testCimdMetadataMappedIpv6(): Promise<void> {
