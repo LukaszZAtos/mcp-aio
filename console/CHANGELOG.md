@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Repository skill preview, suspicious-instruction scanner & approval-gated updates (`/api/skills/repo-preview`, `/api/skills/repo-apply`) (24 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/skill-repo-preview.ts` (Claude plan Etap 3 #7 & #9, pure ASCII English, zero deps): scans candidate `SKILL.md` instructions combining hidden-Unicode detection (`neutralizeDiscoveryText`), `scanPoisoningText`, and deterministic safety rules (`remote_pipe_exec`, `destructive_fs_command`, `metadata_ssrf`, `credential_exfil`, `prompt_override`); evaluates `new`/`update_available`/`up_to_date` (CRLF-normalized SHA-256 + `previewSkillUpdateDiff`); gates replacements behind explicit `approveUpdate: true` (`409`) and high-severity warnings behind `acknowledgeWarnings: true` (`422`), defaulting to `dryRun: true`. Expose `POST /api/skills/repo-preview` (`skills:read` | `memory:read`) and `admin`-scoped `POST /api/skills/repo-apply` ahead of `/api/skills/:slug`. Added `console/tests/skill-repo-preview.test.ts`.
+
 ### Fewer dead ends in tool errors (23 December 2026)
 
 - The session token budget starts again after 30 minutes without an accepted call. A client bound to one token kept one session forever and stayed locked out once it reached the limit.

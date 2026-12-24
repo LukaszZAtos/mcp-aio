@@ -84,6 +84,10 @@ import {
   filterOutcomesToOwnedSessions,
 } from './agent-env-mcp-server/src/lib/skill-effectiveness.js'
 import {
+  applyRepoSkillCandidate,
+  evaluateRepoSkillCandidates,
+} from './agent-env-mcp-server/src/lib/skill-repo-preview.js'
+import {
   buildOfflineSkillBundle,
   verifyOfflineSkillBundle,
 } from './agent-env-mcp-server/src/lib/skill-offline-bundle.js'
@@ -6339,6 +6343,78 @@ export async function createMcpAioApp(
     }
     const result = compareSkillVersions(parsed.data)
     sendRedactedJson(res, result.ok ? 200 : result.statusCode, result)
+  })
+
+  app.post('/api/skills/repo-preview', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      candidates: z
+        .array(
+          z.object({
+            name: z.string().min(1).max(120),
+            slug: z.string().max(120).optional(),
+            path: z.string().max(512).optional(),
+            description: z.string().max(500).optional(),
+            instructions: z.string().min(1).max(200_000),
+            revision: z.string().max(120).nullable().optional(),
+            sourceUrl: z.string().max(500).nullable().optional(),
+          }),
+        )
+        .min(1)
+        .max(50),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-repo-preview-request' })
+      return
+    }
+    const slugs = [...new Set(parsed.data.candidates.map((c) => (c.slug?.trim() || c.name.trim()).toLowerCase()))]
+    const loaded = await Promise.all(slugs.map((slug) => stores.skills.read(slug, true).catch(() => null)))
+    const installedSkills = loaded.filter((item): item is NonNullable<typeof item> => item !== null)
+    const report = evaluateRepoSkillCandidates({
+      candidates: parsed.data.candidates,
+      installedSkills,
+    })
+    sendRedactedJson(res, 200, { ok: true, ...report })
+  })
+
+  app.post('/api/skills/repo-apply', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      candidate: z.object({
+        name: z.string().min(1).max(120),
+        slug: z.string().max(120).optional(),
+        path: z.string().max(512).optional(),
+        description: z.string().max(500).optional(),
+        instructions: z.string().min(1).max(200_000),
+        revision: z.string().max(120).nullable().optional(),
+        sourceUrl: z.string().max(500).nullable().optional(),
+      }),
+      dryRun: z.boolean().optional().default(true),
+      approveUpdate: z.boolean().optional().default(false),
+      acknowledgeWarnings: z.boolean().optional().default(false),
+      source: z.string().max(120).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-repo-apply-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await applyRepoSkillCandidate({
+      candidate: parsed.data.candidate,
+      skills: stores.skills,
+      dryRun: parsed.data.dryRun,
+      approveUpdate: parsed.data.approveUpdate,
+      acknowledgeWarnings: parsed.data.acknowledgeWarnings,
+      author: caller?.label ?? 'operator',
+      source: parsed.data.source,
+    })
+    if (!result.ok) {
+      sendRedactedJson(res, result.statusCode, result)
+      return
+    }
+    sendRedactedJson(res, result.dryRun ? 200 : 201, result)
   })
 
   app.post('/api/skills/resolve', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
