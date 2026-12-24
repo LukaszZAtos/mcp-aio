@@ -423,8 +423,9 @@ export class TokenLoopGuard {
     }
   }
 
-  resetToken(tokenId: string): TokenLoopStatusEntry {
+  async resetToken(tokenId: string): Promise<TokenLoopStatusEntry> {
     const ref = shortTokenLabel(tokenId)
+    const policy = await this.getPolicy(tokenId)
     const state = this.getOrCreateState(ref)
     state.callTimestampsByFingerprint.clear()
     state.consecutiveErrors = 0
@@ -438,7 +439,7 @@ export class TokenLoopGuard {
       cooldownRemainingMs: 0,
       consecutiveErrors: 0,
       recentCallCount: 0,
-      policy: defaultTokenLoopPolicy(),
+      policy,
     }
   }
 

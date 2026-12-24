@@ -94,9 +94,12 @@ try {
   assert.equal(errTrip.allowed, false)
   assert.equal(errTrip.code, 'consecutive_error_loop')
 
-  // Operator reset clears trip immediately.
-  const cleared = reloaded.resetToken(errToken)
+  // Operator reset clears trip immediately and reports the persisted policy.
+  const cleared = await reloaded.resetToken(errToken)
   assert.equal(cleared.tripped, false)
+  assert.equal(cleared.policy.maxConsecutiveErrors, 3)
+  assert.equal(cleared.policy.maxIdenticalCallsInWindow, 10)
+  assert.equal(cleared.policy.cooldownMs, 4_000)
   const afterReset = await reloaded.checkBeforeCall({ tokenId: errToken, tool: 't7', args: {}, nowMs: t0 + 600 })
   assert.equal(afterReset.allowed, true)
 

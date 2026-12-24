@@ -17702,9 +17702,9 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, decision })
   })
 
-  app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), (req, res) => {
+  app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    const status = tokenLoopGuard.resetToken(req.params.tokenId!)
+    const status = await tokenLoopGuard.resetToken(req.params.tokenId!)
     sendRedactedJson(res, 200, { ok: true, status })
   })
 
