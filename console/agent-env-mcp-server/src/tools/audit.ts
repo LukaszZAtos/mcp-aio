@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
-import { isAbsolute, join, relative } from 'node:path'
+import { join, relative } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
@@ -350,9 +350,17 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
         let reportedFile: string | null = null
         if (args.file) {
           const raw = args.file.trim()
-          const candidates = isAbsolute(raw)
-            ? [raw]
-            : [await resolveInsideReal(config.home, raw), await resolveInsideReal(config.workspaceDir, raw)]
+          // Absolute paths are accepted only inside the home or workspace
+          // roots; resolveInsideReal applies both lexical containment and the
+          // symlink check before any stat/read happens.
+          const candidates: string[] = []
+          for (const root of [config.home, config.workspaceDir]) {
+            try {
+              candidates.push(await resolveInsideReal(root, raw))
+            } catch {
+              // A path outside this root is not a match; try the next root.
+            }
+          }
           let found: string | null = null
           for (const candidate of candidates) {
             const info = await stat(candidate).catch(() => null)

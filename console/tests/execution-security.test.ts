@@ -76,6 +76,7 @@ import {
 import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/workspace.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { fetchGuarded, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { registerAuditTools } from '../agent-env-mcp-server/src/tools/audit.js'
 import {
   PACKAGE_PROVENANCE_WARNING,
   PACKAGE_VERIFY_NOTE,
@@ -5014,6 +5015,7 @@ async function main(): Promise<void> {
   await testInferenceBaseUrlSsrf()
   await testBrowserUrlSsrf()
   await testGuardedCrossOriginRedirectHeaders()
+  await testAuditVerifyPathGuard()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5352,6 +5354,57 @@ async function testBrowserUrlSsrf(): Promise<void> {
   assert.equal(assertSafeBrowserUrl('http://localhost:4100/', { allowLoopback: true }), 'http://localhost:4100/')
   assert.equal(assertSafeBrowserUrl('http://[::1]:4100/', { allowLoopback: true }), 'http://[::1]:4100/')
   console.log('PASS browser URL SSRF guard: mapped IPv6 metadata/loopback, reserved IPv4 and trailing-dot localhost blocked')
+}
+
+async function testAuditVerifyPathGuard(): Promise<void> {
+  const base = join('/tmp', `exec-sec-audit-path-${Date.now()}`)
+  const home = join(base, 'home')
+  const workspace = join(base, 'workspace')
+  const outside = join(base, 'outside.json')
+  await mkdir(home, { recursive: true })
+  await mkdir(workspace, { recursive: true })
+  await writeFile(outside, JSON.stringify({ format: 'OUTSIDE_AUDIT_CANARY', formatVersion: 1 }), 'utf8')
+  await writeFile(join(home, 'inside.json'), JSON.stringify({ format: 'INSIDE_AUDIT_CANARY', formatVersion: 1 }), 'utf8')
+  try {
+    const handlers = new Map<string, (args: Record<string, unknown>) => Promise<{ isError?: boolean; content?: Array<{ text?: string }> }>>()
+    const fakeServer = {
+      registerTool(name: string, _meta: unknown, handler: (args: Record<string, unknown>) => Promise<{ isError?: boolean; content?: Array<{ text?: string }> }>) {
+        handlers.set(name, handler)
+      },
+    }
+    const config = {
+      home,
+      workspaceDir: workspace,
+      tracesDir: join(home, 'traces'),
+      outcomesFile: join(home, 'outcomes.jsonl'),
+      consentsFile: join(home, 'consents.json'),
+      receiptsFile: join(home, 'receipts.json'),
+      budgetsFile: join(home, 'budgets.json'),
+      budgetsJournalFile: join(home, 'budgets.jsonl'),
+      policiesFile: join(home, 'policies.json'),
+      graphFile: join(home, 'graph.json'),
+      browserDir: join(home, 'browser'),
+    }
+    registerAuditTools(fakeServer as unknown as Parameters<typeof registerAuditTools>[0], {
+      config: config as unknown as Config,
+      traces: {} as never,
+      outcomes: { record: async () => undefined } as never,
+      consents: {} as never,
+      snapshots: {} as never,
+    })
+    const verify = handlers.get('audit_verify')!
+    const outsideResult = await verify({ file: outside })
+    const outsideText = outsideResult.content?.[0]?.text ?? ''
+    assert.equal(outsideResult.isError, true)
+    assert.match(outsideText, /AUDIT_BUNDLE_NOT_FOUND/)
+    assert.equal(outsideText.includes('OUTSIDE_AUDIT_CANARY'), false, 'audit_verify must not read files outside home/workspace')
+    const insideResult = await verify({ file: join(home, 'inside.json') })
+    const insideText = insideResult.content?.[0]?.text ?? ''
+    assert.match(insideText, /INSIDE_AUDIT_CANARY/, 'absolute path inside home remains readable')
+    console.log('PASS audit_verify path guard: absolute paths outside home/workspace are refused, inside-home bundles still verify')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
 }
 
 async function testGuardedCrossOriginRedirectHeaders(): Promise<void> {

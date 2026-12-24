@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Confine `audit_verify` file reads to the home and workspace roots (24 December 2026)
+
+- `audit_verify` (`console/agent-env-mcp-server/src/tools/audit.ts`) passed any absolute `file` path directly to `stat`/`readFile`, bypassing the `resolveInsideReal` containment and symlink guard used everywhere else. An absolute file outside home/workspace (for example `/tmp/outside.json`) was read and its JSON `format` field reflected in the error payload (`AUDIT_BUNDLE_FORMAT_UNSUPPORTED`). Absolute paths are now resolved through `resolveInsideReal` against `config.home` and `config.workspaceDir` only; a path outside both roots returns `AUDIT_BUNDLE_NOT_FOUND` without reading it, while absolute bundle paths inside home (used by the audit tests) still work. Regression in `console/tests/execution-security.test.ts` (`testAuditVerifyPathGuard`) creates a canary JSON outside the roots and asserts it is refused without echo, while an inside-home file remains readable. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/audit-verify-path-containment.md`.
+
 ### Fix: private repo URL guard catches common credential query names (24 December 2026)
 
 - `validateRepoUrlNoEmbeddedCredentials` compared query keys by exact lowercase name, so `access-token`, `auth_token`, `signature` and AWS `X-Amz-Security-Token` passed and were echoed back in `cleanUrl`. Keys are now compared with separators and case removed against a wider list of token, key, password, credential and signature names.
