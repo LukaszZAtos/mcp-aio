@@ -73,12 +73,44 @@ function parseRegexQuantifier(
   return { end: start + match[0].length, risky: max === undefined || max > 1 }
 }
 
+// Representative ASCII characters for comparing what two atoms can match.
+const OVERLAP_PROBES = [
+  'a', 'b', 'z', 'A', 'Z', '0', '9', '_', ' ', '\t', '\n', '-', '.', '/', ':', '@', '#', '!', '?', '[', ']', '{', '}', '(', ')', '+', '*',
+]
+
+const probeCache = new Map<string, boolean[] | null>()
+
+function atomProbeMatches(atom: string): boolean[] | null {
+  if (probeCache.has(atom)) return probeCache.get(atom) ?? null
+  // A quantified group can match several characters; compare it conservatively.
+  if (atom.startsWith('(')) {
+    probeCache.set(atom, null)
+    return null
+  }
+  let result: boolean[] | null
+  try {
+    const re = new RegExp(`^(?:${atom})$`)
+    result = OVERLAP_PROBES.map((ch) => re.test(ch))
+  } catch {
+    result = null
+  }
+  probeCache.set(atom, result)
+  return result
+}
+
 function regexAtomsOverlap(left: string, right: string): boolean {
   if (left === right) return true
   if (left === '.' || right === '.') return true
-  // Two character classes may overlap; conservatively treat them as risky.
-  if (left.startsWith('[') && right.startsWith('[')) return true
-  return false
+  // Classes, escapes and literal characters overlap only when they share at
+  // least one character, so `\w*[a-z]*` is risky while `\s*\w+` is allowed.
+  const leftMatches = atomProbeMatches(left)
+  const rightMatches = atomProbeMatches(right)
+  if (leftMatches && rightMatches) {
+    return leftMatches.some((matched, index) => matched && rightMatches[index])
+  }
+  // At least one side is a group (or an atom the probe compiler rejected).
+  // Treat the pair as overlapping to stay on the safe side.
+  return true
 }
 
 /** Detect adjacent quantified atoms that can split the same input, e.g. a*a*a* or .*.*. */

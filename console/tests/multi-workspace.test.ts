@@ -173,10 +173,14 @@ async function main() {
     const unsafeRegex = await callTool(server, 'fs_grep', { scope: 'workspace', pattern: '^(a+)+$', regex: true })
     assert.equal(unsafeRegex.isError, true)
     assert.match(unsafeRegex.text, /ReDoS/)
-    for (const unsafePattern of ['a*a*a*a*a*a*b', '.*.*.*.*.*X', 'a{1,1000}a{1,1000}a{1,1000}b']) {
+    for (const unsafePattern of ['a*a*a*a*a*a*b', '.*.*.*.*.*X', 'a{1,1000}a{1,1000}a{1,1000}b', '\\w*[a-z]*\\w*[a-z]*b', '\\d*[0-9]*\\d*b', '(a)*(?:a)*b']) {
       const repeated = await callTool(server, 'fs_grep', { scope: 'workspace', pattern: unsafePattern, regex: true })
       assert.equal(repeated.isError, true, `fs_grep must refuse ${unsafePattern}`)
       assert.match(repeated.text, /ReDoS/)
+    }
+    for (const safePattern of ['\\s*\\w+', 'mcp-[0-9]+', 'foo.*bar.*baz']) {
+      const allowed = await callTool(server, 'fs_grep', { scope: 'workspace', pattern: safePattern, regex: true })
+      assert.equal(allowed.isError, false, `fs_grep must allow ${safePattern}: ${allowed.text}`)
     }
 
     // A rejected relative path must not be retried in another project.

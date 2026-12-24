@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Close class/escape bypass in the regex overlap guard (24 December 2026)
+
+- `regexAtomsOverlap` treated only identical atoms, `.` and two bracket classes as overlapping, so adjacent quantified atoms such as `\w*[a-z]*\w*[a-z]*b`, `\d*[0-9]*\d*b` and `(a)*(?:a)*b` passed the repeated-atom guard and could still take super-linear time. Atoms are now compared by the characters they can match: literals, escapes and classes overlap only when they share a character, while quantified groups stay conservatively rejected when adjacent.
+- `multi-workspace.test.ts` checks the new mixed-atom patterns are refused and keeps `\s*\w+`, `mcp-[0-9]+` and `foo.*bar.*baz` allowed.
+
 ### Confine `audit_verify` file reads to the home and workspace roots (24 December 2026)
 
 - `audit_verify` (`console/agent-env-mcp-server/src/tools/audit.ts`) passed any absolute `file` path directly to `stat`/`readFile`, bypassing the `resolveInsideReal` containment and symlink guard used everywhere else. An absolute file outside home/workspace (for example `/tmp/outside.json`) was read and its JSON `format` field reflected in the error payload (`AUDIT_BUNDLE_FORMAT_UNSUPPORTED`). Absolute paths are now resolved through `resolveInsideReal` against `config.home` and `config.workspaceDir` only; a path outside both roots returns `AUDIT_BUNDLE_NOT_FOUND` without reading it, while absolute bundle paths inside home (used by the audit tests) still work. Regression in `console/tests/execution-security.test.ts` (`testAuditVerifyPathGuard`) creates a canary JSON outside the roots and asserts it is refused without echo, while an inside-home file remains readable. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/audit-verify-path-containment.md`.
