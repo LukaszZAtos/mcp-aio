@@ -126,6 +126,14 @@ function embeddedIpv4FromGroups(groups: number[]): string | null {
   return null
 }
 
+/** Embedded IPv4 address carried by an IPv4-compatible, mapped or translated IPv6 address. */
+export function embeddedIpv4Address(raw: string): string | null {
+  const clean = raw.trim().replace(/^\[|\]$/g, '')
+  if (isIP(clean) !== 6) return null
+  const groups = parseIpv6Groups(clean)
+  return groups ? embeddedIpv4FromGroups(groups) : null
+}
+
 export function isPrivateOrReservedIp(raw: string): boolean {
   const ip = raw.trim().replace(/^\[|\]$/g, '')
   const family = isIP(ip)

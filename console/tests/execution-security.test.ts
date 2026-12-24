@@ -76,6 +76,7 @@ import {
 import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/workspace.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { fetchGuarded, isPrivateOrReservedIp, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { fetchPublicJson } from '../src/server/oauth-cimd.js'
 import { registerAuditTools } from '../agent-env-mcp-server/src/tools/audit.js'
 import {
   PACKAGE_PROVENANCE_WARNING,
@@ -5018,6 +5019,7 @@ async function main(): Promise<void> {
   await testGuardedCrossOriginRedirectHeaders()
   await testAuditVerifyPathGuard()
   await testIpv6EmbeddedIpv4Ssrf()
+  await testCimdMetadataMappedIpv6()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5374,6 +5376,20 @@ async function testBrowserUrlResolvedSsrf(): Promise<void> {
     )
   }
   console.log('PASS browser resolved-URL SSRF guard: public host allowed, loopback/private/IPv4-compatible DNS answers refused')
+}
+
+async function testCimdMetadataMappedIpv6(): Promise<void> {
+  for (const url of [
+    'http://[::ffff:a9fe:a9fe]/',
+    'http://[::ffff:a9fe:0101]/',
+  ]) {
+    await assert.rejects(
+      () => fetchPublicJson(url, { allowHttp: true, allowPrivate: true, timeoutMs: 150 }),
+      /host is blocked/,
+      `CIMD must refuse metadata/link-local even with allowPrivate: ${url}`,
+    )
+  }
+  console.log('PASS CIMD metadata mapped IPv6 guard: metadata/link-local encodings blocked with allowPrivate')
 }
 
 async function testIpv6EmbeddedIpv4Ssrf(): Promise<void> {

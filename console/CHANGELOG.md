@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Decode mapped IPv6 metadata/link-local addresses in OAuth CIMD guard (24 December 2026)
+
+- `isMetadataAddress` and `isLinkLocalAddress` in `console/src/server/oauth-cimd.ts` only checked dotted IPv4 tails and `::ffff:` with dots, so hex-mapped metadata/link-local forms (`::ffff:a9fe:a9fe`, `::ffff:a9fe:0101`) and IPv4-compatible forms were not recognized. With `allowPrivate: true` (explicit local/private mode) `fetchPublicJson` attempted to connect to those metadata/link-local addresses instead of refusing them (`timeout` instead of `host is blocked`). `embeddedIpv4Address` is now exported from `lib/ssrf.ts` (using the shared IPv6 group parser) and both helpers decode it; link-local IPv6 regex also accepts the compressed `fe8::` form. Regression in `console/tests/execution-security.test.ts` (`testCimdMetadataMappedIpv6`) asserts both mapped forms are refused with `host is blocked` even with `allowPrivate: true`. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/cimd-mapped-metadata-guard.md`.
+
 ### Reject long repeated optional quantifiers and optional-quantified groups (24 December 2026)
 
 - `unsafeRegexPatternReason` still accepted `a?a?a?...a?b` (28 optional atoms; `RegExp.test` on 28 a's timed out at 3 s, exit 124) and `(a?){20}b`, because `?` was treated as a safe finite quantifier and the nested-quantifier check only looked for `+`/`*` inside groups. The scanner now flags adjacent optional quantifiers over the same atom (`a?a?`, `{0,1}` equivalents), and the nested-quantifier regex includes `?`; `a?b?` and `.*a?` remain accepted. `fs_grep`, tool hooks and artifact grep use the same helper. Regression extends `console/tests/multi-workspace.test.ts` with both patterns. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/regex-optional-run-guard.md`.
