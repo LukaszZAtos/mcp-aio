@@ -3,6 +3,21 @@
 **Date:** 2026-12-19
 **Scope:** workflow concurrency for pushes to `main` and pull requests. No job, gate, threshold, trigger, required-check name or product file changed.
 
+## Live Lighthouse queue (2026-12-24)
+
+The Lighthouse workflow now uses one group, `lighthouse-freebuff-live`, with
+`queue: max` and `cancel-in-progress: false`. This supersedes its R294 row below.
+All pushes and manual audits measure the same live site, even when the commits
+differ. GitHub allows up to [100 pending runs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+in this group. Further arrivals can be cancelled at capacity.
+
+Before collecting scores, the job checks the first configured page. HTTP 429
+allows up to three waits of at least 30, 60 and 120 seconds. Retry-After can
+extend a wait within a five-minute total sleep budget. Longer delays and
+other non-200 responses fail the check. A 429 during collection still fails
+the audit. All seven URLs, three runs and median score requirements remain.
+Run `node --test scripts/lighthouse-ready.test.mjs` to test without network access.
+
 ## Problem
 
 Several chats push to `main` in the same hours. GitHub Actions keeps one running run and one pending run per concurrency group. A newer push in the same group cancels the running run when `cancel-in-progress: true`, and can replace a pending run even when it is `false`. On 19 December 2026 this left main commits with cancelled checks: `5060fcb8` had 3 cancelled checks, `59a145bd` had 4 cancelled checks (`Container image`, `Composite action`, `npm tarball`, `Scores against the budget`) and `8d8fa03d` lost a run. The cancelled checks were not failures.
