@@ -113,6 +113,7 @@ import {
 } from './lib/server-identity.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
 import { runWithRequestLang } from './lib/request-lang.js'
+import { findUnknownArgument } from './lib/strict-arguments.js'
 import type { ProductLang } from './lib/product-i18n.js'
 import { tokenBudgetFromConfig, type TokenBudgetSettings } from './lib/token-budget.js'
 import { MANUAL_SUMMARY } from './manual.js'
@@ -1786,10 +1787,18 @@ function installPolicyGuardAndFilter(
     const config = toolConfig as { inputSchema?: unknown } | undefined
     const realSchema = config?.inputSchema
     let sourceZodSchema: z.ZodTypeAny | null = null
+    let strictJsonSchema: Record<string, unknown> | null = null
     let foldsOptions = false
     if (realSchema && typeof realSchema === 'object' && 'safeParse' in (realSchema as object)) {
       const schema = realSchema as z.ZodTypeAny
       sourceZodSchema = schema
+      try {
+        const rawJson = z.toJSONSchema(schema, { unrepresentable: 'any' }) as Record<string, unknown>
+        makeObjectSchemasStrict(rawJson)
+        strictJsonSchema = rawJson
+      } catch {
+        strictJsonSchema = null
+      }
       const fastFold = zodSchemaNeedsFold(schema)
       if (fastFold !== null) {
         foldsOptions = fastFold
@@ -1822,6 +1831,23 @@ function installPolicyGuardAndFilter(
       const inner = handler
       handler = async (...callArgs: unknown[]) => {
         const rawInput = normalizeSurfaceArgs(callArgs[0] ?? {}, foldsOptions)
+        if (strictJsonSchema) {
+          const unknownKey = findUnknownArgument(rawInput, strictJsonSchema)
+          if (unknownKey) {
+            const segments = unknownKey.split('.')
+            const issue = {
+              code: 'unrecognized_keys',
+              keys: [segments[segments.length - 1]!],
+              path: segments.map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment)),
+              message: `Unrecognized key: "${segments[segments.length - 1]}"`,
+            } as unknown as z.ZodIssue
+            return invalidArguments(name, [issue], {
+              store: stores.usageLearning,
+              schema,
+              rawInput,
+            })
+          }
+        }
         const parsed = schema.safeParse(rawInput)
         if (!parsed.success) {
           const missing = [

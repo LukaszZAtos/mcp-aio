@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Reject undeclared tool arguments instead of dropping them (24 December 2026)
+
+- Tool input schemas are advertised with `additionalProperties: false`, but Zod validation strips unknown keys by default, so a call with an extra field still succeeded and the field vanished. The runtime now checks normalized arguments against the generated strict JSON Schema before parsing and returns the usual invalid-arguments error with the offending key path.
+- Added an `fs_read` call with an undeclared field to `console/tests/multi-workspace.test.ts`.
+
 ### Close class/escape bypass in the regex overlap guard (24 December 2026)
 
 - `regexAtomsOverlap` treated only identical atoms, `.` and two bracket classes as overlapping, so adjacent quantified atoms such as `\w*[a-z]*\w*[a-z]*b`, `\d*[0-9]*\d*b` and `(a)*(?:a)*b` passed the repeated-atom guard and could still take super-linear time. Atoms are now compared by the characters they can match: literals, escapes and classes overlap only when they share a character, while quantified groups stay conservatively rejected when adjacent.
