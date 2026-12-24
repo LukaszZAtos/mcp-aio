@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Confine workspace Markdown link targets through `resolveInsideReal` (24 December 2026)
+
+- `validateWorkspaceLinks` in `console/agent-env-mcp-server/src/lib/workspace-links.ts` checked link targets only lexically (`existsSync` + `readFile` after a `resolve`). A Markdown link to a workspace symlink pointing outside the allowed root made `GET /api/code/links` read that outside file (and follow symlinked targets for heading-anchor checks); the repro with `leak.md -> /tmp/outside.md` reported `brokenCount: 0`. Link targets now go through `resolveInsideReal(rootAbs, targetAbs)`: escapes and symlinks report `escapes_workspace` without reading, and outside files are size-capped before any heading read. Regression in `console/tests/links-and-import-graph.test.ts` creates an outside Markdown file with a matching heading behind a workspace symlink and asserts `escapes_workspace` instead of `missing_anchor`. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/workspace-links-symlink.md`.
+
 ### Decode mapped IPv6 metadata/link-local addresses in OAuth CIMD guard (24 December 2026)
 
 - `isMetadataAddress` and `isLinkLocalAddress` in `console/src/server/oauth-cimd.ts` only checked dotted IPv4 tails and `::ffff:` with dots, so hex-mapped metadata/link-local forms (`::ffff:a9fe:a9fe`, `::ffff:a9fe:0101`) and IPv4-compatible forms were not recognized. With `allowPrivate: true` (explicit local/private mode) `fetchPublicJson` attempted to connect to those metadata/link-local addresses instead of refusing them (`timeout` instead of `host is blocked`). `embeddedIpv4Address` is now exported from `lib/ssrf.ts` (using the shared IPv6 group parser) and both helpers decode it; link-local IPv6 regex also accepts the compressed `fe8::` form. Regression in `console/tests/execution-security.test.ts` (`testCimdMetadataMappedIpv6`) asserts both mapped forms are refused with `host is blocked` even with `allowPrivate: true`. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/cimd-mapped-metadata-guard.md`.
