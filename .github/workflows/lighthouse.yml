@@ -13,8 +13,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # One group per commit on main; a newer push does not cancel this score run.
-  group: lighthouse-${{ github.workflow }}-${{ github.sha }}
+  # All commits measure the same live host. Queue up to 100 pending audits.
+  group: lighthouse-freebuff-live
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -23,6 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Test rate-limit handling
+        run: node --test .github/scripts/lighthouse-ready.test.mjs
+      - name: Wait for the live page to accept requests
+        timeout-minutes: 7
+        run: node .github/scripts/lighthouse-ready.mjs
       - name: Lighthouse on the live page
         uses: treosh/lighthouse-ci-action@v12
         with:
