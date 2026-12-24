@@ -1,0 +1,110 @@
+# ECC → MCP-AIO: plan przeniesienia funkcji (research 2026-12-23)
+
+Źródło researchu: klon `https://github.com/affaan-m/ECC` @ `main` (MIT, 2.2.3) —
+`skills/` (329 skilli, każdy `SKILL.md` z YAML frontmatter + opcjonalne `references/`, `scripts/`),
+`agents/` (72 pliki, frontmatter `name/description/tools/model`), `commands/` (99 plików,
+`description` + `argument-hint`, interpolacja `$ARGUMENTS`), `hooks/` (31 wpisów / 8 zdarzeń,
+implementacje w `scripts/hooks/`, kontrakt: JSON na stdin → `{"decision":"block"}` na stdout,
+fail-open), `mcp-configs/mcp-servers.json` (38 serwerów, każdy z `description`),
+`manifests/context-packs/skill-triggers@1.json` (329 skilli, 43 z triggerami),
+`lib/skill-evolution/{versioning,provenance,health}.js`, `lib/eval-harness/` (gate, capsule,
+receipt, replay), `schemas/memory.schema.json` (memory vault: `kind`, `scope`, `trust`).
+
+Licencja MIT, ale ten plan **nie kopiuje** plików ECC: przenosimy mechanizmy (kontrakty,
+kształty danych, zasady), implementację piszemy w konwencjach MCP-AIO.
+
+## 1. Co MCP-AIO już ma (żeby nie budować drugi raz)
+
+Sprawdzone w `console/agent-env-mcp-server/src` (to jest kanoniczne drzewo; katalog
+`agent-env-mcp-server/` w rootcie repo to starsza kopia):
+
+| Obszar | Stan | Gdzie |
+| --- | --- | --- |
+| Warsztat skilli (create/list/read/delete, frontmatter, provenance `source`/`source_url`, locki) | JEST | `store/skills.ts`, `tools/skills.ts` |
+| Import skilli z repo/URL (browse, import, sync, tool_search) | JEST | `tools/sources.ts`, `sources/{catalog,import}.ts` |
+| Manifest + sha256 skilli i resources (SEP-2640) | JEST | `lib/skills-extension.ts`, `console/tests/skills-extension.test.ts` |
+| Pamięć (JSON + indeks SQLite/FTS, autor, sesja, tagi) | JEST, ale bez typów | `store/memory.ts`, `store/memory-index.ts`, `tools/memory.ts` |
+| Bramka polityk i Context Guard na każdym `registerTool` | JEST | `runtime.ts` |
+| Dojo/agenci, ewaluacje, snapshoty Ed25519, budżety | JEST | `src/server/*`, `store/*` |
+
+## 2. Czego MCP-AIO nie ma, a ECC ma (luki)
+
+1. **Typowana pamięć (memory vault)**: ECC zapisuje notatki z `kind`
+   (`context|decision|fact|handoff|lesson|note|preference|runbook`), `scope`
+   (`project|team|user`) i `trust` (`unreviewed|reviewed`); MCP-AIO ma tylko `key/value/tags`.
+   Skutek braku: agent nie odróżni decyzji od szumu, nie ma czego „oznaczyć jako sprawdzone”,
+   a handoff między sesjami nie da się odfiltrować od notatek roboczych.
+2. **Hooki jako middleware MCP**: ECC ma deklaratywny graf hooków z kontraktem
+   `pre_tool_call` (blokada) / `post_tool_call` (obserwacja, fail-open). MCP-AIO ma bramkę
+   polityk, ale bez rejestru reguł per zdarzenie i bez pokwitowania decyzji.
+3. **Pokwitowania ewaluacji (eval receipt/replay)**: ECC zapisuje wynik ewaluacji jako
+   podpisany artefakt z możliwością odtworzenia. MCP-AIO mierzy skuteczność w Dojo, ale nie
+   wydaje artefaktu, który inny agent może zweryfikować bez zaufania.
+4. **Rejestr triggerów skilli**: ECC ma `skill-triggers@1.json` (kiedy skill się odpala).
+   MCP-AIO ma `skill_semantic_search`, czyli trafność semantyczną, ale nie deterministyczne
+   „ten skill obowiązuje przy zadaniu typu X”.
+
+## 3. Plan wdrożenia (fazy, każda = osobny PR, każda z testem)
+
+### Faza 1 — MEMORY-VAULT-TYPES-1 (najmniejsza, największa wartość)
+- `store/memory.ts`: `MemoryRecord` + `kind`/`scope`/`trust` (zawsze obecne, normalizacja
+  fail-closed: nieznana wartość → `note`/`team`/`unreviewed`), `MemoryWriteContext` +
+  `kind?/scope?/trust?`, filtry w `listPage`/`search` (po `kind`, `scope`, `trust`).
+- `store/memory-index.ts`: migracja `ALTER TABLE memory_records ADD COLUMN kind/scope/trust`
+  (idempotentna, indeks jest pochodny — przebudowa z JSON jest bezpiecznikiem) + kolumny
+  w `insRecord`/`updRecord` + filtr w `page()`.
+- `tools/memory.ts`: `memory_set` przyjmuje `kind`/`scope`/`trust` (z.enum), `memory_search`
+  i `memory_list` filtrują po `kind`, wyniki zwracają typy; `outputSchemaFor` aktualizowane
+  razem ze schematem (inaczej `tool-descriptions-scan` zgłosi rozjazd).
+- Test: nowy blok w `console/tests/self-improvement.test.ts` (styl istniejących suit):
+  zapis z typem → filtr zwraca tylko ten typ; rekord bez typów (stary plik) czyta się jako
+  `note/team/unreviewed`; nieznana wartość odrzucona przez schemat; `trust: reviewed`
+  przeżywa restart (odczyt z dysku).
+- Ryzyko: średnie (migracja indeksu) → łagodzone tym, że indeks jest pochodny, a brak
+  kolumn w starej bazie kończy się `disableIndex()` i odczytem z JSON.
+
+### Faza 2 — HOOKS-AS-MIDDLEWARE-1
+- `lib/tool-hooks.ts`: czysty ewaluator reguł (`when: {tool, group, argPattern}`,
+  `action: observe|block`, `reason`), kontrakt JSON jak w ECC, fail-open przy błędzie reguły.
+- Rejestr reguł w `.agent-env/hooks.json` + narzędzia `hook_list`/`hook_upsert`/`hook_delete`
+  (grupa `ops`, `destructiveHint` na delete).
+- Wpięcie w `runtime.ts` obok Policy Gate: `pre` → blokada z uzasadnieniem, `post` →
+  wpis do audytu z pokwitowaniem sha256.
+- Test: blokada działa i nie mutuje, reguła z błędem nie wyłącza narzędzia (fail-open),
+  `post` pisze audyt raz na wywołanie.
+
+### Faza 3 — EVAL-RECEIPT-1
+- `lib/eval-receipt.ts`: podpisany (Ed25519, istniejący `SnapshotStore`) artefakt
+  `{runId, skillVersion, assertions, passRate, digest}`, weryfikowalny bez zaufania.
+- Trasa `POST /api/evaluations/:runId/receipt` + narzędzie `evaluation_receipt_get`.
+- Test: pokwitowanie weryfikuje się po restarcie; zmieniony plik = `digest mismatch`.
+
+### Faza 4 — SKILL-TRIGGERS-1
+- `skills/<slug>/SKILL.md` frontmatter `when:` (lista wzorców zadań); rejestr
+  `.agent-env/skills/.triggers.json` z digestem (jak manifest w `skills-extension`).
+- Narzędzie `skill_resolve(task)` → deterministyczna lista skilli do wczytania (bez modelu),
+  z uzupełnieniem `skill_semantic_search`.
+- Test: trafność na 10 zadaniach wzorcowych, brak trafień nie kłamie (pusta lista + hint).
+
+### Faza 5 — MCP-SERVER-CATALOG-1
+- Katalog presetów serwerów MCP (kształt z `mcp-configs/mcp-servers.json`: `command/args/env/
+  type/url/description`) jako **dane**, nie konfiguracja: `lib/mcp-catalog.ts` +
+  `catalog_mcp_servers(query)` i `bridge_install_from_catalog(presetId, env?)`.
+- Sekrety wyłącznie przez istniejący `SecretStore`; w katalogu tylko placeholdery.
+- Test: instalacja presetu bez sekretów = czytelny błąd, nie wpis z pustym tokenem.
+
+## 4. Kolejność i zależności
+
+Faza 1 nie zależy od niczego (start). Faza 2 korzysta z audytu istniejącego w `runtime.ts`.
+Faza 3 korzysta z `SnapshotStore`. Faza 4 zależy od fazy 2 (hook może wymuszać wczytanie
+skilla). Faza 5 jest niezależna, ale największa — dopiero po 1–3.
+
+## 5. Zasady wspólne
+
+- Zero kopiowania plików ECC: przenosimy kontrakty, teksty piszemy od nowa (repo jest MIT,
+  ale jednolita licencja projektu i tak wymaga własnej implementacji).
+- Każde nowe narzędzie: wpis w `TOOL_GROUPS` (`tools/env.ts`), Zod `inputSchema`,
+  `annotations`, `outputSchemaFor`, wynik przez `okJson`/`fail`, ścieżki przez `lib/fsx.ts`,
+  zero shella, sekrety przez `sendRedactedJson`.
+- Każda faza domyka się zielonym `npx tsc -p agent-env-mcp-server/tsconfig.json --noEmit`
+  oraz testem w `console/tests/` uruchamianym `npx tsx tests/<plik>.test.ts`.
