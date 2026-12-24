@@ -159,6 +159,7 @@ export function checkCitedPaths(root, files, allowlist = []) {
         join(root, 'agent-env-mcp-server'),
         join(root, 'console'),
         join(root, 'console', 'agent-env-mcp-server'),
+        join(root, 'console', 'agent-env-mcp-server', 'src'),
         join(root, 'console', 'src'),
         join(root, 'docs'),
       ]
