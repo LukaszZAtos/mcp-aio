@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fix: private repo token no longer follows cross-origin redirects (24 December 2026)
+
+- `fetchGuarded` forwarded every request header, including `Authorization`, `PRIVATE-TOKEN` and cookies, to each redirect hop. A private repository URL that redirected to another host could receive the vault token. Credential headers are now removed when a redirect changes origin (host, port or scheme); same-origin redirects keep them.
+- `fetchPrivateRepoSkillText` rejects a final URL that is not `https:`. Added a redirect test to `console/tests/private-repo-auth.test.ts`.
+
 ### Hard per-token loop-stopper and burst circuit guard (`/api/operator/loop-guard`) (24 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/token-loop-guard.ts` (Claude plan Etap 4 #10 / G2, pure ASCII English, zero deps, locked `token-loop-limits.json`): tracks hashed `(tool, args)` fingerprints keyed solely by `shortTokenLabel(tokenId)` (bounded 2048 tokens FIFO, zero raw tokens/args stored), trips hard cooldown on identical-call loops (`identical_call_loop`) and consecutive-error loops (`consecutive_error_loop`), and registers `token-loop-limits.json` in `api-contract.ts` (`DECLARED_STORES`). Expose admin-scoped `GET /api/operator/loop-guard`, `GET/PUT /api/operator/loop-guard/:tokenId`, `POST /api/operator/loop-guard/:tokenId/evaluate` and `POST /api/operator/loop-guard/:tokenId/reset`. Added `console/tests/token-loop-guard.test.ts`.

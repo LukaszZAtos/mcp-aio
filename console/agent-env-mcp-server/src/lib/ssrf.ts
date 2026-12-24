@@ -268,6 +268,16 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
 }
 
 const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308])
+const CREDENTIAL_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie', 'private-token', 'x-access-token'])
+
+function stripCredentialHeaders(headers: Record<string, string> | undefined): Record<string, string> | undefined {
+  if (!headers) return headers
+  const kept: Record<string, string> = {}
+  for (const [name, value] of Object.entries(headers)) {
+    if (!CREDENTIAL_HEADERS.has(name.toLowerCase())) kept[name] = value
+  }
+  return kept
+}
 
 export interface GuardedFetchResult {
   response: Response
@@ -384,6 +394,7 @@ export async function fetchGuarded(
   const maxBytes = init.maxBytes === undefined ? MAX_RESPONSE_BYTES : Math.min(MAX_RESPONSE_BYTES, init.maxBytes)
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError('Invalid response byte limit')
   let currentUrl = rawUrl
+  let headers = init.headers
   let method = (init.method ?? 'GET').toUpperCase()
   let body = init.body
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
@@ -396,7 +407,7 @@ export async function fetchGuarded(
     try {
       raw = await transport(checked.url, pinnedAddress, {
         method,
-        headers: init.headers,
+        headers,
         body: method === 'GET' || method === 'HEAD' ? undefined : body,
         signal,
         maxBytes,
@@ -416,6 +427,10 @@ export async function fetchGuarded(
       if (!location) throw new SsrfBlockedError('redirect response has no Location header.', 'redirect', raw.status)
       if (hop === maxRedirects) throw new SsrfBlockedError('too many redirects.', 'redirect', raw.status)
       const next = new URL(location, currentUrl).toString()
+      // Never forward credentials to a different origin (host, port or scheme).
+      if (new URL(next).origin !== new URL(currentUrl).origin) {
+        headers = stripCredentialHeaders(headers)
+      }
       if (raw.status === 303 || ((raw.status === 301 || raw.status === 302) && method === 'POST')) {
         method = 'GET'
         body = undefined

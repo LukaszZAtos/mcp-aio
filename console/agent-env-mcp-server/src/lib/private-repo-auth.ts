@@ -261,6 +261,14 @@ export async function fetchPrivateRepoSkillText(input: {
       maxBytes,
     })
 
+    if (new URL(result.finalUrl).protocol !== 'https:') {
+      return {
+        ok: false,
+        statusCode: 502,
+        code: 'insecure_final_url',
+        error: 'Private repository access was redirected away from https.',
+      }
+    }
     const status = result.response.status
     if (!result.response.ok) {
       const mappedStatus: 401 | 403 | 404 | 502 =

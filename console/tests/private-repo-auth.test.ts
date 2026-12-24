@@ -9,7 +9,7 @@ import {
   scrubSecretsFromText,
   validateRepoUrlNoEmbeddedCredentials,
 } from '../agent-env-mcp-server/src/lib/private-repo-auth.js'
-import type { fetchGuarded } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { fetchGuarded, type RawPinnedResponse, type SsrfOptions } from '../agent-env-mcp-server/src/lib/ssrf.js'
 import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
 
 const tempDir = await mkdtemp(join(tmpdir(), 'private-repo-auth-'))
@@ -148,6 +148,40 @@ try {
     scrubSecretsFromText(`raw=${vaultToken} b64=${expectedBasic}`, [vaultToken]).includes(vaultToken),
     false,
   )
+
+  // 4. A redirect to another origin must not receive the vault token.
+  const hopAuth: Array<string | null> = []
+  const redirectTransport: NonNullable<SsrfOptions['transport']> = async (url, _address, init): Promise<RawPinnedResponse> => {
+    hopAuth.push(init.headers?.Authorization ?? null)
+    if (url.hostname === '93.184.216.34') {
+      return {
+        status: 302,
+        statusText: 'Found',
+        headers: { location: 'https://raw.githubusercontent.com/other/repo' },
+        body: Buffer.alloc(0),
+      }
+    }
+    return {
+      status: 200,
+      statusText: 'OK',
+      headers: { 'content-type': 'text/plain' },
+      body: Buffer.from('# Redirected Skill\nSafe content.\n'),
+    }
+  }
+  const redirectFetch: typeof fetchGuarded = (url, init) =>
+    fetchGuarded(url, init, {
+      transport: redirectTransport,
+      resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+    })
+  const redirected = await fetchPrivateRepoSkillText({
+    url: 'https://93.184.216.34/org/private/SKILL.md',
+    secretName: 'PRIVATE_REPO_TOKEN',
+    secrets,
+    fetcher: redirectFetch,
+  })
+  assert.equal(redirected.ok, true)
+  assert.equal(hopAuth[0], `Bearer ${vaultToken}`)
+  assert.equal(hopAuth[1], null, 'cross-origin redirect must drop the Authorization header')
 
   console.log('PASS private-repo-auth tests (URL creds/query/scheme/SSRF block, vault-only Bearer/PRIVATE-TOKEN/Basic, error scrubbing)')
 } finally {
