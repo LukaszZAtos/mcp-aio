@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Wire `TokenLoopGuard` into live MCP `tools/call` execution (24 December 2026)
+
+- Expose `tokenLoopGuard` on `UnifiedStores` (`console/agent-env-mcp-server/src/runtime.ts`) and share that single instance with `/api/operator/loop-guard*` in `console/server.ts`. Add `hasConfiguredPolicy()` in `console/agent-env-mcp-server/src/lib/token-loop-guard.ts` so live MCP `tools/call` enforces hard identical-call and consecutive-error loop limits for every token configured in `token-loop-limits.json` (or globally when `AGENT_ENV_LOOP_GUARD_DEFAULT_ENFORCE=1`), returning `RATE_LIMITED` with `retryAfterSeconds` and recording call outcomes on both normal and thrown paths. Extended `console/tests/token-loop-guard.test.ts` with a live `InMemoryTransport` MCP test.
+
 ### Agents of one instance share memory and learned instincts (24 December 2026)
 
 - Memory notes were already shared: one `MemoryStore` per instance, every agent token reads and writes the same notes, and each note keeps `author` and `authors`.

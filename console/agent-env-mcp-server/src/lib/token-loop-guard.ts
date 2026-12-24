@@ -157,6 +157,12 @@ export class TokenLoopGuard {
     }
   }
 
+  async hasConfiguredPolicy(tokenId: string): Promise<boolean> {
+    const ref = shortTokenLabel(tokenId)
+    const policies = await this.readPolicies()
+    return Object.prototype.hasOwnProperty.call(policies, ref)
+  }
+
   async getPolicy(tokenId: string): Promise<TokenLoopPolicy> {
     const ref = shortTokenLabel(tokenId)
     const policies = await this.readPolicies()

@@ -3,7 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { Client } from '@modelcontextprotocol/client'
+import { InMemoryTransport } from '@modelcontextprotocol/server'
+
+import { config as baseConfig } from '../agent-env-mcp-server/src/config.js'
 import { TokenLoopGuard } from '../agent-env-mcp-server/src/lib/token-loop-guard.js'
+import { buildMcpServerInstance, createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 
 const tempDir = await mkdtemp(join(tmpdir(), 'token-loop-guard-'))
 try {
@@ -122,6 +127,67 @@ try {
   assert.equal(reenabled.identicalCallsInWindow, 0)
 
   console.log('PASS token-loop-guard tests (identical loop, error loop, ok reset, cooldown, resetToken, disabled bypass, persistence, redaction)')
+
+  // 5. End-to-end live MCP tools/call enforcement through buildMcpServerInstance.
+  const mcpHome = join(tempDir, 'mcp-home')
+  const stores = await createUnifiedStores({
+    ...baseConfig,
+    home: mcpHome,
+    workspaceDir: mcpHome,
+    sandboxDir: join(mcpHome, 'sandbox'),
+    tokensFile: join(mcpHome, 'tokens.json'),
+    secretsFile: join(mcpHome, 'secrets.json'),
+    mcpBridgeFile: join(mcpHome, 'mcp-bridge.json'),
+    policiesFile: join(mcpHome, 'policies.json'),
+    approvalsFile: join(mcpHome, 'approvals.json'),
+    tasksFile: join(mcpHome, 'tasks.json'),
+    sourcesFile: join(mcpHome, 'sources.json'),
+    appsFile: join(mcpHome, 'apps.json'),
+    graphFile: join(mcpHome, 'graph.json'),
+    embeddingsFile: join(mcpHome, 'embeddings.json'),
+    reflectionsFile: join(mcpHome, 'reflections.json'),
+    outcomesFile: join(mcpHome, 'outcomes.jsonl'),
+  })
+  const liveTokenId = 'mcp-loop-test-token'
+  await stores.tokenLoopGuard.setPolicy(liveTokenId, {
+    enabled: true,
+    windowMs: 60_000,
+    maxIdenticalCallsInWindow: 2,
+    maxConsecutiveErrors: 5,
+    cooldownMs: 30_000,
+  })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  const { server } = buildMcpServerInstance(stores, {
+    enforcePolicyGates: false,
+    mrtr: { profileId: 'minimal', tokenId: liveTokenId },
+  })
+  const client = new Client({ name: 'loop-guard-test', version: baseConfig.version })
+  try {
+    await server.connect(serverTransport)
+    await client.connect(clientTransport)
+
+    const call1 = await client.callTool({ name: 'task_list', arguments: {} })
+    assert.equal(Boolean(call1.isError), false, '1st call should pass')
+    const call2 = await client.callTool({ name: 'task_list', arguments: {} })
+    assert.equal(Boolean(call2.isError), false, '2nd call should pass')
+    const call3 = await client.callTool({ name: 'task_list', arguments: {} })
+    assert.equal(call3.isError, true, '3rd identical call should be hard-stopped by loop guard')
+    const text3 = JSON.stringify(call3)
+    assert.match(text3, /identical_call_loop|Loop guard/i)
+    assert.match(text3, /RATE_LIMITED/)
+
+    const status = await stores.tokenLoopGuard.getStatus(liveTokenId)
+    assert.equal(status.tripped, true)
+
+    stores.tokenLoopGuard.resetToken(liveTokenId)
+    const afterResetCall = await client.callTool({ name: 'task_list', arguments: {} })
+    assert.equal(Boolean(afterResetCall.isError), false, 'call after operator reset should succeed')
+  } finally {
+    await client.close().catch(() => {})
+    await server.close().catch(() => {})
+    await stores.traces.waitForPending().catch(() => {})
+  }
+  console.log('PASS token-loop-guard live MCP tools/call enforcement test')
 } finally {
-  await rm(tempDir, { recursive: true, force: true })
+  await rm(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 }

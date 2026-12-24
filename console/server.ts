@@ -63,7 +63,6 @@ import {
   listSupportedSetupHosts,
   validateHostClientConfig,
 } from './agent-env-mcp-server/src/lib/host-setup-generator.js'
-import { TokenLoopGuard } from './agent-env-mcp-server/src/lib/token-loop-guard.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   EvalReceiptStore,
@@ -17642,7 +17641,7 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { ok: true, validation: validateHostClientConfig(parsed.data) })
   })
 
-  const tokenLoopGuard = new TokenLoopGuard(stores.config.home)
+  const tokenLoopGuard = stores.tokenLoopGuard
 
   app.get('/api/operator/loop-guard', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store')
