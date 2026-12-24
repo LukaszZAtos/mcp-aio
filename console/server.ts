@@ -63,6 +63,7 @@ import {
   listSupportedSetupHosts,
   validateHostClientConfig,
 } from './agent-env-mcp-server/src/lib/host-setup-generator.js'
+import { TokenLoopGuard } from './agent-env-mcp-server/src/lib/token-loop-guard.js'
 import { ToolHookStore } from './agent-env-mcp-server/src/lib/tool-hooks.js'
 import {
   EvalReceiptStore,
@@ -17639,6 +17640,72 @@ export async function createMcpAioApp(
       return
     }
     sendRedactedJson(res, 200, { ok: true, validation: validateHostClientConfig(parsed.data) })
+  })
+
+  const tokenLoopGuard = new TokenLoopGuard(stores.config.home)
+
+  app.get('/api/operator/loop-guard', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    sendRedactedJson(res, 200, { ok: true, ...(await tokenLoopGuard.snapshot()) })
+  })
+
+  app.get('/api/operator/loop-guard/:tokenId', requireScope('traces:read'), requireAdminScope, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const status = await tokenLoopGuard.getStatus(req.params.tokenId!)
+    sendRedactedJson(res, 200, { ok: true, status })
+  })
+
+  app.put('/api/operator/loop-guard/:tokenId', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      enabled: z.boolean().optional(),
+      windowMs: z.number().int().min(1000).max(3_600_000).optional(),
+      maxIdenticalCallsInWindow: z.number().int().min(1).max(500).optional(),
+      maxConsecutiveErrors: z.number().int().min(1).max(200).optional(),
+      cooldownMs: z.number().int().min(1000).max(3_600_000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-loop-guard-policy' })
+      return
+    }
+    const policy = await tokenLoopGuard.setPolicy(req.params.tokenId!, parsed.data)
+    sendRedactedJson(res, 200, { ok: true, policy })
+  })
+
+  app.post('/api/operator/loop-guard/:tokenId/evaluate', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      tool: z.string().min(1).max(160),
+      args: z.unknown().optional(),
+      recordOutcome: z.enum(['ok', 'error']).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-loop-guard-evaluate-request' })
+      return
+    }
+    const decision =
+      parsed.data.recordOutcome !== undefined
+        ? await tokenLoopGuard.recordCallResult({
+            tokenId: req.params.tokenId!,
+            tool: parsed.data.tool,
+            args: parsed.data.args,
+            ok: parsed.data.recordOutcome === 'ok',
+          })
+        : await tokenLoopGuard.checkBeforeCall({
+            tokenId: req.params.tokenId!,
+            tool: parsed.data.tool,
+            args: parsed.data.args,
+            dryRun: true,
+          })
+    sendRedactedJson(res, 200, { ok: true, decision })
+  })
+
+  app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const status = tokenLoopGuard.resetToken(req.params.tokenId!)
+    sendRedactedJson(res, 200, { ok: true, status })
   })
 
   app.get('/api/hooks', requireScope('memory:read'), async (_req, res) => {

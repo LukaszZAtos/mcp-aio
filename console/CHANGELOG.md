@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Hard per-token loop-stopper and burst circuit guard (`/api/operator/loop-guard`) (24 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/token-loop-guard.ts` (Claude plan Etap 4 #10 / G2, pure ASCII English, zero deps, locked `token-loop-limits.json`): tracks hashed `(tool, args)` fingerprints keyed solely by `shortTokenLabel(tokenId)` (bounded 2048 tokens FIFO, zero raw tokens/args stored), trips hard cooldown on identical-call loops (`identical_call_loop`) and consecutive-error loops (`consecutive_error_loop`), and registers `token-loop-limits.json` in `api-contract.ts` (`DECLARED_STORES`). Expose admin-scoped `GET /api/operator/loop-guard`, `GET/PUT /api/operator/loop-guard/:tokenId`, `POST /api/operator/loop-guard/:tokenId/evaluate` and `POST /api/operator/loop-guard/:tokenId/reset`. Added `console/tests/token-loop-guard.test.ts`.
+
 ### Vault-only private repository auth & credential guard (`/api/skills/private-repo/check`) (24 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/private-repo-auth.ts` (Claude plan Etap 3 #8, pure ASCII English, zero deps): rejects embedded URL credentials (`user:pass@`, `token=`, `access_token=`, `private_token=`, etc.) without echoing them, enforces `https://` and SSRF protection via `validateOutboundUrl`, resolves credentials strictly from `SecretStore` (Bearer, `PRIVATE-TOKEN`, or `Basic x-access-token` headers only), and scrubs raw/URL-encoded/Base64 secrets from upstream errors and responses. Expose `admin`-scoped `POST /api/skills/private-repo/check` ahead of `/api/skills/:slug` (optional `fetchPreview: true` runs `scanSkillInstructions`). Added `console/tests/private-repo-auth.test.ts`.

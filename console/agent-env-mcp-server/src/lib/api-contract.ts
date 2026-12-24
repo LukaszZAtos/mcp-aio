@@ -183,6 +183,13 @@ export const DECLARED_STORES: readonly StoreContractDescriptor[] = [
     description: 'Opt-in project-scoped learned instincts and promotion metadata.',
   },
   {
+    id: 'token-loop-limits',
+    filename: 'token-loop-limits.json',
+    format: 'json',
+    schemaVersion: STORE_SCHEMA_VERSION,
+    description: 'Per-token hard loop-stopper and burst circuit policies.',
+  },
+  {
     id: 'host-cli-ops',
     filename: 'host-cli-ops.jsonl',
     format: 'jsonl',
