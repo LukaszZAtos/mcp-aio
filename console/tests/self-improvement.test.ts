@@ -14207,7 +14207,7 @@ async function runTests(): Promise<void> {
 
     process.stdout.write('ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
-    await rm(tempRoot, { recursive: true, force: true })
+    await rm(tempRoot, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
   }
 }
 
@@ -21752,8 +21752,6 @@ async function runStoreQuarantineSuite(tempRoot: string): Promise<void> {
     const first = await open(home)
     try {
       const saved = await first.call('handover_save', {
-        sessionId: 'q76b-session',
-        agent: 'q76b-tester',
         title: 'Quarantine handover',
         summary: 'A handover that is later damaged.',
       })
