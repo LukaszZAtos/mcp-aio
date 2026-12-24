@@ -38,6 +38,12 @@ export interface RepoSkillCandidateInput {
   sourceUrl?: string | null
 }
 
+/** One slug rule for preview, apply and the console route. */
+export function repoSkillSlug(candidate: Pick<RepoSkillCandidateInput, 'name' | 'slug'>): string {
+  const explicit = candidate.slug?.trim()
+  return (explicit || slugify(candidate.name.trim())).toLowerCase()
+}
+
 export interface RepoSkillCandidatePreview {
   name: string
   slug: string
@@ -237,7 +243,7 @@ export function evaluateRepoSkillCandidates(input: {
   let highWarningCount = 0
 
   const candidates: RepoSkillCandidatePreview[] = input.candidates.map((cand) => {
-    const slug = (cand.slug?.trim() || slugify(cand.name)).toLowerCase()
+    const slug = repoSkillSlug(cand)
     const installed = installedBySlug.get(slug) ?? null
     const candidateBody = extractBodyWithoutFrontmatter(cand.instructions).trim()
     const candidateSha256 = sha256Normalized(candidateBody)
@@ -308,7 +314,7 @@ export async function applyRepoSkillCandidate(input: {
     }
   }
 
-  const slug = (input.candidate.slug?.trim() || slugify(name)).toLowerCase()
+  const slug = repoSkillSlug(input.candidate)
   const existing = await input.skills.read(slug, true)
   const report = evaluateRepoSkillCandidates({
     candidates: [input.candidate],

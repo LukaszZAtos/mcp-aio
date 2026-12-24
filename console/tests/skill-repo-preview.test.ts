@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import {
   applyRepoSkillCandidate,
   evaluateRepoSkillCandidates,
+  repoSkillSlug,
   scanSkillInstructions,
 } from '../agent-env-mcp-server/src/lib/skill-repo-preview.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
@@ -52,6 +53,15 @@ try {
   assert.equal(preview.newCount, 1)
   assert.equal(preview.upToDateCount, 1)
   assert.equal(preview.updatesAvailableCount, 1)
+  // A display name with spaces and no explicit slug must match by the same slug the installer uses.
+  const named = evaluateRepoSkillCandidates({
+    candidates: [{ name: 'My Cool Skill', instructions: '# Changed\nLine B\n' }],
+    installedSkills: [{ slug: 'my-cool-skill', name: 'My Cool Skill', latestVersion: 'v1', instructions: '# Old\nLine A\n' }],
+  })
+  assert.equal(repoSkillSlug({ name: 'My Cool Skill' }), 'my-cool-skill')
+  assert.equal(named.updatesAvailableCount, 1)
+  assert.equal(named.candidates[0]!.status, 'update_available')
+  assert.equal(named.candidates[0]!.installedVersion, 'v1')
   const upd = preview.candidates.find((c) => c.slug === 'updated-skill')
   assert.ok(upd && upd.diffPreview)
   assert.equal(upd.requiresUpdateApproval, true)

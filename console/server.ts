@@ -86,6 +86,7 @@ import {
 import {
   applyRepoSkillCandidate,
   evaluateRepoSkillCandidates,
+  repoSkillSlug,
 } from './agent-env-mcp-server/src/lib/skill-repo-preview.js'
 import {
   buildOfflineSkillBundle,
@@ -6368,7 +6369,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { ok: false, error: 'invalid-repo-preview-request' })
       return
     }
-    const slugs = [...new Set(parsed.data.candidates.map((c) => (c.slug?.trim() || c.name.trim()).toLowerCase()))]
+    const slugs = [...new Set(parsed.data.candidates.map((c) => repoSkillSlug(c)))]
     const loaded = await Promise.all(slugs.map((slug) => stores.skills.read(slug, true).catch(() => null)))
     const installedSkills = loaded.filter((item): item is NonNullable<typeof item> => item !== null)
     const report = evaluateRepoSkillCandidates({
