@@ -81,28 +81,28 @@ async function main(): Promise<void> {
     assert.equal(snapshot.profiles[row.id].count, row.tools, `${row.id}: tools-snapshot count matches`)
   }
   assert.equal(CALCULATOR_FULL.id, 'full')
-  assert.equal(CALCULATOR_FULL.tools, 385)
+  assert.equal(CALCULATOR_FULL.tools, 387)
 
   // Facts and hard-query reference evidence.
-  assert.equal(FACTS.tools, 385)
+  assert.equal(FACTS.tools, 387)
   assert.equal(FACTS.groups, 52)
   assert.equal(FACTS.profiles, 7)
-  assert.deepEqual(CALCULATOR_EVIDENCE.facts, { tools: 385, groups: 52, profiles: 7 })
+  assert.deepEqual(CALCULATOR_EVIDENCE.facts, { tools: 387, groups: 52, profiles: 7 })
   const evalJson = JSON.parse(await readFile(join(root, 'console', 'docs', 'proof-agent-ux', 'eval.json'), 'utf8'))
   assert.equal(evalJson.discovery.queries, 48)
   assert.equal(evalJson.discovery.gateway.schemaTokens, 1744)
-  assert.equal(evalJson.discovery.full.schemaTokens, 136067)
+  assert.equal(evalJson.discovery.full.schemaTokens, 136817)
   assert.equal(evalJson.discovery.gateway.avgScenarioTokens, 2533)
-  assert.equal(evalJson.discovery.full.avgScenarioTokens, 136079)
+  assert.equal(evalJson.discovery.full.avgScenarioTokens, 136829)
   assert.equal(CALCULATOR_EVIDENCE.hardQueries.queries, 48)
-  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.schemaOnly, { gateway: 1744, full: 136067 })
-  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.averageTask, { gateway: 2533, full: 136079 })
+  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.schemaOnly, { gateway: 1744, full: 136817 })
+  assert.deepEqual(CALCULATOR_EVIDENCE.hardQueries.averageTask, { gateway: 2533, full: 136829 })
   assert.equal(CALCULATOR_EVIDENCE.hardQueries.generatedAt, evalJson.generatedAt.slice(0, 10))
   assert.equal(CALCULATOR_EVIDENCE.schemaRange.gateway, schema.gateway.tokens)
   assert.equal(CALCULATOR_EVIDENCE.schemaRange.full, schema.full.tokens)
 
   const discovery = await readFile(join(root, 'console', 'docs', 'tool-discovery.md'), 'utf8')
-  for (const marker of ['| 5 | 385 |', '1,744', '136,067', '2,533', '136,079']) {
+  for (const marker of ['| 5 | 387 |', '1,744', '136,817', '2,533', '136,829']) {
     assert.ok(discovery.includes(marker), `tool-discovery.md has ${marker}`)
   }
 
@@ -126,11 +126,11 @@ async function main(): Promise<void> {
   assert.equal(sessionTokens('gateway', 0), 2440)
   assert.equal(sessionTokens('minimal', 25), 12533 * 25)
   assert.equal(sessionTokens('coding', 250), 21207 * 250)
-  assert.equal(sessionTokens('full', 10), 1899340)
-  assert.equal(sessionTokens('full', 99999), 189934 * 10000)
+  assert.equal(sessionTokens('full', 10), 1909520)
+  assert.equal(sessionTokens('full', 99999), 190952 * 10000)
   assert.equal(sessionTokens('unknown', 10), 24400)
   const gatewaySavings = savingsPercent('gateway')
-  assert.ok(Math.abs(gatewaySavings - ((189934 - 2440) / 189934) * 100) < 1e-9, 'gateway saving formula')
+  assert.ok(Math.abs(gatewaySavings - ((190952 - 2440) / 190952) * 100) < 1e-9, 'gateway saving formula')
   assert.ok(gatewaySavings > 98.6 && gatewaySavings < 98.8, 'gateway saving is about 98.7%')
   assert.equal(savingsPercent('full'), 0)
   assert.ok(savingsPercent('coding') > 88 && savingsPercent('coding') < 90, 'coding saving is about 88.9%')
@@ -267,7 +267,7 @@ async function main(): Promise<void> {
     assert.ok(Number(savingNode.getAttribute('data-calc-savings')) > 98.6, `${lang}: saving vs full shows about 98.7%`)
     assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('console/docs/proof-agent-ux/tasks.json'), `${lang}: source file renders`)
     assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('console/docs/tool-discovery.md'), `${lang}: hard-query source renders`)
-    assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('385'), `${lang}: catalogue total renders`)
+    assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('387'), `${lang}: catalogue total renders`)
     const profileFill = container.querySelector('[data-calc-fill="profile"]') as HTMLElement
     const fullFill = container.querySelector('[data-calc-fill="full"]') as HTMLElement
     assert.ok(profileFill.style.width.endsWith('%') && parseFloat(profileFill.style.width) > 1, `${lang}: profile bar has a visible width`)
