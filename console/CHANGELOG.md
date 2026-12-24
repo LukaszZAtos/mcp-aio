@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Live git repository skill preview (`POST /api/skills/repo-preview/fetch`) and installed sources inventory (`GET /api/skills/installed-sources`) (24 December 2026)
+
+- Add `previewCheckoutSkills()` and `previewRepoSkills()` in `console/agent-env-mcp-server/src/sources/repo.ts` (Claude plan Etap 3 #7 & #9): validates target URLs via `validateRepoUrlNoEmbeddedCredentials()` before cloning, reads `SKILL.md` candidates via shallow `RepoCheckout` (no script execution), diffs against installed skills using `repoSkillSlug`, and runs `scanSkillInstructions`. Expose `admin`-scoped `POST /api/skills/repo-preview/fetch` and `GET /api/skills/installed-sources` (`skills:read` | `memory:read`) ahead of `/api/skills/:slug`. Extended `console/tests/skill-repo-preview.test.ts` with a real local `git init` checkout test.
+
 ### Wire `TokenLoopGuard` into live MCP `tools/call` execution (24 December 2026)
 
 - Expose `tokenLoopGuard` on `UnifiedStores` (`console/agent-env-mcp-server/src/runtime.ts`) and share that single instance with `/api/operator/loop-guard*` in `console/server.ts`. Add `hasConfiguredPolicy()` in `console/agent-env-mcp-server/src/lib/token-loop-guard.ts` so live MCP `tools/call` enforces hard identical-call and consecutive-error loop limits for every token configured in `token-loop-limits.json` (or globally when `AGENT_ENV_LOOP_GUARD_DEFAULT_ENFORCE=1`), returning `RATE_LIMITED` with `retryAfterSeconds` and recording call outcomes on both normal and thrown paths. Extended `console/tests/token-loop-guard.test.ts` with a live `InMemoryTransport` MCP test.

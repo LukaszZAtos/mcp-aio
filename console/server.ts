@@ -287,6 +287,7 @@ import { resolvePromptSkill } from './agent-env-mcp-server/src/lib/prompt-skill.
 import { approvedVersion } from './agent-env-mcp-server/src/lib/skill-vectors.js'
 import { catalogSchedule, loadCatalog, startCatalogSync } from './agent-env-mcp-server/src/sources/catalog.js'
 import { importFromSource } from './agent-env-mcp-server/src/sources/import.js'
+import { previewRepoSkills } from './agent-env-mcp-server/src/sources/repo.js'
 import {
   buildAgentExecutiveSummary,
   type DojoTemplateCategory,
@@ -6421,6 +6422,44 @@ export async function createMcpAioApp(
       return
     }
     sendRedactedJson(res, result.dryRun ? 200 : 201, result)
+  })
+
+  app.post('/api/skills/repo-preview/fetch', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      repo: z.string().min(1).max(500),
+      ref: z.string().max(200).optional(),
+      path: z.string().max(300).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-repo-preview-fetch-request' })
+      return
+    }
+    try {
+      const report = await previewRepoSkills(parsed.data, stores.config, stores.skills)
+      sendRedactedJson(res, 200, { ok: true, ...report })
+    } catch (error) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/skills/installed-sources', requireAnyScope(['skills:read', 'memory:read']), async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const list = await stores.skills.list()
+    const items = list.map((skill) => ({
+      slug: skill.slug,
+      name: skill.name,
+      latestVersion: skill.latestVersion ?? 'v1',
+      source: skill.source,
+      sourceUrl: skill.sourceUrl,
+      updatedAt: skill.updatedAt,
+      hasRepoSource: Boolean(
+        (skill.sourceUrl && /^https:\/\//i.test(skill.sourceUrl)) ||
+          (skill.source && /^(?:github|gitlab|bitbucket|codeberg|git):/i.test(skill.source)),
+      ),
+    }))
+    sendRedactedJson(res, 200, { ok: true, total: items.length, items })
   })
 
   app.post('/api/skills/private-repo/check', requireScope('admin'), async (req, res) => {
