@@ -26,7 +26,7 @@ also bypassed the sync guard before the shared SSRF parser fix.
 
 ## 2. Fix
 
-- `browser/engine.ts`: added async `assertSafeBrowserUrlResolved(raw, {
+- `console/agent-env-mcp-server/src/browser/engine.ts`: added async `assertSafeBrowserUrlResolved(raw, {
   allowLoopback?, resolveHost? })`. It first runs the existing syntactic
   guard, then resolves non-IP hostnames (default `dns.lookup({ all: true,
   verbatim: true })`; tests inject `resolveHost`) and rejects any address
@@ -34,9 +34,9 @@ also bypassed the sync guard before the shared SSRF parser fix.
   permits loopback answers only when explicitly set; `ssrfLocalTestActive()`
   keeps the local test hook.
 - Wired the resolved guard into `renderPage`, `captureScreenshot`,
-  `cdp.ts` `startSession` and `navigate`, `tools/browser.ts` (`probeHttp`,
+  `console/agent-env-mcp-server/src/browser/cdp.ts` `startSession` and `navigate`, `console/agent-env-mcp-server/src/tools/browser.ts` (`probeHttp`,
   redirect loop, `browser_open`, `browser_screenshot`) and
-  `tools/verification.ts` (`runHttpContractVerification`, browser E2E and
+  `console/agent-env-mcp-server/src/tools/verification.ts` (`runHttpContractVerification`, browser E2E and
   accessibility audits).
 - `console/tests/execution-security.test.ts`: new
   `testBrowserUrlResolvedSsrf` uses an injected resolver: `public.example`
