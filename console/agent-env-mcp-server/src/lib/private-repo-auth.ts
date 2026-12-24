@@ -10,19 +10,45 @@ import type { SecretStore } from '../store/secrets.js'
 import { fetchGuarded, SsrfBlockedError, validateOutboundUrl } from './ssrf.js'
 
 const SECRET_KEY_RE = /^[A-Za-z0-9._-]{1,80}$/
+// Compared after lowercasing and removing separators, so `access-token`,
+// `access_token` and `AccessToken` share one entry.
 const SENSITIVE_QUERY_KEYS = new Set([
   'token',
-  'access_token',
-  'private_token',
+  'accesstoken',
+  'refreshtoken',
+  'idtoken',
+  'privatetoken',
+  'oauthtoken',
+  'authtoken',
+  'bearer',
   'auth',
+  'authorization',
   'apikey',
-  'api_key',
+  'accesskey',
+  'secretkey',
+  'privatekey',
   'password',
   'passwd',
+  'pwd',
   'secret',
+  'clientsecret',
   'pat',
-  'oauth_token',
+  'credential',
+  'credentials',
+  'sig',
+  'signature',
+  'sas',
+  'sastoken',
+  'xamzsecuritytoken',
+  'xamzcredential',
+  'xamzsignature',
+  'xgoogsignature',
+  'key',
 ])
+
+function isSensitiveQueryKey(key: string): boolean {
+  return SENSITIVE_QUERY_KEYS.has(key.toLowerCase().replace(/[^a-z0-9]/g, ''))
+}
 
 export type PrivateRepoAuthScheme = 'bearer' | 'private-token' | 'basic-x-access-token'
 
@@ -129,7 +155,7 @@ export async function validateRepoUrlNoEmbeddedCredentials(
   }
 
   for (const key of parsed.searchParams.keys()) {
-    if (SENSITIVE_QUERY_KEYS.has(key.toLowerCase())) {
+    if (isSensitiveQueryKey(key)) {
       return {
         ok: false,
         statusCode: 400,

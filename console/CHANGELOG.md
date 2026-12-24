@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fix: private repo URL guard catches common credential query names (24 December 2026)
+
+- `validateRepoUrlNoEmbeddedCredentials` compared query keys by exact lowercase name, so `access-token`, `auth_token`, `signature` and AWS `X-Amz-Security-Token` passed and were echoed back in `cleanUrl`. Keys are now compared with separators and case removed against a wider list of token, key, password, credential and signature names.
+- Added guard checks for those keys and a safe-query case to `console/tests/private-repo-auth.test.ts`.
+
 ### Strip all non-representation headers on cross-origin redirects (24 December 2026)
 
 - `fetchGuarded` (`console/agent-env-mcp-server/src/lib/ssrf.ts`) no longer uses a five-name credential denylist on cross-origin redirects. It now keeps only representation/negotiation headers (`accept`, `accept-encoding`, `accept-language`, `cache-control`, `content-type`, `if-*`, `pragma`, `range`, `user-agent`) and drops every other caller header, so API keys sent as `X-Api-Key`, `X-Auth-Token` or any custom header name cannot follow a redirect to a different origin. Same-origin redirects keep their headers as before. Regression in `console/tests/execution-security.test.ts` (`testGuardedCrossOriginRedirectHeaders`) sends `Authorization`, `X-Api-Key`, `X-Auth-Token`, `Accept`, `User-Agent` and `Content-Type`, redirects to another origin and asserts only the safe headers arrive on the second hop. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/redirect-header-allowlist.md`.

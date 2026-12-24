@@ -40,6 +40,20 @@ try {
     assert.equal(JSON.stringify(r3).includes(qSecret), false)
   }
 
+  for (const key of ['access-token', 'X-Amz-Security-Token', 'signature', 'auth_token', 'ClientSecret']) {
+    const value = `secret_${key}_12345`
+    const r = await validateRepoUrlNoEmbeddedCredentials(
+      `https://raw.githubusercontent.com/org/repo/main/SKILL.md?${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
+    )
+    assert.equal(r.ok, false, `sensitive query key ${key} must be rejected`)
+    if (!r.ok) {
+      assert.equal(r.code, 'url_embedded_credentials')
+      assert.equal(JSON.stringify(r).includes(value), false)
+    }
+  }
+  const safeQuery = await validateRepoUrlNoEmbeddedCredentials('https://github.com/org/repo?ref=main&path=SKILL.md')
+  assert.equal(safeQuery.ok, true)
+
   const r4 = await validateRepoUrlNoEmbeddedCredentials('http://github.com/org/repo')
   assert.equal(r4.ok, false)
   if (!r4.ok) assert.equal(r4.code, 'insecure_scheme')
