@@ -13,6 +13,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 - Expose `tokenLoopGuard` on `UnifiedStores` (`console/agent-env-mcp-server/src/runtime.ts`) and share that single instance with `/api/operator/loop-guard*` in `console/server.ts`. Add `hasConfiguredPolicy()` in `console/agent-env-mcp-server/src/lib/token-loop-guard.ts` so live MCP `tools/call` enforces hard identical-call and consecutive-error loop limits for every token configured in `token-loop-limits.json` (or globally when `AGENT_ENV_LOOP_GUARD_DEFAULT_ENFORCE=1`), returning `RATE_LIMITED` with `retryAfterSeconds` and recording call outcomes on both normal and thrown paths. Extended `console/tests/token-loop-guard.test.ts` with a live `InMemoryTransport` MCP test.
 
+### Block IPv4-compatible and IPv4-translated IPv6 SSRF forms (24 December 2026)
+
+- `isPrivateOrReservedIp` / `isLoopbackIp` in `console/agent-env-mcp-server/src/lib/ssrf.ts` now expand IPv6 to eight hextets and classify embedded IPv4 for all three encodings: IPv4-compatible `::/96` (Node canonicalizes `http://[::127.0.0.1]/` to `[::7f00:1]`), IPv4-mapped `::ffff:0:0/96` (`::ffff:7f00:1`) and IPv4-translated `::ffff:0:0:0/96` (`::ffff:0:7f00:1`). Before the fix `validateOutboundUrl('http://[::7f00:1]/')`, `http://[::ffff:0:7f00:1]/` and `http://[::127.0.0.1]/` were all allowed, and the same gap existed in the webhook and OAuth CIMD private-address helpers. `webhooks.ts#isPrivateAddress` and `oauth-cimd.ts#isPrivateCimdAddress` now delegate to the shared guard. Regression in `console/tests/execution-security.test.ts` (`testIpv6EmbeddedIpv4Ssrf`) asserts all five loopback/metadata encodings are refused while public `::8.8.8.8` stays allowed. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/ipv6-compatible-embedded-ipv4-ssrf.md`.
+
 ### Agents of one instance share memory and learned instincts (24 December 2026)
 
 - Memory notes were already shared: one `MemoryStore` per instance, every agent token reads and writes the same notes, and each note keeps `author` and `authors`.

@@ -22,6 +22,7 @@ import { BlockList, isIP } from 'node:net'
 import { join } from 'node:path'
 
 import { byteLimitFromEnv } from '../lib/bounded-read.js'
+import { isPrivateOrReservedIp } from '../lib/ssrf.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
@@ -96,22 +97,7 @@ for (const [network, prefix] of [
 }
 
 export function isPrivateAddress(address: string): boolean {
-  const clean = address.replace(/^\[|\]$/g, '').split('%')[0] ?? ''
-  const family = isIP(clean)
-  if (family === 4) return blocked.check(clean, 'ipv4')
-  if (family === 6) {
-    const lower = clean.toLowerCase()
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower) ?? /^::(\d+\.\d+\.\d+\.\d+)$/.exec(lower)
-    if (mapped?.[1]) return blocked.check(mapped[1], 'ipv4')
-    const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower)
-    if (mappedHex) {
-      const high = Number.parseInt(mappedHex[1]!, 16)
-      const low = Number.parseInt(mappedHex[2]!, 16)
-      return blocked.check(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`, 'ipv4')
-    }
-    return blocked.check(lower, 'ipv6')
-  }
-  return true
+  return isPrivateOrReservedIp(address)
 }
 
 export interface WebhookTarget {

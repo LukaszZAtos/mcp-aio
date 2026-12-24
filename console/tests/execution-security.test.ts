@@ -75,7 +75,7 @@ import {
 } from '../agent-env-mcp-server/src/tools/verification.js'
 import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/workspace.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
-import { fetchGuarded, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { fetchGuarded, isPrivateOrReservedIp, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
 import { registerAuditTools } from '../agent-env-mcp-server/src/tools/audit.js'
 import {
   PACKAGE_PROVENANCE_WARNING,
@@ -5016,6 +5016,7 @@ async function main(): Promise<void> {
   await testBrowserUrlSsrf()
   await testGuardedCrossOriginRedirectHeaders()
   await testAuditVerifyPathGuard()
+  await testIpv6EmbeddedIpv4Ssrf()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5354,6 +5355,27 @@ async function testBrowserUrlSsrf(): Promise<void> {
   assert.equal(assertSafeBrowserUrl('http://localhost:4100/', { allowLoopback: true }), 'http://localhost:4100/')
   assert.equal(assertSafeBrowserUrl('http://[::1]:4100/', { allowLoopback: true }), 'http://[::1]:4100/')
   console.log('PASS browser URL SSRF guard: mapped IPv6 metadata/loopback, reserved IPv4 and trailing-dot localhost blocked')
+}
+
+async function testIpv6EmbeddedIpv4Ssrf(): Promise<void> {
+  const blocked = [
+    'http://[::7f00:1]/',
+    'http://[::ffff:0:7f00:1]/',
+    'http://[::127.0.0.1]/',
+    'http://[::ffff:0:127.0.0.1]/',
+    'http://[::ffff:0:a9fe:a9fe]/',
+  ]
+  for (const url of blocked) {
+    await assert.rejects(
+      () => validateOutboundUrl(url),
+      /loopback|private, loopback|reserved/i,
+      `IPv6-embedded IPv4 URL must be refused: ${url}`,
+    )
+  }
+  assert.equal(isPrivateOrReservedIp('::7f00:1'), true)
+  assert.equal(isPrivateOrReservedIp('::ffff:0:7f00:1'), true)
+  assert.equal(isPrivateOrReservedIp('::8.8.8.8'), false)
+  console.log('PASS IPv6-compatible/translated embedded IPv4 SSRF guard: loopback and metadata encodings blocked')
 }
 
 async function testAuditVerifyPathGuard(): Promise<void> {

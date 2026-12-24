@@ -3,6 +3,8 @@ import { lookup } from 'node:dns/promises'
 import http from 'node:http'
 import https from 'node:https'
 
+import { isPrivateOrReservedIp } from '../../agent-env-mcp-server/src/lib/ssrf.js'
+
 /**
  * OAuth 2.1 Client ID Metadata Document (CIMD) support.
  *
@@ -132,22 +134,7 @@ for (const [network, prefix] of [
 }
 
 export function isPrivateCimdAddress(address: string): boolean {
-  const clean = address.replace(/^\[|\]$/g, '').split('%')[0] ?? ''
-  const family = isIP(clean)
-  if (family === 4) return blocked.check(clean, 'ipv4')
-  if (family === 6) {
-    const lower = clean.toLowerCase()
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower) ?? /^::(\d+\.\d+\.\d+\.\d+)$/.exec(lower)
-    if (mapped?.[1]) return blocked.check(mapped[1], 'ipv4')
-    const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower)
-    if (mappedHex) {
-      const high = Number.parseInt(mappedHex[1]!, 16)
-      const low = Number.parseInt(mappedHex[2]!, 16)
-      return blocked.check(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`, 'ipv4')
-    }
-    return blocked.check(lower, 'ipv6')
-  }
-  return true
+  return isPrivateOrReservedIp(address)
 }
 
 const BLOCKED_HOSTNAMES = new Set([
