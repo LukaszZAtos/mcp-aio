@@ -629,7 +629,7 @@ export const lazyPl: LazyCopy = {
     },
     features: [
       { title: 'Ważone, a nie rozmyte', body: 'Każde słowo zapytania musi pasować, a wynik preferuje dokładny klucz (100) nad tagiem (25) nad treścią (8). Najnowsza notatka wygrywa remis, a każde trafienie niesie fragment 200 znaków i dopasowane pola.' },
-      { title: 'Wspólna dla każdego agenta', body: 'Dwie sesje na tym samym folderze czytają i zapisują te same notatki, umiejętności, cele i przekazania. Każdy zapis rejestruje agenta i sesję; dopisywane linie są blokowane, więc dwaj piszący nigdy nie tracą tekstu.' },
+      { title: 'Wspólna dla każdego agenta', body: 'Dwie sesje na tym samym folderze czytają i zapisują te same notatki, umiejętności, cele i przekazania. Każdy zapis rejestruje agenta i sesję; dopisywane linie są blokowane, więc dwaj piszący nigdy nie tracą tekstu. Wyuczone lekcje projektów (instynkty) też trafiają do jednej wspólnej puli agentów operatora.' },
       { title: 'Umiejętności z wersjami', body: 'Umiejętność trzyma wersje i różnicę, więc zła przepiska jest jedno cofnięcie dalej. Wyszukiwanie semantyczne znajduje właściwą umiejętność bez zgadywania tagu.' },
       { title: 'Przenośna z założenia', body: 'Wskaż katalogi pamięci, umiejętności i przekazań na wspólny dysk, montowanie NFS lub repozytorium git, a cały zespół dzieli bibliotekę. Sekrety, tokeny i ślady zostają lokalnie.' },
     ],

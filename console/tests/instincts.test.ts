@@ -219,6 +219,19 @@ async function testStore(): Promise<void> {
     assert.equal(overGlobal.evicted.length >= 1, true, 'global limit evicts a row')
     assert.equal(limited.listAll('owner-l').length, 3)
 
+    // 9b. Shared mode: every agent (token) of the instance uses one pool of lessons and one project opt-in.
+    const shared = new InstinctStore(join(dir, 'shared.json'), { enabled: true, sharedAcrossAgents: true })
+    await shared.init()
+    assert.equal(shared.sharedAcrossAgents, true)
+    await shared.setProjectEnabled('agent-a', 'proj-s', true)
+    assert.equal(shared.isProjectEnabled('agent-b', 'proj-s'), true)
+    const lesson = await shared.save('agent-a', {
+      projectId: 'proj-s', trigger: 'shared lesson', action: 'reuse the helper', evidence: { successes: 5, failures: 0 },
+    })
+    assert.equal(shared.list('agent-b', 'proj-s').some((item) => item.id === lesson.instinct.id), true)
+    assert.match(shared.promptBlock('agent-b', 'proj-s') ?? '', /reuse the helper/)
+    assert.equal(JSON.stringify(lesson.instinct).includes('agent-a'), false, 'agent id is internal only')
+
     // 10. Global master switch off: no save and no prompt injection.
     const off = new InstinctStore(join(dir, 'off.json'), { enabled: false })
     await off.init()
@@ -381,11 +394,13 @@ async function testEndpoint(): Promise<void> {
     workspace: process.env.AGENT_ENV_WORKSPACE_DIR,
     enabled: process.env.AGENT_ENV_INSTINCTS_ENABLED,
     hooks: process.env.AGENT_ENV_INSTINCT_HOOKS_ENABLED,
+    shared: process.env.AGENT_ENV_INSTINCTS_SHARED,
   }
   process.env.AGENT_ENV_HOME = home
   process.env.AGENT_ENV_WORKSPACE_DIR = workspace
   process.env.AGENT_ENV_INSTINCTS_ENABLED = '1'
   delete process.env.AGENT_ENV_INSTINCT_HOOKS_ENABLED
+  delete process.env.AGENT_ENV_INSTINCTS_SHARED
   try {
     const { createMcpAioApp } = await import('../server.js')
     const { app, stopBackground } = await createMcpAioApp(undefined, {
@@ -451,19 +466,21 @@ async function testEndpoint(): Promise<void> {
       assert.equal(JSON.stringify(savedBody).includes('test@example.com'), false)
       assert.equal(saved.headers.get('cache-control'), 'no-store')
       const id = String(savedBody.instinct.id)
-      // Other user cannot list, review or delete A's instinct in the same project id.
+      // Shared by default: another agent token of the same operator sees the same lesson and opt-in.
+      assert.equal(process.env.AGENT_ENV_INSTINCTS_SHARED, undefined, 'shared is the default')
       const listB = await fetch(`${base}/api/instincts?projectId=proj-a`, { headers: authB })
       assert.equal(listB.status, 200)
-      assert.equal(((await listB.json()) as Parsed).instincts.length, 0)
-      const deleteB = await fetch(`${base}/api/instincts/${id}?projectId=proj-a`, { method: 'DELETE', headers: authB })
-      assert.equal(deleteB.status, 404)
+      const listBBody = (await listB.json()) as Parsed
+      assert.equal(listBBody.projectEnabled, true)
+      assert.equal(listBBody.instincts.length, 1)
+      assert.equal(listBBody.instincts[0].id, id)
       const listA = await fetch(`${base}/api/instincts?projectId=proj-a`, { headers: authA })
       assert.equal(listA.headers.get('cache-control'), 'no-store')
       const listBody = (await listA.json()) as Parsed
       assert.equal(listBody.projectEnabled, true)
       assert.equal(listBody.instincts.length, 1)
-      const deleteA = await fetch(`${base}/api/instincts/${id}?projectId=proj-a`, { method: 'DELETE', headers: authA })
-      assert.equal(deleteA.status, 200)
+      const deleteB = await fetch(`${base}/api/instincts/${id}?projectId=proj-a`, { method: 'DELETE', headers: authB })
+      assert.equal(deleteB.status, 200)
       const afterDelete = await fetch(`${base}/api/instincts?projectId=proj-a`, { headers: authA })
       assert.equal(((await afterDelete.json()) as Parsed).instincts.length, 0)
       const disk = await readFile(join(home, 'instincts.json'), 'utf8').catch(() => '')
@@ -482,6 +499,8 @@ async function testEndpoint(): Promise<void> {
     else process.env.AGENT_ENV_INSTINCTS_ENABLED = previous.enabled
     if (previous.hooks === undefined) delete process.env.AGENT_ENV_INSTINCT_HOOKS_ENABLED
     else process.env.AGENT_ENV_INSTINCT_HOOKS_ENABLED = previous.hooks
+    if (previous.shared === undefined) delete process.env.AGENT_ENV_INSTINCTS_SHARED
+    else process.env.AGENT_ENV_INSTINCTS_SHARED = previous.shared
     await rm(home, { recursive: true, force: true })
   }
 }
@@ -490,7 +509,7 @@ async function main(): Promise<void> {
   await testStore()
   await testToolsAndInjection()
   await testEndpoint()
-  console.log('PASS instincts tests (opt-in, Wilson promotion, isolation, redaction, delete, limits, tools, injection, endpoint)')
+  console.log('PASS instincts tests (opt-in, Wilson promotion, isolation, shared agents, redaction, delete, limits, tools, injection, endpoint)')
 }
 
 main().catch((error) => {

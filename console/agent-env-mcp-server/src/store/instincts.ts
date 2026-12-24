@@ -91,6 +91,8 @@ export interface InstinctLimits {
 export interface InstinctStoreOptions {
   /** Master switch from AGENT_ENV_INSTINCTS_ENABLED. Direct store defaults to on; the runtime passes config. */
   enabled?: boolean
+  /** All agents (tokens) of one instance share one pool of lessons. Direct store defaults to off (per owner); the runtime passes config.instinctsShared. */
+  sharedAcrossAgents?: boolean
   maxPerProject?: number
   maxGlobal?: number
   now?: () => Date
@@ -265,6 +267,9 @@ export interface InstinctReviewResult {
   review: InstinctPromotion & { id: string | null }
 }
 
+/** Internal owner key used when agents of one instance share their lessons. */
+export const SHARED_OWNER_KEY = 'shared'
+
 function defaultOwner(ownerId: string | null | undefined): string {
   return ownerId && ownerId.trim() ? ownerId : 'local'
 }
@@ -280,6 +285,7 @@ export class InstinctStore {
   private file: InstinctFile = emptyFile()
   private readonly lockDir: string
   private readonly masterEnabled: boolean
+  private readonly sharedAcrossAgentsFlag: boolean
   private readonly maxPerProject: number
   private readonly maxGlobal: number
   private readonly now: () => Date
@@ -290,6 +296,7 @@ export class InstinctStore {
   ) {
     this.lockDir = join(dirname(filePath), '.locks')
     this.masterEnabled = options.enabled !== false
+    this.sharedAcrossAgentsFlag = options.sharedAcrossAgents === true
     this.maxPerProject = Math.max(1, options.maxPerProject ?? INSTINCT_MAX_PER_PROJECT)
     this.maxGlobal = Math.max(1, options.maxGlobal ?? INSTINCT_MAX_GLOBAL)
     this.now = options.now ?? (() => new Date())
@@ -330,8 +337,13 @@ export class InstinctStore {
     return this.masterEnabled
   }
 
+  get sharedAcrossAgents(): boolean {
+    return this.sharedAcrossAgentsFlag
+  }
+
   private ownerKey(ownerId: string | null | undefined): string {
-    return defaultOwner(ownerId)
+    // Shared mode: every agent token of the instance reads and writes one pool.
+    return this.sharedAcrossAgentsFlag ? SHARED_OWNER_KEY : defaultOwner(ownerId)
   }
 
   isProjectEnabled(ownerId: string | null | undefined, projectId: string): boolean {

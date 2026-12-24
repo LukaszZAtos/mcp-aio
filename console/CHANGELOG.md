@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Agents of one instance share memory and learned instincts (24 December 2026)
+
+- Memory notes were already shared: one `MemoryStore` per instance, every agent token reads and writes the same notes, and each note keeps `author` and `authors`.
+- Learned project instincts are now shared across all agent tokens of the instance by default: `InstinctStore` takes `sharedAcrossAgents` from `AGENT_ENV_INSTINCTS_SHARED` (default on) and keeps one pool and one project opt-in for the operator's agents. Set `AGENT_ENV_INSTINCTS_SHARED=0` to isolate instincts per token again. Limits stay 20 per project and 100 per shared pool; promotion, redaction and hooks are unchanged.
+- Tests `console/tests/instincts.test.ts` cover shared store mode and the console endpoint with two agent tokens, plus per-owner isolation in direct store mode.
+
 ### Strict argument checks cover unions and typed arrays; www lists the new guards (24 December 2026)
 
 - `strict-arguments.ts` now checks unknown keys inside `anyOf`/`oneOf` object branches and `prefixItems` tuples, so a union value must fit at least one branch with no undeclared keys.

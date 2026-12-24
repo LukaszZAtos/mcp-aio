@@ -623,7 +623,7 @@ export const lazyFr: LazyCopy = {
     },
     features: [
       { title: 'Classée, pas approximative', body: 'Chaque mot de la requête doit correspondre, et le score préfère une clé exacte (100) à une étiquette (25) puis au corps (8). La note la plus récente gagne en cas d’égalité, et chaque résultat porte un extrait de 200 caractères plus les champs correspondants.' },
-      { title: 'Partagée par chaque agent', body: 'Deux sessions sur le même dossier lisent et écrivent les mêmes notes, compétences, objectifs et passations. Chaque écriture enregistre l’agent et la session\u00A0; les lignes ajoutées sont verrouillées, pour que deux rédacteurs ne perdent jamais de texte.' },
+      { title: 'Partagée par chaque agent', body: 'Deux sessions sur le même dossier lisent et écrivent les mêmes notes, compétences, objectifs et passations. Chaque écriture enregistre l’agent et la session\u00A0; les lignes ajoutées sont verrouillées, pour que deux rédacteurs ne perdent jamais de texte. Les leçons apprises par projet (instincts) arrivent aussi dans un bassin commun aux agents de l’opérateur.' },
       { title: 'Compétences versionnées', body: 'Une compétence garde ses versions et un diff, pour qu’une mauvaise réécriture soit à un retour arrière près. La recherche sémantique trouve la bonne compétence sans deviner une étiquette.' },
       { title: 'Portable par conception', body: 'Pointez les dossiers de mémoire, de compétences et de passations vers un disque partagé, un montage NFS ou un dépôt git et toute l’équipe partage la bibliothèque. Les secrets, les jetons et les traces restent locaux.' },
     ],

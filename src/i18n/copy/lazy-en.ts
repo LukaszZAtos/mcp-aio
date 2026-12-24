@@ -673,7 +673,7 @@ export const lazyEn = {
     },
     features: [
       { title: 'Ranked, not fuzzy', body: 'Every query word must match, and the score prefers an exact key (100) over a tag (25) over the body (8). The newest note wins a tie, and each hit carries a 200-character snippet plus matched fields.' },
-      { title: 'Shared by every agent', body: 'Two sessions on the same folder read and write the same notes, skills, goals and handovers. Every write records the agent and the session; appended lines are locked, so two writers never lose text.' },
+      { title: 'Shared by every agent', body: 'Two sessions on the same folder read and write the same notes, skills, goals and handovers. Every write records the agent and the session; appended lines are locked, so two writers never lose text. Learned project lessons (instincts) also go into one shared pool for all agents of the operator.' },
       { title: 'Versioned skills', body: 'A skill keeps its versions and a diff, so a bad rewrite is one rollback away. Semantic search finds the right skill without a tag guess.' },
       { title: 'Portable by design', body: 'Point the memory, skills and handovers directories at a shared disk, an NFS mount or a git repository and the whole team shares the library. Secrets, tokens and traces stay local.' },
     ],

@@ -1008,6 +1008,7 @@ export async function createUnifiedStores(
   const contextOptimizer = new ContextOptimizerStore(cfg.contextOptimizerFile)
   const instincts = new InstinctStore(cfg.instinctsFile, {
     enabled: cfg.instinctsEnabled === true,
+    sharedAcrossAgents: cfg.instinctsShared === true,
   })
   const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention, {
     maxEntries: cfg.traceCacheMaxEntries,

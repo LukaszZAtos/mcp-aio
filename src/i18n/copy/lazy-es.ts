@@ -626,7 +626,7 @@ export const lazyEs: LazyCopy = {
     },
     features: [
       { title: 'Clasificada, no difusa', body: 'Cada palabra de la consulta debe coincidir, y la puntuación prefiere una clave exacta (100) sobre una etiqueta (25) sobre el cuerpo (8). La nota más reciente gana en caso de empate, y cada resultado lleva un fragmento de 200 caracteres más los campos coincidentes.' },
-      { title: 'Compartida por cada agente', body: 'Dos sesiones en la misma carpeta leen y escriben las mismas notas, habilidades, objetivos y traspasos. Cada escritura registra el agente y la sesión; las líneas añadidas se bloquean, así que dos escritores nunca pierden texto.' },
+      { title: 'Compartida por cada agente', body: 'Dos sesiones en la misma carpeta leen y escriben las mismas notas, habilidades, objetivos y traspasos. Cada escritura registra el agente y la sesión; las líneas añadidas se bloquean, así que dos escritores nunca pierden texto. Las lecciones aprendidas de cada proyecto (instintos) también van a una única reserva compartida para los agentes del operador.' },
       { title: 'Habilidades versionadas', body: 'Una habilidad conserva sus versiones y una diferencia, así que una reescritura mala está a una reversión de distancia. La búsqueda semántica encuentra la habilidad correcta sin adivinar etiquetas.' },
       { title: 'Portátil por diseño', body: 'Apunte los directorios de memoria, habilidades y traspasos a un disco compartido, un montaje NFS o un repositorio git y todo el equipo comparte la biblioteca. Secretos, tokens y trazas se quedan en local.' },
     ],

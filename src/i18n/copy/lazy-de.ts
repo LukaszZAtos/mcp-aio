@@ -621,7 +621,7 @@ export const lazyDe: LazyCopy = {
     },
     features: [
       { title: 'Rangiert, nicht unscharf', body: 'Jedes Suchwort muss passen, und die Bewertung bevorzugt einen exakten Schlüssel (100) vor einem Tag (25) vor dem Body (8). Bei Gleichstand gewinnt die neueste Notiz, und jeder Treffer trägt einen Ausschnitt von 200 Zeichen plus die passenden Felder.' },
-      { title: 'Geteilt von jedem Agenten', body: 'Zwei Sitzungen im selben Ordner lesen und schreiben dieselben Notizen, Skills, Ziele und Übergaben. Jeder Schreibvorgang erfasst Agent und Sitzung; angehängte Zeilen werden gesperrt, sodass zwei Schreiber nie Text verlieren.' },
+      { title: 'Geteilt von jedem Agenten', body: 'Zwei Sitzungen im selben Ordner lesen und schreiben dieselben Notizen, Skills, Ziele und Übergaben. Jeder Schreibvorgang erfasst Agent und Sitzung; angehängte Zeilen werden gesperrt, sodass zwei Schreiber nie Text verlieren. Gelernte Projektlektionen (Instinkte) landen ebenfalls in einem gemeinsamen Pool der Agenten des Betreibers.' },
       { title: 'Versionierte Skills', body: 'Ein Skill behält seine Versionen und ein Diff, sodass ein schlechter Umbau nur einen Rollback entfernt ist. Semantische Suche findet den richtigen Skill ohne Tag-Raten.' },
       { title: 'Tragbar von Entwurf an', body: 'Richten Sie die Ordner für Gedächtnis, Skills und Übergaben auf eine gemeinsame Festplatte, einen NFS-Mount oder ein Git-Repository, und das ganze Team teilt die Bibliothek. Geheimnisse, Tokens und Traces bleiben lokal.' },
     ],

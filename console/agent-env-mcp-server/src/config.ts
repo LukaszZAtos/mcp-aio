@@ -100,6 +100,8 @@ export interface Config {
   /** ECC point 4: opt-in project instincts. Off by default; hooks/automation stay off. */
   instinctsEnabled: boolean
   instinctHooksEnabled: boolean
+  /** Share learned instincts across all agents (tokens) of this instance. On by default; AGENT_ENV_INSTINCTS_SHARED=0 keeps them per agent. */
+  instinctsShared: boolean
   instinctsFile: string
   /** R225: context optimizer packs and learned relevance weights. */
   contextOptimizerFile: string
@@ -351,6 +353,7 @@ export const config: Config = {
   promptHistoryMaxBytes: intEnv('AGENT_ENV_PROMPT_HISTORY_MAX_BYTES', 4 * 1024 * 1024),
   instinctsEnabled: boolEnv('AGENT_ENV_INSTINCTS_ENABLED', false),
   instinctHooksEnabled: boolEnv('AGENT_ENV_INSTINCT_HOOKS_ENABLED', false),
+  instinctsShared: boolEnv('AGENT_ENV_INSTINCTS_SHARED', true),
   instinctsFile: resolve(process.env.AGENT_ENV_INSTINCTS_FILE?.trim() || join(home, 'instincts.json')),
   contextOptimizerFile: resolve(
     process.env.AGENT_ENV_CONTEXT_OPTIMIZER_FILE?.trim() || join(home, 'context-optimizer.json'),
