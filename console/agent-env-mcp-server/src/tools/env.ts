@@ -31,7 +31,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   {
     group: 'skills',
-    tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete', 'skill_semantic_search'],
+    tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete', 'skill_semantic_search', 'skill_resolve'],
   },
   {
     group: 'evolution',
@@ -57,7 +57,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     group: 'graph',
     tools: ['graph_link', 'graph_neighbors', 'knowledge_context'],
   },
-  { group: 'governance', tools: ['policy_status', 'policy_simulate'] },
+  { group: 'governance', tools: ['policy_status', 'policy_simulate', 'policy_upsert', 'policy_delete', 'policy_receipt_verify'] },
   { group: 'audit', tools: ['audit_bundle', 'audit_verify'] },
   { group: 'feedback', tools: ['submit_feedback'] },
   { group: 'product', tools: ['product_metrics'] },
@@ -167,6 +167,8 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     group: 'mcp_bridge',
     tools: [
       'mcp_bridge_list',
+      'mcp_catalog_list',
+      'mcp_catalog_install',
       'mcp_bridge_add',
       'mcp_bridge_sync',
       'mcp_bridge_call',
@@ -489,7 +491,9 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     // profiles; leaving them out keeps this profile at the Cursor 40-tool cap.
     // discovery and tasks are not in this profile, so capability_lookup and
     // planning_notebook cannot enter it either.
-    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read', 'symbol_search'],
+    // skill_resolve is deterministic discovery; it stays out of this profile so the
+    // Cursor 40-tool cap keeps holding (skill_semantic_search covers the same need here).
+    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read', 'symbol_search', 'skill_resolve'],
     access: 'write',
   },
   {

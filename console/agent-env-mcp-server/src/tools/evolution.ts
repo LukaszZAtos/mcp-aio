@@ -3,12 +3,15 @@ import { z } from 'zod'
 
 import type { AgentContext } from '../lib/context.js'
 import { analyzeAgentExecutionPatterns, estimateTaskCost } from '../lib/profiler.js'
+import { verifyCallReceipt } from '../lib/call-receipt.js'
+import { recordPolicyChange } from '../lib/policy-audit.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { searchSkillsLocalVector } from '../lib/skill-vectors.js'
 import type { EvalStore } from '../store/evals.js'
 import type { GraphEntityKind, GraphRelation, GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
-import type { PolicyStore } from '../store/policies.js'
+import type { OutcomeStore } from '../store/outcomes.js'
+import { validateArgPattern, type PolicyStore } from '../store/policies.js'
 import type { ReflectionStore } from '../store/reflections.js'
 import type { RunStore } from '../store/runs.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
@@ -39,10 +42,12 @@ export function registerEvolutionTools(
     evals: EvalStore
     runs: RunStore
     snapshots?: SnapshotStore
+    /** Optional outcome ledger: a policy write is an operator-visible change, so it is recorded. */
+    outcomes?: OutcomeStore
   },
   context: AgentContext,
 ): void {
-  const { skills, memory, traces, graph, policies, reflections, evals, runs, snapshots } = deps
+  const { skills, memory, traces, graph, policies, reflections, evals, runs, snapshots, outcomes } = deps
 
   // 1. Skill Versioning & Diff / Rollback
   server.registerTool(
@@ -458,6 +463,152 @@ export function registerEvolutionTools(
     },
   )
 
+  // 5b. Rule authoring: the gate is only useful if a rule can be written from the same
+  // place the agent already works, without hand-editing `.agent-env/policies.json`.
+  server.registerTool(
+    'policy_upsert',
+    {
+      title: 'Create or update a safety policy rule',
+      description:
+        'Add or update one safety rule, optionally matching call arguments with a regex. Built-in rules run first and can only be hardened, never relaxed.',
+      inputSchema: z.object({
+        id: z
+          .string()
+          .min(2)
+          .max(80)
+          .regex(/^[a-zA-Z0-9_.-]+$/)
+          .describe('Stable rule id; reuse an id to update that rule in place.'),
+        toolPattern: z.string().min(1).max(300).describe('Tool name or glob, for example fs_write or bridge_*.'),
+        riskLevel: z.enum(['low', 'medium', 'high']),
+        action: z.enum(['allow', 'observe', 'require_approval', 'deny']),
+        description: z.string().min(3).max(400).describe('Why the rule exists, shown to the operator on a hit.'),
+        matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
+        argPattern: z
+          .string()
+          .max(400)
+          .optional()
+          .describe('Regular expression tested against the canonical JSON of the call arguments.'),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => {
+      try {
+        const problem = args.argPattern === undefined ? null : validateArgPattern(args.argPattern)
+        if (problem) {
+          await recordPolicyChange(outcomes, context, 'policy_rule_write', 'failed', { ruleId: args.id, reason: problem })
+          return fail(problem)
+        }
+        const saved = await policies.upsertAgentRule({
+          id: args.id,
+          toolPattern: args.toolPattern,
+          riskLevel: args.riskLevel,
+          action: args.action,
+          description: args.description,
+          matchCondition: args.matchCondition ?? 'always',
+          ...(args.argPattern === undefined ? {} : { argPattern: args.argPattern }),
+        })
+        await recordPolicyChange(outcomes, context, 'policy_rule_write', 'success', {
+          ruleId: saved.id,
+          action: saved.action,
+          riskLevel: saved.riskLevel,
+          toolPattern: saved.toolPattern,
+          matchCondition: saved.matchCondition,
+          argPattern: saved.argPattern ?? null,
+          updatedAt: saved.updatedAt,
+        })
+        return okJson({ saved })
+      } catch (error) {
+        await recordPolicyChange(outcomes, context, 'policy_rule_write', 'failed', { ruleId: args.id, reason: describeError(error) })
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'policy_delete',
+    {
+      title: 'Delete an operator-authored safety policy rule',
+      description:
+        'Remove one saved safety rule by id. Built-in rules are refused, so an agent can never delete the safety floor it runs under.',
+      inputSchema: z.object({
+        id: z.string().min(2).max(80).describe('Rule id returned by policy_status or policy_upsert.'),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => {
+      try {
+        const result = await policies.deleteRule(args.id)
+        if (!result.deleted) {
+          await recordPolicyChange(outcomes, context, 'policy_rule_delete', 'failed', { ruleId: args.id, reason: 'not found' })
+          return fail(`no policy rule with id "${args.id}"`)
+        }
+        await recordPolicyChange(outcomes, context, 'policy_rule_delete', 'success', {
+          ruleId: args.id,
+          removed: result.rule
+            ? { action: result.rule.action, toolPattern: result.rule.toolPattern, argPattern: result.rule.argPattern ?? null }
+            : null,
+        })
+        return okJson({ deleted: true, rule: result.rule })
+      } catch (error) {
+        await recordPolicyChange(outcomes, context, 'policy_rule_delete', 'failed', { ruleId: args.id, reason: describeError(error) })
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'policy_receipt_verify',
+    {
+      title: 'Verify one policy gate receipt offline',
+      description:
+        'Check a receipt copied out of the outcome ledger (a policy_observe or policy_denied entry): recompute the sha256 of the canonical fields, confirm the canonical text really describes the body it carries, and verify the Ed25519 signature with the key inside the receipt or with the key you pass. Answers separately for the digest and the signature, so an unsigned shadow-mode receipt reads as intact, not as broken. Needs no store, no home and no key from this process.',
+      inputSchema: z.object({
+        receipt: z
+          .record(z.string(), z.unknown())
+          .describe('The receipt object: { body, canonical, digest, signature? } as stored in the ledger evidence.'),
+        publicKeyPem: z
+          .string()
+          .max(4000)
+          .optional()
+          .describe('Verify against this PEM key instead of the one the receipt carries.'),
+      }),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => {
+      const verdict = verifyCallReceipt(args.receipt, args.publicKeyPem)
+      if (verdict.digest === 'malformed') {
+        return fail('The receipt is not a policy receipt: it needs a body object and a canonical string.')
+      }
+      if (verdict.digest === 'mismatch') {
+        return fail(
+          `RECEIPT_DIGEST_MISMATCH — the receipt does not match its own digest (expected ${verdict.expected ?? 'none'}, got ${verdict.actual ?? 'none'}).`,
+        )
+      }
+      return okJson({
+        valid: verdict.valid,
+        digest: verdict.digest,
+        signature: verdict.signature,
+        digestValue: verdict.actual,
+        body: (args.receipt as { body?: unknown }).body ?? null,
+      })
+    },
+  )
+
   // 6. Consolidated Knowledge Context Lookup
   server.registerTool(
     'knowledge_context',
@@ -669,9 +820,14 @@ export function registerEvolutionTools(
               id: z.string().min(1).max(80),
               toolPattern: z.string().min(1).max(300),
               riskLevel: z.enum(['low', 'medium', 'high']),
-              action: z.enum(['allow', 'require_approval', 'deny']),
+              action: z.enum(['allow', 'observe', 'require_approval', 'deny']),
               description: z.string().min(3).max(400),
               matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
+              argPattern: z
+                .string()
+                .max(400)
+                .optional()
+                .describe('Regular expression tested against the canonical JSON of the call arguments.'),
             }),
           )
           .max(30)

@@ -19,6 +19,11 @@ export interface ArtifactStoreOptions {
   maxArtifactBytes?: number
   maxTotalBytes?: number
   maxEntries?: number
+  /**
+   * Clock override. Production uses `Date.now()`; tests pass a controllable
+   * clock so expiry never depends on how long a spill happened to take.
+   */
+  now?: () => number
   /** R89: lightweight change notifications for the Events extension. */
   onEvent?: (input: {
     name: 'artifact.created' | 'artifact.deleted'
@@ -160,7 +165,7 @@ export class ArtifactSpillStore {
     this.maxTotalBytes = positiveInt(options.maxTotalBytes, DEFAULT_MAX_ARTIFACT_STORE_BYTES)
     this.maxEntries = positiveInt(options.maxEntries, DEFAULT_MAX_ARTIFACT_ENTRIES)
     this.onEvent = options.onEvent
-    this.now = () => Date.now()
+    this.now = options.now ?? (() => Date.now())
   }
 
   private get lockDir(): string {

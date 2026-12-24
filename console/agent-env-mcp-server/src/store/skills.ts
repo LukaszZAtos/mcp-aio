@@ -35,6 +35,12 @@ export interface SkillMeta {
   versionCount?: number
   /** Latest version identifier, e.g. "v3". */
   latestVersion?: string
+  /**
+   * Phrases that make this skill relevant to a task, from the `triggers:` frontmatter field
+   * (`when:` is accepted as the ECC-compatible alias). Empty means "no deterministic trigger":
+   * `skill_resolve` will not guess, and `skill_semantic_search` stays the fallback.
+   */
+  triggers: string[]
 }
 
 export interface SkillRecord extends SkillMeta {
@@ -113,6 +119,33 @@ function authorsFrom(value: string | undefined, fallback: string | null): string
   }
   if (fallback) seen.add(fallback)
   return [...seen]
+}
+
+const MAX_SKILL_TRIGGERS = 20
+const MAX_TRIGGER_CHARS = 80
+
+/**
+ * Triggers are matched case-insensitively against task text, so they are stored lowercase and
+ * deduplicated: the same phrase twice would double a skill's score without adding meaning.
+ */
+export function normalizeTriggers(input: readonly string[] | string | undefined): string[] {
+  if (input === undefined) return []
+  const pieces = typeof input === 'string' ? input.split(',') : input
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const piece of pieces) {
+    const clean = oneLine(String(piece ?? '')).toLowerCase().slice(0, MAX_TRIGGER_CHARS)
+    if (!clean || seen.has(clean)) continue
+    seen.add(clean)
+    out.push(clean)
+    if (out.length >= MAX_SKILL_TRIGGERS) break
+  }
+  return out
+}
+
+function triggersFrom(data: Record<string, string>): string[] {
+  const merged = [...(data.triggers ? data.triggers.split(',') : []), ...(data.when ? data.when.split(',') : [])]
+  return normalizeTriggers(merged)
 }
 
 function hashSkillContent(description: string, instructions: string): string {
@@ -327,6 +360,7 @@ export class SkillStore {
         sourceUrl: data.source_url ? oneLine(data.source_url) : null,
         versionCount: Math.max(1, versions.length),
         latestVersion: latest?.versionId ?? 'v1',
+        triggers: triggersFrom(data),
       })
     }
     return skills.sort((a, b) => a.name.localeCompare(b.name))
@@ -364,6 +398,7 @@ export class SkillStore {
         sourceUrl: data.source_url ? oneLine(data.source_url) : null,
         versionCount: Math.max(1, versions.length),
         latestVersion: latest?.versionId ?? 'v1',
+        triggers: triggersFrom(data),
       }
     }
     return null
@@ -383,6 +418,8 @@ export class SkillStore {
     reason?: string | undefined
     /** Optional reflection report id that motivated this skill update. */
     reflectionId?: string | undefined
+    /** Task phrases that should resolve to this skill; replaces the stored list when provided. */
+    triggers?: string[] | undefined
   }): Promise<{
     created: boolean
     record: SkillRecord
@@ -404,6 +441,7 @@ export class SkillStore {
       const authors = authorsFrom(existing?.authors.join(', '), author ?? existing?.author ?? null)
       const source = input.source?.trim() || existing?.source || ''
       const sourceUrl = input.sourceUrl?.trim() || existing?.sourceUrl || ''
+      const triggers = input.triggers === undefined ? (existing?.triggers ?? []) : normalizeTriggers(input.triggers)
       const frontmatter = [
         '---',
         `schema_version: ${STORE_SCHEMA_VERSION}`,
@@ -414,6 +452,7 @@ export class SkillStore {
         ...(authors.length > 0 ? [`authors: ${authors.map(oneLine).join(', ')}`] : []),
         ...(source ? [`source: ${oneLine(source)}`] : []),
         ...(sourceUrl ? [`source_url: ${oneLine(sourceUrl)}`] : []),
+        ...(triggers.length > 0 ? [`triggers: ${triggers.map(oneLine).join(', ')}`] : []),
         '---',
         '',
         cleanInstructions,

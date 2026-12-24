@@ -6,6 +6,7 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { resolveSkills } from '../lib/skill-resolve.js'
 import type { SkillStore } from '../store/skills.js'
 import type { SkillGateService, SkillGateStatus } from '../store/skill-gate.js'
 
@@ -28,6 +29,11 @@ export function registerSkillTools(
         overwrite: z.boolean().optional().default(true),
         reason: z.string().max(300).optional(),
         files: z.record(z.string(), z.string()).optional(),
+        triggers: z
+          .array(z.string().min(2).max(80))
+          .max(20)
+          .optional()
+          .describe('Task phrases that should resolve to this skill; replaces the stored list when provided.'),
       }),
       outputSchema: outputSchemaFor('skill_create'),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -42,6 +48,7 @@ export function registerSkillTools(
           reason: args.reason,
           files: args.files,
           author: context.agent,
+          triggers: args.triggers,
         })
         // R10: a brand-new skill starts as a candidate; an update keeps its gate status.
         if (skillGate && saved.created) {
@@ -89,6 +96,41 @@ export function registerSkillTools(
         const record = await skills.read(args.name)
         if (!record) return fail(`Skill "${args.name}" not found.`)
         return okJson({ skill: record })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'skill_resolve',
+    {
+      title: 'Resolve which skills a task needs, deterministically',
+      description:
+        'Match a task against skill trigger phrases and names without a model, returning scored skills with the reasons for each hit and an empty list when nothing matches.',
+      inputSchema: z.object({
+        task: z.string().min(3).max(2000).describe('The task text, as written by the operator or the plan.'),
+        limit: z.number().int().min(1).max(20).optional().default(5),
+        minScore: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe('Minimum score to report a skill; the default requires at least one trigger hit.'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const registry = await skills.list()
+        const resolved = resolveSkills(registry, args.task, { limit: args.limit, minScore: args.minScore })
+        return okJson({
+          task: args.task,
+          skillsConsidered: registry.length,
+          withTriggers: registry.filter((skill) => skill.triggers.length > 0).length,
+          ...resolved,
+        })
       } catch (error) {
         return fail(describeError(error))
       }
