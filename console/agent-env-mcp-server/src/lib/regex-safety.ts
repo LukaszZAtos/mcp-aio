@@ -61,16 +61,21 @@ function parseRegexAtom(pattern: string, start: number): { atom: string; end: nu
 function parseRegexQuantifier(
   pattern: string,
   start: number,
-): { end: number; risky: boolean } | null {
+): { end: number; risky: boolean; optional: boolean } | null {
   const ch = pattern[start]
-  if (ch === '*') return { end: start + 1, risky: true }
-  if (ch === '+') return { end: start + 1, risky: true }
-  if (ch === '?') return { end: start + 1, risky: false }
+  if (ch === '*') return { end: start + 1, risky: true, optional: false }
+  if (ch === '+') return { end: start + 1, risky: true, optional: false }
+  if (ch === '?') return { end: start + 1, risky: false, optional: true }
   if (ch !== '{') return null
   const match = /^\{(\d+)(?:,(\d*))?\}/.exec(pattern.slice(start))
   if (!match) return null
-  const max = match[2] === undefined ? Number(match[1]) : match[2] === '' ? undefined : Number(match[2])
-  return { end: start + match[0].length, risky: max === undefined || max > 1 }
+  const min = Number(match[1])
+  const max = match[2] === undefined ? min : match[2] === '' ? undefined : Number(match[2])
+  return {
+    end: start + match[0].length,
+    risky: max === undefined || max > 1,
+    optional: min === 0 && max === 1,
+  }
 }
 
 // Representative ASCII characters for comparing what two atoms can match.
@@ -135,6 +140,11 @@ function overlappingQuantifiedRunReason(pattern: string): string | null {
           return 'repeated overlapping quantified atoms are not allowed'
         }
         previousAtom = atom.atom
+      } else if (quantifier.optional) {
+        if (previousAtom === atom.atom) {
+          return 'repeated optional quantified atoms are not allowed'
+        }
+        previousAtom = atom.atom
       } else {
         previousAtom = null
       }
@@ -159,7 +169,7 @@ export function unsafeRegexPatternReason(pattern: string): string | null {
   const overlapping = overlappingQuantifiedRunReason(pattern)
   if (overlapping) return overlapping
   // A quantified group that itself contains a quantifier, e.g. (a+)+ or (\w*)*.
-  if (/\((?:\?:)?[^()]*[+*][^()]*\)\s*(?:[+*]|\{\d+(?:,\d*)?\})/.test(pattern)) {
+  if (/\((?:\?:)?[^()]*[+*?][^()]*\)\s*(?:[+*?]|\{\d+(?:,\d*)?\})/.test(pattern)) {
     return 'nested quantifiers are not allowed'
   }
   // Quantifying a group whose alternatives share a prefix (a|aa)+ or suffix.

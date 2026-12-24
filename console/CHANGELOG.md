@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Reject long repeated optional quantifiers and optional-quantified groups (24 December 2026)
+
+- `unsafeRegexPatternReason` still accepted `a?a?a?...a?b` (28 optional atoms; `RegExp.test` on 28 a's timed out at 3 s, exit 124) and `(a?){20}b`, because `?` was treated as a safe finite quantifier and the nested-quantifier check only looked for `+`/`*` inside groups. The scanner now flags adjacent optional quantifiers over the same atom (`a?a?`, `{0,1}` equivalents), and the nested-quantifier regex includes `?`; `a?b?` and `.*a?` remain accepted. `fs_grep`, tool hooks and artifact grep use the same helper. Regression extends `console/tests/multi-workspace.test.ts` with both patterns. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/regex-optional-run-guard.md`.
+
 ### Run host updater tests in GitHub Actions CI (24 December 2026)
 
 - Add `node --test scripts/host/green-release.test.mjs` to the `Operator console` job in `.github/workflows/ci.yml` (Claude plan Etap 1 #3) so changes to the CI-gated live update supervisor are tested automatically on every push and PR.
