@@ -71,22 +71,27 @@ startup. Running the script without arguments only counts eligible pairs.
 ## Hourly updates under systemd
 
 `updater-catalog.mjs` is the supervisor that runs the console on
-mcp.zielu.uk. It is a verbatim copy of the file on that host, kept here so the
-host can be rebuilt. It is a bundled script. Installing this checkout does not
-change the host.
+mcp.zielu.uk. It is a bundled script, kept here so the host can be rebuilt.
+Merging a change here does not change the host: install both files by hand.
 
 On start it boots the last confirmed release, then checks `main`. After that it
-checks at the configured interval. A new release is built in a staging
+checks at the configured interval. `green-release.mjs` picks the newest commit
+whose latest `CI` run on `main` passed. Commits with a failed, running or
+missing run are skipped, and the release never moves back to an older commit.
+If GitHub does not answer, the running release stays. The log names the commit
+that is waiting. Set `AGENT_ENV_AUTO_UPDATE_REQUIRE_CI=0` only to ship the tip
+of `main` without waiting for CI. A new release is built in a staging
 directory, probed, and started. If it does not become healthy, the previous
 release is started again. The supervisor removes the in-process update schedule
 from `server.ts` in each release. All other source files stay as in the commit.
 
 It needs `AGENT_ENV_AUTO_UPDATE=1`, an absolute `AGENT_ENV_AUTO_UPDATE_DIR` and
-`PORT`. Run it once with `--bootstrap` before the first start. To pick up
-`main` without waiting, restart the unit.
+`PORT`. Run it once with `--bootstrap` before the first start. To check
+without waiting for the interval, restart the unit.
 
 ```sh
-install -Dm644 updater-catalog.mjs /opt/mcp-aio/supervisor/updater-catalog.mjs
+node --test green-release.test.mjs
+install -Dm644 -t /opt/mcp-aio/supervisor updater-catalog.mjs green-release.mjs
 systemctl restart mcp-aio
 ```
 

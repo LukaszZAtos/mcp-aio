@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { readFile as readFile2, readdir, readlink as readlink2, rename as rename2, rm as rm2, symlink as symlink2, writeFile as writeFile2 } from "node:fs/promises";
 import { join as join2 } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { findGreenRelease } from "./green-release.mjs";
 
 // src/server/auto-update.ts
 import { spawn } from "node:child_process";
@@ -601,6 +602,16 @@ var manager = new AutoUpdateManager(dir, {
     await prune([sha, previousSha]).catch(() => console.warn("[supervisor] cleanup failed"));
   }
 });
+// Set to 0 only to ship the branch tip without waiting for CI.
+if (process.env.AGENT_ENV_AUTO_UPDATE_REQUIRE_CI !== "0") {
+  manager.fetchOriginSha = async () => findGreenRelease({
+    owner: AUTO_UPDATE_OWNER,
+    repo: AUTO_UPDATE_REPO,
+    branch: manager.config.branch,
+    current: await manager.readCurrentSha(),
+    log: console.log
+  });
+}
 if (bootstrap) {
   if (await readlink2(link).catch(() => null)) throw new Error("Already initialized");
   const state = await manager.checkOnce();
