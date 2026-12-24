@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Strip all non-representation headers on cross-origin redirects (24 December 2026)
+
+- `fetchGuarded` (`console/agent-env-mcp-server/src/lib/ssrf.ts`) no longer uses a five-name credential denylist on cross-origin redirects. It now keeps only representation/negotiation headers (`accept`, `accept-encoding`, `accept-language`, `cache-control`, `content-type`, `if-*`, `pragma`, `range`, `user-agent`) and drops every other caller header, so API keys sent as `X-Api-Key`, `X-Auth-Token` or any custom header name cannot follow a redirect to a different origin. Same-origin redirects keep their headers as before. Regression in `console/tests/execution-security.test.ts` (`testGuardedCrossOriginRedirectHeaders`) sends `Authorization`, `X-Api-Key`, `X-Auth-Token`, `Accept`, `User-Agent` and `Content-Type`, redirects to another origin and asserts only the safe headers arrive on the second hop. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/redirect-header-allowlist.md`.
+
 ### Fix: private repo token no longer follows cross-origin redirects (24 December 2026)
 
 - `fetchGuarded` forwarded every request header, including `Authorization`, `PRIVATE-TOKEN` and cookies, to each redirect hop. A private repository URL that redirected to another host could receive the vault token. Credential headers are now removed when a redirect changes origin (host, port or scheme); same-origin redirects keep them.

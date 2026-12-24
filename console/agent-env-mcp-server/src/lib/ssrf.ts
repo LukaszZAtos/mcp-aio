@@ -268,13 +268,31 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
 }
 
 const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308])
-const CREDENTIAL_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie', 'private-token', 'x-access-token'])
+// Only representation/negotiation headers survive a cross-origin redirect.
+// An allowlist is deliberate: callers can send API keys under any header name
+// (X-API-Key, X-Auth-Token, X-Goog-Api-Key, ...), so a denylist of known
+// credential names leaks the rest.
+const CROSS_ORIGIN_SAFE_HEADERS = new Set([
+  'accept',
+  'accept-encoding',
+  'accept-language',
+  'cache-control',
+  'content-type',
+  'if-match',
+  'if-modified-since',
+  'if-none-match',
+  'if-range',
+  'if-unmodified-since',
+  'pragma',
+  'range',
+  'user-agent',
+])
 
-function stripCredentialHeaders(headers: Record<string, string> | undefined): Record<string, string> | undefined {
+function stripUnsafeRedirectHeaders(headers: Record<string, string> | undefined): Record<string, string> | undefined {
   if (!headers) return headers
   const kept: Record<string, string> = {}
   for (const [name, value] of Object.entries(headers)) {
-    if (!CREDENTIAL_HEADERS.has(name.toLowerCase())) kept[name] = value
+    if (CROSS_ORIGIN_SAFE_HEADERS.has(name.toLowerCase())) kept[name] = value
   }
   return kept
 }
@@ -429,7 +447,7 @@ export async function fetchGuarded(
       const next = new URL(location, currentUrl).toString()
       // Never forward credentials to a different origin (host, port or scheme).
       if (new URL(next).origin !== new URL(currentUrl).origin) {
-        headers = stripCredentialHeaders(headers)
+        headers = stripUnsafeRedirectHeaders(headers)
       }
       if (raw.status === 303 || ((raw.status === 301 || raw.status === 302) && method === 'POST')) {
         method = 'GET'

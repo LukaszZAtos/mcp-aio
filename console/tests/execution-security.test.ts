@@ -5013,6 +5013,7 @@ async function main(): Promise<void> {
   await testBridgeUrlSsrf()
   await testInferenceBaseUrlSsrf()
   await testBrowserUrlSsrf()
+  await testGuardedCrossOriginRedirectHeaders()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5351,6 +5352,55 @@ async function testBrowserUrlSsrf(): Promise<void> {
   assert.equal(assertSafeBrowserUrl('http://localhost:4100/', { allowLoopback: true }), 'http://localhost:4100/')
   assert.equal(assertSafeBrowserUrl('http://[::1]:4100/', { allowLoopback: true }), 'http://[::1]:4100/')
   console.log('PASS browser URL SSRF guard: mapped IPv6 metadata/loopback, reserved IPv4 and trailing-dot localhost blocked')
+}
+
+async function testGuardedCrossOriginRedirectHeaders(): Promise<void> {
+  const hops: Array<{ url: string; headers: Record<string, string> }> = []
+  const transport = async (url: URL, _pinned: string, init: { headers?: Record<string, string> }): Promise<RawPinnedResponse> => {
+    hops.push({ url: url.toString(), headers: { ...(init.headers ?? {}) } })
+    if (hops.length === 1) {
+      return {
+        status: 302,
+        statusText: 'Found',
+        headers: { location: 'https://other-origin.example/next' },
+        body: Buffer.alloc(0),
+      }
+    }
+    return { status: 200, statusText: 'OK', headers: { 'content-type': 'text/plain' }, body: Buffer.from('ok') }
+  }
+  const result = await fetchGuarded(
+    'https://public.example/start',
+    {
+      headers: {
+        Authorization: 'Bearer canary-secret',
+        'X-Api-Key': 'api-key-canary',
+        'X-Auth-Token': 'custom-token-canary',
+        Accept: 'text/plain',
+        'User-Agent': 'mcp-aio-test',
+        'Content-Type': 'application/json',
+      },
+      timeoutMs: 5_000,
+    },
+    {
+      transport,
+      resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+    },
+  )
+  assert.equal(result.finalUrl, 'https://other-origin.example/next')
+  const first = hops[0]!.headers
+  const second = hops[1]!.headers
+  assert.equal(first.Authorization, 'Bearer canary-secret')
+  assert.equal(first['X-Api-Key'], 'api-key-canary')
+  const lower = (headers: Record<string, string>): Record<string, string> =>
+    Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]))
+  const next = lower(second)
+  assert.equal(next.authorization, undefined, 'Authorization must not cross origins')
+  assert.equal(next['x-api-key'], undefined, 'X-Api-Key must not cross origins')
+  assert.equal(next['x-auth-token'], undefined, 'custom credential headers must not cross origins')
+  assert.equal(next.accept, 'text/plain')
+  assert.equal(next['user-agent'], 'mcp-aio-test')
+  assert.equal(next['content-type'], 'application/json')
+  console.log('PASS guarded cross-origin redirect headers: allowlisted headers kept, arbitrary credential headers dropped')
 }
 
 async function testR163QuarantineAllStores(): Promise<void> {
