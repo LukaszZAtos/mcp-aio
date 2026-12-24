@@ -207,8 +207,12 @@ export function registerSourceTools(
           // A name alone never picks a publisher; the caller chooses one.
           const { hits } = await searchAllSources(sources, config, args.name)
           if (!hits.length) return fail(`Skill "${args.name}" not found in any configured source.`)
-          return fail(`Choose where to install "${args.name}" from.`,
-            `Call skill_import with one of: ${hits.slice(0, 8).map((hit) => JSON.stringify(hit.install)).join(', ')}`)
+          return okJson({
+            installed: false,
+            needsChoice: true,
+            message: `Nothing was installed. Several publishers may offer "${args.name}"; choose one and call skill_import again with its arguments.`,
+            choices: hits.slice(0, 8).map((hit) => hit.install),
+          })
         }
         const onInstalled = async (name: string, slug: string) => extra?.skillGate?.registerCandidate(name, slug)
         const common = { skills, agent: context.agent, overwrite: args.overwrite, onInstalled }

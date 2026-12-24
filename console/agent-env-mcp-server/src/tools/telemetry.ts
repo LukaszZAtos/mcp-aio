@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
-import { perCallBudgetSnapshot, tokenBudgetFromConfig, tokenBudgetSnapshot, type TokenBudgetSnapshot } from '../lib/token-budget.js'
+import { SESSION_BUDGET_IDLE_MS, perCallBudgetSnapshot, tokenBudgetFromConfig, tokenBudgetSnapshot, type TokenBudgetSnapshot } from '../lib/token-budget.js'
 import type { FeedbackStore } from '../store/feedback.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { SkillGateService } from '../store/skill-gate.js'
@@ -62,8 +62,10 @@ export async function buildUsageBudget(
   sessionId: string,
   access?: OwnerAccess,
 ): Promise<UsageBudget> {
-  const [usage, events] = await Promise.all([
+  const [usage, current, events] = await Promise.all([
     traces.sessionTokenUsage(sessionId, access),
+    // The same window the hard stop uses.
+    traces.sessionTokenUsage(sessionId, access, SESSION_BUDGET_IDLE_MS),
     traces.read({ sessionId, limit: 2000, access }),
   ])
   const budget = config ? tokenBudgetFromConfig(config) : tokenBudgetFromConfig({})
@@ -112,7 +114,7 @@ export async function buildUsageBudget(
   }
   return {
     sessionId,
-    ...tokenBudgetSnapshot(usage.tokens, budget),
+    ...tokenBudgetSnapshot(current.tokens, budget),
     perCallTokens: budget.perCallTokens,
     sessionCalls: usage.calls,
     sessionResultTokens: usage.resultTokens,

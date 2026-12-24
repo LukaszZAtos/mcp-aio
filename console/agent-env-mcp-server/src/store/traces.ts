@@ -7,7 +7,7 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { logSafeError } from '../lib/safe-log.js'
 import { redactMessage, redactText } from '../lib/redact.js'
 import { withLock } from '../lib/lock.js'
-import { tokenBudgetSnapshot, type TokenBudgetSettings, type TokenBudgetSnapshot } from '../lib/token-budget.js'
+import { SESSION_BUDGET_IDLE_MS, tokenBudgetSnapshot, type TokenBudgetSettings, type TokenBudgetSnapshot } from '../lib/token-budget.js'
 import { resolveMcpProfileSelection } from '../tools/env.js'
 import { canAccessOwner, type OwnerAccess } from './access.js'
 
@@ -523,8 +523,12 @@ export class TraceStore {
    * R9: token usage of one session, read from the same trace events the
    * report uses. Dispatched inner calls (`meta.dispatched`) are not charged
    * twice: their outer `tool_dispatch`/`code_mode_exec` call is charged.
+   *
+   * With `idleResetMs`, usage starts again after a pause that long. A stateless
+   * client keeps one session id for the life of its token, so without this its
+   * budget would never recover. Refused calls do not count as activity.
    */
-  async sessionTokenUsage(sessionId: string, access?: OwnerAccess): Promise<SessionTokenUsage> {
+  async sessionTokenUsage(sessionId: string, access?: OwnerAccess, idleResetMs?: number): Promise<SessionTokenUsage> {
     const all = await this.loadAll()
     let tokens = 0
     let resultTokens = 0
@@ -533,10 +537,19 @@ export class TraceStore {
     for (const e of all) {
       if (!canAccessOwner(e.tokenId, access)) continue
       if (e.kind !== 'tool' || e.sessionId !== sessionId || e.meta?.dispatched === true) continue
+      if (idleResetMs && e.meta?.budgetStop === true) continue
+      if (idleResetMs && lastAt && Date.parse(e.ts) - Date.parse(lastAt) >= idleResetMs) {
+        tokens = 0
+        resultTokens = 0
+        calls = 0
+      }
       tokens += e.tokens ?? 0
       resultTokens += e.resultTokens ?? Math.ceil((e.outputChars ?? 0) / 4)
       calls += 1
       if (!lastAt || e.ts > lastAt) lastAt = e.ts
+    }
+    if (idleResetMs && lastAt && Date.now() - Date.parse(lastAt) >= idleResetMs) {
+      return { sessionId, tokens: 0, resultTokens: 0, calls: 0, lastAt }
     }
     return { sessionId, tokens, resultTokens, calls, lastAt }
   }
@@ -546,7 +559,7 @@ export class TraceStore {
     settings: TokenBudgetSettings,
     access?: OwnerAccess,
   ): Promise<TokenBudgetSnapshot & { sessionId: string; calls: number }> {
-    const usage = await this.sessionTokenUsage(sessionId, access)
+    const usage = await this.sessionTokenUsage(sessionId, access, SESSION_BUDGET_IDLE_MS)
     return { ...tokenBudgetSnapshot(usage.tokens, settings), sessionId, calls: usage.calls }
   }
 

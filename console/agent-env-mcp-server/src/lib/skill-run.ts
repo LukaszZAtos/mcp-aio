@@ -77,7 +77,9 @@ export function evaluateSkillRun(
   // failed tool. Older traces lack this signal and keep their original reason.
   const noToolFailure = event.kind === 'session-end' && meta.failedTool === false
   const unexplainedFailure = event.status !== 'ok' && !stoppedByLimit && !(noToolFailure && cancelledByUser)
-  if (meta.failedTool === true || errorText || unexplainedFailure) {
+  // A finished run names its own stop reason in `error`; a limit or a cancel already has a reason here.
+  const unexplainedError = errorText && !(event.kind === 'session-end' && (stoppedByLimit || cancelledByUser))
+  if (meta.failedTool === true || unexplainedError || unexplainedFailure) {
     reasons.push(noToolFailure ? 'run_error' : 'tool_error')
   }
   if (cancelledByUser) reasons.push('user_cancelled')

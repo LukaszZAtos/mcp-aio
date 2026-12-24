@@ -111,6 +111,18 @@ function markDemo(value: unknown): unknown {
 }
 
 function defaultHintFor(message: string): string | null {
+  if (/^SSRF_BLOCKED\b/.test(message)) {
+    return 'Use a public http(s) address. Local, private and link-local addresses are blocked on purpose; do not retry this one.'
+  }
+  if (/^File "[^"]+" not found in skill /i.test(message)) {
+    return 'Call skill_read without file and pick a path from the files list.'
+  }
+  if (/^Skill "[^"]*" not found/i.test(message)) {
+    return 'Call skill_list to see the installed skills. If it is not installed, find it with skill_browse {"query": "..."} and install it with skill_import.'
+  }
+  if (/^No public git repository\b/i.test(message)) {
+    return 'Check the owner and repository name, or search all sources with skill_browse {"query": "..."}.'
+  }
   if (/\b(file|path|directory|folder)\s+"[^"]+"\s+(?:was\s+)?not found\b/i.test(message)) {
     return 'Check the path: list the directory with fs_list and check the scope (workspace or sandbox), then retry with an existing path.'
   }
