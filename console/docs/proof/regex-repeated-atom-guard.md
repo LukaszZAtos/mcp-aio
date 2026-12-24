@@ -38,8 +38,8 @@ exposed to catastrophic backtracking despite the guard.
 - ordinary patterns remain accepted: `mcp-[0-9]+`, `foo.*bar.*baz`,
   `\s*\w+` all return `null`, as do the existing accepted cases.
 
-Provider paths use the same helper (`fs_grep` in `tools/workspace.ts`,
-`tool-hooks.ts`, `store/artifacts.ts`).
+Provider paths use the same helper (`fs_grep` in `console/agent-env-mcp-server/src/tools/workspace.ts`,
+`console/agent-env-mcp-server/src/lib/tool-hooks.ts`, `console/agent-env-mcp-server/src/store/artifacts.ts`).
 
 Regression in `console/tests/multi-workspace.test.ts`: after the existing
 `^(a+)+$` assertion, loops over `a*a*a*a*a*a*b`, `.*.*.*.*.*X` and

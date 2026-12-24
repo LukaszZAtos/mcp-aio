@@ -11,7 +11,7 @@ headers (`authorization`, `proxy-authorization`, `cookie`, `private-token`,
 `x-access-token`) across a cross-origin redirect in
 `console/agent-env-mcp-server/src/lib/ssrf.ts`. Generic callers of
 `fetchGuarded` accept arbitrary caller-supplied headers: `http_request`
-(`tools/http.ts`), HTTP contract verification (`tools/verification.ts`),
+(`console/agent-env-mcp-server/src/tools/http.ts`), HTTP contract verification (`console/agent-env-mcp-server/src/tools/verification.ts`),
 `probeHttp`, federation upstream auth (which already uses `X-API-Key` as a
 supported header name) and private repo fetches. Any credential sent under
 another header name, for example `X-Api-Key`, `X-Auth-Token` or

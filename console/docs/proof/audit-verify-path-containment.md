@@ -30,7 +30,7 @@ not called.
 
 ## 2. Fix
 
-`tools/audit.ts`: every candidate is now resolved through
+`console/agent-env-mcp-server/src/tools/audit.ts`: every candidate is now resolved through
 `resolveInsideReal(root, raw)` for `root` in `[config.home,
 config.workspaceDir]`; a root that throws (outside or symlinked) is skipped.
 Absolute paths inside home or workspace still resolve and verify; paths
@@ -40,7 +40,7 @@ without reading the file. The unused `isAbsolute` import was removed.
 Regression in `console/tests/execution-security.test.ts`
 (`testAuditVerifyPathGuard`) builds a minimal `audit_verify` registration with
 temp `home`/`workspace`, writes `outside.json` with
-`format: "OUTSIDE_AUDIT_CANARY"` and `home/inside.json` with
+`format: "OUTSIDE_AUDIT_CANARY"` and creates `inside.json` in the temporary `home` directory with
 `format: "INSIDE_AUDIT_CANARY"`, then asserts:
 
 - outside absolute file returns `AUDIT_BUNDLE_NOT_FOUND` and the response does

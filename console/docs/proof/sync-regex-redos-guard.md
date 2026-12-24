@@ -15,7 +15,7 @@ synchronously on the Node event loop without a timeout:
 - declarative tool hooks (`console/agent-env-mcp-server/src/lib/tool-hooks.ts`)
   compiled `when.argPattern` (operator-provided through `/api/hooks`, not a
   syntax-validated pattern) and tested it on every matching tool call.
-- artifact grep (`store/artifacts.ts`) had a narrower local heuristic that did
+- artifact grep (`console/agent-env-mcp-server/src/store/artifacts.ts`) had a narrower local heuristic that did
   not cover overlapping alternatives or backreferences.
 
 Classic catastrophic backtracking remains unbounded: `node -e` with
@@ -32,12 +32,12 @@ Classic catastrophic backtracking remains unbounded: `node -e` with
   - repeated quantifiers (`++`, `**`, `??`);
   - quantified groups containing a quantifier (`(a+)+`, `(\w*)*`, `(?:a+)+`);
   - quantified groups with overlapping alternatives (`(a|aa)+`, `(?:foo|foobar)+`).
-- `tools/workspace.ts`: `fs_grep` regex mode calls the guard first and returns
+- `console/agent-env-mcp-server/src/tools/workspace.ts`: `fs_grep` regex mode calls the guard first and returns
   an `isError` result `RegExp pattern rejected due to ReDoS risk (...)` before
   compiling the pattern.
-- `lib/tool-hooks.ts`: unsafe `argPattern` rules fail open like invalid regexes,
+- `console/agent-env-mcp-server/src/lib/tool-hooks.ts`: unsafe `argPattern` rules fail open like invalid regexes,
   with a `ruleErrors` entry `Unsafe argPattern regular expression (...; fail-open).`
-- `store/artifacts.ts`: replace the local `isUnsafeRegexPattern` helper with the
+- `console/agent-env-mcp-server/src/store/artifacts.ts`: replace the local `isUnsafeRegexPattern` helper with the
   shared guard so artifact grep covers the same classes (existing ReDoS test
   still expects a 400 error).
 

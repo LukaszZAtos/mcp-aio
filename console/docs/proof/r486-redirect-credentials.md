@@ -9,10 +9,10 @@ the token went to that host. An https to http redirect also kept the header.
 
 ## Fix
 
-- `lib/ssrf.ts`: on a redirect whose `URL.origin` differs from the current
+- `console/agent-env-mcp-server/src/lib/ssrf.ts`: on a redirect whose `URL.origin` differs from the current
   URL (host, port or scheme), drop `authorization`, `proxy-authorization`,
   `cookie`, `private-token` and `x-access-token` headers.
-- `lib/private-repo-auth.ts`: refuse a final URL that is not `https:`.
+- `console/agent-env-mcp-server/src/lib/private-repo-auth.ts`: refuse a final URL that is not `https:`.
 - `tests/private-repo-auth.test.ts`: real `fetchGuarded` with a mocked
   transport and public address checks the token on the first hop and its
   absence on a cross-origin redirect.
