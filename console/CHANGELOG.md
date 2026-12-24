@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fewer dead ends in tool errors (23 December 2026)
+
+- The session token budget starts again after 30 minutes without an accepted call. A client bound to one token kept one session forever and stayed locked out once it reached the limit.
+- Error hints name the right next step for a missing skill, a missing skill file, a blocked address and a repository that is not public.
+- `skill_import` with only a name returns the publishers to choose from as a normal answer with `installed: false`, not as an error.
+- Agent runs that end in an error now say why in the trace.
+- Retrying a run from the Health Guardian starts it. Before, it stayed queued forever. Runs left open by an earlier server process are closed at startup.
+
 ### Fix: bounded RAG consolidation pair scan (23 December 2026)
 
 - `RagStore.findConsolidationPair` built a pair Map entry for every term co-occurrence. At the scale of the memory-recall gate a common term in thousands of chunks could exceed the JavaScript `Map` maximum size (`RangeError: Map maximum size exceeded`, `console/agent-env-mcp-server/src/store/rag.ts`). Terms in more than 64 chunks no longer contribute candidates, and candidate pairs are capped at 500,000. `console/tests/rag-index-integrity.test.ts` covers a 6,000-chunk common-term index.

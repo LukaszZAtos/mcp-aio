@@ -3615,14 +3615,14 @@ Serwer liczy koszt każdego wyniku narzędzia z jego rozmiaru (`ceil(outputChars
 | Zmienna | Domyślnie | Znaczenie |
 | --- | --- | --- |
 | `AGENT_ENV_TOKEN_BUDGET_PER_CALL` | `25000` | Budżet tokenów wyniku jednego wywołania. Większy wynik nie wraca do agenta: zostaje zastąpiony błędem `TOOL_TOKEN_BUDGET_EXCEEDED` z hintem, a w trace zostaje prawdziwy rozmiar wyniku i `meta.budgetPerCallStop: true`. |
-| `AGENT_ENV_TOKEN_BUDGET_PER_SESSION` | `2000000` | Budżet tokenów całej sesji (`sessionId`). Zużycie to suma `tokens` zdarzeń `kind: "tool"` danej sesji; wywołania wewnętrzne gateway (`meta.dispatched: true`) nie są liczone drugi raz. |
+| `AGENT_ENV_TOKEN_BUDGET_PER_SESSION` | `2000000` | Budżet tokenów całej sesji (`sessionId`). Zużycie to suma `tokens` zdarzeń `kind: "tool"` danej sesji; wywołania wewnętrzne gateway (`meta.dispatched: true`) nie są liczone drugi raz. Licznik zaczyna od zera po 30 minutach bez przyjętego wywołania; odmowy nie przedłużają tego czasu. |
 | `AGENT_ENV_TOKEN_BUDGET_WARNING_PCT` | `80` | Próg ostrzeżenia w procentach budżetu sesji. |
 | `AGENT_ENV_TOKEN_BUDGET_HARD_STOP_PCT` | `100` | Próg twardego zatrzymania w procentach budżetu sesji. |
 
 Zachowanie:
 
 - **Ostrzeżenie przy 80%.** Wynik, po którym sesja przekracza próg, dostaje w ciele JSON pole `tokenBudgetWarning` (`scope: "session"`, `state: "warning"`, `usedTokens`, `limitTokens`, `usedPct`, `remainingTokens`, `message`, `hint`), to samo pole jest w `structuredContent` i w `_meta` odpowiedzi. W trace zdarzenie ma `meta.tokenBudgetWarning: true` i `meta.tokenBudget`.
-- **Twarde zatrzymanie przy 100%.** Przed uruchomieniem handlera serwer sprawdza zużycie sesji. Gdy budżet jest wyczerpany, zwraca `TOKEN_BUDGET_EXCEEDED` z komunikatem (sesja, zużycie, limit, procent) i hintem, co zrobić: zacząć nową sesję albo podnieść `AGENT_ENV_TOKEN_BUDGET_PER_SESSION`, a także uruchomić `token_savings_report`. Handler się nie wykonuje, nic nie zapisuje, a zdarzenie w trace ma `status: "error"`, `tokens: 0`, `resultTokens: 0`, `meta.budgetStop: true`.
+- **Twarde zatrzymanie przy 100%.** Przed uruchomieniem handlera serwer sprawdza zużycie sesji. Gdy budżet jest wyczerpany, zwraca `TOKEN_BUDGET_EXCEEDED` z komunikatem (sesja, zużycie, limit, procent) i hintem, co zrobić: poczekać albo podnieść `AGENT_ENV_TOKEN_BUDGET_PER_SESSION`, a także uruchomić `token_savings_report`. Handler się nie wykonuje, nic nie zapisuje, a zdarzenie w trace ma `status: "error"`, `tokens: 0`, `resultTokens: 0`, `meta.budgetStop: true`.
 - **Narzędzie `token_savings_report`** (grupa `traces`, tylko do czytania): przyjmuje opcjonalne `sessionId`, `limit` (1–50, domyślnie 10) i `tokenId` (filtr operatora/admina: id tokenu albo `unattributed`). Czyta prawdziwy trace z `AGENT_ENV_HOME` (plik `events.jsonl`) i zwraca:
   - `source` — ścieżka trace, liczba przeanalizowanych zdarzeń oraz liczby wywołań i sesji;
   - `topTools` — najdroższe narzędzia z `calls`, `tokens`, `resultTokens`, `averageTokens` i `sharePct`;
@@ -3641,7 +3641,7 @@ await client.callTool({ name: 'token_savings_report', arguments: { limit: 10 } }
 
 # wywołanie po wyczerpaniu budżetu sesji
 AGENT_ENV_TOKEN_BUDGET_PER_SESSION=1000 ...
-# → { "ok": false, "code": "TOKEN_BUDGET_EXCEEDED", "hint": "Start a new session or raise AGENT_ENV_TOKEN_BUDGET_PER_SESSION ..." }
+# → { "ok": false, "code": "TOKEN_BUDGET_EXCEEDED", "hint": "The budget resets after 30 minutes without an accepted call. ..." }
 ```
 
 Ograniczenia: koszt jest szacunkiem z rozmiaru wyniku (4 znaki na token), a nie rozliczeniem faktury dostawcy, dlatego `lastCall.measured` jest `false`, a `lastCall.source` ma wartość `estimated` (zdarzenie trace może wskazać `meta.tokensMeasured: true`, wtedy raport pokazuje `measured`); budżet sesji czyta zdarzenia z retention trace, więc po rotacji najstarsze wywołania znikają z licznika. Profile i koszt per zadanie są tak dobre jak etykieta profilu przekazana przez klienta (`?profile=` w `/mcp` albo `AGENT_ENV_PROFILE` w stdio).

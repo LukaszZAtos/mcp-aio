@@ -1283,6 +1283,7 @@ export async function createMcpAioApp(
   stores.agentRunHook = startWorkflowAgentRun
   if (!options?.disableScheduler) {
     dojoSchedulerService.startBackgroundLoop(15_000)
+    void stores.runs.failAbandoned().catch((error) => logSafeError('[runs] closing abandoned runs failed', error))
   }
 
   const operatorAuthFile = join(stores.config.home, 'operator-auth.json')
@@ -13854,7 +13855,8 @@ export async function createMcpAioApp(
     try {
       const autoTrigger =
         typeof req.body?.autoTriggerResetAndRetry === 'boolean' ? req.body.autoTriggerResetAndRetry : undefined
-      const launchLiveRun = Boolean(req.body?.launchLiveRun)
+      // Nothing else picks up a stored retry, so record without running only on request.
+      const launchLiveRun = req.body?.launchLiveRun !== false
       const result = await stores.healthGuardian.scanRunsForStuckProcesses(stores.runs, stores.traces, {
         autoTriggerResetAndRetry: autoTrigger,
         cancelRunHook: (runId) => runner.requestCancel(runId),
@@ -13921,7 +13923,7 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 400, { error: 'Wymagany jest identyfikator runId lub incidentId.' })
         return
       }
-      const launchLiveRun = Boolean(req.body?.launchLiveRun)
+      const launchLiveRun = req.body?.launchLiveRun !== false
       const result = await stores.healthGuardian.triggerResetAndRetry(stores.runs, {
         runId,
         incidentId,
