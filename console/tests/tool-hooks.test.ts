@@ -76,6 +76,27 @@ try {
   assert.equal(failOpen.ruleErrors.length, 1)
   assert.equal(failOpen.ruleErrors[0]!.id, 'bad-regex')
 
+  // 3b. A catastrophic pattern fails open with an explicit ReDoS error.
+  const unsafe = evaluateToolHooks(
+    [
+      {
+        id: 'unsafe-regex',
+        name: 'Unsafe rule',
+        phase: 'pre_tool_call',
+        enabled: true,
+        when: { tool: '*', argPattern: '^(a+)+$' },
+        action: 'block',
+        reason: 'Should never block',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ],
+    { phase: 'pre_tool_call', tool: 'fs_read', args: { path: 'a.txt' } },
+  )
+  assert.equal(unsafe.decision, 'allow')
+  assert.equal(unsafe.ruleErrors.length, 1)
+  assert.match(unsafe.ruleErrors[0]!.error, /Unsafe argPattern/)
+
   // 4. Reload persistence & delete.
   const reloaded = new ToolHookStore(tempDir)
   assert.equal((await reloaded.list()).length, 2)

@@ -8,6 +8,7 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 import type { Config } from '../config.js'
 import { readTextFile, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
 import { containsWorkspaceRoot, resolveWorkspaceRoots, resolveWorkspaceTarget as resolveTarget, resultPathFor } from '../lib/workspace-roots.js'
+import { unsafeRegexPatternReason } from '../lib/regex-safety.js'
 import {
   collectRepoPack,
   compactRepoPackFiles,
@@ -384,6 +385,10 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
         const { root, target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
         const resultPath = await resultPathFor(config, args.scope, root)
         const entries = await walk(target, { depth: 6, limit: 600 })
+        if (args.regex) {
+          const unsafe = unsafeRegexPatternReason(args.pattern)
+          if (unsafe) throw new Error(`RegExp pattern rejected due to ReDoS risk (${unsafe}).`)
+        }
         const matcher = args.regex
           ? new RegExp(args.pattern, args.caseSensitive ? 'g' : 'gi')
           : null

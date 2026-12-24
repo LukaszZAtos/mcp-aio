@@ -4,6 +4,7 @@ import { join, resolve, sep } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { unsafeRegexPatternReason } from '../lib/regex-safety.js'
 import { safeHead, safeSlice, safeTail } from '../lib/text-safety.js'
 import { corruptionSummary, quarantineDirFor, quarantineFile, type CorruptSummary } from './quarantine.js'
 
@@ -124,14 +125,6 @@ function assertValidArtifactId(id: string): string {
     throw new Error(`Invalid artifact id "${clean}". Expected the format art_<16 hex characters>.`)
   }
   return clean
-}
-
-function isUnsafeRegexPattern(pattern: string): boolean {
-  // Reject nested quantifiers / catastrophic backtracking constructs
-  if (pattern.length > 200) return true
-  if (/\([^)]*[+*][^)]*\)[+*?]/.test(pattern)) return true
-  if (/([+*?])\1/.test(pattern)) return true
-  return false
 }
 
 function positiveInt(value: number | undefined, fallback: number): number {
@@ -525,7 +518,7 @@ export class ArtifactSpillStore {
 
     let findMatchIndex: (line: string) => number
     if (useRegex) {
-      if (isUnsafeRegexPattern(pattern)) {
+      if (unsafeRegexPatternReason(pattern)) {
         throw new Error('RegExp pattern rejected due to ReDoS risk (quantifiers too complex).')
       }
       let re: RegExp

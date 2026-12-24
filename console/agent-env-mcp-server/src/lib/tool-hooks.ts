@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from './fsx.js'
 import { withLock } from './lock.js'
+import { unsafeRegexPatternReason } from './regex-safety.js'
 
 export type ToolHookPhase = 'pre_tool_call' | 'post_tool_call'
 export type ToolHookAction = 'observe' | 'block'
@@ -104,6 +105,11 @@ export function evaluateToolHooks(
       const pattern = rule.when.argPattern.trim()
       if (pattern.length > MAX_ARG_PATTERN_CHARS) {
         ruleErrors.push({ id: rule.id, error: `argPattern exceeds ${MAX_ARG_PATTERN_CHARS} chars (fail-open).` })
+        continue
+      }
+      const unsafe = unsafeRegexPatternReason(pattern)
+      if (unsafe) {
+        ruleErrors.push({ id: rule.id, error: `Unsafe argPattern regular expression (${unsafe}; fail-open).` })
         continue
       }
       let regex: RegExp
