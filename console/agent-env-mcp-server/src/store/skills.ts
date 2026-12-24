@@ -397,6 +397,8 @@ export class SkillStore {
 
   async save(input: {
     name: string
+    /** Optional normalized slug for repository imports; must equal slugify(slug). */
+    slug?: string
     description: string
     instructions: string
     files?: Record<string, string | Buffer>
@@ -422,7 +424,12 @@ export class SkillStore {
   }> {
     await this.init()
     if (snapshotSlug !== undefined) await this.validateSnapshotSlug(snapshotSlug)
-    const slug = snapshotSlug ?? slugify(input.name, 'skill')
+    const explicitSlug = input.slug?.trim().toLowerCase()
+    if (explicitSlug !== undefined &&
+        (!/^[a-z0-9][a-z0-9._-]*$/.test(explicitSlug) || slugify(explicitSlug, 'skill') !== explicitSlug)) {
+      throw new PathError('invalid_skill_slug')
+    }
+    const slug = snapshotSlug ?? explicitSlug ?? slugify(input.name, 'skill')
     const author = input.author?.trim() || null
     return withLock(join(this.dir, '.locks'), `skill-${slug}`, async () => {
       const existing = await this.read(slug, true)

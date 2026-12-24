@@ -41,7 +41,9 @@ export interface RepoSkillCandidateInput {
 /** One slug rule for preview, apply and the console route. */
 export function repoSkillSlug(candidate: Pick<RepoSkillCandidateInput, 'name' | 'slug'>): string {
   const explicit = candidate.slug?.trim()
-  return (explicit || slugify(candidate.name.trim())).toLowerCase()
+  // Normalize both paths with the same slug rule the installer uses, so an
+  // explicit repo slug can never preview one skill and write another.
+  return slugify(explicit || candidate.name.trim(), 'skill').toLowerCase()
 }
 
 export interface RepoSkillCandidatePreview {
@@ -364,6 +366,7 @@ export async function applyRepoSkillCandidate(input: {
 
   const saved = await input.skills.save({
     name: preview.name,
+    slug,
     description: preview.description,
     instructions: input.candidate.instructions,
     overwrite: preview.status === 'update_available',
