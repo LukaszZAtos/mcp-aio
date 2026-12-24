@@ -3,12 +3,116 @@
  *
  * This is a cheap first line against catastrophic backtracking (ReDoS); it
  * rejects constructs that make super-linear backtracking easy: backreferences,
- * repeated or nested quantifiers, and overlapping alternatives under a
- * quantifier. Callers with a hard latency
+ * repeated or nested quantifiers, adjacent overlapping quantified atoms such
+ * as a*a*a* or .*.*, and overlapping alternatives under a quantifier.
+ * Callers with a hard latency
  * budget (for example `/api/utils/run` regex_test) additionally run the regex
  * in a worker with a timeout.
  */
 export const MAX_SYNC_REGEX_PATTERN_CHARS = 200
+
+function parseRegexAtom(pattern: string, start: number): { atom: string; end: number } | null {
+  const ch = pattern[start]
+  if (ch === undefined) return null
+  if (ch === '\\') {
+    const next = pattern[start + 1]
+    if (next === undefined) return { atom: '\\', end: start + 1 }
+    if (next === 'x' && pattern[start + 2] === '{') {
+      const close = pattern.indexOf('}', start + 3)
+      if (close >= 0) return { atom: pattern.slice(start, close + 1), end: close + 1 }
+    }
+    return { atom: pattern.slice(start, start + 2), end: start + 2 }
+  }
+  if (ch === '[') {
+    let i = start + 1
+    if (pattern[i] === '^') i += 1
+    if (pattern[i] === ']') i += 1
+    while (i < pattern.length && pattern[i] !== ']') {
+      if (pattern[i] === '\\') i += 1
+      i += 1
+    }
+    const end = Math.min(pattern.length, i + 1)
+    return { atom: pattern.slice(start, end), end }
+  }
+  if (ch === '(') {
+    let depth = 1
+    let i = start + 1
+    let inClass = false
+    while (i < pattern.length && depth > 0) {
+      const c = pattern[i]
+      if (c === '\\') {
+        i += 2
+        continue
+      }
+      if (c === '[') inClass = true
+      else if (c === ']') inClass = false
+      else if (!inClass && c === '(') depth += 1
+      else if (!inClass && c === ')') depth -= 1
+      i += 1
+    }
+    return { atom: pattern.slice(start, i), end: i }
+  }
+  if (ch === '*' || ch === '+' || ch === '?' || ch === '|' || ch === '^' || ch === '$' || ch === ')') {
+    return null
+  }
+  return { atom: ch, end: start + 1 }
+}
+
+function parseRegexQuantifier(
+  pattern: string,
+  start: number,
+): { end: number; risky: boolean } | null {
+  const ch = pattern[start]
+  if (ch === '*') return { end: start + 1, risky: true }
+  if (ch === '+') return { end: start + 1, risky: true }
+  if (ch === '?') return { end: start + 1, risky: false }
+  if (ch !== '{') return null
+  const match = /^\{(\d+)(?:,(\d*))?\}/.exec(pattern.slice(start))
+  if (!match) return null
+  const max = match[2] === undefined ? Number(match[1]) : match[2] === '' ? undefined : Number(match[2])
+  return { end: start + match[0].length, risky: max === undefined || max > 1 }
+}
+
+function regexAtomsOverlap(left: string, right: string): boolean {
+  if (left === right) return true
+  if (left === '.' || right === '.') return true
+  // Two character classes may overlap; conservatively treat them as risky.
+  if (left.startsWith('[') && right.startsWith('[')) return true
+  return false
+}
+
+/** Detect adjacent quantified atoms that can split the same input, e.g. a*a*a* or .*.*. */
+function overlappingQuantifiedRunReason(pattern: string): string | null {
+  let previousAtom: string | null = null
+  let i = 0
+  while (i < pattern.length) {
+    const atom = parseRegexAtom(pattern, i)
+    if (!atom) {
+      previousAtom = null
+      i += 1
+      continue
+    }
+    let end = atom.end
+    // A quantifier immediately followed by ? is lazy and consumes both tokens.
+    const quantifier = parseRegexQuantifier(pattern, end)
+    if (quantifier) {
+      end = quantifier.end
+      if (pattern[end] === '?') end += 1
+      if (quantifier.risky) {
+        if (previousAtom && regexAtomsOverlap(previousAtom, atom.atom)) {
+          return 'repeated overlapping quantified atoms are not allowed'
+        }
+        previousAtom = atom.atom
+      } else {
+        previousAtom = null
+      }
+    } else {
+      previousAtom = null
+    }
+    i = end
+  }
+  return null
+}
 
 export function unsafeRegexPatternReason(pattern: string): string | null {
   if (pattern.length > MAX_SYNC_REGEX_PATTERN_CHARS) {
@@ -20,6 +124,8 @@ export function unsafeRegexPatternReason(pattern: string): string | null {
   if (/([+*?])\1/.test(pattern)) {
     return 'repeated quantifiers are not allowed'
   }
+  const overlapping = overlappingQuantifiedRunReason(pattern)
+  if (overlapping) return overlapping
   // A quantified group that itself contains a quantifier, e.g. (a+)+ or (\w*)*.
   if (/\((?:\?:)?[^()]*[+*][^()]*\)\s*(?:[+*]|\{\d+(?:,\d*)?\})/.test(pattern)) {
     return 'nested quantifiers are not allowed'
