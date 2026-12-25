@@ -99,6 +99,7 @@ import { configureUntrustedBoundary, markUntrustedResult } from './lib/untrusted
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
 import { getToolCallUsage, installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { TokenBudgetStore } from './store/token-budgets.js'
+import { TokenLoopGuard } from './lib/token-loop-guard.js'
 import {
   withTokenBudgetMeta,
   type TokenBudgetConfig,
@@ -268,6 +269,9 @@ export interface UnifiedStores {
   tokens: TokenStore
   /** R210: durable per-token period budget counters. */
   tokenBudgets: TokenBudgetStore
+  tokenLoopGuard: TokenLoopGuard
+  /** Shared bridge trust policies, budgets and circuit state for API and MCP call paths. */
+  bridgePolicyStore: BridgePolicyStore
   appStore: AppStore
   apps: AppsManager
   agentControl: AgentControlStore
@@ -1052,6 +1056,8 @@ export async function createUnifiedStores(
   })
   const tokens = new TokenStore(cfg.tokensFile)
   const tokenBudgets = new TokenBudgetStore(cfg.tokenBudgetStateFile ?? join(cfg.home, 'token-budget-state.json'))
+  const tokenLoopGuard = new TokenLoopGuard(cfg.home)
+  const bridgePolicyStore = new BridgePolicyStore(cfg.home)
   const webhooks = new WebhookService(events, tokens)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
@@ -1256,6 +1262,8 @@ export async function createUnifiedStores(
     webhooks,
     tokens,
     tokenBudgets,
+    tokenLoopGuard,
+    bridgePolicyStore,
     appStore,
     apps,
     agentControl,
@@ -1613,9 +1621,10 @@ function recordValidationFailure(
   issues: z.ZodIssue[],
   rawInput: unknown,
   hinted: boolean,
+  missingRequired = false,
 ): void {
   if (!store) return
-  const hasMissing = issues.some(isMissingIssue)
+  const hasMissing = missingRequired || issues.some(isMissingIssue)
   const hasWrongType = issues.some(
     (issue) => issue.code === 'invalid_type' && !isMissingIssue(issue),
   )
@@ -1631,7 +1640,7 @@ function recordValidationFailure(
 function invalidArguments(
   name: string,
   issues: z.ZodIssue[],
-  options?: { store?: UsageLearningStore; schema?: unknown; rawInput?: unknown },
+  options?: { store?: UsageLearningStore; schema?: unknown; rawInput?: unknown; missingRequired?: boolean },
 ): ToolTextResult {
   const shown = issues.slice(0, 5)
   const fields = [...new Set(shown.map((issue) => issue.path.join('.') || 'args'))]
@@ -1645,7 +1654,7 @@ function invalidArguments(
   const detail = shown.map((issue) => `${issue.path.join('.') || 'args'}: ${issue.message}`).join('; ')
   const suggestion = argumentSuggestion(options?.schema, shown, options?.rawInput)
   const hint = MESSAGES.invalidArgumentsHint(fields, required)
-  recordValidationFailure(options?.store, name, shown, options?.rawInput, Boolean(suggestion))
+  recordValidationFailure(options?.store, name, shown, options?.rawInput, Boolean(suggestion), options?.missingRequired)
   return failCode(
     'INVALID_ARGUMENTS',
     MESSAGES.invalidArgumentsTitle(name, detail),
@@ -1789,6 +1798,7 @@ function installPolicyGuardAndFilter(
     const realSchema = config?.inputSchema
     let sourceZodSchema: z.ZodTypeAny | null = null
     let strictJsonSchema: Record<string, unknown> | null = null
+    let requiredInputs: string[] | undefined
     let foldsOptions = false
     if (realSchema && typeof realSchema === 'object' && 'safeParse' in (realSchema as object)) {
       const schema = realSchema as z.ZodTypeAny
@@ -1842,7 +1852,14 @@ function installPolicyGuardAndFilter(
               path: segments.map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment)),
               message: `Unrecognized key: "${segments[segments.length - 1]}"`,
             } as unknown as z.ZodIssue
+            // The strict guard runs before Zod can report a missing field.
+            // Use input requirements so defaulted fields do not count as missing.
+            if (!requiredInputs) {
+              const required = annotatedJsonSchema(schema, 'input').required
+              requiredInputs = Array.isArray(required) ? required.filter((key): key is string => typeof key === 'string') : []
+            }
             return invalidArguments(name, [issue], {
+              missingRequired: requiredInputs.some((key) => !Object.prototype.hasOwnProperty.call(rawInput, key)),
               store: stores.usageLearning,
               schema,
               rawInput,
@@ -3630,7 +3647,7 @@ export function buildMcpServerInstance(
     secrets: stores.secrets,
     clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
   })
-  const bridgePolicyStore = new BridgePolicyStore(stores.config.home)
+  const bridgePolicyStore = stores.bridgePolicyStore
   registerBridgeTools(server, stores.bridge, async (serverId, toolName, args) => {
     const target = upstreamInvocation.getStore()
     if (!target || target.serverId !== serverId || target.originalName !== toolName) {
@@ -4280,6 +4297,88 @@ export function buildMcpServerInstance(
         return refusal
       }
     }
+    // Hard per-token loop-stopper (G2): enforces identical-call and consecutive-error
+    // limits for any token with a configured policy in token-loop-limits.json, or
+    // globally when AGENT_ENV_LOOP_GUARD_DEFAULT_ENFORCE=1.
+    const loopTokenId = mcpRequestStateStorage.getStore()?.tokenId ?? options?.mrtr?.tokenId ?? null
+    const defaultEnforceLoop =
+      process.env.AGENT_ENV_LOOP_GUARD_DEFAULT_ENFORCE === '1' ||
+      process.env.AGENT_ENV_LOOP_GUARD_DEFAULT_ENFORCE === 'true'
+    const enforceLoopGuard =
+      Boolean(name) &&
+      !options?.internalCatalog &&
+      Boolean(loopTokenId) &&
+      (defaultEnforceLoop || (await stores.tokenLoopGuard.hasConfiguredPolicy(loopTokenId!)))
+    if (enforceLoopGuard && name) {
+      const loopDecision = await stores.tokenLoopGuard.checkBeforeCall({
+        tokenId: loopTokenId!,
+        tool: name,
+        args: params.arguments,
+      })
+      if (!loopDecision.allowed) {
+        const retryAfterMs = loopDecision.retryAfterMs
+        const retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000))
+        const tokenRef = shortTokenLabel(loopTokenId!)
+        const hint = `Loop guard (${loopDecision.code}) stopped "${name}". Wait ${retryAfterSeconds} second(s), change arguments, or ask an operator to reset the token loop guard.`
+        const denial = makeAuthorizationDenial({
+          code: 'RATE_LIMITED',
+          reason: 'rate_limited',
+          requestable: false,
+          retryable: true,
+          approvable: false,
+          legacyCode: 'RATE_LIMITED',
+          retryAfterMs,
+          retryAfterSeconds,
+          remediation: { hint, command: null, url: null },
+        })
+        const refusal = attachAuthorizationDenial(
+          failCode(
+            'RATE_LIMITED',
+            loopDecision.reason ?? `Loop guard tripped for tool "${name}".`,
+            hint,
+          ),
+          denial,
+        )
+        stores.traces.record({
+          sessionId,
+          agent,
+          tokenId: traceTokenId(),
+          kind: 'tool',
+          tool: name,
+          status: 'error',
+          durationMs: 0,
+          error: 'LOOP_GUARD_TRIPPED',
+          outputChars: 0,
+          outputBytes: 0,
+          tokens: 0,
+          resultTokens: 0,
+          tokensMeasured: false,
+          tokenizer: 'none',
+          tokenizerVersion: 'none',
+          tokenEstimateReason: 'call refused by per-token loop guard before execution; no payload was measured',
+          profile: traceProfile,
+          meta: {
+            loopGuard: {
+              result: 'denied',
+              code: loopDecision.code,
+              tokenRef,
+              retryAfterMs,
+              identicalCallsInWindow: loopDecision.identicalCallsInWindow,
+              consecutiveErrors: loopDecision.consecutiveErrors,
+            },
+          },
+        })
+        writeLog({
+          level: 'warning',
+          msg: `tools/call loop guard: tool=${name} token=${tokenRef} code=${loopDecision.code} retryAfter=${retryAfterSeconds}s`,
+          method: 'tools/call',
+          tool: name,
+          durationMs: 0,
+          status: 'error',
+        })
+        return refusal
+      }
+    }
     // R155 (L2): hard daily cost/task limits for the agent bound to this token.
     // Checked before read-only, authorization and paid preflight, so a refused
     // call runs no handler and spends no paid budget. Inbox/ack/result stay
@@ -4471,6 +4570,16 @@ export function buildMcpServerInstance(
     try {
       budgetedResult = await next(request, ctx)
     } catch (error) {
+      if (enforceLoopGuard && name) {
+        await stores.tokenLoopGuard
+          .recordCallResult({
+            tokenId: loopTokenId!,
+            tool: name,
+            args: params.arguments,
+            ok: false,
+          })
+          .catch(() => {})
+      }
       if (pendingTokenBudget) {
         try {
           const text = error instanceof Error ? error.message : String(error)
@@ -4488,6 +4597,19 @@ export function buildMcpServerInstance(
         }
       }
       throw error
+    }
+    if (enforceLoopGuard && name) {
+      const isErrResult = Boolean(
+        budgetedResult && typeof budgetedResult === 'object' && (budgetedResult as { isError?: unknown }).isError === true,
+      )
+      await stores.tokenLoopGuard
+        .recordCallResult({
+          tokenId: loopTokenId!,
+          tool: name,
+          args: params.arguments,
+          ok: !isErrResult,
+        })
+        .catch(() => {})
     }
     if (!pendingTokenBudget) return budgetedResult
     try {

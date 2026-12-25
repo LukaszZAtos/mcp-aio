@@ -2195,7 +2195,8 @@ async function main(): Promise<void> {
       const webhookPath = String(webhookCreate.json?.endpointPath ?? `/api/hooks/${webhookSlug}`)
       const webhookSecret = String(webhookCreate.json?.oneTimeSecret ?? '')
       assert.match(webhookSecret, /^whsec_/, 'webhook creation returns a one-time secret')
-      const hookBody = JSON.stringify({ event: 'r269' })
+      // A webhook merges its body into the tool arguments. env_overview takes none.
+      const hookBody = JSON.stringify({})
       const hookHeaders = (extra: Record<string, string> = {}, secret?: string): Record<string, string> => ({
         'Content-Type': 'application/json',
         ...(secret ? { 'X-Webhook-Token': secret } : {}),
@@ -2206,6 +2207,16 @@ async function main(): Promise<void> {
         assertNoReflection(result, 'webhook', [webhookSecret, token, badToken])
         assert.equal(result.text.includes('evil.example'), false, 'a webhook answer must not reflect a foreign host')
       }
+
+      // Exercise invalid tool input separately from the header trust matrix.
+      const invalidHook = await rawHttp('POST', webhookPath, {
+        headers: { Host: loopback, ...hookHeaders({}, webhookSecret) },
+        body: JSON.stringify({ event: 'r269' }),
+      })
+      assert.ok(invalidHook.status >= 400 && invalidHook.status < 600)
+      assert.equal(invalidHook.json?.ok, false)
+      assert.match(invalidHook.text, /INVALID_ARGUMENTS/)
+      assertNoReflection(invalidHook, 'hook unknown argument', [webhookSecret, token, badToken])
 
       // --- OAuth metadata: no header may build a foreign, internal or bad-scheme URL.
       const prPath = '/.well-known/oauth-protected-resource'

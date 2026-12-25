@@ -194,7 +194,7 @@ async function main() {
     const unsafeRegex = await callTool(server, 'fs_grep', { scope: 'workspace', pattern: '^(a+)+$', regex: true })
     assert.equal(unsafeRegex.isError, true)
     assert.match(unsafeRegex.text, /ReDoS/)
-    for (const unsafePattern of ['a*a*a*a*a*a*b', '.*.*.*.*.*X', 'a{1,1000}a{1,1000}a{1,1000}b', '\\w*[a-z]*\\w*[a-z]*b', '\\d*[0-9]*\\d*b', '(a)*(?:a)*b']) {
+    for (const unsafePattern of ['a*a*a*a*a*a*b', '.*.*.*.*.*X', 'a{1,1000}a{1,1000}a{1,1000}b', '\\w*[a-z]*\\w*[a-z]*b', '\\d*[0-9]*\\d*b', '(a)*(?:a)*b', 'a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?b', '(a?){20}b']) {
       const repeated = await callTool(server, 'fs_grep', { scope: 'workspace', pattern: unsafePattern, regex: true })
       assert.equal(repeated.isError, true, `fs_grep must refuse ${unsafePattern}`)
       assert.match(repeated.text, /ReDoS/)

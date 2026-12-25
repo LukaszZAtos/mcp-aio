@@ -6,7 +6,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { InteractiveBrowserManager } from '../browser/cdp.js'
-import { assertSafeBrowserUrl, browserInfo } from '../browser/engine.js'
+import { assertSafeBrowserUrlResolved, browserInfo } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { hostEnv } from '../lib/cmdline.js'
 import { PathError, resolveInsideReal } from '../lib/fsx.js'
@@ -348,7 +348,7 @@ export async function runHttpContractVerification(input: {
   body?: Record<string, unknown>
   headers?: Record<string, string>
 }): Promise<HttpContractReport> {
-  const safeUrl = assertSafeBrowserUrl(input.url)
+  const safeUrl = await assertSafeBrowserUrlResolved(input.url)
   const expectedStatus = input.expectedStatus ?? 200
   const maxLatencyMs = Math.max(100, Math.min(input.maxLatencyMs ?? 5000, 30_000))
   const method = input.method ?? 'GET'
@@ -387,7 +387,7 @@ export async function runHttpContractVerification(input: {
       const loc = res.headers.get('location')
       if (res.status >= 300 && res.status < 400 && loc) {
         await res.body?.cancel()
-        current = assertSafeBrowserUrl(new URL(loc, current).toString())
+        current = await assertSafeBrowserUrlResolved(new URL(loc, current).toString())
         continue
       }
       response = res
@@ -478,7 +478,7 @@ export async function runBrowserE2EVerification(
     includeScreenshot?: boolean
   },
 ): Promise<BrowserE2EReport> {
-  const safeUrl = assertSafeBrowserUrl(input.url)
+  const safeUrl = await assertSafeBrowserUrlResolved(input.url)
   const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
   if (!info.available) {
     throw new Error(info.error ?? 'No Chromium browser is available on the host.')
@@ -598,7 +598,7 @@ export async function runAccessibilityAudit(
   config: Config,
   input: { url: string },
 ): Promise<AccessibilityAuditReport> {
-  const safeUrl = assertSafeBrowserUrl(input.url)
+  const safeUrl = await assertSafeBrowserUrlResolved(input.url)
   const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
   if (!info.available) {
     throw new Error(info.error ?? 'No Chromium browser is available on the host.')

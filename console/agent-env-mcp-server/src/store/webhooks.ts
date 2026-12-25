@@ -22,6 +22,7 @@ import { BlockList, isIP } from 'node:net'
 import { join } from 'node:path'
 
 import { byteLimitFromEnv } from '../lib/bounded-read.js'
+import { embeddedIpv4Address, isPrivateOrReservedIp } from '../lib/ssrf.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
@@ -96,22 +97,7 @@ for (const [network, prefix] of [
 }
 
 export function isPrivateAddress(address: string): boolean {
-  const clean = address.replace(/^\[|\]$/g, '').split('%')[0] ?? ''
-  const family = isIP(clean)
-  if (family === 4) return blocked.check(clean, 'ipv4')
-  if (family === 6) {
-    const lower = clean.toLowerCase()
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower) ?? /^::(\d+\.\d+\.\d+\.\d+)$/.exec(lower)
-    if (mapped?.[1]) return blocked.check(mapped[1], 'ipv4')
-    const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower)
-    if (mappedHex) {
-      const high = Number.parseInt(mappedHex[1]!, 16)
-      const low = Number.parseInt(mappedHex[2]!, 16)
-      return blocked.check(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`, 'ipv4')
-    }
-    return blocked.check(lower, 'ipv6')
-  }
-  return true
+  return isPrivateOrReservedIp(address)
 }
 
 export interface WebhookTarget {
@@ -129,6 +115,17 @@ const BLOCKED_HOSTNAMES = new Set([
   '169.254.169.254',
   'fd00:ec2::254',
 ])
+
+const METADATA_ONLY_HOSTNAMES = new Set(['metadata', 'metadata.google.internal', 'metadata.goog', 'instance-data'])
+const METADATA_ONLY_ADDRESSES = new Set(['169.254.169.254', '169.254.170.2', '100.100.100.200', 'fd00:ec2::254'])
+
+function isAlwaysBlockedWebhookAddress(address: string): boolean {
+  const clean = address.replace(/^\[|\]$/g, '').split('%')[0]?.toLowerCase() ?? ''
+  if (METADATA_ONLY_ADDRESSES.has(clean)) return true
+  const embedded = embeddedIpv4Address(clean)
+  if (embedded && (METADATA_ONLY_ADDRESSES.has(embedded) || /^169\.254\./.test(embedded))) return true
+  return /^fe[89ab][0-9a-f]?:/.test(clean)
+}
 
 export async function validateWebhookTarget(raw: string, options?: { allowHttp?: boolean; allowPrivate?: boolean }): Promise<WebhookTarget> {
   let url: URL
@@ -149,6 +146,9 @@ export async function validateWebhookTarget(raw: string, options?: { allowHttp?:
   if (!host || host.includes('%')) {
     throw new WebhookError(-32602, 'Webhook URL needs a plain host name or IP address.')
   }
+  if (METADATA_ONLY_HOSTNAMES.has(host) || host === '169.254.169.254' || host === 'fd00:ec2::254') {
+    throw new WebhookError(-32602, `Webhook host ${host} is a metadata address and is refused.`, { reason: 'private_address' })
+  }
   if (!privateAllowed && (BLOCKED_HOSTNAMES.has(host) || host.endsWith('.localhost') || host.endsWith('.local'))) {
     throw new WebhookError(-32602, `Webhook host ${host} is a private or metadata address and is refused.`, { reason: 'private_address' })
   }
@@ -163,11 +163,12 @@ export async function validateWebhookTarget(raw: string, options?: { allowHttp?:
     }
   }
   if (addresses.length === 0) throw new WebhookError(-32602, `Webhook host ${host} did not resolve.`, { reason: 'dns_failure' })
-  if (!privateAllowed) {
-    for (const entry of addresses) {
-      if (isPrivateAddress(entry.address)) {
-        throw new WebhookError(-32602, `Webhook URL resolves to a private, loopback, link-local or metadata address (${entry.address}) and is refused.`, { reason: 'private_address' })
-      }
+  for (const entry of addresses) {
+    if (isAlwaysBlockedWebhookAddress(entry.address)) {
+      throw new WebhookError(-32602, `Webhook URL resolves to a metadata or link-local address (${entry.address}) and is refused.`, { reason: 'private_address' })
+    }
+    if (!privateAllowed && isPrivateAddress(entry.address)) {
+      throw new WebhookError(-32602, `Webhook URL resolves to a private, loopback, link-local or metadata address (${entry.address}) and is refused.`, { reason: 'private_address' })
     }
   }
   return { url, address: addresses[0]!.address, family: addresses[0]!.family }

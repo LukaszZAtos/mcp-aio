@@ -11,7 +11,7 @@ import {
   redactBrowserUrl,
 } from '../browser/diagnostics.js'
 import {
-  assertSafeBrowserUrl,
+  assertSafeBrowserUrlResolved,
   browserInfo,
   BrowserError,
   captureScreenshot,
@@ -39,7 +39,7 @@ const platformFetch = globalThis.fetch
 
 export async function probeHttp(url: string): Promise<HttpProbe> {
   try {
-    const target = assertSafeBrowserUrl(url)
+    const target = await assertSafeBrowserUrlResolved(url)
     // Tests replace globalThis.fetch; production uses the pinned, SSRF-guarded
     // transport that validates every redirect hop and enforces DNS pinning.
     if (globalThis.fetch === platformFetch) {
@@ -70,7 +70,7 @@ export async function probeHttp(url: string): Promise<HttpProbe> {
       if (!location || ![301, 302, 303, 307, 308].includes(response.status)) {
         return { status: response.status, contentType: response.headers.get('content-type'), finalUrl: current, error: null }
       }
-      current = assertSafeBrowserUrl(new URL(location, current).href)
+      current = await assertSafeBrowserUrlResolved(new URL(location, current).href)
     }
     throw new Error('HTTP probe exceeded five redirects')
   } catch (error) {
@@ -183,7 +183,7 @@ export function registerBrowserTools(
     async (args) => {
       let url: string
       try {
-        url = assertSafeBrowserUrl(args.url)
+        url = await assertSafeBrowserUrlResolved(args.url)
       } catch (error) {
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error))
@@ -241,7 +241,7 @@ export function registerBrowserTools(
     async (args) => {
       let url: string
       try {
-        url = assertSafeBrowserUrl(args.url)
+        url = await assertSafeBrowserUrlResolved(args.url)
       } catch (error) {
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error))

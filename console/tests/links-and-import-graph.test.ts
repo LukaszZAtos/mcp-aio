@@ -6,7 +6,7 @@
  *   npx tsx tests/links-and-import-graph.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -62,6 +62,21 @@ Broken: [Missing](nope.md), [BadAnchor](guide.md#missing-sec), [Escape](../../et
     assert.ok(!graphRes.orphanFiles.includes('index.ts'))
     assert.equal(graphRes.cycles.length, 1)
     assert.ok(graphRes.cycles[0]!.includes('a.ts') && graphRes.cycles[0]!.includes('b.ts'))
+
+    // A Markdown link through a workspace symlink must not read outside files.
+    const outsideDir = await mkdtemp(join(tmpdir(), 'mcp-aio-stage24-outside-'))
+    try {
+      const outsideMarkdown = join(outsideDir, 'outside.md')
+      await writeFile(outsideMarkdown, '# Top\n\n## Secret Top\n', 'utf8')
+      await writeFile(join(dir, 'sym.md'), '# Sym\n\nSee [Leak](leak.md#secret-top).\n', 'utf8')
+      await symlink(outsideMarkdown, join(dir, 'leak.md'))
+      const symLinks = await validateWorkspaceLinks(testCfg, { path: '.' })
+      const leak = symLinks.broken.find((item) => item.target === 'leak.md#secret-top')
+      assert.equal(leak?.reason, 'escapes_workspace')
+      assert.equal(symLinks.broken.some((item) => item.target === 'leak.md#secret-top' && item.reason === 'missing_anchor'), false)
+    } finally {
+      await rm(outsideDir, { recursive: true, force: true })
+    }
 
     // Traversal guards
     await assert.rejects(() => validateWorkspaceLinks(testCfg, { path: '../etc' }))

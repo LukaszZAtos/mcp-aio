@@ -84,6 +84,56 @@ function normalizeIpv6(ip: string): string {
   return ip.toLowerCase().split('%')[0] ?? ''
 }
 
+function parseIpv6Groups(raw: string): number[] | null {
+  const clean = normalizeIpv6(raw)
+  if (isIP(clean) !== 6) return null
+  let text = clean
+  const dotted = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(text)
+  if (dotted) {
+    const nums = dotted[1]!.split('.').map(Number)
+    if (nums.length !== 4 || nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null
+    text = `${text.slice(0, -dotted[1]!.length)}${((nums[0]! << 8) | nums[1]!).toString(16)}:${((nums[2]! << 8) | nums[3]!).toString(16)}`
+  }
+  const halves = text.split('::')
+  if (halves.length > 2) return null
+  const parse = (part: string): number[] | null => {
+    if (!part) return []
+    const values: number[] = []
+    for (const piece of part.split(':')) {
+      if (!/^[0-9a-f]{1,4}$/.test(piece)) return null
+      values.push(Number.parseInt(piece, 16))
+    }
+    return values
+  }
+  const left = parse(halves[0] ?? '')
+  const right = halves.length === 2 ? parse(halves[1] ?? '') : []
+  if (!left || !right) return null
+  if (halves.length === 1) return left.length === 8 ? left : null
+  const missing = 8 - left.length - right.length
+  if (missing < 1) return null
+  return [...left, ...new Array(missing).fill(0), ...right]
+}
+
+function embeddedIpv4FromGroups(groups: number[]): string | null {
+  const last32 = (): string =>
+    `${(groups[6]! >> 8) & 0xff}.${groups[6]! & 0xff}.${(groups[7]! >> 8) & 0xff}.${groups[7]! & 0xff}`
+  // IPv4-compatible ::/96 (deprecated; Node URL canonicalizes ::127.0.0.1 to ::7f00:1).
+  if (groups.slice(0, 6).every((g) => g === 0)) return last32()
+  // IPv4-mapped ::ffff:0:0/96 (::ffff:127.0.0.1, ::ffff:7f00:1).
+  if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) return last32()
+  // IPv4-translated ::ffff:0:0:0/96 (::ffff:0:127.0.0.1).
+  if (groups.slice(0, 4).every((g) => g === 0) && groups[4] === 0xffff && groups[5] === 0) return last32()
+  return null
+}
+
+/** Embedded IPv4 address carried by an IPv4-compatible, mapped or translated IPv6 address. */
+export function embeddedIpv4Address(raw: string): string | null {
+  const clean = raw.trim().replace(/^\[|\]$/g, '')
+  if (isIP(clean) !== 6) return null
+  const groups = parseIpv6Groups(clean)
+  return groups ? embeddedIpv4FromGroups(groups) : null
+}
+
 export function isPrivateOrReservedIp(raw: string): boolean {
   const ip = raw.trim().replace(/^\[|\]$/g, '')
   const family = isIP(ip)
@@ -94,18 +144,10 @@ export function isPrivateOrReservedIp(raw: string): boolean {
   }
   if (family === 6) {
     const normalized = normalizeIpv6(ip)
-    // IPv4-mapped/embedded IPv6 addresses (::ffff:127.0.0.1, ::ffff:7f00:1).
-    const v4 = normalized.match(/(\d{1,3}(?:\.\d{1,3}){3})$/)
-    if (v4) return isPrivateOrReservedIp(v4[1]!)
-    if (normalized.startsWith('::ffff:')) {
-      const hex = normalized.slice('::ffff:'.length)
-      const parts = hex.split(':')
-      if (parts.length === 2 && parts.every((p) => /^[0-9a-f]{1,4}$/.test(p))) {
-        const high = Number.parseInt(parts[0]!, 16)
-        const low = Number.parseInt(parts[1]!, 16)
-        const ipv4 = `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`
-        return isPrivateOrReservedIp(ipv4)
-      }
+    const groups = parseIpv6Groups(normalized)
+    if (groups) {
+      const embedded = embeddedIpv4FromGroups(groups)
+      if (embedded) return isPrivateOrReservedIp(embedded)
     }
     if (normalized === '::' || normalized === '::1') return true
     if (/^0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,4}$/.test(normalized)) return true
@@ -130,15 +172,10 @@ export function isLoopbackIp(raw: string): boolean {
   if (family === 6) {
     const normalized = normalizeIpv6(ip)
     if (normalized === '::1') return true
-    const v4 = normalized.match(/(\d{1,3}(?:\.\d{1,3}){3})$/)
-    if (v4) return isLoopbackIp(v4[1]!)
-    if (normalized.startsWith('::ffff:')) {
-      const parts = normalized.slice('::ffff:'.length).split(':')
-      if (parts.length === 2 && parts.every(part => /^[0-9a-f]{1,4}$/.test(part))) {
-        const high = Number.parseInt(parts[0]!, 16)
-        const low = Number.parseInt(parts[1]!, 16)
-        return isLoopbackIp(`${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`)
-      }
+    const groups = parseIpv6Groups(normalized)
+    if (groups) {
+      const embedded = embeddedIpv4FromGroups(groups)
+      if (embedded) return isLoopbackIp(embedded)
     }
   }
   return false

@@ -12,14 +12,18 @@ const root = await mkdtemp(join(tmpdir(), 'dojo-recovery-'))
 let starts = 0
 let folder = 0
 
-async function setup() {
+async function setup(finishBeforeReturn?: string) {
   const dir = join(root, String(++folder))
   const file = join(dir, 'schedules.json')
   const store = new DojoScheduleStore(file)
   await store.init()
   const service = () => new DojoTaskSchedulerService(...([
     { dojoScheduler: new DojoScheduleStore(file), runs: new RunStore(join(dir, 'runs.json')), orchestrator: { listProjects: async () => [] } },
-    { startRun: async () => ({ run: { id: `run-${++starts}` } }) },
+    { startRun: async () => {
+      const id = `run-${++starts}`
+      if (finishBeforeReturn) await saveRun(id, finishBeforeReturn)
+      return { run: { id } }
+    } },
     {}, { subscribe: () => () => {}, publish: () => {} }, () => 0,
   ] as unknown as ConstructorParameters<typeof DojoTaskSchedulerService>))
   const add = (catchUpMissedRuns = true) => store.createTask({
@@ -32,6 +36,19 @@ async function setup() {
 }
 
 try {
+  // A fast runner may finish before the scheduler even knows the run ID.
+  for (const status of ['succeeded', 'failed']) {
+    const { store, service, add } = await setup(status)
+    const task = await add()
+    const scheduler = service()
+    const first = await scheduler.triggerTaskNow(task.id)
+    assert.equal((await store.getTask(task.id))?.lastStatus, status)
+    assert.equal(await store.finalizeExecutionByRunId(first.runId!, { status: 'failed', summary: 'late', durationMs: 1 }), false)
+    const second = await scheduler.triggerTaskNow(task.id)
+    assert.notEqual(second.runId, first.runId)
+    assert.equal((await store.getTask(task.id))?.offlineRunCount, 2)
+  }
+
   // Two schedulers and a manual trigger start a due task once.
   {
     const { store, service, add, saveRun } = await setup()

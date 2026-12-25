@@ -3,6 +3,8 @@ import { lookup } from 'node:dns/promises'
 import http from 'node:http'
 import https from 'node:https'
 
+import { embeddedIpv4Address, isPrivateOrReservedIp } from '../../agent-env-mcp-server/src/lib/ssrf.js'
+
 /**
  * OAuth 2.1 Client ID Metadata Document (CIMD) support.
  *
@@ -132,22 +134,7 @@ for (const [network, prefix] of [
 }
 
 export function isPrivateCimdAddress(address: string): boolean {
-  const clean = address.replace(/^\[|\]$/g, '').split('%')[0] ?? ''
-  const family = isIP(clean)
-  if (family === 4) return blocked.check(clean, 'ipv4')
-  if (family === 6) {
-    const lower = clean.toLowerCase()
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower) ?? /^::(\d+\.\d+\.\d+\.\d+)$/.exec(lower)
-    if (mapped?.[1]) return blocked.check(mapped[1], 'ipv4')
-    const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower)
-    if (mappedHex) {
-      const high = Number.parseInt(mappedHex[1]!, 16)
-      const low = Number.parseInt(mappedHex[2]!, 16)
-      return blocked.check(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`, 'ipv4')
-    }
-    return blocked.check(lower, 'ipv6')
-  }
-  return true
+  return isPrivateOrReservedIp(address)
 }
 
 const BLOCKED_HOSTNAMES = new Set([
@@ -205,16 +192,16 @@ interface PublicTarget {
 function isMetadataAddress(address: string): boolean {
   const clean = address.replace(/^\[|\]$/g, '').split('%')[0]?.toLowerCase() ?? ''
   if (METADATA_ADDRESSES.has(clean)) return true
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(clean) ?? /^::(\d+\.\d+\.\d+\.\d+)$/.exec(clean)
-  return Boolean(mapped?.[1] && METADATA_ADDRESSES.has(mapped[1]))
+  const embedded = embeddedIpv4Address(clean)
+  return Boolean(embedded && METADATA_ADDRESSES.has(embedded))
 }
 
 function isLinkLocalAddress(address: string): boolean {
   const clean = address.replace(/^\[|\]$/g, '').split('%')[0]?.toLowerCase() ?? ''
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(clean) ?? /^::(\d+\.\d+\.\d+\.\d+)$/.exec(clean)
-  const v4 = mapped?.[1] ?? clean
-  if (isIP(v4) === 4) return blocked.check(v4, 'ipv4') && /^169\.254\./.test(v4)
-  if (isIP(clean) === 6) return /^fe[89ab][0-9a-f]:/.test(clean)
+  const embedded = embeddedIpv4Address(clean)
+  const v4 = embedded ?? clean
+  if (isIP(v4) === 4) return /^169\.254\./.test(v4)
+  if (isIP(clean) === 6) return /^fe[89ab][0-9a-f]?:/.test(clean)
   return false
 }
 

@@ -18,7 +18,7 @@ import {
 } from './accessibility.js'
 import { BROWSER_PERF_COLLECT_EXPRESSION, BROWSER_PERF_INIT_SCRIPT, type BrowserPerformanceRaw } from './diagnostics.js'
 import {
-  assertSafeBrowserUrl,
+  assertSafeBrowserUrlResolved,
   browserInfo,
   BrowserError,
   isHeadlessShellBinary,
@@ -625,7 +625,7 @@ export class InteractiveBrowserManager {
       )
     }
 
-    const safeUrl = assertSafeBrowserUrl(input.url)
+    const safeUrl = await assertSafeBrowserUrlResolved(input.url)
     const info = await browserInfo(this.config.browserBin, this.config.browserTimeoutMs)
     if (!info.available) {
       throw new BrowserError(info.error ?? 'No Chromium browser is available on the host.', info.hint ?? undefined)
@@ -744,7 +744,7 @@ export class InteractiveBrowserManager {
     input: { url: string; waitMs?: number; includeScreenshot?: boolean },
   ): Promise<BrowserInspectResult> {
     const session = this.getLiveSession(sessionId)
-    const safeUrl = assertSafeBrowserUrl(input.url)
+    const safeUrl = await assertSafeBrowserUrlResolved(input.url)
     await session.cdp.send('Page.navigate', { url: safeUrl })
     const settleMs = Math.max(150, Math.min(input.waitMs ?? 1000, 15_000))
     await new Promise((r) => setTimeout(r, settleMs))

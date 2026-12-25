@@ -37,7 +37,7 @@ import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-serv
 import { validateUpstreamUrl } from '../agent-env-mcp-server/src/federation/validation.js'
 import { validateBridgeUrl } from '../agent-env-mcp-server/src/store/bridge.js'
 import { validateInferenceBaseUrl } from '../agent-env-mcp-server/src/store/inference.js'
-import { assertSafeBrowserUrl } from '../agent-env-mcp-server/src/browser/engine.js'
+import { assertSafeBrowserUrl, assertSafeBrowserUrlResolved } from '../agent-env-mcp-server/src/browser/engine.js'
 import { UpstreamStore, type UpstreamRecord, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import type { UnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
@@ -75,8 +75,10 @@ import {
 } from '../agent-env-mcp-server/src/tools/verification.js'
 import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/workspace.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
-import { fetchGuarded, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { fetchGuarded, isPrivateOrReservedIp, MAX_RESPONSE_BYTES, validateOutboundUrl, type RawPinnedResponse } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { fetchPublicJson } from '../src/server/oauth-cimd.js'
 import { registerAuditTools } from '../agent-env-mcp-server/src/tools/audit.js'
+import { validateWebhookTarget } from '../agent-env-mcp-server/src/store/webhooks.js'
 import {
   PACKAGE_PROVENANCE_WARNING,
   PACKAGE_VERIFY_NOTE,
@@ -5014,8 +5016,12 @@ async function main(): Promise<void> {
   await testBridgeUrlSsrf()
   await testInferenceBaseUrlSsrf()
   await testBrowserUrlSsrf()
+  await testBrowserUrlResolvedSsrf()
   await testGuardedCrossOriginRedirectHeaders()
   await testAuditVerifyPathGuard()
+  await testIpv6EmbeddedIpv4Ssrf()
+  await testCimdMetadataMappedIpv6()
+  await testWebhookMetadataAlwaysBlocked()
   await testR329AdvisoryClasses()
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
@@ -5354,6 +5360,77 @@ async function testBrowserUrlSsrf(): Promise<void> {
   assert.equal(assertSafeBrowserUrl('http://localhost:4100/', { allowLoopback: true }), 'http://localhost:4100/')
   assert.equal(assertSafeBrowserUrl('http://[::1]:4100/', { allowLoopback: true }), 'http://[::1]:4100/')
   console.log('PASS browser URL SSRF guard: mapped IPv6 metadata/loopback, reserved IPv4 and trailing-dot localhost blocked')
+}
+
+async function testBrowserUrlResolvedSsrf(): Promise<void> {
+  const resolveHost = async (host: string) => {
+    if (host === 'public.example') return [{ address: '93.184.216.34', family: 4 }]
+    if (host === 'compat.example') return [{ address: '::7f00:1', family: 6 }]
+    if (host === 'private.example') return [{ address: '10.0.0.5', family: 4 }]
+    return [{ address: '::1', family: 6 }]
+  }
+  assert.equal(await assertSafeBrowserUrlResolved('http://public.example/', { resolveHost }), 'http://public.example/')
+  for (const url of ['http://localtest.example/', 'http://compat.example/', 'http://private.example/']) {
+    await assert.rejects(
+      () => assertSafeBrowserUrlResolved(url, { resolveHost }),
+      /resolving to loopback|private, link-local|metadata/i,
+      `browser URL resolving to a private address must be refused: ${url}`,
+    )
+  }
+  console.log('PASS browser resolved-URL SSRF guard: public host allowed, loopback/private/IPv4-compatible DNS answers refused')
+}
+
+async function testWebhookMetadataAlwaysBlocked(): Promise<void> {
+  for (const url of [
+    'https://169.254.169.254/latest/meta-data',
+    'https://[::ffff:a9fe:a9fe]/x',
+    'https://[::ffff:a9fe:0101]/x',
+    'https://metadata.google.internal/x',
+  ]) {
+    await assert.rejects(
+      () => validateWebhookTarget(url, { allowPrivate: true }),
+      /metadata|link-local|private/i,
+      `webhook must refuse metadata/link-local even with allowPrivate: ${url}`,
+    )
+  }
+  const allowed = await validateWebhookTarget('https://127.0.0.1:8080/hook', { allowPrivate: true, allowHttp: true })
+  assert.equal(allowed.url.port, '8080')
+  console.log('PASS webhook metadata guard: metadata/link-local refused even with allowPrivate, loopback receiver allowed')
+}
+
+async function testCimdMetadataMappedIpv6(): Promise<void> {
+  for (const url of [
+    'http://[::ffff:a9fe:a9fe]/',
+    'http://[::ffff:a9fe:0101]/',
+  ]) {
+    await assert.rejects(
+      () => fetchPublicJson(url, { allowHttp: true, allowPrivate: true, timeoutMs: 150 }),
+      /host is blocked/,
+      `CIMD must refuse metadata/link-local even with allowPrivate: ${url}`,
+    )
+  }
+  console.log('PASS CIMD metadata mapped IPv6 guard: metadata/link-local encodings blocked with allowPrivate')
+}
+
+async function testIpv6EmbeddedIpv4Ssrf(): Promise<void> {
+  const blocked = [
+    'http://[::7f00:1]/',
+    'http://[::ffff:0:7f00:1]/',
+    'http://[::127.0.0.1]/',
+    'http://[::ffff:0:127.0.0.1]/',
+    'http://[::ffff:0:a9fe:a9fe]/',
+  ]
+  for (const url of blocked) {
+    await assert.rejects(
+      () => validateOutboundUrl(url),
+      /loopback|private, loopback|reserved/i,
+      `IPv6-embedded IPv4 URL must be refused: ${url}`,
+    )
+  }
+  assert.equal(isPrivateOrReservedIp('::7f00:1'), true)
+  assert.equal(isPrivateOrReservedIp('::ffff:0:7f00:1'), true)
+  assert.equal(isPrivateOrReservedIp('::8.8.8.8'), false)
+  console.log('PASS IPv6-compatible/translated embedded IPv4 SSRF guard: loopback and metadata encodings blocked')
 }
 
 async function testAuditVerifyPathGuard(): Promise<void> {

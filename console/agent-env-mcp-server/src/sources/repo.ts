@@ -19,6 +19,12 @@ import { byteLimitFromEnv } from '../lib/bounded-read.js'
 import { resolveInsideReal, slugify } from '../lib/fsx.js'
 import { sanitizeGitSecrets, validateGitArgv, validateGitRemoteUrl } from '../lib/git-remote.js'
 import { scanPoisoningText, type PoisoningFinding } from '../lib/poisoning-scanner.js'
+import { validateRepoUrlNoEmbeddedCredentials } from '../lib/private-repo-auth.js'
+import {
+  evaluateRepoSkillCandidates,
+  repoSkillSlug,
+  type RepoSkillPreviewReport,
+} from '../lib/skill-repo-preview.js'
 import { describeError } from '../lib/result.js'
 import { fetchGuarded, validateOutboundUrl } from '../lib/ssrf.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
@@ -484,4 +490,55 @@ export async function installFromCheckout(
 
 export async function installRepoSkills(request: RepoRequest, config: Config, options: InstallOptions): Promise<RepoImportResult> {
   return withCheckout(request, config, (checkout, target, url) => installFromCheckout(checkout, target, url, options))
+}
+
+export async function previewCheckoutSkills(
+  checkout: RepoCheckout,
+  options: {
+    path?: string
+    skill?: string
+    repoLabel: string
+    skills: Pick<SkillStore, 'read'>
+  },
+): Promise<{ repo: string; commit: string } & RepoSkillPreviewReport> {
+  const found = (await checkout.find(options.path))
+    .filter((skill) => !options.skill || matches(skill, options.skill))
+  const candidates = found.map((skill) => ({
+    name: skill.name,
+    path: skill.path,
+    description: skill.description,
+    instructions: skill.body,
+    revision: checkout.commit,
+    sourceUrl: options.repoLabel,
+  }))
+  const uniqueSlugs = [...new Set(candidates.map((c) => repoSkillSlug(c)))]
+  const loaded = await Promise.all(
+    uniqueSlugs.map((slug) => options.skills.read(slug, true).catch(() => null)),
+  )
+  const installedSkills = loaded.filter((item): item is SkillRecord => item !== null)
+  return {
+    repo: options.repoLabel,
+    commit: checkout.commit,
+    ...evaluateRepoSkillCandidates({ candidates, installedSkills }),
+  }
+}
+
+export async function previewRepoSkills(
+  request: RepoRequest,
+  config: Config,
+  skills: Pick<SkillStore, 'read'>,
+): Promise<{ repo: string; commit: string } & RepoSkillPreviewReport> {
+  const target = parseRepoTarget(request.repo)
+  const urlCheck = await validateRepoUrlNoEmbeddedCredentials(target.url)
+  if (!urlCheck.ok) {
+    throw new Error(urlCheck.error)
+  }
+  return withCheckout(request, config, (checkout, resolvedTarget, url) =>
+    previewCheckoutSkills(checkout, {
+      path: resolvedTarget.path,
+      skill: resolvedTarget.skill,
+      repoLabel: url,
+      skills,
+    }),
+  )
 }

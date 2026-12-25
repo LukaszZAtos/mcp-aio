@@ -10,7 +10,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 
 import type { Config } from '../config.js'
-import { walk } from './fsx.js'
+import { resolveInsideReal, walk } from './fsx.js'
 import { resolveWorkspaceTarget } from './workspace-roots.js'
 
 export interface BrokenLinkFinding {
@@ -177,19 +177,33 @@ export async function validateWorkspaceLinks(
         addBroken({ file: f.rel, line: link.line, target: link.target, reason: 'escapes_workspace' })
         continue
       }
-      if (!existsSync(targetAbs)) {
+      // Resolve through the symlink-refusing guard so a workspace symlink
+      // cannot make the validator read a file outside the allowed root.
+      let resolvedTarget: string
+      try {
+        resolvedTarget = await resolveInsideReal(rootAbs, targetAbs)
+      } catch {
+        addBroken({ file: f.rel, line: link.line, target: link.target, reason: 'escapes_workspace' })
+        continue
+      }
+      if (!existsSync(resolvedTarget)) {
         addBroken({ file: f.rel, line: link.line, target: link.target, reason: 'missing_file' })
         continue
       }
       if (anchor && !LINE_REF_RE.test(anchor)) {
-        const tExt = extname(targetAbs).toLowerCase()
+        const tExt = extname(resolvedTarget).toLowerCase()
         if (tExt === '.md' || tExt === '.mdx') {
-          let slugs = getHeadings(targetAbs)
+          let slugs = getHeadings(resolvedTarget)
           if (!slugs) {
             try {
-              const tText = await readFile(targetAbs, 'utf8')
-              fileContents.set(targetAbs, tText)
-              slugs = getHeadings(targetAbs)
+              const tInfo = await stat(resolvedTarget)
+              if (!tInfo.isFile() || tInfo.size > MAX_FILE_BYTES) {
+                slugs = null
+              } else {
+                const tText = await readFile(resolvedTarget, 'utf8')
+                fileContents.set(resolvedTarget, tText)
+                slugs = getHeadings(resolvedTarget)
+              }
             } catch {
               slugs = null
             }

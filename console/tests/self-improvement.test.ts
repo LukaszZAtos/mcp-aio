@@ -380,6 +380,120 @@ async function runCollabBudgetGuardSuite(
   )
 }
 
+async function waitForScheduledRun(
+  base: string, headers: Record<string, string>, projectId: string, taskId: string, runId: string,
+) {
+  type Task = { id: string; runCount: number; offlineRunCount: number; lastRunId: string | null; lastStatus: string }
+  const url = `${base}/api/dojo-scheduler/tasks?projectId=${encodeURIComponent(projectId)}`
+  // Run completion and scheduler persistence are separate events. The next
+  // project trigger skips tasks that still have a running claim.
+  const deadline = Date.now() + 5000
+  for (;;) {
+    const response = await fetch(url, { headers })
+    assert.equal(response.status, 200)
+    const data = (await response.json()) as { tasks: Task[] }
+    const task = data.tasks.find((row) => row.id === taskId)
+    assert.ok(task)
+    if (task.lastRunId === runId && task.lastStatus === 'succeeded') return task
+    assert.ok(Date.now() < deadline, `Scheduled run did not finalize: ${task.lastStatus}`)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+}
+
+async function checkSelfAuditTools(base: string, authHeaders: Record<string, string>): Promise<void> {
+  const invokeMcp = async (tool: string, args: Record<string, unknown>) => {
+    const r = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ tool, args, sessionId: 'sess-self-dogfood-audit' }),
+    })
+    assert.equal(r.status, 200, `MCP invoke ${tool} failed status`)
+    const body = (await r.json()) as {
+      isError: boolean
+      output: string
+    }
+    assert.equal(body.isError, false, `MCP invoke ${tool} returned error: ${body.output}`)
+    return body.output
+  }
+
+  // Identity comes from the authenticated caller, never the tool arguments.
+  const invalidAuthor = await fetch(`${base}/api/tools/invoke`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({
+      tool: 'memory_set',
+      args: { key: 'mcp-aio/self-audit/invalid-author', value: 'test', author: 'mcp-aio-self-host' },
+    }),
+  })
+  assert.equal(invalidAuthor.status, 200)
+  const invalidResult = (await invalidAuthor.json()) as { isError: boolean; output: string }
+  assert.equal(invalidResult.isError, true)
+  assert.equal(JSON.parse(invalidResult.output).code, 'INVALID_ARGUMENTS')
+  assert.match(invalidResult.output, /author/)
+
+  await invokeMcp('memory_set', {
+    key: 'mcp-aio/self-audit/architecture-observations',
+    value:
+      'Weryfikacja własna MCP-AIO: TrainingSessionsView śledzi punkty kontrolne skill-evolution-checkpoints, a InferenceProvidersView renderuje wykresy D3 tok/s w czasie rzeczywistym.',
+    tags: ['dogfooding', 'training-sessions', 'latency-monitor', 'd3'],
+  })
+
+  await invokeMcp('skill_create', {
+    name: 'mcp-self-evolution-protocol',
+    description:
+      'Protokół samodoskonalenia agenta MCP-AIO łączący sesje treningowe (skill-evolution-checkpoints), telemetrię tok/s oraz izolowane sandboxy.',
+    instructions: [
+      '# MCP Self-Evolution & Telemetry Protocol',
+      '1. Po każdym nieudanym przebiegu Dojo zarejestruj `skill-evolution-checkpoint` dokumentujący zmianę `maxSteps`, `maxTokenBudget` oraz `allowedToolGroups`.',
+      '2. Przed wyborem modelu dla złożonego zadania sprawdź `GET /api/inference/latency-monitor` pod kątem `avgTokensPerSec` oraz `p95LatencyMs`.',
+      '3. Wszystkie niezaufane skrypty weryfikacyjne uruchamiaj w `sandbox_vm_eval` lub `sandbox_exec` (`shell: false`).',
+    ].join('\n'),
+    overwrite: true,
+    reason: 'Utworzono podczas dogfoodingu MCP-AIO na samym sobie',
+  })
+
+  const reflOut = await invokeMcp('reflection_propose', {
+    sessionId: 'sess-self-dogfood-audit',
+    title: 'Optymalizacja pętli treningowej skilli i monitoringu tok/s',
+    severity: 'medium',
+    confidence: 'high',
+    observations: [
+      'Korelacja między redukcją maxSteps (10 -> 5) a spadkiem zużycia tokenów (-53%) w sesjach treningowych Dojo.',
+      'Monitor latencji D3 pozwala wykryć degradację TTFT na zewnętrznych endpointach przed uruchomieniem Batch Runnera.',
+    ],
+    rootCauseHypothesis:
+      'Jawne wersjonowanie parametrów agenta w skill-evolution-checkpoints zapobiega powrotowi do nieoptymalnych budżetów kroków.',
+    proposals: [
+      {
+        kind: 'memory_rule',
+        targetName: 'mcp-aio/self-audit/prefer-fast-endpoints',
+        title: 'Wybieraj endpointy o p50 > 80 tok/s dla szybkich ewaluacji',
+        rationale: 'Skraca czas pętli ewaluacyjnej o ponad 40%.',
+        proposedContent:
+          'Dla ewaluacji regresyjnych wybieraj model o przepustowości >= 80 tok/s w Latency Monitor.',
+      },
+    ],
+  })
+  const parsedRefl = JSON.parse(reflOut) as { report: { id: string } }
+  assert.ok(typeof parsedRefl.report.id === 'string' && parsedRefl.report.id.length > 0)
+
+  await invokeMcp('graph_link', {
+    fromKind: 'reflection',
+    fromId: parsedRefl.report.id,
+    toKind: 'skill',
+    toId: 'mcp-self-evolution-protocol',
+    relation: 'improves_skill',
+    note: 'Spostrzeżenie z dogfoodingu zasila protokół ewolucji skilli',
+  })
+
+  await invokeMcp('handover_save', {
+    title: 'Handover po wdrożeniu Training Sessions i Latency Monitor D3',
+    summary: 'Zaimplementowano i przetestowano TrainingSessionsView, D3 Latency Monitor oraz dogfooding MCP.',
+    done: ['TrainingSessionsView', 'D3 Latency Monitor', 'Self-dogfooding MCP tools'],
+    next: ['Continuous monitoring of skill-evolution-checkpoints'],
+  })
+}
+
 async function runTests(): Promise<void> {
   const tempRoot = await mkdtemp(join(tmpdir(), 'mcp-aio-test-'))
   try {
@@ -4458,86 +4572,7 @@ async function runTests(): Promise<void> {
           assert.equal(probeBody.report.totals.totalSamples, 0)
 
           // E. Dogfood MCP-AIO tools on itself via /api/tools/invoke
-          const invokeMcp = async (tool: string, args: Record<string, unknown>) => {
-            const r = await fetch(`${base}/api/tools/invoke`, {
-              method: 'POST',
-              headers: authHeaders,
-              body: JSON.stringify({ tool, args }),
-            })
-            assert.equal(r.status, 200, `MCP invoke ${tool} failed status`)
-            const body = (await r.json()) as {
-              isError: boolean
-              output: string
-            }
-            assert.equal(body.isError, false, `MCP invoke ${tool} returned error: ${body.output}`)
-            return body.output
-          }
-
-          await invokeMcp('memory_set', {
-            key: 'mcp-aio/self-audit/architecture-observations',
-            value:
-              'Weryfikacja własna MCP-AIO: TrainingSessionsView śledzi punkty kontrolne skill-evolution-checkpoints, a InferenceProvidersView renderuje wykresy D3 tok/s w czasie rzeczywistym.',
-            tags: ['dogfooding', 'training-sessions', 'latency-monitor', 'd3'],
-            author: 'mcp-aio-self-host',
-          })
-
-          await invokeMcp('skill_create', {
-            name: 'mcp-self-evolution-protocol',
-            description:
-              'Protokół samodoskonalenia agenta MCP-AIO łączący sesje treningowe (skill-evolution-checkpoints), telemetrię tok/s oraz izolowane sandboxy.',
-            instructions: [
-              '# MCP Self-Evolution & Telemetry Protocol',
-              '1. Po każdym nieudanym przebiegu Dojo zarejestruj `skill-evolution-checkpoint` dokumentujący zmianę `maxSteps`, `maxTokenBudget` oraz `allowedToolGroups`.',
-              '2. Przed wyborem modelu dla złożonego zadania sprawdź `GET /api/inference/latency-monitor` pod kątem `avgTokensPerSec` oraz `p95LatencyMs`.',
-              '3. Wszystkie niezaufane skrypty weryfikacyjne uruchamiaj w `sandbox_vm_eval` lub `sandbox_exec` (`shell: false`).',
-            ].join('\n'),
-            overwrite: true,
-            author: 'mcp-aio-self-host',
-            reason: 'Utworzono podczas dogfoodingu MCP-AIO na samym sobie',
-          })
-
-          const reflOut = await invokeMcp('reflection_propose', {
-            sessionId: 'sess-self-dogfood-audit',
-            title: 'Optymalizacja pętli treningowej skilli i monitoringu tok/s',
-            severity: 'medium',
-            confidence: 'high',
-            observations: [
-              'Korelacja między redukcją maxSteps (10 -> 5) a spadkiem zużycia tokenów (-53%) w sesjach treningowych Dojo.',
-              'Monitor latencji D3 pozwala wykryć degradację TTFT na zewnętrznych endpointach przed uruchomieniem Batch Runnera.',
-            ],
-            rootCauseHypothesis:
-              'Jawne wersjonowanie parametrów agenta w skill-evolution-checkpoints zapobiega powrotowi do nieoptymalnych budżetów kroków.',
-            proposals: [
-              {
-                kind: 'memory_rule',
-                targetName: 'mcp-aio/self-audit/prefer-fast-endpoints',
-                title: 'Wybieraj endpointy o p50 > 80 tok/s dla szybkich ewaluacji',
-                rationale: 'Skraca czas pętli ewaluacyjnej o ponad 40%.',
-                proposedContent:
-                  'Dla ewaluacji regresyjnych wybieraj model o przepustowości >= 80 tok/s w Latency Monitor.',
-              },
-            ],
-          })
-          const parsedRefl = JSON.parse(reflOut) as { report: { id: string } }
-          assert.ok(typeof parsedRefl.report.id === 'string' && parsedRefl.report.id.length > 0)
-
-          await invokeMcp('graph_link', {
-            fromKind: 'reflection',
-            fromId: parsedRefl.report.id,
-            toKind: 'skill',
-            toId: 'mcp-self-evolution-protocol',
-            relation: 'improves_skill',
-            note: 'Spostrzeżenie z dogfoodingu zasila protokół ewolucji skilli',
-          })
-
-          await invokeMcp('handover_save', {
-            sessionId: 'sess-self-dogfood-audit',
-            agent: 'mcp-aio-self-host',
-            title: 'Handover po wdrożeniu Training Sessions i Latency Monitor D3',
-            summary: 'Zaimplementowano i przetestowano TrainingSessionsView, D3 Latency Monitor oraz dogfooding MCP.',
-            done: ['TrainingSessionsView', 'D3 Latency Monitor', 'Self-dogfooding MCP tools'],
-            next: ['Continuous monitoring of skill-evolution-checkpoints'],
-          })
+          await checkSelfAuditTools(base, authHeaders)
         }
 
         // 11l-7. Dojo Replay (Timeline Fork & Simulation), Memory Fusion (Cross-Pollination D3), and Trace Prompt Auto-Optimizer
@@ -4773,7 +4808,6 @@ async function runTests(): Promise<void> {
             key: 'dojo-runner/benchmarks/token-budget-convergence',
             value: 'Benchmark Dojo: zbieżność budżetu tokenów po obniżeniu maxSteps do 5.',
             tags: ['benchmarks', 'token-budget'],
-            author: 'dojo-runner',
           })
 
           const mcpFuseOut = await invokeMcp('memory_cross_pollinate', {
@@ -5596,23 +5630,9 @@ async function runTests(): Promise<void> {
             }
             assert.equal(finalRunStatus, 'succeeded')
 
-            // Allow terminal event hub hook to persist final status & workstream update
-            await new Promise((r) => setTimeout(r, 150))
-
-            const schedListAfter = await fetch(
-              `${base}/api/dojo-scheduler/tasks?projectId=${encodeURIComponent(schedProjBody.project.id)}`,
-              { headers: authHeaders },
+            const persistedTask = await waitForScheduledRun(
+              base, authHeaders, schedProjBody.project.id, dueTaskBody.task.id, triggeredDue.runId,
             )
-            assert.equal(schedListAfter.status, 200)
-            const schedDataAfter = (await schedListAfter.json()) as {
-              tasks: Array<{
-                id: string
-                runCount: number
-                offlineRunCount: number
-                lastRunId: string | null
-              }>
-            }
-            const persistedTask = schedDataAfter.tasks.find((t) => t.id === dueTaskBody.task.id)!
             assert.equal(persistedTask.runCount, 1)
             assert.equal(persistedTask.offlineRunCount, 1)
             assert.equal(persistedTask.lastRunId, triggeredDue.runId)
@@ -14193,7 +14213,7 @@ async function runTests(): Promise<void> {
 
     process.stdout.write('ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
-    await rm(tempRoot, { recursive: true, force: true })
+    await rm(tempRoot, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
   }
 }
 
@@ -21738,8 +21758,6 @@ async function runStoreQuarantineSuite(tempRoot: string): Promise<void> {
     const first = await open(home)
     try {
       const saved = await first.call('handover_save', {
-        sessionId: 'q76b-session',
-        agent: 'q76b-tester',
         title: 'Quarantine handover',
         summary: 'A handover that is later damaged.',
       })

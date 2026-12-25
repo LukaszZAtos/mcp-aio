@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { readdirSync } from 'node:fs'
+import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -162,6 +163,51 @@ export function assertSafeBrowserUrl(raw: string, options?: { allowLoopback?: bo
   return normalized
 }
 
+/**
+ * Resolve the hostname and refuse names that answer with a loopback, private,
+ * link-local or metadata address. A public-looking name such as localtest.me
+ * (which resolves to ::1) must not reach Chromium just because its literal
+ * text passed assertSafeBrowserUrl.
+ */
+export async function assertSafeBrowserUrlResolved(
+  raw: string,
+  options?: {
+    allowLoopback?: boolean
+    resolveHost?: (host: string) => Promise<Array<{ address: string; family: number }>>
+  },
+): Promise<string> {
+  const normalized = assertSafeBrowserUrl(raw, options)
+  if (ssrfLocalTestActive()) return normalized
+  const parsed = new URL(normalized)
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').split('%')[0] ?? ''
+  if (!host || isIP(host)) return normalized
+  let addresses: Array<{ address: string; family: number }>
+  try {
+    addresses = options?.resolveHost
+      ? await options.resolveHost(host)
+      : (await lookup(host, { all: true, verbatim: true })).map((entry) => ({
+          address: entry.address,
+          family: entry.family,
+        }))
+  } catch {
+    throw new BrowserError(`Browser could not resolve host "${host}".`, 'Provide a public http:// or https:// URL.')
+  }
+  if (addresses.length === 0) {
+    throw new BrowserError(`Browser could not resolve host "${host}".`, 'Provide a public http:// or https:// URL.')
+  }
+  const allowLoopback = options?.allowLoopback ?? process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK === '1'
+  for (const entry of addresses) {
+    if (allowLoopback && isLoopbackIp(entry.address)) continue
+    if (isLoopbackIp(entry.address) || isPrivateOrReservedIp(entry.address)) {
+      throw new BrowserError(
+        `Browser access to host "${host}" resolving to loopback or a private, link-local or metadata address is blocked.`,
+        'Provide a public http:// or https:// URL.',
+      )
+    }
+  }
+  return normalized
+}
+
 async function probeBrowserCommand(command: string, timeoutMs: number): Promise<string | null> {
   const [bin, ...prefixArgs] = parseCommandLine(command)
   if (!bin) return null
@@ -227,7 +273,7 @@ export async function renderPage(
   if (!info.available || !info.command) {
     throw new BrowserError(info.error ?? 'Browser is not available.', info.hint)
   }
-  const safeUrl = assertSafeBrowserUrl(options.url)
+  const safeUrl = await assertSafeBrowserUrlResolved(options.url)
   const [bin, ...prefixArgs] = parseCommandLine(info.command)
   if (!bin) throw new BrowserError('Invalid browser command.')
 
@@ -263,7 +309,7 @@ export async function captureScreenshot(
   if (!info.available || !info.command) {
     throw new BrowserError(info.error ?? 'Browser is not available.', info.hint)
   }
-  const safeUrl = assertSafeBrowserUrl(options.url)
+  const safeUrl = await assertSafeBrowserUrlResolved(options.url)
   const [bin, ...prefixArgs] = parseCommandLine(info.command)
   if (!bin) throw new BrowserError('Invalid browser command.')
 
