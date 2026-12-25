@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { collectRepoSurface } from './lib/surface-corpus.mts'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
-const { report, pin } = await collectRepoSurface()
+const { report, pin } = await collectRepoSurface({ wireSchemas: true })
 const path = join(consoleRoot, 'surface-pin.json')
 await writeFile(path, `${JSON.stringify(pin, null, 2)}\n`, 'utf8')
 console.log(

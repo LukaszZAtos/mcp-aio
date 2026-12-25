@@ -118,6 +118,8 @@ export interface SurfaceCorpusTool {
   name: string
   description: string
   inputSchema: Record<string, unknown>
+  outputSchema?: Record<string, unknown>
+  annotations?: Record<string, unknown>
 }
 
 /**
@@ -155,6 +157,12 @@ async function collectWireFullTools(): Promise<SurfaceCorpusTool[]> {
               tool.inputSchema && typeof tool.inputSchema === 'object'
                 ? (tool.inputSchema as Record<string, unknown>)
                 : {},
+            ...(tool.outputSchema && typeof tool.outputSchema === 'object'
+              ? { outputSchema: tool.outputSchema as Record<string, unknown> }
+              : {}),
+            ...(tool.annotations && typeof tool.annotations === 'object'
+              ? { annotations: tool.annotations as Record<string, unknown> }
+              : {}),
           })
         }
         if (!listed.nextCursor) break
@@ -193,6 +201,8 @@ export async function collectRepoSurface(options?: { wireSchemas?: boolean }): P
         name: tool.name,
         description: tool.description,
         inputSchema: (tool.inputSchema ?? {}) as Record<string, unknown>,
+        ...(tool.outputSchema ? { outputSchema: tool.outputSchema as Record<string, unknown> } : {}),
+        ...(tool.annotations ? { annotations: tool.annotations as Record<string, unknown> } : {}),
       }))
     }
     const skills = repoStaticSkillTexts()

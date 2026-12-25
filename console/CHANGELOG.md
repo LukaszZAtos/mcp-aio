@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Pin the whole tool definition in the surface digest (25 December 2026)
+
+- `computeToolDescriptionsDigest()` (`console/agent-env-mcp-server/src/lib/surface-pin.ts`) hashed only tool names, titles and descriptions, so a changed `inputSchema`, `outputSchema` or a flipped `destructiveHint`/`readOnlyHint` annotation did not change the pin. The digest now covers the full tool definition (OWASP MCP Security Cheat Sheet section 2), `surface:pin` and `dependency-scan` read wire schemas, and `doctor` keeps the schema and annotation fields from `tools/list`. `console/surface-pin.json` was regenerated (`00ace3747d96…`, 397 tools, 7 skills). Regression in `console/tests/poisoning-scanner.test.ts` covers a flipped annotation and a changed input schema. Site security copy names full-definition pinning in all 6 languages; `src/build-id.ts` refreshed to `e2c0c4d82fd327a8`. Proof: `console/docs/proof/r498-surface-pin-full-definition.md`.
+
 ### Refresh site build id after copy changes (25 December 2026)
 
 - `src/build-id.ts` still held the identity from before the R495/R496 security copy updates in all 6 languages, so `console/tests/site-structured-data.test.ts` failed on the Operator console job: the page meta tag reported the old id while `computeSiteBuildId()` hashed the new sources. Regenerated with `node scripts/build-id.mjs --write` (now `e0a2b2e1a0634f1f`); `node scripts/build-id.mjs --check` passes.

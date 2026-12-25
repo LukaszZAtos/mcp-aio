@@ -180,6 +180,7 @@ export const lazyEs: LazyCopy = {
       'Los argumentos de las herramientas se comprueban con el esquema publicado completo: los campos no declarados se rechazan, las expresiones regulares inseguras se bloquean y las credenciales no siguen una redirección a otro servidor.',
       'Un guardián de bucles por token detiene llamadas idénticas repetidas y rachas de errores antes de gastar presupuesto o tiempo. El operador fija umbrales, reinicia un token bloqueado y ve su estado en la consola, y solo se guardan huellas de llamada con hash.',
       'Las notas de memoria de equipo siguen roles por prefijo: tres roles ven conjuntos distintos de notas, y un cambio en cola necesita un revisor de un rol permitido. Si la nota cambió desde que se escribió la propuesta, la aprobación devuelve un conflicto en vez de sobrescribir el valor más nuevo.',
+      'El pin de superficie cubre la definición completa de la herramienta: nombre, descripción, esquema de entrada, esquema de salida y anotaciones. Un esquema de parámetro cambiado o una pista destructiva invertida cambia el resumen que comprueba un cliente.'
     ],
     approvals: {
       title: 'Denegaciones legibles y aprobación fuera de banda',

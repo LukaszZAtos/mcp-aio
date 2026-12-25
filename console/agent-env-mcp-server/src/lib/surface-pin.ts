@@ -4,17 +4,23 @@ import { readFile } from 'node:fs/promises'
 import { canonicalJson } from './canonical.js'
 
 /**
- * R219 (G3 part 1): pin the published tool descriptions and skill texts.
+ * R219 (G3 part 1): pin the published tool definitions and skill texts.
  *
- * The digest is a SHA-256 over the canonical list of names and descriptions.
- * It is stored in `console/surface-pin.json`, so a release manifest (R211) can
- * include the file and its digest. A client or bridge that sees a different
- * digest gets a warning; nothing is blocked and no signature is enforced.
+ * The digest is a SHA-256 over the canonical list of tool definitions: name,
+ * title, description, input schema, output schema and annotations. Pinning the
+ * whole definition (OWASP MCP Security Cheat Sheet, section 2) means a flipped
+ * `destructiveHint` or a changed parameter schema also changes the digest. It is
+ * stored in `console/surface-pin.json`, so a release manifest (R211) can include
+ * the file and its digest. A client or bridge that sees a different digest gets
+ * a warning; nothing is blocked and no signature is enforced.
  */
 export interface ToolDescriptionEntry {
   name: string
   title?: string
   description?: string
+  inputSchema?: unknown
+  outputSchema?: unknown
+  annotations?: Record<string, unknown> | null
 }
 
 export interface SkillDescriptionEntry {
@@ -49,6 +55,9 @@ export function computeToolDescriptionsDigest(entries: ToolDescriptionEntry[]): 
       name: entry.name,
       title: entry.title ?? '',
       description: entry.description ?? '',
+      inputSchema: entry.inputSchema ?? null,
+      outputSchema: entry.outputSchema ?? null,
+      annotations: entry.annotations ?? {},
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
   return sha256Hex(canonicalJson(canonical))
