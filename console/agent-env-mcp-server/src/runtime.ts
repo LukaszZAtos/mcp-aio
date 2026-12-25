@@ -1858,7 +1858,9 @@ function installPolicyGuardAndFilter(
               const required = annotatedJsonSchema(schema, 'input').required
               requiredInputs = Array.isArray(required) ? required.filter((key): key is string => typeof key === 'string') : []
             }
-            return invalidArguments(name, [issue], {
+            // A misspelled name also leaves its field missing: name both in the message.
+            const known = schema.safeParse(rawInput)
+            return invalidArguments(name, [issue, ...(known.success ? [] : known.error.issues)], {
               missingRequired: requiredInputs.some((key) => !Object.prototype.hasOwnProperty.call(rawInput, key)),
               store: stores.usageLearning,
               schema,

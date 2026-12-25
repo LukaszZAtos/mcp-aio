@@ -1206,6 +1206,7 @@ async function testServerWiring(): Promise<void> {
     const wrongField = await call('full', 'memory_set', { ky: 'x', value: 'y' })
     assert.equal(wrongField.isError, true)
     assert.match(String(wrongField.json.hint), /Try: key: string\./)
+    assert.match(String(wrongField.json.message), /ky: Unrecognized key.*key: /, 'a misspelled name reports the unknown field and the missing one')
     const searchWrongType = await call('gateway', 'tool_search', { query: 'memory note', limit: 'many' })
     assert.equal(searchWrongType.isError, true)
     assert.match(String(searchWrongType.json.hint), /Try: limit: number\./)
