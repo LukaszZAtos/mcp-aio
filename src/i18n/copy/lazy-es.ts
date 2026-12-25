@@ -178,6 +178,7 @@ export const lazyEs: LazyCopy = {
       'Los inicios de sesión se bloquean tras fallos repetidos y responden 429 con Retry-After.',
       'El paquete de auditoría demuestra lo que pasó después de los hechos: resumen de contenido, raíz de eventos y una firma Ed25519 sobre ambos.',
       'Los argumentos de las herramientas se comprueban con el esquema publicado completo: los campos no declarados se rechazan, las expresiones regulares inseguras se bloquean y las credenciales no siguen una redirección a otro servidor.',
+      'Un guardián de bucles por token detiene llamadas idénticas repetidas y rachas de errores antes de gastar presupuesto o tiempo. El operador fija umbrales, reinicia un token bloqueado y ve su estado en la consola, y solo se guardan huellas de llamada con hash.',
     ],
     approvals: {
       title: 'Denegaciones legibles y aprobación fuera de banda',

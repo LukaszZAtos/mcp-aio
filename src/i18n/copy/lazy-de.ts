@@ -173,6 +173,7 @@ export const lazyDe: LazyCopy = {
       'Anmeldungen sperren nach wiederholten Fehlern und antworten mit 429 und Retry-After.',
       'Das Audit-Bundle beweist im Nachhinein, was geschah: Inhaltsdigest, Event-Wurzel und eine Ed25519-Signatur über beides.',
       'Tool-Argumente werden gegen das vollständige veröffentlichte Schema geprüft: nicht deklarierte Felder werden abgelehnt, unsichere reguläre Ausdrücke blockiert und Zugangsdaten folgen keiner Weiterleitung zu einem anderen Host.',
+      'Ein Loop-Wächter pro Token stoppt wiederholte identische Aufrufe und Fehlerserien, bevor sie Budget oder Zeit verbrauchen. Betreiber setzen Schwellenwerte, setzen ein ausgelöstes Token zurück und sehen seinen Zustand in der Konsole; gespeichert werden nur gehashte Aufruf-Fingerabdrücke.',
     ],
     approvals: {
       title: 'Lesbare Ablehnungen und Freigabe außerhalb des Bandes',

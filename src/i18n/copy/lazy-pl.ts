@@ -181,6 +181,7 @@ export const lazyPl: LazyCopy = {
       'Logowania blokują się po powtarzanych niepowodzeniach i odpowiadają 429 z Retry-After.',
       'Pakiet audytu dowodzi, co się stało po fakcie: skrót treści, korzeń zdarzeń i podpis Ed25519 nad oboma.',
       'Argumenty narzędzi są sprawdzane z pełnym opublikowanym schematem: nieznane pola są odrzucane, niebezpieczne wyrażenia regularne blokowane, a poświadczenia nie idą za przekierowaniem na inny host.',
+      'Strażnik pętli na token zatrzymuje powtarzane identyczne wywołania i serie błędów, zanim spalą budżet lub czas. Operator ustawia progi, resetuje zablokowany token i widzi jego stan w konsoli, a przechowywane są tylko zahaszowane odciski wywołań.',
     ],
     approvals: {
       title: 'Czytelne odmowy i zatwierdzanie poza pasmem',

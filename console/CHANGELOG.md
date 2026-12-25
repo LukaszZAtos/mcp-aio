@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Address loop guard entries by their redacted tokenRef (25 December 2026)
+
+- Operator routes and `TokenLoopGuardPanel` sent the redacted `tokenRef` from `GET /api/operator/loop-guard` (`tok_<8 hex>`) back as `:tokenId`, and `TokenLoopGuard` hashed that ref again. Toggling, resetting, configuring or evaluating an entry from the console therefore wrote to a second, invisible bucket and left the live per-token guard state untouched. `resolveTokenLoopRef()` (`console/agent-env-mcp-server/src/lib/token-loop-guard.ts`) now accepts either a raw token id (hashed as before) or an already-redacted ref (used as-is), and every guard method resolves through it. Regression in `console/tests/token-loop-guard.test.ts` covers `getStatus`, `resetToken` and `setPolicy` by ref against the raw-id bucket. Site security section now names the per-token loop guard in all 6 languages. Proof: `console/docs/proof/r495-loop-guard-token-ref.md`.
+
 ### Fix false drift after installing signed skills with empty or multi-line descriptions (25 December 2026)
 
 - `computeSkillBundleDigest` and `verifyAndInstallSignedSkill` (`console/agent-env-mcp-server/src/lib/skill-provenance.ts`) now normalize `name`, `description` and `sourceUrl` with `normalizeInlineField` (whitespace collapsed, trimmed), matching how `SkillStore.save` persists them. Previously a freshly installed signed skill with `description: null` or a multi-line description was immediately reported as `drifted` by `checkInstalledDrift` because the saved fallback/collapsed description hashed differently from the signed digest input. Regression cases added to `console/tests/skill-provenance.test.ts`. Proof: `console/docs/proof/r494-signed-skill-description-drift.md`.
