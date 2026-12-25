@@ -5,20 +5,29 @@ name: Site version
 # <meta name="mcp-aio-build">. Production is published with Freebuff Sites (see
 # console/docs/site-deploy.md). On a push to main the `deploy` job builds the
 # root site, stages the bundle and calls scripts/deploy-site.mjs; that job
-# currently stops before deploying because GitHub Actions has no Freebuff Sites
-# credential (GITHUB_TOKEN is scoped to this GitHub repository). When the
-# credential exists, the job waits for the live build id to equal the source
-# build id and fails if it does not.
+# cannot deploy because GitHub Actions has no Freebuff Sites credential
+# (GITHUB_TOKEN is scoped to this GitHub repository, R337). R338 detects the
+# credential (`secrets.FREEBUFF_SITES_TOKEN`) and skips the deploy step when it
+# is absent, reporting the missing permission as a notice and in the job
+# summary instead of failing every push to main. When the credential exists,
+# the job deploys, waits for the live build id to equal the source build id and
+# fails if it does not.
 #
 # `Page against the repository` waits for that deploy job of the same commit
 # (`needs: deploy`) and then checks two things:
 #   1. the page numbers against the repository: a warning only, because a page
 #      one release behind is not a broken build; `bun run check:facts` stays the
 #      blocking check for those numbers;
-#   2. the live page build identity against main: a clear failure. It makes one
+#   2. the live page build identity against main: a clear failure AFTER a deploy
+#      (`needs.deploy.outputs.deploy_outcome == 'success'`). It makes one
 #      request to the live page, computes the expected id from this checkout,
 #      prints both values with the live entry asset and the head commit, and
-#      fails on a missing or different id. No browser, no build.
+#      fails on a missing or different id. No browser, no build. When this run
+#      could not deploy (scheduled run, or the deploy step stopped on the
+#      missing Freebuff Sites credential, R337/R338) the same facts are printed
+#      with `--allow-stale`: production is published manually
+#      (console/docs/site-deploy.md), so a stale id there is expected and must
+#      not turn main red for a state no workflow can fix.
 
 on:
   push:
@@ -40,6 +49,11 @@ jobs:
     name: Deploy production site
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    outputs:
+      # R338: the drift check below must know whether THIS run could deploy at
+      # all. Without a Freebuff Sites credential the deploy step stops (R337),
+      # so a stale production build is the expected state, not a red run.
+      deploy_outcome: ${{ steps.deploy.outcome }}
     defaults:
       run:
         working-directory: .
@@ -74,10 +88,39 @@ jobs:
           }
           JSON
           echo "staged $(find "$SITE_DEPLOY_DIR/upload/client" -type f | wc -l) assets in $SITE_DEPLOY_DIR"
+      # R338: this job cannot deploy without a Freebuff Sites credential and the
+      # repository has none (R337), so an unconditional deploy step made every
+      # push to main red for a state no workflow can fix. The credential is
+      # detected instead; without it the deploy step does not run and the job
+      # reports the missing permission as a notice and in the job summary, so
+      # the run stays green while the fact stays visible. When the credential
+      # exists the deploy step runs and the strict checks apply.
+      - name: Detect the Freebuff Sites credential
+        id: credential
+        env:
+          FREEBUFF_SITES_TOKEN: ${{ secrets.FREEBUFF_SITES_TOKEN }}
+        run: |
+          set -euo pipefail
+          {
+            echo '### Production site deploy'
+            echo ''
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${FREEBUFF_SITES_TOKEN:-}" ]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+            echo 'FREEBUFF_SITES_TOKEN is configured; this run can deploy production.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo 'No Freebuff Sites credential (R337): the deploy step is skipped, production is published by hand.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Missing permission: Freebuff Sites production deploy for site 3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63 (environment production).' >> "$GITHUB_STEP_SUMMARY"
+            echo 'See console/docs/site-deploy.md.' >> "$GITHUB_STEP_SUMMARY"
+            echo '::notice title=Production site is deployed by hand::No Freebuff Sites credential; the deploy step is skipped and the parent workflow reports live build drift as stale instead of failing. See console/docs/site-deploy.md.'
+          fi
       - name: Deploy with Freebuff Sites
         id: deploy
+        if: steps.credential.outputs.available == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          FREEBUFF_SITES_TOKEN: ${{ secrets.FREEBUFF_SITES_TOKEN }}
           SITE_DEPLOY_MANIFEST: ${{ runner.temp }}/site-deploy/manifest.json
         run: node scripts/deploy-site.mjs
       - name: Wait until the live build id matches this commit
@@ -109,8 +152,20 @@ jobs:
           MCP_AIO_DIR: .
         run: bun run check:repo
       # One fetch of the live page and the head of main from this checkout. A
-      # stale production build fails here instead of passing silently.
-      - name: Live site build matches main (blocking)
+      # stale production build never passes silently: after a deploy it fails
+      # the run (strict), and when this run could not deploy (scheduled run, or
+      # the deploy step stopped for the missing Freebuff Sites credential, R337)
+      # it prints the same facts with `--allow-stale` instead of turning main
+      # red for a state no workflow can fix.
+      - name: Live site build matches main
         env:
           SITE_URL: https://mcp-aio.freebuff.site/
-        run: node scripts/check-site-build.mjs
+          DEPLOY_OUTCOME: ${{ needs.deploy.outputs.deploy_outcome }}
+        run: |
+          set -euo pipefail
+          echo "deploy outcome of this run: ${DEPLOY_OUTCOME:-<none>}"
+          if [ "${DEPLOY_OUTCOME:-}" = "success" ]; then
+            node scripts/check-site-build.mjs
+          else
+            node scripts/check-site-build.mjs --allow-stale
+          fi

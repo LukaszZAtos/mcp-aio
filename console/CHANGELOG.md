@@ -11,6 +11,11 @@ Notable changes to the operator console in `console/`. The format follows
 - Add opt-in `includeInstructions` support across `evaluateRepoSkillCandidates()`, `previewCheckoutSkills()`, `previewRepoSkills()`, and `POST /api/skills/repo-preview/fetch` (default `false` so existing preview payloads stay compact), and wire `SkillRepoImportPanel.tsx` to request and auto-fill candidate instructions for 1-click `dryRun`/install/update.
 - Extended `console/tests/host-setup-generator.test.ts` and `console/tests/skill-repo-preview.test.ts`.
 
+### Report a stale production site instead of failing every push to main (25 December 2026)
+
+- `Site version` was red on every run of `main`: `Deploy production site` cannot deploy without a Freebuff Sites credential (R337) and production is published by hand, while `Page against the repository` compared the live build id with the id of the new commit and failed, including on the daily schedule run that has no deploy job at all (runs `51787709099`, `51781351063`, `51781159404`, `51780869016`, `51780597243`, `51780147399`, `51779806400`, `51589708521`). Live page served `f0bd623f4bb703f2` while `main` at `b89c1774` computes `ad0b233b74aff2e5`.
+- `scripts/check-site-build.mjs` gained `--allow-stale`: a reachable live page whose build id differs or that has no `mcp-aio-build` meta tag is reported as `STALE` with exit 0, while an unreachable page, transport error or HTTP error still exits 1. `.github/workflows/site-version.yml` now detects `secrets.FREEBUFF_SITES_TOKEN`, skips the deploy step and reports the missing permission as a job summary plus run notice when it is absent, and runs the strict comparison only when the deploy step of the same run succeeded. Proof: `console/docs/proof/site-version-stale-vs-broken.md`; procedure: `console/docs/site-deploy.md`.
+
 ### Add Token Loop Guard & Host Zero-Config Setup Doctor panels to operator console (25 December 2026)
 
 - Add lazy-loaded `TokenLoopGuardPanel` (`console/src/components/TokenLoopGuardPanel.tsx`) mounted in `console/src/views/AccessSecretsView.tsx` for inspecting tracked/tripped tokens (`GET /api/operator/loop-guard`), configuring per-token loop thresholds (`PUT /api/operator/loop-guard/:tokenId`), toggling enforcement, and resetting cooldowns (`POST /api/operator/loop-guard/:tokenId/reset`).
