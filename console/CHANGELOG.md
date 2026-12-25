@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add Token Loop Guard & Host Zero-Config Setup Doctor panels to operator console (25 December 2026)
+
+- Add lazy-loaded `TokenLoopGuardPanel` (`console/src/components/TokenLoopGuardPanel.tsx`) mounted in `console/src/views/AccessSecretsView.tsx` for inspecting tracked/tripped tokens (`GET /api/operator/loop-guard`), configuring per-token loop thresholds (`PUT /api/operator/loop-guard/:tokenId`), toggling enforcement, and resetting cooldowns (`POST /api/operator/loop-guard/:tokenId/reset`).
+- Add lazy-loaded `HostSetupDoctorPanel` (`console/src/components/HostSetupDoctorPanel.tsx`) mounted in `console/src/views/AgentSetupAssistantView.tsx` generating zero-secret `${MCP_AIO_TOKEN}` snippets for all 20 hosts (`GET /api/operator/host-setup`) and validating pasted configs offline (`POST /api/operator/host-setup/verify`).
+- Added complete `wave17.loop.*` and `wave17.host.*` translations across all 6 console languages (`pl`, `en`, `de`, `es`, `fr`, `uk`).
+
 ### Add Skill Repository Preview & Installer panel to operator console (25 December 2026)
 
 - Add lazy-loaded `SkillRepoImportPanel` (`console/src/components/SkillRepoImportPanel.tsx`) mounted in `console/src/views/SkillsEvalsView.tsx` covering installed Git skill source inventory (`GET /api/skills/installed-sources`), vault-only auth checks (`POST /api/skills/private-repo/check` — secret dropdown from `/api/access`, zero raw token inputs), live repo preview (`POST /api/skills/repo-preview/fetch`), expandable diff hunks, suspicious-instruction warning display, and approval-gated `dryRun` / install / update (`POST /api/skills/repo-apply`).
