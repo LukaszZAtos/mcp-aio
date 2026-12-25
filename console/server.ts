@@ -93,6 +93,13 @@ import {
   verifySkillManifest,
 } from './agent-env-mcp-server/src/lib/skill-provenance.js'
 import {
+  filterVisibleMemoryRecords,
+  isValidTeamMemoryRole,
+  TeamMemoryGovernanceStore,
+  type TeamMemoryProposalStatus,
+  type TeamMemoryRole,
+} from './agent-env-mcp-server/src/lib/team-memory-policy.js'
+import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
 } from './agent-env-mcp-server/src/lib/private-repo-auth.js'
@@ -8169,6 +8176,128 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
+  })
+
+  // --- Team Memory Governance (E3) ---
+  const teamMemoryGovernanceStore = new TeamMemoryGovernanceStore(stores.config.home)
+
+  app.get('/api/memory/governance', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : ''
+    const validStatus: TeamMemoryProposalStatus | undefined =
+      rawStatus === 'pending' || rawStatus === 'approved' || rawStatus === 'rejected' || rawStatus === 'auto_approved'
+        ? rawStatus
+        : undefined
+    const snap = await teamMemoryGovernanceStore.snapshot(validStatus)
+    sendRedactedJson(res, 200, { ok: true, ...snap })
+  })
+
+  app.put('/api/memory/governance/rules', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const roleEnum = z.enum(['viewer', 'contributor', 'maintainer', 'admin'])
+    const schema = z.object({
+      rules: z
+        .array(
+          z.object({
+            prefix: z.string().min(1).max(120),
+            visibility: z.enum(['public', 'team', 'restricted']),
+            readableRoles: z.array(roleEnum).min(1),
+            writableRoles: z.array(roleEnum),
+            requireReviewForRoles: z.array(roleEnum),
+            reviewerRoles: z.array(roleEnum).min(1),
+            allowSelfApproval: z.boolean().default(false),
+          }),
+        )
+        .min(1)
+        .max(50),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-memory-governance-rules' })
+      return
+    }
+    const rules = await teamMemoryGovernanceStore.setRules(parsed.data.rules)
+    sendRedactedJson(res, 200, { ok: true, rules })
+  })
+
+  app.get('/api/memory/governance/visible', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const isAdmin = caller?.scopes?.includes('admin') ?? false
+    const canWrite = caller?.scopes?.includes('memory:write') ?? false
+    const requestedRole = typeof req.query.role === 'string' ? req.query.role.trim() : ''
+    const effectiveRole: TeamMemoryRole =
+      isAdmin && isValidTeamMemoryRole(requestedRole)
+        ? requestedRole
+        : isAdmin
+          ? 'admin'
+          : canWrite
+            ? 'contributor'
+            : 'viewer'
+    const [rules, records] = await Promise.all([
+      teamMemoryGovernanceStore.getRules(),
+      stores.memory.list(),
+    ])
+    const items = filterVisibleMemoryRecords(records, effectiveRole, rules)
+    sendRedactedJson(res, 200, { ok: true, role: effectiveRole, total: items.length, items })
+  })
+
+  app.post('/api/memory/governance/proposals', requireScope('memory:write'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      key: z.string().min(1).max(200),
+      value: z.string().min(1).max(100_000),
+      tags: z.array(z.string().min(1).max(40)).max(20).optional(),
+      reason: z.string().max(1000).optional(),
+      authorRole: z.enum(['viewer', 'contributor', 'maintainer', 'admin']).optional(),
+      applyIfDirect: z.boolean().optional().default(true),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-memory-proposal-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const isAdmin = caller?.scopes?.includes('admin') ?? false
+    const authorRole: TeamMemoryRole = isAdmin
+      ? (parsed.data.authorRole ?? 'admin')
+      : parsed.data.authorRole === 'viewer'
+        ? 'viewer'
+        : 'contributor'
+    const result = await teamMemoryGovernanceStore.proposeChange({
+      key: parsed.data.key,
+      value: parsed.data.value,
+      tags: parsed.data.tags,
+      author: caller?.label ?? 'agent',
+      authorRole,
+      reason: parsed.data.reason,
+      memoryStore: stores.memory,
+      applyIfDirect: parsed.data.applyIfDirect,
+    })
+    sendRedactedJson(res, result.statusCode, result)
+  })
+
+  app.post('/api/memory/governance/proposals/:id/review', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      decision: z.enum(['approve', 'reject']),
+      comment: z.string().max(1000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-memory-review-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await teamMemoryGovernanceStore.reviewProposal({
+      proposalId: req.params.id!,
+      reviewer: caller?.label ?? 'operator',
+      reviewerRole: 'admin',
+      decision: parsed.data.decision,
+      comment: parsed.data.comment,
+      memoryStore: stores.memory,
+    })
+    sendRedactedJson(res, result.statusCode, result)
   })
 
   // --- Memory CRUD ---
