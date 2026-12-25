@@ -380,6 +380,26 @@ async function runCollabBudgetGuardSuite(
   )
 }
 
+async function waitForScheduledRun(
+  base: string, headers: Record<string, string>, projectId: string, taskId: string, runId: string,
+) {
+  type Task = { id: string; runCount: number; offlineRunCount: number; lastRunId: string | null; lastStatus: string }
+  const url = `${base}/api/dojo-scheduler/tasks?projectId=${encodeURIComponent(projectId)}`
+  // Run completion and scheduler persistence are separate events. The next
+  // project trigger skips tasks that still have a running claim.
+  const deadline = Date.now() + 5000
+  for (;;) {
+    const response = await fetch(url, { headers })
+    assert.equal(response.status, 200)
+    const data = (await response.json()) as { tasks: Task[] }
+    const task = data.tasks.find((row) => row.id === taskId)
+    assert.ok(task)
+    if (task.lastRunId === runId && task.lastStatus === 'succeeded') return task
+    assert.ok(Date.now() < deadline, `Scheduled run did not finalize: ${task.lastStatus}`)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+}
+
 async function checkSelfAuditTools(base: string, authHeaders: Record<string, string>): Promise<void> {
   const invokeMcp = async (tool: string, args: Record<string, unknown>) => {
     const r = await fetch(`${base}/api/tools/invoke`, {
@@ -5610,23 +5630,9 @@ async function runTests(): Promise<void> {
             }
             assert.equal(finalRunStatus, 'succeeded')
 
-            // Allow terminal event hub hook to persist final status & workstream update
-            await new Promise((r) => setTimeout(r, 150))
-
-            const schedListAfter = await fetch(
-              `${base}/api/dojo-scheduler/tasks?projectId=${encodeURIComponent(schedProjBody.project.id)}`,
-              { headers: authHeaders },
+            const persistedTask = await waitForScheduledRun(
+              base, authHeaders, schedProjBody.project.id, dueTaskBody.task.id, triggeredDue.runId,
             )
-            assert.equal(schedListAfter.status, 200)
-            const schedDataAfter = (await schedListAfter.json()) as {
-              tasks: Array<{
-                id: string
-                runCount: number
-                offlineRunCount: number
-                lastRunId: string | null
-              }>
-            }
-            const persistedTask = schedDataAfter.tasks.find((t) => t.id === dueTaskBody.task.id)!
             assert.equal(persistedTask.runCount, 1)
             assert.equal(persistedTask.offlineRunCount, 1)
             assert.equal(persistedTask.lastRunId, triggeredDue.runId)
