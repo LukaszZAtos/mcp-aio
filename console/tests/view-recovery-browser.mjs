@@ -9,6 +9,23 @@ try {
   page.setDefaultTimeout(10000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  // A wait whose sibling step throws is never awaited, and a closed page then
+  // rejects it after the test body is gone: Node turns that into an uncaught
+  // exception and the run reports `page.waitForResponse: Target page, context
+  // or browser has been closed` instead of the real failure. Every wait that is
+  // raced against another step is registered here, and each block settles the
+  // leftovers in a `finally` before the browser closes.
+  const pendingWaits = new Set()
+  function tracked(wait) {
+    const guarded = wait.then(() => {}, () => {})
+    pendingWaits.add(guarded)
+    guarded.then(() => pendingWaits.delete(guarded))
+    return wait
+  }
+  async function settleWaits() {
+    await Promise.allSettled([...pendingWaits])
+    pendingWaits.clear()
+  }
   const responses = {
     '/api/auth/status': { configured: true, envTokenConfigured: true },
     '/api/auth/login': { sessionToken: 'test', role: 'admin', label: 'Test', scopes: [] },
@@ -225,14 +242,16 @@ try {
   const slotB = page.locator('#dojo-compare-run-b')
   let delivered
   try {
-    await Promise.all([page.waitForRequest(firstUrl), slotA.selectOption(b)])
-    const [latest] = await Promise.all([page.waitForResponse(secondUrl), slotB.selectOption(a)])
+    await Promise.all([tracked(page.waitForRequest(firstUrl)), slotA.selectOption(b)])
+    const [latest] = await Promise.all([tracked(page.waitForResponse(secondUrl)), slotB.selectOption(a)])
     assert.equal(await latest.finished(), null)
     await page.waitForFunction(id => document.querySelector('#dojo-compare-run-b')?.value === id, a)
-    delivered = page.waitForResponse(firstUrl)
+    delivered = tracked(page.waitForResponse(firstUrl))
   } finally {
     delayed.resolve()
+    await settleWaits()
   }
+  assert.ok(delivered, 'the delayed first comparison response was never awaited')
   assert.equal(await (await delivered).finished(), null)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   assert.deepEqual(selections, [firstUrl, secondUrl])
@@ -288,13 +307,17 @@ try {
     if (++catalogs === 1) return route.fulfill({ status: 502, body: 'Bad Gateway' })
     return route.fallback()
   })
-  for (const lang of ['pl', 'en']) {
-    const status = page.waitForRequest('https://console.test/api/auth/status')
-    await page.goto('https://console.test/?view=inference')
-    await page.locator('#auth-credential').waitFor()
-    assert.equal(await page.locator('html').getAttribute('lang'), lang)
-    assert.equal((await status).headers()['accept-language'], lang)
-    assert.equal(await page.evaluate(() => localStorage.getItem('console.lang')), 'en')
+  try {
+    for (const lang of ['pl', 'en']) {
+      const status = tracked(page.waitForRequest('https://console.test/api/auth/status'))
+      await page.goto('https://console.test/?view=inference')
+      await page.locator('#auth-credential').waitFor()
+      assert.equal(await page.locator('html').getAttribute('lang'), lang)
+      assert.equal((await status).headers()['accept-language'], lang)
+      assert.equal(await page.evaluate(() => localStorage.getItem('console.lang')), 'en')
+    }
+  } finally {
+    await settleWaits()
   }
   assert.equal(catalogs, 2)
   assert.deepEqual(errors, [])

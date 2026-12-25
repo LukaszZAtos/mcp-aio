@@ -11,6 +11,10 @@ Notable changes to the operator console in `console/`. The format follows
 - Mount `/api/skills/provenance`, `/api/skills/provenance/keys`, `/api/skills/provenance/keys/:keyId`, `/api/skills/provenance/verify`, and `/api/skills/provenance/install` (422 on unsigned/tampered, `dryRun` default `true`) before `/api/skills/:slug` in `console/server.ts`.
 - Register `skill-provenance.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/skill-provenance.test.ts`.
 
+### Stop an orphaned browser wait from masking the real width failure (25 December 2026)
+
+- `Console widths` could fail with `page.waitForResponse: Target page, context or browser has been closed` instead of the defect that caused it: in `console/tests/view-recovery-browser.mjs` a `page.waitForResponse` raced against another step stayed pending when that step threw, and `browser.close()` rejected it as an uncaught exception (job `160088685820`, run `51783661099`). Waits that are raced against another step now go through `tracked()` and each block settles its leftovers with `await settleWaits()` in a `finally`; the Dojo comparison block also asserts that the delayed response was awaited instead of calling `.finished()` on `undefined`. No assertion was removed or relaxed. Proof: `console/docs/proof/view-recovery-wait-settlement.md`.
+
 ### Preserve `${MCP_AIO_TOKEN}` in `/api/operator/host-setup` and enable 1-click Git skill install (25 December 2026)
 
 - Fix a live E2E bug where `sendRedactedJson` corrupted the literal `Bearer ${MCP_AIO_TOKEN}` placeholder in `GET /api/operator/host-setup` responses into `[REDACTED]}`; the route now runs a real-secret regex guard and returns the safe snippet verbatim via `res.status(200).json({ ok: true, setup })`.
