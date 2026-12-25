@@ -6431,6 +6431,7 @@ export async function createMcpAioApp(
       path: z.string().max(300).optional(),
       secretName: z.string().min(1).max(80).nullable().optional(),
       authScheme: z.enum(['bearer', 'private-token', 'basic-x-access-token']).optional().default('bearer'),
+      includeInstructions: z.boolean().optional().default(false),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
@@ -17663,7 +17664,13 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 404, { ok: false, error: 'unknown-host' })
       return
     }
-    sendRedactedJson(res, 200, { ok: true, setup })
+    const serializedSetup = JSON.stringify(setup)
+    if (/(?:aenv_|ghp_|github_pat_|sk-|AIza)[A-Za-z0-9_-]{8,}/.test(serializedSetup)) {
+      sendRedactedJson(res, 500, { ok: false, error: 'unexpected-secret-in-host-setup' })
+      return
+    }
+    // Preserve literal ${MCP_AIO_TOKEN} placeholders without Bearer-header redaction.
+    res.status(200).json({ ok: true, setup })
   })
 
   app.post('/api/operator/host-setup/verify', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {

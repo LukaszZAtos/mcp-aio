@@ -34,6 +34,7 @@ interface RepoSkillCandidatePreview {
   slug: string
   path: string
   description: string
+  instructions?: string
   revision: string | null
   sourceUrl: string | null
   status: 'new' | 'update_available' | 'up_to_date'
@@ -144,9 +145,17 @@ export default function SkillRepoImportPanel({ refreshSignal, onInstalled }: Ski
             ...(targetRef.trim() ? { ref: targetRef.trim() } : {}),
             ...(targetPath.trim() ? { path: targetPath.trim() } : {}),
             ...(secretName.trim() ? { secretName: secretName.trim(), authScheme } : {}),
+            includeInstructions: true,
           },
         })
         setReport(res)
+        const nextInstructions: Record<string, string> = {}
+        for (const cand of res.candidates ?? []) {
+          if (typeof cand.instructions === 'string' && cand.instructions.trim()) {
+            nextInstructions[cand.slug] = cand.instructions
+          }
+        }
+        setInstructionsMap(nextInstructions)
         setApproveMap({})
         setAckMap({})
       } catch (err) {

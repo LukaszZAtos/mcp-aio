@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Preserve `${MCP_AIO_TOKEN}` in `/api/operator/host-setup` and enable 1-click Git skill install (25 December 2026)
+
+- Fix a live E2E bug where `sendRedactedJson` corrupted the literal `Bearer ${MCP_AIO_TOKEN}` placeholder in `GET /api/operator/host-setup` responses into `[REDACTED]}`; the route now runs a real-secret regex guard and returns the safe snippet verbatim via `res.status(200).json({ ok: true, setup })`.
+- Add opt-in `includeInstructions` support across `evaluateRepoSkillCandidates()`, `previewCheckoutSkills()`, `previewRepoSkills()`, and `POST /api/skills/repo-preview/fetch` (default `false` so existing preview payloads stay compact), and wire `SkillRepoImportPanel.tsx` to request and auto-fill candidate instructions for 1-click `dryRun`/install/update.
+- Extended `console/tests/host-setup-generator.test.ts` and `console/tests/skill-repo-preview.test.ts`.
+
 ### Add Token Loop Guard & Host Zero-Config Setup Doctor panels to operator console (25 December 2026)
 
 - Add lazy-loaded `TokenLoopGuardPanel` (`console/src/components/TokenLoopGuardPanel.tsx`) mounted in `console/src/views/AccessSecretsView.tsx` for inspecting tracked/tripped tokens (`GET /api/operator/loop-guard`), configuring per-token loop thresholds (`PUT /api/operator/loop-guard/:tokenId`), toggling enforcement, and resetting cooldowns (`POST /api/operator/loop-guard/:tokenId/reset`).

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { HOST_MATRIX } from '../agent-env-mcp-server/src/lib/host-matrix.js'
 import {
@@ -93,4 +95,20 @@ const staleVscode = validateHostClientConfig({
 assert.equal(staleVscode.ok, true)
 assert.ok(staleVscode.findings.some((f) => f.code === 'stale_vscode_config_path'))
 
-console.log(`PASS host-setup-generator tests (${hosts.length} hosts, zero-secret snippets, secret/http/path/cursor/vscode validation)`)
+// 4. All 20 host snippets never contain real-secret prefixes, and server route preserves ${MCP_AIO_TOKEN}.
+const REAL_SECRET_RE = /(?:aenv_|ghp_|github_pat_|sk-|AIza)[A-Za-z0-9_-]{8,}/
+for (const h of hosts) {
+  const snippet = generateHostSetupSnippet({ host: h.host, baseUrl: 'https://mcp.zielu.uk' })
+  assert.ok(snippet, `snippet must exist for host ${h.host}`)
+  assert.equal(REAL_SECRET_RE.test(JSON.stringify(snippet)), false, `host ${h.host} must never embed real secret patterns`)
+}
+assert.ok(claude.snippet.includes('Bearer ${MCP_AIO_TOKEN}'))
+const serverSrc = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
+assert.equal(
+  serverSrc.includes('sendRedactedJson(res, 200, { ok: true, setup })'),
+  false,
+  '/api/operator/host-setup must not redact literal ${MCP_AIO_TOKEN} placeholders',
+)
+assert.ok(serverSrc.includes('res.status(200).json({ ok: true, setup })'))
+
+console.log(`PASS host-setup-generator tests (${hosts.length} hosts, zero-secret snippets, placeholder preservation, secret/http/path/cursor/vscode validation)`)

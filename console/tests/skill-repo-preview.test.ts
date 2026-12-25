@@ -242,6 +242,36 @@ try {
     const risky = repoReport.candidates.find((c) => c.slug === 'risky-git-skill')
     assert.ok(risky && risky.requiresWarningAck)
     assert.ok(risky.scan.warnings.some((w) => w.code === 'remote_pipe_exec'))
+    assert.equal(
+      repoReport.candidates.every((c) => c.instructions === undefined),
+      true,
+      'default preview must omit raw instructions',
+    )
+
+    // Opt-in includeInstructions enables 1-click apply directly from preview output.
+    const withInstr = await previewCheckoutSkills(checkout, {
+      repoLabel: 'https://github.com/example/skills',
+      skills,
+      includeInstructions: true,
+    })
+    const brandNew = withInstr.candidates.find((c) => c.slug === 'brand-new-git-skill')
+    assert.ok(brandNew && typeof brandNew.instructions === 'string' && brandNew.instructions.includes('Follow steps.'))
+    const appliedFromPreview = await applyRepoSkillCandidate({
+      candidate: {
+        name: brandNew.name,
+        slug: brandNew.slug,
+        path: brandNew.path,
+        description: brandNew.description,
+        instructions: brandNew.instructions!,
+        revision: brandNew.revision,
+        sourceUrl: brandNew.sourceUrl,
+      },
+      skills,
+      dryRun: true,
+      author: 'tester',
+    })
+    assert.equal(appliedFromPreview.ok, true)
+    assert.equal(appliedFromPreview.action, 'install')
   } finally {
     await checkout.close()
   }
