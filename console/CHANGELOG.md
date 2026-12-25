@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Wire vault-only private repository auth into live Git skill preview (25 December 2026)
+
+- Add `buildGitVaultAuthEnv()` in `console/agent-env-mcp-server/src/lib/private-repo-auth.ts` to inject origin-scoped `http.<origin>/.extraHeader` values exclusively via git `GIT_CONFIG_*` environment variables (never argv, `.git/config`, URLs, or logs), rejecting `http://`, embedded credentials, and control characters.
+- Thread optional `secretName`, `authScheme`, and `SecretStore` through `resolveRemote()`, `RepoCheckout`, `withCheckout()`, `previewRepoSkills()` (`console/agent-env-mcp-server/src/sources/repo.ts`), and `POST /api/skills/repo-preview/fetch` (`console/server.ts`), refusing cross-origin redirects on authenticated access and scrubbing raw/URL-encoded/Base64 vault secrets from thrown errors.
+- Extended `console/tests/private-repo-auth.test.ts` with `buildGitVaultAuthEnv()` security checks and a missing-vault-secret `previewRepoSkills()` test.
+
 ### Share one bridge policy store between console routes and live MCP calls (24 December 2026)
 
 - `console/server.ts` created a local `new BridgePolicyStore(stores.config.home)` for `/api/mcp-bridge/...` routes while `runtime.ts` created a second instance inside `buildMcpServerInstance`. Policies persisted on disk, but per-server call-budget windows and circuit-breaker state live in memory, so API calls and live MCP bridge calls counted budgets separately, API health/reset operated on a different circuit, and a circuit opened by one path was invisible to the other. `BridgePolicyStore` is now constructed once in `createUnifiedStores`, exposed as `UnifiedStores.bridgePolicyStore`, and both console routes and runtime use that shared instance. Regression in `console/tests/bridge-policy.test.ts` asserts the console source no longer constructs its own store and runtime constructs exactly one. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/bridge-policy-shared-store.md`.

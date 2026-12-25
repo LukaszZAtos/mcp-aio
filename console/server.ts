@@ -6429,6 +6429,8 @@ export async function createMcpAioApp(
       repo: z.string().min(1).max(500),
       ref: z.string().max(200).optional(),
       path: z.string().max(300).optional(),
+      secretName: z.string().min(1).max(80).nullable().optional(),
+      authScheme: z.enum(['bearer', 'private-token', 'basic-x-access-token']).optional().default('bearer'),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
@@ -6436,7 +6438,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const report = await previewRepoSkills(parsed.data, stores.config, stores.skills)
+      const report = await previewRepoSkills(parsed.data, stores.config, stores.skills, stores.secrets)
       sendRedactedJson(res, 200, { ok: true, ...report })
     } catch (error) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
