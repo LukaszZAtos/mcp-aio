@@ -182,6 +182,7 @@ export const lazyPl: LazyCopy = {
       'Pakiet audytu dowodzi, co się stało po fakcie: skrót treści, korzeń zdarzeń i podpis Ed25519 nad oboma.',
       'Argumenty narzędzi są sprawdzane z pełnym opublikowanym schematem: nieznane pola są odrzucane, niebezpieczne wyrażenia regularne blokowane, a poświadczenia nie idą za przekierowaniem na inny host.',
       'Strażnik pętli na token zatrzymuje powtarzane identyczne wywołania i serie błędów, zanim spalą budżet lub czas. Operator ustawia progi, resetuje zablokowany token i widzi jego stan w konsoli, a przechowywane są tylko zahaszowane odciski wywołań.',
+      'Notatki pamięci zespołu mają role według prefiksu: trzy role widzą różne zestawy notatek, a zmiana w kolejce wymaga recenzenta z dozwolonej roli. Jeśli notatka zmieniła się od utworzenia propozycji, zatwierdzenie zwraca konflikt zamiast nadpisywać nowszą wartość.',
     ],
     approvals: {
       title: 'Czytelne odmowy i zatwierdzanie poza pasmem',

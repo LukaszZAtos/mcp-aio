@@ -226,6 +226,7 @@ export const lazyEn = {
       'The audit bundle proves what happened after the fact: content digest, event root and an Ed25519 signature over both.',
       'Tool arguments are checked against the full advertised schema: undeclared fields are refused, unsafe regular expressions are blocked, and credentials never follow a redirect to another host.',
       'A per-token loop guard stops repeated identical calls and runs of errors before they burn budget or time. Operators set thresholds, reset a tripped token or see its state in the console, and only hashed call fingerprints are kept.',
+      'Team memory notes follow per-prefix roles: three roles see different sets of notes, and a queued change needs a reviewer from an allowed role. If the note changed since the proposal was written, approval refuses with a conflict instead of overwriting the newer value.',
     ],
     approvals: {
       title: 'Readable refusals and out-of-band approval',

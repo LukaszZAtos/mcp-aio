@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Refuse stale team memory proposals on review (25 December 2026)
+
+- `TeamMemoryGovernanceStore.reviewProposal` (`console/agent-env-mcp-server/src/lib/team-memory-policy.ts`) applied an approved proposal with `overwrite` without checking the note it was written against. If the note changed while the proposal waited (a direct maintainer write or another approved change), approving the stale proposal silently overwrote the newer content. Approval now compares the current note hash with the `beforeSha256` recorded at proposal time and returns 409 `proposal_base_changed`, leaving the proposal pending so the author can re-queue it against the current value. Regression in `console/tests/team-memory-policy.test.ts` (section 4b) covers the conflict, the preserved value and the pending state. Site security section now names role-scoped team memory and review conflicts in all 6 languages. Proof: `console/docs/proof/r496-team-memory-stale-proposal.md`.
+
 ### Address loop guard entries by their redacted tokenRef (25 December 2026)
 
 - Operator routes and `TokenLoopGuardPanel` sent the redacted `tokenRef` from `GET /api/operator/loop-guard` (`tok_<8 hex>`) back as `:tokenId`, and `TokenLoopGuard` hashed that ref again. Toggling, resetting, configuring or evaluating an entry from the console therefore wrote to a second, invisible bucket and left the live per-token guard state untouched. `resolveTokenLoopRef()` (`console/agent-env-mcp-server/src/lib/token-loop-guard.ts`) now accepts either a raw token id (hashed as before) or an already-redacted ref (used as-is), and every guard method resolves through it. Regression in `console/tests/token-loop-guard.test.ts` covers `getStatus`, `resetToken` and `setPolicy` by ref against the raw-id bucket. Site security section now names the per-token loop guard in all 6 languages. Proof: `console/docs/proof/r495-loop-guard-token-ref.md`.

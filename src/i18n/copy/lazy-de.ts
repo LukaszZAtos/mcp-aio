@@ -174,6 +174,7 @@ export const lazyDe: LazyCopy = {
       'Das Audit-Bundle beweist im Nachhinein, was geschah: Inhaltsdigest, Event-Wurzel und eine Ed25519-Signatur über beides.',
       'Tool-Argumente werden gegen das vollständige veröffentlichte Schema geprüft: nicht deklarierte Felder werden abgelehnt, unsichere reguläre Ausdrücke blockiert und Zugangsdaten folgen keiner Weiterleitung zu einem anderen Host.',
       'Ein Loop-Wächter pro Token stoppt wiederholte identische Aufrufe und Fehlerserien, bevor sie Budget oder Zeit verbrauchen. Betreiber setzen Schwellenwerte, setzen ein ausgelöstes Token zurück und sehen seinen Zustand in der Konsole; gespeichert werden nur gehashte Aufruf-Fingerabdrücke.',
+      'Team-Speicher-Notizen folgen Rollen pro Präfix: drei Rollen sehen unterschiedliche Notizmengen, und eine eingereihte Änderung braucht eine Prüfung durch eine erlaubte Rolle. Hat sich die Notiz seit dem Vorschlag geändert, lehnt die Freigabe mit einem Konflikt ab, statt den neueren Wert zu überschreiben.',
     ],
     approvals: {
       title: 'Lesbare Ablehnungen und Freigabe außerhalb des Bandes',
