@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Show the call arguments in the confirmation form (25 December 2026)
+
+- The multi-round-trip confirmation for an irreversible tool (`irreversible/mrtr.ts`) asked only `Approve "<tool>"?` and said nothing about what the call would do. OWASP MCP Security Cheat Sheet section 4 asks the confirmation UI to display the full tool call parameters. The elicitation message now carries `describeMrtrArgs()`: the call's arguments, sorted, at most 8 keys and 80 characters per value, total 400 characters, values under credential-like keys masked as `[redacted]`, and the whole preview passed through the shared secret redactor. Regression in `console/tests/execution-security.test.ts` (R114 block) asserts the MRTR form names the tool and shows `key=r114/deny-note`. Site security copy names the confirmation parameters in all 6 languages; `src/build-id.ts` refreshed to `6b5d6b2bf63dc7c3`. Proof: `console/docs/proof/r500-confirmation-arguments.md`.
+
 ### Pin the published title and icons, and pass them to the pin (25 December 2026)
 
 - The R498 digest still missed two published fields, and the repository pin never received the fields the digest already covered. `collectRepoSurface()` (`console/scripts/lib/surface-corpus.mts`) passed only `name`, `description` and `inputSchema` to `scanSurface`, so `surface-pin.json` was hashed without `title`, `outputSchema`, `annotations` or `icons`; `doctor` compares the pin against the live `tools/list` payload, so its surface pin check always reported a mismatch. The wire collector also dropped `title` and `icons`. Now the whole wire definition is passed and hashed, `ToolDescriptionEntry`/`SurfaceToolInput`/`DoctorListedTool` carry `icons`, and `console/surface-pin.json` was regenerated (`c167b114095b…`, 397 tools, 7 skills). Regression in `console/tests/poisoning-scanner.test.ts` covers a renamed title, a swapped icon URL and `scanSurface` hashing every field. Site security copy names title and icons in all 6 languages; `src/build-id.ts` refreshed to `4d328831970f68cd`. Proof: `console/docs/proof/r499-pin-title-icons.md`.
