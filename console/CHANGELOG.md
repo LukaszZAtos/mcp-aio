@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add Skill Repository Preview & Installer panel to operator console (25 December 2026)
+
+- Add lazy-loaded `SkillRepoImportPanel` (`console/src/components/SkillRepoImportPanel.tsx`) mounted in `console/src/views/SkillsEvalsView.tsx` covering installed Git skill source inventory (`GET /api/skills/installed-sources`), vault-only auth checks (`POST /api/skills/private-repo/check` — secret dropdown from `/api/access`, zero raw token inputs), live repo preview (`POST /api/skills/repo-preview/fetch`), expandable diff hunks, suspicious-instruction warning display, and approval-gated `dryRun` / install / update (`POST /api/skills/repo-apply`).
+- Added complete `wave17.repo.*` translations across all 6 console languages (`pl`, `en`, `de`, `es`, `fr`, `uk`) in `console/scripts/i18n-base.json` and `console/scripts/i18n-{de,es,fr,uk}/part-wave17.json`.
+
 ### Wire vault-only private repository auth into live Git skill preview (25 December 2026)
 
 - Add `buildGitVaultAuthEnv()` in `console/agent-env-mcp-server/src/lib/private-repo-auth.ts` to inject origin-scoped `http.<origin>/.extraHeader` values exclusively via git `GIT_CONFIG_*` environment variables (never argv, `.git/config`, URLs, or logs), rejecting `http://`, embedded credentials, and control characters.

@@ -8683,5 +8683,215 @@
     "key": "probe.invalid",
     "pl": "Podaj 40 znaków szesnastkowych.",
     "en": "Enter 40 hexadecimal characters."
+  },
+  {
+    "key": "wave17.repo.toggle",
+    "pl": "Import z repozytorium Git",
+    "en": "Import from Git repo"
+  },
+  {
+    "key": "wave17.repo.title",
+    "pl": "Podgląd i instalator skilli z repozytorium",
+    "en": "Repository skill preview & installer"
+  },
+  {
+    "key": "wave17.repo.subtitle",
+    "pl": "Sprawdzaj aktualizacje, diff i ostrzeżenia bezpieczeństwa przed instalacją.",
+    "en": "Inspect updates, diffs, and safety warnings before installing."
+  },
+  {
+    "key": "wave17.repo.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "wave17.repo.installedTitle",
+    "pl": "Zainstalowane źródła Git",
+    "en": "Installed Git sources"
+  },
+  {
+    "key": "wave17.repo.installedEmpty",
+    "pl": "Brak skilli zainstalowanych z zewnętrznego repozytorium Git.",
+    "en": "No skills installed from an external Git repository yet."
+  },
+  {
+    "key": "wave17.repo.checkUpdates",
+    "pl": "Sprawdź aktualizacje",
+    "en": "Check updates"
+  },
+  {
+    "key": "wave17.repo.urlLabel",
+    "pl": "Adres repozytorium (HTTPS lub owner/repo)",
+    "en": "Repository URL (HTTPS or owner/repo)"
+  },
+  {
+    "key": "wave17.repo.urlPlaceholder",
+    "pl": "owner/repo lub https://github.com/org/repo",
+    "en": "owner/repo or https://github.com/org/repo"
+  },
+  {
+    "key": "wave17.repo.refLabel",
+    "pl": "Gałąź / tag / SHA",
+    "en": "Branch / tag / SHA"
+  },
+  {
+    "key": "wave17.repo.pathLabel",
+    "pl": "Podkatalog (opcjonalnie)",
+    "en": "Subdirectory (optional)"
+  },
+  {
+    "key": "wave17.repo.secretLabel",
+    "pl": "Klucz z sejfu SecretStore (bez tokenu w URL)",
+    "en": "Vault secret key (never in URL)"
+  },
+  {
+    "key": "wave17.repo.secretNone",
+    "pl": "Brak (repozytorium publiczne)",
+    "en": "None (public repository)"
+  },
+  {
+    "key": "wave17.repo.schemeLabel",
+    "pl": "Schemat autoryzacji",
+    "en": "Auth scheme"
+  },
+  {
+    "key": "wave17.repo.schemeBearer",
+    "pl": "Bearer (nagłówek Authorization)",
+    "en": "Bearer (Authorization header)"
+  },
+  {
+    "key": "wave17.repo.schemePrivateToken",
+    "pl": "PRIVATE-TOKEN (GitLab)",
+    "en": "PRIVATE-TOKEN (GitLab)"
+  },
+  {
+    "key": "wave17.repo.schemeBasic",
+    "pl": "Basic x-access-token (GitHub)",
+    "en": "Basic x-access-token (GitHub)"
+  },
+  {
+    "key": "wave17.repo.checking",
+    "pl": "Sprawdzanie...",
+    "en": "Checking..."
+  },
+  {
+    "key": "wave17.repo.checkAuth",
+    "pl": "Sprawdź URL i sejf",
+    "en": "Check URL & vault"
+  },
+  {
+    "key": "wave17.repo.previewing",
+    "pl": "Pobieranie podglądu...",
+    "en": "Fetching preview..."
+  },
+  {
+    "key": "wave17.repo.previewBtn",
+    "pl": "Podgląd repozytorium",
+    "en": "Preview repository"
+  },
+  {
+    "key": "wave17.repo.authOk",
+    "pl": "OK ({0}) · sejf: {1}",
+    "en": "OK ({0}) · vault: {1}"
+  },
+  {
+    "key": "wave17.repo.vaultPresent",
+    "pl": "skonfigurowany",
+    "en": "configured"
+  },
+  {
+    "key": "wave17.repo.vaultAbsent",
+    "pl": "nieużywany lub brak",
+    "en": "unused or missing"
+  },
+  {
+    "key": "wave17.repo.summary",
+    "pl": "nowe: {0} · aktualizacje: {1} · aktualne: {2} · alerty wysokie: {3}",
+    "en": "new: {0} · updates: {1} · up to date: {2} · high warnings: {3}"
+  },
+  {
+    "key": "wave17.repo.statusNew",
+    "pl": "nowy",
+    "en": "new"
+  },
+  {
+    "key": "wave17.repo.statusUpdate",
+    "pl": "aktualizacja",
+    "en": "update available"
+  },
+  {
+    "key": "wave17.repo.statusUpToDate",
+    "pl": "aktualny",
+    "en": "up to date"
+  },
+  {
+    "key": "wave17.repo.warningsTitle",
+    "pl": "Ostrzeżenia bezpieczeństwa ({0})",
+    "en": "Safety warnings ({0})"
+  },
+  {
+    "key": "wave17.repo.diffToggle",
+    "pl": "Pokaż różnice (+{0} / -{1})",
+    "en": "Toggle diff (+{0} / -{1})"
+  },
+  {
+    "key": "wave17.repo.pasteInstructions",
+    "pl": "Treść SKILL.md do zastosowania lub symulacji dry-run",
+    "en": "SKILL.md content for dry-run or install"
+  },
+  {
+    "key": "wave17.repo.approveUpdate",
+    "pl": "Zatwierdzam nadpisanie zainstalowanej wersji",
+    "en": "I approve replacing the installed version"
+  },
+  {
+    "key": "wave17.repo.ackWarnings",
+    "pl": "Rozumiem ostrzeżenia bezpieczeństwa",
+    "en": "I acknowledge the safety warnings"
+  },
+  {
+    "key": "wave17.repo.dryRunBtn",
+    "pl": "Symulacja (dry-run)",
+    "en": "Dry run"
+  },
+  {
+    "key": "wave17.repo.installBtn",
+    "pl": "Zainstaluj / zaktualizuj",
+    "en": "Install / update"
+  },
+  {
+    "key": "wave17.repo.instructionsRequired",
+    "pl": "Wklej treść SKILL.md przed symulacją lub instalacją.",
+    "en": "Paste SKILL.md content before running dry-run or install."
+  },
+  {
+    "key": "wave17.repo.dryRunOk",
+    "pl": "Symulacja dla {0}: akcja {1}. Nic nie zostało zapisane.",
+    "en": "Dry run for {0}: action {1}. Nothing was written."
+  },
+  {
+    "key": "wave17.repo.applyOk",
+    "pl": "Zapisano skill {0} ({1}).",
+    "en": "Saved skill {0} ({1})."
+  },
+  {
+    "key": "wave17.repo.errorLoad",
+    "pl": "Nie udało się pobrać listy źródeł skilli.",
+    "en": "Failed to load installed skill sources."
+  },
+  {
+    "key": "wave17.repo.errorPreview",
+    "pl": "Nie udało się pobrać podglądu repozytorium.",
+    "en": "Failed to preview repository."
+  },
+  {
+    "key": "wave17.repo.errorAuth",
+    "pl": "Walidacja URL lub sejfu nie powiodła się.",
+    "en": "URL or vault validation failed."
+  },
+  {
+    "key": "wave17.repo.errorApply",
+    "pl": "Nie udało się zapisać skilla z repozytorium.",
+    "en": "Failed to apply repository skill."
   }
 ]
