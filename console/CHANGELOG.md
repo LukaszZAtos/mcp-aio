@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Refresh site build id after copy changes (25 December 2026)
+
+- `src/build-id.ts` still held the identity from before the R495/R496 security copy updates in all 6 languages, so `console/tests/site-structured-data.test.ts` failed on the Operator console job: the page meta tag reported the old id while `computeSiteBuildId()` hashed the new sources. Regenerated with `node scripts/build-id.mjs --write` (now `e0a2b2e1a0634f1f`); `node scripts/build-id.mjs --check` passes.
+
 ### Refuse stale team memory proposals on review (25 December 2026)
 
 - `TeamMemoryGovernanceStore.reviewProposal` (`console/agent-env-mcp-server/src/lib/team-memory-policy.ts`) applied an approved proposal with `overwrite` without checking the note it was written against. If the note changed while the proposal waited (a direct maintainer write or another approved change), approving the stale proposal silently overwrote the newer content. Approval now compares the current note hash with the `beforeSha256` recorded at proposal time and returns 409 `proposal_base_changed`, leaving the proposal pending so the author can re-queue it against the current value. Regression in `console/tests/team-memory-policy.test.ts` (section 4b) covers the conflict, the preserved value and the pending state. Site security section now names role-scoped team memory and review conflicts in all 6 languages. Proof: `console/docs/proof/r496-team-memory-stale-proposal.md`.
