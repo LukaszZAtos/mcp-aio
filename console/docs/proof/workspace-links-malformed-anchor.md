@@ -23,9 +23,11 @@ report for a repository containing that Markdown.
 - `workspace-links.ts`: added `safeDecodeAnchor` that returns the raw fragment
   when `decodeURIComponent` throws; the anchor is then checked normally and an
   unmatched one is reported as `missing_anchor`.
-- `console/tests/links-and-import-graph.test.ts`: README now includes
-  `[BadEncoding](#%E0%A4%A)`; asserts broken count 4 and a `missing_anchor`
-  finding for that target.
+- `console/tests/links-and-import-graph.test.ts`: the README fixture now includes
+  the link shown in section 1, whose fragment is the malformed percent-encoding
+  `#%E0%A4%A`; asserts broken count 4 and a `missing_anchor` finding for that
+  target. The example is written here without link brackets in inline code so
+  `npm run verify:docs` does not read it as a real anchor and fail on it.
 
 ## 3. Verification
 
