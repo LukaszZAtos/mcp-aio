@@ -27,7 +27,7 @@ local-receiver switch.
 
 - `webhooks.ts`: added `METADATA_ONLY_HOSTNAMES` / `METADATA_ONLY_ADDRESSES`
   and `isAlwaysBlockedWebhookAddress` (uses `embeddedIpv4Address` from
-  `lib/ssrf.ts` so mapped/compatible/translated IPv6 forms are decoded),
+  `console/agent-env-mcp-server/src/lib/ssrf.ts` so mapped/compatible/translated IPv6 forms are decoded),
   checking metadata hostnames and link-local/metadata addresses before the
   `privateAllowed` branch. `127.0.0.1` remains allowed only with
   `allowPrivate: true`.
