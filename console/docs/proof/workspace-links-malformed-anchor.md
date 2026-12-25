@@ -24,7 +24,7 @@ report for a repository containing that Markdown.
   when `decodeURIComponent` throws; the anchor is then checked normally and an
   unmatched one is reported as `missing_anchor`.
 - `console/tests/links-and-import-graph.test.ts`: README now includes
-  `[BadEncoding](#%E0%A4%A)`; asserts broken count 4 and a `missing_anchor`
+  a link to `#%E0%A4%A`. The test asserts broken count 4 and a `missing_anchor`
   finding for that target.
 
 ## 3. Verification
