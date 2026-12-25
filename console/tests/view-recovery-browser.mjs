@@ -210,14 +210,18 @@ try {
   const b = baseline.runB.id
   const delayed = Promise.withResolvers()
   const firstUrl = 'https://console.test/api/dojo/compare?' + new URLSearchParams({ runAId: b, runBId: b })
-  const started = page.waitForRequest(firstUrl)
+  // The request event can fire before the mock has handled it, so wait for the mock itself.
+  const held = Promise.withResolvers()
   const delivered = page.waitForResponse(firstUrl)
+  // If a step below fails, closing the browser rejects this wait: keep that from hiding the real failure.
+  delivered.catch(() => {})
   let selection = 0
   await page.route('https://console.test/api/dojo/compare*', async route => {
     const query = new URL(route.request().url()).searchParams
     const input = Object.fromEntries(query.entries())
     const report = await service.compareRuns(snapshots, undefined, input)
     if (input.runAId && ++selection === 1) {
+      held.resolve()
       await delayed.promise
       await route.fulfill({ json: report })
     } else await route.fulfill({ json: report })
@@ -226,7 +230,10 @@ try {
   const slotA = page.locator('#dojo-compare-run-a')
   const slotB = page.locator('#dojo-compare-run-b')
   await slotA.selectOption(b)
-  await started
+  await Promise.race([
+    held.promise,
+    delivered.then(() => assert.fail('the first comparison was answered before it was released')),
+  ])
   assert.equal(selection, 1)
   await slotB.selectOption(a)
   await page.waitForFunction(id => document.querySelector('#dojo-compare-run-b')?.value === id, a)
@@ -288,6 +295,7 @@ try {
   })
   for (const lang of ['pl', 'en']) {
     const status = page.waitForRequest('https://console.test/api/auth/status')
+    status.catch(() => {}) // Awaited below; a failure before that must stay visible.
     await page.goto('https://console.test/?view=inference')
     await page.locator('#auth-credential').waitFor()
     assert.equal(await page.locator('html').getAttribute('lang'), lang)
