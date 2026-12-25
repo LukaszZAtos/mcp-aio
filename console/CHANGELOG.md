@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add signed skill provenance manifests and digest pinning (25 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/skill-provenance.ts` (`all-in-one-plan.md` E2 & R29 T14): Ed25519 keypair/signing/verification via built-in `node:crypto`, CRLF-normalized bundle SHA-256 digests, trusted publisher keyring (`skill-provenance.json`, refuses private key uploads, supports revocation), digest pinning, and installed drift detection.
+- Mount `/api/skills/provenance`, `/api/skills/provenance/keys`, `/api/skills/provenance/keys/:keyId`, `/api/skills/provenance/verify`, and `/api/skills/provenance/install` (422 on unsigned/tampered, `dryRun` default `true`) before `/api/skills/:slug` in `console/server.ts`.
+- Register `skill-provenance.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/skill-provenance.test.ts`.
+
 ### Preserve `${MCP_AIO_TOKEN}` in `/api/operator/host-setup` and enable 1-click Git skill install (25 December 2026)
 
 - Fix a live E2E bug where `sendRedactedJson` corrupted the literal `Bearer ${MCP_AIO_TOKEN}` placeholder in `GET /api/operator/host-setup` responses into `[REDACTED]}`; the route now runs a real-secret regex guard and returns the safe snippet verbatim via `res.status(200).json({ ok: true, setup })`.

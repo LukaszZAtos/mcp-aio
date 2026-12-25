@@ -89,6 +89,10 @@ import {
   scanSkillInstructions,
 } from './agent-env-mcp-server/src/lib/skill-repo-preview.js'
 import {
+  SkillProvenanceStore,
+  verifySkillManifest,
+} from './agent-env-mcp-server/src/lib/skill-provenance.js'
+import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
 } from './agent-env-mcp-server/src/lib/private-repo-auth.js'
@@ -6520,6 +6524,109 @@ export async function createMcpAioApp(
       secretName: fetched.secretName,
       scan,
     })
+  })
+
+  const skillProvenanceStore = new SkillProvenanceStore(stores.config.home)
+
+  app.get('/api/skills/provenance', requireAnyScope(['skills:read', 'memory:read']), async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const [trustedKeys, pins, drift] = await Promise.all([
+      skillProvenanceStore.listTrustedKeys(),
+      skillProvenanceStore.listPins(),
+      skillProvenanceStore.checkInstalledDrift(stores.skills),
+    ])
+    sendRedactedJson(res, 200, { ok: true, trustedKeys, pins, drift })
+  })
+
+  app.post('/api/skills/provenance/keys', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      label: z.string().min(1).max(120),
+      publicKeyPem: z.string().min(1).max(4096),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-provenance-key-request' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const key = await skillProvenanceStore.addTrustedKey({
+        label: parsed.data.label,
+        publicKeyPem: parsed.data.publicKeyPem,
+        addedBy: caller?.label ?? 'operator',
+      })
+      sendRedactedJson(res, 201, { ok: true, key })
+    } catch (error) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/skills/provenance/keys/:keyId', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const revoked = await skillProvenanceStore.revokeTrustedKey(req.params.keyId!)
+    if (!revoked) {
+      sendRedactedJson(res, 404, { ok: false, error: 'provenance-key-not-found' })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, key: revoked })
+  })
+
+  app.post('/api/skills/provenance/verify', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      manifest: z.record(z.string(), z.unknown()).nullable().optional(),
+      candidate: z.object({
+        slug: z.string().max(120).optional(),
+        name: z.string().min(1).max(120),
+        description: z.string().max(500).nullable().optional(),
+        instructions: z.string().min(1).max(200_000),
+        version: z.string().max(60).nullable().optional(),
+        sourceUrl: z.string().max(500).nullable().optional(),
+      }),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-provenance-verify-request' })
+      return
+    }
+    const trustedKeys = await skillProvenanceStore.listTrustedKeys()
+    const verification = verifySkillManifest({
+      manifest: parsed.data.manifest as Record<string, unknown> | null | undefined,
+      candidate: parsed.data.candidate,
+      trustedKeys,
+    })
+    sendRedactedJson(res, 200, { ok: true, verification })
+  })
+
+  app.post('/api/skills/provenance/install', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      manifest: z.record(z.string(), z.unknown()).nullable().optional(),
+      candidate: z.object({
+        slug: z.string().max(120).optional(),
+        name: z.string().min(1).max(120),
+        description: z.string().max(500).nullable().optional(),
+        instructions: z.string().min(1).max(200_000),
+        version: z.string().max(60).nullable().optional(),
+        sourceUrl: z.string().max(500).nullable().optional(),
+      }),
+      dryRun: z.boolean().optional().default(true),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-provenance-install-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await skillProvenanceStore.verifyAndInstallSignedSkill({
+      manifest: parsed.data.manifest as Record<string, unknown> | null | undefined,
+      candidate: parsed.data.candidate,
+      skills: stores.skills,
+      author: caller?.label ?? 'operator',
+      dryRun: parsed.data.dryRun,
+    })
+    sendRedactedJson(res, result.statusCode, result)
   })
 
   app.post('/api/skills/resolve', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
