@@ -491,6 +491,7 @@ interface DoctorListedTool {
   inputSchema?: unknown
   outputSchema?: unknown
   annotations?: Record<string, unknown> | null
+  icons?: unknown
 }
 
 async function checkMcp(
@@ -792,6 +793,7 @@ async function checkPoisoning(
     inputSchema: tool.inputSchema,
     outputSchema: tool.outputSchema,
     annotations: tool.annotations,
+    icons: tool.icons,
   }))
   const skills = await collectDoctorSkills()
   const { bridgeTools, digestWarnings } = await collectDoctorBridge()

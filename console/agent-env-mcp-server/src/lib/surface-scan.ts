@@ -38,6 +38,8 @@ export interface SurfaceToolInput {
   /** Round 498: the pin covers the whole tool definition, not only its text. */
   outputSchema?: unknown
   annotations?: Record<string, unknown> | null
+  /** R499: icon list from the published tool definition. */
+  icons?: unknown
 }
 
 export interface SurfaceSkillInput {
@@ -324,6 +326,7 @@ export function scanSurface(input: SurfaceScanInput): SurfaceScanReport {
     inputSchema: tool.inputSchema,
     outputSchema: tool.outputSchema,
     annotations: tool.annotations,
+    icons: tool.icons,
   }))
   const skillEntries: SkillDescriptionEntry[] = skills.map((skill) => ({
     uri: skill.uri,

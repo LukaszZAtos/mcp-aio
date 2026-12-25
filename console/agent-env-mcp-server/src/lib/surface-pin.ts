@@ -7,9 +7,11 @@ import { canonicalJson } from './canonical.js'
  * R219 (G3 part 1): pin the published tool definitions and skill texts.
  *
  * The digest is a SHA-256 over the canonical list of tool definitions: name,
- * title, description, input schema, output schema and annotations. Pinning the
- * whole definition (OWASP MCP Security Cheat Sheet, section 2) means a flipped
- * `destructiveHint` or a changed parameter schema also changes the digest. It is
+ * title, description, input schema, output schema, annotations and icons.
+ * Pinning the whole definition (OWASP MCP Security Cheat Sheet, section 2)
+ * means a flipped `destructiveHint`, a changed parameter schema, a renamed
+ * title or a swapped icon URL also changes the digest. R499: `title` and
+ * `icons` were missing, so the published wire title never matched the pin. It is
  * stored in `console/surface-pin.json`, so a release manifest (R211) can include
  * the file and its digest. A client or bridge that sees a different digest gets
  * a warning; nothing is blocked and no signature is enforced.
@@ -21,6 +23,8 @@ export interface ToolDescriptionEntry {
   inputSchema?: unknown
   outputSchema?: unknown
   annotations?: Record<string, unknown> | null
+  /** R499: the published icon list is part of the tool definition. */
+  icons?: unknown
 }
 
 export interface SkillDescriptionEntry {
@@ -58,6 +62,7 @@ export function computeToolDescriptionsDigest(entries: ToolDescriptionEntry[]): 
       inputSchema: entry.inputSchema ?? null,
       outputSchema: entry.outputSchema ?? null,
       annotations: entry.annotations ?? {},
+      icons: entry.icons ?? null,
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
   return sha256Hex(canonicalJson(canonical))

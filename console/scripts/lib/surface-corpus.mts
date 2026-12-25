@@ -116,10 +116,12 @@ async function readRepoBridgeTools(): Promise<SurfaceBridgeToolInput[]> {
 
 export interface SurfaceCorpusTool {
   name: string
+  title?: string
   description: string
   inputSchema: Record<string, unknown>
   outputSchema?: Record<string, unknown>
   annotations?: Record<string, unknown>
+  icons?: unknown
 }
 
 /**
@@ -152,6 +154,7 @@ async function collectWireFullTools(): Promise<SurfaceCorpusTool[]> {
           if (typeof tool.name !== 'string') continue
           tools.push({
             name: tool.name,
+            ...(typeof tool.title === 'string' ? { title: tool.title } : {}),
             description: typeof tool.description === 'string' ? tool.description : '',
             inputSchema:
               tool.inputSchema && typeof tool.inputSchema === 'object'
@@ -163,6 +166,7 @@ async function collectWireFullTools(): Promise<SurfaceCorpusTool[]> {
             ...(tool.annotations && typeof tool.annotations === 'object'
               ? { annotations: tool.annotations as Record<string, unknown> }
               : {}),
+            ...(tool.icons !== undefined ? { icons: tool.icons } : {}),
           })
         }
         if (!listed.nextCursor) break
@@ -199,17 +203,21 @@ export async function collectRepoSurface(options?: { wireSchemas?: boolean }): P
       })
       tools = (built.toolDefinitions ?? []).map((tool) => ({
         name: tool.name,
+        ...(tool.title ? { title: tool.title } : {}),
         description: tool.description,
         inputSchema: (tool.inputSchema ?? {}) as Record<string, unknown>,
         ...(tool.outputSchema ? { outputSchema: tool.outputSchema as Record<string, unknown> } : {}),
         ...(tool.annotations ? { annotations: tool.annotations as Record<string, unknown> } : {}),
+        ...(tool.icons !== undefined ? { icons: tool.icons } : {}),
       }))
     }
     const skills = repoStaticSkillTexts()
     const bridgeTools = await readRepoBridgeTools()
     const exemptions = await loadSurfaceExemptions(join(consoleRoot, 'surface-scan-exemptions.json'))
     const report = scanSurface({
-      tools: tools.map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })),
+      // R499: pass the whole definition so the pin covers title, schemas,
+      // annotations and icons, not only name, description and inputSchema.
+      tools,
       skills,
       bridgeTools,
       exemptions,

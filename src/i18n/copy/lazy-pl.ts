@@ -183,7 +183,7 @@ export const lazyPl: LazyCopy = {
       'Argumenty narzędzi są sprawdzane z pełnym opublikowanym schematem: nieznane pola są odrzucane, niebezpieczne wyrażenia regularne blokowane, a poświadczenia nie idą za przekierowaniem na inny host.',
       'Strażnik pętli na token zatrzymuje powtarzane identyczne wywołania i serie błędów, zanim spalą budżet lub czas. Operator ustawia progi, resetuje zablokowany token i widzi jego stan w konsoli, a przechowywane są tylko zahaszowane odciski wywołań.',
       'Notatki pamięci zespołu mają role według prefiksu: trzy role widzą różne zestawy notatek, a zmiana w kolejce wymaga recenzenta z dozwolonej roli. Jeśli notatka zmieniła się od utworzenia propozycji, zatwierdzenie zwraca konflikt zamiast nadpisywać nowszą wartość.',
-      'Pin powierzchni narzędzi obejmuje pełną definicję: nazwę, opis, schemat wejścia, schemat wyjścia i adnotacje. Zmiana schematu parametru albo przełączony znacznik destrukcyjności zmienia skrót, który sprawdza klient.'
+      'Pin powierzchni narzędzi obejmuje pełną definicję: nazwę, tytuł, opis, schemat wejścia, schemat wyjścia, adnotacje i ikony. Zmiana schematu parametru, tytułu, adresu ikony albo przełączony znacznik destrukcyjności zmienia skrót, który sprawdza klient.'
     ],
     approvals: {
       title: 'Czytelne odmowy i zatwierdzanie poza pasmem',

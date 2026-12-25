@@ -177,7 +177,7 @@ export const lazyFr: LazyCopy = {
       'Les arguments des outils sont vérifiés avec le schéma publié complet\u00A0: les champs non déclarés sont refusés, les expressions régulières dangereuses bloquées et les identifiants ne suivent pas une redirection vers un autre hôte.',
       'Un garde-fou de boucles par jeton arrête les appels identiques répétés et les séries d’erreurs avant qu’ils ne consomment budget ou temps. L’opérateur règle les seuils, réinitialise un jeton bloqué et voit son état dans la console, et seules des empreintes d’appels hachées sont conservées.',
       'Les notes de mémoire d’équipe suivent des rôles par préfixe : trois rôles voient des ensembles de notes différents, et une modification en attente exige un relecteur d’un rôle autorisé. Si la note a changé depuis la proposition, l’approbation refuse avec un conflit au lieu d’écraser la valeur plus récente.',
-      'L’empreinte de surface couvre la définition complète de l’outil : nom, description, schéma d’entrée, schéma de sortie et annotations. Un schéma de paramètre modifié ou un indicateur destructif inversé change le résumé vérifié par un client.'
+      'L’empreinte de surface couvre la définition complète de l’outil : nom, titre, description, schéma d’entrée, schéma de sortie, annotations et icônes. Un schéma de paramètre modifié, un titre renommé, une URL d’icône remplacée ou un indicateur destructif inversé change le résumé vérifié par un client.'
     ],
     approvals: {
       title: 'Refus lisibles et approbation hors bande',
