@@ -23,7 +23,7 @@ async function run(): Promise<void> {
       `# Project Overview
 
 See [Guide](guide.md#getting-started), [LineRef](guide.md#L1), and [External](https://example.com).
-Broken: [Missing](nope.md), [BadAnchor](guide.md#missing-sec), [Escape](../../etc/passwd).
+Broken: [Missing](nope.md), [BadAnchor](guide.md#missing-sec), [Escape](../../etc/passwd), [BadEncoding](#%E0%A4%A).
 
 \`\`\`md
 [Ignored](missing-in-fence.md)
@@ -45,11 +45,12 @@ Broken: [Missing](nope.md), [BadAnchor](guide.md#missing-sec), [Escape](../../et
     const linksRes = await validateWorkspaceLinks(testCfg, { path: '.' })
     assert.equal(linksRes.ok, true)
     assert.equal(linksRes.filesChecked, 2)
-    assert.equal(linksRes.brokenCount, 3)
+    assert.equal(linksRes.brokenCount, 4)
     const reasons = new Set(linksRes.broken.map((b) => b.reason))
     assert.ok(reasons.has('missing_file'))
     assert.ok(reasons.has('missing_anchor'))
     assert.ok(reasons.has('escapes_workspace'))
+    assert.ok(linksRes.broken.some((b) => b.target === '#%E0%A4%A' && b.reason === 'missing_anchor'))
 
     const graphRes = await buildWorkspaceImportGraph(testCfg, { path: '.' })
     assert.equal(graphRes.ok, true)
@@ -85,7 +86,7 @@ Broken: [Missing](nope.md), [BadAnchor](guide.md#missing-sec), [Escape](../../et
     await rm(dir, { recursive: true, force: true })
   }
 
-  console.log('PASS links-and-import-graph tests (broken file/anchor/escape, fenced ignore, hubs, orphans, cycles)')
+  console.log('PASS links-and-import-graph tests (broken file/anchor/escape, malformed anchor encoding, fenced ignore, hubs, orphans, cycles)')
 }
 
 await run()

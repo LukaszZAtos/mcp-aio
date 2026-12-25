@@ -17,6 +17,10 @@ Notable changes to the operator console in `console/`. The format follows
 - Add opt-in `includeInstructions` support across `evaluateRepoSkillCandidates()`, `previewCheckoutSkills()`, `previewRepoSkills()`, and `POST /api/skills/repo-preview/fetch` (default `false` so existing preview payloads stay compact), and wire `SkillRepoImportPanel.tsx` to request and auto-fill candidate instructions for 1-click `dryRun`/install/update.
 - Extended `console/tests/host-setup-generator.test.ts` and `console/tests/skill-repo-preview.test.ts`.
 
+### Safely decode malformed Markdown heading anchors (24 December 2026)
+
+- `validateWorkspaceLinks` (`console/agent-env-mcp-server/src/lib/workspace-links.ts`) called bare `decodeURIComponent(anchorRaw)` on every Markdown link fragment. A file containing `[BadEncoding](#%E0%A4%A)` made `GET /api/code/links` throw `URIError: URI malformed` instead of returning the broken-link report. Anchors now go through `safeDecodeAnchor`, which falls back to the raw fragment on invalid percent-encoding; malformed anchors are reported as `missing_anchor` like any other unmatched anchor. Regression in `console/tests/links-and-import-graph.test.ts` includes `#%E0%A4%A` and asserts a broken finding. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/workspace-links-malformed-anchor.md`.
+
 ### Add Token Loop Guard & Host Zero-Config Setup Doctor panels to operator console (25 December 2026)
 
 - Add lazy-loaded `TokenLoopGuardPanel` (`console/src/components/TokenLoopGuardPanel.tsx`) mounted in `console/src/views/AccessSecretsView.tsx` for inspecting tracked/tripped tokens (`GET /api/operator/loop-guard`), configuring per-token loop thresholds (`PUT /api/operator/loop-guard/:tokenId`), toggling enforcement, and resetting cooldowns (`POST /api/operator/loop-guard/:tokenId/reset`).
