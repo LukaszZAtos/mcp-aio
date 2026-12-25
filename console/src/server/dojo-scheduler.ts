@@ -368,8 +368,6 @@ export class DojoTaskSchedulerService {
         maxTokenBudget: task.maxTokenBudget,
       })
 
-      this.trackedRunIds.add(run.id)
-
       if (task.projectId) {
         if (linkedWsAgentId) {
           await this.stores.orchestrator.upsertWorkstream(task.projectId, {
@@ -413,12 +411,21 @@ export class DojoTaskSchedulerService {
         summary: `Uruchomiono przebieg Dojo ${run.id}${linkedProjectName ? ` w projekcie "${linkedProjectName}"` : ''}${offlineExecution ? ' (offline)' : ''}.`,
       })
 
+      // A terminal event is actionable only after the execution and its
+      // workstream are persisted. Subscribe before checking for missed events.
+      this.trackedRunIds.add(run.id)
       this.hub.publish('dojo_schedule_updated', {
         action: 'task_triggered',
         taskId: task.id,
         runId: run.id,
         offlineExecution,
       })
+      // Never turn a reconciliation read failure into a second start record.
+      // The next scheduler tick also reconciles persisted terminal runs.
+      const current = await this.stores.runs.get(run.id).catch(() => null)
+      if (current && TERMINAL_RUN_STATUSES.has(current.status) && this.trackedRunIds.delete(run.id)) {
+        await this.handleRunTerminalStatus(run.id, current.status)
+      }
       return { ...recorded, runId: run.id, skipped: false }
     } catch (error) {
       const recorded = await this.stores.dojoScheduler.recordExecutionStarted({

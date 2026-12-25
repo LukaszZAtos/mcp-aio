@@ -1,6 +1,6 @@
 import { __t } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -26,6 +26,8 @@ import {
 } from 'lucide-react'
 import { apiRequest as apiFetch } from '../lib/api'
 import { useInferenceModels } from '../lib/use-inference-models'
+
+const HostSetupDoctorPanel = lazy(() => import('../components/HostSetupDoctorPanel'))
 import type {
   AgentSetupApplyResult,
   AgentSetupEnvVarItem,
@@ -1323,6 +1325,10 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
           </div>
         </div>
       </div>
+
+      <Suspense fallback={null}>
+        <HostSetupDoctorPanel refreshSignal={refreshTick} />
+      </Suspense>
     </div>
   )
 }

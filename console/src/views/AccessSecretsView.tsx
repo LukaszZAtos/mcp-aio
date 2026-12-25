@@ -1,9 +1,11 @@
 import { __t } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { Activity, ArrowRight, Check, Container, Copy, Key, Lock, Plus, RefreshCw, ShieldOff, Trash2 } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, type FormEvent, useCallback, useEffect, useState } from 'react'
 
 import { apiRequest, copyTextSafe, formatRelativeSeconds, formatTimestamp } from '../lib/api'
+
+const TokenLoopGuardPanel = lazy(() => import('../components/TokenLoopGuardPanel'))
 import type {
   ExternalMcpSessionsResponse,
   HostedAppsResponse,
@@ -620,6 +622,13 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
           </section>
         </div>
       </div>
+
+      <Suspense fallback={null}>
+        <TokenLoopGuardPanel
+          refreshSignal={refreshSignal}
+          tokenOptions={tokens.map((t) => ({ id: t.id, label: t.label }))}
+        />
+      </Suspense>
     </div>
   )
 }

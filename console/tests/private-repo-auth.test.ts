@@ -4,13 +4,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import {
+  buildGitVaultAuthEnv,
   fetchPrivateRepoSkillText,
   resolveVaultRepoAuthHeaders,
   scrubSecretsFromText,
   validateRepoUrlNoEmbeddedCredentials,
 } from '../agent-env-mcp-server/src/lib/private-repo-auth.js'
+import { config as baseConfig } from '../agent-env-mcp-server/src/config.js'
+import { previewRepoSkills } from '../agent-env-mcp-server/src/sources/repo.js'
 import { fetchGuarded, type RawPinnedResponse, type SsrfOptions } from '../agent-env-mcp-server/src/lib/ssrf.js'
 import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
+import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 
 const tempDir = await mkdtemp(join(tmpdir(), 'private-repo-auth-'))
 try {
@@ -197,7 +201,49 @@ try {
   assert.equal(hopAuth[0], `Bearer ${vaultToken}`)
   assert.equal(hopAuth[1], null, 'cross-origin redirect must drop the Authorization header')
 
-  console.log('PASS private-repo-auth tests (URL creds/query/scheme/SSRF block, vault-only Bearer/PRIVATE-TOKEN/Basic, error scrubbing)')
+  // 5. Git vault auth env builder: origin-scoped GIT_CONFIG_* env, strict input validation.
+  const gitEnv = buildGitVaultAuthEnv({
+    repoOrigin: 'https://github.com/org/private',
+    headerName: 'Authorization',
+    headerValue: `Bearer ${vaultToken}`,
+  })
+  assert.equal(gitEnv.GIT_CONFIG_COUNT, '1')
+  assert.equal(gitEnv.GIT_CONFIG_KEY_0, 'http.https://github.com/.extraHeader')
+  assert.equal(gitEnv.GIT_CONFIG_VALUE_0, `Authorization: Bearer ${vaultToken}`)
+
+  assert.throws(
+    () => buildGitVaultAuthEnv({ repoOrigin: 'http://github.com', headerName: 'Authorization', headerValue: 'Bearer x' }),
+    /https:\/\//,
+  )
+  assert.throws(
+    () => buildGitVaultAuthEnv({ repoOrigin: 'https://user:pass@github.com', headerName: 'Authorization', headerValue: 'Bearer x' }),
+    /Embedded credentials/,
+  )
+  assert.throws(
+    () => buildGitVaultAuthEnv({ repoOrigin: 'https://github.com', headerName: 'Authorization', headerValue: 'Bearer x\r\nInjected: y' }),
+    /control characters/,
+  )
+
+  // 6. previewRepoSkills rejects missing vault secret cleanly without leaking any secret value.
+  const skills = new SkillStore(join(tempDir, 'skills'))
+  await skills.init()
+  await assert.rejects(
+    () =>
+      previewRepoSkills(
+        { repo: 'https://github.com/org/private-skill-repo', secretName: 'MISSING_VAULT_KEY' },
+        baseConfig,
+        skills,
+        secrets,
+      ),
+    (error: unknown) => {
+      const msg = error instanceof Error ? error.message : String(error)
+      assert.match(msg, /MISSING_VAULT_KEY/)
+      assert.equal(msg.includes(vaultToken), false)
+      return true
+    },
+  )
+
+  console.log('PASS private-repo-auth tests (URL creds/query/scheme/SSRF block, vault-only Bearer/PRIVATE-TOKEN/Basic, git auth env, error scrubbing)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }
