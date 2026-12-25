@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Only enforce the call-p95 regression limit when the baseline describes the run (25 December 2026)
+
+- `Server speed and memory` failed on PR #21 (run `51783661099`, job `160088685673`) with `callP95RegressionPct=7.65 (limit 5)` on a diff of three files and five lines, while `main` reported `-22.85%` for the same server code. The committed `console/docs/proof-agent-ux/startup-baseline.json` was measured on 2026-12-16 in a gVisor sandbox with Node 24, 8 GB, 100 calls per level and one excluded warm-up call, while the job measures on an Azure runner with Node 22, 16 GB, 300 calls per level, 600 warm-up calls and the median of 45 trials; eight runs of unchanged code reported −35.65% … +7.65%. No threshold, limit or baseline value was changed.
+- New `console/scripts/lib/bench-regression.mts` (`compareRegression`) lets the percentage block only when platform, kernel, architecture, CPU count, memory, Node major, calls per level, trial count, process count and warm-up count all match the baseline. Otherwise the percentage is still computed and printed with `PASS`/`FAIL` plus a `::warning`, recorded in `startup.json` and `startup.md` with every reason and the regeneration command, while `callP95Ms`, the RSS limits and cold start keep blocking. Regressions in `console/tests/bench-regression-gate.test.ts` (9 cases), registered in `npm test`.
+- New manual `Bench baseline` workflow (`.github/workflows/bench-baseline.yml`) regenerates the baseline with `npx tsx scripts/bench-server.mts --write-baseline` on the CI image and uploads it as an artifact; committing that file makes the 5% limit blocking again with no rule change. Documented in `console/docs/timing-gates.md` (new section “When the regression check may block”). Proof: `console/docs/proof/bench-regression-comparable.md`.
+
 ### Add team memory access policies and change-review workflow (25 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/team-memory-policy.ts` (`all-in-one-plan.md` E3): namespace prefix rules (`public/`, `team/`, `security/`, `restricted/`, `*`), role-filtered visibility across `viewer`/`contributor`/`maintainer`/`admin`, queued change proposals (`team-memory-governance.json`), self-approval blocking, and reviewer-gated apply/reject lifecycle.

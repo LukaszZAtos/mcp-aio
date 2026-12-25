@@ -16,8 +16,8 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 474 |
-| Source lines scanned | 240492 |
+| Source files scanned | 475 |
+| Source lines scanned | 240668 |
 | `server.registerTool(` registrations | 281 |
 | `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |
@@ -116,7 +116,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/auth-extension-evidence.mts:109,248` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/bench-server.mts:488` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/bench-server.mts:492` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/code-mode-eval.mts:126,192` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/coldstart-profile.mts:410,590` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/context-cost-check.mts:476,517` | Plain HTTP URL literal in source; check localhost-only use. |
