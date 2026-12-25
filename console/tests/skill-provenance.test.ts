@@ -149,6 +149,37 @@ try {
   assert.equal(driftAfter.driftedCount, 1)
   assert.equal(driftAfter.entries[0]?.status, 'drifted')
 
+  // 4b. Empty or multi-line descriptions must not report drift right after install.
+  for (const [slug, description] of [
+    ['signed-empty-desc', null],
+    ['signed-multi-desc', 'Line one\nLine two'],
+  ] as const) {
+    const edgeCandidate = {
+      slug,
+      name: slug,
+      description,
+      instructions: '# Edge\nRun checks.\n',
+      version: 'v1.0.0',
+      sourceUrl: null,
+    }
+    const edgeManifest = signSkillManifest({
+      ...edgeCandidate,
+      publisher: 'org-release-bot',
+      keyId: pair.keyId,
+      privateKeyPem: pair.privateKeyPem,
+    })
+    const edgeInstalled = await store.verifyAndInstallSignedSkill({
+      manifest: edgeManifest,
+      candidate: edgeCandidate,
+      skills,
+      author: 'tester',
+      dryRun: false,
+    })
+    assert.equal(edgeInstalled.statusCode, 201)
+    const edgeDrift = await store.checkInstalledDrift(skills)
+    assert.equal(edgeDrift.entries.find((e) => e.slug === slug)?.status, 'verified')
+  }
+
   // 5. Revoking key blocks subsequent installs.
   const revoked = await store.revokeTrustedKey(pair.keyId)
   assert.ok(revoked && revoked.revokedAt)

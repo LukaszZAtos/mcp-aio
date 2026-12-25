@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fix false drift after installing signed skills with empty or multi-line descriptions (25 December 2026)
+
+- `computeSkillBundleDigest` and `verifyAndInstallSignedSkill` (`console/agent-env-mcp-server/src/lib/skill-provenance.ts`) now normalize `name`, `description` and `sourceUrl` with `normalizeInlineField` (whitespace collapsed, trimmed), matching how `SkillStore.save` persists them. Previously a freshly installed signed skill with `description: null` or a multi-line description was immediately reported as `drifted` by `checkInstalledDrift` because the saved fallback/collapsed description hashed differently from the signed digest input. Regression cases added to `console/tests/skill-provenance.test.ts`. Proof: `console/docs/proof/r494-signed-skill-description-drift.md`.
+
 ### Add team memory access policies and change-review workflow (25 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/team-memory-policy.ts` (`all-in-one-plan.md` E3): namespace prefix rules (`public/`, `team/`, `security/`, `restricted/`, `*`), role-filtered visibility across `viewer`/`contributor`/`maintainer`/`admin`, queued change proposals (`team-memory-governance.json`), self-approval blocking, and reviewer-gated apply/reject lifecycle.
