@@ -463,6 +463,8 @@ async function startServer(home: string, port: number, options: ServerStartOptio
       NODE_ENV: 'production',
       AGENT_ENV_HOME: home,
       AGENT_ENV_WORKSPACE_DIR: consoleRoot,
+      // Background downloads can outlive a sample and race removal of its temporary home.
+      AGENT_ENV_AUTO_UPDATE: '0',
       AGENT_ENV_UI_TOKEN: TOKEN,
       AGENT_ENV_OTEL: '',
       AGENT_ENV_OTEL_ENDPOINT: '',

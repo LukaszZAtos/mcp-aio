@@ -5,12 +5,27 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add team memory access policies and change-review workflow (25 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/team-memory-policy.ts` (`all-in-one-plan.md` E3): namespace prefix rules (`public/`, `team/`, `security/`, `restricted/`, `*`), role-filtered visibility across `viewer`/`contributor`/`maintainer`/`admin`, queued change proposals (`team-memory-governance.json`), self-approval blocking, and reviewer-gated apply/reject lifecycle.
+- Mount `/api/memory/governance`, `/api/memory/governance/rules`, `/api/memory/governance/visible`, `/api/memory/governance/proposals`, and `/api/memory/governance/proposals/:id/review` before `/api/memory` in `console/server.ts`.
+- Register `team-memory-governance.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/team-memory-policy.test.ts`.
+
+### Add signed skill provenance manifests and digest pinning (25 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/skill-provenance.ts` (`all-in-one-plan.md` E2 & R29 T14): Ed25519 keypair/signing/verification via built-in `node:crypto`, CRLF-normalized bundle SHA-256 digests, trusted publisher keyring (`skill-provenance.json`, refuses private key uploads, supports revocation), digest pinning, and installed drift detection.
+- Mount `/api/skills/provenance`, `/api/skills/provenance/keys`, `/api/skills/provenance/keys/:keyId`, `/api/skills/provenance/verify`, and `/api/skills/provenance/install` (422 on unsigned/tampered, `dryRun` default `true`) before `/api/skills/:slug` in `console/server.ts`.
+- Register `skill-provenance.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/skill-provenance.test.ts`.
+
 ### Preserve `${MCP_AIO_TOKEN}` in `/api/operator/host-setup` and enable 1-click Git skill install (25 December 2026)
 
 - Fix a live E2E bug where `sendRedactedJson` corrupted the literal `Bearer ${MCP_AIO_TOKEN}` placeholder in `GET /api/operator/host-setup` responses into `[REDACTED]}`; the route now runs a real-secret regex guard and returns the safe snippet verbatim via `res.status(200).json({ ok: true, setup })`.
 - Add opt-in `includeInstructions` support across `evaluateRepoSkillCandidates()`, `previewCheckoutSkills()`, `previewRepoSkills()`, and `POST /api/skills/repo-preview/fetch` (default `false` so existing preview payloads stay compact), and wire `SkillRepoImportPanel.tsx` to request and auto-fill candidate instructions for 1-click `dryRun`/install/update.
 - Extended `console/tests/host-setup-generator.test.ts` and `console/tests/skill-repo-preview.test.ts`.
 
+### Safely decode malformed Markdown heading anchors (24 December 2026)
+
+- `validateWorkspaceLinks` (`console/agent-env-mcp-server/src/lib/workspace-links.ts`) called bare `decodeURIComponent(anchorRaw)` on every Markdown link fragment. A file containing `[BadEncoding](#%E0%A4%A)` made `GET /api/code/links` throw `URIError: URI malformed` instead of returning the broken-link report. Anchors now go through `safeDecodeAnchor`, which falls back to the raw fragment on invalid percent-encoding; malformed anchors are reported as `missing_anchor` like any other unmatched anchor. Regression in `console/tests/links-and-import-graph.test.ts` includes `#%E0%A4%A` and asserts a broken finding. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/workspace-links-malformed-anchor.md`.
 ### Report a stale production site instead of failing every push to main (25 December 2026)
 
 - `Site version` was red on every run of `main`: `Deploy production site` cannot deploy without a Freebuff Sites credential (R337) and production is published by hand, while `Page against the repository` compared the live build id with the id of the new commit and failed, including on the daily schedule run that has no deploy job at all (runs `51787709099`, `51781351063`, `51781159404`, `51780869016`, `51780597243`, `51780147399`, `51779806400`, `51589708521`). Live page served `f0bd623f4bb703f2` while `main` at `b89c1774` computes `ad0b233b74aff2e5`.

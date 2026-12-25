@@ -40,6 +40,14 @@ const MAX_BROKEN = 200
 const EXTERNAL_RE = /^(?:https?:|mailto:|tel:|data:|javascript:|sidecar:|conversation:|file:)/i
 const LINE_REF_RE = /^L\d+(?:-L?\d+)?$/i
 
+function safeDecodeAnchor(raw: string): string {
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
+  }
+}
+
 function slugifyHeading(raw: string): string {
   return raw
     .trim()
@@ -156,7 +164,7 @@ export async function validateWorkspaceLinks(
       const pathPartRaw = hashIdx >= 0 ? link.target.slice(0, hashIdx) : link.target
       const anchorRaw = hashIdx >= 0 ? link.target.slice(hashIdx + 1) : ''
       const pathPart = pathPartRaw.split('?')[0]!
-      const anchor = decodeURIComponent(anchorRaw).trim()
+      const anchor = safeDecodeAnchor(anchorRaw).trim()
 
       // Same-file anchor
       if (!pathPart && anchor) {

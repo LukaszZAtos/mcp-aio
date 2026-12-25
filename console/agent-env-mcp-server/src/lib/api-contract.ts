@@ -190,6 +190,20 @@ export const DECLARED_STORES: readonly StoreContractDescriptor[] = [
     description: 'Per-token hard loop-stopper and burst circuit policies.',
   },
   {
+    id: 'skill-provenance',
+    filename: 'skill-provenance.json',
+    format: 'json',
+    schemaVersion: STORE_SCHEMA_VERSION,
+    description: 'Trusted Ed25519 publisher keys and pinned skill bundle digests.',
+  },
+  {
+    id: 'team-memory-governance',
+    filename: 'team-memory-governance.json',
+    format: 'json',
+    schemaVersion: STORE_SCHEMA_VERSION,
+    description: 'Team memory namespace access rules and change-review proposals.',
+  },
+  {
     id: 'host-cli-ops',
     filename: 'host-cli-ops.jsonl',
     format: 'jsonl',
