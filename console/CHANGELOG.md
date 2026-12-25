@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add team memory access policies and change-review workflow (25 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/team-memory-policy.ts` (`all-in-one-plan.md` E3): namespace prefix rules (`public/`, `team/`, `security/`, `restricted/`, `*`), role-filtered visibility across `viewer`/`contributor`/`maintainer`/`admin`, queued change proposals (`team-memory-governance.json`), self-approval blocking, and reviewer-gated apply/reject lifecycle.
+- Mount `/api/memory/governance`, `/api/memory/governance/rules`, `/api/memory/governance/visible`, `/api/memory/governance/proposals`, and `/api/memory/governance/proposals/:id/review` before `/api/memory` in `console/server.ts`.
+- Register `team-memory-governance.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/team-memory-policy.test.ts`.
+
 ### Add signed skill provenance manifests and digest pinning (25 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/skill-provenance.ts` (`all-in-one-plan.md` E2 & R29 T14): Ed25519 keypair/signing/verification via built-in `node:crypto`, CRLF-normalized bundle SHA-256 digests, trusted publisher keyring (`skill-provenance.json`, refuses private key uploads, supports revocation), digest pinning, and installed drift detection.

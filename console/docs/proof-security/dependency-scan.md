@@ -16,8 +16,8 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 473 |
-| Source lines scanned | 239868 |
+| Source files scanned | 474 |
+| Source lines scanned | 240492 |
 | `server.registerTool(` registrations | 281 |
 | `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |
@@ -116,7 +116,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/auth-extension-evidence.mts:109,248` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/bench-server.mts:486` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/bench-server.mts:488` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/code-mode-eval.mts:126,192` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/coldstart-profile.mts:410,590` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/context-cost-check.mts:476,517` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -152,7 +152,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts:300` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `server.ts:2347` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `server.ts:2354` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:417,431,433,803` | node:vm context is used for the JavaScript sandbox. |
 | vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:757,767` | node:vm context is used for the JavaScript sandbox. |
 
