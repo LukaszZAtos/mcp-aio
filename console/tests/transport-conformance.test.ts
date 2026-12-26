@@ -50,7 +50,7 @@ import { LegacyEventBuffer } from '../src/server/legacy-mcp.js'
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
 import { ModernBusPool } from '../src/server/modern-bus-pool.js'
 import { reserveScopeElevation } from '../src/server/scope-elevations.js'
-import { reserveSseTicket, SSE_TICKETS_PER_CALLER } from '../src/server/sse-tickets.js'
+import { reserveSseTicket, SSE_TICKETS_PER_CALLER, SseStreamLimiter, SSE_STREAMS_PER_CALLER, SSE_STREAMS_MAX } from '../src/server/sse-tickets.js'
 import { startBuiltServer } from './interop/harness.js'
 import { buildConformanceSummary } from '../scripts/mcp-conformance-audit.mts'
 import { checkConformanceWatchlist, loadConformanceWatchlist } from '../scripts/mcp-conformance-watchlist.mts'
@@ -5616,6 +5616,29 @@ async function main(): Promise<void> {
       tickets.delete('t3')
       assert.equal(reserveSseTicket(tickets, 't4', 'c', { expiresAt: now + 60_000 }, 2, 1, now).ok, true)
       console.log('PASS R515 SSE ticket cap: per-caller and total limits refuse instead of evicting live tickets')
+    }
+
+    // R517: open SSE streams are capped per caller and in total.
+    {
+      const limiter = new SseStreamLimiter(2, 3)
+      assert.equal(SSE_STREAMS_PER_CALLER, 10)
+      assert.equal(SSE_STREAMS_MAX, 200)
+      assert.equal(limiter.tryOpen('a').ok, true)
+      assert.equal(limiter.tryOpen('a').ok, true)
+      const ownFull = limiter.tryOpen('a')
+      assert.equal(ownFull.ok, false)
+      assert.equal('reason' in ownFull && ownFull.reason, 'caller')
+      assert.equal(limiter.tryOpen('b').ok, true)
+      const totalFull = limiter.tryOpen('c')
+      assert.equal(totalFull.ok, false)
+      assert.equal('reason' in totalFull && totalFull.reason, 'total')
+      assert.equal(limiter.stats().active, 3)
+      limiter.close('a')
+      assert.equal(limiter.tryOpen('c').ok, true, 'closing a stream frees a slot')
+      limiter.close('a')
+      limiter.close('a')
+      assert.equal(limiter.stats().active, 2, 'duplicate close never underflows')
+      console.log('PASS R517 open SSE stream cap: per-caller and total limits, close frees a slot')
     }
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')

@@ -1886,6 +1886,7 @@ export const de: Record<keyof typeof pl, string> = {
   'wave19.memgov.errorReview': 'Prüfentscheidung konnte nicht gespeichert werden.',
   'elevation-limit': 'Zu viele aktive Schreibbereich-Elevationen auf diesem Server. Versuchen Sie es später erneut.',
   'sse-ticket-limit': 'Zu viele aktive SSE-Tickets. Versuchen Sie es später erneut.',
+  'sse-stream-limit': 'Zu viele offene SSE-Streams. Schließen Sie einen oder versuchen Sie es später erneut.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> Ziel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} Zeilen, {3} Zeichen)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} Aufrufe, p95 {3} ms, Fehler {4} %',
