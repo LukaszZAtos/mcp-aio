@@ -1,0 +1,8 @@
+{
+  "learn.tasks.report": "Untersuchungsbericht",
+  "learn.tasks.assign": "Zuweisen",
+  "learn.tasks.ack": "Bestätigen",
+  "learn.tasks.snooze": "30 Min. zurückstellen",
+  "learn.tasks.queueError": "Warteschlange konnte nicht aktualisiert werden.",
+  "learn.tasks.sla": "SLA {state} · {age} Min."
+}

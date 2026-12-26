@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R526 observability loop, queue and SLA (26 December 2026)
+
+- R526 verification now requires the complete 4x window (`nowMs >= window.endAt`, exposed as `verifiedWindowComplete`). Task, effect and regression changes emit OTLP log events (`observability.task|effect|regression`) with task id, status, triggers and window numbers.
+- Regressions record a trigger taxonomy (`error_rate`, `pattern_recurrence`, `p95_latency`), per-trigger counts, CSV trigger columns and tool surface pin correlation (`surfacePin`, `surfaceDigest`, `surfaceChangedSinceAccept`). `observability.regression.opened` is added to the event schema with `taskId`/`trigger` filters and routes through existing webhook signing, retries, deliveries and replay; recipe in `console/docs/events.md`.
+- Add `GET /api/observability/tasks/:id/report?format=json|md` investigation bundle (task, measurements/windows, history, proof links, SHA-256 export hashes) and `POST /api/observability/tasks/:id/queue` for assignee, acknowledge and snooze on open regressions, with 60-minute SLA aging in the task list and Call health. New UI strings in six languages; queue actions live in lazy `CallHealthQueueActions.tsx` to keep the call-health chunk budget.
+- Site: add a step-by-step Hermes Agent install section in six languages with the active language's own text and screenshot, plus three colorful real-data charts (tool groups, p50/p95 latency, recommendation effect) in the lazy Speed section. Proof: `console/docs/proof/r526-observability-loop.md`.
+
 ### R525 composite regression filters, P95 reopen and observability review (26 December 2026)
 
 - R525 `GET /api/observability/tasks` combines `status`, `regressed=1`/`0` and `verified=1`/`0` with AND. With `regressed=1` or `status=open` the filtered list is sorted before paging (`sort: "worst_regression"`): open `WORSE` regressions by highest error count, then higher error rate, oldest regression and id; other open tasks oldest first; then non-open tasks newest first. `limit`/`offset` paging fields use that stable order.

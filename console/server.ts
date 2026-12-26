@@ -112,12 +112,20 @@ import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anom
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
 import {
+  REGRESSION_TRIGGERS,
   buildTaskRegression,
   buildTaskTrend,
   buildTaskVerification,
+  renderTaskInvestigationMarkdown,
   sortTasksByRegression,
+  taskQueueSla,
   type TaskTrend,
 } from './agent-env-mcp-server/src/lib/task-trend.js'
+import {
+  emitOtelObservabilityEvent,
+  otelConfigFrom,
+  type OtelObservabilityEventInput,
+} from './agent-env-mcp-server/src/lib/otel.js'
 import {
   buildFeedbackReadModel,
   buildFeedbackSummary,
@@ -134,6 +142,9 @@ import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/obse
 import {
   validateTaskEvidence,
   type ObservabilityTask,
+  type TaskQueueInput,
+  type TaskRegressionInput,
+  type TaskSurfacePin,
 } from './agent-env-mcp-server/src/store/observability-tasks.js'
 import {
   fetchPrivateRepoSkillText,
@@ -7309,6 +7320,89 @@ export async function createMcpAioApp(
     return { ...task, ageMinutes: taskAgeMinutes(task, nowMs) }
   }
 
+  const observabilityOtel = otelConfigFrom(stores.config)
+  let surfacePinCache: { pin: TaskSurfacePin; readAtMs: number } | null = null
+
+  async function currentTaskSurfacePin(nowMs = Date.now()): Promise<TaskSurfacePin | null> {
+    if (surfacePinCache && nowMs - surfacePinCache.readAtMs < 60_000) return surfacePinCache.pin
+    const pin = await readSurfacePin(join(consoleRoot(), 'surface-pin.json'))
+    if (!pin) return null
+    const snapshot: TaskSurfacePin = {
+      toolDescriptionsDigest: pin.toolDescriptionsDigest,
+      skillsDigest: pin.skillsDigest,
+      toolCount: pin.toolCount,
+      skillCount: pin.skillCount,
+      capturedAt: new Date(nowMs).toISOString(),
+    }
+    surfacePinCache = { pin: snapshot, readAtMs: nowMs }
+    return snapshot
+  }
+
+  function ownerLabelForTask(task: ObservabilityTask): string {
+    return task.ownerTokenId ? `tok_${task.ownerTokenId.slice(0, 8)}` : 'operator'
+  }
+
+  function emitTaskOtel(input: Omit<OtelObservabilityEventInput, 'taskId' | 'ownerLabel'>, task: ObservabilityTask): void {
+    if (!observabilityOtel) return
+    void emitOtelObservabilityEvent(
+      { ...input, taskId: task.id, ownerLabel: ownerLabelForTask(task), atMs: input.atMs ?? Date.now() },
+      observabilityOtel,
+    ).catch(() => undefined)
+  }
+
+  async function recordRegressionEvent(
+    task: ObservabilityTask,
+    regression: TaskRegressionInput,
+    nowMs: number,
+  ): Promise<void> {
+    await stores.events.record({
+      name: 'observability.regression.opened',
+      ownerId: task.ownerTokenId,
+      ts: new Date(nowMs).toISOString(),
+      data: {
+        taskId: task.id,
+        subject: task.subject,
+        trigger: regression.trigger,
+        triggers: regression.triggers.join(','),
+        windowLabel: regression.windowLabel,
+        calls: regression.calls,
+        errors: regression.errors,
+        surfaceDigest: regression.surfacePin?.toolDescriptionsDigest ?? null,
+        surfaceChanged: regression.surfaceChangedSinceAccept,
+        measurementId: regression.measurementId,
+        link: regression.link,
+      },
+    }).catch(() => undefined)
+    emitTaskOtel({
+      name: 'mcp.observability.regression',
+      action: 'opened',
+      status: 'open',
+      trigger: regression.trigger,
+      windowLabel: regression.windowLabel ?? undefined,
+      surfaceDigest: regression.surfacePin?.toolDescriptionsDigest,
+      surfaceChanged: regression.surfaceChangedSinceAccept ?? undefined,
+      calls: regression.calls,
+      errors: regression.errors,
+      atMs: nowMs,
+    }, task)
+  }
+
+  function queueSummaryRows(tasks: readonly ObservabilityTask[], nowMs: number): Record<string, number> {
+    const open = tasks.filter((task) => task.status === 'open')
+    const regressed = open.filter((task) => task.regressed)
+    const slas = regressed.map((task) => taskQueueSla(task, nowMs)).filter((sla): sla is NonNullable<typeof sla> => sla !== null)
+    return {
+      open: open.length,
+      openRegressions: regressed.length,
+      unassigned: regressed.filter((task) => !task.assignee).length,
+      acknowledged: regressed.filter((task) => task.acknowledged).length,
+      snoozed: slas.filter((sla) => sla.snoozeActive).length,
+      slaOk: slas.filter((sla) => sla.state === 'ok').length,
+      slaAtRisk: slas.filter((sla) => sla.state === 'at_risk').length,
+      slaBreached: slas.filter((sla) => sla.state === 'breached').length,
+    }
+  }
+
   async function evaluateTaskRegressions(
     access: ReturnType<typeof ownerAccessFor>,
     tasks: readonly ObservabilityTask[],
@@ -7322,6 +7416,7 @@ export async function createMcpAioApp(
     )
     if (observed.length === 0) return [...tasks]
     let changed = false
+    const surfacePin = await currentTaskSurfacePin(nowMs)
     for (const task of observed) {
       let trend: TaskTrend | null
       if (trendCache?.has(task.id)) trend = trendCache.get(task.id) ?? null
@@ -7331,15 +7426,35 @@ export async function createMcpAioApp(
       }
       const regression = buildTaskRegression(task, trend, nowMs)
       if (regression) {
+        regression.surfacePin = surfacePin
+        regression.surfaceChangedSinceAccept = surfacePin && task.acceptedSurfacePin
+          ? surfacePin.toolDescriptionsDigest !== task.acceptedSurfacePin.toolDescriptionsDigest
+          : null
         const result = await stores.observabilityTasks.reopenResolved(task.id, regression, nowMs)
-        if (result.ok) changed = true
+        if (result.ok) {
+          changed = true
+          await recordRegressionEvent(result.task, regression, nowMs)
+        }
         continue
       }
       if (task.status !== 'resolved') continue
       const verification = buildTaskVerification(task, trend, nowMs)
       if (!verification) continue
       const result = await stores.observabilityTasks.verifyResolved(task.id, verification, nowMs)
-      if (result.ok) changed = true
+      if (result.ok) {
+        changed = true
+        emitTaskOtel({
+          name: 'mcp.observability.task',
+          action: 'verified',
+          status: 'verified',
+          verdict: trend?.verdict,
+          effectStatus: trend?.verdict,
+          windowLabel: '4x',
+          calls: verification.calls,
+          errors: verification.errors,
+          atMs: nowMs,
+        }, result.task)
+      }
     }
     return changed ? await stores.observabilityTasks.list(access) : [...tasks]
   }
@@ -7469,6 +7584,10 @@ export async function createMcpAioApp(
         regressedAt: task.regressedAt ?? regression.at,
         fromStatus: regression.fromStatus ?? task.regressedFrom ?? 'resolved',
         reason: 'REGRESSED' as const,
+        trigger: regression.trigger,
+        triggers: regression.triggers,
+        surfacePin: regression.surfacePin,
+        surfaceChangedSinceAccept: regression.surfaceChangedSinceAccept,
         windowLabel: regression.windowLabel,
         windowStatus: regression.windowStatus,
         calls,
@@ -7498,8 +7617,11 @@ export async function createMcpAioApp(
       a.taskId.localeCompare(b.taskId),
     )[0] ?? null
     const fromVerified = rows.filter((row) => row.verifiedBefore).length
+    const triggerCounts: Record<string, number> = Object.fromEntries(REGRESSION_TRIGGERS.map((trigger) => [trigger, 0]))
+    for (const row of rows) triggerCounts[row.trigger] = (triggerCounts[row.trigger] ?? 0) + 1
     return {
       open: rows.length,
+      triggerCounts,
       verified: fromVerified,
       fromVerified,
       fromResolved: rows.length - fromVerified,
@@ -7893,10 +8015,12 @@ export async function createMcpAioApp(
       if (rawRegressed === '1' || rawRegressed === 'true') regressedFilter = true
       else if (rawRegressed === '0' || rawRegressed === 'false') regressedFilter = false
       const rawVerified = typeof req.query.verified === 'string' ? req.query.verified.trim().toLowerCase() : ''
+      const rawTrigger = typeof req.query.trigger === 'string' ? req.query.trigger.trim().toLowerCase() : ''
+      const triggerFilter = rawTrigger && (REGRESSION_TRIGGERS as readonly string[]).includes(rawTrigger) ? rawTrigger : null
       let verifiedFilter: boolean | null = null
       if (rawVerified === '1' || rawVerified === 'true') verifiedFilter = true
       else if (rawVerified === '0' || rawVerified === 'false') verifiedFilter = false
-      if ((rawStatus && !statusFilter) || (rawRegressed && regressedFilter === null) || (rawVerified && verifiedFilter === null)) {
+      if ((rawStatus && !statusFilter) || (rawRegressed && regressedFilter === null) || (rawVerified && verifiedFilter === null) || (rawTrigger && !triggerFilter)) {
         sendRedactedJson(res, 400, { ok: false, code: 'TASK_FILTER_INVALID', error: 'TASK_FILTER_INVALID' })
         return
       }
@@ -7905,6 +8029,7 @@ export async function createMcpAioApp(
         if (statusFilter && task.status !== statusFilter) return false
         if (regressedFilter !== null && task.regressed !== regressedFilter) return false
         if (verifiedFilter !== null && task.verified !== verifiedFilter) return false
+        if (triggerFilter && (!task.regressed || (task.lastRegression?.trigger ?? '') !== triggerFilter)) return false
         return true
       })
       const parsedLimit = Number.parseInt(String(req.query.limit ?? '25'), 10)
@@ -7920,7 +8045,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: new Date(nowMs).toISOString(),
-        filters: { status: statusFilter, regressed: regressedFilter, verified: verifiedFilter },
+        filters: { status: statusFilter, regressed: regressedFilter, verified: verifiedFilter, trigger: triggerFilter },
         sort: regressionOrder ? 'worst_regression' : 'newest',
         paging: {
           limit,
@@ -7937,8 +8062,10 @@ export async function createMcpAioApp(
           verifiedTasks: allTasks.filter((task) => task.verified).length,
         },
         regressionSummary: taskRegressionSummary(allTasks, nowMs),
+        queue: queueSummaryRows(allTasks, nowMs),
         tasks: paged.map((task) => ({
           ...withTaskAge(task, nowMs),
+          sla: taskQueueSla(task, nowMs, 60),
           trend: trendByTask.get(task.id) ?? null,
         })),
       })
@@ -7972,7 +8099,128 @@ export async function createMcpAioApp(
         measurementId: measurementWindow?.measurementId ?? requestedMeasurement,
         measurement: measurementWindow,
         trend,
-        task: { ...withTaskAge(task, nowMs), trend },
+        task: { ...withTaskAge(task, nowMs), sla: taskQueueSla(task, nowMs, 60), trend },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R526: one-link investigation bundle with task, measurements, windows,
+  // history, proof links and export hashes (JSON or Markdown).
+  app.get('/api/observability/tasks/:id/report', requireScope('traces:read'), async (req, res) => {
+    try {
+      const formatRaw = typeof req.query.format === 'string' ? req.query.format.trim().toLowerCase() : 'json'
+      if (formatRaw !== 'json' && formatRaw !== 'md' && formatRaw !== 'markdown') {
+        sendRedactedJson(res, 400, { ok: false, code: 'INVALID_REPORT_FORMAT', error: 'INVALID_REPORT_FORMAT' })
+        return
+      }
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const id = String(req.params.id ?? '')
+      const { tasks, trendByTask } = await listTasksWithTrends(access, nowMs)
+      const task = tasks.find((entry) => entry.id === id)
+      if (!task) {
+        sendRedactedJson(res, 404, { ok: false, code: 'TASK_NOT_FOUND', error: 'TASK_NOT_FOUND' })
+        return
+      }
+      const trend = trendByTask.get(task.id) ?? null
+      const windows = trend?.windows ?? []
+      const proofLinks: Array<{ label: string; href: string }> = [
+        { label: 'Investigation report (JSON)', href: `/api/observability/tasks/${encodeURIComponent(task.id)}/report?format=json` },
+        { label: 'Investigation report (Markdown)', href: `/api/observability/tasks/${encodeURIComponent(task.id)}/report?format=md` },
+      ]
+      for (const window of windows) {
+        proofLinks.push({
+          label: `Trend measurement ${window.label}`,
+          href: `/api/observability/tasks/${encodeURIComponent(task.id)}/trend?measurement=${encodeURIComponent(window.measurementId)}`,
+        })
+      }
+      if (task.lastRegression) proofLinks.push({ label: `Regression ${task.lastRegression.windowLabel ?? ''}`.trim(), href: task.lastRegression.link })
+      if (task.lastVerification) proofLinks.push({ label: `Verification ${task.lastVerification.windowLabel}`, href: task.lastVerification.link })
+      proofLinks.push({ label: 'Observability export', href: '/api/observability/export?format=json&tasks=1' })
+      const base: Record<string, any> = {
+        format: 'mcp-aio-task-investigation-v1',
+        generatedAt: new Date(nowMs).toISOString(),
+        task: { ...withTaskAge(task, nowMs), sla: taskQueueSla(task, nowMs, 60) },
+        measurements: windows,
+        windows,
+        trend,
+        history: task.history,
+        regressions: task.regressions,
+        proofLinks,
+        surfacePin: task.acceptedSurfacePin,
+        exportHashes: { algorithm: 'sha256' },
+      }
+      const jsonDigest = createHash('sha256').update(JSON.stringify(base)).digest('hex')
+      const preHashReport = { ...base, exportHashes: { algorithm: 'sha256', json: jsonDigest } }
+      const markdownDigest = createHash('sha256').update(renderTaskInvestigationMarkdown(preHashReport)).digest('hex')
+      const report = {
+        ...base,
+        exportHashes: { algorithm: 'sha256', json: jsonDigest, markdown: markdownDigest },
+      }
+      if (formatRaw === 'md' || formatRaw === 'markdown') {
+        const markdown = renderTaskInvestigationMarkdown(report)
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+        res.setHeader('Content-Disposition', `inline; filename="task-${task.id}-report.md"`)
+        res.send(markdown)
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, ...report })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R526: queue controls for open regressions: assignee, acknowledge and snooze.
+  app.post('/api/observability/tasks/:id/queue', requireScope('traces:read'), async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {}
+      const input: TaskQueueInput = {}
+      if ('assignee' in body) {
+        if (body.assignee !== null && typeof body.assignee !== 'string') {
+          sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+          return
+        }
+        input.assignee = body.assignee as string | null
+      }
+      if ('acknowledge' in body) {
+        if (typeof body.acknowledge !== 'boolean') {
+          sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+          return
+        }
+        input.acknowledge = body.acknowledge
+      }
+      if ('snoozeMinutes' in body) {
+        const value = body.snoozeMinutes
+        if (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 10080)) {
+          sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+          return
+        }
+        input.snoozeMinutes = value as number | null
+      }
+      if (Object.keys(input).length === 0) {
+        sendRedactedJson(res, 400, { ok: false, code: 'TASK_QUEUE_INVALID', error: 'TASK_QUEUE_INVALID' })
+        return
+      }
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const result = await stores.observabilityTasks.queueUpdate(String(req.params.id ?? ''), access, input, nowMs)
+      if (!result.ok) {
+        const status = result.code === 'TASK_NOT_FOUND' ? 404 : 409
+        sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      emitTaskOtel({
+        name: 'mcp.observability.task',
+        action: result.task.history[result.task.history.length - 1]?.action ?? 'queue',
+        status: result.task.status,
+        atMs: nowMs,
+      }, result.task)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        task: { ...withTaskAge(result.task, nowMs), sla: taskQueueSla(result.task, nowMs, 60) },
+        queue: queueSummaryRows(await stores.observabilityTasks.list(access), nowMs),
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -7998,6 +8246,7 @@ export async function createMcpAioApp(
         return
       }
       const ownerTokenId = access.operator ? null : (access.ownerId ?? null)
+      const surfacePin = await currentTaskSurfacePin(nowMs)
       const task = await stores.observabilityTasks.accept(
         {
           recommendationId: recommendation.id,
@@ -8011,10 +8260,20 @@ export async function createMcpAioApp(
           action: recommendation.action,
           windowMinutes: recommendation.effect.windowMinutes,
           afterMinutes: recommendation.effect.afterMinutes,
+          surfacePin,
         },
         ownerTokenId,
+        nowMs,
       )
-      sendRedactedJson(res, 201, { ok: true, task: withTaskAge(task), recommendation })
+      emitTaskOtel({
+        name: 'mcp.observability.task',
+        action: 'accepted',
+        status: task.status,
+        effectStatus: recommendation.effect.status,
+        surfaceDigest: surfacePin?.toolDescriptionsDigest,
+        atMs: nowMs,
+      }, task)
+      sendRedactedJson(res, 201, { ok: true, task: withTaskAge(task, nowMs), recommendation })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -8035,7 +8294,15 @@ export async function createMcpAioApp(
         sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
         return
       }
-      sendRedactedJson(res, 200, { ok: true, task: withTaskAge(result.task) })
+      const nowMs = Date.now()
+      emitTaskOtel({
+        name: 'mcp.observability.task',
+        action: 'resolved',
+        status: result.task.status,
+        surfaceDigest: result.task.acceptedSurfacePin?.toolDescriptionsDigest,
+        atMs: nowMs,
+      }, result.task)
+      sendRedactedJson(res, 200, { ok: true, task: { ...withTaskAge(result.task, nowMs), sla: taskQueueSla(result.task, nowMs, 60) } })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -8191,6 +8458,10 @@ export async function createMcpAioApp(
             at: String(row.at ?? ''),
             actor: String(row.actor ?? ''),
             measurementId: String(row.measurementId ?? ''),
+            trigger: String(row.trigger ?? 'error_rate'),
+            triggers: Array.isArray(row.triggers) ? row.triggers.join(',') : String(row.trigger ?? 'error_rate'),
+            surfaceDigest: String((row.surfacePin as Record<string, unknown> | null)?.toolDescriptionsDigest ?? ''),
+            surfaceChanged: typeof row.surfaceChangedSinceAccept === 'boolean' ? row.surfaceChangedSinceAccept : '',
             windowLabel: String(row.windowLabel ?? ''),
             windowStatus: String(row.windowStatus ?? ''),
             calls: typeof row.calls === 'number' ? row.calls : 0,
@@ -8216,6 +8487,8 @@ export async function createMcpAioApp(
             worstErrorRate: typeof worst?.errorRate === 'number' ? worst.errorRate : 0,
             worstErrors: typeof worst?.errors === 'number' ? worst.errors : 0,
             worstCalls: typeof worst?.calls === 'number' ? worst.calls : 0,
+            triggerCounts: summary.triggerCounts as Record<string, number>,
+            queue: queueSummaryRows(allTasks, exportNowMs),
           }
           csvExtras.verified = verifiedRows.map((row) => ({
             taskId: String(row.taskId ?? ''),
@@ -8250,6 +8523,7 @@ export async function createMcpAioApp(
       if (tasksRequested) {
         payload.tasks = allTasks.map((task) => ({
           ...withTaskAge(task, exportNowMs),
+          sla: taskQueueSla(task, exportNowMs, 60),
           trend: tasksWithTrends.trendByTask.get(task.id) ?? null,
         }))
         payload.taskSummary = taskSummary
@@ -8258,6 +8532,7 @@ export async function createMcpAioApp(
         payload.verified = verifiedRows
         payload.verifiedCount = verifiedRows.length
         payload.regressionSummary = regressionSummary
+        payload.queue = queueSummaryRows(allTasks, exportNowMs)
       }
       sendRedactedJson(res, 200, payload)
     } catch (error) {

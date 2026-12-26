@@ -255,6 +255,32 @@ Delivery, retry and SSRF:
   capped at 256 KiB. The background worker is stopped with the app; no timer
   remains after shutdown.
 
+### Regression webhook recipe (R526)
+
+`observability.regression.opened` is a normal Events type (`delivery: ["poll", "stream"]`,
+webhook-capable with `AGENT_ENV_EVENTS_ENABLED=1` and `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`).
+The payload carries `taskId`, `recommendationId`, `trigger` (`error_rate`,
+`pattern_recurrence` or `p95_latency`), `triggers`, `surfaceDigest`,
+`surfaceChangedSinceAccept`, `errorRate`, `baselineErrorRate` and `link` to
+`/api/observability/tasks/:id/report?format=json`. Filters: `taskId` and `trigger`
+(comma-separated triggers accepted). Example subscription:
+
+```json
+{
+  "method": "events/subscribe",
+  "params": {
+    "name": "observability.regression.opened",
+    "url": "https://ops.example.test/hooks/regressions",
+    "arguments": { "trigger": "error_rate,p95_latency" },
+    "ttlMs": 86400000
+  }
+}
+```
+
+The existing Standard Webhooks signing (`webhook-id`, `webhook-timestamp`,
+`webhook-signature`), retries, delivery log (`events/deliveries`) and replay
+(`events/replay`) apply unchanged; no new secret or delivery path is needed.
+
 ### Draft ChatGPT contract (R184, L2 round 20)
 
 With `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`, `events/subscribe` also accepts the

@@ -445,6 +445,38 @@ function eventTypes(): Array<Record<string, unknown>> {
         additionalProperties: false,
       },
     },
+    {
+      name: 'observability.regression.opened',
+      title: 'Regression reopened a task',
+      description: 'Fires when the effect watch reopens a resolved or verified recommendation task because its post-evidence window is WORSE, the error pattern returned, or P95 latency regressed. Carries the task id, subject, trigger, window, counts and surface pin digest only.',
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
+      inputSchema: {
+        type: 'object',
+        properties: {
+          trigger: { type: 'string', enum: ['error_rate', 'pattern_recurrence', 'p95_latency'], description: 'Only regressions with this primary trigger.' },
+          taskId: { type: 'string', description: 'Only regressions of this task.' },
+        },
+        additionalProperties: false,
+      },
+      payloadSchema: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string' },
+          subject: { type: 'string' },
+          trigger: { type: 'string', enum: ['error_rate', 'pattern_recurrence', 'p95_latency'] },
+          triggers: { type: 'string' },
+          windowLabel: { type: ['string', 'null'] },
+          calls: { type: 'number' },
+          errors: { type: 'number' },
+          surfaceDigest: { type: ['string', 'null'] },
+          surfaceChanged: { type: ['boolean', 'null'] },
+          measurementId: { type: 'string' },
+          link: { type: 'string' },
+        },
+        required: ['taskId', 'subject', 'trigger', 'windowLabel', 'calls', 'errors', 'measurementId', 'link'],
+        additionalProperties: false,
+      },
+    },
   ]
 }
 

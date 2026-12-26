@@ -38,6 +38,17 @@ export interface TaskHistoryEntry {
   link: string | null
 }
 
+export const REGRESSION_TRIGGER_VALUES = ['error_rate', 'pattern_recurrence', 'p95_latency'] as const
+export type RegressionTrigger = (typeof REGRESSION_TRIGGER_VALUES)[number]
+
+export interface TaskSurfacePin {
+  toolDescriptionsDigest: string
+  skillsDigest: string
+  toolCount: number
+  skillCount: number
+  capturedAt: string
+}
+
 export interface TaskRegression {
   at: string
   actor: string
@@ -45,6 +56,10 @@ export interface TaskRegression {
   fromStatus: 'resolved' | 'verified'
   measurementId: string
   link: string
+  trigger: RegressionTrigger
+  triggers: RegressionTrigger[]
+  surfacePin?: TaskSurfacePin | null
+  surfaceChangedSinceAccept?: boolean | null
   windowLabel: string | null
   windowStatus: string | null
   calls: number
@@ -58,9 +73,11 @@ export interface TaskRegression {
   detail: string
 }
 
-export type TaskRegressionInput = Omit<TaskRegression, 'at' | 'actor' | 'reason' | 'fromStatus'> & {
+export type TaskRegressionInput = Omit<TaskRegression, 'at' | 'actor' | 'reason' | 'fromStatus' | 'surfacePin' | 'surfaceChangedSinceAccept'> & {
   reason?: 'REGRESSED'
   fromStatus?: 'resolved' | 'verified'
+  surfacePin?: TaskSurfacePin | null
+  surfaceChangedSinceAccept?: boolean | null
 }
 
 export interface TaskVerification {
@@ -120,6 +137,11 @@ export interface ObservabilityTask {
   verifiedAt: string | null
   verifyMeasurementId: string | null
   lastVerification: TaskVerification | null
+  assignee: string | null
+  acknowledged: boolean
+  acknowledgedAt: string | null
+  snoozedUntil: string | null
+  acceptedSurfacePin: TaskSurfacePin | null
 }
 
 export interface ObservabilityTaskInput {
@@ -134,11 +156,18 @@ export interface ObservabilityTaskInput {
   action: string
   windowMinutes?: number
   afterMinutes?: number
+  surfacePin?: TaskSurfacePin | null
 }
 
 export type TaskMutationResult =
   | { ok: true; task: ObservabilityTask; created?: boolean }
   | { ok: false; code: 'TASK_NOT_FOUND' | 'TASK_ALREADY_RESOLVED' | 'TASK_NOT_ACTIVE' }
+
+export interface TaskQueueInput {
+  assignee?: string | null
+  acknowledge?: boolean
+  snoozeMinutes?: number | null
+}
 
 export type TaskEvidenceValidation =
   | { ok: true; evidence: { commit?: string; sha?: string; description?: string; recordedAt?: string } }
@@ -227,6 +256,12 @@ function sanitizeRegression(raw: unknown): TaskRegression | null {
     fromStatus: row.fromStatus === 'verified' ? 'verified' : 'resolved',
     measurementId,
     link: typeof row.link === 'string' ? row.link : '',
+    trigger: triggerValue(row.trigger) ?? (row.patternRecurrence === true ? 'pattern_recurrence' : row.p95Regression === true ? 'p95_latency' : 'error_rate'),
+    triggers: Array.isArray(row.triggers)
+      ? row.triggers.map(triggerValue).filter((value): value is RegressionTrigger => value !== null)
+      : [triggerValue(row.trigger) ?? (row.patternRecurrence === true ? 'pattern_recurrence' : row.p95Regression === true ? 'p95_latency' : 'error_rate')],
+    surfacePin: sanitizeSurfacePin(row.surfacePin),
+    surfaceChangedSinceAccept: typeof row.surfaceChangedSinceAccept === 'boolean' ? row.surfaceChangedSinceAccept : null,
     windowLabel: typeof row.windowLabel === 'string' ? row.windowLabel : null,
     windowStatus: typeof row.windowStatus === 'string' ? row.windowStatus : null,
     calls: typeof row.calls === 'number' && Number.isFinite(row.calls) ? row.calls : 0,
@@ -263,6 +298,25 @@ function sanitizeVerification(raw: unknown): TaskVerification | null {
     errorRate: typeof row.errorRate === 'number' && Number.isFinite(row.errorRate) ? row.errorRate : 0,
     reductionPct: typeof row.reductionPct === 'number' && Number.isFinite(row.reductionPct) ? row.reductionPct : 0,
     detail: typeof row.detail === 'string' ? row.detail : '',
+  }
+}
+
+function triggerValue(value: unknown): RegressionTrigger | null {
+  return typeof value === 'string' && (REGRESSION_TRIGGER_VALUES as readonly string[]).includes(value)
+    ? (value as RegressionTrigger)
+    : null
+}
+
+function sanitizeSurfacePin(raw: unknown): TaskSurfacePin | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const row = raw as Record<string, unknown>
+  if (typeof row.toolDescriptionsDigest !== 'string' || !row.toolDescriptionsDigest) return null
+  return {
+    toolDescriptionsDigest: row.toolDescriptionsDigest.slice(0, 128),
+    skillsDigest: typeof row.skillsDigest === 'string' ? row.skillsDigest.slice(0, 128) : '',
+    toolCount: typeof row.toolCount === 'number' && Number.isFinite(row.toolCount) ? row.toolCount : 0,
+    skillCount: typeof row.skillCount === 'number' && Number.isFinite(row.skillCount) ? row.skillCount : 0,
+    capturedAt: isoOrNull(row.capturedAt) ?? new Date().toISOString(),
   }
 }
 
@@ -332,6 +386,11 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
     verifiedAt: isoOrNull(row.verifiedAt) ?? lastVerification?.at ?? null,
     verifyMeasurementId: typeof row.verifyMeasurementId === 'string' ? row.verifyMeasurementId : lastVerification?.measurementId ?? null,
     lastVerification,
+    assignee: typeof row.assignee === 'string' && row.assignee.trim() ? row.assignee.trim().slice(0, 80) : null,
+    acknowledged: row.acknowledged === true,
+    acknowledgedAt: isoOrNull(row.acknowledgedAt),
+    snoozedUntil: isoOrNull(row.snoozedUntil),
+    acceptedSurfacePin: sanitizeSurfacePin(row.acceptedSurfacePin),
   }
 }
 
@@ -511,6 +570,11 @@ export class ObservabilityTaskStore {
         verifiedAt: null,
         verifyMeasurementId: null,
         lastVerification: null,
+        assignee: null,
+        acknowledged: false,
+        acknowledgedAt: null,
+        snoozedUntil: null,
+        acceptedSurfacePin: input.surfacePin ?? null,
       }
       state.tasks.push(task)
       while (state.tasks.length > TASK_MAX_STORED) state.tasks.shift()
@@ -603,6 +667,11 @@ export class ObservabilityTaskStore {
         verifiedAt: null,
         verifyMeasurementId: null,
         lastVerification: null,
+        assignee: null,
+        acknowledged: false,
+        acknowledgedAt: null,
+        snoozedUntil: null,
+        acceptedSurfacePin: input.surfacePin ?? null,
       }
       state.tasks.push(task)
       while (state.tasks.length > TASK_MAX_STORED) state.tasks.shift()
@@ -755,6 +824,10 @@ export class ObservabilityTaskStore {
         p95Ms: regressionInput.p95Ms,
         baselineP95Ms: regressionInput.baselineP95Ms,
         p95Regression: regressionInput.p95Regression,
+        trigger: regressionInput.trigger,
+        triggers: regressionInput.triggers,
+        surfacePin: regressionInput.surfacePin ?? null,
+        surfaceChangedSinceAccept: regressionInput.surfaceChangedSinceAccept ?? null,
         detail: regressionInput.detail,
       }
       task.status = 'open'
@@ -788,6 +861,10 @@ export class ObservabilityTaskStore {
           p95Ms: regression.p95Ms,
           baselineP95Ms: regression.baselineP95Ms,
           p95Regression: regression.p95Regression,
+          trigger: regression.trigger,
+          triggers: regression.triggers.join(','),
+          surfaceDigest: regression.surfacePin?.toolDescriptionsDigest ?? null,
+          surfaceChanged: regression.surfaceChangedSinceAccept ?? null,
         },
         link: regression.link,
       })
@@ -795,4 +872,66 @@ export class ObservabilityTaskStore {
       return { ok: true, task }
     })
   }
+
+  async queueUpdate(
+    taskId: string,
+    access: OwnerAccess | undefined,
+    input: TaskQueueInput,
+    nowMs: number = Date.now(),
+  ): Promise<TaskMutationResult> {
+    await this.init()
+    return withLock(this.lockDir, 'observability-tasks', async () => {
+      const state = await this.load()
+      const task = state.tasks.find((entry) => entry.id === taskId)
+      if (!task || !canAccessOwner(task.ownerTokenId, access)) return { ok: false, code: 'TASK_NOT_FOUND' }
+      if (task.status === 'dismissed') return { ok: false, code: 'TASK_NOT_ACTIVE' }
+      const now = new Date(nowMs).toISOString()
+      const actions: string[] = []
+      const numbers: Record<string, number | string | boolean | null> = {}
+      if (input.assignee !== undefined) {
+        const next = typeof input.assignee === 'string' ? redactText(input.assignee).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) : ''
+        task.assignee = next || null
+        actions.push('assigned')
+        numbers.assignee = task.assignee
+      }
+      if (input.acknowledge === true) {
+        task.acknowledged = true
+        task.acknowledgedAt = now
+        actions.push('acknowledged')
+      } else if (input.acknowledge === false) {
+        task.acknowledged = false
+        task.acknowledgedAt = null
+        actions.push('unacknowledged')
+      }
+      if (input.snoozeMinutes !== undefined) {
+        if (input.snoozeMinutes === null || input.snoozeMinutes <= 0) {
+          task.snoozedUntil = null
+          actions.push('unsnoozed')
+        } else {
+          const minutes = Math.max(1, Math.min(10080, Math.round(input.snoozeMinutes)))
+          task.snoozedUntil = new Date(nowMs + minutes * 60_000).toISOString()
+          actions.push('snoozed')
+          numbers.snoozeMinutes = minutes
+        }
+        numbers.snoozedUntil = task.snoozedUntil
+      }
+      if (actions.length === 0) return { ok: true, task }
+      task.updatedAt = now
+      task.history.push({
+        at: now,
+        actor: actorForAccess(access),
+        action: actions.join('+'),
+        statusFrom: task.status,
+        statusTo: task.status,
+        reason: null,
+        measurementId: null,
+        detail: actions.join(', '),
+        numbers: Object.keys(numbers).length > 0 ? numbers : null,
+        link: `/api/observability/tasks/${encodeURIComponent(task.id)}/report`,
+      })
+      await this.persist(state)
+      return { ok: true, task }
+    })
+  }
+
 }

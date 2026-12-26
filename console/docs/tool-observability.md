@@ -111,3 +111,34 @@ It uses the existing Retro terminal palette classes and has no new dependency.
   only its own failing `fs_read`, token B sees only its `memory_list` and no
   alert, paging and filters work, 401 without a token, 403 without `traces:read`,
   and the alert for a tool with errors above the threshold.
+
+## R526 observability loop
+
+- **Complete 4x window before automatic verification**: `verificationEligible`
+  (and therefore automatic `verified`) now requires `nowMs >= window.endAt`
+  for the `4x` window (`verifiedWindowComplete` in the trend). A resolved task
+  with evidence stays `resolved` until the full post-evidence window ends.
+- **OTel events for tasks, effects and regressions**: when tasks change
+  (accept, resolve, verify, queue action, automatic regression) the server
+  emits one OTLP log record to `AGENT_ENV_OTEL_LOGS_URL` (or the OTel logs URL
+  derived from `AGENT_ENV_OTEL_EXPORTER_OTLP_ENDPOINT`) with
+  `observability.task|effect|regression` names, task id, status, trigger and
+  window numbers. Existing trace export is unchanged.
+- **Regression trigger taxonomy and surface correlation**: regressions record
+  `trigger` (`error_rate`, `pattern_recurrence`, `p95_latency`) and `triggers`,
+  per-window trigger counts, CSV trigger columns and `triggerCounts` in task
+  summaries. Accepting a task snapshots the tool surface (`acceptedSurfacePin`);
+  a regression created from a `verified` task stores the surface pin and
+  `surfaceChangedSinceAccept`, and the report/read model expose the pin,
+  digest and change flag.
+- **Event and webhook routing**: `observability.regression.opened` is a typed
+  event with `taskId`/`trigger` filters, delivered through the existing poll,
+  stream, webhook signing/retry and replay path. Recipe in `events.md`.
+- **One investigation bundle**: `GET /api/observability/tasks/:id/report?format=json|md`
+  returns task, all measurements and windows, history, proof links and SHA-256
+  export hashes. JSON/Markdown share the same data; Call health links to it.
+- **Queue controls and SLA**: open regressions accept `assignee`,
+  `acknowledged` and `snoozedUntil` through `POST /api/observability/tasks/:id/queue`
+  (and the task store), with `ok` / `at_risk` / `breached` / `snoozed` SLA
+  aging against a 60-minute target from the last regression. The task list
+  returns `queue` and per-task `sla`; exports include queue fields.

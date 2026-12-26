@@ -30,10 +30,14 @@ import {
 import { isValidationFailure, normalizeFeedbackError } from './tool-learning.js'
 import { toolGroupFor } from './tool-observability.js'
 
+export const REGRESSION_TRIGGERS = ['error_rate', 'pattern_recurrence', 'p95_latency'] as const
+export type RegressionTrigger = (typeof REGRESSION_TRIGGERS)[number]
+
 export interface TaskTrendWindow extends PostEvidenceTrendWindow {
   patternErrors: number | null
   recurrence: boolean
   p95Regression: boolean
+  triggers: RegressionTrigger[]
 }
 
 export interface TaskTrend extends Omit<PostEvidenceTrend, 'windows'> {
@@ -47,6 +51,8 @@ export interface TaskTrend extends Omit<PostEvidenceTrend, 'windows'> {
   regressionWindow: TaskTrendWindow | null
   errorReductionPct: number | null
   verificationEligible: boolean
+  /** R526: the full 4x window has ended (nowMs >= window.endAt). */
+  verifiedWindowComplete: boolean
   verificationWindow: TaskTrendWindow | null
   verificationLink: string | null
 }
@@ -233,10 +239,14 @@ export function buildTaskTrend(
       baselineP95 > 0 &&
       window.p95Ms >= LATENCY_REGRESSION_MIN_MS &&
       window.p95Ms / baselineP95 >= LATENCY_REGRESSION_RATIO
-    return { ...window, patternErrors, recurrence, p95Regression }
+    const triggers: RegressionTrigger[] = []
+    if (window.status === 'WORSE') triggers.push('error_rate')
+    if (recurrence) triggers.push('pattern_recurrence')
+    if (p95Regression) triggers.push('p95_latency')
+    return { ...window, patternErrors, recurrence, p95Regression, triggers }
   })
   const regressionWindows = windows.filter(
-    (window) => window.status === 'WORSE' || window.recurrence || window.p95Regression,
+    (window) => window.triggers.length > 0,
   )
   const regressionWindow = regressionWindows.length > 0 ? regressionWindows[regressionWindows.length - 1]! : null
   const p95RegressionWindows = windows.filter((window) => window.p95Regression)
@@ -248,8 +258,10 @@ export function buildTaskTrend(
     window4x && baselineErrors > 0
       ? Math.round(((baselineErrors - window4x.errors) / baselineErrors) * 1000) / 10
       : null
+  const verifiedWindowComplete = Boolean(window4x && nowMs >= Date.parse(window4x.endAt))
   const verificationEligible = Boolean(
     window4x &&
+      verifiedWindowComplete &&
       window4x.status === 'IMPROVED' &&
       window2x &&
       window2x.status !== 'WORSE' &&
@@ -271,6 +283,7 @@ export function buildTaskTrend(
     regressionWindow,
     errorReductionPct,
     verificationEligible,
+    verifiedWindowComplete,
     verificationWindow: verificationEligible ? window4x : null,
     verificationLink,
   }
@@ -300,6 +313,8 @@ export function buildTaskRegression(
   return {
     measurementId,
     link,
+    trigger: offending.triggers[0] ?? 'error_rate',
+    triggers: offending.triggers,
     windowLabel: offending.label,
     windowStatus: offending.status,
     calls: offending.calls,
@@ -341,4 +356,97 @@ export function buildTaskVerification(
     reductionPct,
     detail,
   }
+}
+
+
+/** R526: SLA aging for an open regressed task (default 60 minutes). */
+export interface TaskSla {
+  targetMinutes: number
+  regressedAt: string
+  dueAt: string
+  ageMinutes: number
+  remainingMinutes: number
+  state: 'ok' | 'at_risk' | 'breached' | 'snoozed'
+  snoozedUntil: string | null
+  snoozeActive: boolean
+  assignee: string | null
+  acknowledged: boolean
+}
+
+export const TASK_SLA_TARGET_MINUTES = 60
+
+export function taskQueueSla(
+  task: Pick<ObservabilityTask, 'status' | 'regressed' | 'regressedAt' | 'lastRegression' | 'snoozedUntil' | 'assignee' | 'acknowledged'>,
+  nowMs: number,
+  targetMinutes: number = TASK_SLA_TARGET_MINUTES,
+): TaskSla | null {
+  if (task.status !== 'open' || !task.regressed) return null
+  const rawAt = task.regressedAt ?? task.lastRegression?.at ?? null
+  const regressedMs = rawAt ? Date.parse(rawAt) : Number.NaN
+  if (!Number.isFinite(regressedMs)) return null
+  const target = Math.max(1, targetMinutes)
+  const dueMs = regressedMs + target * 60_000
+  const snoozedMs = task.snoozedUntil ? Date.parse(task.snoozedUntil) : Number.NaN
+  const snoozeActive = Number.isFinite(snoozedMs) && snoozedMs > nowMs
+  const ageMinutes = Math.max(0, Math.round(((nowMs - regressedMs) / 60_000) * 10) / 10)
+  const remainingMinutes = Math.round(((dueMs - nowMs) / 60_000) * 10) / 10
+  let state: TaskSla['state'] = nowMs >= dueMs ? 'breached' : nowMs - regressedMs >= target * 60_000 * 0.75 ? 'at_risk' : 'ok'
+  if (snoozeActive) state = 'snoozed'
+  return {
+    targetMinutes: target,
+    regressedAt: new Date(regressedMs).toISOString(),
+    dueAt: new Date(dueMs).toISOString(),
+    ageMinutes,
+    remainingMinutes,
+    state,
+    snoozedUntil: Number.isFinite(snoozedMs) ? new Date(snoozedMs).toISOString() : null,
+    snoozeActive,
+    assignee: task.assignee ?? null,
+    acknowledged: Boolean(task.acknowledged),
+  }
+}
+
+/** R526: Markdown rendering of the task investigation bundle. */
+export function renderTaskInvestigationMarkdown(report: Record<string, any>): string {
+  const task = (report.task ?? {}) as Record<string, any>
+  const trend = report.trend as TaskTrend | null
+  const windows = Array.isArray(report.windows) ? (report.windows as Array<Record<string, any>>) : []
+  const history = Array.isArray(report.history) ? (report.history as Array<Record<string, any>>) : []
+  const links = Array.isArray(report.proofLinks) ? (report.proofLinks as Array<Record<string, any>>) : []
+  const hashes = (report.exportHashes ?? {}) as Record<string, any>
+  const lines: string[] = [
+    `# Investigation report: task ${String(task.id ?? '')}`,
+    '',
+    `Format: ${String(report.format ?? 'mcp-aio-task-investigation-v1')}`,
+    `Generated: ${String(report.generatedAt ?? '')}`,
+    '',
+    '## Task',
+    '',
+    `- Subject: ${String(task.subjectType ?? 'tool')} ${String(task.subject ?? '')} (group ${String(task.group ?? 'other')})`,
+    `- Kind: ${String(task.kind ?? '')}; severity: ${String(task.severity ?? '')}; status: ${String(task.status ?? '')}`,
+    `- Recommendation: ${String(task.recommendationId ?? '')}`,
+    `- Age: ${String(task.ageMinutes ?? 0)} minutes`,
+    `- Evidence: ${String(task.evidence?.description ?? task.evidence?.commit ?? task.evidence?.sha ?? 'none')}`,
+    `- Surface pin at accept: ${String(task.acceptedSurfacePin?.toolDescriptionsDigest ?? 'none')}`,
+    '',
+    '## Measurements and windows',
+    '',
+    trend ? `- Verdict: ${trend.verdict}; 4x complete: ${String(trend.verifiedWindowComplete)}; verification eligible: ${String(trend.verificationEligible)}` : '- Trend: none',
+  ]
+  if (windows.length > 0) {
+    lines.push('', '| Window | Calls | Errors | Error rate | P95 ms | Status | Triggers | Measurement |', '| --- | --- | --- | --- | --- | --- | --- | --- |')
+    for (const window of windows) {
+      lines.push(`| ${String(window.label)} | ${String(window.calls)} | ${String(window.errors)} | ${String(window.errorRate)} | ${String(window.p95Ms)} | ${String(window.status)} | ${(window.triggers ?? []).join(', ') || 'none'} | ${String(window.measurementId)} |`)
+    }
+  }
+  lines.push('', '## History', '')
+  if (history.length === 0) lines.push('- No history entries.')
+  for (const entry of history) {
+    lines.push(`- ${String(entry.at)} ${String(entry.actor)} ${String(entry.action)}${entry.statusFrom || entry.statusTo ? ` (${String(entry.statusFrom ?? 'none')} -> ${String(entry.statusTo ?? 'none')})` : ''}${entry.detail ? `: ${String(entry.detail)}` : ''}`)
+  }
+  lines.push('', '## Proof links', '')
+  if (links.length === 0) lines.push('- No proof links.')
+  for (const link of links) lines.push(`- ${String(link.label)}: \`${String(link.href)}\``)
+  lines.push('', '## Export hashes', '', `- Algorithm: ${String(hashes.algorithm ?? 'sha256')}`, `- JSON digest: ${String(hashes.json ?? '')}`, `- Markdown digest: ${String(hashes.markdown ?? '')}`, '')
+  return lines.join('\n')
 }

@@ -38,6 +38,8 @@ export const EVENT_NAMES = [
   'approval.expired',
   // Round 43: memory note changes, scoped by key namespace profile.
   'memory.changed',
+  // R526: an automatic regression reopened a resolved or verified task.
+  'observability.regression.opened',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -276,6 +278,11 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
   if (name === 'artifact.created' || name === 'artifact.deleted') {
     return (event) => !tool || event.data.tool === tool
   }
+  if (name === 'observability.regression.opened') {
+    const trigger = str('trigger')
+    const taskId = str('taskId')
+    return (event) => (!trigger || event.data.trigger === trigger) && (!taskId || event.data.taskId === taskId)
+  }
   if (name === 'memory.changed') {
     const profile = str('profile')
     const key = str('key')
@@ -332,6 +339,8 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Out-of-band approval${text('approvalId') ? ` ${text('approvalId')}` : ''}${text('tool') ? ` for ${text('tool')}` : ''} expired.`
     case 'memory.changed':
       return `Memory note${text('key') ? ` ${text('key')}` : ''} in profile ${text('profile') || 'root'} was ${text('action') || 'changed'}.`
+    case 'observability.regression.opened':
+      return `Regression${text('taskId') ? ` ${text('taskId')}` : ''} reopened${text('subject') ? ` ${text('subject')}` : ''} (${text('trigger') || 'error_rate'}) in window ${text('windowLabel') || 'n/a'}: ${typeof data.errors === 'number' ? data.errors : 0}/${typeof data.calls === 'number' ? data.calls : 0} errors.`
     default:
       return 'Event.'
   }

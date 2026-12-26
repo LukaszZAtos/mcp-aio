@@ -100,7 +100,7 @@ For exact line numbers and source file and line counts, run `npm run --silent se
 | plain-http-url | `agent-env-mcp-server/src/config.ts (matches: 1, ef41b68bbff3e3ea)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/container-doctor.ts (matches: 1, e94b36ba711c9235)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts (matches: 1, df9276067b4cdcf2)` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts (matches: 3, 26e0957c79a04245)` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts (matches: 4, df4c50b031a57d17)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts (matches: 1, 408660447cc807cb)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts (matches: 4, e9e4de13f9d0a988)` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts (matches: 4, b5f8bb113c40f69a)` | Plain HTTP URL literal in source; check localhost-only use. |

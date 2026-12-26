@@ -1371,6 +1371,105 @@ async function main(): Promise<void> {
     assert.equal((r525CombinedPages.body.tasks as AnyRecord[]).length, 1)
     assert.equal((r525CombinedPages.body.tasks as AnyRecord[])[0]!.verified, false)
 
+    // --- R526: trigger taxonomy, surface correlation, report, queue and SLA ---
+    const r526Tasks = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&trigger=error_rate&limit=100')
+    assert.equal(r526Tasks.status, 200)
+    assert.equal((r526Tasks.body.filters as AnyRecord).trigger, 'error_rate')
+    assert.ok((r526Tasks.body.tasks as AnyRecord[]).some((task) => task.id === r524TaskAccepted.id))
+    assert.ok((r526Tasks.body.tasks as AnyRecord[]).every((task) => task.lastRegression.trigger === 'error_rate'))
+    const r526BadTrigger = await taskRequest('GET', '/api/observability/tasks?trigger=unknown_trigger')
+    assert.equal(r526BadTrigger.status, 400)
+    assert.equal(r526BadTrigger.body.code, 'TASK_FILTER_INVALID')
+    const r526TriggerSummary = r526Tasks.body.regressionSummary as AnyRecord
+    assert.equal(typeof (r526TriggerSummary.triggerCounts as AnyRecord).error_rate, 'number')
+    assert.equal(typeof (r526TriggerSummary.triggerCounts as AnyRecord).pattern_recurrence, 'number')
+    assert.equal(typeof (r526TriggerSummary.triggerCounts as AnyRecord).p95_latency, 'number')
+    const r526QueueSummary = r526Tasks.body.queue as AnyRecord
+    assert.equal(typeof r526QueueSummary.unassigned, 'number')
+    assert.equal(typeof r526QueueSummary.slaBreached, 'number')
+    const r526RegressedTask = (r526Tasks.body.tasks as AnyRecord[]).find((task) => task.id === r524TaskAccepted.id)!
+    assert.ok(r526RegressedTask.lastRegression.surfacePin.toolDescriptionsDigest)
+    assert.equal(typeof r526RegressedTask.lastRegression.surfacePin.toolCount, 'number')
+    assert.equal(typeof r526RegressedTask.lastRegression.surfaceChangedSinceAccept, 'boolean')
+    assert.equal(typeof r526RegressedTask.sla.state, 'string')
+    assert.equal(typeof r526RegressedTask.sla.targetMinutes, 'number')
+    assert.ok(r526RegressedTask.sla.dueAt)
+    // Queue controls: assign, acknowledge, snooze.
+    const r526QueueBad = await taskRequest('POST', `/api/observability/tasks/${r524TaskAccepted.id}/queue`, { snoozeMinutes: -1 })
+    assert.equal(r526QueueBad.status, 400)
+    assert.equal(r526QueueBad.body.code, 'TASK_QUEUE_INVALID')
+    const r526QueueEmpty = await taskRequest('POST', `/api/observability/tasks/${r524TaskAccepted.id}/queue`, {})
+    assert.equal(r526QueueEmpty.status, 400)
+    const r526Queue = await taskRequest('POST', `/api/observability/tasks/${r524TaskAccepted.id}/queue`, {
+      assignee: 'oncall-primary',
+      acknowledge: true,
+      snoozeMinutes: 30,
+    })
+    assert.equal(r526Queue.status, 200)
+    const r526QueuedTask = r526Queue.body.task as AnyRecord
+    assert.equal(r526QueuedTask.assignee, 'oncall-primary')
+    assert.equal(r526QueuedTask.acknowledged, true)
+    assert.ok(r526QueuedTask.acknowledgedAt)
+    assert.ok(r526QueuedTask.snoozedUntil)
+    assert.equal(r526QueuedTask.sla.state, 'snoozed')
+    assert.equal(r526QueuedTask.sla.assignee, 'oncall-primary')
+    assert.equal(r526QueuedTask.sla.acknowledged, true)
+    const r526QueueHistory = (r526QueuedTask.history as AnyRecord[]).slice(-1)[0]!
+    assert.equal(r526QueueHistory.action, 'assigned+acknowledged+snoozed')
+    assert.ok(String(r526QueueHistory.link).endsWith('/report'))
+    assert.equal(typeof (r526Queue.body.queue as AnyRecord).snoozed, 'number')
+    const r526QueueMissing = await taskRequest('POST', '/api/observability/tasks/otk_missing_r526/queue', { assignee: 'x' })
+    assert.equal(r526QueueMissing.status, 404)
+    // Investigation bundle: JSON and Markdown, proof links and export hashes.
+    const r526ReportBad = await taskRequest('GET', `/api/observability/tasks/${r524TaskAccepted.id}/report?format=pdf`)
+    assert.equal(r526ReportBad.status, 400)
+    assert.equal(r526ReportBad.body.code, 'INVALID_REPORT_FORMAT')
+    const r526ReportMissing = await taskRequest('GET', '/api/observability/tasks/otk_missing_r526/report')
+    assert.equal(r526ReportMissing.status, 404)
+    const r526Report = await getJson(`/api/observability/tasks/${r524TaskAccepted.id}/report?format=json`)
+    assert.equal(r526Report.format, 'mcp-aio-task-investigation-v1')
+    assert.equal((r526Report.task as AnyRecord).id, r524TaskAccepted.id)
+    assert.ok(Array.isArray(r526Report.measurements))
+    assert.equal((r526Report.measurements as AnyRecord[]).length, 3)
+    assert.ok(Array.isArray(r526Report.windows))
+    assert.equal((r526Report.windows as AnyRecord[]).length, 3)
+    assert.ok((r526Report.trend as AnyRecord).verifiedWindowComplete !== undefined)
+    assert.ok(Array.isArray(r526Report.history) && (r526Report.history as AnyRecord[]).length >= 3)
+    const r526ProofLinks = r526Report.proofLinks as AnyRecord[]
+    assert.ok(r526ProofLinks.some((link) => String(link.href).includes('/report?format=json')))
+    assert.ok(r526ProofLinks.some((link) => String(link.href).includes('/report?format=md')))
+    assert.ok(r526ProofLinks.some((link) => String(link.href).includes('/trend?measurement=')))
+    assert.ok(r526ProofLinks.some((link) => String(link.href).includes('/api/observability/export')))
+    const r526Hashes = r526Report.exportHashes as AnyRecord
+    assert.equal(r526Hashes.algorithm, 'sha256')
+    assert.match(String(r526Hashes.json), /^[0-9a-f]{64}$/)
+    assert.match(String(r526Hashes.markdown), /^[0-9a-f]{64}$/)
+    assert.ok(r526Report.surfacePin)
+    const r526ReportMdRes = await fetch(`${base}/api/observability/tasks/${r524TaskAccepted.id}/report?format=md`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(r526ReportMdRes.status, 200)
+    assert.ok(String(r526ReportMdRes.headers.get('content-type')).includes('text/markdown'))
+    const r526ReportMd = await r526ReportMdRes.text()
+    assert.ok(r526ReportMd.includes(`# Investigation report: task ${r524TaskAccepted.id}`))
+    assert.ok(r526ReportMd.includes('## Measurements and windows'))
+    assert.ok(r526ReportMd.includes('## History'))
+    assert.ok(r526ReportMd.includes('## Proof links'))
+    assert.ok(r526ReportMd.includes('## Export hashes'))
+    assert.match(r526ReportMd, /JSON digest: [0-9a-f]{64}/)
+    assert.match(r526ReportMd, /Markdown digest: [0-9a-f]{64}/)
+    const r526Export = await getJson('/api/observability/export?format=json&windowMinutes=60&tasks=1')
+    assert.ok((r526Export.regressionSummary as AnyRecord).triggerCounts)
+    assert.ok(r526Export.queue)
+    const r526CsvRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&tasks=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(r526CsvRes.status, 200)
+    const r526Csv = await r526CsvRes.text()
+    assert.ok(r526Csv.includes('trigger,triggers,surface_digest,surface_changed'))
+    assert.ok(r526Csv.includes('trigger_error_rate'))
+    assert.ok(r526Csv.includes('queue_sla_breached'))
+
     const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
     assert.ok(callHealthSource.includes('learn.col.effect'))
     assert.ok(callHealthSource.includes('learn.tasks.title'))
@@ -1381,6 +1480,10 @@ async function main(): Promise<void> {
     assert.ok(callHealthSource.includes('/api/observability/tasks?status=open&regressed=1'))
     assert.ok(callHealthSource.includes('learn.tasks.status.verified'))
     assert.ok(callHealthSource.includes('open_regressions'))
+    const callHealthQueueSource = await readFile(join(process.cwd(), 'src', 'components', 'CallHealthQueueActions.tsx'), 'utf8')
+    assert.ok((callHealthSource + callHealthQueueSource).includes('/report'))
+    assert.ok((callHealthSource + callHealthQueueSource).includes('/queue'))
+    assert.ok(callHealthQueueSource.includes('learn.tasks.sla'))
 
     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')

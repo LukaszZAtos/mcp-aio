@@ -9965,6 +9965,36 @@
     "en": "verified"
   },
   {
+    "key": "learn.tasks.report",
+    "pl": "Raport \u015bledczy",
+    "en": "Investigation report"
+  },
+  {
+    "key": "learn.tasks.assign",
+    "pl": "Przypisz",
+    "en": "Assign"
+  },
+  {
+    "key": "learn.tasks.ack",
+    "pl": "Potwierd\u017a",
+    "en": "Acknowledge"
+  },
+  {
+    "key": "learn.tasks.snooze",
+    "pl": "Od\u0142\u00f3\u017c 30 min",
+    "en": "Snooze 30 min"
+  },
+  {
+    "key": "learn.tasks.queueError",
+    "pl": "Nie uda\u0142o si\u0119 zapisa\u0107 kolejki.",
+    "en": "Could not update the queue."
+  },
+  {
+    "key": "learn.tasks.sla",
+    "pl": "SLA {state} \u00b7 {age} min",
+    "en": "SLA {state} \u00b7 {age} min"
+  },
+  {
     "key": "learn.kind.open_regressions",
     "pl": "otwarte regresje",
     "en": "open regressions"

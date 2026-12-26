@@ -4423,6 +4423,119 @@ async function main(): Promise<void> {
     container.remove()
   }
 
+
+  // R526: Hermes install guide in six languages with own text and own screenshot,
+  // three real-data charts and the R526 feature point in every locale.
+  const r526Data = await readFile(join(root, 'src', 'round526-data.ts'), 'utf8')
+  assert.ok(r526Data.includes('166.1') && r526Data.includes('200.5') && r526Data.includes('66.7'), 'R526 charts read the real latency and recommendation effect numbers')
+  const r364 = await readFile(join(root, 'console', 'docs', 'proof', 'r364-round34-kpi.md'), 'utf8')
+  assert.ok(r364.includes('166.1') && r364.includes('200.5'), 'R526 latency rows match the R364 proof')
+  const r526ChartSource = await readFile(join(root, 'src', 'components', 'charts', 'Round526Charts.tsx'), 'utf8')
+  for (const token of ['GROUP_COUNTS', 'ROUND526_LATENCY', 'ROUND526_EFFECT', 'useDraw', '--color-brand', '--color-amber', '--color-proof', '--color-warn', 'data-r526-chart="groups"', 'data-r526-chart="latency"', 'data-r526-chart="effect"']) {
+    assert.ok(r526ChartSource.includes(token), `R526 chart source includes ${token}`)
+  }
+  assert.ok(r526ChartSource.includes("transform: drawn ? 'scaleX(1)' : 'scaleX(0)'"), 'R526 chart animation uses the draw gate (reduced motion stays still)')
+  const r526SpeedSource = await readFile(join(root, 'src', 'sections', 'Speed.tsx'), 'utf8')
+  assert.ok(r526SpeedSource.includes('Round526Charts'), 'Speed section renders the R526 charts in its lazy chunk')
+  const r526InstallSource = await readFile(join(root, 'src', 'sections', 'Install.tsx'), 'utf8')
+  for (const token of ['hermes', 'data-hermes-install', 'data-hermes-lang={lang}', 'data-hermes-shot={overview?.file}', 'data-hermes-step', 'key={`hermes-${lang}`}', 'CONSOLE_SHOTS', 'SHOT_LANGS.indexOf(lang)']) {
+    assert.ok(r526InstallSource.includes(token), `Hermes install section includes ${token}`)
+  }
+  const seenSteps = new Set<string>()
+  const seenShots = new Set<string>()
+  for (const code of LANGS) {
+    const copy = featureCopies[code] as Record<string, any>
+    const point = (copy.security.hardening as string[]).find((item) => item.startsWith('R526 '))
+    assert.ok(point, `${code}: R526 point exists in the hardening list`)
+    assert.equal((copy.security.hardening as string[]).filter((item) => item.startsWith('R526 ')).length, 1, `${code}: one R526 point`)
+    const hermes = copy.install.chooser.hosts.hermes
+    assert.ok(hermes.steps.length === 3 && hermes.steps.every((step: string) => step.length > 20), `${code}: Hermes has three localized steps`)
+    seenSteps.add(hermes.steps.join('|'))
+    const speedCopy = copy.speed
+    for (const key of ['round526Title', 'round526Groups', 'round526Latency', 'round526Effect', 'round526Note']) {
+      assert.ok(typeof speedCopy[key] === 'string' && speedCopy[key].length > 5, `${code}: speed copy has ${key}`)
+    }
+    const langIndex = ['en', 'pl', 'de', 'es', 'fr', 'uk'].indexOf(code)
+    const shot = `console-overview-${code}.png`
+    assert.ok(shot.endsWith(`-${['en', 'pl', 'de', 'es', 'fr', 'uk'][langIndex]}.png`), `${code}: Hermes screenshot is language specific`)
+    seenShots.add(shot)
+    await access(join(root, 'public', 'images', 'hero', shot))
+  }
+  assert.equal(seenSteps.size, 6, 'each language has its own Hermes step text')
+  assert.equal(seenShots.size, 6, 'each language has its own Hermes screenshot')
+  assert.ok((await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-pl.ts'), 'utf8')).includes('R526 domyka'), 'Polish R526 text is present')
+
+  const { Install: Round526Install } = await import('../../src/sections/Install.tsx')
+  const { Speed: Round526Speed } = await import('../../src/sections/Speed.tsx')
+  for (const lang of LANGS) {
+    const installContainer = win.document.createElement('div')
+    win.document.body.appendChild(installContainer)
+    const installRoot = createRoot(installContainer)
+    await act(async () => {
+      installRoot.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(Round526Install),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 60 && installContainer.querySelectorAll('[data-hermes-step]').length !== 3; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const hermesBox = installContainer.querySelector('[data-hermes-install]')
+    assert.ok(hermesBox, `${lang}: Hermes install block renders`)
+    assert.equal(hermesBox!.getAttribute('data-hermes-lang'), lang, `${lang}: Hermes block is marked with the active language`)
+    assert.equal(hermesBox!.getAttribute('data-hermes-shot'), `console-overview-${lang}.png`, `${lang}: Hermes block uses its own language screenshot`)
+    const hermesSteps = Array.from(hermesBox!.querySelectorAll('[data-hermes-step]')).map((el) => el.textContent ?? '')
+    assert.equal(hermesSteps.length, 3, `${lang}: Hermes block renders three steps`)
+    assert.ok(hermesSteps[0]!.includes((featureCopies[lang] as any).install.chooser.hosts.hermes.steps[0]), `${lang}: Hermes step text is localized`)
+    assert.ok(hermesSteps[0]!.includes('hermes mcp add') || hermesSteps[0]!.toLowerCase().includes('hermes mcp add'), `${lang}: Hermes step names the command`)
+    const hermesImages = Array.from(hermesBox!.querySelectorAll('[data-hermes-screenshot] img'))
+    assert.equal(hermesImages.length, 1, `${lang}: Hermes block renders one screenshot`)
+    const img = hermesImages[0]!
+    assert.ok((img.getAttribute('src') ?? '').includes(`console-overview-${lang}-`), `${lang}: Hermes image file belongs to the active language`)
+    assert.ok((img.getAttribute('srcset') ?? '').split(',').every((part) => part.includes(`console-overview-${lang}-`)), `${lang}: every Hermes image srcset entry belongs to the active language`)
+    for (const other of LANGS) {
+      if (other !== lang) assert.equal((img.getAttribute('src') ?? '').includes(`console-overview-${other}-`), false, `${lang}: Hermes image does not use ${other}`)
+    }
+    await act(async () => {
+      installRoot.unmount()
+    })
+    installContainer.remove()
+
+    const speedContainer = win.document.createElement('div')
+    win.document.body.appendChild(speedContainer)
+    const speedRoot = createRoot(speedContainer)
+    await act(async () => {
+      speedRoot.render(
+        createElement(I18nProvider, {
+          initial: { lang, t: baseCopy[lang] },
+          children: createElement(Round526Speed),
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    for (let attempt = 0; attempt < 60 && speedContainer.querySelectorAll('[data-r526-chart]').length !== 3; attempt++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const charts = speedContainer.querySelectorAll('[data-r526-chart]')
+    assert.equal(charts.length, 3, `${lang}: three R526 charts render`)
+    assert.ok(speedContainer.querySelector('[data-r526-chart="groups"]')?.querySelectorAll('[data-r526-group]').length === 10, `${lang}: tool group chart has ten groups`)
+    assert.equal(speedContainer.querySelector('[data-r526-chart="latency"]')?.querySelectorAll('[data-r526-latency]').length, 3, `${lang}: latency chart has three concurrency rows`)
+    assert.equal(speedContainer.querySelector('[data-r526-chart="effect"]')?.querySelectorAll('[data-r526-effect]').length, 2, `${lang}: effect chart has baseline and 4x bars`)
+    const sourceNote = speedContainer.querySelector('[data-r526-source]')?.textContent ?? ''
+    assert.ok(sourceNote.includes((featureCopies[lang] as any).speed.round526Note), `${lang}: chart source note is localized`)
+    await act(async () => {
+      speedRoot.unmount()
+    })
+    speedContainer.remove()
+  }
+
   console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, Round 40 browser-intelligence and quality trust blocks in 6 languages, R463 install chooser for 16 hosts with docs/generated drift checks and noscript steps, copy and keyboard checks, R464 code-intelligence examples from the real symbol_trace and code_impact run with six-language copy, limits, read-only profiles and shortened output checks, R465 profile picker from the generated profile-token-cost report with seven rows, start badges, trade-off, gateway vs full chart and six-language copy checks, R477 memory and search section from generated memory/RAG data with six memory tools, profile isolation, CSS demo, reduced motion, drift and six-language render checks')
 }
 

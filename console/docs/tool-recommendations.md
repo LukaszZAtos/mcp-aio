@@ -489,3 +489,20 @@ Existing suites only:
   summary, verified-to-open reopen on `WORSE`, `regressionSummary` in read
   model/tasks/export, `open_regressions` recommendation accept, and
   `verified`/`[verified]`/`[regression_summary]` export checks.
+
+## R526 verification gate, queue, report and routing
+
+- A resolved task becomes `verified` only after the complete 4x window end
+  (`verifiedWindowComplete`); tests advance time past the end.
+- Regressions carry triggers (`error_rate`, `pattern_recurrence`,
+  `p95_latency`), per-trigger counts and tool surface pin correlation.
+- `POST /api/observability/tasks/:id/queue` sets `assignee`, `acknowledged`
+  and `snoozedUntil`; open regressions expose SLA aging (60 minutes) in the
+  task list and Call health.
+- `GET /api/observability/tasks/:id/report?format=json|md` exports one
+  investigation bundle (task, measurements/windows, history, proof links,
+  export hashes).
+- `observability.regression.opened` routes to events and webhooks; existing
+  signing, retry, delivery log and replay apply.
+- Coverage stays in `console/tests/trace-anomaly.test.ts`,
+  `console/tests/console-views.test.ts` and `console/tests/events-extension.test.ts`.

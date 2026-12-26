@@ -9,8 +9,11 @@ import {
   buildTaskRegression,
   buildTaskTrend,
   buildTaskVerification,
+  renderTaskInvestigationMarkdown,
   sortTasksByRegression,
+  taskQueueSla,
 } from '../agent-env-mcp-server/src/lib/task-trend.js'
+import { buildOtelObservabilityEventPayload, otelLogsUrl } from '../agent-env-mcp-server/src/lib/otel.js'
 import {
   ObservabilityTaskStore,
   validateTaskEvidence,
@@ -686,6 +689,11 @@ const r523Task = (overrides: Partial<ObservabilityTask>): ObservabilityTask => (
   verifiedAt: null,
   verifyMeasurementId: null,
   lastVerification: null,
+  assignee: null,
+  acknowledged: false,
+  acknowledgedAt: null,
+  snoozedUntil: null,
+  acceptedSurfacePin: null,
   ...overrides,
 })
 const r523ImprovedEvents: TraceEvent[] = [
@@ -1192,5 +1200,147 @@ const r525Csv = buildToolObservabilityCsv(csvReport, {
 })
 assert.ok(r525Csv.includes('[task_summary]'))
 assert.ok(r525Csv.includes('verified,1'))
+
+// R526: completed 4x window before automatic verification, trigger taxonomy,
+// surface pin correlation, queue/SLA, investigation report and OTel events.
+const r526Evidence = r523Evidence
+const r526Base: TraceEvent[] = [
+  makeEvent({ offsetMs: effectNow - (r526Evidence - 5 * effectMinute), tool: 'r526_tool', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r526Evidence - 4 * effectMinute), tool: 'r526_tool', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r526Evidence - 3 * effectMinute), tool: 'r526_tool', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r526Evidence - 2 * effectMinute), tool: 'r526_tool', status: 'ok' }),
+]
+const r526After: TraceEvent[] = [
+  makeEvent({ offsetMs: effectNow - (r526Evidence + 40 * effectMinute), tool: 'r526_tool', status: 'ok' }),
+]
+const r526Task = r523Task({ subject: 'r526_tool', recommendationId: 'high_error_rate:r526_tool', id: 'otk_r526' })
+// The 4x window ends at evidence + 7*afterMinutes = evidence + 70 min. At 50 min
+// the measured window is IMPROVED, but the complete-window gate stays closed.
+const r526Incomplete = buildTaskTrend(r526Task, [...r526Base, ...r526After], [], { nowMs: r526Evidence + 50 * effectMinute })!
+assert.equal(r526Incomplete.windows.find((window) => window.label === '4x')!.status, 'IMPROVED')
+assert.equal(r526Incomplete.verifiedWindowComplete, false)
+assert.equal(r526Incomplete.verificationEligible, false)
+assert.equal(buildTaskVerification(r526Task, r526Incomplete, r526Evidence + 50 * effectMinute), null)
+const r526Complete = buildTaskTrend(r526Task, [...r526Base, ...r526After], [], { nowMs: r526Evidence + 70 * effectMinute })!
+assert.equal(r526Complete.verifiedWindowComplete, true)
+assert.equal(r526Complete.verificationEligible, true)
+assert.ok(buildTaskVerification(r526Task, r526Complete, r526Evidence + 70 * effectMinute))
+// Trigger taxonomy: primary trigger and all matching triggers.
+assert.equal(r523WorseRegression!.trigger, 'error_rate')
+assert.deepEqual(r523WorseRegression!.triggers, ['error_rate'])
+assert.equal(r523PatternRegression!.trigger, 'pattern_recurrence')
+assert.deepEqual(r523PatternRegression!.triggers, ['pattern_recurrence'])
+assert.equal(r525P95Regression!.trigger, 'p95_latency')
+assert.deepEqual(r525P95Regression!.triggers, ['p95_latency'])
+const r526MultiTask = r523Task({ subject: 'r526_multi', recommendationId: 'high_error_rate:r526_multi', numbers: { errors: 2, calls: 2 } })
+const r526MultiEvents: TraceEvent[] = [
+  makeEvent({ offsetMs: effectNow - (r526Evidence - 5 * effectMinute), tool: 'r526_multi', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r526Evidence - 4 * effectMinute), tool: 'r526_multi', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r526Evidence - 3 * effectMinute), tool: 'r526_multi', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r526Evidence - 2 * effectMinute), tool: 'r526_multi', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r526Evidence + 5 * effectMinute), tool: 'r526_multi', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r526Evidence + 6 * effectMinute), tool: 'r526_multi', status: 'error' }),
+]
+const r526MultiTrend = buildTaskTrend(r526MultiTask, r526MultiEvents, [], { nowMs: r523Now })!
+assert.deepEqual(r526MultiTrend.regressionWindow!.triggers, ['error_rate'])
+// Pattern task uses feedback reports; include both error-rate worsening and recurrence.
+const r526PatternRecReports = r523RecurrenceReports
+const r526PatternTrigger = buildTaskTrend(r523PatternTask, [], r526PatternRecReports, { nowMs: r523Now })!
+assert.ok(r526PatternTrigger.regressionWindow!.triggers.includes('pattern_recurrence'))
+assert.equal(buildTaskRegression(r523PatternTask, r526PatternTrigger, r523Now)!.trigger, 'pattern_recurrence')
+// SLA aging: ok, at_risk, breached and snoozed.
+const r526SlaTask = r523Task({ status: 'open', regressed: true, regressedAt: new Date(r523Evidence).toISOString(), lastRegression: { ...r523WorseRegression!, at: new Date(r523Evidence).toISOString(), actor: 'system:effect-watch', reason: 'REGRESSED', fromStatus: 'resolved', trigger: 'error_rate', triggers: ['error_rate'], surfacePin: null, surfaceChangedSinceAccept: null } })
+assert.equal(taskQueueSla(r526SlaTask, r523Evidence + 10 * effectMinute)!.state, 'ok')
+assert.equal(taskQueueSla(r526SlaTask, r523Evidence + 46 * effectMinute)!.state, 'at_risk')
+const r526Breached = taskQueueSla(r526SlaTask, r523Evidence + 61 * effectMinute)!
+assert.equal(r526Breached.state, 'breached')
+assert.equal(r526Breached.targetMinutes, 60)
+assert.equal(taskQueueSla({ ...r526SlaTask, snoozedUntil: new Date(r523Evidence + 120 * effectMinute).toISOString() }, r523Evidence + 61 * effectMinute)!.state, 'snoozed')
+assert.equal(taskQueueSla({ ...r526SlaTask, status: 'verified' }, r523Evidence + 61 * effectMinute), null)
+// Investigation report Markdown includes task, windows, history, links and hashes.
+const r526Markdown = renderTaskInvestigationMarkdown({
+  format: 'mcp-aio-task-investigation-v1', generatedAt: new Date(r523Now).toISOString(),
+  task: { ...r526SlaTask, id: 'otk_r526', ageMinutes: 12 },
+  trend: r526Complete, windows: r526Complete.windows, history: [{ at: new Date(r523Now).toISOString(), actor: 'operator', action: 'accepted', statusFrom: null, statusTo: 'accepted', detail: 'triage' }],
+  proofLinks: [{ label: 'Report', href: '/api/observability/tasks/otk_r526/report' }],
+  exportHashes: { algorithm: 'sha256', json: 'a'.repeat(64), markdown: 'b'.repeat(64) },
+})
+assert.ok(r526Markdown.includes('# Investigation report: task otk_r526'))
+assert.ok(r526Markdown.includes('## Measurements and windows'))
+assert.ok(r526Markdown.includes('## History'))
+assert.ok(r526Markdown.includes('## Proof links'))
+assert.ok(r526Markdown.includes('## Export hashes'))
+assert.ok(r526Markdown.includes('4x'))
+// OTel logs payload for task, effect and regression events.
+assert.equal(otelLogsUrl('http://127.0.0.1:4318/v1/traces'), 'http://127.0.0.1:4318/v1/logs')
+const r526OtelConfig = { enabled: true, endpoint: 'http://127.0.0.1:4318/v1/traces', serviceName: 'mcp-aio', timeoutMs: 1000 }
+for (const [name, action] of [['mcp.observability.task', 'accepted'], ['mcp.observability.effect', 'evaluated'], ['mcp.observability.regression', 'opened']] as const) {
+  const payload = buildOtelObservabilityEventPayload({ name, action, taskId: 'otk_r526', status: 'open', verdict: 'WORSE', effectStatus: 'IMPROVED', trigger: 'error_rate', surfaceDigest: 'digest', surfaceChanged: true, calls: 4, errors: 2, atMs: r523Now }, r526OtelConfig)
+  const record = payload.resourceLogs[0].scopeLogs[0].logRecords[0]
+  assert.ok(String(record.body.stringValue).includes(name))
+  const attrs = Object.fromEntries(record.attributes.map((entry: any) => [entry.key, entry.value.stringValue ?? entry.value.boolValue ?? entry.value.intValue]))
+  assert.equal(attrs['event.name'], name)
+  assert.equal(attrs['mcp.task.id'], 'otk_r526')
+  assert.equal(attrs['mcp.observability.trigger'], 'error_rate')
+  assert.equal(attrs['mcp.observability.surface_changed'], true)
+}
+// Store queue controls, surface pin correlation and sanitisation.
+const r526Dir = await mkdtemp(join(tmpdir(), 'r526-tasks-'))
+try {
+  const r526Store = new ObservabilityTaskStore(join(r526Dir, 'observability-tasks.json'))
+  const r526Accepted = await r526Store.accept({
+    recommendationId: 'high_error_rate:r526_multi', kind: 'high_error_rate', severity: 'high', subjectType: 'tool', subject: 'r526_multi', group: 'other', reason: 'r526', numbers: {}, action: 'Fix it',
+    surfacePin: { toolDescriptionsDigest: 'pin-a', skillsDigest: 'skills-a', toolCount: 397, skillCount: 7, capturedAt: new Date(r526Evidence).toISOString() },
+  }, 'tok-r526', r526Evidence)
+  assert.equal(r526Accepted.acceptedSurfacePin?.toolDescriptionsDigest, 'pin-a')
+  const r526Queued = await r526Store.queueUpdate(r526Accepted.id, { ownerId: 'tok-r526', operator: false }, { assignee: 'alice', acknowledge: true, snoozeMinutes: 30 }, r526Evidence + 5 * effectMinute)
+  assert.equal(r526Queued.ok, true)
+  if (r526Queued.ok) {
+    assert.equal(r526Queued.task.assignee, 'alice')
+    assert.equal(r526Queued.task.acknowledged, true)
+    assert.ok(r526Queued.task.snoozedUntil)
+    assert.equal(r526Queued.task.history.slice(-1)[0]!.action, 'assigned+acknowledged+snoozed')
+    assert.equal(taskQueueSla({ ...r526Queued.task, status: 'open', regressed: true, regressedAt: new Date(r526Evidence).toISOString() }, r526Evidence + 10 * effectMinute)!.state, 'snoozed')
+  }
+  const r526WrongOwner = await r526Store.queueUpdate(r526Accepted.id, { ownerId: 'tok-other', operator: false }, { acknowledge: false }, r526Evidence + 6 * effectMinute)
+  assert.equal(r526WrongOwner.ok, false)
+  await r526Store.resolve('high_error_rate:r526_multi', { ownerId: 'tok-r526', operator: false }, { description: 'fixed' }, r526Evidence + 10 * effectMinute)
+  const r526StoreEvents: TraceEvent[] = [
+    makeEvent({ offsetMs: effectNow - (r526Evidence - 5 * effectMinute), tool: 'r526_multi', status: 'error' }),
+    makeEvent({ offsetMs: effectNow - (r526Evidence - 4 * effectMinute), tool: 'r526_multi', status: 'error' }),
+    makeEvent({ offsetMs: effectNow - (r526Evidence - 3 * effectMinute), tool: 'r526_multi', status: 'ok' }),
+    makeEvent({ offsetMs: effectNow - (r526Evidence - 2 * effectMinute), tool: 'r526_multi', status: 'ok' }),
+    makeEvent({ offsetMs: effectNow - (r526Evidence + 15 * effectMinute), tool: 'r526_multi', status: 'error' }),
+    makeEvent({ offsetMs: effectNow - (r526Evidence + 16 * effectMinute), tool: 'r526_multi', status: 'error' }),
+  ]
+  const r526RegressionInput = buildTaskRegression(
+    { ...r526Accepted, status: 'resolved', resolvedAt: new Date(r526Evidence + 10 * effectMinute).toISOString(), evidence: { description: 'fixed', recordedAt: new Date(r526Evidence + 10 * effectMinute).toISOString() } },
+    buildTaskTrend({ ...r526Accepted, status: 'resolved', resolvedAt: new Date(r526Evidence + 10 * effectMinute).toISOString(), evidence: { description: 'fixed', recordedAt: new Date(r526Evidence + 10 * effectMinute).toISOString() } }, r526StoreEvents, [], { nowMs: r523Now }),
+    r523Now,
+  )
+  assert.ok(r526RegressionInput)
+  const r526Regressed = await r526Store.reopenResolved(r526Accepted.id, {
+    ...r526RegressionInput!,
+    surfacePin: { toolDescriptionsDigest: 'pin-b', skillsDigest: 'skills-a', toolCount: 398, skillCount: 7, capturedAt: new Date(r523Now).toISOString() },
+    surfaceChangedSinceAccept: true,
+  }, r523Now)
+  assert.equal(r526Regressed.ok, true)
+  if (r526Regressed.ok) {
+    assert.equal(r526Regressed.task.lastRegression?.trigger, 'error_rate')
+    assert.equal(r526Regressed.task.lastRegression?.surfacePin?.toolDescriptionsDigest, 'pin-b')
+    assert.equal(r526Regressed.task.lastRegression?.surfaceChangedSinceAccept, true)
+    assert.equal(r526Regressed.task.history.slice(-1)[0]!.numbers?.surfaceChanged, true)
+  }
+  const r526Csv = buildToolObservabilityCsv(csvReport, {
+    regressions: [{ taskId: 'otk_r526', recommendationId: 'r', subject: 'r526_tool', reason: 'REGRESSED', at: new Date(r523Now).toISOString(), actor: 'system:effect-watch', measurementId: 'm', trigger: 'p95_latency', triggers: 'p95_latency', surfaceDigest: 'pin-b', surfaceChanged: true, windowLabel: '1x', windowStatus: 'WORSE', calls: 4, errors: 2, patternErrors: '', patternRecurrence: false, link: '/x', detail: 'd', fromStatus: 'resolved' }],
+    regressionSummary: { open: 1, verified: 0, fromResolved: 1, oldestTaskId: 'otk_r526', oldestSubject: 'r526_tool', oldestAt: '', worstTaskId: 'otk_r526', worstSubject: 'r526_tool', worstErrorRate: 0.5, worstErrors: 2, worstCalls: 4, triggerCounts: { error_rate: 0, pattern_recurrence: 0, p95_latency: 1 }, queue: { unassigned: 0, acknowledged: 1, snoozed: 0, slaAtRisk: 0, slaBreached: 1 } },
+  })
+  assert.ok(r526Csv.includes('trigger,triggers,surface_digest,surface_changed'))
+  assert.ok(r526Csv.includes('p95_latency'))
+  assert.ok(r526Csv.includes('trigger_p95_latency,1'))
+  assert.ok(r526Csv.includes('queue_sla_breached,1'))
+} finally {
+  await rm(r526Dir, { recursive: true, force: true })
+}
 
 console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes)')

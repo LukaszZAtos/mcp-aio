@@ -1245,6 +1245,8 @@ export interface ToolObservabilityCsvRegressionSummaryRow {
   worstErrorRate: number
   worstErrors: number
   worstCalls: number
+  triggerCounts?: Record<string, number>
+  queue?: Record<string, number>
 }
 
 export interface ToolObservabilityCsvTaskSummary {
@@ -1260,6 +1262,10 @@ export interface ToolObservabilityCsvRegressionRow {
   at: string
   actor: string
   measurementId: string
+  trigger?: string
+  triggers?: string
+  surfaceDigest?: string
+  surfaceChanged?: boolean | string
   windowLabel: string
   windowStatus: string
   calls: number
@@ -1502,6 +1508,10 @@ export function buildToolObservabilityCsv(
       'link',
       'detail',
       'from_status',
+      'trigger',
+      'triggers',
+      'surface_digest',
+      'surface_changed',
     ].join(','))
     for (const row of feedback.regressions) {
       lines.push(
@@ -1522,6 +1532,10 @@ export function buildToolObservabilityCsv(
           row.link,
           row.detail,
           row.fromStatus ?? '',
+          row.trigger ?? 'error_rate',
+          row.triggers ?? row.trigger ?? 'error_rate',
+          row.surfaceDigest ?? '',
+          row.surfaceChanged ?? '',
         ]
           .map(csvCell)
           .join(','),
@@ -1544,6 +1558,14 @@ export function buildToolObservabilityCsv(
       ['worst_error_rate', summary.worstErrorRate],
       ['worst_errors', summary.worstErrors],
       ['worst_calls', summary.worstCalls],
+      ['trigger_error_rate', summary.triggerCounts?.error_rate ?? 0],
+      ['trigger_pattern_recurrence', summary.triggerCounts?.pattern_recurrence ?? 0],
+      ['trigger_p95_latency', summary.triggerCounts?.p95_latency ?? 0],
+      ['queue_unassigned', summary.queue?.unassigned ?? 0],
+      ['queue_acknowledged', summary.queue?.acknowledged ?? 0],
+      ['queue_snoozed', summary.queue?.snoozed ?? 0],
+      ['queue_sla_at_risk', summary.queue?.slaAtRisk ?? 0],
+      ['queue_sla_breached', summary.queue?.slaBreached ?? 0],
     ] as const) {
       lines.push([key, value].map(csvCell).join(','))
     }

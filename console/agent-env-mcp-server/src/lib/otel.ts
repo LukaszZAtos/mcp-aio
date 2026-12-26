@@ -82,6 +82,13 @@ export function otelTracesUrl(endpoint: string): string {
   return /\/v1\/traces$/i.test(clean) ? clean : `${clean}/v1/traces`
 }
 
+export function otelLogsUrl(endpoint: string): string {
+  const clean = endpoint.trim().replace(/\/+$/, '')
+  if (!clean) return 'http://127.0.0.1:4318/v1/logs'
+  if (/\/v1\/(traces|metrics)$/i.test(clean)) return clean.replace(/\/v1\/(traces|metrics)$/i, '/v1/logs')
+  return /\/v1\/logs$/i.test(clean) ? clean : `${clean}/v1/logs`
+}
+
 export function otelMetricsUrl(endpoint: string): string {
   const clean = endpoint.trim().replace(/\/+$/, '')
   if (!clean) return 'http://127.0.0.1:4318/v1/metrics'
@@ -508,6 +515,76 @@ async function postOtlp(url: string, payload: Record<string, unknown>, config: O
   } finally {
     clearTimeout(timer)
   }
+}
+
+export interface OtelObservabilityEventInput {
+  /** OTel log event name: task lifecycle, effect outcome or regression. */
+  name: 'mcp.observability.task' | 'mcp.observability.effect' | 'mcp.observability.regression'
+  action: string
+  taskId: string
+  ownerLabel?: string
+  status?: string
+  verdict?: string
+  effectStatus?: string
+  trigger?: string
+  windowLabel?: string
+  surfaceDigest?: string
+  surfaceChanged?: boolean
+  calls?: number
+  errors?: number
+  atMs?: number
+}
+
+export function buildOtelObservabilityEventPayload(
+  input: OtelObservabilityEventInput,
+  config: OtelConfig,
+): Record<string, any> {
+  const atMs = Math.max(0, Math.floor(input.atMs ?? Date.now()))
+  const attributes: Array<Record<string, unknown>> = [
+    attr('event.name', input.name),
+    attr('mcp.observability.action', input.action),
+    attr('mcp.task.id', input.taskId),
+    attr('token.label', input.ownerLabel ?? 'operator'),
+  ]
+  for (const key of ['status', 'verdict', 'effectStatus', 'trigger', 'windowLabel', 'surfaceDigest'] as const) {
+    const value = input[key]
+    if (value) attributes.push(attr(`mcp.observability.${key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`, value))
+  }
+  if (typeof input.surfaceChanged === 'boolean') attributes.push(attr('mcp.observability.surface_changed', input.surfaceChanged))
+  if (typeof input.calls === 'number') attributes.push(attr('mcp.observability.calls', input.calls))
+  if (typeof input.errors === 'number') attributes.push(attr('mcp.observability.errors', input.errors))
+  const summary = `${input.name} ${input.action} task=${input.taskId}${input.status ? ` status=${input.status}` : ''}${input.effectStatus ? ` effect=${input.effectStatus}` : ''}${input.trigger ? ` trigger=${input.trigger}` : ''}`
+  const timeUnixNano = `${BigInt(atMs) * 1_000_000n}`
+  return {
+    resourceLogs: [
+      {
+        resource: { attributes: resourceAttributes(config) },
+        scopeLogs: [
+          {
+            scope: { name: 'mcp-aio-observability', version: '0.1' },
+            logRecords: [
+              {
+                timeUnixNano,
+                observedTimeUnixNano: timeUnixNano,
+                severityNumber: 9,
+                severityText: 'INFO',
+                body: { stringValue: redactText(summary).slice(0, 240) },
+                attributes,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+}
+
+export async function emitOtelObservabilityEvent(
+  input: OtelObservabilityEventInput,
+  config: OtelConfig,
+): Promise<void> {
+  if (!config.enabled) return
+  await postOtlp(otelLogsUrl(config.endpoint), buildOtelObservabilityEventPayload(input, config), config)
 }
 
 export async function emitOtelSpan(input: OtelSpanInput, config: OtelConfig): Promise<void> {

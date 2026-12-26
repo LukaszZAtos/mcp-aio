@@ -1,8 +1,7 @@
 import { __t, formatNumber, formatPercent, localeId, type CatalogKey } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { AlertTriangle, CheckCircle2, Clock, HeartPulse, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest, formatTimestamp } from '../lib/api'
 
 interface CallHealthViewProps {
@@ -283,27 +282,17 @@ interface TaskEvidence {
   commit: string | null
   sha: string | null
   description: string | null
-  recordedAt: string | null
 }
 
 interface TaskTrendWindowRow {
   label: string
   status: EffectStatus
-  calls: number
-  errors: number
-  patternErrors: number | null
-  recurrence: boolean
 }
 
 interface TaskTrendRow {
   verdict: EffectStatus
   verdictSentence: string
   windows: TaskTrendWindowRow[]
-  regressionDetected: boolean
-  patternRecurrence: boolean
-  errorReductionPct: number | null
-  verificationEligible: boolean
-  verificationLink: string | null
 }
 
 interface RegressionSummary {
@@ -321,15 +310,15 @@ interface RecommendationTaskRow {
   action: string
   reason: string
   status: TaskStatus
-  createdAt: string
-  updatedAt: string
   ageMinutes: number
   evidence: TaskEvidence | null
   trend: TaskTrendRow | null
   regressed: boolean
-  regressionCount: number
-  lastRegression: { measurementId: string; link: string; windowLabel: string | null; detail: string } | null
+  lastRegression: { measurementId: string; link: string; windowLabel: string | null; trigger: string | null } | null
+  sla: { state: string; ageMinutes: number } | null
 }
+
+const QueueActions = lazy(() => import('../components/CallHealthQueueActions'))
 
 interface RecommendationTasksData {
   tasks: RecommendationTaskRow[]
@@ -377,26 +366,10 @@ function parseTaskTrend(value: unknown): TaskTrendRow | null {
         item.status === 'IMPROVED' || item.status === 'UNCHANGED' || item.status === 'WORSE' || item.status === 'INSUFFICIENT_DATA'
           ? item.status
           : 'INSUFFICIENT_DATA'
-      windows.push({
-        label: strOrNull(item.label) ?? '',
-        status,
-        calls: numOrZero(item.calls),
-        errors: numOrZero(item.errors),
-        patternErrors: numOrNullOr(item.patternErrors),
-        recurrence: item.recurrence === true,
-      })
+      windows.push({ label: strOrNull(item.label) ?? '', status })
     }
   }
-  return {
-    verdict,
-    verdictSentence: strOrNull(value.verdictSentence) ?? '',
-    windows,
-    regressionDetected: value.regressionDetected === true,
-    patternRecurrence: value.patternRecurrence === true,
-    errorReductionPct: numOrNullOr(value.errorReductionPct),
-    verificationEligible: value.verificationEligible === true,
-    verificationLink: strOrNull(value.verificationLink),
-  }
+  return { verdict, verdictSentence: strOrNull(value.verdictSentence) ?? '', windows }
 }
 
 function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
@@ -426,27 +399,26 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
         action: strOrNull(item.action) ?? '',
         reason: strOrNull(item.reason) ?? '',
         status,
-        createdAt: strOrNull(item.createdAt) ?? '',
-        updatedAt: strOrNull(item.updatedAt) ?? '',
         ageMinutes: numOrZero(item.ageMinutes),
         evidence: evidenceRec
           ? {
               commit: strOrNull(evidenceRec.commit),
               sha: strOrNull(evidenceRec.sha),
               description: strOrNull(evidenceRec.description),
-              recordedAt: strOrNull(evidenceRec.recordedAt),
             }
           : null,
         trend: parseTaskTrend(item.trend),
         regressed: item.regressed === true,
-        regressionCount: numOrZero(item.regressionCount),
         lastRegression: lastRegressionRec
           ? {
               measurementId: strOrNull(lastRegressionRec.measurementId) ?? '',
               link: strOrNull(lastRegressionRec.link) ?? '',
               windowLabel: strOrNull(lastRegressionRec.windowLabel),
-              detail: strOrNull(lastRegressionRec.detail) ?? '',
+              trigger: strOrNull(lastRegressionRec.trigger),
             }
+          : null,
+        sla: isRecord(item.sla)
+          ? { state: strOrNull(item.sla.state) ?? 'ok', ageMinutes: numOrZero(item.sla.ageMinutes) }
           : null,
       })
     }
@@ -1269,7 +1241,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                     : '—'
                 return (
                   <tr key={row.tool} className="border-b border-line align-top">
-                    <td className="break-words px-2 py-1.5 font-mono text-ink">
+                    <td className="px-2 py-1.5 font-mono text-ink">
                       <span>{row.tool}</span>
                       {row.alerts.length > 0 && (
                         <span className="ml-1 inline-flex items-center gap-1 border border-danger/70 bg-danger/20 px-1 text-micro text-danger">
@@ -1409,7 +1381,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                   <td className="px-2 py-1.5 text-ink">
                     {REC_KIND_LABEL[rec.kind] ? __t(REC_KIND_LABEL[rec.kind]!) : rec.kind}
                   </td>
-                  <td className="break-words px-2 py-1.5 font-mono text-ink">{rec.subject}</td>
+                  <td className="px-2 py-1.5 font-mono text-ink">{rec.subject}</td>
                   <td className="px-2 py-1.5 text-ink">{recReason(rec)}</td>
                   <td className="px-2 py-1.5 align-top">
                     <span
@@ -1500,7 +1472,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 )}
                 {feedbackSources.map((row) => (
                   <tr key={row.source} className="border-b border-line align-top">
-                    <td className="break-words px-2 py-1.5 font-mono text-ink">{row.source}</td>
+                    <td className="px-2 py-1.5 font-mono text-ink">{row.source}</td>
                     <td className="px-2 py-1.5 text-ink">{__t(QUALITY_LABEL[row.quality])}</td>
                     <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.reports)}</td>
                     <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.calls)}</td>
@@ -1590,7 +1562,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                         </div>
                         <div className="break-words text-micro text-muted-ink">{task.action}</div>
                       </td>
-                      <td className="break-words px-2 py-1.5 text-ink">
+                      <td className="px-2 py-1.5 text-ink">
                         {evidenceParts.length > 0 ? evidenceParts.join(' · ') : __t('learn.tasks.noEvidence')}
                       </td>
                       <td className="px-2 py-1.5 align-top">
@@ -1611,7 +1583,6 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                                 <span
                                   key={window.label}
                                   className={`inline-flex border px-1 font-mono text-micro ${EFFECT_BOX[window.status]}`}
-                                  title={`${window.label}: ${window.status} (${window.calls} calls, ${window.errors} errors)`}
                                 >
                                   {window.label} {window.status === 'IMPROVED' ? '\u2191' : window.status === 'WORSE' ? '\u2193' : window.status === 'UNCHANGED' ? '=' : '\u00b7'}
                                 </span>
@@ -1620,15 +1591,9 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                             {task.trend.verdictSentence && (
                               <div className="break-words text-micro text-muted-ink">{task.trend.verdictSentence}</div>
                             )}
-                            {task.lastRegression && (
-                              <a
-                                className="inline-block break-all font-mono text-micro text-ph underline"
-                                href={task.lastRegression.link}
-                              >
-                                {task.lastRegression.windowLabel ?? task.lastRegression.measurementId}
-                              </a>
-                            )}
-
+                            <Suspense fallback={null}>
+                              <QueueActions task={task} onChanged={loadTasks} />
+                            </Suspense>
                           </div>
                         ) : (
                           <span className="text-micro text-muted-ink">{__t('learn.trend.noData')}</span>
@@ -1687,7 +1652,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                 const meta = row.state ? STATE_META[row.state] : null
                 return (
                   <tr key={row.dependency} className="border-b border-line align-top">
-                    <td className="break-words px-2 py-1.5 font-mono text-ink">{row.dependency}</td>
+                    <td className="px-2 py-1.5 font-mono text-ink">{row.dependency}</td>
                     <td className="px-2 py-1.5">
                       {meta && row.state ? (
                         <span
