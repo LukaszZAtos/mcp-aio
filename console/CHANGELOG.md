@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Bound the size of tool call arguments (26 December 2026)
+
+- A December 2026 audit of 20,000 public MCP servers found 77% with at least one unbounded tool input. The HTTP `/mcp` door already capped a body at 1 MiB, but stdio, federated or bridged calls had no shared bound. New `console/agent-env-mcp-server/src/lib/tool-argument-limit.ts` measures the serialized arguments once in the tool handler wrapper (`console/agent-env-mcp-server/src/runtime.ts`) before the strict-key check, validation and any handler. Over the limit (`1 MiB` default, `AGENT_ENV_MAX_TOOL_ARG_BYTES` clamped to 4 KiB..16 MiB) the call returns `ARGUMENTS_TOO_LARGE` with the byte counts and a hint. Regression in `console/tests/capabilities.test.ts` (R502 block). Site hardening copy names the cap in all 6 languages; `src/build-id.ts` refreshed to `87cfc7cccbbbd4a0`. Proof: `console/docs/proof/r502-tool-argument-limit.md`.
+
 ### Fix the R500 site copy and proof path blocking CI (26 December 2026)
 
 - The English security point added in R500 used a raw apostrophe inside a single-quoted string (`call's`), so `src/i18n/copy/lazy-en.ts` failed to parse and the Root site typecheck, the console typecheck and the Node 20/22/24 suites went red. The copy now uses the typographic apostrophe, matching the other languages; `src/build-id.ts` was refreshed to `7c46e9d3f5e647fc`.

@@ -227,7 +227,8 @@ export const lazyEn = {
       'Tool arguments are checked against the full advertised schema: undeclared fields are refused, unsafe regular expressions are blocked, and credentials never follow a redirect to another host.',
       'A per-token loop guard stops repeated identical calls and runs of errors before they burn budget or time. Operators set thresholds, reset a tripped token or see its state in the console, and only hashed call fingerprints are kept.',
       'Team memory notes follow per-prefix roles: three roles see different sets of notes, and a queued change needs a reviewer from an allowed role. If the note changed since the proposal was written, approval refuses with a conflict instead of overwriting the newer value.',
-      'The surface pin hashes the full tool definition: name, title, description, input schema, output schema, annotations and icons. A changed parameter schema, a renamed title, a swapped icon URL or a flipped destructive hint changes the digest a client checks.'
+      'The surface pin hashes the full tool definition: name, title, description, input schema, output schema, annotations and icons. A changed parameter schema, a renamed title, a swapped icon URL or a flipped destructive hint changes the digest a client checks.',
+      'A tool call carries at most 1 MiB of arguments. Anything larger is refused with ARGUMENTS_TOO_LARGE before the handler runs; the cap can be raised with AGENT_ENV_MAX_TOOL_ARG_BYTES up to 16 MiB.',
     ],
     approvals: {
       title: 'Readable refusals and out-of-band approval',
