@@ -105,6 +105,10 @@ import {
   renderLeaderboardMarkdown,
 } from './agent-env-mcp-server/src/lib/model-benchmark.js'
 import {
+  inspectToolOutput,
+  OutputGuardrailStore,
+} from './agent-env-mcp-server/src/lib/output-guardrail.js'
+import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
 } from './agent-env-mcp-server/src/lib/private-repo-auth.js'
@@ -10623,11 +10627,41 @@ export async function createMcpAioApp(
         },
         extraSecrets,
       })
-      const finalText =
+      const rawFinalText =
         (post.result.content ?? [])
           .filter((c) => c.type === 'text' && typeof c.text === 'string')
           .map((c) => c.text!)
           .join('\n') || outcome.text
+      const guard = await outputGuardrailStore.inspectAndRecord({
+        text: rawFinalText,
+        sourceName: `bridge:${outcome.serverName}:${outcome.toolName}`,
+        extraSecrets,
+      })
+      if (guard.blocked) {
+        await bridgePolicyStore.recordOutcome(req.params.id!, false, 'output_guardrail_blocked')
+        stores.traces.record({
+          sessionId,
+          agent: caller.label,
+          tokenId: caller.tokenId ?? null,
+          kind: 'tool',
+          tool: `bridge:${outcome.serverName}:${outcome.toolName}`,
+          status: 'error',
+          durationMs,
+          args: JSON.stringify(decision.sanitizedArgs).slice(0, 500),
+          error: (guard.reason ?? 'output_guardrail_blocked').slice(0, 400),
+        })
+        await stores.traces.waitForPending()
+        sendRedactedJson(res, 422, {
+          ok: false,
+          code: 'output_guardrail_blocked',
+          error: guard.reason ?? 'Bridge output blocked by runtime output guardrail.',
+          findings: guard.findings,
+          highCount: guard.highCount,
+          mediumCount: guard.mediumCount,
+        })
+        return
+      }
+      const finalText = guard.text
       await bridgePolicyStore.recordOutcome(
         req.params.id!,
         !outcome.isError,
@@ -10657,6 +10691,14 @@ export async function createMcpAioApp(
           traceId: traceEvent.id,
           durationMs,
           strippedEgressFields: decision.blockedFields,
+          guardrail: {
+            action: guard.action,
+            modified: guard.modified,
+            findingsCount: guard.findings.length,
+            highCount: guard.highCount,
+            mediumCount: guard.mediumCount,
+            dlpRedactions: guard.dlpRedactions,
+          },
         },
       })
     } catch (error) {
@@ -18108,6 +18150,63 @@ export async function createMcpAioApp(
             dryRun: true,
           })
     sendRedactedJson(res, 200, { ok: true, decision })
+  })
+
+  const outputGuardrailStore = new OutputGuardrailStore(stores.config.home)
+
+  app.get('/api/operator/output-guardrail', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    sendRedactedJson(res, 200, { ok: true, ...(await outputGuardrailStore.snapshot()) })
+  })
+
+  app.put('/api/operator/output-guardrail', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      enabled: z.boolean().optional(),
+      mode: z.enum(['observe', 'sanitize', 'block']).optional(),
+      blockOnSeverity: z.enum(['high', 'medium']).optional(),
+      redactSecrets: z.boolean().optional(),
+      redactPii: z.boolean().optional(),
+      neutralizeBeacons: z.boolean().optional(),
+      neutralizeInjections: z.boolean().optional(),
+      maxScanChars: z.number().int().min(1000).max(1_000_000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-output-guardrail-policy' })
+      return
+    }
+    const policy = await outputGuardrailStore.updatePolicy(parsed.data)
+    sendRedactedJson(res, 200, { ok: true, policy })
+  })
+
+  app.post('/api/operator/output-guardrail/inspect', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      text: z.string().max(250_000),
+      sourceName: z.string().max(160).optional(),
+      mode: z.enum(['observe', 'sanitize', 'block']).optional(),
+      blockOnSeverity: z.enum(['high', 'medium']).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-output-guardrail-inspect-request' })
+      return
+    }
+    const basePolicy = await outputGuardrailStore.getPolicy()
+    const policy = {
+      ...basePolicy,
+      ...(parsed.data.mode ? { mode: parsed.data.mode } : {}),
+      ...(parsed.data.blockOnSeverity ? { blockOnSeverity: parsed.data.blockOnSeverity } : {}),
+    }
+    const extraSecrets = await stores.secrets.rawValues().catch(() => [])
+    const result = inspectToolOutput({
+      text: parsed.data.text,
+      sourceName: parsed.data.sourceName?.trim() || 'operator-inspect',
+      policy,
+      extraSecrets,
+    })
+    sendRedactedJson(res, 200, { ok: true, result })
   })
 
   app.post('/api/operator/loop-guard/:tokenId/reset', requireScope('admin'), async (req, res) => {
