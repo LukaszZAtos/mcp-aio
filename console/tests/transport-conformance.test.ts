@@ -1561,6 +1561,75 @@ async function main(): Promise<void> {
         await inFlightApp.close()
       }
 
+      // R508: stored SSE events are capped per session. A busy session drops
+      // its own oldest events and never evicts another session's replay point.
+      const eventsApp = await startAuxApp('events', {
+        sessionTtlMs: 60_000,
+        maxSessions: 8,
+        maxSessionsPerCaller: 8,
+        eventTtlMs: 60_000,
+        maxEvents: 8,
+        maxEventsPerSession: 3,
+        maxEventBytes: 64 * 1024,
+        maxInFlight: 16,
+      })
+      try {
+        const openEventsSession = async (): Promise<string> => {
+          const init = await fetch(`${eventsApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${eventsApp.token}`,
+            },
+            body: JSON.stringify(legacyInitialize(LEGACY_WITH_HEADER)),
+          })
+          assert.equal(init.status, 200, 'events test session opens')
+          const sid = init.headers.get('mcp-session-id')
+          assert.ok(sid, 'events test session mints an id')
+          await init.text()
+          return sid!
+        }
+        const pingSession = async (sid: string, id: number) => {
+          const res = await fetch(`${eventsApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${eventsApp.token}`,
+              ...sessionHeaders(sid),
+            },
+            body: JSON.stringify({ jsonrpc: '2.0', id, method: 'ping', params: {} }),
+          })
+          assert.equal(res.status, 200, `ping ${id} succeeds`)
+          return parseSse(await res.text())
+        }
+        const sidA = await openEventsSession()
+        const sidB = await openEventsSession()
+        const bEvents = await pingSession(sidB, 1001)
+        const bEventId = bEvents.filter((event) => event.id !== null).at(-1)?.id
+        assert.ok(bEventId, 'session B ping result carries an event id')
+        for (let index = 0; index < 10; index += 1) {
+          await pingSession(sidA, 1010 + index)
+        }
+        const resumeB = await fetch(`${eventsApp.base}/mcp?profile=gateway`, {
+          method: 'GET',
+          headers: {
+            Accept: 'text/event-stream',
+            Authorization: `Bearer ${eventsApp.token}`,
+            ...sessionHeaders(sidB),
+            'Last-Event-ID': bEventId!,
+          },
+        })
+        assert.equal(resumeB.status, 200, 'session B keeps its replay point while A floods events')
+        await resumeB.body?.cancel().catch(() => undefined)
+        const eventStats = await legacyStats(eventsApp.base, eventsApp.token)
+        assert.equal(eventStats.maxEventsPerSession, 3)
+        assert.ok(eventStats.events <= 6, `events stay within 3 per session (got ${eventStats.events})`)
+      } finally {
+        await eventsApp.close()
+      }
+
       const expiryApp = await startAuxApp('expiry', {
         sessionTtlMs: 60_000,
         maxSessions: 8,

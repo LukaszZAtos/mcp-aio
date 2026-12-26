@@ -186,6 +186,7 @@ export const lazyEs: LazyCopy = {
       'Un id de sesión de otro llamador, o iniciado con otro perfil, responde 404 SESSION_EXPIRED igual que un id desconocido. El cliente nunca sabe que la sesión existe.',
       'Cada token de llamador mantiene como máximo 20 sesiones legacy vivas. El initialize número 21 recibe 429 SESSION_LIMIT, así un llamador no llena la tabla de sesiones ni expulsa sesiones de otros.',
       'Las solicitudes legacy en curso tienen un límite de 100 por llamador y 1000 en total. Por encima del límite la llamada recibe 429 IN_FLIGHT_LIMIT, y una solicitud en curso de otro llamador nunca se expulsa.',
+      'Los eventos SSE guardados para reanudar tienen un límite de 50 por sesión y 2000 en total. Una sesión ocupada elimina primero sus propios eventos más antiguos y nunca expulsa el punto de reanudación de otra sesión.',
     ],
     approvals: {
       title: 'Denegaciones legibles y aprobación fuera de banda',

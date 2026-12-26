@@ -24,6 +24,11 @@ Notable changes to the operator console in `console/`. The format follows
 - `skill-provenance.ts`: enforce strict ISO-8601 `signedAt`, strict 64-byte base64 Ed25519 signatures, and 64-hex SHA-256 digests in `pinSkill()`.
 - `skill-repo-preview.ts`: add `maxTotalInstructionBytes` budget cap (default 1 MiB) for `includeInstructions: true` previews with `instructionsOmittedByBudget` and `instructionsTruncatedCount` metadata.
 - Added regression assertions across `fleet-coordinator.test.ts`, `team-memory-policy.test.ts`, `model-benchmark.test.ts`, `skill-provenance.test.ts`, and `skill-repo-preview.test.ts`.
+### Cap stored SSE events per session so one session cannot drop another session's replay buffer (26 December 2026)
+
+- `LegacyEventBuffer` in `console/src/server/legacy-mcp.ts` pruned stored events only against the global caps (`maxEvents` 2000, `maxEventBytes` 4 MiB) and dropped the oldest event in the whole buffer. A busy legacy session could push out another session's events, so the other client's `Last-Event-ID` resume got `400`.
+- `LegacyMcpLimits` adds `maxEventsPerSession` (default 50). After storing an event the buffer trims that session's oldest events to its own cap, so global eviction is a last resort. `GET /api/mcp/sessions` reports `legacyTransport.maxEventsPerSession` (R508).
+- Regression in `console/tests/transport-conformance.test.ts` (section 10, R508): with `maxEvents: 8` and `maxEventsPerSession: 3`, session A sends 10 pings while session B keeps its replay point; B resumes with `200`, and the buffer holds at most 3 events per session. Site hardening copy names the per-session event cap in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r508-event-buffer-session-cap.md`.
 
 ### Cap in-flight legacy requests per caller without evicting other callers (26 December 2026)
 
