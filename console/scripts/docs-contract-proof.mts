@@ -62,7 +62,7 @@ const health = (await fetch(base + '/api/health').then((response) => response.js
 const checks = [
   { name: 'health is green', ok: health.ok === true || health.status === 'ok', detail: JSON.stringify(health) },
   { name: 'env_overview answers with the server version', ok: typeof overview.json.version === 'string' && overview.json.version.length > 0, detail: String(overview.json.version) },
-  { name: 'tool groups are exposed', ok: Array.isArray(overview.json.toolGroups) && overview.json.toolGroups.length > 0, detail: String(overview.json.toolGroups?.length) },
+  { name: 'tool groups are exposed', ok: Object.keys(overview.json.toolGroupCounts ?? {}).length > 0, detail: String(Object.keys(overview.json.toolGroupCounts ?? {}).length) },
   { name: 'memory write works', ok: saved.ok, detail: '' },
   { name: 'memory read-back finds the note', ok: listed.ok && (listed.json.items ?? []).some((item: any) => item.key === 'proof/docs-contract'), detail: `count=${listed.json.count}` },
 ]

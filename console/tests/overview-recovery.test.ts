@@ -50,6 +50,21 @@ const recovered = JSON.parse((await overview()).content[0].text)
 assert.equal(recovered.partial, undefined)
 assert.equal(recovered.counts.skills, 0)
 
+// A busy hub must still get its orientation inline, not a notice about an artifact.
+const longText = 'Guide users through a workflow. '.repeat(20).trim()
+const busy = [...args] as unknown[]
+busy[2] = { list: async () => Array.from({ length: 200 }, (_, i) => ({ key: `project/coordination/a-rather-long-memory-key-${i}` })) }
+busy[3] = { overview: async () => Array.from({ length: 60 }, (_, i) => ({ slug: `skill-${i}`, name: `skill-${i}`, description: longText })) }
+registerEnvTools(...(busy as Parameters<typeof registerEnvTools>))
+const summaryText = (await overview()).content[0].text
+const summary = JSON.parse(summaryText)
+assert.ok(summaryText.length < 12_000, `the default overview must stay small, got ${summaryText.length} characters`)
+assert.equal(summary.toolGroupCounts.environment, 3)
+assert.equal(summary.counts.skills, 60)
+assert.ok(summary.skills.every((s: { description: string }) => s.description.length <= 120 && s.description.endsWith('…')))
+assert.match(summary.more, /tool_search/)
+assert.ok(summary.manualSetup.postman)
+
 const dir = await mkdtemp(join(tmpdir(), 'dashboard-availability-'))
 const now = Date.now
 try {

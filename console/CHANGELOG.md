@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fit `env_overview` into one answer (26 December 2026)
+
+- On a hub with 20 or more skills `env_overview` passed the 24,000-character inline budget, so the first call an agent is told to make returned about 2,400 tokens of artifact notice instead of the orientation. It now returns tool counts per group (`toolGroupCounts`) and skill descriptions cut to 120 characters.
+- The `toolGroups` list of names is gone from this answer: `tools/list` names the tools a session can call, `tool_search` finds one by task and `skill_list` returns whole descriptions. The tool schema is unchanged.
+- Regression in `console/tests/overview-recovery.test.ts` builds a hub with 60 long skill descriptions and 200 memory keys.
+
 ### Localized cap refusals keep the hardcoded text gate green (26 December 2026)
 
 - R514 and R515 added two English error strings in `console/server.ts` without catalog entries, so `npm run i18n:gate` failed on `main` (the “Operator console” job) and the client bundle and suite steps were skipped.
