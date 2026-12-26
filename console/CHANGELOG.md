@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fix the R500 site copy and proof path blocking CI (26 December 2026)
+
+- The English security point added in R500 used a raw apostrophe inside a single-quoted string (`call's`), so `src/i18n/copy/lazy-en.ts` failed to parse and the Root site typecheck, the console typecheck and the Node 20/22/24 suites went red. The copy now uses the typographic apostrophe, matching the other languages; `src/build-id.ts` was refreshed to `7c46e9d3f5e647fc`.
+- `console/docs/proof/r500-confirmation-arguments.md` cited `irreversible/mrtr.ts` without its path, so `verify:docs` failed in the Documentation claims and Node jobs. The path is now `console/agent-env-mcp-server/src/irreversible/mrtr.ts`.
+
 ### Show the call arguments in the confirmation form (25 December 2026)
 
 - The multi-round-trip confirmation for an irreversible tool (`irreversible/mrtr.ts`) asked only `Approve "<tool>"?` and said nothing about what the call would do. OWASP MCP Security Cheat Sheet section 4 asks the confirmation UI to display the full tool call parameters. The elicitation message now carries `describeMrtrArgs()`: the call's arguments, sorted, at most 8 keys and 80 characters per value, total 400 characters, values under credential-like keys masked as `[redacted]`, and the whole preview passed through the shared secret redactor. Regression in `console/tests/execution-security.test.ts` (R114 block) asserts the MRTR form names the tool and shows `key=r114/deny-note`. Site security copy names the confirmation parameters in all 6 languages; `src/build-id.ts` refreshed to `6b5d6b2bf63dc7c3`. Proof: `console/docs/proof/r500-confirmation-arguments.md`.

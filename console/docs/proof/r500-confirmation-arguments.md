@@ -11,7 +11,7 @@ parameters, not just a summary name.
 
 ## Fix
 
-- New `describeMrtrArgs(tool, args)` in `irreversible/mrtr.ts`: sorted argument
+- New `describeMrtrArgs(tool, args)` in `console/agent-env-mcp-server/src/irreversible/mrtr.ts`: sorted argument
   keys, at most 8 keys, values flattened to one line and cut at 80 characters,
   total preview cut at 400 characters, `dryRun` omitted.
 - Values under credential-like keys (token, secret, password, api key,
