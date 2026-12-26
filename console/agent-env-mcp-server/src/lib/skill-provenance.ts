@@ -106,6 +106,13 @@ function normalizeText(value: string | null | undefined): string {
   return (value ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim()
 }
 
+// SkillStore persists name, description and sourceUrl as single lines (oneLine in store/skills.ts).
+// The bundle digest must normalize those fields the same way or a freshly installed
+// signed skill with an empty or multi-line description reports drift immediately.
+export function normalizeInlineField(value: string | null | undefined): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim()
+}
+
 function normalizeSlug(slugOrName: string): string {
   return slugify(slugOrName.trim(), 'skill').toLowerCase()
 }
@@ -126,11 +133,11 @@ export function computeSkillBundleDigest(input: {
   const canonical = JSON.stringify({
     format: 'mcp-aio-skill-bundle-v1',
     slug: normalizeSlug(input.slug || input.name),
-    name: input.name.trim(),
-    description: normalizeText(input.description),
+    name: normalizeInlineField(input.name),
+    description: normalizeInlineField(input.description),
     instructions: normalizeText(input.instructions),
     version: normalizeText(input.version) || 'v1',
-    sourceUrl: normalizeText(input.sourceUrl) || null,
+    sourceUrl: normalizeInlineField(input.sourceUrl) || null,
   })
   return createHash('sha256').update(canonical, 'utf8').digest('hex')
 }
@@ -626,14 +633,14 @@ export class SkillProvenanceStore {
     const version = normalizeText(input.candidate.version) || input.manifest!.version || 'v1'
     const slug = normalizeSlug(input.candidate.slug || candidateName)
     const saved = await input.skills.save({
-      name: candidateName,
+      name: normalizeInlineField(candidateName),
       slug,
-      description: normalizeText(input.candidate.description) || `Signed skill ${candidateName}`,
+      description: normalizeInlineField(input.candidate.description),
       instructions: input.candidate.instructions,
       overwrite: true,
       author: input.author,
       source: `signed:${verification.publisher}`,
-      sourceUrl: input.candidate.sourceUrl ?? undefined,
+      sourceUrl: normalizeInlineField(input.candidate.sourceUrl) || undefined,
       reason: `Verified Ed25519 provenance (${verification.keyId})`,
     })
     const pin = await this.pinSkill({
@@ -642,7 +649,7 @@ export class SkillProvenanceStore {
       publisher: verification.publisher!,
       keyId: verification.keyId!,
       digestSha256: verification.expectedDigestSha256,
-      sourceUrl: normalizeText(input.candidate.sourceUrl) || null,
+      sourceUrl: normalizeInlineField(input.candidate.sourceUrl) || null,
       pinnedAt: new Date().toISOString(),
       pinnedBy: input.author,
     })

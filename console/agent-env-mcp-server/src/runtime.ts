@@ -31,6 +31,7 @@ import {
   INTERNAL_ERROR_MESSAGE,
 } from './lib/handler-error.js'
 import { attachStructuredContent, fail, failCode, resultLimitOf, type ToolTextResult } from './lib/result.js'
+import { measureToolArguments, toolArgumentLimitBytes } from './lib/tool-argument-limit.js'
 import { checkProcessToolsRateLimit, toolRateLimitTokenRef } from './lib/tool-rate-limit.js'
 import { writeLog } from './lib/structured-log.js'
 import { nearestFieldName } from './lib/tool-name-match.js'
@@ -1842,6 +1843,16 @@ function installPolicyGuardAndFilter(
       const inner = handler
       handler = async (...callArgs: unknown[]) => {
         const rawInput = normalizeSurfaceArgs(callArgs[0] ?? {}, foldsOptions)
+        // R502: refuse an oversized argument object before validation or the handler.
+        const argBytes = measureToolArguments(rawInput)
+        const argLimit = toolArgumentLimitBytes()
+        if (argBytes > argLimit) {
+          return failCode(
+            'ARGUMENTS_TOO_LARGE',
+            `Arguments for "${name}" are ${argBytes} bytes, above the ${argLimit} byte limit.`,
+            'Send a smaller argument object: split the content into files or chunks, or raise AGENT_ENV_MAX_TOOL_ARG_BYTES up to 16777216.',
+          )
+        }
         if (strictJsonSchema) {
           const unknownKey = findUnknownArgument(rawInput, strictJsonSchema)
           if (unknownKey) {

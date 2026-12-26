@@ -11,10 +11,13 @@ import { createHash } from 'node:crypto'
  */
 export interface ToolDefinitionForDigest {
   name: string
+  /** R499: optional fields read by the surface pin; not part of computeToolsDigest. */
+  title?: string
   description: string
   inputSchema: unknown
   outputSchema?: unknown
   annotations?: Record<string, unknown>
+  icons?: unknown
 }
 
 export const TOOLS_DIGEST_EXTENSION_ID = 'io.github.LukaszZAtos/mcp-aio'

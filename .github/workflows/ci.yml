@@ -842,6 +842,26 @@ jobs:
         run: |
           npm run eval:usage-ranking -- --caller
           npm run eval:usage-ranking -- --caller-warm --class-ties
+
+  # The frozen questions and catalogue are tracked inputs. Recall needs no
+  # client build or E2E fixtures, so give it a fresh runner in parallel.
+  memory-recall:
+    name: Memory recall
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
       - name: Memory recall gate
         run: npx tsx scripts/memory-recall-eval.mts --gate --json
 

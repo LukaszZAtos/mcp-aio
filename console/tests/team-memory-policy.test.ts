@@ -94,7 +94,43 @@ try {
   assert.equal(approved.code, 'approved')
   assert.equal((await memory.get('team/sprint'))?.value, 'Sprint 42 updated goals')
 
+  // 4b. A proposal reviewed against a note that changed meanwhile is refused
+  // with 409 instead of overwriting the newer value.
+  const queuedStale = await governance.proposeChange({
+    key: 'team/sprint',
+    value: 'Stale queued update',
+    author: 'dave',
+    authorRole: 'contributor',
+    memoryStore: memory,
+  })
+  assert.ok(queuedStale.proposal)
+  await memory.set('team/sprint', 'Hotfix written after proposal', ['team'], 'overwrite', { author: 'lead' })
+  const staleApproval = await governance.reviewProposal({
+    proposalId: queuedStale.proposal.id,
+    reviewer: 'lead',
+    reviewerRole: 'admin',
+    decision: 'approve',
+    memoryStore: memory,
+  })
+  assert.equal(staleApproval.ok, false)
+  assert.equal(staleApproval.statusCode, 409)
+  assert.equal(staleApproval.code, 'proposal_base_changed')
+  assert.equal((await memory.get('team/sprint'))?.value, 'Hotfix written after proposal')
+  const staleStillPending = (await governance.listProposals('pending')).find((p) => p.id === queuedStale.proposal!.id)
+  assert.ok(staleStillPending, 'stale proposal stays pending so the author can re-queue it')
+  const staleRejected = await governance.reviewProposal({
+    proposalId: queuedStale.proposal.id,
+    reviewer: 'lead',
+    reviewerRole: 'admin',
+    decision: 'reject',
+    comment: 'Base changed, please re-queue',
+    memoryStore: memory,
+  })
+  assert.equal(staleRejected.ok, true)
+  assert.equal(staleRejected.code, 'rejected')
+
   // 5. Rejecting a second proposal leaves MemoryStore untouched.
+  await memory.set('team/sprint', 'Sprint 42 updated goals', ['team', 'updated'], 'overwrite', { author: 'lead' })
   const queued2 = await governance.proposeChange({
     key: 'team/sprint',
     value: 'Bad update',
@@ -117,10 +153,10 @@ try {
 
   const snap = await governance.snapshot()
   assert.equal(snap.counts.approved, 1)
-  assert.equal(snap.counts.rejected, 1)
+  assert.equal(snap.counts.rejected, 2)
   assert.equal(snap.counts.pending, 0)
 
-  console.log('PASS team-memory-policy tests (3-role visibility isolation, viewer 403, review queue, self-approval 409, approve/reject lifecycle)')
+  console.log('PASS team-memory-policy tests (3-role visibility isolation, viewer 403, review queue, self-approval 409, stale-base 409, approve/reject lifecycle)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }

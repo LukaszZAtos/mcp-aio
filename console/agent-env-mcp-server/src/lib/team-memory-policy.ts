@@ -55,7 +55,14 @@ export interface ProposeMemoryChangeResult {
 export interface ReviewMemoryProposalResult {
   ok: boolean
   statusCode: 200 | 403 | 404 | 409
-  code: 'approved' | 'rejected' | 'proposal_not_found' | 'proposal_already_decided' | 'reviewer_role_forbidden' | 'self_approval_forbidden'
+  code:
+    | 'approved'
+    | 'rejected'
+    | 'proposal_not_found'
+    | 'proposal_already_decided'
+    | 'reviewer_role_forbidden'
+    | 'self_approval_forbidden'
+    | 'proposal_base_changed'
   message: string
   proposal?: TeamMemoryProposal
 }
@@ -410,7 +417,7 @@ export class TeamMemoryGovernanceStore {
     reviewerRole: TeamMemoryRole
     decision: 'approve' | 'reject'
     comment?: string
-    memoryStore: Pick<MemoryStore, 'set'>
+    memoryStore: Pick<MemoryStore, 'get' | 'set'>
   }): Promise<ReviewMemoryProposalResult> {
     const reviewer = input.reviewer.trim() || 'operator'
     const comment = (input.comment ?? '').trim() || null
@@ -454,6 +461,24 @@ export class TeamMemoryGovernanceStore {
           code: 'self_approval_forbidden',
           message: `Author "${reviewer}" cannot self-approve proposal "${proposal.id}".`,
           proposal,
+        }
+      }
+
+      if (input.decision === 'approve') {
+        // The queued value was reviewed against the note that existed when the
+        // proposal was created. If the note changed since then, applying the
+        // stale value would silently overwrite newer content; keep the proposal
+        // pending so the author can rebase it on the current note.
+        const current = await input.memoryStore.get(proposal.key)
+        const currentSha256 = current ? sha256Text(current.value) : null
+        if (currentSha256 !== proposal.beforeSha256) {
+          return {
+            ok: false,
+            statusCode: 409,
+            code: 'proposal_base_changed',
+            message: `Note "${proposal.key}" changed after proposal "${proposal.id}" was created. Re-queue the change against the current value.`,
+            proposal,
+          }
         }
       }
 

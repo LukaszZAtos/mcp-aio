@@ -370,6 +370,21 @@ async function main(): Promise<void> {
       assert.equal(tool.annotations?.readOnlyHint, name !== 'planning_notebook')
     }
 
+    // R502: an argument object over AGENT_ENV_MAX_TOOL_ARG_BYTES is refused before the handler runs.
+    const previousArgLimit = process.env.AGENT_ENV_MAX_TOOL_ARG_BYTES
+    process.env.AGENT_ENV_MAX_TOOL_ARG_BYTES = '4096'
+    try {
+      const oversized = await full.call('memory_set', { key: 'r502/big-note', value: 'y'.repeat(8192) })
+      assert.equal(oversized.isError, true, 'oversized arguments must be refused')
+      assert.equal(oversized.json.code, 'ARGUMENTS_TOO_LARGE')
+      assert.match(String(oversized.json.hint), /AGENT_ENV_MAX_TOOL_ARG_BYTES/)
+      const missing = await full.call('memory_get', { key: 'r502/big-note' })
+      assert.equal(missing.text.includes('y'.repeat(64)), false, 'the handler must not have stored the oversized note')
+    } finally {
+      if (previousArgLimit === undefined) delete process.env.AGENT_ENV_MAX_TOOL_ARG_BYTES
+      else process.env.AGENT_ENV_MAX_TOOL_ARG_BYTES = previousArgLimit
+    }
+
     // 5. capability_lookup through the real MCP tool.
     const lookup = await callOk(full, 'capability_lookup', { query: 'notatnik do planowania z zadaniem i hipotezą' })
     assert.equal(lookup.json.matches[0]?.id, 'planning-notebook')
