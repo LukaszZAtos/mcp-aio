@@ -16,8 +16,16 @@ try {
   assert.equal(pathsOverlap('src/./api/server.ts', 'src/api'), true)
   assert.equal(pathsOverlap('src/auth', 'src/auth-extra/file.ts'), false)
   assert.equal(pathsOverlap('src/ui/app.tsx', 'src/api/server.ts'), false)
+  // Dot-segment aliases refer to the same file and must overlap.
+  assert.equal(pathsOverlap('src/auth/./token.ts', 'src/auth/token.ts'), true)
+  assert.equal(pathsOverlap('src/ui/../auth/token.ts', 'src/auth'), true)
+  assert.equal(pathsOverlap('src/other/../auth/token.ts', 'src/auth/token.ts'), true)
 
   const fleet = new FleetCoordinatorStore(tempDir)
+  await assert.rejects(
+    () => fleet.enqueueTask({ title: 'Escape workspace', paths: ['../outside/secret.txt'], nowMs: 1_000_000 }),
+    /inside the workspace root|traversal/i,
+  )
   let now = 1_000_000
 
   // Reject path traversal and NUL bytes in enqueueTask.
@@ -170,7 +178,19 @@ try {
     await rm(ghostDir, { recursive: true, force: true })
   }
 
-  console.log('PASS fleet-coordinator tests (3 machines, 10 overlapping tasks, 0 collisions, offline heartbeat work stealing, traversal reject, ghost-lease sweep)')
+  // 4. Reserved object keys are safe machine ids and must not pollute prototypes.
+  const protoMachine = await fleet.registerMachine({
+    machineId: '__proto__',
+    hostname: 'proto-node',
+    capabilities: ['ts'],
+    nowMs: now,
+  })
+  assert.equal(protoMachine.machineId, '__proto__')
+  const protoHeartbeat = await fleet.heartbeat({ machineId: '__proto__', nowMs: now + 1000 })
+  assert.equal(protoHeartbeat?.hostname, 'proto-node')
+  assert.equal(({} as { hostname?: string }).hostname, undefined)
+
+  console.log('PASS fleet-coordinator tests (3 machines, 10 overlapping tasks, 0 collisions, offline heartbeat work stealing, traversal reject, ghost-lease sweep, path aliases and reserved keys)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }
