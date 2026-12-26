@@ -76,9 +76,26 @@ interface TeamMemoryGovernanceFileShape {
 
 const MAX_PROPOSALS = 500
 const ALL_ROLES: readonly TeamMemoryRole[] = ['viewer', 'contributor', 'maintainer', 'admin']
+const ALL_VISIBILITIES: readonly TeamMemoryVisibility[] = ['public', 'team', 'restricted']
 
 export function isValidTeamMemoryRole(value: unknown): value is TeamMemoryRole {
   return typeof value === 'string' && (ALL_ROLES as readonly string[]).includes(value)
+}
+
+function isValidTeamMemoryVisibility(value: unknown): value is TeamMemoryVisibility {
+  return typeof value === 'string' && (ALL_VISIBILITIES as readonly string[]).includes(value)
+}
+
+function assertRoleList(value: unknown, field: string): TeamMemoryRole[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`${field} must be an array of valid team memory roles.`)
+  }
+  for (const role of value) {
+    if (!isValidTeamMemoryRole(role)) {
+      throw new Error(`Invalid team memory role "${String(role)}" in ${field}.`)
+    }
+  }
+  return [...new Set(value)]
 }
 
 export function defaultTeamMemoryRules(): TeamMemoryRule[] {
@@ -235,15 +252,26 @@ export class TeamMemoryGovernanceStore {
     if (!Array.isArray(rules) || rules.length === 0) {
       throw new Error('At least one team memory namespace rule is required.')
     }
-    const cleaned: TeamMemoryRule[] = rules.map((r) => ({
-      prefix: r.prefix.trim() || '*',
-      visibility: r.visibility,
-      readableRoles: [...new Set(r.readableRoles)],
-      writableRoles: [...new Set(r.writableRoles)],
-      requireReviewForRoles: [...new Set(r.requireReviewForRoles)],
-      reviewerRoles: [...new Set(r.reviewerRoles)],
-      allowSelfApproval: Boolean(r.allowSelfApproval),
-    }))
+    const seenPrefixes = new Set<string>()
+    const cleaned: TeamMemoryRule[] = rules.map((r) => {
+      const prefix = typeof r?.prefix === 'string' ? r.prefix.trim() || '*' : '*'
+      if (seenPrefixes.has(prefix)) {
+        throw new Error(`Duplicate team memory rule prefix "${prefix}".`)
+      }
+      seenPrefixes.add(prefix)
+      if (!isValidTeamMemoryVisibility(r?.visibility)) {
+        throw new Error(`Invalid team memory visibility "${String(r?.visibility)}" for prefix "${prefix}".`)
+      }
+      return {
+        prefix,
+        visibility: r.visibility,
+        readableRoles: assertRoleList(r.readableRoles, `readableRoles (${prefix})`),
+        writableRoles: assertRoleList(r.writableRoles, `writableRoles (${prefix})`),
+        requireReviewForRoles: assertRoleList(r.requireReviewForRoles, `requireReviewForRoles (${prefix})`),
+        reviewerRoles: assertRoleList(r.reviewerRoles, `reviewerRoles (${prefix})`),
+        allowSelfApproval: Boolean(r.allowSelfApproval),
+      }
+    })
     return withLock(this.lockDir, 'team-memory-governance', async () => {
       const state = await this.readState()
       state.rules = cleaned
@@ -313,6 +341,15 @@ export class TeamMemoryGovernanceStore {
         statusCode: 400,
         code: 'invalid_request',
         message: 'Both key and non-empty value are required.',
+        rule: resolveRuleForKey(key, defaultTeamMemoryRules()),
+      }
+    }
+    if (!isValidTeamMemoryRole(input.authorRole)) {
+      return {
+        ok: false,
+        statusCode: 400,
+        code: 'invalid_request',
+        message: `Invalid authorRole "${String(input.authorRole)}".`,
         rule: resolveRuleForKey(key, defaultTeamMemoryRules()),
       }
     }
@@ -444,7 +481,7 @@ export class TeamMemoryGovernanceStore {
       }
 
       const rule = resolveRuleForKey(proposal.key, state.rules)
-      if (!rule.reviewerRoles.includes(input.reviewerRole)) {
+      if (!isValidTeamMemoryRole(input.reviewerRole) || !rule.reviewerRoles.includes(input.reviewerRole)) {
         return {
           ok: false,
           statusCode: 403,
@@ -454,7 +491,11 @@ export class TeamMemoryGovernanceStore {
         }
       }
 
-      if (input.decision === 'approve' && reviewer === proposal.author && !rule.allowSelfApproval) {
+      if (
+        input.decision === 'approve' &&
+        reviewer.trim().toLowerCase() === proposal.author.trim().toLowerCase() &&
+        !rule.allowSelfApproval
+      ) {
         return {
           ok: false,
           statusCode: 409,

@@ -59,7 +59,7 @@ try {
   assert.ok(queued.proposal)
   assert.equal((await memory.get('team/sprint'))?.value, 'Sprint 42 goals')
 
-  // 4. Self-approval refused (409), viewer review refused (403), admin approval applies change.
+  // 4. Self-approval refused (409, including case-spoofed author names), viewer review refused (403), admin approval applies change.
   const selfApprove = await governance.reviewProposal({
     proposalId: queued.proposal.id,
     reviewer: 'alice',
@@ -70,6 +70,28 @@ try {
   assert.equal(selfApprove.ok, false)
   assert.equal(selfApprove.statusCode, 409)
   assert.equal(selfApprove.code, 'self_approval_forbidden')
+
+  const selfApproveCase = await governance.reviewProposal({
+    proposalId: queued.proposal.id,
+    reviewer: 'Alice',
+    reviewerRole: 'admin',
+    decision: 'approve',
+    memoryStore: memory,
+  })
+  assert.equal(selfApproveCase.ok, false)
+  assert.equal(selfApproveCase.statusCode, 409)
+  assert.equal(selfApproveCase.code, 'self_approval_forbidden')
+
+  const selfApproveUpper = await governance.reviewProposal({
+    proposalId: queued.proposal.id,
+    reviewer: 'ALICE',
+    reviewerRole: 'admin',
+    decision: 'approve',
+    memoryStore: memory,
+  })
+  assert.equal(selfApproveUpper.ok, false)
+  assert.equal(selfApproveUpper.statusCode, 409)
+  assert.equal(selfApproveUpper.code, 'self_approval_forbidden')
 
   const viewerReview = await governance.reviewProposal({
     proposalId: queued.proposal.id,
@@ -151,12 +173,68 @@ try {
   assert.equal(rejected.code, 'rejected')
   assert.equal((await memory.get('team/sprint'))?.value, 'Sprint 42 updated goals')
 
+  // 6. setRules validates visibility, roles, and duplicate prefixes.
+  await assert.rejects(
+    () =>
+      governance.setRules([
+        {
+          prefix: 'team/',
+          visibility: 'secret' as 'team',
+          readableRoles: ['admin'],
+          writableRoles: ['admin'],
+          requireReviewForRoles: [],
+          reviewerRoles: ['admin'],
+          allowSelfApproval: false,
+        },
+      ]),
+    /visibility/i,
+  )
+  await assert.rejects(
+    () =>
+      governance.setRules([
+        {
+          prefix: 'team/',
+          visibility: 'team',
+          readableRoles: ['superadmin' as 'admin'],
+          writableRoles: ['admin'],
+          requireReviewForRoles: [],
+          reviewerRoles: ['admin'],
+          allowSelfApproval: false,
+        },
+      ]),
+    /role/i,
+  )
+  await assert.rejects(
+    () =>
+      governance.setRules([
+        {
+          prefix: 'team/',
+          visibility: 'team',
+          readableRoles: ['admin'],
+          writableRoles: ['admin'],
+          requireReviewForRoles: [],
+          reviewerRoles: ['admin'],
+          allowSelfApproval: false,
+        },
+        {
+          prefix: 'team/',
+          visibility: 'public',
+          readableRoles: ['viewer'],
+          writableRoles: ['admin'],
+          requireReviewForRoles: [],
+          reviewerRoles: ['admin'],
+          allowSelfApproval: false,
+        },
+      ]),
+    /duplicate/i,
+  )
+
   const snap = await governance.snapshot()
   assert.equal(snap.counts.approved, 1)
   assert.equal(snap.counts.rejected, 2)
   assert.equal(snap.counts.pending, 0)
 
-  console.log('PASS team-memory-policy tests (3-role visibility isolation, viewer 403, review queue, self-approval 409, stale-base 409, approve/reject lifecycle)')
+  console.log('PASS team-memory-policy tests (3-role visibility isolation, viewer 403, review queue, case-insensitive self-approval 409, stale-base 409, rule validation, approve/reject lifecycle)')
 } finally {
   await rm(tempDir, { recursive: true, force: true })
 }

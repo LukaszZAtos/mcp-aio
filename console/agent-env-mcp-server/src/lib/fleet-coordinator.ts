@@ -89,13 +89,27 @@ function clampInt(value: number, min: number, max: number): number {
 }
 
 export function normalizeFleetPath(raw: string): string {
-  return raw
+  const cleaned = raw
     .trim()
     .replace(/\\/g, '/')
-    .replace(/^\.\/+/, '')
     .replace(/\/+/g, '/')
     .replace(/^\/+/, '')
     .replace(/\/+$/, '')
+  if (!cleaned) return ''
+  const parts = cleaned.split('/').filter((segment) => segment !== '' && segment !== '.')
+  return parts.join('/')
+}
+
+export function validateFleetPath(raw: string): string {
+  if (raw.includes('\0')) {
+    throw new Error('Task path must not contain ".." traversal or NUL bytes.')
+  }
+  const slashNorm = raw.trim().replace(/\\/g, '/')
+  const rawSegments = slashNorm.split('/')
+  if (rawSegments.some((segment) => segment === '..')) {
+    throw new Error('Task path must not contain ".." traversal or NUL bytes.')
+  }
+  return normalizeFleetPath(slashNorm)
 }
 
 export function pathsOverlap(aRaw: string, bRaw: string): boolean {
@@ -245,6 +259,7 @@ export class FleetCoordinatorStore {
 
     return withLock(this.lockDir, 'fleet-coordinator', async () => {
       const state = await this.readState()
+      this.sweepStale(state, nowMs)
       const existing = state.machines[machineId]
       const record: FleetMachineRecord = {
         machineId,
@@ -274,6 +289,7 @@ export class FleetCoordinatorStore {
     const nowIso = new Date(nowMs).toISOString()
     return withLock(this.lockDir, 'fleet-coordinator', async () => {
       const state = await this.readState()
+      this.sweepStale(state, nowMs)
       const machine = state.machines[machineId]
       if (!machine) return null
       machine.status = 'online'
@@ -298,7 +314,7 @@ export class FleetCoordinatorStore {
   }): Promise<FleetTaskRecord> {
     const title = input.title.trim()
     if (!title) throw new Error('Task title is required.')
-    const normalizedPaths = [...new Set(input.paths.map(normalizeFleetPath).filter(Boolean))]
+    const normalizedPaths = [...new Set(input.paths.map(validateFleetPath).filter(Boolean))]
     if (normalizedPaths.length === 0) throw new Error('At least one task path is required for lease isolation.')
     const nowMs = input.nowMs ?? Date.now()
     const nowIso = new Date(nowMs).toISOString()
