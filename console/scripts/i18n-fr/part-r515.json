@@ -1,4 +1,5 @@
 {
   "elevation-limit": "Trop d’élévations actives de portée d’écriture sur ce serveur. Réessayez plus tard.",
-  "sse-ticket-limit": "Trop de billets SSE actifs. Réessayez plus tard."
+  "sse-ticket-limit": "Trop de billets SSE actifs. Réessayez plus tard.",
+  "sse-stream-limit": "Trop de flux SSE ouverts. Fermez-en un ou réessayez plus tard."
 }

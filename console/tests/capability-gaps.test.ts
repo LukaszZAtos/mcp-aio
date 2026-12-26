@@ -837,6 +837,24 @@ async function runR159Tests(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 150))
     assert.equal(updated.length, beforeUnsubscribe, 'no update after resources/unsubscribe')
 
+    // R518: the per-session subscription set is capped; resubscribing an
+    // existing URI is allowed, unsubscribing frees a slot.
+    const subCap = await openPair('sub-cap', cfg, { resources: { subscribe: true } })
+    try {
+      for (let i = 0; i < 64; i += 1) {
+        await subCap.client.subscribeResource({ uri: `agentenv://tasks/r518-cap-${i}` })
+      }
+      await subCap.client.subscribeResource({ uri: 'agentenv://tasks/r518-cap-0' })
+      await assert.rejects(
+        () => subCap.client.subscribeResource({ uri: 'agentenv://tasks/r518-cap-overflow' }),
+        /Too many resource subscriptions.*limit 64/i,
+      )
+      await subCap.client.unsubscribeResource({ uri: 'agentenv://tasks/r518-cap-0' })
+      await subCap.client.subscribeResource({ uri: 'agentenv://tasks/r518-cap-overflow' })
+    } finally {
+      await subCap.close()
+    }
+
     // No cross-session leak: another session writing tasks must not notify this subscriber.
     await pair.client.subscribeResource({ uri: 'agentenv://tasks' })
     const beforeOther = updated.length

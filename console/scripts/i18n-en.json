@@ -6229,5 +6229,6 @@
  "evaluation.invalidParameters": "Invalid evaluation parameters.",
  "evaluation.trainingMismatch": "An active training assignment, matching skill version and matching test suite are required.",
   "elevation-limit": "Too many live write-scope elevations on this server. Try again later.",
-  "sse-ticket-limit": "Too many live SSE tickets. Try again later."
+  "sse-ticket-limit": "Too many live SSE tickets. Try again later.",
+  "sse-stream-limit": "Too many open SSE streams. Close one or try again later."
 }

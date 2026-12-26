@@ -31,6 +31,14 @@ const SUBSCRIBABLE_PREFIXES = [
   'agentenv://artifacts',
 ]
 
+/**
+ * R518: cap on distinct resource URIs one session may subscribe to at once.
+ * Every subscription holds a URI string for the life of the session; without
+ * a cap a client could keep subscribing to memory, task or goal resource URIs
+ * and grow that set without bound.
+ */
+export const MAX_RESOURCE_SUBSCRIPTIONS_PER_SESSION = 64
+
 export function isSubscribableResourceUri(uri: string): boolean {
   if (typeof uri !== 'string' || uri.length === 0 || uri.length > 2048) return false
   // R223: operator alert resource; access is checked by the subscriber handler.

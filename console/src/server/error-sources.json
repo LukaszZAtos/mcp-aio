@@ -1130,5 +1130,9 @@
  [
   "Too many live SSE tickets. Try again later.",
   "sse-ticket-limit"
+ ],
+ [
+  "Too many open SSE streams. Close one or try again later.",
+  "sse-stream-limit"
  ]
 ]
