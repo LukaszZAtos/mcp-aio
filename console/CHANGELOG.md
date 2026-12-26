@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fit `env_overview` into one answer (26 December 2026)
+
+- On a hub with 20 or more skills `env_overview` passed the 24,000-character inline budget, so the first call an agent is told to make returned about 2,400 tokens of artifact notice instead of the orientation. It now returns tool counts per group (`toolGroupCounts`) and skill descriptions cut to 120 characters.
+- The `toolGroups` list of names is gone from this answer: `tools/list` names the tools a session can call, `tool_search` finds one by task and `skill_list` returns whole descriptions. The tool schema is unchanged.
+- Regression in `console/tests/overview-recovery.test.ts` builds a hub with 60 long skill descriptions and 200 memory keys.
+
 ### Answer a foreign or other-profile session like an expired one (26 December 2026)
 
 - `POST /mcp` in `console/server.ts` answered `403` when a live `Mcp-Session-Id` belonged to another caller or was started with another profile. That confirmed the session id exists. Both cases now return HTTP `404` with JSON-RPC `-32001`, `error.data = { code: "SESSION_EXPIRED", retryable: true, recovery: "initialize" }`, the same body as an unknown or expired id, with no caller or profile detail (R505).
