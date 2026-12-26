@@ -57,16 +57,15 @@ changed.
     status `verified` and `verifiedTasks`, and `regressionSummary`.
   - Export `tasks=1` adds JSON `verified`, `verifiedCount`, `regressionSummary`
     and per-task `verified`, plus CSV `[regression_summary]`/`[verified]`.
-- `console/src/views/CallHealthView.tsx`: task table parses `verified`,
-  `lastVerification` and `regressionSummary`; adds an **Open regressions** bar
-  (open count, from-verified count, oldest/worst, link to
-  `/api/observability/tasks?status=open&regressed=1`, verified filter and clear
-  filter), shows the verification link/reduction, and adds the
-  `open_regressions` recommendation kind/filter labels.
-- i18n: 13 new keys (`learn.tasks.status.verified`, `learn.trend.verified`,
-  `learn.kind/reason/action.open_regressions`, `learn.regressions.*`) in
-  `console/scripts/i18n-base.json` (PL/EN, PL as `\uXXXX`) and DE/ES/FR/UK
-  partials; build now 8234 keys, 0 gaps.
+- `console/src/views/CallHealthView.tsx`: task table parses the `verified`
+  status and `regressionSummary`; adds an **Open regressions** bar (open count,
+  from-verified count, link to `/api/observability/tasks?status=open&regressed=1`)
+  and adds the `open_regressions` recommendation kind/filter labels.
+- i18n: 8 new keys (`learn.tasks.status.verified`,
+  `learn.kind/reason/action.open_regressions`, `learn.regressions.title/open/fromVerified/link`)
+  in `console/scripts/i18n-base.json` (PL/EN, PL as `\uXXXX`) and DE/ES/FR/UK
+  partials; build now 8229 keys, 0 gaps. The Call health JS budget stays inside
+  the unchanged `call-health` limit (139,779 B gzip vs 139,799 B).
 - Site: R524 point after R523 in all six `src/i18n/copy/lazy-*.ts`; PL uses
   `\uXXXX` escapes; `src/build-id.ts` regenerated after hero refresh.
 - Docs: `console/docs/tool-recommendations.md`, `console/docs/tool-observability.md`,
@@ -94,7 +93,8 @@ changed.
 | `cd console && npx tsc --noEmit` | PASS (0 errors) |
 | `cd console && npx tsx tests/trace-anomaly.test.ts` | PASS (R524 block included) |
 | `cd console && npx tsx tests/console-views.test.ts` | PASS (`console views tests passed`) |
-| `cd console && npx tsx scripts/i18n-build.mts --check` | PASS 8234 keys, de/es/uk/fr 8234/8234, 0 gaps |
+| `cd console && npx tsx scripts/i18n-build.mts --check` | PASS 8229 keys, de/es/uk/fr 8229/8229, 0 gaps |
+| `cd console && npm run build && node scripts/chunk-report.mjs --check-budget` | PASS 53/53 routes; call-health 139,779 B gzip vs limit 139,799 B (baseline 133,142 B + 5%, unchanged) |
 | `cd console && npm run i18n:gate` | PASS (122 UI files + server files, 0 hardcoded) |
 | `cd console && npm run security:scan` | PASS high=0 medium=123 files=485 packages=391; surfacePin=match; surfaceManifest=match |
 | `npm run check:facts` | PASS 397 tools / 53 groups / 20 hosts / 88 suites / 7 profiles / 0.1.75 |
