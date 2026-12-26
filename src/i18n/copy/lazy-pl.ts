@@ -191,6 +191,8 @@ export const lazyPl: LazyCopy = {
       'Żądania legacy w toku mają limit 100 na wywołującego i 1000 łącznie. Po przekroczeniu limitu wywołanie dostaje 429 IN_FLIGHT_LIMIT, a działające żądanie innego wywołującego nigdy nie jest usuwane.',
       'Zapisane zdarzenia SSE do wznawiania mają limit 50 na sesję i 2000 łącznie. Zajęta sesja usuwa najpierw własne najstarsze zdarzenia i nigdy nie wypycha punktu wznawiania innej sesji.',
       'Bajty zapisanych zdarzeń SSE mają też limit 512 KiB na sesję i 4 MiB łącznie. Sesja z dużymi zdarzeniami usuwa najpierw własne najstarsze zdarzenia, a pojedyncze zdarzenie ponad limit bajtów sesji nie jest zapisywane.',
+      'Zapisane zdarzenia SSE mają też limit 1000 zdarzeń i 2 MiB na token wywołującego, licząc wszystkie jego sesje. Wywołujący usuwa najpierw własne najstarsze zdarzenia, więc nie zapełnia wspólnego bufora i nie wypycha punktu wznawiania innego wywołującego.',
+      'Guardrail wyników narzędzi skanuje całą odpowiedź w kawałkach, nie tylko pierwszy fragment: wstrzyknięcie polecenia, sekret lub dana osobowa po oknie skanowania i tak zostanie wykryta, zredagowana lub zablokowana.',
     ],
     approvals: {
       title: 'Czytelne odmowy i zatwierdzanie poza pasmem',

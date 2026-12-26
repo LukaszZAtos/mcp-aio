@@ -7,7 +7,7 @@ groups on current main).
 ## 1. Problem
 
 `FleetCoordinatorStore` (`console/agent-env-mcp-server/src/lib/fleet-coordinator.ts`) built path leases with string cleanup:
-`src/auth/./token.ts` and `src/ui/../auth/token.ts` were retained as different
+"src/auth/./token.ts" and "src/ui/../auth/token.ts" were retained as different
 strings, so `pathsOverlap` treated them as disjoint from `src/auth` and two
 machines could claim overlapping work. The store also indexed `machines` as a
 plain object with a user-supplied `machineId`; a `__proto__` machine id

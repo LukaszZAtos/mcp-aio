@@ -12,6 +12,18 @@ Notable changes to the operator console in `console/`. The format follows
 - `/api/tools/invoke` indents the answer again, so the operator console stays readable.
 - Only text that is exactly the hub's own formatting is touched, so large numbers, duplicate keys and plain text keep every byte. Regression in `console/tests/resilience.test.ts`.
 
+### Scan the whole tool output in the runtime output guardrail (26 December 2026)
+
+- `inspectToolOutput` in `console/agent-env-mcp-server/src/lib/output-guardrail.ts` scanned only the first `maxScanChars` characters and appended the rest untouched. A secret, personal datum, exfiltration beacon or prompt injection placed after that window bypassed detection, sanitize mode and block mode.
+- Output longer than `maxScanChars` is now scanned in chunks of that size and the findings are merged; sanitize mode joins the sanitized chunks and block mode blocks if any chunk matches the policy. `truncatedForScan` is reported as `false` because no tail is left unscanned (R512).
+- Regression in `console/tests/output-guardrail.test.ts` (5b): a secret and a prompt injection after 1,200 clean characters are still sanitized and blocked. Site hardening copy names the full-output scan in all 6 languages; proof: `console/docs/proof/r512-output-guardrail-full-scan.md`.
+
+### Cap stored SSE events per caller token across all its sessions (26 December 2026)
+
+- `LegacyMcpLimits` adds `maxEventsPerCaller` (default 1000) and `maxEventBytesPerCaller` (default 2 MiB). `LegacyEventBuffer.view` records the caller token that owns a session, and `store` trims that caller's oldest events across its sessions before the global prune.
+- One caller can no longer fill the shared replay buffer with many sessions and push out another caller's events. `GET /api/mcp/sessions` reports both new caps (R511).
+- Regression in `console/tests/transport-conformance.test.ts` section 10: with `maxEventsPerCaller: 2`, caller A stores events in two sessions while caller B's replay point survives, and the buffer holds at most 3 events. Site hardening copy names the caller caps in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r511-event-buffer-caller-cap.md`.
+
 ### Cap stored SSE event bytes per session and trim own events before global eviction (26 December 2026)
 
 - `LegacyEventBuffer` in `console/src/server/legacy-mcp.ts` now also caps stored event payload bytes per session (`maxEventBytesPerSession`, default 512 KiB). A single event over `min(maxEventBytes, maxEventBytesPerSession)` is still not stored, and its id is emitted as before.

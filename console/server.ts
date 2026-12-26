@@ -1385,10 +1385,18 @@ export async function createMcpAioApp(
       1,
       options?.mcpLegacy?.maxEventsPerSession ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventsPerSession,
     ),
+    maxEventsPerCaller: Math.max(
+      1,
+      options?.mcpLegacy?.maxEventsPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventsPerCaller,
+    ),
     maxEventBytes: Math.max(256, options?.mcpLegacy?.maxEventBytes ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytes),
     maxEventBytesPerSession: Math.max(
       256,
       options?.mcpLegacy?.maxEventBytesPerSession ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytesPerSession,
+    ),
+    maxEventBytesPerCaller: Math.max(
+      256,
+      options?.mcpLegacy?.maxEventBytesPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytesPerCaller,
     ),
     maxInFlight: Math.max(1, options?.mcpLegacy?.maxInFlight ?? DEFAULT_LEGACY_MCP_LIMITS.maxInFlight),
     maxInFlightPerCaller: Math.max(
@@ -3565,7 +3573,7 @@ export async function createMcpAioApp(
           return
         }
         const server = buildServer()
-        const eventView = legacyEventBuffer.view(newLegacySessionId)
+        const eventView = legacyEventBuffer.view(newLegacySessionId, ownerKey)
         const transport = new WebStandardStreamableHTTPServerTransport({
           sessionIdGenerator: () => newLegacySessionId,
           onsessionclosed: (closedId) => closeLegacySession(closedId),
