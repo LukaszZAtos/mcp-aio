@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, TOOL_OBSERVABILITY_FORMAT } from '../agent-env-mcp-server/src/lib/tool-observability.js'
 import {
+  buildFeedbackInsights,
+  buildFeedbackReadModel,
   buildFeedbackSummary,
   buildToolObservabilityCsv,
   buildToolRecommendations,
+  listFeedbackReports,
   validateFeedbackReport,
   TOOL_RECOMMENDATIONS_FORMAT,
 } from '../agent-env-mcp-server/src/lib/tool-learning.js'
@@ -320,4 +323,114 @@ assert.equal(osirisSource.avgDurationMs, 140)
 assert.equal(osirisSource.lastCallAt, '2026-12-26T10:54:00.000Z')
 assert.equal(feedbackSummary.sources.find((row) => row.source === 'other')!.quality, 'limited')
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export)')
+// R521: feedback report list, feedback insights, feedback-only error tools and feedback_error_pattern.
+const feedbackReports = [
+  {
+    id: 'f1',
+    source: 'osiris',
+    receivedAt: '2026-12-26T11:50:00.000Z',
+    ownerTokenId: 'tok-a',
+    calls: [
+      { tool: 'memory_set', time: '2026-12-26T11:40:00.000Z', result: 'error' as const, error: 'Invalid arguments: required field path is missing' },
+      { tool: 'memory_set', time: '2026-12-26T11:41:00.000Z', result: 'error' as const, error: 'Invalid arguments: required field path is missing' },
+      { tool: 'fs_list', time: '2026-12-26T11:42:00.000Z', result: 'error' as const, error: 'timeout' },
+      { tool: 'memory_get', time: '2026-12-26T11:43:00.000Z', result: 'error' as const, error: 'Invalid arguments: required field path is missing' },
+    ],
+  },
+  {
+    id: 'f2',
+    source: 'other',
+    receivedAt: '2026-12-26T11:55:00.000Z',
+    ownerTokenId: 'tok-b',
+    calls: [
+      { tool: 'memory_set', time: '2026-12-26T11:50:00.000Z', result: 'error' as const, error: 'Invalid arguments: required field path is missing' },
+      { tool: 'fs_read', time: '2026-12-26T11:51:00.000Z', result: 'error' as const, error: 'Authorization: Bearer abcdefgh12345678' },
+    ],
+  },
+]
+const emptyFeedbackList = listFeedbackReports([], { nowMs, source: 'osiris', windowMinutes: 60, result: 'error', tool: 'fs_read', limit: 5, offset: 0 })
+assert.deepEqual(emptyFeedbackList.reports, [])
+assert.equal(emptyFeedbackList.paging.total, 0)
+const allFeedbackList = listFeedbackReports(feedbackReports, { nowMs, limit: 10, offset: 0 })
+assert.equal(allFeedbackList.paging.total, 2)
+assert.deepEqual(allFeedbackList.reports.map((row) => row.id), ['f2', 'f1'])
+assert.equal(allFeedbackList.reports[0]!.calls, 2)
+const filteredFeedbackList = listFeedbackReports(feedbackReports, {
+  nowMs,
+  source: 'osiris',
+  windowMinutes: 60,
+  result: 'error',
+  tool: 'memory_set',
+  limit: 1,
+  offset: 0,
+})
+assert.equal(filteredFeedbackList.paging.total, 1)
+assert.equal(filteredFeedbackList.paging.hasMore, false)
+assert.equal(filteredFeedbackList.reports[0]!.id, 'f1')
+assert.equal(filteredFeedbackList.reports[0]!.matchedCalls, 2)
+assert.equal(filteredFeedbackList.reports[0]!.errorCalls, 2)
+const okFeedbackList = listFeedbackReports(feedbackReports, { nowMs, source: 'osiris', result: 'ok' })
+assert.deepEqual(okFeedbackList.reports, [])
+const oldFeedbackList = listFeedbackReports(feedbackReports, { nowMs, windowMinutes: 5 })
+assert.deepEqual(oldFeedbackList.reports, [])
+const pagedFeedbackList = listFeedbackReports(feedbackReports, { nowMs, limit: 1, offset: 1 })
+assert.equal(pagedFeedbackList.paging.total, 2)
+assert.equal(pagedFeedbackList.paging.returned, 1)
+assert.equal(pagedFeedbackList.reports[0]!.id, 'f1')
+
+const localFeedbackEvents = [
+  makeEvent({ offsetMs: 120_000, tool: 'fs_read', status: 'error', error: 'Authorization: Bearer abcdefgh12345678' }),
+]
+const feedbackInsights = buildFeedbackInsights(feedbackReports, localFeedbackEvents, { nowMs, windowMinutes: 60 })
+assert.equal(feedbackInsights.window.minutes, 60)
+const topTool = feedbackInsights.topErrorTools[0]!
+assert.equal(topTool.tool, 'memory_set')
+assert.equal(topTool.errors, 3)
+assert.equal(topTool.calls, 3)
+assert.deepEqual(topTool.sources, ['osiris', 'other'])
+const topMessage = feedbackInsights.topErrorMessages[0]!
+assert.equal(topMessage.message, 'Invalid arguments: required field path is missing')
+assert.equal(topMessage.count, 4)
+assert.deepEqual(topMessage.tools, ['memory_get', 'memory_set'])
+assert.deepEqual(topMessage.sources, ['osiris', 'other'])
+assert.equal(feedbackInsights.topErrorMessages.some((row) => row.message.includes('abcdefgh12345678')), false, 'feedback messages are redacted')
+const feedbackOnlyTools = feedbackInsights.feedbackOnlyErrorTools.map((row) => row.tool).sort()
+assert.deepEqual(feedbackOnlyTools, ['fs_list', 'memory_get', 'memory_set'])
+assert.equal(feedbackOnlyTools.includes('fs_read'), false, 'fs_read also has a local trace error')
+const feedbackRead = buildFeedbackReadModel(feedbackReports, localFeedbackEvents, { nowMs, windowMinutes: 60 })
+assert.equal(feedbackRead.sources.find((row) => row.source === 'osiris')!.worstTools[0]!.tool, 'memory_set')
+assert.equal(feedbackRead.sources.find((row) => row.source === 'osiris')!.worstTools[0]!.errors, 2)
+assert.equal(feedbackRead.topErrorTools[0]!.tool, 'memory_set')
+const feedbackRecs = buildToolRecommendations(recEvents, recCatalog, {
+  nowMs,
+  windowMinutes: 60,
+  limit: 100,
+  reports: feedbackReports,
+})
+const patternRecs = feedbackRecs.recommendations.filter((rec) => rec.kind === 'feedback_error_pattern')
+assert.equal(patternRecs.length, 1)
+assert.equal(patternRecs[0]!.subject, 'memory_set')
+assert.equal(patternRecs[0]!.subjectType, 'tool')
+assert.equal(patternRecs[0]!.group, 'memory')
+assert.equal(patternRecs[0]!.numbers.count, 3)
+assert.equal(patternRecs[0]!.numbers.sources, 2)
+assert.ok(patternRecs[0]!.reason.includes('memory_set'))
+assert.ok(patternRecs[0]!.action.includes('memory_set'))
+assert.equal(feedbackRecs.summary.byKind.feedback_error_pattern, 1)
+const feedbackKindFiltered = buildToolRecommendations(recEvents, recCatalog, {
+  nowMs,
+  windowMinutes: 60,
+  kind: 'feedback_error_pattern',
+  reports: feedbackReports,
+})
+assert.equal(feedbackKindFiltered.recommendations.length, 1)
+assert.equal(feedbackKindFiltered.recommendations[0]!.kind, 'feedback_error_pattern')
+const csvWithFeedback = buildToolObservabilityCsv(csvReport, feedbackRead)
+assert.ok(csvWithFeedback.startsWith('tool,group,calls,errors,error_rate,'))
+assert.ok(csvWithFeedback.includes('[feedback_sources]'))
+assert.ok(csvWithFeedback.includes('[feedback_top_error_tools]'))
+assert.ok(csvWithFeedback.includes('[feedback_top_error_messages]'))
+assert.ok(csvWithFeedback.includes('[feedback_only_error_tools]'))
+assert.ok(csvWithFeedback.includes('memory_set'))
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern)')

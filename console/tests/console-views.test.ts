@@ -521,6 +521,10 @@ async function main(): Promise<void> {
     assert.equal(((await obsNoScopeRes.json()) as AnyRecord).denial?.code, 'AUTH_SCOPE_REQUIRED')
 
     // --- R520: recommendations, feedback ingestion/sources and export ---
+    const emptyFeedback = await getJson('/api/observability/feedback')
+    assert.equal(emptyFeedback.ok, true)
+    assert.deepEqual(emptyFeedback.reports, [], 'feedback list is empty, not an error, before any report')
+    assert.equal(emptyFeedback.paging.total, 0)
     const recAdmin = await getJson('/api/observability/recommendations?windowMinutes=60&limit=100')
     assert.equal(recAdmin.ok, true)
     assert.equal(recAdmin.format, 'mcp-aio-tool-recommendations-v1')
@@ -661,6 +665,105 @@ async function main(): Promise<void> {
     })
     assert.equal(feedbackNoScope.status, 403)
 
+    // --- R521: report list filters, feedback insights, feedback_error_pattern and feedback=1 export ---
+    const validationMessage = 'Invalid arguments: required field path is missing'
+    const validationFeedback = await postFeedback(
+      {
+        source: 'osiris-val',
+        calls: Array.from({ length: 3 }, (_, i) => ({
+          tool: 'memory_set',
+          time: new Date(Date.now() - i * 1000).toISOString(),
+          result: 'error',
+          error: validationMessage,
+        })),
+      },
+      token,
+    )
+    assert.equal(validationFeedback.status, 201)
+    assert.equal(validationFeedback.body.report.source, 'osiris-val')
+    const feedbackListFiltered = await getJson(
+      '/api/observability/feedback?source=osiris-val&windowMinutes=60&result=error&tool=memory_set&limit=1&offset=0',
+    )
+    assert.equal(feedbackListFiltered.ok, true)
+    assert.equal(feedbackListFiltered.filters.source, 'osiris-val')
+    assert.equal(feedbackListFiltered.filters.result, 'error')
+    assert.equal(feedbackListFiltered.filters.tool, 'memory_set')
+    assert.equal(feedbackListFiltered.filters.windowMinutes, 60)
+    assert.equal(feedbackListFiltered.paging.limit, 1)
+    assert.equal(feedbackListFiltered.paging.total, 1)
+    assert.equal(feedbackListFiltered.reports.length, 1)
+    assert.equal(feedbackListFiltered.reports[0].source, 'osiris-val')
+    assert.equal(feedbackListFiltered.reports[0].calls, 3)
+    assert.equal(feedbackListFiltered.reports[0].matchedCalls, 3)
+    assert.equal(feedbackListFiltered.reports[0].errorCalls, 3)
+    assert.deepEqual(feedbackListFiltered.reports[0].tools, ['memory_set'])
+    assert.equal((feedbackListFiltered.sources as AnyRecord[]).length, 1)
+    assert.equal(feedbackListFiltered.sources[0].source, 'osiris-val')
+    assert.equal(feedbackListFiltered.sources[0].worstTools[0].tool, 'memory_set')
+    assert.equal(feedbackListFiltered.sources[0].worstTools[0].errors, 3)
+    assert.equal(feedbackListFiltered.topErrorTools[0].tool, 'memory_set')
+    assert.equal(feedbackListFiltered.topErrorTools[0].errors, 3)
+    assert.ok(feedbackListFiltered.topErrorTools[0].sources.includes('osiris-val'))
+    assert.equal(feedbackListFiltered.topErrorMessages[0].message, validationMessage)
+    assert.equal(feedbackListFiltered.topErrorMessages[0].count, 3)
+    assert.equal((feedbackListFiltered.feedbackOnlyErrorTools as AnyRecord[]).some((row) => row.tool === 'memory_set'), true)
+    const feedbackListOtherTool = await getJson(
+      '/api/observability/feedback?source=osiris-val&windowMinutes=60&result=error&tool=fs_read',
+    )
+    assert.equal(feedbackListOtherTool.ok, true)
+    assert.deepEqual(feedbackListOtherTool.reports, [])
+    assert.equal(feedbackListOtherTool.paging.total, 0)
+    const feedbackListOperator = await getJson(
+      '/api/observability/feedback?source=osiris-ops&windowMinutes=60&result=error&tool=fs_read',
+    )
+    assert.equal(feedbackListOperator.paging.total, 1)
+    assert.equal(feedbackListOperator.reports[0].source, 'osiris-ops')
+    assert.equal(feedbackListOperator.reports[0].calls, 5)
+    assert.equal(feedbackListOperator.reports[0].matchedCalls, 1)
+    assert.equal(feedbackListOperator.reports[0].errorCalls, 1)
+    const feedbackListA = (await (await fetch(`${base}/api/observability/feedback?source=osiris-val`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.deepEqual(feedbackListA.reports, [], 'token A does not see operator feedback reports')
+    assert.deepEqual(feedbackListA.sources, [], 'source filter does not leak another owner source')
+    const invalidFeedbackResult = await fetch(`${base}/api/observability/feedback?result=maybe`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(invalidFeedbackResult.status, 400)
+    assert.equal(((await invalidFeedbackResult.json()) as AnyRecord).code, 'FEEDBACK_FILTER_INVALID')
+
+    const toolsAdminInsights = await getJson('/api/observability/tools?windowMinutes=60&name=memory_set')
+    assert.equal(toolsAdminInsights.feedback.topErrorTools[0].tool, 'memory_set')
+    assert.equal(toolsAdminInsights.feedback.topErrorTools[0].errors, 3)
+    assert.equal(toolsAdminInsights.feedback.topErrorMessages[0].message, validationMessage)
+    assert.equal(toolsAdminInsights.feedback.topErrorMessages[0].count, 3)
+    assert.equal(
+      (toolsAdminInsights.feedback.feedbackOnlyErrorTools as AnyRecord[]).some((row) => row.tool === 'memory_set'),
+      true,
+    )
+    assert.equal(
+      (toolsAdminInsights.feedback.sources as AnyRecord[]).find((row) => row.source === 'osiris-val')!.worstTools[0].tool,
+      'memory_set',
+    )
+    const patternAdmin = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=memory_set',
+    )
+    assert.equal(patternAdmin.recommendations.length, 1)
+    assert.equal(patternAdmin.recommendations[0].kind, 'feedback_error_pattern')
+    assert.equal(patternAdmin.recommendations[0].subject, 'memory_set')
+    assert.equal(patternAdmin.recommendations[0].numbers.count, 3)
+    assert.ok(patternAdmin.recommendations[0].reason.includes('memory_set'))
+    assert.ok(patternAdmin.recommendations[0].action.includes('memory_set'))
+    assert.equal(patternAdmin.summary.byKind.feedback_error_pattern, 1)
+    const patternA = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=memory_set`, {
+      headers: { Authorization: `Bearer ${obsReaderAToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(patternA.recommendations.length, 0, 'token A does not see operator feedback_error_pattern')
+    const patternB = (await (await fetch(`${base}/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=memory_set`, {
+      headers: { Authorization: `Bearer ${obsReaderBToken.token}` },
+    })).json()) as AnyRecord
+    assert.equal(patternB.recommendations.length, 0, 'token B does not see operator feedback_error_pattern')
+
     const exportJson = await getJson('/api/observability/export?format=json&windowMinutes=60&name=fs_&group=files&limit=10')
     assert.equal(exportJson.ok, true)
     assert.equal(exportJson.exportFormat, 'json')
@@ -688,6 +791,28 @@ async function main(): Promise<void> {
     })).json()) as AnyRecord
     assert.deepEqual((exportA.tools as AnyRecord[]).map((row) => row.tool), ['fs_read'], 'token export keeps owner isolation')
     assert.equal(exportA.tools[0].calls, 6)
+    const exportJsonFeedback = await getJson('/api/observability/export?format=json&windowMinutes=60&feedback=1&name=memory_set')
+    assert.equal(exportJsonFeedback.ok, true)
+    assert.equal(exportJsonFeedback.feedback.topErrorTools[0].tool, 'memory_set')
+    assert.equal(exportJsonFeedback.feedback.topErrorTools[0].errors, 3)
+    assert.equal(exportJsonFeedback.feedback.topErrorMessages[0].message, validationMessage)
+    assert.equal(exportJsonFeedback.feedback.topErrorMessages[0].count, 3)
+    assert.equal(
+      (exportJsonFeedback.feedback.feedbackOnlyErrorTools as AnyRecord[]).some((row) => row.tool === 'memory_set'),
+      true,
+    )
+    const exportCsvFeedbackRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&feedback=1&name=memory_set`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(exportCsvFeedbackRes.status, 200)
+    const exportCsvFeedback = await exportCsvFeedbackRes.text()
+    assert.ok(exportCsvFeedback.startsWith('tool,group,calls,errors,error_rate,'))
+    assert.ok(exportCsvFeedback.includes('[feedback_sources]'))
+    assert.ok(exportCsvFeedback.includes('[feedback_top_error_tools]'))
+    assert.ok(exportCsvFeedback.includes('[feedback_top_error_messages]'))
+    assert.ok(exportCsvFeedback.includes('[feedback_only_error_tools]'))
+    assert.ok(exportCsvFeedback.includes(validationMessage))
+    assert.equal(exportCsv.includes('[feedback_sources]'), false, 'CSV export stays per-tool without feedback=1')
     const exportNoAuth = await fetch(`${base}/api/observability/export?format=json`)
     assert.equal(exportNoAuth.status, 401)
     const exportNoScope = await fetch(`${base}/api/observability/export?format=json`, {

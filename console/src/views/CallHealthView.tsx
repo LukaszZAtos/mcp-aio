@@ -207,6 +207,13 @@ interface ToolObsRow {
   alerts: ToolAlert[]
 }
 
+interface FeedbackWorstToolRow {
+  tool: string
+  errors: number
+  calls: number
+  errorRate: number
+}
+
 interface FeedbackSourceRow {
   source: string
   reports: number
@@ -216,6 +223,7 @@ interface FeedbackSourceRow {
   successRate: number
   errorRate: number
   tools: number
+  worstTools: FeedbackWorstToolRow[]
   avgDurationMs: number | null
   lastReceivedAt: string
   quality: 'good' | 'fair' | 'poor' | 'limited'
@@ -326,6 +334,20 @@ function parseToolObservability(raw: unknown): ToolObsData {
         item.quality === 'good' || item.quality === 'fair' || item.quality === 'poor' || item.quality === 'limited'
           ? item.quality
           : 'limited'
+      const worstTools: FeedbackWorstToolRow[] = []
+      if (Array.isArray(item.worstTools)) {
+        for (const worst of item.worstTools) {
+          if (!isRecord(worst)) continue
+          const tool = strOrNull(worst.tool)
+          if (!tool) continue
+          worstTools.push({
+            tool,
+            errors: numOrZero(worst.errors),
+            calls: numOrZero(worst.calls),
+            errorRate: numOrZero(worst.errorRate),
+          })
+        }
+      }
       feedbackSources.push({
         source,
         reports: numOrZero(item.reports),
@@ -335,6 +357,7 @@ function parseToolObservability(raw: unknown): ToolObsData {
         successRate: numOrZero(item.successRate),
         errorRate: numOrZero(item.errorRate),
         tools: numOrZero(item.tools),
+        worstTools,
         avgDurationMs: numOrNullOr(item.avgDurationMs),
         lastReceivedAt: strOrNull(item.lastReceivedAt) ?? '',
         quality,
@@ -448,6 +471,7 @@ const REC_KINDS: Array<{ value: string; labelKey: CatalogKey }> = [
   { value: 'p95_regression', labelKey: 'learn.kind.p95_regression' },
   { value: 'large_schema_low_usage', labelKey: 'learn.kind.large_schema_low_usage' },
   { value: 'validation_error_group', labelKey: 'learn.kind.validation_error_group' },
+  { value: 'feedback_error_pattern', labelKey: 'learn.kind.feedback_error_pattern' },
   { value: 'never_used', labelKey: 'learn.kind.never_used' },
 ]
 
@@ -457,6 +481,7 @@ const REC_KIND_LABEL: Record<string, CatalogKey> = {
   large_schema_low_usage: 'learn.kind.large_schema_low_usage',
   never_used: 'learn.kind.never_used',
   validation_error_group: 'learn.kind.validation_error_group',
+  feedback_error_pattern: 'learn.kind.feedback_error_pattern',
 }
 
 const REC_REASON_KEYS: Record<string, CatalogKey> = {
@@ -465,6 +490,7 @@ const REC_REASON_KEYS: Record<string, CatalogKey> = {
   large_schema_low_usage: 'learn.reason.large_schema_low_usage',
   never_used: 'learn.reason.never_used',
   validation_error_group: 'learn.reason.validation_error_group',
+  feedback_error_pattern: 'learn.reason.feedback_error_pattern',
 }
 
 const REC_ACTION_KEYS: Record<string, CatalogKey> = {
@@ -473,6 +499,7 @@ const REC_ACTION_KEYS: Record<string, CatalogKey> = {
   large_schema_low_usage: 'learn.action.large_schema_low_usage',
   never_used: 'learn.action.never_used',
   validation_error_group: 'learn.action.validation_error_group',
+  feedback_error_pattern: 'learn.action.feedback_error_pattern',
 }
 
 const QUALITY_LABEL: Record<FeedbackSourceRow['quality'], CatalogKey> = {
@@ -757,6 +784,9 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
       schema: formatNumber(numOrZero(n.schemaBytes)),
       events: formatNumber(numOrZero(n.toolEvents)),
       tools: formatNumber(numOrZero(n.toolsAffected)),
+      count: formatNumber(numOrZero(n.count)),
+      message: typeof n.message === 'string' ? n.message : '',
+      sources: typeof n.sourceNames === 'string' ? n.sourceNames : formatNumber(numOrZero(n.sources)),
     }
   }
   const recReason = (rec: RecommendationRow): string => {
@@ -1157,18 +1187,19 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                   <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.feedback.calls')}</th>
                   <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.feedback.success')}</th>
                   <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.feedback.tools')}</th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.feedback.worst')}</th>
                   <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.feedback.last')}</th>
                 </tr>
               </thead>
               <tbody>
                 {!obs && (
                   <tr>
-                    <td colSpan={7} className="px-2 py-2 text-ink">{__t('learn.loading')}</td>
+                    <td colSpan={8} className="px-2 py-2 text-ink">{__t('learn.loading')}</td>
                   </tr>
                 )}
                 {obs && feedbackSources.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-2 py-2 text-ink">{__t('learn.feedback.empty')}</td>
+                    <td colSpan={8} className="px-2 py-2 text-ink">{__t('learn.feedback.empty')}</td>
                   </tr>
                 )}
                 {feedbackSources.map((row) => (
@@ -1179,6 +1210,14 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                     <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.calls)}</td>
                     <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatPercent(row.successRate, 1)}</td>
                     <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">{formatNumber(row.tools)}</td>
+                    <td className="px-2 py-1.5 font-mono text-ink">
+                      {row.worstTools.length === 0
+                        ? '—'
+                        : row.worstTools
+                            .slice(0, 3)
+                            .map((worst) => `${worst.tool} (${formatNumber(worst.errors)})`)
+                            .join(', ')}
+                    </td>
                     <td className="px-2 py-1.5 font-mono text-ink">{row.lastReceivedAt ? formatTimestamp(row.lastReceivedAt) : '—'}</td>
                   </tr>
                 ))}

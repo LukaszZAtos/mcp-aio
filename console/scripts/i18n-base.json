@@ -9808,5 +9808,25 @@
     "key": "learn.feedback.quality.limited",
     "pl": "mało próbek",
     "en": "limited samples"
+  },
+  {
+    "key": "learn.kind.feedback_error_pattern",
+    "pl": "Powtarzalny błąd walidacji z feedbacku",
+    "en": "Repeated validation error from feedback"
+  },
+  {
+    "key": "learn.reason.feedback_error_pattern",
+    "pl": "Raporty feedbacku: {count} wywołań {subject} z tym samym błędem walidacji w {minutes} min: {message}",
+    "en": "Feedback reports show {count} calls of {subject} with the same validation error in {minutes} min: {message}"
+  },
+  {
+    "key": "learn.action.feedback_error_pattern",
+    "pl": "Dodaj jeden poprawny przykład argumentów dla {subject} i sprawdź nazwy pól; komunikat pochodzi ze źródeł: {sources}.",
+    "en": "Add one valid argument example for {subject} and check the field names callers send; the message comes from sources: {sources}."
+  },
+  {
+    "key": "learn.feedback.worst",
+    "pl": "Najgorsze narzędzia",
+    "en": "Worst tools"
   }
 ]

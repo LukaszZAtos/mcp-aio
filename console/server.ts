@@ -111,9 +111,11 @@ import {
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
 import {
+  buildFeedbackReadModel,
   buildFeedbackSummary,
   buildToolObservabilityCsv,
   buildToolRecommendations,
+  listFeedbackReports,
   validateFeedbackReport,
   TOOL_LEARNING_FEEDBACK_FORMAT,
   type ToolSchemaInfo,
@@ -7319,19 +7321,23 @@ export async function createMcpAioApp(
         limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
         offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
       })
-      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
+      const feedback = buildFeedbackReadModel(await stores.observabilityFeedback.list(access), events, {
+        nowMs: Date.parse(report.generatedAt),
+        windowMinutes: report.window.minutes,
+      })
       sendRedactedJson(res, 200, { ok: true, ...report, feedback })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
 
-  // R520: data-driven recommendations per tool and per group. Built from the
-  // R519 read model plus the committed tool schema snapshot.
+  // R520/R521: data-driven recommendations per tool and per group. Built from
+  // the R519 read model, the committed tool schema snapshot and feedback.
   app.get('/api/observability/recommendations', requireScope('traces:read'), async (req, res) => {
     try {
       const access = ownerAccessFor(req)
       const events = await stores.traces.read({ limit: 5000, access })
+      const reports = await stores.observabilityFeedback.list(access)
       const report = buildToolRecommendations(events, getToolSchemaCatalog(), {
         windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
         name: typeof req.query.name === 'string' ? req.query.name : null,
@@ -7339,20 +7345,58 @@ export async function createMcpAioApp(
         kind: typeof req.query.kind === 'string' ? req.query.kind : null,
         limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
         offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+        reports,
       })
-      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
+      const nowMs = Date.parse(report.generatedAt)
+      const feedback = buildFeedbackReadModel(reports, events, {
+        nowMs,
+        windowMinutes: report.window.minutes,
+      })
       sendRedactedJson(res, 200, { ok: true, ...report, feedback })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
   })
 
-  // R520: owner-scoped feedback sources and quality (summary only).
+  // R520/R521: owner-scoped feedback summary, aggregated insights and the list
+  // of saved reports with source, windowMinutes, result, tool, limit and offset.
   app.get('/api/observability/feedback', requireScope('traces:read'), async (req, res) => {
     try {
       const access = ownerAccessFor(req)
-      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
-      sendRedactedJson(res, 200, { ok: true, ...feedback })
+      const resultRaw = typeof req.query.result === 'string' ? req.query.result.trim().toLowerCase() : ''
+      if (resultRaw && resultRaw !== 'ok' && resultRaw !== 'error') {
+        sendRedactedJson(res, 400, { ok: false, code: 'FEEDBACK_FILTER_INVALID', error: 'FEEDBACK_FILTER_INVALID' })
+        return
+      }
+      const nowMs = Date.now()
+      const sourceRaw = typeof req.query.source === 'string' ? req.query.source.trim() : ''
+      let windowMinutes: number | null = null
+      if (typeof req.query.windowMinutes === 'string' && req.query.windowMinutes.trim() !== '') {
+        const parsed = Number(req.query.windowMinutes)
+        if (Number.isFinite(parsed)) windowMinutes = Math.max(1, Math.min(1440, Math.round(parsed)))
+      }
+      const allReports = await stores.observabilityFeedback.list(access)
+      const scopedReports = sourceRaw
+        ? allReports.filter((report) => report.source.toLowerCase() === sourceRaw.toLowerCase())
+        : allReports
+      const events = await stores.traces.read({ limit: 5000, access })
+      const feedback = buildFeedbackReadModel(scopedReports, events, { nowMs, windowMinutes })
+      const list = listFeedbackReports(allReports, {
+        nowMs,
+        source: sourceRaw || null,
+        windowMinutes,
+        result: resultRaw || null,
+        tool: typeof req.query.tool === 'string' ? req.query.tool : null,
+        limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
+        offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        ...feedback,
+        filters: list.filters,
+        paging: list.paging,
+        reports: list.reports,
+      })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -7380,7 +7424,9 @@ export async function createMcpAioApp(
       const access = ownerAccessFor(req)
       const ownerTokenId = access.operator ? null : (access.ownerId ?? null)
       const saved = await stores.observabilityFeedback.submit(validation.report, ownerTokenId)
-      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
+      const reports = await stores.observabilityFeedback.list(access)
+      const events = await stores.traces.read({ limit: 5000, access })
+      const feedback = buildFeedbackReadModel(reports, events, { nowMs: Date.now(), windowMinutes: 60 })
       sendRedactedJson(res, 201, {
         ok: true,
         format: TOOL_LEARNING_FEEDBACK_FORMAT,
@@ -7431,15 +7477,26 @@ export async function createMcpAioApp(
           nextOffset,
         },
       }
+      const feedbackRequested = req.query.feedback === '1' || req.query.feedback === 'true'
+      const exportNowMs = Date.parse(exported.generatedAt)
       if (formatRaw === 'csv') {
+        const feedback = feedbackRequested
+          ? buildFeedbackReadModel(await stores.observabilityFeedback.list(access), events, {
+              nowMs: exportNowMs,
+              windowMinutes: exported.window.minutes,
+            })
+          : undefined
         res.status(200)
           .setHeader('Content-Type', 'text/csv; charset=utf-8')
           .setHeader('Cache-Control', 'no-store')
           .setHeader('Content-Disposition', 'attachment; filename="tool-observability.csv"')
-          .send(buildToolObservabilityCsv(exported))
+          .send(buildToolObservabilityCsv(exported, feedback))
         return
       }
-      const feedback = buildFeedbackSummary(await stores.observabilityFeedback.list(access))
+      const reports = await stores.observabilityFeedback.list(access)
+      const feedback = feedbackRequested
+        ? buildFeedbackReadModel(reports, events, { nowMs: exportNowMs, windowMinutes: exported.window.minutes })
+        : buildFeedbackSummary(reports, exportNowMs)
       sendRedactedJson(res, 200, { ok: true, exportFormat: 'json', ...exported, feedback })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })

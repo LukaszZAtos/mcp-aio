@@ -12,6 +12,12 @@
  * - never used: a registered catalogue tool with zero calls in visible traces.
  * - repeated validation errors in a group: >= 3 validation errors in the
  *   window across the tools of one group.
+ *
+ * R521 adds the feedback read side: a report list with filters, feedback
+ * insights (top error tools, grouped redacted messages, feedback-only error
+ * tools) and the new feedback_error_pattern recommendation (the same validation
+ * error in one tool >= 3 times in external feedback reports). Existing rules
+ * and thresholds are unchanged.
  */
 import type { TraceEvent } from '../store/traces.js'
 import type { ObservabilityFeedbackCall, ObservabilityFeedbackReport } from '../store/observability-feedback.js'
@@ -31,6 +37,7 @@ export const TOOL_EXPORT_FORMAT = 'mcp-aio-tool-observability-export-v1' as cons
 export const RECOMMENDATION_SCHEMA_BYTES_MIN = 2048
 export const RECOMMENDATION_LOW_USAGE_MAX_CALLS = 2
 export const RECOMMENDATION_VALIDATION_MIN_ERRORS = 3
+export const RECOMMENDATION_FEEDBACK_ERROR_MIN_COUNT = 3
 export const FEEDBACK_QUALITY_MIN_CALLS = 5
 
 export const RECOMMENDATION_KINDS = [
@@ -39,6 +46,7 @@ export const RECOMMENDATION_KINDS = [
   'large_schema_low_usage',
   'never_used',
   'validation_error_group',
+  'feedback_error_pattern',
 ] as const
 export type RecommendationKind = (typeof RECOMMENDATION_KINDS)[number]
 
@@ -74,6 +82,7 @@ export interface ToolRecommendationsOptions {
   kind?: string | null
   limit?: number
   offset?: number
+  reports?: readonly ObservabilityFeedbackReport[]
 }
 
 export interface ToolRecommendationsReport {
@@ -92,6 +101,13 @@ export interface ToolRecommendationsReport {
   recommendations: ToolRecommendation[]
 }
 
+export interface FeedbackWorstTool {
+  tool: string
+  errors: number
+  calls: number
+  errorRate: number
+}
+
 export interface FeedbackSourceQuality {
   source: string
   reports: number
@@ -102,6 +118,7 @@ export interface FeedbackSourceQuality {
   successRate: number
   tools: number
   toolNames: string[]
+  worstTools: FeedbackWorstTool[]
   avgDurationMs: number | null
   lastReceivedAt: string
   lastCallAt: string | null
@@ -124,6 +141,98 @@ export interface FeedbackSummary {
   }
 }
 
+export interface FeedbackInsightsWindow {
+  minutes: number | null
+  startAt: string | null
+  endAt: string
+}
+
+export interface FeedbackErrorToolStat {
+  tool: string
+  group: string
+  errors: number
+  calls: number
+  errorRate: number
+  sources: string[]
+  lastErrorAt: string | null
+}
+
+export interface FeedbackErrorMessageStat {
+  message: string
+  count: number
+  tools: string[]
+  sources: string[]
+  lastSeenAt: string | null
+}
+
+export interface FeedbackOnlyErrorToolStat {
+  tool: string
+  group: string
+  errors: number
+  calls: number
+  errorRate: number
+  sources: string[]
+  lastErrorAt: string | null
+  localErrors: 0
+}
+
+export interface FeedbackInsights {
+  window: FeedbackInsightsWindow
+  topErrorTools: FeedbackErrorToolStat[]
+  topErrorMessages: FeedbackErrorMessageStat[]
+  feedbackOnlyErrorTools: FeedbackOnlyErrorToolStat[]
+}
+
+export interface FeedbackReadModel extends FeedbackSummary, FeedbackInsights {}
+
+export interface FeedbackInsightsOptions {
+  nowMs?: number
+  windowMinutes?: number | null
+  topLimit?: number
+}
+
+export interface FeedbackReportListOptions {
+  nowMs?: number
+  source?: string | null
+  windowMinutes?: number | null
+  result?: string | null
+  tool?: string | null
+  limit?: number
+  offset?: number
+}
+
+export interface FeedbackReportRow {
+  id: string
+  source: string
+  receivedAt: string
+  calls: number
+  matchedCalls: number
+  okCalls: number
+  errorCalls: number
+  tools: string[]
+  lastCallAt: string | null
+}
+
+export interface FeedbackReportList {
+  generatedAt: string
+  filters: {
+    source: string | null
+    windowMinutes: number | null
+    result: 'ok' | 'error' | null
+    tool: string | null
+  }
+  window: FeedbackInsightsWindow
+  paging: {
+    limit: number
+    offset: number
+    total: number
+    returned: number
+    hasMore: boolean
+    nextOffset: number | null
+  }
+  reports: FeedbackReportRow[]
+}
+
 export type FeedbackValidationResult =
   | { ok: true; report: { source: string; calls: ObservabilityFeedbackCall[]; generatedAt?: string } }
   | { ok: false; status: 400 | 413; code: string; message: string }
@@ -137,7 +246,8 @@ const KIND_ORDER: Readonly<Record<RecommendationKind, number>> = {
   p95_regression: 1,
   large_schema_low_usage: 2,
   validation_error_group: 3,
-  never_used: 4,
+  feedback_error_pattern: 4,
+  never_used: 5,
 }
 const SEVERITY_ORDER: Readonly<Record<RecommendationSeverity, number>> = { high: 0, medium: 1, low: 2 }
 
@@ -352,6 +462,63 @@ export function buildToolRecommendations(
     })
   }
 
+  // R521: the same validation error in one tool repeated in external feedback.
+  const feedbackPatterns = new Map<
+    string,
+    { tool: string; message: string; key: string; count: number; sources: Set<string>; lastSeenAt: string }
+  >()
+  for (const report of options.reports ?? []) {
+    for (const call of report.calls) {
+      if (call.result !== 'error') continue
+      const errorInfo = normalizeFeedbackError(call.error)
+      if (!errorInfo || !VALIDATION_ERROR_RE.test(errorInfo.text)) continue
+      const tsMs = Date.parse(call.time)
+      if (!Number.isFinite(tsMs) || tsMs < recentStartMs || tsMs > nowMs) continue
+      const tool = call.tool.trim()
+      if (!tool) continue
+      const key = `${tool}\u0000${errorInfo.key}`
+      const existing = feedbackPatterns.get(key)
+      if (existing) {
+        existing.count += 1
+        existing.sources.add(report.source)
+        if (call.time > existing.lastSeenAt) existing.lastSeenAt = call.time
+      } else {
+        feedbackPatterns.set(key, {
+          tool,
+          message: errorInfo.text,
+          key: errorInfo.key,
+          count: 1,
+          sources: new Set([report.source]),
+          lastSeenAt: call.time,
+        })
+      }
+    }
+  }
+  const feedbackPatternList = [...feedbackPatterns.values()]
+    .filter((pattern) => pattern.count >= RECOMMENDATION_FEEDBACK_ERROR_MIN_COUNT)
+    .sort((a, b) => b.count - a.count || a.tool.localeCompare(b.tool) || a.key.localeCompare(b.key))
+  for (const pattern of feedbackPatternList) {
+    const sourceNames = [...pattern.sources].sort()
+    recommendations.push({
+      id: `feedback_error_pattern:${pattern.tool}:${pattern.key.slice(0, 80)}`,
+      kind: 'feedback_error_pattern',
+      severity: pattern.count >= 10 ? 'high' : 'medium',
+      subjectType: 'tool',
+      subject: pattern.tool,
+      group: toolGroupFor(pattern.tool),
+      reason: `${pattern.count} feedback calls for ${pattern.tool} failed with the same validation error in ${windowMinutes} min: ${pattern.message}`,
+      numbers: {
+        count: pattern.count,
+        errors: pattern.count,
+        sources: sourceNames.length,
+        sourceNames: sourceNames.join(', '),
+        message: pattern.message,
+        windowMinutes,
+      },
+      action: `Add one valid argument example for ${pattern.tool} and check the field names callers send; this message comes from feedback sources: ${sourceNames.join(', ')}.`,
+    })
+  }
+
   const filtered = recommendations.filter((recommendation) => {
     if (nameFilter && !recommendation.subject.toLowerCase().includes(nameFilter) && !recommendation.group.toLowerCase().includes(nameFilter)) {
       return false
@@ -523,6 +690,7 @@ export function buildFeedbackSummary(
   const allTools = new Set<string>()
   for (const [source, list] of bySource.entries()) {
     const toolSet = new Set<string>()
+    const toolCounts = new Map<string, { calls: number; errors: number }>()
     let calls = 0
     let okCalls = 0
     let durationSum = 0
@@ -533,7 +701,11 @@ export function buildFeedbackSummary(
       if (report.receivedAt > lastReceivedAt) lastReceivedAt = report.receivedAt
       for (const call of report.calls) {
         calls += 1
+        const toolStats = toolCounts.get(call.tool) ?? { calls: 0, errors: 0 }
+        toolStats.calls += 1
         if (call.result === 'ok') okCalls += 1
+        else toolStats.errors += 1
+        toolCounts.set(call.tool, toolStats)
         toolSet.add(call.tool)
         allTools.add(call.tool)
         if (typeof call.durationMs === 'number' && Number.isFinite(call.durationMs)) {
@@ -549,6 +721,15 @@ export function buildFeedbackSummary(
     const successRate = calls > 0 ? okCalls / calls : 0
     const quality: FeedbackSourceQuality['quality'] =
       calls < FEEDBACK_QUALITY_MIN_CALLS ? 'limited' : successRate >= 0.95 ? 'good' : successRate >= 0.8 ? 'fair' : 'poor'
+    const worstTools: FeedbackWorstTool[] = [...toolCounts.entries()]
+      .filter(([, stats]) => stats.errors > 0)
+      .map(([tool, stats]) => ({
+        tool,
+        errors: stats.errors,
+        calls: stats.calls,
+        errorRate: stats.calls > 0 ? round(stats.errors / stats.calls, 3) : 0,
+      }))
+      .sort((a, b) => b.errors - a.errors || b.errorRate - a.errorRate || a.tool.localeCompare(b.tool))
     sources.push({
       source,
       reports: list.length,
@@ -559,6 +740,7 @@ export function buildFeedbackSummary(
       successRate: calls > 0 ? round(successRate, 3) : 0,
       tools: toolSet.size,
       toolNames: [...toolSet].sort(),
+      worstTools,
       avgDurationMs: durationCount > 0 ? Math.round(durationSum / durationCount) : null,
       lastReceivedAt,
       lastCallAt,
@@ -587,12 +769,251 @@ export function buildFeedbackSummary(
   }
 }
 
+function normalizeFeedbackError(value: string | undefined): { key: string; text: string } | null {
+  if (typeof value !== 'string') return null
+  const text = redactFeedbackText(value, 500).replace(/\s+/g, ' ').trim()
+  if (!text) return null
+  return { key: text.toLowerCase(), text }
+}
+
+function feedbackWindowBounds(nowMs: number, windowMinutes: number | null | undefined): {
+  window: FeedbackInsightsWindow
+  startMs: number | null
+} {
+  if (windowMinutes === null || windowMinutes === undefined) {
+    return { window: { minutes: null, startAt: null, endAt: new Date(nowMs).toISOString() }, startMs: null }
+  }
+  const minutes = clampInt(windowMinutes, 60, 1, 1440)
+  const startMs = nowMs - minutes * 60_000
+  return {
+    window: { minutes, startAt: new Date(startMs).toISOString(), endAt: new Date(nowMs).toISOString() },
+    startMs,
+  }
+}
+
+/** R521: feedback aggregates built from stored reports, separate from trace metrics. */
+export function buildFeedbackInsights(
+  reports: readonly ObservabilityFeedbackReport[],
+  events: readonly TraceEvent[] = [],
+  options: FeedbackInsightsOptions = {},
+): FeedbackInsights {
+  const nowMs = options.nowMs ?? Date.now()
+  const { window: windowInfo, startMs } = feedbackWindowBounds(nowMs, options.windowMinutes)
+  const topLimit = clampInt(options.topLimit, 10, 1, 100)
+
+  const localErrorTools = new Set<string>()
+  for (const event of events) {
+    if (event.kind !== 'tool') continue
+    if (event.status !== 'error' && event.meta?.failure !== true) continue
+    const tool = event.tool?.trim()
+    if (!tool) continue
+    if (startMs !== null) {
+      const tsMs = Date.parse(event.ts)
+      if (!Number.isFinite(tsMs) || tsMs < startMs) continue
+    }
+    localErrorTools.add(tool)
+  }
+
+  const toolStats = new Map<
+    string,
+    { calls: number; errors: number; sources: Set<string>; lastErrorAt: string | null }
+  >()
+  const messageStats = new Map<
+    string,
+    { message: string; count: number; tools: Set<string>; sources: Set<string>; lastSeenAt: string }
+  >()
+  for (const report of reports) {
+    for (const call of report.calls) {
+      const tsMs = Date.parse(call.time)
+      if (!Number.isFinite(tsMs)) continue
+      if (startMs !== null && tsMs < startMs) continue
+      const tool = call.tool.trim()
+      if (!tool) continue
+      const stat = toolStats.get(tool) ?? { calls: 0, errors: 0, sources: new Set<string>(), lastErrorAt: null }
+      stat.calls += 1
+      if (call.result === 'error') {
+        stat.errors += 1
+        stat.sources.add(report.source)
+        if (!stat.lastErrorAt || call.time > stat.lastErrorAt) stat.lastErrorAt = call.time
+        const errorInfo = normalizeFeedbackError(call.error)
+        if (errorInfo) {
+          const existing = messageStats.get(errorInfo.key)
+          if (existing) {
+            existing.count += 1
+            existing.tools.add(tool)
+            existing.sources.add(report.source)
+            if (call.time > existing.lastSeenAt) existing.lastSeenAt = call.time
+          } else {
+            messageStats.set(errorInfo.key, {
+              message: errorInfo.text,
+              count: 1,
+              tools: new Set([tool]),
+              sources: new Set([report.source]),
+              lastSeenAt: call.time,
+            })
+          }
+        }
+      }
+      toolStats.set(tool, stat)
+    }
+  }
+
+  const topErrorTools: FeedbackErrorToolStat[] = [...toolStats.entries()]
+    .filter(([, stat]) => stat.errors > 0)
+    .map(([tool, stat]) => ({
+      tool,
+      group: toolGroupFor(tool),
+      errors: stat.errors,
+      calls: stat.calls,
+      errorRate: stat.calls > 0 ? round(stat.errors / stat.calls, 3) : 0,
+      sources: [...stat.sources].sort(),
+      lastErrorAt: stat.lastErrorAt,
+    }))
+    .sort((a, b) => b.errors - a.errors || b.errorRate - a.errorRate || a.tool.localeCompare(b.tool))
+    .slice(0, topLimit)
+
+  const topErrorMessages: FeedbackErrorMessageStat[] = [...messageStats.values()]
+    .map((stat) => ({
+      message: stat.message,
+      count: stat.count,
+      tools: [...stat.tools].sort(),
+      sources: [...stat.sources].sort(),
+      lastSeenAt: stat.lastSeenAt,
+    }))
+    .sort((a, b) => b.count - a.count || a.message.localeCompare(b.message))
+    .slice(0, topLimit)
+
+  const feedbackOnlyErrorTools: FeedbackOnlyErrorToolStat[] = [...toolStats.entries()]
+    .filter(([tool, stat]) => stat.errors > 0 && !localErrorTools.has(tool))
+    .map(([tool, stat]) => ({
+      tool,
+      group: toolGroupFor(tool),
+      errors: stat.errors,
+      calls: stat.calls,
+      errorRate: stat.calls > 0 ? round(stat.errors / stat.calls, 3) : 0,
+      sources: [...stat.sources].sort(),
+      lastErrorAt: stat.lastErrorAt,
+      localErrors: 0 as const,
+    }))
+    .sort((a, b) => b.errors - a.errors || b.errorRate - a.errorRate || a.tool.localeCompare(b.tool))
+    .slice(0, topLimit)
+
+  return { window: windowInfo, topErrorTools, topErrorMessages, feedbackOnlyErrorTools }
+}
+
+export function buildFeedbackReadModel(
+  reports: readonly ObservabilityFeedbackReport[],
+  events: readonly TraceEvent[] = [],
+  options: FeedbackInsightsOptions = {},
+): FeedbackReadModel {
+  const nowMs = options.nowMs ?? Date.now()
+  return {
+    ...buildFeedbackSummary(reports, nowMs),
+    ...buildFeedbackInsights(reports, events, { ...options, nowMs }),
+  }
+}
+
+/** R521: owner-scoped list of saved feedback reports with filters and paging. */
+export function listFeedbackReports(
+  reports: readonly ObservabilityFeedbackReport[],
+  options: FeedbackReportListOptions = {},
+): FeedbackReportList {
+  const nowMs = options.nowMs ?? Date.now()
+  const rawSource = typeof options.source === 'string' ? options.source.trim() : ''
+  const sourceFilter = rawSource ? rawSource.toLowerCase() : null
+  const rawResult = typeof options.result === 'string' ? options.result.trim().toLowerCase() : ''
+  const resultFilter: 'ok' | 'error' | null = rawResult === 'ok' || rawResult === 'error' ? rawResult : null
+  const rawTool = typeof options.tool === 'string' ? options.tool.trim() : ''
+  const toolFilter = rawTool ? rawTool.toLowerCase() : null
+  const hasWindow = options.windowMinutes !== null && options.windowMinutes !== undefined
+  const windowMinutes = hasWindow ? clampInt(options.windowMinutes, 60, 1, 1440) : null
+  const { window: windowInfo, startMs } = feedbackWindowBounds(nowMs, windowMinutes)
+  const limit = clampInt(options.limit, 25, 1, 100)
+  const offset = clampInt(options.offset, 0, 0, 1_000_000)
+  const hasCallFilter = resultFilter !== null || toolFilter !== null || startMs !== null
+
+  const rows: FeedbackReportRow[] = []
+  for (const report of reports) {
+    if (sourceFilter && report.source.toLowerCase() !== sourceFilter) continue
+    const matched = hasCallFilter
+      ? report.calls.filter((call) => {
+          if (resultFilter && call.result !== resultFilter) return false
+          if (toolFilter && !call.tool.toLowerCase().includes(toolFilter)) return false
+          if (startMs !== null) {
+            const tsMs = Date.parse(call.time)
+            if (!Number.isFinite(tsMs) || tsMs < startMs) return false
+          }
+          return true
+        })
+      : report.calls
+    if (hasCallFilter && matched.length === 0) continue
+    const matchedTools = new Set<string>()
+    let matchedOk = 0
+    let matchedError = 0
+    let lastCallAt: string | null = null
+    for (const call of matched) {
+      matchedTools.add(call.tool)
+      if (call.result === 'ok') matchedOk += 1
+      else matchedError += 1
+      if (!lastCallAt || call.time > lastCallAt) lastCallAt = call.time
+    }
+    rows.push({
+      id: report.id,
+      source: report.source,
+      receivedAt: report.receivedAt,
+      calls: report.calls.length,
+      matchedCalls: matched.length,
+      okCalls: matchedOk,
+      errorCalls: matchedError,
+      tools: [...matchedTools].sort(),
+      lastCallAt,
+    })
+  }
+  rows.sort((a, b) => {
+    const received = b.receivedAt.localeCompare(a.receivedAt)
+    if (received !== 0) return received
+    return a.id.localeCompare(b.id)
+  })
+  const total = rows.length
+  const paged = rows.slice(offset, offset + limit)
+  const nextOffset = offset + paged.length < total ? offset + paged.length : null
+  return {
+    generatedAt: new Date(nowMs).toISOString(),
+    filters: {
+      source: sourceFilter,
+      windowMinutes,
+      result: resultFilter,
+      tool: toolFilter,
+    },
+    window: windowInfo,
+    paging: {
+      limit,
+      offset,
+      total,
+      returned: paged.length,
+      hasMore: nextOffset !== null,
+      nextOffset,
+    },
+    reports: paged,
+  }
+}
+
 function csvCell(value: unknown): string {
   const text = value === null || value === undefined ? '' : String(value)
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
-export function buildToolObservabilityCsv(report: ToolObservabilityReport): string {
+export interface ToolObservabilityCsvFeedback {
+  sources?: readonly FeedbackSourceQuality[]
+  topErrorTools?: readonly FeedbackErrorToolStat[]
+  topErrorMessages?: readonly FeedbackErrorMessageStat[]
+  feedbackOnlyErrorTools?: readonly FeedbackOnlyErrorToolStat[]
+}
+
+export function buildToolObservabilityCsv(
+  report: ToolObservabilityReport,
+  feedback?: ToolObservabilityCsvFeedback,
+): string {
   const header = [
     'tool',
     'group',
@@ -639,6 +1060,56 @@ export function buildToolObservabilityCsv(report: ToolObservabilityReport): stri
         .map(csvCell)
         .join(','),
     )
+  }
+  if (feedback) {
+    lines.push('', '[feedback_sources]')
+    lines.push(['source', 'quality', 'reports', 'calls', 'ok_calls', 'error_calls', 'success_rate', 'error_rate', 'tools', 'worst_tools', 'last_received_at'].join(','))
+    for (const source of feedback.sources ?? []) {
+      lines.push(
+        [
+          source.source,
+          source.quality,
+          source.reports,
+          source.calls,
+          source.okCalls,
+          source.errorCalls,
+          source.successRate,
+          source.errorRate,
+          source.tools,
+          source.worstTools.map((worst) => `${worst.tool}:${worst.errors}`).join('|'),
+          source.lastReceivedAt,
+        ]
+          .map(csvCell)
+          .join(','),
+      )
+    }
+    lines.push('', '[feedback_top_error_tools]')
+    lines.push(['tool', 'group', 'errors', 'calls', 'error_rate', 'sources', 'last_error_at'].join(','))
+    for (const row of feedback.topErrorTools ?? []) {
+      lines.push(
+        [row.tool, row.group, row.errors, row.calls, row.errorRate, row.sources.join('|'), row.lastErrorAt]
+          .map(csvCell)
+          .join(','),
+      )
+    }
+    lines.push('', '[feedback_top_error_messages]')
+    lines.push(['message', 'count', 'tools', 'sources', 'last_seen_at'].join(','))
+    for (const row of feedback.topErrorMessages ?? []) {
+      lines.push(
+        [row.message, row.count, row.tools.join('|'), row.sources.join('|'), row.lastSeenAt]
+          .map(csvCell)
+          .join(','),
+      )
+    }
+    lines.push('', '[feedback_only_error_tools]')
+    lines.push(['tool', 'group', 'errors', 'calls', 'error_rate', 'sources', 'last_error_at'].join(','))
+    for (const row of feedback.feedbackOnlyErrorTools ?? []) {
+      lines.push(
+        [row.tool, row.group, row.errors, row.calls, row.errorRate, row.sources.join('|'), row.lastErrorAt]
+          .map(csvCell)
+          .join(','),
+      )
+    }
   }
   return `${lines.join('\n')}\n`
 }

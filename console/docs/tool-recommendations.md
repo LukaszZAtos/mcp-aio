@@ -31,6 +31,7 @@ uses the same trace rows as `GET /api/observability/tools`.
 | `large_schema_low_usage` | `inputSchema` JSON size >= 2048 bytes and <= 2 calls in the window. The committed `tools/list` snapshot has a median of ~493 bytes and a small tail at or above 2048 bytes (maximum 4616 bytes). Severity medium at >= 4096 bytes, else low. | `schemaBytes`, `schemaKiB`, `calls`, `windowMinutes` | Move callers to the `gateway` or `coding` profile so the schema is loaded on demand. |
 | `never_used` | A tool in the committed snapshot has zero calls in every retained trace event visible to the caller (all timestamps, not only the window). | `callsAllTime` (0), `toolEvents`, `schemaBytes`, `windowMinutes` | Hide it from the active profile with `excludedTools` until a task needs it. |
 | `validation_error_group` | >= 3 validation failures in the window across the tools of one group. A validation failure is an error event whose error text or `meta.failureKind` matches invalid arguments, validation, missing/required/unknown field, wrong type or JSON-RPC `-32602`. Severity medium at >= 5, else low. | `validationErrors`, `totalErrors`, `calls`, `toolsAffected`, `topTool`, `windowMinutes` | Add one valid argument example for the group and check the field names callers send. |
+| `feedback_error_pattern` (R521) | The same validation error text (after redaction and whitespace normalisation) for one tool occurs >= 3 times in external feedback reports inside the window. Severity medium at >= 3, high at >= 10. | `count`, `errors`, `sources`, `sourceNames`, `message`, `windowMinutes` | Add one valid argument example for the tool and check the field names callers send; the message comes from the listed feedback sources. |
 
 Existing thresholds are unchanged: error surge 40% / 5 errors, P95 regression
 2.5x / 500 ms / 5 samples, call-rate spike rules, 675 ms and 5% gates, page
@@ -91,13 +92,15 @@ never merges reports from two owners into one view.
 
 ### Feedback sources and quality
 
-`GET /api/observability/feedback` returns the owner-scoped summary; the same
-`feedback` object is part of `GET /api/observability/tools` and
+`GET /api/observability/feedback` returns the owner-scoped summary, the
+feedback aggregates (R521) and the saved report list; the same `feedback`
+summary and aggregates are part of `GET /api/observability/tools` and
 `GET /api/observability/recommendations`.
 
 For each source: `reports`, `calls`, `okCalls`, `errorCalls`, `errorRate`,
-`successRate`, `tools`, `toolNames`, `avgDurationMs`, `lastReceivedAt`,
-`lastCallAt` and `quality`:
+`successRate`, `tools`, `toolNames`, `worstTools`, `avgDurationMs`,
+`lastReceivedAt`, `lastCallAt` and `quality` (`worstTools` lists tools with
+error calls, sorted by errors, error rate and name):
 
 - `limited`: fewer than 5 calls (not enough evidence to grade the source);
 - `good`: >= 5 calls and success rate >= 95%;
@@ -107,6 +110,41 @@ For each source: `reports`, `calls`, `okCalls`, `errorCalls`, `errorRate`,
 External feedback is reported separately and is not mixed into TraceStore
 call counts, P95 or alerts; it shows who sends data, how much and how reliable
 it is.
+
+### R521 saved report list and filters
+
+`GET /api/observability/feedback` accepts `source`, `windowMinutes` (1–1440;
+omitted means all retained reports), `result` (`ok` or `error`), `tool`
+(case-insensitive substring), `limit` (1–100, default 25) and `offset`. It uses
+the same `traces:read` scope and `ownerAccessFor` as POST, so an operator sees
+all owners and a token only its own reports. With no reports it returns HTTP
+200, `ok: true`, `reports: []` and `paging.total: 0` (not an error). An invalid
+`result` returns 400 `FEEDBACK_FILTER_INVALID`.
+
+Each row in `reports` has `id`, `source`, `receivedAt`, `calls` (all calls in
+the report), `matchedCalls` (calls matching the filters), `okCalls`,
+`errorCalls`, `tools` and `lastCallAt`; rows are sorted by `receivedAt`
+descending. `filters` echoes the applied filters and `paging` has the usual
+`limit`, `offset`, `total`, `returned`, `hasMore`, `nextOffset`. A `source`
+filter also scopes `sources`, `totals` and the aggregate section to that source.
+
+### R521 feedback aggregates in the R519 read model
+
+The `feedback` block of `GET /api/observability/tools` (and the `/feedback`
+response) adds `window` and three aggregates built from the caller's reports
+inside the same window:
+
+- `topErrorTools`: tools with error calls in feedback, with `errors`, `calls`,
+  `errorRate`, `sources` and `lastErrorAt`, sorted by errors;
+- `topErrorMessages`: the most frequent error messages after redaction,
+  grouped case-insensitively and with collapsed whitespace, with `count`,
+  `tools`, `sources` and `lastSeenAt`;
+- `feedbackOnlyErrorTools`: tools with error calls in feedback that have **no**
+  local trace error for the same owner and window (`localErrors: 0`), with
+  `errors`, `calls`, `errorRate`, `sources` and `lastErrorAt`.
+
+Reports are stored per owner, so aggregates never mix owners. Top lists return
+at most 10 rows by default (`topLimit` is internal for pure tests).
 
 ## Export
 
@@ -120,21 +158,30 @@ it is.
 - **JSON:** `ok`, `exportFormat: "json"`, the R519 report envelope
   (`format: "mcp-aio-tool-observability-v1"`, `generatedAt`, `window`,
   `filters`, `facets`, `sort`, `paging`, `summary`, `alerts`, `tools`) and
-  `feedback`.
+  `feedback`. Without `feedback=1`, `feedback` is the R520 source summary;
+  with `feedback=1` it also includes `window`, `topErrorTools`,
+  `topErrorMessages` and `feedbackOnlyErrorTools` (R521).
 - **CSV:** `text/csv; charset=utf-8` with a header row and one row per tool:
   `tool, group, calls, errors, error_rate, p50_ms, p95_ms, p99_ms,
   avg_payload_bytes, max_payload_bytes, last_call_at, previous_calls,
   calls_delta_pct, error_rate_delta_pts, p95_delta_pct,
   avg_payload_delta_pct, alert_count, alert_kinds`. Values with a comma, quote
-  or newline are quoted and quotes doubled.
+  or newline are quoted and quotes doubled. With `feedback=1` (R521) the CSV
+  appends four sections after the tool rows: `[feedback_sources]`,
+  `[feedback_top_error_tools]`, `[feedback_top_error_messages]` and
+  `[feedback_only_error_tools]`; without `feedback=1` the CSV is unchanged.
+- **R521 query parameter:** `feedback=1` (or `feedback=true`) adds the feedback
+  aggregates to JSON and CSV.
 
 ## Console panel
 
 `console/src/views/CallHealthView.tsx` adds a **Data-driven recommendations**
-section next to the R519 audit: kind filter, summary, compact table with
-severity, kind, subject, localized reason/action and paging, plus a **Feedback
-sources** table with source, quality, reports, calls, success rate, tools and
-last report. All strings are in `console/scripts/i18n-base.json` (PL/EN) and
+section next to the R519 audit: kind filter (including
+`feedback_error_pattern`, R521), summary, compact table with severity, kind,
+subject, localized reason/action and paging, plus a **Feedback sources** table
+with source, quality, reports, calls, success rate, tools, the worst tools by
+error count (R521) and last report. All strings are in
+`console/scripts/i18n-base.json` (PL/EN) and
 the `i18n-{de,es,fr,uk}` partials; the palette uses the existing Retro
 terminal classes and no new dependency.
 
@@ -144,8 +191,13 @@ Existing suites only:
 
 - `console/tests/trace-anomaly.test.ts`: recommendation kinds, numbers,
   filters, paging; feedback validation (invalid fields, 501 calls, >256 KiB),
-  redaction, feedback summary quality; CSV header, escaping shape and row.
+  redaction, feedback summary quality; CSV header, escaping shape and row;
+  R521 empty/filtered/paged report list, feedback insights, redacted grouped
+  messages, feedback-only error tools, `feedback_error_pattern` and CSV
+  feedback sections.
 - `console/tests/console-views.test.ts`: real console server; recommendations
   for operator and owner isolation for tokens A/B; POST feedback 401/403/400/
   413/201; feedback source isolation in `/api/observability/feedback` and in
-  the read model; export JSON/CSV filters, 401/403/400 and owner scope.
+  the read model; export JSON/CSV filters, 401/403/400 and owner scope; R521
+  empty list, report filters, owner isolation, feedback insights in `/tools`,
+  `feedback_error_pattern` isolation and `feedback=1` JSON/CSV export.

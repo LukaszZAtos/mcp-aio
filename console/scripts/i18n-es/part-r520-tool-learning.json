@@ -40,5 +40,9 @@
   "learn.feedback.quality.good": "buena",
   "learn.feedback.quality.fair": "media",
   "learn.feedback.quality.poor": "baja",
-  "learn.feedback.quality.limited": "pocas muestras"
+  "learn.feedback.quality.limited": "pocas muestras",
+  "learn.kind.feedback_error_pattern": "Error de validación repetido en feedback",
+  "learn.reason.feedback_error_pattern": "Los informes de feedback muestran {count} llamadas de {subject} con el mismo error de validación en {minutes} min: {message}",
+  "learn.action.feedback_error_pattern": "Añade un ejemplo de argumentos válido para {subject} y revisa los nombres de campo; el mensaje proviene de las fuentes: {sources}.",
+  "learn.feedback.worst": "Peores herramientas"
 }

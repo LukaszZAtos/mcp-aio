@@ -40,5 +40,9 @@
   "learn.feedback.quality.good": "добра",
   "learn.feedback.quality.fair": "середня",
   "learn.feedback.quality.poor": "слабка",
-  "learn.feedback.quality.limited": "мало вибірок"
+  "learn.feedback.quality.limited": "мало вибірок",
+  "learn.kind.feedback_error_pattern": "Повторювана помилка валідації зі зворотного зв’язку",
+  "learn.reason.feedback_error_pattern": "Звіти зворотного зв’язку показують {count} викликів {subject} з тією самою помилкою валідації за {minutes} хв: {message}",
+  "learn.action.feedback_error_pattern": "Додай один правильний приклад аргументів для {subject} і перевір назви полів; повідомлення походить із джерел: {sources}.",
+  "learn.feedback.worst": "Найгірші інструменти"
 }

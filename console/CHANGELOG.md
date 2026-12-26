@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Feedback loop read model, report list and feedback error patterns (26 December 2026)
+
+- R521 `GET /api/observability/feedback` now lists the caller's saved reports with `source`, `windowMinutes`, `result`, `tool`, `limit` and `offset` filters and paging, keeps the `sources`/`totals` summary (scoped by `source` when given) and returns an empty `reports` list with HTTP 200 before any data; same `traces:read` scope and `ownerAccessFor` as POST. Invalid `result` returns 400 `FEEDBACK_FILTER_INVALID`.
+- R521 feedback insights in the R519 read model (`feedback` block of `GET /api/observability/tools`, `/api/observability/recommendations` and `/api/observability/feedback`): per-source quality and `worstTools`, `topErrorTools`, grouped redacted `topErrorMessages` and `feedbackOnlyErrorTools` (feedback errors without a local trace error for the same owner and window). No feedback data is mixed into trace counters or alerts.
+- R521 new recommendation `feedback_error_pattern`: the same validation error text in one tool at least 3 times in feedback reports inside the window (medium at 3+, high at 10+), with reason, numbers and one step. Existing rules and thresholds are unchanged.
+- R521 `GET /api/observability/export?feedback=1` adds the feedback aggregates to JSON (`feedback.topErrorTools`, `feedback.topErrorMessages`, `feedback.feedbackOnlyErrorTools`) and appends `[feedback_sources]`, `[feedback_top_error_tools]`, `[feedback_top_error_messages]` and `[feedback_only_error_tools]` sections to CSV; without `feedback=1` the export stays as in R520.
+- R521 Call health feedback sources table adds the worst-tools column; all new strings are in PL/EN plus DE/ES/FR/UK (`learn.kind/reason/action.feedback_error_pattern`, `learn.feedback.worst`). Tests extended in `console/tests/trace-anomaly.test.ts` and `console/tests/console-views.test.ts`; docs updated; proof: `console/docs/proof/r521-feedback-loop.md`.
+
 ### Data-driven tool recommendations, feedback reports and export (26 December 2026)
 
 - New `console/agent-env-mcp-server/src/lib/tool-learning.ts` and `GET /api/observability/recommendations`: recommendations per tool and group computed from the R519 read model and the committed schema snapshot — `high_error_rate` and `p95_regression` (existing trace-anomaly alerts), `large_schema_low_usage` (input schema >= 2048 bytes and <= 2 calls in the window), `never_used` (zero calls in retained traces) and `validation_error_group` (>= 3 validation errors in one group). Each carries reason, numbers and one concrete step; filters `name`, `group`, `kind`, paging and owner scope (R520).

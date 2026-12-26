@@ -40,5 +40,9 @@
   "learn.feedback.quality.good": "gut",
   "learn.feedback.quality.fair": "mittel",
   "learn.feedback.quality.poor": "schlecht",
-  "learn.feedback.quality.limited": "wenige Stichproben"
+  "learn.feedback.quality.limited": "wenige Stichproben",
+  "learn.kind.feedback_error_pattern": "Wiederholter Validierungsfehler aus Feedback",
+  "learn.reason.feedback_error_pattern": "Feedback-Berichte zeigen {count} Aufrufe von {subject} mit demselben Validierungsfehler in {minutes} Min.: {message}",
+  "learn.action.feedback_error_pattern": "Füge ein gültiges Argumentbeispiel für {subject} hinzu und prüfe die Feldnamen; die Meldung stammt aus Quellen: {sources}.",
+  "learn.feedback.worst": "Schlechteste Werkzeuge"
 }
