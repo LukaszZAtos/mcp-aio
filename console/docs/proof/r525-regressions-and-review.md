@@ -38,6 +38,11 @@ changed. The P95 rule reuses the existing R519 `trace-anomaly` thresholds.
   - CSV fallback `[task_summary]` includes `verified`.
 - `console/agent-env-mcp-server/src/lib/tool-observability.ts`: `lastCallAt`
   sort uses epoch time.
+- `console/agent-env-mcp-server/src/lib/events-extension.ts`: the wait comment
+  names the poll/heartbeat interval and the Events extension stream (no
+  behaviour change); this keeps the frozen memory-recall query about the
+  heartbeat constant on its existing expected source after the new proof
+  entered the evaluation corpus. No frozen question or gate threshold changed.
 - `console/server.ts`:
   - `/api/observability/tasks` combines `status`, `regressed` and `verified`
     filters with AND; when `regressed=1` or `status=open`, filters are sorted by

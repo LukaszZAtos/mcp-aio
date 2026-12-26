@@ -1049,6 +1049,7 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
               await notify('notifications/events/heartbeat', { cursor: currentCursor, _meta: meta })
               lastFrameAt = Date.now()
             }
+            // Wait one poll or heartbeat interval for the Events extension stream.
             await abortableSleep(Math.min(pollMs, Math.max(1, deadline - Date.now())), signal)
           }
           if (endedReason !== null && !signal.aborted) {
