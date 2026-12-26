@@ -6,7 +6,7 @@ The CI run on `1b23af9e` (run 51876320526) failed in three jobs, all from the
 same two R502 leftovers:
 
 - **Documentation claims**: `console/docs/proof/r502-tool-argument-limit.md`
-  cited `lib/request-limits.ts` without its path, so `verify:docs` reported
+  shortened `console/agent-env-mcp-server/src/lib/request-limits.ts` to a relative path, so `verify:docs` reported
   "cited file does not exist". The same check runs inside `npm test` on
   Node 20, 22 and 24.
 - **Dependency and surface scan**: `console/docs/proof-security/dependency-scan.md`
