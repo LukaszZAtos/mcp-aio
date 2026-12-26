@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { ComparisonRunNotFoundError } from './agent-env-mcp-server/src/store/dojo-comparison-guardian.js'
+import { indentCompactJson } from './agent-env-mcp-server/src/store/context-guard.js'
 import { isLegacySwarmSimulation } from './agent-env-mcp-server/src/store/runs.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
@@ -4705,7 +4706,7 @@ export async function createMcpAioApp(
         arguments: parsed.data.args,
       })
       const text = Array.isArray(result.content)
-        ? result.content.map((c) => (typeof c === 'object' && c && 'text' in c ? String(c.text) : '')).join('\n')
+        ? result.content.map((c) => (typeof c === 'object' && c && 'text' in c ? indentCompactJson(String(c.text)) : '')).join('\n')
         : ''
       const durationMs = Date.now() - started
       await stores.traces.waitForPending()

@@ -227,6 +227,17 @@ function compactJsonResult(result: McpToolRawResult): McpToolRawResult {
   }
 }
 
+/** The reverse for people: the operator console shows a tool answer as text. */
+export function indentCompactJson(text: string): string {
+  if (!/^[{[]/.test(text)) return text
+  try {
+    const value = JSON.parse(text) as unknown
+    return JSON.stringify(value) === text ? JSON.stringify(value, null, 2) : text
+  } catch {
+    return text
+  }
+}
+
 export class ContextGuardService {
   private readonly configFile: string
   private readonly artifacts: ArtifactSpillStore

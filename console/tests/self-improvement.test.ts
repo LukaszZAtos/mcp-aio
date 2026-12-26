@@ -20372,8 +20372,8 @@ async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
     const result = await tightClient.callTool({ name: 'memory_set', arguments: { key: 'p3/big', value: big } })
     assert.equal(Boolean(result.isError), false, 'a spilled result is still a successful call')
     const text = ((result.content as Array<{ text?: string }>)[0]?.text ?? '') as string
-    assert.match(text, /"spilledToArtifact": true/, 'the text must say the answer was spilled')
-    assert.match(text, /"structuredContentTrimmed": true/, 'the text must say the structure was trimmed')
+    assert.match(text, /"spilledToArtifact":true/, 'the text must say the answer was spilled')
+    assert.match(text, /"structuredContentTrimmed":true/, 'the text must say the structure was trimmed')
     const structured = (result as { structuredContent?: unknown }).structuredContent
     const notice = trimNotice.safeParse(structured)
     assert.ok(notice.success, 'a trimmed structured answer must be the trim notice')
@@ -21171,7 +21171,7 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
     const finished = done.result as Record<string, any>
     assert.equal(finished.isError, false)
     assert.ok(Array.isArray(finished.content) && finished.content.length > 0)
-    assert.match(String((finished.content as Array<{ text?: string }>)[0]?.text), /"exitCode": 0/)
+    assert.match(String((finished.content as Array<{ text?: string }>)[0]?.text), /"exitCode":0/)
 
     // (5) A tool error is still a completed task, with the error result inside.
     const failing = await mcp.call('sandbox_exec', { command: 'node -e "process.exit(3)"', scope: 'sandbox' }, true)
