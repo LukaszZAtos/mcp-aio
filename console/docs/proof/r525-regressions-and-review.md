@@ -100,7 +100,7 @@ changed. The P95 rule reuses the existing R519 `trace-anomaly` thresholds.
 | `npm run check:facts` | PASS 0.1.75 / 397 tools / 53 groups / 20 hosts / 88 suites / 7 profiles |
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS after this proof file was added |
 | `cd console && npm run build && node scripts/chunk-report.mjs --check-budget` | PASS 53/53 routes |
-| `node scripts/check-screenshots.mjs --check` | PASS (no UI change; hero manifest from R524) |
+| `node scripts/check-screenshots.mjs --check` | PASS — 6 localized hero captures refreshed (`e7b1bccb`), shots from `050e4f91`, last console UI change `de61a22e` (no UI change in R525) |
 | `node scripts/build-id.mjs --check` | PASS after `--write` and build-id commit on `main` |
 | `git diff --check` | PASS |
 | GitHub Actions `ci.yml` | dispatched on `main` after push; result reported in the final message |
