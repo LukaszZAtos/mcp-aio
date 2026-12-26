@@ -1368,6 +1368,10 @@ export async function createMcpAioApp(
   const legacyLimits: LegacyMcpLimits = {
     sessionTtlMs: Math.max(50, options?.mcpLegacy?.sessionTtlMs ?? DEFAULT_LEGACY_MCP_LIMITS.sessionTtlMs),
     maxSessions: Math.max(1, options?.mcpLegacy?.maxSessions ?? DEFAULT_LEGACY_MCP_LIMITS.maxSessions),
+    maxSessionsPerCaller: Math.max(
+      1,
+      options?.mcpLegacy?.maxSessionsPerCaller ?? DEFAULT_LEGACY_MCP_LIMITS.maxSessionsPerCaller,
+    ),
     eventTtlMs: Math.max(20, options?.mcpLegacy?.eventTtlMs ?? DEFAULT_LEGACY_MCP_LIMITS.eventTtlMs),
     maxEvents: Math.max(1, options?.mcpLegacy?.maxEvents ?? DEFAULT_LEGACY_MCP_LIMITS.maxEvents),
     maxEventBytes: Math.max(256, options?.mcpLegacy?.maxEventBytes ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytes),
@@ -3451,10 +3455,57 @@ export async function createMcpAioApp(
         }
       } else if (creatingLegacySession && newLegacySessionId) {
         pruneLegacySessions()
+        // R506: each caller token can hold only maxSessionsPerCaller live
+        // sessions. A caller at the cap gets 429 SESSION_LIMIT, so one caller
+        // cannot fill the table and evict sessions that belong to others.
+        let ownSessionCount = 0
+        let oldestOwnSessionId: string | undefined
+        for (const [sessionId, session] of legacySessions) {
+          if (session.ownerKey !== ownerKey) continue
+          ownSessionCount += 1
+          if (oldestOwnSessionId === undefined) oldestOwnSessionId = sessionId
+        }
+        if (ownSessionCount >= legacyLimits.maxSessionsPerCaller) {
+          res.status(429).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message:
+                'Too many live sessions for this caller. Close one with DELETE or wait for it to expire, then initialize again.',
+              data: {
+                code: 'SESSION_LIMIT',
+                limitSessionsPerCaller: legacyLimits.maxSessionsPerCaller,
+                retryable: true,
+                recovery: 'close_session',
+              },
+            },
+            id: null,
+          })
+          return
+        }
         while (legacySessions.size >= legacyLimits.maxSessions) {
-          const oldest = legacySessions.keys().next().value
-          if (oldest === undefined) break
-          closeLegacySession(oldest)
+          // Prefer the caller's own oldest session; if the table is full of
+          // other callers' sessions, refuse instead of evicting them.
+          if (oldestOwnSessionId !== undefined) {
+            closeLegacySession(oldestOwnSessionId)
+            oldestOwnSessionId = undefined
+            continue
+          }
+          res.status(429).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: 'The server session table is full. Wait for a session to expire, then initialize again.',
+              data: {
+                code: 'SESSION_LIMIT',
+                limitSessions: legacyLimits.maxSessions,
+                retryable: true,
+                recovery: 'wait',
+              },
+            },
+            id: null,
+          })
+          return
         }
         const server = buildServer()
         const eventView = legacyEventBuffer.view(newLegacySessionId)
@@ -3765,6 +3816,7 @@ export async function createMcpAioApp(
         legacyTransport: {
           sessions: legacySessions.size,
           maxSessions: legacyLimits.maxSessions,
+          maxSessionsPerCaller: legacyLimits.maxSessionsPerCaller,
           inFlight: legacyInFlight.size,
           maxInFlight: legacyLimits.maxInFlight,
           ...legacyEventBuffer.stats(),

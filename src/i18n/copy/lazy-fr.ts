@@ -181,6 +181,7 @@ export const lazyFr: LazyCopy = {
       'Un appel d’outil porte au plus 1 MiB d’arguments. Au-delà, il est refusé avec ARGUMENTS_TOO_LARGE avant l’exécution du gestionnaire ; la limite se relève avec AGENT_ENV_MAX_TOOL_ARG_BYTES jusqu’à 16 MiB.',
       'Un lot JSON-RPC envoyé à /mcp contient au plus 100 messages. Un lot plus grand est refusé avec 400 BATCH_TOO_LARGE avant qu’un message ne s’exécute ; la limite se change avec AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
       'Un identifiant de session d’un autre appelant, ou ouvert avec un autre profil, répond 404 SESSION_EXPIRED comme un identifiant inconnu. Le client n’apprend jamais que la session existe.',
+      'Chaque jeton d’appelant garde au plus 20 sessions legacy vivantes. Le 21e initialize reçoit 429 SESSION_LIMIT, ainsi un appelant ne remplit pas la table des sessions ni n’expulse celles des autres.',
     ],
     approvals: {
       title: 'Refus lisibles et approbation hors bande',

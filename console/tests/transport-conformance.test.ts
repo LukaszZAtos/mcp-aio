@@ -1260,7 +1260,7 @@ async function main(): Promise<void> {
       const startAuxApp = async (
         tag: string,
         mcpLegacy: Partial<LegacyMcpLimits>,
-      ): Promise<{ base: string; token: string; close: () => Promise<void> }> => {
+      ): Promise<{ base: string; token: string; sessionToken: string; close: () => Promise<void> }> => {
         const auxHome = join('/tmp', `transport-conformance-${tag}-${Date.now()}`)
         await mkdir(auxHome, { recursive: true })
         const { createMcpAioApp: createAuxApp } = await import('../server.js')
@@ -1291,6 +1291,7 @@ async function main(): Promise<void> {
         return {
           base: auxBase,
           token: auxMintBody.token!,
+          sessionToken: auxSession,
           close: async () => {
             await aux.stopBackground()
             auxServer.closeAllConnections?.()
@@ -1303,6 +1304,7 @@ async function main(): Promise<void> {
       const memoryApp = await startAuxApp('memory', {
         sessionTtlMs: 60_000,
         maxSessions: 8,
+        maxSessionsPerCaller: 250,
         eventTtlMs: 60_000,
         maxEvents: 40,
         maxEventBytes: 64 * 1024,
@@ -1378,6 +1380,86 @@ async function main(): Promise<void> {
         await evicted.text()
       } finally {
         await memoryApp.close()
+      }
+
+      // R506: one caller cannot fill the session table or evict another
+      // caller's live sessions; over its own quota it gets 429 SESSION_LIMIT.
+      const quotaApp = await startAuxApp('quota', {
+        sessionTtlMs: 60_000,
+        maxSessions: 4,
+        maxSessionsPerCaller: 2,
+        eventTtlMs: 60_000,
+        maxEvents: 40,
+        maxEventBytes: 64 * 1024,
+        maxInFlight: 16,
+      })
+      try {
+        const initAs = (callerToken: string) =>
+          fetch(`${quotaApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${callerToken}`,
+            },
+            body: JSON.stringify(legacyInitialize(LEGACY_WITH_HEADER)),
+          })
+        const liveSessions: string[] = []
+        for (let index = 0; index < 2; index += 1) {
+          const init = await initAs(quotaApp.token)
+          assert.equal(init.status, 200, `caller A session ${index} opens`)
+          const sid = init.headers.get('mcp-session-id')
+          assert.ok(sid, `caller A session ${index} mints an id`)
+          liveSessions.push(sid!)
+          await init.text()
+        }
+        const overQuota = await initAs(quotaApp.token)
+        assert.equal(overQuota.status, 429, 'caller A over its quota gets 429')
+        const overQuotaText = await overQuota.text()
+        const overQuotaBody = JSON.parse(overQuotaText) as { error?: { code?: number; data?: Json } }
+        assert.equal(overQuotaBody.error?.code, -32000)
+        assert.equal(overQuotaBody.error?.data?.code, 'SESSION_LIMIT')
+        assert.equal(overQuotaBody.error?.data?.limitSessionsPerCaller, 2)
+        assert.ok(!overQuotaText.includes(quotaApp.token), 'the refusal does not echo any token')
+
+        const secondMint = await fetch(`${quotaApp.base}/api/tokens`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${quotaApp.sessionToken}` },
+          body: JSON.stringify({ label: 'transport-quota-b', role: 'admin', scopes: ['mcp:call'] }),
+        })
+        const secondToken = ((await secondMint.json()) as { token?: string }).token
+        assert.ok(secondToken, 'second caller token must be minted')
+        for (let index = 0; index < 2; index += 1) {
+          const init = await initAs(secondToken!)
+          assert.equal(init.status, 200, `caller B session ${index} opens while A is at its cap`)
+          const sid = init.headers.get('mcp-session-id')
+          assert.ok(sid, `caller B session ${index} mints an id`)
+          liveSessions.push(sid!)
+          await init.text()
+        }
+        const bOver = await initAs(secondToken!)
+        assert.equal(bOver.status, 429, 'caller B over its quota gets 429')
+        await bOver.text()
+        for (const [index, sid] of liveSessions.entries()) {
+          const ownerToken: string = index < 2 ? quotaApp.token : secondToken!
+          const ping: globalThis.Response = await fetch(`${quotaApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${ownerToken}`,
+              ...sessionHeaders(sid),
+            },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 800 + index, method: 'ping', params: {} }),
+          })
+          assert.equal(ping.status, 200, `session ${index} survives other callers' initialize attempts`)
+          await ping.text()
+        }
+        const quotaStats = await legacyStats(quotaApp.base, quotaApp.token)
+        assert.equal(quotaStats.sessions, 4, 'the table holds exactly the four allowed sessions')
+        assert.equal(quotaStats.maxSessionsPerCaller, 2)
+      } finally {
+        await quotaApp.close()
       }
 
       const expiryApp = await startAuxApp('expiry', {

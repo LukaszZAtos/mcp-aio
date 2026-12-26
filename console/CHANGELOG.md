@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Limit legacy sessions per caller so one caller cannot evict the rest (26 December 2026)
+
+- The legacy session table in `console/server.ts` was capped only globally (`maxSessions`, default 100) and evicted the oldest session on every new `initialize`. One caller could loop `initialize`, fill the table and push out live sessions that belong to other callers.
+- `console/src/server/legacy-mcp.ts` adds `maxSessionsPerCaller` (default 20) to `LegacyMcpLimits`. A caller at its cap gets HTTP `429` with JSON-RPC `-32000` and `error.data = { code: "SESSION_LIMIT", limitSessionsPerCaller, retryable: true, recovery: "close_session" }`. When the global table is full, a new session evicts the caller's own oldest session; if the table holds only other callers' sessions, the request gets `429` `SESSION_LIMIT` with `recovery: "wait"` instead of evicting them. `GET /api/mcp/sessions` reports `legacyTransport.maxSessionsPerCaller` (R506).
+- Regression in `console/tests/transport-conformance.test.ts` (section 10, R506): two callers with a cap of 2 and a table of 4 each open 2 sessions, the 3rd gets `429 SESSION_LIMIT`, and all 4 live sessions still answer `ping`. Site hardening copy names the quota in all 6 languages; `console/docs/transport-conformance.md` row 9 updated; proof: `console/docs/proof/r506-session-quota.md`.
+
 ### Answer a foreign or other-profile session like an expired one (26 December 2026)
 
 - `POST /mcp` in `console/server.ts` answered `403` when a live `Mcp-Session-Id` belonged to another caller or was started with another profile. That confirmed the session id exists. Both cases now return HTTP `404` with JSON-RPC `-32001`, `error.data = { code: "SESSION_EXPIRED", retryable: true, recovery: "initialize" }`, the same body as an unknown or expired id, with no caller or profile detail (R505).

@@ -11,8 +11,10 @@ import type { EventStore, EventId, JSONRPCMessage, StreamId } from '@modelcontex
 export interface LegacyMcpLimits {
   /** Idle session lifetime before the session and its stream buffer are dropped. */
   sessionTtlMs: number
-  /** Hard cap on live legacy sessions; the least recently used one is evicted. */
+  /** Hard cap on live legacy sessions; the oldest one of the same caller is evicted. */
   maxSessions: number
+  /** Hard cap on live legacy sessions per caller token (R506); over it gets 429 SESSION_LIMIT. */
+  maxSessionsPerCaller: number
   /** Time a stored SSE event can be replayed with Last-Event-ID. */
   eventTtlMs: number
   /** Hard cap on stored SSE events across all legacy sessions. */
@@ -26,6 +28,7 @@ export interface LegacyMcpLimits {
 export const DEFAULT_LEGACY_MCP_LIMITS: LegacyMcpLimits = {
   sessionTtlMs: 10 * 60_000,
   maxSessions: 100,
+  maxSessionsPerCaller: 20,
   eventTtlMs: 5 * 60_000,
   maxEvents: 2_000,
   maxEventBytes: 4 * 1024 * 1024,

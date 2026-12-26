@@ -184,6 +184,7 @@ export const lazyEs: LazyCopy = {
       'Una llamada a una herramienta lleva como máximo 1 MiB de argumentos. Lo más grande se rechaza con ARGUMENTS_TOO_LARGE antes de que se ejecute el gestor; el límite se puede subir con AGENT_ENV_MAX_TOOL_ARG_BYTES hasta 16 MiB.',
       'Un lote JSON-RPC enviado a /mcp contiene como máximo 100 mensajes. Un lote mayor se rechaza con 400 BATCH_TOO_LARGE antes de que se ejecute ningún mensaje; el límite se cambia con AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
       'Un id de sesión de otro llamador, o iniciado con otro perfil, responde 404 SESSION_EXPIRED igual que un id desconocido. El cliente nunca sabe que la sesión existe.',
+      'Cada token de llamador mantiene como máximo 20 sesiones legacy vivas. El initialize número 21 recibe 429 SESSION_LIMIT, así un llamador no llena la tabla de sesiones ni expulsa sesiones de otros.',
     ],
     approvals: {
       title: 'Denegaciones legibles y aprobación fuera de banda',

@@ -187,6 +187,7 @@ export const lazyPl: LazyCopy = {
       'Wywołanie narzędzia mieści w sobie najwyżej 1 MiB argumentów. Większe zostaje odrzucone kodem ARGUMENTS_TOO_LARGE, zanim uruchomi się narzędzie; limit można podnieść zmienną AGENT_ENV_MAX_TOOL_ARG_BYTES do 16 MiB.',
       'Partia JSON-RPC wysłana na /mcp mieści najwyżej 100 komunikatów. Większa zostaje odrzucona kodem 400 BATCH_TOO_LARGE, zanim wykona się choć jeden komunikat; limit zmienia zmienna AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
       'Identyfikator sesji należący do innego wywołującego albo rozpoczętej z innym profilem odpowiada 404 SESSION_EXPIRED tak samo jak nieznany identyfikator. Klient nie dowie się, że sesja istnieje.',
+      'Każdy token wywołującego trzyma najwyżej 20 żywych sesji legacy. 21. initialize dostaje 429 SESSION_LIMIT, więc jeden wywołujący nie zapełni tabeli sesji ani nie wypchnie sesji innych.',
     ],
     approvals: {
       title: 'Czytelne odmowy i zatwierdzanie poza pasmem',

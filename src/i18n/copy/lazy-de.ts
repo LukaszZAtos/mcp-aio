@@ -179,6 +179,7 @@ export const lazyDe: LazyCopy = {
       'Ein Werkzeugaufruf trägt höchstens 1 MiB Argumente. Größere werden mit ARGUMENTS_TOO_LARGE abgelehnt, bevor der Handler läuft; die Grenze lässt sich mit AGENT_ENV_MAX_TOOL_ARG_BYTES bis 16 MiB erhöhen.',
       'Ein JSON-RPC-Batch an /mcp enthält höchstens 100 Nachrichten. Ein größerer Batch wird mit 400 BATCH_TOO_LARGE abgelehnt, bevor eine Nachricht läuft; die Grenze ändert AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
       'Eine Sitzungs-ID, die zu einem anderen Aufrufer gehört oder mit einem anderen Profil gestartet wurde, antwortet mit 404 SESSION_EXPIRED genau wie eine unbekannte ID. Ein Client erfährt nie, dass die Sitzung existiert.',
+      'Jedes Aufrufer-Token hält höchstens 20 lebende Legacy-Sitzungen. Die 21. Initialisierung erhält 429 SESSION_LIMIT, sodass ein Aufrufer die Sitzungstabelle nicht füllt und keine fremden Sitzungen verdrängt.',
     ],
     approvals: {
       title: 'Lesbare Ablehnungen und Freigabe außerhalb des Bandes',
