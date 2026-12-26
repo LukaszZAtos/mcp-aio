@@ -16,7 +16,7 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 486 |
+| Source files scanned | 488 |
 | `server.registerTool(` source matches | 432 |
 | `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |

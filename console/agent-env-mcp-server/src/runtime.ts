@@ -3721,7 +3721,7 @@ export function buildMcpServerInstance(
             return {
               isError: true,
               content: [{ type: 'text' as const, text: checked.reason }],
-            } as typeof result
+            } as unknown as typeof result
           }
           nextContent.push({ ...block, text: checked.text })
         } else {

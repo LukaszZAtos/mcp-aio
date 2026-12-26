@@ -19394,7 +19394,7 @@ export async function createMcpAioApp(
           id: srv.id,
           name: srv.name,
           enabled: srv.enabled,
-          exposeNativeTools: srv.exposeNativeTools,
+          exposeNativeTools: Boolean(srv.exposeNativeTools),
           pinStatus: srv.pinStatus ?? null,
           policy: {
             allowedTools: policy.allowedTools,
