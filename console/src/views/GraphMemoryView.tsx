@@ -23,7 +23,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEvent, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+const TeamMemoryGovernancePanel = lazy(() => import('../components/TeamMemoryGovernancePanel'))
 
 import {
   D3FactSkillGraph,
@@ -2333,6 +2335,10 @@ export function GraphMemoryView({
           )}
         </div>
       </section>
+
+      <Suspense fallback={null}>
+        <TeamMemoryGovernancePanel />
+      </Suspense>
     </div>
   )
 }

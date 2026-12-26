@@ -2,9 +2,11 @@ import { skillHistory } from '../lib/skill-history'
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
 import { ListState, safeErrorMessage } from '../components/ListState'
 import { ExternalLink, ListChecks, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+
+const SkillProvenancePanel = lazy(() => import('../components/SkillProvenancePanel'))
 
 interface SkillsGateViewProps {
   refreshSignal: number
@@ -517,6 +519,10 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
           )}
         </div>
       </section>
+
+      <Suspense fallback={null}>
+        <SkillProvenancePanel refreshSignal={refreshSignal} />
+      </Suspense>
     </div>
   )
 }
