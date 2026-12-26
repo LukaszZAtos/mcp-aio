@@ -23,6 +23,8 @@ export interface LegacyMcpLimits {
   maxEventsPerSession: number
   /** Hard cap on stored SSE event payload bytes across all legacy sessions. */
   maxEventBytes: number
+  /** Hard cap on stored SSE event payload bytes per legacy session (R510); oldest event of that session goes first. */
+  maxEventBytesPerSession: number
   /** Hard cap on tracked in-flight legacy requests (cancellation table). */
   maxInFlight: number
   /** Hard cap on tracked in-flight legacy requests per caller token (R507); over it gets 429 IN_FLIGHT_LIMIT. */
@@ -37,6 +39,7 @@ export const DEFAULT_LEGACY_MCP_LIMITS: LegacyMcpLimits = {
   maxEvents: 2_000,
   maxEventsPerSession: 50,
   maxEventBytes: 4 * 1024 * 1024,
+  maxEventBytesPerSession: 512 * 1024,
   maxInFlight: 1_000,
   maxInFlightPerCaller: 100,
 }
@@ -57,6 +60,7 @@ export interface LegacyEventBufferStats {
   maxEvents: number
   maxEventsPerSession: number
   maxEventBytes: number
+  maxEventBytesPerSession: number
   eventTtlMs: number
 }
 
@@ -109,25 +113,31 @@ export class LegacyEventBuffer {
     const bytes = Buffer.byteLength(serialized, 'utf8') + 96
     // A single oversized event is not kept (the id is still emitted so the
     // stream stays well-formed); a resume after it fails with a clean 400.
-    if (bytes > this.limits.maxEventBytes) return id
+    if (bytes > Math.min(this.limits.maxEventBytes, this.limits.maxEventBytesPerSession)) return id
     this.events.set(id, { id, seq: this.seq, sessionId, streamId, message, bytes, createdAt: now })
     this.eventBytes += bytes
-    this.pruneAt(now)
+    // Trim the storing session's own oldest events first, so a new event can
+    // never push out another session's replay point through the global caps.
     this.pruneSessionEvents(sessionId)
+    this.pruneAt(now)
     return id
   }
 
   private pruneSessionEvents(sessionId: string): void {
     let ownCount = 0
+    let ownBytes = 0
     for (const event of this.events.values()) {
-      if (event.sessionId === sessionId) ownCount += 1
+      if (event.sessionId !== sessionId) continue
+      ownCount += 1
+      ownBytes += event.bytes
     }
     for (const [id, event] of this.events) {
-      if (ownCount <= this.limits.maxEventsPerSession) break
+      if (ownCount <= this.limits.maxEventsPerSession && ownBytes <= this.limits.maxEventBytesPerSession) break
       if (event.sessionId !== sessionId) continue
       this.events.delete(id)
       this.eventBytes -= event.bytes
       ownCount -= 1
+      ownBytes -= event.bytes
     }
   }
 
@@ -178,6 +188,7 @@ export class LegacyEventBuffer {
       maxEvents: this.limits.maxEvents,
       maxEventsPerSession: this.limits.maxEventsPerSession,
       maxEventBytes: this.limits.maxEventBytes,
+      maxEventBytesPerSession: this.limits.maxEventBytesPerSession,
       eventTtlMs: this.limits.eventTtlMs,
     }
   }

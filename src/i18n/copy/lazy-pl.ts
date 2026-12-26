@@ -190,6 +190,7 @@ export const lazyPl: LazyCopy = {
       'Każdy token wywołującego trzyma najwyżej 20 żywych sesji legacy. 21. initialize dostaje 429 SESSION_LIMIT, więc jeden wywołujący nie zapełni tabeli sesji ani nie wypchnie sesji innych.',
       'Żądania legacy w toku mają limit 100 na wywołującego i 1000 łącznie. Po przekroczeniu limitu wywołanie dostaje 429 IN_FLIGHT_LIMIT, a działające żądanie innego wywołującego nigdy nie jest usuwane.',
       'Zapisane zdarzenia SSE do wznawiania mają limit 50 na sesję i 2000 łącznie. Zajęta sesja usuwa najpierw własne najstarsze zdarzenia i nigdy nie wypycha punktu wznawiania innej sesji.',
+      'Bajty zapisanych zdarzeń SSE mają też limit 512 KiB na sesję i 4 MiB łącznie. Sesja z dużymi zdarzeniami usuwa najpierw własne najstarsze zdarzenia, a pojedyncze zdarzenie ponad limit bajtów sesji nie jest zapisywane.',
     ],
     approvals: {
       title: 'Czytelne odmowy i zatwierdzanie poza pasmem',
