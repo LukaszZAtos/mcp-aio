@@ -89,6 +89,17 @@ import {
   scanSkillInstructions,
 } from './agent-env-mcp-server/src/lib/skill-repo-preview.js'
 import {
+  SkillProvenanceStore,
+  verifySkillManifest,
+} from './agent-env-mcp-server/src/lib/skill-provenance.js'
+import {
+  filterVisibleMemoryRecords,
+  isValidTeamMemoryRole,
+  TeamMemoryGovernanceStore,
+  type TeamMemoryProposalStatus,
+  type TeamMemoryRole,
+} from './agent-env-mcp-server/src/lib/team-memory-policy.js'
+import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
 } from './agent-env-mcp-server/src/lib/private-repo-auth.js'
@@ -6429,6 +6440,9 @@ export async function createMcpAioApp(
       repo: z.string().min(1).max(500),
       ref: z.string().max(200).optional(),
       path: z.string().max(300).optional(),
+      secretName: z.string().min(1).max(80).nullable().optional(),
+      authScheme: z.enum(['bearer', 'private-token', 'basic-x-access-token']).optional().default('bearer'),
+      includeInstructions: z.boolean().optional().default(false),
     })
     const parsed = schema.safeParse(req.body ?? {})
     if (!parsed.success) {
@@ -6436,7 +6450,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const report = await previewRepoSkills(parsed.data, stores.config, stores.skills)
+      const report = await previewRepoSkills(parsed.data, stores.config, stores.skills, stores.secrets)
       sendRedactedJson(res, 200, { ok: true, ...report })
     } catch (error) {
       sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
@@ -6517,6 +6531,109 @@ export async function createMcpAioApp(
       secretName: fetched.secretName,
       scan,
     })
+  })
+
+  const skillProvenanceStore = new SkillProvenanceStore(stores.config.home)
+
+  app.get('/api/skills/provenance', requireAnyScope(['skills:read', 'memory:read']), async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const [trustedKeys, pins, drift] = await Promise.all([
+      skillProvenanceStore.listTrustedKeys(),
+      skillProvenanceStore.listPins(),
+      skillProvenanceStore.checkInstalledDrift(stores.skills),
+    ])
+    sendRedactedJson(res, 200, { ok: true, trustedKeys, pins, drift })
+  })
+
+  app.post('/api/skills/provenance/keys', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      label: z.string().min(1).max(120),
+      publicKeyPem: z.string().min(1).max(4096),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-provenance-key-request' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const key = await skillProvenanceStore.addTrustedKey({
+        label: parsed.data.label,
+        publicKeyPem: parsed.data.publicKeyPem,
+        addedBy: caller?.label ?? 'operator',
+      })
+      sendRedactedJson(res, 201, { ok: true, key })
+    } catch (error) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/skills/provenance/keys/:keyId', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const revoked = await skillProvenanceStore.revokeTrustedKey(req.params.keyId!)
+    if (!revoked) {
+      sendRedactedJson(res, 404, { ok: false, error: 'provenance-key-not-found' })
+      return
+    }
+    sendRedactedJson(res, 200, { ok: true, key: revoked })
+  })
+
+  app.post('/api/skills/provenance/verify', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      manifest: z.record(z.string(), z.unknown()).nullable().optional(),
+      candidate: z.object({
+        slug: z.string().max(120).optional(),
+        name: z.string().min(1).max(120),
+        description: z.string().max(500).nullable().optional(),
+        instructions: z.string().min(1).max(200_000),
+        version: z.string().max(60).nullable().optional(),
+        sourceUrl: z.string().max(500).nullable().optional(),
+      }),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-provenance-verify-request' })
+      return
+    }
+    const trustedKeys = await skillProvenanceStore.listTrustedKeys()
+    const verification = verifySkillManifest({
+      manifest: parsed.data.manifest as Record<string, unknown> | null | undefined,
+      candidate: parsed.data.candidate,
+      trustedKeys,
+    })
+    sendRedactedJson(res, 200, { ok: true, verification })
+  })
+
+  app.post('/api/skills/provenance/install', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      manifest: z.record(z.string(), z.unknown()).nullable().optional(),
+      candidate: z.object({
+        slug: z.string().max(120).optional(),
+        name: z.string().min(1).max(120),
+        description: z.string().max(500).nullable().optional(),
+        instructions: z.string().min(1).max(200_000),
+        version: z.string().max(60).nullable().optional(),
+        sourceUrl: z.string().max(500).nullable().optional(),
+      }),
+      dryRun: z.boolean().optional().default(true),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-provenance-install-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await skillProvenanceStore.verifyAndInstallSignedSkill({
+      manifest: parsed.data.manifest as Record<string, unknown> | null | undefined,
+      candidate: parsed.data.candidate,
+      skills: stores.skills,
+      author: caller?.label ?? 'operator',
+      dryRun: parsed.data.dryRun,
+    })
+    sendRedactedJson(res, result.statusCode, result)
   })
 
   app.post('/api/skills/resolve', requireAnyScope(['skills:read', 'memory:read']), async (req, res) => {
@@ -8059,6 +8176,128 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
+  })
+
+  // --- Team Memory Governance (E3) ---
+  const teamMemoryGovernanceStore = new TeamMemoryGovernanceStore(stores.config.home)
+
+  app.get('/api/memory/governance', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : ''
+    const validStatus: TeamMemoryProposalStatus | undefined =
+      rawStatus === 'pending' || rawStatus === 'approved' || rawStatus === 'rejected' || rawStatus === 'auto_approved'
+        ? rawStatus
+        : undefined
+    const snap = await teamMemoryGovernanceStore.snapshot(validStatus)
+    sendRedactedJson(res, 200, { ok: true, ...snap })
+  })
+
+  app.put('/api/memory/governance/rules', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const roleEnum = z.enum(['viewer', 'contributor', 'maintainer', 'admin'])
+    const schema = z.object({
+      rules: z
+        .array(
+          z.object({
+            prefix: z.string().min(1).max(120),
+            visibility: z.enum(['public', 'team', 'restricted']),
+            readableRoles: z.array(roleEnum).min(1),
+            writableRoles: z.array(roleEnum),
+            requireReviewForRoles: z.array(roleEnum),
+            reviewerRoles: z.array(roleEnum).min(1),
+            allowSelfApproval: z.boolean().default(false),
+          }),
+        )
+        .min(1)
+        .max(50),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-memory-governance-rules' })
+      return
+    }
+    const rules = await teamMemoryGovernanceStore.setRules(parsed.data.rules)
+    sendRedactedJson(res, 200, { ok: true, rules })
+  })
+
+  app.get('/api/memory/governance/visible', requireScope('memory:read'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const isAdmin = caller?.scopes?.includes('admin') ?? false
+    const canWrite = caller?.scopes?.includes('memory:write') ?? false
+    const requestedRole = typeof req.query.role === 'string' ? req.query.role.trim() : ''
+    const effectiveRole: TeamMemoryRole =
+      isAdmin && isValidTeamMemoryRole(requestedRole)
+        ? requestedRole
+        : isAdmin
+          ? 'admin'
+          : canWrite
+            ? 'contributor'
+            : 'viewer'
+    const [rules, records] = await Promise.all([
+      teamMemoryGovernanceStore.getRules(),
+      stores.memory.list(),
+    ])
+    const items = filterVisibleMemoryRecords(records, effectiveRole, rules)
+    sendRedactedJson(res, 200, { ok: true, role: effectiveRole, total: items.length, items })
+  })
+
+  app.post('/api/memory/governance/proposals', requireScope('memory:write'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      key: z.string().min(1).max(200),
+      value: z.string().min(1).max(100_000),
+      tags: z.array(z.string().min(1).max(40)).max(20).optional(),
+      reason: z.string().max(1000).optional(),
+      authorRole: z.enum(['viewer', 'contributor', 'maintainer', 'admin']).optional(),
+      applyIfDirect: z.boolean().optional().default(true),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-memory-proposal-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const isAdmin = caller?.scopes?.includes('admin') ?? false
+    const authorRole: TeamMemoryRole = isAdmin
+      ? (parsed.data.authorRole ?? 'admin')
+      : parsed.data.authorRole === 'viewer'
+        ? 'viewer'
+        : 'contributor'
+    const result = await teamMemoryGovernanceStore.proposeChange({
+      key: parsed.data.key,
+      value: parsed.data.value,
+      tags: parsed.data.tags,
+      author: caller?.label ?? 'agent',
+      authorRole,
+      reason: parsed.data.reason,
+      memoryStore: stores.memory,
+      applyIfDirect: parsed.data.applyIfDirect,
+    })
+    sendRedactedJson(res, result.statusCode, result)
+  })
+
+  app.post('/api/memory/governance/proposals/:id/review', requireScope('admin'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const schema = z.object({
+      decision: z.enum(['approve', 'reject']),
+      comment: z.string().max(1000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { ok: false, error: 'invalid-memory-review-request' })
+      return
+    }
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const result = await teamMemoryGovernanceStore.reviewProposal({
+      proposalId: req.params.id!,
+      reviewer: caller?.label ?? 'operator',
+      reviewerRole: 'admin',
+      decision: parsed.data.decision,
+      comment: parsed.data.comment,
+      memoryStore: stores.memory,
+    })
+    sendRedactedJson(res, result.statusCode, result)
   })
 
   // --- Memory CRUD ---
@@ -17661,7 +17900,13 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 404, { ok: false, error: 'unknown-host' })
       return
     }
-    sendRedactedJson(res, 200, { ok: true, setup })
+    const serializedSetup = JSON.stringify(setup)
+    if (/(?:aenv_|ghp_|github_pat_|sk-|AIza)[A-Za-z0-9_-]{8,}/.test(serializedSetup)) {
+      sendRedactedJson(res, 500, { ok: false, error: 'unexpected-secret-in-host-setup' })
+      return
+    }
+    // Preserve literal ${MCP_AIO_TOKEN} placeholders without Bearer-header redaction.
+    res.status(200).json({ ok: true, setup })
   })
 
   app.post('/api/operator/host-setup/verify', requireAnyScope(['skills:read', 'memory:read']), (req, res) => {

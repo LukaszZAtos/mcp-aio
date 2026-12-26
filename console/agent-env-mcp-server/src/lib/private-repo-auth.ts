@@ -258,6 +258,38 @@ export async function resolveVaultRepoAuthHeaders(input: {
   }
 }
 
+export function buildGitVaultAuthEnv(input: {
+  repoOrigin: string
+  headerName: string
+  headerValue: string
+}): Record<string, string> {
+  let parsed: URL
+  try {
+    parsed = new URL(input.repoOrigin.trim())
+  } catch {
+    throw new Error('Repository origin must be a valid https:// URL.')
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Repository origin must use https:// for vault git authentication.')
+  }
+  if (parsed.username !== '' || parsed.password !== '') {
+    throw new Error('Embedded credentials are forbidden in repository origin.')
+  }
+  if (/[\r\n\0]/.test(input.headerName) || /[\r\n\0]/.test(input.headerValue)) {
+    throw new Error('Authentication header contains forbidden control characters.')
+  }
+  const normalizedName = input.headerName.trim()
+  if (!normalizedName || !/^[A-Za-z0-9-]+$/.test(normalizedName)) {
+    throw new Error('Authentication header name contains invalid characters.')
+  }
+  const originKey = `${parsed.origin}/`
+  return {
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: `http.${originKey}.extraHeader`,
+    GIT_CONFIG_VALUE_0: `${normalizedName}: ${input.headerValue}`,
+  }
+}
+
 export async function fetchPrivateRepoSkillText(input: {
   url: string
   secretName?: string | null

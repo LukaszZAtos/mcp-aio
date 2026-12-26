@@ -8683,5 +8683,460 @@
     "key": "probe.invalid",
     "pl": "Podaj 40 znaków szesnastkowych.",
     "en": "Enter 40 hexadecimal characters."
+  },
+  {
+    "key": "wave17.repo.toggle",
+    "pl": "Import z repozytorium Git",
+    "en": "Import from Git repo"
+  },
+  {
+    "key": "wave17.repo.title",
+    "pl": "Podgląd i instalator skilli z repozytorium",
+    "en": "Repository skill preview & installer"
+  },
+  {
+    "key": "wave17.repo.subtitle",
+    "pl": "Sprawdzaj aktualizacje, diff i ostrzeżenia bezpieczeństwa przed instalacją.",
+    "en": "Inspect updates, diffs, and safety warnings before installing."
+  },
+  {
+    "key": "wave17.repo.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "wave17.repo.installedTitle",
+    "pl": "Zainstalowane źródła Git",
+    "en": "Installed Git sources"
+  },
+  {
+    "key": "wave17.repo.installedEmpty",
+    "pl": "Brak skilli zainstalowanych z zewnętrznego repozytorium Git.",
+    "en": "No skills installed from an external Git repository yet."
+  },
+  {
+    "key": "wave17.repo.checkUpdates",
+    "pl": "Sprawdź aktualizacje",
+    "en": "Check updates"
+  },
+  {
+    "key": "wave17.repo.urlLabel",
+    "pl": "Adres repozytorium (HTTPS lub owner/repo)",
+    "en": "Repository URL (HTTPS or owner/repo)"
+  },
+  {
+    "key": "wave17.repo.urlPlaceholder",
+    "pl": "owner/repo lub https://github.com/org/repo",
+    "en": "owner/repo or https://github.com/org/repo"
+  },
+  {
+    "key": "wave17.repo.refLabel",
+    "pl": "Gałąź / tag / SHA",
+    "en": "Branch / tag / SHA"
+  },
+  {
+    "key": "wave17.repo.pathLabel",
+    "pl": "Podkatalog (opcjonalnie)",
+    "en": "Subdirectory (optional)"
+  },
+  {
+    "key": "wave17.repo.secretLabel",
+    "pl": "Klucz z sejfu SecretStore (bez tokenu w URL)",
+    "en": "Vault secret key (never in URL)"
+  },
+  {
+    "key": "wave17.repo.secretNone",
+    "pl": "Brak (repozytorium publiczne)",
+    "en": "None (public repository)"
+  },
+  {
+    "key": "wave17.repo.schemeLabel",
+    "pl": "Schemat autoryzacji",
+    "en": "Auth scheme"
+  },
+  {
+    "key": "wave17.repo.schemeBearer",
+    "pl": "Bearer (nagłówek Authorization)",
+    "en": "Bearer (Authorization header)"
+  },
+  {
+    "key": "wave17.repo.schemePrivateToken",
+    "pl": "PRIVATE-TOKEN (GitLab)",
+    "en": "PRIVATE-TOKEN (GitLab)"
+  },
+  {
+    "key": "wave17.repo.schemeBasic",
+    "pl": "Basic x-access-token (GitHub)",
+    "en": "Basic x-access-token (GitHub)"
+  },
+  {
+    "key": "wave17.repo.checking",
+    "pl": "Sprawdzanie...",
+    "en": "Checking..."
+  },
+  {
+    "key": "wave17.repo.checkAuth",
+    "pl": "Sprawdź URL i sejf",
+    "en": "Check URL & vault"
+  },
+  {
+    "key": "wave17.repo.previewing",
+    "pl": "Pobieranie podglądu...",
+    "en": "Fetching preview..."
+  },
+  {
+    "key": "wave17.repo.previewBtn",
+    "pl": "Podgląd repozytorium",
+    "en": "Preview repository"
+  },
+  {
+    "key": "wave17.repo.authOk",
+    "pl": "OK ({0}) · sejf: {1}",
+    "en": "OK ({0}) · vault: {1}"
+  },
+  {
+    "key": "wave17.repo.vaultPresent",
+    "pl": "skonfigurowany",
+    "en": "configured"
+  },
+  {
+    "key": "wave17.repo.vaultAbsent",
+    "pl": "nieużywany lub brak",
+    "en": "unused or missing"
+  },
+  {
+    "key": "wave17.repo.summary",
+    "pl": "nowe: {0} · aktualizacje: {1} · aktualne: {2} · alerty wysokie: {3}",
+    "en": "new: {0} · updates: {1} · up to date: {2} · high warnings: {3}"
+  },
+  {
+    "key": "wave17.repo.statusNew",
+    "pl": "nowy",
+    "en": "new"
+  },
+  {
+    "key": "wave17.repo.statusUpdate",
+    "pl": "aktualizacja",
+    "en": "update available"
+  },
+  {
+    "key": "wave17.repo.statusUpToDate",
+    "pl": "aktualny",
+    "en": "up to date"
+  },
+  {
+    "key": "wave17.repo.warningsTitle",
+    "pl": "Ostrzeżenia bezpieczeństwa ({0})",
+    "en": "Safety warnings ({0})"
+  },
+  {
+    "key": "wave17.repo.diffToggle",
+    "pl": "Pokaż różnice (+{0} / -{1})",
+    "en": "Toggle diff (+{0} / -{1})"
+  },
+  {
+    "key": "wave17.repo.pasteInstructions",
+    "pl": "Treść SKILL.md do zastosowania lub symulacji dry-run",
+    "en": "SKILL.md content for dry-run or install"
+  },
+  {
+    "key": "wave17.repo.approveUpdate",
+    "pl": "Zatwierdzam nadpisanie zainstalowanej wersji",
+    "en": "I approve replacing the installed version"
+  },
+  {
+    "key": "wave17.repo.ackWarnings",
+    "pl": "Rozumiem ostrzeżenia bezpieczeństwa",
+    "en": "I acknowledge the safety warnings"
+  },
+  {
+    "key": "wave17.repo.dryRunBtn",
+    "pl": "Symulacja (dry-run)",
+    "en": "Dry run"
+  },
+  {
+    "key": "wave17.repo.installBtn",
+    "pl": "Zainstaluj / zaktualizuj",
+    "en": "Install / update"
+  },
+  {
+    "key": "wave17.repo.instructionsRequired",
+    "pl": "Wklej treść SKILL.md przed symulacją lub instalacją.",
+    "en": "Paste SKILL.md content before running dry-run or install."
+  },
+  {
+    "key": "wave17.repo.dryRunOk",
+    "pl": "Symulacja dla {0}: akcja {1}. Nic nie zostało zapisane.",
+    "en": "Dry run for {0}: action {1}. Nothing was written."
+  },
+  {
+    "key": "wave17.repo.applyOk",
+    "pl": "Zapisano skill {0} ({1}).",
+    "en": "Saved skill {0} ({1})."
+  },
+  {
+    "key": "wave17.repo.errorLoad",
+    "pl": "Nie udało się pobrać listy źródeł skilli.",
+    "en": "Failed to load installed skill sources."
+  },
+  {
+    "key": "wave17.repo.errorPreview",
+    "pl": "Nie udało się pobrać podglądu repozytorium.",
+    "en": "Failed to preview repository."
+  },
+  {
+    "key": "wave17.repo.errorAuth",
+    "pl": "Walidacja URL lub sejfu nie powiodła się.",
+    "en": "URL or vault validation failed."
+  },
+  {
+    "key": "wave17.repo.errorApply",
+    "pl": "Nie udało się zapisać skilla z repozytorium.",
+    "en": "Failed to apply repository skill."
+  },
+  {
+    "key": "wave17.loop.title",
+    "pl": "Twardy ogranicznik pętli na token (G2)",
+    "en": "Per-token hard loop guard (G2)"
+  },
+  {
+    "key": "wave17.loop.subtitle",
+    "pl": "Zatrzymuje powtarzalne wywołania i ciągi błędów per token bez zapisywania surowych argumentów.",
+    "en": "Stops identical call loops and error bursts per token without storing raw payloads."
+  },
+  {
+    "key": "wave17.loop.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "wave17.loop.tracked",
+    "pl": "Śledzone tokeny",
+    "en": "Tracked tokens"
+  },
+  {
+    "key": "wave17.loop.tripped",
+    "pl": "Zatrzymane (cooldown)",
+    "en": "Tripped (cooldown)"
+  },
+  {
+    "key": "wave17.loop.defaults",
+    "pl": "Progi domyślne",
+    "en": "Default limits"
+  },
+  {
+    "key": "wave17.loop.defaultsFmt",
+    "pl": "{0} powt. / {1} błędów · okno {2}s · pauza {3}s",
+    "en": "{0} repeat / {1} err · window {2}s · cooldown {3}s"
+  },
+  {
+    "key": "wave17.loop.formTitle",
+    "pl": "Ustaw lub nadpisz politykę tokenu",
+    "en": "Set or update token policy"
+  },
+  {
+    "key": "wave17.loop.tokenLabel",
+    "pl": "Identyfikator tokenu",
+    "en": "Token identifier"
+  },
+  {
+    "key": "wave17.loop.tokenPlaceholder",
+    "pl": "Wybierz token lub wpisz ID",
+    "en": "Pick a token or enter an ID"
+  },
+  {
+    "key": "wave17.loop.enabledLabel",
+    "pl": "Wymuszaj twardy limit dla tego tokenu",
+    "en": "Enforce hard loop limit for this token"
+  },
+  {
+    "key": "wave17.loop.maxIdentical",
+    "pl": "Maks. identycznych",
+    "en": "Max identical"
+  },
+  {
+    "key": "wave17.loop.maxErrors",
+    "pl": "Maks. błędów z rzędu",
+    "en": "Max consecutive errors"
+  },
+  {
+    "key": "wave17.loop.windowMs",
+    "pl": "Okno (ms)",
+    "en": "Window (ms)"
+  },
+  {
+    "key": "wave17.loop.cooldownMs",
+    "pl": "Cooldown (ms)",
+    "en": "Cooldown (ms)"
+  },
+  {
+    "key": "wave17.loop.saving",
+    "pl": "Zapisywanie...",
+    "en": "Saving..."
+  },
+  {
+    "key": "wave17.loop.saveBtn",
+    "pl": "Zapisz politykę",
+    "en": "Save policy"
+  },
+  {
+    "key": "wave17.loop.empty",
+    "pl": "Brak skonfigurowanych lub aktywnych wpisów ogranicznika pętli.",
+    "en": "No configured or active loop-guard entries yet."
+  },
+  {
+    "key": "wave17.loop.statusTripped",
+    "pl": "zatrzymany",
+    "en": "tripped"
+  },
+  {
+    "key": "wave17.loop.statusActive",
+    "pl": "aktywny",
+    "en": "active"
+  },
+  {
+    "key": "wave17.loop.statusDisabled",
+    "pl": "wyłączony",
+    "en": "disabled"
+  },
+  {
+    "key": "wave17.loop.entryMeta",
+    "pl": "wywołania: {0} (limit {2}) · błędy: {1} (limit {3})",
+    "en": "calls: {0} (limit {2}) · errors: {1} (limit {3})"
+  },
+  {
+    "key": "wave17.loop.disableBtn",
+    "pl": "Wyłącz",
+    "en": "Disable"
+  },
+  {
+    "key": "wave17.loop.enableBtn",
+    "pl": "Włącz",
+    "en": "Enable"
+  },
+  {
+    "key": "wave17.loop.resetBtn",
+    "pl": "Resetuj cooldown",
+    "en": "Reset cooldown"
+  },
+  {
+    "key": "wave17.loop.saved",
+    "pl": "Zapisano politykę ogranicznika dla {0}.",
+    "en": "Saved loop-guard policy for {0}."
+  },
+  {
+    "key": "wave17.loop.resetOk",
+    "pl": "Zresetowano cooldown dla {0}.",
+    "en": "Cooldown reset for {0}."
+  },
+  {
+    "key": "wave17.loop.errorLoad",
+    "pl": "Nie udało się pobrać stanu ogranicznika pętli.",
+    "en": "Failed to load loop-guard status."
+  },
+  {
+    "key": "wave17.loop.errorSave",
+    "pl": "Nie udało się zapisać polityki tokenu.",
+    "en": "Failed to save token loop policy."
+  },
+  {
+    "key": "wave17.loop.errorReset",
+    "pl": "Nie udało się zresetować stanu tokenu.",
+    "en": "Failed to reset token cooldown."
+  },
+  {
+    "key": "wave17.host.title",
+    "pl": "Generator konfiguracji hostów MCP i Doctor offline (G1)",
+    "en": "MCP host setup generator & offline doctor (G1)"
+  },
+  {
+    "key": "wave17.host.subtitle",
+    "pl": "Gotowe fragmenty bez sekretów (${MCP_AIO_TOKEN}) dla wszystkich 20 hostów z macierzy.",
+    "en": "Zero-secret snippets (${MCP_AIO_TOKEN}) for all 20 supported hosts."
+  },
+  {
+    "key": "wave17.host.hostLabel",
+    "pl": "Host MCP",
+    "en": "MCP host"
+  },
+  {
+    "key": "wave17.host.profileLabel",
+    "pl": "Profil narzędzi",
+    "en": "Tool profile"
+  },
+  {
+    "key": "wave17.host.profileRecommended",
+    "pl": "Zalecany dla wybranego hosta",
+    "en": "Recommended for selected host"
+  },
+  {
+    "key": "wave17.host.caps",
+    "pl": "Apps: {0} · Skille: {1} · Zadania: {2} · Zdarzenia: {3}",
+    "en": "Apps: {0} · Skills: {1} · Tasks: {2} · Events: {3}"
+  },
+  {
+    "key": "wave17.host.copy",
+    "pl": "Kopiuj",
+    "en": "Copy"
+  },
+  {
+    "key": "wave17.host.copied",
+    "pl": "Skopiowano",
+    "en": "Copied"
+  },
+  {
+    "key": "wave17.host.doctorTitle",
+    "pl": "Offline Doctor konfiguracji klienta",
+    "en": "Offline client config doctor"
+  },
+  {
+    "key": "wave17.host.pathLabel",
+    "pl": "Ścieżka pliku (opcjonalnie)",
+    "en": "Config file path (optional)"
+  },
+  {
+    "key": "wave17.host.configLabel",
+    "pl": "Zawartość konfiguracji JSON/TOML do sprawdzenia",
+    "en": "Client config JSON/TOML to validate"
+  },
+  {
+    "key": "wave17.host.configPlaceholder",
+    "pl": "Wklej fragment mcpServers (bez prawdziwych tokenów)...",
+    "en": "Paste your mcpServers config (no live secrets)..."
+  },
+  {
+    "key": "wave17.host.verifying",
+    "pl": "Sprawdzanie...",
+    "en": "Validating..."
+  },
+  {
+    "key": "wave17.host.verifyBtn",
+    "pl": "Zweryfikuj konfigurację",
+    "en": "Verify config"
+  },
+  {
+    "key": "wave17.host.validOk",
+    "pl": "Konfiguracja poprawna (ostrzeżeń: {0}).",
+    "en": "Config passed validation ({0} warning(s))."
+  },
+  {
+    "key": "wave17.host.validFail",
+    "pl": "Wykryto błędy: {0} (ostrzeżeń: {1}).",
+    "en": "Validation failed: {0} error(s), {1} warning(s)."
+  },
+  {
+    "key": "wave17.host.errorLoad",
+    "pl": "Nie udało się pobrać listy hostów MCP.",
+    "en": "Failed to load supported MCP hosts."
+  },
+  {
+    "key": "wave17.host.errorSnippet",
+    "pl": "Nie udało się wygenerować fragmentu konfiguracji.",
+    "en": "Failed to generate host setup snippet."
+  },
+  {
+    "key": "wave17.host.errorVerify",
+    "pl": "Nie udało się zweryfikować konfiguracji.",
+    "en": "Failed to verify client config."
   }
 ]

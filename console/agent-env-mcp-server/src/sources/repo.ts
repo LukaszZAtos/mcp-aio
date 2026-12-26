@@ -19,7 +19,13 @@ import { byteLimitFromEnv } from '../lib/bounded-read.js'
 import { resolveInsideReal, slugify } from '../lib/fsx.js'
 import { sanitizeGitSecrets, validateGitArgv, validateGitRemoteUrl } from '../lib/git-remote.js'
 import { scanPoisoningText, type PoisoningFinding } from '../lib/poisoning-scanner.js'
-import { validateRepoUrlNoEmbeddedCredentials } from '../lib/private-repo-auth.js'
+import {
+  buildGitVaultAuthEnv,
+  resolveVaultRepoAuthHeaders,
+  scrubSecretsFromText,
+  validateRepoUrlNoEmbeddedCredentials,
+  type PrivateRepoAuthScheme,
+} from '../lib/private-repo-auth.js'
 import {
   evaluateRepoSkillCandidates,
   repoSkillSlug,
@@ -27,6 +33,7 @@ import {
 } from '../lib/skill-repo-preview.js'
 import { describeError } from '../lib/result.js'
 import { fetchGuarded, validateOutboundUrl } from '../lib/ssrf.js'
+import type { SecretStore } from '../store/secrets.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
 
 const execFileAsync = promisify(execFile)
@@ -151,28 +158,97 @@ function splitSkill(raw: string): { header: string; body: string } {
   return match ? { header: match[1]!, body: text.slice(match[0].length) } : { header: '', body: text }
 }
 
+interface ResolvedGitAuth {
+  headers: Record<string, string>
+  secretValues: string[]
+  origin: string
+  env: Record<string, string>
+}
+
+async function resolveGitVaultAuth(
+  request: RepoRequest,
+  targetUrl: string,
+  secrets?: Pick<SecretStore, 'get'>,
+): Promise<ResolvedGitAuth | undefined> {
+  const secretName = request.secretName?.trim()
+  if (!secretName) return undefined
+  if (!secrets) {
+    throw new Error('SecretStore is required when secretName is provided.')
+  }
+  const auth = await resolveVaultRepoAuthHeaders({
+    url: targetUrl,
+    secretName,
+    authScheme: request.authScheme,
+    secrets,
+  })
+  if (!auth.ok) {
+    throw new Error(auth.error)
+  }
+  const entries = Object.entries(auth.headers)
+  const first = entries[0]
+  if (!first) {
+    throw new Error('Failed to build authentication header from SecretStore.')
+  }
+  const origin = new URL(auth.cleanUrl).origin
+  const env = buildGitVaultAuthEnv({
+    repoOrigin: origin,
+    headerName: first[0],
+    headerValue: first[1],
+  })
+  return {
+    headers: auth.headers,
+    secretValues: auth.secretValues,
+    origin,
+    env,
+  }
+}
+
 /** Follow redirects under the SSRF guard, then pin git to the checked address. */
-async function resolveRemote(repoUrl: string, config: Config): Promise<{ url: string; pin: string[] }> {
+async function resolveRemote(
+  repoUrl: string,
+  config: Config,
+  auth?: ResolvedGitAuth,
+): Promise<{ url: string; pin: string[]; authEnv?: Record<string, string>; secretValues?: readonly string[] }> {
   const base = repoUrl.replace(/\/+$/, '')
   const suffix = '/info/refs?service=git-upload-pack'
+  const headers: Record<string, string> = {
+    'user-agent': 'git/2.43.0',
+    'git-protocol': 'version=2',
+    ...(auth ? auth.headers : {}),
+  }
   const probe = async (candidate: string) => fetchGuarded(candidate + suffix, {
-    headers: { 'user-agent': 'git/2.43.0', 'git-protocol': 'version=2' },
+    headers,
     timeoutMs: config.fetchTimeoutMs,
   })
-  let result = await probe(base)
-  // Some hosts answer only on the .git address.
-  if (!result.response.ok && !base.endsWith('.git')) result = await probe(`${base}.git`)
-  if (!result.response.ok || !result.finalUrl.endsWith(suffix)) {
-    throw new Error(`No public git repository at ${base} (HTTP ${result.response.status}). Check the address; private repositories are not supported.`)
+  try {
+    let result = await probe(base)
+    // Some hosts answer only on the .git address.
+    if (!result.response.ok && !base.endsWith('.git')) result = await probe(`${base}.git`)
+    if (!result.response.ok || !result.finalUrl.endsWith(suffix)) {
+      throw new Error(`No accessible git repository at ${base} (HTTP ${result.response.status}). Check the address; private repositories require a vault secretName.`)
+    }
+    const url = result.finalUrl.slice(0, -suffix.length)
+    const checked = await validateOutboundUrl(url)
+    if (checked.url.protocol !== 'https:') throw new Error('The repository redirects to an address without https.')
+    if (auth && checked.url.origin !== auth.origin) {
+      throw new Error('Refusing cross-origin redirect for authenticated repository access.')
+    }
+    const host = checked.url.hostname
+    const authFields = auth ? { authEnv: auth.env, secretValues: auth.secretValues } : {}
+    if (isIP(host.replace(/^\[|\]$/g, ''))) return { url, pin: [], ...authFields }
+    const address = checked.addresses.find((item) => isIP(item) === 4) ?? checked.addresses[0]!
+    const pinned = isIP(address) === 6 ? `[${address}]` : address
+    return {
+      url,
+      pin: ['-c', `http.curloptResolve=${host}:${checked.url.port || '443'}:${pinned}`],
+      ...authFields,
+    }
+  } catch (error) {
+    if (auth) {
+      throw new Error(scrubSecretsFromText(describeError(error), auth.secretValues))
+    }
+    throw error
   }
-  const url = result.finalUrl.slice(0, -suffix.length)
-  const checked = await validateOutboundUrl(url)
-  if (checked.url.protocol !== 'https:') throw new Error('The repository redirects to an address without https.')
-  const host = checked.url.hostname
-  if (isIP(host.replace(/^\[|\]$/g, ''))) return { url, pin: [] }
-  const address = checked.addresses.find((item) => isIP(item) === 4) ?? checked.addresses[0]!
-  const pinned = isIP(address) === 6 ? `[${address}]` : address
-  return { url, pin: ['-c', `http.curloptResolve=${host}:${checked.url.port || '443'}:${pinned}`] }
 }
 
 /** A read-only view of one repository revision. */
@@ -183,13 +259,28 @@ export class RepoCheckout {
 
   private readonly fetched = new Set<string>()
 
-  private constructor(private readonly dir: string, private readonly pin: string[], private readonly partial: boolean) {}
+  private constructor(
+    private readonly dir: string,
+    private readonly pin: string[],
+    private readonly partial: boolean,
+    private readonly authEnv: Record<string, string> = {},
+    private readonly secretValues: readonly string[] = [],
+  ) {}
 
-  static async open(remote: { url: string; pin: string[] }, ref?: string): Promise<RepoCheckout> {
+  static async open(
+    remote: { url: string; pin: string[]; authEnv?: Record<string, string>; secretValues?: readonly string[] },
+    ref?: string,
+  ): Promise<RepoCheckout> {
     if (ref !== undefined && (!/^\w[\w./+-]{0,199}$/.test(ref) || ref.includes('..'))) {
       throw new Error('Invalid ref. Use a branch, a tag or a full commit SHA.')
     }
-    const checkout = new RepoCheckout(await mkdtemp(join(tmpdir(), 'skill-repo-')), remote.pin, true)
+    const checkout = new RepoCheckout(
+      await mkdtemp(join(tmpdir(), 'skill-repo-')),
+      remote.pin,
+      true,
+      remote.authEnv ?? {},
+      remote.secretValues ?? [],
+    )
     try {
       await checkout.git(['init', '-q'])
       await checkout.git(['remote', 'add', 'origin', remote.url])
@@ -234,15 +325,21 @@ export class RepoCheckout {
     validateGitArgv(all)
     try {
       const { stdout } = await execFileAsync('git', all, {
-        cwd: this.dir, env: buildSafeGitEnv({ HOME: this.dir }), timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL',
-        maxBuffer: 32 * 1024 * 1024, windowsHide: true,
+        cwd: this.dir,
+        env: buildSafeGitEnv({ HOME: this.dir, ...this.authEnv }),
+        timeout: GIT_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+        maxBuffer: 32 * 1024 * 1024,
+        windowsHide: true,
       })
       return stdout
     } catch (error) {
       const failure = error as NodeJS.ErrnoException & { stderr?: string; killed?: boolean }
       if (failure.code === 'ENOENT') throw new GitMissingError('git is not installed on the MCP server, so it cannot read repositories.')
       if (failure.killed) throw new Error('Reading the repository took too long or returned too much data.')
-      throw new Error(`git ${args[0]} failed: ${sanitizeGitSecrets(failure.stderr?.trim() || 'unknown error').slice(0, 400)}`)
+      const rawErr = sanitizeGitSecrets(failure.stderr?.trim() || 'unknown error').slice(0, 400)
+      const safeErr = this.secretValues.length > 0 ? scrubSecretsFromText(rawErr, this.secretValues) : rawErr
+      throw new Error(`git ${args[0]} failed: ${safeErr}`)
     }
   }
 
@@ -374,22 +471,34 @@ export interface RepoRequest {
   repo: string
   ref?: string
   path?: string
+  secretName?: string | null
+  authScheme?: PrivateRepoAuthScheme
+  includeInstructions?: boolean
 }
 
 async function withCheckout<T>(
   request: RepoRequest,
   config: Config,
   run: (checkout: RepoCheckout, target: RepoTarget, url: string) => Promise<T>,
+  secrets?: Pick<SecretStore, 'get'>,
 ): Promise<T> {
   const target = parseRepoTarget(request.repo)
   if (request.ref) target.ref = request.ref
   if (request.path) target.path = cleanPath(request.path)
-  const remote = await resolveRemote(target.url, config)
-  const checkout = await RepoCheckout.open(remote, target.ref)
+  const auth = await resolveGitVaultAuth(request, target.url, secrets)
   try {
-    return await run(checkout, target, remote.url)
-  } finally {
-    await checkout.close()
+    const remote = await resolveRemote(target.url, config, auth)
+    const checkout = await RepoCheckout.open(remote, target.ref)
+    try {
+      return await run(checkout, target, remote.url)
+    } finally {
+      await checkout.close()
+    }
+  } catch (error) {
+    if (auth) {
+      throw new Error(scrubSecretsFromText(describeError(error), auth.secretValues))
+    }
+    throw error
   }
 }
 
@@ -499,6 +608,7 @@ export async function previewCheckoutSkills(
     skill?: string
     repoLabel: string
     skills: Pick<SkillStore, 'read'>
+    includeInstructions?: boolean
   },
 ): Promise<{ repo: string; commit: string } & RepoSkillPreviewReport> {
   const found = (await checkout.find(options.path))
@@ -519,7 +629,11 @@ export async function previewCheckoutSkills(
   return {
     repo: options.repoLabel,
     commit: checkout.commit,
-    ...evaluateRepoSkillCandidates({ candidates, installedSkills }),
+    ...evaluateRepoSkillCandidates({
+      candidates,
+      installedSkills,
+      includeInstructions: options.includeInstructions === true,
+    }),
   }
 }
 
@@ -527,18 +641,24 @@ export async function previewRepoSkills(
   request: RepoRequest,
   config: Config,
   skills: Pick<SkillStore, 'read'>,
+  secrets?: Pick<SecretStore, 'get'>,
 ): Promise<{ repo: string; commit: string } & RepoSkillPreviewReport> {
   const target = parseRepoTarget(request.repo)
   const urlCheck = await validateRepoUrlNoEmbeddedCredentials(target.url)
   if (!urlCheck.ok) {
     throw new Error(urlCheck.error)
   }
-  return withCheckout(request, config, (checkout, resolvedTarget, url) =>
-    previewCheckoutSkills(checkout, {
-      path: resolvedTarget.path,
-      skill: resolvedTarget.skill,
-      repoLabel: url,
-      skills,
-    }),
+  return withCheckout(
+    request,
+    config,
+    (checkout, resolvedTarget, url) =>
+      previewCheckoutSkills(checkout, {
+        path: resolvedTarget.path,
+        skill: resolvedTarget.skill,
+        repoLabel: url,
+        skills,
+        includeInstructions: request.includeInstructions === true,
+      }),
+    secrets,
   )
 }

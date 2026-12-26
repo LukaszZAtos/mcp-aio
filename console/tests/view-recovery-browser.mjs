@@ -210,30 +210,32 @@ try {
   const b = baseline.runB.id
   const delayed = Promise.withResolvers()
   const firstUrl = 'https://console.test/api/dojo/compare?' + new URLSearchParams({ runAId: b, runBId: b })
-  const started = page.waitForRequest(firstUrl)
-  const delivered = page.waitForResponse(firstUrl)
-  let selection = 0
+  const secondUrl = 'https://console.test/api/dojo/compare?' + new URLSearchParams({ runAId: b, runBId: a })
+  const selections = []
   await page.route('https://console.test/api/dojo/compare*', async route => {
     const query = new URL(route.request().url()).searchParams
     const input = Object.fromEntries(query.entries())
+    if (input.runAId) selections.push(route.request().url())
     const report = await service.compareRuns(snapshots, undefined, input)
-    if (input.runAId && ++selection === 1) {
-      await delayed.promise
-      await route.fulfill({ json: report })
-    } else await route.fulfill({ json: report })
+    if (route.request().url() === firstUrl) await delayed.promise
+    await route.fulfill({ json: report })
   })
   await page.getByRole('button', { name: 'Run comparison A/B' }).click()
   const slotA = page.locator('#dojo-compare-run-a')
   const slotB = page.locator('#dojo-compare-run-b')
-  await slotA.selectOption(b)
-  await started
-  assert.equal(selection, 1)
-  await slotB.selectOption(a)
-  await page.waitForFunction(id => document.querySelector('#dojo-compare-run-b')?.value === id, a)
-  delayed.resolve()
-  await (await delivered).finished()
+  let delivered
+  try {
+    await Promise.all([page.waitForRequest(firstUrl), slotA.selectOption(b)])
+    const [latest] = await Promise.all([page.waitForResponse(secondUrl), slotB.selectOption(a)])
+    assert.equal(await latest.finished(), null)
+    await page.waitForFunction(id => document.querySelector('#dojo-compare-run-b')?.value === id, a)
+    delivered = page.waitForResponse(firstUrl)
+  } finally {
+    delayed.resolve()
+  }
+  assert.equal(await (await delivered).finished(), null)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  assert.equal(selection, 2)
+  assert.deepEqual(selections, [firstUrl, secondUrl])
   assert.equal(await slotA.inputValue(), b)
   assert.equal(await slotB.inputValue(), a)
   assert.deepEqual(errors, [])

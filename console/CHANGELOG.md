@@ -5,6 +5,87 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Fix the R502 proof path and refresh the dependency scan report (26 December 2026)
+
+- `console/docs/proof/r502-tool-argument-limit.md` cited `lib/request-limits.ts` without its path, so `verify:docs` failed in the Documentation claims job and inside `npm test` on Node 20/22/24. The pointer now reads `console/agent-env-mcp-server/src/lib/request-limits.ts`.
+- `console/docs/proof-security/dependency-scan.md` was stale after R502 added a source file (474 → 475 files, 240630 → 240678 lines), so the Dependency and surface scan job failed its committed-report check. Regenerated with `npm run security:scan`; `surfacePin=match`, `surfaceManifest=match`, high=0. Proof: `console/docs/proof/r503-ci-green.md`.
+
+### Bound the size of tool call arguments (26 December 2026)
+
+- A December 2026 audit of 20,000 public MCP servers found 77% with at least one unbounded tool input. The HTTP `/mcp` door already capped a body at 1 MiB, but stdio, federated or bridged calls had no shared bound. New `console/agent-env-mcp-server/src/lib/tool-argument-limit.ts` measures the serialized arguments once in the tool handler wrapper (`console/agent-env-mcp-server/src/runtime.ts`) before the strict-key check, validation and any handler. Over the limit (`1 MiB` default, `AGENT_ENV_MAX_TOOL_ARG_BYTES` clamped to 4 KiB..16 MiB) the call returns `ARGUMENTS_TOO_LARGE` with the byte counts and a hint. Regression in `console/tests/capabilities.test.ts` (R502 block). Site hardening copy names the cap in all 6 languages; `src/build-id.ts` refreshed to `87cfc7cccbbbd4a0`. Proof: `console/docs/proof/r502-tool-argument-limit.md`.
+
+### Fix the R500 site copy and proof path blocking CI (26 December 2026)
+
+- The English security point added in R500 used a raw apostrophe inside a single-quoted string (`call's`), so `src/i18n/copy/lazy-en.ts` failed to parse and the Root site typecheck, the console typecheck and the Node 20/22/24 suites went red. The copy now uses the typographic apostrophe, matching the other languages; `src/build-id.ts` was refreshed to `7c46e9d3f5e647fc`.
+- `console/docs/proof/r500-confirmation-arguments.md` cited `irreversible/mrtr.ts` without its path, so `verify:docs` failed in the Documentation claims and Node jobs. The path is now `console/agent-env-mcp-server/src/irreversible/mrtr.ts`.
+
+### Show the call arguments in the confirmation form (25 December 2026)
+
+- The multi-round-trip confirmation for an irreversible tool (`irreversible/mrtr.ts`) asked only `Approve "<tool>"?` and said nothing about what the call would do. OWASP MCP Security Cheat Sheet section 4 asks the confirmation UI to display the full tool call parameters. The elicitation message now carries `describeMrtrArgs()`: the call's arguments, sorted, at most 8 keys and 80 characters per value, total 400 characters, values under credential-like keys masked as `[redacted]`, and the whole preview passed through the shared secret redactor. Regression in `console/tests/execution-security.test.ts` (R114 block) asserts the MRTR form names the tool and shows `key=r114/deny-note`. Site security copy names the confirmation parameters in all 6 languages; `src/build-id.ts` refreshed to `6b5d6b2bf63dc7c3`. Proof: `console/docs/proof/r500-confirmation-arguments.md`.
+
+### Pin the published title and icons, and pass them to the pin (25 December 2026)
+
+- The R498 digest still missed two published fields, and the repository pin never received the fields the digest already covered. `collectRepoSurface()` (`console/scripts/lib/surface-corpus.mts`) passed only `name`, `description` and `inputSchema` to `scanSurface`, so `surface-pin.json` was hashed without `title`, `outputSchema`, `annotations` or `icons`; `doctor` compares the pin against the live `tools/list` payload, so its surface pin check always reported a mismatch. The wire collector also dropped `title` and `icons`. Now the whole wire definition is passed and hashed, `ToolDescriptionEntry`/`SurfaceToolInput`/`DoctorListedTool` carry `icons`, and `console/surface-pin.json` was regenerated (`c167b114095b…`, 397 tools, 7 skills). Regression in `console/tests/poisoning-scanner.test.ts` covers a renamed title, a swapped icon URL and `scanSurface` hashing every field. Site security copy names title and icons in all 6 languages; `src/build-id.ts` refreshed to `4d328831970f68cd`. Proof: `console/docs/proof/r499-pin-title-icons.md`.
+
+### Pin the whole tool definition in the surface digest (25 December 2026)
+
+- `computeToolDescriptionsDigest()` (`console/agent-env-mcp-server/src/lib/surface-pin.ts`) hashed only tool names, titles and descriptions, so a changed `inputSchema`, `outputSchema` or a flipped `destructiveHint`/`readOnlyHint` annotation did not change the pin. The digest now covers the full tool definition (OWASP MCP Security Cheat Sheet section 2), `surface:pin` and `dependency-scan` read wire schemas, and `doctor` keeps the schema and annotation fields from `tools/list`. `console/surface-pin.json` was regenerated (`00ace3747d96…`, 397 tools, 7 skills). Regression in `console/tests/poisoning-scanner.test.ts` covers a flipped annotation and a changed input schema. Site security copy names full-definition pinning in all 6 languages; `src/build-id.ts` refreshed to `e2c0c4d82fd327a8`. Proof: `console/docs/proof/r498-surface-pin-full-definition.md`.
+
+### Refresh site build id after copy changes (25 December 2026)
+
+- `src/build-id.ts` still held the identity from before the R495/R496 security copy updates in all 6 languages, so `console/tests/site-structured-data.test.ts` failed on the Operator console job: the page meta tag reported the old id while `computeSiteBuildId()` hashed the new sources. Regenerated with `node scripts/build-id.mjs --write` (now `e0a2b2e1a0634f1f`); `node scripts/build-id.mjs --check` passes.
+
+### Refuse stale team memory proposals on review (25 December 2026)
+
+- `TeamMemoryGovernanceStore.reviewProposal` (`console/agent-env-mcp-server/src/lib/team-memory-policy.ts`) applied an approved proposal with `overwrite` without checking the note it was written against. If the note changed while the proposal waited (a direct maintainer write or another approved change), approving the stale proposal silently overwrote the newer content. Approval now compares the current note hash with the `beforeSha256` recorded at proposal time and returns 409 `proposal_base_changed`, leaving the proposal pending so the author can re-queue it against the current value. Regression in `console/tests/team-memory-policy.test.ts` (section 4b) covers the conflict, the preserved value and the pending state. Site security section now names role-scoped team memory and review conflicts in all 6 languages. Proof: `console/docs/proof/r496-team-memory-stale-proposal.md`.
+
+### Address loop guard entries by their redacted tokenRef (25 December 2026)
+
+- Operator routes and `TokenLoopGuardPanel` sent the redacted `tokenRef` from `GET /api/operator/loop-guard` (`tok_<8 hex>`) back as `:tokenId`, and `TokenLoopGuard` hashed that ref again. Toggling, resetting, configuring or evaluating an entry from the console therefore wrote to a second, invisible bucket and left the live per-token guard state untouched. `resolveTokenLoopRef()` (`console/agent-env-mcp-server/src/lib/token-loop-guard.ts`) now accepts either a raw token id (hashed as before) or an already-redacted ref (used as-is), and every guard method resolves through it. Regression in `console/tests/token-loop-guard.test.ts` covers `getStatus`, `resetToken` and `setPolicy` by ref against the raw-id bucket. Site security section now names the per-token loop guard in all 6 languages. Proof: `console/docs/proof/r495-loop-guard-token-ref.md`.
+
+### Fix false drift after installing signed skills with empty or multi-line descriptions (25 December 2026)
+
+- `computeSkillBundleDigest` and `verifyAndInstallSignedSkill` (`console/agent-env-mcp-server/src/lib/skill-provenance.ts`) now normalize `name`, `description` and `sourceUrl` with `normalizeInlineField` (whitespace collapsed, trimmed), matching how `SkillStore.save` persists them. Previously a freshly installed signed skill with `description: null` or a multi-line description was immediately reported as `drifted` by `checkInstalledDrift` because the saved fallback/collapsed description hashed differently from the signed digest input. Regression cases added to `console/tests/skill-provenance.test.ts`. Proof: `console/docs/proof/r494-signed-skill-description-drift.md`.
+
+### Add team memory access policies and change-review workflow (25 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/team-memory-policy.ts` (`all-in-one-plan.md` E3): namespace prefix rules (`public/`, `team/`, `security/`, `restricted/`, `*`), role-filtered visibility across `viewer`/`contributor`/`maintainer`/`admin`, queued change proposals (`team-memory-governance.json`), self-approval blocking, and reviewer-gated apply/reject lifecycle.
+- Mount `/api/memory/governance`, `/api/memory/governance/rules`, `/api/memory/governance/visible`, `/api/memory/governance/proposals`, and `/api/memory/governance/proposals/:id/review` before `/api/memory` in `console/server.ts`.
+- Register `team-memory-governance.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/team-memory-policy.test.ts`.
+
+### Add signed skill provenance manifests and digest pinning (25 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/skill-provenance.ts` (`all-in-one-plan.md` E2 & R29 T14): Ed25519 keypair/signing/verification via built-in `node:crypto`, CRLF-normalized bundle SHA-256 digests, trusted publisher keyring (`skill-provenance.json`, refuses private key uploads, supports revocation), digest pinning, and installed drift detection.
+- Mount `/api/skills/provenance`, `/api/skills/provenance/keys`, `/api/skills/provenance/keys/:keyId`, `/api/skills/provenance/verify`, and `/api/skills/provenance/install` (422 on unsigned/tampered, `dryRun` default `true`) before `/api/skills/:slug` in `console/server.ts`.
+- Register `skill-provenance.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/skill-provenance.test.ts`.
+
+### Preserve `${MCP_AIO_TOKEN}` in `/api/operator/host-setup` and enable 1-click Git skill install (25 December 2026)
+
+- Fix a live E2E bug where `sendRedactedJson` corrupted the literal `Bearer ${MCP_AIO_TOKEN}` placeholder in `GET /api/operator/host-setup` responses into `[REDACTED]}`; the route now runs a real-secret regex guard and returns the safe snippet verbatim via `res.status(200).json({ ok: true, setup })`.
+- Add opt-in `includeInstructions` support across `evaluateRepoSkillCandidates()`, `previewCheckoutSkills()`, `previewRepoSkills()`, and `POST /api/skills/repo-preview/fetch` (default `false` so existing preview payloads stay compact), and wire `SkillRepoImportPanel.tsx` to request and auto-fill candidate instructions for 1-click `dryRun`/install/update.
+- Extended `console/tests/host-setup-generator.test.ts` and `console/tests/skill-repo-preview.test.ts`.
+
+### Safely decode malformed Markdown heading anchors (24 December 2026)
+
+- `validateWorkspaceLinks` (`console/agent-env-mcp-server/src/lib/workspace-links.ts`) called bare `decodeURIComponent(anchorRaw)` on every Markdown link fragment. A link with the malformed fragment `#%E0%A4%A` made `GET /api/code/links` throw `URIError: URI malformed` instead of returning the broken-link report. Anchors now go through `safeDecodeAnchor`, which falls back to the raw fragment on invalid percent-encoding; malformed anchors are reported as `missing_anchor` like any other unmatched anchor. Regression in `console/tests/links-and-import-graph.test.ts` includes `#%E0%A4%A` and asserts a broken finding. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/workspace-links-malformed-anchor.md`.
+
+### Add Token Loop Guard & Host Zero-Config Setup Doctor panels to operator console (25 December 2026)
+
+- Add lazy-loaded `TokenLoopGuardPanel` (`console/src/components/TokenLoopGuardPanel.tsx`) mounted in `console/src/views/AccessSecretsView.tsx` for inspecting tracked/tripped tokens (`GET /api/operator/loop-guard`), configuring per-token loop thresholds (`PUT /api/operator/loop-guard/:tokenId`), toggling enforcement, and resetting cooldowns (`POST /api/operator/loop-guard/:tokenId/reset`).
+- Add lazy-loaded `HostSetupDoctorPanel` (`console/src/components/HostSetupDoctorPanel.tsx`) mounted in `console/src/views/AgentSetupAssistantView.tsx` generating zero-secret `${MCP_AIO_TOKEN}` snippets for all 20 hosts (`GET /api/operator/host-setup`) and validating pasted configs offline (`POST /api/operator/host-setup/verify`).
+- Added complete `wave17.loop.*` and `wave17.host.*` translations across all 6 console languages (`pl`, `en`, `de`, `es`, `fr`, `uk`).
+
+### Add Skill Repository Preview & Installer panel to operator console (25 December 2026)
+
+- Add lazy-loaded `SkillRepoImportPanel` (`console/src/components/SkillRepoImportPanel.tsx`) mounted in `console/src/views/SkillsEvalsView.tsx` covering installed Git skill source inventory (`GET /api/skills/installed-sources`), vault-only auth checks (`POST /api/skills/private-repo/check` — secret dropdown from `/api/access`, zero raw token inputs), live repo preview (`POST /api/skills/repo-preview/fetch`), expandable diff hunks, suspicious-instruction warning display, and approval-gated `dryRun` / install / update (`POST /api/skills/repo-apply`).
+- Added complete `wave17.repo.*` translations across all 6 console languages (`pl`, `en`, `de`, `es`, `fr`, `uk`) in `console/scripts/i18n-base.json` and `console/scripts/i18n-{de,es,fr,uk}/part-wave17.json`.
+
+### Wire vault-only private repository auth into live Git skill preview (25 December 2026)
+
+- Add `buildGitVaultAuthEnv()` in `console/agent-env-mcp-server/src/lib/private-repo-auth.ts` to inject origin-scoped `http.<origin>/.extraHeader` values exclusively via git `GIT_CONFIG_*` environment variables (never argv, `.git/config`, URLs, or logs), rejecting `http://`, embedded credentials, and control characters.
+- Thread optional `secretName`, `authScheme`, and `SecretStore` through `resolveRemote()`, `RepoCheckout`, `withCheckout()`, `previewRepoSkills()` (`console/agent-env-mcp-server/src/sources/repo.ts`), and `POST /api/skills/repo-preview/fetch` (`console/server.ts`), refusing cross-origin redirects on authenticated access and scrubbing raw/URL-encoded/Base64 vault secrets from thrown errors.
+- Extended `console/tests/private-repo-auth.test.ts` with `buildGitVaultAuthEnv()` security checks and a missing-vault-secret `previewRepoSkills()` test.
+
 ### Share one bridge policy store between console routes and live MCP calls (24 December 2026)
 
 - `console/server.ts` created a local `new BridgePolicyStore(stores.config.home)` for `/api/mcp-bridge/...` routes while `runtime.ts` created a second instance inside `buildMcpServerInstance`. Policies persisted on disk, but per-server call-budget windows and circuit-breaker state live in memory, so API calls and live MCP bridge calls counted budgets separately, API health/reset operated on a different circuit, and a circuit opened by one path was invisible to the other. `BridgePolicyStore` is now constructed once in `createUnifiedStores`, exposed as `UnifiedStores.bridgePolicyStore`, and both console routes and runtime use that shared instance. Regression in `console/tests/bridge-policy.test.ts` asserts the console source no longer constructs its own store and runtime constructs exactly one. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/bridge-policy-shared-store.md`.

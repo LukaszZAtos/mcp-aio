@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   FlaskConical,
+  GitBranch,
   GitCompare,
   History,
   Play,
@@ -19,10 +20,12 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, type FormEvent, useCallback, useEffect, useState } from 'react'
 
 import { AutomatedBenchmarkingSuitePanel } from '../components/AutomatedBenchmarkingSuitePanel'
 import { SkillBuilderModal } from '../components/SkillBuilderModal'
+
+const SkillRepoImportPanel = lazy(() => import('../components/SkillRepoImportPanel'))
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   EvalAssertionKind,
@@ -108,6 +111,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
   const [consolidating, setConsolidating] = useState(false)
   const [showSkillBuilderModal, setShowSkillBuilderModal] = useState(false)
   const [showBenchmarkSuitePanel, setShowBenchmarkSuitePanel] = useState(true)
+  const [showRepoImportPanel, setShowRepoImportPanel] = useState(false)
 
   const selectPruningCluster = useCallback((cluster: SkillPruningCandidateCluster | null) => {
     if (!cluster) {
@@ -480,6 +484,18 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           </button>
           <button
             type="button"
+            onClick={() => setShowRepoImportPanel((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              showRepoImportPanel
+                ? 'bg-raised text-ink border-line-strong'
+                : 'bg-surface text-ink border-line hover:bg-raised'
+            }`}
+          >
+            <GitBranch className="w-3.5 h-3.5" />
+            <span>{__t('wave17.repo.toggle')}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setShowNewSkill((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -488,6 +504,19 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           </button>
         </div>
       </div>
+
+      {showRepoImportPanel && (
+        <Suspense fallback={null}>
+          <SkillRepoImportPanel
+            refreshSignal={refreshSignal}
+            onInstalled={(slug, message) => {
+              void loadSkills()
+              setSelectedSlug(slug)
+              setFeedback(message)
+            }}
+          />
+        </Suspense>
+      )}
 
       {showBenchmarkSuitePanel && (
         <AutomatedBenchmarkingSuitePanel
