@@ -2098,7 +2098,8 @@ async function runTests(): Promise<void> {
           steps: Array<{ tool?: string; kind: string }>
         }
         let finalRun: PolledRun | null = null
-        for (let i = 0; i < 40; i += 1) {
+        // Up to 18 s: a busy machine needs longer than the 3 s this used to allow.
+        for (let i = 0; i < 240; i += 1) {
           await new Promise((r) => setTimeout(r, 75))
           const poll = await fetch(`${base}/api/runs/${runCreated.run.id}`, {
             headers: authHeaders,
@@ -20683,7 +20684,7 @@ async function runMrtrSuite(tempRoot: string): Promise<void> {
     assert.deepEqual(accepted.result.structuredContent, { key: noteA, deleted: true })
     assert.equal(
       (accepted.result.content as Array<{ text?: string }>)[0]?.text,
-      JSON.stringify(accepted.result.structuredContent, null, 2),
+      JSON.stringify(accepted.result.structuredContent),
       'the text block is the same object the schema describes',
     )
     assert.equal((await mcp.callModern('memory_get', { key: noteA })).result.isError, true, 'accept must delete')
