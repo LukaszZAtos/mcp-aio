@@ -211,6 +211,13 @@ export const DECLARED_STORES: readonly StoreContractDescriptor[] = [
     description: 'Multi-machine fleet heartbeats, file leases, and work-stealing task queue.',
   },
   {
+    id: 'model-benchmarks',
+    filename: 'model-benchmarks.json',
+    format: 'json',
+    schemaVersion: STORE_SCHEMA_VERSION,
+    description: 'Reproducible monthly model benchmark runs and Wilson-ranked cost/quality leaderboard.',
+  },
+  {
     id: 'host-cli-ops',
     filename: 'host-cli-ops.jsonl',
     format: 'jsonl',

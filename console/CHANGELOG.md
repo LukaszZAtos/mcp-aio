@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add reproducible model benchmark leaderboard and monthly cost/quality report (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/model-benchmark.ts` (`all-in-one-plan.md` E5): persisted benchmark run store (`model-benchmarks.json`), Wilson 95% lower-bound ranking with cost-per-passed-task tie-breaking, monthly/suite filtering, digest provenance, and Markdown export.
+- Mount `GET /api/benchmarks/models` (`?month=&suiteId=&minTasks=&format=markdown`) and `POST /api/benchmarks/models/runs` (`admin`) in `console/server.ts`.
+- Register `model-benchmarks.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/model-benchmark.test.ts`.
+
 ### Add multi-machine fleet coordinator with file leases and work stealing (26 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/fleet-coordinator.ts` (`all-in-one-plan.md` E1): machine heartbeats, offline timeout sweeping, parent/child-aware POSIX path-lease collision avoidance, capability filtering, priority claiming, and automatic work stealing (`fleet-coordinator.json`).
