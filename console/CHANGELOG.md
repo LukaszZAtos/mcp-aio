@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Open SSE streams are capped per caller and in total (26 December 2026)
+
+- `GET /api/events` in `console/server.ts` accepted every valid one-time ticket with no limit on concurrent streams. A caller with `traces:read` could keep minting tickets and open connections without bound, holding sockets, subscribers and heartbeat timers.
+- New `SseStreamLimiter` in `console/src/server/sse-tickets.ts`: at most 10 open streams per caller token and 200 in total. At a cap the request gets 429 `SSE_STREAM_LIMIT` with `reason`, `limit` and `Retry-After`; the ticket stays live and the client can retry after closing a stream. Closing a stream frees its slot and duplicate closes never underflow (R517).
+- Regression in `console/tests/transport-conformance.test.ts` (R517 block): per-caller limit, total limit, slot reuse after close, duplicate close. Message localized in all 6 languages; proof: `console/docs/proof/r517-sse-stream-cap.md`.
+
 ### Localized cap refusals keep the hardcoded text gate green (26 December 2026)
 
 - R514 and R515 added two English error strings in `console/server.ts` without catalog entries, so `npm run i18n:gate` failed on `main` (the “Operator console” job) and the client bundle and suite steps were skipped.

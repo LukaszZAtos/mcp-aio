@@ -9398,7 +9398,7 @@
     "key": "wave19.memgov.errorReview",
     "pl": "Nie udało się zapisać decyzji recenzenta.",
     "en": "Failed to submit review decision."
-  } ,
+  },
   {
     "key": "elevation-limit",
     "pl": "Zbyt wiele aktywnych podniesień uprawnień do zapisu na tym serwerze. Spróbuj ponownie później.",
@@ -9408,5 +9408,10 @@
     "key": "sse-ticket-limit",
     "pl": "Zbyt wiele aktywnych biletów SSE. Spróbuj ponownie później.",
     "en": "Too many live SSE tickets. Try again later."
+  },
+  {
+    "key": "sse-stream-limit",
+    "pl": "Zbyt wiele otwartych strumieni SSE. Zamknij jeden lub spróbuj ponownie później.",
+    "en": "Too many open SSE streams. Close one or try again later."
   }
 ]

@@ -351,6 +351,7 @@ export const plPartial: Partial<Record<keyof typeof pl, string>> = {
   'sesja-wspolpracy-zostala-zatrzymana-przez-kyntie': 'Sesja współpracy została zatrzymana przez operatora.',
   'sesja-wygasla-serwer-zostal-uruchomiony-sx6a28': 'Sesja wygasła: serwer został uruchomiony ponownie, sesja przekroczyła limit czasu lub została usunięta. Rozpocznij od nowa nowym żądaniem initialize.',
   'sesja-zostala-anulowana-podczas-oczekiwania-z6nfs4': 'Sesja została anulowana podczas oczekiwania na zatwierdzenie narzędzia.',
+  'sse-stream-limit': 'Zbyt wiele otwartych strumieni SSE. Zamknij jeden lub spróbuj ponownie później.',
   'sse-ticket-limit': 'Zbyt wiele aktywnych biletów SSE. Spróbuj ponownie później.',
   'tasks.expiredError': 'Zadanie wygasło.',
   'upstream-store-error': 'Operacja na magazynie serwerów zewnętrznych nie powiodła się.',

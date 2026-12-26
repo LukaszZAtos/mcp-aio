@@ -195,7 +195,7 @@ import {
   LegacyEventBuffer,
   type LegacyMcpLimits,
 } from './src/server/legacy-mcp.js'
-import { reserveSseTicket, SSE_TICKETS_PER_CALLER } from './src/server/sse-tickets.js'
+import { reserveSseTicket, SSE_TICKETS_PER_CALLER, SseStreamLimiter } from './src/server/sse-tickets.js'
 import { reserveScopeElevation } from './src/server/scope-elevations.js'
 import { ModernBusPool } from './src/server/modern-bus-pool.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
@@ -1326,6 +1326,7 @@ export async function createMcpAioApp(
   const authLockDir = join(stores.config.home, '.locks')
   const memorySessions = new Map<string, ActiveSessionGrant>()
   const sseTickets = new Map<string, SseStreamTicket>()
+  const sseStreamLimiter = new SseStreamLimiter()
   const authFailures = new Map<string, { failures: number; resetAt: number }>()
 
   // A guessed passcode is a guessed login: after N failures from one client the
@@ -2223,6 +2224,22 @@ export async function createMcpAioApp(
       })
       return
     }
+    const streamOwner = found.ownerKey ?? `tkt_${createHash('sha256').update(rawTicket, 'utf8').digest('hex').slice(0, 24)}`
+    const opened = sseStreamLimiter.tryOpen(streamOwner)
+    if (!opened.ok) {
+      res
+        .status(429)
+        .setHeader('Retry-After', '1')
+        .json({
+          error: localizeServerText('Too many open SSE streams. Close one or try again later.', resolveServerLang(req.query, req.header('accept-language'))),
+          code: 'SSE_STREAM_LIMIT',
+          reason: opened.reason,
+          limit: opened.limit,
+          retryable: true,
+          hint: 'Close an open stream before opening another one.',
+        })
+      return
+    }
     sseTickets.delete(rawTicket)
 
     res.writeHead(200, {
@@ -2241,6 +2258,7 @@ export async function createMcpAioApp(
     }, 20_000)
 
     req.on('close', () => {
+      sseStreamLimiter.close(streamOwner)
       activeSseClients = Math.max(0, activeSseClients - 1)
       clearInterval(heartbeat)
       unsubscribe()
