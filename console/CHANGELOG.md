@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Answer a foreign or other-profile session like an expired one (26 December 2026)
+
+- `POST /mcp` in `console/server.ts` answered `403` when a live `Mcp-Session-Id` belonged to another caller or was started with another profile. That confirmed the session id exists. Both cases now return HTTP `404` with JSON-RPC `-32001`, `error.data = { code: "SESSION_EXPIRED", retryable: true, recovery: "initialize" }`, the same body as an unknown or expired id, with no caller or profile detail (R505).
+- Regression in `console/tests/transport-conformance.test.ts` (section 5, R505): a second caller token and a different profile both get `404 SESSION_EXPIRED` and the body does not mention the caller or the profile. Site hardening copy names the behaviour in all 6 languages; `console/docs/transport-conformance.md` row 9 updated; proof: `console/docs/proof/r505-session-oracle.md`.
+
 ### Add Operator Console panels for Skill Provenance (E2) and Team Memory Governance (E3) (26 December 2026)
 
 - Add lazy-loaded `SkillProvenancePanel` (`console/src/components/SkillProvenancePanel.tsx`) mounted in `console/src/views/SkillsGateView.tsx` for managing trusted Ed25519 publisher keys (`GET /api/skills/provenance`, `POST /api/skills/provenance/keys`, `DELETE /api/skills/provenance/keys/:keyId`) and monitoring pinned skill digest drift.

@@ -183,6 +183,7 @@ export const lazyEs: LazyCopy = {
       'El pin de superficie cubre la definición completa de la herramienta: nombre, título, descripción, esquema de entrada, esquema de salida, anotaciones e iconos. Un esquema de parámetro cambiado, un título renombrado, una URL de icono intercambiada o una pista destructiva invertida cambia el resumen que comprueba un cliente.',
       'Una llamada a una herramienta lleva como máximo 1 MiB de argumentos. Lo más grande se rechaza con ARGUMENTS_TOO_LARGE antes de que se ejecute el gestor; el límite se puede subir con AGENT_ENV_MAX_TOOL_ARG_BYTES hasta 16 MiB.',
       'Un lote JSON-RPC enviado a /mcp contiene como máximo 100 mensajes. Un lote mayor se rechaza con 400 BATCH_TOO_LARGE antes de que se ejecute ningún mensaje; el límite se cambia con AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
+      'Un id de sesión de otro llamador, o iniciado con otro perfil, responde 404 SESSION_EXPIRED igual que un id desconocido. El cliente nunca sabe que la sesión existe.',
     ],
     approvals: {
       title: 'Denegaciones legibles y aprobación fuera de banda',

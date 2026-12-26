@@ -178,6 +178,7 @@ export const lazyDe: LazyCopy = {
       'Die Oberflächen-Pin umfasst die vollständige Tool-Definition: Name, Titel, Beschreibung, Eingabe-Schema, Ausgabe-Schema, Annotationen und Symbole. Ein geändertes Parameter-Schema, ein umbenannter Titel, eine getauschte Symbol-URL oder ein umgedrehter Destruktiv-Hinweis ändert den Digest, den ein Client prüft.',
       'Ein Werkzeugaufruf trägt höchstens 1 MiB Argumente. Größere werden mit ARGUMENTS_TOO_LARGE abgelehnt, bevor der Handler läuft; die Grenze lässt sich mit AGENT_ENV_MAX_TOOL_ARG_BYTES bis 16 MiB erhöhen.',
       'Ein JSON-RPC-Batch an /mcp enthält höchstens 100 Nachrichten. Ein größerer Batch wird mit 400 BATCH_TOO_LARGE abgelehnt, bevor eine Nachricht läuft; die Grenze ändert AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
+      'Eine Sitzungs-ID, die zu einem anderen Aufrufer gehört oder mit einem anderen Profil gestartet wurde, antwortet mit 404 SESSION_EXPIRED genau wie eine unbekannte ID. Ein Client erfährt nie, dass die Sitzung existiert.',
     ],
     approvals: {
       title: 'Lesbare Ablehnungen und Freigabe außerhalb des Bandes',

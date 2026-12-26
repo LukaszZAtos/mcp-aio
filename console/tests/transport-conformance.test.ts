@@ -928,6 +928,38 @@ async function main(): Promise<void> {
       assert.equal(legacyDeleteUnknown.status, 405, 'DELETE with a client-chosen unknown label stays 405')
       assert.equal(legacyDeleteUnknown.payload?.error?.code, -32000)
 
+      // R505: a session owned by another caller, or used with another profile,
+      // answers like an unknown id so the endpoint cannot probe session ids.
+      const otherMinted = await fetch(`${base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ label: 'transport-conformance-other', role: 'admin', scopes: ['mcp:call'] }),
+      })
+      const otherToken = ((await otherMinted.json()) as { token?: string }).token
+      assert.ok(otherToken, 'second caller token must be minted')
+      for (const probe of [
+        { label: 'foreign caller', token: otherToken!, path: '/mcp?profile=gateway' },
+        { label: 'other profile', token, path: '/mcp?profile=full' },
+      ]) {
+        const probeResponse: globalThis.Response = await fetch(`${base}${probe.path}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${probe.token}`,
+            ...sessionHeaders(sid!),
+          },
+          body: JSON.stringify(legacyList),
+        })
+        assert.equal(probeResponse.status, 404, `${probe.label}: refused like an unknown session`)
+        const refusedText = await probeResponse.text()
+        const refusedBody = JSON.parse(refusedText) as { error?: { code?: number; data?: Json } }
+        assert.equal(refusedBody.error?.code, -32001, `${probe.label}: JSON-RPC -32001`)
+        assert.equal(refusedBody.error?.data?.code, 'SESSION_EXPIRED', `${probe.label}: SESSION_EXPIRED`)
+        assert.equal(refusedBody.error?.data?.recovery, 'initialize', `${probe.label}: recovery initialize`)
+        assert.ok(!/forbidden|another caller|profile/i.test(refusedText), `${probe.label}: detail is not revealed`)
+      }
+
       const deleteOwn = await fetch(`${base}/mcp?profile=gateway`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}`, ...sessionHeaders(sid!) },

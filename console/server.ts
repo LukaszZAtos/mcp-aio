@@ -3345,20 +3345,24 @@ export async function createMcpAioApp(
       res.once('close', () => cleanupLegacyInFlight())
       let webRes: globalThis.Response
       if (presentedLegacySession) {
-        if (presentedLegacySession.ownerKey !== ownerKey) {
-          res.status(403).json({
-            jsonrpc: '2.0',
-            error: { code: -32000, message: 'Forbidden: Mcp-Session-Id belongs to another caller.' },
-            id: null,
-          })
-          return
-        }
-        if (presentedLegacySession.profileId !== enforcedProfile.profileId) {
-          res.status(403).json({
+        // R505: a session owned by another caller or bound to another profile
+        // answers exactly like an expired id, so the endpoint cannot be used
+        // to probe which session ids exist.
+        if (
+          presentedLegacySession.ownerKey !== ownerKey ||
+          presentedLegacySession.profileId !== enforcedProfile.profileId
+        ) {
+          res.status(404).json({
             jsonrpc: '2.0',
             error: {
-              code: -32000,
-              message: `Forbidden: this session was initialized with profile "${presentedLegacySession.profileId}".`,
+              code: -32001,
+              message:
+                'Session expired: the server restarted, the session timed out, or it was evicted. Start over with a new initialize request.',
+              data: {
+                code: 'SESSION_EXPIRED',
+                retryable: true,
+                recovery: 'initialize',
+              },
             },
             id: null,
           })

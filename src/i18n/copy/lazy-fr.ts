@@ -180,6 +180,7 @@ export const lazyFr: LazyCopy = {
       'L’empreinte de surface couvre la définition complète de l’outil : nom, titre, description, schéma d’entrée, schéma de sortie, annotations et icônes. Un schéma de paramètre modifié, un titre renommé, une URL d’icône remplacée ou un indicateur destructif inversé change le résumé vérifié par un client.',
       'Un appel d’outil porte au plus 1 MiB d’arguments. Au-delà, il est refusé avec ARGUMENTS_TOO_LARGE avant l’exécution du gestionnaire ; la limite se relève avec AGENT_ENV_MAX_TOOL_ARG_BYTES jusqu’à 16 MiB.',
       'Un lot JSON-RPC envoyé à /mcp contient au plus 100 messages. Un lot plus grand est refusé avec 400 BATCH_TOO_LARGE avant qu’un message ne s’exécute ; la limite se change avec AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
+      'Un identifiant de session d’un autre appelant, ou ouvert avec un autre profil, répond 404 SESSION_EXPIRED comme un identifiant inconnu. Le client n’apprend jamais que la session existe.',
     ],
     approvals: {
       title: 'Refus lisibles et approbation hors bande',
