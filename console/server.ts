@@ -10648,13 +10648,13 @@ export async function createMcpAioApp(
           status: 'error',
           durationMs,
           args: JSON.stringify(decision.sanitizedArgs).slice(0, 500),
-          error: (guard.reason ?? 'output_guardrail_blocked').slice(0, 400),
+          error: guard.reason.slice(0, 400),
         })
         await stores.traces.waitForPending()
         sendRedactedJson(res, 422, {
           ok: false,
           code: 'output_guardrail_blocked',
-          error: guard.reason ?? 'Bridge output blocked by runtime output guardrail.',
+          error: guard.reason,
           findings: guard.findings,
           highCount: guard.highCount,
           mediumCount: guard.mediumCount,

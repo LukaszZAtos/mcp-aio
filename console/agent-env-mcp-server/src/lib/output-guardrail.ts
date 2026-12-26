@@ -46,9 +46,7 @@ export interface OutputGuardrailFinding {
   count: number
 }
 
-export interface OutputGuardrailInspectionResult {
-  action: 'clean' | 'observed' | 'sanitized' | 'blocked'
-  blocked: boolean
+export type OutputGuardrailInspectionResult = {
   modified: boolean
   text: string
   findings: OutputGuardrailFinding[]
@@ -56,8 +54,10 @@ export interface OutputGuardrailInspectionResult {
   mediumCount: number
   dlpRedactions: number
   truncatedForScan: boolean
-  reason: string | null
-}
+} & (
+  | { action: 'blocked'; blocked: true; reason: string }
+  | { action: 'clean' | 'observed' | 'sanitized'; blocked: false; reason: null }
+)
 
 export interface OutputGuardrailEvent {
   ts: string

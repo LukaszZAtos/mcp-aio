@@ -78,6 +78,7 @@ try {
   })
   assert.equal(blocked.action, 'blocked')
   assert.equal(blocked.blocked, true)
+  assert.ok(blocked.reason.length > 0, 'a blocked bridge response must have a reason')
   assert.equal(blocked.modified, true)
   assert.ok(blocked.text.includes('BLOCKED BY OUTPUT GUARDRAIL'))
 
