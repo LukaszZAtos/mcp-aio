@@ -115,6 +115,7 @@ import {
   buildTaskRegression,
   buildTaskTrend,
   buildTaskVerification,
+  sortTasksByRegression,
   type TaskTrend,
 } from './agent-env-mcp-server/src/lib/task-trend.js'
 import {
@@ -7314,6 +7315,7 @@ export async function createMcpAioApp(
     events: Awaited<ReturnType<typeof stores.traces.read>>,
     reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
     nowMs: number,
+    trendCache?: Map<string, TaskTrend | null>,
   ): Promise<ObservabilityTask[]> {
     const observed = tasks.filter(
       (task) => (task.status === 'resolved' || task.status === 'verified') && task.evidence && task.resolvedAt,
@@ -7321,7 +7323,12 @@ export async function createMcpAioApp(
     if (observed.length === 0) return [...tasks]
     let changed = false
     for (const task of observed) {
-      const trend = buildTaskTrend(task, events, reports, { nowMs })
+      let trend: TaskTrend | null
+      if (trendCache?.has(task.id)) trend = trendCache.get(task.id) ?? null
+      else {
+        trend = buildTaskTrend(task, events, reports, { nowMs })
+        trendCache?.set(task.id, trend)
+      }
       const regression = buildTaskRegression(task, trend, nowMs)
       if (regression) {
         const result = await stores.observabilityTasks.reopenResolved(task.id, regression, nowMs)
@@ -7351,9 +7358,9 @@ export async function createMcpAioApp(
     if (!needsTrend) return { tasks, trendByTask }
     const events = supplied?.events ?? (await stores.traces.read({ limit: 5000, access }))
     const reports = supplied?.reports ?? (await stores.observabilityFeedback.list(access))
-    tasks = await evaluateTaskRegressions(access, tasks, events, reports, nowMs)
+    tasks = await evaluateTaskRegressions(access, tasks, events, reports, nowMs, trendByTask)
     for (const task of tasks) {
-      if (!task.evidence || !task.resolvedAt) continue
+      if (!task.evidence || !task.resolvedAt || trendByTask.has(task.id)) continue
       trendByTask.set(task.id, buildTaskTrend(task, events, reports, { nowMs }))
     }
     return { tasks, trendByTask }
@@ -7470,6 +7477,9 @@ export async function createMcpAioApp(
         originalCount: regression.originalCount,
         patternErrors: regression.patternErrors,
         patternRecurrence: regression.patternRecurrence,
+        p95Ms: regression.p95Ms,
+        baselineP95Ms: regression.baselineP95Ms,
+        p95Regression: regression.p95Regression,
         measurementId: regression.measurementId,
         link: regression.link,
         verifiedBefore: (regression.fromStatus ?? task.regressedFrom) === 'verified',
@@ -7901,14 +7911,17 @@ export async function createMcpAioApp(
       const parsedOffset = Number.parseInt(String(req.query.offset ?? '0'), 10)
       const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25
       const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0
-      const paged = filtered.slice(offset, offset + limit)
-      const nextOffset = offset + paged.length < filtered.length ? offset + paged.length : null
+      const regressionOrder = regressedFilter === true || statusFilter === 'open'
+      const ordered = regressionOrder ? sortTasksByRegression(filtered) : filtered
+      const paged = ordered.slice(offset, offset + limit)
+      const nextOffset = offset + paged.length < ordered.length ? offset + paged.length : null
       const byStatus = Object.fromEntries(['open', 'accepted', 'resolved', 'verified', 'dismissed'].map((status) => [status, 0])) as Record<string, number>
       for (const task of allTasks) byStatus[task.status] = (byStatus[task.status] ?? 0) + 1
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: new Date(nowMs).toISOString(),
         filters: { status: statusFilter, regressed: regressedFilter, verified: verifiedFilter },
+        sort: regressionOrder ? 'worst_regression' : 'newest',
         paging: {
           limit,
           offset,

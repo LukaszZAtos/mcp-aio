@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### R525 composite regression filters, P95 reopen and observability review (26 December 2026)
+
+- R525 `GET /api/observability/tasks` combines `status`, `regressed=1`/`0` and `verified=1`/`0` with AND. With `regressed=1` or `status=open` the filtered list is sorted before paging (`sort: "worst_regression"`): open `WORSE` regressions by highest error count, then higher error rate, oldest regression and id; other open tasks oldest first; then non-open tasks newest first. `limit`/`offset` paging fields use that stable order.
+- R525 reopen for `resolved` and `verified` tasks also triggers on P95 latency growth using the existing R519 thresholds (`recentP95 >= 2.5x baselineP95`, >=5 samples each side, recent P95 >= 500 ms, baseline P95 > 0) and on return of the original error pattern. Trend adds `p95Regression` per window, `p95RegressionDetected` and `p95RegressionWindow`; regression and history numbers add `p95Ms`, `baselineP95Ms` and `p95Regression`; `regressionSummary` rows and the `open_regressions` reason/numbers expose P95 when it is the trigger.
+- Review fixes in the R519–R525 observability module: exact error-rate comparison by count cross-multiplication (rounded 3-decimal rates no longer hide small changes on large samples); post-evidence trend ignores samples dated after `nowMs`; stored task timestamps normalised to UTC and task, `lastCallAt` and feedback-report sorts use epoch time; feedback pattern window excludes the exact start boundary; CSV fallback `[task_summary]` includes `verified`; shared trend cache in `listTasksWithTrends`. Regression tests added in `console/tests/trace-anomaly.test.ts` and `console/tests/console-views.test.ts` for composite filters/paging/order, P95 and pattern reopen of verified tasks, one-sample P95, future-dated samples, time-zone sorting, parallel task writes and CSV fallback.
+- R525 research in `console/docs/research/round525-best-in-class.md`: gap table against MCP gateways, agent observability and MCP governance, ranking, defensible advantages, R526 plan and sources. Proof: `console/docs/proof/r525-regressions-and-review.md`.
+
 ### Add live Lethal Trifecta and gateway security posture self-audit (26 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/security-posture.ts` scoring the hub across six dimensions (`lethal_trifecta`, `output_guardrail`, `loop_guard`, `skill_provenance`, `memory_governance`, `trace_anomalies`) with 0-100 score, A-F grade, and `low`/`medium`/`high` Lethal Trifecta risk classification (pure ASCII English, zero external dependencies).

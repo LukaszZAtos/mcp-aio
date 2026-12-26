@@ -52,6 +52,9 @@ export interface TaskRegression {
   originalCount: number | null
   patternErrors: number | null
   patternRecurrence: boolean
+  p95Ms: number | null
+  baselineP95Ms: number | null
+  p95Regression: boolean
   detail: string
 }
 
@@ -150,13 +153,27 @@ function validStatus(value: unknown): value is ObservabilityTaskStatus {
   return typeof value === 'string' && (TASK_STATUSES as readonly string[]).includes(value)
 }
 
+/** Normalize every stored timestamp to UTC ISO; reject unparseable values. */
+function isoOrNull(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null
+}
+
+function createdMs(task: ObservabilityTask): number {
+  const ms = Date.parse(task.createdAt)
+  return Number.isFinite(ms) ? ms : 0
+}
+
+function compareCreatedDesc(a: ObservabilityTask, b: ObservabilityTask): number {
+  return createdMs(b) - createdMs(a) || b.id.localeCompare(a.id)
+}
+
 function sanitizeEvidence(raw: unknown): ObservabilityTaskEvidence | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const row = raw as Record<string, unknown>
   const evidence: ObservabilityTaskEvidence = {
-    recordedAt: typeof row.recordedAt === 'string' && Number.isFinite(Date.parse(row.recordedAt))
-      ? row.recordedAt
-      : new Date().toISOString(),
+    recordedAt: isoOrNull(row.recordedAt) ?? new Date().toISOString(),
   }
   if (typeof row.commit === 'string' && row.commit.trim()) evidence.commit = row.commit.trim().slice(0, 200)
   if (typeof row.sha === 'string' && row.sha.trim()) evidence.sha = row.sha.trim().slice(0, 200)
@@ -179,7 +196,7 @@ function sanitizeHistory(raw: unknown): TaskHistoryEntry[] {
   for (const item of raw) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue
     const row = item as Record<string, unknown>
-    const at = typeof row.at === 'string' && Number.isFinite(Date.parse(row.at)) ? row.at : null
+    const at = isoOrNull(row.at)
     if (!at) continue
     entries.push({
       at,
@@ -200,7 +217,7 @@ function sanitizeHistory(raw: unknown): TaskHistoryEntry[] {
 function sanitizeRegression(raw: unknown): TaskRegression | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const row = raw as Record<string, unknown>
-  const at = typeof row.at === 'string' && Number.isFinite(Date.parse(row.at)) ? row.at : null
+  const at = isoOrNull(row.at)
   const measurementId = typeof row.measurementId === 'string' ? row.measurementId : null
   if (!at || !measurementId) return null
   return {
@@ -217,6 +234,9 @@ function sanitizeRegression(raw: unknown): TaskRegression | null {
     originalCount: typeof row.originalCount === 'number' && Number.isFinite(row.originalCount) ? row.originalCount : null,
     patternErrors: typeof row.patternErrors === 'number' && Number.isFinite(row.patternErrors) ? row.patternErrors : null,
     patternRecurrence: row.patternRecurrence === true,
+    p95Ms: typeof row.p95Ms === 'number' && Number.isFinite(row.p95Ms) ? row.p95Ms : null,
+    baselineP95Ms: typeof row.baselineP95Ms === 'number' && Number.isFinite(row.baselineP95Ms) ? row.baselineP95Ms : null,
+    p95Regression: row.p95Regression === true,
     detail: typeof row.detail === 'string' ? row.detail : '',
   }
 }
@@ -224,7 +244,7 @@ function sanitizeRegression(raw: unknown): TaskRegression | null {
 function sanitizeVerification(raw: unknown): TaskVerification | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const row = raw as Record<string, unknown>
-  const at = typeof row.at === 'string' && Number.isFinite(Date.parse(row.at)) ? row.at : null
+  const at = isoOrNull(row.at)
   const measurementId = typeof row.measurementId === 'string' ? row.measurementId : null
   if (!at || !measurementId) return null
   return {
@@ -252,7 +272,7 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
   const id = typeof row.id === 'string' && row.id ? row.id : null
   const recommendationId = typeof row.recommendationId === 'string' && row.recommendationId ? row.recommendationId : null
   const status = validStatus(row.status) ? row.status : null
-  const createdAt = typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt)) ? row.createdAt : null
+  const createdAt = isoOrNull(row.createdAt)
   if (!id || !recommendationId || !status || !createdAt) return null
   const numbers: Record<string, number | string | null> = {}
   if (row.numbers && typeof row.numbers === 'object' && !Array.isArray(row.numbers)) {
@@ -288,10 +308,10 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
     action: typeof row.action === 'string' ? row.action : '',
     status,
     createdAt,
-    updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : createdAt,
-    acceptedAt: typeof row.acceptedAt === 'string' ? row.acceptedAt : null,
-    resolvedAt: typeof row.resolvedAt === 'string' ? row.resolvedAt : null,
-    dismissedAt: typeof row.dismissedAt === 'string' ? row.dismissedAt : null,
+    updatedAt: isoOrNull(row.updatedAt) ?? createdAt,
+    acceptedAt: isoOrNull(row.acceptedAt),
+    resolvedAt: isoOrNull(row.resolvedAt),
+    dismissedAt: isoOrNull(row.dismissedAt),
     evidence: sanitizeEvidence(row.evidence),
     windowMinutes: typeof row.windowMinutes === 'number' && Number.isFinite(row.windowMinutes) ? Math.max(1, Math.min(1440, Math.round(row.windowMinutes))) : 60,
     afterMinutes: typeof row.afterMinutes === 'number' && Number.isFinite(row.afterMinutes) ? Math.max(1, Math.min(1440, Math.round(row.afterMinutes))) : 60,
@@ -299,9 +319,9 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
     regressions,
     regressed,
     regressionCount,
-    regressedAt: typeof row.regressedAt === 'string' ? row.regressedAt : lastRegression?.at ?? null,
+    regressedAt: isoOrNull(row.regressedAt) ?? lastRegression?.at ?? null,
     regressedReason: regressed ? 'REGRESSED' : null,
-    reopenedAt: typeof row.reopenedAt === 'string' ? row.reopenedAt : lastRegression?.at ?? null,
+    reopenedAt: isoOrNull(row.reopenedAt) ?? lastRegression?.at ?? null,
     reopenReason: regressed ? 'REGRESSED' : null,
     reopenMeasurementId: typeof row.reopenMeasurementId === 'string' ? row.reopenMeasurementId : lastRegression?.measurementId ?? null,
     regressedFrom: row.regressedFrom === 'verified' || row.regressedFrom === 'resolved'
@@ -309,7 +329,7 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
       : lastRegression?.fromStatus ?? null,
     lastRegression,
     verified,
-    verifiedAt: typeof row.verifiedAt === 'string' ? row.verifiedAt : lastVerification?.at ?? null,
+    verifiedAt: isoOrNull(row.verifiedAt) ?? lastVerification?.at ?? null,
     verifyMeasurementId: typeof row.verifyMeasurementId === 'string' ? row.verifyMeasurementId : lastVerification?.measurementId ?? null,
     lastVerification,
   }
@@ -411,7 +431,7 @@ export class ObservabilityTaskStore {
     const state = await this.load()
     return state.tasks
       .filter((task) => canAccessOwner(task.ownerTokenId, access))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+      .sort(compareCreatedDesc)
   }
 
   private accessibleForRecommendation(
@@ -421,7 +441,7 @@ export class ObservabilityTaskStore {
   ): ObservabilityTask | null {
     const matching = tasks
       .filter((task) => task.recommendationId === recommendationId && canAccessOwner(task.ownerTokenId, access))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+      .sort(compareCreatedDesc)
     return matching[0] ?? null
   }
 
@@ -732,6 +752,9 @@ export class ObservabilityTaskStore {
         originalCount: regressionInput.originalCount,
         patternErrors: regressionInput.patternErrors,
         patternRecurrence: regressionInput.patternRecurrence,
+        p95Ms: regressionInput.p95Ms,
+        baselineP95Ms: regressionInput.baselineP95Ms,
+        p95Regression: regressionInput.p95Regression,
         detail: regressionInput.detail,
       }
       task.status = 'open'
@@ -762,6 +785,9 @@ export class ObservabilityTaskStore {
           originalCount: regression.originalCount,
           patternErrors: regression.patternErrors,
           patternRecurrence: regression.patternRecurrence,
+          p95Ms: regression.p95Ms,
+          baselineP95Ms: regression.baselineP95Ms,
+          p95Regression: regression.p95Regression,
         },
         link: regression.link,
       })

@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { EFFECT_STATUSES, measureEffect } from '../agent-env-mcp-server/src/lib/observability-effect.js'
-import { buildTaskRegression, buildTaskTrend, buildTaskVerification } from '../agent-env-mcp-server/src/lib/task-trend.js'
+import {
+  buildTaskRegression,
+  buildTaskTrend,
+  buildTaskVerification,
+  sortTasksByRegression,
+} from '../agent-env-mcp-server/src/lib/task-trend.js'
 import {
   ObservabilityTaskStore,
   validateTaskEvidence,
@@ -1010,4 +1015,182 @@ assert.ok(r524Csv.includes('[regression_summary]'))
 assert.ok(r524Csv.includes('[verified]'))
 assert.ok(r524Csv.includes('r524_good'))
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary)')
+// R525: composite task ordering, P95 and pattern recurrence reopen for verified tasks, and R519-R525 edge fixes.
+// Exact error-rate comparison: 1/10000 vs 2/10000 both display 0.000, but the error count doubled.
+const r525Before = Array.from({ length: 10_000 }, (_, i) => ({ tsMs: i, error: i === 0 }))
+const r525After = Array.from({ length: 10_000 }, (_, i) => ({ tsMs: 60_000 + i, error: i < 2 }))
+const r525LargeEffect = measureEffect([...r525Before, ...r525After], {
+  baselineAt: 50_000,
+  windowMinutes: 60,
+  afterMinutes: 60,
+})
+assert.equal(r525LargeEffect.before.errorRate, 0)
+assert.equal(r525LargeEffect.after.errorRate, 0)
+assert.equal(r525LargeEffect.status, 'WORSE', 'exact counts detect a doubled error rate hidden by 3-decimal rounding')
+
+// P95 latency growth in the 4x window reopens a verified task even when error rates do not change.
+const r525P95BaselineEvents: TraceEvent[] = Array.from({ length: 5 }, (_, i) =>
+  makeEvent({ offsetMs: effectNow - (r523Evidence - (5 - i) * effectMinute), tool: 'r525_p95', status: 'ok', durationMs: 100 }),
+)
+const r525P95AfterEvents: TraceEvent[] = Array.from({ length: 5 }, (_, i) =>
+  makeEvent({ offsetMs: effectNow - (r523Evidence + (40 + i) * effectMinute), tool: 'r525_p95', status: 'ok', durationMs: 800 }),
+)
+const r525P95Task = r523Task({ subject: 'r525_p95', recommendationId: 'high_error_rate:r525_p95', status: 'verified', verified: true })
+const r525P95Trend = buildTaskTrend(r525P95Task, [...r525P95BaselineEvents, ...r525P95AfterEvents], [], { nowMs: r523Now })!
+const r525P95Window = r525P95Trend.windows.find((window) => window.label === '4x')!
+assert.equal(r525P95Window.status, 'UNCHANGED')
+assert.equal(r525P95Window.p95Regression, true)
+assert.equal(r525P95Trend.p95RegressionDetected, true)
+assert.equal(r525P95Trend.regressionDetected, true)
+const r525P95Regression = buildTaskRegression(r525P95Task, r525P95Trend, r523Now)
+assert.ok(r525P95Regression)
+assert.equal(r525P95Regression.p95Regression, true)
+assert.equal(r525P95Regression.p95Ms, 800)
+assert.equal(r525P95Regression.baselineP95Ms, 100)
+assert.equal(r525P95Regression.windowLabel, '4x')
+assert.ok(r525P95Regression.detail.includes('P95 latency rose from 100 ms to 800 ms'))
+
+// One post-evidence latency sample is not enough to declare a P95 regression.
+const r525OnePointTrend = buildTaskTrend(
+  r525P95Task,
+  [...r525P95BaselineEvents, makeEvent({ offsetMs: effectNow - (r523Evidence + 41 * effectMinute), tool: 'r525_p95', status: 'ok', durationMs: 900 })],
+  [],
+  { nowMs: r523Now },
+)!
+assert.equal(r525OnePointTrend.windows.find((window) => window.label === '4x')!.p95Regression, false)
+assert.equal(r525OnePointTrend.p95RegressionDetected, false)
+
+// A sample dated after nowMs is ignored even if its timestamp falls inside a trend window.
+const r525EarlyNow = r523Evidence + 20 * effectMinute
+const r525FutureEvent = makeEvent({ offsetMs: effectNow - (r523Evidence + 40 * effectMinute), tool: 'r525_p95', status: 'ok', durationMs: 800 })
+const r525NoFutureTrend = buildTaskTrend(r525P95Task, [...r525P95BaselineEvents, r525FutureEvent], [], { nowMs: r525EarlyNow })!
+assert.equal(r525NoFutureTrend.windows.find((window) => window.label === '4x')!.calls, 0)
+assert.equal(r525NoFutureTrend.p95RegressionDetected, false)
+
+// Pattern recurrence reopens a verified task too.
+const r525PatternVerifiedRegression = buildTaskRegression({ ...r523PatternTask, status: 'verified' }, r523PatternTrend, r523Now)
+assert.ok(r525PatternVerifiedRegression)
+assert.equal(r525PatternVerifiedRegression.patternRecurrence, true)
+
+const r525Reg = (errors: number, calls: number, windowStatus: string, atMs: number) => ({
+  ...r523WorseRegression!,
+  actor: 'system:effect-watch' as const,
+  reason: 'REGRESSED' as const,
+  fromStatus: 'resolved' as const,
+  errors,
+  calls,
+  windowStatus,
+  at: new Date(atMs).toISOString(),
+})
+const r525SortTasks = [
+  r523Task({ id: 'otk_a', status: 'open', regressed: true, lastRegression: r525Reg(2, 5, 'WORSE', r523Evidence + 70 * effectMinute) }),
+  r523Task({ id: 'otk_b', status: 'open', regressed: true, lastRegression: r525Reg(5, 5, 'WORSE', r523Evidence + 40 * effectMinute) }),
+  r523Task({ id: 'otk_c', status: 'open', regressed: true, createdAt: new Date(r523Evidence - 30 * effectMinute).toISOString(), lastRegression: r525Reg(9, 10, 'UNCHANGED', r523Evidence + 70 * effectMinute) }),
+  r523Task({ id: 'otk_d', status: 'open', createdAt: new Date(r523Evidence - 55 * effectMinute).toISOString() }),
+  r523Task({ id: 'otk_e', status: 'accepted', createdAt: new Date(r523Evidence - 90 * effectMinute).toISOString() }),
+]
+assert.deepEqual(
+  sortTasksByRegression(r525SortTasks).map((task) => task.id),
+  ['otk_b', 'otk_a', 'otk_d', 'otk_c', 'otk_e'],
+  'WORSE with most errors first, then oldest open tasks, then non-open tasks',
+)
+
+// Time-zone offsets in stored timestamps are normalized to UTC and sorted by epoch, not by text.
+const r525TzDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r525-tz-'))
+try {
+  const r525TzPath = join(r525TzDir, 'observability-tasks.json')
+  await writeFile(r525TzPath, JSON.stringify({
+    version: 1,
+    tasks: [
+      { id: 'otk_tz_old', recommendationId: 'r1', status: 'accepted', createdAt: '2026-01-01T10:00:00+02:00' },
+      { id: 'otk_tz_new', recommendationId: 'r2', status: 'accepted', createdAt: '2026-01-01T09:00:00Z' },
+    ],
+  }))
+  const r525TzStore = new ObservabilityTaskStore(r525TzPath)
+  const r525TzList = await r525TzStore.list({ operator: true })
+  assert.deepEqual(r525TzList.map((task) => task.id), ['otk_tz_new', 'otk_tz_old'], 'UTC 09:00 is newer than UTC 08:00')
+  assert.equal(r525TzList[1]!.createdAt, '2026-01-01T08:00:00.000Z')
+} finally {
+  await rm(r525TzDir, { recursive: true, force: true })
+}
+
+// Parallel writes on one task are serialized by the store lock: one verified and one reopen win.
+const r525ParallelDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r525-parallel-'))
+try {
+  const r525ParallelStore = new ObservabilityTaskStore(join(r525ParallelDir, 'observability-tasks.json'))
+  const r525Accepted = await r525ParallelStore.accept({
+    recommendationId: 'high_error_rate:r525_parallel',
+    kind: 'high_error_rate',
+    severity: 'high',
+    subjectType: 'tool',
+    subject: 'r525_parallel',
+    group: 'other',
+    reason: 'parallel test',
+    numbers: { errors: 4, calls: 6 },
+    action: 'Fix it',
+  }, null, r523Evidence - 10 * effectMinute)
+  const r525Resolved = await r525ParallelStore.resolve(
+    'high_error_rate:r525_parallel',
+    { operator: true },
+    { description: 'parallel test', recordedAt: new Date(r523Evidence).toISOString() },
+    r523Evidence,
+  )
+  assert.equal(r525Resolved.ok, true)
+  assert.ok(r524Verification)
+  const r525VerifiedResults = await Promise.all([
+    r525ParallelStore.verifyResolved(r525Accepted.id, r524Verification!, r523Now),
+    r525ParallelStore.verifyResolved(r525Accepted.id, r524Verification!, r523Now),
+  ])
+  assert.equal(r525VerifiedResults.filter((result) => result.ok).length, 1)
+  assert.ok(r525P95Regression)
+  const r525ReopenResults = await Promise.all([
+    r525ParallelStore.reopenResolved(r525Accepted.id, r525P95Regression!, r523Now + 1000),
+    r525ParallelStore.reopenResolved(r525Accepted.id, r525P95Regression!, r523Now + 1000),
+  ])
+  assert.equal(r525ReopenResults.filter((result) => result.ok).length, 1)
+  const r525ParallelList = await r525ParallelStore.list({ operator: true })
+  assert.equal(r525ParallelList.length, 1)
+  assert.equal(r525ParallelList[0]!.status, 'open')
+  assert.equal(r525ParallelList[0]!.regressionCount, 1)
+  assert.equal(r525ParallelList[0]!.verified, false)
+  assert.equal(r525ParallelList[0]!.regressedFrom, 'verified')
+  const r525ParallelHistory = r525ParallelList[0]!.history
+  assert.equal(r525ParallelHistory.filter((entry) => entry.action === 'verified').length, 1)
+  const r525ParallelLast = r525ParallelHistory[r525ParallelHistory.length - 1]!
+  assert.equal(r525ParallelLast.action, 'regressed')
+  assert.equal(r525ParallelLast.numbers?.p95Regression, true)
+  assert.equal(r525ParallelLast.numbers?.p95Ms, 800)
+  assert.equal(r525ParallelLast.numbers?.baselineP95Ms, 100)
+  const r525RawPersisted = await readFile(r525ParallelList[0] ? join(r525ParallelDir, 'observability-tasks.json') : '', 'utf8')
+  assert.ok(r525RawPersisted.includes('"status":"open"'))
+  const r525AcceptResults = await Promise.all([
+    r525ParallelStore.accept({ recommendationId: 'high_error_rate:r525_same', kind: 'high_error_rate', severity: 'high', subjectType: 'tool', subject: 'r525_same', group: 'other', reason: 'same', numbers: {}, action: 'x' }, null, r523Now),
+    r525ParallelStore.accept({ recommendationId: 'high_error_rate:r525_same', kind: 'high_error_rate', severity: 'high', subjectType: 'tool', subject: 'r525_same', group: 'other', reason: 'same', numbers: {}, action: 'x' }, null, r523Now),
+  ])
+  assert.equal(r525AcceptResults[0]!.id, r525AcceptResults[1]!.id, 'parallel accept of one recommendation creates one task')
+} finally {
+  await rm(r525ParallelDir, { recursive: true, force: true })
+}
+
+// R519 read model sorts lastCallAt by epoch, not by text across time-zone offsets.
+const r525TzTools = buildToolObservability(
+  [
+    makeEvent({ offsetMs: 0, ts: '2026-12-26T13:30:00+02:00', tool: 'r525_tz_a' }),
+    makeEvent({ offsetMs: 0, ts: '2026-12-26T11:45:00Z', tool: 'r525_tz_b' }),
+  ],
+  { nowMs, windowMinutes: 60, name: 'r525_tz', sort: 'lastCallAt', order: 'desc' },
+)
+assert.deepEqual(r525TzTools.tools.map((row) => row.tool), ['r525_tz_b', 'r525_tz_a'])
+
+// CSV fallback task summary includes verified when only tasks are supplied.
+const r525Csv = buildToolObservabilityCsv(csvReport, {
+  tasks: [{
+    id: 'otk_v', recommendationId: 'r', kind: 'high_error_rate', subject: 'r525_tool', status: 'verified',
+    createdAt: new Date(nowMs).toISOString(), updatedAt: new Date(nowMs).toISOString(), ageMinutes: 0,
+    evidenceCommit: '', evidenceSha: '', evidenceDescription: '', verified: true,
+  }],
+})
+assert.ok(r525Csv.includes('[task_summary]'))
+assert.ok(r525Csv.includes('verified,1'))
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes)')

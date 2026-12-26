@@ -22,12 +22,18 @@ import {
   type PostEvidenceTrend,
   type PostEvidenceTrendWindow,
 } from './observability-effect.js'
+import {
+  LATENCY_REGRESSION_MIN_MS,
+  LATENCY_REGRESSION_MIN_SAMPLES,
+  LATENCY_REGRESSION_RATIO,
+} from './trace-anomaly.js'
 import { isValidationFailure, normalizeFeedbackError } from './tool-learning.js'
 import { toolGroupFor } from './tool-observability.js'
 
 export interface TaskTrendWindow extends PostEvidenceTrendWindow {
   patternErrors: number | null
   recurrence: boolean
+  p95Regression: boolean
 }
 
 export interface TaskTrend extends Omit<PostEvidenceTrend, 'windows'> {
@@ -35,12 +41,67 @@ export interface TaskTrend extends Omit<PostEvidenceTrend, 'windows'> {
   windows: TaskTrendWindow[]
   originalPatternCount: number | null
   patternRecurrence: boolean
+  p95RegressionDetected: boolean
+  p95RegressionWindow: TaskTrendWindow | null
   regressionDetected: boolean
   regressionWindow: TaskTrendWindow | null
   errorReductionPct: number | null
   verificationEligible: boolean
   verificationWindow: TaskTrendWindow | null
   verificationLink: string | null
+}
+
+function taskTimeMs(value: string | null | undefined): number {
+  if (!value) return Number.NaN
+  return Date.parse(value)
+}
+
+/**
+ * R525 composite task ordering: open regressed tasks whose regression window
+ * is WORSE come first, highest error count first, then ties by error rate and
+ * oldest regression. All other open tasks follow from oldest to newest, then
+ * non-open tasks from newest to oldest. Task id is the final stable tie-break.
+ */
+export function compareTasksByRegression(a: ObservabilityTask, b: ObservabilityTask): number {
+  const rank = (task: ObservabilityTask): number => {
+    if (task.status === 'open' && task.regressed && task.lastRegression) {
+      return task.lastRegression.windowStatus === 'WORSE' ? 0 : 1
+    }
+    return task.status === 'open' ? 1 : 2
+  }
+  const ra = rank(a)
+  const rb = rank(b)
+  if (ra !== rb) return ra - rb
+  if (ra === 0) {
+    const regA = a.lastRegression!
+    const regB = b.lastRegression!
+    const errors = regB.errors - regA.errors
+    if (errors !== 0) return errors
+    const rateA = regA.calls > 0 ? regA.errors / regA.calls : 0
+    const rateB = regB.calls > 0 ? regB.errors / regB.calls : 0
+    if (rateB !== rateA) return rateB - rateA
+    const atA = taskTimeMs(regA.at ?? a.regressedAt)
+    const atB = taskTimeMs(regB.at ?? b.regressedAt)
+    const oldest = (Number.isFinite(atA) ? atA : Number.MAX_SAFE_INTEGER) - (Number.isFinite(atB) ? atB : Number.MAX_SAFE_INTEGER)
+    if (oldest !== 0) return oldest
+    return a.id.localeCompare(b.id)
+  }
+  if (ra === 1) {
+    const createdA = taskTimeMs(a.createdAt)
+    const createdB = taskTimeMs(b.createdAt)
+    const oldest = (Number.isFinite(createdA) ? createdA : Number.MAX_SAFE_INTEGER) - (Number.isFinite(createdB) ? createdB : Number.MAX_SAFE_INTEGER)
+    if (oldest !== 0) return oldest
+    return a.id.localeCompare(b.id)
+  }
+  const updatedA = taskTimeMs(a.updatedAt ?? a.createdAt)
+  const updatedB = taskTimeMs(b.updatedAt ?? b.createdAt)
+  const newest = (Number.isFinite(updatedB) ? updatedB : 0) - (Number.isFinite(updatedA) ? updatedA : 0)
+  if (newest !== 0) return newest
+  return a.id.localeCompare(b.id)
+}
+
+export function sortTasksByRegression(tasks: readonly ObservabilityTask[]): ObservabilityTask[] {
+  return [...tasks].sort(compareTasksByRegression)
 }
 
 function numberValue(value: number | string | null | undefined): number | null {
@@ -97,7 +158,9 @@ function patternErrorsInWindow(
   reports: readonly ObservabilityFeedbackReport[],
   startMs: number,
   endMs: number,
+  horizonMs: number,
 ): number | null {
+  const effectiveEndMs = Math.min(endMs, horizonMs)
   if (task.kind === 'feedback_error_pattern') {
     const key = feedbackPatternKey(task)
     if (!key) return 0
@@ -107,7 +170,7 @@ function patternErrorsInWindow(
         if (call.tool !== task.subject || call.result !== 'error') continue
         if (normalizeFeedbackError(call.error)?.key !== key) continue
         const tsMs = Date.parse(call.time)
-        if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > endMs) continue
+        if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > effectiveEndMs) continue
         count += 1
       }
     }
@@ -121,7 +184,7 @@ function patternErrorsInWindow(
       if (!tool || toolGroupFor(tool) !== task.subject) continue
       if (!isValidationFailure(event)) continue
       const tsMs = Date.parse(event.ts)
-      if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > endMs) continue
+      if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > effectiveEndMs) continue
       count += 1
     }
     return count
@@ -138,13 +201,14 @@ export function buildTaskTrend(
   const evidenceRaw = task.evidence?.recordedAt ?? task.resolvedAt
   const evidenceMs = evidenceRaw ? Date.parse(evidenceRaw) : Number.NaN
   if (!Number.isFinite(evidenceMs)) return null
+  const nowMs = options.nowMs ?? Date.now()
   const samples = taskEffectSamples(task, events, reports)
   const base = measurePostEvidenceTrend(samples, {
     evidenceAt: evidenceMs,
     windowMinutes: task.windowMinutes,
     afterMinutes: task.afterMinutes,
     taskId: task.id,
-    nowMs: options.nowMs,
+    nowMs,
   })
   if (!base) return null
   const expectedOriginal = originalPatternCount(task)
@@ -155,16 +219,28 @@ export function buildTaskTrend(
       reports,
       Date.parse(window.startAt),
       Date.parse(window.endAt),
+      nowMs,
     )
     const recurrence =
       expectedOriginal !== null &&
       expectedOriginal > 0 &&
       patternErrors !== null &&
       patternErrors >= expectedOriginal
-    return { ...window, patternErrors, recurrence }
+    const baselineP95 = base.baseline.p95Ms
+    const p95Regression =
+      base.baseline.latencySamples >= LATENCY_REGRESSION_MIN_SAMPLES &&
+      window.latencySamples >= LATENCY_REGRESSION_MIN_SAMPLES &&
+      baselineP95 > 0 &&
+      window.p95Ms >= LATENCY_REGRESSION_MIN_MS &&
+      window.p95Ms / baselineP95 >= LATENCY_REGRESSION_RATIO
+    return { ...window, patternErrors, recurrence, p95Regression }
   })
-  const regressionWindows = windows.filter((window) => window.status === 'WORSE' || window.recurrence)
+  const regressionWindows = windows.filter(
+    (window) => window.status === 'WORSE' || window.recurrence || window.p95Regression,
+  )
   const regressionWindow = regressionWindows.length > 0 ? regressionWindows[regressionWindows.length - 1]! : null
+  const p95RegressionWindows = windows.filter((window) => window.p95Regression)
+  const p95RegressionWindow = p95RegressionWindows.length > 0 ? p95RegressionWindows[p95RegressionWindows.length - 1]! : null
   const window2x = windows.find((window) => window.label === '2x') ?? null
   const window4x = windows.find((window) => window.label === '4x') ?? null
   const baselineErrors = base.baseline.errors
@@ -189,6 +265,8 @@ export function buildTaskTrend(
     windows,
     originalPatternCount: expectedOriginal,
     patternRecurrence: windows.some((window) => window.recurrence),
+    p95RegressionDetected: p95RegressionWindow !== null,
+    p95RegressionWindow,
     regressionDetected: regressionWindow !== null,
     regressionWindow,
     errorReductionPct,
@@ -207,10 +285,18 @@ export function buildTaskRegression(
   const offending = trend.regressionWindow
   const measurementId = offending.measurementId
   const link = `/api/observability/tasks/${encodeURIComponent(task.id)}/trend?measurement=${encodeURIComponent(measurementId)}`
-  const detail =
-    offending.recurrence && offending.status !== 'WORSE'
-      ? `${trend.verdictSentence} The same error pattern returned with ${offending.patternErrors ?? 0} error(s) after the evidence date (original count ${trend.originalPatternCount}).`
-      : trend.verdictSentence
+  const detailParts = [trend.verdictSentence]
+  if (offending.recurrence && offending.status !== 'WORSE') {
+    detailParts.push(
+      `The same error pattern returned with ${offending.patternErrors ?? 0} error(s) after the evidence date (original count ${trend.originalPatternCount}).`,
+    )
+  }
+  if (offending.p95Regression) {
+    const ratio = trend.baseline.p95Ms > 0 ? Math.round((offending.p95Ms / trend.baseline.p95Ms) * 100) / 100 : 0
+    detailParts.push(
+      `P95 latency rose from ${trend.baseline.p95Ms} ms to ${offending.p95Ms} ms (${ratio}x) against the baseline in the ${offending.label} window.`,
+    )
+  }
   return {
     measurementId,
     link,
@@ -221,7 +307,10 @@ export function buildTaskRegression(
     originalCount: trend.originalPatternCount,
     patternErrors: offending.patternErrors,
     patternRecurrence: offending.recurrence,
-    detail,
+    p95Ms: offending.p95Ms,
+    baselineP95Ms: trend.baseline.p95Ms,
+    p95Regression: offending.p95Regression,
+    detail: detailParts.join(' '),
   }
 }
 

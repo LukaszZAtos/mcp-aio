@@ -9,6 +9,11 @@
  */
 import type { TraceEvent } from '../store/traces.js'
 
+/** Shared P95 regression thresholds; the task effect-watch reuses the same values. */
+export const LATENCY_REGRESSION_MIN_SAMPLES = 5
+export const LATENCY_REGRESSION_MIN_MS = 500
+export const LATENCY_REGRESSION_RATIO = 2.5
+
 export type TraceAnomalyKind =
   | 'call_rate_spike'
   | 'error_rate_surge'
@@ -102,8 +107,8 @@ export function analyzeTraceAnomalies(
   const errorRateThreshold = Math.max(0.1, Math.min(1, options.errorRateThreshold ?? 0.4))
   const minErrors = Math.max(2, Math.round(options.minErrors ?? 5))
   const minDenials = Math.max(2, Math.round(options.minDenials ?? 3))
-  const latencyRegressionRatio = Math.max(1.5, options.latencyRegressionRatio ?? 2.5)
-  const minLatencyMs = Math.max(50, options.minLatencyMs ?? 500)
+  const latencyRegressionRatio = Math.max(1.5, options.latencyRegressionRatio ?? LATENCY_REGRESSION_RATIO)
+  const minLatencyMs = Math.max(50, options.minLatencyMs ?? LATENCY_REGRESSION_MIN_MS)
   const tokenFilter = options.tokenId?.trim() || null
   const toolFilter = options.tool?.trim() || null
 
@@ -291,7 +296,7 @@ export function analyzeTraceAnomalies(
   // 4. P95 latency regressions per tool.
   for (const [tool, agg] of recentByTool.entries()) {
     const baseDurations = baselineDurationsByTool.get(tool)
-    if (!baseDurations || agg.durations.length < 5 || baseDurations.length < 5) continue
+    if (!baseDurations || agg.durations.length < LATENCY_REGRESSION_MIN_SAMPLES || baseDurations.length < LATENCY_REGRESSION_MIN_SAMPLES) continue
     const recentP95 = p95(agg.durations)
     const baselineP95 = p95(baseDurations)
     if (recentP95 < minLatencyMs || baselineP95 <= 0) continue

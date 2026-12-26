@@ -1,4 +1,4 @@
-# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R524)
+# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R525)
 
 R520 turns the R519 tool behaviour read model into a feedback loop. Every
 recommendation is computed from stored data, names its reason, shows the
@@ -217,6 +217,67 @@ needs new evidence and can be verified again after a new resolve cycle.
   `regressionSummary`; per-task `verified`; CSV task column `verified` plus
   `[regression_summary]` and `[verified]` sections. `regressions` CSV rows gain
   `from_status`.
+
+## R525 composite filters, P95 reopen and review fixes
+
+### Composite task filter and stable order
+
+`GET /api/observability/tasks` combines all filters with AND: `status`,
+`regressed=1`/`0` and `verified=1`/`0` work together. For example
+`regressed=1&verified=1` returns only tasks that are both regressed and
+currently verified, while `status=open&regressed=1&verified=0` returns open
+regressions that are not verified. Invalid values still return 400
+`TASK_FILTER_INVALID`.
+
+When `regressed=1` or `status=open` is present, the filtered list is sorted
+before paging with a stable total order (`sort: "worst_regression"` in the
+response; otherwise `sort: "newest"`):
+
+1. open regressed tasks whose regression window is `WORSE`, highest error
+   count first, then higher error rate, then oldest `regressedAt`, then task id;
+2. other open tasks, oldest `createdAt` first, then task id;
+3. non-open tasks, newest `updatedAt` first, then task id.
+
+`paging.limit` (1–100), `paging.offset`, `total`, `returned`, `hasMore` and
+`nextOffset` are computed on that sorted list, so each page is stable across
+reads even with equal counts.
+
+### P95 latency and pattern recurrence reopen
+
+A `resolved` or `verified` task now reopens to `open` with `REGRESSED` when:
+
+- any post-evidence window is `WORSE` on error rate (R523);
+- the original error pattern returns with at least its original count (R523);
+- or the window has a P95 latency regression against the baseline. R525 reuses
+  the existing R519 thresholds exported from `trace-anomaly`:
+  `recentP95 >= 2.5x baselineP95`, at least 5 latency samples in the baseline
+  and in the window, `recentP95 >= 500 ms`, and `baselineP95 > 0`.
+
+The trend adds per-window `p95Regression`, plus `p95RegressionDetected` and
+`p95RegressionWindow`. The regression entry adds `p95Ms`, `baselineP95Ms` and
+`p95Regression`; history `numbers` carries the same fields. One latency sample
+is not enough for P95 regression. `regressionSummary` rows and the
+`open_regressions` recommendation include the P95 fields; when P95 is the
+trigger and error status is not `WORSE`, the recommendation reason names P95
+latency and its severity stays `medium`. Pattern recurrence already worked for
+`verified` tasks; R525 adds explicit coverage.
+
+### R519–R525 review fixes
+
+- Error-rate status in `observability-effect.ts` compares exact counts by
+  cross-multiplication instead of the rounded 3-decimal `errorRate`; a doubled
+  error rate on large samples (1/10000 to 2/10000) is now `WORSE`.
+- Post-evidence trend ignores samples dated after `nowMs`; future-dated clock
+  skew no longer feeds a window before the evaluation time, and pattern counts
+  are clipped to `nowMs`.
+- Stored task timestamps are normalised to UTC ISO and sorted by epoch, not by
+  text, so offsets such as `+02:00` are ordered correctly. R519 `lastCallAt`
+  sorting and R521 feedback report sorting also use epoch time.
+- R521 feedback pattern windows exclude the exact start boundary, matching
+  trace windows; CSV fallback `[task_summary]` includes `verified`.
+- Parallel writes stay serialized by the task store lock; tests cover parallel
+  verify, reopen and accept. Shared trend computation in `listTasksWithTrends`
+  avoids building each task trend twice on large lists.
 
 ## Feedback reports
 

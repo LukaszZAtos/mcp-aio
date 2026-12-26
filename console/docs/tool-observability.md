@@ -40,7 +40,7 @@ Each row in `tools` has:
 - `p50Ms`, `p95Ms`, `p99Ms` from `durationMs`
 - `avgPayloadBytes`, `maxPayloadBytes` from `outputBytes`, then `outputChars`,
   then `resultTokens * 4` as fallback
-- `lastCallAt` (ISO timestamp)
+- `lastCallAt` (ISO timestamp; R525 sorts by epoch, not by text across time-zone offsets)
 - `trend`: `previousCalls`, `callsDeltaPct`, `errorRateDeltaPts`, `p95DeltaPct`,
   `avgPayloadDeltaPct` (nullable when the previous window has no calls)
 - `alerts`: per-tool findings from `analyzeTraceAnomalies`
@@ -69,6 +69,13 @@ The research note with sources and why these values fit a low-volume local
 console is in
 [research/round-r519-mcp-gateway-observability.md](research/round-r519-mcp-gateway-observability.md).
 
+R525 review fixes in this read model: error-rate status compares exact counts
+(cross-multiplication) instead of the 3-decimal `errorRate`, so small changes
+on large samples are not hidden; `lastCallAt` sorting uses epoch time; and the
+P95 regression threshold exported by `trace-anomaly` (recent P95 >= 2.5x
+baseline, at least 5 samples on both sides, recent P95 >= 500 ms) is shared
+with the task effect-watch.
+
 The `feedback` block is added by R520/R521: it carries the owner-scoped feedback
 sources and quality from `POST /api/observability/feedback`; see
 [tool-recommendations.md](tool-recommendations.md) for its format and for
@@ -76,7 +83,8 @@ sources and quality from `POST /api/observability/feedback`; see
 `taskTrends` in `/api/observability/tools` and `/api/observability/recommendations`
 (post-evidence `1x`/`2x`/`4x` trend and automatic `REGRESSED` reopen), R524
 `regressionSummary` (open regressions, from verified, oldest, worst) and the
-`open_regressions` recommendation, and
+`open_regressions` recommendation, R525 composite filters, worst-regression
+ordering and P95/pattern reopen, and
 `GET /api/observability/export`.
 
 ## Console panel

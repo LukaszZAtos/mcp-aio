@@ -1331,6 +1331,46 @@ async function main(): Promise<void> {
     )
     assert.ok((r524ExportAfter.regressionSummary as AnyRecord).verified >= 1)
 
+    // --- R525: composite regressed+verified filter, stable worst-regression order and paging ---
+    const r525WorstPage = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&limit=1&offset=0')
+    assert.equal(r525WorstPage.status, 200)
+    assert.equal(r525WorstPage.body.sort, 'worst_regression')
+    assert.equal(r525WorstPage.body.filters.regressed, true)
+    assert.equal((r525WorstPage.body.paging as AnyRecord).limit, 1)
+    assert.equal((r525WorstPage.body.paging as AnyRecord).offset, 0)
+    assert.equal((r525WorstPage.body.paging as AnyRecord).returned, 1)
+    assert.equal((r525WorstPage.body.paging as AnyRecord).hasMore, true)
+    assert.equal((r525WorstPage.body.paging as AnyRecord).nextOffset, 1)
+    assert.equal(
+      (r525WorstPage.body.tasks as AnyRecord[])[0]!.id,
+      r524TaskAccepted.id,
+      'WORSE regression with the highest error count comes first',
+    )
+    const r525WorstPage2 = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&limit=1&offset=1')
+    assert.equal(r525WorstPage2.status, 200)
+    assert.equal((r525WorstPage2.body.paging as AnyRecord).returned, 1)
+    assert.equal((r525WorstPage2.body.tasks as AnyRecord[])[0]!.id, r523TaskAccepted.id)
+    const r525TotalOpenRegressed = Number((r525WorstPage.body.paging as AnyRecord).total)
+    assert.ok(r525TotalOpenRegressed >= 2)
+    assert.equal((r525WorstPage2.body.tasks as AnyRecord[])[0]!.id !== (r525WorstPage.body.tasks as AnyRecord[])[0]!.id, true)
+    const r525Combined = await taskRequest('GET', '/api/observability/tasks?regressed=1&verified=1&limit=1&offset=0')
+    assert.equal(r525Combined.status, 200)
+    assert.equal((r525Combined.body.filters as AnyRecord).regressed, true)
+    assert.equal((r525Combined.body.filters as AnyRecord).verified, true)
+    assert.equal(r525Combined.body.sort, 'worst_regression')
+    for (const task of r525Combined.body.tasks as AnyRecord[]) {
+      assert.equal(task.regressed, true)
+      assert.equal(task.verified, true)
+    }
+    const r525CombinedPages = await taskRequest('GET', '/api/observability/tasks?regressed=1&verified=0&status=open&limit=1&offset=1')
+    assert.equal(r525CombinedPages.status, 200)
+    assert.equal((r525CombinedPages.body.filters as AnyRecord).regressed, true)
+    assert.equal((r525CombinedPages.body.filters as AnyRecord).verified, false)
+    assert.equal((r525CombinedPages.body.filters as AnyRecord).status, 'open')
+    assert.equal((r525CombinedPages.body.paging as AnyRecord).offset, 1)
+    assert.equal((r525CombinedPages.body.tasks as AnyRecord[]).length, 1)
+    assert.equal((r525CombinedPages.body.tasks as AnyRecord[])[0]!.verified, false)
+
     const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
     assert.ok(callHealthSource.includes('learn.col.effect'))
     assert.ok(callHealthSource.includes('learn.tasks.title'))

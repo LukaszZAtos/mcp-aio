@@ -542,7 +542,7 @@ export function buildToolRecommendations(
       const errorInfo = normalizeFeedbackError(call.error)
       if (!errorInfo || !VALIDATION_ERROR_RE.test(errorInfo.text)) continue
       const tsMs = Date.parse(call.time)
-      if (!Number.isFinite(tsMs) || tsMs < recentStartMs || tsMs > nowMs) continue
+      if (!Number.isFinite(tsMs) || tsMs <= recentStartMs || tsMs > nowMs) continue
       const tool = call.tool.trim()
       if (!tool) continue
       const key = `${tool}\u0000${errorInfo.key}`
@@ -600,6 +600,10 @@ export function buildToolRecommendations(
     const regression = task.lastRegression!
     const fromVerified = (regression.fromStatus ?? task.regressedFrom) === 'verified'
     const errorRate = regression.calls > 0 ? round(regression.errors / regression.calls, 3) : 0
+    const p95Trigger = regression.p95Regression && regression.windowStatus !== 'WORSE'
+    const trigger = p95Trigger
+      ? `P95 latency rose to ${regression.p95Ms ?? 0} ms from ${regression.baselineP95Ms ?? 0} ms baseline`
+      : `${regression.errors}/${regression.calls} errors`
     recommendations.push({
       id: `open_regressions:${task.subject}:${task.id}`,
       kind: 'open_regressions',
@@ -607,13 +611,15 @@ export function buildToolRecommendations(
       subjectType: task.subjectType === 'group' ? 'group' : 'tool',
       subject: task.subject,
       group: task.group,
-      reason: `${task.subject} regressed after the ${regression.windowLabel ?? 'post-evidence'} window (${regression.windowStatus}): ${regression.errors}/${regression.calls} errors${fromVerified ? ' after verification' : ''}.`,
+      reason: `${task.subject} regressed after the ${regression.windowLabel ?? 'post-evidence'} window (${regression.windowStatus}): ${trigger}${fromVerified ? ' after verification' : ''}.`,
       numbers: {
         open: openRegressed.length,
         verified: openFromVerified,
         calls: regression.calls,
         errors: regression.errors,
         errorRate,
+        p95Ms: regression.p95Ms,
+        baselineP95Ms: regression.baselineP95Ms,
         windowLabel: regression.windowLabel,
         windowStatus: regression.windowStatus,
         taskId: task.id,
@@ -1142,7 +1148,9 @@ export function listFeedbackReports(
     })
   }
   rows.sort((a, b) => {
-    const received = b.receivedAt.localeCompare(a.receivedAt)
+    const aMs = Date.parse(a.receivedAt)
+    const bMs = Date.parse(b.receivedAt)
+    const received = (Number.isFinite(bMs) ? bMs : 0) - (Number.isFinite(aMs) ? aMs : 0)
     if (received !== 0) return received
     return a.id.localeCompare(b.id)
   })
@@ -1432,7 +1440,7 @@ export function buildToolObservabilityCsv(
   if (feedback?.tasks) {
     lines.push('', '[task_summary]')
     lines.push(['status', 'count'].join(','))
-    const summary = feedback.taskSummary ?? (['open', 'accepted', 'resolved', 'dismissed'] as const).map((status) => ({
+    const summary = feedback.taskSummary ?? (['open', 'accepted', 'resolved', 'verified', 'dismissed'] as const).map((status) => ({
       status,
       count: feedback.tasks!.filter((task) => task.status === status).length,
     }))
