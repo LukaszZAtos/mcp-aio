@@ -30,6 +30,13 @@
   added to the plan belongs to exactly one shard: `tests/test-plan.test.ts`
   fails when a command appears twice, disappears, or names a file that is not
   there.
+
+  Two commands need `dist-server` before they start: `scripts/resume-outcomes.mts`
+  and `scripts/task-handoff.mts` drive the built stdio server. In the single chain
+  they found it because `tests/lazy-tools.test.ts` runs earlier and builds it; a
+  part that holds one of them has no earlier command, so the CI job runs
+  `npm run build:server` before the part. Running a part by hand after a fresh
+  checkout needs the same build.
 */
 import { spawnSync } from 'node:child_process'
 import { existsSync, writeFileSync } from 'node:fs'
