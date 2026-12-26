@@ -27,6 +27,7 @@ import { RagStore } from '../agent-env-mcp-server/src/store/rag.js'
 import { searchToolCatalog } from '../agent-env-mcp-server/src/tools/tool-search.js'
 import { loadSnapshotCatalog } from './lib/agent-ux-scale.mts'
 import {
+  assertCompleteRecallCorpus,
   evaluateMemoryRecallGate,
   loadMemoryRecallGateConfig,
   renderMemoryRecallGateResult,
@@ -215,10 +216,15 @@ async function verifyFrozenSet(): Promise<{ text: string; set: FrozenSet; sideca
 }
 
 async function buildRagIndex(tempDir: string): Promise<{ store: RagStore; stats: { files: number; chunks: number; bytes: number } }> {
-  const store = new RagStore(join(tempDir, 'rag-index.json'), { ...config, workspaceDir: repoRoot })
+  const store = new RagStore(join(tempDir, 'rag-index.json'), { ...config, workspaceDir: repoRoot }, {
+    // Measure the whole corpus independently of operator retention settings.
+    maxChunks: 16_384,
+    maxBytes: 32 * 1024 * 1024,
+  })
   await store.init()
   const files = await corpusFiles()
   let bytes = 0
+  let expectedChunks = 0
   for (const file of files) {
     const content = await readFile(file, 'utf8')
     bytes += Buffer.byteLength(content, 'utf8')
@@ -227,7 +233,7 @@ async function buildRagIndex(tempDir: string): Promise<{ store: RagStore; stats:
     const chunkSize = extension === '.json' ? JSON_CHUNK_SIZE
       : extension === '.md' && rel.startsWith('console/docs/proof/') ? PROOF_MARKDOWN_CHUNK_SIZE
       : undefined
-    await store.ingestText({
+    const { chunksAdded } = await store.ingestText({
       collection: 'eval-workspace',
       ...(chunkSize ? { chunkSize } : {}),
       title: rel,
@@ -235,8 +241,10 @@ async function buildRagIndex(tempDir: string): Promise<{ store: RagStore; stats:
       content,
       tags: ['eval', 'workspace', extname(rel).replace('.', '') || 'file'],
     })
+    expectedChunks += chunksAdded
   }
   const collections = await store.listCollections()
+  assertCompleteRecallCorpus(expectedChunks, collections.totalChunks)
   return { store, stats: { files: files.length, chunks: collections.totalChunks, bytes } }
 }
 
