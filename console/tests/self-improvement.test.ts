@@ -21865,6 +21865,17 @@ async function runDocsContractSuite(tempRoot: string): Promise<void> {
   const missing = docs.checkCitedPaths(root, [join(root, 'docs/extra.md')])
   assert.equal(missing.length, 1, JSON.stringify(missing))
   assert.match(missing[0]!, /docs\/extra\.md:3: cited file does not exist: docs\/missing\.md/)
+  // 76c-1b. Proof notes shorten server paths to the source folder; that resolves, a missing one is still named.
+  const shortPathRoot = await mkdtemp(join(tmpdir(), 'docs-short-path-'))
+  await mkdir(join(shortPathRoot, 'console/agent-env-mcp-server/src/lib'), { recursive: true })
+  await mkdir(join(shortPathRoot, 'console/docs/proof'), { recursive: true })
+  await writeFile(join(shortPathRoot, 'console/agent-env-mcp-server/src/lib/real.ts'), '')
+  const shortPathNote = join(shortPathRoot, 'console/docs/proof/note.md')
+  await writeFile(shortPathNote, 'See `lib/real.ts` and `lib/gone.ts`.\n')
+  assert.deepEqual(docs.checkCitedPaths(shortPathRoot, [shortPathNote]), [
+    'console/docs/proof/note.md:1: cited file does not exist: lib/gone.ts',
+  ])
+  await rm(shortPathRoot, { recursive: true, force: true })
 
   // 76c-2. A wrong count is a failure that states both numbers.
   await write('docs/count.md', '# Count\n\n999 tools in 46 groups.\n')
