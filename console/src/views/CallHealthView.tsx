@@ -306,36 +306,9 @@ interface TaskTrendRow {
   verificationLink: string | null
 }
 
-interface TaskVerificationRow {
-  at: string
-  measurementId: string
-  link: string
-  calls: number
-  errors: number
-  baselineCalls: number
-  baselineErrors: number
-  reductionPct: number
-}
-
-interface RegressionSummaryItem {
-  taskId: string
-  subject: string
-  group: string
-  regressedAt: string
-  fromStatus: string
-  windowLabel: string | null
-  windowStatus: string | null
-  calls: number
-  errors: number
-  errorRate: number
-  link: string
-}
-
 interface RegressionSummary {
   open: number
   verified: number
-  oldest: RegressionSummaryItem | null
-  worst: RegressionSummaryItem | null
 }
 
 interface RecommendationTaskRow {
@@ -356,10 +329,6 @@ interface RecommendationTaskRow {
   regressed: boolean
   regressionCount: number
   lastRegression: { measurementId: string; link: string; windowLabel: string | null; detail: string } | null
-  verified: boolean
-  verifiedAt: string | null
-  verifyMeasurementId: string | null
-  lastVerification: TaskVerificationRow | null
 }
 
 interface RecommendationTasksData {
@@ -430,25 +399,6 @@ function parseTaskTrend(value: unknown): TaskTrendRow | null {
   }
 }
 
-function parseRegressionSummaryItem(value: unknown): RegressionSummaryItem | null {
-  if (!isRecord(value)) return null
-  const taskId = strOrNull(value.taskId)
-  if (!taskId) return null
-  return {
-    taskId,
-    subject: strOrNull(value.subject) ?? '',
-    group: strOrNull(value.group) ?? '',
-    regressedAt: strOrNull(value.regressedAt) ?? '',
-    fromStatus: strOrNull(value.fromStatus) ?? 'resolved',
-    windowLabel: strOrNull(value.windowLabel),
-    windowStatus: strOrNull(value.windowStatus),
-    calls: numOrZero(value.calls),
-    errors: numOrZero(value.errors),
-    errorRate: numOrZero(value.errorRate),
-    link: strOrNull(value.link) ?? '',
-  }
-}
-
 function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
   const root = isRecord(raw) ? raw : {}
   const pagingRec = isRecord(root.paging) ? root.paging : {}
@@ -466,7 +416,6 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
           : 'open'
       const evidenceRec = isRecord(item.evidence) ? item.evidence : null
       const lastRegressionRec = isRecord(item.lastRegression) ? item.lastRegression : null
-      const verificationRec = isRecord(item.lastVerification) ? item.lastVerification : null
       tasks.push({
         id,
         recommendationId,
@@ -499,21 +448,6 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
               detail: strOrNull(lastRegressionRec.detail) ?? '',
             }
           : null,
-        verified: item.verified === true || status === 'verified',
-        verifiedAt: strOrNull(item.verifiedAt),
-        verifyMeasurementId: strOrNull(item.verifyMeasurementId),
-        lastVerification: verificationRec
-          ? {
-              at: strOrNull(verificationRec.at) ?? '',
-              measurementId: strOrNull(verificationRec.measurementId) ?? '',
-              link: strOrNull(verificationRec.link) ?? '',
-              calls: numOrZero(verificationRec.calls),
-              errors: numOrZero(verificationRec.errors),
-              baselineCalls: numOrZero(verificationRec.baselineCalls),
-              baselineErrors: numOrZero(verificationRec.baselineErrors),
-              reductionPct: numOrZero(verificationRec.reductionPct),
-            }
-          : null,
       })
     }
   }
@@ -531,8 +465,6 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
     regressionSummary: {
       open: numOrZero(regSummaryRec.open),
       verified: numOrZero(regSummaryRec.verified),
-      oldest: parseRegressionSummaryItem(regSummaryRec.oldest),
-      worst: parseRegressionSummaryItem(regSummaryRec.worst),
     },
     paging: {
       limit: numOrZero(pagingRec.limit) || 10,
@@ -909,7 +841,6 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   const [recsError, setRecsError] = useState<string | null>(null)
   const [recFilters, setRecFilters] = useState({ kind: '', offset: 0 })
   const [tasks, setTasks] = useState<RecommendationTasksData | null>(null)
-  const [taskFilter, setTaskFilter] = useState<'all' | 'open_regressions' | 'verified'>('all')
   const [tasksLoading, setTasksLoading] = useState(true)
   const [tasksError, setTasksError] = useState<string | null>(null)
 
@@ -960,14 +891,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
   const loadTasks = useCallback(async () => {
     setTasksLoading(true)
     try {
-      const params = new URLSearchParams({ limit: '10' })
-      if (taskFilter === 'open_regressions') {
-        params.set('status', 'open')
-        params.set('regressed', '1')
-      } else if (taskFilter === 'verified') {
-        params.set('verified', '1')
-      }
-      const raw = await apiRequest<unknown>(`/api/observability/tasks?${params.toString()}`)
+      const raw = await apiRequest<unknown>('/api/observability/tasks?limit=10')
       setTasks(parseRecommendationTasks(raw))
       setTasksError(null)
     } catch (err) {
@@ -975,7 +899,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
     } finally {
       setTasksLoading(false)
     }
-  }, [taskFilter])
+  }, [])
 
   useEffect(() => {
     void loadObs()
@@ -1610,44 +1534,10 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
               <span className="font-mono text-ink">
                 {__t('learn.regressions.fromVerified', { count: formatNumber(tasks?.regressionSummary.verified ?? 0) })}
               </span>
-              {tasks?.regressionSummary.oldest && (
-                <span className="text-muted-ink">
-                  {__t('learn.regressions.oldest', { subject: tasks.regressionSummary.oldest.subject })}
-                </span>
-              )}
-              {tasks?.regressionSummary.worst && (
-                <span className="text-muted-ink">
-                  {__t('learn.regressions.worst', {
-                    subject: tasks.regressionSummary.worst.subject,
-                    rate: formatNumber(tasks.regressionSummary.worst.errorRate * 100, { maximumFractionDigits: 1 }),
-                  })}
-                </span>
-              )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <a
-                href="/api/observability/tasks?status=open&regressed=1"
-                onClick={(event) => {
-                  event.preventDefault()
-                  setTaskFilter('open_regressions')
-                }}
-                className="font-mono text-ph underline"
-              >
-                {__t('learn.regressions.link')}
-              </a>
-              <button
-                type="button"
-                onClick={() => setTaskFilter('verified')}
-                className="font-mono text-ph underline"
-              >
-                {__t('learn.regressions.verifiedLink')}
-              </button>
-              {taskFilter !== 'all' && (
-                <button type="button" onClick={() => setTaskFilter('all')} className="font-mono text-muted-ink underline">
-                  {__t('learn.regressions.clear')}
-                </button>
-              )}
-            </div>
+            <a href="/api/observability/tasks?status=open&regressed=1" className="font-mono text-ph underline">
+              {__t('learn.regressions.link')}
+            </a>
           </div>
           {tasksError && (
             <ListState
@@ -1738,14 +1628,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                                 {task.lastRegression.windowLabel ?? task.lastRegression.measurementId}
                               </a>
                             )}
-                            {task.verified && task.lastVerification?.link && (
-                              <a
-                                className="inline-block break-all font-mono text-micro text-ph underline"
-                                href={task.lastVerification.link}
-                              >
-                                {__t('learn.trend.verified', { pct: formatNumber(task.lastVerification.reductionPct, { maximumFractionDigits: 1 }) })}
-                              </a>
-                            )}
+
                           </div>
                         ) : (
                           <span className="text-micro text-muted-ink">{__t('learn.trend.noData')}</span>

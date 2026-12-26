@@ -72,16 +72,11 @@
   "learn.trend.regressed": "регресія",
   "learn.trend.verdict": "Вердикт тренду",
   "learn.tasks.status.verified": "підтверджено",
-  "learn.trend.verified": "підтверджено, помилки -{pct}%",
   "learn.kind.open_regressions": "відкриті регресії",
   "learn.reason.open_regressions": "{subject}: завдання знову open після вікна {windowLabel} ({windowStatus}) з {errors}/{calls} помилками.",
   "learn.action.open_regressions": "Відкрий посилання вимірювання для {taskId}, порівняй вікно регресії з базою, виправ нову помилку й виріши завдання з новим доказом.",
   "learn.regressions.title": "Відкриті регресії",
   "learn.regressions.open": "{count} відкритих",
   "learn.regressions.fromVerified": "з verified: {count}",
-  "learn.regressions.oldest": "Найстаріша: {subject}",
-  "learn.regressions.worst": "Найгірша: {subject} ({rate}%)",
-  "learn.regressions.link": "Відфільтрований список завдань",
-  "learn.regressions.verifiedLink": "Підтверджені завдання",
-  "learn.regressions.clear": "Очистити фільтр"
+  "learn.regressions.link": "Відфільтрований список завдань"
 }

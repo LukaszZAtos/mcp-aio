@@ -72,16 +72,11 @@
   "learn.trend.regressed": "regresión",
   "learn.trend.verdict": "Veredicto de tendencia",
   "learn.tasks.status.verified": "verificada",
-  "learn.trend.verified": "verificada, errores -{pct}%",
   "learn.kind.open_regressions": "regresiones abiertas",
   "learn.reason.open_regressions": "{subject}: la tarea volvió a open tras la ventana {windowLabel} ({windowStatus}) con {errors}/{calls} errores.",
   "learn.action.open_regressions": "Abre el enlace de medición de {taskId}, compara la ventana de regresión con la base, corrige el nuevo error y resuelve la tarea con evidencia nueva.",
   "learn.regressions.title": "Regresiones abiertas",
   "learn.regressions.open": "{count} abiertas",
   "learn.regressions.fromVerified": "de verified: {count}",
-  "learn.regressions.oldest": "Más antigua: {subject}",
-  "learn.regressions.worst": "Peor: {subject} ({rate}%)",
-  "learn.regressions.link": "Lista de tareas filtrada",
-  "learn.regressions.verifiedLink": "Tareas verificadas",
-  "learn.regressions.clear": "Quitar filtro"
+  "learn.regressions.link": "Lista de tareas filtrada"
 }
