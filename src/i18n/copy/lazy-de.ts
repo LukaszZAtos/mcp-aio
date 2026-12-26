@@ -181,6 +181,7 @@ export const lazyDe: LazyCopy = {
       'Eine Sitzungs-ID, die zu einem anderen Aufrufer gehört oder mit einem anderen Profil gestartet wurde, antwortet mit 404 SESSION_EXPIRED genau wie eine unbekannte ID. Ein Client erfährt nie, dass die Sitzung existiert.',
       'Jedes Aufrufer-Token hält höchstens 20 lebende Legacy-Sitzungen. Die 21. Initialisierung erhält 429 SESSION_LIMIT, sodass ein Aufrufer die Sitzungstabelle nicht füllt und keine fremden Sitzungen verdrängt.',
       'Legacy-Anfragen in Bearbeitung sind auf 100 pro Aufrufer und 1000 insgesamt begrenzt. Über der Grenze erhält der Aufruf 429 IN_FLIGHT_LIMIT, und eine laufende Anfrage eines anderen Aufrufers wird nie verdrängt.',
+      'Gespeicherte SSE-Ereignisse zur Fortsetzung sind auf 50 pro Sitzung und 2000 insgesamt begrenzt. Eine geschäftige Sitzung entfernt zuerst ihre eigenen ältesten Ereignisse und verdrängt nie den Fortsetzungspunkt einer anderen Sitzung.',
     ],
     approvals: {
       title: 'Lesbare Ablehnungen und Freigabe außerhalb des Bandes',
