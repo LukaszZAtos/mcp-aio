@@ -50,7 +50,8 @@ new test files were added.
   reopen; existing webhook poller/signing/retries/delivery log/replay handle it.
 - `console/docs/events.md`: subscription recipe and payload.
 - Test: `console/tests/events-extension.test.ts` (event list includes the new
-  type, filters and payload schema); `trace-anomaly.test.ts` (event record).
+  type, filters and payload schema); `console/tests/host-smoke.test.ts`
+  (events/list event names and count 15); `trace-anomaly.test.ts` (event record).
 - `console/docs/events.md`, `console/docs/tool-observability.md`,
   `console/docs/tool-recommendations.md`, `console/CHANGELOG.md` updated.
 

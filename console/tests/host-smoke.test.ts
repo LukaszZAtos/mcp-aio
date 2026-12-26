@@ -1095,6 +1095,7 @@ async function main(): Promise<void> {
         'feedback.created',
         'file.changed',
         'memory.changed',
+        'observability.regression.opened',
         'skill.promoted',
         'slo.critical',
         'slo.warning',
@@ -1359,7 +1360,7 @@ async function main(): Promise<void> {
         'token B must not see token A feedback event through events/poll since',
       )
       const bListed = await customRequest(agentBClient!, 'events/list')
-      assert.equal((bListed.events as unknown[]).length, 14, 'token B events/list still lists event types only')
+      assert.equal((bListed.events as unknown[]).length, 15, 'token B events/list still lists event types only')
       assert.deepEqual(bListed.deliveryModes, ['poll', 'stream'])
       const bListedJson = JSON.stringify(bListed)
       assert.equal(bListedJson.includes(String(aArtifactId)), false, 'events/list must not expose occurrence ids')
