@@ -1,5 +1,6 @@
 import { isCheckedSearch } from './lib/search-learning.js'
 import { BridgePolicyStore, runWithBridgePolicy } from './lib/bridge-policy.js'
+import { GatewayResponseCache } from './lib/gateway-cache.js'
 import { OutputGuardrailStore } from './lib/output-guardrail.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
@@ -282,6 +283,8 @@ export interface UnifiedStores {
   bridgePolicyStore: BridgePolicyStore
   /** Runtime output guardrail for indirect prompt-injection, beacon and DLP inspection. */
   outputGuardrailStore: OutputGuardrailStore
+  /** Identity-isolated read-only gateway response cache with domain invalidation. */
+  gatewayCache: GatewayResponseCache
   appStore: AppStore
   apps: AppsManager
   agentControl: AgentControlStore
@@ -1071,6 +1074,7 @@ export async function createUnifiedStores(
   const tokenLoopGuard = new TokenLoopGuard(cfg.home)
   const bridgePolicyStore = new BridgePolicyStore(cfg.home)
   const outputGuardrailStore = new OutputGuardrailStore(cfg.home)
+  const gatewayCache = new GatewayResponseCache(cfg.home)
   const webhooks = new WebhookService(events, tokens)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
@@ -1282,6 +1286,7 @@ export async function createUnifiedStores(
     tokenLoopGuard,
     bridgePolicyStore,
     outputGuardrailStore,
+    gatewayCache,
     appStore,
     apps,
     agentControl,
@@ -4645,6 +4650,36 @@ export function buildMcpServerInstance(
         }
       }
     }
+    const cacheReqState = mcpRequestStateStorage.getStore()
+    const isReadOnlyCacheCall =
+      Boolean(name) &&
+      !options?.internalCatalog &&
+      toolReadOnlyRegistry.get(name!) === true
+    const cacheKeyInput = isReadOnlyCacheCall || (name && !options?.internalCatalog)
+      ? {
+          callerIdentity:
+            cacheReqState?.tokenId ??
+            cacheReqState?.callerId ??
+            loopTokenId ??
+            agent ??
+            'anonymous',
+          profile: traceProfile || 'default',
+          scopes: [
+            cacheReqState?.isAdmin ? 'admin' : 'user',
+            cacheReqState?.artifactOperator ? 'artifact-op' : 'no-artifact-op',
+            cacheReqState?.guardianOperator ? 'guardian-op' : 'no-guardian-op',
+            cacheReqState?.lang ?? 'en',
+          ],
+          toolName: name!,
+          args: params.arguments,
+        }
+      : null
+    if (isReadOnlyCacheCall && cacheKeyInput) {
+      const cached = await stores.gatewayCache.get<Awaited<ReturnType<typeof next>>>(cacheKeyInput).catch(() => null)
+      if (cached && cached.hit) {
+        return cached.value
+      }
+    }
     let budgetedResult: Awaited<ReturnType<typeof next>>
     try {
       budgetedResult = await next(request, ctx)
@@ -4689,6 +4724,18 @@ export function buildMcpServerInstance(
           ok: !isErrResult,
         })
         .catch(() => {})
+    }
+    if (cacheKeyInput && name && !options?.internalCatalog) {
+      const isErrResult = Boolean(
+        budgetedResult && typeof budgetedResult === 'object' && (budgetedResult as { isError?: unknown }).isError === true,
+      )
+      if (isReadOnlyCacheCall) {
+        if (!isErrResult) {
+          await stores.gatewayCache.set(cacheKeyInput, budgetedResult).catch(() => {})
+        }
+      } else {
+        stores.gatewayCache.invalidateForMutation(name)
+      }
     }
     if (!pendingTokenBudget) return budgetedResult
     try {
