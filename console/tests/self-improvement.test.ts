@@ -20335,7 +20335,7 @@ async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
       }`)
       assert.equal(
         entry?.text,
-        JSON.stringify(entry?.structured, null, 2),
+        JSON.stringify(entry?.structured),
         `${tool} text block must be the same object, not JSON inside a string`,
       )
     }
