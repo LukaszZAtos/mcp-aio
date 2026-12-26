@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add multi-machine fleet coordinator with file leases and work stealing (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/fleet-coordinator.ts` (`all-in-one-plan.md` E1): machine heartbeats, offline timeout sweeping, parent/child-aware POSIX path-lease collision avoidance, capability filtering, priority claiming, and automatic work stealing (`fleet-coordinator.json`).
+- Mount `/api/fleet/coordinator`, `/api/fleet/coordinator/machines`, `/api/fleet/coordinator/machines/:machineId/heartbeat`, `/api/fleet/coordinator/tasks`, `/api/fleet/coordinator/tasks/claim`, and `/api/fleet/coordinator/tasks/:taskId/complete` in `console/server.ts`.
+- Register `fleet-coordinator.json` in `DECLARED_STORES` (`api-contract.ts`) and add `console/tests/fleet-coordinator.test.ts` (3 machines, 10 overlapping tasks, 0 collisions, offline work stealing).
+
 ### Fix the R502 proof path and refresh the dependency scan report (26 December 2026)
 
 - `console/docs/proof/r502-tool-argument-limit.md` cited `lib/request-limits.ts` without its path, so `verify:docs` failed in the Documentation claims job and inside `npm test` on Node 20/22/24. The pointer now reads `console/agent-env-mcp-server/src/lib/request-limits.ts`.

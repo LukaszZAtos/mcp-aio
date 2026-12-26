@@ -204,6 +204,13 @@ export const DECLARED_STORES: readonly StoreContractDescriptor[] = [
     description: 'Team memory namespace access rules and change-review proposals.',
   },
   {
+    id: 'fleet-coordinator',
+    filename: 'fleet-coordinator.json',
+    format: 'json',
+    schemaVersion: STORE_SCHEMA_VERSION,
+    description: 'Multi-machine fleet heartbeats, file leases, and work-stealing task queue.',
+  },
+  {
     id: 'host-cli-ops',
     filename: 'host-cli-ops.jsonl',
     format: 'jsonl',
