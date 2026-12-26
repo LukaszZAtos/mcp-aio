@@ -1,0 +1,1350 @@
+diff --git a/console/CHANGELOG.md b/console/CHANGELOG.md
+index 2a82ed6a..feb25f47 100644
+--- a/console/CHANGELOG.md
++++ b/console/CHANGELOG.md
+@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
+ 
+ ## Unreleased
+ 
++### R525 composite regression filters, P95 reopen and observability review (26 December 2026)
++
++- R525 `GET /api/observability/tasks` combines `status`, `regressed=1`/`0` and `verified=1`/`0` with AND. With `regressed=1` or `status=open` the filtered list is sorted before paging (`sort: "worst_regression"`): open `WORSE` regressions by highest error count, then higher error rate, oldest regression and id; other open tasks oldest first; then non-open tasks newest first. `limit`/`offset` paging fields use that stable order.
++- R525 reopen for `resolved` and `verified` tasks also triggers on P95 latency growth using the existing R519 thresholds (`recentP95 >= 2.5x baselineP95`, >=5 samples each side, recent P95 >= 500 ms, baseline P95 > 0) and on return of the original error pattern. Trend adds `p95Regression` per window, `p95RegressionDetected` and `p95RegressionWindow`; regression and history numbers add `p95Ms`, `baselineP95Ms` and `p95Regression`; `regressionSummary` rows and the `open_regressions` reason/numbers expose P95 when it is the trigger.
++- Review fixes in the R519–R525 observability module: exact error-rate comparison by count cross-multiplication (rounded 3-decimal rates no longer hide small changes on large samples); post-evidence trend ignores samples dated after `nowMs`; stored task timestamps normalised to UTC and task, `lastCallAt` and feedback-report sorts use epoch time; feedback pattern window excludes the exact start boundary; CSV fallback `[task_summary]` includes `verified`; shared trend cache in `listTasksWithTrends`. Regression tests added in `console/tests/trace-anomaly.test.ts` and `console/tests/console-views.test.ts` for composite filters/paging/order, P95 and pattern reopen of verified tasks, one-sample P95, future-dated samples, time-zone sorting, parallel task writes and CSV fallback.
++- R525 research in `console/docs/research/round525-best-in-class.md`: gap table against MCP gateways, agent observability and MCP governance, ranking, defensible advantages, R526 plan and sources. Proof: `console/docs/proof/r525-regressions-and-review.md`.
++
+ ### Add live Lethal Trifecta and gateway security posture self-audit (26 December 2026)
+ 
+ - Add `console/agent-env-mcp-server/src/lib/security-posture.ts` scoring the hub across six dimensions (`lethal_trifecta`, `output_guardrail`, `loop_guard`, `skill_provenance`, `memory_governance`, `trace_anomalies`) with 0-100 score, A-F grade, and `low`/`medium`/`high` Lethal Trifecta risk classification (pure ASCII English, zero external dependencies).
+diff --git a/console/agent-env-mcp-server/src/lib/observability-effect.ts b/console/agent-env-mcp-server/src/lib/observability-effect.ts
+index 6b1feca9..5e3da6a7 100644
+--- a/console/agent-env-mcp-server/src/lib/observability-effect.ts
++++ b/console/agent-env-mcp-server/src/lib/observability-effect.ts
+@@ -106,6 +106,19 @@ function emptyStats(): EffectWindowStats {
+   return { calls: 0, errors: 0, errorRate: 0, p95Ms: 0, latencySamples: 0 }
+ }
+ 
++/**
++ * Compare error rates with integer cross-multiplication. Rounded errorRate
++ * values hide small differences on large samples (1/10000 vs 2/10000 both
++ * round to 0), so the status must use the exact counts.
++ */
++function compareErrorRates(before: EffectWindowStats, after: EffectWindowStats): EffectStatus {
++  const left = after.errors * before.calls
++  const right = before.errors * after.calls
++  if (left < right) return 'IMPROVED'
++  if (left > right) return 'WORSE'
++  return 'UNCHANGED'
++}
++
+ function statsFor(samples: readonly EffectSample[], startMs: number, endMs: number, includeStart: boolean): EffectWindowStats {
+   let calls = 0
+   let errors = 0
+@@ -167,16 +180,8 @@ export function measureEffect(samples: readonly EffectSample[], options: EffectO
+   const afterEndMs = baselineMs + afterMinutes * 60_000
+   const before = statsFor(samples, beforeStartMs, beforeEndMs, true)
+   const after = statsFor(samples, afterStartMs, afterEndMs, false)
+-  let status: EffectStatus
+-  if (before.calls === 0 || after.calls === 0) {
+-    status = 'INSUFFICIENT_DATA'
+-  } else if (after.errorRate < before.errorRate) {
+-    status = 'IMPROVED'
+-  } else if (after.errorRate > before.errorRate) {
+-    status = 'WORSE'
+-  } else {
+-    status = 'UNCHANGED'
+-  }
++  const status: EffectStatus =
++    before.calls === 0 || after.calls === 0 ? 'INSUFFICIENT_DATA' : compareErrorRates(before, after)
+   const baselineIso = new Date(baselineMs).toISOString()
+   return {
+     status,
+@@ -243,7 +248,10 @@ export function measurePostEvidenceTrend(
+   const nowMs = options.nowMs ?? Date.now()
+   const evidenceMs = options.evidenceAt
+   const afterMs = afterMinutes * 60_000
+-  const baseline = statsFor(samples, evidenceMs - windowMinutes * 60_000, evidenceMs, true)
++  // Ignore samples dated after the evaluation time; future-dated clock skew
++  // must not feed a trend window that has not happened yet.
++  const horizonSamples = samples.filter((sample) => Number.isFinite(sample.tsMs) && sample.tsMs <= nowMs)
++  const baseline = statsFor(horizonSamples, evidenceMs - windowMinutes * 60_000, evidenceMs, true)
+   const segments: Array<{ label: TrendWindowLabel; multiplier: number; startMs: number; endMs: number }> = [
+     { label: '1x', multiplier: 1, startMs: evidenceMs, endMs: evidenceMs + afterMs },
+     { label: '2x', multiplier: 2, startMs: evidenceMs + afterMs, endMs: evidenceMs + 3 * afterMs },
+@@ -251,17 +259,9 @@ export function measurePostEvidenceTrend(
+   ]
+   const taskKey = options.taskId ?? 'task'
+   const windows: PostEvidenceTrendWindow[] = segments.map((segment) => {
+-    const stats = statsFor(samples, segment.startMs, segment.endMs, false)
+-    let status: EffectStatus
+-    if (baseline.calls === 0 || stats.calls === 0) {
+-      status = 'INSUFFICIENT_DATA'
+-    } else if (stats.errorRate < baseline.errorRate) {
+-      status = 'IMPROVED'
+-    } else if (stats.errorRate > baseline.errorRate) {
+-      status = 'WORSE'
+-    } else {
+-      status = 'UNCHANGED'
+-    }
++    const stats = statsFor(horizonSamples, segment.startMs, segment.endMs, false)
++    const status: EffectStatus =
++      baseline.calls === 0 || stats.calls === 0 ? 'INSUFFICIENT_DATA' : compareErrorRates(baseline, stats)
+     const measurementId = `trend:${taskKey}:${segment.label}:${Math.floor(segment.endMs / 1000)}`
+     return {
+       label: segment.label,
+diff --git a/console/agent-env-mcp-server/src/lib/task-trend.ts b/console/agent-env-mcp-server/src/lib/task-trend.ts
+index 0eadfc58..a9f80040 100644
+--- a/console/agent-env-mcp-server/src/lib/task-trend.ts
++++ b/console/agent-env-mcp-server/src/lib/task-trend.ts
+@@ -22,12 +22,18 @@ import {
+   type PostEvidenceTrend,
+   type PostEvidenceTrendWindow,
+ } from './observability-effect.js'
++import {
++  LATENCY_REGRESSION_MIN_MS,
++  LATENCY_REGRESSION_MIN_SAMPLES,
++  LATENCY_REGRESSION_RATIO,
++} from './trace-anomaly.js'
+ import { isValidationFailure, normalizeFeedbackError } from './tool-learning.js'
+ import { toolGroupFor } from './tool-observability.js'
+ 
+ export interface TaskTrendWindow extends PostEvidenceTrendWindow {
+   patternErrors: number | null
+   recurrence: boolean
++  p95Regression: boolean
+ }
+ 
+ export interface TaskTrend extends Omit<PostEvidenceTrend, 'windows'> {
+@@ -35,6 +41,8 @@ export interface TaskTrend extends Omit<PostEvidenceTrend, 'windows'> {
+   windows: TaskTrendWindow[]
+   originalPatternCount: number | null
+   patternRecurrence: boolean
++  p95RegressionDetected: boolean
++  p95RegressionWindow: TaskTrendWindow | null
+   regressionDetected: boolean
+   regressionWindow: TaskTrendWindow | null
+   errorReductionPct: number | null
+@@ -43,6 +51,59 @@ export interface TaskTrend extends Omit<PostEvidenceTrend, 'windows'> {
+   verificationLink: string | null
+ }
+ 
++function taskTimeMs(value: string | null | undefined): number {
++  if (!value) return Number.NaN
++  return Date.parse(value)
++}
++
++/**
++ * R525 composite task ordering: open regressed tasks whose regression window
++ * is WORSE come first, highest error count first, then ties by error rate and
++ * oldest regression. All other open tasks follow from oldest to newest, then
++ * non-open tasks from newest to oldest. Task id is the final stable tie-break.
++ */
++export function compareTasksByRegression(a: ObservabilityTask, b: ObservabilityTask): number {
++  const rank = (task: ObservabilityTask): number => {
++    if (task.status === 'open' && task.regressed && task.lastRegression) {
++      return task.lastRegression.windowStatus === 'WORSE' ? 0 : 1
++    }
++    return task.status === 'open' ? 1 : 2
++  }
++  const ra = rank(a)
++  const rb = rank(b)
++  if (ra !== rb) return ra - rb
++  if (ra === 0) {
++    const regA = a.lastRegression!
++    const regB = b.lastRegression!
++    const errors = regB.errors - regA.errors
++    if (errors !== 0) return errors
++    const rateA = regA.calls > 0 ? regA.errors / regA.calls : 0
++    const rateB = regB.calls > 0 ? regB.errors / regB.calls : 0
++    if (rateB !== rateA) return rateB - rateA
++    const atA = taskTimeMs(regA.at ?? a.regressedAt)
++    const atB = taskTimeMs(regB.at ?? b.regressedAt)
++    const oldest = (Number.isFinite(atA) ? atA : Number.MAX_SAFE_INTEGER) - (Number.isFinite(atB) ? atB : Number.MAX_SAFE_INTEGER)
++    if (oldest !== 0) return oldest
++    return a.id.localeCompare(b.id)
++  }
++  if (ra === 1) {
++    const createdA = taskTimeMs(a.createdAt)
++    const createdB = taskTimeMs(b.createdAt)
++    const oldest = (Number.isFinite(createdA) ? createdA : Number.MAX_SAFE_INTEGER) - (Number.isFinite(createdB) ? createdB : Number.MAX_SAFE_INTEGER)
++    if (oldest !== 0) return oldest
++    return a.id.localeCompare(b.id)
++  }
++  const updatedA = taskTimeMs(a.updatedAt ?? a.createdAt)
++  const updatedB = taskTimeMs(b.updatedAt ?? b.createdAt)
++  const newest = (Number.isFinite(updatedB) ? updatedB : 0) - (Number.isFinite(updatedA) ? updatedA : 0)
++  if (newest !== 0) return newest
++  return a.id.localeCompare(b.id)
++}
++
++export function sortTasksByRegression(tasks: readonly ObservabilityTask[]): ObservabilityTask[] {
++  return [...tasks].sort(compareTasksByRegression)
++}
++
+ function numberValue(value: number | string | null | undefined): number | null {
+   if (typeof value === 'number' && Number.isFinite(value)) return value
+   if (typeof value === 'string' && value.trim() !== '') {
+@@ -97,7 +158,9 @@ function patternErrorsInWindow(
+   reports: readonly ObservabilityFeedbackReport[],
+   startMs: number,
+   endMs: number,
++  horizonMs: number,
+ ): number | null {
++  const effectiveEndMs = Math.min(endMs, horizonMs)
+   if (task.kind === 'feedback_error_pattern') {
+     const key = feedbackPatternKey(task)
+     if (!key) return 0
+@@ -107,7 +170,7 @@ function patternErrorsInWindow(
+         if (call.tool !== task.subject || call.result !== 'error') continue
+         if (normalizeFeedbackError(call.error)?.key !== key) continue
+         const tsMs = Date.parse(call.time)
+-        if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > endMs) continue
++        if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > effectiveEndMs) continue
+         count += 1
+       }
+     }
+@@ -121,7 +184,7 @@ function patternErrorsInWindow(
+       if (!tool || toolGroupFor(tool) !== task.subject) continue
+       if (!isValidationFailure(event)) continue
+       const tsMs = Date.parse(event.ts)
+-      if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > endMs) continue
++      if (!Number.isFinite(tsMs) || tsMs <= startMs || tsMs > effectiveEndMs) continue
+       count += 1
+     }
+     return count
+@@ -138,13 +201,14 @@ export function buildTaskTrend(
+   const evidenceRaw = task.evidence?.recordedAt ?? task.resolvedAt
+   const evidenceMs = evidenceRaw ? Date.parse(evidenceRaw) : Number.NaN
+   if (!Number.isFinite(evidenceMs)) return null
++  const nowMs = options.nowMs ?? Date.now()
+   const samples = taskEffectSamples(task, events, reports)
+   const base = measurePostEvidenceTrend(samples, {
+     evidenceAt: evidenceMs,
+     windowMinutes: task.windowMinutes,
+     afterMinutes: task.afterMinutes,
+     taskId: task.id,
+-    nowMs: options.nowMs,
++    nowMs,
+   })
+   if (!base) return null
+   const expectedOriginal = originalPatternCount(task)
+@@ -155,16 +219,28 @@ export function buildTaskTrend(
+       reports,
+       Date.parse(window.startAt),
+       Date.parse(window.endAt),
++      nowMs,
+     )
+     const recurrence =
+       expectedOriginal !== null &&
+       expectedOriginal > 0 &&
+       patternErrors !== null &&
+       patternErrors >= expectedOriginal
+-    return { ...window, patternErrors, recurrence }
++    const baselineP95 = base.baseline.p95Ms
++    const p95Regression =
++      base.baseline.latencySamples >= LATENCY_REGRESSION_MIN_SAMPLES &&
++      window.latencySamples >= LATENCY_REGRESSION_MIN_SAMPLES &&
++      baselineP95 > 0 &&
++      window.p95Ms >= LATENCY_REGRESSION_MIN_MS &&
++      window.p95Ms / baselineP95 >= LATENCY_REGRESSION_RATIO
++    return { ...window, patternErrors, recurrence, p95Regression }
+   })
+-  const regressionWindows = windows.filter((window) => window.status === 'WORSE' || window.recurrence)
++  const regressionWindows = windows.filter(
++    (window) => window.status === 'WORSE' || window.recurrence || window.p95Regression,
++  )
+   const regressionWindow = regressionWindows.length > 0 ? regressionWindows[regressionWindows.length - 1]! : null
++  const p95RegressionWindows = windows.filter((window) => window.p95Regression)
++  const p95RegressionWindow = p95RegressionWindows.length > 0 ? p95RegressionWindows[p95RegressionWindows.length - 1]! : null
+   const window2x = windows.find((window) => window.label === '2x') ?? null
+   const window4x = windows.find((window) => window.label === '4x') ?? null
+   const baselineErrors = base.baseline.errors
+@@ -189,6 +265,8 @@ export function buildTaskTrend(
+     windows,
+     originalPatternCount: expectedOriginal,
+     patternRecurrence: windows.some((window) => window.recurrence),
++    p95RegressionDetected: p95RegressionWindow !== null,
++    p95RegressionWindow,
+     regressionDetected: regressionWindow !== null,
+     regressionWindow,
+     errorReductionPct,
+@@ -207,10 +285,18 @@ export function buildTaskRegression(
+   const offending = trend.regressionWindow
+   const measurementId = offending.measurementId
+   const link = `/api/observability/tasks/${encodeURIComponent(task.id)}/trend?measurement=${encodeURIComponent(measurementId)}`
+-  const detail =
+-    offending.recurrence && offending.status !== 'WORSE'
+-      ? `${trend.verdictSentence} The same error pattern returned with ${offending.patternErrors ?? 0} error(s) after the evidence date (original count ${trend.originalPatternCount}).`
+-      : trend.verdictSentence
++  const detailParts = [trend.verdictSentence]
++  if (offending.recurrence && offending.status !== 'WORSE') {
++    detailParts.push(
++      `The same error pattern returned with ${offending.patternErrors ?? 0} error(s) after the evidence date (original count ${trend.originalPatternCount}).`,
++    )
++  }
++  if (offending.p95Regression) {
++    const ratio = trend.baseline.p95Ms > 0 ? Math.round((offending.p95Ms / trend.baseline.p95Ms) * 100) / 100 : 0
++    detailParts.push(
++      `P95 latency rose from ${trend.baseline.p95Ms} ms to ${offending.p95Ms} ms (${ratio}x) against the baseline in the ${offending.label} window.`,
++    )
++  }
+   return {
+     measurementId,
+     link,
+@@ -221,7 +307,10 @@ export function buildTaskRegression(
+     originalCount: trend.originalPatternCount,
+     patternErrors: offending.patternErrors,
+     patternRecurrence: offending.recurrence,
+-    detail,
++    p95Ms: offending.p95Ms,
++    baselineP95Ms: trend.baseline.p95Ms,
++    p95Regression: offending.p95Regression,
++    detail: detailParts.join(' '),
+   }
+ }
+ 
+diff --git a/console/agent-env-mcp-server/src/lib/tool-learning.ts b/console/agent-env-mcp-server/src/lib/tool-learning.ts
+index 1eaa3085..522c9ea1 100644
+--- a/console/agent-env-mcp-server/src/lib/tool-learning.ts
++++ b/console/agent-env-mcp-server/src/lib/tool-learning.ts
+@@ -542,7 +542,7 @@ export function buildToolRecommendations(
+       const errorInfo = normalizeFeedbackError(call.error)
+       if (!errorInfo || !VALIDATION_ERROR_RE.test(errorInfo.text)) continue
+       const tsMs = Date.parse(call.time)
+-      if (!Number.isFinite(tsMs) || tsMs < recentStartMs || tsMs > nowMs) continue
++      if (!Number.isFinite(tsMs) || tsMs <= recentStartMs || tsMs > nowMs) continue
+       const tool = call.tool.trim()
+       if (!tool) continue
+       const key = `${tool}\u0000${errorInfo.key}`
+@@ -600,6 +600,10 @@ export function buildToolRecommendations(
+     const regression = task.lastRegression!
+     const fromVerified = (regression.fromStatus ?? task.regressedFrom) === 'verified'
+     const errorRate = regression.calls > 0 ? round(regression.errors / regression.calls, 3) : 0
++    const p95Trigger = regression.p95Regression && regression.windowStatus !== 'WORSE'
++    const trigger = p95Trigger
++      ? `P95 latency rose to ${regression.p95Ms ?? 0} ms from ${regression.baselineP95Ms ?? 0} ms baseline`
++      : `${regression.errors}/${regression.calls} errors`
+     recommendations.push({
+       id: `open_regressions:${task.subject}:${task.id}`,
+       kind: 'open_regressions',
+@@ -607,13 +611,15 @@ export function buildToolRecommendations(
+       subjectType: task.subjectType === 'group' ? 'group' : 'tool',
+       subject: task.subject,
+       group: task.group,
+-      reason: `${task.subject} regressed after the ${regression.windowLabel ?? 'post-evidence'} window (${regression.windowStatus}): ${regression.errors}/${regression.calls} errors${fromVerified ? ' after verification' : ''}.`,
++      reason: `${task.subject} regressed after the ${regression.windowLabel ?? 'post-evidence'} window (${regression.windowStatus}): ${trigger}${fromVerified ? ' after verification' : ''}.`,
+       numbers: {
+         open: openRegressed.length,
+         verified: openFromVerified,
+         calls: regression.calls,
+         errors: regression.errors,
+         errorRate,
++        p95Ms: regression.p95Ms,
++        baselineP95Ms: regression.baselineP95Ms,
+         windowLabel: regression.windowLabel,
+         windowStatus: regression.windowStatus,
+         taskId: task.id,
+@@ -1142,7 +1148,9 @@ export function listFeedbackReports(
+     })
+   }
+   rows.sort((a, b) => {
+-    const received = b.receivedAt.localeCompare(a.receivedAt)
++    const aMs = Date.parse(a.receivedAt)
++    const bMs = Date.parse(b.receivedAt)
++    const received = (Number.isFinite(bMs) ? bMs : 0) - (Number.isFinite(aMs) ? aMs : 0)
+     if (received !== 0) return received
+     return a.id.localeCompare(b.id)
+   })
+@@ -1432,7 +1440,7 @@ export function buildToolObservabilityCsv(
+   if (feedback?.tasks) {
+     lines.push('', '[task_summary]')
+     lines.push(['status', 'count'].join(','))
+-    const summary = feedback.taskSummary ?? (['open', 'accepted', 'resolved', 'dismissed'] as const).map((status) => ({
++    const summary = feedback.taskSummary ?? (['open', 'accepted', 'resolved', 'verified', 'dismissed'] as const).map((status) => ({
+       status,
+       count: feedback.tasks!.filter((task) => task.status === status).length,
+     }))
+diff --git a/console/agent-env-mcp-server/src/lib/tool-observability.ts b/console/agent-env-mcp-server/src/lib/tool-observability.ts
+index 513e9a5f..efa44c1a 100644
+--- a/console/agent-env-mcp-server/src/lib/tool-observability.ts
++++ b/console/agent-env-mcp-server/src/lib/tool-observability.ts
+@@ -328,7 +328,11 @@ export function buildToolObservability(
+   rows.sort((a, b) => {
+     let diff = 0
+     if (sortBy === 'tool') diff = a.tool.localeCompare(b.tool)
+-    else if (sortBy === 'lastCallAt') diff = a.lastCallAt.localeCompare(b.lastCallAt)
++    else if (sortBy === 'lastCallAt') {
++      const aMs = Date.parse(a.lastCallAt)
++      const bMs = Date.parse(b.lastCallAt)
++      diff = (Number.isFinite(aMs) ? aMs : 0) - (Number.isFinite(bMs) ? bMs : 0)
++    }
+     else diff = a[sortBy] - b[sortBy]
+     if (diff !== 0) return order === 'asc' ? diff : -diff
+     return a.tool.localeCompare(b.tool)
+diff --git a/console/agent-env-mcp-server/src/lib/trace-anomaly.ts b/console/agent-env-mcp-server/src/lib/trace-anomaly.ts
+index 8daf7c22..6117d681 100644
+--- a/console/agent-env-mcp-server/src/lib/trace-anomaly.ts
++++ b/console/agent-env-mcp-server/src/lib/trace-anomaly.ts
+@@ -9,6 +9,11 @@
+  */
+ import type { TraceEvent } from '../store/traces.js'
+ 
++/** Shared P95 regression thresholds; the task effect-watch reuses the same values. */
++export const LATENCY_REGRESSION_MIN_SAMPLES = 5
++export const LATENCY_REGRESSION_MIN_MS = 500
++export const LATENCY_REGRESSION_RATIO = 2.5
++
+ export type TraceAnomalyKind =
+   | 'call_rate_spike'
+   | 'error_rate_surge'
+@@ -102,8 +107,8 @@ export function analyzeTraceAnomalies(
+   const errorRateThreshold = Math.max(0.1, Math.min(1, options.errorRateThreshold ?? 0.4))
+   const minErrors = Math.max(2, Math.round(options.minErrors ?? 5))
+   const minDenials = Math.max(2, Math.round(options.minDenials ?? 3))
+-  const latencyRegressionRatio = Math.max(1.5, options.latencyRegressionRatio ?? 2.5)
+-  const minLatencyMs = Math.max(50, options.minLatencyMs ?? 500)
++  const latencyRegressionRatio = Math.max(1.5, options.latencyRegressionRatio ?? LATENCY_REGRESSION_RATIO)
++  const minLatencyMs = Math.max(50, options.minLatencyMs ?? LATENCY_REGRESSION_MIN_MS)
+   const tokenFilter = options.tokenId?.trim() || null
+   const toolFilter = options.tool?.trim() || null
+ 
+@@ -291,7 +296,7 @@ export function analyzeTraceAnomalies(
+   // 4. P95 latency regressions per tool.
+   for (const [tool, agg] of recentByTool.entries()) {
+     const baseDurations = baselineDurationsByTool.get(tool)
+-    if (!baseDurations || agg.durations.length < 5 || baseDurations.length < 5) continue
++    if (!baseDurations || agg.durations.length < LATENCY_REGRESSION_MIN_SAMPLES || baseDurations.length < LATENCY_REGRESSION_MIN_SAMPLES) continue
+     const recentP95 = p95(agg.durations)
+     const baselineP95 = p95(baseDurations)
+     if (recentP95 < minLatencyMs || baselineP95 <= 0) continue
+diff --git a/console/agent-env-mcp-server/src/store/observability-tasks.ts b/console/agent-env-mcp-server/src/store/observability-tasks.ts
+index f73db753..1edff730 100644
+--- a/console/agent-env-mcp-server/src/store/observability-tasks.ts
++++ b/console/agent-env-mcp-server/src/store/observability-tasks.ts
+@@ -52,6 +52,9 @@ export interface TaskRegression {
+   originalCount: number | null
+   patternErrors: number | null
+   patternRecurrence: boolean
++  p95Ms: number | null
++  baselineP95Ms: number | null
++  p95Regression: boolean
+   detail: string
+ }
+ 
+@@ -150,13 +153,27 @@ function validStatus(value: unknown): value is ObservabilityTaskStatus {
+   return typeof value === 'string' && (TASK_STATUSES as readonly string[]).includes(value)
+ }
+ 
++/** Normalize every stored timestamp to UTC ISO; reject unparseable values. */
++function isoOrNull(value: unknown): string | null {
++  if (typeof value !== 'string') return null
++  const ms = Date.parse(value)
++  return Number.isFinite(ms) ? new Date(ms).toISOString() : null
++}
++
++function createdMs(task: ObservabilityTask): number {
++  const ms = Date.parse(task.createdAt)
++  return Number.isFinite(ms) ? ms : 0
++}
++
++function compareCreatedDesc(a: ObservabilityTask, b: ObservabilityTask): number {
++  return createdMs(b) - createdMs(a) || b.id.localeCompare(a.id)
++}
++
+ function sanitizeEvidence(raw: unknown): ObservabilityTaskEvidence | null {
+   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+   const row = raw as Record<string, unknown>
+   const evidence: ObservabilityTaskEvidence = {
+-    recordedAt: typeof row.recordedAt === 'string' && Number.isFinite(Date.parse(row.recordedAt))
+-      ? row.recordedAt
+-      : new Date().toISOString(),
++    recordedAt: isoOrNull(row.recordedAt) ?? new Date().toISOString(),
+   }
+   if (typeof row.commit === 'string' && row.commit.trim()) evidence.commit = row.commit.trim().slice(0, 200)
+   if (typeof row.sha === 'string' && row.sha.trim()) evidence.sha = row.sha.trim().slice(0, 200)
+@@ -179,7 +196,7 @@ function sanitizeHistory(raw: unknown): TaskHistoryEntry[] {
+   for (const item of raw) {
+     if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+     const row = item as Record<string, unknown>
+-    const at = typeof row.at === 'string' && Number.isFinite(Date.parse(row.at)) ? row.at : null
++    const at = isoOrNull(row.at)
+     if (!at) continue
+     entries.push({
+       at,
+@@ -200,7 +217,7 @@ function sanitizeHistory(raw: unknown): TaskHistoryEntry[] {
+ function sanitizeRegression(raw: unknown): TaskRegression | null {
+   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+   const row = raw as Record<string, unknown>
+-  const at = typeof row.at === 'string' && Number.isFinite(Date.parse(row.at)) ? row.at : null
++  const at = isoOrNull(row.at)
+   const measurementId = typeof row.measurementId === 'string' ? row.measurementId : null
+   if (!at || !measurementId) return null
+   return {
+@@ -217,6 +234,9 @@ function sanitizeRegression(raw: unknown): TaskRegression | null {
+     originalCount: typeof row.originalCount === 'number' && Number.isFinite(row.originalCount) ? row.originalCount : null,
+     patternErrors: typeof row.patternErrors === 'number' && Number.isFinite(row.patternErrors) ? row.patternErrors : null,
+     patternRecurrence: row.patternRecurrence === true,
++    p95Ms: typeof row.p95Ms === 'number' && Number.isFinite(row.p95Ms) ? row.p95Ms : null,
++    baselineP95Ms: typeof row.baselineP95Ms === 'number' && Number.isFinite(row.baselineP95Ms) ? row.baselineP95Ms : null,
++    p95Regression: row.p95Regression === true,
+     detail: typeof row.detail === 'string' ? row.detail : '',
+   }
+ }
+@@ -224,7 +244,7 @@ function sanitizeRegression(raw: unknown): TaskRegression | null {
+ function sanitizeVerification(raw: unknown): TaskVerification | null {
+   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+   const row = raw as Record<string, unknown>
+-  const at = typeof row.at === 'string' && Number.isFinite(Date.parse(row.at)) ? row.at : null
++  const at = isoOrNull(row.at)
+   const measurementId = typeof row.measurementId === 'string' ? row.measurementId : null
+   if (!at || !measurementId) return null
+   return {
+@@ -252,7 +272,7 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
+   const id = typeof row.id === 'string' && row.id ? row.id : null
+   const recommendationId = typeof row.recommendationId === 'string' && row.recommendationId ? row.recommendationId : null
+   const status = validStatus(row.status) ? row.status : null
+-  const createdAt = typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt)) ? row.createdAt : null
++  const createdAt = isoOrNull(row.createdAt)
+   if (!id || !recommendationId || !status || !createdAt) return null
+   const numbers: Record<string, number | string | null> = {}
+   if (row.numbers && typeof row.numbers === 'object' && !Array.isArray(row.numbers)) {
+@@ -288,10 +308,10 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
+     action: typeof row.action === 'string' ? row.action : '',
+     status,
+     createdAt,
+-    updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : createdAt,
+-    acceptedAt: typeof row.acceptedAt === 'string' ? row.acceptedAt : null,
+-    resolvedAt: typeof row.resolvedAt === 'string' ? row.resolvedAt : null,
+-    dismissedAt: typeof row.dismissedAt === 'string' ? row.dismissedAt : null,
++    updatedAt: isoOrNull(row.updatedAt) ?? createdAt,
++    acceptedAt: isoOrNull(row.acceptedAt),
++    resolvedAt: isoOrNull(row.resolvedAt),
++    dismissedAt: isoOrNull(row.dismissedAt),
+     evidence: sanitizeEvidence(row.evidence),
+     windowMinutes: typeof row.windowMinutes === 'number' && Number.isFinite(row.windowMinutes) ? Math.max(1, Math.min(1440, Math.round(row.windowMinutes))) : 60,
+     afterMinutes: typeof row.afterMinutes === 'number' && Number.isFinite(row.afterMinutes) ? Math.max(1, Math.min(1440, Math.round(row.afterMinutes))) : 60,
+@@ -299,9 +319,9 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
+     regressions,
+     regressed,
+     regressionCount,
+-    regressedAt: typeof row.regressedAt === 'string' ? row.regressedAt : lastRegression?.at ?? null,
++    regressedAt: isoOrNull(row.regressedAt) ?? lastRegression?.at ?? null,
+     regressedReason: regressed ? 'REGRESSED' : null,
+-    reopenedAt: typeof row.reopenedAt === 'string' ? row.reopenedAt : lastRegression?.at ?? null,
++    reopenedAt: isoOrNull(row.reopenedAt) ?? lastRegression?.at ?? null,
+     reopenReason: regressed ? 'REGRESSED' : null,
+     reopenMeasurementId: typeof row.reopenMeasurementId === 'string' ? row.reopenMeasurementId : lastRegression?.measurementId ?? null,
+     regressedFrom: row.regressedFrom === 'verified' || row.regressedFrom === 'resolved'
+@@ -309,7 +329,7 @@ function sanitizeTask(raw: unknown): ObservabilityTask | null {
+       : lastRegression?.fromStatus ?? null,
+     lastRegression,
+     verified,
+-    verifiedAt: typeof row.verifiedAt === 'string' ? row.verifiedAt : lastVerification?.at ?? null,
++    verifiedAt: isoOrNull(row.verifiedAt) ?? lastVerification?.at ?? null,
+     verifyMeasurementId: typeof row.verifyMeasurementId === 'string' ? row.verifyMeasurementId : lastVerification?.measurementId ?? null,
+     lastVerification,
+   }
+@@ -411,7 +431,7 @@ export class ObservabilityTaskStore {
+     const state = await this.load()
+     return state.tasks
+       .filter((task) => canAccessOwner(task.ownerTokenId, access))
+-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
++      .sort(compareCreatedDesc)
+   }
+ 
+   private accessibleForRecommendation(
+@@ -421,7 +441,7 @@ export class ObservabilityTaskStore {
+   ): ObservabilityTask | null {
+     const matching = tasks
+       .filter((task) => task.recommendationId === recommendationId && canAccessOwner(task.ownerTokenId, access))
+-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
++      .sort(compareCreatedDesc)
+     return matching[0] ?? null
+   }
+ 
+@@ -732,6 +752,9 @@ export class ObservabilityTaskStore {
+         originalCount: regressionInput.originalCount,
+         patternErrors: regressionInput.patternErrors,
+         patternRecurrence: regressionInput.patternRecurrence,
++        p95Ms: regressionInput.p95Ms,
++        baselineP95Ms: regressionInput.baselineP95Ms,
++        p95Regression: regressionInput.p95Regression,
+         detail: regressionInput.detail,
+       }
+       task.status = 'open'
+@@ -762,6 +785,9 @@ export class ObservabilityTaskStore {
+           originalCount: regression.originalCount,
+           patternErrors: regression.patternErrors,
+           patternRecurrence: regression.patternRecurrence,
++          p95Ms: regression.p95Ms,
++          baselineP95Ms: regression.baselineP95Ms,
++          p95Regression: regression.p95Regression,
+         },
+         link: regression.link,
+       })
+diff --git a/console/docs/README.md b/console/docs/README.md
+index d94f1abc..6ff0a7bd 100644
+--- a/console/docs/README.md
++++ b/console/docs/README.md
+@@ -11,7 +11,8 @@ scripts and tests, with the real commands and limits.
+ | --- | --- |
+ | [contributing.md](contributing.md) | Add a tool or a host, change a number, frozen probes, prefix hashes, limits never to change and the local command order before a push |
+ | [tool-observability.md](tool-observability.md) | R519 per-tool behaviour read model (`GET /api/observability/tools`), query parameters, row fields, ownership and alert rules, and the Call health panel |
+-| [tool-recommendations.md](tool-recommendations.md) | R520–R524 data-driven recommendations (`GET /api/observability/recommendations`, `feedback_error_pattern`), feedback report format and limits (`POST /api/observability/feedback`), saved report list and filters (`GET /api/observability/feedback`), feedback insights in the read model, source quality, R522 effect measurement (before/after windows and statuses), recommendation tasks with implementation evidence (`/accept`, `/resolve`, `/dismiss`, `GET /api/observability/tasks`), JSON/CSV export with `feedback=1`/`tasks=1`, R523 post-evidence `1x`/`2x`/`4x` trend, automatic `REGRESSED` reopen with task history and measurement link, `status`/`regressed=1` filters, `regressions` export, R524 automatic `verified` status, `regressionSummary`, `open_regressions` recommendation, `verified=1` filter, `verified`/`regressionSummary` export and the Call health panel with the Open regressions bar |
++| [tool-recommendations.md](tool-recommendations.md) | R520–R525 data-driven recommendations (`GET /api/observability/recommendations`, `feedback_error_pattern`), feedback report format and limits (`POST /api/observability/feedback`), saved report list and filters (`GET /api/observability/feedback`), feedback insights in the read model, source quality, R522 effect measurement (before/after windows and statuses), recommendation tasks with implementation evidence (`/accept`, `/resolve`, `/dismiss`, `GET /api/observability/tasks`), JSON/CSV export with `feedback=1`/`tasks=1`, R523 post-evidence `1x`/`2x`/`4x` trend, automatic `REGRESSED` reopen with task history and measurement link, `status`/`regressed=1` filters, `regressions` export, R524 automatic `verified` status, `regressionSummary`, `open_regressions` recommendation, `verified=1` filter, `verified`/`regressionSummary` export, R525 composite `regressed+verified` filters, worst-regression order and paging, P95/pattern reopen, edge-case fixes and the Call health panel with the Open regressions bar |
++| [research/round525-best-in-class.md](research/round525-best-in-class.md) | R525 research: MCP gateways, agent observability and MCP governance compared with our observability/governance, gap table, ranking, defensible advantages and the R526 plan with sources |
+ | [research/round-r519-mcp-gateway-observability.md](research/round-r519-mcp-gateway-observability.md) | R519 research: what MCP gateways monitor in 2026, sources, and why these per-tool thresholds fit a low-volume local console |
+ | [research/federation-brief.md](research/federation-brief.md) | Federation of outside MCP servers behind one URL: upstream model, security, KPI impact, paths A and B, and the R352–R357 plan (R351 / T109) |
+ | [hosts/README.md](hosts/README.md) | Host configurations, `setup`, `config <host>` and OAuth |
+diff --git a/console/docs/research/round525-best-in-class.md b/console/docs/research/round525-best-in-class.md
+new file mode 100644
+index 00000000..b3e7ba2b
+--- /dev/null
++++ b/console/docs/research/round525-best-in-class.md
+@@ -0,0 +1,225 @@
++# R525 research: observability and governance for MCP, best in class
++
++**Date:** 2026-12-26. **Scope:** read-only comparison for R525 and the R526
++plan. This file adds no tool, version, threshold or generated file change.
++Product capabilities below come from vendor documentation and standards pages
++linked in the source tables. Where a claim was only available from a secondary
++roundup, it is marked as such and not used for the ranking.
++
++## 1. Market map
++
++The market splits into three classes, and the classes overlap more in 2026 than
++in 2025:
++
++| Class | Leaders reviewed | Main job |
++| --- | --- | --- |
++| MCP gateway | [Docker MCP Gateway](https://docs.docker.com/ai/mcp-gateway), [Kong AI Gateway](https://developer.konghq.com/mcp), [Cloudflare MCP server portals](https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals), [LiteLLM MCP](https://docs.litellm.ai/docs/mcp), [Portkey MCP Gateway](https://portkey.ai/docs/product/mcp-gateway), [Zuplo MCP Gateway](https://zuplo.com/docs/mcp-gateway/overview), [LangSmith Tool Gateway](https://docs.langchain.com/langsmith/tool-gateway), [AWS AgentCore Gateway and Policy](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy.html) | One endpoint, auth, tool allowlists, policy, per-call logs |
++| Agent observability | [Langfuse](https://langfuse.com/docs), [LangSmith](https://docs.langchain.com/langsmith), [Arize Phoenix](https://arize.com/docs/phoenix), [Arize Signal](https://arize.com/docs/ax/observe/signal), [Braintrust](https://docs.braintrust.dev), [Helicone](https://docs.helicone.ai), [W&B Weave](https://weave-docs.wandb.ai), [Galileo](https://docs.galileo.ai), [Patronus](https://docs.patronus.ai/docs), [PostHog MCP Analytics](https://posthog.com/mcp-analytics) | Traces, latency and errors, evals, cost, alerts, issue triage |
++| MCP governance and security | [MCP Registry](https://modelcontextprotocol.io/registry/about), [OWASP MCP Top 10](https://owasp.org/projects/mcp-top-10), [Invariant MCP-Scan](https://explorer.invariantlabs.ai/docs/mcp-scan), [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner), [Cisco AI Defense](https://www.cisco.com/c/en/us/products/collateral/security/ai-defense/ai-defense-ds.html), [Lasso MCP Gateway](https://www.lasso.security/use-cases/mcp-security), [Zenity](https://zenity.io/platform/mcp-security), [SentinelOne Prompt Security](https://www.sentinelone.com/platform/prompt-security-agentic-ai-security), [MCP Guardian](https://github.com/rudraneel93/mcp-guardian) | Inventory, policy, poison and rug-pull detection, DLP, audit, compliance mapping |
++
++Standards that define the bar:
++
++- [MCP specification: authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization)
++  and [security best practices](https://modelcontextprotocol.io/specification/2026-07-28/basic/security_best_practices):
++  RFC 9728 protected-resource metadata, RFC 8707 resource indicators, OAuth 2.1
++  audience checks, no token passthrough.
++- [MCP specification: tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools):
++  human-in-the-loop confirmation, input validation, access control, rate
++  limits, audit logging.
++- [OpenTelemetry GenAI MCP semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md):
++  `mcp.method.name`, `gen_ai.tool.name`, `jsonrpc.request.id`, `error.type`,
++  `mcp.*` span names.
++- [OWASP MCP Top 10](https://owasp.org/projects/mcp-top-10), including MCP03
++  tool poisoning, MCP08 lack of audit and telemetry, MCP09 shadow MCP servers
++  and [OWASP MCP Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet.html)
++  with full-definition hash pinning.
++- [OWASP AISVS C10 MCP Security](https://github.com/OWASP/AISVS/blob/main/1.01/en/0x10-C10-MCP-Security.md)
++  for allowlisted servers and scope-filtered `tools/list`.
++
++## 2. What best-in-class products ship
++
++| Capability | Reference products and primary source | What "best" looks like |
++| --- | --- | --- |
++| Per-tool reliability: calls, errors, P50/P95/P99, payload bytes | [Vercel Observability MCP](https://vercel.com/docs/observability/mcp), [Azure API Management MCP monitoring](https://learn.microsoft.com/en-us/azure/api-management/monitor-mcp-servers), [Google Cloud MCP monitoring](https://docs.cloud.google.com/mcp/monitor-mcp-servers), [PostHog MCP Analytics](https://posthog.com/mcp-analytics) | Native OTel-based rollups per tool, error ratio by class, P95/P99, response size, agent feedback and intent clusters |
++| OpenTelemetry GenAI/MCP export | [Langfuse OTel](https://langfuse.com/integrations/native/opentelemetry), [Phoenix](https://arize.com/docs/phoenix), [Weave](https://weave-docs.wandb.ai), [Kong GenAI OTel metrics](https://developer.konghq.com/ai-gateway/ai-otel-metrics) | Standard `gen_ai.*` and `mcp.*` spans and metrics ingestible by any OTLP backend |
++| Online and offline evals, datasets, annotation queues | [Langfuse evaluation](https://langfuse.com/docs/evaluation/core-concepts), [Langfuse annotation queues](https://langfuse.com/docs/evaluation/evaluation-methods/annotation-queues), [Phoenix](https://arize.com/docs/phoenix), [Weave guardrails and monitors](https://weave-docs.wandb.ai/guides/evaluation/guardrails_and_monitors) | LLM-as-judge, code evaluators, datasets, experiments, human calibration |
++| Threshold alerts and paging | [Langfuse alerts](https://langfuse.com/docs/observability/features/alerts), [LangSmith alerts](https://docs.langchain.com/langsmith/alerts), [Helicone alerts](https://docs.helicone.ai/features/alerts), [Galileo log alerts](https://docs.galileo.ai/how-to-guides/basics/set-up-alerts-on-logs) | Error rate, latency, cost, feedback score, eval score; Slack, PagerDuty, webhooks, GitHub Actions |
++| Issue clustering with evidence and proposed fix | [Arize Signal](https://arize.com/docs/ax/observe/signal) | Scheduled sweeps group recurring failures into ranked issues with trace evidence and a proposed prompt, code, config or eval fix; Enterprise can open fix PRs |
++| Cost and token tracking with spend alerts | [Langfuse token and cost tracking](https://langfuse.com/docs/observability/features/token-and-cost-tracking), [Helicone cost alerts](https://docs.helicone.ai/features/alerts) | Cost per observation, alerts, budgets |
++| Tool allowlists and per-consumer tool ACL | [Docker profiles](https://github.com/docker/mcp-gateway/blob/main/docs/profiles.md), [LiteLLM MCP control](https://docs.litellm.ai/docs/mcp_control), [Cloudflare MCP portals](https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals), [Portkey MCP Gateway](https://portkey.ai/docs/aigw/product/mcp-gateway) | Per key, team, user or portal tool enable/disable, inheritance, portal-selected tools and prompts |
++| OAuth 2.1 and IdP-brokered upstream auth | [LiteLLM MCP OAuth](https://docs.litellm.ai/docs/mcp_oauth), [Portkey MCP auth](https://portkey.ai/features/mcp), [Cloudflare MCP portals GA](https://developers.cloudflare.com/changelog/post/2026-09-24-mcp-portals-ga) | AS discovery, DCR, PKCE, client credentials, token exchange, no raw token to client |
++| Policy-as-code and human approval | [AWS AgentCore Policy (Cedar)](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy.html), [Docker governance](https://docs.docker.com/ai/sandboxes/governance/access-controls/mcp), [LangSmith Tool Gateway](https://docs.langchain.com/langsmith/tool-gateway) | Cedar/OPA rules, approve/edit/reject interrupts, approval policies for a tool call |
++| Guardrails and DLP on arguments and results | [LiteLLM MCP guardrail](https://docs.litellm.ai/docs/mcp_guardrail), [Portkey MCP guardrails](https://portkey.ai/docs/product/mcp-gateway/guardrails), [Lasso](https://www.lasso.security/use-cases/mcp-security) | Presidio PII block/mask before and after a call, JSON schema and regex checks, DLP |
++| Tool-definition integrity and change monitoring | [Invariant MCP-Scan](https://explorer.invariantlabs.ai/docs/mcp-scan), [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner), [AI Security Gateway tool change monitor](https://docs.aisecgateway.com/features/mcp-tool-change.html), [MCP Guardian](https://github.com/rudraneel93/mcp-guardian) | Full-definition hash pinning, description/schema/annotation diffs, poisoning checks, drift detection |
++| Audit logs and compliance reports | [LangSmith audit logs](https://docs.langchain.com/langsmith/audit-logs), [Langfuse audit logs](https://langfuse.com/docs/administration/audit-logs), [Lasso](https://www.lasso.security/use-cases/mcp-security), [MCP Guardian](https://github.com/rudraneel93/mcp-guardian) | Call and configuration-change audit, retention, OWASP/NIST/MITRE mapping, SOC2/HIPAA/PCI reports |
++| Outcome analytics and gateway metrics | [Zuplo MCP analytics](https://zuplo.com/docs/mcp-gateway/observability/analytics), [Zato MCP alerts](https://zato.io/docs/ai/mcp/alerts.html), [Docker MCP Gateway](https://docs.docker.com/ai/mcp-gateway) | Seven outcome classes, failure origin, threshold alerts, call logging and interceptors |
++| Registry and discovery | [MCP Registry](https://modelcontextprotocol.io/registry/about), [Cloudflare portals](https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals) | Verified namespace, `server.json`, discovery API, portal catalogue |
++
++## 3. Gap analysis: mcp-aio today against the leaders
++
++This table uses the current repository at version `0.1.75` (397 tools, 53
++groups). "Have" means code or documentation exists in this repository today.
++
++| Area | What we have (R519-R525 and earlier) | What best-in-class has that we lack | Real advantage for us? |
++| --- | --- | --- | --- |
++| Per-tool reliability | R519 `GET /api/observability/tools`: calls, errors, error rate, P50/P95/P99, payload bytes, alerts, R522 before/after effect; R525 exact error-rate comparison | Native OTel per-tool dashboards, error classification by protocol/auth/transport/tool, outcome classes (Zuplo), agent intent clusters (PostHog) | Partial: our data is first-party and zero-instrumentation, but we have fewer dimensions (no protocol/auth split) |
++| MCP gateway | Gateway profile (4 meta-tools), `tool_search`, 397 tools in 53 groups, 7 profiles, tool surface manifest and pin, response cache, bridge policy and audit | Cedar/OPA policy-as-code, portal per-user tool provisioning, upstream federation OAuth with DCR/PKCE, failover and load balancing | Strong in single-binary gateway + catalog; weaker in policy portability and federation auth |
++| OAuth and access control | OAuth 2.1 authorization server, RFC 9207 `iss`, RFC 8707 resource indicators, PKCE, scopes, per-token ownership, request limits, tools/call rate limit (R125), agent limits | Enterprise SSO/SCIM, org/team hierarchy, IdP-brokered upstream OAuth, per-user portal ACLs | Medium: covers spec MUSTs and per-token isolation; enterprise identity gaps remain |
++| OTel and export | Optional OTLP/HTTP JSON spans with `mcp.method.name`, `gen_ai.operation.name`, `gen_ai.tool.name`, `rpc.status_code`; Prometheus metrics; JSON/CSV export for R519-R524 | OTLP logs/metrics for every task/recommendation/regression event and backend-native dashboards | Medium: spans exist; the new R522-R524 effect/task data is not yet exported as OTel events |
++| Deterministic effect measurement | R522 before/after effect; R523 `1x`/`2x`/`4x` post-evidence trend, baseline, verdict; R524 auto `verified`; R525 p95 and pattern reopen | Most products stop at alerts and eval scores; Arize Signal proposes a fix but does not document a measured post-fix verification gate or automatic reopen | **Strong differentiator:** measured proof attached to a remediation state |
++| Remediation loop | R520-R521 recommendations and feedback reports; R522 task lifecycle (`open`, `accepted`, `resolved`, `verified`, `dismissed`); R523 regressions; R524 `regressionSummary` and `open_regressions`; R525 composite filters and worst-regression order | Signal ranked issues with trace evidence and proposed fix PRs; PostHog agent feedback and missing-capability clusters; alert routing to Slack/PagerDuty | **Strong differentiator:** telemetry -> recommendation -> evidence -> measured verified -> automatic reopen. Gap: no automatic PR or issue tracker sync |
++| Regression detection | Error-rate `WORSE`, pattern recurrence, R525 P95 latency growth (same thresholds as R519: >=2.5x, >=5 samples, >=500 ms), regression summary and history | Definition-change detection via hashes (MCP-Scan, AI Security Gateway) and drift acknowledgement (Patronus) | Strong on **behavioral** regressions; definition pinning exists via surface manifest but is not correlated with behavioral regressions |
++| Evals and quality | `eval_judge` model-graded rubric, evals tools; static and golden-task suites | LLM-judge online evals over live traces, datasets, experiments, annotation queues, human-vs-judge calibration | Medium: we have pieces; no live-eval pipeline or annotation queue |
++| Cost and budgets | Cost ledger and receipts, token budgets, budget envelopes, agent `maxCostUsd`, profile token costs | Cost tracking per trace/observation, spend alerts built into observability UI | Comparable for local use; lacks per-model/provider spend dashboard and alert routing |
++| Guardrails and DLP | Output guardrail, secret redaction, prompt-injection checks, security posture score, Lethal Trifecta check | Enterprise DLP, PII block/mask on tool args and results, webhook/JSON-schema guardrails on MCP calls | Medium: tool-argument DLP and compliance mapping are thinner |
++| Audit and governance | Traces, bridge audit, C1 ledger, approval gates, security scan, surface pin/manifest, registry ledger hash chain | Tamper-resistant admin audit with retention and read-access events, compliance reports mapped to OWASP/NIST/MITRE, SSO | Medium: strong local evidence chain; no org retention/reporting product |
++| Alerts | Operator alerts, trace anomalies, `open_regressions` recommendation, events webhooks with signatures/retry | Threshold alerts to Slack/PagerDuty/email, eval alerts, SLO burn-rate alerting | Gap: no native notification integrations and no paging grade routing |
++| Scale and operations | Local JSON stores with atomic writes, locks, caps (500 tasks, 500 feedback reports, 5000 trace read); paging 1-100 | Managed multi-tenant cloud, long retention, high availability, streaming ingest | Gap for large teams; acceptable for the local operator scope |
++
++### Bugs found in R519-R525 during the R525 review
++
++Detailed in `console/docs/proof/r525-regressions-and-review.md`; summary:
++
++1. Rounded `errorRate` (3 decimals) hid small error-rate changes on large
++   samples (for example 1/10000 vs 2/10000); comparison now uses exact count
++   cross-multiplication.
++2. Future-dated samples could enter a trend window before `nowMs`; the trend
++   now ignores samples after the evaluation time.
++3. R525 closed the missing P95 growth trigger for reopening `resolved` and
++   `verified` tasks, using the existing R519 P95 thresholds.
++4. Stored task timestamps with time-zone offsets were sorted as text; stored
++   timestamps are now normalised to UTC and sorted by epoch.
++5. R519 `lastCallAt` sort and R521 feedback report sort used text order across
++   offset timestamps; both now sort by epoch.
++6. R521 feedback pattern window included the exact start boundary while trace
++   windows exclude it; now consistent.
++7. CSV fallback `[task_summary]` omitted `verified`; now includes it.
++8. `taskRegressionSummary` and regression rows now expose P95 baseline/window
++   fields; the `open_regressions` alert mentions P95 when that is the trigger.
++9. Parallel writes were already serialized by the store lock; R525 adds
++   regression coverage for parallel verify/reopen/accept and for shared trend
++   computation reuse on large task lists.
++
++## 4. Ranking
++
++### 4.1 Closest reference products for our scope
++
++Scores are 1-5 for how much a product teaches or competes with the R519-R525
++observability/governance loop. They are a research judgement, not a benchmark.
++
++| Rank | Product | Class | Why it ranks here | Where we differ |
++| --- | --- | --- | --- | --- |
++| 1 | [LangSmith Tool Gateway](https://docs.langchain.com/langsmith/tool-gateway) + [LangSmith](https://docs.langchain.com/langsmith) | Gateway + observability | Closest combined gateway, tracing, approval policies and audit logs | We add per-tool reliability, task lifecycle, measured verification and regression reopen |
++| 2 | [Arize Signal](https://arize.com/docs/ax/observe/signal) | Agent observability | Closest to recommendations: ranked issues, trace evidence, proposed fix | Signal does not document measured post-fix verification or automatic reopen |
++| 3 | [Langfuse](https://langfuse.com/docs) | Agent observability | Strong OTel, evals, prompts, alerts, annotation queues | No MCP gateway or remediation task gate |
++| 4 | [Docker MCP Gateway](https://docs.docker.com/ai/mcp-gateway) | MCP gateway | Strong local gateway: profiles, interceptors, secrets blocking, signatures, logging | No per-tool effect/regression workflow |
++| 5 | [LiteLLM MCP](https://docs.litellm.ai/docs/mcp) | Gateway | Broad MCP control: ACL, OAuth, guardrails, budgets, fallbacks | Proxy focus; no verified remediation loop |
++| 6 | [Cloudflare MCP server portals](https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals) | Gateway | Portal catalogues, per-portal tools/prompts, Code Mode and `minimize_tools` | No local task/regression proof |
++| 7 | [Lasso](https://www.lasso.security/use-cases/mcp-security) / [MCP Guardian](https://github.com/rudraneel93/mcp-guardian) | Governance | Inventory, drift, policy, DLP, compliance mapping | Security-first; no behavioral effect verification |
++| 8 | [PostHog MCP Analytics](https://posthog.com/mcp-analytics) | Observability | Per-tool errors, P95, feedback, intent clusters | Analytics only; no gateway or governance |
++| 9 | [AWS AgentCore Policy](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy.html) + Gateway | Gateway + policy | Cedar policy-as-code, default deny | No local remediation loop |
++| 10 | [Zuplo MCP Gateway](https://zuplo.com/docs/mcp-gateway/overview) | Gateway | Clean MCP outcome analytics and failure origin | No task/verification lifecycle |
++
++### 4.2 Where our observability/governance stands
++
++| Axis | Position | Evidence |
++| --- | --- | --- |
++| Closed-loop remediation | **Ahead of what we could find documented**: telemetry -> recommendation -> evidence task -> measured `verified` -> automatic reopen on error, P95 or pattern recurrence | R519-R525 code, proof files, tests |
++| First-party gateway + observability + governance in one binary | **Strong**: no SDK instrumentation for the gateway path | 397 tools, 53 groups, gateway profile, trace store, security posture |
++| Evals and quality | **Behind** leaders: no live LLM-judge evaluators, datasets or annotation queues | `eval_judge` exists, but no live eval pipeline |
++| Enterprise governance | **Behind**: no SSO/SCIM, org hierarchy, compliance mapping reports, native Slack/PagerDuty routing | Token scopes, OAuth 2.1, bridge policy, approvals exist |
++| Standard interoperability | **Behind**: OTel spans exist, but R522-R525 task/effect/regression events are not exported as OTel events | `otel.ts` covers tool spans and metrics |
++| Alerting reach | **Behind**: recommendations and events webhooks exist, no native paging integrations | `open_regressions`, events webhook |
++
++**Defensible claim:** "We found no product that documents a closed loop where
++a remediation is marked verified only by a post-fix effect measurement and is
++automatically reopened when the effect regresses." Keep the wording as "we
++found no documented product"; do not claim "first" or "only".
++
++## 5. R526 plan (8 points)
++
++| # | Point | Why it gives real advantage | Size |
++| --- | --- | --- | --- |
++| 1 | Require a **completed** `4x` window before automatic `verified` (use `nowMs >= window.endAt`) and expose `verifiedWindowComplete` in the trend | Stops early verification from a partial `4x` window; keeps the R524 criteria unchanged | S |
++| 2 | **OTel events for tasks, effects and regressions**: emit spans or log records with the existing task/regression ids, status, trigger (`WORSE`, `RECURRENCE`, `P95`) and measurement link | Makes the closed loop visible in Langfuse/Phoenix/Datadog without a second pipeline | M |
++| 3 | **Regression trigger taxonomy in API/UI/export**: `trigger` (`error_rate`, `pattern_recurrence`, `p95_latency`), per-trigger counts in `regressionSummary`, and CSV trigger columns | Turns "REGRESSED" into an actionable diagnosis; supports filtering by cause | S |
++| 4 | **Correlate surface pin changes with behavioral regressions**: when a task reopens, attach the latest tool surface pin/manifest change for the subject, if any | Links MCP03 definition change and behavioral regression; neither Docker/MCP-Scan nor Signal alone does both | M |
++| 5 | **Regression routing through events**: emit an `observability.regression.opened` event and webhook subscription for `open_regressions`, with existing signing/retry; add a Slack/PagerDuty webhook recipe in docs | Closes the paging gap without adding a vendor SDK | S |
++| 6 | **Investigation bundle**: `GET /api/observability/tasks/:id/report?format=json|md` with baseline vs windows, regressions, history, measurement links and export hashes | Audit-ready evidence for one incident; useful for humans and agents | M |
++| 7 | **Owner/admin regression queue controls**: assignee, acknowledge/snooze, and SLA aging for open regressions in the task store and Call health | Turns alerts into a work queue for teams; stays owner-scoped | M |
++| 8 | **Live eval hook for verification**: optional rubric/eval score attached to a task as a second verification signal (deterministic effect remains required) | Adds quality evaluation to the loop without replacing measured errors/latency | M |
++
++## 6. Sources
++
++Standards and registries:
++
++- https://modelcontextprotocol.io/specification/latest/basic/authorization
++- https://modelcontextprotocol.io/specification/2026-07-28/basic/security_best_practices
++- https://modelcontextprotocol.io/specification/2026-07-28/server/tools
++- https://modelcontextprotocol.io/registry/about
++- https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md
++- https://owasp.org/projects/mcp-top-10
++- https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet.html
++- https://github.com/OWASP/AISVS/blob/main/1.01/en/0x10-C10-MCP-Security.md
++- https://www.rfc-editor.org/rfc/rfc9728.html
++- https://www.rfc-editor.org/rfc/rfc8707.html
++
++Gateways:
++
++- https://docs.docker.com/ai/mcp-gateway
++- https://github.com/docker/mcp-gateway/blob/main/docs/security.md
++- https://github.com/docker/mcp-gateway/blob/main/docs/profiles.md
++- https://docs.docker.com/ai/sandboxes/governance/access-controls/mcp
++- https://developer.konghq.com/mcp
++- https://developer.konghq.com/ai-gateway/ai-otel-metrics
++- https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals
++- https://developers.cloudflare.com/changelog/post/2026-09-24-mcp-portals-ga
++- https://zuplo.com/docs/mcp-gateway/overview
++- https://zuplo.com/docs/mcp-gateway/observability/analytics
++- https://portkey.ai/docs/product/mcp-gateway
++- https://portkey.ai/docs/product/mcp-gateway/guardrails
++- https://portkey.ai/features/mcp
++- https://docs.litellm.ai/docs/mcp
++- https://docs.litellm.ai/docs/mcp_control
++- https://docs.litellm.ai/docs/mcp_oauth
++- https://docs.litellm.ai/docs/mcp_guardrail
++- https://docs.langchain.com/langsmith/tool-gateway
++- https://docs.langchain.com/langsmith/tool-gateway-traces
++- https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy.html
++
++Observability:
++
++- https://langfuse.com/docs
++- https://langfuse.com/docs/observability/features/alerts
++- https://langfuse.com/docs/observability/features/token-and-cost-tracking
++- https://langfuse.com/docs/evaluation/core-concepts
++- https://langfuse.com/docs/evaluation/evaluation-methods/annotation-queues
++- https://langfuse.com/docs/administration/audit-logs
++- https://langfuse.com/integrations/native/opentelemetry
++- https://docs.langchain.com/langsmith
++- https://docs.langchain.com/langsmith/alerts
++- https://docs.langchain.com/langsmith/audit-logs
++- https://arize.com/docs/phoenix
++- https://arize.com/docs/ax/observe/signal
++- https://docs.braintrust.dev
++- https://docs.helicone.ai/features/alerts
++- https://weave-docs.wandb.ai/guides/evaluation/guardrails_and_monitors
++- https://docs.galileo.ai/how-to-guides/basics/set-up-alerts-on-logs
++- https://docs.patronus.ai/docs/agent_evals/agent_observability
++- https://posthog.com/mcp-analytics
++- https://vercel.com/docs/observability/mcp
++- https://learn.microsoft.com/en-us/azure/api-management/monitor-mcp-servers
++- https://docs.cloud.google.com/mcp/monitor-mcp-servers
++- https://zato.io/docs/ai/mcp/alerts.html
++
++Governance and security:
++
++- https://explorer.invariantlabs.ai/docs/mcp-scan
++- https://github.com/cisco-ai-defense/mcp-scanner
++- https://www.cisco.com/c/en/us/products/collateral/security/ai-defense/ai-defense-ds.html
++- https://www.lasso.security/use-cases/mcp-security
++- https://github.com/lasso-security/mcp-gateway
++- https://zenity.io/platform/mcp-security
++- https://www.sentinelone.com/platform/prompt-security-agentic-ai-security
++- https://github.com/rudraneel93/mcp-guardian
++- https://docs.aisecgateway.com/features/mcp-tool-change.html
+diff --git a/console/docs/tool-observability.md b/console/docs/tool-observability.md
+index b6bac61f..665dec15 100644
+--- a/console/docs/tool-observability.md
++++ b/console/docs/tool-observability.md
+@@ -40,7 +40,7 @@ Each row in `tools` has:
+ - `p50Ms`, `p95Ms`, `p99Ms` from `durationMs`
+ - `avgPayloadBytes`, `maxPayloadBytes` from `outputBytes`, then `outputChars`,
+   then `resultTokens * 4` as fallback
+-- `lastCallAt` (ISO timestamp)
++- `lastCallAt` (ISO timestamp; R525 sorts by epoch, not by text across time-zone offsets)
+ - `trend`: `previousCalls`, `callsDeltaPct`, `errorRateDeltaPts`, `p95DeltaPct`,
+   `avgPayloadDeltaPct` (nullable when the previous window has no calls)
+ - `alerts`: per-tool findings from `analyzeTraceAnomalies`
+@@ -69,6 +69,13 @@ The research note with sources and why these values fit a low-volume local
+ console is in
+ [research/round-r519-mcp-gateway-observability.md](research/round-r519-mcp-gateway-observability.md).
+ 
++R525 review fixes in this read model: error-rate status compares exact counts
++(cross-multiplication) instead of the 3-decimal `errorRate`, so small changes
++on large samples are not hidden; `lastCallAt` sorting uses epoch time; and the
++P95 regression threshold exported by `trace-anomaly` (recent P95 >= 2.5x
++baseline, at least 5 samples on both sides, recent P95 >= 500 ms) is shared
++with the task effect-watch.
++
+ The `feedback` block is added by R520/R521: it carries the owner-scoped feedback
+ sources and quality from `POST /api/observability/feedback`; see
+ [tool-recommendations.md](tool-recommendations.md) for its format and for
+@@ -76,7 +83,8 @@ sources and quality from `POST /api/observability/feedback`; see
+ `taskTrends` in `/api/observability/tools` and `/api/observability/recommendations`
+ (post-evidence `1x`/`2x`/`4x` trend and automatic `REGRESSED` reopen), R524
+ `regressionSummary` (open regressions, from verified, oldest, worst) and the
+-`open_regressions` recommendation, and
++`open_regressions` recommendation, R525 composite filters, worst-regression
++ordering and P95/pattern reopen, and
+ `GET /api/observability/export`.
+ 
+ ## Console panel
+diff --git a/console/docs/tool-recommendations.md b/console/docs/tool-recommendations.md
+index 2f4c32a7..93e18f8d 100644
+--- a/console/docs/tool-recommendations.md
++++ b/console/docs/tool-recommendations.md
+@@ -1,4 +1,4 @@
+-# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R524)
++# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R525)
+ 
+ R520 turns the R519 tool behaviour read model into a feedback loop. Every
+ recommendation is computed from stored data, names its reason, shows the
+@@ -218,6 +218,67 @@ needs new evidence and can be verified again after a new resolve cycle.
+   `[regression_summary]` and `[verified]` sections. `regressions` CSV rows gain
+   `from_status`.
+ 
++## R525 composite filters, P95 reopen and review fixes
++
++### Composite task filter and stable order
++
++`GET /api/observability/tasks` combines all filters with AND: `status`,
++`regressed=1`/`0` and `verified=1`/`0` work together. For example
++`regressed=1&verified=1` returns only tasks that are both regressed and
++currently verified, while `status=open&regressed=1&verified=0` returns open
++regressions that are not verified. Invalid values still return 400
++`TASK_FILTER_INVALID`.
++
++When `regressed=1` or `status=open` is present, the filtered list is sorted
++before paging with a stable total order (`sort: "worst_regression"` in the
++response; otherwise `sort: "newest"`):
++
++1. open regressed tasks whose regression window is `WORSE`, highest error
++   count first, then higher error rate, then oldest `regressedAt`, then task id;
++2. other open tasks, oldest `createdAt` first, then task id;
++3. non-open tasks, newest `updatedAt` first, then task id.
++
++`paging.limit` (1–100), `paging.offset`, `total`, `returned`, `hasMore` and
++`nextOffset` are computed on that sorted list, so each page is stable across
++reads even with equal counts.
++
++### P95 latency and pattern recurrence reopen
++
++A `resolved` or `verified` task now reopens to `open` with `REGRESSED` when:
++
++- any post-evidence window is `WORSE` on error rate (R523);
++- the original error pattern returns with at least its original count (R523);
++- or the window has a P95 latency regression against the baseline. R525 reuses
++  the existing R519 thresholds exported from `trace-anomaly`:
++  `recentP95 >= 2.5x baselineP95`, at least 5 latency samples in the baseline
++  and in the window, `recentP95 >= 500 ms`, and `baselineP95 > 0`.
++
++The trend adds per-window `p95Regression`, plus `p95RegressionDetected` and
++`p95RegressionWindow`. The regression entry adds `p95Ms`, `baselineP95Ms` and
++`p95Regression`; history `numbers` carries the same fields. One latency sample
++is not enough for P95 regression. `regressionSummary` rows and the
++`open_regressions` recommendation include the P95 fields; when P95 is the
++trigger and error status is not `WORSE`, the recommendation reason names P95
++latency and its severity stays `medium`. Pattern recurrence already worked for
++`verified` tasks; R525 adds explicit coverage.
++
++### R519–R525 review fixes
++
++- Error-rate status in `observability-effect.ts` compares exact counts by
++  cross-multiplication instead of the rounded 3-decimal `errorRate`; a doubled
++  error rate on large samples (1/10000 to 2/10000) is now `WORSE`.
++- Post-evidence trend ignores samples dated after `nowMs`; future-dated clock
++  skew no longer feeds a window before the evaluation time, and pattern counts
++  are clipped to `nowMs`.
++- Stored task timestamps are normalised to UTC ISO and sorted by epoch, not by
++  text, so offsets such as `+02:00` are ordered correctly. R519 `lastCallAt`
++  sorting and R521 feedback report sorting also use epoch time.
++- R521 feedback pattern windows exclude the exact start boundary, matching
++  trace windows; CSV fallback `[task_summary]` includes `verified`.
++- Parallel writes stay serialized by the task store lock; tests cover parallel
++  verify, reopen and accept. Shared trend computation in `listTasksWithTrends`
++  avoids building each task trend twice on large lists.
++
+ ## Feedback reports
+ 
+ `POST /api/observability/feedback`
+diff --git a/console/server.ts b/console/server.ts
+index bb7af373..1f532c21 100644
+--- a/console/server.ts
++++ b/console/server.ts
+@@ -115,6 +115,7 @@ import {
+   buildTaskRegression,
+   buildTaskTrend,
+   buildTaskVerification,
++  sortTasksByRegression,
+   type TaskTrend,
+ } from './agent-env-mcp-server/src/lib/task-trend.js'
+ import {
+@@ -7314,6 +7315,7 @@ export async function createMcpAioApp(
+     events: Awaited<ReturnType<typeof stores.traces.read>>,
+     reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
+     nowMs: number,
++    trendCache?: Map<string, TaskTrend | null>,
+   ): Promise<ObservabilityTask[]> {
+     const observed = tasks.filter(
+       (task) => (task.status === 'resolved' || task.status === 'verified') && task.evidence && task.resolvedAt,
+@@ -7321,7 +7323,12 @@ export async function createMcpAioApp(
+     if (observed.length === 0) return [...tasks]
+     let changed = false
+     for (const task of observed) {
+-      const trend = buildTaskTrend(task, events, reports, { nowMs })
++      let trend: TaskTrend | null
++      if (trendCache?.has(task.id)) trend = trendCache.get(task.id) ?? null
++      else {
++        trend = buildTaskTrend(task, events, reports, { nowMs })
++        trendCache?.set(task.id, trend)
++      }
+       const regression = buildTaskRegression(task, trend, nowMs)
+       if (regression) {
+         const result = await stores.observabilityTasks.reopenResolved(task.id, regression, nowMs)
+@@ -7351,9 +7358,9 @@ export async function createMcpAioApp(
+     if (!needsTrend) return { tasks, trendByTask }
+     const events = supplied?.events ?? (await stores.traces.read({ limit: 5000, access }))
+     const reports = supplied?.reports ?? (await stores.observabilityFeedback.list(access))
+-    tasks = await evaluateTaskRegressions(access, tasks, events, reports, nowMs)
++    tasks = await evaluateTaskRegressions(access, tasks, events, reports, nowMs, trendByTask)
+     for (const task of tasks) {
+-      if (!task.evidence || !task.resolvedAt) continue
++      if (!task.evidence || !task.resolvedAt || trendByTask.has(task.id)) continue
+       trendByTask.set(task.id, buildTaskTrend(task, events, reports, { nowMs }))
+     }
+     return { tasks, trendByTask }
+@@ -7470,6 +7477,9 @@ export async function createMcpAioApp(
+         originalCount: regression.originalCount,
+         patternErrors: regression.patternErrors,
+         patternRecurrence: regression.patternRecurrence,
++        p95Ms: regression.p95Ms,
++        baselineP95Ms: regression.baselineP95Ms,
++        p95Regression: regression.p95Regression,
+         measurementId: regression.measurementId,
+         link: regression.link,
+         verifiedBefore: (regression.fromStatus ?? task.regressedFrom) === 'verified',
+@@ -7901,14 +7911,17 @@ export async function createMcpAioApp(
+       const parsedOffset = Number.parseInt(String(req.query.offset ?? '0'), 10)
+       const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25
+       const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0
+-      const paged = filtered.slice(offset, offset + limit)
+-      const nextOffset = offset + paged.length < filtered.length ? offset + paged.length : null
++      const regressionOrder = regressedFilter === true || statusFilter === 'open'
++      const ordered = regressionOrder ? sortTasksByRegression(filtered) : filtered
++      const paged = ordered.slice(offset, offset + limit)
++      const nextOffset = offset + paged.length < ordered.length ? offset + paged.length : null
+       const byStatus = Object.fromEntries(['open', 'accepted', 'resolved', 'verified', 'dismissed'].map((status) => [status, 0])) as Record<string, number>
+       for (const task of allTasks) byStatus[task.status] = (byStatus[task.status] ?? 0) + 1
+       sendRedactedJson(res, 200, {
+         ok: true,
+         generatedAt: new Date(nowMs).toISOString(),
+         filters: { status: statusFilter, regressed: regressedFilter, verified: verifiedFilter },
++        sort: regressionOrder ? 'worst_regression' : 'newest',
+         paging: {
+           limit,
+           offset,
+diff --git a/console/tests/console-views.test.ts b/console/tests/console-views.test.ts
+index 5907a254..b543f184 100644
+--- a/console/tests/console-views.test.ts
++++ b/console/tests/console-views.test.ts
+@@ -1331,6 +1331,46 @@ async function main(): Promise<void> {
+     )
+     assert.ok((r524ExportAfter.regressionSummary as AnyRecord).verified >= 1)
+ 
++    // --- R525: composite regressed+verified filter, stable worst-regression order and paging ---
++    const r525WorstPage = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&limit=1&offset=0')
++    assert.equal(r525WorstPage.status, 200)
++    assert.equal(r525WorstPage.body.sort, 'worst_regression')
++    assert.equal(r525WorstPage.body.filters.regressed, true)
++    assert.equal((r525WorstPage.body.paging as AnyRecord).limit, 1)
++    assert.equal((r525WorstPage.body.paging as AnyRecord).offset, 0)
++    assert.equal((r525WorstPage.body.paging as AnyRecord).returned, 1)
++    assert.equal((r525WorstPage.body.paging as AnyRecord).hasMore, true)
++    assert.equal((r525WorstPage.body.paging as AnyRecord).nextOffset, 1)
++    assert.equal(
++      (r525WorstPage.body.tasks as AnyRecord[])[0]!.id,
++      r524TaskAccepted.id,
++      'WORSE regression with the highest error count comes first',
++    )
++    const r525WorstPage2 = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&limit=1&offset=1')
++    assert.equal(r525WorstPage2.status, 200)
++    assert.equal((r525WorstPage2.body.paging as AnyRecord).returned, 1)
++    assert.equal((r525WorstPage2.body.tasks as AnyRecord[])[0]!.id, r523TaskAccepted.id)
++    const r525TotalOpenRegressed = Number((r525WorstPage.body.paging as AnyRecord).total)
++    assert.ok(r525TotalOpenRegressed >= 2)
++    assert.equal((r525WorstPage2.body.tasks as AnyRecord[])[0]!.id !== (r525WorstPage.body.tasks as AnyRecord[])[0]!.id, true)
++    const r525Combined = await taskRequest('GET', '/api/observability/tasks?regressed=1&verified=1&limit=1&offset=0')
++    assert.equal(r525Combined.status, 200)
++    assert.equal((r525Combined.body.filters as AnyRecord).regressed, true)
++    assert.equal((r525Combined.body.filters as AnyRecord).verified, true)
++    assert.equal(r525Combined.body.sort, 'worst_regression')
++    for (const task of r525Combined.body.tasks as AnyRecord[]) {
++      assert.equal(task.regressed, true)
++      assert.equal(task.verified, true)
++    }
++    const r525CombinedPages = await taskRequest('GET', '/api/observability/tasks?regressed=1&verified=0&status=open&limit=1&offset=1')
++    assert.equal(r525CombinedPages.status, 200)
++    assert.equal((r525CombinedPages.body.filters as AnyRecord).regressed, true)
++    assert.equal((r525CombinedPages.body.filters as AnyRecord).verified, false)
++    assert.equal((r525CombinedPages.body.filters as AnyRecord).status, 'open')
++    assert.equal((r525CombinedPages.body.paging as AnyRecord).offset, 1)
++    assert.equal((r525CombinedPages.body.tasks as AnyRecord[]).length, 1)
++    assert.equal((r525CombinedPages.body.tasks as AnyRecord[])[0]!.verified, false)
++
+     const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
+     assert.ok(callHealthSource.includes('learn.col.effect'))
+     assert.ok(callHealthSource.includes('learn.tasks.title'))
+diff --git a/console/tests/trace-anomaly.test.ts b/console/tests/trace-anomaly.test.ts
+index 57d241c3..5b12971a 100644
+--- a/console/tests/trace-anomaly.test.ts
++++ b/console/tests/trace-anomaly.test.ts
+@@ -1,11 +1,16 @@
+ import assert from 'node:assert/strict'
+-import { mkdtemp, rm } from 'node:fs/promises'
++import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+ import { tmpdir } from 'node:os'
+ import { join } from 'node:path'
+ 
+ import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
+ import { EFFECT_STATUSES, measureEffect } from '../agent-env-mcp-server/src/lib/observability-effect.js'
+-import { buildTaskRegression, buildTaskTrend, buildTaskVerification } from '../agent-env-mcp-server/src/lib/task-trend.js'
++import {
++  buildTaskRegression,
++  buildTaskTrend,
++  buildTaskVerification,
++  sortTasksByRegression,
++} from '../agent-env-mcp-server/src/lib/task-trend.js'
+ import {
+   ObservabilityTaskStore,
+   validateTaskEvidence,
+@@ -1010,4 +1015,182 @@ assert.ok(r524Csv.includes('[regression_summary]'))
+ assert.ok(r524Csv.includes('[verified]'))
+ assert.ok(r524Csv.includes('r524_good'))
+ 
+-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary)')
++// R525: composite task ordering, P95 and pattern recurrence reopen for verified tasks, and R519-R525 edge fixes.
++// Exact error-rate comparison: 1/10000 vs 2/10000 both display 0.000, but the error count doubled.
++const r525Before = Array.from({ length: 10_000 }, (_, i) => ({ tsMs: i, error: i === 0 }))
++const r525After = Array.from({ length: 10_000 }, (_, i) => ({ tsMs: 60_000 + i, error: i < 2 }))
++const r525LargeEffect = measureEffect([...r525Before, ...r525After], {
++  baselineAt: 50_000,
++  windowMinutes: 60,
++  afterMinutes: 60,
++})
++assert.equal(r525LargeEffect.before.errorRate, 0)
++assert.equal(r525LargeEffect.after.errorRate, 0)
++assert.equal(r525LargeEffect.status, 'WORSE', 'exact counts detect a doubled error rate hidden by 3-decimal rounding')
++
++// P95 latency growth in the 4x window reopens a verified task even when error rates do not change.
++const r525P95BaselineEvents: TraceEvent[] = Array.from({ length: 5 }, (_, i) =>
++  makeEvent({ offsetMs: effectNow - (r523Evidence - (5 - i) * effectMinute), tool: 'r525_p95', status: 'ok', durationMs: 100 }),
++)
++const r525P95AfterEvents: TraceEvent[] = Array.from({ length: 5 }, (_, i) =>
++  makeEvent({ offsetMs: effectNow - (r523Evidence + (40 + i) * effectMinute), tool: 'r525_p95', status: 'ok', durationMs: 800 }),
++)
++const r525P95Task = r523Task({ subject: 'r525_p95', recommendationId: 'high_error_rate:r525_p95', status: 'verified', verified: true })
++const r525P95Trend = buildTaskTrend(r525P95Task, [...r525P95BaselineEvents, ...r525P95AfterEvents], [], { nowMs: r523Now })!
++const r525P95Window = r525P95Trend.windows.find((window) => window.label === '4x')!
++assert.equal(r525P95Window.status, 'UNCHANGED')
++assert.equal(r525P95Window.p95Regression, true)
++assert.equal(r525P95Trend.p95RegressionDetected, true)
++assert.equal(r525P95Trend.regressionDetected, true)
++const r525P95Regression = buildTaskRegression(r525P95Task, r525P95Trend, r523Now)
++assert.ok(r525P95Regression)
++assert.equal(r525P95Regression.p95Regression, true)
++assert.equal(r525P95Regression.p95Ms, 800)
++assert.equal(r525P95Regression.baselineP95Ms, 100)
++assert.equal(r525P95Regression.windowLabel, '4x')
++assert.ok(r525P95Regression.detail.includes('P95 latency rose from 100 ms to 800 ms'))
++
++// One post-evidence latency sample is not enough to declare a P95 regression.
++const r525OnePointTrend = buildTaskTrend(
++  r525P95Task,
++  [...r525P95BaselineEvents, makeEvent({ offsetMs: effectNow - (r523Evidence + 41 * effectMinute), tool: 'r525_p95', status: 'ok', durationMs: 900 })],
++  [],
++  { nowMs: r523Now },
++)!
++assert.equal(r525OnePointTrend.windows.find((window) => window.label === '4x')!.p95Regression, false)
++assert.equal(r525OnePointTrend.p95RegressionDetected, false)
++
++// A sample dated after nowMs is ignored even if its timestamp falls inside a trend window.
++const r525EarlyNow = r523Evidence + 20 * effectMinute
++const r525FutureEvent = makeEvent({ offsetMs: effectNow - (r523Evidence + 40 * effectMinute), tool: 'r525_p95', status: 'ok', durationMs: 800 })
++const r525NoFutureTrend = buildTaskTrend(r525P95Task, [...r525P95BaselineEvents, r525FutureEvent], [], { nowMs: r525EarlyNow })!
++assert.equal(r525NoFutureTrend.windows.find((window) => window.label === '4x')!.calls, 0)
++assert.equal(r525NoFutureTrend.p95RegressionDetected, false)
++
++// Pattern recurrence reopens a verified task too.
++const r525PatternVerifiedRegression = buildTaskRegression({ ...r523PatternTask, status: 'verified' }, r523PatternTrend, r523Now)
++assert.ok(r525PatternVerifiedRegression)
++assert.equal(r525PatternVerifiedRegression.patternRecurrence, true)
++
++const r525Reg = (errors: number, calls: number, windowStatus: string, atMs: number) => ({
++  ...r523WorseRegression!,
++  actor: 'system:effect-watch' as const,
++  reason: 'REGRESSED' as const,
++  fromStatus: 'resolved' as const,
++  errors,
++  calls,
++  windowStatus,
++  at: new Date(atMs).toISOString(),
++})
++const r525SortTasks = [
++  r523Task({ id: 'otk_a', status: 'open', regressed: true, lastRegression: r525Reg(2, 5, 'WORSE', r523Evidence + 70 * effectMinute) }),
++  r523Task({ id: 'otk_b', status: 'open', regressed: true, lastRegression: r525Reg(5, 5, 'WORSE', r523Evidence + 40 * effectMinute) }),
++  r523Task({ id: 'otk_c', status: 'open', regressed: true, createdAt: new Date(r523Evidence - 30 * effectMinute).toISOString(), lastRegression: r525Reg(9, 10, 'UNCHANGED', r523Evidence + 70 * effectMinute) }),
++  r523Task({ id: 'otk_d', status: 'open', createdAt: new Date(r523Evidence - 55 * effectMinute).toISOString() }),
++  r523Task({ id: 'otk_e', status: 'accepted', createdAt: new Date(r523Evidence - 90 * effectMinute).toISOString() }),
++]
++assert.deepEqual(
++  sortTasksByRegression(r525SortTasks).map((task) => task.id),
++  ['otk_b', 'otk_a', 'otk_d', 'otk_c', 'otk_e'],
++  'WORSE with most errors first, then oldest open tasks, then non-open tasks',
++)
++
++// Time-zone offsets in stored timestamps are normalized to UTC and sorted by epoch, not by text.
++const r525TzDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r525-tz-'))
++try {
++  const r525TzPath = join(r525TzDir, 'observability-tasks.json')
++  await writeFile(r525TzPath, JSON.stringify({
++    version: 1,
++    tasks: [
++      { id: 'otk_tz_old', recommendationId: 'r1', status: 'accepted', createdAt: '2026-01-01T10:00:00+02:00' },
++      { id: 'otk_tz_new', recommendationId: 'r2', status: 'accepted', createdAt: '2026-01-01T09:00:00Z' },
++    ],
++  }))
++  const r525TzStore = new ObservabilityTaskStore(r525TzPath)
++  const r525TzList = await r525TzStore.list({ operator: true })
++  assert.deepEqual(r525TzList.map((task) => task.id), ['otk_tz_new', 'otk_tz_old'], 'UTC 09:00 is newer than UTC 08:00')
++  assert.equal(r525TzList[1]!.createdAt, '2026-01-01T08:00:00.000Z')
++} finally {
++  await rm(r525TzDir, { recursive: true, force: true })
++}
++
++// Parallel writes on one task are serialized by the store lock: one verified and one reopen win.
++const r525ParallelDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r525-parallel-'))
++try {
++  const r525ParallelStore = new ObservabilityTaskStore(join(r525ParallelDir, 'observability-tasks.json'))
++  const r525Accepted = await r525ParallelStore.accept({
++    recommendationId: 'high_error_rate:r525_parallel',
++    kind: 'high_error_rate',
++    severity: 'high',
++    subjectType: 'tool',
++    subject: 'r525_parallel',
++    group: 'other',
++    reason: 'parallel test',
++    numbers: { errors: 4, calls: 6 },
++    action: 'Fix it',
++  }, null, r523Evidence - 10 * effectMinute)
++  const r525Resolved = await r525ParallelStore.resolve(
++    'high_error_rate:r525_parallel',
++    { operator: true },
++    { description: 'parallel test', recordedAt: new Date(r523Evidence).toISOString() },
++    r523Evidence,
++  )
++  assert.equal(r525Resolved.ok, true)
++  assert.ok(r524Verification)
++  const r525VerifiedResults = await Promise.all([
++    r525ParallelStore.verifyResolved(r525Accepted.id, r524Verification!, r523Now),
++    r525ParallelStore.verifyResolved(r525Accepted.id, r524Verification!, r523Now),
++  ])
++  assert.equal(r525VerifiedResults.filter((result) => result.ok).length, 1)
++  assert.ok(r525P95Regression)
++  const r525ReopenResults = await Promise.all([
++    r525ParallelStore.reopenResolved(r525Accepted.id, r525P95Regression!, r523Now + 1000),
++    r525ParallelStore.reopenResolved(r525Accepted.id, r525P95Regression!, r523Now + 1000),
++  ])
++  assert.equal(r525ReopenResults.filter((result) => result.ok).length, 1)
++  const r525ParallelList = await r525ParallelStore.list({ operator: true })
++  assert.equal(r525ParallelList.length, 1)
++  assert.equal(r525ParallelList[0]!.status, 'open')
++  assert.equal(r525ParallelList[0]!.regressionCount, 1)
++  assert.equal(r525ParallelList[0]!.verified, false)
++  assert.equal(r525ParallelList[0]!.regressedFrom, 'verified')
++  const r525ParallelHistory = r525ParallelList[0]!.history
++  assert.equal(r525ParallelHistory.filter((entry) => entry.action === 'verified').length, 1)
++  const r525ParallelLast = r525ParallelHistory[r525ParallelHistory.length - 1]!
++  assert.equal(r525ParallelLast.action, 'regressed')
++  assert.equal(r525ParallelLast.numbers?.p95Regression, true)
++  assert.equal(r525ParallelLast.numbers?.p95Ms, 800)
++  assert.equal(r525ParallelLast.numbers?.baselineP95Ms, 100)
++  const r525RawPersisted = await readFile(r525ParallelList[0] ? join(r525ParallelDir, 'observability-tasks.json') : '', 'utf8')
++  assert.ok(r525RawPersisted.includes('"status":"open"'))
++  const r525AcceptResults = await Promise.all([
++    r525ParallelStore.accept({ recommendationId: 'high_error_rate:r525_same', kind: 'high_error_rate', severity: 'high', subjectType: 'tool', subject: 'r525_same', group: 'other', reason: 'same', numbers: {}, action: 'x' }, null, r523Now),
++    r525ParallelStore.accept({ recommendationId: 'high_error_rate:r525_same', kind: 'high_error_rate', severity: 'high', subjectType: 'tool', subject: 'r525_same', group: 'other', reason: 'same', numbers: {}, action: 'x' }, null, r523Now),
++  ])
++  assert.equal(r525AcceptResults[0]!.id, r525AcceptResults[1]!.id, 'parallel accept of one recommendation creates one task')
++} finally {
++  await rm(r525ParallelDir, { recursive: true, force: true })
++}
++
++// R519 read model sorts lastCallAt by epoch, not by text across time-zone offsets.
++const r525TzTools = buildToolObservability(
++  [
++    makeEvent({ offsetMs: 0, ts: '2026-12-26T13:30:00+02:00', tool: 'r525_tz_a' }),
++    makeEvent({ offsetMs: 0, ts: '2026-12-26T11:45:00Z', tool: 'r525_tz_b' }),
++  ],
++  { nowMs, windowMinutes: 60, name: 'r525_tz', sort: 'lastCallAt', order: 'desc' },
++)
++assert.deepEqual(r525TzTools.tools.map((row) => row.tool), ['r525_tz_b', 'r525_tz_a'])
++
++// CSV fallback task summary includes verified when only tasks are supplied.
++const r525Csv = buildToolObservabilityCsv(csvReport, {
++  tasks: [{
++    id: 'otk_v', recommendationId: 'r', kind: 'high_error_rate', subject: 'r525_tool', status: 'verified',
++    createdAt: new Date(nowMs).toISOString(), updatedAt: new Date(nowMs).toISOString(), ageMinutes: 0,
++    evidenceCommit: '', evidenceSha: '', evidenceDescription: '', verified: true,
++  }],
++})
++assert.ok(r525Csv.includes('[task_summary]'))
++assert.ok(r525Csv.includes('verified,1'))
++
++console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions, R524 verification/regression summary, R525 composite ordering/P95 reopen/edge fixes)')
+diff --git a/src/i18n/copy/lazy-de.ts b/src/i18n/copy/lazy-de.ts
+index ce6e8257..7985e392 100644
+--- a/src/i18n/copy/lazy-de.ts
++++ b/src/i18n/copy/lazy-de.ts
+@@ -192,6 +192,7 @@ export const lazyDe: LazyCopy = {
+       'R522 schließt den Kreis: Jedes Fehlermuster und jede Empfehlung zeigt eine Wirkungsmessung mit Baseline der ersten Erkennung, Aufrufen, Fehlern und P95 vor und nach dem Fenster sowie dem Status IMPROVED, UNCHANGED, WORSE oder INSUFFICIENT_DATA (nie IMPROVED ohne Daten danach). Das Annehmen einer Empfehlung erstellt eine eigentümerbezogene Aufgabe mit Grund, Zahlen und einem Schritt; resolved verlangt einen Umsetzungsnachweis (Commit, SHA oder Beschreibung), Status sind open, accepted, resolved und dismissed. Aufrufzustand zeigt die Wirkungsspalte und die Aufgabenliste mit Status, Nachweis und Alter; GET /api/observability/export?tasks=1 fügt Wirkungsaggregate und Aufgaben zu JSON und CSV hinzu.',
+       'R523 ergänzt einen Wirkungstrend nach dem Nachweis für Aufgaben im Status resolved über drei aufeinanderfolgende Fenster (1x, 2x, 4x nach afterMinutes) mit einem Satz Urteil IMPROVED, UNCHANGED, WORSE oder INSUFFICIENT_DATA. Ist ein Fenster WORSE oder kehrt dasselbe Fehlermuster mit derselben Fehlerzahl zurück, öffnet sich die Aufgabe automatisch wieder als open mit Grund REGRESSED, Link zur neuen Messung und einem Systemeintrag in der Aufgabenhistorie. GET /api/observability/tasks akzeptiert die Filter status und regressed=1, der Export tasks=1 ergänzt regressions, und Aufrufzustand zeigt eine kleine Verlaufsspalte.',
+       'R524 ergänzt die automatische Bestätigung: Eine Aufgabe im Status resolved mit Nachweis wird verified, wenn das 4x-Fenster IMPROVED ist, das 2x-Fenster nicht WORSE ist und die Fehlerzahl gegenüber der Baseline um mindestens die Hälfte sinkt; die Historie speichert Akteur system:effect-watch, verified, Zeit, Zahlen und den Messlink. Eine verified-Aufgabe kehrt bei WORSE mit REGRESSED zu open zurück. Das Read-Modell ergänzt regressionSummary (offen, aus verified, älteste, schlimmste) und eine Empfehlung open_regressions mit einem Schritt; Aufrufzustand zeigt eine Leiste Offene Regressionen mit Link zur gefilterten Aufgabenliste; GET /api/observability/tasks akzeptiert verified=1 mit verified in summary, und der Export tasks=1 ergänzt verified und regressionSummary.',
++      'R525 kombiniert die Filter regressed=1 und verified=1 mit Paging und einer stabilen Reihenfolge nach der schlimmsten Regression: offene WORSE-Regressionen nach höchster Fehlerzahl, dann älteste offene Aufgaben. Eine verified-Aufgabe kehrt auch mit REGRESSED zu open zurück, wenn sich die P95-Latenz gegen die Baseline verschlechtert oder dasselbe Fehlermuster zurückkehrt; die Historie speichert Zahlen und den Messlink. Die Runde ergänzt Best-in-Class-Recherche mit Lückentabelle, Ranking und R526-Plan.',
+       'Einmalige SSE-Stream-Tickets sind pro Aufrufer-Token und insgesamt begrenzt. Bei Erreichen eines Limits erhält eine neue Ticket-Anfrage 429 SSE_TICKET_LIMIT mit Wartezeit, statt ein aktives Ticket zu annullieren.',
+       'Schreibbereich-Elevationen sind begrenzt. Sind alle Plätze mit aktiven Freigaben belegt, erhält eine neue Anfrage 429 ELEVATION_LIMIT mit Wartezeit, und eine aktive Freigabe eines anderen Aufrufers wird nie entfernt.',
+       'Änderungsbenachrichtigungen laufen über Busse pro Aufrufer-Token. Nur ungenutzte Busse werden entfernt, damit ein aktiver Benachrichtigungsstrom seine Ereignisse behält, wenn andere Aufrufer sich verbinden.',
+diff --git a/src/i18n/copy/lazy-en.ts b/src/i18n/copy/lazy-en.ts
+index 315e0388..5ce61fa1 100644
+--- a/src/i18n/copy/lazy-en.ts
++++ b/src/i18n/copy/lazy-en.ts
+@@ -244,6 +244,7 @@ export const lazyEn = {
+       'R522 closes the loop: every error pattern and every recommendation shows effect measurement with a first-detection baseline, before/after window calls, errors and P95, and status IMPROVED, UNCHANGED, WORSE or INSUFFICIENT_DATA (never IMPROVED without after data). Accepting a recommendation creates an owner-scoped task with reason, numbers and one step; resolving it needs implementation evidence (commit, SHA or description), with statuses open, accepted, resolved and dismissed. Call health shows the effect column and the task list with status, evidence and age; GET /api/observability/export?tasks=1 adds effect aggregates and tasks to JSON and CSV.',
+       'R523 adds a post-evidence trend for resolved tasks across three consecutive windows (1x, 2x, 4x after afterMinutes) with a one-sentence verdict IMPROVED, UNCHANGED, WORSE or INSUFFICIENT_DATA. When any window is WORSE or the same error pattern returns with the same error count, the task reopens automatically to open with reason REGRESSED, a link to the new measurement and a system entry in task history. GET /api/observability/tasks accepts status and regressed=1 filters, tasks=1 export adds regressions, and Call health shows a small trend column.',
+       'R524 adds automatic verification: a resolved task with evidence becomes verified when the 4x window is IMPROVED, the 2x window is not WORSE, and errors fall by at least half against the baseline; history records actor system:effect-watch, verified, time, numbers and the measurement link. A verified task returns to open with REGRESSED when WORSE comes back. The read model adds regressionSummary (open, from verified, oldest, worst) and an open_regressions recommendation with one step; Call health shows an Open regressions bar linking to the filtered task list; GET /api/observability/tasks accepts verified=1 with verified in summary, and tasks=1 export adds verified and regressionSummary.',
++      'R525 combines regressed=1 and verified=1 filters with paging and a stable worst-regression order: open WORSE regressions by highest error count, then oldest open tasks. A verified task also reopens with REGRESSED when P95 latency regresses against the baseline or the same error pattern returns; history records numbers and the measurement link. The round adds best-in-class research with a gap table, ranking and R526 plan.',
+       'One-time SSE stream tickets are capped per caller token and in total. At a cap a new ticket request gets 429 SSE_TICKET_LIMIT with a wait time instead of cancelling a live ticket.',
+       'Write-scope elevations are capped. When every slot holds a live grant, a new request gets 429 ELEVATION_LIMIT with a wait time, and an active grant of another caller is never evicted.',
+       'Change notification buses are pooled per caller token. Only idle buses are ever removed, so an active notification stream keeps its events when other callers connect.',
+diff --git a/src/i18n/copy/lazy-es.ts b/src/i18n/copy/lazy-es.ts
+index 6b91e056..7115b4ef 100644
+--- a/src/i18n/copy/lazy-es.ts
++++ b/src/i18n/copy/lazy-es.ts
+@@ -197,6 +197,7 @@ export const lazyEs: LazyCopy = {
+       'R522 cierra el ciclo: cada patrón de error y cada recomendación muestran la medición del efecto con la base de la primera detección, llamadas, errores y P95 antes y después de la ventana, y el estado IMPROVED, UNCHANGED, WORSE o INSUFFICIENT_DATA (nunca IMPROVED sin datos después). Aceptar una recomendación crea una tarea por propietario con motivo, números y un paso; resolved exige evidencia de implementación (commit, SHA o descripción), y los estados son open, accepted, resolved y dismissed. Call health muestra la columna de efecto y la lista de tareas con estado, evidencia y antigüedad; GET /api/observability/export?tasks=1 añade agregados de efecto y tareas a JSON y CSV.',
+       'R523 añade una tendencia posterior a la evidencia para tareas resolved en tres ventanas consecutivas (1x, 2x, 4x tras afterMinutes) con un veredicto de una frase IMPROVED, UNCHANGED, WORSE o INSUFFICIENT_DATA. Si cualquier ventana es WORSE o vuelve el mismo patrón de error con el mismo número de errores, la tarea se reabre automáticamente a open con motivo REGRESSED, un enlace a la nueva medición y una entrada del sistema en el historial. GET /api/observability/tasks acepta los filtros status y regressed=1, la exportación tasks=1 añade regressions y Call health muestra una pequeña columna de tendencia.',
+       'R524 añade la verificación automática: una tarea resolved con evidencia pasa a verified cuando la ventana 4x es IMPROVED, la ventana 2x no es WORSE y los errores bajan al menos a la mitad frente a la base; el historial guarda el actor system:effect-watch, verified, la hora, los números y el enlace de medición. Una tarea verified vuelve a open con REGRESSED cuando reaparece WORSE. El read model añade regressionSummary (abiertas, desde verified, más antigua, peor) y una recomendación open_regressions con un paso; Call health muestra una barra de Regresiones abiertas con enlace a la lista filtrada de tareas; GET /api/observability/tasks acepta verified=1 con verified en summary, y la exportación tasks=1 añade verified y regressionSummary.',
++      'R525 combina los filtros regressed=1 y verified=1 con paginación y un orden estable por la peor regresión: regresiones WORSE abiertas por mayor número de errores, luego las tareas abiertas más antiguas. Una tarea verified vuelve también a open con REGRESSED cuando empeora la latencia P95 frente a la baseline o regresa el mismo patrón de error; el historial guarda números y el enlace a la medición. La ronda añade investigación best-in-class con tabla de brechas, ranking y plan R526.',
+       'Los billetes de un solo uso para flujos SSE tienen límite por token de quien llama y en total. Al llegar al límite, una nueva solicitud de billete recibe 429 SSE_TICKET_LIMIT con tiempo de espera en lugar de cancelar un billete activo.',
+       'Las elevaciones de permiso de escritura tienen un límite. Cuando todos los lugares tienen concesiones activas, una nueva solicitud recibe 429 ELEVATION_LIMIT con tiempo de espera, y nunca se elimina una concesión activa de otro llamante.',
+       'Los buses de notificaciones de cambios se agrupan por token de quien llama. Solo se eliminan los buses inactivos, así una secuencia de notificaciones activa conserva sus eventos cuando se conectan otros.',
+diff --git a/src/i18n/copy/lazy-fr.ts b/src/i18n/copy/lazy-fr.ts
+index 45fb5a98..691f0a1d 100644
+--- a/src/i18n/copy/lazy-fr.ts
++++ b/src/i18n/copy/lazy-fr.ts
+@@ -194,6 +194,7 @@ export const lazyFr: LazyCopy = {
+       'R522 ferme la boucle : chaque motif d’erreur et chaque recommandation montrent une mesure d’effet avec la base de première détection, les appels, erreurs et P95 avant et après la fenêtre, et le statut IMPROVED, UNCHANGED, WORSE ou INSUFFICIENT_DATA (jamais IMPROVED sans données après). Accepter une recommandation crée une tâche par propriétaire avec raison, chiffres et une étape ; resolved exige une preuve de mise en œuvre (commit, SHA ou description), avec les statuts open, accepted, resolved et dismissed. Call health affiche la colonne d’effet et la liste des tâches avec statut, preuve et ancienneté ; GET /api/observability/export?tasks=1 ajoute les agrégats d’effet et les tâches à JSON et CSV.',
+       'R523 ajoute une tendance après preuve pour les tâches resolved sur trois fenêtres consécutives (1x, 2x, 4x après afterMinutes) avec un verdict d’une phrase IMPROVED, UNCHANGED, WORSE ou INSUFFICIENT_DATA. Si une fenêtre est WORSE ou si le même motif d’erreur revient avec le même nombre d’erreurs, la tâche se rouvre automatiquement en open avec le motif REGRESSED, un lien vers la nouvelle mesure et une entrée système dans l’historique. GET /api/observability/tasks accepte les filtres status et regressed=1, l’export tasks=1 ajoute regressions, et Call health affiche une petite colonne de tendance.',
+       'R524 ajoute la vérification automatique : une tâche resolved avec preuve passe à verified quand la fenêtre 4x est IMPROVED, la fenêtre 2x n’est pas WORSE et les erreurs baissent d’au moins la moitié par rapport à la base ; l’historique enregistre l’acteur system:effect-watch, verified, l’heure, les chiffres et le lien de mesure. Une tâche verified revient à open avec REGRESSED quand WORSE réapparaît. Le read model ajoute regressionSummary (ouvertes, depuis verified, plus ancienne, pire) et une recommandation open_regressions avec une étape ; Call health affiche une barre Régressions ouvertes avec lien vers la liste filtrée des tâches ; GET /api/observability/tasks accepte verified=1 avec verified dans summary, et l’export tasks=1 ajoute verified et regressionSummary.',
++      'R525 combine les filtres regressed=1 et verified=1 avec pagination et un ordre stable par pire régression : régressions WORSE ouvertes par nombre d erreurs le plus élevé, puis tâches ouvertes les plus anciennes. Une tâche verified revient aussi à open avec REGRESSED quand la latence P95 se dégrade face à la baseline ou que le même motif d erreur revient ; l historique enregistre les nombres et le lien de mesure. La ronde ajoute une recherche best-in-class avec tableau des écarts, classement et plan R526.',
+       'Les billets à usage unique pour les flux SSE sont limités par jeton d’appelant et au total. À la limite, une nouvelle demande de billet reçoit 429 SSE_TICKET_LIMIT avec un délai d’attente au lieu d’annuler un billet actif.',
+       'Les élévations de portée d’écriture sont limitées. Quand toutes les places sont occupées par des autorisations actives, une nouvelle demande reçoit 429 ELEVATION_LIMIT avec un délai d’attente, et l’autorisation active d’un autre appelant n’est jamais supprimée.',
+       'Les bus de notifications de changement sont regroupés par jeton d’appelant. Seuls les bus inactifs sont supprimés, un flux de notifications actif garde donc ses événements quand d’autres appelants se connectent.',
+diff --git a/src/i18n/copy/lazy-pl.ts b/src/i18n/copy/lazy-pl.ts
+index 1f4a9081..af5bdabc 100644
+--- a/src/i18n/copy/lazy-pl.ts
++++ b/src/i18n/copy/lazy-pl.ts
+@@ -200,6 +200,7 @@ export const lazyPl: LazyCopy = {
+       'R522 zamyka p\u0119tl\u0119: ka\u017cdy wzorzec b\u0142\u0119du i ka\u017cda rekomendacja pokazuj\u0105 pomiar efektu z punktem pierwszego wykrycia, wywo\u0142aniami, b\u0142\u0119dami i p95 przed i po, oraz statusem IMPROVED, UNCHANGED, WORSE lub INSUFFICIENT_DATA (nigdy IMPROVED bez danych po). Akceptacja rekomendacji tworzy zadanie per w\u0142a\u015bciciel z powodem, liczbami i jednym krokiem; oznaczenie resolved wymaga dowodu wdro\u017cenia (commit, SHA lub opis), a statusy to open, accepted, resolved i dismissed. Call health pokazuje kolumn\u0119 efektu i list\u0119 zada\u0144 ze statusem, dowodem i wiekiem; GET /api/observability/export?tasks=1 dodaje agregaty efektu i zadania do JSON i CSV.',
+       'R523 dodaje trend efektu po dowodzie dla zada\u0144 resolved w trzech kolejnych oknach (1x, 2x, 4x po afterMinutes) z jednym zdaniem werdyktu IMPROVED, UNCHANGED, WORSE lub INSUFFICIENT_DATA. Gdy dowolne okno ma WORSE albo wraca ten sam wzorzec b\u0142\u0119du z t\u0105 sam\u0105 liczb\u0105 b\u0142\u0119d\u00f3w, zadanie automatycznie wraca do open z powodem REGRESSED, linkiem do nowego pomiaru i wpisem systemowym w historii. GET /api/observability/tasks przyjmuje filtry status i regressed=1, eksport tasks=1 dodaje regressions, a Call health pokazuje ma\u0142\u0105 kolumn\u0119 trendu.',
+       'R524 dodaje automatyczne potwierdzanie: zadanie resolved z dowodem dostaje verified, gdy okno 4x jest IMPROVED, okno 2x nie jest WORSE, a liczba b\u0142\u0119d\u00f3w spada o co najmniej po\u0142ow\u0119 wzgl\u0119dem baseline; historia zapisuje aktora system:effect-watch, verified, czas, liczby i link do pomiaru. Zadanie verified wraca do open z REGRESSED, gdy wr\u00f3ci WORSE. Read model dodaje regressionSummary (otwarte, z verified, najstarsza, najgorsza) i rekomendacj\u0119 open_regressions z jednym krokiem; Call health pokazuje pasek Otwarte regresje z linkiem do filtrowanej listy zada\u0144; GET /api/observability/tasks przyjmuje verified=1 z verified w summary, a eksport tasks=1 dodaje verified i regressionSummary.',
++      'R525 \u0142\u0105czy filtry regressed=1 i verified=1 z paginacj\u0105 i stabiln\u0105 kolejno\u015bci\u0105 wed\u0142ug najgorszej regresji: otwarte regresje WORSE po najwi\u0119kszej liczbie b\u0142\u0119d\u00f3w, potem najstarsze otwarte zadania. Zadanie verified wraca te\u017c do open z REGRESSED, gdy pogorszy si\u0119 P95 wzgl\u0119dem baseline albo wr\u00f3ci ten sam wzorzec b\u0142\u0119du; historia zapisuje liczby i link do pomiaru. Runda dodaje badanie najlepszych narz\u0119dzi z tabel\u0105 luk, rankingiem i planem R526.',
+       'Jednorazowe bilety strumienia SSE mają limit na token wywołującego i łącznie. Po przekroczeniu limitu nowe żądanie biletu dostaje 429 SSE_TICKET_LIMIT z czasem oczekiwania, zamiast unieważniać aktywny bilet.',
+       'Podniesienia uprawnień do zapisu mają limit. Gdy wszystkie miejsca zajmują aktywne zgody, nowe żądanie dostaje 429 ELEVATION_LIMIT z czasem oczekiwania, a aktywna zgoda innego wywołującego nigdy nie jest usuwana.',
+       'Autobusy powiadomień o zmianach są grupowane per token wywołującego. Usuwane są tylko nieużywane autobusy, więc aktywny strumień powiadomień nie traci zdarzeń, gdy łączą się inni.',
+diff --git a/src/i18n/copy/lazy-uk.ts b/src/i18n/copy/lazy-uk.ts
+index 86fa8859..3a07ca40 100644
+--- a/src/i18n/copy/lazy-uk.ts
++++ b/src/i18n/copy/lazy-uk.ts
+@@ -200,6 +200,7 @@ export const lazyUk: LazyCopy = {
+       'R522 замикає цикл: кожен шаблон помилки та кожна рекомендація показують вимірювання ефекту з базою першого виявлення, викликами, помилками та p95 до і після вікна, а також статусом IMPROVED, UNCHANGED, WORSE або INSUFFICIENT_DATA (ніколи IMPROVED без даних після). Прийняття рекомендації створює завдання для власника з причиною, числами та одним кроком; resolved потребує доказу впровадження (commit, SHA або опис), статуси: open, accepted, resolved і dismissed. Call health показує стовпець ефекту та список завдань зі статусом, доказом і віком; GET /api/observability/export?tasks=1 додає агрегати ефекту та завдання до JSON і CSV.',
+       'R523 додає тренд ефекту після доказу для завдань resolved у трьох послідовних вікнах (1x, 2x, 4x після afterMinutes) з одним реченням вердикту IMPROVED, UNCHANGED, WORSE або INSUFFICIENT_DATA. Якщо будь-яке вікно має WORSE або повертається той самий шаблон помилки з тією самою кількістю помилок, завдання автоматично відкривається знову як open із причиною REGRESSED, посиланням на нове вимірювання та системним записом в історії. GET /api/observability/tasks приймає фільтри status і regressed=1, експорт tasks=1 додає regressions, а Call health показує невеликий стовпець тренду.',
+       'R524 додає автоматичне підтвердження: завдання resolved з доказом стає verified, коли вікно 4x має IMPROVED, вікно 2x не має WORSE, а кількість помилок падає щонайменше вдвічі відносно бази; історія записує актора system:effect-watch, verified, час, числа й посилання на вимірювання. Завдання verified повертається в open з REGRESSED, коли знову з’являється WORSE. Read model додає regressionSummary (відкриті, з verified, найстаріша, найгірша) і рекомендацію open_regressions з одним кроком; Call health показує панель Відкриті регресії з посиланням на відфільтрований список завдань; GET /api/observability/tasks приймає verified=1 з verified у summary, а експорт tasks=1 додає verified і regressionSummary.',
++      'R525 поєднує фільтри regressed=1 і verified=1 з пагінацією та стабільним порядком за найгіршою регресією: відкриті регресії WORSE за найбільшою кількістю помилок, далі найстаріші відкриті завдання. Завдання verified також повертається до open з REGRESSED, коли погіршується затримка P95 проти baseline або повертається той самий шаблон помилки; історія зберігає числа та посилання на вимір. Раунд додає дослідження best-in-class з таблицею прогалин, рейтингом і планом R526.',
+       'Одноразові квитки для SSE-потоків обмежені на токен викликача й загалом. Після досягнення ліміту новий запит квитка отримує 429 SSE_TICKET_LIMIT із часом очікування, замість скасування активного квитка.',
+       'Підвищення дозволів на запис обмежені. Коли всі місця зайняті активними дозволами, новий запит отримує 429 ELEVATION_LIMIT із часом очікування, а активний дозвіл іншого викликача ніколи не видаляється.',
+       'Шини сповіщень про зміни об’єднуються за токеном викликача. Видаляються лише неактивні шини, тож активний потік сповіщень не втрачає подій, коли підключаються інші.',
