@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Add Operator Console panels for Skill Provenance (E2) and Team Memory Governance (E3) (26 December 2026)
+
+- Add lazy-loaded `SkillProvenancePanel` (`console/src/components/SkillProvenancePanel.tsx`) mounted in `console/src/views/SkillsGateView.tsx` for managing trusted Ed25519 publisher keys (`GET /api/skills/provenance`, `POST /api/skills/provenance/keys`, `DELETE /api/skills/provenance/keys/:keyId`) and monitoring pinned skill digest drift.
+- Add lazy-loaded `TeamMemoryGovernancePanel` (`console/src/components/TeamMemoryGovernancePanel.tsx`) mounted in `console/src/views/GraphMemoryView.tsx` showing namespace rules, role visibility preview (`GET /api/memory/governance/visible?role=...`), and pending proposal approve/reject controls (`POST /api/memory/governance/proposals/:id/review`).
+- Added complete `wave19.prov.*` and `wave19.memgov.*` translations across all 6 console languages (`pl`, `en`, `de`, `es`, `fr`, `uk`).
+
 ### Add reproducible model benchmark leaderboard and monthly cost/quality report (26 December 2026)
 
 - Add `console/agent-env-mcp-server/src/lib/model-benchmark.ts` (`all-in-one-plan.md` E5): persisted benchmark run store (`model-benchmarks.json`), Wilson 95% lower-bound ranking with cost-per-passed-task tie-breaking, monthly/suite filtering, digest provenance, and Markdown export.
