@@ -209,6 +209,35 @@ function clampConfig(input: Partial<ContextGuardConfig>, base: ContextGuardConfi
   }
 }
 
+/**
+ * Drop the indentation of a JSON answer. Only text that is exactly what
+ * `JSON.stringify(value, null, 2)` writes is touched, so nothing else about the
+ * answer can change (duplicate keys, large numbers and file bodies included).
+ */
+function compactJsonResult(result: McpToolRawResult): McpToolRawResult {
+  const content = result?.content
+  const text = content?.length === 1 && content[0].type === 'text' ? content[0].text : undefined
+  if (typeof text !== 'string' || !/^[{[]\n/.test(text)) return result
+  try {
+    const value = JSON.parse(text) as unknown
+    if (JSON.stringify(value, null, 2) !== text) return result
+    return { ...result, content: [{ ...content![0], text: JSON.stringify(value) }] }
+  } catch {
+    return result
+  }
+}
+
+/** The reverse for people: the operator console shows a tool answer as text. */
+export function indentCompactJson(text: string): string {
+  if (!/^[{[]/.test(text)) return text
+  try {
+    const value = JSON.parse(text) as unknown
+    return JSON.stringify(value) === text ? JSON.stringify(value, null, 2) : text
+  } catch {
+    return text
+  }
+}
+
 export class ContextGuardService {
   private readonly configFile: string
   private readonly artifacts: ArtifactSpillStore
@@ -573,7 +602,11 @@ export class ContextGuardService {
       state.failures.delete(callKey)
     }
 
-    let finalResult: typeof input.result & { structuredContent?: Record<string, unknown> } = input.result
+    // Indentation costs a model about a quarter of a typical answer and carries nothing.
+    // The spilled copy below keeps it, because artifacts are read line by line.
+    const compacted = compactJsonResult(input.result)
+    const inlineBytes = compacted === input.result ? combinedBytes : Buffer.byteLength(compacted.content![0].text!, 'utf8')
+    let finalResult: typeof input.result & { structuredContent?: Record<string, unknown> } = compacted
     let spilled = false
     let artifactId: string | null = null
 
@@ -593,7 +626,7 @@ export class ContextGuardService {
       this.config.spillEnabled &&
       !isError &&
       !SPILL_EXEMPT_TOOLS.has(input.tool) &&
-      combinedBytes > effectiveLimit
+      inlineBytes > effectiveLimit
     ) {
       let spillCandidate = combinedText
       try {
@@ -755,20 +788,20 @@ export class ContextGuardService {
           const parsed = JSON.parse(combinedText) as unknown
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
             merged = { ...(parsed as Record<string, unknown>), ...envelope }
-            textOut = JSON.stringify(merged, null, 2)
+            textOut = JSON.stringify(merged)
           }
         } catch {
           // keep fallback text below
         }
         finalResult = {
-          content: [{ type: 'text', text: textOut ?? JSON.stringify(merged, null, 2) }, resourceLink],
+          content: [{ type: 'text', text: textOut ?? JSON.stringify(merged) }, resourceLink],
           structuredContent: merged,
         }
       } else if (completeMode) {
         finalResult = {
           content: [
             ...(input.result.content ?? []),
-            { type: 'text', text: JSON.stringify(envelope, null, 2) },
+            { type: 'text', text: JSON.stringify(envelope) },
             resourceLink,
           ],
         }
@@ -795,8 +828,6 @@ export class ContextGuardService {
                 input.result?.structuredContent !== undefined
                   ? { ...envelope, structuredContentTrimmed: true }
                   : envelope,
-                null,
-                2,
               ),
             },
             resourceLink,

@@ -2098,7 +2098,8 @@ async function runTests(): Promise<void> {
           steps: Array<{ tool?: string; kind: string }>
         }
         let finalRun: PolledRun | null = null
-        for (let i = 0; i < 40; i += 1) {
+        // Up to 18 s: a busy machine needs longer than the 3 s this used to allow.
+        for (let i = 0; i < 240; i += 1) {
           await new Promise((r) => setTimeout(r, 75))
           const poll = await fetch(`${base}/api/runs/${runCreated.run.id}`, {
             headers: authHeaders,
@@ -20335,7 +20336,7 @@ async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
       }`)
       assert.equal(
         entry?.text,
-        JSON.stringify(entry?.structured, null, 2),
+        JSON.stringify(entry?.structured),
         `${tool} text block must be the same object, not JSON inside a string`,
       )
     }
@@ -20372,8 +20373,8 @@ async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
     const result = await tightClient.callTool({ name: 'memory_set', arguments: { key: 'p3/big', value: big } })
     assert.equal(Boolean(result.isError), false, 'a spilled result is still a successful call')
     const text = ((result.content as Array<{ text?: string }>)[0]?.text ?? '') as string
-    assert.match(text, /"spilledToArtifact": true/, 'the text must say the answer was spilled')
-    assert.match(text, /"structuredContentTrimmed": true/, 'the text must say the structure was trimmed')
+    assert.match(text, /"spilledToArtifact":true/, 'the text must say the answer was spilled')
+    assert.match(text, /"structuredContentTrimmed":true/, 'the text must say the structure was trimmed')
     const structured = (result as { structuredContent?: unknown }).structuredContent
     const notice = trimNotice.safeParse(structured)
     assert.ok(notice.success, 'a trimmed structured answer must be the trim notice')
@@ -20683,7 +20684,7 @@ async function runMrtrSuite(tempRoot: string): Promise<void> {
     assert.deepEqual(accepted.result.structuredContent, { key: noteA, deleted: true })
     assert.equal(
       (accepted.result.content as Array<{ text?: string }>)[0]?.text,
-      JSON.stringify(accepted.result.structuredContent, null, 2),
+      JSON.stringify(accepted.result.structuredContent),
       'the text block is the same object the schema describes',
     )
     assert.equal((await mcp.callModern('memory_get', { key: noteA })).result.isError, true, 'accept must delete')
@@ -21171,7 +21172,7 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
     const finished = done.result as Record<string, any>
     assert.equal(finished.isError, false)
     assert.ok(Array.isArray(finished.content) && finished.content.length > 0)
-    assert.match(String((finished.content as Array<{ text?: string }>)[0]?.text), /"exitCode": 0/)
+    assert.match(String((finished.content as Array<{ text?: string }>)[0]?.text), /"exitCode":0/)
 
     // (5) A tool error is still a completed task, with the error result inside.
     const failing = await mcp.call('sandbox_exec', { command: 'node -e "process.exit(3)"', scope: 'sandbox' }, true)

@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Send tool answers without indentation (26 December 2026)
+
+- Every JSON answer was indented for people, and a model paid for it: on nine live answers the indentation was 18.6% of the tokens (`o200k_base`), and 23% to 27% on eight of them. Answers now leave the context guard as compact JSON. The value, `structuredContent` and the tool schemas are unchanged.
+- An answer that fits the inline limit once compacted is no longer moved to an artifact. A stored artifact keeps its indentation, because `artifact_read` and `artifact_grep` work by line.
+- `/api/tools/invoke` indents the answer again, so the operator console stays readable.
+- Only text that is exactly the hub's own formatting is touched, so large numbers, duplicate keys and plain text keep every byte. Regression in `console/tests/resilience.test.ts`.
+
 ### Localized cap refusals keep the hardcoded text gate green (26 December 2026)
 
 - R514 and R515 added two English error strings in `console/server.ts` without catalog entries, so `npm run i18n:gate` failed on `main` (the “Operator console” job) and the client bundle and suite steps were skipped.
