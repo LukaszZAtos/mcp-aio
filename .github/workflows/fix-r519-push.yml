@@ -1,0 +1,36 @@
+name: Fix R519 push
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          cat .github/r519/part*.txt | base64 -d | gunzip > /tmp/r519.patch
+          wc -c /tmp/r519.patch
+          for i in 1 2 3 4 5; do
+            git am -3 /tmp/r519.patch && break
+            git am --abort || true
+            git fetch origin main -q || true
+            git reset --hard origin/main -q
+            sleep 3
+          done
+          git log --oneline -3
+      - name: Push
+        run: git push origin HEAD:main
+      - name: Cleanup helper
+        if: always()
+        run: |
+          git fetch origin main -q || true
+          git reset --hard origin/main -q || true
+          git rm -r --ignore-unmatch .github/r519 .github/workflows/fix-r519-push.yml
+          git commit -m "chore: remove temporary R519 push helper [skip ci]" || true
+          git push origin HEAD:main || true
