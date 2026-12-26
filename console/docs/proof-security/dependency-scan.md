@@ -16,7 +16,6 @@ or any unexempted tool-poisoning finding (exemptions need a written reason in `c
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 488 |
 | `server.registerTool(` source matches | 432 |
 | `fetch(` call sites | 134 |
 | `shell: false` occurrences | 37 |
@@ -30,7 +29,7 @@ private key / provider token literal, or non-registry dependency was found.
 ## Medium findings (reviewed, do not fail the gate)
 
 Source rows show the file, match count and a fingerprint of the matching lines.
-For exact line numbers and total source lines, run `npm run --silent security:scan -- --json` in `console/`.
+For exact line numbers and source file and line counts, run `npm run --silent security:scan -- --json` in `console/`.
 
 | Rule | Location | Detail |
 | --- | --- | --- |
