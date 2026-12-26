@@ -101,5 +101,5 @@ changed.
 | `cd agent-env-mcp-server && npm run verify:docs` | PASS all links, anchors, numbers and unpublished versions verified |
 | `node scripts/build-id.mjs --check` | PASS after `--write` and build-id commit on `main` |
 | `git diff --check` | PASS |
-| `node scripts/check-screenshots.mjs --check` | PASS — 6 localized hero captures refreshed via temporary hero workflow (`f8a6d51a`), shots from `ba49b1e5`, last console UI change `5b254bf1` |
+| `node scripts/check-screenshots.mjs --check` | PASS — 6 localized hero captures refreshed via temporary hero workflow (`b7ee6389`), shots from `0492efb2`, last console UI change `de61a22e` |
 | GitHub Actions `ci.yml` | dispatched on `main` after push; result reported in the final message |
