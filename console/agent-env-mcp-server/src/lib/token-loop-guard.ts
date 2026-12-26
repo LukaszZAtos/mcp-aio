@@ -88,6 +88,16 @@ function callFingerprint(tool: string, args: unknown): string {
   return createHash('sha256').update(payload, 'utf8').digest('hex').slice(0, 24)
 }
 
+// TokenStore issues ids shaped `tok_<10 hex>`, while operator-facing refs from
+// shortTokenLabel() are `tok_<8 hex>`. Routes and snapshots exchange refs, so a
+// ref must be used as-is; hashing it again would address a different, invisible
+// bucket and leave the live guard state untouched.
+const TOKEN_REF_PATTERN = /^tok_[0-9a-f]{8}$/
+
+export function resolveTokenLoopRef(tokenIdOrRef: string): string {
+  return TOKEN_REF_PATTERN.test(tokenIdOrRef) ? tokenIdOrRef : shortTokenLabel(tokenIdOrRef)
+}
+
 export function defaultTokenLoopPolicy(): TokenLoopPolicy {
   return {
     enabled: true,
@@ -158,19 +168,19 @@ export class TokenLoopGuard {
   }
 
   async hasConfiguredPolicy(tokenId: string): Promise<boolean> {
-    const ref = shortTokenLabel(tokenId)
+    const ref = resolveTokenLoopRef(tokenId)
     const policies = await this.readPolicies()
     return Object.prototype.hasOwnProperty.call(policies, ref)
   }
 
   async getPolicy(tokenId: string): Promise<TokenLoopPolicy> {
-    const ref = shortTokenLabel(tokenId)
+    const ref = resolveTokenLoopRef(tokenId)
     const policies = await this.readPolicies()
     return this.normalizePolicy(policies[ref])
   }
 
   async setPolicy(tokenId: string, patch: TokenLoopPolicyPatch): Promise<TokenLoopPolicy> {
-    const ref = shortTokenLabel(tokenId)
+    const ref = resolveTokenLoopRef(tokenId)
     return withLock(this.lockDir, 'token-loop-limits', async () => {
       const policies = await this.readPolicies()
       const current = this.normalizePolicy(policies[ref])
@@ -235,7 +245,7 @@ export class TokenLoopGuard {
   }): Promise<TokenLoopDecision> {
     const nowMs = input.nowMs ?? Date.now()
     const dryRun = input.dryRun === true
-    const ref = shortTokenLabel(input.tokenId)
+    const ref = resolveTokenLoopRef(input.tokenId)
     const policy = await this.getPolicy(input.tokenId)
     const state = this.getOrCreateState(ref)
     this.pruneState(state, policy.windowMs, nowMs)
@@ -330,7 +340,7 @@ export class TokenLoopGuard {
     nowMs?: number
   }): Promise<TokenLoopDecision> {
     const nowMs = input.nowMs ?? Date.now()
-    const ref = shortTokenLabel(input.tokenId)
+    const ref = resolveTokenLoopRef(input.tokenId)
     const policy = await this.getPolicy(input.tokenId)
     if (!policy.enabled) {
       return {
@@ -414,7 +424,7 @@ export class TokenLoopGuard {
   }
 
   async getStatus(tokenId: string, nowMs = Date.now()): Promise<TokenLoopStatusEntry> {
-    const ref = shortTokenLabel(tokenId)
+    const ref = resolveTokenLoopRef(tokenId)
     const policy = await this.getPolicy(tokenId)
     const state = this.getOrCreateState(ref)
     const recentCallCount = this.pruneState(state, policy.windowMs, nowMs)
@@ -432,7 +442,7 @@ export class TokenLoopGuard {
   }
 
   async resetToken(tokenId: string): Promise<TokenLoopStatusEntry> {
-    const ref = shortTokenLabel(tokenId)
+    const ref = resolveTokenLoopRef(tokenId)
     const policy = await this.getPolicy(tokenId)
     const state = this.getOrCreateState(ref)
     state.callTimestampsByFingerprint.clear()

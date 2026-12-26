@@ -51,6 +51,7 @@ export interface RepoSkillCandidatePreview {
   slug: string
   path: string
   description: string
+  instructions?: string
   revision: string | null
   sourceUrl: string | null
   status: 'new' | 'update_available' | 'up_to_date'
@@ -233,6 +234,7 @@ export function scanSkillInstructions(
 export function evaluateRepoSkillCandidates(input: {
   candidates: RepoSkillCandidateInput[]
   installedSkills: Array<Pick<SkillRecord, 'slug' | 'name' | 'latestVersion' | 'instructions'>>
+  includeInstructions?: boolean
 }): RepoSkillPreviewReport {
   const installedBySlug = new Map<string, Pick<SkillRecord, 'slug' | 'name' | 'latestVersion' | 'instructions'>>()
   for (const skill of input.installedSkills) {
@@ -274,6 +276,7 @@ export function evaluateRepoSkillCandidates(input: {
       slug,
       path: (cand.path ?? '').trim(),
       description: (cand.description ?? '').trim() || `Skill ${cand.name.trim()}`,
+      ...(input.includeInstructions === true ? { instructions: cand.instructions } : {}),
       revision: cand.revision ?? null,
       sourceUrl: cand.sourceUrl ?? null,
       status,

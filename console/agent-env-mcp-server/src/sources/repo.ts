@@ -473,6 +473,7 @@ export interface RepoRequest {
   path?: string
   secretName?: string | null
   authScheme?: PrivateRepoAuthScheme
+  includeInstructions?: boolean
 }
 
 async function withCheckout<T>(
@@ -607,6 +608,7 @@ export async function previewCheckoutSkills(
     skill?: string
     repoLabel: string
     skills: Pick<SkillStore, 'read'>
+    includeInstructions?: boolean
   },
 ): Promise<{ repo: string; commit: string } & RepoSkillPreviewReport> {
   const found = (await checkout.find(options.path))
@@ -627,7 +629,11 @@ export async function previewCheckoutSkills(
   return {
     repo: options.repoLabel,
     commit: checkout.commit,
-    ...evaluateRepoSkillCandidates({ candidates, installedSkills }),
+    ...evaluateRepoSkillCandidates({
+      candidates,
+      installedSkills,
+      includeInstructions: options.includeInstructions === true,
+    }),
   }
 }
 
@@ -651,6 +657,7 @@ export async function previewRepoSkills(
         skill: resolvedTarget.skill,
         repoLabel: url,
         skills,
+        includeInstructions: request.includeInstructions === true,
       }),
     secrets,
   )

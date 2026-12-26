@@ -7,7 +7,7 @@ import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 
 import { config as baseConfig } from '../agent-env-mcp-server/src/config.js'
-import { TokenLoopGuard } from '../agent-env-mcp-server/src/lib/token-loop-guard.js'
+import { resolveTokenLoopRef, TokenLoopGuard } from '../agent-env-mcp-server/src/lib/token-loop-guard.js'
 import { buildMcpServerInstance, createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 
 const tempDir = await mkdtemp(join(tmpdir(), 'token-loop-guard-'))
@@ -84,6 +84,35 @@ try {
   })
   assert.equal(recovered.allowed, true)
 
+  // 2b. Operator routes and panels address tokens by the redacted tokenRef from
+  // snapshot(). Using that ref must reach the same bucket as the raw token id,
+  // not a second bucket keyed by hashing the ref again.
+  const refTokenId = 'ref-route-token-id'
+  await reloaded.setPolicy(refTokenId, {
+    windowMs: 60_000,
+    maxIdenticalCallsInWindow: 2,
+    maxConsecutiveErrors: 5,
+    cooldownMs: 10_000,
+  })
+  await reloaded.recordCallResult({ tokenId: refTokenId, tool: 'task_list', args: {}, ok: true, nowMs: t0 + 9_000 })
+  await reloaded.recordCallResult({ tokenId: refTokenId, tool: 'task_list', args: {}, ok: true, nowMs: t0 + 9_100 })
+  const refList = await reloaded.snapshot(t0 + 9_200)
+  const refEntry = refList.entries.find((entry) => resolveTokenLoopRef(refTokenId) === entry.tokenRef)
+  assert.ok(refEntry, 'snapshot lists the ref hashed from the raw token id')
+  assert.equal(resolveTokenLoopRef(refEntry.tokenRef), refEntry.tokenRef, 'a tokenRef is used as-is')
+  assert.equal(refEntry.recentCallCount, 2)
+  const refStatus = await reloaded.getStatus(refEntry.tokenRef, t0 + 9_200)
+  assert.equal(refStatus.recentCallCount, 2, 'getStatus by tokenRef reads the live bucket')
+  await reloaded.resetToken(refEntry.tokenRef)
+  const refAfterReset = await reloaded.getStatus(refTokenId, t0 + 9_300)
+  assert.equal(refAfterReset.recentCallCount, 0, 'resetToken by tokenRef clears the live bucket')
+  await reloaded.setPolicy(refEntry.tokenRef, { enabled: false })
+  const policyByRef = await reloaded.getPolicy(refTokenId)
+  assert.equal(policyByRef.enabled, false, 'setPolicy by tokenRef updates the policy seen by the raw id')
+  const refSnap = await reloaded.snapshot(t0 + 9_300)
+  assert.equal(refSnap.entries.filter((entry) => entry.recentCallCount === 2).length, 0)
+  assert.equal(refSnap.entries.filter((entry) => entry.tokenRef === refEntry.tokenRef).length, 1, 'tokenRef operations do not add a second entry')
+
   // 3. Consecutive error loop detection & ok:true reset.
   const errToken = 'err-token-id-abc'
   await reloaded.setPolicy(errToken, { maxConsecutiveErrors: 3, maxIdenticalCallsInWindow: 10, cooldownMs: 4_000 })
@@ -126,7 +155,7 @@ try {
   assert.equal(reenabled.consecutiveErrors, 0)
   assert.equal(reenabled.identicalCallsInWindow, 0)
 
-  console.log('PASS token-loop-guard tests (identical loop, error loop, ok reset, cooldown, resetToken, disabled bypass, persistence, redaction)')
+  console.log('PASS token-loop-guard tests (identical loop, error loop, ok reset, cooldown, resetToken, disabled bypass, persistence, redaction, tokenRef addressing)')
 
   // 5. End-to-end live MCP tools/call enforcement through buildMcpServerInstance.
   const mcpHome = join(tempDir, 'mcp-home')

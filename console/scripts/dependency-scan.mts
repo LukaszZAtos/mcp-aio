@@ -215,7 +215,7 @@ async function main(): Promise<void> {
   // skill texts and bridge-pinned descriptions. Exact exemptions from
   // console/surface-scan-exemptions.json must state a reason; any unexempted
   // finding fails this gate.
-  const surface = await collectRepoSurface()
+  const surface = await collectRepoSurface({ wireSchemas: true })
   const pinPath = join(consoleRoot, 'surface-pin.json')
   const savedPin = await readSurfacePin(pinPath)
   const pinMatches =

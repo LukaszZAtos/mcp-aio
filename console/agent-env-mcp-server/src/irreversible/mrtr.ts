@@ -29,6 +29,7 @@ import {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { redactText } from '../lib/redact.js'
 import { failCode, type ToolTextResult } from '../lib/result.js'
 import type { IrreversibleRefusalReason } from './guard.js'
 import type { IrreversibleAction } from './registry.js'
@@ -60,6 +61,49 @@ export interface MrtrStatePayload {
 interface MrtrStateCodec {
   mint: (payload: MrtrStatePayload, ctx?: ServerContext) => Promise<string>
   verify: (state: string, ctx: ServerContext) => Promise<MrtrStatePayload>
+}
+
+/**
+ * R500: the confirmation must show the call's parameters (OWASP MCP Security
+ * Cheat Sheet, section 4: display full tool call parameters, not only a tool
+ * name). The preview is deterministic, bounded, masks credential-like keys and
+ * runs through the shared secret redactor, so no raw secret can reach the form.
+ */
+const MRTR_ARG_PREVIEW_KEYS = 8
+const MRTR_ARG_PREVIEW_VALUE = 80
+const MRTR_ARG_PREVIEW_TOTAL = 400
+const MRTR_SENSITIVE_KEY_RE =
+  /(token|secret|password|passwd|pwd|passcode|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credential|authorization|signature|jwt|cvv|cvc|iban|card|pan)/i
+
+function previewArgValue(value: unknown): string {
+  let text: string
+  if (typeof value === 'string') text = value
+  else {
+    try {
+      text = JSON.stringify(value) ?? String(value)
+    } catch {
+      text = String(value)
+    }
+  }
+  const flat = text.replace(/\s+/g, ' ').trim()
+  return flat.length > MRTR_ARG_PREVIEW_VALUE ? `${flat.slice(0, MRTR_ARG_PREVIEW_VALUE - 3)}...` : flat
+}
+
+export function describeMrtrArgs(tool: string, args: Record<string, unknown> | undefined): string {
+  const record = args && typeof args === 'object' ? args : {}
+  const keys = Object.keys(record)
+    .filter((key) => key !== 'dryRun')
+    .sort()
+  if (keys.length === 0) return 'No arguments.'
+  const parts: string[] = []
+  for (const key of keys.slice(0, MRTR_ARG_PREVIEW_KEYS)) {
+    const value = record[key]
+    const masked = MRTR_SENSITIVE_KEY_RE.test(key) || (key === 'value' && tool === 'secret_set')
+    parts.push(`${key}=${masked ? '[redacted]' : previewArgValue(value)}`)
+  }
+  if (keys.length > MRTR_ARG_PREVIEW_KEYS) parts.push(`+${keys.length - MRTR_ARG_PREVIEW_KEYS} more`)
+  const joined = redactText(parts.join(', '))
+  return joined.length > MRTR_ARG_PREVIEW_TOTAL ? `${joined.slice(0, MRTR_ARG_PREVIEW_TOTAL - 3)}...` : joined
 }
 
 /** The form a client fills in: one boolean, so no free text is ever sent. */
@@ -333,7 +377,7 @@ export async function maybeMrtrConfirmation(input: MrtrConfirmationInput): Promi
     response: inputRequired({
       inputRequests: {
         [MRTR_CONFIRM_KEY]: inputRequired.elicit({
-          message: `Approve "${input.tool}"? ${reasonText(input.action)} Nothing runs until the answer is accepted.`,
+          message: `Approve "${input.tool}"? Arguments: ${describeMrtrArgs(input.tool, input.args)}. ${reasonText(input.action)} Nothing runs until the answer is accepted.`,
           requestedSchema: mrtrConfirmationSchema,
         }),
       },
