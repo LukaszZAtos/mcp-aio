@@ -113,6 +113,18 @@ try {
     'fuzzy patch must not follow a workspace symlink',
   )
   assert.equal(await readFile(outsidePath, 'utf8'), outsideSource, 'a rejected fuzzy patch must not change the outside file')
+  // Exact patch replacement text must be literal, not a String.replace pattern.
+  const literalPatchPath = join(workspace, 'literal-patch.ts')
+  await writeFile(literalPatchPath, 'export const value = 1\n', 'utf8')
+  const literalPatch = await migrated.fuzzyPatchFile(guardedCfg, {
+    path: 'literal-patch.ts',
+    targetBlock: 'export const value = 1',
+    replacementBlock: 'export const value = "$& $$ $1"',
+    applyToDisk: true,
+  })
+  assert.equal(literalPatch.matched, true)
+  assert.equal(literalPatch.matchStrategy, 'exact')
+  assert.equal(await readFile(literalPatchPath, 'utf8'), 'export const value = "$& $$ $1"\n')
   await assert.rejects(
     () => migrated.extractSymbolSkeleton(guardedCfg, { path: 'escape.ts' }),
     (error: unknown) => error instanceof Error && /symbolic link|escapes allowed root/i.test(error.message),

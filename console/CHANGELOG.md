@@ -5,6 +5,18 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Scan the whole tool output in the runtime output guardrail (26 December 2026)
+
+- `inspectToolOutput` in `console/agent-env-mcp-server/src/lib/output-guardrail.ts` scanned only the first `maxScanChars` characters and appended the rest untouched. A secret, personal datum, exfiltration beacon or prompt injection placed after that window bypassed detection, sanitize mode and block mode.
+- Output longer than `maxScanChars` is now scanned in chunks of that size and the findings are merged; sanitize mode joins the sanitized chunks and block mode blocks if any chunk matches the policy. `truncatedForScan` is reported as `false` because no tail is left unscanned (R512).
+- Regression in `console/tests/output-guardrail.test.ts` (5b): a secret and a prompt injection after 1,200 clean characters are still sanitized and blocked. Site hardening copy names the full-output scan in all 6 languages; proof: `console/docs/proof/r512-output-guardrail-full-scan.md`.
+
+### Cap stored SSE events per caller token across all its sessions (26 December 2026)
+
+- `LegacyMcpLimits` adds `maxEventsPerCaller` (default 1000) and `maxEventBytesPerCaller` (default 2 MiB). `LegacyEventBuffer.view` records the caller token that owns a session, and `store` trims that caller's oldest events across its sessions before the global prune.
+- One caller can no longer fill the shared replay buffer with many sessions and push out another caller's events. `GET /api/mcp/sessions` reports both new caps (R511).
+- Regression in `console/tests/transport-conformance.test.ts` section 10: with `maxEventsPerCaller: 2`, caller A stores events in two sessions while caller B's replay point survives, and the buffer holds at most 3 events. Site hardening copy names the caller caps in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r511-event-buffer-caller-cap.md`.
+
 ### Cap stored SSE event bytes per session and trim own events before global eviction (26 December 2026)
 
 - `LegacyEventBuffer` in `console/src/server/legacy-mcp.ts` now also caps stored event payload bytes per session (`maxEventBytesPerSession`, default 512 KiB). A single event over `min(maxEventBytes, maxEventBytesPerSession)` is still not stored, and its id is emitted as before.
@@ -60,6 +72,14 @@ Notable changes to the operator console in `console/`. The format follows
 - The legacy session table in `console/server.ts` was capped only globally (`maxSessions`, default 100) and evicted the oldest session on every new `initialize`. One caller could loop `initialize`, fill the table and push out live sessions that belong to other callers.
 - `console/src/server/legacy-mcp.ts` adds `maxSessionsPerCaller` (default 20) to `LegacyMcpLimits`. A caller at its cap gets HTTP `429` with JSON-RPC `-32000` and `error.data = { code: "SESSION_LIMIT", limitSessionsPerCaller, retryable: true, recovery: "close_session" }`. When the global table is full, a new session evicts the caller's own oldest session; if the table holds only other callers' sessions, the request gets `429` `SESSION_LIMIT` with `recovery: "wait"` instead of evicting them. `GET /api/mcp/sessions` reports `legacyTransport.maxSessionsPerCaller` (R506).
 - Regression in `console/tests/transport-conformance.test.ts` (section 10, R506): two callers with a cap of 2 and a table of 4 each open 2 sessions, the 3rd gets `429 SESSION_LIMIT`, and all 4 live sessions still answer `ping`. Site hardening copy names the quota in all 6 languages; `console/docs/transport-conformance.md` row 9 updated; proof: `console/docs/proof/r506-session-quota.md`.
+
+### Normalize fleet lease paths and isolate reserved machine ids (26 December 2026)
+
+- `fleet-coordinator.ts` normalized path leases with string cleanup only: `src/auth/./token.ts`, `src/ui/../auth/token.ts` and `src/other/../auth/token.ts` did not overlap `src/auth` (or `src/auth/token.ts`) and could be claimed in parallel, defeating path-lease isolation. Paths now go through `posix.normalize` (so dot segments alias the same file) and `enqueueTask` refuses any path that escapes the workspace root (`..`, `../...`). Machine lookups/writes use an own-property helper and `Object.defineProperty`, so reserved names such as `__proto__` are stored as ordinary machine ids instead of mutating `Object.prototype`; malformed machine records are skipped during stale sweeps. Regression in `console/tests/fleet-coordinator.test.ts` covers dotted aliases, escaping paths, and a `__proto__` machine register/heartbeat. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/fleet-coordinator-path-and-key.md`.
+
+### Treat edit replacement text literally instead of as a String.replace pattern (26 December 2026)
+
+- `fs_edit` (`console/agent-env-mcp-server/src/tools/workspace.ts`) used `existing.replace(oldText, newText)`. With string arguments JavaScript expands `$&`, `$$`, ``$` ``, `$'` and `$n` in `newText`, so editing code that contains a literal `$&` or `$$` corrupted the file (for example `beta $&` became `beta <old text>`). `fuzzyPatchFile` in `console/agent-env-mcp-server/src/store/agent-efficiency-hub.ts` had the same `String.replace` call on its exact-match branch. Both now splice the replacement at the match offset (`slice` concatenation), so the new text is byte-literal; `replaceAll` already used `split`/`join` and stays unchanged. Regression tests in `console/tests/multi-workspace.test.ts` and `console/tests/efficiency-integrity.test.ts` write replacement text containing `$&`, `$$`, `$1` and ``$` `` and assert the exact file content. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/edit-replacement-literal.md`.
 
 ### Answer a foreign or other-profile session like an expired one (26 December 2026)
 

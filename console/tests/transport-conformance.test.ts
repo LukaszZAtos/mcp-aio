@@ -1646,8 +1646,10 @@ async function main(): Promise<void> {
           eventTtlMs: 60_000,
           maxEvents: 100,
           maxEventsPerSession: 50,
+          maxEventsPerCaller: 100,
           maxEventBytes: 4000,
           maxEventBytesPerSession: 1200,
+          maxEventBytesPerCaller: 4000,
           maxInFlight: 16,
           maxInFlightPerCaller: 16,
         }
@@ -1664,6 +1666,43 @@ async function main(): Promise<void> {
         assert.ok(byteStats.eventBytes <= 1200 + 300, `buffer bytes stay bounded (got ${byteStats.eventBytes})`)
         const oversized = buffer.store('session-a', 'stream-a', payload(99, 2000))
         assert.equal(buffer.hasEvent('session-a', oversized), false, 'an event over the per-session byte cap is not kept')
+      }
+
+      // R511: events are also capped per caller token across all of that
+      // caller's sessions, so one caller cannot fill the global buffer.
+      {
+        const callerLimits: LegacyMcpLimits = {
+          sessionTtlMs: 60_000,
+          maxSessions: 8,
+          maxSessionsPerCaller: 8,
+          eventTtlMs: 60_000,
+          maxEvents: 100,
+          maxEventsPerSession: 50,
+          maxEventsPerCaller: 2,
+          maxEventBytes: 64 * 1024,
+          maxEventBytesPerSession: 32 * 1024,
+          maxEventBytesPerCaller: 32 * 1024,
+          maxInFlight: 16,
+          maxInFlightPerCaller: 16,
+        }
+        const buffer = new LegacyEventBuffer(callerLimits)
+        const payload = (id: number) =>
+          ({ jsonrpc: '2.0', id, result: { ok: true } }) as Parameters<LegacyEventBuffer['store']>[2]
+        const viewA1 = buffer.view('caller-a-1', 'caller-a')
+        const viewA2 = buffer.view('caller-a-2', 'caller-a')
+        const viewB = buffer.view('caller-b-1', 'caller-b')
+        const bId = await viewB.storeEvent('stream-b', payload(1))
+        await viewA1.storeEvent('stream-a1', payload(2))
+        await viewA2.storeEvent('stream-a2', payload(3))
+        await viewA1.storeEvent('stream-a1', payload(4))
+        assert.ok(buffer.hasEvent('caller-b-1', bId), 'caller A events stay within the caller cap and keep caller B replay point')
+        for (const sessionId of ['caller-a-1', 'caller-a-2']) {
+          buffer.store(sessionId, 'stream-x', payload(9))
+        }
+        const callerStats = buffer.stats()
+        assert.equal(callerStats.maxEventsPerCaller, 2)
+        assert.equal(callerStats.maxEventBytesPerCaller, 32 * 1024)
+        assert.ok(callerStats.events <= 3, `buffer holds caller A cap plus caller B event (got ${callerStats.events})`)
       }
 
       const expiryApp = await startAuxApp('expiry', {

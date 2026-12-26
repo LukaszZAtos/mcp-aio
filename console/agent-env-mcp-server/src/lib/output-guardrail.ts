@@ -196,7 +196,95 @@ export function inspectToolOutput(input: {
   }
 
   const maxChars = clampInt(policy.maxScanChars || DEFAULT_MAX_SCAN_CHARS, 1000, 1_000_000)
-  const truncatedForScan = original.length > maxChars
+  // Scan every chunk, never just the head: a payload placed after maxScanChars
+  // must still be detected, redacted or blocked. Each chunk is at most
+  // maxScanChars long, so recursive calls do not split again.
+  if (original.length > maxChars) {
+    const chunkResults: OutputGuardrailInspectionResult[] = []
+    for (let offset = 0; offset < original.length; offset += maxChars) {
+      chunkResults.push(
+        inspectToolOutput({
+          text: original.slice(offset, offset + maxChars),
+          sourceName: input.sourceName,
+          policy,
+          extraSecrets: input.extraSecrets,
+        }),
+      )
+    }
+    const merged: OutputGuardrailFinding[] = []
+    let dlpRedactions = 0
+    let sanitizedText = ''
+    for (const result of chunkResults) {
+      dlpRedactions += result.dlpRedactions
+      if (policy.mode === 'sanitize') sanitizedText += result.text
+      for (const finding of result.findings) {
+        const existing = merged.find(
+          (f) => f.category === finding.category && f.code === finding.code && f.severity === finding.severity,
+        )
+        if (existing) existing.count += finding.count
+        else merged.push({ ...finding })
+      }
+    }
+    const highCount = merged.filter((f) => f.severity === 'high').length
+    const mediumCount = merged.filter((f) => f.severity === 'medium').length
+    if (policy.mode === 'block') {
+      const shouldBlock = highCount > 0 || (policy.blockOnSeverity === 'medium' && mediumCount > 0)
+      if (shouldBlock) {
+        return {
+          action: 'blocked',
+          blocked: true,
+          modified: true,
+          text: BLOCKED_OUTPUT_MESSAGE,
+          findings: merged,
+          highCount,
+          mediumCount,
+          dlpRedactions,
+          truncatedForScan: false,
+          reason: `Output guardrail blocked ${input.sourceName}: ${highCount} high, ${mediumCount} medium finding(s).`,
+        }
+      }
+      return {
+        action: merged.length > 0 ? 'observed' : 'clean',
+        blocked: false,
+        modified: false,
+        text: original,
+        findings: merged,
+        highCount,
+        mediumCount,
+        dlpRedactions,
+        truncatedForScan: false,
+        reason: null,
+      }
+    }
+    if (policy.mode === 'observe') {
+      return {
+        action: merged.length > 0 ? 'observed' : 'clean',
+        blocked: false,
+        modified: false,
+        text: original,
+        findings: merged,
+        highCount,
+        mediumCount,
+        dlpRedactions,
+        truncatedForScan: false,
+        reason: null,
+      }
+    }
+    const modified = sanitizedText !== original
+    return {
+      action: modified ? 'sanitized' : merged.length > 0 ? 'observed' : 'clean',
+      blocked: false,
+      modified,
+      text: sanitizedText,
+      findings: merged,
+      highCount,
+      mediumCount,
+      dlpRedactions,
+      truncatedForScan: false,
+      reason: null,
+    }
+  }
+  const truncatedForScan = false
   const scanTarget = truncatedForScan ? original.slice(0, maxChars) : original
   const tail = truncatedForScan ? original.slice(maxChars) : ''
 

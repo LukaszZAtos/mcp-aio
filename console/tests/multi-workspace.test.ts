@@ -169,6 +169,15 @@ async function main() {
     assert.equal(edit.isError, false, edit.text)
     assert.equal(await readFile(join(wsA, 'shared.ts'), 'utf8'), shared)
     assert.equal(await readFile(join(wsB, 'shared.ts'), 'utf8'), shared.replace('return 1', 'return 2'))
+    // Replacement text is literal: `$&`, `$$`, `$1` and `$`` must not expand.
+    const specialPath = join(wsB, 'special.ts')
+    await writeFile(specialPath, 'alpha\n', 'utf8')
+    const literalReplacement = "beta $& $$ $1 $` $'"
+    const specialEdit = await callTool(server, 'fs_edit', {
+      scope: 'workspace', path: specialPath, oldText: 'alpha', newText: literalReplacement,
+    })
+    assert.equal(specialEdit.isError, false, specialEdit.text)
+    assert.equal(await readFile(specialPath, 'utf8'), `${literalReplacement}\n`)
     const primary = await callTool(server, 'fs_grep', { scope: 'workspace', path: '.', pattern: 'sharedName', limit: 10 })
     assert.equal(JSON.parse(primary.text).matches[0].path, 'shared.ts')
     const extraArg = await callTool(server, 'fs_read', { scope: 'workspace', path: 'shared.ts', unexpectedField: true })
