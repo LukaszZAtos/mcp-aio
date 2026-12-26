@@ -185,6 +185,7 @@ export const lazyFr: LazyCopy = {
       'Les requêtes legacy en cours sont limitées à 100 par appelant et 1000 au total. Au-delà, l’appel reçoit 429 IN_FLIGHT_LIMIT, et une requête en cours d’un autre appelant n’est jamais expulsée.',
       'Les événements SSE conservés pour la reprise sont limités à 50 par session et 2000 au total. Une session active supprime d’abord ses propres événements les plus anciens et n’expulse jamais le point de reprise d’une autre session.',
       'Les octets des événements SSE conservés sont aussi limités à 512 KiB par session et 4 MiB au total. Une session avec de grands événements supprime d’abord ses propres événements les plus anciens, et un événement seul au-delà de la limite d’octets de la session n’est pas conservé.',
+      'Les événements SSE conservés sont aussi limités à 1000 événements et 2 MiB par jeton appelant sur toutes ses sessions. Un appelant supprime d’abord ses propres événements les plus anciens, il ne remplit donc pas le tampon partagé et n’expulse pas le point de reprise d’un autre appelant.',
     ],
     approvals: {
       title: 'Refus lisibles et approbation hors bande',

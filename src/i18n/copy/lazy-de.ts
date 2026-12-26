@@ -183,6 +183,7 @@ export const lazyDe: LazyCopy = {
       'Legacy-Anfragen in Bearbeitung sind auf 100 pro Aufrufer und 1000 insgesamt begrenzt. Über der Grenze erhält der Aufruf 429 IN_FLIGHT_LIMIT, und eine laufende Anfrage eines anderen Aufrufers wird nie verdrängt.',
       'Gespeicherte SSE-Ereignisse zur Fortsetzung sind auf 50 pro Sitzung und 2000 insgesamt begrenzt. Eine geschäftige Sitzung entfernt zuerst ihre eigenen ältesten Ereignisse und verdrängt nie den Fortsetzungspunkt einer anderen Sitzung.',
       'Auch die Bytes gespeicherter SSE-Ereignisse sind auf 512 KiB pro Sitzung und 4 MiB insgesamt begrenzt. Eine Sitzung mit großen Ereignissen entfernt zuerst ihre eigenen ältesten Ereignisse, und ein einzelnes Ereignis über dem Byte-Limit der Sitzung wird nicht gespeichert.',
+      'Gespeicherte SSE-Ereignisse sind außerdem auf 1000 Ereignisse und 2 MiB pro Aufrufer-Token über alle seine Sitzungen begrenzt. Ein Aufrufer entfernt zuerst seine eigenen ältesten Ereignisse und kann so den gemeinsamen Puffer nicht füllen oder den Fortsetzungspunkt eines anderen Aufrufers verdrängen.',
     ],
     approvals: {
       title: 'Lesbare Ablehnungen und Freigabe außerhalb des Bandes',

@@ -188,6 +188,7 @@ export const lazyEs: LazyCopy = {
       'Las solicitudes legacy en curso tienen un límite de 100 por llamador y 1000 en total. Por encima del límite la llamada recibe 429 IN_FLIGHT_LIMIT, y una solicitud en curso de otro llamador nunca se expulsa.',
       'Los eventos SSE guardados para reanudar tienen un límite de 50 por sesión y 2000 en total. Una sesión ocupada elimina primero sus propios eventos más antiguos y nunca expulsa el punto de reanudación de otra sesión.',
       'Los bytes de los eventos SSE guardados también tienen un límite de 512 KiB por sesión y 4 MiB en total. Una sesión con eventos grandes elimina primero sus propios eventos más antiguos, y un evento individual por encima del límite de bytes de la sesión no se guarda.',
+      'Los eventos SSE guardados también tienen un límite de 1000 eventos y 2 MiB por token de llamante en todas sus sesiones. Un llamante elimina primero sus propios eventos más antiguos, así que no llena el búfer compartido ni expulsa el punto de reanudación de otro llamante.',
     ],
     approvals: {
       title: 'Denegaciones legibles y aprobación fuera de banda',
