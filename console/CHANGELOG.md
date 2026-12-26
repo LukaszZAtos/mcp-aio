@@ -5,6 +5,11 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Localized cap refusals keep the hardcoded text gate green (26 December 2026)
+
+- R514 and R515 added two English error strings in `console/server.ts` without catalog entries, so `npm run i18n:gate` failed on `main` (the “Operator console” job) and the client bundle and suite steps were skipped.
+- Both refusals now pass through `localizeServerText` with the request language and keys `elevation-limit` and `sse-ticket-limit`, mapped in `console/src/server/error-sources.json` and present in all six locale catalogs (`pl`, `en`, `de`, `es`, `fr`, `uk`). Rebuilt catalogs with `scripts/i18n-build.mts`; proof: `console/docs/proof/r516-i18n-cap-errors.md`.
+
 ### SSE tickets are capped per caller and never evicted live (26 December 2026)
 
 - `POST /api/events/ticket` in `console/server.ts` removed the oldest ticket when the global cap (`sseTicketsMax`, 200) was reached, even a live ticket another caller was about to exchange for a stream. A caller with `traces:read` could cancel other callers’ pending stream connections.

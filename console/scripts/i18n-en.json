@@ -6227,5 +6227,7 @@
  "agent-limit-resets-r155": "Resets at {at}",
  "swarm.legacyNotice": "These completed tasks link to a previous simulation as their last run. Check the deliverables before accepting the work.",
  "evaluation.invalidParameters": "Invalid evaluation parameters.",
- "evaluation.trainingMismatch": "An active training assignment, matching skill version and matching test suite are required."
+ "evaluation.trainingMismatch": "An active training assignment, matching skill version and matching test suite are required.",
+  "elevation-limit": "Too many live write-scope elevations on this server. Try again later.",
+  "sse-ticket-limit": "Too many live SSE tickets. Try again later."
 }

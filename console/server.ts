@@ -2196,7 +2196,7 @@ export async function createMcpAioApp(
         .status(429)
         .setHeader('Retry-After', String(reserved.retryAfterSec))
         .json({
-          error: 'Too many live SSE tickets. Try again later.',
+          error: localizeServerText('Too many live SSE tickets. Try again later.', resolveServerLang(req.query, req.header('accept-language'))),
           code: 'SSE_TICKET_LIMIT',
           reason: reserved.reason,
           limit: reserved.limit,
@@ -2795,7 +2795,7 @@ export async function createMcpAioApp(
           .json({
             ok: false,
             code: 'ELEVATION_LIMIT',
-            error: 'Too many live write-scope elevations on this server. Try again later.',
+            error: localizeServerText('Too many live write-scope elevations on this server. Try again later.', resolveServerLang(req.query, req.header('accept-language'))),
             retryAfterSec: reserved.retryAfterSec,
             limit: stores.config.scopeElevationsMax,
             hint: 'Wait for an existing elevation to expire, then request a new one.',

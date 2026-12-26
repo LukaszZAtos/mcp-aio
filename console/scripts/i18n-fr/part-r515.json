@@ -1,0 +1,4 @@
+{
+  "elevation-limit": "Trop d’élévations actives de portée d’écriture sur ce serveur. Réessayez plus tard.",
+  "sse-ticket-limit": "Trop de billets SSE actifs. Réessayez plus tard."
+}
