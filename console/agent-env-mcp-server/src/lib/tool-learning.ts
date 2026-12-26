@@ -845,7 +845,7 @@ export function buildFeedbackSummary(
   }
 }
 
-function normalizeFeedbackError(value: string | undefined): { key: string; text: string } | null {
+export function normalizeFeedbackError(value: string | undefined): { key: string; text: string } | null {
   if (typeof value !== 'string') return null
   const text = redactFeedbackText(value, 500).replace(/\s+/g, ' ').trim()
   if (!text) return null
@@ -1174,6 +1174,24 @@ export interface ToolObservabilityCsvTaskSummary {
   count: number
 }
 
+export interface ToolObservabilityCsvRegressionRow {
+  taskId: string
+  recommendationId: string
+  subject: string
+  reason: string
+  at: string
+  actor: string
+  measurementId: string
+  windowLabel: string
+  windowStatus: string
+  calls: number
+  errors: number
+  patternErrors: number | string
+  patternRecurrence: boolean
+  link: string
+  detail: string
+}
+
 export interface ToolObservabilityCsvFeedback {
   sources?: readonly FeedbackSourceQuality[]
   topErrorTools?: readonly FeedbackErrorToolStat[]
@@ -1182,6 +1200,7 @@ export interface ToolObservabilityCsvFeedback {
   effects?: readonly ToolObservabilityCsvEffectRow[]
   tasks?: readonly ToolObservabilityCsvTaskRow[]
   taskSummary?: readonly ToolObservabilityCsvTaskSummary[]
+  regressions?: readonly ToolObservabilityCsvRegressionRow[]
 }
 
 export function buildToolObservabilityCsv(
@@ -1375,6 +1394,49 @@ export function buildToolObservabilityCsv(
           row.evidenceCommit,
           row.evidenceSha,
           row.evidenceDescription,
+        ]
+          .map(csvCell)
+          .join(','),
+      )
+    }
+  }
+  if (feedback?.regressions) {
+    lines.push('', '[regressions]')
+    lines.push([
+      'task_id',
+      'recommendation_id',
+      'subject',
+      'reason',
+      'at',
+      'actor',
+      'measurement_id',
+      'window_label',
+      'window_status',
+      'calls',
+      'errors',
+      'pattern_errors',
+      'pattern_recurrence',
+      'link',
+      'detail',
+    ].join(','))
+    for (const row of feedback.regressions) {
+      lines.push(
+        [
+          row.taskId,
+          row.recommendationId,
+          row.subject,
+          row.reason,
+          row.at,
+          row.actor,
+          row.measurementId,
+          row.windowLabel,
+          row.windowStatus,
+          row.calls,
+          row.errors,
+          row.patternErrors,
+          row.patternRecurrence,
+          row.link,
+          row.detail,
         ]
           .map(csvCell)
           .join(','),

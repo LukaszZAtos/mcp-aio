@@ -66,5 +66,9 @@
   "learn.tasks.status.open": "ouverte",
   "learn.tasks.status.accepted": "acceptée",
   "learn.tasks.status.resolved": "résolue",
-  "learn.tasks.status.dismissed": "rejetée"
+  "learn.tasks.status.dismissed": "rejetée",
+  "learn.tasks.col.trend": "Tendance",
+  "learn.trend.noData": "Aucune donnée de tendance",
+  "learn.trend.regressed": "régression",
+  "learn.trend.verdict": "Verdict de tendance"
 }

@@ -1012,10 +1012,147 @@ async function main(): Promise<void> {
     assert.equal(exportCsvTasks.includes('[feedback_sources]'), false, 'tasks=1 alone does not add feedback sections')
     assert.equal(exportCsvFeedback.includes('[effects]'), true, 'feedback=1 also adds effect aggregates to CSV')
     assert.equal(exportCsv.includes('[tasks]'), false, 'plain CSV has no tasks section')
+
+    // --- R523: post-evidence trend (1x/2x/4x), automatic reopen on WORSE, filters and regressions export ---
+    const r523Now = Date.now()
+    const r523Message = 'Invalid arguments: required field r523 field is missing'
+    const r523Feedback = await postFeedback(
+      {
+        source: 'osiris-r523',
+        calls: [
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 50 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 5 * 60_000).toISOString(), result: 'error', error: r523Message },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 5 * 60_000).toISOString(), result: 'error', error: r523Message },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 5 * 60_000).toISOString(), result: 'error', error: r523Message },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 4 * 60_000).toISOString(), result: 'ok' },
+          { tool: 'r523_worse_tool', time: new Date(r523Now - 4 * 60_000).toISOString(), result: 'ok' },
+        ],
+      },
+      token,
+    )
+    assert.equal(r523Feedback.status, 201)
+    const r523Recommendations = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&afterMinutes=60&kind=feedback_error_pattern&name=r523_worse_tool',
+    )
+    assert.equal(r523Recommendations.recommendations.length, 1)
+    const r523RecId = String(r523Recommendations.recommendations[0].id)
+    const r523Accept = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(r523RecId)}/accept`,
+      {},
+    )
+    assert.equal(r523Accept.status, 201)
+    const r523TaskAccepted = r523Accept.body.task as AnyRecord
+    assert.equal(r523TaskAccepted.status, 'accepted')
+    assert.equal(r523TaskAccepted.afterMinutes, 60)
+    const r523Resolve = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(r523RecId)}/resolve`,
+      {
+        evidence: {
+          description: 'R523 regression scenario',
+          recordedAt: new Date(r523Now - 20 * 60_000).toISOString(),
+        },
+      },
+    )
+    assert.equal(r523Resolve.status, 200)
+    const r523ResolvedTask = r523Resolve.body.task as AnyRecord
+    assert.equal(r523ResolvedTask.status, 'resolved')
+    assert.equal(r523ResolvedTask.evidence.recordedAt, new Date(r523Now - 20 * 60_000).toISOString())
+    assert.equal(
+      (r523ResolvedTask.history as AnyRecord[]).map((entry) => entry.action).join(','),
+      'accepted,resolved',
+      'task history records who/what/when for accept and resolve',
+    )
+    const taskInvalidRegressed = await taskRequest('GET', '/api/observability/tasks?regressed=maybe')
+    assert.equal(taskInvalidRegressed.status, 400)
+    assert.equal(taskInvalidRegressed.body.code, 'TASK_FILTER_INVALID')
+    const r523RegressedList = await taskRequest('GET', '/api/observability/tasks?regressed=1&limit=100')
+    assert.equal(r523RegressedList.status, 200)
+    assert.equal(r523RegressedList.body.filters.regressed, true)
+    assert.ok((r523RegressedList.body.summary as AnyRecord).regressed >= 1)
+    const r523Reopened = (r523RegressedList.body.tasks as AnyRecord[]).find((task) => task.id === r523TaskAccepted.id)
+    assert.ok(r523Reopened, 'resolved task with WORSE post-evidence effect is reopened automatically')
+    assert.equal(r523Reopened.status, 'open')
+    assert.equal(r523Reopened.regressed, true)
+    assert.equal(r523Reopened.regressedReason, 'REGRESSED')
+    assert.equal(r523Reopened.reopenReason, 'REGRESSED')
+    assert.equal(r523Reopened.regressionCount, 1)
+    assert.equal(r523Reopened.trend.verdict, 'WORSE')
+    assert.deepEqual((r523Reopened.trend.windows as AnyRecord[]).map((window) => window.label), ['1x', '2x', '4x'])
+    assert.ok(String(r523Reopened.trend.verdictSentence).includes('WORSE'))
+    const r523Regression = r523Reopened.lastRegression as AnyRecord
+    assert.equal(r523Regression.reason, 'REGRESSED')
+    assert.equal(r523Regression.windowLabel, '1x')
+    assert.equal(r523Regression.windowStatus, 'WORSE')
+    assert.ok(String(r523Regression.measurementId).startsWith('trend:'))
+    assert.ok(String(r523Regression.link).includes('/api/observability/tasks/'))
+    assert.equal(r523Reopened.reopenMeasurementId, r523Regression.measurementId)
+    const r523History = r523Reopened.history as AnyRecord[]
+    const r523LastHistory = r523History[r523History.length - 1]!
+    assert.equal(r523LastHistory.action, 'regressed')
+    assert.equal(r523LastHistory.actor, 'system:effect-watch')
+    assert.equal(r523LastHistory.statusFrom, 'resolved')
+    assert.equal(r523LastHistory.statusTo, 'open')
+    assert.equal(r523LastHistory.reason, 'REGRESSED')
+    assert.equal(r523LastHistory.measurementId, r523Regression.measurementId)
+    assert.equal(typeof r523LastHistory.at, 'string')
+    const r523TrendLink = await taskRequest('GET', String(r523Regression.link))
+    assert.equal(r523TrendLink.status, 200)
+    assert.equal(r523TrendLink.body.measurementId, r523Regression.measurementId)
+    assert.equal((r523TrendLink.body.measurement as AnyRecord).status, 'WORSE')
+    assert.equal((r523TrendLink.body.trend as AnyRecord).verdict, 'WORSE')
+    const r523OpenRegressed = await taskRequest('GET', '/api/observability/tasks?status=open&regressed=1&limit=100')
+    assert.ok((r523OpenRegressed.body.tasks as AnyRecord[]).some((task) => task.id === r523TaskAccepted.id))
+    const r523ResolvedList = await taskRequest('GET', '/api/observability/tasks?status=resolved&limit=100')
+    assert.equal(
+      (r523ResolvedList.body.tasks as AnyRecord[]).some((task) => task.id === r523TaskAccepted.id),
+      false,
+      'reopened task is no longer resolved',
+    )
+    const r523ResolvedOther = (r523ResolvedList.body.tasks as AnyRecord[]).find((task) => task.id === operatorTask.id)
+    assert.ok(r523ResolvedOther)
+    assert.equal(r523ResolvedOther.trend.verdict, 'INSUFFICIENT_DATA', 'resolved without after calls is never IMPROVED')
+    const r523NotRegressed = await taskRequest('GET', '/api/observability/tasks?regressed=0&limit=100')
+    assert.equal(
+      (r523NotRegressed.body.tasks as AnyRecord[]).some((task) => task.id === r523TaskAccepted.id),
+      false,
+    )
+    const r523ReadRecommendations = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&kind=feedback_error_pattern&name=r523_worse_tool',
+    )
+    assert.ok(Array.isArray(r523ReadRecommendations.taskTrends))
+    const r523TrendRow = (r523ReadRecommendations.taskTrends as AnyRecord[]).find((row) => row.taskId === r523TaskAccepted.id)
+    assert.ok(r523TrendRow, 'recommendations read model carries taskTrends')
+    assert.equal(r523TrendRow.regressed, true)
+    assert.equal(r523TrendRow.trend.verdict, 'WORSE')
+    const r523ReadTools = await getJson('/api/observability/tools?windowMinutes=60&name=r523_worse_tool')
+    assert.ok((r523ReadTools.taskTrends as AnyRecord[]).some((row) => row.taskId === r523TaskAccepted.id))
+    const r523Export = await getJson('/api/observability/export?format=json&windowMinutes=60&afterMinutes=60&tasks=1')
+    assert.ok(Array.isArray(r523Export.regressions))
+    const r523ExportRegression = (r523Export.regressions as AnyRecord[]).find((row) => row.taskId === r523TaskAccepted.id)
+    assert.ok(r523ExportRegression, 'tasks=1 export adds regressions')
+    assert.equal(r523ExportRegression.reason, 'REGRESSED')
+    assert.equal(r523ExportRegression.patternRecurrence, true)
+    assert.ok(r523ExportRegression.patternErrors >= 3)
+    const r523ExportTask = (r523Export.tasks as AnyRecord[]).find((task) => task.id === r523TaskAccepted.id)
+    assert.ok(r523ExportTask)
+    assert.equal(r523ExportTask.regressed, true)
+    assert.equal(r523ExportTask.trend.verdict, 'WORSE')
+    assert.equal((r523ExportTask.regressions as AnyRecord[]).length, 1, 'regression is recorded once')
+    const r523ExportCsvRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&tasks=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(r523ExportCsvRes.status, 200)
+    const r523ExportCsv = await r523ExportCsvRes.text()
+    assert.ok(r523ExportCsv.includes('[regressions]'))
+    assert.ok(r523ExportCsv.includes('REGRESSED'))
     const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
     assert.ok(callHealthSource.includes('learn.col.effect'))
     assert.ok(callHealthSource.includes('learn.tasks.title'))
     assert.ok(callHealthSource.includes('/api/observability/tasks'))
+    assert.ok(callHealthSource.includes('learn.tasks.col.trend'))
+    assert.ok(callHealthSource.includes('learn.trend.regressed'))
 
     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')

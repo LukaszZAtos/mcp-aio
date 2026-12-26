@@ -1,4 +1,4 @@
-# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R522)
+# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R523)
 
 R520 turns the R519 tool behaviour read model into a feedback loop. Every
 recommendation is computed from stored data, names its reason, shows the
@@ -21,8 +21,10 @@ uses the same trace rows as `GET /api/observability/tools`.
 - **Response:** `format: "mcp-aio-tool-recommendations-v1"`, `window`,
   `effectWindow` (`windowMinutes`, `afterMinutes`), `filters`, `paging`,
   `summary` (`total`, `high`, `medium`, `low`, `byKind`, `byEffect`),
-  `recommendations`, and `feedback` (sources, quality and R521/R522 insights of
-  the caller's feedback). Each recommendation has `id`, `kind`, `severity`,
+  `recommendations`, `feedback` (sources, quality and R521/R522 insights of
+  the caller's feedback) and `taskTrends` (R523 rows with the post-evidence
+  trend of the caller's tasks; `/api/observability/tools` also carries
+  `taskTrends`). Each recommendation has `id`, `kind`, `severity`,
   `subjectType` (`tool` or `group`), `subject`, `group`, `reason`, `numbers`,
   `action` and `effect` (R522).
 
@@ -105,9 +107,65 @@ a token sees and resolves only its own tasks.
   task returns 409 `TASK_ALREADY_RESOLVED`.
 - `GET /api/observability/tasks` — lists the caller's tasks with `status`
   (`open`, `accepted`, `resolved`, `dismissed`), `recommendationId`, kind,
-  subject, reason, numbers, action, `ageMinutes`, timestamps and `evidence`;
-  filters `status`, paging `limit` 1–100 (default 25) and `offset`; summary
-  counts by status. Invalid `status` returns 400 `TASK_FILTER_INVALID`.
+  subject, reason, numbers, action, `ageMinutes`, timestamps, `evidence`,
+  `windowMinutes`, `afterMinutes`, `history`, `regressions`, `regressed`,
+  `regressionCount`, `regressedAt`, `regressedReason`, `reopenReason`,
+  `reopenMeasurementId`, `lastRegression` (R523) and `trend`; filters `status`,
+  `regressed=1`/`0` (R523), paging `limit` 1–100 (default 25) and `offset`;
+  summary counts by status plus `regressed`. Invalid `status` or `regressed`
+  returns 400 `TASK_FILTER_INVALID`. Resolve accepts an optional `recordedAt`
+  (or `at`, ISO timestamp or epoch milliseconds, flat or under `evidence`) as
+  the evidence date used for the R523 trend; history records the actor, action,
+  timestamp and status transition for accept, resolve, dismiss and regression.
+
+## R523 post-evidence trend and automatic reopen
+
+A task in `resolved` state with an evidence date `E` is measured in three
+consecutive windows after `E`, each based on the task's `afterMinutes`:
+
+- `1x`: `(E, E + 1 * afterMinutes]`
+- `2x`: `(E + 1 * afterMinutes, E + 3 * afterMinutes]`
+- `4x`: `(E + 3 * afterMinutes, E + 7 * afterMinutes]`
+
+The baseline is `[E - windowMinutes, E]`. Each window carries `calls`,
+`errors`, `errorRate`, `p95Ms`, `baselineErrorRate`, `status`
+(`IMPROVED`/`UNCHANGED`/`WORSE`/`INSUFFICIENT_DATA`), `measurementId`,
+`startAt`/`endAt`, plus R523 `patternErrors` and `recurrence`. The task
+`trend` also has `verdict` (the status of the last window with calls, or
+`INSUFFICIENT_DATA` when the baseline has no calls or no window has calls),
+`verdictSentence` (one sentence stating whether the resolved task is
+`IMPROVED`, `UNCHANGED`, `WORSE` or `INSUFFICIENT_DATA` with before/after
+error rates), `latestMeasurementId`, `evaluatedAt`, `patternRecurrence`,
+`regressionDetected` and `regressionWindow`.
+
+- Samples follow the task kind: trace calls for tool/group tasks, feedback
+  report calls for `feedback_error_pattern` (errors only when the normalised
+  redacted message matches the task pattern), and trace validation errors for
+  `validation_error_group`.
+- **Automatic reopen:** on every read of tasks, read model (`/tools`,
+  `/recommendations`) and `tasks=1` export, each `resolved` task is evaluated
+  lazily without a manual click. If any window is `WORSE` against the baseline
+  **or** the original error pattern returns in a window with at least its
+  original error count (`numbers.count`/`numbers.errors` for
+  `feedback_error_pattern`, `numbers.validationErrors` for
+  `validation_error_group`), the task returns to `open` with reason
+  `REGRESSED`, `regressed: true`, incremented `regressionCount`,
+  `reopenMeasurementId` and `lastRegression`. The regression stores a `link`
+  to the new measurement
+  (`/api/observability/tasks/:id/trend?measurement=<measurementId>`) and an
+  entry in `regressions[]` and `history[]` (`actor: "system:effect-watch"`,
+  `action: "regressed"`, `statusFrom: "resolved"`, `statusTo: "open"`,
+  `reason: "REGRESSED"`, `measurementId`, `at`). One regression per resolved
+  period is recorded; the reopened task is not re-evaluated until it is
+  resolved again with new evidence.
+- `GET /api/observability/tasks/:id/trend?measurement=<id>` returns the task,
+  its `trend` and the requested window as `measurement` (defaults to the
+  regression window or the latest window with calls); unknown task returns
+  404 `TASK_NOT_FOUND`.
+- `GET /api/observability/export?tasks=1` adds `regressions` (flattened task
+  regression rows with `taskId`, `reason: "REGRESSED"`, `measurementId`,
+  `link`, window stats and `patternRecurrence`), adds `trend` per task and
+  `taskTrends`, and appends a `[regressions]` CSV section after `[tasks]`.
 
 ## Feedback reports
 
@@ -251,6 +309,9 @@ at most 10 rows by default (`topLimit` is internal for pure tests).
   appends `[effects]`, `[task_summary]` and `[tasks]` sections. With both
   switches the export carries feedback, effects and tasks. Plain export stays
   unchanged.
+- **R523:** `tasks=1` also returns `regressions`, per-task `trend` and
+  `taskTrends` in JSON, and appends the `[regressions]` CSV section; lazy
+  regression evaluation runs before the export snapshot.
 
 ## Console panel
 
@@ -262,8 +323,10 @@ errors/calls/P95 before → after, first detection) and paging, plus a
 **Feedback sources** table with source, quality, reports, calls, success rate,
 tools, the worst tools by error count (R521) and last report. Below it,
 **Recommendation tasks** (R522) lists tasks with status, recommendation and
-one step, implementation evidence and age. All strings are in
-`console/scripts/i18n-base.json` (PL/EN; R522 PL entries use `\uXXXX`
+one step, implementation evidence, a small **Trend** column (R523: verdict
+badge, `1x`/`2x`/`4x` mini statuses, one-sentence verdict, `regressed` badge
+and link to the last regression measurement) and age. All strings are in
+`console/scripts/i18n-base.json` (PL/EN; R522/R523 PL entries use `\uXXXX`
 escapes) and the `i18n-{de,es,fr,uk}` partials; the palette uses the existing
 Retro terminal classes and no new dependency. The view fetches
 `GET /api/observability/tasks?limit=10` with the recommendations and refreshes
@@ -280,7 +343,10 @@ Existing suites only:
   messages, feedback-only error tools, `feedback_error_pattern` and CSV
   feedback sections; R522 effect statuses (including `INSUFFICIENT_DATA`
   without after data), pattern/tool/recommendation effects, task store
-  ownership and evidence validation, and `[effects]`/`[tasks]` CSV sections.
+  ownership and evidence validation, and `[effects]`/`[tasks]` CSV sections;
+  R523 `1x`/`2x`/`4x` trend windows, verdict sentences, `WORSE` and pattern
+  recurrence regressions (`UNCHANGED` verdict with recurrence), automatic
+  `reopenResolved` history/regression entries and `[regressions]` CSV.
 - `console/tests/console-views.test.ts`: real console server; recommendations
   for operator and owner isolation for tokens A/B; POST feedback 401/403/400/
   413/201; feedback source isolation in `/api/observability/feedback` and in
@@ -290,4 +356,7 @@ Existing suites only:
   effect fields on recommendations/tools/feedback patterns, `never_used`
   effect `INSUFFICIENT_DATA`, task accept/resolve/dismiss/list with owner
   isolation, refusal to resolve without evidence, unknown task/recommendation
-  errors and `tasks=1` JSON/CSV export.
+  errors and `tasks=1` JSON/CSV export; R523 resolve with `recordedAt`, trend
+  `WORSE` auto reopen to `open`/`REGRESSED` with history and measurement link,
+  `/tasks/:id/trend`, `status` + `regressed=1` filters, `taskTrends` in the
+  read model and `regressions`/`[regressions]` in the `tasks=1` export.

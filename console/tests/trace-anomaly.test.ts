@@ -5,9 +5,11 @@ import { join } from 'node:path'
 
 import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { EFFECT_STATUSES, measureEffect } from '../agent-env-mcp-server/src/lib/observability-effect.js'
+import { buildTaskRegression, buildTaskTrend } from '../agent-env-mcp-server/src/lib/task-trend.js'
 import {
   ObservabilityTaskStore,
   validateTaskEvidence,
+  type ObservabilityTask,
 } from '../agent-env-mcp-server/src/store/observability-tasks.js'
 import { buildToolObservability, TOOL_OBSERVABILITY_FORMAT } from '../agent-env-mcp-server/src/lib/tool-observability.js'
 import {
@@ -639,4 +641,200 @@ try {
   await rm(taskDir, { recursive: true, force: true })
 }
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks)')
+// R523: post-evidence trend windows (1x/2x/4x), verdict sentence and automatic regressions.
+const r523Evidence = effectNow - 40 * effectMinute
+const r523Now = r523Evidence + 80 * effectMinute
+const r523Task = (overrides: Partial<ObservabilityTask>): ObservabilityTask => ({
+  id: 'otk_r523',
+  ownerTokenId: null,
+  owner: null,
+  recommendationId: 'high_error_rate:r523_tool',
+  kind: 'high_error_rate',
+  severity: 'high',
+  subjectType: 'tool',
+  subject: 'r523_tool',
+  group: 'other',
+  reason: 'r523 test task',
+  numbers: { errors: 2, calls: 2 },
+  action: 'Fix the tool',
+  status: 'resolved',
+  createdAt: new Date(r523Evidence - 10 * effectMinute).toISOString(),
+  updatedAt: new Date(r523Evidence).toISOString(),
+  acceptedAt: new Date(r523Evidence - 10 * effectMinute).toISOString(),
+  resolvedAt: new Date(r523Evidence).toISOString(),
+  dismissedAt: null,
+  evidence: { commit: 'r523abc', recordedAt: new Date(r523Evidence).toISOString() },
+  windowMinutes: 60,
+  afterMinutes: 10,
+  history: [],
+  regressions: [],
+  regressed: false,
+  regressionCount: 0,
+  regressedAt: null,
+  regressedReason: null,
+  reopenedAt: null,
+  reopenReason: null,
+  reopenMeasurementId: null,
+  lastRegression: null,
+  ...overrides,
+})
+const r523ImprovedEvents: TraceEvent[] = [
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 5 * effectMinute), tool: 'r523_tool', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 4 * effectMinute), tool: 'r523_tool', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 5 * effectMinute), tool: 'r523_tool', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 6 * effectMinute), tool: 'r523_tool', status: 'ok' }),
+]
+const r523ImprovedTrend = buildTaskTrend(r523Task({}), r523ImprovedEvents, [], { nowMs: r523Now })!
+assert.ok(r523ImprovedTrend)
+assert.deepEqual(r523ImprovedTrend.windows.map((window) => window.label), ['1x', '2x', '4x'])
+assert.equal(r523ImprovedTrend.windows[0]!.status, 'IMPROVED')
+assert.equal(r523ImprovedTrend.verdict, 'IMPROVED')
+assert.equal(r523ImprovedTrend.windows[1]!.calls, 0, '2x window has no calls')
+assert.ok(r523ImprovedTrend.verdictSentence.includes('IMPROVED'))
+assert.equal(r523ImprovedTrend.regressionDetected, false)
+assert.equal(buildTaskRegression(r523Task({}), r523ImprovedTrend, r523Now), null)
+const r523NoAfterTrend = buildTaskTrend(r523Task({ subject: 'r523_quiet' }), [], [], { nowMs: r523Now })!
+assert.equal(r523NoAfterTrend.verdict, 'INSUFFICIENT_DATA')
+assert.ok(r523NoAfterTrend.verdictSentence.includes('INSUFFICIENT_DATA'))
+
+const r523WorseEvents: TraceEvent[] = [
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 30 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 29 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 28 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 27 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence - 26 * effectMinute), tool: 'r523_worse', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 2 * effectMinute), tool: 'r523_worse', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 3 * effectMinute), tool: 'r523_worse', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 4 * effectMinute), tool: 'r523_worse', status: 'error' }),
+  makeEvent({ offsetMs: effectNow - (r523Evidence + 5 * effectMinute), tool: 'r523_worse', status: 'ok' }),
+]
+const r523WorseTask = r523Task({ subject: 'r523_worse', recommendationId: 'high_error_rate:r523_worse' })
+const r523WorseTrend = buildTaskTrend(r523WorseTask, r523WorseEvents, [], { nowMs: r523Now })!
+assert.equal(r523WorseTrend.windows[0]!.status, 'WORSE')
+assert.equal(r523WorseTrend.verdict, 'WORSE')
+assert.equal(r523WorseTrend.regressionDetected, true)
+const r523WorseRegression = buildTaskRegression(r523WorseTask, r523WorseTrend, r523Now)
+assert.ok(r523WorseRegression)
+assert.equal(r523WorseRegression.reason ?? 'REGRESSED', 'REGRESSED')
+assert.equal(r523WorseRegression.windowLabel, '1x')
+assert.equal(r523WorseRegression.windowStatus, 'WORSE')
+assert.ok(r523WorseRegression.link.includes('/api/observability/tasks/otk_r523/trend?measurement='))
+assert.ok(r523WorseRegression.link.includes(encodeURIComponent(r523WorseTrend.windows[0]!.measurementId)))
+
+// Pattern recurrence with the same error count reopens even when the error rate is not worse.
+const r523PatternText = 'Invalid arguments: required field path is missing'
+const r523RecurrenceReports = [
+  {
+    id: 'r523-f1',
+    source: 'osiris-r523',
+    receivedAt: new Date(r523Evidence).toISOString(),
+    ownerTokenId: null,
+    calls: [
+      { tool: 'memory_set', time: new Date(r523Evidence - 5 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
+      { tool: 'memory_set', time: new Date(r523Evidence - 4 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
+      { tool: 'memory_set', time: new Date(r523Evidence + 5 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
+      { tool: 'memory_set', time: new Date(r523Evidence + 6 * effectMinute).toISOString(), result: 'error' as const, error: r523PatternText },
+    ],
+  },
+]
+const r523PatternTask = r523Task({
+  kind: 'feedback_error_pattern',
+  subject: 'memory_set',
+  recommendationId: 'feedback_error_pattern:memory_set:r523',
+  numbers: { count: 2, errors: 2, message: r523PatternText },
+})
+const r523PatternTrend = buildTaskTrend(r523PatternTask, [], r523RecurrenceReports, { nowMs: r523Now })!
+assert.equal(r523PatternTrend.windows[0]!.patternErrors, 2)
+assert.equal(r523PatternTrend.windows[0]!.recurrence, true)
+assert.equal(r523PatternTrend.patternRecurrence, true)
+assert.equal(r523PatternTrend.verdict, 'UNCHANGED')
+assert.equal(r523PatternTrend.regressionDetected, true)
+const r523PatternRegression = buildTaskRegression(r523PatternTask, r523PatternTrend, r523Now)
+assert.ok(r523PatternRegression)
+assert.equal(r523PatternRegression.patternRecurrence, true)
+assert.equal(r523PatternRegression.patternErrors, 2)
+assert.ok(r523PatternRegression.detail.includes('pattern'))
+
+const r523ReopenDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r523-tasks-'))
+try {
+  const reopenStore = new ObservabilityTaskStore(join(r523ReopenDir, 'observability-tasks.json'))
+  await reopenStore.init()
+  const acceptedReopen = await reopenStore.accept({
+    recommendationId: 'high_error_rate:r523_worse',
+    kind: 'high_error_rate',
+    severity: 'high',
+    subjectType: 'tool',
+    subject: 'r523_worse',
+    group: 'other',
+    reason: 'regression test',
+    numbers: { errors: 2, calls: 5 },
+    action: 'Fix it',
+    windowMinutes: 60,
+    afterMinutes: 10,
+  }, null, r523Evidence - 10 * effectMinute)
+  const resolvedReopen = await reopenStore.resolve(
+    'high_error_rate:r523_worse',
+    { operator: true },
+    { commit: 'r523abc', recordedAt: new Date(r523Evidence).toISOString() },
+    r523Evidence,
+  )
+  assert.equal(resolvedReopen.ok, true)
+  if (resolvedReopen.ok) {
+    assert.equal(resolvedReopen.task.resolvedAt, new Date(r523Evidence).toISOString(), 'evidence date is recordedAt')
+    assert.equal(resolvedReopen.task.history.map((entry) => entry.action).join(','), 'accepted,resolved')
+    assert.equal(resolvedReopen.task.history[1]!.actor, 'operator')
+  }
+  assert.ok(r523WorseRegression)
+  const reopened = await reopenStore.reopenResolved(acceptedReopen.id, r523WorseRegression!, r523Now)
+  assert.equal(reopened.ok, true)
+  if (reopened.ok) {
+    assert.equal(reopened.task.status, 'open')
+    assert.equal(reopened.task.regressed, true)
+    assert.equal(reopened.task.regressionCount, 1)
+    assert.equal(reopened.task.reopenReason, 'REGRESSED')
+    assert.equal(reopened.task.regressedReason, 'REGRESSED')
+    assert.equal(reopened.task.reopenMeasurementId, r523WorseTrend.windows[0]!.measurementId)
+    assert.equal(reopened.task.lastRegression?.reason, 'REGRESSED')
+    assert.equal(reopened.task.regressions.length, 1)
+    const lastHistory = reopened.task.history[reopened.task.history.length - 1]!
+    assert.equal(lastHistory.action, 'regressed')
+    assert.equal(lastHistory.actor, 'system:effect-watch')
+    assert.equal(lastHistory.statusFrom, 'resolved')
+    assert.equal(lastHistory.statusTo, 'open')
+    assert.equal(lastHistory.reason, 'REGRESSED')
+    assert.equal(lastHistory.measurementId, r523WorseTrend.windows[0]!.measurementId)
+    assert.equal(typeof lastHistory.at, 'string')
+  }
+  const reopenAgain = await reopenStore.reopenResolved(acceptedReopen.id, r523WorseRegression!, r523Now + 1000)
+  assert.equal(reopenAgain.ok, false)
+  if (!reopenAgain.ok) assert.equal(reopenAgain.code, 'TASK_NOT_ACTIVE')
+  const persisted = await reopenStore.list({ operator: true })
+  assert.equal(persisted[0]!.status, 'open')
+  assert.equal(persisted[0]!.history.length, 3)
+} finally {
+  await rm(r523ReopenDir, { recursive: true, force: true })
+}
+const r523Csv = buildToolObservabilityCsv(csvReport, {
+  regressions: [{
+    taskId: 'otk_r523',
+    recommendationId: 'high_error_rate:r523_worse',
+    subject: 'r523_worse',
+    reason: 'REGRESSED',
+    at: new Date(r523Now).toISOString(),
+    actor: 'system:effect-watch',
+    measurementId: 'm_1x',
+    windowLabel: '1x',
+    windowStatus: 'WORSE',
+    calls: 4,
+    errors: 3,
+    patternErrors: '',
+    patternRecurrence: false,
+    link: '/api/observability/tasks/otk_r523/trend?measurement=m_1x',
+    detail: 'worse',
+  }],
+})
+assert.ok(r523Csv.includes('[regressions]'))
+assert.ok(r523Csv.includes('REGRESSED'))
+assert.equal(r523Csv.includes('[feedback_sources]'), false)
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks, R523 post-evidence trend/regressions)')

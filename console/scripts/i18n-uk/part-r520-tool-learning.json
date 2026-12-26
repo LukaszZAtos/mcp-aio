@@ -66,5 +66,9 @@
   "learn.tasks.status.open": "відкрите",
   "learn.tasks.status.accepted": "прийняте",
   "learn.tasks.status.resolved": "вирішене",
-  "learn.tasks.status.dismissed": "відхилене"
+  "learn.tasks.status.dismissed": "відхилене",
+  "learn.tasks.col.trend": "Тренд",
+  "learn.trend.noData": "Немає даних тренду",
+  "learn.trend.regressed": "регресія",
+  "learn.trend.verdict": "Вердикт тренду"
 }

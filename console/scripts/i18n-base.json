@@ -9938,5 +9938,25 @@
     "key": "learn.tasks.status.dismissed",
     "pl": "odrzucone",
     "en": "dismissed"
+  },
+  {
+    "key": "learn.tasks.col.trend",
+    "pl": "Trend",
+    "en": "Trend"
+  },
+  {
+    "key": "learn.trend.noData",
+    "pl": "Brak danych trendu",
+    "en": "No trend data"
+  },
+  {
+    "key": "learn.trend.regressed",
+    "pl": "regresja",
+    "en": "regressed"
+  },
+  {
+    "key": "learn.trend.verdict",
+    "pl": "Werdykt trendu",
+    "en": "Trend verdict"
   }
 ]

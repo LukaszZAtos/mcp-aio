@@ -286,6 +286,23 @@ interface TaskEvidence {
   recordedAt: string | null
 }
 
+interface TaskTrendWindowRow {
+  label: string
+  status: EffectStatus
+  calls: number
+  errors: number
+  patternErrors: number | null
+  recurrence: boolean
+}
+
+interface TaskTrendRow {
+  verdict: EffectStatus
+  verdictSentence: string
+  windows: TaskTrendWindowRow[]
+  regressionDetected: boolean
+  patternRecurrence: boolean
+}
+
 interface RecommendationTaskRow {
   id: string
   recommendationId: string
@@ -300,6 +317,10 @@ interface RecommendationTaskRow {
   updatedAt: string
   ageMinutes: number
   evidence: TaskEvidence | null
+  trend: TaskTrendRow | null
+  regressed: boolean
+  regressionCount: number
+  lastRegression: { measurementId: string; link: string; windowLabel: string | null; detail: string } | null
 }
 
 interface RecommendationTasksData {
@@ -333,6 +354,39 @@ function parseEffect(value: unknown): EffectMeasurement {
   }
 }
 
+function parseTaskTrend(value: unknown): TaskTrendRow | null {
+  if (!isRecord(value)) return null
+  const verdict: EffectStatus =
+    value.verdict === 'IMPROVED' || value.verdict === 'UNCHANGED' || value.verdict === 'WORSE' || value.verdict === 'INSUFFICIENT_DATA'
+      ? value.verdict
+      : 'INSUFFICIENT_DATA'
+  const windows: TaskTrendWindowRow[] = []
+  if (Array.isArray(value.windows)) {
+    for (const item of value.windows) {
+      if (!isRecord(item)) continue
+      const status: EffectStatus =
+        item.status === 'IMPROVED' || item.status === 'UNCHANGED' || item.status === 'WORSE' || item.status === 'INSUFFICIENT_DATA'
+          ? item.status
+          : 'INSUFFICIENT_DATA'
+      windows.push({
+        label: strOrNull(item.label) ?? '',
+        status,
+        calls: numOrZero(item.calls),
+        errors: numOrZero(item.errors),
+        patternErrors: numOrNullOr(item.patternErrors),
+        recurrence: item.recurrence === true,
+      })
+    }
+  }
+  return {
+    verdict,
+    verdictSentence: strOrNull(value.verdictSentence) ?? '',
+    windows,
+    regressionDetected: value.regressionDetected === true,
+    patternRecurrence: value.patternRecurrence === true,
+  }
+}
+
 function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
   const root = isRecord(raw) ? raw : {}
   const pagingRec = isRecord(root.paging) ? root.paging : {}
@@ -349,6 +403,7 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
           ? item.status
           : 'open'
       const evidenceRec = isRecord(item.evidence) ? item.evidence : null
+      const lastRegressionRec = isRecord(item.lastRegression) ? item.lastRegression : null
       tasks.push({
         id,
         recommendationId,
@@ -368,6 +423,17 @@ function parseRecommendationTasks(raw: unknown): RecommendationTasksData {
               sha: strOrNull(evidenceRec.sha),
               description: strOrNull(evidenceRec.description),
               recordedAt: strOrNull(evidenceRec.recordedAt),
+            }
+          : null,
+        trend: parseTaskTrend(item.trend),
+        regressed: item.regressed === true,
+        regressionCount: numOrZero(item.regressionCount),
+        lastRegression: lastRegressionRec
+          ? {
+              measurementId: strOrNull(lastRegressionRec.measurementId) ?? '',
+              link: strOrNull(lastRegressionRec.link) ?? '',
+              windowLabel: strOrNull(lastRegressionRec.windowLabel),
+              detail: strOrNull(lastRegressionRec.detail) ?? '',
             }
           : null,
       })
@@ -1446,18 +1512,19 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                   <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.status')}</th>
                   <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.recommendation')}</th>
                   <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.evidence')}</th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">{__t('learn.tasks.col.trend')}</th>
                   <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('learn.tasks.col.age')}</th>
                 </tr>
               </thead>
               <tbody>
                 {tasksLoading && !tasks && (
                   <tr>
-                    <td colSpan={4} className="px-2 py-2 text-ink">{__t('learn.tasks.loading')}</td>
+                    <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.tasks.loading')}</td>
                   </tr>
                 )}
                 {tasks && tasks.tasks.length === 0 && !tasksLoading && (
                   <tr>
-                    <td colSpan={4} className="px-2 py-2 text-ink">{__t('learn.tasks.empty')}</td>
+                    <td colSpan={5} className="px-2 py-2 text-ink">{__t('learn.tasks.empty')}</td>
                   </tr>
                 )}
                 {(tasks?.tasks ?? []).map((task) => {
@@ -1484,6 +1551,46 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
                       </td>
                       <td className="break-words px-2 py-1.5 text-ink">
                         {evidenceParts.length > 0 ? evidenceParts.join(' · ') : __t('learn.tasks.noEvidence')}
+                      </td>
+                      <td className="px-2 py-1.5 align-top">
+                        {task.trend ? (
+                          <div className="space-y-1" title={__t('learn.trend.verdict')}>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className={`inline-flex border px-1 font-mono text-micro uppercase ${EFFECT_BOX[task.trend.verdict]}`}>
+                                {__t(EFFECT_LABEL[task.trend.verdict])}
+                              </span>
+                              {task.regressed && (
+                                <span className="inline-flex border border-danger/70 bg-danger/20 px-1 font-mono text-micro uppercase text-danger">
+                                  {__t('learn.trend.regressed')}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {task.trend.windows.map((window) => (
+                                <span
+                                  key={window.label}
+                                  className={`inline-flex border px-1 font-mono text-micro ${EFFECT_BOX[window.status]}`}
+                                  title={`${window.label}: ${window.status} (${window.calls} calls, ${window.errors} errors)`}
+                                >
+                                  {window.label} {window.status === 'IMPROVED' ? '\u2191' : window.status === 'WORSE' ? '\u2193' : window.status === 'UNCHANGED' ? '=' : '\u00b7'}
+                                </span>
+                              ))}
+                            </div>
+                            {task.trend.verdictSentence && (
+                              <div className="break-words text-micro text-muted-ink">{task.trend.verdictSentence}</div>
+                            )}
+                            {task.lastRegression && (
+                              <a
+                                className="inline-block break-all font-mono text-micro text-ph underline"
+                                href={task.lastRegression.link}
+                              >
+                                {task.lastRegression.windowLabel ?? task.lastRegression.measurementId}
+                              </a>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-micro text-muted-ink">{__t('learn.trend.noData')}</span>
+                        )}
                       </td>
                       <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
                         {__t('learn.tasks.ageMinutes', { minutes: formatNumber(task.ageMinutes) })}

@@ -36,6 +36,46 @@ export interface EffectSample {
   tsMs: number
   error: boolean
   durationMs?: number
+  patternError?: boolean
+}
+
+export type TrendWindowLabel = '1x' | '2x' | '4x'
+
+export interface PostEvidenceTrendWindow {
+  label: TrendWindowLabel
+  multiplier: number
+  startAt: string
+  endAt: string
+  calls: number
+  errors: number
+  errorRate: number
+  p95Ms: number
+  latencySamples: number
+  baselineErrorRate: number
+  status: EffectStatus
+  measurementId: string
+  patternErrors?: number | null
+  recurrence?: boolean
+}
+
+export interface PostEvidenceTrend {
+  evidenceAt: string
+  windowMinutes: number
+  afterMinutes: number
+  baseline: EffectWindowStats
+  windows: PostEvidenceTrendWindow[]
+  verdict: EffectStatus
+  verdictSentence: string
+  latestMeasurementId: string | null
+  evaluatedAt: string
+}
+
+export interface PostEvidenceTrendOptions {
+  evidenceAt: number
+  windowMinutes?: number
+  afterMinutes?: number
+  taskId?: string
+  nowMs?: number
 }
 
 export interface EffectOptions {
@@ -191,6 +231,75 @@ export function measureTraceEffect(
     windowMinutes: options.windowMinutes,
     afterMinutes: options.afterMinutes,
   })
+}
+
+export function measurePostEvidenceTrend(
+  samples: readonly EffectSample[],
+  options: PostEvidenceTrendOptions,
+): PostEvidenceTrend | null {
+  if (!Number.isFinite(options.evidenceAt)) return null
+  const windowMinutes = clampInt(options.windowMinutes, 60, 1, 1440)
+  const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
+  const nowMs = options.nowMs ?? Date.now()
+  const evidenceMs = options.evidenceAt
+  const afterMs = afterMinutes * 60_000
+  const baseline = statsFor(samples, evidenceMs - windowMinutes * 60_000, evidenceMs, true)
+  const segments: Array<{ label: TrendWindowLabel; multiplier: number; startMs: number; endMs: number }> = [
+    { label: '1x', multiplier: 1, startMs: evidenceMs, endMs: evidenceMs + afterMs },
+    { label: '2x', multiplier: 2, startMs: evidenceMs + afterMs, endMs: evidenceMs + 3 * afterMs },
+    { label: '4x', multiplier: 4, startMs: evidenceMs + 3 * afterMs, endMs: evidenceMs + 7 * afterMs },
+  ]
+  const taskKey = options.taskId ?? 'task'
+  const windows: PostEvidenceTrendWindow[] = segments.map((segment) => {
+    const stats = statsFor(samples, segment.startMs, segment.endMs, false)
+    let status: EffectStatus
+    if (baseline.calls === 0 || stats.calls === 0) {
+      status = 'INSUFFICIENT_DATA'
+    } else if (stats.errorRate < baseline.errorRate) {
+      status = 'IMPROVED'
+    } else if (stats.errorRate > baseline.errorRate) {
+      status = 'WORSE'
+    } else {
+      status = 'UNCHANGED'
+    }
+    const measurementId = `trend:${taskKey}:${segment.label}:${Math.floor(segment.endMs / 1000)}`
+    return {
+      label: segment.label,
+      multiplier: segment.multiplier,
+      startAt: new Date(segment.startMs).toISOString(),
+      endAt: new Date(segment.endMs).toISOString(),
+      calls: stats.calls,
+      errors: stats.errors,
+      errorRate: stats.errorRate,
+      p95Ms: stats.p95Ms,
+      latencySamples: stats.latencySamples,
+      baselineErrorRate: baseline.errorRate,
+      status,
+      measurementId,
+    }
+  })
+  const latestWithCalls = [...windows].reverse().find((window) => window.calls > 0) ?? null
+  const verdict: EffectStatus =
+    baseline.calls === 0 || latestWithCalls === null ? 'INSUFFICIENT_DATA' : latestWithCalls.status
+  const verdictSentence = (() => {
+    if (verdict === 'INSUFFICIENT_DATA' || latestWithCalls === null) {
+      return 'Resolved task has INSUFFICIENT_DATA: no comparable calls after the evidence date.'
+    }
+    const beforePct = Math.round(baseline.errorRate * 1000) / 10
+    const afterPct = Math.round(latestWithCalls.errorRate * 1000) / 10
+    return `Resolved task is ${verdict}: error rate ${beforePct}% (${baseline.errors}/${baseline.calls}) before the evidence date to ${afterPct}% (${latestWithCalls.errors}/${latestWithCalls.calls}) in the ${latestWithCalls.label} window.`
+  })()
+  return {
+    evidenceAt: new Date(evidenceMs).toISOString(),
+    windowMinutes,
+    afterMinutes,
+    baseline,
+    windows,
+    verdict,
+    verdictSentence,
+    latestMeasurementId: latestWithCalls?.measurementId ?? windows[windows.length - 1]?.measurementId ?? null,
+    evaluatedAt: new Date(nowMs).toISOString(),
+  }
 }
 
 export function feedbackCallSamples(
