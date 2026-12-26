@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Scope team-memory governance snapshots and memory reads to the caller role (26 December 2026)
+
+- `GET /api/memory/governance` returned every proposal (including `value` for `security/` and `restricted/` keys) to any `memory:read` caller, and `GET /api/memory` (list and search) bypassed the namespace rules entirely, so a viewer token could read restricted notes. Both routes now derive the effective role from token scopes (`admin` → admin, `memory:write` → contributor, otherwise viewer) and filter through `filterVisibleMemoryRecords` / the new `snapshot(status, role)` parameter; snapshot counts and proposal lists are recomputed over visible items. Regression in `console/tests/team-memory-policy.test.ts` checks viewer/contributor/admin proposal visibility and asserts the route wiring. Zero `tools/list` drift (397 tools in 53 groups at 0.1.75). Proof: `console/docs/proof/team-memory-role-filtered-reads.md`.
+
 ### Fit `env_overview` into one answer (26 December 2026)
 
 - On a hub with 20 or more skills `env_overview` passed the 24,000-character inline budget, so the first call an agent is told to make returned about 2,400 tokens of artifact notice instead of the orientation. It now returns tool counts per group (`toolGroupCounts`) and skill descriptions cut to 120 characters.

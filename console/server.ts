@@ -9397,8 +9397,12 @@ export async function createMcpAioApp(
       rawStatus === 'pending' || rawStatus === 'approved' || rawStatus === 'rejected' || rawStatus === 'auto_approved'
         ? rawStatus
         : undefined
-    const snap = await teamMemoryGovernanceStore.snapshot(validStatus)
-    sendRedactedJson(res, 200, { ok: true, ...snap })
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const isAdmin = caller?.scopes?.includes('admin') ?? false
+    const canWrite = caller?.scopes?.includes('memory:write') ?? false
+    const effectiveRole: TeamMemoryRole = isAdmin ? 'admin' : canWrite ? 'contributor' : 'viewer'
+    const snap = await teamMemoryGovernanceStore.snapshot(validStatus, effectiveRole)
+    sendRedactedJson(res, 200, { ok: true, role: effectiveRole, ...snap })
   })
 
   app.put('/api/memory/governance/rules', requireScope('admin'), async (req, res) => {
@@ -9513,13 +9517,19 @@ export async function createMcpAioApp(
   app.get('/api/memory', requireScope('memory:read'), async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
     const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const isAdmin = caller?.scopes?.includes('admin') ?? false
+    const canWrite = caller?.scopes?.includes('memory:write') ?? false
+    const effectiveRole: TeamMemoryRole = isAdmin ? 'admin' : canWrite ? 'contributor' : 'viewer'
+    const rules = await teamMemoryGovernanceStore.getRules()
     if (q) {
       const search = await stores.memory.search({ query: q, limit: 50, offset: 0 })
       const full = await Promise.all(search.hits.map((h) => stores.memory.get(h.key)))
-      sendRedactedJson(res, 200, localizeSeed({ items: full.filter(Boolean) }, lang))
+      const visible = filterVisibleMemoryRecords(full.filter((record): record is NonNullable<typeof record> => Boolean(record)), effectiveRole, rules)
+      sendRedactedJson(res, 200, localizeSeed({ items: visible }, lang))
       return
     }
-    const items = await stores.memory.list()
+    const items = filterVisibleMemoryRecords(await stores.memory.list(), effectiveRole, rules)
     sendRedactedJson(res, 200, localizeSeed({ items }, lang))
   })
 
