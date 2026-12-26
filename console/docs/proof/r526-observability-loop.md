@@ -28,10 +28,10 @@ new test files were added.
 
 - `task-trend.ts`: `REGRESSION_TRIGGERS` = `error_rate`, `pattern_recurrence`,
   `p95_latency`; per-window `triggers`; regression `trigger`/`triggers`.
-- `store/observability-tasks.ts`: task `acceptedSurfacePin`, regression
+- `console/agent-env-mcp-server/src/store/observability-tasks.ts`: task `acceptedSurfacePin`, regression
   `surfacePin`, `surfaceChangedSinceAccept`, history `surfaceDigest` and
   `surfaceChanged`; queue fields.
-- `lib/tool-learning.ts`: CSV trigger columns (`trigger`, `triggers`,
+- `console/agent-env-mcp-server/src/lib/tool-learning.ts`: CSV trigger columns (`trigger`, `triggers`,
   `surface_digest`, `surface_changed`), summary `triggerCounts` and `queue`.
 - `console/server.ts`: task filter `trigger`, surface pin snapshot on accept,
   reopen correlation, JSON/CSV export fields.
@@ -41,11 +41,11 @@ new test files were added.
 
 ## 4. Event/webhook routing for regressions
 
-- `lib/events-extension.ts`: `observability.regression.opened` schema with
+- `console/agent-env-mcp-server/src/lib/events-extension.ts`: `observability.regression.opened` schema with
   `taskId`/`trigger` arguments and payload fields (`taskId`,
   `recommendationId`, `trigger`, `triggers`, `surfaceDigest`,
   `surfaceChangedSinceAccept`, `errorRate`, `baselineErrorRate`, `link`).
-- `store/events.ts`: event name, `taskId`/`trigger` filters, description.
+- `console/agent-env-mcp-server/src/store/events.ts`: event name, `taskId`/`trigger` filters, description.
 - `console/server.ts`: records `observability.regression.opened` on automatic
   reopen; existing webhook poller/signing/retries/delivery log/replay handle it.
 - `console/docs/events.md`: subscription recipe and payload.
@@ -66,7 +66,7 @@ new test files were added.
 
 ## 6. Queue controls and SLA aging
 
-- `store/observability-tasks.ts`: `TaskQueueInput`, `queueUpdate`, assignee,
+- `console/agent-env-mcp-server/src/store/observability-tasks.ts`: `TaskQueueInput`, `queueUpdate`, assignee,
   acknowledged/acknowledgedAt, snoozedUntil; `taskQueueSla` in `task-trend.ts`
   (`ok`, `at_risk`, `breached`, `snoozed`, 60-minute target).
 - `POST /api/observability/tasks/:id/queue` in `console/server.ts`; task list
