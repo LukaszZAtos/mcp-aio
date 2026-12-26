@@ -16,7 +16,6 @@ jobs:
           cat .github/r504/part1.txt >> /tmp/all.b64
           cat .github/r504/part2.txt >> /tmp/all.b64
           cat .github/r504/part3.txt >> /tmp/all.b64
-          cat .github/r504/part4.txt >> /tmp/all.b64
           base64 -d /tmp/all.b64 | gunzip > /tmp/fix.patch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
