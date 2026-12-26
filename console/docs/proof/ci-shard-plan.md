@@ -163,26 +163,26 @@ Part totals (sum of the table above, capped commands counted at the cap):
 | 4 | 21 | 356 s | 25.0% |
 | total | 84 | 1 425 s | 100% |
 
-## What this should do to a run
+## What it did to a run
 
-In CI's own units (the same 83 commands took 434 s there, not 1 425 s):
+Measured on run `51948281813` (success, 31 job instances) against run `51875029791` (success, 24 job instances) before the change:
 
-| Job before | Wall before | Job after | Wall after (arithmetic) |
-| --- | --- | --- | --- |
-| `Operator console` | 711 s on the measured run, ~500 s once `Memory recall` was split out of it | `Operator console (typecheck and gates)` | ~105 s: prep 55 s, `lint`, `i18n:gate`, build, caller ranking 12 s |
-| | | `Operator console suites (n/4)` | ~165 s: prep 55 s + a quarter of 434 s |
-| `Console widths` | 579 s | `Console widths (n/4)` | ~194 s: prep 66 s + a quarter of 513 s |
+| | before | after |
+| --- | --- | --- |
+| run wall time | 750 s (12 min 30 s) | **557 s (9 min 17 s)** |
+| longest job | 711 s (`Operator console`) | **279 s** (`Memory recall`, unchanged by this work) |
+| `Operator console` | 711 s | 49 s (`typecheck and gates`) |
+| the suite chain | 434 s in that job | 141 s, 151 s, 126 s, 221 s (parts 1-4) |
+| `Console widths` | 579 s | 197 s, 171 s, 164 s, 206 s (parts 1-4) |
+| job minutes | ~44 | ~50 |
 
-The longest console job becomes a width part at about 194 s, and the run's
-ceiling is `Memory recall` at about 230 s — the gate measures 40 frozen questions
-and its thresholds are computed over the whole set, so splitting it would change
-what it measures. The run's wall time should fall from 12 min 30 s to about 4 min,
-bounded by that job rather than by 750 s of two jobs that could not overlap.
+The prediction was about 4 min 30 s; the run took 9 min 17 s. The difference is the queue, not the work:
 
-What did not change: 44 job minutes become about 50, because the run asks for 31
-job instances instead of 25 and each new one pays for its own install (~6 s for
-`npm ci`, ~20 s for the root `bun install`, ~40 s of Chromium setup per width
-part). The trade is runner minutes for wall time.
+- The run asks for 31 job instances on a plan where about 20 jobs run at once. The jobs therefore start staggered across the first six and a half minutes: the first at +9 s, `Console widths (1/4)` at +5 min 8 s, `Operator console suites (3/4)` at +5 min 54 s, `Server memory load` at +6 min 33 s. A part that starts five minutes late cannot finish early, however short it is.
+- The arithmetic above still holds inside a job: the suite chain is four times shorter and the width proof is four times shorter. What limits the run now is how many of those parts can be alive at once.
+- `Memory recall` (279 s) is the longest single job. Its gate measures 40 frozen questions and computes its thresholds over the whole set, so splitting it would change what it measures, and it is not part of this change.
+
+The next lever, if this is worth more, is the *number* of instances rather than the length of any one: fewer parts with the same coverage, or cheaper per-part prep (each width part installs Chromium and its apt dependencies; each suite part installs twice). Both trade job minutes against queue depth, and both need a measurement on a real run rather than arithmetic on this one.
 
 ## What the split exposed
 
