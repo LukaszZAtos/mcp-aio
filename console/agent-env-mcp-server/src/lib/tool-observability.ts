@@ -12,6 +12,7 @@
 import type { TraceEvent } from '../store/traces.js'
 import { TOOL_GROUPS } from '../tools/env.js'
 import { analyzeTraceAnomalies, type TraceAnomalyFinding } from './trace-anomaly.js'
+import { measureTraceEffect, type EffectMeasurement } from './observability-effect.js'
 
 export const TOOL_OBSERVABILITY_FORMAT = 'mcp-aio-tool-observability-v1' as const
 
@@ -58,6 +59,7 @@ export interface ToolObservabilityRow {
   lastCallAt: string
   trend: ToolWindowTrend
   alerts: TraceAnomalyFinding[]
+  effect: EffectMeasurement
 }
 
 export interface ToolObservabilityReport {
@@ -89,6 +91,7 @@ export interface ToolObservabilityReport {
     hasMore: boolean
     nextOffset: number | null
   }
+  effectWindow: { windowMinutes: number; afterMinutes: number }
   summary: {
     tools: number
     calls: number
@@ -110,6 +113,7 @@ export interface ToolObservabilityOptions {
   order?: string | null
   limit?: number
   offset?: number
+  afterMinutes?: number
 }
 
 const TOOL_GROUP_MAP = new Map<string, string>()
@@ -234,15 +238,20 @@ export function buildToolObservability(
   const order: ToolObservabilityOrder =
     options.order === 'asc' || options.order === 'desc' ? options.order : SORT_DEFAULT_ORDER[sortBy]
 
+  const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
   const recentStartMs = nowMs - windowMs
   const previousStartMs = nowMs - 2 * windowMs
   const recentByTool = new Map<string, Bucket>()
   const previousByTool = new Map<string, Bucket>()
+  const allEventsByTool = new Map<string, TraceEvent[]>()
 
   for (const event of events) {
     if (event.kind !== 'tool') continue
     const tool = event.tool?.trim()
     if (!tool) continue
+    const allList = allEventsByTool.get(tool) ?? []
+    allList.push(event)
+    allEventsByTool.set(tool, allList)
     const tsMs = Date.parse(event.ts)
     if (!Number.isFinite(tsMs) || tsMs > nowMs) continue
     if (tsMs > recentStartMs) {
@@ -312,6 +321,7 @@ export function buildToolObservability(
       lastCallAt: bucket.lastCallAt,
       trend,
       alerts: alertsByTool.get(tool) ?? [],
+      effect: measureTraceEffect(allEventsByTool.get(tool) ?? [], { windowMinutes, afterMinutes }),
     })
   }
 
@@ -358,6 +368,7 @@ export function buildToolObservability(
       hasMore: nextOffset !== null,
       nextOffset,
     },
+    effectWindow: { windowMinutes, afterMinutes },
     summary: {
       tools: total,
       calls: totalCalls,

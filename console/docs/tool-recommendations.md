@@ -1,4 +1,4 @@
-# Data-driven tool recommendations, feedback reports and export (R520)
+# Data-driven tool recommendations, feedback reports, effects, tasks and export (R520–R522)
 
 R520 turns the R519 tool behaviour read model into a feedback loop. Every
 recommendation is computed from stored data, names its reason, shows the
@@ -13,14 +13,18 @@ uses the same trace rows as `GET /api/observability/tools`.
   scope, 401 without a token, 403 without the scope, operator sees all, a plain
   token sees only its own trace events and feedback.
 - **Window:** `windowMinutes` 1–1440 (default 60), compared with the previous
-  window of the same length where a rule needs a baseline.
+  window of the same length where a rule needs a baseline. `afterMinutes`
+  1–1440 (default 60) sets the R522 effect comparison window after the first
+  detection.
 - **Filters:** `name` (tool or group substring, case-insensitive), `group`,
   `kind`, paging `limit` 1–100 (default 25) and `offset`.
 - **Response:** `format: "mcp-aio-tool-recommendations-v1"`, `window`,
-  `filters`, `paging`, `summary` (`total`, `high`, `medium`, `low`, `byKind`),
-  `recommendations`, and `feedback` (sources and quality of the caller's
-  feedback). Each recommendation has `id`, `kind`, `severity`, `subjectType`
-  (`tool` or `group`), `subject`, `group`, `reason`, `numbers`, `action`.
+  `effectWindow` (`windowMinutes`, `afterMinutes`), `filters`, `paging`,
+  `summary` (`total`, `high`, `medium`, `low`, `byKind`, `byEffect`),
+  `recommendations`, and `feedback` (sources, quality and R521/R522 insights of
+  the caller's feedback). Each recommendation has `id`, `kind`, `severity`,
+  `subjectType` (`tool` or `group`), `subject`, `group`, `reason`, `numbers`,
+  `action` and `effect` (R522).
 
 ### What each recommendation counts
 
@@ -37,6 +41,73 @@ Existing thresholds are unchanged: error surge 40% / 5 errors, P95 regression
 2.5x / 500 ms / 5 samples, call-rate spike rules, 675 ms and 5% gates, page
 budgets and suite count. The schema-size, low-usage and validation-count
 values are new local rules documented here and covered by tests.
+
+## R522 effect measurement
+
+Every recommendation, every tool row in `GET /api/observability/tools`, and
+feedback insights carry an `effect` block. The comparison starts at the first
+detection (`baselineAt` / `firstDetectedAt`): the earliest error sample for
+the tool, group, feedback pattern or feedback message (fallback: earliest call
+when no error exists). For a tool or group the samples are trace events; for a
+feedback pattern they are calls in the caller's feedback reports, with only
+error calls that match the pattern counted as errors. `p95Ms` comes from
+`durationMs` (0 when no duration samples exist) and `latencySamples` reports
+the sample count.
+
+- `windowMinutes` (default 60, 1–1440): the **before** window ending at the
+  baseline, `[baseline - windowMinutes, baseline]` (baseline included).
+- `afterMinutes` (default 60, 1–1440): the **after** window starting just after
+  the baseline, `(baseline, baseline + afterMinutes]`.
+- Both `before` and `after` contain `calls`, `errors`, `errorRate`, `p95Ms`
+  and `latencySamples`; the block also echoes `baselineAt`, `firstDetectedAt`,
+  `windowMinutes`, `afterMinutes` and the four window boundaries.
+- **Status rules:** if `before.calls === 0` or `after.calls === 0`, the status
+  is `INSUFFICIENT_DATA`; without after data it is never `IMPROVED`. If both
+  sides have calls, a lower after error rate is `IMPROVED`, a higher rate is
+  `WORSE`, and an equal rate is `UNCHANGED`. The after window is empty for a
+  tool with no calls (for example `never_used`), so its effect is
+  `INSUFFICIENT_DATA`.
+- Effect is read-only; it never changes an existing recommendation rule,
+  threshold or alert. The read model adds `effectWindow` and per-tool
+  `effect`; the feedback block adds `effectWindow`, `effect` on
+  `topErrorTools` and `topErrorMessages`, and the `errorPatterns` list (one row
+  per tool + redacted error message, with `count`, `sources`, `lastSeenAt` and
+  `effect`).
+
+## R522 recommendation tasks and evidence
+
+Accepting a recommendation creates an owner-scoped task in
+`observability-tasks.json` under `AGENT_ENV_HOME` (atomic write, file lock,
+max 500 tasks). All task routes use the same `traces:read` scope and
+`ownerAccessFor` ownership as recommendations: an operator sees every task,
+a token sees and resolves only its own tasks.
+
+- `POST /api/observability/recommendations/:id/accept` — finds the
+  recommendation for the caller (using optional `windowMinutes` and
+  `afterMinutes`), copies `kind`, `severity`, `subjectType`, `subject`, `group`,
+  `reason`, `numbers` and `action` into a task with owner
+  (`ownerTokenId`, `null` for an operator), status `accepted`, timestamps and
+  `ageMinutes`. Active (`open`/`accepted`) tasks are idempotent per owner and
+  recommendation. Returns 201 with `{ ok, task, recommendation }`; unknown
+  recommendation returns 404 `RECOMMENDATION_NOT_FOUND`.
+- `POST /api/observability/recommendations/:id/resolve` — accepts implementation
+  evidence as flat fields or under `evidence`: `commit` (<= 200 chars), `sha`
+  (<= 200 chars) and `description` (<= 2000 chars, redacted and control
+  characters removed). At least one non-empty field is required; otherwise the
+  response is 400 `EVIDENCE_REQUIRED` (bad types or over-length fields get 400
+  `EVIDENCE_INVALID`) and the task stays `accepted`. On success the task becomes
+  `resolved` with `resolvedAt` and the stored `evidence` (`recordedAt` included).
+  Unknown or another owner's task returns 404 `TASK_NOT_FOUND`; a dismissed task
+  returns 409 `TASK_NOT_ACTIVE`. Resolving an already resolved task is
+  idempotent and returns the task.
+- `POST /api/observability/recommendations/:id/dismiss` — marks the caller's
+  task `dismissed` (or creates a dismissed task when none exists); a resolved
+  task returns 409 `TASK_ALREADY_RESOLVED`.
+- `GET /api/observability/tasks` — lists the caller's tasks with `status`
+  (`open`, `accepted`, `resolved`, `dismissed`), `recommendationId`, kind,
+  subject, reason, numbers, action, `ageMinutes`, timestamps and `evidence`;
+  filters `status`, paging `limit` 1–100 (default 25) and `offset`; summary
+  counts by status. Invalid `status` returns 400 `TASK_FILTER_INVALID`.
 
 ## Feedback reports
 
@@ -157,10 +228,11 @@ at most 10 rows by default (`topLimit` is internal for pure tests).
 - **Auth:** `traces:read` and owner ownership, exactly like `/api/traces`.
 - **JSON:** `ok`, `exportFormat: "json"`, the R519 report envelope
   (`format: "mcp-aio-tool-observability-v1"`, `generatedAt`, `window`,
-  `filters`, `facets`, `sort`, `paging`, `summary`, `alerts`, `tools`) and
-  `feedback`. Without `feedback=1`, `feedback` is the R520 source summary;
-  with `feedback=1` it also includes `window`, `topErrorTools`,
-  `topErrorMessages` and `feedbackOnlyErrorTools` (R521).
+  `effectWindow`, `filters`, `facets`, `sort`, `paging`, `summary`, `alerts`,
+  `tools`) and `feedback`. Without `feedback=1`, `feedback` is the R520 source
+  summary; with `feedback=1` it also includes `window`, `effectWindow`,
+  `topErrorTools`, `topErrorMessages`, `errorPatterns` and
+  `feedbackOnlyErrorTools` (R521/R522).
 - **CSV:** `text/csv; charset=utf-8` with a header row and one row per tool:
   `tool, group, calls, errors, error_rate, p50_ms, p95_ms, p99_ms,
   avg_payload_bytes, max_payload_bytes, last_call_at, previous_calls,
@@ -169,21 +241,33 @@ at most 10 rows by default (`topLimit` is internal for pure tests).
   or newline are quoted and quotes doubled. With `feedback=1` (R521) the CSV
   appends four sections after the tool rows: `[feedback_sources]`,
   `[feedback_top_error_tools]`, `[feedback_top_error_messages]` and
-  `[feedback_only_error_tools]`; without `feedback=1` the CSV is unchanged.
+  `[feedback_only_error_tools]`; without `feedback=1` those sections are absent.
 - **R521 query parameter:** `feedback=1` (or `feedback=true`) adds the feedback
-  aggregates to JSON and CSV.
+  aggregates to JSON and CSV, and also carries the R522 `effects` object and
+  `[effects]` CSV section.
+- **R522 query parameter:** `tasks=1` (or `tasks=true`) adds the caller's tasks
+  and `taskSummary` to JSON (`tasks`, `taskSummary`) plus R522 `effects`
+  (`window`, `summary.byStatus`, `recommendations`, `patterns`, `tools`); CSV
+  appends `[effects]`, `[task_summary]` and `[tasks]` sections. With both
+  switches the export carries feedback, effects and tasks. Plain export stays
+  unchanged.
 
 ## Console panel
 
 `console/src/views/CallHealthView.tsx` adds a **Data-driven recommendations**
 section next to the R519 audit: kind filter (including
 `feedback_error_pattern`, R521), summary, compact table with severity, kind,
-subject, localized reason/action and paging, plus a **Feedback sources** table
-with source, quality, reports, calls, success rate, tools, the worst tools by
-error count (R521) and last report. All strings are in
-`console/scripts/i18n-base.json` (PL/EN) and
-the `i18n-{de,es,fr,uk}` partials; the palette uses the existing Retro
-terminal classes and no new dependency.
+subject, localized reason/action, an **Effect** column (R522: status badge,
+errors/calls/P95 before → after, first detection) and paging, plus a
+**Feedback sources** table with source, quality, reports, calls, success rate,
+tools, the worst tools by error count (R521) and last report. Below it,
+**Recommendation tasks** (R522) lists tasks with status, recommendation and
+one step, implementation evidence and age. All strings are in
+`console/scripts/i18n-base.json` (PL/EN; R522 PL entries use `\uXXXX`
+escapes) and the `i18n-{de,es,fr,uk}` partials; the palette uses the existing
+Retro terminal classes and no new dependency. The view fetches
+`GET /api/observability/tasks?limit=10` with the recommendations and refreshes
+both on the existing timer.
 
 ## Tests
 
@@ -194,10 +278,16 @@ Existing suites only:
   redaction, feedback summary quality; CSV header, escaping shape and row;
   R521 empty/filtered/paged report list, feedback insights, redacted grouped
   messages, feedback-only error tools, `feedback_error_pattern` and CSV
-  feedback sections.
+  feedback sections; R522 effect statuses (including `INSUFFICIENT_DATA`
+  without after data), pattern/tool/recommendation effects, task store
+  ownership and evidence validation, and `[effects]`/`[tasks]` CSV sections.
 - `console/tests/console-views.test.ts`: real console server; recommendations
   for operator and owner isolation for tokens A/B; POST feedback 401/403/400/
   413/201; feedback source isolation in `/api/observability/feedback` and in
   the read model; export JSON/CSV filters, 401/403/400 and owner scope; R521
   empty list, report filters, owner isolation, feedback insights in `/tools`,
-  `feedback_error_pattern` isolation and `feedback=1` JSON/CSV export.
+  `feedback_error_pattern` isolation and `feedback=1` JSON/CSV export; R522
+  effect fields on recommendations/tools/feedback patterns, `never_used`
+  effect `INSUFFICIENT_DATA`, task accept/resolve/dismiss/list with owner
+  isolation, refusal to resolve without evidence, unknown task/recommendation
+  errors and `tasks=1` JSON/CSV export.

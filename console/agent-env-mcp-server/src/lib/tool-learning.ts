@@ -28,6 +28,13 @@ import {
   type ToolObservabilityReport,
   type ToolObservabilityRow,
 } from './tool-observability.js'
+import {
+  EFFECT_STATUSES,
+  measureFeedbackEffect,
+  measureTraceEffect,
+  type EffectMeasurement,
+  type EffectStatus,
+} from './observability-effect.js'
 import { FEEDBACK_MAX_CALLS_PER_REPORT, FEEDBACK_MAX_REPORT_BYTES } from '../store/observability-feedback.js'
 
 export const TOOL_RECOMMENDATIONS_FORMAT = 'mcp-aio-tool-recommendations-v1' as const
@@ -66,6 +73,7 @@ export interface ToolRecommendation {
   reason: string
   numbers: RecommendationNumbers
   action: string
+  effect: EffectMeasurement
 }
 
 export interface ToolSchemaInfo {
@@ -82,6 +90,7 @@ export interface ToolRecommendationsOptions {
   kind?: string | null
   limit?: number
   offset?: number
+  afterMinutes?: number
   reports?: readonly ObservabilityFeedbackReport[]
 }
 
@@ -91,12 +100,14 @@ export interface ToolRecommendationsReport {
   window: { minutes: number; startAt: string; endAt: string }
   filters: { name: string | null; group: string | null; kind: RecommendationKind | null }
   paging: { limit: number; offset: number; total: number; returned: number; hasMore: boolean; nextOffset: number | null }
+  effectWindow: { windowMinutes: number; afterMinutes: number }
   summary: {
     total: number
     high: number
     medium: number
     low: number
     byKind: Record<RecommendationKind, number>
+    byEffect: Record<EffectStatus, number>
   }
   recommendations: ToolRecommendation[]
 }
@@ -155,6 +166,7 @@ export interface FeedbackErrorToolStat {
   errorRate: number
   sources: string[]
   lastErrorAt: string | null
+  effect: EffectMeasurement
 }
 
 export interface FeedbackErrorMessageStat {
@@ -163,6 +175,17 @@ export interface FeedbackErrorMessageStat {
   tools: string[]
   sources: string[]
   lastSeenAt: string | null
+  effect: EffectMeasurement
+}
+
+export interface FeedbackErrorPatternStat {
+  tool: string
+  group: string
+  message: string
+  count: number
+  sources: string[]
+  lastSeenAt: string | null
+  effect: EffectMeasurement
 }
 
 export interface FeedbackOnlyErrorToolStat {
@@ -178,8 +201,10 @@ export interface FeedbackOnlyErrorToolStat {
 
 export interface FeedbackInsights {
   window: FeedbackInsightsWindow
+  effectWindow: { windowMinutes: number; afterMinutes: number }
   topErrorTools: FeedbackErrorToolStat[]
   topErrorMessages: FeedbackErrorMessageStat[]
+  errorPatterns: FeedbackErrorPatternStat[]
   feedbackOnlyErrorTools: FeedbackOnlyErrorToolStat[]
 }
 
@@ -188,6 +213,7 @@ export interface FeedbackReadModel extends FeedbackSummary, FeedbackInsights {}
 export interface FeedbackInsightsOptions {
   nowMs?: number
   windowMinutes?: number | null
+  afterMinutes?: number
   topLimit?: number
 }
 
@@ -282,7 +308,7 @@ export function isValidationFailure(event: TraceEvent): boolean {
   return kind === 'invalid_arguments' || kind === 'missing_field' || kind === 'wrong_type'
 }
 
-function loadAllRows(events: readonly TraceEvent[], options: { nowMs: number; windowMinutes: number }): {
+function loadAllRows(events: readonly TraceEvent[], options: { nowMs: number; windowMinutes: number; afterMinutes?: number }): {
   rows: Map<string, ToolObservabilityRow>
   report: ToolObservabilityReport
 } {
@@ -293,6 +319,7 @@ function loadAllRows(events: readonly TraceEvent[], options: { nowMs: number; wi
     const current = buildToolObservability(events, {
       nowMs: options.nowMs,
       windowMinutes: options.windowMinutes,
+      afterMinutes: options.afterMinutes,
       limit: 100,
       offset,
     })
@@ -302,9 +329,46 @@ function loadAllRows(events: readonly TraceEvent[], options: { nowMs: number; wi
     offset = current.paging.nextOffset
   }
   if (!report) {
-    report = buildToolObservability(events, { nowMs: options.nowMs, windowMinutes: options.windowMinutes })
+    report = buildToolObservability(events, { nowMs: options.nowMs, windowMinutes: options.windowMinutes, afterMinutes: options.afterMinutes })
   }
   return { rows, report }
+}
+
+function recommendationEffect(
+  recommendation: Omit<ToolRecommendation, 'effect'>,
+  events: readonly TraceEvent[],
+  reports: readonly ObservabilityFeedbackReport[],
+  windowMinutes: number,
+  afterMinutes: number,
+): EffectMeasurement {
+  if (recommendation.kind === 'feedback_error_pattern') {
+    const message = typeof recommendation.numbers.message === 'string' ? recommendation.numbers.message : ''
+    const patternKey = normalizeFeedbackError(message)?.key ?? null
+    return measureFeedbackEffect(reports, {
+      tool: recommendation.subject,
+      errorPredicate: (call) => {
+        if (!patternKey) return false
+        return normalizeFeedbackError(call.error)?.key === patternKey
+      },
+      windowMinutes,
+      afterMinutes,
+    })
+  }
+  if (recommendation.kind === 'validation_error_group') {
+    return measureTraceEffect(events, {
+      predicate: (event) => {
+        const tool = event.tool?.trim()
+        return Boolean(tool && toolGroupFor(tool) === recommendation.subject)
+      },
+      windowMinutes,
+      afterMinutes,
+    })
+  }
+  return measureTraceEffect(events, {
+    predicate: (event) => event.tool?.trim() === recommendation.subject,
+    windowMinutes,
+    afterMinutes,
+  })
 }
 
 export function buildToolRecommendations(
@@ -322,6 +386,7 @@ export function buildToolRecommendations(
   const rawGroup = typeof options.group === 'string' ? options.group.trim().toLowerCase().slice(0, 80) : ''
   const groupFilter = rawGroup || null
   const kindFilter = isKnownKind(options.kind) ? options.kind : null
+  const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
   const recentStartMs = nowMs - windowMs
 
   const catalogByTool = new Map<string, ToolSchemaInfo>()
@@ -334,7 +399,7 @@ export function buildToolRecommendations(
       schemaBytes: Number.isFinite(entry.schemaBytes) && entry.schemaBytes >= 0 ? Math.round(entry.schemaBytes) : 0,
     })
   }
-  const { rows, report } = loadAllRows(events, { nowMs, windowMinutes })
+  const { rows, report } = loadAllRows(events, { nowMs, windowMinutes, afterMinutes })
 
   const allToolCalls = new Map<string, number>()
   const validationByGroup = new Map<string, { validationErrors: number; totalErrors: number; calls: number; tools: Set<string> }>()
@@ -361,7 +426,7 @@ export function buildToolRecommendations(
     validationByGroup.set(group, groupStats)
   }
 
-  const recommendations: ToolRecommendation[] = []
+  const recommendations: Omit<ToolRecommendation, 'effect'>[] = []
 
   for (const alert of report.alerts) {
     if (alert.subjectType !== 'tool') continue
@@ -519,7 +584,12 @@ export function buildToolRecommendations(
     })
   }
 
-  const filtered = recommendations.filter((recommendation) => {
+  const recommendationsWithEffect: ToolRecommendation[] = recommendations.map((recommendation) => ({
+    ...recommendation,
+    effect: recommendationEffect(recommendation, events, options.reports ?? [], windowMinutes, afterMinutes),
+  }))
+
+  const filtered = recommendationsWithEffect.filter((recommendation) => {
     if (nameFilter && !recommendation.subject.toLowerCase().includes(nameFilter) && !recommendation.group.toLowerCase().includes(nameFilter)) {
       return false
     }
@@ -538,7 +608,11 @@ export function buildToolRecommendations(
   })
 
   const byKind = Object.fromEntries(RECOMMENDATION_KINDS.map((kind) => [kind, 0])) as Record<RecommendationKind, number>
-  for (const recommendation of filtered) byKind[recommendation.kind] += 1
+  const byEffect = Object.fromEntries(EFFECT_STATUSES.map((status) => [status, 0])) as Record<EffectStatus, number>
+  for (const recommendation of filtered) {
+    byKind[recommendation.kind] += 1
+    byEffect[recommendation.effect.status] += 1
+  }
   const total = filtered.length
   const paged = filtered.slice(offset, offset + limit)
   const nextOffset = offset + paged.length < total ? offset + paged.length : null
@@ -560,12 +634,14 @@ export function buildToolRecommendations(
       hasMore: nextOffset !== null,
       nextOffset,
     },
+    effectWindow: { windowMinutes, afterMinutes },
     summary: {
       total,
       high: filtered.filter((item) => item.severity === 'high').length,
       medium: filtered.filter((item) => item.severity === 'medium').length,
       low: filtered.filter((item) => item.severity === 'low').length,
       byKind,
+      byEffect,
     },
     recommendations: paged,
   }
@@ -800,6 +876,8 @@ export function buildFeedbackInsights(
   const nowMs = options.nowMs ?? Date.now()
   const { window: windowInfo, startMs } = feedbackWindowBounds(nowMs, options.windowMinutes)
   const topLimit = clampInt(options.topLimit, 10, 1, 100)
+  const effectWindowMinutes = clampInt(options.windowMinutes ?? 60, 60, 1, 1440)
+  const afterMinutes = clampInt(options.afterMinutes, 60, 1, 1440)
 
   const localErrorTools = new Set<string>()
   for (const event of events) {
@@ -822,6 +900,10 @@ export function buildFeedbackInsights(
     string,
     { message: string; count: number; tools: Set<string>; sources: Set<string>; lastSeenAt: string }
   >()
+  const patternStats = new Map<
+    string,
+    { tool: string; key: string; message: string; count: number; sources: Set<string>; lastSeenAt: string }
+  >()
   for (const report of reports) {
     for (const call of report.calls) {
       const tsMs = Date.parse(call.time)
@@ -837,6 +919,22 @@ export function buildFeedbackInsights(
         if (!stat.lastErrorAt || call.time > stat.lastErrorAt) stat.lastErrorAt = call.time
         const errorInfo = normalizeFeedbackError(call.error)
         if (errorInfo) {
+          const patternKey = `${tool}\u0000${errorInfo.key}`
+          const patternExisting = patternStats.get(patternKey)
+          if (patternExisting) {
+            patternExisting.count += 1
+            patternExisting.sources.add(report.source)
+            if (call.time > patternExisting.lastSeenAt) patternExisting.lastSeenAt = call.time
+          } else {
+            patternStats.set(patternKey, {
+              tool,
+              key: errorInfo.key,
+              message: errorInfo.text,
+              count: 1,
+              sources: new Set([report.source]),
+              lastSeenAt: call.time,
+            })
+          }
           const existing = messageStats.get(errorInfo.key)
           if (existing) {
             existing.count += 1
@@ -868,20 +966,48 @@ export function buildFeedbackInsights(
       errorRate: stat.calls > 0 ? round(stat.errors / stat.calls, 3) : 0,
       sources: [...stat.sources].sort(),
       lastErrorAt: stat.lastErrorAt,
+      effect: measureFeedbackEffect(reports, {
+        tool,
+        windowMinutes: effectWindowMinutes,
+        afterMinutes,
+      }),
     }))
     .sort((a, b) => b.errors - a.errors || b.errorRate - a.errorRate || a.tool.localeCompare(b.tool))
     .slice(0, topLimit)
 
-  const topErrorMessages: FeedbackErrorMessageStat[] = [...messageStats.values()]
-    .map((stat) => ({
+  const topErrorMessages: FeedbackErrorMessageStat[] = [...messageStats.entries()]
+    .map(([messageKey, stat]) => ({
       message: stat.message,
       count: stat.count,
       tools: [...stat.tools].sort(),
       sources: [...stat.sources].sort(),
       lastSeenAt: stat.lastSeenAt,
+      effect: measureFeedbackEffect(reports, {
+        errorPredicate: (call) => normalizeFeedbackError(call.error)?.key === messageKey,
+        windowMinutes: effectWindowMinutes,
+        afterMinutes,
+      }),
     }))
     .sort((a, b) => b.count - a.count || a.message.localeCompare(b.message))
     .slice(0, topLimit)
+
+  const errorPatterns: FeedbackErrorPatternStat[] = [...patternStats.values()]
+    .map((stat) => ({
+      tool: stat.tool,
+      group: toolGroupFor(stat.tool),
+      message: stat.message,
+      count: stat.count,
+      sources: [...stat.sources].sort(),
+      lastSeenAt: stat.lastSeenAt,
+      effect: measureFeedbackEffect(reports, {
+        tool: stat.tool,
+        errorPredicate: (call) => normalizeFeedbackError(call.error)?.key === stat.key,
+        windowMinutes: effectWindowMinutes,
+        afterMinutes,
+      }),
+    }))
+    .sort((a, b) => b.count - a.count || a.tool.localeCompare(b.tool) || a.message.localeCompare(b.message))
+    .slice(0, 100)
 
   const feedbackOnlyErrorTools: FeedbackOnlyErrorToolStat[] = [...toolStats.entries()]
     .filter(([tool, stat]) => stat.errors > 0 && !localErrorTools.has(tool))
@@ -898,7 +1024,14 @@ export function buildFeedbackInsights(
     .sort((a, b) => b.errors - a.errors || b.errorRate - a.errorRate || a.tool.localeCompare(b.tool))
     .slice(0, topLimit)
 
-  return { window: windowInfo, topErrorTools, topErrorMessages, feedbackOnlyErrorTools }
+  return {
+    window: windowInfo,
+    effectWindow: { windowMinutes: effectWindowMinutes, afterMinutes },
+    topErrorTools,
+    topErrorMessages,
+    errorPatterns,
+    feedbackOnlyErrorTools,
+  }
 }
 
 export function buildFeedbackReadModel(
@@ -1003,11 +1136,52 @@ function csvCell(value: unknown): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
+export interface ToolObservabilityCsvEffectRow {
+  id: string
+  scope: string
+  kind: string
+  subject: string
+  status: string
+  baselineAt: string | null
+  windowMinutes: number
+  afterMinutes: number
+  beforeCalls: number
+  beforeErrors: number
+  beforeErrorRate: number
+  beforeP95Ms: number
+  afterCalls: number
+  afterErrors: number
+  afterErrorRate: number
+  afterP95Ms: number
+}
+
+export interface ToolObservabilityCsvTaskRow {
+  id: string
+  recommendationId: string
+  kind: string
+  subject: string
+  status: string
+  createdAt: string
+  updatedAt: string
+  ageMinutes: number
+  evidenceCommit: string
+  evidenceSha: string
+  evidenceDescription: string
+}
+
+export interface ToolObservabilityCsvTaskSummary {
+  status: string
+  count: number
+}
+
 export interface ToolObservabilityCsvFeedback {
   sources?: readonly FeedbackSourceQuality[]
   topErrorTools?: readonly FeedbackErrorToolStat[]
   topErrorMessages?: readonly FeedbackErrorMessageStat[]
   feedbackOnlyErrorTools?: readonly FeedbackOnlyErrorToolStat[]
+  effects?: readonly ToolObservabilityCsvEffectRow[]
+  tasks?: readonly ToolObservabilityCsvTaskRow[]
+  taskSummary?: readonly ToolObservabilityCsvTaskSummary[]
 }
 
 export function buildToolObservabilityCsv(
@@ -1061,7 +1235,14 @@ export function buildToolObservabilityCsv(
         .join(','),
     )
   }
-  if (feedback) {
+  const hasFeedbackSections = Boolean(
+    feedback &&
+      (feedback.sources !== undefined ||
+        feedback.topErrorTools !== undefined ||
+        feedback.topErrorMessages !== undefined ||
+        feedback.feedbackOnlyErrorTools !== undefined),
+  )
+  if (feedback && hasFeedbackSections) {
     lines.push('', '[feedback_sources]')
     lines.push(['source', 'quality', 'reports', 'calls', 'ok_calls', 'error_calls', 'success_rate', 'error_rate', 'tools', 'worst_tools', 'last_received_at'].join(','))
     for (const source of feedback.sources ?? []) {
@@ -1106,6 +1287,95 @@ export function buildToolObservabilityCsv(
     for (const row of feedback.feedbackOnlyErrorTools ?? []) {
       lines.push(
         [row.tool, row.group, row.errors, row.calls, row.errorRate, row.sources.join('|'), row.lastErrorAt]
+                  .map(csvCell)
+        .join(','),
+      )
+    }
+  }
+  if (feedback?.effects) {
+    lines.push('', '[effects]')
+    lines.push([
+      'id',
+      'scope',
+      'kind',
+      'subject',
+      'status',
+      'baseline_at',
+      'window_minutes',
+      'after_minutes',
+      'before_calls',
+      'before_errors',
+      'before_error_rate',
+      'before_p95_ms',
+      'after_calls',
+      'after_errors',
+      'after_error_rate',
+      'after_p95_ms',
+    ].join(','))
+    for (const row of feedback.effects) {
+      lines.push(
+        [
+          row.id,
+          row.scope,
+          row.kind,
+          row.subject,
+          row.status,
+          row.baselineAt,
+          row.windowMinutes,
+          row.afterMinutes,
+          row.beforeCalls,
+          row.beforeErrors,
+          row.beforeErrorRate,
+          row.beforeP95Ms,
+          row.afterCalls,
+          row.afterErrors,
+          row.afterErrorRate,
+          row.afterP95Ms,
+        ]
+          .map(csvCell)
+          .join(','),
+      )
+    }
+  }
+  if (feedback?.tasks) {
+    lines.push('', '[task_summary]')
+    lines.push(['status', 'count'].join(','))
+    const summary = feedback.taskSummary ?? (['open', 'accepted', 'resolved', 'dismissed'] as const).map((status) => ({
+      status,
+      count: feedback.tasks!.filter((task) => task.status === status).length,
+    }))
+    for (const row of summary) {
+      lines.push([row.status, row.count].map(csvCell).join(','))
+    }
+    lines.push('', '[tasks]')
+    lines.push([
+      'id',
+      'recommendation_id',
+      'kind',
+      'subject',
+      'status',
+      'created_at',
+      'updated_at',
+      'age_minutes',
+      'evidence_commit',
+      'evidence_sha',
+      'evidence_description',
+    ].join(','))
+    for (const row of feedback.tasks) {
+      lines.push(
+        [
+          row.id,
+          row.recommendationId,
+          row.kind,
+          row.subject,
+          row.status,
+          row.createdAt,
+          row.updatedAt,
+          row.ageMinutes,
+          row.evidenceCommit,
+          row.evidenceSha,
+          row.evidenceDescription,
+        ]
           .map(csvCell)
           .join(','),
       )

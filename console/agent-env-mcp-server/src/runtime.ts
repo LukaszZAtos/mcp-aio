@@ -101,6 +101,7 @@ import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type 
 import { getToolCallUsage, installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { TokenBudgetStore } from './store/token-budgets.js'
 import { ObservabilityFeedbackStore } from './store/observability-feedback.js'
+import { ObservabilityTaskStore } from './store/observability-tasks.js'
 import { TokenLoopGuard } from './lib/token-loop-guard.js'
 import {
   withTokenBudgetMeta,
@@ -273,6 +274,8 @@ export interface UnifiedStores {
   tokenBudgets: TokenBudgetStore
   /** R520: owner-scoped external observability feedback reports. */
   observabilityFeedback: ObservabilityFeedbackStore
+  /** R522: owner-scoped recommendation tasks and implementation evidence. */
+  observabilityTasks: ObservabilityTaskStore
   tokenLoopGuard: TokenLoopGuard
   /** Shared bridge trust policies, budgets and circuit state for API and MCP call paths. */
   bridgePolicyStore: BridgePolicyStore
@@ -1061,6 +1064,7 @@ export async function createUnifiedStores(
   const tokens = new TokenStore(cfg.tokensFile)
   const tokenBudgets = new TokenBudgetStore(cfg.tokenBudgetStateFile ?? join(cfg.home, 'token-budget-state.json'))
   const observabilityFeedback = new ObservabilityFeedbackStore(join(cfg.home, 'observability-feedback.json'))
+  const observabilityTasks = new ObservabilityTaskStore(join(cfg.home, 'observability-tasks.json'))
   const tokenLoopGuard = new TokenLoopGuard(cfg.home)
   const bridgePolicyStore = new BridgePolicyStore(cfg.home)
   const webhooks = new WebhookService(events, tokens)
@@ -1179,6 +1183,7 @@ export async function createUnifiedStores(
     traces.init(),
     usageLearning.init(),
     observabilityFeedback.init(),
+    observabilityTasks.init(),
     skillGate.init(),
     feedback.init(),
     promptHistory.init(),
@@ -1269,6 +1274,7 @@ export async function createUnifiedStores(
     tokens,
     tokenBudgets,
     observabilityFeedback,
+    observabilityTasks,
     tokenLoopGuard,
     bridgePolicyStore,
     appStore,

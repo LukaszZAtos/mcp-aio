@@ -9828,5 +9828,115 @@
     "key": "learn.feedback.worst",
     "pl": "Najgorsze narzędzia",
     "en": "Worst tools"
+  },
+  {
+    "key": "learn.col.effect",
+    "pl": "Efekt",
+    "en": "Effect"
+  },
+  {
+    "key": "learn.effect.improved",
+    "pl": "Poprawa",
+    "en": "Improved"
+  },
+  {
+    "key": "learn.effect.unchanged",
+    "pl": "Bez zmiany",
+    "en": "Unchanged"
+  },
+  {
+    "key": "learn.effect.worse",
+    "pl": "Pogorszenie",
+    "en": "Worse"
+  },
+  {
+    "key": "learn.effect.insufficient",
+    "pl": "Za ma\u0142o danych",
+    "en": "Insufficient data"
+  },
+  {
+    "key": "learn.effect.summary",
+    "pl": "B\u0142\u0119dy {beforeErrors}\u2192{afterErrors} \u00b7 wywo\u0142ania {beforeCalls}\u2192{afterCalls} \u00b7 p95 {beforeP95}\u2192{afterP95} ms",
+    "en": "Errors {beforeErrors}→{afterErrors} · calls {beforeCalls}→{afterCalls} · p95 {beforeP95}→{afterP95} ms"
+  },
+  {
+    "key": "learn.effect.baseline",
+    "pl": "Pierwsze wykrycie: {at}",
+    "en": "First detected: {at}"
+  },
+  {
+    "key": "learn.tasks.title",
+    "pl": "Zadania z rekomendacji",
+    "en": "Recommendation tasks"
+  },
+  {
+    "key": "learn.tasks.subtitle",
+    "pl": "Zadania tworzone przez akceptacj\u0119 rekomendacji. Status resolved wymaga dowodu wdro\u017cenia: commita, SHA lub opisu.",
+    "en": "Tasks created by accepting a recommendation. The resolved status needs implementation evidence: a commit, SHA or description."
+  },
+  {
+    "key": "learn.tasks.loadError",
+    "pl": "Nie uda\u0142o si\u0119 pobra\u0107 zada\u0144.",
+    "en": "Could not load tasks."
+  },
+  {
+    "key": "learn.tasks.loading",
+    "pl": "\u0141adowanie zada\u0144\u2026",
+    "en": "Loading tasks…"
+  },
+  {
+    "key": "learn.tasks.empty",
+    "pl": "Brak zada\u0144 z rekomendacji.",
+    "en": "No recommendation tasks."
+  },
+  {
+    "key": "learn.tasks.col.status",
+    "pl": "Status",
+    "en": "Status"
+  },
+  {
+    "key": "learn.tasks.col.recommendation",
+    "pl": "Rekomendacja i krok",
+    "en": "Recommendation and step"
+  },
+  {
+    "key": "learn.tasks.col.evidence",
+    "pl": "Dow\u00f3d wdro\u017cenia",
+    "en": "Implementation evidence"
+  },
+  {
+    "key": "learn.tasks.col.age",
+    "pl": "Wiek",
+    "en": "Age"
+  },
+  {
+    "key": "learn.tasks.noEvidence",
+    "pl": "Brak dowodu",
+    "en": "No evidence"
+  },
+  {
+    "key": "learn.tasks.ageMinutes",
+    "pl": "{minutes} min",
+    "en": "{minutes} min"
+  },
+  {
+    "key": "learn.tasks.status.open",
+    "pl": "otwarte",
+    "en": "open"
+  },
+  {
+    "key": "learn.tasks.status.accepted",
+    "pl": "przyj\u0119te",
+    "en": "accepted"
+  },
+  {
+    "key": "learn.tasks.status.resolved",
+    "pl": "rozwi\u0105zane",
+    "en": "resolved"
+  },
+  {
+    "key": "learn.tasks.status.dismissed",
+    "pl": "odrzucone",
+    "en": "dismissed"
   }
 ]

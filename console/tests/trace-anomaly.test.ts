@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { analyzeTraceAnomalies } from '../agent-env-mcp-server/src/lib/trace-anomaly.js'
+import { EFFECT_STATUSES, measureEffect } from '../agent-env-mcp-server/src/lib/observability-effect.js'
+import {
+  ObservabilityTaskStore,
+  validateTaskEvidence,
+} from '../agent-env-mcp-server/src/store/observability-tasks.js'
 import { buildToolObservability, TOOL_OBSERVABILITY_FORMAT } from '../agent-env-mcp-server/src/lib/tool-observability.js'
 import {
   buildFeedbackInsights,
@@ -433,4 +441,202 @@ assert.ok(csvWithFeedback.includes('[feedback_top_error_messages]'))
 assert.ok(csvWithFeedback.includes('[feedback_only_error_tools]'))
 assert.ok(csvWithFeedback.includes('memory_set'))
 
-console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern)')
+// R522: effect measurement (baseline before/after, statuses) and recommendation tasks with evidence.
+const effectNow = Date.parse('2026-12-26T12:00:00.000Z')
+const effectMinute = 60_000
+const improvedEffect = measureEffect(
+  [
+    { tsMs: effectNow - 50 * effectMinute, error: true, durationMs: 300 },
+    { tsMs: effectNow - 50 * effectMinute, error: true, durationMs: 280 },
+    { tsMs: effectNow - 20 * effectMinute, error: false, durationMs: 90 },
+    { tsMs: effectNow - 19 * effectMinute, error: false, durationMs: 110 },
+  ],
+  { baselineAt: effectNow - 50 * effectMinute, windowMinutes: 60, afterMinutes: 60 },
+)
+assert.equal(improvedEffect.status, 'IMPROVED')
+assert.equal(improvedEffect.firstDetectedAt, improvedEffect.baselineAt)
+assert.equal(improvedEffect.before.calls, 2)
+assert.equal(improvedEffect.before.errors, 2)
+assert.equal(improvedEffect.after.calls, 2)
+assert.equal(improvedEffect.after.errors, 0)
+assert.equal(improvedEffect.after.errorRate, 0)
+assert.equal(improvedEffect.before.p95Ms, 300)
+assert.equal(improvedEffect.after.p95Ms, 110)
+const noAfterEffect = measureEffect(
+  [{ tsMs: effectNow - 50 * effectMinute, error: true, durationMs: 300 }],
+  { baselineAt: effectNow - 50 * effectMinute, windowMinutes: 60, afterMinutes: 60 },
+)
+assert.equal(noAfterEffect.status, 'INSUFFICIENT_DATA', 'no after data is never IMPROVED')
+assert.equal(noAfterEffect.after.calls, 0)
+const worseEffect = measureEffect(
+  [
+    { tsMs: effectNow - 50 * effectMinute, error: false, durationMs: 100 },
+    { tsMs: effectNow - 10 * effectMinute, error: true, durationMs: 100 },
+  ],
+  { baselineAt: effectNow - 50 * effectMinute, windowMinutes: 60, afterMinutes: 60 },
+)
+assert.equal(worseEffect.status, 'WORSE')
+const unchangedEffect = measureEffect(
+  [
+    { tsMs: effectNow - 50 * effectMinute, error: true, durationMs: 100 },
+    { tsMs: effectNow - 10 * effectMinute, error: true, durationMs: 100 },
+  ],
+  { baselineAt: effectNow - 50 * effectMinute, windowMinutes: 60, afterMinutes: 60 },
+)
+assert.equal(unchangedEffect.status, 'UNCHANGED')
+assert.equal(measureEffect([], { baselineAt: null }).status, 'INSUFFICIENT_DATA')
+assert.deepEqual([...EFFECT_STATUSES], ['IMPROVED', 'UNCHANGED', 'WORSE', 'INSUFFICIENT_DATA'])
+
+const effectReports = [
+  {
+    id: 'effect-f1',
+    source: 'osiris-effect',
+    receivedAt: new Date(effectNow - 10 * effectMinute).toISOString(),
+    ownerTokenId: 'tok-effect',
+    calls: [
+      { tool: 'memory_set', time: new Date(effectNow - 50 * effectMinute).toISOString(), result: 'error' as const, error: 'Invalid arguments: required field path is missing', durationMs: 300 },
+      { tool: 'memory_set', time: new Date(effectNow - 50 * effectMinute).toISOString(), result: 'error' as const, error: 'Invalid arguments: required field path is missing', durationMs: 300 },
+      { tool: 'memory_set', time: new Date(effectNow - 50 * effectMinute).toISOString(), result: 'error' as const, error: 'Invalid arguments: required field path is missing', durationMs: 300 },
+      { tool: 'memory_set', time: new Date(effectNow - 20 * effectMinute).toISOString(), result: 'ok' as const, durationMs: 90 },
+      { tool: 'memory_set', time: new Date(effectNow - 19 * effectMinute).toISOString(), result: 'ok' as const, durationMs: 110 },
+    ],
+  },
+]
+const effectFeedbackRead = buildFeedbackReadModel(effectReports, [], { nowMs: effectNow, windowMinutes: 60, afterMinutes: 60 })
+assert.equal(effectFeedbackRead.effectWindow.afterMinutes, 60)
+assert.equal(effectFeedbackRead.errorPatterns.length, 1)
+assert.equal(effectFeedbackRead.errorPatterns[0]!.effect.status, 'IMPROVED')
+assert.equal(effectFeedbackRead.errorPatterns[0]!.effect.after.calls, 2)
+assert.equal(effectFeedbackRead.topErrorTools[0]!.effect.status, 'IMPROVED')
+assert.equal(effectFeedbackRead.topErrorMessages[0]!.effect.status, 'IMPROVED')
+const effectRecs = buildToolRecommendations([], recCatalog, {
+  nowMs: effectNow,
+  windowMinutes: 60,
+  afterMinutes: 60,
+  limit: 100,
+  reports: effectReports,
+})
+const effectPatternRec = effectRecs.recommendations.find((rec) => rec.kind === 'feedback_error_pattern')!
+assert.ok(effectPatternRec)
+assert.equal(effectPatternRec.effect.status, 'IMPROVED')
+assert.equal(effectPatternRec.effect.firstDetectedAt, new Date(effectNow - 50 * effectMinute).toISOString())
+assert.equal(effectPatternRec.effect.before.errors, 3)
+assert.equal(effectPatternRec.effect.after.errors, 0)
+assert.equal(effectRecs.effectWindow.afterMinutes, 60)
+assert.equal(effectRecs.summary.byEffect.IMPROVED >= 1, true)
+for (const rec of effectRecs.recommendations) {
+  assert.ok(EFFECT_STATUSES.includes(rec.effect.status))
+  assert.equal(typeof rec.effect.before.calls, 'number')
+  assert.equal(typeof rec.effect.after.p95Ms, 'number')
+}
+const neverEffect = effectRecs.recommendations.find((rec) => rec.kind === 'never_used' && rec.subject === 'tiny_unused')!
+assert.equal(neverEffect.effect.status, 'INSUFFICIENT_DATA')
+const obsWithEffect = buildToolObservability(recEvents, { nowMs, windowMinutes: 60, afterMinutes: 60 })
+assert.equal(obsWithEffect.effectWindow.afterMinutes, 60)
+assert.ok(obsWithEffect.tools.every((row) => EFFECT_STATUSES.includes(row.effect.status)))
+const effectCsv = buildToolObservabilityCsv(csvReport, {
+  effects: [{
+    id: 'feedback_error_pattern:memory_set',
+    scope: 'recommendation',
+    kind: 'feedback_error_pattern',
+    subject: 'memory_set',
+    status: 'IMPROVED',
+    baselineAt: improvedEffect.baselineAt,
+    windowMinutes: 60,
+    afterMinutes: 60,
+    beforeCalls: 3,
+    beforeErrors: 3,
+    beforeErrorRate: 1,
+    beforeP95Ms: 300,
+    afterCalls: 2,
+    afterErrors: 0,
+    afterErrorRate: 0,
+    afterP95Ms: 110,
+  }],
+})
+assert.ok(effectCsv.includes('[effects]'))
+assert.ok(effectCsv.includes('IMPROVED'))
+assert.equal(effectCsv.includes('[feedback_sources]'), false, 'effects alone do not add feedback sections')
+
+const missingEvidence = validateTaskEvidence({})
+assert.equal(missingEvidence.ok, false)
+if (!missingEvidence.ok) assert.equal(missingEvidence.code, 'EVIDENCE_REQUIRED')
+assert.equal(validateTaskEvidence({ evidence: { commit: '   ' } }).ok, false)
+const validCommitEvidence = validateTaskEvidence({ commit: 'abc1234' })
+assert.equal(validCommitEvidence.ok, true)
+const validNestedEvidence = validateTaskEvidence({ evidence: { sha: 'deadbeef', description: 'Fixed schema example token=supersecret123' } })
+assert.equal(validNestedEvidence.ok, true)
+if (validNestedEvidence.ok) {
+  assert.ok(validNestedEvidence.evidence.sha)
+  assert.equal(validNestedEvidence.evidence.description!.includes('supersecret123'), false, 'task evidence is redacted')
+}
+const taskDir = await mkdtemp(join(tmpdir(), 'mcp-aio-r522-tasks-'))
+try {
+  const taskStore = new ObservabilityTaskStore(join(taskDir, 'observability-tasks.json'))
+  await taskStore.init()
+  const taskInput = {
+    recommendationId: 'feedback_error_pattern:memory_set:abc',
+    kind: 'feedback_error_pattern',
+    severity: 'medium',
+    subjectType: 'tool',
+    subject: 'memory_set',
+    group: 'memory',
+    reason: '3 feedback calls failed with the same validation error',
+    numbers: { count: 3, errors: 3, sources: 1 },
+    action: 'Add one valid argument example for memory_set.',
+  }
+  const accepted = await taskStore.accept(taskInput, 'tok-a', effectNow)
+  assert.equal(accepted.status, 'accepted')
+  assert.equal(accepted.ownerTokenId, 'tok-a')
+  assert.equal(accepted.owner, 'tok-a')
+  assert.equal(accepted.reason, taskInput.reason)
+  assert.deepEqual(accepted.numbers, taskInput.numbers)
+  assert.equal(accepted.action, taskInput.action)
+  assert.equal(accepted.evidence, null)
+  const acceptedAgain = await taskStore.accept(taskInput, 'tok-a', effectNow + 1000)
+  assert.equal(acceptedAgain.id, accepted.id, 'active task is idempotent per owner and recommendation')
+  assert.equal((await taskStore.list({ ownerId: 'tok-a', operator: false })).length, 1)
+  assert.equal((await taskStore.list({ ownerId: 'tok-b', operator: false })).length, 0, 'tasks are owner-scoped')
+  assert.equal((await taskStore.list({ operator: true })).length, 1, 'operator sees every task')
+  const resolved = await taskStore.resolve('feedback_error_pattern:memory_set:abc', { ownerId: 'tok-a', operator: false }, { commit: 'abc1234' }, effectNow + 5000)
+  assert.equal(resolved.ok, true)
+  if (resolved.ok) {
+    assert.equal(resolved.task.status, 'resolved')
+    assert.equal(resolved.task.evidence?.commit, 'abc1234')
+    assert.equal(typeof resolved.task.resolvedAt, 'string')
+  }
+  const missingTask = await taskStore.resolve('missing:task', { operator: true }, { commit: 'abc1234' }, effectNow + 6000)
+  assert.equal(missingTask.ok, false)
+  if (!missingTask.ok) assert.equal(missingTask.code, 'TASK_NOT_FOUND')
+  const dismissedInput = { ...taskInput, recommendationId: 'never_used:tiny_unused', kind: 'never_used', subject: 'tiny_unused' }
+  const dismissed = await taskStore.dismiss(dismissedInput, { ownerId: 'tok-a', operator: false }, effectNow + 7000)
+  assert.equal(dismissed.ok, true)
+  if (dismissed.ok) {
+    assert.equal(dismissed.task.status, 'dismissed')
+    const resolveDismissed = await taskStore.resolve('never_used:tiny_unused', { ownerId: 'tok-a', operator: false }, { description: 'nope' }, effectNow + 8000)
+    assert.equal(resolveDismissed.ok, false)
+    if (!resolveDismissed.ok) assert.equal(resolveDismissed.code, 'TASK_NOT_ACTIVE')
+  }
+  const csvWithTasks = buildToolObservabilityCsv(csvReport, {
+    taskSummary: [{ status: 'accepted', count: 1 }],
+    tasks: [{
+      id: accepted.id,
+      recommendationId: accepted.recommendationId,
+      kind: accepted.kind,
+      subject: accepted.subject,
+      status: accepted.status,
+      createdAt: accepted.createdAt,
+      updatedAt: accepted.updatedAt,
+      ageMinutes: 0,
+      evidenceCommit: '',
+      evidenceSha: '',
+      evidenceDescription: '',
+    }],
+  })
+  assert.ok(csvWithTasks.includes('[tasks]'))
+  assert.ok(csvWithTasks.includes('[task_summary]'))
+} finally {
+  await rm(taskDir, { recursive: true, force: true })
+}
+
+console.log('PASS trace-anomaly tests (healthy baseline, call-rate spike, error surge, policy denial probe, P95 latency regression, filters, R519 tool read model, R520 recommendations/feedback/export, R521 feedback list/insights/pattern, R522 effect measurement/tasks)')

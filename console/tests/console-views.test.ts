@@ -826,6 +826,197 @@ async function main(): Promise<void> {
     })
     assert.equal(recNoScope.status, 403)
 
+    // --- R522: effect measurement (before/after windows, never IMPROVED without after data) and recommendation tasks ---
+    const effectStatuses = ['IMPROVED', 'UNCHANGED', 'WORSE', 'INSUFFICIENT_DATA']
+    const recsEffect = await getJson('/api/observability/recommendations?windowMinutes=60&afterMinutes=45&limit=100')
+    assert.equal(recsEffect.effectWindow.afterMinutes, 45)
+    assert.ok((recsEffect.recommendations as AnyRecord[]).every((rec) => effectStatuses.includes(String(rec.effect?.status))))
+    assert.equal(typeof (recsEffect.recommendations as AnyRecord[])[0]!.effect.before.p95Ms, 'number')
+    assert.equal(typeof (recsEffect.recommendations as AnyRecord[])[0]!.effect.after.calls, 'number')
+    const noAfterLookup = await getJson(
+      '/api/observability/recommendations?windowMinutes=60&afterMinutes=45&kind=never_used&name=workflow_list&limit=10',
+    )
+    const noAfterRec = (noAfterLookup.recommendations as AnyRecord[]).find(
+      (rec) => rec.kind === 'never_used' && rec.subject === 'workflow_list',
+    )
+    assert.ok(noAfterRec, 'never_used recommendation exists for a zero-call tool')
+    assert.equal(noAfterRec.effect.status, 'INSUFFICIENT_DATA', 'no data after the baseline is never IMPROVED')
+    assert.equal(noAfterRec.effect.after.calls, 0)
+    assert.equal(noAfterLookup.effectWindow.afterMinutes, 45)
+    assert.ok((recsEffect.summary.byEffect as AnyRecord).INSUFFICIENT_DATA >= 1)
+    const obsEffect = await getJson('/api/observability/tools?windowMinutes=60&afterMinutes=45&name=fs_read&limit=50')
+    assert.equal(obsEffect.effectWindow.afterMinutes, 45)
+    assert.ok(effectStatuses.includes(String(obsEffect.tools[0].effect.status)))
+    assert.equal(typeof obsEffect.tools[0].effect.before.calls, 'number')
+    assert.equal(typeof obsEffect.tools[0].effect.after.p95Ms, 'number')
+    const obsPatternEffect = await getJson('/api/observability/tools?windowMinutes=60&name=memory_set')
+    assert.ok((obsPatternEffect.feedback.errorPatterns as AnyRecord[]).length >= 1)
+    assert.ok(effectStatuses.includes(String(obsPatternEffect.feedback.errorPatterns[0].effect.status)))
+    assert.ok(effectStatuses.includes(String(obsPatternEffect.feedback.topErrorTools[0].effect.status)))
+    assert.ok(effectStatuses.includes(String(obsPatternEffect.feedback.topErrorMessages[0].effect.status)))
+
+    const taskRequest = async (
+      method: 'GET' | 'POST',
+      path: string,
+      body?: unknown,
+      authToken: string | null = token,
+    ): Promise<{ status: number; body: AnyRecord }> => {
+      const response = await fetch(`${base}${path}`, {
+        method,
+        headers: {
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      })
+      return { status: response.status, body: (await response.json()) as AnyRecord }
+    }
+    const taskAcceptNoAuth = await taskRequest('POST', '/api/observability/recommendations/high_error_rate:fs_read/accept', {}, null)
+    assert.equal(taskAcceptNoAuth.status, 401)
+    const taskAcceptNoScope = await taskRequest(
+      'POST',
+      '/api/observability/recommendations/high_error_rate:fs_read/accept',
+      {},
+      obsNoScopeToken.token,
+    )
+    assert.equal(taskAcceptNoScope.status, 403)
+    const taskMissingRec = await taskRequest('POST', '/api/observability/recommendations/does-not-exist/accept', {})
+    assert.equal(taskMissingRec.status, 404)
+    assert.equal(taskMissingRec.body.code, 'RECOMMENDATION_NOT_FOUND')
+    const operatorRecId = String(patternAdmin.recommendations[0].id)
+    const acceptedOperator = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(operatorRecId)}/accept`,
+      {},
+    )
+    assert.equal(acceptedOperator.status, 201)
+    const operatorTask = acceptedOperator.body.task as AnyRecord
+    assert.equal(operatorTask.status, 'accepted')
+    assert.equal(operatorTask.recommendationId, operatorRecId)
+    assert.equal(operatorTask.ownerTokenId, null)
+    assert.equal(operatorTask.owner, null)
+    assert.equal(operatorTask.subject, 'memory_set')
+    assert.ok(String(operatorTask.reason).includes('memory_set'))
+    assert.equal(operatorTask.numbers.count, 3)
+    assert.ok(String(operatorTask.action).includes('memory_set'))
+    assert.equal(typeof operatorTask.ageMinutes, 'number')
+    assert.equal(operatorTask.evidence, null)
+    const acceptedOperatorAgain = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(operatorRecId)}/accept`,
+      {},
+    )
+    assert.equal(acceptedOperatorAgain.status, 201)
+    assert.equal((acceptedOperatorAgain.body.task as AnyRecord).id, operatorTask.id, 'active task is idempotent')
+
+    const readerARecId = String(recA.recommendations[0].id)
+    const acceptedA = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(readerARecId)}/accept`,
+      {},
+      obsReaderAToken.token,
+    )
+    assert.equal(acceptedA.status, 201)
+    const taskA = acceptedA.body.task as AnyRecord
+    assert.equal(taskA.status, 'accepted')
+    assert.equal(taskA.ownerTokenId, obsReaderAToken.record.id)
+    assert.equal(taskA.recommendationId, readerARecId)
+    const tasksAdmin = await taskRequest('GET', '/api/observability/tasks')
+    assert.equal(tasksAdmin.status, 200)
+    assert.ok((tasksAdmin.body.tasks as AnyRecord[]).some((task) => task.id === operatorTask.id))
+    assert.ok((tasksAdmin.body.tasks as AnyRecord[]).some((task) => task.id === taskA.id))
+    assert.equal((tasksAdmin.body.summary as AnyRecord).accepted, 2)
+    const tasksA = await taskRequest('GET', '/api/observability/tasks', undefined, obsReaderAToken.token)
+    assert.deepEqual((tasksA.body.tasks as AnyRecord[]).map((task) => task.id), [taskA.id], 'token A sees only its own task')
+    const tasksB = await taskRequest('GET', '/api/observability/tasks', undefined, obsReaderBToken.token)
+    assert.deepEqual(tasksB.body.tasks, [], 'token B sees no tasks from other owners')
+    const tasksNoAuth = await fetch(`${base}/api/observability/tasks`)
+    assert.equal(tasksNoAuth.status, 401)
+    const tasksNoScope = await fetch(`${base}/api/observability/tasks`, {
+      headers: { Authorization: `Bearer ${obsNoScopeToken.token}` },
+    })
+    assert.equal(tasksNoScope.status, 403)
+    const tasksBadFilter = await taskRequest('GET', '/api/observability/tasks?status=maybe')
+    assert.equal(tasksBadFilter.status, 400)
+    assert.equal(tasksBadFilter.body.code, 'TASK_FILTER_INVALID')
+
+    const resolveOperatorPath = `/api/observability/recommendations/${encodeURIComponent(operatorRecId)}/resolve`
+    const resolveNoEvidence = await taskRequest('POST', resolveOperatorPath, {})
+    assert.equal(resolveNoEvidence.status, 400, 'resolving without evidence is refused')
+    assert.equal(resolveNoEvidence.body.code, 'EVIDENCE_REQUIRED')
+    const resolveBlankEvidence = await taskRequest('POST', resolveOperatorPath, { evidence: { commit: '   ', sha: '', description: '' } })
+    assert.equal(resolveBlankEvidence.status, 400)
+    assert.equal(resolveBlankEvidence.body.code, 'EVIDENCE_REQUIRED')
+    const resolveByOtherOwner = await taskRequest(
+      'POST',
+      resolveOperatorPath,
+      { commit: 'abc1234' },
+      obsReaderBToken.token,
+    )
+    assert.equal(resolveByOtherOwner.status, 404, 'another token cannot resolve an operator task')
+    const stillAccepted = await taskRequest('GET', '/api/observability/tasks?status=accepted')
+    assert.ok((stillAccepted.body.tasks as AnyRecord[]).some((task) => task.id === operatorTask.id))
+    const resolvedOperator = await taskRequest('POST', resolveOperatorPath, {
+      evidence: { commit: 'abc1234', sha: 'deadbeef', description: 'Added a valid argument example' },
+    })
+    assert.equal(resolvedOperator.status, 200)
+    const resolvedTask = resolvedOperator.body.task as AnyRecord
+    assert.equal(resolvedTask.status, 'resolved')
+    assert.equal(resolvedTask.evidence.commit, 'abc1234')
+    assert.equal(resolvedTask.evidence.sha, 'deadbeef')
+    assert.equal(resolvedTask.evidence.description, 'Added a valid argument example')
+    assert.equal(typeof resolvedTask.resolvedAt, 'string')
+    const resolvedFilter = await taskRequest('GET', '/api/observability/tasks?status=resolved')
+    assert.ok((resolvedFilter.body.tasks as AnyRecord[]).some((task) => task.id === operatorTask.id))
+
+    const dismissRecId = String(unusedRec.id)
+    const acceptedForDismiss = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(dismissRecId)}/accept`,
+      {},
+    )
+    assert.equal(acceptedForDismiss.status, 201)
+    const dismissed = await taskRequest(
+      'POST',
+      `/api/observability/recommendations/${encodeURIComponent(dismissRecId)}/dismiss`,
+      {},
+    )
+    assert.equal(dismissed.status, 200)
+    assert.equal((dismissed.body.task as AnyRecord).status, 'dismissed')
+    const resolveDismissed = await taskRequest('POST', `/api/observability/recommendations/${encodeURIComponent(dismissRecId)}/resolve`, {
+      commit: 'abc1234',
+    })
+    assert.equal(resolveDismissed.status, 409)
+    assert.equal(resolveDismissed.body.code, 'TASK_NOT_ACTIVE')
+
+    const exportJsonTasks = await getJson('/api/observability/export?format=json&windowMinutes=60&afterMinutes=45&tasks=1')
+    assert.equal(exportJsonTasks.ok, true)
+    assert.equal(exportJsonTasks.effects.window.afterMinutes, 45)
+    assert.ok((exportJsonTasks.effects.summary.byStatus as AnyRecord).INSUFFICIENT_DATA >= 1)
+    assert.ok((exportJsonTasks.effects.recommendations as AnyRecord[]).some((row) => row.kind === 'feedback_error_pattern'))
+    assert.ok((exportJsonTasks.effects.patterns as AnyRecord[]).length >= 1)
+    assert.ok(Array.isArray(exportJsonTasks.tasks) && (exportJsonTasks.tasks as AnyRecord[]).length >= 3)
+    assert.ok((exportJsonTasks.tasks as AnyRecord[]).some((task) => task.status === 'resolved' && task.evidence?.commit === 'abc1234'))
+    assert.ok((exportJsonTasks.taskSummary as AnyRecord[]).some((row) => row.status === 'resolved' && row.count === 1))
+    assert.ok((exportJsonTasks.effects as AnyRecord) && (exportJsonFeedback.effects as AnyRecord), 'feedback=1 also carries effect aggregates')
+    const exportCsvTasksRes = await fetch(`${base}/api/observability/export?format=csv&windowMinutes=60&tasks=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(exportCsvTasksRes.status, 200)
+    const exportCsvTasks = await exportCsvTasksRes.text()
+    assert.ok(exportCsvTasks.startsWith('tool,group,calls,errors,error_rate,'))
+    assert.ok(exportCsvTasks.includes('[effects]'))
+    assert.ok(exportCsvTasks.includes('[task_summary]'))
+    assert.ok(exportCsvTasks.includes('[tasks]'))
+    assert.ok(exportCsvTasks.includes('abc1234'))
+    assert.equal(exportCsvTasks.includes('[feedback_sources]'), false, 'tasks=1 alone does not add feedback sections')
+    assert.equal(exportCsvFeedback.includes('[effects]'), true, 'feedback=1 also adds effect aggregates to CSV')
+    assert.equal(exportCsv.includes('[tasks]'), false, 'plain CSV has no tasks section')
+    const callHealthSource = await readFile(join(process.cwd(), 'src', 'views', 'CallHealthView.tsx'), 'utf8')
+    assert.ok(callHealthSource.includes('learn.col.effect'))
+    assert.ok(callHealthSource.includes('learn.tasks.title'))
+    assert.ok(callHealthSource.includes('/api/observability/tasks'))
+
     const costsSource = await readFile(join(process.cwd(), 'src', 'views', 'CostsView.tsx'), 'utf8')
     assert.equal(costsSource.includes('Math.ceil'), false, 'CostsView must not estimate tokens with Math.ceil')
     assert.equal(costsSource.includes('outputChars'), false, 'CostsView must not read outputChars from the trace')

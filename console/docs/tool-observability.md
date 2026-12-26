@@ -23,6 +23,7 @@ pipeline and no new notification channel.
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `windowMinutes` | `60` | Recent window length; the previous window has the same length. |
+| `afterMinutes` | `60` | R522 effect comparison window after the first detection, 1–1440; echoed in `effectWindow`. |
 | `name` | none | Case-insensitive tool name substring filter. |
 | `group` | none | Exact tool group from `TOOL_GROUPS`. Tools outside the group table use `other`. |
 | `sort` | `calls` | `tool`, `calls`, `errors`, `errorRate`, `p50Ms`, `p95Ms`, `p99Ms`, `avgPayloadBytes`, `maxPayloadBytes`, `lastCallAt`. |
@@ -43,9 +44,11 @@ Each row in `tools` has:
 - `trend`: `previousCalls`, `callsDeltaPct`, `errorRateDeltaPts`, `p95DeltaPct`,
   `avgPayloadDeltaPct` (nullable when the previous window has no calls)
 - `alerts`: per-tool findings from `analyzeTraceAnomalies`
+- `effect` (R522): before/after comparison around the first detected error or call with `status` (`IMPROVED`, `UNCHANGED`, `WORSE`, `INSUFFICIENT_DATA`), `baselineAt`/`firstDetectedAt`, `windowMinutes`, `afterMinutes`, `before` and `after` stats (`calls`, `errors`, `errorRate`, `p95Ms`, `latencySamples`). No data after the baseline is always `INSUFFICIENT_DATA`.
 
 The response also carries `format: "mcp-aio-tool-observability-v1"`,
-`generatedAt`, `window`, `filters`, `facets.groups`, `sort`, `paging`
+`generatedAt`, `window`, `effectWindow` (`windowMinutes`, `afterMinutes`),
+`filters`, `facets.groups`, `sort`, `paging`
 (`limit`, `offset`, `total`, `returned`, `hasMore`, `nextOffset`), `summary`
 and a top-level `alerts` array. Each alert is the existing `TraceAnomalyFinding`
 shape (`id`, `kind`, `severity`, `subjectType: "tool"`, `subject`, `score`,
@@ -66,10 +69,11 @@ The research note with sources and why these values fit a low-volume local
 console is in
 [research/round-r519-mcp-gateway-observability.md](research/round-r519-mcp-gateway-observability.md).
 
-The `feedback` block is added by R520: it carries the owner-scoped feedback
+The `feedback` block is added by R520/R521: it carries the owner-scoped feedback
 sources and quality from `POST /api/observability/feedback`; see
 [tool-recommendations.md](tool-recommendations.md) for its format and for
-`GET /api/observability/recommendations` and `GET /api/observability/export`.
+`GET /api/observability/recommendations`, R522 effects and tasks, and
+`GET /api/observability/export`.
 
 ## Console panel
 

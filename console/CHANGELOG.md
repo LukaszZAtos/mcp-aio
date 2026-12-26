@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Effect measurement, recommendation tasks and implementation evidence (26 December 2026)
+
+- R522 effect measurement for every recommendation, tool row and feedback error pattern: `effect` carries `baselineAt`/`firstDetectedAt`, `windowMinutes`, `afterMinutes`, `before`/`after` window stats (`calls`, `errors`, `errorRate`, `p95Ms`, `latencySamples`) and status `IMPROVED`, `UNCHANGED`, `WORSE` or `INSUFFICIENT_DATA`. A missing `before` or `after` sample set is always `INSUFFICIENT_DATA` and never `IMPROVED`. The API accepts `afterMinutes` 1–1440 (default 60); recommendation responses add `effectWindow` and `summary.byEffect`, the read model adds `effectWindow` and per-tool `effect`, and feedback insights add `effect` to `topErrorTools`/`topErrorMessages` plus the `errorPatterns` list.
+- R522 owner-scoped recommendation tasks (`observability-tasks.json`, max 500 tasks): `POST /api/observability/recommendations/:id/accept` creates an `accepted` task with owner, reason, numbers and one step; `POST .../resolve` requires non-empty evidence (`commit`, `sha` or `description`, flat or under `evidence`; 400 `EVIDENCE_REQUIRED` without it) and sets `resolved`; `POST .../dismiss` sets `dismissed`; `GET /api/observability/tasks` lists tasks with `status`, `evidence`, `ageMinutes` and paging. Same `traces:read` scope and `ownerAccessFor` as recommendations; a token only sees or resolves its own tasks, an operator sees all.
+- R522 Call health adds an **Effect** column on each recommendation (status, errors/calls/P95 before → after, first detection) and a **Recommendation tasks** table (status, recommendation and step, evidence, age); new strings in PL/EN plus DE/ES/FR/UK (`learn.effect.*`, `learn.tasks.*`, PL source as `\uXXXX`).
+- R522 `GET /api/observability/export?tasks=1` (or `tasks=true`) adds `tasks`, `taskSummary` and effect aggregates to JSON and appends `[effects]`, `[task_summary]` and `[tasks]` CSV sections; `feedback=1` also carries `effects`. Plain export stays unchanged.
+- Tests extended in `console/tests/trace-anomaly.test.ts` and `console/tests/console-views.test.ts`; docs updated; proof: `console/docs/proof/r522-effect-and-tasks.md`.
+
 ### Feedback loop read model, report list and feedback error patterns (26 December 2026)
 
 - R521 `GET /api/observability/feedback` now lists the caller's saved reports with `source`, `windowMinutes`, `result`, `tool`, `limit` and `offset` filters and paging, keeps the `sources`/`totals` summary (scoped by `source` when given) and returns an empty `reports` list with HTTP 200 before any data; same `traces:read` scope and `ownerAccessFor` as POST. Invalid `result` returns 400 `FEEDBACK_FILTER_INVALID`.

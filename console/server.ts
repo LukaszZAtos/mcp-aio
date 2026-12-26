@@ -110,6 +110,7 @@ import {
 } from './agent-env-mcp-server/src/lib/output-guardrail.js'
 import { analyzeTraceAnomalies } from './agent-env-mcp-server/src/lib/trace-anomaly.js'
 import { buildToolObservability, toolGroupFor, type ToolObservabilityRow } from './agent-env-mcp-server/src/lib/tool-observability.js'
+import { EFFECT_STATUSES } from './agent-env-mcp-server/src/lib/observability-effect.js'
 import {
   buildFeedbackReadModel,
   buildFeedbackSummary,
@@ -118,9 +119,15 @@ import {
   listFeedbackReports,
   validateFeedbackReport,
   TOOL_LEARNING_FEEDBACK_FORMAT,
+  type ToolObservabilityCsvEffectRow,
+  type ToolObservabilityCsvFeedback,
   type ToolSchemaInfo,
 } from './agent-env-mcp-server/src/lib/tool-learning.js'
 import { FEEDBACK_MAX_REPORT_BYTES } from './agent-env-mcp-server/src/store/observability-feedback.js'
+import {
+  validateTaskEvidence,
+  type ObservabilityTask,
+} from './agent-env-mcp-server/src/store/observability-tasks.js'
 import {
   fetchPrivateRepoSkillText,
   validateRepoUrlNoEmbeddedCredentials,
@@ -7278,10 +7285,35 @@ export async function createMcpAioApp(
     return toolSchemaCatalogCache
   }
 
+  function parseAfterMinutes(raw: unknown): number | undefined {
+    if (typeof raw !== 'string' || raw.trim() === '') return undefined
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed)) return undefined
+    return Math.max(1, Math.min(1440, Math.round(parsed)))
+  }
+
+  function taskAgeMinutes(task: ObservabilityTask, nowMs = Date.now()): number {
+    const created = Date.parse(task.createdAt)
+    if (!Number.isFinite(created)) return 0
+    return Math.max(0, Math.round((nowMs - created) / 60_000))
+  }
+
+  function withTaskAge(task: ObservabilityTask, nowMs = Date.now()): ObservabilityTask & { ageMinutes: number } {
+    return { ...task, ageMinutes: taskAgeMinutes(task, nowMs) }
+  }
+
+  function taskSummaryRows(tasks: readonly ObservabilityTask[]): Array<{ status: string; count: number }> {
+    return ['open', 'accepted', 'resolved', 'dismissed'].map((status) => ({
+      status,
+      count: tasks.filter((task) => task.status === status).length,
+    }))
+  }
+
   function collectObservabilityRows(
     events: Awaited<ReturnType<typeof stores.traces.read>>,
     options: {
       windowMinutes?: number
+      afterMinutes?: number
       name?: string | null
       group?: string | null
       sort?: string | null
@@ -7304,6 +7336,181 @@ export async function createMcpAioApp(
     }
   }
 
+  function collectRecommendationsForExport(
+    events: Awaited<ReturnType<typeof stores.traces.read>>,
+    reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
+    options: {
+      nowMs?: number
+      windowMinutes?: number
+      afterMinutes?: number
+      name?: string | null
+      group?: string | null
+    },
+  ): ReturnType<typeof buildToolRecommendations>['recommendations'] {
+    const catalog = getToolSchemaCatalog()
+    const all: ReturnType<typeof buildToolRecommendations>['recommendations'] = []
+    let offset = 0
+    for (let page = 0; page < 50; page += 1) {
+      const current = buildToolRecommendations(events, catalog, {
+        ...options,
+        limit: 100,
+        offset,
+        reports,
+      })
+      all.push(...current.recommendations)
+      if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      offset = current.paging.nextOffset
+    }
+    return all
+  }
+
+  function findRecommendationById(
+    id: string,
+    events: Awaited<ReturnType<typeof stores.traces.read>>,
+    reports: Awaited<ReturnType<typeof stores.observabilityFeedback.list>>,
+    options: { windowMinutes?: number; afterMinutes?: number; nowMs?: number } = {},
+  ): ReturnType<typeof buildToolRecommendations>['recommendations'][number] | null {
+    const catalog = getToolSchemaCatalog()
+    let offset = 0
+    for (let page = 0; page < 50; page += 1) {
+      const current = buildToolRecommendations(events, catalog, {
+        ...options,
+        limit: 100,
+        offset,
+        reports,
+      })
+      const found = current.recommendations.find((recommendation) => recommendation.id === id)
+      if (found) return found
+      if (!current.paging.hasMore || current.paging.nextOffset === null) break
+      offset = current.paging.nextOffset
+    }
+    return null
+  }
+
+  function buildEffectsExport(
+    recommendations: ReturnType<typeof buildToolRecommendations>['recommendations'],
+    feedbackInsights: ReturnType<typeof buildFeedbackReadModel> | null,
+    toolRows: readonly ToolObservabilityRow[],
+    windowMinutes: number,
+    afterMinutes: number,
+  ): {
+    window: { windowMinutes: number; afterMinutes: number }
+    summary: { total: number; byStatus: Record<string, number> }
+    recommendations: Array<Record<string, unknown>>
+    patterns: Array<Record<string, unknown>>
+    tools: Array<Record<string, unknown>>
+    csv: ToolObservabilityCsvEffectRow[]
+  } {
+    const byStatus: Record<string, number> = Object.fromEntries(EFFECT_STATUSES.map((status) => [status, 0]))
+    const csv: ToolObservabilityCsvEffectRow[] = []
+    const recommendationRows: Array<Record<string, unknown>> = []
+    const patternRows: Array<Record<string, unknown>> = []
+    const toolEffectRows: Array<Record<string, unknown>> = []
+    for (const recommendation of recommendations) {
+      byStatus[recommendation.effect.status] = (byStatus[recommendation.effect.status] ?? 0) + 1
+      recommendationRows.push({
+        id: recommendation.id,
+        kind: recommendation.kind,
+        severity: recommendation.severity,
+        subjectType: recommendation.subjectType,
+        subject: recommendation.subject,
+        group: recommendation.group,
+        status: recommendation.effect.status,
+        baselineAt: recommendation.effect.baselineAt,
+        before: recommendation.effect.before,
+        after: recommendation.effect.after,
+        effect: recommendation.effect,
+      })
+      csv.push({
+        id: recommendation.id,
+        scope: 'recommendation',
+        kind: recommendation.kind,
+        subject: recommendation.subject,
+        status: recommendation.effect.status,
+        baselineAt: recommendation.effect.baselineAt,
+        windowMinutes: recommendation.effect.windowMinutes,
+        afterMinutes: recommendation.effect.afterMinutes,
+        beforeCalls: recommendation.effect.before.calls,
+        beforeErrors: recommendation.effect.before.errors,
+        beforeErrorRate: recommendation.effect.before.errorRate,
+        beforeP95Ms: recommendation.effect.before.p95Ms,
+        afterCalls: recommendation.effect.after.calls,
+        afterErrors: recommendation.effect.after.errors,
+        afterErrorRate: recommendation.effect.after.errorRate,
+        afterP95Ms: recommendation.effect.after.p95Ms,
+      })
+    }
+    for (const pattern of feedbackInsights?.errorPatterns ?? []) {
+      byStatus[pattern.effect.status] = (byStatus[pattern.effect.status] ?? 0) + 1
+      patternRows.push({
+        tool: pattern.tool,
+        message: pattern.message,
+        count: pattern.count,
+        status: pattern.effect.status,
+        baselineAt: pattern.effect.baselineAt,
+        before: pattern.effect.before,
+        after: pattern.effect.after,
+        effect: pattern.effect,
+      })
+      csv.push({
+        id: `feedback_error_pattern:${pattern.tool}:${pattern.message}`.slice(0, 180),
+        scope: 'pattern',
+        kind: 'feedback_error_pattern',
+        subject: pattern.tool,
+        status: pattern.effect.status,
+        baselineAt: pattern.effect.baselineAt,
+        windowMinutes: pattern.effect.windowMinutes,
+        afterMinutes: pattern.effect.afterMinutes,
+        beforeCalls: pattern.effect.before.calls,
+        beforeErrors: pattern.effect.before.errors,
+        beforeErrorRate: pattern.effect.before.errorRate,
+        beforeP95Ms: pattern.effect.before.p95Ms,
+        afterCalls: pattern.effect.after.calls,
+        afterErrors: pattern.effect.after.errors,
+        afterErrorRate: pattern.effect.after.errorRate,
+        afterP95Ms: pattern.effect.after.p95Ms,
+      })
+    }
+    for (const row of toolRows) {
+      byStatus[row.effect.status] = (byStatus[row.effect.status] ?? 0) + 1
+      toolEffectRows.push({
+        tool: row.tool,
+        group: row.group,
+        status: row.effect.status,
+        baselineAt: row.effect.baselineAt,
+        before: row.effect.before,
+        after: row.effect.after,
+        effect: row.effect,
+      })
+      csv.push({
+        id: `tool:${row.tool}`,
+        scope: 'tool',
+        kind: 'tool',
+        subject: row.tool,
+        status: row.effect.status,
+        baselineAt: row.effect.baselineAt,
+        windowMinutes: row.effect.windowMinutes,
+        afterMinutes: row.effect.afterMinutes,
+        beforeCalls: row.effect.before.calls,
+        beforeErrors: row.effect.before.errors,
+        beforeErrorRate: row.effect.before.errorRate,
+        beforeP95Ms: row.effect.before.p95Ms,
+        afterCalls: row.effect.after.calls,
+        afterErrors: row.effect.after.errors,
+        afterErrorRate: row.effect.after.errorRate,
+        afterP95Ms: row.effect.after.p95Ms,
+      })
+    }
+    return {
+      window: { windowMinutes, afterMinutes },
+      summary: { total: recommendations.length + (feedbackInsights?.errorPatterns.length ?? 0) + toolRows.length, byStatus },
+      recommendations: recommendationRows,
+      patterns: patternRows,
+      tools: toolEffectRows,
+      csv,
+    }
+  }
+
   // R519: tool behaviour read model and per-tool anomaly alerts. Reads the
   // existing owner-scoped trace events; no new store, no new notification
   // channel. Operator sees all, a token sees only its own calls. R520 adds the
@@ -7312,8 +7519,10 @@ export async function createMcpAioApp(
     try {
       const access = ownerAccessFor(req)
       const events = await stores.traces.read({ limit: 5000, access })
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
       const report = buildToolObservability(events, {
         windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes,
         name: typeof req.query.name === 'string' ? req.query.name : null,
         group: typeof req.query.group === 'string' ? req.query.group : null,
         sort: typeof req.query.sort === 'string' ? req.query.sort : null,
@@ -7324,6 +7533,7 @@ export async function createMcpAioApp(
       const feedback = buildFeedbackReadModel(await stores.observabilityFeedback.list(access), events, {
         nowMs: Date.parse(report.generatedAt),
         windowMinutes: report.window.minutes,
+        afterMinutes,
       })
       sendRedactedJson(res, 200, { ok: true, ...report, feedback })
     } catch (error) {
@@ -7338,8 +7548,10 @@ export async function createMcpAioApp(
       const access = ownerAccessFor(req)
       const events = await stores.traces.read({ limit: 5000, access })
       const reports = await stores.observabilityFeedback.list(access)
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
       const report = buildToolRecommendations(events, getToolSchemaCatalog(), {
         windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes,
         name: typeof req.query.name === 'string' ? req.query.name : null,
         group: typeof req.query.group === 'string' ? req.query.group : null,
         kind: typeof req.query.kind === 'string' ? req.query.kind : null,
@@ -7351,6 +7563,7 @@ export async function createMcpAioApp(
       const feedback = buildFeedbackReadModel(reports, events, {
         nowMs,
         windowMinutes: report.window.minutes,
+        afterMinutes,
       })
       sendRedactedJson(res, 200, { ok: true, ...report, feedback })
     } catch (error) {
@@ -7380,7 +7593,8 @@ export async function createMcpAioApp(
         ? allReports.filter((report) => report.source.toLowerCase() === sourceRaw.toLowerCase())
         : allReports
       const events = await stores.traces.read({ limit: 5000, access })
-      const feedback = buildFeedbackReadModel(scopedReports, events, { nowMs, windowMinutes })
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
+      const feedback = buildFeedbackReadModel(scopedReports, events, { nowMs, windowMinutes, afterMinutes })
       const list = listFeedbackReports(allReports, {
         nowMs,
         source: sourceRaw || null,
@@ -7439,6 +7653,145 @@ export async function createMcpAioApp(
     }
   })
 
+  // R522: recommendation tasks with implementation evidence. Accepting a
+  // recommendation creates an owner-scoped task. Resolving it requires a
+  // non-empty commit, SHA or description. A token only sees its own tasks;
+  // an operator sees every task.
+  app.get('/api/observability/tasks', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const nowMs = Date.now()
+      const allTasks = await stores.observabilityTasks.list(access)
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : ''
+      const statusFilter = ['open', 'accepted', 'resolved', 'dismissed'].includes(rawStatus) ? rawStatus : null
+      if (rawStatus && !statusFilter) {
+        sendRedactedJson(res, 400, { ok: false, code: 'TASK_FILTER_INVALID', error: 'TASK_FILTER_INVALID' })
+        return
+      }
+      const filtered = statusFilter ? allTasks.filter((task) => task.status === statusFilter) : allTasks
+      const parsedLimit = Number.parseInt(String(req.query.limit ?? '25'), 10)
+      const parsedOffset = Number.parseInt(String(req.query.offset ?? '0'), 10)
+      const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25
+      const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0
+      const paged = filtered.slice(offset, offset + limit)
+      const nextOffset = offset + paged.length < filtered.length ? offset + paged.length : null
+      const byStatus = Object.fromEntries(['open', 'accepted', 'resolved', 'dismissed'].map((status) => [status, 0])) as Record<string, number>
+      for (const task of allTasks) byStatus[task.status] = (byStatus[task.status] ?? 0) + 1
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date(nowMs).toISOString(),
+        filters: { status: statusFilter },
+        paging: {
+          limit,
+          offset,
+          total: filtered.length,
+          returned: paged.length,
+          hasMore: nextOffset !== null,
+          nextOffset,
+        },
+        summary: { total: allTasks.length, ...byStatus },
+        tasks: paged.map((task) => withTaskAge(task, nowMs)),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/recommendations/:id/accept', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const id = String(req.params.id ?? '')
+      const events = await stores.traces.read({ limit: 5000, access })
+      const reports = await stores.observabilityFeedback.list(access)
+      const recommendation = findRecommendationById(id, events, reports, {
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes: parseAfterMinutes(req.query.afterMinutes),
+      })
+      if (!recommendation) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RECOMMENDATION_NOT_FOUND', error: 'RECOMMENDATION_NOT_FOUND' })
+        return
+      }
+      const ownerTokenId = access.operator ? null : (access.ownerId ?? null)
+      const task = await stores.observabilityTasks.accept(
+        {
+          recommendationId: recommendation.id,
+          kind: recommendation.kind,
+          severity: recommendation.severity,
+          subjectType: recommendation.subjectType,
+          subject: recommendation.subject,
+          group: recommendation.group,
+          reason: recommendation.reason,
+          numbers: recommendation.numbers,
+          action: recommendation.action,
+        },
+        ownerTokenId,
+      )
+      sendRedactedJson(res, 201, { ok: true, task: withTaskAge(task), recommendation })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/recommendations/:id/resolve', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const id = String(req.params.id ?? '')
+      const validation = validateTaskEvidence(req.body)
+      if (!validation.ok) {
+        sendRedactedJson(res, 400, { ok: false, code: validation.code, error: validation.message })
+        return
+      }
+      const result = await stores.observabilityTasks.resolve(id, access, validation.evidence)
+      if (!result.ok) {
+        const status = result.code === 'TASK_NOT_FOUND' ? 404 : 409
+        sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, task: withTaskAge(result.task) })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/observability/recommendations/:id/dismiss', requireScope('traces:read'), async (req, res) => {
+    try {
+      const access = ownerAccessFor(req)
+      const id = String(req.params.id ?? '')
+      const events = await stores.traces.read({ limit: 5000, access })
+      const reports = await stores.observabilityFeedback.list(access)
+      const recommendation = findRecommendationById(id, events, reports, {
+        windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes: parseAfterMinutes(req.query.afterMinutes),
+      })
+      if (!recommendation) {
+        sendRedactedJson(res, 404, { ok: false, code: 'RECOMMENDATION_NOT_FOUND', error: 'RECOMMENDATION_NOT_FOUND' })
+        return
+      }
+      const result = await stores.observabilityTasks.dismiss(
+        {
+          recommendationId: recommendation.id,
+          kind: recommendation.kind,
+          severity: recommendation.severity,
+          subjectType: recommendation.subjectType,
+          subject: recommendation.subject,
+          group: recommendation.group,
+          reason: recommendation.reason,
+          numbers: recommendation.numbers,
+          action: recommendation.action,
+        },
+        access,
+      )
+      if (!result.ok) {
+        const status = result.code === 'TASK_NOT_FOUND' ? 404 : 409
+        sendRedactedJson(res, status, { ok: false, code: result.code, error: result.code })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, task: withTaskAge(result.task) })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   // R520: export the R519 read model as JSON or CSV with the same filters and
   // owner scope. Default export window is the full filtered set (limit 500,
   // max 5000); R519 paging stays 1-100.
@@ -7451,8 +7804,10 @@ export async function createMcpAioApp(
       }
       const access = ownerAccessFor(req)
       const events = await stores.traces.read({ limit: 5000, access })
+      const afterMinutes = parseAfterMinutes(req.query.afterMinutes)
       const { report, rows } = collectObservabilityRows(events, {
         windowMinutes: typeof req.query.windowMinutes === 'string' ? Number(req.query.windowMinutes) : undefined,
+        afterMinutes,
         name: typeof req.query.name === 'string' ? req.query.name : null,
         group: typeof req.query.group === 'string' ? req.query.group : null,
         sort: typeof req.query.sort === 'string' ? req.query.sort : null,
@@ -7478,26 +7833,76 @@ export async function createMcpAioApp(
         },
       }
       const feedbackRequested = req.query.feedback === '1' || req.query.feedback === 'true'
+      const tasksRequested = req.query.tasks === '1' || req.query.tasks === 'true'
       const exportNowMs = Date.parse(exported.generatedAt)
+      const exportsEnabled = feedbackRequested || tasksRequested
+      const reports = exportsEnabled ? await stores.observabilityFeedback.list(access) : []
+      const feedbackDetails = exportsEnabled
+        ? buildFeedbackReadModel(reports, events, {
+            nowMs: exportNowMs,
+            windowMinutes: exported.window.minutes,
+            afterMinutes,
+          })
+        : null
+      const feedback = feedbackRequested ? feedbackDetails : null
+      const allRecommendations = exportsEnabled
+        ? collectRecommendationsForExport(events, reports, {
+            nowMs: exportNowMs,
+            windowMinutes: exported.window.minutes,
+            afterMinutes,
+            name: typeof req.query.name === 'string' ? req.query.name : null,
+            group: typeof req.query.group === 'string' ? req.query.group : null,
+          })
+        : []
+      const effects = exportsEnabled
+        ? buildEffectsExport(allRecommendations, feedbackDetails, paged, exported.window.minutes, exported.effectWindow.afterMinutes)
+        : null
+      const allTasks = tasksRequested ? await stores.observabilityTasks.list(access) : []
+      const taskSummary = taskSummaryRows(allTasks)
       if (formatRaw === 'csv') {
-        const feedback = feedbackRequested
-          ? buildFeedbackReadModel(await stores.observabilityFeedback.list(access), events, {
-              nowMs: exportNowMs,
-              windowMinutes: exported.window.minutes,
-            })
-          : undefined
+        const csvExtras: ToolObservabilityCsvFeedback = {}
+        if (feedback) {
+          csvExtras.sources = feedback.sources
+          csvExtras.topErrorTools = feedback.topErrorTools
+          csvExtras.topErrorMessages = feedback.topErrorMessages
+          csvExtras.feedbackOnlyErrorTools = feedback.feedbackOnlyErrorTools
+        }
+        if (effects) csvExtras.effects = effects.csv
+        if (tasksRequested) {
+          csvExtras.taskSummary = taskSummary
+          csvExtras.tasks = allTasks.map((task) => ({
+            id: task.id,
+            recommendationId: task.recommendationId,
+            kind: task.kind,
+            subject: task.subject,
+            status: task.status,
+            createdAt: task.createdAt,
+            updatedAt: task.updatedAt,
+            ageMinutes: taskAgeMinutes(task, exportNowMs),
+            evidenceCommit: task.evidence?.commit ?? '',
+            evidenceSha: task.evidence?.sha ?? '',
+            evidenceDescription: task.evidence?.description ?? '',
+          }))
+        }
         res.status(200)
           .setHeader('Content-Type', 'text/csv; charset=utf-8')
           .setHeader('Cache-Control', 'no-store')
           .setHeader('Content-Disposition', 'attachment; filename="tool-observability.csv"')
-          .send(buildToolObservabilityCsv(exported, feedback))
+          .send(buildToolObservabilityCsv(exported, Object.keys(csvExtras).length > 0 ? csvExtras : undefined))
         return
       }
-      const reports = await stores.observabilityFeedback.list(access)
-      const feedback = feedbackRequested
-        ? buildFeedbackReadModel(reports, events, { nowMs: exportNowMs, windowMinutes: exported.window.minutes })
-        : buildFeedbackSummary(reports, exportNowMs)
-      sendRedactedJson(res, 200, { ok: true, exportFormat: 'json', ...exported, feedback })
+      const payload: Record<string, unknown> = {
+        ok: true,
+        exportFormat: 'json',
+        ...exported,
+        feedback: feedback ?? buildFeedbackSummary(reports, exportNowMs),
+      }
+      if (effects) payload.effects = { window: effects.window, summary: effects.summary, recommendations: effects.recommendations, patterns: effects.patterns, tools: effects.tools }
+      if (tasksRequested) {
+        payload.tasks = allTasks.map((task) => withTaskAge(task, exportNowMs))
+        payload.taskSummary = taskSummary
+      }
+      sendRedactedJson(res, 200, payload)
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
