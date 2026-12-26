@@ -11,6 +11,48 @@ Notable changes to the operator console in `console/`. The format follows
 - An answer that fits the inline limit once compacted is no longer moved to an artifact. A stored artifact keeps its indentation, because `artifact_read` and `artifact_grep` work by line.
 - Only text that is exactly the hub's own formatting is touched, so large numbers, duplicate keys and plain text keep every byte. Regression in `console/tests/resilience.test.ts`.
 
+### Return Retry-After on legacy session and in-flight 429 refusals (26 December 2026)
+
+- `429 SESSION_LIMIT` and `429 IN_FLIGHT_LIMIT` responses from the legacy `/mcp` transport in `console/server.ts` now carry a positive `Retry-After` header in seconds, matching RFC 6585 and the existing auth-throttle and rate-limit 429s.
+- `console/tests/transport-conformance.test.ts` section 10 asserts the header on the R506 session refusal and the R507 in-flight refusal (R509).
+
+### Add trace anomaly and security-probe detection engine (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/trace-anomaly.ts` analyzing recent tool-call traces against a sliding baseline window for call-rate spikes, error-rate surges, repeated permission/policy/guardrail denial probes, and P95 latency regressions (pure ASCII English, zero external dependencies).
+- Mount `GET /api/operator/anomalies` (`traces:read` + admin) in `console/server.ts` with optional `recentMinutes`, `baselineMinutes`, `limit`, `tokenId`, and `tool` query parameters.
+- Add `console/tests/trace-anomaly.test.ts` covering healthy baselines, spikes, surges, underscore-delimited denial codes (`BRIDGE_POLICY_*`, `output_guardrail_blocked`), P95 regressions, and filter isolation.
+
+### Add runtime output guardrail for indirect prompt injection, beacons and DLP (26 December 2026)
+
+- Add `console/agent-env-mcp-server/src/lib/output-guardrail.ts` inspecting outbound tool and MCP bridge outputs for indirect prompt-injection overrides, hidden Unicode control channels, external Markdown/HTML image exfiltration beacons, credentials/secrets, and Luhn-validated PAN / mod-97-validated IBAN / personal contact PII with `'observe' | 'sanitize' | 'block'` modes and persisted `output-guardrails.json` policy.
+- Wire runtime inspection into `POST /api/mcp-bridge/servers/:id/call` (returns `422 output_guardrail_blocked` when blocked, otherwise returns sanitized text and guardrail telemetry metadata), mount `GET/PUT /api/operator/output-guardrail` and `POST /api/operator/output-guardrail/inspect` in `console/server.ts`, register `output-guardrails.json` in `DECLARED_STORES` (`api-contract.ts`), and add `console/tests/output-guardrail.test.ts`.
+
+### Harden Wave 13-19 fleet, memory governance, benchmark, provenance and repo-preview logic (26 December 2026)
+
+- `fleet-coordinator.ts`: add `validateFleetPath()` rejecting `..` traversal and NUL bytes in `enqueueTask()`, collapse interior `/./` segments in `normalizeFleetPath()`, and call `sweepStale()` before `registerMachine()` and `heartbeat()` updates so returning offline nodes cannot revive expired ghost leases.
+- `team-memory-policy.ts`: enforce case-insensitive self-approval blocking (`409 self_approval_forbidden`), validate `authorRole` / `reviewerRole`, and validate visibility enums, role lists, and unique prefixes in `setRules()`.
+- `model-benchmark.ts`: reject `p95LatencyMs < medianLatencyMs`, switch leaderboard `medianLatencyMs` to task-count-weighted averaging, and normalize `qualityPerDollar` to `wilsonLowerBound95 / avgCostUsdPerTask` so duplicate runs do not halve the score.
+- `skill-provenance.ts`: enforce strict ISO-8601 `signedAt`, strict 64-byte base64 Ed25519 signatures, and 64-hex SHA-256 digests in `pinSkill()`.
+- `skill-repo-preview.ts`: add `maxTotalInstructionBytes` budget cap (default 1 MiB) for `includeInstructions: true` previews with `instructionsOmittedByBudget` and `instructionsTruncatedCount` metadata.
+- Added regression assertions across `fleet-coordinator.test.ts`, `team-memory-policy.test.ts`, `model-benchmark.test.ts`, `skill-provenance.test.ts`, and `skill-repo-preview.test.ts`.
+### Cap stored SSE events per session so one session cannot drop another session's replay buffer (26 December 2026)
+
+- `LegacyEventBuffer` in `console/src/server/legacy-mcp.ts` pruned stored events only against the global caps (`maxEvents` 2000, `maxEventBytes` 4 MiB) and dropped the oldest event in the whole buffer. A busy legacy session could push out another session's events, so the other client's `Last-Event-ID` resume got `400`.
+- `LegacyMcpLimits` adds `maxEventsPerSession` (default 50). After storing an event the buffer trims that session's oldest events to its own cap, so global eviction is a last resort. `GET /api/mcp/sessions` reports `legacyTransport.maxEventsPerSession` (R508).
+- Regression in `console/tests/transport-conformance.test.ts` (section 10, R508): with `maxEvents: 8` and `maxEventsPerSession: 3`, session A sends 10 pings while session B keeps its replay point; B resumes with `200`, and the buffer holds at most 3 events per session. Site hardening copy names the per-session event cap in all 6 languages; `console/docs/transport-conformance.md` row 14 updated; proof: `console/docs/proof/r508-event-buffer-session-cap.md`.
+
+### Cap in-flight legacy requests per caller without evicting other callers (26 December 2026)
+
+- `trackLegacyInFlight` in `console/server.ts` evicted the oldest entry in the global in-flight table (cap 1000) when a new request arrived. One caller could fill the table and drop another caller's running request from the cancellation table. A 200-entry batch is under the 1 MiB body cap and the 100-message batch cap allows 100 tracked requests per POST.
+- `console/src/server/legacy-mcp.ts` adds `maxInFlightPerCaller` (default 100) to `LegacyMcpLimits`. Before tracking a request's messages, the server counts the caller's in-flight entries and the table size; over `maxInFlightPerCaller` or `maxInFlight` the POST gets HTTP `429` with JSON-RPC `-32000` and `error.data = { code: "IN_FLIGHT_LIMIT", limitInFlightPerCaller | limitInFlight, retryable: true, recovery: "wait" }`. The eviction loop is gone: another caller's running request is never evicted or aborted. `GET /api/mcp/sessions` reports `legacyTransport.maxInFlightPerCaller` (R507).
+- Regression in `console/tests/transport-conformance.test.ts` (section 10, R507): with `maxInFlight: 2` and `maxInFlightPerCaller: 2`, caller A and caller B each hold one slow `web_fetch`, caller A's third call gets `429 IN_FLIGHT_LIMIT` with `limitInFlight: 2`, and both running calls finish 200. Site hardening copy names the in-flight cap in all 6 languages; `console/docs/transport-conformance.md` row 13 updated; proof: `console/docs/proof/r507-in-flight-limit.md`.
+
+### Limit legacy sessions per caller so one caller cannot evict the rest (26 December 2026)
+
+- The legacy session table in `console/server.ts` was capped only globally (`maxSessions`, default 100) and evicted the oldest session on every new `initialize`. One caller could loop `initialize`, fill the table and push out live sessions that belong to other callers.
+- `console/src/server/legacy-mcp.ts` adds `maxSessionsPerCaller` (default 20) to `LegacyMcpLimits`. A caller at its cap gets HTTP `429` with JSON-RPC `-32000` and `error.data = { code: "SESSION_LIMIT", limitSessionsPerCaller, retryable: true, recovery: "close_session" }`. When the global table is full, a new session evicts the caller's own oldest session; if the table holds only other callers' sessions, the request gets `429` `SESSION_LIMIT` with `recovery: "wait"` instead of evicting them. `GET /api/mcp/sessions` reports `legacyTransport.maxSessionsPerCaller` (R506).
+- Regression in `console/tests/transport-conformance.test.ts` (section 10, R506): two callers with a cap of 2 and a table of 4 each open 2 sessions, the 3rd gets `429 SESSION_LIMIT`, and all 4 live sessions still answer `ping`. Site hardening copy names the quota in all 6 languages; `console/docs/transport-conformance.md` row 9 updated; proof: `console/docs/proof/r506-session-quota.md`.
+
 ### Answer a foreign or other-profile session like an expired one (26 December 2026)
 
 - `POST /mcp` in `console/server.ts` answered `403` when a live `Mcp-Session-Id` belonged to another caller or was started with another profile. That confirmed the session id exists. Both cases now return HTTP `404` with JSON-RPC `-32001`, `error.data = { code: "SESSION_EXPIRED", retryable: true, recovery: "initialize" }`, the same body as an unknown or expired id, with no caller or profile detail (R505).

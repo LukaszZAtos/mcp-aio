@@ -108,11 +108,6 @@ function round6(value: number): number {
   return Math.round(value * 1_000_000) / 1_000_000
 }
 
-function avg(values: readonly number[]): number {
-  if (values.length === 0) return 0
-  return values.reduce((acc, v) => acc + v, 0) / values.length
-}
-
 export class ModelBenchmarkStore {
   readonly filePath: string
   private readonly lockDir: string
@@ -187,6 +182,9 @@ export class ModelBenchmarkStore {
     if (!Number.isFinite(input.p95LatencyMs) || input.p95LatencyMs < 0) {
       throw new Error('p95LatencyMs must be >= 0.')
     }
+    if (input.p95LatencyMs < input.medianLatencyMs) {
+      throw new Error('p95LatencyMs must be >= medianLatencyMs.')
+    }
     if (!Number.isFinite(input.totalInputTokens) || input.totalInputTokens < 0) {
       throw new Error('totalInputTokens must be >= 0.')
     }
@@ -250,7 +248,7 @@ export class ModelBenchmarkStore {
         totalPassed: number
         totalCostUsd: number
         totalTokens: number
-        medians: number[]
+        weightedMedianLatencySum: number
         p95s: number[]
         digests: Set<string>
       }
@@ -268,7 +266,7 @@ export class ModelBenchmarkStore {
           totalPassed: 0,
           totalCostUsd: 0,
           totalTokens: 0,
-          medians: [],
+          weightedMedianLatencySum: 0,
           p95s: [],
           digests: new Set(),
         }
@@ -279,7 +277,7 @@ export class ModelBenchmarkStore {
       acc.totalPassed += run.passedCount
       acc.totalCostUsd += run.totalCostUsd
       acc.totalTokens += run.totalInputTokens + run.totalOutputTokens
-      acc.medians.push(run.medianLatencyMs)
+      acc.weightedMedianLatencySum += run.medianLatencyMs * run.taskCount
       acc.p95s.push(run.p95LatencyMs)
       acc.digests.add(run.suiteDigestSha256)
     }
@@ -292,7 +290,7 @@ export class ModelBenchmarkStore {
       const totalCostUsd = round6(acc.totalCostUsd)
       const avgCostUsdPerTask = round6(totalCostUsd / acc.totalTasks)
       const costPerPassedTaskUsd = acc.totalPassed > 0 ? round6(totalCostUsd / acc.totalPassed) : null
-      const qualityPerDollar = totalCostUsd > 0 ? round4(lb / totalCostUsd) : null
+      const qualityPerDollar = avgCostUsdPerTask > 0 ? round4(lb / avgCostUsdPerTask) : null
 
       entries.push({
         rank: 0,
@@ -306,7 +304,7 @@ export class ModelBenchmarkStore {
         totalCostUsd,
         avgCostUsdPerTask,
         costPerPassedTaskUsd,
-        medianLatencyMs: round4(avg(acc.medians)),
+        medianLatencyMs: round4(acc.weightedMedianLatencySum / acc.totalTasks),
         p95LatencyMs: round4(Math.max(...acc.p95s)),
         totalTokens: acc.totalTokens,
         qualityPerDollar,

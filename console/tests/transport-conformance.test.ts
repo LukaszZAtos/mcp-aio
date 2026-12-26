@@ -1260,7 +1260,7 @@ async function main(): Promise<void> {
       const startAuxApp = async (
         tag: string,
         mcpLegacy: Partial<LegacyMcpLimits>,
-      ): Promise<{ base: string; token: string; close: () => Promise<void> }> => {
+      ): Promise<{ base: string; token: string; sessionToken: string; close: () => Promise<void> }> => {
         const auxHome = join('/tmp', `transport-conformance-${tag}-${Date.now()}`)
         await mkdir(auxHome, { recursive: true })
         const { createMcpAioApp: createAuxApp } = await import('../server.js')
@@ -1291,6 +1291,7 @@ async function main(): Promise<void> {
         return {
           base: auxBase,
           token: auxMintBody.token!,
+          sessionToken: auxSession,
           close: async () => {
             await aux.stopBackground()
             auxServer.closeAllConnections?.()
@@ -1303,6 +1304,7 @@ async function main(): Promise<void> {
       const memoryApp = await startAuxApp('memory', {
         sessionTtlMs: 60_000,
         maxSessions: 8,
+        maxSessionsPerCaller: 250,
         eventTtlMs: 60_000,
         maxEvents: 40,
         maxEventBytes: 64 * 1024,
@@ -1378,6 +1380,258 @@ async function main(): Promise<void> {
         await evicted.text()
       } finally {
         await memoryApp.close()
+      }
+
+      // R506: one caller cannot fill the session table or evict another
+      // caller's live sessions; over its own quota it gets 429 SESSION_LIMIT.
+      const quotaApp = await startAuxApp('quota', {
+        sessionTtlMs: 60_000,
+        maxSessions: 4,
+        maxSessionsPerCaller: 2,
+        eventTtlMs: 60_000,
+        maxEvents: 40,
+        maxEventBytes: 64 * 1024,
+        maxInFlight: 16,
+      })
+      try {
+        const initAs = (callerToken: string, language = 'en') =>
+          fetch(`${quotaApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              'Accept-Language': language,
+              Authorization: `Bearer ${callerToken}`,
+            },
+            body: JSON.stringify(legacyInitialize(LEGACY_WITH_HEADER)),
+          })
+        const liveSessions: string[] = []
+        for (let index = 0; index < 2; index += 1) {
+          const init = await initAs(quotaApp.token)
+          assert.equal(init.status, 200, `caller A session ${index} opens`)
+          const sid = init.headers.get('mcp-session-id')
+          assert.ok(sid, `caller A session ${index} mints an id`)
+          liveSessions.push(sid!)
+          await init.text()
+        }
+        const overQuota = await initAs(quotaApp.token)
+        assert.equal(overQuota.status, 429, 'caller A over its quota gets 429')
+        const overQuotaRetry = overQuota.headers.get('retry-after')
+        assert.ok(overQuotaRetry && /^[1-9][0-9]*$/.test(overQuotaRetry), 'session refusal carries Retry-After seconds')
+        const overQuotaText = await overQuota.text()
+        const overQuotaBody = JSON.parse(overQuotaText) as { error?: { code?: number; data?: Json } }
+        assert.equal(overQuotaBody.error?.code, -32000)
+        assert.equal(overQuotaBody.error?.data?.code, 'SESSION_LIMIT')
+        assert.equal(overQuotaBody.error?.data?.limitSessionsPerCaller, 2)
+        assert.ok(!overQuotaText.includes(quotaApp.token), 'the refusal does not echo any token')
+
+        const secondMint = await fetch(`${quotaApp.base}/api/tokens`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${quotaApp.sessionToken}` },
+          body: JSON.stringify({ label: 'transport-quota-b', role: 'admin', scopes: ['mcp:call'] }),
+        })
+        const secondToken = ((await secondMint.json()) as { token?: string }).token
+        assert.ok(secondToken, 'second caller token must be minted')
+        for (let index = 0; index < 2; index += 1) {
+          const init = await initAs(secondToken!)
+          assert.equal(init.status, 200, `caller B session ${index} opens while A is at its cap`)
+          const sid = init.headers.get('mcp-session-id')
+          assert.ok(sid, `caller B session ${index} mints an id`)
+          liveSessions.push(sid!)
+          await init.text()
+        }
+        const bOver = await initAs(secondToken!)
+        assert.equal(bOver.status, 429, 'caller B over its quota gets 429')
+        assert.match((await bOver.json() as { error: { message: string } }).error.message, /Too many live sessions/)
+        const plOver = await initAs(secondToken!, 'pl-PL')
+        assert.equal(plOver.status, 429)
+        const plBody = await plOver.json() as { error: { message: string; data: Json } }
+        assert.match(plBody.error.message, /limit aktywnych sesji/)
+        assert.equal(plBody.error.data.recovery, 'close_session')
+
+        // A new caller cannot reclaim a session when every slot belongs to someone else.
+        const thirdMint = await fetch(`${quotaApp.base}/api/tokens`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${quotaApp.sessionToken}` },
+          body: JSON.stringify({ label: 'transport-quota-c', role: 'admin', scopes: ['mcp:call'] }),
+        })
+        const third = await thirdMint.json() as { token: string }
+        assert.ok(third.token)
+        const full = await initAs(third.token, 'pl')
+        assert.equal(full.status, 429)
+        const fullBody = await full.json() as { error: { message: string; data: Json } }
+        assert.match(fullBody.error.message, /limit sesji serwera/)
+        assert.equal(fullBody.error.data.code, 'SESSION_LIMIT')
+        assert.equal(fullBody.error.data.recovery, 'wait')
+        for (const [index, sid] of liveSessions.entries()) {
+          const ownerToken: string = index < 2 ? quotaApp.token : secondToken!
+          const ping: globalThis.Response = await fetch(`${quotaApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${ownerToken}`,
+              ...sessionHeaders(sid),
+            },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 800 + index, method: 'ping', params: {} }),
+          })
+          assert.equal(ping.status, 200, `session ${index} survives other callers' initialize attempts`)
+          await ping.text()
+        }
+        const quotaStats = await legacyStats(quotaApp.base, quotaApp.token)
+        assert.equal(quotaStats.sessions, 4, 'the table holds exactly the four allowed sessions')
+        assert.equal(quotaStats.maxSessionsPerCaller, 2)
+      } finally {
+        await quotaApp.close()
+      }
+
+      // R507: in-flight requests are capped per caller and globally. A caller
+      // over the cap gets 429 IN_FLIGHT_LIMIT and never evicts another
+      // caller's running request.
+      const inFlightApp = await startAuxApp('inflight', {
+        sessionTtlMs: 60_000,
+        maxSessions: 8,
+        maxSessionsPerCaller: 8,
+        eventTtlMs: 60_000,
+        maxEvents: 40,
+        maxEventBytes: 64 * 1024,
+        maxInFlight: 2,
+        maxInFlightPerCaller: 2,
+      })
+      try {
+        const openInFlightSession = async (callerToken: string): Promise<string> => {
+          const init = await fetch(`${inFlightApp.base}/mcp?profile=research`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${callerToken}`,
+            },
+            body: JSON.stringify(legacyInitialize(LEGACY_WITH_HEADER)),
+          })
+          assert.equal(init.status, 200, 'in-flight test session opens')
+          const sid = init.headers.get('mcp-session-id')
+          assert.ok(sid, 'in-flight test session mints an id')
+          await init.text()
+          return sid!
+        }
+        const slowCall = (callerToken: string, sid: string, id: number) =>
+          fetch(`${inFlightApp.base}/mcp?profile=research`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${callerToken}`,
+              ...sessionHeaders(sid),
+            },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id,
+              method: 'tools/call',
+              params: { name: 'web_fetch', arguments: { url: slowUrl(900) } },
+            }),
+          })
+        const sidA = await openInFlightSession(inFlightApp.token)
+        const inFlightMintB = await fetch(`${inFlightApp.base}/api/tokens`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${inFlightApp.sessionToken}` },
+          body: JSON.stringify({ label: 'transport-inflight-b', role: 'admin', scopes: ['mcp:call'] }),
+        })
+        const tokenB = ((await inFlightMintB.json()) as { token?: string }).token
+        assert.ok(tokenB, 'second in-flight caller token must be minted')
+        const sidB = await openInFlightSession(tokenB!)
+        const callA1 = slowCall(inFlightApp.token, sidA, 901)
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        const callB1 = slowCall(tokenB!, sidB, 902)
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        const callA2: globalThis.Response = await slowCall(inFlightApp.token, sidA, 903)
+        assert.equal(callA2.status, 429, 'caller A over the global in-flight cap gets 429')
+        const inFlightRetry = callA2.headers.get('retry-after')
+        assert.ok(inFlightRetry && /^[1-9][0-9]*$/.test(inFlightRetry), 'in-flight refusal carries Retry-After seconds')
+        const callA2Text = await callA2.text()
+        const callA2Body = JSON.parse(callA2Text) as { error?: { code?: number; data?: Json } }
+        assert.equal(callA2Body.error?.code, -32000)
+        assert.equal(callA2Body.error?.data?.code, 'IN_FLIGHT_LIMIT')
+        assert.equal(callA2Body.error?.data?.limitInFlight, 2)
+        const [resA1, resB1] = await Promise.all([withTimeout(callA1, 3000, 'call A1'), withTimeout(callB1, 3000, 'call B1')])
+        assert.equal(resA1.status, 200, 'caller A first call still finishes')
+        assert.equal(resB1.status, 200, 'caller B running call is not evicted by A')
+        await Promise.all([resA1.text(), resB1.text()])
+        const inFlightStats = await legacyStats(inFlightApp.base, inFlightApp.token)
+        assert.equal(inFlightStats.inFlight, 0, 'the in-flight table is empty after both calls finish')
+        assert.equal(inFlightStats.maxInFlight, 2)
+        assert.equal(inFlightStats.maxInFlightPerCaller, 2)
+      } finally {
+        await inFlightApp.close()
+      }
+
+      // R508: stored SSE events are capped per session. A busy session drops
+      // its own oldest events and never evicts another session's replay point.
+      const eventsApp = await startAuxApp('events', {
+        sessionTtlMs: 60_000,
+        maxSessions: 8,
+        maxSessionsPerCaller: 8,
+        eventTtlMs: 60_000,
+        maxEvents: 8,
+        maxEventsPerSession: 3,
+        maxEventBytes: 64 * 1024,
+        maxInFlight: 16,
+      })
+      try {
+        const openEventsSession = async (): Promise<string> => {
+          const init = await fetch(`${eventsApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${eventsApp.token}`,
+            },
+            body: JSON.stringify(legacyInitialize(LEGACY_WITH_HEADER)),
+          })
+          assert.equal(init.status, 200, 'events test session opens')
+          const sid = init.headers.get('mcp-session-id')
+          assert.ok(sid, 'events test session mints an id')
+          await init.text()
+          return sid!
+        }
+        const pingSession = async (sid: string, id: number) => {
+          const res = await fetch(`${eventsApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${eventsApp.token}`,
+              ...sessionHeaders(sid),
+            },
+            body: JSON.stringify({ jsonrpc: '2.0', id, method: 'ping', params: {} }),
+          })
+          assert.equal(res.status, 200, `ping ${id} succeeds`)
+          return parseSse(await res.text())
+        }
+        const sidA = await openEventsSession()
+        const sidB = await openEventsSession()
+        const bEvents = await pingSession(sidB, 1001)
+        const bEventId = bEvents.filter((event) => event.id !== null).at(-1)?.id
+        assert.ok(bEventId, 'session B ping result carries an event id')
+        for (let index = 0; index < 10; index += 1) {
+          await pingSession(sidA, 1010 + index)
+        }
+        const resumeB = await fetch(`${eventsApp.base}/mcp?profile=gateway`, {
+          method: 'GET',
+          headers: {
+            Accept: 'text/event-stream',
+            Authorization: `Bearer ${eventsApp.token}`,
+            ...sessionHeaders(sidB),
+            'Last-Event-ID': bEventId!,
+          },
+        })
+        assert.equal(resumeB.status, 200, 'session B keeps its replay point while A floods events')
+        await resumeB.body?.cancel().catch(() => undefined)
+        const eventStats = await legacyStats(eventsApp.base, eventsApp.token)
+        assert.equal(eventStats.maxEventsPerSession, 3)
+        assert.ok(eventStats.events <= 6, `events stay within 3 per session (got ${eventStats.events})`)
+      } finally {
+        await eventsApp.close()
       }
 
       const expiryApp = await startAuxApp('expiry', {

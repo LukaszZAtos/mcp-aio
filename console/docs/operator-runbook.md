@@ -2261,14 +2261,18 @@ kolejności i porównuje oba wyniki `tools/list` bajt w bajt.
 
 ### Kursor
 
-`nextCursor` to base64url z `[name, uri]` ostatniej pozycji strony. To nazwa, nie
-indeks: dopisanie notatki albo narzędzia wcześniej na liście nie przesuwa strony,
-na którą wskazuje kursor, a ta sama lista zawsze daje ten sam kursor. Strona ma
-500 pozycji — dziś to jedna odpowiedź (357 narzędzi), a dla profilu z narzędziami
-Mostka czytelna strona.
+Serwer zwraca do 500 pozycji na stronie. Kursor wskazuje klucz sortowania
+ostatniej pozycji. Dodanie elementu przed tą pozycją nie przesuwa początku
+kolejnej strony.
+
+Zgodnie z [zasadami stronicowania MCP](https://modelcontextprotocol.io/specification/2025-11-25/server/utilities/pagination)
+klient przekazuje wartość `nextCursor` bez zmian jako `params.cursor` w następnym
+wywołaniu tej samej metody w tej samej sesji. Brak `nextCursor` kończy listę.
+Pusty lub uszkodzony kursor powoduje błąd `-32602`. Aby zacząć od nowa, pomiń
+pole `cursor` i odrzuć częściowy wynik poprzedniego odczytu.
 
 ```sh
-# Kursor odszyfrowany: nazwa ostatniej pozycji strony, nie liczba
+# Sprawdź, czy serwer zwrócił kursor kolejnej strony.
 curl -s -X POST "$BASE/mcp?profile=full" -H "Authorization: Bearer $T" \
   -H 'Content-Type: application/json' -H 'MCP-Protocol-Version: 2026-07-28' \
   -H 'Mcp-Method: tools/list' \

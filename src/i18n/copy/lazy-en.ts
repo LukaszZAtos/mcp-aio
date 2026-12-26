@@ -231,6 +231,9 @@ export const lazyEn = {
       'A tool call carries at most 1 MiB of arguments. Anything larger is refused with ARGUMENTS_TOO_LARGE before the handler runs; the cap can be raised with AGENT_ENV_MAX_TOOL_ARG_BYTES up to 16 MiB.',
       'A JSON-RPC batch sent to /mcp holds at most 100 messages. A larger batch is refused with 400 BATCH_TOO_LARGE before any message runs; the cap can be changed with AGENT_ENV_HTTP_MAX_BATCH_MESSAGES.',
       'A session id that belongs to another caller, or was started with another profile, answers 404 SESSION_EXPIRED exactly like an unknown id. A client never learns that the session exists.',
+      'Each caller token keeps at most 20 live legacy sessions. A 21st initialize gets 429 SESSION_LIMIT, so one caller cannot fill the session table or push out sessions that belong to others.',
+      'Legacy in-flight requests are capped at 100 per caller and 1000 in total. Over a cap the call gets 429 IN_FLIGHT_LIMIT, and a running request of another caller is never evicted.',
+      'Stored SSE events for resumption are capped at 50 per session and 2000 in total. A busy session drops its own oldest events first and never evicts another session\u2019s replay point.',
     ],
     approvals: {
       title: 'Readable refusals and out-of-band approval',

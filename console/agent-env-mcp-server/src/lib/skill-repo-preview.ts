@@ -52,6 +52,7 @@ export interface RepoSkillCandidatePreview {
   path: string
   description: string
   instructions?: string
+  instructionsOmittedByBudget?: boolean
   revision: string | null
   sourceUrl: string | null
   status: 'new' | 'update_available' | 'up_to_date'
@@ -70,6 +71,7 @@ export interface RepoSkillPreviewReport {
   updatesAvailableCount: number
   upToDateCount: number
   highWarningCount: number
+  instructionsTruncatedCount?: number
   candidates: RepoSkillCandidatePreview[]
 }
 
@@ -235,6 +237,7 @@ export function evaluateRepoSkillCandidates(input: {
   candidates: RepoSkillCandidateInput[]
   installedSkills: Array<Pick<SkillRecord, 'slug' | 'name' | 'latestVersion' | 'instructions'>>
   includeInstructions?: boolean
+  maxTotalInstructionBytes?: number
 }): RepoSkillPreviewReport {
   const installedBySlug = new Map<string, Pick<SkillRecord, 'slug' | 'name' | 'latestVersion' | 'instructions'>>()
   for (const skill of input.installedSkills) {
@@ -245,6 +248,12 @@ export function evaluateRepoSkillCandidates(input: {
   let updatesAvailableCount = 0
   let upToDateCount = 0
   let highWarningCount = 0
+  let instructionsTruncatedCount = 0
+  const maxBytes =
+    typeof input.maxTotalInstructionBytes === 'number' && Number.isFinite(input.maxTotalInstructionBytes)
+      ? Math.max(0, Math.floor(input.maxTotalInstructionBytes))
+      : 1_048_576
+  let usedInstructionBytes = 0
 
   const candidates: RepoSkillCandidatePreview[] = input.candidates.map((cand) => {
     const slug = repoSkillSlug(cand)
@@ -271,12 +280,26 @@ export function evaluateRepoSkillCandidates(input: {
     const scan = scanSkillInstructions(cand.instructions, cand.name)
     if (scan.highCount > 0) highWarningCount += 1
 
+    let includeThisInstruction = false
+    let omittedByBudget = false
+    if (input.includeInstructions === true) {
+      const byteLen = Buffer.byteLength(cand.instructions, 'utf8')
+      if (usedInstructionBytes + byteLen <= maxBytes) {
+        includeThisInstruction = true
+        usedInstructionBytes += byteLen
+      } else {
+        omittedByBudget = true
+        instructionsTruncatedCount += 1
+      }
+    }
+
     return {
       name: cand.name.trim(),
       slug,
       path: (cand.path ?? '').trim(),
       description: (cand.description ?? '').trim() || `Skill ${cand.name.trim()}`,
-      ...(input.includeInstructions === true ? { instructions: cand.instructions } : {}),
+      ...(includeThisInstruction ? { instructions: cand.instructions } : {}),
+      ...(omittedByBudget ? { instructionsOmittedByBudget: true } : {}),
       revision: cand.revision ?? null,
       sourceUrl: cand.sourceUrl ?? null,
       status,
@@ -296,6 +319,7 @@ export function evaluateRepoSkillCandidates(input: {
     updatesAvailableCount,
     upToDateCount,
     highWarningCount,
+    ...(instructionsTruncatedCount > 0 ? { instructionsTruncatedCount } : {}),
     candidates,
   }
 }
